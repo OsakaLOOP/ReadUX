@@ -840,8 +840,16 @@ fn expand_functional_inflection(occurrence: &mut GrammarOccurrence, bunsetsus: &
     for chain in bunsetsus
         .iter()
         .flat_map(|bunsetsu| &bunsetsu.morphology.chains)
-        .filter(|chain| chain.role == MorphologyChainRole::Functional)
     {
+        let aspect_tail = occurrence.concept_id == "grammar.aspect.te_iru"
+            && matches!(chain.base_lexeme.as_str(), "いる" | "おる")
+            && occurrence.captures.iter().any(|capture| {
+                capture.name == "functional_verb"
+                    && ranges_overlap(capture.char_range, chain.anchor_range)
+            });
+        if chain.role != MorphologyChainRole::Functional && !aspect_tail {
+            continue;
+        }
         let touches_anchor = occurrence
             .display_ranges
             .iter()
@@ -1359,7 +1367,12 @@ mod tests {
             .iter()
             .flat_map(|item| &item.grammar_occurrences)
             .any(|item| item.concept_id == "grammar.aspect.te_iru"
-                && item.matched_ranges == vec![(0, 3), (5, 6)]));
+                && item.matched_ranges == vec![(0, 3), (5, 10)]
+                && item.captures.iter().any(|capture| {
+                    capture.name == "functional_verb"
+                        && capture.surface == "いなかった"
+                        && capture.char_range == (5, 10)
+                })));
     }
 
     #[test]

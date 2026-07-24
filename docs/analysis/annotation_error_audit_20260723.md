@@ -51,8 +51,8 @@ target\debug\kotoclip-cli.exe lookup --word "词面" --reading "读音" --full
 
 | ID | 摘录现象／代表句 | 当前 CLI 基线 | 归因与目标 | 批次 | 状态 |
 | --- | --- | --- | --- | --- | --- |
-| M01 | `信じてなどいなかった` | `信じてなど／いなかった`；后项被当作独立 lexical `いる`，无 `〜ている` occurrence。 | 插入係助词后的非连续否定体貌；词汇谓词范围应覆盖 `信じて…いなかった`，`など` 单独解释。 | B06 | 待修 |
-| M02 | `してはいない` | `しては／いない`；同样无体貌构式。 | `は` 插入的 `〜ている` 否定 realization。 | B06 | 待修 |
+| M01 | `信じてなどいなかった` | `信じてなど／いなかった`；后项被当作独立 lexical `いる`，无 `〜ている` occurrence。 | 插入係助词后的非连续否定体貌；词汇谓词范围应覆盖 `信じて…いなかった`，`など` 单独解释。 | B01 | 已修 |
+| M02 | `してはいない` | `しては／いない`；同样无体貌构式。 | `は` 插入的 `〜ている` 否定 realization。 | B01 | 已修 |
 | M03 | `〜ている／〜ていた` | `座って` lexical、`いる` functional；正文黄蓝分裂。 | 将 `て＋いる` 及其否定、过去链归入前项 lexical 体貌所有权，保留非强制 badge。 | B01 | 已修 |
 | M04 | `だったら` | provider 可形成 `だったら`，但没有统一条件形解释。 | 判断助动词的过去条件形应作为同一 functional chain，不拆散词尾。 | B01 | 已修 |
 | M05 | `予想外ならば` | `予想外ならば` 同文节，仅 `ば` 蓝色。 | 增加判断条件 `ならば` realization；名词核心仍为 `予想外`。 | B01 | 已修 |
@@ -186,7 +186,7 @@ target\debug\kotoclip-cli.exe lookup --word "词面" --reading "读音" --full
 
 | 批次 | 范围 | 计划项数 | 提交 | 验证 | 状态 |
 | --- | --- | ---: | --- | --- | --- |
-| B01 | 活用所有权与 provider 边界 | 8 | `修复活用所有权与功能链边界` | 真实 tokenizer + focused Rust + CLI | 复审修复中 |
+| B01 | 活用所有权与 provider 边界 | 8 | `完成插入粒子体貌所有权复审` | 真实 tokenizer + focused Rust + CLI | 复审完成 |
 | B02 | 名词接头构词与专门名词词头 | 9 | `补齐生产型名词构词边界` | word-formation focused + CLI | 已完成 |
 | B03 | 生产型复合动词与 `帰り` 接尾 | 6 | `补齐生产型用言构词` | word-formation focused + CLI | 已完成 |
 | B04 | 词典 fallback 与整体词上下文 | 5 | `修复词典回退与整体词边界` | 真实 tokenizer + synthetic dictionary + CLI | 复审固化中 |
@@ -252,7 +252,9 @@ target\debug\kotoclip-cli.exe lookup --word "词面" --reading "读音" --full
 
 验收矩阵：正例至少包含 `座っている／信じてなどいなかった／してはいない／読んではおらず`；反例至少包含 `庭にいる／彼はいる／読んで、いる／本をくれた`。每例必须由真实 tokenizer 驱动，并检查 occurrence 范围、独立入口抑制和字符范围。
 
-分支：`fix/audit-b01-aspect-ownership`。状态：待实施。
+实现结果：`〜ている` 精化并抑制旧的 `functional.verb.iru` 重复入口；已确认的体貌 occurrence 会把 `いる／おる` 后续否定、过去活用扩展到完整尾部，插入粒子仍保持为范围缺口。真实 tokenizer 正例 `座っている／信じてなどいなかった／してはいない／読んではおらず` 与四个反例均通过。
+
+分支：`fix/audit-b01-aspect-ownership`。状态：完成。
 
 ### 5.2 B04：词典回退与整体词边界
 

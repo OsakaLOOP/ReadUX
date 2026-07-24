@@ -939,6 +939,66 @@ mod tests {
     }
 
     #[test]
+    fn te_iru_owns_continuous_and_particle_interrupted_inflection() {
+        let Some(dict_path) = get_test_ipadic_path() else {
+            println!("测试跳过：未找到 IPADIC system.dic 字典文件。");
+            return;
+        };
+        let pipeline = Pipeline::new(&dict_path).expect("初始化 NLP Pipeline 失败");
+        let positives = [
+            ("座っている", None, "いる"),
+            ("信じてなどいなかった", Some((3, 5)), "いなかった"),
+            ("してはいない", Some((2, 3)), "いない"),
+            ("読んではおらず", Some((3, 4)), "おらず"),
+        ];
+
+        for (text, gap, expected_tail) in positives {
+            let tokens = pipeline.process(text, &[]);
+            let occurrences = tokens
+                .iter()
+                .flat_map(|token| &token.bunsetsu.grammar_occurrences)
+                .collect::<Vec<_>>();
+            let aspect = occurrences
+                .iter()
+                .find(|occurrence| {
+                    occurrence.concept_id == "grammar.aspect.te_iru"
+                        && occurrence.status
+                            == crate::models::GrammarOccurrenceStatus::Accepted
+                })
+                .unwrap_or_else(|| panic!("未识别体貌构式：{text}"));
+            assert_eq!(
+                aspect.display_ranges.last().map(|range| range.1),
+                Some(text.chars().count()),
+                "体貌范围未覆盖完整活用尾：{text}"
+            );
+            assert!(aspect.captures.iter().any(|capture| {
+                capture.name == "functional_verb" && capture.surface == expected_tail
+            }));
+            if let Some(gap) = gap {
+                assert!(aspect
+                    .display_ranges
+                    .iter()
+                    .all(|range| range.1 <= gap.0 || gap.1 <= range.0));
+            }
+            assert!(occurrences.iter().all(|occurrence| {
+                occurrence.concept_id != "grammar.functional.iru"
+                    || occurrence.status != crate::models::GrammarOccurrenceStatus::Accepted
+            }));
+        }
+
+        for text in ["庭にいる", "彼はいる", "読んで、いる", "本をくれた"] {
+            let tokens = pipeline.process(text, &[]);
+            assert!(tokens
+                .iter()
+                .flat_map(|token| &token.bunsetsu.grammar_occurrences)
+                .all(|occurrence| {
+                    occurrence.concept_id != "grammar.aspect.te_iru"
+                        || occurrence.status != crate::models::GrammarOccurrenceStatus::Accepted
+                }), "反例不应生成体貌构式：{text}");
+        }
+    }
+
+    #[test]
     fn test_user_example_preserves_complete_text() {
         let dict_path = match get_test_ipadic_path() {
             Some(p) => p,

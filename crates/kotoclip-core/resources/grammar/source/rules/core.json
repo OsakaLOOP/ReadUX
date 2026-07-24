@@ -1800,7 +1800,9 @@
       "connector",
       "functional_verb"
     ],
-    "refines_rule_ids": [],
+    "refines_rule_ids": [
+      "functional.verb.iru"
+    ],
     "conflict_group": null,
     "examples": [
       "読んでいる"
