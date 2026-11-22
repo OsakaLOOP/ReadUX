@@ -76,36 +76,30 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "unpack-source failed" }
           Remove-Item -Force $encPath
 
-      - name: Cache UniDic Vibrato dictionaries
-        id: unidic-cache
-        uses: actions/cache@v4
-        with:
-          path: release-resources/nlp
-          key: unidic-vibrato-2512-${{ runner.os }}-v1
+      - name: Download prebuilt UniDic Vibrato dictionaries
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path release-resources | Out-Null
+          $zipPath = Join-Path (Get-Location).Path "unidic-vibrato-2512.zip"
+          gh release download resources-v1 --repo $env:GITHUB_REPOSITORY --pattern "unidic-vibrato-2512.zip" --output $zipPath
+          if ($LASTEXITCODE -ne 0) { throw "Failed to download unidic-vibrato-2512.zip from resources-v1" }
+          python -X utf8 -c "import zipfile; zipfile.ZipFile(r'$zipPath').extractall('release-resources')"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to extract unidic-vibrato-2512.zip" }
+          Remove-Item -Force $zipPath
 
-      - name: Build release analysis service (and UniDic builder if cache missed)
+      - name: Build release analysis service
         shell: pwsh
         run: |
           npm run morphology:build
           if ($LASTEXITCODE -ne 0) { throw "morphology:build failed" }
-          if ("${{ steps.unidic-cache.outputs.cache-hit }}" -ne "true") {
-            cargo build --release -p readux-core --bin readux-nlp --bin unidic-vibrato-build
-          } else {
-            cargo build --release -p readux-core --bin readux-nlp
-          }
+          cargo build --release -p readux-core --bin readux-nlp
           if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
           if (-not (Test-Path "target/release/readux-nlp.exe")) {
             throw "Missing target/release/readux-nlp.exe"
           }
-
-      - name: Build UniDic Vibrato dictionaries if cache missed
-        if: steps.unidic-cache.outputs.cache-hit != 'true'
-        shell: pwsh
-        run: |
-          python -X utf8 -c "from pathlib import Path; import sys; sys.path.insert(0, 'scripts'); import prepare_release_resources as p; p.prepare_unidic(Path('release-resources/downloads'), Path('release-resources'), Path('target/release/unidic-vibrato-build.exe'))"
-          if ($LASTEXITCODE -ne 0) { throw "prepare_unidic failed" }
-          Remove-Item -Recurse -Force release-resources/downloads -ErrorAction SilentlyContinue
-          Remove-Item -Recurse -Force release-resources/nlp/*.vibrato-work -ErrorAction SilentlyContinue
 
       - name: Configure NLP runtime environment
         shell: pwsh
