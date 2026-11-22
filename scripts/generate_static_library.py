@@ -216,7 +216,7 @@ def main():
                     snapshots[form["form_id"]] = compact
                 cache.execute("INSERT INTO queries VALUES (?,?,?)", (signature, qid, encode(snapshots)))
                 queries[target["id"]] = qid
-            document_keys = ("schema", "id", "text", "characters", "morphemes", "morphology", "formation", "grammar", "expression", "author_ruby", "routing", "ruby_validations")
+            document_keys = ("schema", "id", "text", "characters", "morphemes", "morphology", "formation", "phrase", "grammar", "expression", "author_ruby", "routing", "ruby_validations")
             document = {key: unit["document"][key] for key in document_keys if key in unit["document"]}
             document["source"] = {"tokens": [
                 {"index": token["index"], "fields": [field for field in token["fields"] if field["name"] in ("cType", "cForm")]}

@@ -1,6 +1,22 @@
-# L7 · 来源对齐重建、基础语法身份、文节、小句与词组（设计草案 v0.4）
+# L7 · 来源对齐重建、基础语法身份、文节、小句与词组（实现说明 v1.0）
 
-> 状态：设计草案（2026-11-22 修订，结合 GiNZA 消费复盘与架构边界确认）。本文依据已有 L2–L4 实现、实测审计记录（见 [GiNZA 依存审计记录](ginza_dependency_audit_2026-11-21.md)）及现状问题基线（见 [L7 问题清单、GiNZA 消费复盘与处理目标](l7_issues_and_goals.md)），明确 L7 的子阶段划分：先补全 GiNZA 适配器采集并替代重建面向分析消费的来源对齐层（L7.0），再顺序执行词元级基础语法身份确定与接辞构词推导（L7.1）、语法文节从零构建（L7.2，重构替代旧 `bunsetsu.rs`）、句法小句从零构建（L7.3，重构替代旧 `clause.rs`）、以及词组范围与整体身份推导（L7.4，含修饰与并列），为 [L8 格关系](case_dependencies.md) 与 [L9 登记语法模式](grammar_patterns.md) 提供一致的结构输入。
+> 状态：已完成实施（2026-11-22）。本文对照已落地的代码实现、实测审计记录（见 [GiNZA 依存审计记录](ginza_dependency_audit_2026-11-21.md)）、问题与目标基线（见 [L7 问题清单、GiNZA 消费复盘与处理目标](l7_issues_and_goals.md)）及 [L7 阶段交接](l7_handoff.md)，说明 L7.0–L7.4 的数据流、数据结构、规则边界与上下游联动。
+
+## 0. 代码实现对应关系
+
+| 子阶段 | 主要职责 | 对应实现文件 |
+| --- | --- | --- |
+| L7.0 | GiNZA 适配器补采（`BasicPhrase`、`sub_tokens` `tag`/`inf`/`norm`、`bunsetu_bi_label`、`reading_form`、`clause_head`） | [scripts/nlp_adapters.py](../../scripts/nlp_adapters.py) |
+| L7.0 | 分析窗口外层句界优先对齐与截断边缘诊断 | [crates/readux-core/src/document_plan.rs](../../crates/readux-core/src/document_plan.rs) |
+| L7.0 | 统一双向来源对齐索引 `SourceAlignmentIndex` 及局部查询委托 | [crates/readux-nlp/src/source_alignment.rs](../../crates/readux-nlp/src/source_alignment.rs)、[crates/readux-nlp/src/linguistic_context.rs](../../crates/readux-nlp/src/linguistic_context.rs) |
+| L7.1 | 词元级基础语法身份仲裁（五步多源仲裁与 `fixed`/`cc` 聚合） | [crates/readux-nlp/src/phrase/identity.rs](../../crates/readux-nlp/src/phrase/identity.rs) |
+| L7.1 | 接头辞、接尾辞与复合名词整体词类推导及三级子词范围保留 | [crates/readux-nlp/src/phrase/word_formation.rs](../../crates/readux-nlp/src/phrase/word_formation.rs)、[crates/readux-nlp/src/formation.rs](../../crates/readux-nlp/src/formation.rs) |
+| L7.1（L4 协同） | `接尾辞-形状詞的` 状态类别映射、`InsertionExecutor` 提示助词边界收紧、独立话语接续词 `だから` 边界分离 | [crates/readux-nlp/src/morphology_machine.rs](../../crates/readux-nlp/src/morphology_machine.rs) |
+| L7.2 | 规范化语法文节构建（三项边界修正、主辞短语与附属成分分离）及旧 `bunsetsu.rs` 协议适配 | [crates/readux-nlp/src/phrase/bunsetsu.rs](../../crates/readux-nlp/src/phrase/bunsetsu.rs)、[crates/readux-nlp/src/bunsetsu.rs](../../crates/readux-nlp/src/bunsetsu.rs) |
+| L7.3 | 引号/括号/破折号嵌套范围树、逻辑句重整、句法小句构建及旧 `clause.rs` 协议适配 | [crates/readux-nlp/src/phrase/clause.rs](../../crates/readux-nlp/src/phrase/clause.rs)、[crates/readux-nlp/src/clause.rs](../../crates/readux-nlp/src/clause.rs) |
+| L7.4 | 八类基础修饰关系、七类词组闭合、口语倒装阻断与基础格依存关系 | [crates/readux-nlp/src/phrase/structure.rs](../../crates/readux-nlp/src/phrase/structure.rs) |
+| 装配与下游联动 | 统一文档接入、完整单元缓存版本升级（`v6`）、查询目标与前端活用卡片投影联动 | [crates/readux-nlp/src/phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs)、[unify.rs](../../crates/readux-nlp/src/unify.rs)、[model.rs](../../crates/readux-nlp/src/model.rs)、[targets.rs](../../crates/readux-core/src/dictionary/targets.rs)、[analysis_engine.rs](../../crates/readux-core/src/analysis_engine.rs)、[nlp.ts](../../src/types/nlp.ts)、[lookupPresentation.ts](../../src/reader/lookupPresentation.ts) |
+| 回归测试 | L7 单元、合成 GiNZA 夹具、真实 UniDic 端到端与前端回归测试 | [source_alignment.rs](../../crates/readux-nlp/src/source_alignment.rs)、[l7_foundation.rs](../../crates/readux-core/tests/l7_foundation.rs)、[lookupPresentation.test.mjs](../../src/reader/lookupPresentation.test.mjs) |
 
 ## 1. 范围调整与子阶段划分
 
@@ -175,121 +191,45 @@ L7.0 替代现有无分析消费者的 `alignment.rs`、`alignment_group.rs`、`
 
 ---
 
-## 7. 数据结构草案（拟置于 `crates/readux-nlp/src/phrase.rs`）
+## 7. 已实现数据结构（`crates/readux-nlp/src/phrase/mod.rs`）
+
+以下为当前已落地并挂载于 `UnifiedDocument.phrase` 的主要数据结构（协议 `readux.phrase-artifact.v1`）：
 
 ```rust
 pub const SCHEMA: &str = "readux.phrase-artifact.v1";
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum AnalysisStatus {
+    #[default]
     Observed,
     Candidate,
     Pending,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum UdPos {
     Noun, Propn, Pron, Num, Verb, Adj, Adv, Det,
     Adp, Sconj, Cconj, Aux, Part, Punct, Intj, Sym,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct GrammaticalIdentity {
-    pub ud_pos: UdPos,
-    pub subkind: Option<String>,             // 例如 "formal"、"sahen"、"case"、"na_inflection"
-    pub fixed_group: Option<FixedGroupRef>,  // 非空表示属于多词固定功能表达内部成分
-    pub entity_label: Option<String>,        // 来自 GiNZA ENE 细粒度命名实体标签，如 "Person"、"Province"、"Date"
-    pub evidence: Vec<String>,               // 仲裁来源，如 "l4_override"、"ginza_tag_crosscheck"、"ginza_fixed"
-    pub candidate_identities: Vec<(UdPos, Option<String>)>,
-    pub status: AnalysisStatus,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TokenIdentity {
-    pub morpheme_index: usize,
-    pub ginza_token_id: Option<String>,
-    pub char_range: [usize; 2],
-    pub bunsetu_position: Option<String>,    // ROOT | SEM_HEAD | CONT | SYN_HEAD | FUNC | NO_HEAD
-    pub norm_form: Option<String>,           // GiNZA 规范表记，如 御 / 墨付 / 美味しい
-    pub identity: GrammaticalIdentity,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WordFormationUnit {
-    pub id: String,
-    pub kind: WordFormationKind,             // PrefixedWord | SuffixedWord | CompoundNominal
-    pub char_range: [usize; 2],
-    pub morpheme_indices: Vec<usize>,
-    pub head_morpheme_index: usize,
-    pub sub_token_levels: Vec<Vec<[usize; 2]>>, // 保留 Sudachi B/A 级子词边界供多粒度内部查词
-    pub overall_identity: GrammaticalIdentity,
-    pub status: AnalysisStatus,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct NormalizedBunsetsu {
-    pub id: String,
-    pub char_range: [usize; 2],
-    pub morpheme_indices: Vec<usize>,
-    pub ginza_token_ids: Vec<String>,
-    pub head_morpheme_range: [usize; 2],     // 对齐自 bunsetu_phrase_span 与 CONT/SEM_HEAD 修正结果
-    pub head_chain_id: Option<String>,
-    pub head_identity: GrammaticalIdentity,  // 主辞的 L7.1 确定身份
-    pub attachments: BunsetsuAttachments,    // 格标记 / 接续标记 / 助动词与句末表达 / 独立接续词
-    pub adjustments: Vec<String>,
-    pub status: AnalysisStatus,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SyntacticClause {
-    pub id: String,
-    pub kind: ClauseKind,                    // Main | Adnominal | Adverbial | ComplementQuote | SubjectClause
-    pub quote_scope_id: Option<String>,
-    pub parent_clause_id: Option<String>,
-    pub head_bunsetsu_id: String,
-    pub member_bunsetsu_ids: Vec<String>,
-    pub text_ranges: Vec<[usize; 2]>,
-    pub connective_surface: Option<String>,
-    pub status: AnalysisStatus,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct PhraseUnit {
-    pub id: String,
-    pub kind: PhraseKind,                    // CompoundNominal | NominalPhrase | NominalizedPhrase | CoordinationPhrase | AdverbialPhrase | PredicatePhrase
-    pub overall_identity: GrammaticalIdentity, // 组合推导出的词组整体语法身份
-    pub head_bunsetsu_id: String,
-    pub member_bunsetsu_ids: Vec<String>,
-    pub child_phrase_ids: Vec<String>,
-    pub char_range: [usize; 2],
-    pub status: AnalysisStatus,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ModificationRelation {
-    pub id: String,
-    pub modifier_id: String,
-    pub head_id: String,
-    pub method: ModificationMethod,
-    pub marker_surface: Option<String>,
-    pub evidence: Vec<String>,
-    pub status: AnalysisStatus,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct PhraseArtifact {
     pub schema: String,
-    pub token_identities: Vec<TokenIdentity>,
-    pub word_formations: Vec<WordFormationUnit>,
-    pub quote_scopes: Vec<QuoteScope>,
-    pub bunsetsu: Vec<NormalizedBunsetsu>,
-    pub clauses: Vec<SyntacticClause>,
-    pub phrases: Vec<PhraseUnit>,
-    pub modifications: Vec<ModificationRelation>,
+    pub token_identities: Vec<TokenIdentity>,       // L7.1 词元基础语法身份
+    pub word_formations: Vec<WordFormationUnit>,    // L7.1 接辞构词与复合名词及 B/A 级子词边界
+    pub quote_scopes: Vec<QuoteScope>,              // L7.3 引号/括号/成对破折号嵌套范围树
+    pub logical_sentences: Vec<LogicalSentence>,    // L7.3 逻辑句重整结果
+    pub bunsetsu: Vec<NormalizedBunsetsu>,          // L7.2 规范化语法文节（主辞与附属分离、谓语判定、文节依存）
+    pub clauses: Vec<SyntacticClause>,              // L7.3 句法小句（原生保留多段区间 text_ranges）
+    pub phrases: Vec<PhraseUnit>,                   // L7.4 七类词组闭合与整体语法身份
+    pub modifications: Vec<ModificationRelation>,   // L7.4 八类基础修饰关系
+    pub case_relations: Vec<BasicCaseRelation>,     // L7.4 小句及逻辑句内基础格依存关系（衔接 L8）
 }
 ```
+
+各子结构体字段完整定义见 [crates/readux-nlp/src/phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs)，前端对应 TypeScript 接口见 [src/types/nlp.ts](../../src/types/nlp.ts)。
 
 ---
 

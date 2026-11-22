@@ -1811,8 +1811,18 @@ fn stage_seven_general_insertions_preserve_state_terminal_and_nominalization_bou
         lemma: "ない",
         orth_base: "ない",
     };
+    // 名词后的独立提示助词「は」回归句法层（ADP TopicFocus），不再被 L4 insertion 吸收。
+    let topic_noun = stage_seven_artifact(&[noun.clone(), focus_particle("は", "係助詞")], None);
+    assert_eq!(topic_noun.chains.len(), 2, "{:?}", topic_noun.diagnostics);
+    assert!(
+        topic_noun
+            .chains
+            .iter()
+            .all(|chain| !chain.operators.iter().any(|op| op.executor == "insertion")),
+        "名词后的独立提示助词「は」不应归入 insertion"
+    );
+
     for prefix in [
-        vec![noun.clone()],
         vec![verb("読む", "連体形-一般")],
         vec![verb("読み", "連用形-一般")],
         vec![high.clone()],

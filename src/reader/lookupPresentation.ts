@@ -841,8 +841,19 @@ export function readerMorphologyHits(
     const hits: ReaderMorphologyHit[] = [...syntheticHits, ...operatorHits];
     const sahenVerb = chain.lookup_form?.endsWith("する")
       && document.morphemes?.[chain.anchor_morpheme]?.pos?.[0] === "名詞";
-    const entryVisible = sahenVerb || adverbInflecting(chain) || !['名詞', '代名詞', '副詞'].includes(document.morphemes?.[chain.anchor_morpheme]?.pos?.[0]
-      || firstOperator?.state_before?.category || chain.final_state?.category || '');
+    const phraseFormation = document.phrase?.word_formations?.find((wf) =>
+      wf.char_range[0] <= (chain.anchor_range?.[0] ?? -1)
+      && (chain.anchor_range?.[1] ?? -1) <= wf.char_range[1]);
+    const phraseIdentity = phraseFormation?.overall_identity
+      ?? document.phrase?.token_identities?.find((ti) => ti.morpheme_index === chain.anchor_morpheme)?.identity;
+    const phraseNonInflecting = phraseIdentity != null
+      && ['NOUN', 'PROPN', 'PRON', 'NUM', 'ADP', 'SCONJ', 'CCONJ', 'PUNCT', 'SYM', 'DET', 'INTJ'].includes(phraseIdentity.ud_pos);
+    const phraseInflecting = phraseIdentity != null
+      && (phraseIdentity.ud_pos === 'VERB' || phraseIdentity.ud_pos === 'ADJ' || phraseIdentity.ud_pos === 'AUX');
+    const rawAnchorPos = document.morphemes?.[chain.anchor_morpheme]?.pos?.[0]
+      || firstOperator?.state_before?.category || chain.final_state?.category || '';
+    const entryVisible = sahenVerb || adverbInflecting(chain)
+      || (phraseIdentity != null ? phraseInflecting : !['名詞', '代名詞', '副詞', '接頭辞', '接続詞', '助詞'].includes(rawAnchorPos));
     for (const hit of hits) hit.detail.entryVisible = entryVisible;
     const anchor = chain.anchor_range;
     if (!anchor || hits.some((hit) => hit.range[0] <= anchor[0] && anchor[1] <= hit.range[1])) return hits;
@@ -854,8 +865,15 @@ export function readerMorphologyHits(
     const state = (chain.operators ?? []).find((operator) => !isIntrinsicFeature(operator.kind))?.state_before
       ?? chain.final_state;
     const category = token?.pos?.[0] || state?.category || '';
-    const inflecting = adverbInflecting(chain) || ['動詞', '形容詞', '形状詞', '形容動詞', '助動詞'].includes(category)
-      || category === '接尾辞' && ['動詞的', '形容詞的'].includes(token?.pos?.[1] ?? '');
+    const inflecting = adverbInflecting(chain)
+      || (phraseIdentity != null
+        ? phraseInflecting
+        : (['動詞', '形容詞', '形状詞', '形容動詞', '助動詞'].includes(category)
+          || category === '接尾辞' && ['動詞的', '形容詞的', '形状詞的'].includes(token?.pos?.[1] ?? '')));
+    // 非活用词类（含接头辞构词、无后续活用变化的派生名词）且无句中接续连接时，不生成活用卡片。
+    if (phraseNonInflecting && !sahenVerb && !adverbInflecting(chain) && (!diagram || diagram.sentence.length < 2)) {
+      return hits;
+    }
     const surface = characters.slice(...stem.range).join('');
     const prototype = chain.lookup_form || stem.caption || surface;
     return [...hits, {

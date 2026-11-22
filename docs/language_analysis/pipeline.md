@@ -1,6 +1,6 @@
 # 分析流程与模块协作
 
-更新日期：2026-11-09。本文说明当前调用、阶段产物及坐标协作。概念入口见[总览](README.md)。
+更新日期：2026-11-22。本文说明当前调用、阶段产物及坐标协作。概念入口见[总览](README.md)。
 
 ## 本机分析入口
 
@@ -47,15 +47,16 @@ flowchart TD
 | 1 | 校验 UniDic token 与正文 | 范围、表面串、顺序；记录 token 间的 `gaps` |
 | 2 | 建立 `MorphemeToken` | `m<index>`、来源索引、POS、词元、出现假名和查询形式；可能动词补充优先查询词元 |
 | 3 | 校验作者 ruby | 作者读法与出现读法的对应、实际范围和原文范围 |
-| 4 | 来源结构整合 | 本地句界与引号域、外部连续结构、逐 token 对齐、多对多组和来源图 |
+| 4 | 来源结构整合与 L7.0 对齐索引 | 保留兼容对齐与结构图；通过 `source_alignment::SourceAlignmentIndex::build` 直接消费完整 `SourceArtifact` 建立双向形态素、子词、主辞短语、实体与依存索引 |
 | 5 | 结构选择 | 完整模型来源存在时，将图中选定的结构候选应用到 `structure` |
-| 6 | 活用 | `collect_with_external` 生成原子链，再执行状态机、谓语关联、路径识别及 occurrence |
-| 7 | 构词 | `collect_formations_with_sources` 形成候选，`attach_words` 关联核心、活用链和查询形式 |
-| 8 | 文节与小句 | `collect_bunsetsu`、`collect_clauses` 映射来源范围及成员，保留状态和冲突 |
-| 9 | 词典候选 | `collect_dictionary_candidates` 及 `add_morphology_candidates` 汇总词汇查询输入 |
-| 10 | 基础功能候选与投影 | 生成 `grammar`，建立空 `expression`，`projection::from_layers` 保存稳定引用；`application` 使用默认值 |
+| 6 | 活用（L4） | `collect_with_external` 生成原子链，再执行状态机（消费 `SourceAlignmentIndex`）、谓语关联、路径识别及 occurrence |
+| 7 | L7 句法基础分析 | `phrase::analyze` 顺序执行词元语法身份仲裁、接辞与复合构词推导、语法文节构建、范围树与逻辑句重整、句法小句构建、修饰关系分类、词组闭合及基础格依存关系，输出 `UnifiedDocument.phrase` |
+| 8 | 构词同步 | `collect_formations_with_sources` 收集来源构词，`attach_words_with_formations` 同步 L7 接辞与复合构词的整体词类 |
+| 9 | 文节与小句输出 | 常规分析与完整 GiNZA 路径由 `bunsetsu::from_phrase_artifact` 与 `clause::from_phrase_artifact` 从 L7 规范化文节、逻辑句与句法小句构建；仅 `syntax_import` 跨度导入保留兼容映射 |
+| 10 | 词典候选 | `collect_dictionary_candidates` 及 `add_morphology_candidates` 汇总词汇查询输入 |
+| 11 | 基础功能候选与投影 | 生成 `grammar`，建立空 `expression`，`projection::from_layers` 保存稳定引用；`application` 使用默认值 |
 
-统一文档协议为 `readux.unified-document.v10`。统一装配完成后，本机服务可按请求合并 grammar 或 expression 覆盖数据。`Analyze` 与 `Enrich` 的覆盖合并发生在装配之后，`projection` 不会随该合并自动重建；读取覆盖结果时应核对对应集合。
+统一文档协议为 `readux.unified-document.v10`（含可选兼容字段 `phrase: PhraseArtifact`，协议 `readux.phrase-artifact.v1`），完整单元缓存版本已升级至 `readux.complete-unit.v6`。统一装配完成后，本机服务可按请求合并 grammar 或 expression 覆盖数据。`Analyze` 与 `Enrich` 的覆盖合并发生在装配之后，`projection` 不会随该合并自动重建；读取覆盖结果时应核对对应集合。
 
 ## 各层对象的职责
 
@@ -104,7 +105,9 @@ flowchart TD
 | 范围 | 入口 |
 | --- | --- |
 | 统一装配 | [unify.rs](../../crates/readux-nlp/src/unify.rs)、[model.rs](../../crates/readux-nlp/src/model.rs) |
+| L7.0 来源对齐索引 | [source_alignment.rs](../../crates/readux-nlp/src/source_alignment.rs)、[linguistic_context.rs](../../crates/readux-nlp/src/linguistic_context.rs) |
+| L7.1–L7.4 句法分析 | [phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs)、[identity.rs](../../crates/readux-nlp/src/phrase/identity.rs)、[word_formation.rs](../../crates/readux-nlp/src/phrase/word_formation.rs)、[bunsetsu.rs](../../crates/readux-nlp/src/phrase/bunsetsu.rs)、[clause.rs](../../crates/readux-nlp/src/phrase/clause.rs)、[structure.rs](../../crates/readux-nlp/src/phrase/structure.rs) |
 | 应用与基础投影 | [application.rs](../../crates/readux-nlp/src/application.rs)、[projection.rs](../../crates/readux-nlp/src/projection.rs) |
-| 构词及词典候选 | [formation.rs](../../crates/readux-nlp/src/formation.rs)、[lexical.rs](../../crates/readux-nlp/src/lexical.rs) |
-| 来源结构映射 | [bunsetsu.rs](../../crates/readux-nlp/src/bunsetsu.rs)、[clause.rs](../../crates/readux-nlp/src/clause.rs) |
+| 构词及词典候选 | [formation.rs](../../crates/readux-nlp/src/formation.rs)、[lexical.rs](../../crates/readux-nlp/src/lexical.rs)、[targets.rs](../../crates/readux-core/src/dictionary/targets.rs) |
+| 文节与小句协议适配 | [bunsetsu.rs](../../crates/readux-nlp/src/bunsetsu.rs)、[clause.rs](../../crates/readux-nlp/src/clause.rs) |
 | 服务与会话 | [analysis_engine.rs](../../crates/readux-core/src/analysis_engine.rs)、[document_session.rs](../../crates/readux-core/src/document_session.rs) |

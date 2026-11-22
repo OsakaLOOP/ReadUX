@@ -118,7 +118,7 @@ class GinzaAdapter:
             "model": model, "model_version": self.nlp.meta["version"],
             "versions": {key: importlib.metadata.version(key) for key in ("spacy", "sudachipy", "sudachidict-core")},
             "tasks": self.nlp.pipe_names,
-            "capabilities": ["token", "compound", "bunsetsu", "sentence", "clause", "dependency", "entity"],
+            "capabilities": ["token", "compound", "bunsetsu", "basic_phrase", "sentence", "clause", "dependency", "entity"],
             "coordinate_system": "unicode_scalar"}
         resources += file_resources("ginza_model", self.nlp.path)
         resources += file_resources("sudachi_config", Path(sudachipy.__file__).parent / "resources")
@@ -130,14 +130,44 @@ class GinzaAdapter:
         doc = self.nlp(text)
         result = Artifact(self.manifest, text, text, [[i, i + 1] for i in range(len(text))])
         ranges = {t.i: [t.idx, t.idx + len(t.text)] for t in doc}
-        sub_tokens = doc.user_data["sub_tokens"]
+        sub_tokens = doc.user_data.get("sub_tokens") or [None] * len(doc)
+        clause_heads = doc.user_data.get("clause_heads")
         for token in doc:
             sub = sub_tokens[token.i]
-            parts = None if sub is None else [[{"surface": x.surface, "lemma": x.lemma, "reading": x.reading} for x in mode] for mode in sub]
+            parts = None if sub is None else [
+                [
+                    {
+                        "surface": x.surface,
+                        "lemma": x.lemma,
+                        "reading": x.reading,
+                        "tag": getattr(x, "tag", None),
+                        "inf": getattr(x, "inf", None),
+                        "norm": getattr(x, "norm", None),
+                    }
+                    for x in mode
+                ]
+                for mode in sub
+            ]
+            reading_form = ginza.reading_form(token, False)
+            clause_head = (
+                f"t{clause_heads[token.i]}"
+                if clause_heads is not None and token.i < len(clause_heads) and clause_heads[token.i] is not None
+                else None
+            )
             result.node(f"t{token.i}", "token", [ranges[token.i]], features={
-                "lemma": token.lemma_, "norm": token.norm_, "pos": token.pos_, "tag": token.tag_,
-                "morph": token.morph.to_dict(), "is_space": token.is_space, "whitespace": token.whitespace_,
-                "sub_tokens": parts, "bunsetu_position": ginza.bunsetu_position_type(token)})
+                "lemma": token.lemma_,
+                "norm": token.norm_,
+                "pos": token.pos_,
+                "tag": token.tag_,
+                "morph": token.morph.to_dict(),
+                "is_space": token.is_space,
+                "whitespace": token.whitespace_,
+                "reading_form": reading_form or None,
+                "sub_tokens": parts,
+                "bunsetu_position": ginza.bunsetu_position_type(token),
+                "bunsetu_bi_label": ginza.bunsetu_bi_label(token),
+                "clause_head": clause_head,
+            })
             target = {"kind": "root"} if token.head == token else node_ref(f"t{token.head.i}")
             result.relation("dependency", f"t{token.i}", target, token.dep_)
             if sub is not None and len(sub[0]) > 1:
@@ -145,12 +175,25 @@ class GinzaAdapter:
                             head=f"t{token.i}", members=[f"t{token.i}"], features={"parts": parts})
         for i, head in enumerate(ginza.bunsetu_head_tokens(doc)):
             span = ginza.bunsetu_span(head)
-            result.node(f"b{i}", "bunsetsu", [[span.start_char, span.end_char]], head=f"t{head.i}", members=[f"t{t.i}" for t in span])
+            if span.start_char < span.end_char:
+                result.node(f"b{i}", "bunsetsu", [[span.start_char, span.end_char]], head=f"t{head.i}", members=[f"t{t.i}" for t in span])
+        for i, span in enumerate(ginza.bunsetu_phrase_spans(doc)):
+            if span.start_char < span.end_char and len(span) > 0:
+                result.node(
+                    f"bp{i}",
+                    "basic_phrase",
+                    [[span.start_char, span.end_char]],
+                    head=f"t{span.root.i}",
+                    members=[f"t{t.i}" for t in span],
+                )
         for i, sentence in enumerate(doc.sents):
-            result.node(f"s{i}", "sentence", [[sentence.start_char, sentence.end_char]], head=f"t{sentence.root.i}", members=[f"t{t.i}" for t in sentence])
+            if sentence.start_char < sentence.end_char:
+                result.node(f"s{i}", "sentence", [[sentence.start_char, sentence.end_char]], head=f"t{sentence.root.i}", members=[f"t{t.i}" for t in sentence])
         for head, members in doc.user_data["clauses"].items():
-            result.node(f"clause{head}", "clause", [ranges[i] for i in members], head=f"t{head}", members=[f"t{i}" for i in members])
+            if members:
+                result.node(f"clause{head}", "clause", [ranges[i] for i in members], head=f"t{head}", members=[f"t{i}" for i in members])
         for i, entity in enumerate(doc.ents):
-            result.node(f"e{i}", "entity", [[entity.start_char, entity.end_char]], members=[f"t{t.i}" for t in entity], features={"label": entity.label_})
+            if entity.start_char < entity.end_char:
+                result.node(f"e{i}", "entity", [[entity.start_char, entity.end_char]], members=[f"t{t.i}" for t in entity], features={"label": entity.label_})
         result.payload["elapsed_ms"] = (time.perf_counter() - started) * 1000
         return result.payload

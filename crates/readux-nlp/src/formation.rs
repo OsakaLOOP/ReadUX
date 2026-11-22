@@ -273,14 +273,64 @@ fn add_ginza_candidates(
     Ok(())
 }
 
-/// 活用核心决定整体词的还原形式，所有成员仍保留原子查询引用。
+/// 活用与 L7 构词推导共同决定整体词的词类与还原形式，所有成员仍保留原子查询引用。
 pub fn attach_words(
     text: &str,
     morphemes: &[MorphemeToken],
     morphology: &crate::morphology::MorphologyArtifact,
     artifact: &mut FormationArtifact,
 ) {
+    attach_words_with_formations(text, morphemes, morphology, &[], artifact);
+}
+
+/// 结合 L7.1 接辞与复合构词推导结果更新整体词类，避免直接拷贝末语素接尾辞 POS。
+pub fn attach_words_with_formations(
+    text: &str,
+    morphemes: &[MorphemeToken],
+    morphology: &crate::morphology::MorphologyArtifact,
+    word_formations: &[crate::phrase::WordFormationUnit],
+    artifact: &mut FormationArtifact,
+) {
+    // 补充 L7.1 推导但此前尚未进入 formation.nodes 的构词单元（如接头辞/接尾辞构词）。
+    for unit in word_formations {
+        if !artifact
+            .nodes
+            .iter()
+            .any(|node| node.char_range == unit.char_range)
+        {
+            artifact.nodes.push(FormationNode {
+                id: format!("formation:l7:{}:{}", unit.char_range[0], unit.char_range[1]),
+                kind: match unit.kind {
+                    crate::phrase::WordFormationKind::PrefixedWord => "prefixed_word",
+                    crate::phrase::WordFormationKind::SuffixedWord => "suffixed_word",
+                    crate::phrase::WordFormationKind::CompoundNominal => "compound_nominal",
+                }
+                .into(),
+                char_range: unit.char_range,
+                morpheme_indices: unit.morpheme_indices.clone(),
+                status: match unit.status {
+                    crate::phrase::AnalysisStatus::Observed => FormationStatus::Observed,
+                    crate::phrase::AnalysisStatus::Candidate => FormationStatus::Candidate,
+                    crate::phrase::AnalysisStatus::Pending => FormationStatus::Pending,
+                },
+                evidence: unit
+                    .evidence
+                    .iter()
+                    .map(|reason| FormationEvidence {
+                        provider: "l7_word_formation".into(),
+                        source_id: Some(unit.id.clone()),
+                        reason: reason.clone(),
+                    })
+                    .collect(),
+                word: None,
+            });
+        }
+    }
+
     for node in &mut artifact.nodes {
+        let matched_unit = word_formations
+            .iter()
+            .find(|unit| unit.char_range == node.char_range);
         let range = node.char_range;
         let word = node.word.get_or_insert_with(|| FormationWord {
             surface: text
@@ -288,7 +338,9 @@ pub fn attach_words(
                 .skip(range[0])
                 .take(range[1] - range[0])
                 .collect(),
-            head_morpheme: node.morpheme_indices.last().copied(),
+            head_morpheme: matched_unit
+                .map(|unit| unit.head_morpheme_index)
+                .or_else(|| node.morpheme_indices.last().copied()),
             output_pos: Vec::new(),
             core_morpheme_indices: node.morpheme_indices.clone(),
             chain_ids: Vec::new(),
@@ -305,8 +357,36 @@ pub fn attach_words(
             .filter(|&&i| crate::lexical::is_queryable(&morphemes[i].surface))
             .map(|&i| format!("dictionary:token:{}", morphemes[i].id))
             .collect();
-        if let Some(head) = word.head_morpheme {
-            word.output_pos = morphemes[head].pos.to_vec();
+        if let Some(unit) = matched_unit {
+            word.head_morpheme = Some(unit.head_morpheme_index);
+            let major = unit
+                .overall_identity
+                .ud_pos
+                .to_unidic_pos_major(unit.overall_identity.subkind.as_deref());
+            let sub = unit
+                .overall_identity
+                .subkind
+                .as_deref()
+                .map(|s| match s {
+                    "adverbial" => "副詞可能",
+                    "na_adjective" => "一般",
+                    "common" => "普通名詞",
+                    _ => s,
+                })
+                .map(ToOwned::to_owned);
+            word.output_pos = vec![Some(major.into()), sub, None, None];
+        } else if let Some(head) = word.head_morpheme {
+            let mut derived_pos = morphemes[head].pos.to_vec();
+            if derived_pos.first().and_then(|p| p.as_deref()) == Some("接尾辞") {
+                let mapped = match derived_pos.get(1).and_then(|p| p.as_deref()) {
+                    Some("形状詞的") => Some("形状詞"),
+                    Some("動詞的") => Some("動詞"),
+                    Some("形容詞的") => Some("形容詞"),
+                    _ => Some("名詞"),
+                };
+                derived_pos[0] = mapped.map(ToOwned::to_owned);
+            }
+            word.output_pos = derived_pos;
         }
         word.chain_ids = morphology
             .chains

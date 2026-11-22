@@ -89,7 +89,82 @@ fn conflicts(nodes: &[(String, [usize; 2], String)], kind: &str) -> Vec<Boundary
     result
 }
 
-/// 将句子和小句结构映射到统一 token，保留 provider 边界冲突。
+/// 从 L7.3 逻辑句与句法小句生成兼容下游消费的 ClauseArtifact（替代旧静态跨度转发）。
+pub fn from_phrase_artifact(
+    phrase: &crate::phrase::PhraseArtifact,
+) -> ClauseArtifact {
+    let bunsetsu_map: std::collections::HashMap<&str, &crate::phrase::NormalizedBunsetsu> = phrase
+        .bunsetsu
+        .iter()
+        .map(|b| (b.id.as_str(), b))
+        .collect();
+    let sentences = phrase
+        .logical_sentences
+        .iter()
+        .map(|sent| {
+            let mut labels = sent.diagnostics.clone();
+            if sent.reconstructed {
+                labels.push("reconstructed".into());
+            }
+            SentenceNode {
+                id: sent.id.clone(),
+                char_range: sent.char_range,
+                status: ClauseStatus::Observed,
+                provider: "l7_syntax".into(),
+                source_id: sent.root_bunsetsu_id.clone(),
+                labels,
+            }
+        })
+        .collect();
+    let clauses = phrase
+        .clauses
+        .iter()
+        .filter_map(|sc| {
+            let first = sc.text_ranges.first()?;
+            let last = sc.text_ranges.last()?;
+            let mut morpheme_indices: Vec<usize> = sc
+                .member_bunsetsu_ids
+                .iter()
+                .filter_map(|id| bunsetsu_map.get(id.as_str()))
+                .flat_map(|b| b.morpheme_indices.iter().copied())
+                .collect();
+            morpheme_indices.sort_unstable();
+            morpheme_indices.dedup();
+            let mut labels = vec![format!("kind:{:?}", sc.kind)];
+            if sc.text_ranges.len() > 1 {
+                labels.push(format!("segments:{}", sc.text_ranges.len()));
+            }
+            if let Some(conn) = &sc.connective_surface {
+                labels.push(format!("connective:{conn}"));
+            }
+            if let Some(parent) = &sc.parent_clause_id {
+                labels.push(format!("parent:{parent}"));
+            }
+            Some(ClauseNode {
+                id: sc.id.clone(),
+                char_range: [first[0], last[1]],
+                sentence_ids: sc.logical_sentence_id.clone().into_iter().collect(),
+                morpheme_indices,
+                status: match sc.status {
+                    crate::phrase::AnalysisStatus::Observed => ClauseStatus::Observed,
+                    crate::phrase::AnalysisStatus::Candidate => ClauseStatus::Candidate,
+                    crate::phrase::AnalysisStatus::Pending => ClauseStatus::Pending,
+                },
+                provider: "l7_syntax".into(),
+                source_id: Some(sc.head_bunsetsu_id.clone()),
+                labels,
+            })
+        })
+        .collect();
+    ClauseArtifact {
+        schema: SCHEMA.into(),
+        sentences,
+        clauses,
+        conflicts: Vec::new(),
+    }
+}
+
+/// 将句子和小句结构映射到统一 token，保留 provider 边界冲突（保留供旧 syntax_import 夹具兼容）。
 pub fn collect_clauses(
     text: &str,
     morphemes: &[MorphemeToken],

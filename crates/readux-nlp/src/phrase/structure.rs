@@ -1,0 +1,1121 @@
+//! L7.4 词组范围闭合、整体身份推导、八类基础修饰关系、并列归组、口语倒装阻断及基础格依存关系。
+use crate::{
+    model::MorphemeToken,
+    morphology::{ConnectionForm, MorphologyArtifact},
+    phrase::{
+        clause::innermost_scope_for_range, AnalysisStatus, BasicArgumentRole, BasicCaseMarkerKind,
+        BasicCaseRelation, ClauseKind, GrammaticalIdentity, LogicalSentence, ModificationMethod,
+        ModificationRelation, NormalizedBunsetsu, PhraseKind, PhraseUnit, QuoteScope,
+        SyntacticClause, TokenIdentity, UdPos, WordFormationUnit,
+    },
+    source_alignment::SourceAlignmentIndex,
+};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+
+const QUOTE_SPEECH_PREDICATE_LEMMAS: &[&str] = &[
+    "言う", "いう", "話す", "はなす", "語る", "述べる", "伝える", "答える", "尋ねる", "聞く",
+    "思う", "おもう", "考える", "かんがえる", "感じる", "気づく", "気付く", "知る", "信じる",
+    "発表", "主張", "説明", "報告", "指摘", "確認", "認める", "限る",
+];
+
+#[allow(clippy::too_many_arguments)]
+pub fn build_phrases_and_relations(
+    _text: &str,
+    morphemes: &[MorphemeToken],
+    morphology: &MorphologyArtifact,
+    token_identities: &[TokenIdentity],
+    word_formations: &[WordFormationUnit],
+    quote_scopes: &[QuoteScope],
+    logical_sentences: &[LogicalSentence],
+    bunsetsu_list: &[NormalizedBunsetsu],
+    clauses: &[SyntacticClause],
+    alignment: &SourceAlignmentIndex,
+) -> (
+    Vec<PhraseUnit>,
+    Vec<ModificationRelation>,
+    Vec<BasicCaseRelation>,
+) {
+    let id_to_b_idx: HashMap<&str, usize> = bunsetsu_list
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.id.as_str(), i))
+        .collect();
+
+    // 建立文节 -> 所属逻辑句映射
+    let mut bunsetsu_to_sentence: HashMap<usize, usize> = HashMap::new();
+    for (s_idx, sent) in logical_sentences.iter().enumerate() {
+        for b_id in &sent.bunsetsu_ids {
+            if let Some(&b_idx) = id_to_b_idx.get(b_id.as_str()) {
+                bunsetsu_to_sentence.insert(b_idx, s_idx);
+            }
+        }
+    }
+
+    // 建立文节 -> 所属小句映射
+    let mut bunsetsu_to_clause: HashMap<usize, &SyntacticClause> = HashMap::new();
+    for clause in clauses {
+        for b_id in &clause.member_bunsetsu_ids {
+            if let Some(&b_idx) = id_to_b_idx.get(b_id.as_str()) {
+                bunsetsu_to_clause.insert(b_idx, clause);
+            }
+        }
+    }
+
+    let mut phrases: Vec<PhraseUnit> = Vec::new();
+    let mut modifications: Vec<ModificationRelation> = Vec::new();
+    let mut blocked_inversion_targets: HashSet<usize> = HashSet::new();
+
+    // 1. 解析八类基础修饰关系与口语倒装阻断。
+    // 记录每个主辞文节被哪些合法修饰文节（连体修饰）指向，用于后续递归闭合 NominalPhrase。
+    let mut adnominal_modifiers_by_head: HashMap<usize, Vec<usize>> = HashMap::new();
+    // 记录体言并列对（左并列项 -> 右并列主辞）
+    let mut nominal_coord_links: HashMap<usize, Vec<usize>> = HashMap::new();
+    // 收集已处理的 (mod_b, head_b) 防止重复
+    let mut seen_mod_pairs: HashSet<(usize, usize)> = HashSet::new();
+
+    for (b_idx, mod_b) in bunsetsu_list.iter().enumerate() {
+        let Some(target_id) = mod_b.dep_target_bunsetsu_id.as_deref() else {
+            continue;
+        };
+        let Some(&head_idx) = id_to_b_idx.get(target_id) else {
+            continue;
+        };
+        if head_idx == b_idx {
+            continue;
+        }
+        // 不跨逻辑句建立修饰或并列关系（防止相邻对话粘连）
+        if bunsetsu_to_sentence.get(&b_idx) != bunsetsu_to_sentence.get(&head_idx) {
+            continue;
+        }
+        let dep_label = mod_b.dep_label.as_deref().unwrap_or("");
+        let head_b = &bunsetsu_list[head_idx];
+
+        // 检查口语倒装与呼语阻断条件
+        if matches!(dep_label, "acl" | "advcl")
+            && head_b.head_identity.ud_pos.is_nominal()
+            && is_colloquial_inversion_blocked(mod_b, morphemes, morphology, token_identities)
+        {
+            blocked_inversion_targets.insert(head_idx);
+            continue;
+        }
+
+        // 检查体言并列（A --[nmod]--> B 且 A 含并列助词「と」「や」等）
+        if dep_label == "nmod"
+            && mod_b.head_identity.ud_pos.is_nominal()
+            && head_b.head_identity.ud_pos.is_nominal()
+            && has_parallel_particle(mod_b, token_identities)
+        {
+            nominal_coord_links.entry(head_idx).or_default().push(b_idx);
+            continue;
+        }
+
+        // 分类八类基础修饰方法
+        if let Some((method, marker_surface, evidence)) = classify_modification(
+            mod_b,
+            head_b,
+            dep_label,
+            morphemes,
+            token_identities,
+        ) {
+            if seen_mod_pairs.insert((b_idx, head_idx)) {
+                let is_adnominal = matches!(
+                    method,
+                    ModificationMethod::NoAttributive
+                        | ModificationMethod::AdnominalClause
+                        | ModificationMethod::CopulaAttributive
+                        | ModificationMethod::AppositiveToiu
+                        | ModificationMethod::Determiner
+                );
+                if is_adnominal && head_b.head_identity.ud_pos.is_nominal() {
+                    adnominal_modifiers_by_head
+                        .entry(head_idx)
+                        .or_default()
+                        .push(b_idx);
+                }
+                let mod_id = format!("mod{}", modifications.len());
+                modifications.push(ModificationRelation {
+                    id: mod_id,
+                    modifier_id: mod_b.id.clone(),
+                    head_id: head_b.id.clone(),
+                    modifier_range: mod_b.char_range,
+                    head_range: head_b.head_morpheme_range,
+                    method,
+                    marker_surface,
+                    evidence,
+                    status: AnalysisStatus::Observed,
+                });
+            }
+        }
+    }
+
+    // 检查经由 CCONJ(coordinating) 连接的体言并列（如「A および B」「A または B」）
+    for (b_idx, b) in bunsetsu_list.iter().enumerate() {
+        let is_coord_cc = b.head_identity.ud_pos == UdPos::Cconj
+            && b.head_identity.has_subkind("coordinating");
+        if is_coord_cc && b_idx > 0 && b_idx + 1 < bunsetsu_list.len() {
+            if bunsetsu_to_sentence.get(&(b_idx - 1)) == bunsetsu_to_sentence.get(&(b_idx + 1)) {
+                let left = &bunsetsu_list[b_idx - 1];
+                let right = &bunsetsu_list[b_idx + 1];
+                if left.head_identity.ud_pos.is_nominal() && right.head_identity.ud_pos.is_nominal()
+                {
+                    let entry = nominal_coord_links.entry(b_idx + 1).or_default();
+                    if !entry.contains(&(b_idx - 1)) {
+                        entry.push(b_idx - 1);
+                    }
+                    if !entry.contains(&b_idx) {
+                        entry.push(b_idx);
+                    }
+                }
+            }
+        }
+    }
+
+    // 无 GiNZA 时的基础局部连体修饰回退（处理相邻的「A の B」「A な B」「この B」「A と B」）
+    if !alignment.has_ginza {
+        add_local_fallback_modifications(
+            morphemes,
+            token_identities,
+            bunsetsu_list,
+            &bunsetsu_to_sentence,
+            &mut seen_mod_pairs,
+            &mut adnominal_modifiers_by_head,
+            &mut nominal_coord_links,
+            &mut modifications,
+        );
+    }
+
+    // 2. 闭合基础词组单位（按自底向上顺序）。
+
+    // 2a. CompoundNominal（映射 L7.1 推导的复合名词）
+    let mut head_to_phrase_ids: HashMap<usize, Vec<String>> = HashMap::new();
+    for wf in word_formations {
+        if !wf.overall_identity.ud_pos.is_nominal() {
+            continue;
+        }
+        let owner_b = bunsetsu_list
+            .iter()
+            .enumerate()
+            .find(|(_, b)| b.char_range[0] <= wf.char_range[0] && wf.char_range[1] <= b.char_range[1]);
+        let Some((b_idx, b)) = owner_b else {
+            continue;
+        };
+        let pid = format!("ph{}", phrases.len());
+        phrases.push(PhraseUnit {
+            id: pid.clone(),
+            kind: PhraseKind::CompoundNominal,
+            overall_identity: wf.overall_identity.clone(),
+            head_bunsetsu_id: b.id.clone(),
+            member_bunsetsu_ids: vec![b.id.clone()],
+            child_phrase_ids: Vec::new(),
+            char_range: wf.char_range,
+            status: wf.status,
+        });
+        head_to_phrase_ids.entry(b_idx).or_default().push(pid);
+    }
+
+    // 2b. AdverbialPhrase（副词/拟态语+と、形容词く形、形容动词に形）
+    for (b_idx, b) in bunsetsu_list.iter().enumerate() {
+        let is_adv_with_to = (b.head_identity.ud_pos == UdPos::Adv
+            || (b.head_identity.ud_pos == UdPos::Noun
+                && b.attachments.case_morpheme_indices.len() == 1
+                && morphemes[b.attachments.case_morpheme_indices[0]].surface == "と"
+                && b.dep_label.as_deref() == Some("advmod")))
+            && b.attachments
+                .case_morpheme_indices
+                .iter()
+                .any(|&m| morphemes[m].surface == "と");
+        let is_adj_continuative = b.head_identity.ud_pos == UdPos::Adj
+            && !b.is_predicate
+            && (b.attachments
+                .auxiliary_morpheme_indices
+                .iter()
+                .any(|&m| morphemes[m].surface == "に" && token_identities[m].identity.has_subkind("na_inflection"))
+                || b.head_morpheme_indices
+                    .last()
+                    .is_some_and(|&m| morphemes[m].surface.ends_with('く')));
+        if is_adv_with_to || is_adj_continuative {
+            let pid = format!("ph{}", phrases.len());
+            let end_char = b
+                .morpheme_indices
+                .iter()
+                .rev()
+                .find(|&&m| !matches!(token_identities[m].identity.ud_pos, UdPos::Punct | UdPos::Sym))
+                .map(|&m| morphemes[m].char_range[1])
+                .unwrap_or(b.char_range[1]);
+            phrases.push(PhraseUnit {
+                id: pid.clone(),
+                kind: PhraseKind::AdverbialPhrase,
+                overall_identity: GrammaticalIdentity::observed(
+                    UdPos::Adv,
+                    Some("general"),
+                    vec!["adverbial_phrase_composition".into()],
+                ),
+                head_bunsetsu_id: b.id.clone(),
+                member_bunsetsu_ids: vec![b.id.clone()],
+                child_phrase_ids: Vec::new(),
+                char_range: [b.char_range[0], end_char],
+                status: AnalysisStatus::Observed,
+            });
+            head_to_phrase_ids.entry(b_idx).or_default().push(pid);
+        }
+    }
+
+    // 2c. PredicatePhrase（含补助或句末固定表达的谓语）
+    for (b_idx, b) in bunsetsu_list.iter().enumerate() {
+        if !b.is_predicate {
+            continue;
+        }
+        let has_complex_ending = !b.attachments.auxiliary_morpheme_indices.is_empty()
+            && b.attachments.auxiliary_morpheme_indices.iter().any(|&m| {
+                token_identities[m].identity.fixed_group.is_some()
+                    || token_identities[m].identity.has_subkind("auxiliary_verb")
+                    || token_identities[m].identity.has_subkind("compound_ending_head")
+            });
+        if has_complex_ending {
+            let pid = format!("ph{}", phrases.len());
+            let end_char = b
+                .morpheme_indices
+                .iter()
+                .rev()
+                .find(|&&m| !matches!(token_identities[m].identity.ud_pos, UdPos::Punct | UdPos::Sym))
+                .map(|&m| morphemes[m].char_range[1])
+                .unwrap_or(b.char_range[1]);
+            phrases.push(PhraseUnit {
+                id: pid.clone(),
+                kind: PhraseKind::PredicatePhrase,
+                overall_identity: b.head_identity.clone(),
+                head_bunsetsu_id: b.id.clone(),
+                member_bunsetsu_ids: vec![b.id.clone()],
+                child_phrase_ids: Vec::new(),
+                char_range: [b.char_range[0], end_char],
+                status: AnalysisStatus::Observed,
+            });
+            head_to_phrase_ids.entry(b_idx).or_default().push(pid);
+        }
+    }
+
+    // 2d. NominalizedPhrase（谓语/小句 + 准体助词「の」、形式名词「こと」或名词化「さ」）
+    let mut nominalized_head_bunsetsu: HashSet<usize> = HashSet::new();
+    for (b_idx, b) in bunsetsu_list.iter().enumerate() {
+        let has_nominalizer_no = b
+            .attachments
+            .connective_morpheme_indices
+            .iter()
+            .any(|&m| token_identities[m].identity.has_subkind("nominalizer"));
+        let is_formal_nominalizer = b.head_identity.has_subkind("formal")
+            && adnominal_modifiers_by_head.contains_key(&b_idx)
+            && b.head_morpheme_indices
+                .last()
+                .is_some_and(|&m| matches!(morphemes[m].surface.as_str(), "こと" | "事" | "もの" | "物"));
+        if has_nominalizer_no || is_formal_nominalizer {
+            let members = collect_nominal_closure(
+                b_idx,
+                bunsetsu_list,
+                clauses,
+                &id_to_b_idx,
+                &adnominal_modifiers_by_head,
+                &nominal_coord_links,
+            );
+            let range = content_bounding_range(&members, bunsetsu_list, morphemes, token_identities);
+            let child_ids = collect_child_phrases(&members, &head_to_phrase_ids);
+            let pid = format!("ph{}", phrases.len());
+            phrases.push(PhraseUnit {
+                id: pid.clone(),
+                kind: PhraseKind::NominalizedPhrase,
+                overall_identity: GrammaticalIdentity::observed(
+                    UdPos::Noun,
+                    Some("formal"),
+                    vec!["nominalized_phrase_composition".into()],
+                ),
+                head_bunsetsu_id: b.id.clone(),
+                member_bunsetsu_ids: members.iter().map(|&i| bunsetsu_list[i].id.clone()).collect(),
+                child_phrase_ids: child_ids,
+                char_range: range,
+                status: AnalysisStatus::Observed,
+            });
+            head_to_phrase_ids.entry(b_idx).or_default().push(pid);
+            nominalized_head_bunsetsu.insert(b_idx);
+        }
+    }
+
+    // 2e. NominalPhrase（由连体修饰递归闭合而成的体言词组）与口语倒装 Candidate
+    let mut nominal_phrase_heads: BTreeMap<usize, String> = BTreeMap::new();
+    for &head_idx in adnominal_modifiers_by_head.keys() {
+        if nominalized_head_bunsetsu.contains(&head_idx) {
+            continue;
+        }
+        let head_b = &bunsetsu_list[head_idx];
+        let members = collect_nominal_closure(
+            head_idx,
+            bunsetsu_list,
+            clauses,
+            &id_to_b_idx,
+            &adnominal_modifiers_by_head,
+            &HashMap::new(),
+        );
+        if members.len() < 2 {
+            continue;
+        }
+        let range = content_bounding_range(&members, bunsetsu_list, morphemes, token_identities);
+        let child_ids = collect_child_phrases(&members, &head_to_phrase_ids);
+        let mut overall = head_b.head_identity.clone();
+        overall.evidence.push("nominal_phrase_closure".into());
+        let pid = format!("ph{}", phrases.len());
+        phrases.push(PhraseUnit {
+            id: pid.clone(),
+            kind: PhraseKind::NominalPhrase,
+            overall_identity: overall,
+            head_bunsetsu_id: head_b.id.clone(),
+            member_bunsetsu_ids: members.iter().map(|&i| bunsetsu_list[i].id.clone()).collect(),
+            child_phrase_ids: child_ids,
+            char_range: range,
+            status: AnalysisStatus::Observed,
+        });
+        head_to_phrase_ids.entry(head_idx).or_default().push(pid.clone());
+        nominal_phrase_heads.insert(head_idx, pid);
+    }
+
+    // 口语倒装/呼语被阻断的右侧体言输出 Candidate 词组
+    for &head_idx in &blocked_inversion_targets {
+        let head_b = &bunsetsu_list[head_idx];
+        let mut overall = head_b.head_identity.clone();
+        overall.status = AnalysisStatus::Candidate;
+        overall.evidence.push("colloquial_inversion_or_vocative_blocked".into());
+        let pid = format!("ph{}", phrases.len());
+        phrases.push(PhraseUnit {
+            id: pid.clone(),
+            kind: PhraseKind::NominalPhrase,
+            overall_identity: overall,
+            head_bunsetsu_id: head_b.id.clone(),
+            member_bunsetsu_ids: vec![head_b.id.clone()],
+            child_phrase_ids: Vec::new(),
+            char_range: head_b.head_morpheme_range,
+            status: AnalysisStatus::Candidate,
+        });
+        head_to_phrase_ids.entry(head_idx).or_default().push(pid);
+    }
+
+    // 2f. CoordinationPhrase（体言并列整体归组为单一 NOUN/PROPN 词组）
+    let mut coord_member_to_phrase: HashMap<usize, usize> = HashMap::new();
+    for (&head_idx, left_items) in &nominal_coord_links {
+        if left_items.is_empty() {
+            continue;
+        }
+        let head_b = &bunsetsu_list[head_idx];
+        let members = collect_nominal_closure(
+            head_idx,
+            bunsetsu_list,
+            clauses,
+            &id_to_b_idx,
+            &adnominal_modifiers_by_head,
+            &nominal_coord_links,
+        );
+        if members.len() < 2 {
+            continue;
+        }
+        let range = content_bounding_range(&members, bunsetsu_list, morphemes, token_identities);
+        let child_ids = collect_child_phrases(&members, &head_to_phrase_ids);
+        let all_propn = left_items
+            .iter()
+            .chain(std::iter::once(&head_idx))
+            .filter(|&&i| bunsetsu_list[i].head_identity.ud_pos.is_nominal())
+            .all(|&i| bunsetsu_list[i].head_identity.ud_pos == UdPos::Propn);
+        let overall = GrammaticalIdentity::observed(
+            if all_propn { UdPos::Propn } else { UdPos::Noun },
+            if all_propn { None } else { Some("common") },
+            vec!["nominal_coordination_closure".into()],
+        );
+        let pid = format!("ph{}", phrases.len());
+        let phrase_idx = phrases.len();
+        phrases.push(PhraseUnit {
+            id: pid.clone(),
+            kind: PhraseKind::CoordinationPhrase,
+            overall_identity: overall,
+            head_bunsetsu_id: head_b.id.clone(),
+            member_bunsetsu_ids: members.iter().map(|&i| bunsetsu_list[i].id.clone()).collect(),
+            child_phrase_ids: child_ids,
+            char_range: range,
+            status: AnalysisStatus::Observed,
+        });
+        head_to_phrase_ids.entry(head_idx).or_default().push(pid);
+        for &left in left_items {
+            coord_member_to_phrase.insert(left, phrase_idx);
+        }
+    }
+
+    // 2g. ClausalModifier（状语/接续小句作为整体从句修饰语）
+    for clause in clauses {
+        if clause.kind == ClauseKind::Adverbial && clause.text_ranges.len() == 1 {
+            let pid = format!("ph{}", phrases.len());
+            phrases.push(PhraseUnit {
+                id: pid,
+                kind: PhraseKind::ClausalModifier,
+                overall_identity: GrammaticalIdentity::observed(
+                    UdPos::Adv,
+                    Some("clausal"),
+                    vec!["adverbial_clause_modifier".into()],
+                ),
+                head_bunsetsu_id: clause.head_bunsetsu_id.clone(),
+                member_bunsetsu_ids: clause.member_bunsetsu_ids.clone(),
+                child_phrase_ids: Vec::new(),
+                char_range: clause.text_ranges[0],
+                status: clause.status,
+            });
+        }
+    }
+
+    // 3. 构建小句及逻辑句内基础格依存关系（为 L8 提供已闭合词组端点与校验后的谓语目标）。
+    let case_relations = build_basic_case_relations(
+        morphemes,
+        token_identities,
+        quote_scopes,
+        logical_sentences,
+        bunsetsu_list,
+        &id_to_b_idx,
+        &bunsetsu_to_sentence,
+        &bunsetsu_to_clause,
+        &phrases,
+        &head_to_phrase_ids,
+        &coord_member_to_phrase,
+    );
+
+    (phrases, modifications, case_relations)
+}
+
+fn is_colloquial_inversion_blocked(
+    mod_b: &NormalizedBunsetsu,
+    morphemes: &[MorphemeToken],
+    morphology: &MorphologyArtifact,
+    token_identities: &[TokenIdentity],
+) -> bool {
+    let has_comma = mod_b
+        .attachments
+        .punctuation_indices
+        .iter()
+        .any(|&m| token_identities[m].identity.has_subkind("comma"));
+    if !has_comma {
+        return false;
+    }
+    if !mod_b.attachments.final_particle_indices.is_empty() {
+        return true;
+    }
+    if let Some(chain_id) = &mod_b.head_chain_id {
+        if morphology
+            .chains
+            .iter()
+            .find(|c| &c.chain_id == chain_id)
+            .is_some_and(|c| c.final_state.form == ConnectionForm::Imperative)
+        {
+            return true;
+        }
+    }
+    // 独立请求て形（如「待って、ハナタレさんっ」）
+    mod_b
+        .attachments
+        .connective_morpheme_indices
+        .iter()
+        .any(|&m| matches!(morphemes[m].surface.as_str(), "て" | "で"))
+        && mod_b.attachments.auxiliary_morpheme_indices.is_empty()
+}
+
+fn has_parallel_particle(b: &NormalizedBunsetsu, token_identities: &[TokenIdentity]) -> bool {
+    b.attachments
+        .case_morpheme_indices
+        .iter()
+        .any(|&m| token_identities[m].identity.has_subkind("parallel"))
+}
+
+fn classify_modification(
+    mod_b: &NormalizedBunsetsu,
+    head_b: &NormalizedBunsetsu,
+    dep_label: &str,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+) -> Option<(ModificationMethod, Option<String>, Vec<String>)> {
+    let case_surface: String = mod_b
+        .attachments
+        .case_morpheme_indices
+        .iter()
+        .map(|&m| morphemes[m].surface.as_str())
+        .collect();
+    let aux_surface: String = mod_b
+        .attachments
+        .auxiliary_morpheme_indices
+        .iter()
+        .map(|&m| morphemes[m].surface.as_str())
+        .collect();
+
+    // 1. 连体修饰：の / という・といった / な・である / 动词・イ形容词连体小句 / det・amod
+    if head_b.head_identity.ud_pos.is_nominal() {
+        if dep_label == "nmod" {
+            if case_surface == "という" || case_surface == "といった" {
+                return Some((
+                    ModificationMethod::AppositiveToiu,
+                    Some(case_surface),
+                    vec!["ginza_nmod_toiu".into()],
+                ));
+            }
+            if mod_b
+                .attachments
+                .case_morpheme_indices
+                .iter()
+                .any(|&m| morphemes[m].surface == "の" && token_identities[m].identity.has_subkind("case"))
+            {
+                return Some((
+                    ModificationMethod::NoAttributive,
+                    Some("の".into()),
+                    vec!["ginza_nmod_no".into()],
+                ));
+            }
+        }
+        if dep_label == "acl" {
+            let has_na = mod_b
+                .attachments
+                .auxiliary_morpheme_indices
+                .iter()
+                .any(|&m| morphemes[m].surface == "な" && token_identities[m].identity.has_subkind("na_inflection"));
+            let has_dearu = aux_surface.contains("である");
+            if has_na || has_dearu {
+                let marker = if has_dearu { "である" } else { "な" };
+                return Some((
+                    ModificationMethod::CopulaAttributive,
+                    Some(marker.into()),
+                    vec!["ginza_acl_copula".into()],
+                ));
+            }
+            if mod_b.head_identity.ud_pos == UdPos::Verb
+                || mod_b.head_identity.has_subkind("i_adjective")
+                || mod_b.is_predicate
+            {
+                return Some((
+                    ModificationMethod::AdnominalClause,
+                    None,
+                    vec!["ginza_acl_clause".into()],
+                ));
+            }
+        }
+        if dep_label == "det" || dep_label == "amod" {
+            return Some((
+                ModificationMethod::Determiner,
+                None,
+                vec![format!("ginza_{dep_label}")],
+            ));
+        }
+    }
+
+    // 2. 连用修饰：advmod / 形容词く形・形容动词に形 advcl / 状语小句 advcl
+    if dep_label == "advmod" {
+        let marker = if case_surface == "と" {
+            Some("と".into())
+        } else {
+            None
+        };
+        return Some((
+            ModificationMethod::AdverbialDirect,
+            marker,
+            vec!["ginza_advmod".into()],
+        ));
+    }
+    if dep_label == "advcl" {
+        let is_na_ni = mod_b
+            .attachments
+            .auxiliary_morpheme_indices
+            .iter()
+            .any(|&m| morphemes[m].surface == "に" && token_identities[m].identity.has_subkind("na_inflection"));
+        let is_i_ku = mod_b.head_identity.has_subkind("i_adjective")
+            && mod_b
+                .head_morpheme_indices
+                .last()
+                .is_some_and(|&m| morphemes[m].surface.ends_with('く'));
+        if is_na_ni || is_i_ku {
+            return Some((
+                ModificationMethod::AdjectivalContinuative,
+                if is_na_ni { Some("に".into()) } else { None },
+                vec!["ginza_advcl_adjectival".into()],
+            ));
+        }
+        if mod_b.is_predicate {
+            let conn: String = mod_b
+                .attachments
+                .connective_morpheme_indices
+                .iter()
+                .map(|&m| morphemes[m].surface.as_str())
+                .collect();
+            return Some((
+                ModificationMethod::ClausalAdverbial,
+                (!conn.is_empty()).then_some(conn),
+                vec!["ginza_advcl_clause".into()],
+            ));
+        }
+    }
+
+    None
+}
+
+#[allow(clippy::too_many_arguments)]
+fn add_local_fallback_modifications(
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+    bunsetsu_list: &[NormalizedBunsetsu],
+    bunsetsu_to_sentence: &HashMap<usize, usize>,
+    seen_mod_pairs: &mut HashSet<(usize, usize)>,
+    adnominal_modifiers_by_head: &mut HashMap<usize, Vec<usize>>,
+    nominal_coord_links: &mut HashMap<usize, Vec<usize>>,
+    modifications: &mut Vec<ModificationRelation>,
+) {
+    for b_idx in 0..bunsetsu_list.len().saturating_sub(1) {
+        let next_idx = b_idx + 1;
+        if bunsetsu_to_sentence.get(&b_idx) != bunsetsu_to_sentence.get(&next_idx) {
+            continue;
+        }
+        let left = &bunsetsu_list[b_idx];
+        let right = &bunsetsu_list[next_idx];
+        if !right.head_identity.ud_pos.is_nominal() {
+            continue;
+        }
+        if left.head_identity.ud_pos == UdPos::Det
+            || left.head_identity.has_subkind("adnominal")
+        {
+            if seen_mod_pairs.insert((b_idx, next_idx)) {
+                adnominal_modifiers_by_head
+                    .entry(next_idx)
+                    .or_default()
+                    .push(b_idx);
+                modifications.push(ModificationRelation {
+                    id: format!("mod{}", modifications.len()),
+                    modifier_id: left.id.clone(),
+                    head_id: right.id.clone(),
+                    modifier_range: left.char_range,
+                    head_range: right.head_morpheme_range,
+                    method: ModificationMethod::Determiner,
+                    marker_surface: None,
+                    evidence: vec!["local_fallback_det".into()],
+                    status: AnalysisStatus::Observed,
+                });
+            }
+            continue;
+        }
+        if left
+            .attachments
+            .case_morpheme_indices
+            .iter()
+            .any(|&m| morphemes[m].surface == "の" && token_identities[m].identity.has_subkind("case"))
+        {
+            if seen_mod_pairs.insert((b_idx, next_idx)) {
+                adnominal_modifiers_by_head
+                    .entry(next_idx)
+                    .or_default()
+                    .push(b_idx);
+                modifications.push(ModificationRelation {
+                    id: format!("mod{}", modifications.len()),
+                    modifier_id: left.id.clone(),
+                    head_id: right.id.clone(),
+                    modifier_range: left.char_range,
+                    head_range: right.head_morpheme_range,
+                    method: ModificationMethod::NoAttributive,
+                    marker_surface: Some("の".into()),
+                    evidence: vec!["local_fallback_no".into()],
+                    status: AnalysisStatus::Observed,
+                });
+            }
+            continue;
+        }
+        if left
+            .attachments
+            .auxiliary_morpheme_indices
+            .iter()
+            .any(|&m| morphemes[m].surface == "な" && token_identities[m].identity.has_subkind("na_inflection"))
+        {
+            if seen_mod_pairs.insert((b_idx, next_idx)) {
+                adnominal_modifiers_by_head
+                    .entry(next_idx)
+                    .or_default()
+                    .push(b_idx);
+                modifications.push(ModificationRelation {
+                    id: format!("mod{}", modifications.len()),
+                    modifier_id: left.id.clone(),
+                    head_id: right.id.clone(),
+                    modifier_range: left.char_range,
+                    head_range: right.head_morpheme_range,
+                    method: ModificationMethod::CopulaAttributive,
+                    marker_surface: Some("な".into()),
+                    evidence: vec!["local_fallback_na".into()],
+                    status: AnalysisStatus::Observed,
+                });
+            }
+            continue;
+        }
+        if has_parallel_particle(left, token_identities) && left.head_identity.ud_pos.is_nominal() {
+            nominal_coord_links.entry(next_idx).or_default().push(b_idx);
+        }
+    }
+}
+
+/// 从中心体言文节出发，自底向上收集全部递归连体修饰、连体小句成员及并列项，形成闭合文节集合。
+fn collect_nominal_closure(
+    head_idx: usize,
+    bunsetsu_list: &[NormalizedBunsetsu],
+    clauses: &[SyntacticClause],
+    id_to_b_idx: &HashMap<&str, usize>,
+    adnominal_modifiers_by_head: &HashMap<usize, Vec<usize>>,
+    nominal_coord_links: &HashMap<usize, Vec<usize>>,
+) -> Vec<usize> {
+    let mut visited = BTreeSet::new();
+    let mut stack = vec![head_idx];
+    while let Some(cur) = stack.pop() {
+        if !visited.insert(cur) {
+            continue;
+        }
+        if let Some(mods) = adnominal_modifiers_by_head.get(&cur) {
+            for &m_b in mods {
+                stack.push(m_b);
+                // 若修饰项是连体小句谓语，一并吸收该连体小句的全部成员文节（如「田中さんが作った料理」）
+                if let Some(clause) = clauses
+                    .iter()
+                    .find(|c| c.head_bunsetsu_id == bunsetsu_list[m_b].id)
+                {
+                    for member_id in &clause.member_bunsetsu_ids {
+                        if let Some(&member_idx) = id_to_b_idx.get(member_id.as_str()) {
+                            stack.push(member_idx);
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(coords) = nominal_coord_links.get(&cur) {
+            for &c_b in coords {
+                stack.push(c_b);
+            }
+        }
+    }
+    visited.into_iter().collect()
+}
+
+/// 计算闭合词组去除末尾助词与标点后的正文范围（使词组范围精确对应体言/词组实体，不吞并外层格助词）。
+fn content_bounding_range(
+    member_indices: &[usize],
+    bunsetsu_list: &[NormalizedBunsetsu],
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+) -> [usize; 2] {
+    let first_b = &bunsetsu_list[*member_indices.first().unwrap()];
+    let last_b = &bunsetsu_list[*member_indices.last().unwrap()];
+    let start = first_b.char_range[0];
+    // 末尾文节若带准体助词「の」，保留到「の」；否则截止到末尾文节主辞短语终点。
+    let last_nominalizer_end = last_b
+        .attachments
+        .connective_morpheme_indices
+        .iter()
+        .filter(|&&m| token_identities[m].identity.has_subkind("nominalizer"))
+        .map(|&m| morphemes[m].char_range[1])
+        .max();
+    let end = last_nominalizer_end.unwrap_or(last_b.head_morpheme_range[1]);
+    [start, end.max(start)]
+}
+
+fn collect_child_phrases(
+    member_indices: &[usize],
+    head_to_phrase_ids: &HashMap<usize, Vec<String>>,
+) -> Vec<String> {
+    let mut children = Vec::new();
+    for &b_idx in member_indices {
+        if let Some(ids) = head_to_phrase_ids.get(&b_idx) {
+            for id in ids {
+                if !children.contains(id) {
+                    children.push(id.clone());
+                }
+            }
+        }
+    }
+    children
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_basic_case_relations(
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+    quote_scopes: &[QuoteScope],
+    logical_sentences: &[LogicalSentence],
+    bunsetsu_list: &[NormalizedBunsetsu],
+    id_to_b_idx: &HashMap<&str, usize>,
+    bunsetsu_to_sentence: &HashMap<usize, usize>,
+    bunsetsu_to_clause: &HashMap<usize, &SyntacticClause>,
+    phrases: &[PhraseUnit],
+    head_to_phrase_ids: &HashMap<usize, Vec<String>>,
+    coord_member_to_phrase: &HashMap<usize, usize>,
+) -> Vec<BasicCaseRelation> {
+    let mut relations = Vec::new();
+
+    // 预统计每个谓语文节是否已有显式「が」主语，供区分 Subject 与 Topic。
+    let mut predicates_with_ga_subject: HashSet<usize> = HashSet::new();
+    for b in bunsetsu_list {
+        if b.dep_label.as_deref() == Some("nsubj")
+            && b.attachments
+                .case_morpheme_indices
+                .iter()
+                .any(|&m| morphemes[m].surface == "が")
+        {
+            if let Some(&target_idx) = b
+                .dep_target_bunsetsu_id
+                .as_deref()
+                .and_then(|id| id_to_b_idx.get(id))
+            {
+                predicates_with_ga_subject.insert(target_idx);
+            }
+        }
+    }
+
+    for (b_idx, arg_b) in bunsetsu_list.iter().enumerate() {
+        // 已被吸收为体言并列左侧成员的文节不单独作为重复论元，改由并列右主辞整体承载格关系
+        if coord_member_to_phrase.contains_key(&b_idx) {
+            continue;
+        }
+        // 跳过纯连体「の」/「という」修饰项（归 ModificationRelation 处理）
+        if arg_b.dep_label.as_deref() == Some("nmod")
+            && arg_b.attachments.case_morpheme_indices.iter().all(|&m| {
+                matches!(morphemes[m].surface.as_str(), "の" | "と" | "いっ" | "いう" | "た")
+                    || token_identities[m].identity.has_subkind("parallel")
+            })
+        {
+            continue;
+        }
+        // 跳过副词性「〜と」（advmod）
+        if arg_b.dep_label.as_deref() == Some("advmod")
+            && arg_b.attachments.case_morpheme_indices.len() == 1
+            && morphemes[arg_b.attachments.case_morpheme_indices[0]].surface == "と"
+        {
+            continue;
+        }
+
+        let has_case_markers = !arg_b.attachments.case_morpheme_indices.is_empty();
+        let is_zero_marked_adverbial = !has_case_markers
+            && arg_b.head_identity.has_subkind("adverbial")
+            && arg_b.dep_label.as_deref() == Some("obl");
+        if !has_case_markers && !is_zero_marked_adverbial {
+            continue;
+        }
+
+        let marker_indices = arg_b.attachments.case_morpheme_indices.clone();
+        let marker_surface: String = marker_indices
+            .iter()
+            .map(|&m| morphemes[m].surface.as_str())
+            .collect();
+
+        let marker_kind = if is_zero_marked_adverbial {
+            BasicCaseMarkerKind::ZeroMarked
+        } else if marker_indices.iter().any(|&m| {
+            token_identities[m].identity.has_subkind("compound_case_head")
+                || token_identities[m]
+                    .identity
+                    .fixed_group
+                    .as_ref()
+                    .is_some_and(|fg| fg.group_kind == "compound_case")
+        }) {
+            BasicCaseMarkerKind::CompoundCase
+        } else if marker_indices
+            .iter()
+            .any(|&m| token_identities[m].identity.has_subkind("topic_focus"))
+        {
+            BasicCaseMarkerKind::TopicFocus
+        } else {
+            BasicCaseMarkerKind::SimpleCase
+        };
+
+        // 确定最外层闭合论元词组（优先 CoordinationPhrase > NominalizedPhrase > NominalPhrase > CompoundNominal）
+        let best_phrase = head_to_phrase_ids.get(&b_idx).and_then(|ids| {
+            ids.iter()
+                .filter_map(|id| phrases.iter().find(|p| &p.id == id))
+                .filter(|p| {
+                    matches!(
+                        p.kind,
+                        PhraseKind::CoordinationPhrase
+                            | PhraseKind::NominalizedPhrase
+                            | PhraseKind::NominalPhrase
+                            | PhraseKind::CompoundNominal
+                    )
+                })
+                .max_by_key(|p| p.char_range[1] - p.char_range[0])
+        });
+        let argument_phrase_id = best_phrase.map(|p| p.id.clone());
+        let argument_char_range = best_phrase
+            .map(|p| p.char_range)
+            .unwrap_or(arg_b.head_morpheme_range);
+
+        // 确定目标谓语并执行引号范围约束校验
+        let mut evidence = Vec::new();
+        let (predicate_idx, repaired_by_scope) = resolve_case_target_predicate(
+            b_idx,
+            arg_b,
+            bunsetsu_list,
+            id_to_b_idx,
+            bunsetsu_to_sentence,
+            logical_sentences,
+            quote_scopes,
+        );
+        if repaired_by_scope {
+            evidence.push("repaired_by:quote_scope_check".into());
+        } else if arg_b.dep_target_bunsetsu_id.is_some() {
+            evidence.push("ginza_dep".into());
+        }
+
+        let target_is_speech = predicate_idx.is_some_and(|p_idx| {
+            bunsetsu_list[p_idx].head_morpheme_indices.iter().any(|&m| {
+                let lemma = morphemes[m].lemma.as_deref().unwrap_or(&morphemes[m].surface);
+                QUOTE_SPEECH_PREDICATE_LEMMAS.contains(&lemma)
+            })
+        });
+
+        let dep_label = arg_b.dep_label.as_deref().unwrap_or("");
+        let role = if marker_kind == BasicCaseMarkerKind::CompoundCase {
+            // 复合助词角色覆写（例如「経験を通じて」即使原始边为 obj 也覆写为 CompoundOblique）
+            if dep_label == "obj" {
+                evidence.push("override_compound_case_obj".into());
+            }
+            BasicArgumentRole::CompoundOblique
+        } else if matches!(marker_surface.as_str(), "と" | "とは")
+            && (target_is_speech || dep_label == "ccomp" || arg_b.is_predicate)
+        {
+            // 引用「と」归并（统一 ccomp 与 advcl）
+            evidence.push("normalized_quote_complement".into());
+            BasicArgumentRole::QuoteComplement
+        } else if matches!(dep_label, "nsubj" | "csubj") {
+            if marker_kind == BasicCaseMarkerKind::TopicFocus
+                && predicate_idx.is_some_and(|p| predicates_with_ga_subject.contains(&p))
+            {
+                BasicArgumentRole::Topic
+            } else {
+                BasicArgumentRole::Subject
+            }
+        } else if dep_label == "obj" || marker_surface == "を" {
+            BasicArgumentRole::DirectObject
+        } else if marker_kind == BasicCaseMarkerKind::TopicFocus {
+            BasicArgumentRole::Topic
+        } else if matches!(marker_surface.as_str(), "に" | "へ") {
+            BasicArgumentRole::IndirectTarget
+        } else if marker_surface == "が" {
+            BasicArgumentRole::Subject
+        } else {
+            BasicArgumentRole::Oblique
+        };
+
+        let clause_id = predicate_idx
+            .and_then(|p_idx| bunsetsu_to_clause.get(&p_idx))
+            .or_else(|| bunsetsu_to_clause.get(&b_idx))
+            .map(|c| c.id.clone());
+
+        relations.push(BasicCaseRelation {
+            id: format!("cr{}", relations.len()),
+            argument_bunsetsu_id: arg_b.id.clone(),
+            argument_phrase_id,
+            argument_char_range,
+            marker_kind,
+            marker_surface,
+            marker_morpheme_indices: marker_indices,
+            role,
+            predicate_bunsetsu_id: predicate_idx.map(|p| bunsetsu_list[p].id.clone()),
+            clause_id,
+            entity_label: arg_b.head_identity.entity_label.clone(),
+            evidence,
+            status: AnalysisStatus::Observed,
+        });
+    }
+
+    relations
+}
+
+fn resolve_case_target_predicate(
+    arg_b_idx: usize,
+    arg_b: &NormalizedBunsetsu,
+    bunsetsu_list: &[NormalizedBunsetsu],
+    id_to_b_idx: &HashMap<&str, usize>,
+    bunsetsu_to_sentence: &HashMap<usize, usize>,
+    logical_sentences: &[LogicalSentence],
+    quote_scopes: &[QuoteScope],
+) -> (Option<usize>, bool) {
+    let arg_scope = innermost_scope_for_range(quote_scopes, arg_b.head_morpheme_range);
+    let sent_idx = bunsetsu_to_sentence.get(&arg_b_idx).copied();
+
+    // 1. 尝试沿 GiNZA 依存目标定位合法谓语
+    if let Some(target_id) = arg_b.dep_target_bunsetsu_id.as_deref() {
+        if let Some(&target_idx) = id_to_b_idx.get(target_id) {
+            let same_sentence = bunsetsu_to_sentence.get(&target_idx).copied() == sent_idx;
+            let target_scope =
+                innermost_scope_for_range(quote_scopes, bunsetsu_list[target_idx].head_morpheme_range);
+            // 禁止外层成分挂入更深层引号内谓语（修正 s05「女性は」挂入引号内「初めて」）
+            let violates_quote_scope = arg_scope.is_none() && target_scope.is_some();
+            if same_sentence && !violates_quote_scope {
+                if bunsetsu_list[target_idx].is_predicate {
+                    return (Some(target_idx), false);
+                }
+                // 目标是体言时（例如受文节拆分或名词短语影响），继续向上一级寻找谓语
+                if let Some(upper_id) = bunsetsu_list[target_idx].dep_target_bunsetsu_id.as_deref() {
+                    if let Some(&upper_idx) = id_to_b_idx.get(upper_id) {
+                        let upper_scope = innermost_scope_for_range(
+                            quote_scopes,
+                            bunsetsu_list[upper_idx].head_morpheme_range,
+                        );
+                        if bunsetsu_to_sentence.get(&upper_idx).copied() == sent_idx
+                            && !(arg_scope.is_none() && upper_scope.is_some())
+                            && bunsetsu_list[upper_idx].is_predicate
+                        {
+                            return (Some(upper_idx), false);
+                        }
+                    }
+                }
+            } else if violates_quote_scope || !same_sentence {
+                // 触发引号/逻辑句范围约束修正：在同逻辑句内向右查找同范围层级最近的合法谓语
+                if let Some(repaired) = find_next_predicate_in_scope(
+                    arg_b_idx,
+                    arg_scope.map(|s| s.id.as_str()),
+                    sent_idx,
+                    logical_sentences,
+                    bunsetsu_list,
+                    id_to_b_idx,
+                    quote_scopes,
+                ) {
+                    return (Some(repaired), true);
+                }
+            }
+        }
+    }
+
+    // 2. 悬空外层主语（如 p06/p08 逻辑句重整后）向右检索同层级合法谓语
+    if let Some(repaired) = find_next_predicate_in_scope(
+        arg_b_idx,
+        arg_scope.map(|s| s.id.as_str()),
+        sent_idx,
+        logical_sentences,
+        bunsetsu_list,
+        id_to_b_idx,
+        quote_scopes,
+    ) {
+        return (Some(repaired), arg_b.dep_target_bunsetsu_id.is_some());
+    }
+
+    (None, false)
+}
+
+fn find_next_predicate_in_scope(
+    from_b_idx: usize,
+    expected_scope_id: Option<&str>,
+    sent_idx: Option<usize>,
+    logical_sentences: &[LogicalSentence],
+    bunsetsu_list: &[NormalizedBunsetsu],
+    id_to_b_idx: &HashMap<&str, usize>,
+    quote_scopes: &[QuoteScope],
+) -> Option<usize> {
+    let sent = logical_sentences.get(sent_idx?)?;
+    sent.bunsetsu_ids
+        .iter()
+        .filter_map(|id| id_to_b_idx.get(id.as_str()).copied())
+        .find(|&candidate_idx| {
+            candidate_idx > from_b_idx
+                && bunsetsu_list[candidate_idx].is_predicate
+                && innermost_scope_for_range(
+                    quote_scopes,
+                    bunsetsu_list[candidate_idx].head_morpheme_range,
+                )
+                .map(|s| s.id.as_str())
+                    == expected_scope_id
+        })
+}

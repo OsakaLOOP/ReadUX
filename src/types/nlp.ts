@@ -70,6 +70,7 @@ export interface UnifiedDocument {
   expression: { schema: string; occurrences: ExpressionOccurrence[] };
   projection: { schema: string; targets: ProjectionTarget[] };
   morphology: MorphologyArtifact;
+  phrase?: PhraseArtifact;
   application: ApplicationArtifact;
   external_sources: SourceArtifact[];
   structure_graph: StructureGraph;
@@ -177,6 +178,82 @@ export interface MorphologyChain {
   terminal: boolean;
 }
 export interface MorphologyArtifact { schema: string; chains: MorphologyChain[]; occurrences: MorphologyOccurrence[]; diagnostics: string[]; }
+export type AnalysisStatus = 'observed' | 'candidate' | 'pending';
+export type UdPos = 'NOUN' | 'PROPN' | 'PRON' | 'NUM' | 'VERB' | 'ADJ' | 'ADV' | 'DET' | 'ADP' | 'SCONJ' | 'CCONJ' | 'AUX' | 'PART' | 'PUNCT' | 'INTJ' | 'SYM';
+export interface FixedGroupRef {
+  head_morpheme_index: number; member_morpheme_indices: number[]; surface: string; group_kind: string;
+}
+export interface GrammaticalIdentity {
+  ud_pos: UdPos; subkind: string | null; fixed_group: FixedGroupRef | null; entity_label: string | null;
+  evidence: string[]; candidate_identities: [UdPos, string | null][]; status: AnalysisStatus;
+}
+export interface TokenIdentity {
+  morpheme_index: number; ginza_token_id: string | null; char_range: [number, number];
+  bunsetu_position: string | null; bunsetu_bi_label?: string | null; norm_form: string | null;
+  identity: GrammaticalIdentity;
+}
+export interface WordFormationUnit {
+  id: string; kind: 'prefixed_word' | 'suffixed_word' | 'compound_nominal';
+  char_range: [number, number]; morpheme_indices: number[]; head_morpheme_index: number;
+  sub_token_levels: [number, number][][]; overall_identity: GrammaticalIdentity;
+  evidence: string[]; status: AnalysisStatus;
+}
+export interface BunsetsuAttachments {
+  case_morpheme_indices: number[]; connective_morpheme_indices: number[];
+  auxiliary_morpheme_indices: number[]; discourse_conjunction_indices: number[];
+  final_particle_indices: number[]; punctuation_indices: number[];
+}
+export interface NormalizedBunsetsu {
+  id: string; char_range: [number, number]; morpheme_indices: number[]; ginza_token_ids: string[];
+  head_morpheme_range: [number, number]; head_morpheme_indices: number[]; head_chain_id: string | null;
+  head_identity: GrammaticalIdentity; attachments: BunsetsuAttachments; is_predicate: boolean;
+  dep_target_bunsetsu_id: string | null; dep_label: string | null; adjustments: string[]; status: AnalysisStatus;
+}
+export interface QuoteScope {
+  id: string; kind: 'quote' | 'book_quote' | 'parenthesis' | 'dash_insertion';
+  char_range: [number, number]; inner_range: [number, number]; parent_scope_id: string | null; depth: number;
+}
+export interface LogicalSentence {
+  id: string; char_range: [number, number]; text_ranges: [number, number][];
+  bunsetsu_ids: string[]; root_bunsetsu_id: string | null; reconstructed: boolean; diagnostics: string[];
+}
+export interface SyntacticClause {
+  id: string; kind: 'main' | 'adnominal' | 'adverbial' | 'complement_quote' | 'subject_clause';
+  logical_sentence_id: string | null; quote_scope_id: string | null; parent_clause_id: string | null;
+  head_bunsetsu_id: string; member_bunsetsu_ids: string[]; text_ranges: [number, number][];
+  connective_surface: string | null; status: AnalysisStatus;
+}
+export interface PhraseUnit {
+  id: string;
+  kind: 'compound_nominal' | 'nominal_phrase' | 'nominalized_phrase' | 'coordination_phrase' | 'adverbial_phrase' | 'predicate_phrase' | 'clausal_modifier';
+  overall_identity: GrammaticalIdentity; head_bunsetsu_id: string; member_bunsetsu_ids: string[];
+  child_phrase_ids: string[]; char_range: [number, number]; status: AnalysisStatus;
+}
+export interface ModificationRelation {
+  id: string; modifier_id: string; head_id: string; modifier_range: [number, number]; head_range: [number, number];
+  method: 'no_attributive' | 'adnominal_clause' | 'copula_attributive' | 'appositive_toiu' | 'determiner' | 'adverbial_direct' | 'adjectival_continuative' | 'clausal_adverbial';
+  marker_surface: string | null; evidence: string[]; status: AnalysisStatus;
+}
+export interface BasicCaseRelation {
+  id: string; argument_bunsetsu_id: string; argument_phrase_id: string | null; argument_char_range: [number, number];
+  marker_kind: 'simple_case' | 'topic_focus' | 'compound_case' | 'zero_marked';
+  marker_surface: string; marker_morpheme_indices: number[];
+  role: 'subject' | 'topic' | 'direct_object' | 'indirect_target' | 'oblique' | 'quote_complement' | 'compound_oblique';
+  predicate_bunsetsu_id: string | null; clause_id: string | null; entity_label: string | null;
+  evidence: string[]; status: AnalysisStatus;
+}
+export interface PhraseArtifact {
+  schema: string;
+  token_identities: TokenIdentity[];
+  word_formations: WordFormationUnit[];
+  quote_scopes: QuoteScope[];
+  logical_sentences: LogicalSentence[];
+  bunsetsu: NormalizedBunsetsu[];
+  clauses: SyntacticClause[];
+  phrases: PhraseUnit[];
+  modifications: ModificationRelation[];
+  case_relations: BasicCaseRelation[];
+}
 export interface DictionaryBinding { dictionary: string; entry_key: string; occurrence_id: string; headword: string; reading: string; }
 export interface LexicalDecision {
   id: string; char_range: [number, number]; members: number[]; candidate_ids: string[]; status: string; reason: string;

@@ -1,0 +1,140 @@
+name: Build encrypted static library
+
+on:
+  workflow_dispatch:
+    inputs:
+      input_url:
+        description: "Source URL or release:<tag>:<asset> for readux-library-input.zip.enc"
+        required: true
+        type: string
+      skip_guides:
+        description: "Skip regenerating grammar guide snapshots (use committed snapshots)"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build-static-library:
+    name: Build encrypted static book & EdgeOne bundle
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies & frontend packages
+        run: |
+          python -m pip install --no-cache-dir cryptography ginza==5.2.1 ja-ginza==5.2.0 sudachidict_core==20260723
+          npm ci
+
+      - name: Build release analysis service and UniDic builder
+        shell: pwsh
+        run: |
+          npm run morphology:build
+          cargo build --release -p readux-core --bin readux-nlp --bin unidic-vibrato-build
+          if (-not (Test-Path "target/release/readux-nlp.exe")) {
+            throw "Missing target/release/readux-nlp.exe"
+          }
+
+      - name: Cache UniDic Vibrato dictionaries
+        id: unidic-cache
+        uses: actions/cache@v4
+        with:
+          path: release-resources/nlp
+          key: unidic-vibrato-2512-${{ runner.os }}-v1
+
+      - name: Build UniDic Vibrato dictionaries if cache missed
+        if: steps.unidic-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          python -X utf8 -c "from pathlib import Path; import sys; sys.path.insert(0, 'scripts'); import prepare_release_resources as p; p.prepare_unidic(Path('release-resources/downloads'), Path('release-resources'), Path('target/release/unidic-vibrato-build.exe'))"
+          Remove-Item -Recurse -Force release-resources/downloads -ErrorAction SilentlyContinue
+          Remove-Item -Recurse -Force release-resources/nlp/*.vibrato-work -ErrorAction SilentlyContinue
+
+      - name: Configure NLP runtime environment
+        shell: pwsh
+        run: |
+          $root = (Get-Location).Path
+          $dataDir = Join-Path $root "ci-data"
+          New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+          Copy-Item -Recurse -Force (Join-Path $root "data/dict-sources") (Join-Path $dataDir "dict-sources")
+          $pythonExe = ((Get-Command python).Source) -replace "\\", "/"
+          $providerCfg = @{
+            ginza = @{
+              python = $pythonExe
+              model = "ja_ginza"
+              enabled = $true
+              timeout_seconds = 180
+              dictionary = ""
+            }
+            analysis_timing_enabled = $true
+          } | ConvertTo-Json -Depth 4
+          Set-Content -Path (Join-Path $dataDir "providers.local.json") -Value $providerCfg -Encoding utf8
+          "READUX_DATA_DIR=$dataDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "READUX_UNIDIC_CWJ=$(Join-Path $root 'release-resources/nlp/cwj.dic')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "READUX_UNIDIC_CSJ=$(Join-Path $root 'release-resources/nlp/csj.dic')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Download and decrypt input library
+        shell: pwsh
+        env:
+          READUX_CI_KEY: ${{ secrets.STATIC_LIBRARY_KEY }}
+          INPUT_URL: ${{ inputs.input_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if (-not $env:READUX_CI_KEY) { throw "Missing GitHub Secret STATIC_LIBRARY_KEY" }
+          $encPath = Join-Path (Get-Location).Path "ci-input.zip.enc"
+          if ($env:INPUT_URL -match '^release:([^:]+):(.+)$') {
+            $tag = $Matches[1]
+            $asset = $Matches[2]
+            gh release download $tag --repo $env:GITHUB_REPOSITORY --pattern $asset --output $encPath
+          } else {
+            curl.exe -fsSL -A "readux-ci" $env:INPUT_URL -o $encPath
+          }
+          python -X utf8 scripts/static_library_crypto.py unpack-source --input $encPath --library ci-library
+          Remove-Item -Force $encPath
+
+      - name: Generate static library and EdgeOne dist
+        shell: pwsh
+        run: |
+          $extra = @("--library", "ci-library", "--skip-service-build")
+          if ("${{ inputs.skip_guides }}" -eq "true") { $extra += "--skip-guides" }
+          python -X utf8 scripts/build_edgeone.py @extra
+          node scripts/verify_static_library.mjs
+
+      - name: Encrypt static library output
+        shell: pwsh
+        env:
+          READUX_CI_KEY: ${{ secrets.STATIC_LIBRARY_KEY }}
+        run: |
+          python -X utf8 scripts/static_library_crypto.py encrypt-output --output readux-static-output.zip.enc
+
+      - name: Upload encrypted static library artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: readux-static-output-encrypted
+          path: readux-static-output.zip.enc
+          if-no-files-found: error
+          retention-days: 5

@@ -35,8 +35,12 @@ pub(crate) fn state(t: &ProviderToken) -> MorphologyState {
     });
     let category = if classical {
         "文語用言"
-    } else if field(t, 0) == "接尾辞" && field(t, 1) == "名詞的" {
-        "名詞"
+    } else if field(t, 0) == "接尾辞" {
+        match field(t, 1) {
+            "名詞的" => "名詞",
+            "形状詞的" => "形状詞",
+            _ => field(t, 0),
+        }
     } else {
         field(t, 0)
     };
@@ -797,6 +801,21 @@ impl InsertionExecutor {
             return None;
         }
         CONFIG.insertion_positions.iter().find(|position| {
+            // 名词、代词后的提示助词「は」「も」默认归属句法层（ADP TopicFocus），
+            // 仅当其后紧邻同链合法助动词或准体助词续接时才留在活用链内部。
+            if position.id == "nominal_suffix" && matches!(identity(next), "は" | "も") {
+                let has_chain_continuation = source
+                    .get(next.index + 1)
+                    .filter(|after| next.char_range[1] == after.char_range[0])
+                    .is_some_and(|after| {
+                        field(after, 0) == "助動詞"
+                            || (field(after, 0) == "助詞" && field(after, 1) == "準体助詞")
+                            || (adverb::is_suru(after) && field(after, 1) == "非自立可能")
+                    });
+                if !has_chain_continuation {
+                    return false;
+                }
+            }
             (position.categories.is_empty()
                 || position.categories.contains(&previous.final_state.category))
                 && (position.forms.is_empty()
@@ -1388,7 +1407,7 @@ pub(crate) fn compose(
     let mut resolved_source = source.to_vec();
     recover_desire_stem_tokens(&mut resolved_source, &mut atoms);
     let source = resolved_source.as_slice();
-    let context = Context::new(external);
+    let context = Context::with_morphemes(external, morphemes);
     let mut chains: Vec<MorphologyChain> = Vec::new();
     let mut diagnostics = Vec::new();
     let mut atoms: std::collections::VecDeque<_> = atoms.into();
@@ -1509,7 +1528,16 @@ pub(crate) fn compose(
                 || matches!(&local_step, Transition::Attach(kinds) if kinds.iter().any(|kind|
                     config::rule_metadata(kind).is_some_and(|metadata| metadata.executor == "adverbial_predicate")))
                 || matches!(&local_step, Transition::Support(_) | Transition::Insert(_));
-            let step = if sequence.is_none()
+            let standalone_discourse_conjunction = previous.role == MorphologyRole::Functional
+                && previous.parent_chain_id.is_none()
+                && ((context.is_discourse_conjunction(previous.char_range)
+                    && context.is_discourse_conjunction(atom.char_range))
+                    || (previous.surface_form == "だ"
+                        && atom.surface_form == "から"
+                        && previous.morpheme_indices.len() == 1));
+            let step = if standalone_discourse_conjunction {
+                Transition::Boundary
+            } else if sequence.is_none()
                 && members.contains(&index)
                 && !semantic_connection
                 && !matches!(local_step, Transition::Boundary)

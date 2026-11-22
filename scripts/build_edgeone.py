@@ -1,7 +1,9 @@
 """重新生成 EdgeOne 所需的指南、书库资源并构建静态站点。"""
 
+import argparse
 import hashlib
 import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -9,7 +11,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LIBRARY = Path.home() / "Documents/ReadUX Library"
+DEFAULT_LIBRARY = Path(os.environ.get("READUX_LIBRARY_DIR") or (Path.home() / "Documents/ReadUX Library"))
 SERVICE = ROOT / "target/release/readux-nlp.exe"
 
 
@@ -26,22 +28,22 @@ def digest_file(digest, path):
             digest.update(chunk)
 
 
-def book_version(book_id, row, resources):
+def book_version(book_id, row, resources, library=DEFAULT_LIBRARY):
     digest = hashlib.sha256()
     digest_file(digest, ROOT / "configs/unidic-nlp/morphology.json")
     digest_file(digest, SERVICE)
     digest_file(digest, ROOT / "scripts/generate_static_library.py")
-    content = LIBRARY / "books" / book_id / "content.md"
+    content = library / "books" / book_id / "content.md"
     digest_file(digest, content)
     digest.update(json.dumps(row, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8"))
     for resource in resources:
-        path = LIBRARY / resource["relative_path"]
+        path = library / resource["relative_path"]
         digest_file(digest, path)
     return "edge-" + digest.hexdigest()[:16]
 
 
-def build_books():
-    database = LIBRARY / "library.sqlite"
+def build_books(library=DEFAULT_LIBRARY):
+    database = library / "library.sqlite"
     if not database.is_file():
         raise FileNotFoundError(f"本机书库不存在：{database}")
     catalog_path = ROOT / "public/library/catalog.json"
@@ -59,28 +61,37 @@ def build_books():
         book = dict(record)
         resources = [dict(item) for item in source.execute(
             "SELECT * FROM resources WHERE book_id=? ORDER BY position", (book["id"],))]
-        version = book_version(book["id"], book, resources)
+        version = book_version(book["id"], book, resources, library=library)
         print(f"书籍资源：{book['title']} [{book['id']}]", flush=True)
         run("静态书库", [sys.executable, "-X", "utf8", "scripts/generate_static_library.py",
-                          "--book-id", book["id"], "--library", str(LIBRARY),
+                          "--book-id", book["id"], "--library", str(library),
                           "--service", str(SERVICE), "--version", version,
                           "--work-dir", str(ROOT / "data/edgeone-cache")])
     source.close()
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--library", type=Path, default=DEFAULT_LIBRARY, help="书库目录（默认读取 READUX_LIBRARY_DIR 或 ~/Documents/ReadUX Library）")
+    parser.add_argument("--skip-service-build", action="store_true", help="跳过 Cargo release 编译，直接复用现有 readux-nlp.exe")
+    parser.add_argument("--skip-guides", action="store_true", help="跳过指南快照重生成")
+    args = parser.parse_args()
+
     run("活用配置", [sys.executable, "-X", "utf8", "scripts/build_morphology_config.py"])
-    run("正式分析服务", ["cargo", "build", "--release", "-p", "readux-core", "--bin", "readux-nlp"])
+    if not args.skip_service_build:
+        run("正式分析服务", ["cargo", "build", "--release", "-p", "readux-core", "--bin", "readux-nlp"])
     if not SERVICE.is_file():
         raise FileNotFoundError(f"分析服务构建产物不存在：{SERVICE}")
 
-    for lesson in ("1.1", "2.1", "stage11"):
-        run(f"指南快照 {lesson}", [sys.executable, "-X", "utf8", "scripts/generate_grammar_guide_analysis.py",
-                                   "--lesson", lesson, "--service", str(SERVICE)])
+    if not args.skip_guides:
+        for lesson in ("1.1", "2.1", "stage11"):
+            run(f"指南快照 {lesson}", [sys.executable, "-X", "utf8", "scripts/generate_grammar_guide_analysis.py",
+                                       "--lesson", lesson, "--service", str(SERVICE)])
 
     print("\nEdgeOne 发布书目将以 public/library/catalog.json 为准。", flush=True)
-    build_books()
-    run("EdgeOne 静态构建", ["npm.cmd", "run", "build"])
+    build_books(library=args.library.resolve())
+    npm_cmd = "npm.cmd" if sys.platform == "win32" else "npm"
+    run("EdgeOne 静态构建", [npm_cmd, "run", "build"])
     archive = ROOT / "dist.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as output:
         for path in sorted((ROOT / "dist").rglob("*")):

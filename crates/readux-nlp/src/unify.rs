@@ -160,17 +160,44 @@ fn assemble(
     {
         structure_graph.apply_selection(&mut structure);
     }
+    let source_alignment =
+        crate::source_alignment::SourceAlignmentIndex::build(&morphemes, complete_sources);
     let morphology =
         crate::morphology::collect_with_external(&source.tokens, &morphemes, complete_sources)?;
+    let phrase = crate::phrase::analyze(
+        text,
+        &source.tokens,
+        &morphemes,
+        &morphology,
+        &source_alignment,
+    );
     let mut formation = crate::formation::collect_formations_with_sources(
         text,
         &morphemes,
         &structure,
         complete_sources,
     )?;
-    crate::formation::attach_words(text, &morphemes, &morphology, &mut formation);
-    let bunsetsu = crate::bunsetsu::collect_bunsetsu(text, &morphemes, &structure, &formation)?;
-    let clause = crate::clause::collect_clauses(text, &morphemes, &structure)?;
+    crate::formation::attach_words_with_formations(
+        text,
+        &morphemes,
+        &morphology,
+        &phrase.word_formations,
+        &mut formation,
+    );
+    let is_syntax_import_only = !complete_sources.is_empty()
+        && complete_sources
+            .iter()
+            .all(|s| s.provider.model == "syntax_import");
+    let bunsetsu = if is_syntax_import_only {
+        crate::bunsetsu::collect_bunsetsu(text, &morphemes, &structure, &formation)?
+    } else {
+        crate::bunsetsu::from_phrase_artifact(&phrase, &formation)
+    };
+    let clause = if is_syntax_import_only {
+        crate::clause::collect_clauses(text, &morphemes, &structure)?
+    } else {
+        crate::clause::from_phrase_artifact(&phrase)
+    };
     let mut dictionary_candidates =
         crate::lexical::collect_dictionary_candidates(text, &morphemes, &formation)?;
     crate::lexical::add_morphology_candidates(&mut dictionary_candidates, &morphology);
@@ -198,6 +225,7 @@ fn assemble(
         expression,
         projection,
         morphology,
+        phrase,
         application: Default::default(),
         structure_diagnostics,
         provider_token_alignments,

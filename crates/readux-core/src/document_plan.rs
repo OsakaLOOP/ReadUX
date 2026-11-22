@@ -26,6 +26,8 @@ pub struct AnalysisUnit {
     pub anchor: OccurrenceAnchor,
     pub context_range: [usize; 2],
     pub source_range: [usize; 2],
+    #[serde(default)]
+    pub boundary_diagnostics: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -57,7 +59,9 @@ impl DocumentPlan {
         let mut breaks = vec![0];
         let mut lines = Vec::new();
         let mut quotes = Vec::new();
+        let mut quote_depth_at = vec![0usize; chars.len() + 1];
         for (index, &character) in chars.iter().enumerate() {
+            quote_depth_at[index] = quotes.len();
             match character {
                 '「' => quotes.push('」'),
                 '『' => quotes.push('』'),
@@ -83,9 +87,13 @@ impl DocumentPlan {
                 lines.push(index + 1);
             }
         }
+        quote_depth_at[chars.len()] = quotes.len();
         sentences.push(chars.len());
         sentences.sort_unstable();
         sentences.dedup();
+        breaks.push(chars.len());
+        breaks.sort_unstable();
+        breaks.dedup();
         let mut units = Vec::new();
         let mut start = 0;
         while start < chars.len() {
@@ -121,20 +129,49 @@ impl DocumentPlan {
                         }
                     })
             });
-            let context_start = sentences
+            let context_start = breaks
                 .get(
-                    sentences
+                    breaks
                         .partition_point(|&offset| offset < start)
                         .saturating_sub(1),
                 )
                 .copied()
                 .filter(|&offset| start - offset <= CONTEXT_CHARACTERS)
+                .or_else(|| {
+                    sentences
+                        .get(
+                            sentences
+                                .partition_point(|&offset| offset < start)
+                                .saturating_sub(1),
+                        )
+                        .copied()
+                        .filter(|&offset| start - offset <= CONTEXT_CHARACTERS)
+                })
                 .unwrap_or(start);
-            let context_end = sentences
-                .get(sentences.partition_point(|&offset| offset <= end))
+            let context_end = breaks
+                .get(breaks.partition_point(|&offset| offset <= end))
                 .copied()
                 .filter(|&offset| offset - end <= CONTEXT_CHARACTERS)
+                .or_else(|| {
+                    sentences
+                        .get(sentences.partition_point(|&offset| offset <= end))
+                        .copied()
+                        .filter(|&offset| offset - end <= CONTEXT_CHARACTERS)
+                })
                 .unwrap_or(end);
+            let mut boundary_diagnostics = Vec::new();
+            if context_start > 0 && breaks.binary_search(&context_start).is_err() {
+                boundary_diagnostics.push("context_start_inside_sentence".into());
+            }
+            if context_end < chars.len() && breaks.binary_search(&context_end).is_err() {
+                boundary_diagnostics.push("context_end_inside_sentence".into());
+            }
+            if quote_depth_at[context_start] > 0 {
+                boundary_diagnostics.push("context_start_inside_quote".into());
+            }
+            if quote_depth_at[context_end] > 0 {
+                boundary_diagnostics.push("context_end_inside_quote".into());
+            }
             let surface: String = chars[start..end].iter().collect();
             let anchor = OccurrenceAnchor {
                 document_id: id.clone(),
@@ -154,6 +191,7 @@ impl DocumentPlan {
                 anchor,
                 context_range: [context_start, context_end],
                 source_range,
+                boundary_diagnostics,
             });
             start = end;
         }

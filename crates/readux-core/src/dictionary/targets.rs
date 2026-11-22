@@ -104,8 +104,46 @@ struct Candidate {
     formations: Vec<String>,
     pos: Option<PosTag>,
     minimal: bool,
+    structural_unit: bool,
     hints: Vec<DictionaryMetadataHint>,
     reason: String,
+}
+
+fn pos_from_identity(identity: &readux_nlp::phrase::GrammaticalIdentity) -> PosTag {
+    let major = identity
+        .ud_pos
+        .to_unidic_pos_major(identity.subkind.as_deref())
+        .to_owned();
+    let sub1 = match identity.subkind.as_deref() {
+        Some("common") => "普通名詞",
+        Some("adverbial") => "副詞可能",
+        Some("formal") => "普通名詞",
+        Some("na_adjective") => "一般",
+        Some("case") => "格助詞",
+        Some("topic_focus") => "係助詞",
+        Some("parallel") => "並立助詞",
+        Some("compound_case_head") => "格助詞",
+        Some("discourse") | Some("coordinating") => "",
+        _ => "",
+    }
+    .to_owned();
+    PosTag {
+        major,
+        sub1,
+        sub2: String::new(),
+        sub3: String::new(),
+    }
+}
+
+fn same_phrase_bunsetsu(document: &UnifiedDocument, left: [usize; 2], right: [usize; 2]) -> bool {
+    if document.phrase.bunsetsu.is_empty() {
+        return true;
+    }
+    document
+        .phrase
+        .bunsetsu
+        .iter()
+        .any(|nb| nb.char_range[0] <= left[0] && right[1] <= nb.char_range[1])
 }
 
 fn overlaps(left: [usize; 2], right: [usize; 2]) -> bool {
@@ -409,6 +447,24 @@ pub fn build_profiled(
         .iter()
         .flat_map(|chain| projected_core_indices(chain, tokens))
         .collect::<HashSet<_>>();
+    let interactive_function_members: HashSet<usize> = document
+        .phrase
+        .token_identities
+        .iter()
+        .filter(|ti| {
+            ti.identity.ud_pos == readux_nlp::phrase::UdPos::Cconj
+                || ti.identity.fixed_group.as_ref().is_some_and(|fg| {
+                    matches!(
+                        fg.group_kind.as_str(),
+                        "discourse_conjunction"
+                            | "coordinating_conjunction"
+                            | "compound_case"
+                            | "compound_connective"
+                    )
+                })
+        })
+        .map(|ti| ti.morpheme_index)
+        .collect();
     let mut functional_members = document
         .morphology
         .chains
@@ -422,7 +478,7 @@ pub fn build_profiled(
                     || !chain.core_morpheme_indices.contains(index)
             })
         })
-        .filter(|index| !root_cores.contains(index))
+        .filter(|index| !root_cores.contains(index) && !interactive_function_members.contains(index))
         .collect::<HashSet<_>>();
     for chain in &lexical_chains {
         let projected = projected_core_indices(chain, tokens)
@@ -606,6 +662,7 @@ pub fn build_profiled(
                 formations: Vec::new(),
                 pos: Some(pos(token)),
                 minimal: true,
+                structural_unit: false,
                 hints: Vec::new(),
                 reason: String::new(),
             },
@@ -627,6 +684,7 @@ pub fn build_profiled(
                 formations: Vec::new(),
                 pos: Some(pos(token)),
                 minimal: true,
+                structural_unit: false,
                 hints: Vec::new(),
                 reason: String::new(),
             },
@@ -720,6 +778,7 @@ pub fn build_profiled(
             formations: Vec::new(),
             pos: (!sahen_body).then(|| pos(first)),
             minimal: chain.status == "resolved" && chain.lookup_form != surface(&chars, range),
+            structural_unit: false,
             hints: Vec::new(),
             reason: String::new(),
         });
@@ -737,35 +796,70 @@ pub fn build_profiled(
             candidate.members.len() == 1
                 && !matches!(
                     candidate.pos.as_ref().map(|pos| pos.major.as_str()),
-                    Some("助詞" | "助動詞")
+                    Some("助詞" | "助動詞" | "接続詞")
                 )
         })
         .cloned()
         .collect::<Vec<_>>();
+    atoms.sort_by_key(|candidate| candidate.range);
+    // 仅在副词/拟态语紧邻「と」或命中 L7 AdverbialPhrase 时生成「〜と」整体候选，阻断「と」向右跨界误拼接（如「とご」）。
     for (index, token) in tokens.iter().enumerate().filter(|(_, token)| {
         token.surface == "と"
             && token.pos[0].as_deref() == Some("助詞")
             && contains(anchor_range, token.char_range)
     }) {
-        atoms.push(Candidate {
-            range: token.char_range,
-            forms: token_forms(token),
-            members: vec![index],
+        if index == 0 {
+            continue;
+        }
+        let prev = &tokens[index - 1];
+        if prev.char_range[1] != token.char_range[0] || !valid(prev.char_range) {
+            continue;
+        }
+        let prev_is_adverb = prev.pos[0].as_deref() == Some("副詞")
+            || document.phrase.phrases.iter().any(|p| {
+                p.kind == readux_nlp::phrase::PhraseKind::AdverbialPhrase
+                    && p.char_range == [prev.char_range[0], token.char_range[1]]
+            });
+        if !prev_is_adverb {
+            continue;
+        }
+        let range = [prev.char_range[0], token.char_range[1]];
+        let observed = surface(&chars, range);
+        let reading = prev
+            .reading
+            .as_ref()
+            .zip(token.reading.as_ref())
+            .map(|(a, b)| format!("{a}{b}"));
+        candidates.entry(range).or_insert_with(|| Candidate {
+            range,
+            forms: unique_forms([
+                form(observed.clone(), reading, "sequence"),
+                form(observed, None, "sequence_exact"),
+            ]),
+            members: vec![index - 1, index],
             cores: Vec::new(),
             formations: Vec::new(),
-            pos: Some(pos(token)),
-            minimal: true,
+            pos: Some(PosTag {
+                major: "副詞".into(),
+                sub1: String::new(),
+                sub2: String::new(),
+                sub3: String::new(),
+            }),
+            minimal: false,
+            structural_unit: false,
             hints: Vec::new(),
             reason: String::new(),
         });
     }
-    atoms.sort_by_key(|candidate| candidate.range);
     for start in 0..atoms.len() {
         for end in start + 1..atoms.len() {
             if atoms[end - 1].range[1] != atoms[end].range[0] {
                 break;
             }
             let range = [atoms[start].range[0], atoms[end].range[1]];
+            if !same_phrase_bunsetsu(document, atoms[start].range, atoms[end].range) {
+                break;
+            }
             let mut forms = Vec::new();
             if !tokens[atoms[end].members[0]]
                 .query_forms
@@ -809,6 +903,16 @@ pub fn build_profiled(
                     "sequence_base",
                 )
             }));
+            // 接头辞起始序列继承右侧主干词性，避免用首语素「接頭辞」覆写整体词性。
+            let derived_pos = if atoms[start]
+                .pos
+                .as_ref()
+                .is_some_and(|p| p.major == "接頭辞")
+            {
+                atoms[end].pos.clone()
+            } else {
+                atoms[start].pos.clone()
+            };
             candidates.entry(range).or_insert_with(|| Candidate {
                 range,
                 forms: unique_forms(forms),
@@ -818,8 +922,9 @@ pub fn build_profiled(
                     .collect(),
                 cores: Vec::new(),
                 formations: Vec::new(),
-                pos: atoms[start].pos.clone(),
+                pos: derived_pos,
                 minimal: false,
+                structural_unit: false,
                 hints: Vec::new(),
                 reason: String::new(),
             });
@@ -868,6 +973,7 @@ pub fn build_profiled(
             formations: Vec::new(),
             pos: None,
             minimal: true,
+            structural_unit: false,
             hints: Vec::new(),
             reason: String::new(),
         });
@@ -931,6 +1037,7 @@ pub fn build_profiled(
                     formations: Vec::new(),
                     pos: None,
                     minimal: true,
+                    structural_unit: false,
                     hints: Vec::new(),
                     reason: String::new(),
                 });
@@ -959,6 +1066,21 @@ pub fn build_profiled(
     }
     for node in &document.formation.nodes {
         if contains(anchor_range, node.char_range) {
+            let derived_pos = node.word.as_ref().and_then(|w| {
+                w.output_pos
+                    .first()
+                    .and_then(|p| p.as_ref())
+                    .map(|p| PosTag {
+                        major: p.clone(),
+                        sub1: w
+                            .output_pos
+                            .get(1)
+                            .and_then(|s| s.clone())
+                            .unwrap_or_default(),
+                        sub2: String::new(),
+                        sub3: String::new(),
+                    })
+            });
             let candidate = candidates
                 .entry(node.char_range)
                 .or_insert_with(|| Candidate {
@@ -967,26 +1089,199 @@ pub fn build_profiled(
                     members: node.morpheme_indices.clone(),
                     cores: Vec::new(),
                     formations: Vec::new(),
-                    pos: node.word.as_ref().and_then(|w| {
-                        w.output_pos
-                            .first()
-                            .and_then(|p| p.as_ref())
-                            .map(|p| PosTag {
-                                major: p.clone(),
-                                sub1: String::new(),
-                                sub2: String::new(),
-                                sub3: String::new(),
-                            })
-                    }),
+                    pos: derived_pos.clone(),
                     minimal: false,
+                    structural_unit: false,
                     hints: Vec::new(),
                     reason: String::new(),
                 });
+            if let Some(pos_tag) = derived_pos {
+                if !matches!(pos_tag.major.as_str(), "接頭辞" | "接尾辞") {
+                    candidate.pos = Some(pos_tag);
+                }
+            }
             candidate.formations.push(node.id.clone());
             if let Some(word) = &node.word {
                 candidate.forms.extend(word.query_forms.clone());
                 candidate.forms = unique_forms(std::mem::take(&mut candidate.forms));
             }
+        }
+    }
+    // 消费 L7.1 接辞构词与复合名词推导结果：保证无词典整词时仍保留整体范围与整体词类，并补充 B/A 级子词内部查词候选。
+    for unit in &document.phrase.word_formations {
+        if !valid(unit.char_range) {
+            continue;
+        }
+        let unit_pos = pos_from_identity(&unit.overall_identity);
+        let observed = surface(&chars, unit.char_range);
+        let reading = unit
+            .morpheme_indices
+            .iter()
+            .map(|&i| tokens[i].reading.clone())
+            .collect::<Option<Vec<_>>>()
+            .map(|parts| parts.join(""));
+        let candidate = candidates
+            .entry(unit.char_range)
+            .or_insert_with(|| Candidate {
+                range: unit.char_range,
+                forms: Vec::new(),
+                members: unit.morpheme_indices.clone(),
+                cores: Vec::new(),
+                formations: Vec::new(),
+                pos: Some(unit_pos.clone()),
+                minimal: false,
+                structural_unit: true,
+                hints: Vec::new(),
+                reason: String::new(),
+            });
+        // 以 L7 推导整体词类覆盖连续序列首语素 POS（修复「お墨付き」「可能性」「基本的」「対戦中」）。
+        candidate.pos = Some(unit_pos);
+        candidate.structural_unit = true;
+        if !candidate.formations.contains(&unit.id) {
+            candidate.formations.push(unit.id.clone());
+        }
+        if let Some(canonical) = match observed.as_str() {
+            "ひとつ" => Some("一つ"),
+            "ふたつ" => Some("二つ"),
+            _ => None,
+        } {
+            candidate.forms.insert(0, form(canonical.into(), None, "canonical"));
+        }
+        candidate.forms.push(form(observed.clone(), reading, "word_formation"));
+        candidate.forms.push(form(observed, None, "word_formation_exact"));
+        candidate.forms = unique_forms(std::mem::take(&mut candidate.forms));
+
+        // 注入 Sudachi B/A 级子词作为内部可查候选（如「線状降水帯」中的「降水帯」）。
+        for level in &unit.sub_token_levels {
+            for &sub_range in level {
+                if sub_range == unit.char_range
+                    || sub_range[0] >= sub_range[1]
+                    || !contains(unit.char_range, sub_range)
+                    || !valid(sub_range)
+                {
+                    continue;
+                }
+                let sub_members: Vec<usize> = tokens
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, t)| overlaps(sub_range, t.char_range))
+                    .map(|(i, _)| i)
+                    .collect();
+                if sub_members.is_empty() {
+                    continue;
+                }
+                let sub_surface = surface(&chars, sub_range);
+                let sub_reading = sub_members
+                    .iter()
+                    .map(|&i| tokens[i].reading.clone())
+                    .collect::<Option<Vec<_>>>()
+                    .map(|parts| parts.join(""));
+                let sub_candidate = candidates.entry(sub_range).or_insert_with(|| Candidate {
+                    range: sub_range,
+                    forms: Vec::new(),
+                    members: sub_members,
+                    cores: Vec::new(),
+                    formations: Vec::new(),
+                    pos: Some(PosTag {
+                        major: "名詞".into(),
+                        sub1: String::new(),
+                        sub2: String::new(),
+                        sub3: String::new(),
+                    }),
+                    minimal: true,
+                    structural_unit: false,
+                    hints: Vec::new(),
+                    reason: String::new(),
+                });
+                sub_candidate.minimal = true;
+                sub_candidate.forms.push(form(sub_surface.clone(), sub_reading, "sub_token"));
+                sub_candidate.forms.push(form(sub_surface, None, "sub_token_exact"));
+                sub_candidate.forms = unique_forms(std::mem::take(&mut sub_candidate.forms));
+                if !sub_candidate.formations.iter().any(|id| id == "l7_sub_token") {
+                    sub_candidate.formations.push("l7_sub_token".into());
+                }
+            }
+        }
+    }
+    // 消费 L7.1 独立话语接续词（如「だから」「それでも」「しかしながら」）及复合功能表达（如「について」「を通じて」），
+    // 为其建立整体外层候选与语法说明入口，消除不可点击断层。
+    let mut seen_fixed_heads: HashSet<usize> = HashSet::new();
+    for ti in &document.phrase.token_identities {
+        if let Some(fg) = &ti.identity.fixed_group {
+            if !seen_fixed_heads.insert(fg.head_morpheme_index) {
+                continue;
+            }
+            if !matches!(
+                fg.group_kind.as_str(),
+                "discourse_conjunction"
+                    | "coordinating_conjunction"
+                    | "compound_case"
+                    | "compound_connective"
+            ) {
+                continue;
+            }
+            let Some(&first_m) = fg.member_morpheme_indices.first() else {
+                continue;
+            };
+            let Some(&last_m) = fg.member_morpheme_indices.last() else {
+                continue;
+            };
+            let group_range = [tokens[first_m].char_range[0], tokens[last_m].char_range[1]];
+            if !valid(group_range) {
+                continue;
+            }
+            let head_ident = &document.phrase.token_identities[fg.head_morpheme_index].identity;
+            let group_pos = pos_from_identity(head_ident);
+            let reading = fg
+                .member_morpheme_indices
+                .iter()
+                .map(|&i| tokens[i].reading.clone())
+                .collect::<Option<Vec<_>>>()
+                .map(|parts| parts.join(""));
+            let candidate = candidates.entry(group_range).or_insert_with(|| Candidate {
+                range: group_range,
+                forms: Vec::new(),
+                members: fg.member_morpheme_indices.clone(),
+                cores: Vec::new(),
+                formations: Vec::new(),
+                pos: Some(group_pos.clone()),
+                minimal: true,
+                structural_unit: true,
+                hints: Vec::new(),
+                reason: String::new(),
+            });
+            candidate.pos = Some(group_pos);
+            candidate.minimal = true;
+            candidate.structural_unit = true;
+            candidate.forms.push(form(fg.surface.clone(), reading, "fixed_group"));
+            candidate.forms.push(form(fg.surface.clone(), None, "fixed_group_exact"));
+            candidate.forms = unique_forms(std::mem::take(&mut candidate.forms));
+            grammar.push(GrammarTarget {
+                char_range: group_range,
+                context_range: group_range,
+                normalized_form: fg.surface.clone(),
+                concept_id: Some(format!("grammar.{}.{}", fg.group_kind, fg.surface)),
+                chain_id: None,
+                display_form: fg.surface.clone(),
+            });
+        } else if ti.identity.ud_pos == readux_nlp::phrase::UdPos::Cconj && valid(ti.char_range) {
+            let group_pos = pos_from_identity(&ti.identity);
+            let token = &tokens[ti.morpheme_index];
+            let candidate = candidates.entry(ti.char_range).or_insert_with(|| Candidate {
+                range: ti.char_range,
+                forms: token_forms(token),
+                members: vec![ti.morpheme_index],
+                cores: Vec::new(),
+                formations: Vec::new(),
+                pos: Some(group_pos.clone()),
+                minimal: true,
+                structural_unit: true,
+                hints: Vec::new(),
+                reason: String::new(),
+            });
+            candidate.pos = Some(group_pos);
+            candidate.minimal = true;
+            candidate.structural_unit = true;
         }
     }
     for chain in document
@@ -1077,6 +1372,7 @@ pub fn build_profiled(
                     sub3: String::new(),
                 }),
                 minimal: false,
+                structural_unit: false,
                 hints: Vec::new(),
                 reason: String::new(),
             });
@@ -1169,7 +1465,7 @@ pub fn build_profiled(
     let mut outer = Vec::new();
     let mut cursor = anchor_range[0];
     while cursor < anchor_range[1] {
-        let next = candidates
+        let best_lexical = candidates
             .iter()
             .filter(|candidate| candidate.range[0] == cursor && candidate.hints.iter().any(lexical))
             .max_by_key(|candidate| {
@@ -1178,28 +1474,35 @@ pub fn build_profiled(
                     !candidate.cores.is_empty(),
                     !candidate.formations.is_empty(),
                 )
-            })
-            .or_else(|| {
-                candidates
-                    .iter()
-                    .filter(|candidate| {
-                        candidate.range[0] == cursor
-                            && candidate.minimal
-                            && candidate.reason == "author_ruby"
-                            && !candidates.iter().any(|other| {
-                                other.range != candidate.range
-                                    && contains(candidate.range, other.range)
-                                    && other.hints.iter().any(lexical)
-                            })
-                    })
-                    .max_by_key(|candidate| candidate.range[1])
-            })
-            .or_else(|| {
-                candidates
-                    .iter()
-                    .filter(|candidate| candidate.range[0] == cursor && candidate.minimal)
-                    .max_by_key(|candidate| (!candidate.cores.is_empty(), candidate.range[1]))
             });
+        let best_structural = candidates
+            .iter()
+            .filter(|candidate| candidate.range[0] == cursor && candidate.structural_unit)
+            .max_by_key(|candidate| candidate.range[1]);
+        let next = match (best_lexical, best_structural) {
+            (Some(lex), Some(stru)) if stru.range[1] > lex.range[1] => Some(stru),
+            (Some(lex), _) => Some(lex),
+            (None, Some(stru)) => Some(stru),
+            (None, None) => candidates
+                .iter()
+                .filter(|candidate| {
+                    candidate.range[0] == cursor
+                        && candidate.minimal
+                        && candidate.reason == "author_ruby"
+                        && !candidates.iter().any(|other| {
+                            other.range != candidate.range
+                                && contains(candidate.range, other.range)
+                                && other.hints.iter().any(lexical)
+                        })
+                })
+                .max_by_key(|candidate| candidate.range[1])
+                .or_else(|| {
+                    candidates
+                        .iter()
+                        .filter(|candidate| candidate.range[0] == cursor && candidate.minimal)
+                        .max_by_key(|candidate| (!candidate.cores.is_empty(), candidate.range[1]))
+                }),
+        };
         if let Some(candidate) = next {
             outer.push(target(
                 candidate,
@@ -1239,7 +1542,10 @@ pub fn build_profiled(
         for candidate in candidates.iter().filter(|candidate| {
             candidate.range != parent.char_range && contains(parent.char_range, candidate.range)
         }) {
-            if candidate.members.len() > 1 && !candidate.hints.iter().any(lexical) {
+            if candidate.members.len() > 1
+                && !candidate.hints.iter().any(lexical)
+                && !candidate.formations.iter().any(|id| id == "l7_sub_token")
+            {
                 continue;
             }
             let component = !candidate.minimal && !candidate.hints.iter().any(lexical);
@@ -1283,6 +1589,7 @@ pub fn build_profiled(
                     formations: Vec::new(),
                     pos: None,
                     minimal: false,
+                    structural_unit: false,
                     hints: vec![hint.clone()],
                     reason: "dictionary_component".into(),
                 };
@@ -1338,6 +1645,8 @@ pub fn build_profiled(
                     &document.id,
                     &document.morphology,
                     &document.formation,
+                    &document.phrase.schema,
+                    &document.phrase.word_formations,
                     &document.ruby_validations,
                 ))
                 .map_err(|error| error.to_string())?,

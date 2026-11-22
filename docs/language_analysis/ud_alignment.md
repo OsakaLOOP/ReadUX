@@ -1,9 +1,13 @@
 # GiNZA 与 UD 对齐
 
-更新日期：2026-11-09（2026-11-22 附重构标注）。本文依据应用适配器、来源协议、对齐模块及状态机调用，说明旧版实现中 GiNZA 信息怎样进入现有分析。基础坐标见 [L2](lexical_input.md)。
+更新日期：2026-11-22。本文说明 GiNZA 适配器采集字段、L7.0 统一来源对齐索引 `SourceAlignmentIndex` 以及保留兼容的旧版对齐协议。基础坐标见 [L2](lexical_input.md)。
 
-> [!IMPORTANT]
-> **2026-11-22 架构复盘标注**：经代码核查与实测，本文记录的旧对齐模块（`alignment.rs`、`alignment_group.rs`、`structure_graph.rs`）在主分析链路中无下游分析消费者，且 `scripts/nlp_adapters.py` 漏采了 `bunsetu_phrase_spans`、`sub_tokens` 子词 `tag`/`inf`/`norm`、`bunsetu_bi_label`、`clause_heads`、`reading_form` 等字段，已采集的 `Entity`、`norm`、大部分 `bunsetu_position` 与主要依存边也处于闲置状态。进入 L7–L9 开发阶段后，该层将按 [L7 问题清单、GiNZA 消费复盘与处理目标](l7_issues_and_goals.md) 与 [L7 设计草案](phrases.md) 的 **L7.0** 方案补采并替代重建。
+> [!NOTE]
+> **L7.0 重建实施状态（2026-11-22）**：
+> - `scripts/nlp_adapters.py` 已补采 `bunsetu_bi_label`、`reading_form`、`clause_head`、Sudachi A/B 级 `sub_tokens` 的 `tag`/`inf`/`norm`，以及 `ginza.bunsetu_phrase_spans(doc)`（以 `NodeKind::BasicPhrase` 输出）；
+> - `crates/readux-nlp/src/source_alignment.rs` 已建立面向分析消费的 `SourceAlignmentIndex`，直接读取完整 `SourceArtifact`（不经过单段 `syntax()` 截断），建立 `MorphemeToken` 与 `AlignedGinzaToken` 的双向索引，挂载子词层级、`BasicPhrase`、原始文节、ENE 实体标签、依存入出边与 `fixed` 群组；
+> - `crates/readux-nlp/src/linguistic_context.rs` 已改为委托 `SourceAlignmentIndex` 提供查询能力，供 L4 与 L7 共同消费；
+> - 旧 `alignment.rs`、`alignment_group.rs` 与 `structure_graph.rs` 仅保留作为调试面板（`ProviderPanel.vue`）及 `syntax_import` 兼容协议。
 
 ## provider 的输入与输出
 

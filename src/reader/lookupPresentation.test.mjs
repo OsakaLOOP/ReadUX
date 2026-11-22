@@ -460,3 +460,66 @@ test("訪ねてきたりしない包含たりする语法化句型并聚合为�
   assert.equal(negHit.detail.title, "否定");
   assert.equal(negHit.detail.surface, "ない");
 });
+
+test("L7 整体构词推导为非活用名词时不再弹出异常活用卡片", () => {
+  const document = {
+    text: "お墨付きと対戦中",
+    source: { tokens: [] },
+    morphemes: [
+      { id: "m0", source_index: 0, surface: "お", char_range: [0, 1], pos: ["接頭辞", null, null, null] },
+      { id: "m1", source_index: 1, surface: "墨付き", char_range: [1, 4], pos: ["名詞", "普通名詞", null, null] },
+      { id: "m2", source_index: 2, surface: "と", char_range: [4, 5], pos: ["助詞", "格助詞", null, null] },
+      { id: "m3", source_index: 3, surface: "対戦", char_range: [5, 7], pos: ["名詞", "普通名詞", null, null] },
+      { id: "m4", source_index: 4, surface: "中", char_range: [7, 8], pos: ["接尾辞", "名詞的", "副詞可能", null] },
+    ],
+    formation: { nodes: [] },
+    morphology: {
+      chains: [
+        { chain_id: "c0", role: "lexical", parent_chain_id: null, anchor_morpheme: 0, anchor_range: [0, 1], char_range: [0, 1], core_morpheme_indices: [0], morpheme_indices: [0], lookup_form: "お", surface_form: "お", operators: [], final_state: { category: "接頭辞", form: "stem", conjugation_type: "", conjugation_form: "" } },
+        { chain_id: "c1", role: "lexical", parent_chain_id: null, anchor_morpheme: 3, anchor_range: [5, 8], char_range: [5, 8], core_morpheme_indices: [3, 4], morpheme_indices: [3, 4], lookup_form: "対戦中", surface_form: "対戦中", operators: [], final_state: { category: "名詞", form: "stem", conjugation_type: "", conjugation_form: "" } },
+      ],
+      occurrences: [],
+    },
+    phrase: {
+      schema: "readux.phrase-artifact.v1",
+      token_identities: [],
+      word_formations: [
+        {
+          id: "wf:0:4",
+          kind: "prefixed_word",
+          char_range: [0, 4],
+          morpheme_indices: [0, 1],
+          head_morpheme_index: 1,
+          sub_token_levels: [],
+          overall_identity: { ud_pos: "NOUN", subkind: "common", fixed_group: null, entity_label: null, evidence: [], candidate_identities: [], status: "observed" },
+          evidence: [],
+          status: "observed",
+        },
+        {
+          id: "wf:5:8",
+          kind: "suffixed_word",
+          char_range: [5, 8],
+          morpheme_indices: [3, 4],
+          head_morpheme_index: 4,
+          sub_token_levels: [],
+          overall_identity: { ud_pos: "NOUN", subkind: "adverbial", fixed_group: null, entity_label: null, evidence: [], candidate_identities: [], status: "observed" },
+          evidence: [],
+          status: "observed",
+        },
+      ],
+      quote_scopes: [],
+      logical_sentences: [],
+      bunsetsu: [],
+      clauses: [],
+      phrases: [],
+      modifications: [],
+      case_relations: [],
+    },
+  };
+  const targets = [
+    { id: "target-osumitsuki", char_range: [0, 4], lexical_core_ids: ["c0"], source_formation_ids: [] },
+    { id: "target-taisenchuu", char_range: [5, 8], lexical_core_ids: ["c1"], source_formation_ids: [] },
+  ];
+  const hits = readerMorphologyHits(targets, document);
+  assert.equal(hits.length, 0, `非活用构词不应产出活用卡片: ${JSON.stringify(hits)}`);
+});

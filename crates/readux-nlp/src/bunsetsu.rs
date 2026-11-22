@@ -56,7 +56,61 @@ fn status(value: &StructureStatus) -> BunsetsuStatus {
     }
 }
 
-/// 将结构层 bunsetsu 映射到 UniDic token 与已确认的构词节点。
+/// 从 L7.2 规范化语法文节生成兼容下游消费的 BunsetsuArtifact（替代旧静态跨度转发）。
+pub fn from_phrase_artifact(
+    phrase: &crate::phrase::PhraseArtifact,
+    formation: &FormationArtifact,
+) -> BunsetsuArtifact {
+    let nodes = phrase
+        .bunsetsu
+        .iter()
+        .map(|nb| {
+            let formation_node_ids = formation
+                .nodes
+                .iter()
+                .filter(|node| {
+                    node.char_range[0] >= nb.char_range[0] && node.char_range[1] <= nb.char_range[1]
+                })
+                .map(|node| node.id.clone())
+                .collect();
+            let mut labels = Vec::new();
+            labels.push(format!("ud_pos:{:?}", nb.head_identity.ud_pos));
+            if let Some(sub) = &nb.head_identity.subkind {
+                labels.push(format!("subkind:{sub}"));
+            }
+            if nb.is_predicate {
+                labels.push("predicate".into());
+            }
+            if let Some(dep) = &nb.dep_label {
+                labels.push(format!("dep:{dep}"));
+            }
+            labels.extend(nb.adjustments.iter().map(|adj| format!("adjustment:{adj}")));
+            BunsetsuNode {
+                id: nb.id.clone(),
+                char_range: nb.char_range,
+                morpheme_indices: nb.morpheme_indices.clone(),
+                formation_node_ids,
+                status: match nb.status {
+                    crate::phrase::AnalysisStatus::Observed => BunsetsuStatus::Observed,
+                    crate::phrase::AnalysisStatus::Candidate => BunsetsuStatus::Candidate,
+                    crate::phrase::AnalysisStatus::Pending => BunsetsuStatus::Pending,
+                },
+                provider: "l7_syntax".into(),
+                source_id: nb.ginza_token_ids.first().cloned(),
+                head_char_range: Some(nb.head_morpheme_range),
+                head_morpheme_index: nb.head_morpheme_indices.last().copied(),
+                labels,
+            }
+        })
+        .collect();
+    BunsetsuArtifact {
+        schema: SCHEMA.into(),
+        nodes,
+        conflict_groups: Vec::new(),
+    }
+}
+
+/// 将结构层 bunsetsu 映射到 UniDic token 与已确认的构词节点（保留供旧 syntax_import 夹具兼容）。
 pub fn collect_bunsetsu(
     text: &str,
     morphemes: &[MorphemeToken],

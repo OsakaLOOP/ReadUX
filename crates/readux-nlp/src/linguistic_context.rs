@@ -1,7 +1,9 @@
 //! 活用与构词共用的 GiNZA 来源引用及局部关系查询。
+//! 底层委托给 L7.0 统一来源对齐索引 SourceAlignmentIndex。
 use crate::{
-    external::{Endpoint, NodeKind, SourceArtifact, SourceNode},
+    external::{NodeKind, SourceArtifact, SourceNode},
     model::MorphemeToken,
+    source_alignment::SourceAlignmentIndex,
 };
 use serde::{Deserialize, Serialize};
 
@@ -15,12 +17,18 @@ pub struct SourceEvidence {
 
 pub struct Context<'a> {
     pub ginza: Option<&'a SourceArtifact>,
+    pub alignment: SourceAlignmentIndex,
 }
 
 impl<'a> Context<'a> {
     pub fn new(sources: &'a [SourceArtifact]) -> Self {
+        Self::with_morphemes(sources, &[])
+    }
+
+    pub fn with_morphemes(sources: &'a [SourceArtifact], morphemes: &[MorphemeToken]) -> Self {
         Self {
             ginza: sources.iter().find(|s| s.provider.id == "ginza"),
+            alignment: SourceAlignmentIndex::build(morphemes, sources),
         }
     }
 
@@ -38,11 +46,12 @@ impl<'a> Context<'a> {
     }
 
     pub fn evidence(&self, range: [usize; 2]) -> Vec<SourceEvidence> {
-        self.tokens(range)
-            .iter()
-            .map(|n| SourceEvidence {
+        self.alignment
+            .tokens_overlapping_range(range)
+            .into_iter()
+            .map(|token| SourceEvidence {
                 provider: "ginza".into(),
-                node_id: Some(n.id.clone()),
+                node_id: Some(token.id.clone()),
                 relation_id: None,
                 reason: "formal_token".into(),
             })
@@ -55,25 +64,12 @@ impl<'a> Context<'a> {
         right: [usize; 2],
         labels: &[&str],
     ) -> Option<SourceEvidence> {
-        let source = self.ginza?;
-        let a = self.tokens(left);
-        let b = self.tokens(right);
-        source.relations.iter().find_map(|r| {
-            if !labels.contains(&r.label.as_str()) {
-                return None;
-            }
-            let (Endpoint::Node { id: from }, Endpoint::Node { id: to }) = (&r.source, &r.target)
-            else {
-                return None;
-            };
-            let linked = (a.iter().any(|n| &n.id == from) && b.iter().any(|n| &n.id == to))
-                || (b.iter().any(|n| &n.id == from) && a.iter().any(|n| &n.id == to));
-            linked.then(|| SourceEvidence {
-                provider: "ginza".into(),
-                node_id: None,
-                relation_id: Some(r.id.clone()),
-                reason: r.label.clone(),
-            })
+        let edge = self.alignment.relation_between_ranges(left, right, labels)?;
+        Some(SourceEvidence {
+            provider: "ginza".into(),
+            node_id: None,
+            relation_id: Some(edge.relation_id.clone()),
+            reason: edge.label.clone(),
         })
     }
 
@@ -83,26 +79,14 @@ impl<'a> Context<'a> {
         head: [usize; 2],
         labels: &[&str],
     ) -> Option<SourceEvidence> {
-        let source = self.ginza?;
-        let dependents = self.tokens(dependent);
-        let heads = self.tokens(head);
-        source.relations.iter().find_map(|relation| {
-            if !labels.contains(&relation.label.as_str()) {
-                return None;
-            }
-            let (Endpoint::Node { id: from }, Endpoint::Node { id: to }) =
-                (&relation.source, &relation.target)
-            else {
-                return None;
-            };
-            (dependents.iter().any(|node| &node.id == from)
-                && heads.iter().any(|node| &node.id == to))
-            .then(|| SourceEvidence {
-                provider: "ginza".into(),
-                node_id: None,
-                relation_id: Some(relation.id.clone()),
-                reason: relation.label.clone(),
-            })
+        let edge = self
+            .alignment
+            .depends_on_ranges(dependent, head, labels)?;
+        Some(SourceEvidence {
+            provider: "ginza".into(),
+            node_id: None,
+            relation_id: Some(edge.relation_id.clone()),
+            reason: edge.label.clone(),
         })
     }
 
@@ -124,45 +108,84 @@ impl<'a> Context<'a> {
     }
 
     pub fn same_word(&self, left: [usize; 2], right: [usize; 2]) -> bool {
-        self.tokens(left)
-            .iter()
-            .any(|n| n.text_ranges[0][0] <= left[0] && right[1] <= n.text_ranges[0][1])
+        self.alignment
+            .tokens_overlapping_range(left)
+            .into_iter()
+            .any(|token| {
+                token.text_ranges.len() == 1
+                    && token.char_range[0] <= left[0]
+                    && right[1] <= token.char_range[1]
+            })
     }
 
     pub fn same_bunsetsu(&self, left: [usize; 2], right: [usize; 2]) -> bool {
-        self.ginza.into_iter().flat_map(|s| &s.nodes).any(|n| {
-            n.kind == NodeKind::Bunsetsu
-                && n.text_ranges.len() == 1
-                && n.text_ranges[0][0] <= left[0]
-                && right[1] <= n.text_ranges[0][1]
+        self.alignment.bunsetsu.iter().any(|span| {
+            span.text_ranges.len() == 1
+                && span.text_ranges[0][0] <= left[0]
+                && right[1] <= span.text_ranges[0][1]
         })
     }
 
     pub fn auxiliary(&self, range: [usize; 2]) -> bool {
-        self.tokens(range)
-            .iter()
-            .any(|n| n.features["pos"].as_str() == Some("AUX"))
+        self.alignment
+            .tokens_overlapping_range(range)
+            .into_iter()
+            .any(|token| token.pos.as_deref() == Some("AUX"))
     }
 
-    pub fn tag(&self, range: [usize; 2]) -> Option<&'a str> {
-        self.tokens(range)
+    pub fn tag(&self, range: [usize; 2]) -> Option<&str> {
+        self.alignment
+            .tokens_overlapping_range(range)
             .into_iter()
-            .find(|n| n.text_ranges[0] == range)
-            .and_then(|n| n.features["tag"].as_str())
+            .find(|token| token.text_ranges.len() == 1 && token.char_range == range)
+            .and_then(|token| token.tag.as_deref())
     }
 
-    pub fn inflection(&self, range: [usize; 2]) -> Option<&'a str> {
-        self.tokens(range)
+    pub fn inflection(&self, range: [usize; 2]) -> Option<&str> {
+        self.alignment
+            .tokens_overlapping_range(range)
             .into_iter()
-            .find(|n| n.text_ranges[0] == range)
-            .and_then(|n| n.features["morph"]["Inflection"].as_str())
+            .find(|token| token.text_ranges.len() == 1 && token.char_range == range)
+            .and_then(|token| token.inflection.as_deref())
     }
 
     pub fn functional_position(&self, range: [usize; 2]) -> bool {
-        self.tokens(range).iter().any(|n| {
-            n.features["bunsetu_position"].as_str() == Some("SYN_HEAD")
-                || n.features["bunsetu_position"].as_str() == Some("FUNC")
-        })
+        self.alignment
+            .tokens_overlapping_range(range)
+            .into_iter()
+            .any(|token| {
+                matches!(
+                    token.bunsetu_position.as_deref(),
+                    Some("SYN_HEAD" | "FUNC")
+                )
+            })
+    }
+
+    /// 检查给定范围是否由 GiNZA 标注为独立话语接续词（CCONJ + cc，或属于其 fixed 群组）。
+    pub fn is_discourse_conjunction(&self, range: [usize; 2]) -> bool {
+        self.alignment
+            .tokens_overlapping_range(range)
+            .into_iter()
+            .any(|token| {
+                if token.pos.as_deref() == Some("CCONJ")
+                    && token
+                        .outgoing_dep
+                        .as_ref()
+                        .is_some_and(|edge| edge.label == "cc")
+                {
+                    return true;
+                }
+                if let Some((head_idx, _)) = self.alignment.fixed_group_for_token(token.index) {
+                    if let Some(head) = self.alignment.tokens.get(head_idx) {
+                        return head.pos.as_deref() == Some("CCONJ")
+                            && head
+                                .outgoing_dep
+                                .as_ref()
+                                .is_some_and(|edge| edge.label == "cc");
+                    }
+                }
+                false
+            })
     }
 
     pub fn verb_core(&self, range: [usize; 2], prefix: &str) -> Option<&'a SourceNode> {
@@ -182,11 +205,14 @@ impl<'a> Context<'a> {
         })
     }
 
-    /// 来源词界与统一成员都完整时，正式词元可以确认一个复合词核心。
+    /// 来源词界与统一成员都完整时，正式词元可以确认一个复合词主体成员列表。
     pub fn core_members(&self, morphemes: &[MorphemeToken], start: usize) -> Vec<usize> {
         let range = morphemes[start].char_range;
-        for node in self.tokens(range) {
-            let [a, b] = node.text_ranges[0];
+        for token in self.alignment.tokens_overlapping_range(range) {
+            if token.text_ranges.len() != 1 {
+                continue;
+            }
+            let [a, b] = token.char_range;
             if a != range[0] {
                 continue;
             }
