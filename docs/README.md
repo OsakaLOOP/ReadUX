@@ -32,7 +32,7 @@
 | 数据与导出 | [收藏、笔记及输出资料](user_state.md) |
 | 验证与发行 | [质量验证资料](quality.md)、[桌面发行资料](standalone_distribution.md)、[静态书库](static_library.md) |
 
-语言分析统一组织在 [language_analysis](language_analysis/README.md)。现有核心成果文档已完成；[显示规范](language_analysis/morphology_display_conventions.md)列出的修订继续按清单实施。M6–M9、M13、M14 待整理，L7–L10 及阅读器替换等详细设计按计划暂缓。完整状态见总计划。
+语言分析统一组织在 [language_analysis](language_analysis/README.md)。现有核心成果文档已完成；[显示规范](language_analysis/morphology_display_conventions.md)列出的修订继续按清单实施。L7–L10 已建立设计草案，进入 L7–L9 开发前的问题基线与实测审计见 [L7 问题清单与处理目标](language_analysis/l7_issues_and_goals.md) 与 [GiNZA 依存审计记录](language_analysis/ginza_dependency_audit_2026-11-21.md)。M6–M9、M13、M14 待整理，完整状态见总计划。
 
 ## 研究入口
 

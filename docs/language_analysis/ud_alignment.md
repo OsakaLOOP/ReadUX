@@ -1,6 +1,9 @@
 # GiNZA 与 UD 对齐
 
-更新日期：2026-11-09。本文依据应用适配器、来源协议、对齐模块及状态机调用，说明 GiNZA 信息怎样进入现有分析。基础坐标见 [L2](lexical_input.md)。
+更新日期：2026-11-09（2026-11-22 附重构标注）。本文依据应用适配器、来源协议、对齐模块及状态机调用，说明旧版实现中 GiNZA 信息怎样进入现有分析。基础坐标见 [L2](lexical_input.md)。
+
+> [!IMPORTANT]
+> **2026-11-22 架构复盘标注**：经代码核查与实测，本文记录的旧对齐模块（`alignment.rs`、`alignment_group.rs`、`structure_graph.rs`）在主分析链路中无下游分析消费者，且 `scripts/nlp_adapters.py` 漏采了 `bunsetu_phrase_spans`、`sub_tokens` 子词 `tag`/`inf`/`norm`、`bunsetu_bi_label`、`clause_heads`、`reading_form` 等字段，已采集的 `Entity`、`norm`、大部分 `bunsetu_position` 与主要依存边也处于闲置状态。进入 L7–L9 开发阶段后，该层将按 [L7 问题清单、GiNZA 消费复盘与处理目标](l7_issues_and_goals.md) 与 [L7 设计草案](phrases.md) 的 **L7.0** 方案补采并替代重建。
 
 ## provider 的输入与输出
 
