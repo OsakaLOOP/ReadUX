@@ -592,6 +592,58 @@
     }
   },
   {
+    "kind": "sou_modality",
+    "token": {
+      "equals": {
+        "pos": [
+          "名詞"
+        ],
+        "sub": [
+          "助動詞語幹"
+        ],
+        "base": [
+          "そう",
+          "そうだ"
+        ]
+      }
+    }
+  },
+  {
+    "kind": "desire_ge",
+    "token": {
+      "equals": {
+        "pos": [
+          "助動詞"
+        ],
+        "ctype": [
+          "下一段-ガ行"
+        ],
+        "lemma": [
+          "たげる"
+        ],
+        "surface": [
+          "たげ"
+        ]
+      }
+    }
+  },
+  {
+    "kind": "ge_appearance",
+    "token": {
+      "equals": {
+        "pos": [
+          "接尾辞"
+        ],
+        "sub": [
+          "形状詞的"
+        ],
+        "base": [
+          "げ"
+        ]
+      }
+    }
+  },
+  {
     "kind": "you_modality",
     "token": {
       "equals": {

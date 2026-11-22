@@ -297,12 +297,6 @@ impl NaAdjectiveJudgementExecutor {
             "用言" | "保持前项" | "" => previous.final_state.category.clone(),
             category => category.into(),
         };
-        // 传闻そう承接完整命题；样态そう形成可接判断词尾的词干。
-        if kind == "sou_modality"
-            && matches!(previous.final_state.form, ConnectionForm::Terminal | ConnectionForm::Attributive)
-        {
-            atom.final_state.category = previous.final_state.category.clone();
-        }
         atom.final_state.entity_class = if atom.final_state.category == "形容詞" {
             "イ形容词转换类".into()
         } else {
@@ -410,7 +404,15 @@ impl AuxiliaryVerbExecutor {
             Some("contracted") => {
                 has_te_connector || previous.final_state.form == ConnectionForm::Continuative
             }
-            Some("continuative") => previous.final_state.form == ConnectionForm::Continuative,
+            Some("continuative") => {
+                previous.final_state.form == ConnectionForm::Continuative
+                    || (kind == "excessive"
+                        && previous.final_state.form == ConnectionForm::Stem
+                        && accepts_category(
+                            &previous.final_state,
+                            &["形容詞".to_string(), "形状詞".to_string()],
+                        ))
+            }
             Some("enumerative") => connector.is_some_and(|op| op.kind == "enumerative"),
             Some("volitional") => connector.is_some_and(|op| op.kind == "volitional_to_connection"),
             Some("nominal_change") => connector
@@ -1295,12 +1297,97 @@ fn link_predicates(chains: &mut [MorphologyChain], source: &[ProviderToken]) {
     }
 }
 
+fn set_field(token: &mut ProviderToken, index: usize, value: &str) {
+    if let Some(field) = token.fields.get_mut(index) {
+        field.value = Some(value.to_owned());
+    }
+}
+
+/// 恢复被 UniDic 误标为过去助动词「た」的愿望助动词「たい」词干及紧随的名词化「さ」。
+fn recover_desire_stem_tokens(source: &mut [ProviderToken], atoms: &mut [MorphologyChain]) {
+    for i in 1..source.len().saturating_sub(1) {
+        let contiguous = source[i - 1].char_range[1] == source[i].char_range[0]
+            && source[i].char_range[1] == source[i + 1].char_range[0];
+        if !contiguous {
+            continue;
+        }
+        let is_ta = source[i].surface == "た"
+            && field(&source[i], 0) == "助動詞"
+            && field(&source[i], 4) == "助動詞-タ";
+        let prev_cform = field(&source[i - 1], 5);
+        let prev_continuative = field(&source[i - 1], 0) == "動詞"
+            && prev_cform.starts_with("連用形")
+            && !prev_cform.ends_with("便");
+        if !is_ta || !prev_continuative {
+            continue;
+        }
+        let next = &source[i + 1];
+        let after = source.get(i + 2).filter(|t| next.char_range[1] == t.char_range[0]);
+        let next_ge = field(next, 0) == "接尾辞"
+            && field(next, 1) == "形状詞的"
+            && field(next, 10) == "げ";
+        let next_sugiru = field(next, 0) == "動詞"
+            && matches!(field(next, 10), "すぎる" | "過ぎる");
+        let next_sou = matches!(field(next, 0), "助動詞" | "形状詞" | "名詞")
+            && matches!(field(next, 10), "そう" | "そうだ")
+            && (field(next, 0) != "名詞" || field(next, 1) == "助動詞語幹")
+            && ((field(&source[i - 1], 4).starts_with("五段-")
+                && field(&source[i - 1], 4) != "五段-サ行"
+                && prev_cform == "連用形-一般")
+                || after.is_some_and(|t| {
+                    (t.surface == "な" && field(t, 4) == "助動詞-ダ")
+                        || (t.surface == "に" && matches!(field(t, 0), "助動詞" | "助詞"))
+                }));
+        let next_sa = next.surface == "さ"
+            && ((field(next, 0) == "接尾辞" && field(next, 1) == "名詞的")
+                || (field(next, 0) == "助詞" && field(next, 1) == "終助詞"))
+            && after.is_some_and(|t| {
+                field(t, 0) != "補助記号"
+                    && !(field(t, 0) == "助詞" && field(t, 1) == "終助詞")
+            });
+        if !(next_ge || next_sugiru || next_sou || next_sa) {
+            continue;
+        }
+        set_field(&mut source[i], 4, "助動詞-タイ");
+        set_field(&mut source[i], 5, "語幹-一般");
+        set_field(&mut source[i], 7, "たい");
+        set_field(&mut source[i], 10, "たい");
+        let recovered_state = state(&source[i]);
+        if let Some(atom) = atoms.iter_mut().find(|atom| atom.anchor_morpheme == i) {
+            atom.base_lexeme = "たい".into();
+            atom.dictionary_form = "たい".into();
+            atom.lemma_form = "たい".into();
+            atom.lookup_form = "たい".into();
+            atom.display_form = "たい".into();
+            atom.final_state = recovered_state.clone();
+            atom.evidence.push("unidic_recovery:desire_stem".into());
+            if let Some(conj) = atom.operators.iter_mut().find(|op| op.kind == "conjugation") {
+                conj.state_after = recovered_state;
+                conj.label = "助動詞-タイ/語幹-一般".into();
+            }
+        }
+        if next_sa && field(&source[i + 1], 0) == "助詞" {
+            set_field(&mut source[i + 1], 0, "接尾辞");
+            set_field(&mut source[i + 1], 1, "名詞的");
+            let sa_state = state(&source[i + 1]);
+            if let Some(atom) = atoms.iter_mut().find(|atom| atom.anchor_morpheme == i + 1) {
+                atom.role = MorphologyRole::Lexical;
+                atom.final_state = sa_state;
+                atom.evidence.push("unidic_recovery:nominalization_sa".into());
+            }
+        }
+    }
+}
+
 pub(crate) fn compose(
-    atoms: Vec<MorphologyChain>,
+    mut atoms: Vec<MorphologyChain>,
     source: &[ProviderToken],
     morphemes: &[MorphemeToken],
     external: &[SourceArtifact],
 ) -> MorphologyArtifact {
+    let mut resolved_source = source.to_vec();
+    recover_desire_stem_tokens(&mut resolved_source, &mut atoms);
+    let source = resolved_source.as_slice();
     let context = Context::new(external);
     let mut chains: Vec<MorphologyChain> = Vec::new();
     let mut diagnostics = Vec::new();

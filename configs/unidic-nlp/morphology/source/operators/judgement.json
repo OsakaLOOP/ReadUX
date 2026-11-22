@@ -16,7 +16,9 @@
       "terminal_mode": "continue",
       "order_rank": 80,
       "input_categories": [
-        "形状詞"
+        "形状詞",
+        "名詞",
+        "代名詞"
       ],
       "input_forms": [
         "stem",
@@ -232,6 +234,68 @@
     },
     "connection_type": "direct",
     "connection_rule": "judgement_modality"
+  },
+  "desire_ge": {
+    "definition": {
+      "label": "愿望神情",
+      "title": "愿望神情",
+      "concept": "grammar.modality.tage",
+      "prototype": "たげ"
+    },
+    "execution": {
+      "stage": "desire",
+      "executor": "na_adjective_judgement",
+      "rule_group": "愿望表现",
+      "input_label": "动词连用形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞"
+      ],
+      "exclude_input_ctypes": [
+        "助動詞-マス",
+        "助動詞-タ",
+        "助動詞-デス",
+        "助動詞-ダ"
+      ],
+      "output_category": "形状詞",
+      "output_form": "stem",
+      "terminal_mode": "continue",
+      "order_rank": 40
+    },
+    "connection_type": "direct",
+    "connection_rule": "desire_ge"
+  },
+  "ge_appearance": {
+    "definition": {
+      "label": "神情／样态",
+      "title": "神情／样态",
+      "concept": "grammar.suffix.ge",
+      "prototype": "げ"
+    },
+    "execution": {
+      "stage": "modality",
+      "executor": "na_adjective_judgement",
+      "rule_group": "样态判断",
+      "input_label": "形容词／形状词词干等",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "形容詞",
+        "形状詞",
+        "動詞",
+        "名詞",
+        "助動詞"
+      ],
+      "input_forms": [
+        "stem",
+        "continuative"
+      ],
+      "output_category": "形状詞",
+      "output_form": "stem",
+      "terminal_mode": "continue",
+      "order_rank": 72
+    },
+    "connection_type": "direct",
+    "connection_rule": "ge"
   },
   "deshou_modality": {
     "definition": {

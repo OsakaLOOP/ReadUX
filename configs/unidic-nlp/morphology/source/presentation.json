@@ -246,7 +246,8 @@
   ],
   "presentation": {
     "sentence_compounds": [
-      "kamoshirenai"
+      "kamoshirenai",
+      "mama"
     ],
     "sentence_layers": {
       "predicate": [
@@ -278,6 +279,8 @@
         "deshou_modality",
         "negative_volitional",
         "sou_modality",
+        "ge_appearance",
+        "desire_ge",
         "you_modality",
         "mitai_modality",
         "rashii_modality",

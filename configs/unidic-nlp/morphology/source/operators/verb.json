@@ -1496,13 +1496,17 @@
       "stage": "modality",
       "executor": "verb_cycle",
       "rule_group": "意向",
-      "input_label": "動詞",
-      "output_category": "動詞",
+      "input_label": "用言",
+      "output_category": "用言",
       "terminal_mode": "sentence_or_pause",
       "order_rank": 70,
-      "input_category_mode": "exact",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞",
+        "文語用言"
       ]
     },
     "connection_type": "inflection",

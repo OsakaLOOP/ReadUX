@@ -977,6 +977,47 @@
       }
     ]
   },
+  "desire_ge": {
+    "label": "愿望神情たげ",
+    "paths": [
+      {
+        "id": "verb",
+        "group": "动词",
+        "label": "连用形",
+        "steps": [
+          "连用形"
+        ],
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "exact_category": true
+      },
+      {
+        "id": "verb_irrealis_fallback",
+        "group": "动词",
+        "label": "未然／连用同形（一段・变格）",
+        "steps": [
+          "未然／连用同形"
+        ],
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "irrealis"
+        ],
+        "ctypes": [
+          "上一段",
+          "下一段",
+          "サ行変格",
+          "カ行変格"
+        ],
+        "exact_category": true
+      }
+    ]
+  },
   "enumerative": {
     "label": "列举",
     "paths": [
@@ -1261,6 +1302,93 @@
         "exclude_previous_operators": [
           "enumerative"
         ]
+      }
+    ]
+  },
+  "ge": {
+    "label": "神情／样态げ",
+    "paths": [
+      {
+        "id": "adjective",
+        "group": "イ形容词",
+        "label": "词干（含たい／ない）",
+        "steps": [
+          "词干"
+        ],
+        "categories": [
+          "形容詞"
+        ],
+        "forms": [
+          "stem"
+        ],
+        "exact_category": true
+      },
+      {
+        "id": "na",
+        "group": "ナ形容词",
+        "label": "词干",
+        "steps": [
+          "词干"
+        ],
+        "categories": [
+          "形状詞"
+        ],
+        "forms": [
+          "stem"
+        ],
+        "exact_category": true
+      },
+      {
+        "id": "noun_keiyoudoushi",
+        "group": "名词",
+        "label": "形状词可能词干",
+        "steps": [
+          "词干"
+        ],
+        "categories": [
+          "名詞"
+        ],
+        "forms": [
+          "stem"
+        ],
+        "exact_category": true,
+        "exclude_previous_operators": [
+          "nominalization"
+        ]
+      },
+      {
+        "id": "noun_sa",
+        "group": "名词",
+        "label": "性质名词化さ后接",
+        "steps": [
+          "词干",
+          "さ"
+        ],
+        "categories": [
+          "名詞"
+        ],
+        "forms": [
+          "stem"
+        ],
+        "exact_category": true,
+        "previous_operators": [
+          "nominalization"
+        ]
+      },
+      {
+        "id": "verb",
+        "group": "动词",
+        "label": "连用形",
+        "steps": [
+          "连用形"
+        ],
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "exact_category": true
       }
     ]
   },
@@ -2535,6 +2663,210 @@
         ],
         "categories": [
           "助動詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true
+      }
+    ]
+  },
+  "mama": {
+    "label": "状态保持まま",
+    "paths": [
+      {
+        "id": "noun",
+        "group": "名词",
+        "label": "名词＋の（连续词尾成员）",
+        "steps": [
+          "名词＋の（连续词尾成员）"
+        ],
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "forms": [
+          "stem",
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true,
+        "next": {
+          "equals": {
+            "surface": [
+              "の"
+            ]
+          }
+        }
+      },
+      {
+        "id": "judgement_noun",
+        "group": "名词",
+        "label": "判断过去／连体形",
+        "steps": [
+          "判断过去／连体形"
+        ],
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "ctypes": [
+          "助動詞-ダ",
+          "助動詞-タ"
+        ],
+        "exact_category": true,
+        "next": {
+          "equals": {
+            "base": [
+              "まま",
+              "儘",
+              "侭"
+            ]
+          }
+        }
+      },
+      {
+        "id": "ga_verb",
+        "group": "动词",
+        "label": "动词＋が（连续词尾成员）",
+        "steps": [
+          "动词＋が（连续词尾成员）"
+        ],
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true,
+        "next": {
+          "equals": {
+            "surface": [
+              "が"
+            ]
+          }
+        }
+      },
+      {
+        "id": "ga_auxiliary",
+        "group": "助动词",
+        "label": "助动词＋が（连续词尾成员）",
+        "steps": [
+          "助动词＋が（连续词尾成员）"
+        ],
+        "categories": [
+          "助動詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true,
+        "next": {
+          "equals": {
+            "surface": [
+              "が"
+            ]
+          }
+        }
+      },
+      {
+        "id": "verb",
+        "group": "动词",
+        "label": "连体形",
+        "steps": [
+          "终止形／连体形"
+        ],
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true,
+        "next": {
+          "equals": {
+            "base": [
+              "まま",
+              "儘",
+              "侭"
+            ]
+          }
+        }
+      },
+      {
+        "id": "adjective",
+        "group": "イ形容词",
+        "label": "连体形",
+        "steps": [
+          "终止形／连体形"
+        ],
+        "categories": [
+          "形容詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true
+      },
+      {
+        "id": "na",
+        "group": "ナ形容词",
+        "label": "连体形：な",
+        "steps": [
+          "连体形：な"
+        ],
+        "categories": [
+          "形状詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true
+      },
+      {
+        "id": "auxiliary",
+        "group": "助动词",
+        "label": "连体形",
+        "steps": [
+          "终止形／连体形"
+        ],
+        "categories": [
+          "助動詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true,
+        "next": {
+          "equals": {
+            "base": [
+              "まま",
+              "儘",
+              "侭"
+            ]
+          }
+        }
+      },
+      {
+        "id": "classical",
+        "group": "文言用言",
+        "label": "连体形",
+        "steps": [
+          "终止形／连体形"
+        ],
+        "categories": [
+          "文語用言"
         ],
         "forms": [
           "terminal",

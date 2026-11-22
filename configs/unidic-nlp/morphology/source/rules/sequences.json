@@ -261,6 +261,108 @@
     ]
   },
   {
+    "categories": [
+      "名詞",
+      "代名詞"
+    ],
+    "kind": "mama",
+    "forms": [
+      "stem",
+      "terminal",
+      "attributive"
+    ],
+    "tokens": [
+      {
+        "equals": {
+          "pos": [
+            "助詞"
+          ],
+          "sub": [
+            "格助詞",
+            "連体化"
+          ],
+          "surface": [
+            "の"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "pos": [
+            "名詞"
+          ],
+          "sub": [
+            "普通名詞"
+          ],
+          "detail": [
+            "副詞可能"
+          ],
+          "base": [
+            "まま",
+            "儘",
+            "侭"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "categories": [
+      "動詞",
+      "助動詞"
+    ],
+    "kind": "mama",
+    "forms": [
+      "terminal",
+      "attributive"
+    ],
+    "tokens": [
+      {
+        "equals": {
+          "pos": [
+            "助詞"
+          ],
+          "sub": [
+            "格助詞",
+            "接続助詞"
+          ],
+          "surface": [
+            "が"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "pos": [
+            "名詞"
+          ],
+          "sub": [
+            "普通名詞"
+          ],
+          "detail": [
+            "副詞可能"
+          ],
+          "base": [
+            "まま",
+            "儘",
+            "侭"
+          ]
+        }
+      }
+    ],
+    "exclude_following": {
+      "equals": {
+        "pos": [
+          "動詞"
+        ],
+        "base": [
+          "なる",
+          "成る"
+        ]
+      }
+    }
+  },
+  {
     "kind": "polite_negative",
     "tokens": [
       {

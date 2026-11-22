@@ -295,7 +295,7 @@
       "stage": "te_support",
       "executor": "auxiliary_verb",
       "rule_group": "连用形补助",
-      "input_label": "動詞",
+      "input_label": "动词连用形／形容词词干",
       "output_category": "動詞",
       "terminal_mode": "continue",
       "order_rank": 37,
@@ -305,9 +305,11 @@
         "助動詞-デス",
         "助動詞-ダ"
       ],
-      "input_category_mode": "exact",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "形容詞",
+        "形状詞"
       ]
     },
     "connection_type": "direct",

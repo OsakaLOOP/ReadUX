@@ -165,6 +165,41 @@
     "connection_type": "direct",
     "connection_rule": "koto"
   },
+  "mama": {
+    "definition": {
+      "label": "状态保持",
+      "title": "状态保持",
+      "concept": "grammar.formal.mama",
+      "prototype": "まま"
+    },
+    "execution": {
+      "stage": "conversion",
+      "executor": "nominalization",
+      "rule_group": "形式名词",
+      "input_label": "连体修饰",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞",
+        "名詞",
+        "代名詞",
+        "文語用言"
+      ],
+      "input_forms": [
+        "stem",
+        "terminal",
+        "attributive"
+      ],
+      "output_category": "名詞",
+      "output_form": "stem",
+      "terminal_mode": "pause_or_continue",
+      "order_rank": 45
+    },
+    "connection_type": "sequence",
+    "connection_rule": "mama"
+  },
   "nominalization": {
     "definition": {
       "label": "名词化",

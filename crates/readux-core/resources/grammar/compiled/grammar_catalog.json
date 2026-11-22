@@ -4886,6 +4886,82 @@
       "enabled": true
     },
     {
+      "concept_id": "grammar.suffix.ge",
+      "kind": "suffix",
+      "canonical_label": "〜げ（神情／样态）",
+      "aliases": [
+        "げ",
+        "〜げに",
+        "〜げな",
+        "〜げだ"
+      ],
+      "semantic_domains": [
+        "modality",
+        "appearance"
+      ],
+      "function_tags": [
+        "appearance",
+        "demeanor"
+      ],
+      "jlpt_level": 2,
+      "register": [
+        "modern_standard",
+        "literary"
+      ],
+      "related_concept_ids": [
+        "grammar.modality.sou",
+        "grammar.modality.tage",
+        "morphology.modality.desire"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.suffix.ge",
+      "source_refs": [
+        "readux-editorial:morphology-mama-ge-20261121"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.modality.tage",
+      "kind": "construction",
+      "canonical_label": "〜たげ（愿望神情）",
+      "aliases": [
+        "たげ",
+        "〜たげに",
+        "〜たげな",
+        "〜たげだ"
+      ],
+      "semantic_domains": [
+        "modality",
+        "desire",
+        "appearance"
+      ],
+      "function_tags": [
+        "outward_desire",
+        "appearance"
+      ],
+      "jlpt_level": 2,
+      "register": [
+        "modern_standard",
+        "literary"
+      ],
+      "related_concept_ids": [
+        "morphology.modality.desire",
+        "grammar.modality.tagaru",
+        "grammar.suffix.ge",
+        "grammar.modality.sou"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.modality.tage",
+      "source_refs": [
+        "readux-editorial:morphology-mama-ge-20261121"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
       "concept_id": "grammar.permission.te_ii",
       "kind": "construction",
       "canonical_label": "ていい／てよい",
@@ -8920,6 +8996,38 @@
       "explanation_id": "explanation.grammar.classical.adjective",
       "sense_version": 1,
       "audit_status": "verified"
+    },
+    {
+      "sense_id": "grammar.suffix.ge.appearance",
+      "concept_id": "grammar.suffix.ge",
+      "label": "げ：神情／样态",
+      "function_summary": "表示从神情、语气或外在氛围显露出某种状态或心情",
+      "semantic_features": {
+        "function": "appearance"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.suffix.ge",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.modality.tage.appearance",
+      "concept_id": "grammar.modality.tage",
+      "label": "たげ：愿望神情",
+      "function_summary": "从他者的神态或举止中看出想要实施某动作的样子",
+      "semantic_features": {
+        "function": "outward_desire"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.modality.tage",
+      "sense_version": 1,
+      "audit_status": "reviewed"
     }
   ],
   "realizations": [

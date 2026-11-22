@@ -4659,6 +4659,76 @@
       "sense_hints": []
     },
     {
+      "concept_id": "grammar.suffix.ge",
+      "label": "〜げ（神情／样态）",
+      "aliases": [
+        "げ",
+        "〜げに",
+        "〜げな",
+        "〜げだ"
+      ],
+      "semantic_domains": [
+        "modality",
+        "appearance"
+      ],
+      "function_tags": [
+        "appearance",
+        "demeanor"
+      ],
+      "jlpt_level": 2,
+      "surface_hints": [],
+      "register": [
+        "modern_standard",
+        "literary"
+      ],
+      "related_concept_ids": [
+        "grammar.modality.sou",
+        "grammar.modality.tage",
+        "morphology.modality.desire"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "げ：神情／样态",
+        "表示从神情、语气或外在氛围显露出某种状态或心情"
+      ]
+    },
+    {
+      "concept_id": "grammar.modality.tage",
+      "label": "〜たげ（愿望神情）",
+      "aliases": [
+        "たげ",
+        "〜たげに",
+        "〜たげな",
+        "〜たげだ"
+      ],
+      "semantic_domains": [
+        "modality",
+        "desire",
+        "appearance"
+      ],
+      "function_tags": [
+        "outward_desire",
+        "appearance"
+      ],
+      "jlpt_level": 2,
+      "surface_hints": [],
+      "register": [
+        "modern_standard",
+        "literary"
+      ],
+      "related_concept_ids": [
+        "morphology.modality.desire",
+        "grammar.modality.tagaru",
+        "grammar.suffix.ge",
+        "grammar.modality.sou"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "たげ：愿望神情",
+        "从他者的神态或举止中看出想要实施某动作的样子"
+      ]
+    },
+    {
       "concept_id": "grammar.permission.te_ii",
       "label": "ていい／てよい",
       "aliases": [],

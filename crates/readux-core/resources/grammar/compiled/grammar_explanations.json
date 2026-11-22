@@ -4151,21 +4151,25 @@
       "sense_id": null,
       "language": "zh-CN",
       "title": "〜まま",
-      "compact_summary": "表示状态保持不变，或在该状态下发生后项",
-      "function_summary": "表示状态保持不变，或在该状态下发生后项",
-      "connection": "动词た形、ない形、名词＋の等＋まま。",
-      "formation": "连体修饰＋まま",
-      "usage_notes": [],
+      "compact_summary": "表示保持前项状态不变，或在该状态下发生后项",
+      "function_summary": "表示前项所述状态保持不变，或在该状态持续的背景下发生后项动作、维持后续状态。",
+      "connection": "名词＋の／ナ形容词＋な／用言连体形（含た形、ない形、基本形等）＋まま；也可用于「动词连体形＋がまま」。",
+      "formation": "连体修饰＋まま（ままだ／ままで／ままに／ままの）",
+      "usage_notes": [
+        "「たまま」常表示动作完成后结果状态一直持续；「ないまま」表示未发生该动作的状态持续至今；「のまま」「なまま」表示事物或性质维持原状。"
+      ],
       "semantic_constraints": [
         "前项状态在相关时间范围内被视为未改变。"
       ],
       "pragmatic_notes": [],
       "examples": [
-        "手錠で繋がれたまま",
-        "頬を膨らませたまま"
+        "窓を開けたまま出かけてしまった。",
+        "子どものままの心を持っている。",
+        "静かなままでいてほしい。"
       ],
       "counter_examples": [
-        "称呼语ママ不属于本项。"
+        "称呼语ママ不属于本项。",
+        "そのまま／このまま等指示词与まま构成的固定连体复合词通常作为整体词汇查词。"
       ],
       "source_refs": [
         "corpus:七日の喰い神/第一話:grammar-review-batch-001",
@@ -4184,7 +4188,17 @@
         {
           "kind": "paragraph",
           "label": "作用",
-          "text": "{{actual_form}} 表示前项状态保持，并作为后项发生的背景。"
+          "text": "{{actual_form}} 表示前项状态保持不变，可接だ／だった作谓语，或作ままに／ままで／まま直接修饰后续动作。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "窓を開けたまま出かけてしまった。",
+          "text": "开着窗户就出门了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "静かなままでいてほしい。",
+          "text": "希望能一直保持安静。"
         }
       ]
     },
@@ -6733,6 +6747,106 @@
           "kind": "example_pair",
           "label": "彼はもう来るまい。",
           "text": "他大概不会再来了。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.suffix.ge",
+      "concept_id": "grammar.suffix.ge",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "〜げ（神情／样态）",
+      "compact_summary": "接在形容词词干等后面，表示从神情或外观上显露出某种样子",
+      "function_summary": "接在イ形容词词干、愿望助动词「たい」词干、形容动词词干、名词化「なさ」或部分动词连用形后，构成ナ形容词词干，表示在神态、气氛或外在表现上显露出某种样子或倾向。",
+      "connection": "イ形容词词干／ナ形容词词干／「たい」词干「た」／「なさ」／部分动词连用形＋げ；后续按ナ形容词接「だ／な／に／で」。",
+      "formation": "悲し＋げ→悲しげだ／悲しげな／悲しげに；言いた＋げ→言いたげな",
+      "usage_notes": [
+        "多用于描写人物的表情、态度或外在气氛，偏书面或叙述语体。",
+        "与「そうだ（样态）」相比，「〜げ」更偏重从外部神情、态度感受到的情绪或内在倾向，且较少直接用于纯粹的物理变化预测（如一般不说「雨が降りげだ」）。"
+      ],
+      "semantic_constraints": [
+        "通常依据外在神态、表情或氛围作出主观印象判断。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "彼女は寂しげな目で窓の外を見ていた。",
+        "何か言いたげな顔をしてこちらを見た。"
+      ],
+      "counter_examples": [
+        "大人げない（固定词汇表达，不作普通派生拆解）"
+      ],
+      "source_refs": [
+        "readux-editorial:morphology-mama-ge-20261121"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-11-21",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "彼女は寂しげな目で窓の外を見ていた。",
+          "text": "她带着寂寞的神情看着窗外。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "何か言いたげな顔をしてこちらを見た。",
+          "text": "露出一副想说什么似的神情朝这边看过来。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.modality.tage",
+      "concept_id": "grammar.modality.tage",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "〜たげ（愿望神情）",
+      "compact_summary": "由愿望助动词「たい」词干接「げ」构成，表示显得想做某事的神情",
+      "function_summary": "由愿望助动词「たい」的词干「た」接接尾辞「げ」构成，作为ナ形容词词干使用，表示从说话人以外对象的神情或举止中看出其想要实施某动作的样子。",
+      "connection": "动词连用形＋たげ；后续按ナ形容词接「に／な／だ／だった／で」。",
+      "formation": "言い＋た＋げ→言いたげに／言いたげな／言いたげだ",
+      "usage_notes": [
+        "「〜たがる」侧重于通过明显言行表现出来的愿望（按五段动词活用）；「〜たげ」则侧重于从眼神、表情或气氛中流露出的愿望神态（按ナ形容词活用，常用「〜たげに」「〜たげな」）。",
+        "与「〜たそうだ」相比，「〜たげ」带有更强的神态、情绪描写色彩。"
+      ],
+      "semantic_constraints": [
+        "用于描述观察对象流露出的愿望神情，通常不用于陈述说话人自身当下的直接愿望。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "彼は何か言いたげにこちらを見つめた。",
+        "子どもたちは早く帰りたげだった。"
+      ],
+      "counter_examples": [
+        "私は水が飲みたい。（说话人直接愿望用「たい」）"
+      ],
+      "source_refs": [
+        "readux-editorial:morphology-mama-ge-20261121"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-11-21",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "彼は何か言いたげにこちらを見つめた。",
+          "text": "他一副欲言又止的样子盯着这边。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "子どもたちは早く帰りたげだった。",
+          "text": "孩子们看起来都一副想早点回家的样子。"
         }
       ]
     },
