@@ -6,7 +6,7 @@ export interface GraphLine {
   runs?: { text: string; lang: "zh-CN" | "ja"; role: "label" | "form" | "arrow" }[];
 }
 export interface GraphNode {
-  id: string; x: number; y: number; width: number; height: number; lines: GraphLine[];
+  id: string; mergeId?: string; x: number; y: number; width: number; height: number; lines: GraphLine[];
   kind: "group" | "connector" | "target" | "predecessor" | "sentence";
   matched: boolean; inserted?: boolean; opacity: number;
   action?: { key: string; expanded: boolean; count: number };
@@ -14,27 +14,27 @@ export interface GraphNode {
 }
 export interface GraphLink { id: string; source: string; target: string; vertical?: boolean; matched: boolean; label?: string; arrow?: boolean }
 export interface MorphologyGraphLayout { width: number; height: number; nodes: GraphNode[]; links: GraphLink[] }
-interface RuleNode { id: string; label: string; kind: GraphNode["kind"]; width: number; height: number; matched: boolean; children?: RuleNode[]; group?: ConnectionGroupView; list?: GraphNode["list"]; hidden?: boolean }
+interface RuleNode { id: string; mergeId?: string; label: string; kind: GraphNode["kind"]; width: number; height: number; matched: boolean; children?: RuleNode[]; group?: ConnectionGroupView; list?: GraphNode["list"]; hidden?: boolean }
 
 // 优先用 canvas 实际测量；节点测试环境无 canvas 时回退到按字符宽度的估算。
 let context: CanvasRenderingContext2D | null | undefined;
 try {
   context ??= typeof document !== "undefined" ? document.createElement("canvas").getContext("2d") : null;
 } catch { context = null; }
-function textWidth(text: string, size = 12) {
+function textWidth(text: string, size = 12, font: "ui" | "ja" = "ja", weight = "") {
   const fallback = () => Array.from(text).reduce((width, character) => width + (character.codePointAt(0)! > 0x2ff ? size : size * .57), 0);
   if (!context) return fallback();
   const ui = getComputedStyle(document.documentElement).getPropertyValue("--font-ui").trim() || "sans-serif";
   const ja = getComputedStyle(document.documentElement).getPropertyValue("--font-ja").trim() || ui;
-  context.font = `${size}px ${ja}`;
+  context.font = `${weight ? `${weight} ` : ""}${size}px ${font === "ui" ? ui : ja}`;
   return context.measureText(text).width;
 }
-function wrap(text: string, width: number, size = 11): string[] {
+function wrap(text: string, width: number, size = 11, font: "ui" | "ja" = "ui"): string[] {
   if (!text) return [];
   const lines: string[] = [];
   let line = "";
   for (const character of text) {
-    if (textWidth(line + character, size) > width && line) { lines.push(line); line = ""; }
+    if (textWidth(line + character, size, font) > width && line) { lines.push(line); line = ""; }
     line += character;
   }
   if (line) lines.push(line);
@@ -56,16 +56,19 @@ function adjectiveOrder(label: string) {
 export function layoutConnectionRules(diagram: ConnectionDiagram, expanded: string | null): MorphologyGraphLayout {
   if (!diagram.branches.length) return { width: 0, height: 0, nodes: [], links: [] };
   const categories = diagram.branches.flatMap((branch) => branch.groups);
-  const groupWidth = Math.max(0, ...categories.map((group) => Math.max(
-    textWidth(group.label) + 24 + (group.paths.some((path) => !path.matched) ? 24 : 0),
-    ...group.paths.flatMap((path) => [textWidth(path.label) + (path.actual ? textWidth(path.actual) + 8 : 0) + 36, textWidth(path.condition, 11) + 36]),
-  )));
+  const groupWidth = Math.ceil(Math.max(0, ...categories.map((group) => Math.max(
+    textWidth(group.label, 12, "ui", "500") + 24 + (group.paths.some((path) => !path.matched) ? 24 : 0),
+    ...group.paths.flatMap((path) => [
+      textWidth(path.label, 12, "ui") + (path.actual ? textWidth(path.actual, 12, "ui", "500") + 8 : 0) + 36,
+      textWidth(path.condition, 11, "ui") + 38,
+    ]),
+  ))));
   const groupNode = (group: ConnectionGroupView): RuleNode => {
     const paths = group.paths.filter((path) => path.matched || expanded === group.id);
     const width = groupWidth;
     const list = paths.map((path) => {
       const condition = path.condition === path.label ? "" : path.condition;
-      const lineCount = wrap(condition, width - 36, 11).length;
+      const lineCount = wrap(condition, width - 36, 11, "ui").length;
       return { ...path, condition, height: 24 + lineCount * 15 };
     });
     const height = 28 + (list.length ? 7 + list.reduce((sum, path) => sum + path.height, 0) + 4 : 0);
@@ -75,10 +78,10 @@ export function layoutConnectionRules(diagram: ConnectionDiagram, expanded: stri
   };
   const hasConnectors = diagram.branches.some((branch) => branch.label);
   const root: RuleNode = {
-    id: diagram.targetNodeId ?? "target", label: diagram.target ?? "", kind: "target", width: diagram.target ? textWidth(diagram.target, 15) + 24 : 0,
+    id: diagram.targetNodeId ?? "target", label: diagram.target ?? "", kind: "target", width: diagram.target ? textWidth(diagram.target, 15, "ja", "600") + 24 : 0,
     height: 32, matched: true, hidden: !diagram.target,
     children: diagram.branches.map((branch) => branch.label ? {
-      id: branch.nodeId ?? `connector:${branch.id}`, label: branch.label, kind: "connector" as const, width: textWidth(branch.label, 15) + 24, height: 32, matched: branch.matched,
+      id: branch.nodeId ?? `connector:${branch.id}`, mergeId: branch.mergeId, label: branch.label, kind: "connector" as const, width: textWidth(branch.label, 15, "ja", "600") + 24, height: 32, matched: branch.matched,
       children: [...branch.groups].sort((left, right) => categoryOrder(left.label) - categoryOrder(right.label)
         || adjectiveOrder(left.label) - adjectiveOrder(right.label) || left.label.localeCompare(right.label)).map(groupNode),
     } : hasConnectors ? {
@@ -103,7 +106,7 @@ export function layoutConnectionRules(diagram: ConnectionDiagram, expanded: stri
   const depthWidths: number[] = [];
   for (const node of positioned.descendants()) depthWidths[node.depth] = Math.max(depthWidths[node.depth] ?? 0, node.data.width);
   const depthX: number[] = [];
-  const predecessorWidth = diagram.predecessor ? textWidth(diagram.predecessor.surface, 15) + 24 : 0;
+  const predecessorWidth = diagram.predecessor ? textWidth(diagram.predecessor.surface, 15, "ja", "600") + 24 : 0;
   let width = 4 + (predecessorWidth ? predecessorWidth + 28 : 0);
   for (let depth = depthWidths.length - 1; depth >= 0; depth--) {
     depthX[depth] = width + depthWidths[depth] / 2;
@@ -119,7 +122,7 @@ export function layoutConnectionRules(diagram: ConnectionDiagram, expanded: stri
     const x = depthX[node.depth] - data.width / 2;
     const y = node.x - data.height / 2 - minY + 4;
     const lines: GraphLine[] = [{ text: data.label, kind: "main" }];
-    nodes.push({ id: data.id, x, y, width: data.width, height: data.height,
+    nodes.push({ id: data.id, mergeId: data.mergeId, x, y, width: data.width, height: data.height,
       lines, kind: data.kind, matched: data.matched, opacity: 1,
       list: data.list,
       action: data.group?.paths.some((path) => !path.matched)
@@ -159,8 +162,8 @@ export function layoutSentenceChain(parts: SentenceChainPart[]): MorphologyGraph
     if (original !== part.surface) runs.push({ text: ' → ', lang: 'zh-CN', role: 'arrow' }, { text: part.surface, lang: 'ja', role: 'form' });
     const lines: GraphLine[] = [{ text: primary, kind: "main", runs }, { text: part.form || "无活用", kind: "secondary" }];
     // 节点宽度按主行与副行内容加统一内边距计算，保持左右留白一致。
-    const primaryWidth = runs.reduce((sum, run) => sum + textWidth(run.text, run.role === 'label' ? 12 : 15), 0);
-    const width = Math.max(primaryWidth, textWidth(part.form, 11)) + 24;
+    const primaryWidth = runs.reduce((sum, run) => sum + textWidth(run.text, run.role === 'label' ? 12 : 15, run.role === 'form' ? 'ja' : 'ui', run.role === 'form' ? '600' : ''), 0);
+    const width = Math.max(primaryWidth, textWidth(part.form || "无活用", 11, "ui")) + 24;
     const height = 44;
     const previous = nodes[index - 1];
     if (part.breakBefore && previous) {

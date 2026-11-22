@@ -41,7 +41,7 @@ export interface ConnectionDiagram {
   predecessor?: { id: string; surface: string };
   status: string;
   diagnostics: string[];
-  branches: { id: string; nodeId?: string; label: string; matched: boolean; groups: ConnectionGroupView[] }[];
+  branches: { id: string; nodeId?: string; mergeId?: string; label: string; matched: boolean; groups: ConnectionGroupView[] }[];
   sentence: SentenceChainPart[];
 }
 function sentenceNodeId(part: SentenceChainPart) {
@@ -61,14 +61,24 @@ function formLabel(state: MorphologyState | undefined, kind = "", evidence: stri
 function elementForm(document: UnifiedDocument, index: number, state?: MorphologyState, kind = "", evidence: string[] = []) {
   const token = document.morphemes[index];
   if (!token) return formLabel(state, kind, evidence);
+  if (kind === "desire_ge" || kind === "ge_appearance"
+    || token.pos?.[0] === "接尾辞" && token.pos?.[1] === "形状詞的") return "词干";
+  if (kind === "adverbial_ni" || kind === "copula_de") {
+    const source = document.source.tokens.find((item) => item.index === token.source_index);
+    const rawForm = source?.fields.find((field) => field.name === "cForm")?.value || "";
+    return formLabel(state, kind, evidence, rawForm || "");
+  }
   const source = document.source.tokens.find((item) => item.index === token.source_index);
-  const rawForm = source?.fields.find((field) => field.name === "cForm")?.value || "";
+  const rawForm = evidence.includes("unidic_recovery:desire_stem") || state?.conjugation_form === "語幹-一般"
+    ? (state?.conjugation_form || "")
+    : (source?.fields.find((field) => field.name === "cForm")?.value || "");
   const inflecting = ["動詞", "形容詞", "助動詞"].includes(token.pos?.[0] ?? "")
-    || token.pos?.[0] === "接尾辞" && ["動詞的", "形容詞的"].includes(token.pos?.[1] ?? "");
+    || token.pos?.[0] === "接尾辞" && ["動詞的", "形容詞的"].includes(token.pos?.[1] ?? "")
+    || state?.conjugation_form === "語幹-一般";
   if (!inflecting) {
     const chain = adverbChainAt(document, index);
     if (token.pos?.[0] === "副詞" && chain) return adverbStemLabel(chain);
-    return token.pos?.[0] === "形状詞" ? "词干" : "无活用";
+    return token.pos?.[0] === "形状詞" || token.pos?.[1] === "助動詞語幹" ? "词干" : "无活用";
   }
   return formLabel(state, kind, evidence, rawForm);
 }
@@ -118,9 +128,13 @@ export function morphologyEntry(operator: MorphologyOperator, document: UnifiedD
     : operator.executor === "adverbial_predicate" ? particle ? "状态修饰助词" : "サ变接续"
     : operator.executor === "insertion" ? "插入成分"
     : structure === "predicate" ? "谓语构式"
+    : operator.kind === "desire_ge" ? "复合语法形式"
     : structure === "sequence" && operator.source_morpheme_range[1] - operator.source_morpheme_range[0] > 1 ? "复合语法形式"
     : operator.executor === "classical_conjugation" ? operator.kind === "classical_adjective"
       ? classicalNominal ? "文言形容动词" : "文言形容词" : "文言助动词"
+    : operator.kind === "adverbial_ni" || operator.kind === "copula_de" ? "助动词"
+    : operator.kind === "sou_modality" && token?.pos?.[0] === "名詞" && token?.pos?.[1] === "助動詞語幹" ? "助动词"
+    : operator.kind === "nominalization" && operator.concept_id === "grammar.functional.sa" ? "接尾辞"
     : particle ? ({ 接続助詞: "接续助词", 準体助詞: "准体助词", 終助詞: "终助词",
       格助詞: "格助词", 副助詞: "副助词", 係助詞: "提示助词" } as Record<string, string>)[token?.pos?.[1] ?? ""] || "助词"
     : token?.pos?.[0] === "接尾辞" ? "接尾辞" : morphologyCategoryLabel(token?.pos?.[0] ?? "") || "语法成分";
@@ -249,7 +263,7 @@ export function morphologySentenceParts(operator: MorphologyOperator | null, own
       index++;
     }
   }
-  // 补助层从连接器开始；认识单元承接谓语或补助层时只折行一次。
+  // て形补助在て／で之后折行，其余补助层从连接器开始；认识单元承接谓语或补助层时只折行一次。
   const operators = new Map(family.flatMap((chain) => chain.operators.map((op) => [op.operator_id, op] as const)));
   const layers = morphologyPresentation.sentence_layers;
   let previous: MorphologyOperator | undefined;
@@ -258,7 +272,9 @@ export function morphologySentenceParts(operator: MorphologyOperator | null, own
     const op = operators.get(part.unit);
     if (!op || part.inserted || op.operator_id === previous?.operator_id) continue;
     if (operatorDefinitions[op.kind]?.support) {
-      const connectorIndex = parts.findIndex((item) => item.unit === op.connection?.connector_operator_id);
+      const connector = op.connection?.connector_operator_id ? operators.get(op.connection.connector_operator_id) : undefined;
+      const connectorIndex = connector && connector.kind !== "te_connection"
+        ? parts.findIndex((item) => item.unit === connector.operator_id) : -1;
       const start = connectorIndex >= 0 ? connectorIndex : index;
       parts[start].breakBefore = start > 0;
       inModality = false;
@@ -303,6 +319,11 @@ export function morphologyConnectionDiagram(
   const connector = connection?.connector_operator_id
     ? document.morphology.chains.flatMap((chain) => chain.operators).find((op) => op.operator_id === connection.connector_operator_id) : operator;
   const separateTe = connection?.rule === "te" || connection?.rule === "contracted_te";
+  const target = separateTe && !operatorDefinitions[operator.kind]?.support ? null : morphologyEntry(operator, document).headword;
+  const targetNodeId = targetPart ? sentenceNodeId(targetPart) : undefined;
+  const connectorPart = connection?.connector_operator_id && connector
+    ? sentence.find((part) => part.unit === connector.operator_id) : undefined;
+  const connectorNodeId = connectorPart ? sentenceNodeId(connectorPart) : undefined;
   const connectorLabel = connection?.connector_operator_id && connector
     ? document.morphemes.slice(...connector.source_morpheme_range).map((item) => item.surface).join("") : "";
   // 路径引用展开为共享前接规则，连接器保留独立节点。
@@ -328,10 +349,15 @@ export function morphologyConnectionDiagram(
         actual: matched ? morphologyTags("", connector?.state_before?.conjugation_form).join(" · ") : undefined });
     }
     const matched = groups.some((group) => group.paths.some((path) => path.matched));
-    return { id: label || connection?.rule || "", nodeId: separateTe && matched && targetPart ? sentenceNodeId(targetPart) : undefined, label, groups, matched };
+    // 独立连接器复用自身句中节点 ID；缩约形式保留独立连接器 ID 并记录合体后的句中目标供动画衔接。
+    const distinctConnectorId = connectorNodeId && connectorNodeId !== targetNodeId && connectorNodeId !== predecessor?.id
+      ? connectorNodeId : undefined;
+    const nodeId = matched ? (distinctConnectorId ?? (separateTe && !target ? targetNodeId : undefined)) : undefined;
+    const mergeId = matched && separateTe && target && !distinctConnectorId ? targetNodeId : undefined;
+    return { id: label || connection?.rule || "", nodeId, mergeId, label, groups, matched };
   }).filter((branch) => branch.groups.length);
-  return { id: operator.operator_id, target: separateTe && !operatorDefinitions[operator.kind]?.support ? null : morphologyEntry(operator, document).headword,
-    targetNodeId: targetPart ? sentenceNodeId(targetPart) : undefined,
+  return { id: operator.operator_id, target,
+    targetNodeId,
     predecessor,
     status, diagnostics: connection?.diagnostics ?? [], branches, sentence };
 }

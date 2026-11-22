@@ -227,16 +227,16 @@ function sentenceRows(parts) {
   return rows;
 }
 
-test("补助连接器与本体同行，普通活用和认识单元内部连续排列", () => {
+test("て形在连接器后折行，其余补助连接器与本体同行，普通活用和认识单元内部连续排列", () => {
   for (const [id, kind, rows] of [
     ["M-complex-001", "ni_naru", ["ファン", "になっ", "ちゃうしかなくない"]],
-    ["M-complex-003", "te_iru", ["作ろう", "とし", "ているから"]],
-    ["M-complex-004", "te_iku", ["達成し", "ていくこと", "になる"]],
-    ["M-complex-005", "te_iku", ["置い", "ていかれない", "ように"]],
-    ["M-complex-008", "te_iru", ["舐め", "てかかっ", "ていた", "だろう"]],
+    ["M-complex-003", "te_iru", ["作ろう", "として", "いるから"]],
+    ["M-complex-004", "te_iku", ["達成して", "いくこと", "になる"]],
+    ["M-complex-005", "te_iku", ["置いて", "いかれない", "ように"]],
+    ["M-complex-008", "te_iru", ["舐めて", "かかって", "いた", "だろう"]],
     ["M-complex-010", "ni_naru", ["帰ること", "になっ", "ちゃったとか", "だろうか"]],
-    ["M-complex-012", "ni_naru", ["キャンセル", "になる", "かもしれなく", "なっ", "てしまった"]],
-    ["M11-39", "te_iru", ["読ん", "でしまっ", "ていた"]],
+    ["M-complex-012", "ni_naru", ["キャンセル", "になる", "かもしれなく", "なって", "しまった"]],
+    ["M11-39", "te_iru", ["読んで", "しまって", "いた"]],
     ["M11-33", "negative", ["読まなかった"]],
     ["M-E002", "desire", ["読みたくなかった"]],
     ["M11-20", "te_connection", ["寒くて"]],
@@ -398,4 +398,46 @@ test("接续规则词性列按照固定词类顺序排列", () => {
   const reduced = { ...diagram, branches: [{ ...diagram.branches[0], groups: diagram.branches[0].groups.filter((group) => ["动词", "名词", "文言"].includes(group.label)) }] };
   assert.deepEqual(layoutConnectionRules(reduced, null).nodes.filter((node) => node.kind === "group").sort((a, b) => a.y - b.y).map((node) => node.lines[0].text),
     ["动词", "名词", "文言"]);
+});
+
+test("て补助与缩约补助在规则树中保持节点ID唯一、连线完整且保留合体动画目标", () => {
+  for (const [id, { document }] of Object.entries(snapshots)) {
+    for (const owner of document.morphology.chains) {
+      for (const operator of owner.operators) {
+        if (!operator.connection) continue;
+        const diagram = morphologyConnectionDiagram(operator, owner, document, owner.status);
+        if (!diagram) continue;
+        const layout = layoutConnectionRules(diagram, null);
+        const ids = layout.nodes.map((node) => node.id);
+        assert.equal(new Set(ids).size, ids.length, `${id}: ${operator.operator_id}`);
+        for (const link of layout.links) {
+          assert.notEqual(link.source, link.target, `${id}: ${operator.operator_id} ${link.id}`);
+          assert.ok(ids.includes(link.source) && ids.includes(link.target), `${id}: ${operator.operator_id} ${link.id}`);
+        }
+      }
+    }
+  }
+
+  const shimau = diagramFor("M11-39", "te_shimau");
+  const shimauLayout = layoutConnectionRules(shimau, null);
+  const deBranch = shimau.branches.find((branch) => branch.matched);
+  assert.equal(deBranch.label, "で");
+  assert.equal(deBranch.mergeId, undefined);
+  assert.notEqual(deBranch.nodeId, shimau.targetNodeId);
+  assert.equal(deBranch.nodeId, diagramFor("M11-39", "te_connection").branches.find((branch) => branch.matched).nodeId);
+  assert.ok(shimauLayout.links.some((link) => link.source === deBranch.nodeId && link.target === shimau.targetNodeId && link.matched));
+  assert.ok(shimauLayout.links.some((link) => link.source === "connector:て" && link.target === shimau.targetNodeId && !link.matched));
+
+  const chau = diagramFor("M-complex-001", "contracted_te_shimau");
+  const chauLayout = layoutConnectionRules(chau, null);
+  const teBranch = chau.branches.find((branch) => branch.matched);
+  assert.equal(teBranch.label, "て");
+  assert.equal(teBranch.nodeId, undefined);
+  assert.equal(teBranch.mergeId, chau.targetNodeId);
+  const teNode = chauLayout.nodes.find((node) => node.id === "connector:て");
+  assert.equal(teNode.kind, "connector");
+  assert.equal(teNode.mergeId, chau.targetNodeId);
+  assert.ok(chauLayout.links.some((link) => link.source === "connector:て" && link.target === chau.targetNodeId && link.matched));
+  assert.ok(chauLayout.links.some((link) => link.source === "connector:で" && link.target === chau.targetNodeId && !link.matched));
+  assert.equal(diagramFor("M-complex-001", "shika_nai").predecessor.id, chau.targetNodeId);
 });

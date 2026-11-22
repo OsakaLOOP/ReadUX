@@ -132,13 +132,21 @@ watch(() => props.layout, (next) => {
   const before = current.value;
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { current.value = next; return; }
   const previous = new Map(before.nodes.map((node) => [node.id, node]));
-  const nextIds = new Set(next.nodes.map((node) => node.id));
+  const nextMap = new Map(next.nodes.map((node) => [node.id, node]));
   const tweens = next.nodes.map((node) => {
-    const source = previous.get(node.id) ?? { ...node, opacity: 0 };
-    return { node, x: interpolateNumber(source.x, node.x), y: interpolateNumber(source.y, node.y),
-      width: interpolateNumber(source.width, node.width), height: interpolateNumber(source.height, node.height), opacity: interpolateNumber(source.opacity, 1) };
+    const matched = previous.get(node.id);
+    const from = matched ?? (node.mergeId ? previous.get(node.mergeId) : undefined) ?? node;
+    return { node, x: interpolateNumber(from.x, node.x), y: interpolateNumber(from.y, node.y),
+      width: interpolateNumber(from.width, node.width), height: interpolateNumber(from.height, node.height),
+      opacity: interpolateNumber(matched ? matched.opacity : 0, 1) };
   });
-  const exiting = before.nodes.filter((node) => !nextIds.has(node.id));
+  const exiting = before.nodes.filter((node) => !nextMap.has(node.id)).map((node) => {
+    // 缩约与展开切换时，拆分的连接器从合体句中节点位置淡出或归并回合体位置。
+    const to = (node.mergeId ? nextMap.get(node.mergeId) : undefined) ?? node;
+    return { node, x: interpolateNumber(node.x, to.x), y: interpolateNumber(node.y, to.y),
+      width: interpolateNumber(node.width, to.width), height: interpolateNumber(node.height, to.height),
+      opacity: interpolateNumber(node.opacity, 0) };
+  });
   const width = interpolateNumber(before.width, next.width);
   const height = interpolateNumber(before.height, next.height);
   const start = performance.now();
@@ -147,9 +155,10 @@ watch(() => props.layout, (next) => {
     const eased = 1 - Math.pow(1 - progress, 3);
     current.value = progress === 1 ? next : {
       width: width(eased), height: height(eased), links: next.links,
-      nodes: [...tweens.map((tween) => ({ ...tween.node, x: tween.x(eased), y: tween.y(eased),
+      nodes: [...exiting.map((tween) => ({ ...tween.node, x: tween.x(eased), y: tween.y(eased),
         width: tween.width(eased), height: tween.height(eased), opacity: tween.opacity(eased) })),
-        ...exiting.map((node) => ({ ...node, opacity: node.opacity * (1 - eased) }))],
+        ...tweens.map((tween) => ({ ...tween.node, x: tween.x(eased), y: tween.y(eased),
+        width: tween.width(eased), height: tween.height(eased), opacity: tween.opacity(eased) }))],
     };
     if (progress < 1) frame = requestAnimationFrame(animate);
   };
