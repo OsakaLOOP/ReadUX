@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -65,7 +66,9 @@ def prepare_unidic(workspace: Path, output: Path, builder: Path) -> None:
     extracted = workspace / "unidic-extracted"
     nlp = output / "nlp"
     nlp.mkdir(parents=True, exist_ok=True)
-    for name, (archive_name, expected_sha256) in UNIDIC_ARCHIVES.items():
+
+    def fetch_and_extract(item: tuple[str, tuple[str, str]]) -> tuple[str, Path]:
+        name, (archive_name, expected_sha256) = item
         archive = downloads / archive_name
         download(f"{UNIDIC_BASE_URL}/{archive_name}", archive, expected_sha256)
         extract_root = extracted / name
@@ -73,7 +76,12 @@ def prepare_unidic(workspace: Path, output: Path, builder: Path) -> None:
             extract_root.mkdir(parents=True, exist_ok=True)
             with zipfile.ZipFile(archive) as source:
                 source.extractall(extract_root)
-        input_dir = find_unidic_input(extract_root)
+        return name, find_unidic_input(extract_root)
+
+    with ThreadPoolExecutor(max_workers=len(UNIDIC_ARCHIVES)) as pool:
+        inputs = list(pool.map(fetch_and_extract, UNIDIC_ARCHIVES.items()))
+
+    for name, input_dir in inputs:
         target = nlp / f"{name}.dic"
         subprocess.run([str(builder), "--input", str(input_dir), "--output", str(target)], check=True)
 
