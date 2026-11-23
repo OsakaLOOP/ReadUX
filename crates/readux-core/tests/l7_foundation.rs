@@ -839,4 +839,163 @@ fn l7_live_ginza_end_to_end_verification() {
             ))
             .collect::<Vec<_>>()
     );
+
+    // 7. 口语「って」（UniDic 助動詞/つう 纠偏 -> appositive_tte / AppositiveToiu / QuoteComplement）
+    let (doc7a, targets7a) = enrich_and_targets("てか、史上最強の顔面って感じだけど。");
+    assert!(
+        doc7a.phrase.token_identities.iter().any(|ti| {
+            doc7a.morphemes[ti.morpheme_index].surface == "って"
+                && ti.identity.ud_pos == UdPos::Adp
+                && ti.identity.subkind.as_deref() == Some("appositive_tte")
+        }),
+        "「顔面って感じ」中的「って」应识别为 Adp(appositive_tte): {:?}",
+        doc7a
+            .phrase
+            .token_identities
+            .iter()
+            .map(|ti| (&doc7a.morphemes[ti.morpheme_index].surface, &ti.identity))
+            .collect::<Vec<_>>()
+    );
+    assert!(
+        doc7a
+            .phrase
+            .modifications
+            .iter()
+            .any(|m| m.method == ModificationMethod::AppositiveToiu),
+        "「顔面って感じ」应建立 AppositiveToiu 同位修饰: {:?}",
+        doc7a.phrase.modifications
+    );
+    let outer7a: Vec<&str> = targets7a["outer_targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["surface"].as_str())
+        .collect();
+    assert!(
+        outer7a.contains(&"てか") && outer7a.contains(&"って"),
+        "「てか」「って」应进入 outer_targets: {outer7a:?}"
+    );
+
+    let (doc7b, _) = enrich_and_targets("「友達になろう」って言ってくれた。");
+    assert!(
+        doc7b.phrase.case_relations.iter().any(|cr| {
+            cr.marker_surface == "って" && cr.role == BasicArgumentRole::QuoteComplement
+        }),
+        "「〜って言ってくれた」应识别 QuoteComplement 引用补语: {:?}",
+        doc7b.phrase.case_relations
+    );
+
+    // 8. 口语话语接续词不得被 L4 活用链或 fixed 分组误吞
+    for (sent, marker) in [
+        ("だってこのままじゃだめだ。", "だって"),
+        ("だったら仕方ない。", "だったら"),
+        ("だけどさ、そうかもだけど。", "だけどさ"),
+        ("だが、こう思うときもある。", "だが"),
+        ("なのに、真唯は意外そうだった。", "なのに"),
+        ("なので、きょうは紗月さんに任せる。", "なので"),
+    ] {
+        let (_, tgts) = enrich_and_targets(sent);
+        let outer: Vec<&str> = tgts["outer_targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t["surface"].as_str())
+            .collect();
+        assert!(
+            outer.contains(&marker),
+            "句首话语接续「{marker}」应进入 outer_targets: {outer:?}"
+        );
+    }
+
+    // 9. 复合敬语链、缩约 ていく/てしまう 及口语 じゃない
+    let (doc9a, targets9a) = enrich_and_targets("付き合いさせていただいております。");
+    assert!(
+        doc9a.morphology.chains.iter().any(|c| {
+            c.surface_form == "付き合いさせて"
+                && c.operators.iter().any(|op| op.kind == "causative")
+                && c.operators.iter().any(|op| op.kind == "te_connection")
+        }),
+        "「付き合いさせて」应从 連用形-一般 接续使役与 て 形: {:?}",
+        doc9a
+            .morphology
+            .chains
+            .iter()
+            .map(|c| (&c.surface_form, &c.role))
+            .collect::<Vec<_>>()
+    );
+    let outer9a: Vec<&str> = targets9a["outer_targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["surface"].as_str())
+        .collect();
+    assert_eq!(outer9a, vec!["付き合い"]);
+
+    let (doc9b, targets9b) = enrich_and_targets("漂白されてっちゃう。");
+    assert!(
+        doc9b
+            .morphology
+            .chains
+            .iter()
+            .any(|c| c.operators.iter().any(|op| op.kind == "contracted_te_iku")),
+        "「漂白されてっちゃう」应识别 contracted_te_iku 算子"
+    );
+    assert!(
+        doc9b
+            .morphology
+            .chains
+            .iter()
+            .any(|c| c.operators.iter().any(|op| op.kind == "contracted_te_shimau")),
+        "「漂白されてっちゃう」应串联 contracted_te_shimau 算子"
+    );
+    let outer9b: Vec<&str> = targets9b["outer_targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["surface"].as_str())
+        .collect();
+    assert_eq!(outer9b, vec!["漂白さ"]);
+
+    let (doc9c, _) = enrich_and_targets("わたし、やばじゃない？");
+    assert!(
+        doc9c.morphology.chains.iter().any(|c| {
+            c.surface_form == "やばじゃない"
+                && c.operators.iter().any(|op| op.kind == "negative")
+        }),
+        "口语「やばじゃない」应在 L4 合并为否定链"
+    );
+
+    // 10. 孤立功能链（无词汇父链）不得整体落入 excluded_ranges
+    let (_, targets10a) = enrich_and_targets("月からでも肉眼で見つけられる。");
+    let outer10a: Vec<&str> = targets10a["outer_targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["surface"].as_str())
+        .collect();
+    assert!(outer10a.contains(&"でも"), "孤立「でも」应保留为 outer_target: {outer10a:?}");
+
+    let (_, targets10b) = enrich_and_targets("怒るでもなく、泣くでもなく。");
+    let outer10b: Vec<&str> = targets10b["outer_targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["surface"].as_str())
+        .collect();
+    assert!(
+        outer10b.contains(&"でもなく"),
+        "孤立「でもなく」应保留为 outer_target: {outer10b:?}"
+    );
+
+    let (_, targets10c) = enrich_and_targets("『親友』だったんだな。");
+    let outer10c: Vec<&str> = targets10c["outer_targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["surface"].as_str())
+        .collect();
+    assert!(
+        outer10c.contains(&"だっ") && outer10c.contains(&"た") && outer10c.contains(&"んだ"),
+        "引号后的孤立「だったんだ」不应被排除成死区: {outer10c:?}"
+    );
 }

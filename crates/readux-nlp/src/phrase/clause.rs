@@ -477,7 +477,8 @@ fn resolve_owning_predicate(
         cursor = target_idx;
     }
 
-    // 悬空或违反范围约束时：向右检索同范围层级内最近的合法谓语；若右侧无则取同层级最近谓语。
+    // 悬空或违反范围约束时：向右检索同范围层级内最近的合法谓语；
+    // 若右侧无谓语，仅回退至同层级左侧非连体（非 acl）谓语，避免体言止句主体被左侧连体小句吸收。
     predicate_indices
         .iter()
         .copied()
@@ -493,9 +494,10 @@ fn resolve_owning_predicate(
                 .rev()
                 .copied()
                 .find(|&p_idx| {
-                    innermost_scope_for_range(scopes, bunsetsu_list[p_idx].head_morpheme_range)
-                        .map(|s| s.id.as_str())
-                        == start_scope
+                    bunsetsu_list[p_idx].dep_label.as_deref() != Some("acl")
+                        && innermost_scope_for_range(scopes, bunsetsu_list[p_idx].head_morpheme_range)
+                            .map(|s| s.id.as_str())
+                            == start_scope
                 })
         })
         .or_else(|| predicate_indices.last().copied())

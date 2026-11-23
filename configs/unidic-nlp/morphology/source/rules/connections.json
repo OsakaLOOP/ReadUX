@@ -161,6 +161,40 @@
         "operators": [
           "copula_de"
         ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "形容詞",
+              "助動詞"
+            ],
+            "base": [
+              "ない",
+              "無い"
+            ]
+          }
+        },
+        "last": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "ctype": [
+              "助動詞-ダ"
+            ],
+            "surface": [
+              "じゃ"
+            ]
+          }
+        },
+        "forms": [
+          "terminal",
+          "continuative"
+        ],
+        "operators": [
+          "copula"
+        ]
       }
     ],
     "action": "attach",
@@ -1616,6 +1650,31 @@
         "forms": [
           "irrealis"
         ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "base": [
+              "させる"
+            ]
+          }
+        },
+        "last": {
+          "starts_with": {
+            "cform": [
+              "連用形-一般"
+            ]
+          }
+        },
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "continuative"
+        ]
       }
     ]
   },
@@ -1825,6 +1884,43 @@
           }
         },
         "forms": [
+          "terminal",
+          "attributive"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "ctype": [
+              "助動詞-ダ"
+            ],
+            "surface": [
+              "じゃ"
+            ]
+          }
+        },
+        "following": {
+          "equals": {
+            "pos": [
+              "形容詞",
+              "助動詞"
+            ],
+            "base": [
+              "ない",
+              "無い"
+            ]
+          }
+        },
+        "categories": [
+          "形容詞",
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "stem",
           "terminal",
           "attributive"
         ]

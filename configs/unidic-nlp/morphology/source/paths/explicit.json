@@ -1940,6 +1940,31 @@
           "irrealis"
         ],
         "exact_category": true
+      },
+      {
+        "id": "verb_renyo_sahen_causative",
+        "group": "动词",
+        "label": "连用形名词化＋させる",
+        "steps": [
+          "连用形名词化"
+        ],
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "cform_contains": [
+          "連用形-一般"
+        ],
+        "exact_category": true,
+        "next": {
+          "equals": {
+            "ctype": [
+              "助動詞-サセル"
+            ]
+          }
+        }
       }
     ]
   },
@@ -2013,6 +2038,40 @@
           "attributive"
         ],
         "exact_category": true
+      },
+      {
+        "id": "colloquial_predicate_janai",
+        "group": "用言口语断定否定",
+        "label": "用言＋じゃない",
+        "steps": [
+          "口语否定判断：じゃ"
+        ],
+        "categories": [
+          "形容詞",
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "stem",
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true,
+        "next": {
+          "equals": {
+            "surface": [
+              "じゃ"
+            ]
+          }
+        },
+        "following": {
+          "equals": {
+            "base": [
+              "ない",
+              "無い"
+            ]
+          }
+        }
       }
     ]
   },
@@ -3140,6 +3199,32 @@
             "equals": {
               "surface": [
                 "で"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "judgement_janai",
+        "group": "口语判断否定",
+        "label": "口语判断否定：じゃない",
+        "steps": [
+          "口语断定缩约",
+          "じゃ"
+        ],
+        "forms": [
+          "terminal",
+          "continuative"
+        ],
+        "previous_operators": [
+          "copula"
+        ],
+        "predecessors": [
+          {},
+          {
+            "equals": {
+              "surface": [
+                "じゃ"
               ]
             }
           }

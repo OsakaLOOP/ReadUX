@@ -1398,6 +1398,94 @@ fn recover_desire_stem_tokens(source: &mut [ProviderToken], atoms: &mut [Morphol
     }
 }
 
+fn recover_colloquial_particles(source: &mut [ProviderToken], atoms: &mut [MorphologyChain]) {
+    for i in 0..source.len() {
+        let is_colloquial_tte = source[i].surface == "って"
+            && field(&source[i], 0) == "助動詞"
+            && matches!(field(&source[i], 7), "つう" | "って");
+        if !is_colloquial_tte {
+            continue;
+        }
+        set_field(&mut source[i], 0, "助詞");
+        set_field(&mut source[i], 1, "副助詞");
+        set_field(&mut source[i], 4, "");
+        set_field(&mut source[i], 5, "");
+        set_field(&mut source[i], 7, "って");
+        set_field(&mut source[i], 10, "って");
+        let recovered_state = state(&source[i]);
+        if let Some(atom) = atoms.iter_mut().find(|atom| atom.anchor_morpheme == i) {
+            atom.base_lexeme = "って".into();
+            atom.dictionary_form = "って".into();
+            atom.lemma_form = "って".into();
+            atom.lookup_form = "って".into();
+            atom.display_form = "って".into();
+            atom.status = "resolved".into();
+            atom.final_state = recovered_state;
+            atom.operators.retain(|op| op.kind != "conjugation");
+            atom.evidence.push("unidic_recovery:colloquial_tte".into());
+        }
+    }
+}
+
+fn is_clause_start_token(source: &[ProviderToken], index: usize) -> bool {
+    if index == 0 {
+        return true;
+    }
+    let prev = &source[index - 1];
+    prev.char_range[1] < source[index].char_range[0]
+        || matches!(field(prev, 0), "補助記号" | "記号" | "空白")
+        || prev.surface.chars().all(char::is_whitespace)
+}
+
+fn is_standalone_discourse_conjunction(
+    previous: &MorphologyChain,
+    index: usize,
+    atom: &MorphologyChain,
+    source: &[ProviderToken],
+    context: &Context<'_>,
+) -> bool {
+    if previous.role != MorphologyRole::Functional || previous.parent_chain_id.is_some() {
+        return false;
+    }
+    if context.is_discourse_conjunction(previous.char_range)
+        && context.is_discourse_conjunction(atom.char_range)
+    {
+        return true;
+    }
+    let start = previous.morpheme_range[0];
+    if !is_clause_start_token(source, start) || index == 0 {
+        return false;
+    }
+    let two_token = index == start + 1
+        && source[start].char_range[1] == source[index].char_range[0]
+        && matches!(
+            (source[start].surface.as_str(), source[index].surface.as_str()),
+            ("だ", "から")
+                | ("だ", "って")
+                | ("だっ", "たら")
+                | ("だ", "けど")
+                | ("だ", "が")
+                | ("て", "か")
+                | ("って", "か")
+        );
+    if two_token {
+        return true;
+    }
+    let three_token = (start + 2 < source.len())
+        && source[start].char_range[1] == source[start + 1].char_range[0]
+        && source[start + 1].char_range[1] == source[start + 2].char_range[0]
+        && matches!(
+            (
+                source[start].surface.as_str(),
+                source[start + 1].surface.as_str(),
+                source[start + 2].surface.as_str()
+            ),
+            ("な", "の", "に") | ("な", "の", "で")
+        )
+        && (index == start + 1 || index == start + 2);
+    three_token
+}
+
 pub(crate) fn compose(
     mut atoms: Vec<MorphologyChain>,
     source: &[ProviderToken],
@@ -1406,6 +1494,7 @@ pub(crate) fn compose(
 ) -> MorphologyArtifact {
     let mut resolved_source = source.to_vec();
     recover_desire_stem_tokens(&mut resolved_source, &mut atoms);
+    recover_colloquial_particles(&mut resolved_source, &mut atoms);
     let source = resolved_source.as_slice();
     let context = Context::with_morphemes(external, morphemes);
     let mut chains: Vec<MorphologyChain> = Vec::new();
@@ -1528,13 +1617,8 @@ pub(crate) fn compose(
                 || matches!(&local_step, Transition::Attach(kinds) if kinds.iter().any(|kind|
                     config::rule_metadata(kind).is_some_and(|metadata| metadata.executor == "adverbial_predicate")))
                 || matches!(&local_step, Transition::Support(_) | Transition::Insert(_));
-            let standalone_discourse_conjunction = previous.role == MorphologyRole::Functional
-                && previous.parent_chain_id.is_none()
-                && ((context.is_discourse_conjunction(previous.char_range)
-                    && context.is_discourse_conjunction(atom.char_range))
-                    || (previous.surface_form == "だ"
-                        && atom.surface_form == "から"
-                        && previous.morpheme_indices.len() == 1));
+            let standalone_discourse_conjunction =
+                is_standalone_discourse_conjunction(previous, index, &atom, source, &context);
             let step = if standalone_discourse_conjunction {
                 Transition::Boundary
             } else if sequence.is_none()

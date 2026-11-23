@@ -121,6 +121,7 @@ fn pos_from_identity(identity: &readux_nlp::phrase::GrammaticalIdentity) -> PosT
         Some("na_adjective") => "一般",
         Some("case") => "格助詞",
         Some("topic_focus") => "係助詞",
+        Some("appositive_tte") => "副助詞",
         Some("parallel") => "並立助詞",
         Some("compound_case_head") => "格助詞",
         Some("discourse") | Some("coordinating") => "",
@@ -144,6 +145,28 @@ fn same_phrase_bunsetsu(document: &UnifiedDocument, left: [usize; 2], right: [us
         .bunsetsu
         .iter()
         .any(|nb| nb.char_range[0] <= left[0] && right[1] <= nb.char_range[1])
+}
+
+fn has_lexical_ancestor(
+    chain: &readux_nlp::morphology::MorphologyChain,
+    chains: &[readux_nlp::morphology::MorphologyChain],
+) -> bool {
+    let mut current = Some(chain);
+    let mut visited = 0usize;
+    while let Some(node) = current {
+        if node.role == MorphologyRole::Lexical {
+            return true;
+        }
+        visited += 1;
+        if visited > chains.len() {
+            break;
+        }
+        current = node
+            .parent_chain_id
+            .as_ref()
+            .and_then(|parent_id| chains.iter().find(|c| &c.chain_id == parent_id));
+    }
+    false
 }
 
 fn overlaps(left: [usize; 2], right: [usize; 2]) -> bool {
@@ -470,12 +493,13 @@ pub fn build_profiled(
         .chains
         .iter()
         .flat_map(|chain| {
-            chain.morpheme_indices.iter().copied().filter(|index| {
-                (chain.role == MorphologyRole::Functional
-                    && (chain.parent_chain_id.is_some()
-                        || chain.morpheme_indices.len() > 1
-                        || !chain.operators.is_empty()))
-                    || !chain.core_morpheme_indices.contains(index)
+            let owned_by_lexical = has_lexical_ancestor(chain, &document.morphology.chains);
+            chain.morpheme_indices.iter().copied().filter(move |index| {
+                if chain.role == MorphologyRole::Functional {
+                    owned_by_lexical
+                } else {
+                    !chain.core_morpheme_indices.contains(index)
+                }
             })
         })
         .filter(|index| !root_cores.contains(index) && !interactive_function_members.contains(index))
@@ -523,7 +547,8 @@ pub fn build_profiled(
                 .operators
                 .iter()
                 .find(|item| &item.kind == connector_kind)?;
-            let absorb_connector = parent.core_morpheme_indices.len() <= 1;
+            let absorb_connector = parent.core_morpheme_indices.len() <= 1
+                && has_lexical_ancestor(parent, &document.morphology.chains);
             Some((
                 [connector.char_range[0], operator.char_range[1]],
                 chain.chain_id.clone(),
@@ -689,6 +714,43 @@ pub fn build_profiled(
                 reason: String::new(),
             },
         );
+    }
+    // 无词汇父链的孤立功能链（如引号后独立「だった」、口语省略助动词及其后接续链）保留为可交互外层候选，避免沦为死区。
+    for chain in document.morphology.chains.iter().filter(|chain| {
+        chain.role == MorphologyRole::Functional
+            && !has_lexical_ancestor(chain, &document.morphology.chains)
+            && !chain
+                .morpheme_indices
+                .iter()
+                .any(|idx| interactive_function_members.contains(idx))
+    }) {
+        if !valid(chain.char_range) || chain.morpheme_indices.is_empty() {
+            continue;
+        }
+        let first = &tokens[chain.morpheme_indices[0]];
+        let mut forms = token_forms(first);
+        if chain.morpheme_indices.len() > 1 {
+            let observed = surface(&chars, chain.char_range);
+            forms.insert(0, form(observed, None, "orphan_functional"));
+            forms = unique_forms(forms);
+        }
+        let candidate = candidates
+            .entry(chain.char_range)
+            .or_insert_with(|| Candidate {
+                range: chain.char_range,
+                forms,
+                members: chain.morpheme_indices.clone(),
+                cores: vec![chain.chain_id.clone()],
+                formations: Vec::new(),
+                pos: Some(pos(first)),
+                minimal: true,
+                structural_unit: false,
+                hints: Vec::new(),
+                reason: "orphan_functional_chain".into(),
+            });
+        if !candidate.cores.contains(&chain.chain_id) {
+            candidate.cores.push(chain.chain_id.clone());
+        }
     }
     for chain in document
         .morphology

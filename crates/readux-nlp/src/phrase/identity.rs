@@ -17,6 +17,14 @@ const FORMAL_NOUNS: &[&str] = &[
 
 const DISCOURSE_CONJUNCTION_SEQUENCES: &[&[&str]] = &[
     &["だ", "から"],
+    &["だ", "って"],
+    &["だっ", "たら"],
+    &["だ", "けど"],
+    &["だ", "が"],
+    &["な", "の", "に"],
+    &["な", "の", "で"],
+    &["て", "か"],
+    &["って", "か"],
     &["それ", "で", "も"],
     &["それ", "で", "は"],
     &["なぜ", "なら"],
@@ -39,6 +47,14 @@ const DISCOURSE_SINGLE_CONJUNCTIONS: &[&str] = &[
     "もっとも",
     "尤も",
     "だから",
+    "だって",
+    "だったら",
+    "だけど",
+    "だが",
+    "なのに",
+    "なので",
+    "てか",
+    "ってか",
     "それでも",
     "それでは",
     "なぜなら",
@@ -386,7 +402,19 @@ fn collect_fixed_groups(
             .unwrap_or("");
         let pos_str = token.pos.as_deref().unwrap_or("");
 
-        let (group_kind, head_pos, head_subkind) = if dep_label == "cc" || pos_str == "CCONJ" {
+        let is_clause_start_discourse = is_clause_start_position(morphemes, head_m)
+            && DISCOURSE_CONJUNCTION_SEQUENCES.iter().any(|pattern| {
+                pattern.len() <= member_morphemes.len()
+                    && pattern
+                        .iter()
+                        .enumerate()
+                        .all(|(i, expected)| morphemes[member_morphemes[i]].surface == *expected)
+            });
+
+        let (group_kind, head_pos, head_subkind) = if dep_label == "cc"
+            || pos_str == "CCONJ"
+            || is_clause_start_discourse
+        {
             let sub = if COORDINATING_SINGLE_CONJUNCTIONS.contains(&surface.as_str()) {
                 "coordinating"
             } else {
@@ -573,15 +601,15 @@ fn arbitrate_single_morpheme(
         return punct_identity;
     }
 
-    // 第 1 步：L4 活用状态机已确认项优先。
-    if l4.na_inflection_indices.contains(&index) {
+    // 第 1 步：L4 活用状态机已确认项优先（若成员已归入固定接续/功能群组则交由第 2 步统一判定）。
+    if l4.na_inflection_indices.contains(&index) && !fixed_map.contains_key(&index) {
         return GrammaticalIdentity::observed(
             UdPos::Aux,
             Some("na_inflection"),
             vec!["l4_na_inflection".into()],
         );
     }
-    if l4.nominalizer_sa_indices.contains(&index) {
+    if l4.nominalizer_sa_indices.contains(&index) && !fixed_map.contains_key(&index) {
         return GrammaticalIdentity::observed(
             UdPos::Part,
             Some("suffix_nominalizer"),
@@ -729,8 +757,8 @@ fn arbitrate_single_morpheme(
         );
     }
 
-    // 3d. 同形助词「と」「に」「の」「は」「も」等细类判定
-    if pos0 == "助詞" {
+    // 3d. 同形助词「と」「に」「の」「は」「も」「って」等细类判定（含 UniDic 误标为 助動詞/つう 的口语引用「って」）
+    if pos0 == "助詞" || (surface == "って" && pos0 == "助動詞" && lemma == "つう") {
         return classify_particle(index, morpheme, morphemes, ginza_token, l4, alignment);
     }
 
@@ -950,6 +978,62 @@ fn classify_particle(
             UdPos::Adp,
             Some("parallel"),
             vec!["particle_parallel".into()],
+        );
+    }
+
+    // 2.5 口语引用／同位／话题助词「って」（含 UniDic 标为 助動詞/つう 的「〜って感じ／わけ／話」）
+    if surface == "って" {
+        let host_token = ginza_token
+            .and_then(|t| t.outgoing_dep.as_ref())
+            .and_then(|edge| edge.head_index)
+            .and_then(|h_idx| alignment.tokens.get(h_idx));
+        let host_is_nmod = host_token
+            .is_some_and(|host| host.outgoing_dep.as_ref().is_some_and(|e| e.label == "nmod"));
+        let host_targets_nominal = host_token.is_some_and(|host| {
+            host.outgoing_dep
+                .as_ref()
+                .and_then(|dep| dep.head_index)
+                .and_then(|target_idx| alignment.tokens.get(target_idx))
+                .is_some_and(|target| matches!(target.pos.as_deref(), Some("NOUN" | "PROPN" | "PRON")))
+        });
+        let followed_by_nominal = morphemes
+            .get(index + 1)
+            .filter(|next| morpheme.char_range[1] == next.char_range[0])
+            .is_some_and(|next| matches!(next.pos[0].as_deref(), Some("名詞" | "代名詞")));
+        if (ginza_dep == Some("case") || morpheme.lemma.as_deref() == Some("つう"))
+            && (host_is_nmod || followed_by_nominal || host_targets_nominal)
+        {
+            return GrammaticalIdentity::observed(
+                UdPos::Adp,
+                Some("appositive_tte"),
+                vec!["colloquial_appositive_tte".into()],
+            );
+        }
+        let ginza_pos = ginza_token.and_then(|t| t.pos.as_deref());
+        let after_quote_close = index > 0
+            && morphemes[index - 1].char_range[1] == morpheme.char_range[0]
+            && matches!(morphemes[index - 1].surface.as_str(), "」" | "』" | "”" | "）");
+        if ginza_dep == Some("mark") && !after_quote_close && ginza_pos == Some("SCONJ") {
+            return GrammaticalIdentity::observed(
+                UdPos::Sconj,
+                Some("connective"),
+                vec!["tte_connective".into()],
+            );
+        }
+        if matches!(
+            ginza_token.and_then(|t| t.tag.as_deref()),
+            Some(tag) if tag.contains("係助詞")
+        ) {
+            return GrammaticalIdentity::observed(
+                UdPos::Adp,
+                Some("topic_focus"),
+                vec!["tte_topic_focus".into()],
+            );
+        }
+        return GrammaticalIdentity::observed(
+            UdPos::Adp,
+            Some("case"),
+            vec!["tte_quotative_case".into()],
         );
     }
 

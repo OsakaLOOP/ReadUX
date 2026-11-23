@@ -380,6 +380,24 @@
       "title": "动作持续",
       "token_lemma": true
     },
+    "contracted_te_iku": {
+      "concept": "grammar.auxiliary.iku",
+      "label": "远离／持续发展",
+      "normalized": "ていく",
+      "prototype": "ていく",
+      "support": {
+        "bases": [
+          "てく",
+          "でく"
+        ],
+        "expanded": [
+          "いく",
+          "行く"
+        ],
+        "group": "contracted"
+      },
+      "title": "远离／持续发展"
+    },
     "contracted_te_iru": {
       "concept": "grammar.auxiliary.iru",
       "label": "进行／状态持续",
@@ -2291,6 +2309,25 @@
       "order_rank": 37,
       "output_category": "動詞",
       "rule_group": "连用形补助",
+      "stage": "te_support",
+      "terminal_mode": "continue"
+    },
+    "contracted_te_iku": {
+      "exclude_input_ctypes": [
+        "助動詞-マス",
+        "助動詞-タ",
+        "助動詞-デス",
+        "助動詞-ダ"
+      ],
+      "executor": "auxiliary_verb",
+      "input_categories": [
+        "動詞"
+      ],
+      "input_category_mode": "exact",
+      "input_label": "动词",
+      "order_rank": 35,
+      "output_category": "動詞",
+      "rule_group": "趋向与发展",
       "stage": "te_support",
       "terminal_mode": "continue"
     },
@@ -4240,6 +4277,7 @@
   "connection_types": {
     "connector": [
       "adverb_to_suru",
+      "contracted_te_iku",
       "contracted_te_iru",
       "contracted_te_oku",
       "contracted_te_shimau",
@@ -8152,6 +8190,7 @@
     "contracted_te": {
       "label": "进行／状态持续／完成／遗憾／感慨／预先处置／保持",
       "operators": [
+        "contracted_te_iku",
         "contracted_te_iru",
         "contracted_te_oku",
         "contracted_te_shimau"
@@ -9576,6 +9615,31 @@
           "steps": [
             "未然形"
           ]
+        },
+        {
+          "categories": [
+            "動詞"
+          ],
+          "cform_contains": [
+            "連用形-一般"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "动词",
+          "id": "verb_renyo_sahen_causative",
+          "label": "连用形名词化＋させる",
+          "next": {
+            "equals": {
+              "ctype": [
+                "助動詞-サセル"
+              ]
+            }
+          },
+          "steps": [
+            "连用形名词化"
+          ]
         }
       ]
     },
@@ -9651,6 +9715,40 @@
           "label": "判断词干",
           "steps": [
             "判断词干"
+          ]
+        },
+        {
+          "categories": [
+            "形容詞",
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "following": {
+            "equals": {
+              "base": [
+                "ない",
+                "無い"
+              ]
+            }
+          },
+          "forms": [
+            "stem",
+            "terminal",
+            "attributive"
+          ],
+          "group": "用言口语断定否定",
+          "id": "colloquial_predicate_janai",
+          "label": "用言＋じゃない",
+          "next": {
+            "equals": {
+              "surface": [
+                "じゃ"
+              ]
+            }
+          },
+          "steps": [
+            "口语否定判断：じゃ"
           ]
         }
       ]
@@ -11410,6 +11508,32 @@
           "steps": [
             "判断连用形",
             "で"
+          ]
+        },
+        {
+          "forms": [
+            "terminal",
+            "continuative"
+          ],
+          "group": "口语判断否定",
+          "id": "judgement_janai",
+          "label": "口语判断否定：じゃない",
+          "predecessors": [
+            {},
+            {
+              "equals": {
+                "surface": [
+                  "じゃ"
+                ]
+              }
+            }
+          ],
+          "previous_operators": [
+            "copula"
+          ],
+          "steps": [
+            "口语断定缩约",
+            "じゃ"
           ]
         }
       ]
@@ -15994,6 +16118,40 @@
           "operators": [
             "copula_de"
           ]
+        },
+        {
+          "forms": [
+            "terminal",
+            "continuative"
+          ],
+          "last": {
+            "equals": {
+              "ctype": [
+                "助動詞-ダ"
+              ],
+              "pos": [
+                "助動詞"
+              ],
+              "surface": [
+                "じゃ"
+              ]
+            }
+          },
+          "next": {
+            "equals": {
+              "base": [
+                "ない",
+                "無い"
+              ],
+              "pos": [
+                "形容詞",
+                "助動詞"
+              ]
+            }
+          },
+          "operators": [
+            "copula"
+          ]
         }
       ]
     },
@@ -17445,6 +17603,31 @@
               ]
             }
           }
+        },
+        {
+          "categories": [
+            "動詞"
+          ],
+          "forms": [
+            "continuative"
+          ],
+          "last": {
+            "starts_with": {
+              "cform": [
+                "連用形-一般"
+              ]
+            }
+          },
+          "next": {
+            "equals": {
+              "base": [
+                "させる"
+              ],
+              "pos": [
+                "助動詞"
+              ]
+            }
+          }
         }
       ]
     },
@@ -17654,6 +17837,43 @@
               ],
               "pos": [
                 "助動詞"
+              ]
+            }
+          }
+        },
+        {
+          "categories": [
+            "形容詞",
+            "動詞",
+            "助動詞"
+          ],
+          "following": {
+            "equals": {
+              "base": [
+                "ない",
+                "無い"
+              ],
+              "pos": [
+                "形容詞",
+                "助動詞"
+              ]
+            }
+          },
+          "forms": [
+            "stem",
+            "terminal",
+            "attributive"
+          ],
+          "next": {
+            "equals": {
+              "ctype": [
+                "助動詞-ダ"
+              ],
+              "pos": [
+                "助動詞"
+              ],
+              "surface": [
+                "じゃ"
               ]
             }
           }

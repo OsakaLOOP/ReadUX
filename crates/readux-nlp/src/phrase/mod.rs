@@ -331,6 +331,9 @@ pub struct ModificationRelation {
     pub modifier_id: String,
     pub head_id: String,
     pub modifier_range: [usize; 2],
+    /// 修饰前项展开后的完整句法成分区间集合（非连续成分保留分段），默认回退为 `[modifier_range]`。
+    #[serde(default)]
+    pub modifier_constituent_ranges: Vec<[usize; 2]>,
     pub head_range: [usize; 2],
     pub method: ModificationMethod,
     pub marker_surface: Option<String>,

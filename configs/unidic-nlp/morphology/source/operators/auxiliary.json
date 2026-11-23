@@ -114,6 +114,47 @@
     "connection_type": "direct",
     "connection_rule": "continuative"
   },
+  "contracted_te_iku": {
+    "definition": {
+      "label": "远离／持续发展",
+      "title": "远离／持续发展",
+      "concept": "grammar.auxiliary.iku",
+      "prototype": "ていく",
+      "normalized": "ていく",
+      "support": {
+        "group": "contracted",
+        "bases": [
+          "てく",
+          "でく"
+        ],
+        "expanded": [
+          "いく",
+          "行く"
+        ]
+      }
+    },
+    "execution": {
+      "stage": "te_support",
+      "executor": "auxiliary_verb",
+      "rule_group": "趋向与发展",
+      "input_label": "动词",
+      "output_category": "動詞",
+      "terminal_mode": "continue",
+      "order_rank": 35,
+      "exclude_input_ctypes": [
+        "助動詞-マス",
+        "助動詞-タ",
+        "助動詞-デス",
+        "助動詞-ダ"
+      ],
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞"
+      ]
+    },
+    "connection_type": "connector",
+    "connection_rule": "contracted_te"
+  },
   "contracted_te_iru": {
     "definition": {
       "label": "进行／状态持续",
