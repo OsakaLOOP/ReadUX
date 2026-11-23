@@ -230,7 +230,9 @@ export interface PhraseUnit {
   child_phrase_ids: string[]; char_range: [number, number]; status: AnalysisStatus;
 }
 export interface ModificationRelation {
-  id: string; modifier_id: string; head_id: string; modifier_range: [number, number]; head_range: [number, number];
+  id: string; modifier_id: string; head_id: string; modifier_range: [number, number];
+  modifier_constituent_ranges?: [number, number][];
+  head_range: [number, number];
   method: 'no_attributive' | 'adnominal_clause' | 'copula_attributive' | 'appositive_toiu' | 'determiner' | 'adverbial_direct' | 'adjectival_continuative' | 'clausal_adverbial';
   marker_surface: string | null; evidence: string[]; status: AnalysisStatus;
 }

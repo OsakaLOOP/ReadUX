@@ -12,6 +12,7 @@
     "morphology:build": "python -X utf8 scripts/build_morphology_config.py",
     "morphology:check": "python -X utf8 scripts/build_morphology_config.py --check",
     "frontend:dev": "npm run morphology:build && vite --mode frontend --port 5173",
+    "l7:dev": "npm run morphology:build && vite --mode frontend --port 5173 --open /l7-inspector.html",
     "generate:library": "python -X utf8 scripts/generate_static_library.py",
     "edgeone:build": "python -X utf8 scripts/build_edgeone.py",
     "prebuild": "python -X utf8 scripts/generate_static_library.py --clean",

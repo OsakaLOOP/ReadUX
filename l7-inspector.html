@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/branding/readux-mark.svg" />
+    <link rel="alternate icon" type="image/png" href="/readux.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ReadUX · L7 句法与阅读器观察台</title>
+  </head>
+
+  <body>
+    <div id="app">
+      <div class="boot-screen" role="status" aria-live="polite">
+        <strong>ReadUX · L7 观察台</strong>
+        <span>正在初始化静态书库阅读器与前 10 单元 L7 数据…</span>
+      </div>
+    </div>
+    <style>
+      html, body, #app { margin: 0; width: 100%; min-height: 100%; }
+      .boot-screen {
+        display: grid;
+        place-content: center;
+        gap: 8px;
+        width: 100vw;
+        height: 100vh;
+        color: #1c2438;
+        background: #fcfbfa;
+        font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+        text-align: center;
+      }
+      .boot-screen strong { font-size: 1.2rem; }
+      .boot-screen span { color: #5a6882; font-size: 0.9rem; }
+    </style>
+    <script type="module" src="/src/l7-inspector/main.ts"></script>
+  </body>
+</html>

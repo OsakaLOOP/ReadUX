@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { defineConfig } from "vite";
 import vue from "@vitejs/plugin-vue";
 // @ts-expect-error 本地 Node 验收桥接由 Vite 加载。
@@ -15,8 +16,17 @@ export default defineConfig(async ({ mode }) => ({
   cacheDir: `node_modules/.vite/${mode}`,
 
   optimizeDeps: {
-    entries: ["index.html"],
+    entries: ["index.html", "l7-inspector.html"],
     include: ["@lucide/vue", "@tanstack/vue-virtual", "vue"]
+  },
+
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, "index.html"),
+        "l7-inspector": resolve(__dirname, "l7-inspector.html"),
+      },
+    },
   },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
