@@ -1,6 +1,6 @@
 # 词条、用法与解说资源
 
-更新日期：2026-11-09。本文说明当前运行资源、规则到词条的关联和实际取用顺序。状态机与配置分别见 [L4](morphology.md)、[L5](morphology_configuration.md)。
+更新日期：2026-11-23。本文说明当前运行资源、规则到词条的关联和实际取用顺序。状态机与配置分别见 [L4](morphology.md)、[L5](morphology_configuration.md)。
 
 ## 资源职责
 
@@ -32,9 +32,9 @@
 | explanation_id | 一份版本化解说内容 |
 | occurrence ID | 正文中一次命中及其 operators、成员和实际范围 |
 
-活用 operator 当前直接关联 concept。样态、传闻等执行证据和 candidates 可记录具体解释依据；活用说明的主读取路径没有按 sense_id 选择正文。登记目录中的 sense 或 realization 字段表明知识组织能力，实际用法确定以调用路径为准。
+活用 operator 当前直接关联 concept。样态、传闻等执行证据和 candidates 可记录具体解释依据；活用说明的主读取路径按 `concept_id` 对应解说，具体用法选择在 L10 接入后按上下文进一步细化。
 
-2026-11-09 的 153 个 operator 及变体共引用 125 个 concept，125 个均有编译解说，编译解说中每个 concept 对应一项。前端 `explanationByConcept` 直接以 concept 为键建立 Map；将来同 concept 增加多份解说时，需要明确新的内容选择方式。
+当前运行配置包含 157 个 operator，其默认及变体共引用 128 个 concept，且均对应编译解说。前端 `explanationByConcept` 直接以 concept 为键建立 Map；同 concept 存在多份解说时，需按优先级规则选择默认条目。
 
 ## 活用内容的读取顺序
 
@@ -102,7 +102,7 @@
 
 `GrammarExplanationDocument` 保存 title、compact_summary、function_summary、connection、formation、usage_notes、语义及语用约束、例句、反例、来源、内容版本、制作及审阅状态、provenance 和 body_blocks。当前活用面板主要取功能摘要及例句，其他字段可通过目录详情取得。
 
-provenance 描述内容来源、作者、日期和版本；source_refs 指向内容所列依据，authoring_status 与 review_status 分别保存制作和审阅状态。源 metadata 的默认值为 AI 来源及 `ai_checked`，具体条目可覆盖，阅读维护时应同时查看实际状态字段。
+provenance 描述内容来源、作者、日期和版本；source_refs 指向内容所列依据，authoring_status 与 review_status 分别保存制作和审阅状态。源 metadata 的默认值为 AI 来源及 `ai_checked`，具体条目可覆盖，维护条目时须同时核对实际状态字段。
 
 ## 现有查询服务与过时设计
 
@@ -110,7 +110,7 @@ provenance 描述内容来源、作者、日期和版本；source_refs 指向内
 
 Tauri 注册 `search_grammar_catalog`、`get_grammar_concept`。`GrammarLibraryPanel.vue` 保留界面实现，主应用未接入该组件。原语法库界面设计已过时，现用解说资源继续服务活用及内置查询。
 
-原 grammar 整体分析流程已过时：`language_analysis::apply` 保留规则应用和解释组织，普通分析链路未调用；`refresh_language` 当前复制并记住文档。规则预览通过 `language_analysis::preview` 执行。L9 的登记模式和 L10 的用法确定将依据新的模块职责讨论。
+原 grammar 整体分析流程已标记为 deprecated：`language_analysis::apply` 保留规则应用和解释组织，普通分析链路未调用；`refresh_language` 当前复制并保存文档。规则预览通过 `language_analysis::preview` 执行。登记模式与用法选择见 [L9](grammar_patterns.md) 与 [L10](matching_usage.md)。
 
 ## 内容维护与后续细化
 
@@ -123,6 +123,6 @@ npm run morphology:build
 
 grammar 编译后，活用配置编译会检查 concept 的有效摘要和可用例句。最终核对可使用 `build_grammar_catalog.py --check` 与 `npm run morphology:check`；仅修改文档时集中核对引用和内容依据。
 
-各语法细类的共同条件、区别、元数据和源JSON样例见[分类指南](morphology_rule_categories.md)。功能名称、摘要、具体用途、句中节点及前接说明的对应见[显示规范](morphology_display_conventions.md)，其中列出当前多处名称和讲解选择的不一致。维护内容时按该规范统一operators定义与concept正文；本句用途采用已有kind、concept、evidence和路径支持的区分。
+各语法细类的共同条件、区别、元数据和源JSON样例见[分类指南](morphology_rule_categories.md)。功能名称、摘要、具体用途、句中节点及前接说明的对应见[显示规范](morphology_display_conventions.md)，其中列出当前多处名称和讲解选择的不一致。维护内容时按该规范统一 operators 定义与 concept 正文；本句用途采用已有 kind、concept、evidence 和路径支持的区分。
 
-名称统一及词条、步骤、句中图的共用文案读取已实施；そう的本句摘要与准体／性质名词化名称使用已有分析证据。规则条件与前接分组保持现状，输入冲突按清单后续核实。bundle的现有结构及编译入口继续沿用本文。后续义项自动选择、多个解说的选择策略及新增模式模块按总计划讨论。
+名称统一及词条、步骤、句中图的共用文案读取已实施；そう的本句摘要与准体／性质名词化名称使用已有分析证据。规则条件与前接分组保持现状，输入条件差异按清单核实修订。后续多义用法选择见 [L10](matching_usage.md)。

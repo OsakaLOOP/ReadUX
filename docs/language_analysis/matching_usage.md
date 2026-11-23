@@ -1,35 +1,38 @@
-# L10 · 匹配仲裁与多义用法消歧（接口草案 v0.2）
+# L10 · 上下文消歧与多义用法选择（接口草案 v0.3）
 
-> 状态：接口草案（2026-11-21）。L10 的具体推理实现（本地轻量化自训分类模型或 LLM 上下文调用）暂未定型。本文明确 L7–L9 规则阶段与 L10 消歧阶段的职责边界、统一任务输入格式、结果回填协议及评测集沉淀方式，确保 L7–L9 阶段的数据结构无需在接入 L10 时返工。
+更新日期：2026-11-23。状态：接口草案。L10 的具体推理后端（本地轻量化分类模型或上下文 LLM 批量推理）尚未定型。本文定义 L4/L7–L9 规则阶段与 L10 上下文消歧阶段的职责划分、统一任务输入输出结构及数据沉淀方式。
 
-## 1. 职责边界：规则确定 vs L10 消歧
+## 1. 职责边界：规则优先级判定 vs L10 上下文消歧
 
-为避免规则膨胀维护困难，同时控制推理成本与延迟，L7–L9 与 L10 按“信息类型”明确分工：
+为控制规则集复杂度并合理分配推理计算资源，流水线按判定依据划分职责：
 
-| 问题类别 | 归属阶段 | 判据说明 | 典型例子 |
+| 问题类别 | 归属阶段 | 判定依据与默认行为 | 典型例子 |
 | --- | --- | --- | --- |
-| 词法、活用、基础语法身份确定、词组整体身份推导、引号内边界、单义复合助词与固定构式 | **L4 / L7 / L8 / L9（确定性规则）** | 仅凭 UniDic、L4 状态、引号范围与 GiNZA 文节内／小句内局部边即可唯一确定 | `にとって`、`ものの`、`にほかならない`、`s05` 引号范围约束修正、`自動翻訳システム` 推导为 `NOUN` |
-| 局部无法唯一判定的同形基础语法身份 | **L10（候选仲裁）** | L7.1 仲裁后仍保留多个合法 `candidate_identities` | 兼类形式名词（实词名词 vs 形式名词）或语境兼类助词 |
-| 跨分句左分歧挂接歧义（无硬语法冲突） | **L10（候选仲裁）** | 源成分跨强接续界限，语法上挂前分句或后分句均成立，需依赖语义连贯性判断 | `c06`「昨日は…眠れなかったせいで頭が重いが、…発表はうまくいった。」中「昨日は」的归属 |
-| 多义格助词的语义细类选择 | **L10（候选仲裁）** | 格助词本身合法对应多个义项，且名词与谓语词性无法唯一区分 | 「で」（动作场所／手段／原因／范围）、「に」（着点／存在场所／时间／对象） |
-| 同形多义语法模式的义项区分 | **L10（候选仲裁）** | L9 已确认形式与句法结构，但用法区分依赖前后文语义关系 | 「〜ように」（目的／比况／内容）、「〜だけに」（原因／相应评价）、「〜ばかりに」与「〜ばかり」 |
-| L4 活用中遗留的多义候选 | **L10（可选扩展）** | 状态机已保留 `candidates` 字段但形态无法区分 | `passive_potential` 的被动／可能／尊敬／自发细项 |
+| 词法、活用、基础语法身份、词组整体身份、引号边界、单义复合助词与固定构式 | **L4 / L7 / L8 / L9** | 依据 UniDic、L4 状态、`QuoteScope` 与 GiNZA 局部依存关系直接确定并输出 `Observed` | `にとって`、`ものの`、`にほかならない`、`s05` 引号范围修正、`自動翻訳システム` 推导为 `NOUN` |
+| 局部无法唯一收敛的词元语法身份 | **L10** | L7.1 按优先级输出主选身份，同时保留 `candidate_identities` 并标为 `Candidate` | 兼类形式名词（实词名词 vs 形式名词）或语境兼类助词 |
+| 跨分句左分歧挂接歧义 | **L10** | 成分跨越显式接续边界，L8 按局部优先级填入默认谓语并保存 `target_candidates` | `c06`「昨日は…頭が重いが、…発表はうまくいった。」中「昨日は」的谓语归属 |
+| 多义格助词的语义细类选择 | **L10** | 格助词对应多个合法义项且词性与实体标签无法唯一区分时，L8 填入默认义项并保存 `candidate_sense_ids` | 「で」（场所／手段／原因／范围）、「に」（着点／存在场所／时间／对象） |
+| 同形多义语法模式的义项区分 | **L10** | L9 确认构式与结构条件，填入默认义项并保存 `candidate_sense_ids` | 「〜ように」（目的／比况／内容）、「〜だけに」（原因／相应评价） |
+| L4 活用多义候选 | **L10（可选扩展）** | 状态机保留概括名称与 `candidates` 列表，L10 可按语境细化具体语义 | `passive_potential` 的被动／可能／尊敬／自发区分 |
 
 ---
 
 ## 2. 统一交接契约（L7–L9 → L10 → L11）
 
-L7、L8、L9 任何产生不确定结果的条目，均将自身 `status` 置为 `Candidate`，并生成标准化的 `DisambiguationTask`。L10 接收任务批次并返回 `DisambiguationResult`，回填对应对象的 `resolved_sense_id` 或 `predicate_bunsetsu_id`；当 L10 未启用或置信度低于阈值时，前端仍可按 L7–L9 的候选列表降级展示。
+L7–L9 中所有标注为 `status == Candidate` 的对象，均已在规则阶段依据局部优先级填入默认主选结果（`identity`、`predicate_bunsetsu_id` 或 `resolved_sense_id`），不作为悬空空值暴露给用户界面。在此基础上，同时生成标准化的 `DisambiguationTask` 批次交由 L10 评估：
+
+- 当 L10 启用且输出结果置信度达到阈值时，覆盖更新对应对象的 `resolved_sense_id`、`predicate_bunsetsu_id` 或主选 `identity`；
+- 当 L10 未启用或输出置信度低于阈值时，流水线继续沿用 L7–L9 给出的默认主选结果，并在 L11 中附加展示候选列表。
 
 ```mermaid
 flowchart LR
-    L79[L7 / L8 / L9 确定性输出<br/>Observed 直接入 L11; Candidate 生成任务] --> Tasks[DisambiguationTask 列表<br/>含目标坐标 / 候选集合 / L7-L8 结构特征]
+    L79[L7 / L8 / L9 规则流水线<br/>Observed 直接入 L11; Candidate 带默认主选并生成任务] --> Tasks[DisambiguationTask 列表<br/>含目标坐标 / 主选与候选集合 / 结构摘要]
     Tasks --> Resolver{L10 Resolver 接口}
-    Resolver --> Model[路径 A: 本地轻量分类模型<br/>BERT / 特征模型, 离线零延迟]
-    Resolver --> LLM[路径 B: 上下文 LLM 批量仲裁<br/>高准确率 / 支持长距离语境]
-    Model --> Res[DisambiguationResult<br/>selected_id / confidence / rationale]
+    Resolver --> Model[路径 A: 本地轻量化分类模型<br/>BERT / 特征模型, 离线批处理]
+    Resolver --> LLM[路径 B: 上下文 LLM 批量推理<br/>支持长距离与复杂语境]
+    Model --> Res[DisambiguationResult<br/>selected_option_id / confidence / rationale]
     LLM --> Res
-    Res --> Merge[回填 UnifiedDocument<br/>更新状态与解说映射 -> L11]
+    Res --> Merge[按置信度阈值更新 UnifiedDocument<br/>达标覆盖主选; 未达标沿用上游默认主选 -> L11]
 ```
 
 ### 2.1 输入任务结构草案（`DisambiguationTask`）
@@ -38,11 +41,11 @@ flowchart LR
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DisambiguationKind {
-    TokenIdentity,       // L7.1 局部无法唯一的词元基础语法身份选择
+    TokenIdentity,       // L7.1 词元基础语法身份候选选择
     CasePredicateTarget, // L8 跨分句格成分依存谓语选择
     ParticleSense,       // L8 多义格助词义项选择
     PatternSense,        // L9 同形多义语法模式义项选择
-    MorphologySense,     // L4 活用多义候选（如被动/可能/尊敬）
+    MorphologySense,     // L4 活用多义候选选择（如被动/可能/尊敬/自发）
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,7 +53,8 @@ pub struct DisambiguationOption {
     pub option_id: String,            // 目标 bunsetsu_id 或 sense_id
     pub label: String,                // 简短中文标签
     pub hint: Option<String>,         // 对应义项摘要或目标谓语词面
-    pub rule_score: Option<f32>,      // L7-L9 给出的先验分或来源标记
+    pub rule_score: Option<f32>,      // L7-L9 给出的局部优先级评分
+    pub is_default: bool,             // 是否为上游规则选定的默认主选
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -71,28 +75,29 @@ pub struct DisambiguationTask {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DisambiguationResult {
     pub task_id: String,
-    pub selected_option_id: Option<String>, // 低于阈值时允许返回 None，保持 Candidate
+    pub selected_option_id: Option<String>, // 低于阈值时可返回 None，流水线保留上游默认主选
     pub confidence: f32,
     pub provider: String,                   // 如 "local_classifier:v1" 或 "llm:<model>"
-    pub rationale: Option<String>,          // 可选简短依据（用于审计或调试）
+    pub rationale: Option<String>,          // 可选简短依据（用于诊断与评测）
 }
 ```
 
 ---
 
-## 3. 两种候选实现路线的技术对比
+## 3. 两种候选推理路线对比
 
-| 维度 | 路径 A：本地轻量自训分类模型 | 路径 B：LLM 批量上下文仲裁 | 混合路线（推荐演进方向） |
+| 维度 | 路径 A：本地轻量化分类模型 | 路径 B：上下文 LLM 批量推理 | 混合路线（可选演进方向） |
 | --- | --- | --- | --- |
-| **适用任务** | 高频多义助词（`で`/`に`/`から`）与高频同形句型义项分类 | 跨分句长距离挂接、低频复杂语境与隐含逻辑判断 | 常规导入期跑路径 A；用户点击未决 `Candidate` 或批量精校时按需走路径 B |
-| **推理成本与离线能力** | 全离线、可复用既有 BERT/ONNX 管线，适合整书预分析 | 需要 API 或本地大模型，整书全量调用成本较高 | 平衡离线 0 ms 阅读体验与高难度语境上限 |
-| **冷启动与数据需求** | 需要针对每类任务构建标注训练集（可先由 LLM 辅助预标＋人工复核生成） | 零训练冷启动，直接通过结构化 prompt 消费 `DisambiguationTask` | 初期用路径 B 验证任务定义并自动沉淀标注数据，成熟后蒸馏至路径 A |
+| **适用任务** | 高频多义助词（`で`/`に`/`から`）与高频同形句型义项分类 | 跨分句长距离挂接、低频复杂语境与隐含逻辑判断 | 整书预分析阶段使用路径 A；针对复杂候选项按需调用路径 B |
+| **推理成本与运行模式** | 本地离线推理，可复用既有 BERT/ONNX 服务，适合整书批量处理 | 需调用远程 API 或本地大模型，全量整书调用开销较高 | 兼顾本地离线批处理成本与长距离语境精度 |
+| **数据准备需求** | 需针对各类任务构建标注训练集（可由人工复核结合模型预标生成） | 无需训练，直接以结构化提示词消费 `DisambiguationTask` | 初期通过路径 B 验证任务定义并积累标注数据，再蒸馏至路径 A |
 
 ---
 
-## 4. 数据集沉淀与验证策略
+## 4. 评测数据集沉淀
 
-在 L7–L9 开发阶段即可同步开启数据积累，无需等待 L10 选型落地：
-1. 在现有回归集（`refractor_source.txt`、`morphology_static_cases.json` 及新增惯用/逻辑样例）上运行 L7–L9，导出全部 `status == Candidate` 的 `DisambiguationTask` 列表；
-2. 对高频任务类型（例如「で」与「に」的义项占比、跨分句「は」的占比）进行频次统计，按真实阅读语料中的出现频率排定 L10 优先解决的任务清单；
-3. 人工审定首批 200–500 条典型 `Candidate` 样本作为黄金测试集（保存至 `data/validation/`），为后续评估自训模型或 LLM 提示词提供统一量化基准。
+在 L7–L9 实施过程中可同步沉淀 L10 评测样本：
+
+1. 在现有测试语料（`refractor_source.txt`、`morphology_static_cases.json` 及长句样例）上运行 L7–L9，导出 `status == Candidate` 的 `DisambiguationTask` 列表；
+2. 统计高频任务分布（如「で」「に」义项分布及跨分句「は」比例），确定 L10 优先覆盖的任务类型；
+3. 人工标注典型 `Candidate` 样本并保存至 `data/validation/` 作为人工标注评测集，用于评估分类模型与 LLM 提示词的消歧准确率。

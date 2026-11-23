@@ -9,7 +9,7 @@
 | 规则 | 六类 | 执行器 | 阶段 | 代表形式 | 当前状态 |
 | --- | --- | --- | --- | --- | --- |
 | causative / passive_potential | 动词循环类 | verb_cycle | voice | せる／れる | 有限动词转移，已参与顺序检查 |
-| te_iru / te_shimau / te_oku / te_yuku | 补助动词类 | auxiliary_verb | te_support | ている／てしまう／ておく／てゆく | 父子链、插入语回溯和递归深度已接入 |
+| te_iru / te_shimau / te_oku / te_iku / te_yuku / contracted_te_* | 补助动词类 | auxiliary_verb | te_support | ている／てしまう／ておく／ていく／てゆく（含 てる／ちゃう／とく／てく 等缩约） | 父子链、插入语回溯和递归深度已接入 |
 | desire | イ形容词转换类 | i_adjective_conversion | desire | たい | 输出形容词性整体 |
 | negative | イ形容词转换类与动词循环类 | verb_cycle+i_adjective_conversion | polarity_politeness | ない | 否定和形容词性输出共用规则 |
 | ease / difficulty | イ形容词转换类 | i_adjective_conversion | desire | やすい／にくい／づらい | 已建立正式 grammar concept、接续条件、例句和反例；后续按イ形容词活用继续连接 |

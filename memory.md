@@ -1,5 +1,7 @@
 # 开发入口记忆
 
+- L7 句法观察台静态入口为 `l7-inspector.html`（`vite.config.ts` 多入口构建输出 `dist/l7-inspector.html`，本地命令 `npm run l7:dev`），源码位于 `src/l7-inspector/`，复用静态书库前 10 单元数据与现有胶囊、词典、活用及 D3 接续组件。实现现状、实测修订的 L7 语言分析边界（`clause.rs` 非 `acl` 回退、`structure.rs` `collect_nominal_closure` 过滤及 `ModificationRelation.modifier_constituent_ranges`）与正式应用接入计划见 `docs/l7_ui_inspector_and_integration.md`。
+
 - 语言分析 L0–L6 及 L11 的正式入口为 `docs/language_analysis/README.md`。当前统一文档 v10，活用配置为 153 个 operator、92 组规则、455 条路径。L5 维护字段用途、限定集合、内部编排及编译；`morphology_rule_categories.md` 按学校语法与功能细分规则，包含副词情态／程度／陈述、动作阶段、授受等类别及源 JSON 样例；`morphology_display_conventions.md` 规定名称、讲解、D3 节点和七组前接树，并列明现有不一致。后续按清单实施内容和显示修订。
 
 - E1–E3、M1–M5 和 L11 当前实现文档已完成，入口分别为 `docs/desktop.md`、`static_library.md`、`cli.md`、`library.md`、`reader.md`、`explanation_layout.md`、`analysis_graphs.md`、`dictionary.md` 和 `language_analysis/presentation.md`。L11 定义分析到内容及范围的映射，M3 定义三种视图，M4 定义图布局与控件；显示规范中的七组分类和统一用语仍待实施。阅读器当前由 `ReaderDocumentView.vue` 管理查询，指南由 `GrammarGuideExample.vue` 管理；`useExplanationSession` 和 `useExplanationInteraction` 用于保留的质量界面。当前进度在滚动停止 700 ms 后提交，组件卸载清除计时器，文档已据实际行为说明。后续整理 M6–M9、M13、M14。

@@ -1,6 +1,6 @@
 # 活用规则与配置维护
 
-更新日期：2026-11-09。本页说明字段用途、限定集合、源文件编排及编译约束。按学校语法和实际功能细分的规则编写方法见[规则分类与编写指南](morphology_rule_categories.md)，名称、讲解及 D3 图规范见[规则显示规范与修订设计](morphology_display_conventions.md)。执行过程见 [L4](morphology.md)，词条资源见 [L6](entries.md)。
+更新日期：2026-11-23。本页说明字段用途、限定集合、源文件编排及编译约束。按学校语法和实际功能细分的规则编写方法见[规则分类与编写指南](morphology_rule_categories.md)，名称、讲解及 D3 图规范见[规则显示规范与修订设计](morphology_display_conventions.md)。执行过程见 [L4](morphology.md)，词条资源见 [L6](entries.md)。
 
 ## 维护入口与产物
 
@@ -40,16 +40,16 @@ Rust 的 [morphology_config.rs](../../crates/readux-nlp/src/morphology_config.rs
 
 ## 运行配置基准
 
-2026-11-09 的已保存运行产物有 21 个顶层字段、153 个 operator、92 组接续规则和 455 条路径。operator 默认及变体共引用 125 个 concept，均有编译解说。数量用于描述本次文档依据，后续规则按协议维护。
+当前运行产物包含 21 个顶层字段、157 个 operator、95 组接续规则和 474 条路径。operator 默认及变体共引用 128 个 concept，均对应编译解说。
 
 | 区段 | 当前内容及职责 |
 | --- | --- |
 | `schema`、`max_auxiliary_depth` | 协议版本；补助递归上限 8 |
 | `intrinsic_features` | conjugation、initial_alternation、final_alternation 三种原子特征 |
-| `operators`、`rule_metadata` | 153 份定义和对应执行元数据 |
-| `connection_types` | direct 86、connector 31、sequence 18、predicate 12、inflection 4、insertion 2 |
-| `connection_rules` | 92 组、455 条路径 |
-| `features`、`connections`、`sequences`、`predicate_links` | 分别为 48、48、30、12 条 |
+| `operators`、`rule_metadata` | 157 份定义和对应执行元数据 |
+| `connection_types` | direct 88、connector 32、sequence 19、predicate 12、inflection 4、insertion 2 |
+| `connection_rules` | 95 组、474 条路径 |
+| `features`、`connections`、`sequences`、`predicate_links` | 分别为 51、54、32、12 条 |
 | `forms`、`input_recoveries` | 9 条活用形映射、1 条输入恢复 |
 | `classical_forms`、`classical_auxiliaries` | 5 个范式、32 条助动词 |
 | `insertion`、`insertion_positions` | 1 组成员白名单、4 组位置 |
@@ -251,7 +251,7 @@ families 与 raw_form_labels 采用有序 `{prefix, label}` 数组，首个匹�
 | `input_categories` | 必填字符串数组 | 从下述八类中选择；前项是组合后的当前类别 |
 | `input_forms` | 可选连接形数组，默认空 | 空表示该通用检查不限连接形；sequences.forms 为另一处独立且必填的约束 |
 | `exclude_input_ctypes` | 可选字符串数组，默认空 | 完整活用型名称精确排除；用于阻止特定助动词继续错误叠加 |
-| `output_category` | 必填；八类或 `用言`、`保持前项` | 按执行器的实际支持填写，不能将允许字符串视为各执行器的通用能力 |
+| `output_category` | 必填；八类或 `用言`、`保持前项` | 按执行器的实际支持填写；不同执行器对允许字符串的解释范围存在差异 |
 | `preserve_state` | 可选布尔值，默认 false | 复制前项完整状态；插入成分和 te_connection 是典型用法 |
 | `output_form` | 可选连接形 | 在状态继承之后设置；省略时保留当前成员或执行器决定的形式 |
 | `terminal_mode` | 必填；`continue`、`sentence_or_pause`、`pause_or_continue`、`preserve` | preserve 继承前项停机许可，其余结合执行器决定可停机性 |
@@ -270,10 +270,10 @@ families 与 raw_form_labels 采用有序 `{prefix, label}` 数组，首个匹�
 | executor或分支 | 输入条件的实际读取 | 输出字段的实际作用及编写约定 |
 | --- | --- | --- |
 | verb_cycle | 调用通用accepts_input | 处理動詞、名詞及用言继承；按所需行为选择这三类输出，其他字符串的作用需核对实现 |
-| i_adjective_conversion | 调用通用accepts_input | 最终强制为形容詞；output_category统一填形容詞 |
+| i_adjective_conversion | 调用通用accepts_input | 输出类别统一设为形容詞；output_category统一填形容詞 |
 | verb_cycle+i_adjective_conversion | 按output_category为形容詞或前项为形容詞选择转换分支，否则采用动词分支 | negative填形容詞，past填用言；分支选择会影响实际输出 |
 | na_adjective_judgement | 调用通用accepts_input | 处理形状詞、名詞、用言或保持前项等；そう的传闻分支有前项类别继承处理 |
-| nominalization | 调用通用accepts_input | 最终强制为名詞并清除实体类别；output_category统一填名詞 |
+| nominalization | 调用通用accepts_input | 输出类别统一设为名詞并清除实体类别；output_category统一填名詞 |
 | auxiliary_verb的补助本体 | 调用通用accepts_input，另核对support组、连接器和连续性 | 直接采用具体output_category；当前动词、形容词及ごらん的名词性输出分别声明 |
 | auxiliary_verb的te_connection | 通用分派仅调用declared_output；前接许可来自连接规则 | 依preserve_state继承前项，output_form设置te；名义输入类别不构成该分支的通用检查 |
 | adverbial_predicate | 当前专门核对SURU或TO_SURU资格，通用输入字段没有单独调用accepts_input | adverb_to继承状态并设other，其余输出動詞；填写与该实际行为一致的元数据 |
@@ -305,7 +305,7 @@ predicate 的 `required_operators` 实际表示“后项必须含列表中的任
 
 | 字段 | 匹配语义 |
 | --- | --- |
-| `categories`、`forms` | 数组内任选；省略或空数组不限。exact_category 强制精确类别；副词路径始终精确匹配 |
+| `categories`、`forms` | 数组内任选；省略或空数组不限。exact_category 要求精确匹配类别；副词路径始终精确匹配 |
 | `ctypes`、`exclude_ctypes` | 前者任选，后者任一命中即排除；受组内 ctype_mode 控制 |
 | `cform_contains`、`exclude_cform_contains` | 前项原始 cForm 的包含判断；前者任选，后者排除 |
 | `previous_operators`、`exclude_previous_operators` | 最近有效操作的许可与排除集合，支持回溯父链 |
@@ -343,17 +343,17 @@ build 生成配置并检查引用，内容相同时保留文件；check 在内�
 
 修改执行规则后重新编译 Rust 服务，并生成受影响指南或书籍快照；仅修改展示配置时核对相应前端消费。指南局部更新及服务命令见[开发说明](../development.md#指南及书籍静态资源)。最终验证按修改范围选用现有 Rust、前端投影或真实例句入口。
 
-## 规则细节交接
+## 规则细节参考与待修订项
 
-规则分类、字段编排与显示设计已经在本次深化中整理。后续工作分为按规范修订内容、处理接续条件冲突、实现统一显示三个部分。
+规则分类、字段编排与显示规范分别维护在以下文档中，后续按实际输入核对修订内容与显示统一：
 
-| 主题 | 已记录内容 | 后续细化 |
+| 主题 | 参考位置 | 后续工作 |
 | --- | --- | --- |
-| 规则细分类别 | [分类指南](morphology_rule_categories.md)按学校语法及功能整理语态、否定、时态、愿望、动作阶段、授受、判断、名词化、接续、义务、插入、副词与文言 | 依据各类规范维护新增条目 |
-| 内部字段 | 本文列出必填性、限定集合、排序、执行器生效范围、派生字段和完整样例 | 修改元数据时核对所属细类及识别、执行、路径三处许可 |
-| 规则名称及讲解 | [显示规范](morphology_display_conventions.md)列出统一术语、逐类名称、用途和摘要对应 | 按清单实施operators和讲解内容修订 |
-| 前接规则与D3 | 已规定七个词类分组、分支标题、条件行、节点内容和显示依赖 | 处理steps文字依赖和D3排序，统一各投影入口 |
-| 输入冲突 | 已定位すぎる、否定条件、可能性等元数据与路径的差异 | 依真实输入核实语法许可，实施对应规则修订 |
-| 文言 | 已列五个范式、32项助动词、具名输入及完整例子 | 为额外输入形式提供逐项依据，确认同形形式的边界 |
+| 规则细分类别 | [分类指南](morphology_rule_categories.md) | 依据各细类规范维护新增条目 |
+| 内部字段 | 本文“字段编排与限定集合” | 修改元数据时核对所属细类及识别、执行、路径三处条件 |
+| 规则名称及讲解 | [显示规范](morphology_display_conventions.md) | 按差异清单统一前接分组与说明文案 |
+| 前接规则与 D3 | [显示规范](morphology_display_conventions.md) | 处理 `steps` 文字依赖与 D3 排序，统一各投影入口 |
+| 输入条件差异 | [显示规范](morphology_display_conventions.md#现有差异与待修订清单) | 依真实分词核实 `すぎる`、否定条件、可能性等输入许可 |
+| 文言输入边界 | [分类指南](morphology_rule_categories.md#助动词按功能和前接细分) | 按来源字段补齐额外前接形式的依据说明 |
 
-各项修订保留真实引用，按修改范围集中使用既有例句核对。L7–L10的新模块详细设计继续按总计划暂缓。
+后续阶段模块设计见 [L8](case_dependencies.md)、[L9](grammar_patterns.md) 与 [L10](matching_usage.md)。

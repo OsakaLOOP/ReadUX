@@ -24,7 +24,7 @@
 | 运行入口 | [E1 桌面端](desktop.md)、[E2 静态 Web 与部署](static_library.md)、[E3 CLI 与本机请求](cli.md) |
 | 活用分析 | [状态机](language_analysis/morphology.md)、[配置维护](language_analysis/morphology_configuration.md)、[词条解说](language_analysis/entries.md)；原[配置迁移记录](morphology_storage_refactor_analysis.md) |
 | 活用展示与审阅 | [L11 结果与解说投影](language_analysis/presentation.md)；原[阶段 11 展示记录](morphology_stage11_bubble_display.md)、[谓语审阅](morphology_predicate_relations_review.md)、[规则覆盖](morphology_operator_inventory.md)及[阶段记录](morphology_refactor_execution_plan.md) |
-| 说明与图组件 | [M3 气泡、侧栏与抽屉](explanation_layout.md)、[M4 D3 分析图与交互控件](analysis_graphs.md) |
+| 说明与图组件 | [M3 气泡、侧栏与抽屉](explanation_layout.md)、[M4 D3 分析图与交互控件](analysis_graphs.md)、[L7 句法观察台与正式接入计划](l7_ui_inspector_and_integration.md) |
 | 分析输入与流程 | [流程](language_analysis/pipeline.md)、[基础输入](language_analysis/lexical_input.md)、[UD 对齐](language_analysis/ud_alignment.md)；原[语言分析资料](language_analysis.md) |
 | 查询与词典 | [M5 词典、查询目标与聚合](dictionary.md)、[查询及投影问题记录](lookup_issue_tracking.md) |
 | 书架及阅读 | [M1 书架、导入与书库](library.md)、[M2 阅读器与替换方向](reader.md)；[会话与调度资料](reader_engine.md)待 M9 整理 |

@@ -1,6 +1,6 @@
 # 活用规则显示规范与修订设计
 
-更新日期：2026-11-09。本文为规则名称、讲解、句中 D3 节点及前接规则树确定统一规范，并记录当前实现与规范的差异。语法细分类别和编写样例见[分类指南](morphology_rule_categories.md)，字段用途及限定集合见 [L5](morphology_configuration.md)。
+更新日期：2026-11-23。本文为规则名称、讲解、句中 D3 节点及前接规则树确定统一规范，并列出当前实现与规范的差异。语法细分类别和编写样例见[分类指南](morphology_rule_categories.md)，字段用途及限定集合见 [L5](morphology_configuration.md)。
 
 名称统一已实施：operator的label／title、词条与步骤功能名、句中节点功能名及活用术语采用本页规范。そう按已有证据区分样态／传闻，の／さ按已有concept区分名词化用途。规则条件、rule_group、路径分组、排序与前接卡片编排保持现状，相关设计继续保留为后续项。
 
@@ -72,6 +72,7 @@
 | te_iru、contracted_te_iru | 进行／状态持续 | 缩约仅增加缩略标记 |
 | te_shimau、contracted_te_shimau | 完成／遗憾／感慨 | 标题概括意义，具体解释依正文 |
 | te_oku、contracted_te_oku | 预先处置／保持 | 同上 |
+| te_iku、contracted_te_iku | 远离／持续发展 | 同上 |
 | te_connection、te_form、de_form | て形接续 | て／で保留实际形式，kind的职责另行核对 |
 | copula、copula_aru | 断定 | だ、である分别作为形式 |
 | copula_de、copula_past | 断定连用、断定过去 | 形式和完整成员范围分别说明 |
@@ -152,7 +153,7 @@
 
 当前group是自由字符串，上述七项是统一设计规定的词汇集合，尚未加入编译器校验。用言、判断、否定、列举、可活用副词等信息改为组内分支条件。名词／ナ形容词等跨组路径可以按真实类别拆分显示，身份与许可范围保持一致。
 
-「たり之后」这类目前只限定previous_operators的路径，需要先确认该操作实际允许的类别，再在对应词类下展示相同条件；学校语法分类不确定时保留待审阅项。组名统一和路径拆分同时核对category兼容关系，逐条确认是否需要exact_category。
+「たり之后」这类目前只限定 previous_operators 的路径，需先确定该操作实际允许的类别并在对应词类下展示相同条件；学校语法分类存在多种归属时，按优先级填入主选组别并保留其余候选信息。组名统一和路径拆分同时核对 category 兼容关系，逐条确认是否需要 exact_category。
 
 ### 分支标题与条件行
 
@@ -183,9 +184,9 @@ path.label写“本组中的差别”，steps写“满足该分支的条件”�
 
 `steps`当前参与前端的て／で选择：te与contracted_te规则按最后一个step是否恰好为“て”或“で”分支，缩约展开同样读取末项；zuni另有针对ず、に的过滤。因此，统一后的前接条件行需要在投影层与这些结构判断分开处理。实施时先处理该依赖，再整理卡片文字，保留既有路径ID与命中关系。
 
-## 现有不一致与修订清单
+## 现有差异与待修订清单
 
-下表保留研究时发现的问题与修订目标。通用名称、功能与活用术语、degree、被动等候选、敬体否定、そう的具体用途及名词化名称已完成统一。前接分组、卡片、条件冲突及て形身份保持原状。
+下表汇总当前实现与上述规范仍存在差异的条目（通用名称、术语、degree、被动候选、敬体否定、そう的具体用途与名词化名称已统一）。
 
 | 对象 | 当前具体表现与原因 | 修订设计及涉及位置 |
 | --- | --- | --- |
@@ -197,7 +198,7 @@ path.label写“本组中的差别”，steps写“满足该分支的条件”�
 | 意向形 | 节点formLabel将意志推量形映射为“未然形”，步骤映射为“意向形” | 学习显示统一“意向形”，原始cForm继续保存 |
 | 活用术语 | 节点区分终止／连体和已然／假定；步骤合并相应术语 | 两处优先采用实际cForm；仅来源本身未区分时使用概括名称 |
 | 词类名称 | イ形容词、形容词、ナ形容词、形容动词等并存 | 常规显示采用イ形容词／ナ形容词；文言身份按范式说明 |
-| 前接分组 | 455条路径共有14种group，混入判断、否定、列举、可活用副词等功能 | 采用七组及组内条件；paths源文件与D3排序同步 |
+| 前接分组 | 474条路径共使用16种group，混入判断、否定、列举、可活用副词等功能 | 采用七组及组内条件；paths源文件与D3排序同步 |
 | 前接卡片 | 判断过去steps含だっ／でし／た，普通卡片可能重复目标自身组成 | 条件行只呈现前项许可，完整成员留在句中图 |
 | て／で | steps末项文字参与分支判断和缩约展开 | 投影先保持明确的形式判断，再统一前接条件文案 |
 | 具体用途 | そう的句中关系区分样态／传闻，词条仍采用两义共用标题与摘要 | 词条与节点共同使用已确认用途；通用讲解继续保存两义 |
@@ -209,7 +210,7 @@ path.label写“本组中的差别”，steps写“满足该分支的条件”�
 | くらい原型 | degree的ぐらい variant输出くらい，既有文字曾称按清浊保留 | 当前契约为规范原型くらい、实际词形ぐらい；文档据此说明 |
 | て形身份 | te_connection、te_form、de_form名称与部分前接组重合，te_form元数据和状态处理不同 | 先核实具体出现与调用职责；共享显示名，规则身份保留到职责确认 |
 
-24项及6项的完整成员可分别由分类指南中的动作阶段、派生、判断和て形功能表定位；6项title为活用的成员是te_goran、te_hoshii、te_miseru、te_tamaranai、te_naranai、te_yamanai。14种group的当前集合为动词、イ形容词、ナ形容词、形容词、名词、副词、助动词、文言用言、名词／ナ形容词、否定、判断、用言、列举、可活用副词。
+24项及6项的完整成员可分别由分类指南中的动作阶段、派生、判断和て形功能表定位；6项title为活用的成员是te_goran、te_hoshii、te_miseru、te_tamaranai、te_naranai、te_yamanai。当前 16 种 group 为动词、イ形容词、ナ形容词、形容词、名词、副词、助动词、文言用言、名词／ナ形容词、否定、判断、用言、列举、可活用副词、口语判断否定、用言口语断定否定。
 
 ## 实施位置与完成依据
 
@@ -228,4 +229,4 @@ path.label写“本组中的差别”，steps写“满足该分支的条件”�
 | サ变未然形＋り／四段已然形＋り | 文言输入差别完整，卡片标题与条件行简洁且不重复 |
 | はっきりする／堂々としている | 副词细类、词元资格、本句述语化与后续活用分别说明 |
 
-本次文档依据为[morphologyBubble.ts](../../src/reader/morphologyBubble.ts)、[lookupPresentation.ts](../../src/reader/lookupPresentation.ts)、[morphologyGraph.ts](../../src/reader/morphologyGraph.ts)、[morphologyConfig.ts](../../src/reader/morphologyConfig.ts)、[源配置](../../configs/unidic-nlp/morphology/source/README.md)和[L6所列讲解资源](entries.md)。本页给出语言内容和显示数据的约定，图组件的完整布局整理继续属于M4与L11。
+本文对应前端与配置实现位置为 [morphologyBubble.ts](../../src/reader/morphologyBubble.ts)、[lookupPresentation.ts](../../src/reader/lookupPresentation.ts)、[morphologyGraph.ts](../../src/reader/morphologyGraph.ts)、[morphologyConfig.ts](../../src/reader/morphologyConfig.ts)、[源配置](../../configs/unidic-nlp/morphology/source/README.md) 和 [L6 所列讲解资源](entries.md)。图组件的完整布局规范见 M4 与 L11。

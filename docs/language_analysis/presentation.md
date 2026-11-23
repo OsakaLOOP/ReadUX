@@ -1,6 +1,6 @@
 # 分析结果、解说与界面投影
 
-更新日期：2026-11-09。本文为 L11，说明当前活用分析、词典目标到正文、解说和关系图的语义映射。输入与执行见 [L1](pipeline.md)、[L4](morphology.md)，解说资源见 [L6](entries.md)，视图和图组件分别见 [M3](../explanation_layout.md)、[M4](../analysis_graphs.md)。
+更新日期：2026-11-23。本文为 L11，说明当前活用分析、词典目标到正文、解说和关系图的语义映射。输入与执行见 [L1](pipeline.md)、[L4](morphology.md)，解说资源见 [L6](entries.md)，视图和图组件分别见 [M3](../explanation_layout.md)、[M4](../analysis_graphs.md)。
 
 ## 投影的输入与输出
 
@@ -70,7 +70,7 @@ occurrence 命中从 `operator_ids` 找到对应步骤，选择同 kind 或末�
 
 词干与活用尾部的拆分依赖来源 `cType/cForm` 和 `inflectionStemAndEnding`。根链的一段动词未然形、连用形可保留完整词干；其他可拆词形保留词干与首个活用尾部的共同高亮对象。纯假名、复合形式等按具体拆分函数采用实际范围。
 
-名词、代名词和普通副词词干设置 `entryVisible: false`，句中关系存在后续组成时显示接续图；サ变词汇核心及具备活用资格的副词继续按实际状态提供入口。所有词性的句中图不足两个元素时均省略接续图；独立无活用词沿用词典查询。
+名词、代名词、普通副词、助词、接续词以及由 L7 推导的非活用构词词干设置 `entryVisible: false`。`lookupPresentation.ts` 优先读取 `document.phrase` 中 `word_formations` 与 `token_identities` 的整体词类：属于 `VERB`、`ADJ`、`AUX`、サ变动词或具活用资格的副词时保留活用卡片入口，非活用名词、接头辞构词和无后续活用变化的派生词不展示活用卡片；句中关系存在后续组成时按需显示接续图，独立无活用词沿用词典查询。
 
 ## 词条与局部变化
 
@@ -110,7 +110,7 @@ occurrence 命中从 `operator_ids` 找到对应步骤，选择同 kind 或末�
 | 読んでしまっていた | 根链与递归补助链共同形成句中组成，当前步骤的前接树独立更新 |
 | かもしれなくなる | 「かもしれない」整体采用末尾ない的活用，后续变化补助按所属层呈现 |
 
-已有复杂句和接续分支快照提供范围审阅材料，入口为 `data/validation/morphology_static_cases.json`、`morphology_stage11_cases.json` 及指南快照。前端投影与图布局已有对应 `.test.mjs`；规则修改后的快照制作见[开发说明](../development.md#更新指南快照)。
+已有复杂句和接续分支快照提供投影范围验证样例，入口为 `data/validation/morphology_static_cases.json`、`morphology_stage11_cases.json` 及指南快照。前端投影与图布局已有对应 `.test.mjs`；规则修改后的快照制作见[开发说明](../development.md#更新指南快照)。
 
 ## 显示修订与后续接入
 
@@ -120,4 +120,4 @@ occurrence 命中从 `operator_ids` 找到对应步骤，选择同 kind 或末�
 
 阅读器消费会话单元及查询服务，指南消费例句文档、目标组和词典快照；两者共用活用内容、范围投影和图组件，分别管理当前对象、查询异步状态及页面坐标。三种视图继续使用相同详情对象，布局选择由 M3 定义。
 
-后续词组、格关系和登记模式需要说明整体与组分范围、具体关系、用法、解说及正文选择，并提供可定位的图节点身份。当前范围、锚点、内容分区和绘制接口可作为接入基础；新增分析对象、关系图数据及与活用的组合方式在 L7–L10 方案确定后讨论。
+L7 构词范围与整体词类已接入 `lookupPresentation.ts` 用于过滤非活用构词的异常活用卡片；面向 L7 全量句法结构的独立观察台入口与正式应用接入方案见 [L7 观察台与正式接入计划](../l7_ui_inspector_and_integration.md)。后续词组整体身份、格关系和登记模式将按 [L7](phrases.md)、[L8](case_dependencies.md) 与 [L9](grammar_patterns.md) 接入说明面板与正文高亮。当前范围、锚点、内容分区和绘制接口提供相应接入基础。

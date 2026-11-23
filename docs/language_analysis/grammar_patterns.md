@@ -1,42 +1,40 @@
-# L9 · 登记语法模式的识别与提取（设计草案 v0.2）
+# L9 · 登记语法模式的识别与提取（设计草案 v0.3）
 
-> 状态：设计草案（2026-11-21）。本文承接 [L7 基础语法身份、文节、小句与词组](phrases.md) 与 [L8 格关系](case_dependencies.md)，定义面向 L4 活用状态机未覆盖语法的规则匹配引擎，说明如何联合消费 UniDic 词法、L4 活用状态、L7 词元与词组整体语法身份、GiNZA 依存标签（含 `fixed`/`cc`/`case`/`mark`）以及 L8 格关系，并与 `crates/readux-core/resources/grammar/` 解说资源对接。
+更新日期：2026-11-23。状态：设计草案。本文承接已实施的 [L7 词元身份、构词、文节、小句与词组](phrases.md) 与 [L8 格关系](case_dependencies.md)，定义面向 L4 活用状态机未覆盖语法的多维条件匹配流水线，说明如何消费 UniDic、L4、L7、GiNZA 依存与 L8 格关系，并与 `crates/readux-core/resources/grammar/` 解说资源对接。
 
-## 1. 模块职责与对既有 `rules.rs` 的演进
+## 1. 模块职责与对 `rules.rs` 的演进
 
-ReadUX 现有 [rules.rs](../../crates/readux-nlp/src/rules.rs) 实现了基于 UniDic 词元序列的线性 `Atom` 匹配及按文节数计数的 `gap_bunsetsu`。该机制在识别复杂语法表达时存在三项局限：
+现有 [rules.rs](../../crates/readux-nlp/src/rules.rs) 基于 UniDic 词元序列执行线性 `Atom` 匹配，并仅通过文节间距 `gap_bunsetsu` 约束非连续跨度。L9 在保留 `Atom`、`captures`、`hit_ranges` 等抽象的基础上引入三项能力扩展：
 
-1. **缺乏依存与结构条件**：无法读取 GiNZA 的 `fixed`/`case`/`mark`/`cc` 标签，也无法检查两个捕获项之间是否存在 L8 格关系（例如无法区分惯用句「彼の話に耳を傾ける」中 `耳 --[obj]--> 傾ける` 与非惯用搭配）。
-2. **非连续呼应仅按文节距离约束**：`gap_bunsetsu: [0, 10]` 无法感知小句与引号边界，容易跨越分句或引号错误配对（例如将前分句副词与后分句助词强行配对）。
-3. **未与 L4 活用状态机解耦**：既有规则无法声明“前项已由 L4 判定为某种活用形/实体类”，导致同一形式需要重复穷举表层词尾。
-
-L9 在保留 `Atom`、`captures`、`hit_ranges` 等有效抽象的基础上，升级为**多维条件规则引擎**，聚焦于 L4 活用状态机未覆盖的四大语法模式。
+1. **消费词法、活用与句法多层特征**：读取 GiNZA `fixed`/`case`/`mark`/`cc` 标签、L4 活用状态机最终状态、L7 词元身份与闭合词组整体词类、以及 L8 格关系（如区分「耳を傾ける」中的格搭配与自由组合）。
+2. **结构边界约束替代纯文节距离**：使用 L7 `QuoteScope`（引号/括号范围树）与 `SyntacticClause`（小句父子关系）限制非连续呼应规则的配对范围，避免跨分句或跨引号错配。
+3. **优先级排序与默认结果输出**：当同区间命中多条规则或模式存在多义时，按结构与跨度优先级输出默认主选结果，同时保留备选信息交 [L10](matching_usage.md) 进一步消歧。
 
 ```mermaid
 flowchart TD
-    In[输入: UniDic / L4 Morphology / GiNZA Relations / L7 PhraseArtifact / L8 CaseArtifact] --> Index[索引构建<br/>按 fixed 群组 / 格标记 / 接续词 / 词元倒排]
+    In[输入: UniDic / L4 Morphology / L7.0 SourceAlignmentIndex / L7 PhraseArtifact / L8 CaseArtifact] --> Index[倒排索引构建<br/>按 fixed 群组 / 格标记 / 接续词 / 词元索引]
     Rules[登记规则目录<br/>configs + resources/grammar/source/] --> Index
     Index --> Match[多维条件匹配<br/>词法 / 活用状态 / 依存标签 / 小句与引号范围 / 格关系]
-    Match --> Resolve[同位置冲突消解与优先级排序<br/>最长覆盖 / 结构约束优先 / 排除反例]
-    Resolve --> Out[输出 PatternArtifact<br/>Observed 直接关联解说; 多义 Candidate 移交 L10]
+    Match --> Resolve[优先级排序与重叠处理<br/>结构约束优先 / 最长覆盖 / priority]
+    Resolve --> Out[输出 PatternArtifact<br/>Observed 直接关联解说; Candidate 提供主选并保留备选至 L10]
 ```
 
 ---
 
 ## 2. 四类登记模式与结构化匹配策略
 
-| 模式类别 | `PatternKind` | 目标对象示例 | 核心匹配条件 |
+| 模式类别 | `PatternKind` | 典型目标对象 | 核心匹配条件 |
 | --- | --- | --- | --- |
-| **P1 连续多词功能构式** | `CompoundFunctional` | 复合助词（`にとって`/`について`/`を通じて`/`をもとに`/`を問わず`）；复合接续（`にかかわらず`/`ものの`/`わりに`/`上で`/`どころか`/`うえに`）；句末固定表达（`にほかならない`/`わけにはいかない`/`とは限らない`/`かねない`） | 优先匹配 L7.1 的 `fixed` 聚合结构（实测精确率 100%）；对未触发 `fixed` 的同类形式（如 `をもとに`/`を問わず`/`せいで`），采用“词元序列＋相邻依存（`obj`/`acl`/`advcl`）＋排除自由实词修饰”双路径匹配 |
-| **P2 非连续呼应构式** | `Correlative` | `必ずしも〜とは限らない`、`だけでなく〜も`、`にせよ〜にせよ`、`まるで〜ようだ`、`たとえ〜ても`、`決して〜ない` | 要求首项与尾项处于同一 `QuoteScope` 内，且满足预定义的小句关系（同小句或父子小句链），替代单纯按文节数计算的 `gap_bunsetsu` |
-| **P3 逻辑接续与话语连接** | `DiscourseConnective` | `しかしながら`、`したがって`、`もっとも`、`しかし`、`そして`、`ところが`、`なぜなら`、`そのうえ`、`かつ`、`しかも` | 优先匹配 `CCONJ + cc`（含 `cc + fixed`）；对未入 `CCONJ` 的表达（`なぜなら`/`そのうえ`）结合句首／分句首位置及 `advmod`/`obl` 条件匹配 |
-| **P4 固定惯用句与格搭配** | `IdiomaticCollocation` | `耳を傾ける`、`手を引く`、`口を開く`、`気を遣う`、`目もくれず`、`有無を言わさず` | 结合 L8 `CaseArgument` 检验固定体言与中心谓语之间存在指定格关系（如 `耳 --[DirectObject]--> 傾ける`），允许中间插入合法修饰语（如「彼の話に**少しも**耳を傾けない」） |
+| **P1 连续多词功能构式** | `CompoundFunctional` | 复合助词（`にとって`/`について`/`を通じて`/`をもとに`/`を問わず`）；复合接续（`にかかわらず`/`ものの`/`わりに`/`上で`/`どころか`/`うえに`）；句末固定表达（`にほかならない`/`わけにはいかない`/`とは限らない`/`かねない`） | 优先匹配 L7.1 的 `fixed_group` 聚合结构；对未生成 `fixed` 的同类形式（如 `をもとに`/`を問わず`/`せいで`），采用“词元序列＋相邻依存（`obj`/`acl`/`advcl`）＋排除条件”补充路径 |
+| **P2 非连续呼应构式** | `Correlative` | `必ずしも〜とは限らない`、`だけでなく〜も`、`にせよ〜にせよ`、`まるで〜ようだ`、`たとえ〜ても`、`決して〜ない` | 要求首项与尾项处于同一 `QuoteScope` 内，且满足指定 `SyntacticClause` 层级关系（同小句或父子小句链） |
+| **P3 逻辑接续与话语连接** | `DiscourseConnective` | `しかしながら`、`したがって`、`もっとも`、`しかし`、`そして`、`ところが`、`なぜなら`、`そのうえ`、`かつ`、`しかも` | 优先匹配 L7.1 的 `CCONJ(discourse)`；对未入 `CCONJ` 的表达（如 `なぜなら`/`そのうえ`）结合句首／分句首位置及 `advmod`/`obl` 条件匹配 |
+| **P4 固定惯用句与格搭配** | `IdiomaticCollocation` | `耳を傾ける`、`手を引く`、`口を開く`、`気を遣う`、`目もくれず`、`有無を言わさず` | 结合 L8 `CaseArgument` 验证固定体言与中心谓语之间存在指定格关系（如 `耳 --[DirectObject]--> 傾ける`），允许中间插入修饰成分 |
 
 ---
 
 ## 3. 规则数据结构草案（`PatternRule`）
 
-规则配置采用 JSON 声明，编译阶段校验字段完整性与概念引用（复用 `build_grammar_catalog.py` 校验流程）：
+规则配置采用 JSON 声明，在编译期由 `build_grammar_catalog.py` 检查字段完整性与概念引用：
 
 ```json
 {
@@ -73,17 +71,17 @@ flowchart TD
 }
 ```
 
-### 规则支持的条件原语
+### 支持的条件原语
 
-| 原语类别 | 字段示例 | 说明 |
+| 原语类别 | 字段示例 | 数据来源 |
 | --- | --- | --- |
-| 词法条件 | `surfaces`、`lemmas`、`pos_major`、`pos_sub1` | 读取 UniDic L2 规范字段 |
-| L4 活用条件 | `l4_category`、`l4_form`、`l4_has_operator` | 读取 L4 `MorphologyChain` 状态与已命中 operator |
-| L7 身份条件 | `token_ud_pos`、`token_subkind`、`phrase_overall_ud_pos`、`phrase_kind` | 直接消费 L7.1 词元级确定身份（UD 主类＋子类）与 L7.4 推导出的词组整体身份 |
-| GiNZA 依存条件 | `ginza_dep`、`ginza_fixed_group` | 消费 `external_sources` 的 `fixed`/`case`/`mark`/`cc` 等局部边 |
-| L7 结构条件 | `same_bunsetsu`、`same_quote_scope`、`clause_ancestor_or_same` | 利用 L7 规范化文节、引号范围与小句层级防止跨界误匹配 |
-| L8 格关系条件 | `case_role`、`argument_to_predicate`、`marker_kind` | 用于 P4 惯用句与含格限制的句型（如「〜にすぎない」要求前项为 `に` 标记体言而非动词「通りすぎない」） |
-| 排除条件 | `exclude_if_l4_operator`、`exclude_fixed_anchor` | 显式声明反例边界，避免与 L4 已覆盖项或同形自由组合冲突 |
+| 词法条件 | `surfaces`、`lemmas`、`pos_major`、`pos_sub1` | L2 UniDic 规范字段 |
+| L4 活用条件 | `l4_category`、`l4_form`、`l4_has_operator` | L4 `MorphologyChain` 状态与已命中 operator |
+| L7 身份条件 | `token_ud_pos`、`token_subkind`、`phrase_overall_ud_pos`、`phrase_kind` | L7.1 词元身份与 L7.4 词组整体身份 |
+| GiNZA 依存条件 | `ginza_dep`、`ginza_fixed_group` | L7.0 `SourceAlignmentIndex` 中的依存与 `fixed` 群组 |
+| L7 结构条件 | `same_bunsetsu`、`same_quote_scope`、`clause_ancestor_or_same` | L7.2 规范化文节、L7.3 `QuoteScope` 与 `SyntacticClause` |
+| L8 格关系条件 | `case_role`、`argument_to_predicate`、`marker_kind` | L8 `CaseArtifact`（用于 P4 惯用句与含格限制句型，如「〜にすぎない」要求前项为 `に` 标记体言而非动词「通りすぎない」） |
+| 排除条件 | `exclude_if_l4_operator`、`exclude_fixed_anchor` | 显式边界条件，避免与 L4 已覆盖项或自由搭配重叠 |
 
 ---
 
@@ -106,13 +104,13 @@ pub struct PatternOccurrence {
     pub rule_id: String,
     pub kind: PatternKind,                   // CompoundFunctional | Correlative | DiscourseConnective | IdiomaticCollocation
     pub concept_id: String,
-    pub resolved_sense_id: Option<String>,   // 规则可唯一确定时填充
-    pub candidate_sense_ids: Vec<String>,    // 多义时保留，交 L10 消歧
+    pub resolved_sense_id: Option<String>,   // 单义直接填充；多义时按优先级填入默认主选义项
+    pub candidate_sense_ids: Vec<String>,    // 多义时保留全部合法候选项供 L10 消歧
     pub hit_ranges: Vec<[usize; 2]>,         // 支持非连续多段高亮（如 必ずしも ... とは限らない）
     pub context_range: [usize; 2],           // 所属小句或呼应整体范围
     pub captures: Vec<PatternCapture>,
-    pub evidence: Vec<String>,               // 命中的 L4/L7/L8/GiNZA 具体条件记录
-    pub status: AnalysisStatus,              // Observed | Candidate | Pending
+    pub evidence: Vec<String>,
+    pub status: AnalysisStatus,              // Observed | Candidate
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -124,17 +122,17 @@ pub struct PatternArtifact {
 
 ---
 
-## 5. 与 L4 活用状态机的协作及去重原则
+## 5. 与 L4 活用状态机的范围划分及优先级规则
 
-1. **职责互斥清单**：凡已由 L4 活用状态机完整建模并输出 `MorphologyOccurrence` 的构式（如 `ている`、`てしまう`、`なければならない`、`かもしれない`、`はずだ`、`ようだ`），L9 不重复登记，避免前端出现重复高亮与重复词条。
-2. **局部衔接协同**：当 L9 模式内部包含由 L4 处理的末尾活用时（例如 `c08`「投げ出すわけにはいかない」中的「ない」、`c09`「必要にほかならない」中的否定形式、`s09`「上げることができた」中的「た」），L9 消费 L4 的最终活用状态，并在展示层保留“整体语法模式＋末尾活用变化”的层级对应。
-3. **冲突消解顺序**：同一字符区间命中多条 L9 规则时，依次按 ① 满足 L7/L8 结构约束者优先于纯表层序列匹配；② 覆盖范围更长者优先（如 `必ずしも〜とは限らない` 优先于单独 `とは限らない`）；③ 规则声明的 `priority` 高者优先。若仍存在语义竞争，则保留多候选并置为 `Candidate` 交 L10。
+1. **模式覆盖范围划分**：已由 L4 活用状态机完整建模并输出 `MorphologyOccurrence` 的构式（如 `ている`、`てしまう`、`なければならない`、`かもしれない`、`はずだ`、`ようだ`）归属 L4，L9 不重复登记，防止界面重复高亮。
+2. **末尾活用协同**：当 L9 模式内部包含由 L4 处理的末尾活用时（如 `c08`「投げ出すわけにはいかない」中的「ない」、`c09`「必要にほかならない」中的否定形式、`s09`「上げることができた」中的「た」），L9 消费 L4 的最终活用状态，展示层保留“整体语法模式＋末尾活用变化”的层级对应。
+3. **重叠命中优先级顺序**：同一字符区间命中多条 L9 规则时，按以下顺序选择主选模式：① 满足 L7/L8 结构约束的规则优先于纯表层序列规则；② 覆盖范围更长的规则优先（如 `必ずしも〜とは限らない` 优先于单独 `とは限らない`）；③ 规则声明的 `priority` 数值高者优先。若同一规则存在多个语义义项，则按 `sense_resolution` 优先级写入默认 `resolved_sense_id`，同时保留 `candidate_sense_ids` 并标记为 `Candidate` 交由 L10 进一步筛选。
 
 ---
 
-## 6. 初步解说源样例（兼容 `resources/grammar/source/`）
+## 6. 解说源样例（兼容 `resources/grammar/source/`）
 
-以下给出 4 类未覆盖语法的初步中文解说样例，字段遵循 [L6 词条与解说资源](entries.md) 的 `GrammarExplanationDocument` 与 [显示规范](morphology_display_conventions.md) 术语约定：
+以下样例遵循 [L6 词条与解说资源](entries.md) 的 `GrammarExplanationDocument` 与 [显示规范](morphology_display_conventions.md) 术语约定：
 
 ```json
 [
@@ -209,8 +207,8 @@ pub struct PatternArtifact {
 ]
 ```
 
-## 7. 可行性与分期实施建议
+## 7. 实施分期规划
 
-- **第一批（确定性高、立即可实施）**：P1 复合助词/复合接续/句末固定表达（首批约 80–120 条高频 N1–N3 核心条目）与 P3 逻辑接续词。依托 L7 的 `fixed`/`cc` 聚合结果与双路径补充规则，匹配准确率预期 >95%。
-- **第二批（依托 L7/L8 稳定输出）**：P2 非连续呼应构式（首批约 30–50 条）与 P4 惯用句搭配（优先迁入并扩展现有 `expression_patterns.json` 中 27 条规则，使用 L8 格关系验证替代原线性匹配）。
-- **第三批（与 L10 联动）**：同形多义句型（如「〜ように」目的／比况／愿望、「〜ところに」时间／场景／逆接、「〜だけに」因果／相应评价）由 L9 命中形式与结构筛选，剩余语义区分移交 L10。
+1. **第一阶段（基础规则接入）**：实施 P1 复合助词、复合接续与句末固定表达，以及 P3 逻辑接续词，直接消费 L7 `fixed_group` 与 `CCONJ(discourse)` 结构特征。
+2. **第二阶段（呼应与格搭配）**：实施 P2 非连续呼应构式与 P4 惯用句搭配（迁移并重构现有 `expression_patterns.json` 中 27 条规则，接入 L8 格关系约束）。
+3. **第三阶段（多义模式联动）**：接入同形多义句型（如「〜ように」目的／比况／内容、「〜ところに」时间／场景／逆接、「〜だけに」因果／相应评价），由 L9 完成结构筛选并按优先级填入默认义项，剩余候选交由 L10 上下文消歧更新。

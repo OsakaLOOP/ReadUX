@@ -18,6 +18,8 @@
 
 指南具有独立内容、分析与词典快照，复用阅读器的内容投影及说明组件。制作入口见[开发说明](development.md#更新指南快照)。
 
+独立 L7 句法观察台入口为 `/l7-inspector.html`（源码 [l7-inspector.html](../l7-inspector.html) 与 `src/l7-inspector/`，开发预览命令 `npm run l7:dev`），复用静态书库首本书籍前 10 个单元的快照与词典/活用组件，用于研究 L7 结构在正式应用中的呈现方式，详见 [L7 观察台与正式接入计划](l7_ui_inspector_and_integration.md)。
+
 ## 资源结构
 
 源资源位于 `public/library/`，Vite 构建后复制到 `dist/library/`。

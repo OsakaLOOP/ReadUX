@@ -46,7 +46,7 @@
 
 ## 分词及来源 token
 
-Vibrato 配置为 `max_grouping_len(10)` 和 `ignore_space(true)`。provider 按物理行调用 tokenizer，在一次请求中复用 worker，补回各行字符及字节偏移；单行上限为 8,192 字符。统一层继续从正文提取 token 间及末尾的 `TextGap`。
+Vibrato 配置为 `max_grouping_len(10)` 和 `ignore_space(true)`。provider 按物理行调用 tokenizer，在一次请求中复用 worker，补回各行字符及字节偏移；单行上限为 8,192 字符。统一层从正文提取 token 间及末尾的 `TextGap`。
 
 `ProviderToken` 保存表面串、字符和字节范围、词典类型、左右连接 ID、词成本、累计成本、原始 CSV 与解析后的字段。系统词要求 29 列；未知词接受 6 列或 29 列，结果统一形成 29 个 `FeatureField`。原始空字符串和 `*` 保存在 `raw` 中，解析值为 `None`；缺失的未知词后续字段保留空值。
 
@@ -98,7 +98,7 @@ Vibrato 配置为 `max_grouping_len(10)` 和 `ignore_space(true)`。provider 按
 | `TO_SURU` | 8 | と及相关动词接续 |
 | `TARI` | 16 | タリ接续 |
 
-资格按位组合，未审定时为 `None`。本句上下文可补充判断资格并保存 `adverb:contextual_judgement` 证据。资格影响状态机和显示，维护源及编译关系见 [L5](morphology_configuration.md#副词接续资格)。
+资格按位组合，未审定时为 `None`。静态已审定资格优先；缺少静态资格时，本句上下文可补充判断并保存 `adverb:contextual_judgement` 证据。资格同时用于状态机、L7.1 `ADV(General)` 身份及前端显示，维护源及编译关系见 [L5](morphology_configuration.md#副词接续资格)。
 
 ## 作者 ruby 的核对
 

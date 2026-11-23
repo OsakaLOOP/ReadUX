@@ -1,6 +1,6 @@
 # 语言分析总览
 
-更新日期：2026-11-22。本文、L1–L7 及 L11 当前投影根据代码和资源整理，范围见[文档更新总计划](../documentation_update_plan.md)。
+更新日期：2026-11-23。本文、L1–L7 及 L11 当前投影根据代码和资源整理，范围见[文档更新总计划](../documentation_update_plan.md)。
 
 ## 阅读入口
 
@@ -11,20 +11,20 @@
 | L0 | 本文 | 各种身份和对象怎样协作，现有能力与后续模块怎样划分 |
 | L1 | [分析流程与模块协作](pipeline.md) | 本机分析、来源整合、查询及静态快照的实际调用 |
 | L2 | [正文、分词与基础身份](lexical_input.md) | 正文坐标、UniDic 字段、语域、旧字与作者注音 |
-| L3 | [GiNZA 与 UD 对齐](ud_alignment.md) | GiNZA 适配器补采字段、统一来源对齐索引 `SourceAlignmentIndex` 及旧对齐兼容层说明 |
+| L3 | [GiNZA 与 UD 对齐](ud_alignment.md) | GiNZA 适配器采集字段、统一来源对齐索引 `SourceAlignmentIndex` 及局部查询接口 |
 | L4 | [活用状态机](morphology.md) | 主体、状态、执行器、父子链、具体路径和 occurrence |
 | L5 | [活用规则与配置维护](morphology_configuration.md) | 字段编排、限定集合、执行器生效范围及编译约束；配套[规则分类](morphology_rule_categories.md)与[显示规范](morphology_display_conventions.md) |
 | L6 | [词条、用法与解说资源](entries.md) | operator 到 concept、内置词条、解说及例句的读取 |
-| L7 | [L7 来源对齐、基础语法身份、文节、小句与词组](phrases.md) | L7.0–L7.4 已实现架构、数据结构、规则与下游联动；配套[问题与目标基线](l7_issues_and_goals.md)及[L7 阶段交接](l7_handoff.md) |
+| L7 | [词组范围、修饰与并列](phrases.md) | L7.0–L7.4 已实现架构、数据结构、规则与下游联动；配套[问题与目标基线（已归档）](l7_issues_and_goals.md)、[L7 阶段交接](l7_handoff.md)及[L7 观察台与正式接入计划](../l7_ui_inspector_and_integration.md) |
 | L11 | [分析结果、解说与界面投影](presentation.md) | 正文范围、词汇目标、活用详情、句中组成、规则树及高亮的对应 |
 
 初次阅读依次查看 L0、L1，再按词法输入、来源对齐、状态机、配置和词条的顺序深入。修改规则时从 L5 定位源文件，并同时核对 L4 的执行语义和 L6 的内容依赖。
 
 结果到界面的现用映射见 [L11](presentation.md)，视图布局见 [M3](../explanation_layout.md)，D3 绘制见 [M4](../analysis_graphs.md)。[显示规范](morphology_display_conventions.md) 中的名称、用途及七组前接树修订属于后续实施目标；L11 和 M4 同时记录当前消费关系。
 
-## 从阅读体验理解分析对象
+## 界面呈现与分析对象的对应
 
-用户提供的运行截图展示了同一分析内容的不同呈现方式。截图用于对应界面职责；字段和识别条件以代码为依据。
+阅读界面的不同布局视图对应同一分析链路的不同字段与结构对象：
 
 | 正文及界面 | 分析与查询的对应关系 |
 | --- | --- |
@@ -57,7 +57,7 @@
 
 UniDic/Vibrato 提供形态素切分及活用字段，GiNZA 提供正式词元、Sudachi B/A 级子词、文节主辞短语（`BasicPhrase`）、UD 依存、文节、句子、小句与 ENE 命名实体。两者在准备后的正文坐标中经 [source_alignment.rs](../../crates/readux-nlp/src/source_alignment.rs) 建立双向对齐索引。活用状态机消费词法和局部结构证据，输出链、步骤、路径和 occurrence。
 
-L7 模块（[phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs) 及子模块）已完成词元基础语法身份仲裁、接辞与复合构词整体词类推导、规范化语法文节构建、嵌套范围树与逻辑句重整、句法小句构建、八类修饰关系分类、七类词组闭合及基础格依存关系输出，并驱动 `formation.rs`、`bunsetsu.rs`、`clause.rs`、`dictionary/targets.rs` 及前端投影。
+L7 模块（[phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs) 及子模块）已完成词元基础语法身份判定、接辞与复合构词整体词类推导、规范化语法文节构建、嵌套范围树与逻辑句重整、句法小句构建、八类修饰关系分类、七类词组闭合及基础格依存关系输出，并驱动 `formation.rs`、`bunsetsu.rs`、`clause.rs`、`dictionary/targets.rs` 及前端投影。
 
 普通统一分析中的 `grammar` 保存基础功能语素候选，`expression` 初始为空，`application` 使用默认空对象。通用 grammar 规则应用保留独立实现，规则预览有调用入口。活用识别及其词条说明已进入阅读路径。原 grammar 整体流程和语法库界面设计的状态见 [L6](entries.md#现有查询服务与过时设计)。
 
@@ -65,12 +65,12 @@ L7 模块（[phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs) 及子模
 
 | 计划模块 | 当前状态与方向 | 配套基线与可用基础 |
 | --- | --- | --- |
-| [L7 来源对齐、词组范围、修饰与并列](phrases.md) | **已完成实施**：L7.0 补采与双向索引重建、L7.1 身份仲裁与接辞构词、L7.2 语法文节、L7.3 范围树与句法小句、L7.4 词组闭合、修饰并列、口语倒装阻断与基础格关系，及查词与前端联动 | [L7 问题清单与处理目标](l7_issues_and_goals.md)、[L7 阶段交接](l7_handoff.md)、[GiNZA 依存审计记录](ginza_dependency_audit_2026-11-21.md) |
-| [L8 格关系与句中成分](case_dependencies.md) | 下一阶段实施：在 L7 基础格依存之上完成同格重复检查、跨从句降级及 `particles.json` 格助词义项映射 | 内置助词词条、L7 `PhraseArtifact`（含 `case_relations`、`phrases`、`clauses`）与 ENE 实体标签 |
+| [L7 词组范围、修饰与并列](phrases.md) | **已完成实施**：L7.0 来源对齐重建、L7.1 词元身份判定与接辞构词、L7.2 语法文节、L7.3 范围树与句法小句、L7.4 词组闭合、修饰并列、口语倒装例外处理与基础格关系，及查词与前端联动 | [问题与目标基线](l7_issues_and_goals.md)、[L7 阶段交接](l7_handoff.md)、[GiNZA 观测记录](ginza_dependency_audit_2026-11-21.md) |
+| [L8 格关系与句中成分](case_dependencies.md) | 下一阶段实施：在 L7 基础格依存之上完成同格重复检查、跨从句候选降级及 `particles.json` 格助词义项映射 | 内置助词词条、L7 `PhraseArtifact`（含 `case_relations`、`phrases`、`clauses`）与 ENE 实体标签 |
 | [L9 登记语法模式](grammar_patterns.md) | 规划中：定位并提取登记模式及其具体用法 | 原子条件、捕获、范围、L7/L8 结构条件（`fixed_group`、`CCONJ`、`SyntacticClause`）与知识资源 |
-| [L10 匹配与用法确定](matching_usage.md) | 规划中：统一三个模块的同形、多用法和组合消歧接口 | L7–L9 统一的 `AnalysisStatus::Candidate` 输出与消歧候选 |
+| [L10 上下文消歧与用法选择](matching_usage.md) | 规划中：统一三个模块的同形、多用法和组合消歧接口 | L7–L9 统一的 `AnalysisStatus::Candidate` 输出与主选/候选列表 |
 
-L7 已完成交付并形成 [L7 阶段交接](l7_handoff.md)，作为 L8–L9 的前置实现基础。L11 已同步接入 L7 整体词类以过滤非活用构词的异常活用卡片，并保留后续结果的显示要求。文档编号 L0–L11 表示本次目录分工；源码中的 P4、L2、L3 等历史阶段称呼按所属对象理解。
+L7 已完成交付并形成 [L7 阶段交接](l7_handoff.md)，作为 L8–L9 的前置实现基础。L11 已同步接入 L7 整体词类以过滤非活用构词的异常活用卡片，并保留后续结果的显示要求。文档编号 L0–L11 表示本目录的模块划分，不对应源码中的历史阶段命名（如 `P4`）。
 
 ## 代码与维护顺序
 
