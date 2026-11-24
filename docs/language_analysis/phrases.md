@@ -20,10 +20,10 @@ flowchart TD
 | L7.0 | GiNZA 适配器补充字段（`BasicPhrase`、`sub_tokens` `tag`/`inf`/`norm`、`bunsetu_bi_label`、`reading_form`、`clause_head`）、窗口外层句界对齐与双向来源索引 `SourceAlignmentIndex` | [nlp_adapters.py](../../scripts/nlp_adapters.py)、[document_plan.rs](../../crates/readux-core/src/document_plan.rs)、[source_alignment.rs](../../crates/readux-nlp/src/source_alignment.rs)、[linguistic_context.rs](../../crates/readux-nlp/src/linguistic_context.rs) |
 | L7.1 | 词元基础语法身份五步优先级判定、`fixed`/`cc` 复合功能聚合、接辞与复合名词整体词类推导（含 B/A 级子词保留） | [identity.rs](../../crates/readux-nlp/src/phrase/identity.rs)、[word_formation.rs](../../crates/readux-nlp/src/phrase/word_formation.rs)、[formation.rs](../../crates/readux-nlp/src/formation.rs) |
 | L7.1（L4 协同） | `接尾辞-形状詞的` 类别映射、`InsertionExecutor` 提示助词范围收紧、独立话语接续词分离与口语「って」还原 | [morphology_machine.rs](../../crates/readux-nlp/src/morphology_machine.rs) |
-| L7.2 | 规范化语法文节构建（三项边界修正、主辞短语与附属成分分离）及 `bunsetsu.rs` 协议输出 | [phrase/bunsetsu.rs](../../crates/readux-nlp/src/phrase/bunsetsu.rs)、[bunsetsu.rs](../../crates/readux-nlp/src/bunsetsu.rs) |
-| L7.3 | 嵌套范围树、逻辑句重整、谓语中心句法小句构建及 `clause.rs` 协议输出 | [phrase/clause.rs](../../crates/readux-nlp/src/phrase/clause.rs)、[clause.rs](../../crates/readux-nlp/src/clause.rs) |
-| L7.4 | 八类修饰关系、七类词组闭合、口语倒装例外处理与基础格依存关系 | [structure.rs](../../crates/readux-nlp/src/phrase/structure.rs) |
-| 装配与联动 | 统一文档装配、完整单元缓存（`v6`）、查询目标构建与前端活用卡片过滤 | [phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs)、[unify.rs](../../crates/readux-nlp/src/unify.rs)、[targets.rs](../../crates/readux-core/src/dictionary/targets.rs)、[lookupPresentation.ts](../../src/reader/lookupPresentation.ts) |
+| L7.2 | 规范化语法文节构建（含闭引号回附、孤立开引号并入、闭引号后孤立助词/复合引述合并、谓语规则修正与主辞/附属分离）及 `bunsetsu.rs` 协议输出 | [phrase/bunsetsu.rs](../../crates/readux-nlp/src/phrase/bunsetsu.rs)、[bunsetsu.rs](../../crates/readux-nlp/src/bunsetsu.rs) |
+| L7.3 | 嵌套范围树、逻辑句重整、跨引号非法依存边修正、仅含连体修饰的标题引号放行、外层系词域区分及 `clause.rs` 协议输出 | [phrase/clause.rs](../../crates/readux-nlp/src/phrase/clause.rs)、[clause.rs](../../crates/readux-nlp/src/clause.rs) |
+| L7.4 | 八类修饰关系（含 `QuoteScope` 跨界修饰阻断）、七类词组闭合、口语倒装例外处理与基础格依存关系 | [structure.rs](../../crates/readux-nlp/src/phrase/structure.rs) |
+| 装配与联动 | 统一文档装配、完整单元缓存（`v8`）、查询目标构建与前端活用卡片过滤 | [phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs)、[unify.rs](../../crates/readux-nlp/src/unify.rs)、[targets.rs](../../crates/readux-core/src/dictionary/targets.rs)、[lookupPresentation.ts](../../src/reader/lookupPresentation.ts) |
 
 ---
 
@@ -119,7 +119,7 @@ L7.3 将句法小句分析与表面标点断句分离，不直接沿用易受标
 - **八类 `ModificationMethod`**：连体修饰包括 `NoAttributive`（`の`）、`AdnominalClause`（用言连体形 `acl`）、`CopulaAttributive`（`な`/`である`）、`AppositiveToiu`（「という」「といった」及修饰体言的口语「って」）与 `Determiner`（`det`/`amod`）；连用修饰包括 `AdverbialDirect`（`advmod` / `AdverbialPhrase`）、`AdjectivalContinuative`（形容词く形或形容动词に形 `advcl`）与 `ClausalAdverbial`（状语小句 `advcl`）。每条 `ModificationRelation` 除记录中心修饰文节区间 `modifier_range` 外，另提供沿同逻辑句文节依存子树展开的前项完整句法成分区间 `modifier_constituent_ranges`（体言节点仅吸收连体/构词/并列且不跨句末标点或省略号断隔，非连续成分保留分段）。
 - **名词词组闭合边界约束**：`collect_nominal_closure` 闭合 `NominalPhrase`、`NominalizedPhrase` 与 `CoordinationPhrase` 时，限定吸收成员位于中心体言左侧，过滤感叹词（`INTJ`）及 `discourse`/`dep`/`punct`/`dislocated` 成分，并阻断跨越句末标点与省略号的误闭合。
 - **口语倒装与呼语例外条件**：当 `acl`/`advcl` 的源谓语带有终助词、命令形或独立请求て形且后紧接顿号与体言（如「いいねえ、凍らせる系」「待って、ハナタレさんっ」）时，不闭合为 `NominalPhrase`，保留前项为独立谓语并将右侧体言标记为 `Candidate` 倒装/呼语候选。
-- **基础格关系（`BasicCaseRelation`）**：绑定 L7.4 闭合的论元词组范围，完成复合助词 `obj` → `CompoundOblique` 角色覆写、引用「と」/「とは」/「って」→ `QuoteComplement` 归并，并依据 `QuoteScope` 约束修正跨引号挂接（在 `evidence` 中记录 `repaired_by:quote_scope_check`）。
+- **基础格关系（`BasicCaseRelation`）**：绑定 L7.4 闭合的论元词组范围，完成复合助词 `obj` → `CompoundOblique` 角色覆写、引用「と」/「とは」/「って」→ `QuoteComplement` 归并并将紧接或内嵌于 `Quote`/`BookQuote` 的引用论元范围扩展为完整引号域（`qs.char_range`），同时依据 `QuoteScope` 约束防止跨引号误挂接（在 `evidence` 中记录 `repaired_by:quote_scope_check`），并在文节阶段将前置闭引号（`」`/`』`/`）`）回附至前文节、将孤立开引号并入后文节，小句阶段隔离含谓语引号域与独立引号句。
 
 ---
 

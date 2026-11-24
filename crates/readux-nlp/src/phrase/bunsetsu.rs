@@ -24,7 +24,7 @@ struct DraftBunsetsu {
 
 /// 从零构建规范化语法文节序列。
 pub fn build_normalized_bunsetsu(
-    _text: &str,
+    text: &str,
     morphemes: &[MorphemeToken],
     morphology: &MorphologyArtifact,
     token_identities: &[TokenIdentity],
@@ -42,8 +42,9 @@ pub fn build_normalized_bunsetsu(
         seed_without_ginza(morphemes, morphology, token_identities, word_formations)
     };
 
-    // 2. 执行三项确定性边界修正规则。
+    // 2. 执行确定性边界修正规则。
     drafts = apply_punctuation_split_rule(drafts, token_identities);
+    drafts = apply_quote_boundary_rule(text, drafts, morphemes, token_identities);
     drafts = apply_verb_compound_review_rule(
         drafts,
         morphemes,
@@ -145,6 +146,48 @@ pub fn build_normalized_bunsetsu(
             adjustments: draft.adjustments.clone(),
             status,
         });
+    }
+
+    // 闭引号后并入「といった」「という」等复合引述助词后，若原先无依存或越过了紧邻体言，回挂至该体言构成同位连体修饰
+    let text_chars: Vec<char> = text.chars().collect();
+    for i in 0..result.len().saturating_sub(1) {
+        if !result[i]
+            .adjustments
+            .iter()
+            .any(|a| a == "merge_trailing_quote_compound_case")
+        {
+            continue;
+        }
+        let next_b = &result[i + 1];
+        if !next_b.head_identity.ud_pos.is_nominal() {
+            continue;
+        }
+        let gap_s = result[i].char_range[1].min(text_chars.len());
+        let gap_e = next_b.char_range[0].min(text_chars.len());
+        if gap_s <= gap_e && text_chars[gap_s..gap_e].iter().any(|&c| c == '\n') {
+            continue;
+        }
+        let case_surf: String = result[i]
+            .attachments
+            .case_morpheme_indices
+            .iter()
+            .map(|&m| morphemes[m].surface.as_str())
+            .collect();
+        if !matches!(case_surf.as_str(), "といった" | "という") {
+            continue;
+        }
+        let skips_next = result[i]
+            .dep_target_bunsetsu_id
+            .as_deref()
+            .and_then(|id| id.strip_prefix("nb"))
+            .and_then(|num| num.parse::<usize>().ok())
+            .is_none_or(|target_idx| target_idx > i + 1);
+        if skips_next {
+            let next_id = next_b.id.clone();
+            result[i].dep_target_bunsetsu_id = Some(next_id);
+            result[i].dep_label = Some("nmod".into());
+            result[i].adjustments.push("retarget_quote_appositive_toiu".into());
+        }
     }
 
     result
@@ -342,6 +385,142 @@ fn apply_punctuation_split_rule(
     output
 }
 
+/// 规则 1b：修正开闭引号在文节间的跨界附着：
+/// - 将粘在文节开头的闭引号（」/』/）/））归还同段紧邻前一个文节末尾；
+/// - 将仅包含开引号（「/『/（/(）的孤立文节并入同段后随文节开头。
+fn apply_quote_boundary_rule(
+    text: &str,
+    mut drafts: Vec<DraftBunsetsu>,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+) -> Vec<DraftBunsetsu> {
+    let chars: Vec<char> = text.chars().collect();
+    let is_close_quote = |m_idx: usize| -> bool {
+        matches!(morphemes[m_idx].surface.as_str(), "」" | "』" | "）" | ")")
+            && token_identities[m_idx].identity.ud_pos == UdPos::Punct
+    };
+    let is_open_quote = |m_idx: usize| -> bool {
+        matches!(morphemes[m_idx].surface.as_str(), "「" | "『" | "（" | "(")
+            && token_identities[m_idx].identity.ud_pos == UdPos::Punct
+    };
+    let has_newline_between = |left_m: usize, right_m: usize| -> bool {
+        let s = morphemes[left_m].char_range[1];
+        let e = morphemes[right_m].char_range[0];
+        s < e && e <= chars.len() && chars[s..e].iter().any(|&c| c == '\n')
+    };
+
+    for idx in 1..drafts.len() {
+        while let Some(&first_m) = drafts[idx].morpheme_indices.first() {
+            if !is_close_quote(first_m) {
+                break;
+            }
+            let has_non_punct_rest = drafts[idx].morpheme_indices[1..].iter().any(|&m| {
+                !matches!(token_identities[m].identity.ud_pos, UdPos::Punct | UdPos::Sym)
+            });
+            if !has_non_punct_rest {
+                break;
+            }
+            let Some(&prev_last) = drafts[idx - 1].morpheme_indices.last() else {
+                break;
+            };
+            if has_newline_between(prev_last, first_m) {
+                break;
+            }
+            let moved = drafts[idx].morpheme_indices.remove(0);
+            drafts[idx - 1].morpheme_indices.push(moved);
+            drafts[idx - 1]
+                .adjustments
+                .push("reattach_closing_quote".into());
+        }
+    }
+
+    let mut idx = 0;
+    while idx + 1 < drafts.len() {
+        let all_open_quotes = !drafts[idx].morpheme_indices.is_empty()
+            && drafts[idx]
+                .morpheme_indices
+                .iter()
+                .all(|&m| is_open_quote(m));
+        if all_open_quotes {
+            let last_open = *drafts[idx].morpheme_indices.last().unwrap();
+            if let Some(&next_first) = drafts[idx + 1].morpheme_indices.first() {
+                if !has_newline_between(last_open, next_first) {
+                    let prefix = std::mem::take(&mut drafts[idx].morpheme_indices);
+                    let mut combined = prefix;
+                    combined.extend(std::mem::take(&mut drafts[idx + 1].morpheme_indices));
+                    drafts[idx + 1].morpheme_indices = combined;
+                    drafts[idx + 1]
+                        .adjustments
+                        .push("merge_leading_open_quote".into());
+                    drafts.remove(idx);
+                    continue;
+                }
+            }
+        }
+        idx += 1;
+    }
+
+    // 规则 1b-3：将紧跟闭引号文节后的孤立助词/复合引述成分（如「「あのさ！」+ と、」「『悲劇！』+ の」「『…？』+ といった」）并入闭引号文节
+    let is_trailing_quote_attachment = |draft: &DraftBunsetsu| -> Option<&'static str> {
+        if draft.morpheme_indices.is_empty() {
+            return None;
+        }
+        let mut has_attachable = false;
+        let mut has_compound_case = false;
+        for &m_idx in &draft.morpheme_indices {
+            let ident = &token_identities[m_idx].identity;
+            if matches!(ident.ud_pos, UdPos::Punct | UdPos::Sym) {
+                continue;
+            }
+            if ident
+                .fixed_group
+                .as_ref()
+                .is_some_and(|fg| fg.group_kind == "compound_case")
+            {
+                has_attachable = true;
+                has_compound_case = true;
+                continue;
+            }
+            if matches!(ident.ud_pos, UdPos::Adp)
+                || (ident.ud_pos == UdPos::Sconj && morphemes[m_idx].surface == "って")
+            {
+                has_attachable = true;
+                continue;
+            }
+            return None;
+        }
+        if !has_attachable {
+            return None;
+        }
+        Some(if has_compound_case {
+            "merge_trailing_quote_compound_case"
+        } else {
+            "merge_trailing_quote_particle"
+        })
+    };
+
+    let mut idx = 1;
+    while idx < drafts.len() {
+        let prev_last = drafts[idx - 1].morpheme_indices.last().copied();
+        let cur_first = drafts[idx].morpheme_indices.first().copied();
+        if let (Some(p_last), Some(c_first)) = (prev_last, cur_first) {
+            if is_close_quote(p_last) && !has_newline_between(p_last, c_first) {
+                if let Some(adj_label) = is_trailing_quote_attachment(&drafts[idx]) {
+                    let trailing = std::mem::take(&mut drafts[idx].morpheme_indices);
+                    drafts[idx - 1].morpheme_indices.extend(trailing);
+                    drafts[idx - 1].adjustments.push(adj_label.into());
+                    drafts.remove(idx);
+                    continue;
+                }
+            }
+        }
+        idx += 1;
+    }
+
+    drafts.retain(|d| !d.morpheme_indices.is_empty());
+    drafts
+}
+
 /// 规则 2：审查含动词的 compound 边合并。
 /// 若主辞落入形式名词（如「投げ出すわけにはいかないが、」），沿 L4 谓语边界拆分为两个文节；
 /// 若属 L4 活用链或已登记句末表达（如「上げることができた」），保留动词为主辞。
@@ -508,12 +687,17 @@ fn select_head_morphemes(
 
     let members = &draft.morpheme_indices;
     let first = members[0];
+    let first_content = members
+        .iter()
+        .copied()
+        .find(|&m| !matches!(token_identities[m].identity.ud_pos, UdPos::Punct | UdPos::Sym))
+        .unwrap_or(first);
     let last = *members.last().unwrap();
     let bunsetsu_range = [morphemes[first].char_range[0], morphemes[last].char_range[1]];
 
     // 1. 若文节全为独立话语接续词（如「だから」「しかしながら」「それでも」），整个 fixed 群组即主辞区。
-    if token_identities[first].identity.ud_pos == UdPos::Cconj {
-        if let Some(fg) = &token_identities[first].identity.fixed_group {
+    if token_identities[first_content].identity.ud_pos == UdPos::Cconj {
+        if let Some(fg) = &token_identities[first_content].identity.fixed_group {
             let group_in_bunsetsu: Vec<usize> = fg
                 .member_morpheme_indices
                 .iter()
@@ -524,7 +708,7 @@ fn select_head_morphemes(
                 return group_in_bunsetsu;
             }
         }
-        return vec![first];
+        return vec![first_content];
     }
 
     // 2. 优先对齐自 GiNZA BasicPhrase（bunsetu_phrase_span）且完全落入当前文节内。
@@ -725,28 +909,52 @@ fn determine_is_predicate(
     _morphology: &MorphologyArtifact,
     token_identities: &[TokenIdentity],
 ) -> bool {
-    // 1. 主辞为动词（Main/Sahen）
-    if head_identity.ud_pos == UdPos::Verb && !head_identity.has_subkind("auxiliary_verb") {
+    let has_compound_case_head = attachments
+        .case_morpheme_indices
+        .iter()
+        .any(|&m_idx| token_identities[m_idx].identity.has_subkind("compound_case_head"));
+
+    // 1. 主辞为动词（Main/Sahen；排除附属于 compound_case 的 fixed_member 动词片段如独立「といった」）
+    if head_identity.ud_pos == UdPos::Verb
+        && !head_identity.has_subkind("auxiliary_verb")
+        && !(head_identity.has_subkind("fixed_member") && has_compound_case_head)
+    {
         return true;
     }
 
-    // 检查附属成分是否包含真正的判断系词（だ/です/である）或时态助动词，而非仅连体「な」或连用「に」
+    // 形容动词/判断助动词连体「な」与连用「に」（UniDic lemma 同样为「だ」）本身仅作修饰标记，不单独成谓语
+    let is_na_attributive_or_ni = |m_idx: usize| -> bool {
+        token_identities[m_idx].identity.has_subkind("na_inflection")
+            && matches!(morphemes[m_idx].surface.as_str(), "な" | "に")
+    };
+    let has_case_mo = attachments
+        .case_morpheme_indices
+        .iter()
+        .any(|&c_idx| morphemes[c_idx].surface == "も");
+
+    // 检查附属成分是否包含真正的判断系词（だ/です/である）或时态助动词，排除单纯连体「な」/连用「に」及让步「でも」
     let has_copula_or_tense_aux = attachments.auxiliary_morpheme_indices.iter().any(|&m_idx| {
+        if is_na_attributive_or_ni(m_idx) {
+            return false;
+        }
         let ident = &token_identities[m_idx].identity;
+        if ident.has_subkind("na_inflection") && morphemes[m_idx].surface == "で" && has_case_mo {
+            return false;
+        }
         ident.has_subkind("copula")
             || ident.has_subkind("tense_modal")
             || ident.has_subkind("compound_ending_head")
             || matches!(
                 morphemes[m_idx].lemma.as_deref(),
-                Some("だ" | "です" | "である" | "ない" | "た")
+                Some("だ" | "です" | "である" | "ない" | "た" | "ます")
             )
     });
     let only_na_attributive_or_ni_adverbial = !has_copula_or_tense_aux
         && !attachments.auxiliary_morpheme_indices.is_empty()
-        && attachments.auxiliary_morpheme_indices.iter().all(|&m_idx| {
-            token_identities[m_idx].identity.has_subkind("na_inflection")
-                && matches!(morphemes[m_idx].surface.as_str(), "な" | "に")
-        });
+        && attachments
+            .auxiliary_morpheme_indices
+            .iter()
+            .all(|&m_idx| is_na_attributive_or_ni(m_idx));
 
     // 2. 主辞为形容词（排除连体词与单纯连体「な」/连用「に」修饰）
     if head_identity.ud_pos == UdPos::Adj && !head_identity.has_subkind("adnominal") {
@@ -762,12 +970,77 @@ fn determine_is_predicate(
         {
             return false;
         }
+        if head_identity.has_subkind("na_adjective")
+            && attachments.auxiliary_morpheme_indices.is_empty()
+            && attachments.connective_morpheme_indices.is_empty()
+            && attachments.final_particle_indices.is_empty()
+            && attachments
+                .case_morpheme_indices
+                .iter()
+                .any(|&m| morphemes[m].surface == "と")
+        {
+            return false;
+        }
         return true;
     }
 
-    // 3. 体言主辞带判断系词（例如「日課だ」「友人である」「対戦中なので」「必要にほかならない」）
-    if head_identity.ud_pos.is_nominal() && has_copula_or_tense_aux {
+    // 3. 体言主辞带判断系词，或「体言＋な＋接续助词」（如「呼び名なので」）
+    let has_na_with_connective = !attachments.connective_morpheme_indices.is_empty()
+        && attachments.auxiliary_morpheme_indices.iter().any(|&m_idx| {
+            token_identities[m_idx].identity.has_subkind("na_inflection")
+                && morphemes[m_idx].surface == "な"
+        });
+    if head_identity.ud_pos.is_nominal() && (has_copula_or_tense_aux || has_na_with_connective) {
         return true;
+    }
+
+    // 4. 主辞为副词/体言等但附属成分携带真实动词谓语结构（如「ハッとして」「〜でいるんですけど」「〜なっているとか」「〜しているなあ」）
+    let has_attached_main_verb = attachments
+        .auxiliary_morpheme_indices
+        .iter()
+        .chain(&attachments.connective_morpheme_indices)
+        .any(|&m_idx| {
+            let ident = &token_identities[m_idx].identity;
+            ident.ud_pos == UdPos::Verb
+                && !ident.has_subkind("auxiliary_verb")
+                && !ident.has_subkind("fixed_member")
+        });
+    if has_attached_main_verb {
+        return true;
+    }
+
+    if !has_compound_case_head {
+        let has_fixed_verb = attachments
+            .connective_morpheme_indices
+            .iter()
+            .chain(&attachments.auxiliary_morpheme_indices)
+            .chain(&attachments.case_morpheme_indices)
+            .any(|&m_idx| {
+                morphemes[m_idx].pos.first().and_then(|s| s.as_deref()) == Some("動詞")
+            });
+        let has_verb_or_aux_head = head_identity.ud_pos == UdPos::Verb;
+        if has_fixed_verb || has_verb_or_aux_head {
+            let has_pred_ending = !attachments.final_particle_indices.is_empty()
+                || attachments
+                    .connective_morpheme_indices
+                    .iter()
+                    .chain(&attachments.auxiliary_morpheme_indices)
+                    .any(|&m_idx| {
+                        !is_na_attributive_or_ni(m_idx)
+                            && matches!(
+                                morphemes[m_idx].lemma.as_deref(),
+                                Some("だ" | "です" | "である" | "ない" | "た" | "ます")
+                            )
+                    })
+                || attachments.connective_morpheme_indices.iter().any(|&m_idx| {
+                    let surf = morphemes[m_idx].surface.as_str();
+                    token_identities[m_idx].identity.has_subkind("connective")
+                        && !matches!(surf, "て" | "で")
+                });
+            if has_pred_ending {
+                return true;
+            }
+        }
     }
 
     false
@@ -818,4 +1091,228 @@ fn resolve_bunsetsu_dependency(
         }
     }
     (None, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::morphology::MorphologyArtifact;
+
+    fn mock_morph(idx: usize, surface: &str, lemma: &str, pos0: &str, range: [usize; 2]) -> MorphemeToken {
+        MorphemeToken {
+            id: format!("m{idx}"),
+            source_index: idx,
+            surface: surface.into(),
+            char_range: range,
+            pos: [Some(pos0.into()), None, None, None],
+            lemma: Some(lemma.into()),
+            reading: None,
+            query_forms: Vec::new(),
+        }
+    }
+
+    fn mock_ti(idx: usize, range: [usize; 2], ud_pos: UdPos, subkind: Option<&str>) -> TokenIdentity {
+        TokenIdentity {
+            morpheme_index: idx,
+            ginza_token_id: None,
+            char_range: range,
+            bunsetu_position: None,
+            bunsetu_bi_label: None,
+            norm_form: None,
+            identity: GrammaticalIdentity::observed(ud_pos, subkind, Vec::new()),
+        }
+    }
+
+    fn empty_morphology() -> MorphologyArtifact {
+        MorphologyArtifact {
+            schema: String::new(),
+            chains: Vec::new(),
+            occurrences: Vec::new(),
+            diagnostics: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn na_attributive_and_ni_adverbial_are_not_predicates_even_with_da_lemma() {
+        let morphs = vec![
+            mock_morph(0, "急", "急", "名詞", [0, 1]),
+            mock_morph(1, "な", "だ", "助動詞", [1, 2]),
+            mock_morph(2, "別", "別", "名詞", [2, 3]),
+            mock_morph(3, "に", "だ", "助動詞", [3, 4]),
+        ];
+        let tis = vec![
+            mock_ti(0, [0, 1], UdPos::Noun, Some("common")),
+            mock_ti(1, [1, 2], UdPos::Aux, Some("na_inflection")),
+            mock_ti(2, [2, 3], UdPos::Noun, Some("common")),
+            mock_ti(3, [3, 4], UdPos::Aux, Some("na_inflection")),
+        ];
+        let empty_morph = empty_morphology();
+
+        // 「急な」（名詞＋な）不应误判为谓语
+        let att_na = BunsetsuAttachments {
+            auxiliary_morpheme_indices: vec![1],
+            ..Default::default()
+        };
+        assert!(!determine_is_predicate(
+            &[0],
+            &tis[0].identity,
+            &att_na,
+            &morphs,
+            &empty_morph,
+            &tis
+        ));
+
+        // 「別に」（名詞＋に）不应误判为谓语
+        let att_ni = BunsetsuAttachments {
+            auxiliary_morpheme_indices: vec![3],
+            ..Default::default()
+        };
+        assert!(!determine_is_predicate(
+            &[2],
+            &tis[2].identity,
+            &att_ni,
+            &morphs,
+            &empty_morph,
+            &tis
+        ));
+    }
+
+    #[test]
+    fn fixed_verb_predicate_and_nominal_na_node_remain_predicates() {
+        // 「独りでいるんですけど」：fixed 聚合把 いる/です 归入附属成分，仍应判为谓语
+        let morphs = vec![
+            mock_morph(0, "独り", "独り", "名詞", [0, 2]),
+            mock_morph(1, "で", "で", "助詞", [2, 3]),
+            mock_morph(2, "いる", "居る", "動詞", [3, 5]),
+            mock_morph(3, "ん", "ん", "助詞", [5, 6]),
+            mock_morph(4, "です", "です", "助動詞", [6, 8]),
+            mock_morph(5, "けど", "けど", "助詞", [8, 10]),
+        ];
+        let tis = vec![
+            mock_ti(0, [0, 2], UdPos::Noun, Some("adverbial")),
+            mock_ti(1, [2, 3], UdPos::Sconj, Some("compound_connective_head")),
+            mock_ti(2, [3, 5], UdPos::Verb, Some("fixed_member")),
+            mock_ti(3, [5, 6], UdPos::Sconj, Some("compound_connective_head")),
+            mock_ti(4, [6, 8], UdPos::Aux, Some("fixed_member")),
+            mock_ti(5, [8, 10], UdPos::Sconj, Some("connective")),
+        ];
+        let empty_morph = empty_morphology();
+        let att = BunsetsuAttachments {
+            connective_morpheme_indices: vec![1, 2, 3, 4, 5],
+            ..Default::default()
+        };
+        assert!(determine_is_predicate(
+            &[0],
+            &tis[0].identity,
+            &att,
+            &morphs,
+            &empty_morph,
+            &tis
+        ));
+    }
+
+    #[test]
+    fn quote_boundary_rule_reattaches_closing_quote_and_merges_open_quote() {
+        let text = "『いい』といった";
+        let morphs = vec![
+            mock_morph(0, "『", "『", "補助記号", [0, 1]),
+            mock_morph(1, "いい", "良い", "形容詞", [1, 3]),
+            mock_morph(2, "』", "』", "補助記号", [3, 4]),
+            mock_morph(3, "と", "と", "助詞", [4, 5]),
+            mock_morph(4, "いっ", "言う", "動詞", [5, 7]),
+            mock_morph(5, "た", "た", "助動詞", [7, 8]),
+        ];
+        let tis = vec![
+            mock_ti(0, [0, 1], UdPos::Punct, Some("other")),
+            mock_ti(1, [1, 3], UdPos::Adj, Some("i_adjective")),
+            mock_ti(2, [3, 4], UdPos::Punct, Some("other")),
+            mock_ti(3, [4, 5], UdPos::Adp, Some("case")),
+            mock_ti(4, [5, 7], UdPos::Verb, Some("main")),
+            mock_ti(5, [7, 8], UdPos::Aux, Some("tense_modal")),
+        ];
+        let drafts = vec![
+            DraftBunsetsu {
+                morpheme_indices: vec![0],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+            DraftBunsetsu {
+                morpheme_indices: vec![1],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+            DraftBunsetsu {
+                morpheme_indices: vec![2, 3, 4, 5],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+        ];
+        let normalized = apply_quote_boundary_rule(text, drafts, &morphs, &tis);
+        assert_eq!(normalized.len(), 2);
+        assert_eq!(normalized[0].morpheme_indices, vec![0, 1, 2]);
+        assert_eq!(normalized[1].morpheme_indices, vec![3, 4, 5]);
+
+        // 孤立「と、」「の」「といった（compound_case）」跟在闭引号后时应并入闭引号文节；
+        // 形状词仅带「と」（「意外と」）不判为谓语
+        let text2 = "「あのさ！」と、意外と";
+        let morphs2 = vec![
+            mock_morph(0, "「", "「", "補助記号", [0, 1]),
+            mock_morph(1, "あのさ", "あのさ", "感動詞", [1, 4]),
+            mock_morph(2, "！", "！", "補助記号", [4, 5]),
+            mock_morph(3, "」", "」", "補助記号", [5, 6]),
+            mock_morph(4, "と", "と", "助詞", [6, 7]),
+            mock_morph(5, "、", "、", "補助記号", [7, 8]),
+            mock_morph(6, "意外", "意外", "形状詞", [8, 10]),
+            mock_morph(7, "と", "と", "助詞", [10, 11]),
+        ];
+        let tis2 = vec![
+            mock_ti(0, [0, 1], UdPos::Punct, Some("quote_open")),
+            mock_ti(1, [1, 4], UdPos::Intj, None),
+            mock_ti(2, [4, 5], UdPos::Punct, Some("period")),
+            mock_ti(3, [5, 6], UdPos::Punct, Some("quote_close")),
+            mock_ti(4, [6, 7], UdPos::Adp, Some("case")),
+            mock_ti(5, [7, 8], UdPos::Punct, Some("comma")),
+            mock_ti(6, [8, 10], UdPos::Adj, Some("na_adjective")),
+            mock_ti(7, [10, 11], UdPos::Adp, Some("case")),
+        ];
+        let drafts2 = vec![
+            DraftBunsetsu {
+                morpheme_indices: vec![0, 1, 2, 3],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+            DraftBunsetsu {
+                morpheme_indices: vec![4, 5],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+            DraftBunsetsu {
+                morpheme_indices: vec![6, 7],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+        ];
+        let merged = apply_quote_boundary_rule(text2, drafts2, &morphs2, &tis2);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].morpheme_indices, vec![0, 1, 2, 3, 4, 5]);
+        let empty_morph = empty_morphology();
+        let igai_att = BunsetsuAttachments {
+            case_morpheme_indices: vec![7],
+            ..Default::default()
+        };
+        assert!(!determine_is_predicate(
+            &[6],
+            &tis2[6].identity,
+            &igai_att,
+            &morphs2,
+            &empty_morph,
+            &tis2
+        ));
+    }
 }

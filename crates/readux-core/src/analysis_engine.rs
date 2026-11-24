@@ -323,7 +323,7 @@ impl AnalysisEngine {
         dictionaries.sort_by_key(Value::to_string);
         Ok(readux_nlp::external::text_digest(
             &serde_json::to_string(&(
-                "readux.complete-unit.v6",
+                "readux.complete-unit.v8",
                 readux_nlp::model::SCHEMA,
                 env!("CARGO_PKG_VERSION"),
                 readux_nlp::morphology_config::SOURCE,

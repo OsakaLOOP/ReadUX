@@ -6,25 +6,18 @@ use crate::{
     model::MorphemeToken,
     phrase::{
         AnalysisStatus, ClauseKind, LogicalSentence, NormalizedBunsetsu, QuoteScope,
-        QuoteScopeKind, SyntacticClause, TokenIdentity, UdPos,
+        QuoteScopeKind, SyntacticClause, TokenIdentity, UdPos, QUOTE_SPEECH_PREDICATE_LEMMAS,
     },
     source_alignment::SourceAlignmentIndex,
 };
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
-const QUOTE_SPEECH_PREDICATE_LEMMAS: &[&str] = &[
-    "言う", "いう", "話す", "はなす", "語る", "述べる", "伝える", "答える", "尋ねる", "聞く",
-    "叫ぶ", "呟く", "つぶやく", "囁く", "思う", "おもう", "考える", "かんがえる", "感じる",
-    "気づく", "気付く", "知る", "信じる", "判断", "発表", "主張", "説明", "報告", "指摘", "確認",
-    "認める", "限る", "見える", "聞こえる",
-];
-
-/// 构建嵌套范围树、逻辑句与句法小句。
+/// 构建嵌套范围树、逻辑句与句法小句，并修正跨越引号域的非法依存边。
 pub fn build_clauses_and_scopes(
     text: &str,
     morphemes: &[MorphemeToken],
     token_identities: &[TokenIdentity],
-    bunsetsu_list: &[NormalizedBunsetsu],
+    bunsetsu_list: &mut [NormalizedBunsetsu],
     alignment: &SourceAlignmentIndex,
 ) -> (Vec<QuoteScope>, Vec<LogicalSentence>, Vec<SyntacticClause>) {
     let quote_scopes = build_quote_scopes(text);
@@ -35,6 +28,13 @@ pub fn build_clauses_and_scopes(
         bunsetsu_list,
         &quote_scopes,
         alignment,
+    );
+    repair_quote_scope_dependencies(
+        bunsetsu_list,
+        &quote_scopes,
+        &logical_sentences,
+        morphemes,
+        token_identities,
     );
     let clauses = build_syntactic_clauses(
         morphemes,
@@ -269,7 +269,8 @@ fn build_logical_sentences(
             .copied()
             .filter(|&i| {
                 bunsetsu_list[i].is_predicate
-                    && innermost_scope_for_range(scopes, bunsetsu_list[i].head_morpheme_range).is_none()
+                    && effective_quote_scope(&bunsetsu_list[i], scopes, morphemes, token_identities)
+                        .is_none()
             })
             .collect();
         let root_idx = outer_predicates
@@ -344,6 +345,21 @@ fn build_syntactic_clauses(
         }
         let pred_set: BTreeSet<usize> = predicate_indices.iter().copied().collect();
 
+        // 预统计本句内哪些引号域自带非连体（非 acl）谓语及任意谓语：
+        // 仅含连体修饰从句的名词性书名号/标题（如『…疲れた女子高生の悲劇！』）允许外部名词链延续出引号。
+        let mut scope_has_predicate: HashSet<&str> = HashSet::new();
+        let mut scope_has_non_acl_predicate: HashSet<&str> = HashSet::new();
+        for &p_idx in &predicate_indices {
+            if let Some(scope) =
+                effective_quote_scope(&bunsetsu_list[p_idx], scopes, morphemes, token_identities)
+            {
+                scope_has_predicate.insert(scope.id.as_str());
+                if bunsetsu_list[p_idx].dep_label.as_deref() != Some("acl") {
+                    scope_has_non_acl_predicate.insert(scope.id.as_str());
+                }
+            }
+        }
+
         // 为逻辑句中的每个文节确定其归属的小句中心谓语。
         let mut pred_members: HashMap<usize, Vec<usize>> = predicate_indices
             .iter()
@@ -356,9 +372,14 @@ fn build_syntactic_clauses(
             }
             let owner_pred = resolve_owning_predicate(
                 b_idx,
+                &sent_b_indices,
                 &sent_b_set,
                 &predicate_indices,
                 &pred_set,
+                &scope_has_predicate,
+                &scope_has_non_acl_predicate,
+                morphemes,
+                token_identities,
                 bunsetsu_list,
                 &id_to_idx,
                 scopes,
@@ -380,6 +401,10 @@ fn build_syntactic_clauses(
             .root_bunsetsu_id
             .as_deref()
             .and_then(|id| id_to_idx.get(id).copied());
+        let root_scope_id = root_b_idx.and_then(|r| {
+            effective_quote_scope(&bunsetsu_list[r], scopes, morphemes, token_identities)
+                .map(|s| s.id.as_str())
+        });
 
         for &p_idx in &predicate_indices {
             let pred_b = &bunsetsu_list[p_idx];
@@ -393,7 +418,8 @@ fn build_syntactic_clauses(
                 .map(|&i| bunsetsu_list[i].char_range)
                 .collect();
             let text_ranges = merge_ranges(member_ranges);
-            let quote_scope = innermost_scope_for_range(scopes, pred_b.head_morpheme_range);
+            let quote_scope =
+                effective_quote_scope(pred_b, scopes, morphemes, token_identities);
 
             let connective_surface = extract_connective_surface(pred_b, morphemes, token_identities);
             let parent_pred_idx = find_parent_predicate(
@@ -401,6 +427,8 @@ fn build_syntactic_clauses(
                 &sent_b_set,
                 &pred_set,
                 root_b_idx,
+                morphemes,
+                token_identities,
                 bunsetsu_list,
                 &id_to_idx,
                 scopes,
@@ -408,6 +436,7 @@ fn build_syntactic_clauses(
             let kind = classify_clause_kind(
                 p_idx,
                 root_b_idx,
+                root_scope_id,
                 pred_b,
                 parent_pred_idx,
                 quote_scope,
@@ -415,6 +444,7 @@ fn build_syntactic_clauses(
                 token_identities,
                 bunsetsu_list,
                 &id_to_idx,
+                scopes,
             );
 
             clauses.push(SyntacticClause {
@@ -439,54 +469,281 @@ fn build_syntactic_clauses(
     clauses
 }
 
+/// 判定文节的有效引号归属：若主辞位于引号末尾且尾部在引号外附带了外层系词/谓语（如 `がんばる』だった。`），
+/// 向上回溯外层父作用域，避免外层判断句主句误归为内部引号小句。
+pub(crate) fn effective_quote_scope<'a>(
+    b: &NormalizedBunsetsu,
+    scopes: &'a [QuoteScope],
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+) -> Option<&'a QuoteScope> {
+    let mut cur = innermost_scope_for_range(scopes, b.head_morpheme_range);
+    while let Some(scope) = cur {
+        if matches!(scope.kind, QuoteScopeKind::Quote | QuoteScopeKind::BookQuote)
+            && b.char_range[1] > scope.char_range[1]
+        {
+            let has_outer_pred_suffix = b.morpheme_indices.iter().any(|&m_idx| {
+                if morphemes[m_idx].char_range[0] < scope.char_range[1] {
+                    return false;
+                }
+                let ident = &token_identities[m_idx].identity;
+                if ident
+                    .fixed_group
+                    .as_ref()
+                    .is_some_and(|fg| fg.group_kind == "compound_case")
+                {
+                    return false;
+                }
+                matches!(
+                    ident.ud_pos,
+                    UdPos::Aux | UdPos::Verb | UdPos::Adj
+                ) || (ident.ud_pos == UdPos::Sconj && morphemes[m_idx].surface != "って")
+            });
+            if has_outer_pred_suffix {
+                cur = scope
+                    .parent_scope_id
+                    .as_deref()
+                    .and_then(|pid| scopes.iter().find(|s| s.id == pid));
+                continue;
+            }
+        }
+        return Some(scope);
+    }
+    None
+}
+
+/// 修正跨越 QuoteScope 的明显非法依存边：
+/// 1) 无谓语引号/书名号内若前部成员越过同域末尾锚点直接指向更远谓语（如 `『リア充　` -> `睨みつけた。`），改挂至末尾锚点；
+/// 2) 引号外文节若直接指向更深层引号内部（如 `もらったし、` -> `いいわね。`），改挂至同域右侧最近谓语。
+fn repair_quote_scope_dependencies(
+    bunsetsu_list: &mut [NormalizedBunsetsu],
+    scopes: &[QuoteScope],
+    logical_sentences: &[LogicalSentence],
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+) {
+    let id_to_idx: HashMap<String, usize> = bunsetsu_list
+        .iter()
+        .enumerate()
+        .map(|(i, b)| (b.id.clone(), i))
+        .collect();
+
+    for sentence in logical_sentences {
+        let sent_b_indices: Vec<usize> = sentence
+            .bunsetsu_ids
+            .iter()
+            .filter_map(|id| id_to_idx.get(id).copied())
+            .collect();
+        if sent_b_indices.is_empty() {
+            continue;
+        }
+        let sent_b_set: BTreeSet<usize> = sent_b_indices.iter().copied().collect();
+
+        let scope_has_pred: HashSet<String> = sent_b_indices
+            .iter()
+            .filter(|&&i| bunsetsu_list[i].is_predicate)
+            .filter_map(|&i| {
+                effective_quote_scope(&bunsetsu_list[i], scopes, morphemes, token_identities)
+                    .map(|s| s.id.clone())
+            })
+            .collect();
+
+        // 1) 修复无谓语引号/书名号内部前驱越过末尾锚点外跳（如 U2 『リア充 -> nb20）
+        for scope in scopes {
+            if !matches!(scope.kind, QuoteScopeKind::Quote | QuoteScopeKind::BookQuote) {
+                continue;
+            }
+            if scope_has_pred.contains(&scope.id) {
+                continue;
+            }
+            let members: Vec<usize> = sent_b_indices
+                .iter()
+                .copied()
+                .filter(|&i| {
+                    effective_quote_scope(&bunsetsu_list[i], scopes, morphemes, token_identities)
+                        .is_some_and(|s| s.id == scope.id)
+                })
+                .collect();
+            if members.len() < 2 {
+                continue;
+            }
+            let anchor = members
+                .iter()
+                .rev()
+                .copied()
+                .find_map(|i| {
+                    let tgt_id = bunsetsu_list[i].dep_target_bunsetsu_id.as_deref()?;
+                    let tgt_idx = *id_to_idx.get(tgt_id)?;
+                    if !sent_b_set.contains(&tgt_idx) {
+                        return None;
+                    }
+                    let tgt_scope = effective_quote_scope(
+                        &bunsetsu_list[tgt_idx],
+                        scopes,
+                        morphemes,
+                        token_identities,
+                    );
+                    if tgt_scope.is_some_and(|s| s.id == scope.id) {
+                        return None;
+                    }
+                    Some((i, tgt_idx))
+                });
+            let Some((anchor_idx, anchor_outer_idx)) = anchor else {
+                continue;
+            };
+            let anchor_id = bunsetsu_list[anchor_idx].id.clone();
+            for &m_idx in &members {
+                if m_idx >= anchor_idx {
+                    continue;
+                }
+                let jumps_past = bunsetsu_list[m_idx]
+                    .dep_target_bunsetsu_id
+                    .as_deref()
+                    .and_then(|id| id_to_idx.get(id).copied())
+                    .is_some_and(|tgt_idx| sent_b_set.contains(&tgt_idx) && tgt_idx > anchor_outer_idx);
+                if jumps_past {
+                    bunsetsu_list[m_idx].dep_target_bunsetsu_id = Some(anchor_id.clone());
+                    bunsetsu_list[m_idx]
+                        .adjustments
+                        .push("repaired_by:quote_scope_dep".into());
+                }
+            }
+        }
+
+        // 2) 修复外层文节误指更深层引号内部（如 U2 もらったし、 -> いいわね。）
+        for &b_idx in &sent_b_indices {
+            let Some(tgt_id) = bunsetsu_list[b_idx].dep_target_bunsetsu_id.as_deref() else {
+                continue;
+            };
+            let Some(&tgt_idx) = id_to_idx.get(tgt_id) else {
+                continue;
+            };
+            if !sent_b_set.contains(&tgt_idx) {
+                continue;
+            }
+            let src_scope = effective_quote_scope(&bunsetsu_list[b_idx], scopes, morphemes, token_identities)
+                .map(|s| s.id.as_str());
+            let tgt_scope = effective_quote_scope(&bunsetsu_list[tgt_idx], scopes, morphemes, token_identities)
+                .map(|s| s.id.as_str());
+            if is_compatible_scope_target(src_scope, tgt_scope, scopes) {
+                continue;
+            }
+            let replacement = sent_b_indices.iter().copied().find(|&cand_idx| {
+                cand_idx > b_idx
+                    && bunsetsu_list[cand_idx].is_predicate
+                    && effective_quote_scope(
+                        &bunsetsu_list[cand_idx],
+                        scopes,
+                        morphemes,
+                        token_identities,
+                    )
+                    .map(|s| s.id.as_str())
+                        == src_scope
+            });
+            if let Some(new_tgt_idx) = replacement {
+                let new_id = bunsetsu_list[new_tgt_idx].id.clone();
+                bunsetsu_list[b_idx].dep_target_bunsetsu_id = Some(new_id);
+                bunsetsu_list[b_idx]
+                    .adjustments
+                    .push("repaired_by:quote_scope_dep".into());
+            }
+        }
+    }
+}
+
 /// 沿依存链寻找非谓语文节所属的最近合法小句谓语（遵守引号范围约束与逻辑句边界）。
+#[allow(clippy::too_many_arguments)]
 fn resolve_owning_predicate(
     start_b_idx: usize,
+    sent_b_indices: &[usize],
     sent_b_set: &BTreeSet<usize>,
     predicate_indices: &[usize],
     pred_set: &BTreeSet<usize>,
+    scope_has_predicate: &HashSet<&str>,
+    scope_has_non_acl_predicate: &HashSet<&str>,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
     bunsetsu_list: &[NormalizedBunsetsu],
     id_to_idx: &HashMap<&str, usize>,
     scopes: &[QuoteScope],
 ) -> Option<usize> {
-    let start_scope = innermost_scope_for_range(scopes, bunsetsu_list[start_b_idx].head_morpheme_range)
-        .map(|s| s.id.as_str());
+    let start_scope_obj =
+        effective_quote_scope(&bunsetsu_list[start_b_idx], scopes, morphemes, token_identities);
+    let start_scope = start_scope_obj.map(|s| s.id.as_str());
+    let start_scope_has_pred = start_scope.is_some_and(|id| scope_has_predicate.contains(id));
+    let start_scope_has_non_acl_pred =
+        start_scope.is_some_and(|id| scope_has_non_acl_predicate.contains(id));
 
-    let mut cursor = start_b_idx;
-    let mut visited = BTreeSet::new();
-    while visited.insert(cursor) {
-        let Some(target_id) = bunsetsu_list[cursor].dep_target_bunsetsu_id.as_deref() else {
-            break;
-        };
-        let Some(&target_idx) = id_to_idx.get(target_id) else {
-            break;
-        };
-        if !sent_b_set.contains(&target_idx) {
-            break;
-        }
-        let target_scope =
-            innermost_scope_for_range(scopes, bunsetsu_list[target_idx].head_morpheme_range)
+    let follow_dep_owner = |origin_b_idx: usize, allow_cross_to_outer: bool| -> Option<usize> {
+        let origin_scope =
+            effective_quote_scope(&bunsetsu_list[origin_b_idx], scopes, morphemes, token_identities)
                 .map(|s| s.id.as_str());
-        // 引号范围约束：外层成分不得归入更深层引号内部小句。
-        if !is_compatible_scope_target(start_scope, target_scope, scopes) {
-            break;
+        let mut cursor = origin_b_idx;
+        let mut visited = BTreeSet::new();
+        while visited.insert(cursor) {
+            let Some(target_id) = bunsetsu_list[cursor].dep_target_bunsetsu_id.as_deref() else {
+                break;
+            };
+            let Some(&target_idx) = id_to_idx.get(target_id) else {
+                break;
+            };
+            if !sent_b_set.contains(&target_idx) {
+                break;
+            }
+            let target_scope =
+                effective_quote_scope(&bunsetsu_list[target_idx], scopes, morphemes, token_identities)
+                    .map(|s| s.id.as_str());
+            if !allow_cross_to_outer && origin_scope.is_some() && target_scope != origin_scope {
+                break;
+            }
+            // 引号范围约束：外层成分不得归入更深层引号内部小句。
+            if !is_compatible_scope_target(origin_scope, target_scope, scopes) {
+                break;
+            }
+            if pred_set.contains(&target_idx) {
+                return Some(target_idx);
+            }
+            cursor = target_idx;
         }
-        if pred_set.contains(&target_idx) {
-            return Some(target_idx);
+        None
+    };
+
+    // 若所属引号内部包含句法谓语（非单纯连体 acl 修饰），禁止非谓语成员（如独立感叹「うん、」）跨出引号被外层偷取；
+    // 若仅含无谓语或纯连体修饰的标题引号（如「『現代社会の闇、人間関係に疲れた女子高生の悲劇！』の見出しが」），允许沿名词依存链走向外层。
+    if let Some(found) = follow_dep_owner(start_b_idx, !start_scope_has_non_acl_pred) {
+        return Some(found);
+    }
+
+    // 无谓语的短语级/书名号引号（如『リア充　陽キャ　なり方』）内若有成员无出边（如「陽キャ」），
+    // 优先复用同引号内末尾成员指向的外层宿主谓语，避免同一短语引号被撕裂为前后两个小句。
+    if let (Some(scope_id), false) = (start_scope, start_scope_has_pred) {
+        for &peer_idx in sent_b_indices.iter().rev() {
+            let peer_scope =
+                effective_quote_scope(&bunsetsu_list[peer_idx], scopes, morphemes, token_identities)
+                    .map(|s| s.id.as_str());
+            if peer_scope == Some(scope_id) {
+                if let Some(found) = follow_dep_owner(peer_idx, true) {
+                    return Some(found);
+                }
+            }
         }
-        cursor = target_idx;
     }
 
     // 悬空或违反范围约束时：向右检索同范围层级内最近的合法谓语；
     // 若右侧无谓语，仅回退至同层级左侧非连体（非 acl）谓语，避免体言止句主体被左侧连体小句吸收。
+    let fallback_scope = if start_scope_has_pred {
+        start_scope
+    } else {
+        start_scope_obj.and_then(|s| s.parent_scope_id.as_deref())
+    };
     predicate_indices
         .iter()
         .copied()
         .find(|&p_idx| {
             p_idx > start_b_idx
-                && innermost_scope_for_range(scopes, bunsetsu_list[p_idx].head_morpheme_range)
+                && effective_quote_scope(&bunsetsu_list[p_idx], scopes, morphemes, token_identities)
                     .map(|s| s.id.as_str())
-                    == start_scope
+                    == fallback_scope
         })
         .or_else(|| {
             predicate_indices
@@ -495,10 +752,16 @@ fn resolve_owning_predicate(
                 .copied()
                 .find(|&p_idx| {
                     bunsetsu_list[p_idx].dep_label.as_deref() != Some("acl")
-                        && innermost_scope_for_range(scopes, bunsetsu_list[p_idx].head_morpheme_range)
+                        && effective_quote_scope(&bunsetsu_list[p_idx], scopes, morphemes, token_identities)
                             .map(|s| s.id.as_str())
-                            == start_scope
+                            == fallback_scope
                 })
+        })
+        .or_else(|| {
+            predicate_indices
+                .iter()
+                .copied()
+                .find(|&p_idx| p_idx > start_b_idx)
         })
         .or_else(|| predicate_indices.last().copied())
 }
@@ -509,6 +772,8 @@ fn find_parent_predicate(
     sent_b_set: &BTreeSet<usize>,
     pred_set: &BTreeSet<usize>,
     root_b_idx: Option<usize>,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
     bunsetsu_list: &[NormalizedBunsetsu],
     id_to_idx: &HashMap<&str, usize>,
     scopes: &[QuoteScope],
@@ -516,6 +781,9 @@ fn find_parent_predicate(
     if root_b_idx == Some(pred_b_idx) {
         return None;
     }
+    let origin_scope =
+        effective_quote_scope(&bunsetsu_list[pred_b_idx], scopes, morphemes, token_identities)
+            .map(|s| s.id.as_str());
     let mut cursor = pred_b_idx;
     let mut visited = BTreeSet::new();
     while visited.insert(cursor) {
@@ -528,6 +796,12 @@ fn find_parent_predicate(
         if !sent_b_set.contains(&target_idx) {
             break;
         }
+        let target_scope =
+            effective_quote_scope(&bunsetsu_list[target_idx], scopes, morphemes, token_identities)
+                .map(|s| s.id.as_str());
+        if !is_compatible_scope_target(origin_scope, target_scope, scopes) {
+            break;
+        }
         if target_idx != pred_b_idx && pred_set.contains(&target_idx) {
             return Some(target_idx);
         }
@@ -535,7 +809,7 @@ fn find_parent_predicate(
     }
 
     // 引号内部谓语若无明确出边，默认指向本逻辑句主根谓语
-    if innermost_scope_for_range(scopes, bunsetsu_list[pred_b_idx].head_morpheme_range).is_some() {
+    if effective_quote_scope(&bunsetsu_list[pred_b_idx], scopes, morphemes, token_identities).is_some() {
         if let Some(root) = root_b_idx {
             if root != pred_b_idx {
                 return Some(root);
@@ -545,7 +819,7 @@ fn find_parent_predicate(
     None
 }
 
-fn is_compatible_scope_target(
+pub(crate) fn is_compatible_scope_target(
     source_scope: Option<&str>,
     target_scope: Option<&str>,
     scopes: &[QuoteScope],
@@ -579,6 +853,7 @@ fn is_compatible_scope_target(
 fn classify_clause_kind(
     pred_b_idx: usize,
     root_b_idx: Option<usize>,
+    root_scope_id: Option<&str>,
     pred_b: &NormalizedBunsetsu,
     parent_pred_idx: Option<usize>,
     quote_scope: Option<&QuoteScope>,
@@ -586,13 +861,23 @@ fn classify_clause_kind(
     token_identities: &[TokenIdentity],
     bunsetsu_list: &[NormalizedBunsetsu],
     id_to_idx: &HashMap<&str, usize>,
+    scopes: &[QuoteScope],
 ) -> ClauseKind {
-    // 1. 逻辑句主根谓语（非嵌套引号内）为主句
-    if root_b_idx == Some(pred_b_idx) && quote_scope.is_none() {
+    // 若整个逻辑句本身就是一段独立引号对话（外层无谓语，主根位于同一 QuoteScope 内），
+    // 则其主根及引号内部由句末标点结束的独立句子为主句（Main），不误标为引用补语。
+    let is_standalone_quote =
+        quote_scope.is_some() && root_scope_id == quote_scope.map(|s| s.id.as_str());
+
+    if root_b_idx == Some(pred_b_idx) && (quote_scope.is_none() || is_standalone_quote) {
         return ClauseKind::Main;
     }
 
     let dep_label = pred_b.dep_label.as_deref().unwrap_or("");
+    let ends_with_period = pred_b
+        .attachments
+        .punctuation_indices
+        .iter()
+        .any(|&m| token_identities[m].identity.has_subkind("period"));
     let has_nominalizer = pred_b.attachments.connective_morpheme_indices.iter().any(|&m| {
         token_identities[m].identity.has_subkind("nominalizer")
     });
@@ -601,7 +886,16 @@ fn classify_clause_kind(
         .case_morpheme_indices
         .iter()
         .chain(&pred_b.attachments.connective_morpheme_indices)
-        .any(|&m| morphemes[m].surface == "と");
+        .any(|&m| matches!(morphemes[m].surface.as_str(), "と" | "って"));
+
+    // 独立引号内部被句末标点切分的独立前句（如「なるほど。…思っていた。…すまない…」），保留 Main
+    if is_standalone_quote
+        && ends_with_period
+        && !has_quote_marker
+        && !matches!(dep_label, "acl" | "advcl" | "ccomp" | "csubj")
+    {
+        return ClauseKind::Main;
+    }
 
     // 2. 主语小句（csubj 或「谓语+の/こと」充当 nsubj）
     if dep_label == "csubj" {
@@ -625,18 +919,25 @@ fn classify_clause_kind(
         return ClauseKind::SubjectClause;
     }
 
-    // 3. 引用/补语小句
+    // 3. 引用/补语小句：
+    // - 显式 ccomp 或「と/って」+ 言说思考谓语；
+    // - 或者外层存在宿主逻辑句的嵌套引号内，直接指向外层谓语（非引号内部连体/状语修饰从句）的顶层引号谓语。
     let parent_is_speech = parent_pred_idx.is_some_and(|p_idx| {
         bunsetsu_list[p_idx].head_morpheme_indices.iter().any(|&m| {
             let lemma = morphemes[m].lemma.as_deref().unwrap_or(&morphemes[m].surface);
             QUOTE_SPEECH_PREDICATE_LEMMAS.contains(&lemma)
         })
     });
-    if dep_label == "ccomp"
-        || (has_quote_marker && parent_is_speech)
-        || (quote_scope.is_some_and(|s| matches!(s.kind, QuoteScopeKind::Quote | QuoteScopeKind::BookQuote))
-            && root_b_idx != Some(pred_b_idx))
-    {
+    let parent_scope_id = parent_pred_idx.and_then(|p_idx| {
+        innermost_scope_for_range(scopes, bunsetsu_list[p_idx].head_morpheme_range)
+            .map(|s| s.id.as_str())
+    });
+    let is_embedded_quote_head = !is_standalone_quote
+        && quote_scope.is_some_and(|s| matches!(s.kind, QuoteScopeKind::Quote | QuoteScopeKind::BookQuote))
+        && parent_scope_id != quote_scope.map(|s| s.id.as_str())
+        && dep_label != "acl";
+
+    if dep_label == "ccomp" || (has_quote_marker && parent_is_speech) || is_embedded_quote_head {
         return ClauseKind::ComplementQuote;
     }
 
@@ -650,7 +951,9 @@ fn classify_clause_kind(
         return ClauseKind::Adverbial;
     }
 
-    if quote_scope.is_some() {
+    if !is_standalone_quote
+        && quote_scope.is_some_and(|s| matches!(s.kind, QuoteScopeKind::Quote | QuoteScopeKind::BookQuote))
+    {
         ClauseKind::ComplementQuote
     } else {
         ClauseKind::Main
@@ -709,4 +1012,245 @@ fn extract_connective_surface(
         return Some(quote_markers.concat());
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::phrase::{BunsetsuAttachments, GrammaticalIdentity};
+
+    fn mock_morph(idx: usize, surface: &str, lemma: &str, pos0: &str, range: [usize; 2]) -> MorphemeToken {
+        MorphemeToken {
+            id: format!("m{idx}"),
+            source_index: idx,
+            surface: surface.into(),
+            char_range: range,
+            pos: [Some(pos0.into()), None, None, None],
+            lemma: Some(lemma.into()),
+            reading: None,
+            query_forms: Vec::new(),
+        }
+    }
+
+    fn mock_ti(idx: usize, range: [usize; 2], ud_pos: UdPos, subkind: Option<&str>) -> TokenIdentity {
+        TokenIdentity {
+            morpheme_index: idx,
+            ginza_token_id: None,
+            char_range: range,
+            bunsetu_position: None,
+            bunsetu_bi_label: None,
+            norm_form: None,
+            identity: GrammaticalIdentity::observed(ud_pos, subkind, Vec::new()),
+        }
+    }
+
+    fn mock_b(
+        id: &str,
+        range: [usize; 2],
+        head_range: [usize; 2],
+        head_indices: Vec<usize>,
+        ud_pos: UdPos,
+        is_predicate: bool,
+        dep_target: Option<&str>,
+        dep_label: Option<&str>,
+        attachments: BunsetsuAttachments,
+    ) -> NormalizedBunsetsu {
+        NormalizedBunsetsu {
+            id: id.into(),
+            char_range: range,
+            morpheme_indices: Vec::new(),
+            ginza_token_ids: Vec::new(),
+            head_morpheme_range: head_range,
+            head_morpheme_indices: head_indices,
+            head_chain_id: None,
+            head_identity: GrammaticalIdentity::observed(ud_pos, None, Vec::new()),
+            attachments,
+            is_predicate,
+            dep_target_bunsetsu_id: dep_target.map(ToOwned::to_owned),
+            dep_label: dep_label.map(ToOwned::to_owned),
+            adjustments: Vec::new(),
+            status: AnalysisStatus::Observed,
+        }
+    }
+
+    #[test]
+    fn standalone_quote_keeps_main_and_adverbial_without_hijacking_to_complement_quote() {
+        // 「用事があって食べてて！」：独立引号内「あって」为状语从句，句末「食べてて！」为主句
+        let text = "「用事があって食べてて！」";
+        let scopes = build_quote_scopes(text);
+        assert_eq!(scopes.len(), 1);
+        let morphs = vec![
+            mock_morph(0, "用事", "用事", "名詞", [1, 3]),
+            mock_morph(1, "あっ", "有る", "動詞", [4, 6]),
+            mock_morph(2, "て", "て", "助詞", [6, 7]),
+            mock_morph(3, "食べ", "食べる", "動詞", [7, 9]),
+            mock_morph(4, "て", "て", "助詞", [9, 10]),
+        ];
+        let tis = vec![
+            mock_ti(0, [1, 3], UdPos::Noun, Some("common")),
+            mock_ti(1, [4, 6], UdPos::Verb, Some("main")),
+            mock_ti(2, [6, 7], UdPos::Sconj, Some("connective")),
+            mock_ti(3, [7, 9], UdPos::Verb, Some("main")),
+            mock_ti(4, [9, 10], UdPos::Sconj, Some("connective")),
+        ];
+        let bunsetsu = vec![
+            mock_b("nb0", [0, 4], [1, 3], vec![0], UdPos::Noun, false, Some("nb1"), Some("nsubj"), BunsetsuAttachments::default()),
+            mock_b(
+                "nb1",
+                [4, 7],
+                [4, 6],
+                vec![1],
+                UdPos::Verb,
+                true,
+                Some("nb2"),
+                Some("advcl"),
+                BunsetsuAttachments { connective_morpheme_indices: vec![2], ..Default::default() },
+            ),
+            mock_b(
+                "nb2",
+                [7, 13],
+                [7, 9],
+                vec![3],
+                UdPos::Verb,
+                true,
+                None,
+                Some("ROOT"),
+                BunsetsuAttachments { connective_morpheme_indices: vec![4], ..Default::default() },
+            ),
+        ];
+        let ls = vec![LogicalSentence {
+            id: "ls0".into(),
+            char_range: [0, 13],
+            text_ranges: vec![[0, 13]],
+            bunsetsu_ids: vec!["nb0".into(), "nb1".into(), "nb2".into()],
+            root_bunsetsu_id: Some("nb2".into()),
+            reconstructed: false,
+            diagnostics: Vec::new(),
+        }];
+        let clauses = build_syntactic_clauses(&morphs, &tis, &bunsetsu, &scopes, &ls);
+        assert_eq!(clauses.len(), 2);
+        assert_eq!(clauses[0].kind, ClauseKind::Adverbial);
+        assert_eq!(clauses[1].kind, ClauseKind::Main);
+    }
+
+    #[test]
+    fn outer_clause_does_not_steal_members_from_predicate_quote_or_split_title_quote() {
+        // 1) 带谓语引号内的「うん、」即使指向外层「安心」，也不应被外层偷走
+        // 「『いい。うん、まともだ』と安心した。」
+        let text = "『いい。うん、まともだ』と安心した。";
+        let scopes = build_quote_scopes(text);
+        let morphs = vec![
+            mock_morph(0, "いい", "良い", "形容詞", [1, 3]),
+            mock_morph(1, "うん", "うん", "感動詞", [4, 6]),
+            mock_morph(2, "まとも", "まとも", "形状詞", [7, 10]),
+            mock_morph(3, "と", "と", "助詞", [12, 13]),
+            mock_morph(4, "安心", "安心", "名詞", [13, 15]),
+        ];
+        let tis = vec![
+            mock_ti(0, [1, 3], UdPos::Adj, Some("i_adjective")),
+            mock_ti(1, [4, 6], UdPos::Intj, None),
+            mock_ti(2, [7, 10], UdPos::Adj, Some("na_adjective")),
+            mock_ti(3, [12, 13], UdPos::Adp, Some("case")),
+            mock_ti(4, [13, 15], UdPos::Verb, Some("sahen")),
+        ];
+        let bunsetsu = vec![
+            mock_b("nb0", [0, 4], [1, 3], vec![0], UdPos::Adj, true, Some("nb3"), Some("ccomp"), BunsetsuAttachments::default()),
+            mock_b("nb1", [4, 7], [4, 6], vec![1], UdPos::Intj, false, Some("nb3"), Some("dep"), BunsetsuAttachments::default()),
+            mock_b(
+                "nb2",
+                [7, 13],
+                [7, 10],
+                vec![2],
+                UdPos::Adj,
+                true,
+                Some("nb3"),
+                Some("ccomp"),
+                BunsetsuAttachments { case_morpheme_indices: vec![3], ..Default::default() },
+            ),
+            mock_b("nb3", [13, 18], [13, 15], vec![4], UdPos::Verb, true, None, Some("ROOT"), BunsetsuAttachments::default()),
+        ];
+        let ls = vec![LogicalSentence {
+            id: "ls0".into(),
+            char_range: [0, 18],
+            text_ranges: vec![[0, 18]],
+            bunsetsu_ids: vec!["nb0".into(), "nb1".into(), "nb2".into(), "nb3".into()],
+            root_bunsetsu_id: Some("nb3".into()),
+            reconstructed: true,
+            diagnostics: Vec::new(),
+        }];
+        let clauses = build_syntactic_clauses(&morphs, &tis, &bunsetsu, &scopes, &ls);
+        let main_clause = clauses.iter().find(|c| c.head_bunsetsu_id == "nb3").unwrap();
+        assert_eq!(main_clause.member_bunsetsu_ids, vec!["nb3"]);
+
+        // 2) 无谓语书名号内部孤立词「陽キャ」不应掉入句末谓语而撕裂书名号
+        // 「『リア充 陽キャ』で検索し、睨んだ。」
+        let text2 = "『リア充　陽キャ』で検索し、睨んだ。";
+        let scopes2 = build_quote_scopes(text2);
+        let morphs2 = vec![
+            mock_morph(0, "リア充", "リア充", "名詞", [1, 4]),
+            mock_morph(1, "陽キャ", "陽キャ", "名詞", [5, 8]),
+            mock_morph(2, "検索", "検索", "名詞", [10, 12]),
+            mock_morph(3, "睨ん", "睨む", "動詞", [14, 16]),
+        ];
+        let tis2 = vec![
+            mock_ti(0, [1, 4], UdPos::Noun, Some("common")),
+            mock_ti(1, [5, 8], UdPos::Noun, Some("common")),
+            mock_ti(2, [10, 12], UdPos::Verb, Some("sahen")),
+            mock_ti(3, [14, 16], UdPos::Verb, Some("main")),
+        ];
+        let bunsetsu2 = vec![
+            mock_b("nb0", [0, 5], [1, 4], vec![0], UdPos::Noun, false, Some("nb1"), Some("compound"), BunsetsuAttachments::default()),
+            mock_b("nb1", [5, 10], [5, 8], vec![1], UdPos::Noun, false, None, None, BunsetsuAttachments::default()),
+            mock_b("nb2", [10, 14], [10, 12], vec![2], UdPos::Verb, true, Some("nb3"), Some("advcl"), BunsetsuAttachments::default()),
+            mock_b("nb3", [14, 18], [14, 16], vec![3], UdPos::Verb, true, None, Some("ROOT"), BunsetsuAttachments::default()),
+        ];
+        let ls2 = vec![LogicalSentence {
+            id: "ls0".into(),
+            char_range: [0, 18],
+            text_ranges: vec![[0, 18]],
+            bunsetsu_ids: vec!["nb0".into(), "nb1".into(), "nb2".into(), "nb3".into()],
+            root_bunsetsu_id: Some("nb3".into()),
+            reconstructed: false,
+            diagnostics: Vec::new(),
+        }];
+        let clauses2 = build_syntactic_clauses(&morphs2, &tis2, &bunsetsu2, &scopes2, &ls2);
+        let search_clause = clauses2.iter().find(|c| c.head_bunsetsu_id == "nb2").unwrap();
+        assert_eq!(search_clause.member_bunsetsu_ids, vec!["nb0", "nb1", "nb2"]);
+
+        // 3) 修复无谓语书名号内前驱越界跳边（nb0 -> nb3 跨过 nb1 -> nb2）以及外层误指引号内（もらったし -> いいわね）
+        let text3 = "『リア充　なり方』で検索し、睨んだ。";
+        let scopes3 = build_quote_scopes(text3);
+        let morphs3 = vec![
+            mock_morph(0, "リア充", "リア充", "名詞", [1, 4]),
+            mock_morph(1, "なり方", "なり方", "名詞", [5, 8]),
+            mock_morph(2, "検索", "検索", "名詞", [10, 12]),
+            mock_morph(3, "睨ん", "睨む", "動詞", [14, 16]),
+        ];
+        let tis3 = vec![
+            mock_ti(0, [1, 4], UdPos::Noun, Some("common")),
+            mock_ti(1, [5, 8], UdPos::Noun, Some("common")),
+            mock_ti(2, [10, 12], UdPos::Verb, Some("sahen")),
+            mock_ti(3, [14, 16], UdPos::Verb, Some("main")),
+        ];
+        let mut bunsetsu3 = vec![
+            mock_b("nb0", [0, 5], [1, 4], vec![0], UdPos::Noun, false, Some("nb3"), Some("compound"), BunsetsuAttachments::default()),
+            mock_b("nb1", [5, 10], [5, 8], vec![1], UdPos::Noun, false, Some("nb2"), Some("obl"), BunsetsuAttachments::default()),
+            mock_b("nb2", [10, 14], [10, 12], vec![2], UdPos::Verb, true, Some("nb3"), Some("advcl"), BunsetsuAttachments::default()),
+            mock_b("nb3", [14, 18], [14, 16], vec![3], UdPos::Verb, true, None, Some("ROOT"), BunsetsuAttachments::default()),
+        ];
+        let ls3 = vec![LogicalSentence {
+            id: "ls0".into(),
+            char_range: [0, 18],
+            text_ranges: vec![[0, 18]],
+            bunsetsu_ids: vec!["nb0".into(), "nb1".into(), "nb2".into(), "nb3".into()],
+            root_bunsetsu_id: Some("nb3".into()),
+            reconstructed: false,
+            diagnostics: Vec::new(),
+        }];
+        repair_quote_scope_dependencies(&mut bunsetsu3, &scopes3, &ls3, &morphs3, &tis3);
+        assert_eq!(bunsetsu3[0].dep_target_bunsetsu_id.as_deref(), Some("nb1"));
+        let clauses3 = build_syntactic_clauses(&morphs3, &tis3, &bunsetsu3, &scopes3, &ls3);
+        let search_clause3 = clauses3.iter().find(|c| c.head_bunsetsu_id == "nb2").unwrap();
+        assert_eq!(search_clause3.member_bunsetsu_ids, vec!["nb0", "nb1", "nb2"]);
+    }
 }

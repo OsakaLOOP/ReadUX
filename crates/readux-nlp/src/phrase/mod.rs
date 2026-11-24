@@ -14,6 +14,14 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "readux.phrase-artifact.v1";
 
+pub(crate) const QUOTE_SPEECH_PREDICATE_LEMMAS: &[&str] = &[
+    "言う", "いう", "話す", "はなす", "語る", "述べる", "伝える", "答える", "尋ねる", "聞く",
+    "叫ぶ", "呟く", "つぶやく", "囁く", "口走る", "思う", "おもう", "考える", "かんがえる",
+    "感じる", "気づく", "気付く", "知る", "信じる", "判断", "発表", "主張", "説明", "報告",
+    "指摘", "確認", "認める", "限る", "見える", "聞こえる", "安心", "浮かれる", "笑う", "怒る",
+    "驚く", "慌てる", "頷く",
+];
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum AnalysisStatus {
@@ -439,7 +447,7 @@ pub fn analyze(
         &token_identities,
         alignment,
     );
-    let bunsetsu_list = bunsetsu::build_normalized_bunsetsu(
+    let mut bunsetsu_list = bunsetsu::build_normalized_bunsetsu(
         text,
         morphemes,
         morphology,
@@ -451,7 +459,7 @@ pub fn analyze(
         text,
         morphemes,
         &token_identities,
-        &bunsetsu_list,
+        &mut bunsetsu_list,
         alignment,
     );
     let (phrases, modifications, case_relations) = structure::build_phrases_and_relations(

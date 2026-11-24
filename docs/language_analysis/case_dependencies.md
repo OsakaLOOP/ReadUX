@@ -79,7 +79,8 @@ L8 依据词性、ENE 实体标签与谓语条件缩窄单条格助词的合法 
    - `を`：搭配常规他动词时映射至动作对象义项（`particle:wo:object`），搭配移动类自动词小表（`歩く`/`渡る`/`出る`/`離れる` 等）时缩小至路径或起点义项；
    - `と`：命中 `QuoteComplement` 时映射至引用内容用法。
 2. **多义缩窄与优先级输出（`status = Candidate`）**：
-   - `で`（场所／手段／原因／范围）、`に`（着点／存在场所／时间／对象／被动施事）等多义格助词，优先结合 L4 受身态与 L7.1 ENE 实体标签缩窄合法集合（如 `Date`/`Time` + `に` 优先指向时间，`Province`/`City` + `で`/`に` 优先指向场所，受身谓语 + `Person` 优先指向施事）；
+   - `で`（场所／手段／原因／范围）、`に`（着点／存在场所／时间／对象／被动施事／方式样态）等多义格助词，优先结合 L4 受身态、L7.1 ENE 实体标签与词法资格表缩窄合法集合（如 `Date`/`Time` + `に` 优先指向时间，`Province`/`City` + `で`/`に` 优先指向场所，受身谓语 + `Person` 优先指向施事）；
+   - **待实现拓展（副词性「名詞＋に」方式／样态区分）**：针对 `後ろ手に（閉める）`、`一足飛びに（昇る）` 等在 UniDic 中标为 `名詞-普通名詞-一般` + `格助詞「に」`（`obl`）的方式修饰语，后续计划参考 [adverb.rs](../../crates/readux-nlp/src/adverb.rs) 与 [build_adverb_lexicon.py](../../scripts/build_adverb_lexicon.py) 的 `lemma_id` 审定架构拓展副词/样态资格词表，在 `configs/grammar/particles.json` 的 `particle:ni` 补齐 `manner`（方式／样态）义项，并结合 ENE 实体（如 `Animal_Part`）与谓语格框（已有 `を` 宾语且非着点/存在/授受动词）从 `IndirectTarget` 拆分为 `Oblique`（方式斜格）或 `manner` 义项；
    - 若仍存在多个合法义项，按优先级写入首个默认 `resolved_sense_id` 供下游即时消费，同时在 `candidate_sense_ids` 中保留全部缩窄后候选交 L10 处理。
 
 ---

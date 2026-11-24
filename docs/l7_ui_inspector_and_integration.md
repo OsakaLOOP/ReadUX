@@ -1,6 +1,6 @@
 # L7 句法观察台现状、语言分析修订与正式界面接入计划
 
-更新日期：2026-11-23。本文记录面向语言分析 L7 的独立静态 HTML 观察台（`l7-inspector.html`）的当前实现、在前 10 单元实测中识别并修订的 L7 语言分析边界条件、观察台自身后续改进项，以及将 L7 能力正式接入 ReadUX 主阅读器与解说界面的设计与分阶段实施计划。
+更新日期：2026-11-24。本文记录面向语言分析 L7 的独立静态 HTML 观察台（`l7-inspector.html`）的当前实现、在前 10 单元实测中识别并修订的 L7 语言分析边界条件、观察台自身后续改进项，以及将 L7 能力正式接入 ReadUX 主阅读器与解说界面的设计与分阶段实施计划。
 
 相关前置文档：[L7 实现说明](language_analysis/phrases.md)、[L7 阶段交接](language_analysis/l7_handoff.md)、[L11 结果与解说投影](language_analysis/presentation.md)、[M2 阅读器](reader.md)、[M3 气泡、侧栏与抽屉](explanation_layout.md)、[E2 静态 Web 与部署](static_library.md)。
 
@@ -48,10 +48,10 @@
 
 | 通道 | 承载内容 | 视觉与交互规则 |
 | --- | --- | --- |
-| 通道 1：文字上方正交圆角弧线 | 格依存（`BasicCaseRelation`）、修饰关系（`ModificationRelation`）、文节依存（`NormalizedBunsetsu.dep`） | 垂直起笔 + 圆角水平横梁 + 垂直箭头落笔；起止点锚定文节主辞（`globalHeadRange`），同目标多入边按来源顺序水平错开；轨道高度按跨度与标签宽度联合防碰撞分配并避开 `<rt>` 注音；悬停弧线标签高亮前项完整句法成分区间与目标中心词 |
-| 通道 2：正文成分风格着色 | 主语/主题、直接宾语、对象/斜格/复合助词、修饰语、谓语/句根及文节附属成分 | 以柔和底色与底边细线区分句法角色，附属功能成分以浅琥珀虚底线区分于主辞；句根 `ROOT` 标记置于谓语底边右侧末端，避开顶部箭头落点与注音 |
-| 通道 3：文字下方防碰撞托盘与轻提示 | 文节托盘、闭合词组、句法小句；构词与固定功能表达贴边线；引号域虚线框 | 文节/词组/小句共用单行防碰撞轨道分配器，文字收纳于托盘内部，多段非连续小句同行虚线桥连；构词与固定聚合采用贴字底细线，不叠加工程噪声角标 |
-| 通道 4：原位逻辑句正交结构图 | 完整逻辑句全景（含跨行长句与重整句） | 在激活段落正下方原位展开，提供「格 + 修饰 / 仅格依存 / 仅修饰 / 文节依存」切换，卡片分离主辞与附属成分并标示角色色条，点击卡片同步联动正文与侧栏 |
+| 通道 1：文字上方正交圆角弧线 | 格依存（`BasicCaseRelation`）、修饰关系（`ModificationRelation`）、文节依存（`NormalizedBunsetsu.dep`） | 垂直起笔 + 圆角水平横梁 + 垂直箭头落笔；起止点锚定文节主辞（`globalHeadRange`）中心并对部分重叠 DOM 文本节点按 Unicode 码点偏移精确裁剪，同目标多入边在目标中心窄带内紧凑错开（`distributeCenteredOffsets`）且悬停弧线置顶高亮；轨道高度按跨度与标签宽度联合防碰撞分配并避开 `<rt>` 注音；悬停弧线标签高亮前项完整句法成分区间与目标中心词 |
+| 通道 2：正文成分风格着色 | 主语/主题、直接宾语、对象/斜格/复合助词、修饰语、谓语/句根及文节附属成分 | 以柔和底色与底边细线区分句法角色，附属功能成分以浅琥珀虚底线区分于主辞；句根 `ROOT` 红点标记置于谓语主辞底边正中央，避开顶部箭头落点与注音 |
+| 通道 3：文字下方分层托盘与轻提示 | 文节托盘、闭合词组、句法小句；构词与固定功能表达贴边线；引号域虚线框 | 按 `文节托盘（单行固定、活用实词主辞显示原型并留出微隙，不做跨行防冲突） → 闭合词组（仅真实水平重叠 >1px 时错行） → 句法小句（仅真实水平重叠 >1px 时错行、多段同行虚线桥连）` 明确顺序与实际显隐状态分配轨道（`layoutBottomTrayLanes`），关闭或无数据的层不占空行；托盘范围先裁剪首尾纯空白以消除换行空块，跨行文节取最宽可容纳分段、跨行词组/小句按视觉行分别择宽展示标签；构词与固定聚合采用贴字底细线，不叠加工程噪声角标 |
+| 通道 4：原位逻辑句正交结构图 | 完整逻辑句全景（含跨行长句与重整句） | 在激活段落正下方原位展开，提供「格 + 修饰 / 仅格依存 / 仅修饰 / 文节依存」切换，卡片分离主辞与附属成分并标示角色色条，同目标多入边同步集中于卡片中央窄带并支持悬停置顶，点击卡片同步联动正文与侧栏 |
 | 通道 5：右侧解说栏 L7 分区 | 词元语法身份、构词、固定聚合、直接关系、层级路径与工程证据 | 按主次分为三层：第一层展示 `UdPos`/子类、ENE 实体、多义状态、构词/固定表达及出入边关系；第二层展示文节 → 闭合词组 → 小句 → 引号域 → 逻辑句层级路径；第三层默认折叠语素对齐明细表、到 `ROOT` 路径与 JSON 复制。支持「词典优先（顶部嵌紧凑摘要条）」与「L7 优先」两种排布切换 |
 
 ### 1.5 排版稳定性与交互机制
@@ -73,7 +73,7 @@
 | 闭合名词词组吞入句首感叹语或跨省略号独立话语（如 `「ごめん！　わたし、あの、えと、ちょっと急な用事`、`あああ、ぜったい不審人物`） | [structure.rs](../crates/readux-nlp/src/phrase/structure.rs) `collect_nominal_closure` 吸收修饰项及连体小句成员时，未限制 `member_idx < head_idx`、未过滤 `INTJ`/`discourse`/`dep`，也未检测句号/省略号断隔 | 新增 `is_skipped_subtree_bunsetsu` 与 `has_utterance_break`，在 `collect_nominal_closure` 中限定左侧边界、过滤感叹/话语打断并阻断跨句末标点与省略号闭合 | 保持 `PhraseUnit` 与 `BasicCaseRelation` 协议不变，提升 L7.4 论元范围与 L8 格关系边界准确度 |
 | 修饰关系仅提供末尾中心文节 `modifier_range`（如 `ない → 踊り場`、`ついた → 途端`、`上げるみたいに → 出し`、`校の → トップスター`），无法直接获取完整修饰成分（`人気のない`、`人気のない踊り場についた`、`限界まで潜った水中から顔を上げるみたいに`、`我が校の`） | [phrase/mod.rs](../crates/readux-nlp/src/phrase/mod.rs) `ModificationRelation` 仅保存单文节 `modifier_range` | `ModificationRelation` 新增 `#[serde(default)] pub modifier_constituent_ranges: Vec<[usize; 2]>`；[structure.rs](../crates/readux-nlp/src/phrase/structure.rs) 新增 `expand_modifier_constituent_ranges` 沿同逻辑句文节依存子树展开（体言节点仅吸收连体/构词/并列且不跨句末断隔，非连续成分保留分段）；同步更新 [nlp.ts](../src/types/nlp.ts) 与 [l7Model.ts](../src/l7-inspector/l7Model.ts) | 新增可选字段完全向后兼容 `readux.phrase-artifact.v1`；旧静态快照缺失该字段时由 `l7Model.ts` 自动回退至同构展开逻辑，新生成分析直接消费后端权威结果 |
 
-> 注：现有 `public/library/` 静态书籍快照仍为修订前生成版本；后续重新执行静态书库生成（`npm run edgeone:build` 或 CI 工作流）后，静态资源将自动携带修订后的 `clauses`、`phrases` 与 `modifier_constituent_ranges`。桌面端实时分析与 Rust 测试在重新编译 `readux-nlp` 后即刻生效。
+> 注：完整单元缓存已升级至 `v8`，且已同步重新生成 `public/library/` 10 单元静态书库样例与 `readux-nlp` 构建产物，观察台与分析引擎均已携带修订后的文节闭引号及后随助词/引述聚合、`QuoteScope` 跨界依存修正、`clauses`、`phrases`、`QuoteComplement` 完整引号域范围与 `modifier_constituent_ranges`。
 
 ---
 
@@ -94,6 +94,15 @@
 ### P3（面向 L8 / L9 演进预留）
 1. **L8 格义项挂载点**：在 `L7SidePanelSection.vue` 关系卡片与正文弧线提示中预留 `resolved_sense_id` / `candidate_sense_ids` 义项标题槽位及 `target_candidates` 跨从句备选谓语提示。
 2. **L9 登记语法模式层**：在通道 3 底部托盘与侧栏中预留非连续呼应模式（如 `必ずしも〜とは限らない`）的多段高亮槽位。
+
+### 独立待实现项目：副词表拓展与「に」格用法消歧（方式／样态修饰区分）
+- **问题现象（前 10 单元实测）**：在 `後ろ手にドアを閉めてから` 与 `階段を一足飛びに昇った` 中，`後ろ手`（`名詞-普通名詞-一般`，ENE `Animal_Part`）与 `一足飛び`（`名詞` 复合名词 `CompoundNominal`）后接 `格助詞「に」`（GiNZA 依存边均为 `obl`），表示动作方式／姿态修饰，并非动作对象或移动着点。当前 [structure.rs](../crates/readux-nlp/src/phrase/structure.rs) 将除 `CompoundCase`/`TopicFocus` 外的 `に`/`へ` 格助词一律映射为 `BasicArgumentRole::IndirectTarget`（对象/着点），无法与 `学校に行く`、`先生に聞く` 等着点/对象用法区分；同时 [particles.json](../configs/grammar/particles.json) 中 `particle:ni` 当前仅含 `destination`、`existence`、`time`、`purpose`、`agent` 五个义项，尚缺「方式／样态（`manner`）」义项。
+- **既有副词活用架构可复用模式**：
+  - [build_adverb_lexicon.py](../scripts/build_adverb_lexicon.py)、[reviewed.json](../configs/unidic-nlp/morphology/source/adverbs/reviewed.json) 与 [adverb.rs](../crates/readux-nlp/src/adverb.rs) 已建立成熟的 UniDic `lemma_id` + `(lemma, reading)` 词元审定与运行期 O(1) 位标志查询机制（当前 `Capabilities` 包含 `NONE`/`SURU`/`NA_DA`/`TO_SURU`/`TARI`，导出阶段扫描 `副詞`/`形状詞`/`名詞` 后仅保留含 `副詞` POS 的 2,595 个词条）。
+- **后续拓展与消歧方案**：
+  1. **词表拓展（参考 `build_adverb_lexicon.py` 流程）**：扩展词元导出与审定表，将高频搭配「に」作方式/样态/程度状语的 `名詞` 与跨词性词元（如 `一足飛び`、`後ろ手`、`久々`、`順番`、`勝手`、`普通`、`一緒`、`逆`、`別`、`無事` 等）纳入审定映射，在 `Capabilities` 中新增「に方式/副词化资格（如 `NI_MANNER` / `ADVERBIAL_NI`）」标志，保持「UniDic 身份核验 + 人工审定 + 编译期打包」流程。
+  2. **多源上下文消歧（L7.4 / L8 协同）**：结合三路信号对「名詞＋に」执行拆分与初判——① 命中拓展词表的 `NI_MANNER` 标志；② ENE 实体标签（`Date`/`Time` → 时间，`Location`/`City`/`Facility` → 着点/存在，`Person`/`Animal` + 受身/使役 → 施事/对象，`Animal_Part` 等身体姿态名词结合非存在/非移动谓语 → 方式）；③ 谓语格框排除（若谓语已有显式 `を` 直接宾语且非授受/着点/移动动词，则 `に` 格成分倾向方式/样态斜格而非对象/着点）。
+  3. **格角色与义项落位**：在 L7.4 / L8 将确认的副词性/方式「〜に」归入 `Oblique`（方式斜格）或 `AdverbialDirect`（连用修饰），并在 `particles.json` 的 `particle:ni` 补充 `particle:ni:manner`（方式／样态）义项，使前端观察台与正式解说面板能够准确区分「对象/着点」与「方式/样态」（详见 [L8 格关系设计草案](language_analysis/case_dependencies.md#42-用法初判逻辑对接-configsgrammarparticlesjson)）。
 
 ---
 

@@ -43,6 +43,7 @@ export interface GlobalBunsetsu extends NormalizedBunsetsu {
   globalHeadRange: CharRange;
   surface: string;
   headSurface: string;
+  headBaseSurface: string;
   attachmentSurface: string;
   targetGlobalKey: string | null;
   constituentRanges: CharRange[];
@@ -267,6 +268,53 @@ function cFieldsForToken(doc: UnifiedDocument, sourceIndex: number): { cType: st
   return { cType, cForm };
 }
 
+/**
+ * 解析文节主辞的原型形式：
+ * 仅对活用实词（动词、イ形容词且末位语素确为動詞/形容詞）还原原型，
+ * 优先取活用链 dictionary_form 或语素 base 形式，保留假名表记且避免误改复合名词。
+ */
+function resolveHeadBaseSurface(
+  b: NormalizedBunsetsu,
+  doc: UnifiedDocument,
+  headSurface: string,
+): string {
+  const isInflectableHead =
+    b.head_identity.ud_pos === "VERB"
+    || (b.head_identity.ud_pos === "ADJ" && b.head_identity.subkind !== "na_adjective");
+  if (!isInflectableHead || !b.head_morpheme_indices.length) {
+    return headSurface;
+  }
+
+  const lastHeadIdx = b.head_morpheme_indices[b.head_morpheme_indices.length - 1];
+  const lastMorph = doc.morphemes[lastHeadIdx];
+  if (!lastMorph) return headSurface;
+  const lastPosMajor = lastMorph.pos?.[0] ?? "";
+  if (lastPosMajor !== "動詞" && lastPosMajor !== "形容詞") {
+    return headSurface;
+  }
+
+  const chain = b.head_chain_id
+    ? doc.morphology?.chains?.find((c) => c.chain_id === b.head_chain_id)
+    : undefined;
+  const baseFromMorph =
+    lastMorph.query_forms?.find((q) => q.kind === "base")?.form
+    || lastMorph.lemma
+    || lastMorph.surface;
+  const baseTail =
+    chain && chain.anchor_morpheme === lastHeadIdx
+      ? chain.dictionary_form || chain.display_form || baseFromMorph
+      : baseFromMorph;
+
+  if (b.head_morpheme_indices.length === 1) {
+    return baseTail;
+  }
+  const prefix = b.head_morpheme_indices
+    .slice(0, -1)
+    .map((idx) => doc.morphemes[idx]?.surface ?? "")
+    .join("");
+  return `${prefix}${baseTail}`;
+}
+
 const NOMINAL_MOD_DEPS = new Set(["acl", "nmod", "amod", "det", "nummod", "compound", "appos", "conj"]);
 const SKIP_SUBTREE_DEPS = new Set(["discourse", "dep", "punct", "dislocated"]);
 const NOMINAL_POS = new Set(["NOUN", "PROPN", "PRON", "NUM"]);
@@ -470,6 +518,7 @@ export function buildL7CorpusIndex(
       const globalHeadRange = shiftRange(b.head_morpheme_range, offset);
       const fullSurface = sliceText(chars, globalRange);
       const headSurface = sliceText(chars, globalHeadRange);
+      const headBaseSurface = resolveHeadBaseSurface(b, doc, headSurface);
       const attachmentSurface = sliceText(chars, [globalHeadRange[1], globalRange[1]]);
       const gb: GlobalBunsetsu = {
         ...b,
@@ -480,6 +529,7 @@ export function buildL7CorpusIndex(
         globalHeadRange,
         surface: fullSurface,
         headSurface,
+        headBaseSurface,
         attachmentSurface,
         targetGlobalKey: b.dep_target_bunsetsu_id ? gKey(b.dep_target_bunsetsu_id) : null,
         constituentRanges: [globalRange],
@@ -661,7 +711,7 @@ export function buildL7CorpusIndex(
       const argBunsetsu = localBunsetsuMap.get(cr.argument_bunsetsu_id);
       const predBunsetsu = cr.predicate_bunsetsu_id ? localBunsetsuMap.get(cr.predicate_bunsetsu_id) : null;
       if (!ownedBunsetsuKeys.has(argKey)) continue;
-      const fullArgumentRanges = expandConstituentRanges(
+      let fullArgumentRanges = expandConstituentRanges(
         chars,
         localBunsetsuMap,
         childrenById,
@@ -670,6 +720,14 @@ export function buildL7CorpusIndex(
         cr.predicate_bunsetsu_id,
         true,
       );
+      if (
+        cr.role === "quote_complement"
+        && globalArgumentRange[1] > globalArgumentRange[0]
+        && (globalArgumentRange[0] < fullArgumentRanges[0][0]
+          || globalArgumentRange[1] > fullArgumentRanges[fullArgumentRanges.length - 1][1])
+      ) {
+        fullArgumentRanges = [globalArgumentRange];
+      }
       const argumentSurface = sliceText(chars, globalArgumentRange);
       const fullArgumentSurface = fullArgumentRanges.map((r) => sliceText(chars, r)).join(" … ") || argumentSurface;
       caseRelations.push({
@@ -970,4 +1028,109 @@ export function resolveL7Focus(index: L7CorpusIndex, range: CharRange): L7FocusC
     outgoingMods,
     incomingMods,
   };
+}
+
+/**
+ * 为指向同一目标的多条入边计算水平落点坐标：
+ * 严格围绕目标中心对称紧凑分布，既保持可区分度，又避免偏移至语素首尾或超出边界。
+ */
+export function distributeCenteredOffsets(
+  centerX: number,
+  targetWidth: number,
+  count: number,
+  options: { stepPx: number; maxSpanPx: number; maxWidthRatio: number },
+): number[] {
+  if (count <= 0) return [];
+  if (count === 1) return [centerX];
+  const safeWidth = Math.max(0, targetWidth);
+  const maxAllowedSpan = Math.min(options.maxSpanPx, safeWidth * options.maxWidthRatio);
+  const span = Math.min(maxAllowedSpan, (count - 1) * options.stepPx);
+  if (span <= 0.1) return Array.from({ length: count }, () => centerX);
+  const startX = centerX - span / 2;
+  const step = span / (count - 1);
+  return Array.from({ length: count }, (_, idx) => startX + idx * step);
+}
+
+export type TrayLayerKind = "bunsetsu" | "phrases" | "clauses";
+
+export interface TrayLayoutInput {
+  id: string;
+  layer: TrayLayerKind;
+  lineIndex: number;
+  left: number;
+  right: number;
+}
+
+export interface TrayLayerSpec {
+  kind: TrayLayerKind;
+  /** 同层内部是否需要防横向冲突；文节层天然互斥，固定单行排布。 */
+  collideWithinLayer: boolean;
+}
+
+export const DEFAULT_TRAY_LAYER_ORDER: TrayLayerSpec[] = [
+  { kind: "bunsetsu", collideWithinLayer: false },
+  { kind: "phrases", collideWithinLayer: true },
+  { kind: "clauses", collideWithinLayer: true },
+];
+
+/**
+ * 按明确层级顺序为文字下方托盘分配轨道：
+ * 各层按视觉行独立顺延，仅在启用且该行存在可见元素时占用轨道，层间互不穿插。
+ */
+export function layoutBottomTrayLanes(
+  items: TrayLayoutInput[],
+  layerOrder: TrayLayerSpec[] = DEFAULT_TRAY_LAYER_ORDER,
+): { lanesById: Map<string, number>; rowCountByLine: Map<number, number> } {
+  const lanesById = new Map<string, number>();
+  const rowCountByLine = new Map<number, number>();
+
+  const byLine = new Map<number, TrayLayoutInput[]>();
+  for (const item of items) {
+    const list = byLine.get(item.lineIndex) ?? [];
+    list.push(item);
+    byLine.set(item.lineIndex, list);
+  }
+
+  for (const [lineIndex, lineItems] of byLine.entries()) {
+    let rowOffset = 0;
+    for (const spec of layerOrder) {
+      const layerItems = lineItems.filter((item) => item.layer === spec.kind);
+      if (!layerItems.length) continue;
+
+      if (!spec.collideWithinLayer) {
+        for (const item of layerItems) {
+          lanesById.set(item.id, rowOffset);
+        }
+        rowOffset += 1;
+        continue;
+      }
+
+      const placed: { minX: number; maxX: number; lane: number }[] = [];
+      let maxLocalLane = 0;
+      const OVERLAP_EPSILON = 1;
+      for (const item of layerItems) {
+        let localLane = 0;
+        // 仅在横向存在实质重叠（超过 1px 测量误差）时才防冲突错行，首尾相邻项正常同行显示
+        while (
+          placed.some(
+            (p) =>
+              p.lane === localLane
+              && p.minX + OVERLAP_EPSILON < item.right
+              && item.left + OVERLAP_EPSILON < p.maxX,
+          )
+        ) {
+          localLane += 1;
+        }
+        placed.push({ minX: item.left, maxX: item.right, lane: localLane });
+        lanesById.set(item.id, rowOffset + localLane);
+        if (localLane > maxLocalLane) maxLocalLane = localLane;
+      }
+      rowOffset += maxLocalLane + 1;
+    }
+    if (rowOffset > 0) {
+      rowCountByLine.set(lineIndex, rowOffset);
+    }
+  }
+
+  return { lanesById, rowCountByLine };
 }

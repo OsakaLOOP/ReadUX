@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { X } from "@lucide/vue";
-import type {
-  CharRange,
-  GlobalBunsetsu,
-  GlobalLogicalSentence,
-  L7CorpusIndex,
+import {
+  distributeCenteredOffsets,
+  type CharRange,
+  type GlobalBunsetsu,
+  type GlobalLogicalSentence,
+  type L7CorpusIndex,
 } from "./l7Model";
 import {
   BUNSETSU_DEP_LABELS,
@@ -34,6 +35,18 @@ const emit = defineEmits<{
 
 const edgeMode = ref<"semantic" | "case" | "mod" | "bunsetsu">("semantic");
 const hoveredEdgeKey = ref<string | null>(null);
+
+const orderedEdges = computed(() => {
+  const edges = layout.value.edges;
+  if (!hoveredEdgeKey.value) return edges;
+  const rest: typeof edges = [];
+  let hovered: (typeof edges)[number] | null = null;
+  for (const edge of edges) {
+    if (edge.key === hoveredEdgeKey.value) hovered = edge;
+    else rest.push(edge);
+  }
+  return hovered ? [...rest, hovered] : edges;
+});
 
 const bunsetsuList = computed<GlobalBunsetsu[]>(() => {
   if (!props.sentence) return [];
@@ -224,7 +237,7 @@ const layout = computed(() => {
     }
   }
 
-  // 同目标入边水平错开，避免箭头粘在一起
+  // 同目标入边在卡片中央窄带内紧凑错开，既可区分又不偏离中心
   const incomingMap = new Map<number, RawEdge[]>();
   for (const e of rawEdges) {
     const arr = incomingMap.get(e.tgtIdx) ?? [];
@@ -234,16 +247,14 @@ const layout = computed(() => {
   const targetXMap = new Map<string, number>();
   for (const [tgtIdx, list] of incomingMap.entries()) {
     const node = nodes[tgtIdx];
-    // 远端来源靠外、近端来源靠内，使正交折线呈整齐阶梯嵌套
+    // 远端来源靠中心偏右、近端来源靠中心偏左，使正交折线呈整齐阶梯嵌套
     list.sort((a, b) => b.srcIdx - a.srcIdx);
-    if (list.length === 1) {
-      targetXMap.set(list[0].key, node.centerX);
-    } else {
-      const span = Math.min(node.width - 18, (list.length - 1) * 11);
-      const start = node.centerX - span / 2;
-      const step = span / (list.length - 1);
-      list.forEach((e, i) => targetXMap.set(e.key, start + i * step));
-    }
+    const xs = distributeCenteredOffsets(node.centerX, node.width, list.length, {
+      stepPx: 5.5,
+      maxSpanPx: 18,
+      maxWidthRatio: 0.24,
+    });
+    list.forEach((e, i) => targetXMap.set(e.key, xs[i] ?? node.centerX));
   }
 
   // 严格按跨度由短到长分配轨道，并同时考虑标签胶囊宽度
@@ -437,7 +448,7 @@ const layout = computed(() => {
 
         <!-- 正交圆角依存与修饰弧线 -->
         <g
-          v-for="edge in layout.edges"
+          v-for="edge in orderedEdges"
           :key="edge.key"
           class="l7-diag-edge"
           :class="{
@@ -530,7 +541,10 @@ const layout = computed(() => {
             font-size="14"
             font-weight="600"
             class="l7-diag-ja"
-          >{{ node.bunsetsu.headSurface }}<tspan v-if="node.bunsetsu.attachmentSurface" fill="#b45309" font-weight="500">{{ node.bunsetsu.attachmentSurface }}</tspan></text>
+          >
+            <title v-if="node.bunsetsu.headBaseSurface !== node.bunsetsu.headSurface">原型：{{ node.bunsetsu.headBaseSurface }}</title>
+            {{ node.bunsetsu.headSurface }}<tspan v-if="node.bunsetsu.attachmentSurface" fill="#b45309" font-weight="500">{{ node.bunsetsu.attachmentSurface }}</tspan>
+          </text>
           <!-- 词类与子类 -->
           <text
             :x="node.centerX"

@@ -72,6 +72,7 @@ def main():
     parser.add_argument("--service", type=Path, default=ROOT / "target/release/readux-nlp.exe")
     parser.add_argument("--version", default=time.strftime("%Y%m%d"))
     parser.add_argument("--work-dir", type=Path, default=ROOT / "data/edgeone-cache")
+    parser.add_argument("--max-units", type=int, help="仅生成前 N 个单元的静态样例快照（默认全书）")
     parser.add_argument("--clean", action="store_true", help="清理公开书库中目录索引未引用的版本")
     args = parser.parse_args()
     if args.clean:
@@ -171,8 +172,9 @@ def main():
         opened = request(process, "open_document", text=parsed["text"], policy="auto", document_id=bid, initial_offset=0)
         plan, update = opened["plan"], opened["update"]
         write_json(directory / "plan.json.gz", plan)
+        target_units = plan["units"][:args.max_units] if args.max_units else plan["units"]
         latest = {unit["unit_id"]: unit for unit in update["changes"]}
-        for number, unit_plan in enumerate(plan["units"]):
+        for number, unit_plan in enumerate(target_units):
             uid = unit_plan["id"]
             cached_unit = cache.execute("SELECT value FROM units WHERE id=?", (uid,)).fetchone()
             if cached_unit:
@@ -228,13 +230,13 @@ def main():
             saved_unit = {**unit, "document": intern_grammar(document), "lookup": group, "queries": queries, "timing": None}
             cache.execute("INSERT INTO units VALUES (?,?)", (uid, encode(saved_unit)))
             cache.commit()
-            print(f'完成 {number + 1}/{len(plan["units"])} 个单元，{cache.execute("SELECT count(*) FROM queries").fetchone()[0]} 组查询', flush=True)
+            print(f'完成 {number + 1}/{len(target_units)} 个单元，{cache.execute("SELECT count(*) FROM queries").fetchone()[0]} 组查询', flush=True)
     finally:
         process.kill()
         process.wait()
     chunks = {}
-    for first in range(0, len(plan["units"]), 6):
-        units = [json.loads(cache.execute("SELECT value FROM units WHERE id=?", (unit["id"],)).fetchone()[0]) for unit in plan["units"][first:first + 6]]
+    for first in range(0, len(target_units), 6):
+        units = [json.loads(cache.execute("SELECT value FROM units WHERE id=?", (unit["id"],)).fetchone()[0]) for unit in target_units[first:first + 6]]
         filename = f"analysis/{first // 6:04d}.json.gz"
         write_json(directory / filename, units)
         chunks.update((unit["unit_id"], filename) for unit in units)
@@ -275,7 +277,7 @@ def main():
     clean_library(ROOT / "public")
     files = [path for path in directory.rglob("*") if path.is_file()]
     largest = max(files, key=lambda path: path.stat().st_size)
-    report = dict(title=summary["title"], characters=len(parsed["text"]), units=len(plan["units"]), chunks=len(set(chunks.values())),
+    report = dict(title=summary["title"], characters=len(parsed["text"]), units=len(target_units), chunks=len(set(chunks.values())),
         queries=len(query_index), contents=len(content_index), files=len(files), bytes=sum(p.stat().st_size for p in files),
         largestFile=str(largest.relative_to(directory)), largestBytes=largest.stat().st_size)
     write_json(work / "report.json", report)

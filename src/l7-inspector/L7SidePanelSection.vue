@@ -403,6 +403,10 @@ function posStyle(pos: keyof typeof UD_POS_META) {
           <span class="l7-level-row__content">
             <span class="l7-bunsetsu-split" lang="ja">
               <strong class="l7-bunsetsu-head">{{ focus.bunsetsu.headSurface }}</strong>
+              <span
+                v-if="focus.bunsetsu.headBaseSurface !== focus.bunsetsu.headSurface"
+                class="l7-mini-note"
+              >({{ focus.bunsetsu.headBaseSurface }})</span>
               <span v-if="focus.bunsetsu.attachmentSurface" class="l7-bunsetsu-att">{{ focus.bunsetsu.attachmentSurface }}</span>
             </span>
             <span v-if="focus.bunsetsu.adjustments.length" class="l7-mini-note">

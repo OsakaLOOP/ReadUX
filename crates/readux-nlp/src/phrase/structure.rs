@@ -3,20 +3,16 @@ use crate::{
     model::MorphemeToken,
     morphology::{ConnectionForm, MorphologyArtifact},
     phrase::{
-        clause::innermost_scope_for_range, AnalysisStatus, BasicArgumentRole, BasicCaseMarkerKind,
+        clause::{effective_quote_scope, is_compatible_scope_target},
+        AnalysisStatus, BasicArgumentRole, BasicCaseMarkerKind,
         BasicCaseRelation, ClauseKind, GrammaticalIdentity, LogicalSentence, ModificationMethod,
         ModificationRelation, NormalizedBunsetsu, PhraseKind, PhraseUnit, QuoteScope,
-        SyntacticClause, TokenIdentity, UdPos, WordFormationUnit,
+        QuoteScopeKind, SyntacticClause, TokenIdentity, UdPos, WordFormationUnit,
+        QUOTE_SPEECH_PREDICATE_LEMMAS,
     },
     source_alignment::SourceAlignmentIndex,
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-
-const QUOTE_SPEECH_PREDICATE_LEMMAS: &[&str] = &[
-    "言う", "いう", "話す", "はなす", "語る", "述べる", "伝える", "答える", "尋ねる", "聞く",
-    "思う", "おもう", "考える", "かんがえる", "感じる", "気づく", "気付く", "知る", "信じる",
-    "発表", "主張", "説明", "報告", "指摘", "確認", "認める", "限る",
-];
 
 #[allow(clippy::too_many_arguments)]
 pub fn build_phrases_and_relations(
@@ -102,6 +98,14 @@ pub fn build_phrases_and_relations(
         }
         let dep_label = mod_b.dep_label.as_deref().unwrap_or("");
         let head_b = &bunsetsu_list[head_idx];
+        // 引号层级约束：禁止外层修饰语越界指向更深层引号内部
+        let mod_scope = effective_quote_scope(mod_b, quote_scopes, morphemes, token_identities)
+            .map(|s| s.id.as_str());
+        let head_scope = effective_quote_scope(head_b, quote_scopes, morphemes, token_identities)
+            .map(|s| s.id.as_str());
+        if !is_compatible_scope_target(mod_scope, head_scope, quote_scopes) {
+            continue;
+        }
 
         // 检查口语倒装与呼语阻断条件
         if matches!(dep_label, "acl" | "advcl")
@@ -1132,6 +1136,8 @@ fn build_basic_case_relations(
         let (predicate_idx, repaired_by_scope) = resolve_case_target_predicate(
             b_idx,
             arg_b,
+            morphemes,
+            token_identities,
             bunsetsu_list,
             id_to_b_idx,
             bunsetsu_to_sentence,
@@ -1150,6 +1156,35 @@ fn build_basic_case_relations(
                 QUOTE_SPEECH_PREDICATE_LEMMAS.contains(&lemma)
             })
         });
+        let target_is_only_hanasu = predicate_idx.is_some_and(|p_idx| {
+            bunsetsu_list[p_idx].head_morpheme_indices.iter().all(|&m| {
+                (morphemes[m].lemma.as_deref().unwrap_or(&morphemes[m].surface)) == "話す"
+            })
+        });
+
+        // 若「と/とは/って」位于或紧贴闭合引号，提取所属 QuoteScope，供 QuoteComplement 判定与完整引文范围使用
+        let matching_quote_scope = matches!(marker_surface.as_str(), "と" | "とは" | "って")
+            .then(|| {
+                quote_scopes
+                    .iter()
+                    .filter(|qs| {
+                        matches!(qs.kind, QuoteScopeKind::Quote | QuoteScopeKind::BookQuote)
+                    })
+                    .filter(|qs| {
+                        (qs.char_range[0] <= arg_b.head_morpheme_range[0]
+                            && arg_b.head_morpheme_range[1] <= qs.char_range[1]
+                            && arg_b.char_range[1] >= qs.char_range[1])
+                            || (arg_b.head_morpheme_range[0] >= qs.char_range[1]
+                                && arg_b.char_range[0] <= qs.char_range[1])
+                    })
+                    .max_by_key(|qs| qs.char_range[1] - qs.char_range[0])
+            })
+            .flatten();
+
+        let speech_trigger = target_is_speech
+            && (!target_is_only_hanasu
+                || !arg_b.head_identity.ud_pos.is_nominal()
+                || matches!(marker_surface.as_str(), "とは" | "って"));
 
         let dep_label = arg_b.dep_label.as_deref().unwrap_or("");
         let role = if marker_kind == BasicCaseMarkerKind::CompoundCase {
@@ -1159,9 +1194,12 @@ fn build_basic_case_relations(
             }
             BasicArgumentRole::CompoundOblique
         } else if matches!(marker_surface.as_str(), "と" | "とは" | "って")
-            && (target_is_speech || dep_label == "ccomp" || arg_b.is_predicate)
+            && (speech_trigger
+                || dep_label == "ccomp"
+                || arg_b.is_predicate
+                || matching_quote_scope.is_some())
         {
-            // 引用「と」/「って」归并（统一 ccomp 与 advcl）
+            // 引用「と」/「って」归并（统一 ccomp、advcl 与带引号引语）
             evidence.push("normalized_quote_complement".into());
             BasicArgumentRole::QuoteComplement
         } else if matches!(dep_label, "nsubj" | "csubj") {
@@ -1182,6 +1220,14 @@ fn build_basic_case_relations(
             BasicArgumentRole::Subject
         } else {
             BasicArgumentRole::Oblique
+        };
+
+        let argument_char_range = if role == BasicArgumentRole::QuoteComplement {
+            matching_quote_scope
+                .map(|qs| qs.char_range)
+                .unwrap_or(argument_char_range)
+        } else {
+            argument_char_range
         };
 
         let clause_id = predicate_idx
@@ -1209,26 +1255,37 @@ fn build_basic_case_relations(
     relations
 }
 
+#[allow(clippy::too_many_arguments)]
 fn resolve_case_target_predicate(
     arg_b_idx: usize,
     arg_b: &NormalizedBunsetsu,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
     bunsetsu_list: &[NormalizedBunsetsu],
     id_to_b_idx: &HashMap<&str, usize>,
     bunsetsu_to_sentence: &HashMap<usize, usize>,
     logical_sentences: &[LogicalSentence],
     quote_scopes: &[QuoteScope],
 ) -> (Option<usize>, bool) {
-    let arg_scope = innermost_scope_for_range(quote_scopes, arg_b.head_morpheme_range);
+    let arg_scope = effective_quote_scope(arg_b, quote_scopes, morphemes, token_identities);
     let sent_idx = bunsetsu_to_sentence.get(&arg_b_idx).copied();
 
     // 1. 尝试沿 GiNZA 依存目标定位合法谓语
     if let Some(target_id) = arg_b.dep_target_bunsetsu_id.as_deref() {
         if let Some(&target_idx) = id_to_b_idx.get(target_id) {
             let same_sentence = bunsetsu_to_sentence.get(&target_idx).copied() == sent_idx;
-            let target_scope =
-                innermost_scope_for_range(quote_scopes, bunsetsu_list[target_idx].head_morpheme_range);
+            let target_scope = effective_quote_scope(
+                &bunsetsu_list[target_idx],
+                quote_scopes,
+                morphemes,
+                token_identities,
+            );
             // 禁止外层成分挂入更深层引号内谓语（修正 s05「女性は」挂入引号内「初めて」）
-            let violates_quote_scope = arg_scope.is_none() && target_scope.is_some();
+            let violates_quote_scope = !is_compatible_scope_target(
+                arg_scope.map(|s| s.id.as_str()),
+                target_scope.map(|s| s.id.as_str()),
+                quote_scopes,
+            );
             if same_sentence && !violates_quote_scope {
                 if bunsetsu_list[target_idx].is_predicate {
                     return (Some(target_idx), false);
@@ -1236,12 +1293,18 @@ fn resolve_case_target_predicate(
                 // 目标是体言时（例如受文节拆分或名词短语影响），继续向上一级寻找谓语
                 if let Some(upper_id) = bunsetsu_list[target_idx].dep_target_bunsetsu_id.as_deref() {
                     if let Some(&upper_idx) = id_to_b_idx.get(upper_id) {
-                        let upper_scope = innermost_scope_for_range(
+                        let upper_scope = effective_quote_scope(
+                            &bunsetsu_list[upper_idx],
                             quote_scopes,
-                            bunsetsu_list[upper_idx].head_morpheme_range,
+                            morphemes,
+                            token_identities,
                         );
                         if bunsetsu_to_sentence.get(&upper_idx).copied() == sent_idx
-                            && !(arg_scope.is_none() && upper_scope.is_some())
+                            && is_compatible_scope_target(
+                                arg_scope.map(|s| s.id.as_str()),
+                                upper_scope.map(|s| s.id.as_str()),
+                                quote_scopes,
+                            )
                             && bunsetsu_list[upper_idx].is_predicate
                         {
                             return (Some(upper_idx), false);
@@ -1254,6 +1317,8 @@ fn resolve_case_target_predicate(
                     arg_b_idx,
                     arg_scope.map(|s| s.id.as_str()),
                     sent_idx,
+                    morphemes,
+                    token_identities,
                     logical_sentences,
                     bunsetsu_list,
                     id_to_b_idx,
@@ -1270,6 +1335,8 @@ fn resolve_case_target_predicate(
         arg_b_idx,
         arg_scope.map(|s| s.id.as_str()),
         sent_idx,
+        morphemes,
+        token_identities,
         logical_sentences,
         bunsetsu_list,
         id_to_b_idx,
@@ -1281,10 +1348,13 @@ fn resolve_case_target_predicate(
     (None, false)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn find_next_predicate_in_scope(
     from_b_idx: usize,
     expected_scope_id: Option<&str>,
     sent_idx: Option<usize>,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
     logical_sentences: &[LogicalSentence],
     bunsetsu_list: &[NormalizedBunsetsu],
     id_to_b_idx: &HashMap<&str, usize>,
@@ -1297,9 +1367,11 @@ fn find_next_predicate_in_scope(
         .find(|&candidate_idx| {
             candidate_idx > from_b_idx
                 && bunsetsu_list[candidate_idx].is_predicate
-                && innermost_scope_for_range(
+                && effective_quote_scope(
+                    &bunsetsu_list[candidate_idx],
                     quote_scopes,
-                    bunsetsu_list[candidate_idx].head_morpheme_range,
+                    morphemes,
+                    token_identities,
                 )
                 .map(|s| s.id.as_str())
                     == expected_scope_id
@@ -1405,5 +1477,77 @@ mod tests {
             &HashMap::new(),
         );
         assert_eq!(members, vec![1, 2]);
+    }
+
+    #[test]
+    fn quote_complement_spans_full_quote_and_comitative_to_hanasu_stays_oblique() {
+        // 1) 「『いい話』と話す」-> QuoteComplement 覆盖整个引号域 [0, 5]
+        // 2) 「人と話す」-> 普通体言 + と + 話す 保留 Oblique，不误归为 QuoteComplement
+        let text = "『いい話』と人と話す。";
+        let morphs = vec![
+            MorphemeToken {
+                id: "m0".into(), source_index: 0, surface: "『".into(), char_range: [0, 1],
+                pos: [Some("補助記号".into()), None, None, None], lemma: Some("『".into()), reading: None, query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m1".into(), source_index: 1, surface: "いい話".into(), char_range: [1, 4],
+                pos: [Some("名詞".into()), None, None, None], lemma: Some("いい話".into()), reading: None, query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m2".into(), source_index: 2, surface: "』".into(), char_range: [4, 5],
+                pos: [Some("補助記号".into()), None, None, None], lemma: Some("』".into()), reading: None, query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m3".into(), source_index: 3, surface: "と".into(), char_range: [5, 6],
+                pos: [Some("助詞".into()), None, None, None], lemma: Some("と".into()), reading: None, query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m4".into(), source_index: 4, surface: "人".into(), char_range: [6, 7],
+                pos: [Some("名詞".into()), None, None, None], lemma: Some("人".into()), reading: None, query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m5".into(), source_index: 5, surface: "と".into(), char_range: [7, 8],
+                pos: [Some("助詞".into()), None, None, None], lemma: Some("と".into()), reading: None, query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m6".into(), source_index: 6, surface: "話す".into(), char_range: [8, 10],
+                pos: [Some("動詞".into()), None, None, None], lemma: Some("話す".into()), reading: None, query_forms: Vec::new(),
+            },
+        ];
+        let tis = vec![
+            TokenIdentity { morpheme_index: 0, ginza_token_id: None, char_range: [0, 1], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Punct, Some("quote_open"), Vec::new()) },
+            TokenIdentity { morpheme_index: 1, ginza_token_id: None, char_range: [1, 4], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Noun, Some("common"), Vec::new()) },
+            TokenIdentity { morpheme_index: 2, ginza_token_id: None, char_range: [4, 5], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Punct, Some("quote_close"), Vec::new()) },
+            TokenIdentity { morpheme_index: 3, ginza_token_id: None, char_range: [5, 6], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Adp, Some("case"), Vec::new()) },
+            TokenIdentity { morpheme_index: 4, ginza_token_id: None, char_range: [6, 7], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Noun, Some("common"), Vec::new()) },
+            TokenIdentity { morpheme_index: 5, ginza_token_id: None, char_range: [7, 8], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Adp, Some("case"), Vec::new()) },
+            TokenIdentity { morpheme_index: 6, ginza_token_id: None, char_range: [8, 10], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Verb, Some("main"), Vec::new()) },
+        ];
+        let mut b0 = mock_bunsetsu("nb0", [0, 6], [1, 4], UdPos::Noun, false, Some("nb2"), Some("obl"));
+        b0.attachments.case_morpheme_indices = vec![3];
+        let mut b1 = mock_bunsetsu("nb1", [6, 8], [6, 7], UdPos::Noun, false, Some("nb2"), Some("obl"));
+        b1.attachments.case_morpheme_indices = vec![5];
+        let mut b2 = mock_bunsetsu("nb2", [8, 11], [8, 10], UdPos::Verb, true, None, Some("ROOT"));
+        b2.head_morpheme_indices = vec![6];
+        let bunsetsu = vec![b0, b1, b2];
+        let scopes = crate::phrase::clause::build_quote_scopes(text);
+        let ls = vec![LogicalSentence {
+            id: "ls0".into(), char_range: [0, 11], text_ranges: vec![[0, 11]],
+            bunsetsu_ids: vec!["nb0".into(), "nb1".into(), "nb2".into()],
+            root_bunsetsu_id: Some("nb2".into()), reconstructed: false, diagnostics: Vec::new(),
+        }];
+        let id_to_b_idx: HashMap<&str, usize> = bunsetsu.iter().enumerate().map(|(i, b)| (b.id.as_str(), i)).collect();
+        let mut b_to_sent = HashMap::new();
+        b_to_sent.insert(0usize, 0usize);
+        b_to_sent.insert(1usize, 0usize);
+        b_to_sent.insert(2usize, 0usize);
+        let relations = build_basic_case_relations(
+            &morphs, &tis, &scopes, &ls, &bunsetsu, &id_to_b_idx, &b_to_sent,
+            &HashMap::new(), &[], &HashMap::new(), &HashMap::new(),
+        );
+        assert_eq!(relations.len(), 2);
+        assert_eq!(relations[0].role, BasicArgumentRole::QuoteComplement);
+        assert_eq!(relations[0].argument_char_range, [0, 5]);
+        assert_eq!(relations[1].role, BasicArgumentRole::Oblique);
     }
 }

@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-import type {
-  CharRange,
-  L7FocusContext,
-  ParagraphL7Slice,
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  distributeCenteredOffsets,
+  layoutBottomTrayLanes,
+  type CharRange,
+  type L7FocusContext,
+  type ParagraphL7Slice,
+  type TrayLayerKind,
 } from "./l7Model";
 import {
   BUNSETSU_DEP_LABELS,
@@ -129,6 +132,18 @@ const arcs = ref<ArcItem[]>([]);
 const hoveredArcKey = ref<string | null>(null);
 const hoveredArcHighlights = ref<HighlightBox[]>([]);
 
+/** 悬停弧线置于绘制顺序末尾，防止中心汇聚线段被淡化弧线遮盖。 */
+const orderedArcs = computed(() => {
+  if (!hoveredArcKey.value) return arcs.value;
+  const rest: ArcItem[] = [];
+  let hovered: ArcItem | null = null;
+  for (const arc of arcs.value) {
+    if (arc.key === hoveredArcKey.value) hovered = arc;
+    else rest.push(arc);
+  }
+  return hovered ? [...rest, hovered] : arcs.value;
+});
+
 let resizeObserver: ResizeObserver | null = null;
 let rafId: number | null = null;
 let lastTopPad = 0;
@@ -139,12 +154,81 @@ function overlaps(a: CharRange, b: CharRange): boolean {
   return a[0] < b[1] && b[0] < a[1];
 }
 
+/** 裁剪托盘字符区间两端的前导/尾随空白字符，避免换行处空白产生无文字幽灵托盘。 */
+function trimRangeWhitespace(
+  partNodes: { el: HTMLElement; start: number; end: number }[],
+  range: CharRange,
+): CharRange | null {
+  let [start, end] = range;
+  if (end <= start) return null;
+  const charAt = (offset: number): string | null => {
+    for (const node of partNodes) {
+      if (offset >= node.start && offset < node.end) {
+        const chars = Array.from(node.el.textContent ?? "");
+        return chars[offset - node.start] ?? null;
+      }
+    }
+    return null;
+  };
+  while (start < end) {
+    const ch = charAt(start);
+    if (ch !== null && /\s/u.test(ch)) start += 1;
+    else break;
+  }
+  while (end > start) {
+    const ch = charAt(end - 1);
+    if (ch !== null && /\s/u.test(ch)) end -= 1;
+    else break;
+  }
+  return end > start ? [start, end] : null;
+}
+
 function estimateTextWidth(text: string, fontSize = 9.5): number {
   let width = 10;
   for (const ch of text) {
     width += ch.charCodeAt(0) > 127 ? fontSize : fontSize * 0.62;
   }
   return Math.max(24, Math.ceil(width));
+}
+
+/** 测量单个 DOM 片段在指定全局字符范围上的客户端矩形，必要时按 Unicode 码点偏移精确裁剪。 */
+function collectNodeRects(
+  node: { el: HTMLElement; start: number; end: number },
+  range: CharRange,
+): DOMRect[] {
+  if (node.start >= range[0] && node.end <= range[1]) {
+    return Array.from(node.el.getClientRects());
+  }
+  const clipStart = Math.max(range[0], node.start) - node.start;
+  const clipEnd = Math.min(range[1], node.end) - node.start;
+  if (clipEnd <= clipStart) return [];
+
+  const walker = document.createTreeWalker(node.el, NodeFilter.SHOW_TEXT);
+  const domRange = document.createRange();
+  let codePointOffset = 0;
+  let startBound: { textNode: Text; offset: number } | null = null;
+  let endBound: { textNode: Text; offset: number } | null = null;
+
+  while (walker.nextNode()) {
+    const textNode = walker.currentNode as Text;
+    const chars = Array.from(textNode.data);
+    const nextOffset = codePointOffset + chars.length;
+    if (!startBound && clipStart >= codePointOffset && clipStart <= nextOffset) {
+      startBound = { textNode, offset: chars.slice(0, clipStart - codePointOffset).join("").length };
+    }
+    if (!endBound && clipEnd >= codePointOffset && clipEnd <= nextOffset) {
+      endBound = { textNode, offset: chars.slice(0, clipEnd - codePointOffset).join("").length };
+      break;
+    }
+    codePointOffset = nextOffset;
+  }
+
+  if (!startBound || !endBound) {
+    return Array.from(node.el.getClientRects());
+  }
+  domRange.setStart(startBound.textNode, startBound.offset);
+  domRange.setEnd(endBound.textNode, endBound.offset);
+  return Array.from(domRange.getClientRects());
 }
 
 function measureRangeSegments(
@@ -156,9 +240,8 @@ function measureRangeSegments(
   const raw: { left: number; right: number; top: number; bottom: number; hasRuby: boolean }[] = [];
   for (const node of partNodes) {
     if (node.end <= range[0] || node.start >= range[1]) continue;
-    const rectList = node.el.getClientRects();
-    for (let i = 0; i < rectList.length; i++) {
-      const r = rectList[i];
+    const rectList = collectNodeRects(node, range);
+    for (const r of rectList) {
       if (r.width < 0.5 || r.height < 0.5) continue;
       raw.push({
         left: r.left - containerRect.left,
@@ -342,7 +425,7 @@ function recompute() {
           fill: isRoot ? "rgba(15, 118, 110, 0.12)" : "rgba(15, 118, 110, 0.065)",
           bottomStroke: isRoot ? "#0f766e" : "rgba(15, 118, 110, 0.55)",
           isRoot,
-          rootDot: isRoot ? { x: lastRect.right, y: lastRect.bottom + 0.5 } : undefined,
+          rootDot: isRoot ? { x: lastRect.midX, y: lastRect.bottom + 0.5 } : undefined,
           tooltip: isRoot ? `句根谓语：${b.surface}` : `谓语核心：${b.surface}`,
         });
       } else if (cr) {
@@ -424,8 +507,7 @@ function recompute() {
     }
   }
 
-  // 3. 统一底部托盘轨道分配器（按视觉行严格区间排轨，彻底零重叠）
-  const bottomLanesByLine = new Map<number, { minX: number; maxX: number; lane: number }[]>();
+  // 3. 分层底部托盘（按 文节 → 闭合词组 → 句法小句 明确顺序及显隐状态分配轨道）
   const lineBottomY = new Map<number, number>();
   for (const node of partNodes) {
     const r = node.el.getClientRects()[0];
@@ -442,18 +524,32 @@ function recompute() {
   const TRAY_STEP = 17.5;
   const TRAY_START_GAP = 4.5;
 
-  const allocateBottomLane = (lineIdx: number, left: number, right: number): number => {
-    const placed = bottomLanesByLine.get(lineIdx) ?? [];
-    let lane = 0;
-    while (placed.some((p) => p.lane === lane && p.minX < right + 3 && left - 3 < p.maxX)) {
-      lane += 1;
-    }
-    placed.push({ minX: left, maxX: right, lane });
-    bottomLanesByLine.set(lineIdx, placed);
-    return lane;
-  };
+  interface PendingTray {
+    id: string;
+    groupId: string;
+    segIdx: number;
+    rectIdx: number;
+    layer: TrayLayerKind;
+    lineIndex: number;
+    left: number;
+    right: number;
+    x: number;
+    width: number;
+    baseBottom: number;
+    color: string;
+    fill: string;
+    border: string;
+    dashed: boolean;
+    label: string;
+    showLabel: boolean;
+    range: CharRange;
+    tooltip: string;
+  }
 
-  const pushTrayGroup = (
+  const pendingTrays: PendingTray[] = [];
+
+  const collectTrayGroup = (
+    layer: TrayLayerKind,
     keyPrefix: string,
     ranges: CharRange[],
     label: string,
@@ -462,48 +558,44 @@ function recompute() {
     border: string,
     dashed: boolean,
     tooltip: string,
+    insetX = 0,
   ) => {
-    let prevEnd: { lineIndex: number; right: number; y: number } | null = null;
-    ranges.forEach((segRange, segIdx) => {
-      if (!overlaps(segRange, props.paraRange)) return;
+    ranges.forEach((rawRange, segIdx) => {
+      if (!overlaps(rawRange, props.paraRange)) return;
+      const segRange = trimRangeWhitespace(partNodes, rawRange);
+      if (!segRange) return;
       const rects = measure(segRange);
       if (!rects.length) return;
       rects.forEach((rect, rIdx) => {
-        const w = Math.max(8, rect.right - rect.left);
-        const lane = allocateBottomLane(rect.lineIndex, rect.left, rect.right);
-        const baseBottom = lineBottomY.get(rect.lineIndex) ?? rect.bottom;
-        const y = baseBottom + TRAY_START_GAP + lane * TRAY_STEP;
-        const textW = estimateTextWidth(label, 8.8);
-        const showLabel = segIdx === 0 && rIdx === 0 && w >= textW + 4;
-        const bridgeFromX =
-          segIdx > 0 && rIdx === 0 && prevEnd && prevEnd.lineIndex === rect.lineIndex && Math.abs(prevEnd.y - y) < 2
-            ? prevEnd.right
-            : undefined;
-        nextTrays.push({
-          key: `${keyPrefix}:${segIdx}:${rIdx}`,
-          x: rect.left,
-          y,
+        const rawW = Math.max(6, rect.right - rect.left);
+        const x = rect.left + insetX;
+        const w = Math.max(4, rawW - insetX * 2);
+        pendingTrays.push({
+          id: `${keyPrefix}:${segIdx}:${rIdx}`,
+          groupId: keyPrefix,
+          segIdx,
+          rectIdx: rIdx,
+          layer,
+          lineIndex: rect.lineIndex,
+          left: rect.left,
+          right: rect.right,
+          x,
           width: w,
-          height: TRAY_H,
+          baseBottom: lineBottomY.get(rect.lineIndex) ?? rect.bottom,
           color,
           fill,
           border,
           dashed,
           label,
-          showLabel,
+          showLabel: false,
           range: segRange,
           tooltip,
-          bridgeFromX,
-          bridgeY: bridgeFromX !== undefined ? y + TRAY_H / 2 : undefined,
         });
-        if (rIdx === rects.length - 1) {
-          prevEnd = { lineIndex: rect.lineIndex, right: rect.right, y };
-        }
       });
     });
   };
 
-  // 3a. 文节托盘（整洁圆角灰蓝条，像 GiNZA 检查器 b0/b1 托盘，不贴“修界”噪声）
+  // 3a. 文节托盘（单行固定排布、主辞显示原型，相邻文节保留微隙）
   if (props.options.showBunsetsu) {
     const visibleB = props.slice.bunsetsu.filter((b) => {
       if (props.options.scope === "paragraph") return true;
@@ -512,15 +604,20 @@ function recompute() {
     });
     for (const b of visibleB) {
       const isPred = b.is_predicate;
-      pushTrayGroup(
+      const baseTip = b.headBaseSurface !== b.headSurface
+        ? `${b.headBaseSurface}（原文：${b.headSurface}）`
+        : b.headSurface;
+      collectTrayGroup(
+        "bunsetsu",
         `tray-nb:${b.globalKey}`,
         [b.globalRange],
-        b.headSurface,
+        b.headBaseSurface,
         isPred ? "#0f766e" : "#475569",
         isPred ? "rgba(15, 118, 110, 0.08)" : "rgba(100, 116, 139, 0.07)",
         isPred ? "rgba(15, 118, 110, 0.36)" : "rgba(100, 116, 139, 0.30)",
         false,
-        `文节：${b.headSurface}${b.attachmentSurface ? ` | ${b.attachmentSurface}` : ""} (${b.head_identity.ud_pos})`,
+        `文节：${baseTip}${b.attachmentSurface ? ` | ${b.attachmentSurface}` : ""} (${b.head_identity.ud_pos})`,
+        0.75,
       );
     }
   }
@@ -534,7 +631,8 @@ function recompute() {
     });
     for (const ph of visibleP) {
       const meta = PHRASE_KIND_META[ph.kind];
-      pushTrayGroup(
+      collectTrayGroup(
+        "phrases",
         `tray-ph:${ph.globalKey}`,
         [ph.globalRange],
         `${meta.short}·${ph.overall_identity.ud_pos}`,
@@ -543,6 +641,7 @@ function recompute() {
         meta.border,
         true,
         `${meta.label}「${ph.surface}」→ ${ph.overall_identity.ud_pos}`,
+        0.75,
       );
     }
   }
@@ -557,7 +656,8 @@ function recompute() {
     for (const c of visibleC) {
       const meta = CLAUSE_KIND_META[c.kind];
       const lbl = c.globalTextRanges.length > 1 ? `${meta.short}·${c.globalTextRanges.length}段` : meta.short;
-      pushTrayGroup(
+      collectTrayGroup(
+        "clauses",
         `tray-cl:${c.globalKey}`,
         c.globalTextRanges,
         lbl,
@@ -566,8 +666,71 @@ function recompute() {
         meta.border,
         c.globalTextRanges.length > 1,
         `${meta.label}：${c.segments.join(" … ")}`,
+        0.75,
       );
     }
+  }
+
+  // 为跨行及多段托盘分配标签显示位：
+  // - 文节层选组内宽度足够的最宽段显示一次；
+  // - 词组/小句层按视觉行选每行最宽且宽度足够的段显示标签（跨行后新行也清晰可辨，同行多段只标一次）。
+  const traysByGroup = new Map<string, PendingTray[]>();
+  for (const item of pendingTrays) {
+    const group = traysByGroup.get(item.groupId) ?? [];
+    group.push(item);
+    traysByGroup.set(item.groupId, group);
+  }
+  for (const group of traysByGroup.values()) {
+    const minW = estimateTextWidth(group[0].label, 8.8) + 4;
+    if (group[0].layer === "bunsetsu") {
+      const best = group
+        .filter((item) => item.width >= minW)
+        .sort((a, b) => b.width - a.width)[0];
+      if (best) best.showLabel = true;
+    } else {
+      const byLine = new Map<number, PendingTray[]>();
+      for (const item of group) {
+        const list = byLine.get(item.lineIndex) ?? [];
+        list.push(item);
+        byLine.set(item.lineIndex, list);
+      }
+      for (const lineItems of byLine.values()) {
+        const best = lineItems
+          .filter((item) => item.width >= minW)
+          .sort((a, b) => b.width - a.width)[0];
+        if (best) best.showLabel = true;
+      }
+    }
+  }
+
+  const { lanesById, rowCountByLine } = layoutBottomTrayLanes(pendingTrays);
+  const lastEndByGroup = new Map<string, { lineIndex: number; right: number; y: number }>();
+  for (const item of pendingTrays) {
+    const lane = lanesById.get(item.id) ?? 0;
+    const y = item.baseBottom + TRAY_START_GAP + lane * TRAY_STEP;
+    const prevEnd = lastEndByGroup.get(item.groupId);
+    const bridgeFromX =
+      item.segIdx > 0 && item.rectIdx === 0 && prevEnd && prevEnd.lineIndex === item.lineIndex && Math.abs(prevEnd.y - y) < 2
+        ? prevEnd.right
+        : undefined;
+    nextTrays.push({
+      key: item.id,
+      x: item.x,
+      y,
+      width: item.width,
+      height: TRAY_H,
+      color: item.color,
+      fill: item.fill,
+      border: item.border,
+      dashed: item.dashed,
+      label: item.label,
+      showLabel: item.showLabel,
+      range: item.range,
+      tooltip: item.tooltip,
+      bridgeFromX,
+      bridgeY: bridgeFromX !== undefined ? y + TRAY_H / 2 : undefined,
+    });
+    lastEndByGroup.set(item.groupId, { lineIndex: item.lineIndex, right: item.x + item.width, y });
   }
 
   // 4. 上方正交圆角弧线层（锚定文节主辞 + 同目标端点错开 + 标签宽防碰撞）
@@ -677,7 +840,7 @@ function recompute() {
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-  // 为落到同一目标文节的多条入边按来源从左到右错开落点 X，杜绝箭头粘连
+  // 为落到同一目标文节的多条入边在目标中心窄带内紧凑错开，保持中心对齐并避免粘连
   const incomingByTarget = new Map<string, typeof measuredArcs>();
   for (const item of measuredArcs) {
     const groupKey = `${item.tgtSeg.lineIndex}:${item.arc.tgtKey}`;
@@ -687,20 +850,17 @@ function recompute() {
   }
   const assignedTargetX = new Map<string, number>();
   for (const list of incomingByTarget.values()) {
-    // 左侧远端来源落在目标右侧外部，左侧近端落在目标左侧内部，减少交叉
+    // 左侧远端来源落在中心偏右、近端落在中心偏左，减少交叉并紧聚在语素中央
     list.sort((a, b) => b.srcSeg.midX - a.srcSeg.midX);
     const seg = list[0].tgtSeg;
-    const count = list.length;
-    if (count === 1) {
-      assignedTargetX.set(list[0].arc.key, seg.midX);
-    } else {
-      const span = Math.max(seg.right - seg.left - 8, (count - 1) * 7.5);
-      const startX = seg.midX - span / 2;
-      const step = span / (count - 1);
-      list.forEach((item, i) => {
-        assignedTargetX.set(item.arc.key, startX + i * step);
-      });
-    }
+    const xs = distributeCenteredOffsets(seg.midX, seg.right - seg.left, list.length, {
+      stepPx: 3.8,
+      maxSpanPx: 10,
+      maxWidthRatio: 0.36,
+    });
+    list.forEach((item, i) => {
+      assignedTargetX.set(item.arc.key, xs[i] ?? seg.midX);
+    });
   }
 
   // 按跨度从短到长分配上方正交轨道
@@ -741,10 +901,9 @@ function recompute() {
       glyphHeight = Math.max(glyphHeight, Math.min(48, Math.ceil(r.height)));
     }
   }
-  for (const [idx, placed] of bottomLanesByLine.entries()) {
-    const maxLane = placed.reduce((acc, p) => Math.max(acc, p.lane), -1);
-    if (maxLane >= 0) {
-      lineBottomReach.set(idx, TRAY_START_GAP + (maxLane + 1) * TRAY_STEP + 2);
+  for (const [idx, rowCount] of rowCountByLine.entries()) {
+    if (rowCount > 0) {
+      lineBottomReach.set(idx, TRAY_START_GAP + rowCount * TRAY_STEP + 2);
     }
   }
 
@@ -1067,7 +1226,7 @@ onBeforeUnmount(() => {
     <!-- 5. 上方正交圆角依存与修饰弧线 -->
     <g class="l7-layer-arcs">
       <g
-        v-for="arc in arcs"
+        v-for="arc in orderedArcs"
         :key="arc.key"
         class="l7-arc"
         :class="{
