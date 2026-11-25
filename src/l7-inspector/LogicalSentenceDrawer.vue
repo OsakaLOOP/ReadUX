@@ -2,23 +2,16 @@
 import { computed, ref } from "vue";
 import { X } from "@lucide/vue";
 import {
+  buildSentenceScopeTrays,
+  buildUnifiedSyntaxEdges,
   distributeCenteredOffsets,
+  resolveBunsetsuVisualRole,
   type CharRange,
   type GlobalBunsetsu,
   type GlobalLogicalSentence,
   type L7CorpusIndex,
 } from "./l7Model";
-import {
-  BUNSETSU_DEP_LABELS,
-  CASE_ROLE_META,
-  CLAUSE_KIND_META,
-  DIAGNOSTIC_LABELS,
-  MODIFICATION_META,
-  PHRASE_KIND_META,
-  QUOTE_SCOPE_META,
-  SUBKIND_LABELS,
-  UD_POS_META,
-} from "./l7Taxonomy";
+import { DIAGNOSTIC_LABELS, ROOT_ROLE_META, formatPosChinese } from "./l7Taxonomy";
 
 const props = defineProps<{
   show: boolean;
@@ -33,7 +26,6 @@ const emit = defineEmits<{
   focusRange: [range: CharRange];
 }>();
 
-const edgeMode = ref<"semantic" | "case" | "mod" | "bunsetsu">("semantic");
 const hoveredEdgeKey = ref<string | null>(null);
 
 const orderedEdges = computed(() => {
@@ -62,38 +54,34 @@ const bunsetsuIndexMap = computed(() => {
   return map;
 });
 
-const sentenceClauses = computed(() => {
-  if (!props.sentence) return [];
-  return props.corpus.clauses.filter(
-    (c) => c.logicalSentenceGlobalKey === props.sentence!.globalKey,
-  );
+const sentenceScopeTrays = computed(() => {
+  if (!props.sentence || !bunsetsuList.value.length) return [];
+  return buildSentenceScopeTrays({
+    sentence: props.sentence,
+    bunsetsu: bunsetsuList.value,
+    clauses: props.corpus.clauses,
+    phrases: props.corpus.phrases,
+    modifications: props.corpus.modifications,
+    caseRelations: props.corpus.caseRelations,
+  });
 });
 
-const sentencePhrases = computed(() => {
-  const keys = new Set(props.sentence?.bunsetsuGlobalKeys ?? []);
-  return props.corpus.phrases.filter(
-    (ph) => keys.has(ph.headGlobalKey) && ph.memberGlobalKeys.length > 1,
-  );
-});
+function estimateTextWidth(text: string, fontSize: number): number {
+  let w = 0;
+  for (const ch of text) {
+    w += ch.charCodeAt(0) > 127 ? fontSize : fontSize * 0.58;
+  }
+  return Math.ceil(w);
+}
 
-const sentenceScopes = computed(() => {
-  if (!props.sentence) return [];
-  const [s, e] = props.sentence.globalRange;
-  return props.corpus.quoteScopes.filter(
-    (q) => q.globalRange[0] < e && s < q.globalRange[1],
-  );
-});
-
-function estimateWidth(text: string, fontSize = 10): number {
-  let w = 14;
-  for (const ch of text) w += ch.charCodeAt(0) > 127 ? fontSize : fontSize * 0.62;
-  return Math.max(30, Math.ceil(w));
+function estimatePillWidth(text: string, fontSize = 9): number {
+  return Math.max(24, estimateTextWidth(text, fontSize) + 10);
 }
 
 function buildOrthogonalPath(x1: number, y1: number, x2: number, y2: number, railY: number): string {
   const dx = x2 - x1;
   const dir = dx >= 0 ? 1 : -1;
-  const r = Math.max(0, Math.min(8, Math.abs(dx) / 2, y1 - railY - 2, y2 - railY - 2));
+  const r = Math.max(0, Math.min(7, Math.abs(dx) / 2, y1 - railY - 2, y2 - railY - 2));
   if (r < 1.2) {
     return `M ${x1.toFixed(1)},${y1.toFixed(1)} L ${x1.toFixed(1)},${railY.toFixed(1)} L ${x2.toFixed(1)},${railY.toFixed(1)} L ${x2.toFixed(1)},${y2.toFixed(1)}`;
   }
@@ -107,138 +95,87 @@ function buildOrthogonalPath(x1: number, y1: number, x2: number, y2: number, rai
   ].join(" ");
 }
 
+/** 分段主句下方绕行虚线（与正文叠加层几何规则一致）。 */
+function buildBottomBypassPath(
+  prevRight: number,
+  prevWidth: number,
+  nextLeft: number,
+  nextWidth: number,
+  trayBottomY: number,
+  dropPx = 5.5,
+): string {
+  const startX = prevRight - Math.min(5, prevWidth * 0.35);
+  const endX = nextLeft + Math.min(5, nextWidth * 0.35);
+  const detourY = trayBottomY + dropPx;
+  const r = Math.max(1.5, Math.min(4.8, dropPx, (endX - startX) / 2));
+  if (endX <= startX + 2) {
+    return `M ${prevRight.toFixed(1)},${(trayBottomY - 4).toFixed(1)} L ${nextLeft.toFixed(1)},${(trayBottomY - 4).toFixed(1)}`;
+  }
+  return [
+    `M ${startX.toFixed(1)},${trayBottomY.toFixed(1)}`,
+    `L ${startX.toFixed(1)},${(detourY - r).toFixed(1)}`,
+    `Q ${startX.toFixed(1)},${detourY.toFixed(1)} ${(startX + r).toFixed(1)},${detourY.toFixed(1)}`,
+    `L ${(endX - r).toFixed(1)},${detourY.toFixed(1)}`,
+    `Q ${endX.toFixed(1)},${detourY.toFixed(1)} ${endX.toFixed(1)},${(detourY - r).toFixed(1)}`,
+    `L ${endX.toFixed(1)},${trayBottomY.toFixed(1)}`,
+  ].join(" ");
+}
+
 const layout = computed(() => {
   const items = bunsetsuList.value;
   const idxMap = bunsetsuIndexMap.value;
   const keys = new Set(items.map((b) => b.globalKey));
 
-  // 为每个文节解析其在当前句中的核心角色（用于顶部色条与角色徽标）
-  const caseByArg = new Map(
-    props.corpus.caseRelations
-      .filter((cr) => keys.has(cr.argumentBunsetsuGlobalKey))
-      .map((cr) => [cr.argumentBunsetsuGlobalKey, cr]),
+  // 与句中叠加层共用统一关系边与主视觉角色
+  const sentCase = props.corpus.caseRelations.filter(
+    (cr) => keys.has(cr.argumentBunsetsuGlobalKey) && Boolean(cr.predicateBunsetsuGlobalKey && keys.has(cr.predicateBunsetsuGlobalKey)),
   );
-  const modBySrc = new Map(
-    props.corpus.modifications
-      .filter((m) => keys.has(m.modifierGlobalKey))
-      .map((m) => [m.modifierGlobalKey, m]),
+  const sentMods = props.corpus.modifications.filter(
+    (m) => keys.has(m.modifierGlobalKey) && keys.has(m.headGlobalKey),
   );
+  const { edges: unifiedEdges, primaryEdgeBySrc } = buildUnifiedSyntaxEdges({
+    bunsetsu: items,
+    caseRelations: sentCase,
+    modifications: sentMods,
+    bunsetsuByKey: props.corpus.bunsetsuByKey,
+  });
 
-  const gap = 12;
-  const padX = 20;
+  const gap = 7;
+  const padX = 12;
   let x = padX;
   const nodes = items.map((b, index) => {
-    const surfaceLen = Array.from(b.surface).length;
-    const width = Math.max(82, Math.min(200, surfaceLen * 15 + 26));
-    const cr = caseByArg.get(b.globalKey);
-    const mod = modBySrc.get(b.globalKey);
-    let roleLabel = "";
-    let accentColor = UD_POS_META[b.head_identity.ud_pos].color;
-    if (b.dep_label === "ROOT") {
-      roleLabel = "句根谓语";
-      accentColor = "#dc2626";
-    } else if (b.is_predicate) {
-      roleLabel = "谓语";
-      accentColor = "#0f766e";
-    } else if (cr) {
-      roleLabel = CASE_ROLE_META[cr.role].short;
-      accentColor = CASE_ROLE_META[cr.role].color;
-    } else if (mod) {
-      roleLabel = MODIFICATION_META[mod.method].short;
-      accentColor = MODIFICATION_META[mod.method].color;
-    }
-    const subLabel = b.head_identity.subkind
-      ? `${b.head_identity.ud_pos} · ${SUBKIND_LABELS[b.head_identity.subkind] ?? b.head_identity.subkind}`
-      : `${b.head_identity.ud_pos} · ${UD_POS_META[b.head_identity.ud_pos].label}`;
+    const role = resolveBunsetsuVisualRole(b, primaryEdgeBySrc.get(b.globalKey));
+    const posLabel = formatPosChinese(b.head_identity.ud_pos, b.head_identity.subkind);
+    const surfaceW = estimateTextWidth(b.surface, 13);
+    const titleW = estimateTextWidth(posLabel, 9);
+    const width = Math.max(40, Math.min(180, Math.max(surfaceW, titleW) + 12));
     const node = {
       bunsetsu: b,
       index,
       x,
       width,
       centerX: x + width / 2,
-      roleLabel,
-      accentColor,
-      subLabel,
-      isRoot: b.dep_label === "ROOT",
+      posLabel,
+      accentColor: role.color,
+      softBg: role.softBg,
+      isRoot: role.isRoot,
     };
     x += width + gap;
     return node;
   });
-  const totalWidth = Math.max(520, x + padX);
+  const totalWidth = Math.max(360, x - gap + padX);
 
-  type RawEdge = {
-    key: string;
-    srcIdx: number;
-    tgtIdx: number;
-    label: string;
-    color: string;
-    dashed: boolean;
-    tooltip: string;
-  };
-  const rawEdges: RawEdge[] = [];
-  const seenPairs = new Set<string>();
+  const rawEdges = unifiedEdges
+    .map((e) => {
+      const srcIdx = idxMap.get(e.srcKey);
+      const tgtIdx = idxMap.get(e.tgtKey);
+      if (srcIdx === undefined || tgtIdx === undefined || srcIdx === tgtIdx) return null;
+      return { ...e, srcIdx, tgtIdx };
+    })
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-  if (edgeMode.value === "semantic" || edgeMode.value === "case") {
-    for (const cr of props.corpus.caseRelations) {
-      if (!cr.predicateBunsetsuGlobalKey) continue;
-      if (!keys.has(cr.argumentBunsetsuGlobalKey) || !keys.has(cr.predicateBunsetsuGlobalKey)) continue;
-      const srcIdx = idxMap.get(cr.argumentBunsetsuGlobalKey);
-      const tgtIdx = idxMap.get(cr.predicateBunsetsuGlobalKey);
-      if (srcIdx === undefined || tgtIdx === undefined || srcIdx === tgtIdx) continue;
-      const meta = CASE_ROLE_META[cr.role];
-      rawEdges.push({
-        key: `cr:${cr.globalKey}`,
-        srcIdx,
-        tgtIdx,
-        label: `${meta.short}${cr.marker_surface ? ` ${cr.marker_surface}` : ""}`,
-        color: meta.color,
-        dashed: cr.marker_kind === "compound_case",
-        tooltip: `${cr.fullArgumentSurface} [${cr.marker_surface || "零标记"}] → ${cr.predicateSurface}（${meta.label}）`,
-      });
-      seenPairs.add(`${srcIdx}->${tgtIdx}`);
-    }
-  }
-  if (edgeMode.value === "semantic" || edgeMode.value === "mod") {
-    for (const m of props.corpus.modifications) {
-      if (!keys.has(m.modifierGlobalKey) || !keys.has(m.headGlobalKey)) continue;
-      const srcIdx = idxMap.get(m.modifierGlobalKey);
-      const tgtIdx = idxMap.get(m.headGlobalKey);
-      if (srcIdx === undefined || tgtIdx === undefined || srcIdx === tgtIdx) continue;
-      if (seenPairs.has(`${srcIdx}->${tgtIdx}`)) continue;
-      const meta = MODIFICATION_META[m.method];
-      rawEdges.push({
-        key: `mod:${m.globalKey}`,
-        srcIdx,
-        tgtIdx,
-        label: `${meta.short}${m.marker_surface ? ` ${m.marker_surface}` : ""}`,
-        color: meta.color,
-        dashed: true,
-        tooltip: `${m.fullModifierSurface} → ${m.headSurface}（${meta.label}）`,
-      });
-      seenPairs.add(`${srcIdx}->${tgtIdx}`);
-    }
-  }
-  if (edgeMode.value === "bunsetsu") {
-    for (const b of items) {
-      if (!b.targetGlobalKey || !b.dep_label || b.dep_label === "ROOT") continue;
-      const srcIdx = idxMap.get(b.globalKey);
-      const tgtIdx = idxMap.get(b.targetGlobalKey);
-      if (srcIdx === undefined || tgtIdx === undefined || srcIdx === tgtIdx) continue;
-      const meta = BUNSETSU_DEP_LABELS[b.dep_label] ?? { name: b.dep_label, color: "#64748b" };
-      rawEdges.push({
-        key: `dep:${b.globalKey}`,
-        srcIdx,
-        tgtIdx,
-        label: `${b.dep_label} · ${meta.name}`,
-        color: meta.color,
-        dashed: false,
-        tooltip: `${b.surface} --[${b.dep_label}]--> ${items[tgtIdx].surface}`,
-      });
-    }
-  }
-
-  // 同目标入边在卡片中央窄带内紧凑错开，既可区分又不偏离中心
-  const incomingMap = new Map<number, RawEdge[]>();
+  // 同目标入边在卡片中央窄带内紧凑错开
+  const incomingMap = new Map<number, typeof rawEdges>();
   for (const e of rawEdges) {
     const arr = incomingMap.get(e.tgtIdx) ?? [];
     arr.push(e);
@@ -247,17 +184,15 @@ const layout = computed(() => {
   const targetXMap = new Map<string, number>();
   for (const [tgtIdx, list] of incomingMap.entries()) {
     const node = nodes[tgtIdx];
-    // 远端来源靠中心偏右、近端来源靠中心偏左，使正交折线呈整齐阶梯嵌套
     list.sort((a, b) => b.srcIdx - a.srcIdx);
     const xs = distributeCenteredOffsets(node.centerX, node.width, list.length, {
-      stepPx: 5.5,
-      maxSpanPx: 18,
-      maxWidthRatio: 0.24,
+      stepPx: 4.8,
+      maxSpanPx: 14,
+      maxWidthRatio: 0.28,
     });
     list.forEach((e, i) => targetXMap.set(e.key, xs[i] ?? node.centerX));
   }
 
-  // 严格按跨度由短到长分配轨道，并同时考虑标签胶囊宽度
   rawEdges.sort((a, b) => Math.abs(a.tgtIdx - a.srcIdx) - Math.abs(b.tgtIdx - b.srcIdx));
   const placedLanes: { minX: number; maxX: number; lane: number }[] = [];
   let maxLane = -1;
@@ -265,10 +200,10 @@ const layout = computed(() => {
   const edgesWithLane = rawEdges.map((edge) => {
     const x1 = nodes[edge.srcIdx].centerX;
     const x2 = targetXMap.get(edge.key) ?? nodes[edge.tgtIdx].centerX;
-    const pillW = estimateWidth(edge.label, 9.5);
+    const pillW = estimatePillWidth(edge.label, 9);
     const midX = (x1 + x2) / 2;
-    const minX = Math.min(x1, x2, midX - pillW / 2) - 6;
-    const maxX = Math.max(x1, x2, midX + pillW / 2) + 6;
+    const minX = Math.min(x1, x2, midX - pillW / 2) - 4;
+    const maxX = Math.max(x1, x2, midX + pillW / 2) + 4;
     let lane = 0;
     while (placedLanes.some((p) => p.lane === lane && p.minX < maxX && minX < p.maxX)) {
       lane += 1;
@@ -279,13 +214,13 @@ const layout = computed(() => {
   });
 
   const hasRoot = nodes.some((n) => n.isRoot);
-  const LANE_STEP = 25;
-  const arcAreaHeight = Math.max(52, (maxLane + 1) * LANE_STEP + (hasRoot ? 38 : 22));
+  const LANE_STEP = 19;
+  const arcAreaHeight = Math.max(38, (maxLane + 1) * LANE_STEP + (hasRoot ? 28 : 14));
   const nodeY = arcAreaHeight;
-  const nodeHeight = 68;
+  const nodeHeight = 40;
 
   const edges = edgesWithLane.map((e) => {
-    const railY = nodeY - 18 - e.lane * LANE_STEP;
+    const railY = nodeY - 14 - e.lane * LANE_STEP;
     return {
       ...e,
       railY,
@@ -293,67 +228,60 @@ const layout = computed(() => {
     };
   });
 
-  // 下层：严格分层防碰撞的词组带、小句带、引号带
-  const phraseTracks: { min: number; max: number; row: number }[] = [];
-  const phraseBands = sentencePhrases.value
-    .map((ph) => {
-      const indices = ph.memberGlobalKeys
-        .map((k) => idxMap.get(k))
-        .filter((i): i is number => i !== undefined)
-        .sort((a, b) => a - b);
-      if (!indices.length) return null;
-      const startIdx = indices[0];
-      const endIdx = indices[indices.length - 1];
-      let row = 0;
-      while (phraseTracks.some((t) => t.row === row && t.min <= endIdx && startIdx <= t.max)) {
-        row += 1;
-      }
-      phraseTracks.push({ min: startIdx, max: endIdx, row });
-      return { phrase: ph, startIdx, endIdx, row };
-    })
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  const phraseRowCount = phraseTracks.length ? Math.max(...phraseTracks.map((t) => t.row)) + 1 : 0;
+  // 下方统一范围托盘（完全复用 buildSentenceScopeTrays，按真实嵌套层级排布）
+  const TRAY_H = 15;
+  const TRAY_STEP = 18.5;
+  const BYPASS_DROP = 5.5;
+  const scopeBaseY = nodeY + nodeHeight + 8;
 
-  const clauseTracks: { min: number; max: number; row: number }[] = [];
-  const clauseBands = sentenceClauses.value
-    .map((cl) => {
-      const memberIndices = cl.memberGlobalKeys
-        .map((k) => idxMap.get(k))
-        .filter((i): i is number => i !== undefined)
-        .sort((a, b) => a - b);
-      if (!memberIndices.length) return null;
-      const spans: [number, number][] = [];
-      for (const idx of memberIndices) {
-        const last = spans[spans.length - 1];
-        if (last && idx === last[1] + 1) last[1] = idx;
-        else spans.push([idx, idx]);
-      }
-      const minIdx = memberIndices[0];
-      const maxIdx = memberIndices[memberIndices.length - 1];
-      let row = 0;
-      while (clauseTracks.some((t) => t.row === row && t.min <= maxIdx && minIdx <= t.max)) {
-        row += 1;
-      }
-      clauseTracks.push({ min: minIdx, max: maxIdx, row });
-      return { clause: cl, spans, row };
-    })
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
-  const clauseRowCount = clauseTracks.length ? Math.max(...clauseTracks.map((t) => t.row)) + 1 : 0;
+  let maxTrayBottom = nodeY + nodeHeight + 8;
+  const scopeBands = sentenceScopeTrays.value
+    .map((tray) => {
+      const y = scopeBaseY + tray.lane * TRAY_STEP;
+      const segments = tray.bunsetsuSpans.map(([startIdx, endIdx], sIdx) => {
+        const segX = nodes[startIdx].x;
+        const segRight = nodes[endIdx].x + nodes[endIdx].width;
+        const segW = Math.max(12, segRight - segX);
+        return { startIdx, endIdx, sIdx, x: segX, right: segRight, width: segW };
+      });
+      if (!segments.length) return null;
 
-  const scopeBands = sentenceScopes.value
-    .map((qs, row) => {
-      const indices = nodes
-        .filter((n) => n.bunsetsu.globalRange[0] < qs.globalRange[1] && qs.globalRange[0] < n.bunsetsu.globalRange[1])
-        .map((n) => n.index);
-      if (!indices.length) return null;
-      return { scope: qs, startIdx: indices[0], endIdx: indices[indices.length - 1], row };
+      // 在最宽分段中展示纯中文标签（宽段优先完整名，窄段用短名）
+      const fullW = estimateTextWidth(tray.fullLabel, 9) + 10;
+      const shortW = estimateTextWidth(tray.shortLabel, 9) + 6;
+      const widestSeg = [...segments].sort((a, b) => b.width - a.width)[0];
+      const labelSegIdx = widestSeg && widestSeg.width >= shortW ? widestSeg.sIdx : -1;
+      const displayLabel = widestSeg && widestSeg.width >= fullW ? tray.fullLabel : tray.shortLabel;
+
+      const bridges: string[] = [];
+      let hasBypass = false;
+      for (let k = 1; k < segments.length; k += 1) {
+        const prev = segments[k - 1];
+        const cur = segments[k];
+        const useBypass = tray.isMain && Boolean(tray.gapHasEmbeddedClause[k - 1]);
+        if (useBypass) {
+          hasBypass = true;
+          bridges.push(buildBottomBypassPath(prev.right, prev.width, cur.x, cur.width, y + TRAY_H, BYPASS_DROP));
+        } else {
+          const midY = y + TRAY_H / 2;
+          bridges.push(`M ${prev.right.toFixed(1)},${midY.toFixed(1)} L ${cur.x.toFixed(1)},${midY.toFixed(1)}`);
+        }
+      }
+
+      maxTrayBottom = Math.max(maxTrayBottom, y + TRAY_H + (hasBypass ? BYPASS_DROP + 4 : 2));
+      return {
+        tray,
+        y,
+        height: TRAY_H,
+        segments,
+        labelSegIdx,
+        displayLabel,
+        bridges,
+      };
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-  const phraseBaseY = nodeY + nodeHeight + 14;
-  const clauseBaseY = phraseBaseY + phraseRowCount * 22 + (phraseRowCount ? 8 : 0);
-  const scopeBaseY = clauseBaseY + clauseRowCount * 23 + (clauseRowCount ? 8 : 0);
-  const totalHeight = scopeBaseY + scopeBands.length * 20 + 18;
+  const totalHeight = Math.ceil(maxTrayBottom + 8);
 
   return {
     nodes,
@@ -362,12 +290,7 @@ const layout = computed(() => {
     totalHeight,
     nodeY,
     nodeHeight,
-    phraseBands,
-    clauseBands,
     scopeBands,
-    phraseBaseY,
-    clauseBaseY,
-    scopeBaseY,
   };
 });
 </script>
@@ -378,27 +301,21 @@ const layout = computed(() => {
     class="l7-diagram"
     :class="variant === 'inline' ? 'l7-diagram--inline' : 'l7-diagram--drawer'"
     :role="variant === 'inline' ? 'region' : 'dialog'"
-    aria-label="L7 逻辑句正交结构图"
+    aria-label="当前句结构图"
   >
     <header class="l7-diagram__header">
       <div class="l7-diagram__title">
-        <strong>逻辑句结构</strong>
+        <strong>当前句结构图</strong>
         <span class="l7-diagram__meta">
-          {{ bunsetsuList.length }} 文节 · {{ sentenceClauses.length }} 小句 · {{ sentencePhrases.length }} 复合词组
+          {{ bunsetsuList.length }} 文节 · {{ sentenceScopeTrays.length }} 范围
         </span>
         <span v-if="sentence.reconstructed" class="l7-diagram__badge">
           跨界重整：{{ sentence.diagnostics.map((d) => DIAGNOSTIC_LABELS[d] ?? d).join(" / ") }}
         </span>
       </div>
       <div class="l7-diagram__controls">
-        <div class="l7-seg-switch" role="tablist" aria-label="边层筛选">
-          <button type="button" :class="{ active: edgeMode === 'semantic' }" @click="edgeMode = 'semantic'">格 + 修饰</button>
-          <button type="button" :class="{ active: edgeMode === 'case' }" @click="edgeMode = 'case'">仅格依存</button>
-          <button type="button" :class="{ active: edgeMode === 'mod' }" @click="edgeMode = 'mod'">仅修饰</button>
-          <button type="button" :class="{ active: edgeMode === 'bunsetsu' }" @click="edgeMode = 'bunsetsu'">文节依存</button>
-        </div>
-        <button type="button" class="l7-diagram__close" aria-label="收起逻辑句结构图" @click="emit('close')">
-          <X :size="15" aria-hidden="true" />
+        <button type="button" class="l7-diagram__close" aria-label="收起当前句结构图" @click="emit('close')">
+          <X :size="14" aria-hidden="true" />
         </button>
       </div>
     </header>
@@ -409,44 +326,44 @@ const layout = computed(() => {
         :height="layout.totalHeight"
         :viewBox="`0 0 ${layout.totalWidth} ${layout.totalHeight}`"
       >
-        <!-- ROOT 红色胶囊顶标 -->
+        <!-- 句根柔和红色胶囊顶标 -->
         <g v-for="node in layout.nodes.filter((n) => n.isRoot)" :key="`root:${node.bunsetsu.globalKey}`">
           <line
             :x1="node.centerX"
-            :y1="26"
+            :y1="21"
             :x2="node.centerX"
             :y2="layout.nodeY"
-            stroke="#dc2626"
-            stroke-width="1.5"
-            stroke-dasharray="4 3"
+            :stroke="ROOT_ROLE_META.color"
+            stroke-width="1.35"
+            stroke-dasharray="3.5 2.5"
           />
           <polyline
-            :points="`${node.centerX - 3.5},33 ${node.centerX},26 ${node.centerX + 3.5},33`"
+            :points="`${node.centerX - 3},27 ${node.centerX},21 ${node.centerX + 3},27`"
             fill="none"
-            stroke="#dc2626"
-            stroke-width="1.6"
+            :stroke="ROOT_ROLE_META.color"
+            stroke-width="1.45"
             stroke-linecap="round"
             stroke-linejoin="round"
           />
           <rect
-            :x="node.centerX - 24"
-            y="6"
-            width="48"
-            height="19"
-            rx="9.5"
-            fill="#dc2626"
+            :x="node.centerX - 17"
+            y="4"
+            width="34"
+            height="16"
+            rx="8"
+            :fill="ROOT_ROLE_META.color"
           />
           <text
             :x="node.centerX"
-            y="19"
+            y="15"
             text-anchor="middle"
             fill="#ffffff"
-            font-size="10"
+            font-size="9"
             font-weight="700"
-          >ROOT</text>
+          >句根</text>
         </g>
 
-        <!-- 正交圆角依存与修饰弧线 -->
+        <!-- 正交圆角统一句法弧线 -->
         <g
           v-for="edge in orderedEdges"
           :key="edge.key"
@@ -463,41 +380,41 @@ const layout = computed(() => {
             :d="edge.path"
             fill="none"
             :stroke="edge.color"
-            :stroke-width="hoveredEdgeKey === edge.key ? 2.2 : 1.55"
-            :stroke-dasharray="edge.dashed ? '4 3' : undefined"
+            :stroke-width="hoveredEdgeKey === edge.key ? 2 : 1.4"
+            :stroke-dasharray="edge.dashed ? '4 2.5' : undefined"
             stroke-linecap="round"
             stroke-linejoin="round"
           />
-          <circle :cx="edge.x1" :cy="layout.nodeY" r="2.2" :fill="edge.color" />
+          <circle :cx="edge.x1" :cy="layout.nodeY" r="2" :fill="edge.color" />
           <polyline
-            :points="`${edge.x2 - 3.5},${layout.nodeY - 6} ${edge.x2},${layout.nodeY} ${edge.x2 + 3.5},${layout.nodeY - 6}`"
+            :points="`${edge.x2 - 3.2},${layout.nodeY - 5.2} ${edge.x2},${layout.nodeY} ${edge.x2 + 3.2},${layout.nodeY - 5.2}`"
             fill="none"
             :stroke="edge.color"
-            :stroke-width="hoveredEdgeKey === edge.key ? 2.1 : 1.55"
+            :stroke-width="hoveredEdgeKey === edge.key ? 1.9 : 1.4"
             stroke-linecap="round"
             stroke-linejoin="round"
           />
           <rect
             :x="edge.midX - edge.pillW / 2"
-            :y="edge.railY - 8.5"
+            :y="edge.railY - 7.25"
             :width="edge.pillW"
-            height="17"
-            rx="4.5"
+            height="14.5"
+            rx="4"
             fill="#ffffff"
             :stroke="edge.color"
-            :stroke-width="hoveredEdgeKey === edge.key ? 1.6 : 1.05"
+            :stroke-width="hoveredEdgeKey === edge.key ? 1.5 : 1"
           />
           <text
             :x="edge.midX"
-            :y="edge.railY + 3.4"
+            :y="edge.railY + 3.1"
             text-anchor="middle"
             :fill="edge.color"
-            font-size="9.8"
+            font-size="9"
             font-weight="600"
           >{{ edge.label }}</text>
         </g>
 
-        <!-- 中层：规范化文节卡片（顶部角色色条 + 主辞/附属分离 + UD 词类） -->
+        <!-- 中层：紧凑文节卡片（顶部色条 + 中文词性标题在上 + 日文内容在下） -->
         <g
           v-for="node in layout.nodes"
           :key="node.bunsetsu.globalKey"
@@ -509,144 +426,86 @@ const layout = computed(() => {
             :y="layout.nodeY"
             :width="node.width"
             :height="layout.nodeHeight"
-            rx="7"
-            :fill="node.bunsetsu.globalKey === activeBunsetsuKey ? 'rgba(43, 76, 126, 0.09)' : '#ffffff'"
-            :stroke="node.bunsetsu.globalKey === activeBunsetsuKey ? '#2b4c7e' : '#dcd6cd'"
-            :stroke-width="node.bunsetsu.globalKey === activeBunsetsuKey ? 1.8 : 1.05"
+            rx="6"
+            :fill="node.bunsetsu.globalKey === activeBunsetsuKey ? node.softBg : '#ffffff'"
+            :stroke="node.bunsetsu.globalKey === activeBunsetsuKey ? node.accentColor : '#dcd6cd'"
+            :stroke-width="node.bunsetsu.globalKey === activeBunsetsuKey ? 1.6 : 1"
           />
-          <!-- 顶部 3px 角色/词类色条 -->
+          <!-- 顶部 3px 关系色条（与句中主辞配色严格一致） -->
           <rect
             :x="node.x + 1"
             :y="layout.nodeY + 0.5"
             :width="node.width - 2"
-            height="3.5"
-            rx="2"
+            height="3"
+            rx="1.5"
             :fill="node.accentColor"
           />
-          <!-- 顶部成分角色小标 -->
-          <text
-            v-if="node.roleLabel"
-            :x="node.x + 7"
-            :y="layout.nodeY + 15.5"
-            :fill="node.accentColor"
-            font-size="9"
-            font-weight="700"
-          >{{ node.roleLabel }}</text>
-          <!-- 主辞 + 附属成分 -->
+          <!-- 第 1 行（标题）：中文词性 -->
           <text
             :x="node.centerX"
-            :y="layout.nodeY + 37"
+            :y="layout.nodeY + 14.5"
+            text-anchor="middle"
+            fill="#64748b"
+            font-size="8.8"
+            font-weight="600"
+          >{{ node.posLabel }}</text>
+          <!-- 第 2 行（内容）：主辞 + 附属成分 -->
+          <text
+            :x="node.centerX"
+            :y="layout.nodeY + 32.5"
             text-anchor="middle"
             fill="#1c2438"
-            font-size="14"
+            font-size="13"
             font-weight="600"
             class="l7-diag-ja"
           >
             <title v-if="node.bunsetsu.headBaseSurface !== node.bunsetsu.headSurface">原型：{{ node.bunsetsu.headBaseSurface }}</title>
             {{ node.bunsetsu.headSurface }}<tspan v-if="node.bunsetsu.attachmentSurface" fill="#b45309" font-weight="500">{{ node.bunsetsu.attachmentSurface }}</tspan>
           </text>
-          <!-- 词类与子类 -->
-          <text
-            :x="node.centerX"
-            :y="layout.nodeY + 56"
-            text-anchor="middle"
-            fill="#64748b"
-            font-size="9.5"
-            font-weight="500"
-          >{{ node.subLabel }}</text>
         </g>
 
-        <!-- 下层 1：闭合词组托盘 -->
+        <!-- 下层：统一范围托盘（词组、从句、主句按真实嵌套关系排布 + 分段主句下方绕行虚线） -->
         <g
-          v-for="pb in layout.phraseBands"
-          :key="pb.phrase.globalKey"
+          v-for="band in layout.scopeBands"
+          :key="band.tray.key"
           class="l7-diag-band"
-          @click.stop="emit('focusRange', pb.phrase.globalRange)"
+          @click.stop="emit('focusRange', band.tray.charRanges[0])"
         >
-          <rect
-            :x="layout.nodes[pb.startIdx].x"
-            :y="layout.phraseBaseY + pb.row * 22"
-            :width="layout.nodes[pb.endIdx].x + layout.nodes[pb.endIdx].width - layout.nodes[pb.startIdx].x"
-            height="17"
-            rx="4"
-            :fill="PHRASE_KIND_META[pb.phrase.kind].softBg"
-            :stroke="PHRASE_KIND_META[pb.phrase.kind].border"
-            stroke-dasharray="3 2"
-            stroke-width="1"
+          <title>{{ band.tray.tooltip }}</title>
+          <path
+            v-for="(d, bIdx) in band.bridges"
+            :key="`br:${bIdx}`"
+            :d="d"
+            fill="none"
+            :stroke="band.tray.color"
+            stroke-dasharray="3.5 2.5"
+            stroke-width="1.25"
+            stroke-opacity="0.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
           />
-          <text
-            :x="layout.nodes[pb.startIdx].x + 7"
-            :y="layout.phraseBaseY + pb.row * 22 + 12"
-            :fill="PHRASE_KIND_META[pb.phrase.kind].color"
-            font-size="9.5"
-            font-weight="600"
-          >{{ PHRASE_KIND_META[pb.phrase.kind].label }} → {{ pb.phrase.overall_identity.ud_pos }}</text>
-        </g>
-
-        <!-- 下层 2：句法小句托盘（多段非连续区间同行虚线桥连） -->
-        <g
-          v-for="band in layout.clauseBands"
-          :key="band.clause.globalKey"
-          class="l7-diag-band"
-          @click.stop="emit('focusRange', band.clause.globalTextRanges[0] ?? band.clause.globalRange)"
-        >
-          <template v-for="(span, sIdx) in band.spans" :key="sIdx">
-            <line
-              v-if="sIdx > 0"
-              :x1="layout.nodes[band.spans[sIdx - 1][1]].x + layout.nodes[band.spans[sIdx - 1][1]].width"
-              :y1="layout.clauseBaseY + band.row * 23 + 9"
-              :x2="layout.nodes[span[0]].x"
-              :y2="layout.clauseBaseY + band.row * 23 + 9"
-              :stroke="CLAUSE_KIND_META[band.clause.kind].color"
-              stroke-dasharray="4 3"
-              stroke-width="1.35"
-            />
+          <template v-for="seg in band.segments" :key="seg.sIdx">
             <rect
-              :x="layout.nodes[span[0]].x"
-              :y="layout.clauseBaseY + band.row * 23"
-              :width="layout.nodes[span[1]].x + layout.nodes[span[1]].width - layout.nodes[span[0]].x"
-              height="18"
-              rx="4"
-              :fill="CLAUSE_KIND_META[band.clause.kind].softBg"
-              :stroke="CLAUSE_KIND_META[band.clause.kind].border"
-              stroke-width="1"
+              :x="seg.x"
+              :y="band.y"
+              :width="seg.width"
+              :height="band.height"
+              rx="3.5"
+              :fill="band.tray.softBg"
+              :stroke="band.tray.border"
+              :stroke-dasharray="band.tray.dashed ? '3 2' : undefined"
+              stroke-width="0.95"
             />
             <text
-              v-if="sIdx === 0"
-              :x="layout.nodes[span[0]].x + 7"
-              :y="layout.clauseBaseY + band.row * 23 + 12.5"
-              :fill="CLAUSE_KIND_META[band.clause.kind].color"
-              font-size="9.8"
+              v-if="seg.sIdx === band.labelSegIdx"
+              :x="seg.x + seg.width / 2"
+              :y="band.y + 10.8"
+              text-anchor="middle"
+              :fill="band.tray.color"
+              font-size="9"
               font-weight="600"
-            >{{ CLAUSE_KIND_META[band.clause.kind].label }}<tspan v-if="band.spans.length > 1">（非连续 {{ band.spans.length }} 段）</tspan></text>
+            >{{ band.displayLabel }}</text>
           </template>
-        </g>
-
-        <!-- 下层 3：引号/括号嵌套域 -->
-        <g
-          v-for="sb in layout.scopeBands"
-          :key="sb.scope.globalKey"
-          class="l7-diag-band"
-          @click.stop="emit('focusRange', sb.scope.globalRange)"
-        >
-          <rect
-            :x="layout.nodes[sb.startIdx].x"
-            :y="layout.scopeBaseY + sb.row * 20"
-            :width="layout.nodes[sb.endIdx].x + layout.nodes[sb.endIdx].width - layout.nodes[sb.startIdx].x"
-            height="15"
-            rx="3.5"
-            :fill="QUOTE_SCOPE_META[sb.scope.kind].softBg"
-            :stroke="QUOTE_SCOPE_META[sb.scope.kind].border"
-            stroke-dasharray="3 2"
-            stroke-width="1"
-          />
-          <text
-            :x="layout.nodes[sb.startIdx].x + 6"
-            :y="layout.scopeBaseY + sb.row * 20 + 10.8"
-            :fill="QUOTE_SCOPE_META[sb.scope.kind].color"
-            font-size="9"
-            font-weight="600"
-          >{{ QUOTE_SCOPE_META[sb.scope.kind].label }}</text>
         </g>
       </svg>
     </div>
@@ -655,11 +514,11 @@ const layout = computed(() => {
 
 <style scoped>
 .l7-diagram--inline {
-  margin: 8px 0 24px;
+  margin: 6px 0 20px;
   border: 1px solid #dfd9cf;
   border-radius: 10px;
   background: #faf9f6;
-  box-shadow: 0 2px 10px rgba(28, 36, 56, 0.05);
+  box-shadow: 0 2px 8px rgba(28, 36, 56, 0.045);
   overflow: hidden;
   font-family: var(--font-ui);
 }
@@ -669,7 +528,7 @@ const layout = computed(() => {
   right: 16px;
   bottom: 14px;
   z-index: 60;
-  max-height: 48vh;
+  max-height: 46vh;
   display: flex;
   flex-direction: column;
   border: 1px solid #d7d1c7;
@@ -684,8 +543,8 @@ const layout = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
-  padding: 8px 12px;
+  gap: 6px 10px;
+  padding: 6px 10px;
   background: #ffffff;
   border-bottom: 1px solid #ebe6de;
 }
@@ -693,19 +552,19 @@ const layout = computed(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
+  gap: 6px;
+  font-size: 12px;
 }
 .l7-diagram__meta {
   color: var(--text-muted);
-  font-size: 11.5px;
+  font-size: 11px;
 }
 .l7-diagram__badge {
-  padding: 1px 7px;
+  padding: 1px 6px;
   border-radius: 999px;
   background: rgba(217, 119, 6, 0.12);
   color: #b45309;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
 }
 .l7-diagram__controls {
@@ -713,34 +572,11 @@ const layout = computed(() => {
   align-items: center;
   gap: 6px;
 }
-.l7-seg-switch {
-  display: inline-flex;
-  padding: 2px;
-  border: 1px solid var(--border-color);
-  border-radius: 7px;
-  background: var(--bg-secondary);
-}
-.l7-seg-switch button {
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.l7-seg-switch button.active {
-  background: #ffffff;
-  color: var(--accent-color);
-  font-weight: 600;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-}
 .l7-diagram__close {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border: 1px solid var(--border-color);
   border-radius: 6px;
   background: var(--bg-primary);
@@ -754,7 +590,7 @@ const layout = computed(() => {
 .l7-diagram__canvas {
   overflow-x: auto;
   overflow-y: auto;
-  padding: 10px 10px 12px;
+  padding: 6px 8px 8px;
   background: #faf9f6;
 }
 .l7-diag-node,

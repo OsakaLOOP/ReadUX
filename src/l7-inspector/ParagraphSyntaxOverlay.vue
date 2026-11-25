@@ -1,35 +1,26 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
+  buildSentenceScopeTrays,
+  buildUnifiedSyntaxEdges,
   distributeCenteredOffsets,
-  layoutBottomTrayLanes,
+  layoutUnifiedBottomTrays,
+  resolveBunsetsuVisualRole,
   type CharRange,
+  type GlobalBunsetsu,
+  type L7CorpusIndex,
   type L7FocusContext,
   type ParagraphL7Slice,
-  type TrayLayerKind,
+  type UnifiedBottomTrayInput,
 } from "./l7Model";
-import {
-  BUNSETSU_DEP_LABELS,
-  CASE_ROLE_META,
-  CLAUSE_KIND_META,
-  FIXED_GROUP_LABELS,
-  MODIFICATION_META,
-  PHRASE_KIND_META,
-  QUOTE_SCOPE_META,
-  WORD_FORMATION_META,
-} from "./l7Taxonomy";
+import { formatPosChinese } from "./l7Taxonomy";
 
 export interface OverlayOptions {
   scope: "focus" | "sentence" | "paragraph";
   showRoles: boolean;
-  showCaseArcs: boolean;
-  showModArcs: boolean;
-  showDepArcs: boolean;
-  showClauses: boolean;
-  showPhrases: boolean;
+  showArcs: boolean;
   showBunsetsu: boolean;
-  showWordFormations: boolean;
-  showQuoteScopes: boolean;
+  showScopes: boolean;
 }
 
 interface LineSegment {
@@ -53,14 +44,6 @@ interface RoleTint {
   tooltip: string;
 }
 
-interface UnderlineMark {
-  key: string;
-  rects: LineSegment[];
-  color: string;
-  dashed: boolean;
-  fill?: string;
-}
-
 interface BottomTray {
   key: string;
   x: number;
@@ -72,11 +55,11 @@ interface BottomTray {
   border: string;
   dashed: boolean;
   label: string;
+  labelFontSize: number;
   showLabel: boolean;
   range: CharRange;
   tooltip: string;
-  bridgeFromX?: number;
-  bridgeY?: number;
+  bridgePath?: string;
 }
 
 interface ArcItem {
@@ -93,8 +76,10 @@ interface ArcItem {
   srcDot: { x: number; y: number };
   arrowPoints: string;
   fullSourceRanges: CharRange[];
+  markerRanges: CharRange[];
   targetRange: CharRange;
   sourceHighlightRects: LineSegment[];
+  markerHighlightRects: LineSegment[];
   targetHighlightRects: LineSegment[];
   tooltip: string;
 }
@@ -105,10 +90,12 @@ interface HighlightBox {
   fill: string;
   stroke: string;
   strokeDash?: string;
+  expandX?: number;
 }
 
 const props = defineProps<{
   container: HTMLElement | null;
+  corpus: L7CorpusIndex;
   paraRange: CharRange;
   slice: ParagraphL7Slice;
   focus: L7FocusContext | null;
@@ -125,7 +112,6 @@ const emit = defineEmits<{
 const svgWidth = ref(0);
 const svgHeight = ref(0);
 const roleTints = ref<RoleTint[]>([]);
-const underlines = ref<UnderlineMark[]>([]);
 const highlights = ref<HighlightBox[]>([]);
 const bottomTrays = ref<BottomTray[]>([]);
 const arcs = ref<ArcItem[]>([]);
@@ -183,12 +169,18 @@ function trimRangeWhitespace(
   return end > start ? [start, end] : null;
 }
 
-function estimateTextWidth(text: string, fontSize = 9.5): number {
-  let width = 10;
+/** 纯文本像素宽估算（不含胶囊外边距，供托盘文字适配判定使用）。 */
+function estimateRawTextWidth(text: string, fontSize = 8.8): number {
+  let width = 0;
   for (const ch of text) {
-    width += ch.charCodeAt(0) > 127 ? fontSize : fontSize * 0.62;
+    width += ch.charCodeAt(0) > 127 ? fontSize : fontSize * 0.58;
   }
-  return Math.max(24, Math.ceil(width));
+  return Math.ceil(width);
+}
+
+/** 弧线标签胶囊宽度估算（含左右胶囊留白与最小宽度下限）。 */
+function estimateTextWidth(text: string, fontSize = 9.5): number {
+  return Math.max(24, estimateRawTextWidth(text, fontSize) + 10);
 }
 
 /** 测量单个 DOM 片段在指定全局字符范围上的客户端矩形，必要时按 Unicode 码点偏移精确裁剪。 */
@@ -285,7 +277,7 @@ function measureRangeSegments(
   return [...byLine.values()].sort((a, b) => a.lineIndex - b.lineIndex || a.left - b.left);
 }
 
-/** 生成正交圆角折线路径（风格对齐清晰依存图，杜绝拱形交叉）。 */
+/** 生成正交圆角折线路径（用于文字上方句法弧线）。 */
 function buildOrthogonalPath(x1: number, y1: number, x2: number, y2: number, railY: number): string {
   const dx = x2 - x1;
   const dir = dx >= 0 ? 1 : -1;
@@ -304,8 +296,45 @@ function buildOrthogonalPath(x1: number, y1: number, x2: number, y2: number, rai
   ].join(" ");
 }
 
+/** 生成分段主句的下方绕行虚线路径（略低的水平直线 + 两端短圆弧接入底边）。 */
+function buildBottomBypassPath(
+  prevRight: number,
+  prevWidth: number,
+  nextLeft: number,
+  nextWidth: number,
+  trayBottomY: number,
+  dropPx = 5.5,
+): string {
+  const startX = prevRight - Math.min(5, prevWidth * 0.35);
+  const endX = nextLeft + Math.min(5, nextWidth * 0.35);
+  const detourY = trayBottomY + dropPx;
+  const r = Math.max(1.5, Math.min(4.8, dropPx, (endX - startX) / 2));
+  if (endX <= startX + 2) {
+    return `M ${prevRight.toFixed(1)},${(trayBottomY - 4).toFixed(1)} L ${nextLeft.toFixed(1)},${(trayBottomY - 4).toFixed(1)}`;
+  }
+  return [
+    `M ${startX.toFixed(1)},${trayBottomY.toFixed(1)}`,
+    `L ${startX.toFixed(1)},${(detourY - r).toFixed(1)}`,
+    `Q ${startX.toFixed(1)},${detourY.toFixed(1)} ${(startX + r).toFixed(1)},${detourY.toFixed(1)}`,
+    `L ${(endX - r).toFixed(1)},${detourY.toFixed(1)}`,
+    `Q ${endX.toFixed(1)},${detourY.toFixed(1)} ${endX.toFixed(1)},${(detourY - r).toFixed(1)}`,
+    `L ${endX.toFixed(1)},${trayBottomY.toFixed(1)}`,
+  ].join(" ");
+}
+
 function buildDownArrow(x: number, y: number): string {
   return `${(x - 3.3).toFixed(1)},${(y - 5.2).toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)} ${(x + 3.3).toFixed(1)},${(y - 5.2).toFixed(1)}`;
+}
+
+function colorWithAlpha(color: string, alpha: number): string {
+  const hex = color.trim();
+  const match = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (!match) return `rgba(37, 99, 235, ${alpha})`;
+  const value = Number.parseInt(match[1], 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 function handleArcHover(arc: ArcItem | null) {
@@ -320,7 +349,17 @@ function handleArcHover(arc: ArcItem | null) {
       key: "arc-hover-src",
       rects: arc.sourceHighlightRects,
       fill: "rgba(37, 99, 235, 0.13)",
+      stroke: "#2563eb",
+      expandX: -0.25,
+    });
+  }
+  if (arc.markerHighlightRects.length) {
+    boxes.push({
+      key: "arc-hover-marker",
+      rects: arc.markerHighlightRects,
+      fill: colorWithAlpha(arc.color, 0.16),
       stroke: arc.color,
+      expandX: -0.25,
     });
   }
   if (arc.targetHighlightRects.length) {
@@ -329,6 +368,7 @@ function handleArcHover(arc: ArcItem | null) {
       rects: arc.targetHighlightRects,
       fill: "rgba(217, 119, 6, 0.14)",
       stroke: "#d97706",
+      expandX: -0.25,
     });
   }
   hoveredArcHighlights.value = boxes;
@@ -338,7 +378,6 @@ function recompute() {
   const container = props.container;
   if (!container) {
     roleTints.value = [];
-    underlines.value = [];
     highlights.value = [];
     bottomTrays.value = [];
     arcs.value = [];
@@ -372,12 +411,18 @@ function recompute() {
     measureRangeSegments(partNodes, range, containerRect, lineTops);
 
   const focus = props.focus;
-  const activeSentenceKey = focus?.logicalSentence?.globalKey ?? null;
   const activeSentenceBunsetsu = new Set(focus?.logicalSentence?.bunsetsuGlobalKeys ?? []);
   const focusBunsetsuKey = focus?.bunsetsu?.globalKey ?? null;
 
+  // 统一关系边与每个文节的主视觉角色（正文着色、文节托盘、句法弧线三处唯一同源）
+  const { edges: unifiedEdges, primaryEdgeBySrc } = buildUnifiedSyntaxEdges({
+    bunsetsu: props.slice.bunsetsu,
+    caseRelations: props.slice.caseRelations,
+    modifications: props.slice.modifications,
+    bunsetsuByKey: props.corpus.bunsetsuByKey,
+  });
+
   const nextRoles: RoleTint[] = [];
-  const nextUnderlines: UnderlineMark[] = [];
   const nextHighlights: HighlightBox[] = [];
   const nextTrays: BottomTray[] = [];
   const nextArcs: ArcItem[] = [];
@@ -396,14 +441,8 @@ function recompute() {
     }
   }
 
-  // 1. 句法成分风格着色（主语/主题/直宾/对象/斜格/引用/谓语 ROOT + 主辞/附属区分）
+  // 1. 句法成分风格着色（主辞颜色严格由对应关系决定，句根使用略淡红色，不叠加多余底线）
   if (props.options.showRoles) {
-    const caseByArgKey = new Map(
-      props.slice.caseRelations.map((cr) => [cr.argumentBunsetsuGlobalKey, cr]),
-    );
-    const modBySrcKey = new Map(
-      props.slice.modifications.map((m) => [m.modifierGlobalKey, m]),
-    );
     const visibleBunsetsuForRoles = props.slice.bunsetsu.filter((b) => {
       if (props.options.scope === "paragraph") return true;
       if (!focus) return false;
@@ -411,53 +450,32 @@ function recompute() {
     });
 
     for (const b of visibleBunsetsuForRoles) {
-      const cr = caseByArgKey.get(b.globalKey);
-      const mod = modBySrcKey.get(b.globalKey);
+      const role = resolveBunsetsuVisualRole(b, primaryEdgeBySrc.get(b.globalKey));
+      if (!role.hasRole) continue;
       const headRects = measure(b.globalHeadRange);
       if (!headRects.length) continue;
 
-      if (b.dep_label === "ROOT" || b.is_predicate) {
-        const isRoot = b.dep_label === "ROOT";
-        const lastRect = headRects[headRects.length - 1];
-        nextRoles.push({
-          key: `role-pred:${b.globalKey}`,
-          rects: headRects,
-          fill: isRoot ? "rgba(15, 118, 110, 0.12)" : "rgba(15, 118, 110, 0.065)",
-          bottomStroke: isRoot ? "#0f766e" : "rgba(15, 118, 110, 0.55)",
-          isRoot,
-          rootDot: isRoot ? { x: lastRect.midX, y: lastRect.bottom + 0.5 } : undefined,
-          tooltip: isRoot ? `句根谓语：${b.surface}` : `谓语核心：${b.surface}`,
-        });
-      } else if (cr) {
-        const meta = CASE_ROLE_META[cr.role];
-        nextRoles.push({
-          key: `role-case:${b.globalKey}`,
-          rects: headRects,
-          fill: meta.softBg,
-          bottomStroke: meta.color,
-          tooltip: `${meta.label}（${cr.marker_surface || "零标记"}）→ ${cr.predicateSurface}`,
-        });
-      } else if (mod) {
-        const meta = MODIFICATION_META[mod.method];
-        nextRoles.push({
-          key: `role-mod:${b.globalKey}`,
-          rects: headRects,
-          fill: "rgba(124, 58, 237, 0.045)",
-          bottomStroke: meta.border,
-          dashedBottom: true,
-          tooltip: `${meta.label} → ${mod.headSurface}`,
-        });
-      }
+      const lastRect = headRects[headRects.length - 1];
+      nextRoles.push({
+        key: `role-head:${b.globalKey}`,
+        rects: headRects,
+        fill: role.softBg,
+        bottomStroke: role.isRoot ? "rgba(200, 62, 62, 0.72)" : role.color,
+        dashedBottom: role.dashedBottom,
+        isRoot: role.isRoot,
+        rootDot: role.isRoot ? { x: lastRect.midX, y: lastRect.bottom + 0.5 } : undefined,
+        tooltip: role.tooltip,
+      });
 
-      // 附属助词/功能词做轻量独立区分（主辞实底色 vs 附属轻琥珀底色）
-      if (b.globalRange[1] > b.globalHeadRange[1] && (cr || b.is_predicate)) {
-        const attRects = measure([b.globalHeadRange[1], b.globalRange[1]]);
+      // 功能附属成分仅覆盖剔除标点后的有效区间，与主辞严格互斥
+      if (b.globalAttachmentRange) {
+        const attRects = measure(b.globalAttachmentRange);
         if (attRects.length) {
           nextRoles.push({
             key: `role-att:${b.globalKey}`,
             rects: attRects,
-            fill: "rgba(180, 83, 9, 0.07)",
-            bottomStroke: "rgba(180, 83, 9, 0.42)",
+            fill: "rgba(180, 83, 9, 0.055)",
+            bottomStroke: "rgba(180, 83, 9, 0.36)",
             dashedBottom: true,
             tooltip: `附属成分：${b.attachmentSurface}`,
           });
@@ -466,48 +484,7 @@ function recompute() {
     }
   }
 
-  // 2. 构词 / 固定表达 / 引号域（极简贴边轻提示，不占底部托盘轨道）
-  if (props.options.showWordFormations) {
-    for (const wf of props.slice.wordFormations) {
-      const rects = measure(wf.globalRange);
-      if (!rects.length) continue;
-      nextUnderlines.push({
-        key: `wf:${wf.globalKey}`,
-        rects,
-        color: WORD_FORMATION_META[wf.kind].color,
-        dashed: true,
-      });
-    }
-    for (const fg of props.slice.fixedGroups) {
-      const rects = measure(fg.globalRange);
-      if (!rects.length) continue;
-      const meta = FIXED_GROUP_LABELS[fg.groupKind] ?? { label: fg.groupKind, color: "#be123c" };
-      nextUnderlines.push({
-        key: `fg:${fg.globalKey}`,
-        rects,
-        color: meta.color,
-        dashed: false,
-        fill: "rgba(190, 18, 60, 0.06)",
-      });
-    }
-  }
-
-  if (props.options.showQuoteScopes) {
-    for (const qs of props.slice.quoteScopes) {
-      const rects = measure(qs.globalRange);
-      if (!rects.length) continue;
-      const meta = QUOTE_SCOPE_META[qs.kind];
-      nextHighlights.push({
-        key: `qs:${qs.globalKey}`,
-        rects,
-        fill: meta.softBg,
-        stroke: meta.border,
-        strokeDash: "3 2",
-      });
-    }
-  }
-
-  // 3. 分层底部托盘（按 文节 → 闭合词组 → 句法小句 明确顺序及显隐状态分配轨道）
+  // 2. 分层底部托盘（仅 文节托盘 + 统一范围托盘）
   const lineBottomY = new Map<number, number>();
   for (const node of partNodes) {
     const r = node.el.getClientRects()[0];
@@ -523,16 +500,11 @@ function recompute() {
   const TRAY_H = 14.5;
   const TRAY_STEP = 17.5;
   const TRAY_START_GAP = 4.5;
+  const BYPASS_DROP = 5.5;
 
-  interface PendingTray {
-    id: string;
-    groupId: string;
+  interface PendingTray extends UnifiedBottomTrayInput {
     segIdx: number;
     rectIdx: number;
-    layer: TrayLayerKind;
-    lineIndex: number;
-    left: number;
-    right: number;
     x: number;
     width: number;
     baseBottom: number;
@@ -541,26 +513,38 @@ function recompute() {
     border: string;
     dashed: boolean;
     label: string;
+    fallbackLabel: string;
+    fullLabel: string;
     showLabel: boolean;
+    displayLabel: string;
+    labelFontSize: number;
     range: CharRange;
     tooltip: string;
+    isMain: boolean;
+    gapHasEmbeddedClause: boolean[];
   }
 
   const pendingTrays: PendingTray[] = [];
 
-  const collectTrayGroup = (
-    layer: TrayLayerKind,
-    keyPrefix: string,
-    ranges: CharRange[],
-    label: string,
-    color: string,
-    fill: string,
-    border: string,
-    dashed: boolean,
-    tooltip: string,
-    insetX = 0,
-  ) => {
-    ranges.forEach((rawRange, segIdx) => {
+  const collectTrayGroup = (params: {
+    layer: "bunsetsu" | "scope";
+    keyPrefix: string;
+    ranges: CharRange[];
+    shortLabel: string;
+    fallbackLabel?: string;
+    fullLabel?: string;
+    color: string;
+    fill: string;
+    border: string;
+    dashed: boolean;
+    tooltip: string;
+    logicalLane: number;
+    isMain?: boolean;
+    gapHasEmbeddedClause?: boolean[];
+    insetX?: number;
+  }) => {
+    const insetX = params.insetX ?? 0.75;
+    params.ranges.forEach((rawRange, segIdx) => {
       if (!overlaps(rawRange, props.paraRange)) return;
       const segRange = trimRangeWhitespace(partNodes, rawRange);
       if (!segRange) return;
@@ -571,31 +555,38 @@ function recompute() {
         const x = rect.left + insetX;
         const w = Math.max(4, rawW - insetX * 2);
         pendingTrays.push({
-          id: `${keyPrefix}:${segIdx}:${rIdx}`,
-          groupId: keyPrefix,
+          id: `${params.keyPrefix}:${segIdx}:${rIdx}`,
+          groupId: params.keyPrefix,
           segIdx,
           rectIdx: rIdx,
-          layer,
+          layer: params.layer,
           lineIndex: rect.lineIndex,
           left: rect.left,
           right: rect.right,
+          logicalLane: params.logicalLane,
           x,
           width: w,
           baseBottom: lineBottomY.get(rect.lineIndex) ?? rect.bottom,
-          color,
-          fill,
-          border,
-          dashed,
-          label,
+          color: params.color,
+          fill: params.fill,
+          border: params.border,
+          dashed: params.dashed,
+          label: params.shortLabel,
+          fallbackLabel: params.fallbackLabel ?? params.shortLabel,
+          fullLabel: params.fullLabel ?? params.shortLabel,
           showLabel: false,
+          displayLabel: params.shortLabel,
+          labelFontSize: 8.8,
           range: segRange,
-          tooltip,
+          tooltip: params.tooltip,
+          isMain: Boolean(params.isMain),
+          gapHasEmbeddedClause: params.gapHasEmbeddedClause ?? [],
         });
       });
     });
   };
 
-  // 3a. 文节托盘（单行固定排布、主辞显示原型，相邻文节保留微隙）
+  // 2a. 文节托盘（单行固定排布、主辞显示原型，颜色与主辞严格一致）
   if (props.options.showBunsetsu) {
     const visibleB = props.slice.bunsetsu.filter((b) => {
       if (props.options.scope === "paragraph") return true;
@@ -603,77 +594,75 @@ function recompute() {
       return focusBunsetsuKey === b.globalKey;
     });
     for (const b of visibleB) {
-      const isPred = b.is_predicate;
+      const role = resolveBunsetsuVisualRole(b, primaryEdgeBySrc.get(b.globalKey));
       const baseTip = b.headBaseSurface !== b.headSurface
         ? `${b.headBaseSurface}（原文：${b.headSurface}）`
         : b.headSurface;
-      collectTrayGroup(
-        "bunsetsu",
-        `tray-nb:${b.globalKey}`,
-        [b.globalRange],
-        b.headBaseSurface,
-        isPred ? "#0f766e" : "#475569",
-        isPred ? "rgba(15, 118, 110, 0.08)" : "rgba(100, 116, 139, 0.07)",
-        isPred ? "rgba(15, 118, 110, 0.36)" : "rgba(100, 116, 139, 0.30)",
-        false,
-        `文节：${baseTip}${b.attachmentSurface ? ` | ${b.attachmentSurface}` : ""} (${b.head_identity.ud_pos})`,
-        0.75,
-      );
+      const posLabel = formatPosChinese(b.head_identity.ud_pos, b.head_identity.subkind);
+      collectTrayGroup({
+        layer: "bunsetsu",
+        keyPrefix: `tray-nb:${b.globalKey}`,
+        ranges: [b.globalRange],
+        shortLabel: b.headBaseSurface,
+        fallbackLabel: b.headSurface,
+        color: role.color,
+        fill: role.softBg,
+        border: role.border,
+        dashed: false,
+        tooltip: `文节：${baseTip}${b.attachmentSurface ? `｜${b.attachmentSurface}` : ""}（${role.roleLabel ? `${role.roleLabel} · ` : ""}${posLabel}）`,
+        logicalLane: 0,
+      });
     }
   }
 
-  // 3b. 闭合词组托盘
-  if (props.options.showPhrases) {
-    const visibleP = props.slice.phrases.filter((ph) => {
-      if (props.options.scope === "paragraph") return ph.memberGlobalKeys.length > 1 || ph.kind === "nominalized_phrase";
-      if (props.options.scope === "sentence") return activeSentenceBunsetsu.has(ph.headGlobalKey) && ph.memberGlobalKeys.length > 1;
-      return Boolean(focus?.phrases.some((fp) => fp.globalKey === ph.globalKey && fp.memberGlobalKeys.length > 1));
-    });
-    for (const ph of visibleP) {
-      const meta = PHRASE_KIND_META[ph.kind];
-      collectTrayGroup(
-        "phrases",
-        `tray-ph:${ph.globalKey}`,
-        [ph.globalRange],
-        `${meta.short}·${ph.overall_identity.ud_pos}`,
-        meta.color,
-        meta.softBg,
-        meta.border,
-        true,
-        `${meta.label}「${ph.surface}」→ ${ph.overall_identity.ud_pos}`,
-        0.75,
-      );
+  // 2b. 统一范围托盘（词组、从句、主句统一按真实嵌套关系排布）
+  if (props.options.showScopes) {
+    const targetSentences =
+      props.options.scope === "paragraph"
+        ? props.slice.logicalSentences
+        : focus?.logicalSentence
+          ? [focus.logicalSentence]
+          : [];
+
+    for (const sentence of targetSentences) {
+      const sentBunsetsu = sentence.bunsetsuGlobalKeys
+        .map((k) => props.corpus.bunsetsuByKey.get(k))
+        .filter((item): item is GlobalBunsetsu => Boolean(item));
+      const scopeTrays = buildSentenceScopeTrays({
+        sentence,
+        bunsetsu: sentBunsetsu,
+        clauses: props.slice.clauses,
+        phrases: props.slice.phrases,
+        modifications: props.slice.modifications,
+        caseRelations: props.slice.caseRelations,
+      });
+
+      const visibleTrays =
+        props.options.scope === "focus"
+          ? scopeTrays.filter((t) => Boolean(focusBunsetsuKey && t.memberKeys.has(focusBunsetsuKey)))
+          : scopeTrays;
+
+      for (const tray of visibleTrays) {
+        collectTrayGroup({
+          layer: "scope",
+          keyPrefix: tray.key,
+          ranges: tray.charRanges,
+          shortLabel: tray.shortLabel,
+          fullLabel: tray.fullLabel,
+          color: tray.color,
+          fill: tray.softBg,
+          border: tray.border,
+          dashed: tray.dashed,
+          tooltip: tray.tooltip,
+          logicalLane: tray.lane,
+          isMain: tray.isMain,
+          gapHasEmbeddedClause: tray.gapHasEmbeddedClause,
+        });
+      }
     }
   }
 
-  // 3c. 句法小句托盘（多段非连续区间同行虚线桥连）
-  if (props.options.showClauses) {
-    const visibleC = props.slice.clauses.filter((c) => {
-      if (props.options.scope === "paragraph") return true;
-      if (props.options.scope === "sentence") return Boolean(activeSentenceKey && c.logicalSentenceGlobalKey === activeSentenceKey);
-      return Boolean(focus?.clauses[0]?.globalKey === c.globalKey);
-    });
-    for (const c of visibleC) {
-      const meta = CLAUSE_KIND_META[c.kind];
-      const lbl = c.globalTextRanges.length > 1 ? `${meta.short}·${c.globalTextRanges.length}段` : meta.short;
-      collectTrayGroup(
-        "clauses",
-        `tray-cl:${c.globalKey}`,
-        c.globalTextRanges,
-        lbl,
-        meta.color,
-        meta.softBg,
-        meta.border,
-        c.globalTextRanges.length > 1,
-        `${meta.label}：${c.segments.join(" … ")}`,
-        0.75,
-      );
-    }
-  }
-
-  // 为跨行及多段托盘分配标签显示位：
-  // - 文节层选组内宽度足够的最宽段显示一次；
-  // - 词组/小句层按视觉行选每行最宽且宽度足够的段显示标签（跨行后新行也清晰可辨，同行多段只标一次）。
+  // 为跨行及多段托盘分配标签显示位：使用纯文本宽度精确判定，避免窄文节出现空白托盘
   const traysByGroup = new Map<string, PendingTray[]>();
   for (const item of pendingTrays) {
     const group = traysByGroup.get(item.groupId) ?? [];
@@ -681,13 +670,28 @@ function recompute() {
     traysByGroup.set(item.groupId, group);
   }
   for (const group of traysByGroup.values()) {
-    const minW = estimateTextWidth(group[0].label, 8.8) + 4;
     if (group[0].layer === "bunsetsu") {
-      const best = group
-        .filter((item) => item.width >= minW)
-        .sort((a, b) => b.width - a.width)[0];
-      if (best) best.showLabel = true;
+      const best = [...group].sort((a, b) => b.width - a.width)[0];
+      if (!best) continue;
+      const primaryW88 = estimateRawTextWidth(best.label, 8.8) + 3;
+      const primaryW75 = estimateRawTextWidth(best.label, 7.5) + 2;
+      const fallbackW80 = estimateRawTextWidth(best.fallbackLabel, 8.0) + 2;
+      if (best.width >= primaryW88) {
+        best.showLabel = true;
+        best.displayLabel = best.label;
+        best.labelFontSize = 8.8;
+      } else if (best.width >= primaryW75) {
+        best.showLabel = true;
+        best.displayLabel = best.label;
+        best.labelFontSize = 7.5;
+      } else if (best.fallbackLabel !== best.label && best.width >= fallbackW80) {
+        best.showLabel = true;
+        best.displayLabel = best.fallbackLabel;
+        best.labelFontSize = 8.0;
+      }
     } else {
+      const minShortW = estimateRawTextWidth(group[0].label, 8.8) + 4;
+      const minFullW = estimateRawTextWidth(group[0].fullLabel, 8.8) + 6;
       const byLine = new Map<number, PendingTray[]>();
       for (const item of group) {
         const list = byLine.get(item.lineIndex) ?? [];
@@ -696,23 +700,51 @@ function recompute() {
       }
       for (const lineItems of byLine.values()) {
         const best = lineItems
-          .filter((item) => item.width >= minW)
+          .filter((item) => item.width >= minShortW)
           .sort((a, b) => b.width - a.width)[0];
-        if (best) best.showLabel = true;
+        if (best) {
+          best.showLabel = true;
+          best.displayLabel = best.width >= minFullW ? best.fullLabel : best.label;
+          best.labelFontSize = 8.8;
+        }
       }
     }
   }
 
-  const { lanesById, rowCountByLine } = layoutBottomTrayLanes(pendingTrays);
-  const lastEndByGroup = new Map<string, { lineIndex: number; right: number; y: number }>();
+  const { lanesById, rowCountByLine } = layoutUnifiedBottomTrays(pendingTrays);
+  const lastEndByGroup = new Map<string, { lineIndex: number; right: number; width: number; y: number }>();
+  const lineBypassExtra = new Map<number, number>();
+
   for (const item of pendingTrays) {
     const lane = lanesById.get(item.id) ?? 0;
     const y = item.baseBottom + TRAY_START_GAP + lane * TRAY_STEP;
     const prevEnd = lastEndByGroup.get(item.groupId);
-    const bridgeFromX =
-      item.segIdx > 0 && item.rectIdx === 0 && prevEnd && prevEnd.lineIndex === item.lineIndex && Math.abs(prevEnd.y - y) < 2
-        ? prevEnd.right
-        : undefined;
+    let bridgePath: string | undefined;
+
+    if (
+      item.segIdx > 0
+      && item.rectIdx === 0
+      && prevEnd
+      && prevEnd.lineIndex === item.lineIndex
+      && Math.abs(prevEnd.y - y) < 2
+    ) {
+      const useBypass = item.isMain && Boolean(item.gapHasEmbeddedClause[item.segIdx - 1]);
+      if (useBypass) {
+        bridgePath = buildBottomBypassPath(
+          prevEnd.right,
+          prevEnd.width,
+          item.x,
+          item.width,
+          y + TRAY_H,
+          BYPASS_DROP,
+        );
+        lineBypassExtra.set(item.lineIndex, Math.max(lineBypassExtra.get(item.lineIndex) ?? 0, BYPASS_DROP + 3));
+      } else {
+        const midY = y + TRAY_H / 2;
+        bridgePath = `M ${prevEnd.right.toFixed(1)},${midY.toFixed(1)} L ${item.x.toFixed(1)},${midY.toFixed(1)}`;
+      }
+    }
+
     nextTrays.push({
       key: item.id,
       x: item.x,
@@ -723,33 +755,17 @@ function recompute() {
       fill: item.fill,
       border: item.border,
       dashed: item.dashed,
-      label: item.label,
+      label: item.displayLabel,
+      labelFontSize: item.labelFontSize,
       showLabel: item.showLabel,
       range: item.range,
       tooltip: item.tooltip,
-      bridgeFromX,
-      bridgeY: bridgeFromX !== undefined ? y + TRAY_H / 2 : undefined,
+      bridgePath,
     });
-    lastEndByGroup.set(item.groupId, { lineIndex: item.lineIndex, right: item.x + item.width, y });
+    lastEndByGroup.set(item.groupId, { lineIndex: item.lineIndex, right: item.x + item.width, width: item.width, y });
   }
 
-  // 4. 上方正交圆角弧线层（锚定文节主辞 + 同目标端点错开 + 标签宽防碰撞）
-  type RawArc = {
-    key: string;
-    kind: "case" | "mod" | "dep";
-    srcKey: string;
-    tgtKey: string;
-    srcAnchorRange: CharRange;
-    fullSourceRanges: CharRange[];
-    targetRange: CharRange;
-    color: string;
-    dashed: boolean;
-    label: string;
-    tooltip: string;
-  };
-  const rawArcs: RawArc[] = [];
-  const seenEdgePairs = new Set<string>();
-
+  // 3. 上方正交圆角弧线层（统一关系边，锚定文节主辞 + 同目标中心窄带错开）
   const shouldIncludeEdge = (srcKey: string, tgtKey: string | null): boolean => {
     if (props.options.scope === "paragraph") return true;
     if (props.options.scope === "sentence") {
@@ -758,78 +774,11 @@ function recompute() {
     return Boolean(focusBunsetsuKey && (srcKey === focusBunsetsuKey || tgtKey === focusBunsetsuKey));
   };
 
-  if (props.options.showCaseArcs) {
-    for (const cr of props.slice.caseRelations) {
-      if (!cr.globalPredicateRange || !cr.predicateBunsetsuGlobalKey) continue;
-      if (!shouldIncludeEdge(cr.argumentBunsetsuGlobalKey, cr.predicateBunsetsuGlobalKey)) continue;
-      const meta = CASE_ROLE_META[cr.role];
-      const marker = cr.marker_surface ? ` ${cr.marker_surface}` : "";
-      rawArcs.push({
-        key: `arc-case:${cr.globalKey}`,
-        kind: "case",
-        srcKey: cr.argumentBunsetsuGlobalKey,
-        tgtKey: cr.predicateBunsetsuGlobalKey,
-        srcAnchorRange: cr.globalArgumentAnchorRange,
-        fullSourceRanges: cr.fullArgumentRanges,
-        targetRange: cr.globalPredicateRange,
-        color: meta.color,
-        dashed: cr.marker_kind === "compound_case",
-        label: `${meta.short}${marker}`,
-        tooltip: `${cr.fullArgumentSurface} [${cr.marker_surface || "零标记"}] → ${cr.predicateSurface}（${meta.label}）`,
-      });
-      seenEdgePairs.add(`${cr.argumentBunsetsuGlobalKey}->${cr.predicateBunsetsuGlobalKey}`);
-    }
-  }
+  const activeEdges = props.options.showArcs
+    ? unifiedEdges.filter((e) => shouldIncludeEdge(e.srcKey, e.tgtKey))
+    : [];
 
-  if (props.options.showModArcs) {
-    for (const m of props.slice.modifications) {
-      if (!shouldIncludeEdge(m.modifierGlobalKey, m.headGlobalKey)) continue;
-      if (seenEdgePairs.has(`${m.modifierGlobalKey}->${m.headGlobalKey}`)) continue;
-      const meta = MODIFICATION_META[m.method];
-      const marker = m.marker_surface ? ` ${m.marker_surface}` : "";
-      rawArcs.push({
-        key: `arc-mod:${m.globalKey}`,
-        kind: "mod",
-        srcKey: m.modifierGlobalKey,
-        tgtKey: m.headGlobalKey,
-        srcAnchorRange: m.globalModifierAnchorRange,
-        fullSourceRanges: m.fullModifierRanges,
-        targetRange: m.globalHeadAnchorRange,
-        color: meta.color,
-        dashed: true,
-        label: `${meta.short}${marker}`,
-        tooltip: `${m.fullModifierSurface} → ${m.headSurface}（${meta.label}）`,
-      });
-      seenEdgePairs.add(`${m.modifierGlobalKey}->${m.headGlobalKey}`);
-    }
-  }
-
-  if (props.options.showDepArcs) {
-    for (const b of props.slice.bunsetsu) {
-      if (!b.targetGlobalKey || !b.dep_label || b.dep_label === "ROOT") continue;
-      if (!shouldIncludeEdge(b.globalKey, b.targetGlobalKey)) continue;
-      if (seenEdgePairs.has(`${b.globalKey}->${b.targetGlobalKey}`)) continue;
-      const target = props.slice.bunsetsu.find((item) => item.globalKey === b.targetGlobalKey);
-      if (!target) continue;
-      const depMeta = BUNSETSU_DEP_LABELS[b.dep_label] ?? { name: b.dep_label, color: "#64748b" };
-      rawArcs.push({
-        key: `arc-dep:${b.globalKey}`,
-        kind: "dep",
-        srcKey: b.globalKey,
-        tgtKey: b.targetGlobalKey,
-        srcAnchorRange: b.globalHeadRange,
-        fullSourceRanges: b.constituentRanges,
-        targetRange: target.globalHeadRange,
-        color: depMeta.color,
-        dashed: true,
-        label: b.dep_label,
-        tooltip: `文节依存：${b.constituentSurface} --[${b.dep_label}]--> ${target.surface}`,
-      });
-    }
-  }
-
-  // 解析每条弧线的实际起止行段
-  const measuredArcs = rawArcs
+  const measuredArcs = activeEdges
     .map((arc) => {
       const srcSegs = measure(arc.srcAnchorRange);
       const tgtSegs = measure(arc.targetRange);
@@ -840,7 +789,6 @@ function recompute() {
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-  // 为落到同一目标文节的多条入边在目标中心窄带内紧凑错开，保持中心对齐并避免粘连
   const incomingByTarget = new Map<string, typeof measuredArcs>();
   for (const item of measuredArcs) {
     const groupKey = `${item.tgtSeg.lineIndex}:${item.arc.tgtKey}`;
@@ -850,7 +798,6 @@ function recompute() {
   }
   const assignedTargetX = new Map<string, number>();
   for (const list of incomingByTarget.values()) {
-    // 左侧远端来源落在中心偏右、近端落在中心偏左，减少交叉并紧聚在语素中央
     list.sort((a, b) => b.srcSeg.midX - a.srcSeg.midX);
     const seg = list[0].tgtSeg;
     const xs = distributeCenteredOffsets(seg.midX, seg.right - seg.left, list.length, {
@@ -863,7 +810,6 @@ function recompute() {
     });
   }
 
-  // 按跨度从短到长分配上方正交轨道
   measuredArcs.sort(
     (a, b) =>
       Math.abs(a.tgtSeg.midX - a.srcSeg.midX) - Math.abs(b.tgtSeg.midX - b.srcSeg.midX),
@@ -886,7 +832,6 @@ function recompute() {
     return lane;
   };
 
-  // 统计每个视觉行上下外伸高度，用于动态计算多行段落内部行距与段外留白
   const lineTopReach = new Map<number, number>();
   const lineBottomReach = new Map<number, number>();
   const lineHasRuby = new Map<number, boolean>();
@@ -903,7 +848,8 @@ function recompute() {
   }
   for (const [idx, rowCount] of rowCountByLine.entries()) {
     if (rowCount > 0) {
-      lineBottomReach.set(idx, TRAY_START_GAP + rowCount * TRAY_STEP + 2);
+      const bypassExtra = lineBypassExtra.get(idx) ?? 0;
+      lineBottomReach.set(idx, TRAY_START_GAP + rowCount * TRAY_STEP + bypassExtra + 2);
     }
   }
 
@@ -919,6 +865,7 @@ function recompute() {
     const y2 = tgtSeg.top - tgtClearance;
     const pillW = estimateTextWidth(arc.label, 9.2);
     const sourceHighlightRects = arc.fullSourceRanges.flatMap((r) => measure(r));
+    const markerHighlightRects = arc.markerRanges.flatMap((r) => measure(r));
     const targetHighlightRects = measure(arc.targetRange);
 
     if (srcSeg.lineIndex === tgtSeg.lineIndex) {
@@ -943,8 +890,10 @@ function recompute() {
         srcDot: { x: x1, y: y1 },
         arrowPoints: buildDownArrow(x2, y2),
         fullSourceRanges: arc.fullSourceRanges,
+        markerRanges: arc.markerRanges,
         targetRange: arc.targetRange,
         sourceHighlightRects,
+        markerHighlightRects,
         targetHighlightRects,
         tooltip: arc.tooltip,
       });
@@ -977,8 +926,10 @@ function recompute() {
         srcDot: { x: x1, y: y1 },
         arrowPoints: buildDownArrow(x2, y2),
         fullSourceRanges: arc.fullSourceRanges,
+        markerRanges: arc.markerRanges,
         targetRange: arc.targetRange,
         sourceHighlightRects,
+        markerHighlightRects,
         targetHighlightRects,
         tooltip: arc.tooltip,
       });
@@ -986,10 +937,10 @@ function recompute() {
   }
 
   for (const tray of nextTrays) {
-    maxBottomY = Math.max(maxBottomY, tray.y + tray.height + 4);
+    const extra = tray.bridgePath ? BYPASS_DROP + 3 : 0;
+    maxBottomY = Math.max(maxBottomY, tray.y + tray.height + extra + 4);
   }
 
-  // 多行段落内部所需最小行高：取相邻行 (i 下方托盘 + i+1 上方弧线/注音 + 12px 净空) 最大值
   let minLineHeightPx = 0;
   if (lineTops.length >= 2) {
     let maxInterGap = 0;
@@ -1008,9 +959,8 @@ function recompute() {
     }
   }
 
-  // 段首/段尾超出 .l7-paragraph__stage 边界的净外伸量（自动扣除了 CSS half-leading，无振荡）
   const needTop = minTopY < 0 ? Math.min(140, Math.ceil(-minTopY) + 6) : 0;
-  const needBottom = maxBottomY > svgHeight.value ? Math.min(120, Math.ceil(maxBottomY - svgHeight.value) + 6) : 0;
+  const needBottom = maxBottomY > svgHeight.value ? Math.min(140, Math.ceil(maxBottomY - svgHeight.value) + 6) : 0;
   if (
     Math.abs(needTop - lastTopPad) >= 2
     || Math.abs(needBottom - lastBottomPad) >= 2
@@ -1023,7 +973,6 @@ function recompute() {
   }
 
   roleTints.value = nextRoles;
-  underlines.value = nextUnderlines;
   highlights.value = nextHighlights;
   bottomTrays.value = nextTrays;
   arcs.value = nextArcs;
@@ -1044,14 +993,9 @@ watch(
     props.hoveredHighlightRange,
     props.options.scope,
     props.options.showRoles,
-    props.options.showCaseArcs,
-    props.options.showModArcs,
-    props.options.showDepArcs,
-    props.options.showClauses,
-    props.options.showPhrases,
+    props.options.showArcs,
     props.options.showBunsetsu,
-    props.options.showWordFormations,
-    props.options.showQuoteScopes,
+    props.options.showScopes,
     props.layoutVersion,
   ],
   () => {
@@ -1116,60 +1060,33 @@ onBeforeUnmount(() => {
             :x2="rect.right - 1"
             :y2="rect.bottom + 0.5"
             :stroke="item.bottomStroke"
-            :stroke-width="item.isRoot ? 2.2 : 1.5"
+            :stroke-width="item.isRoot ? 2 : 1.5"
             :stroke-dasharray="item.dashedBottom ? '3 2' : undefined"
             stroke-linecap="round"
           />
         </g>
-        <!-- 句根 ROOT 极简红点角标 -->
+        <!-- 句根极简柔和红点角标 -->
         <circle
           v-if="item.isRoot && item.rootDot"
           :cx="item.rootDot.x"
           :cy="item.rootDot.y"
-          r="3.2"
-          fill="#dc2626"
+          r="3"
+          fill="#c83e3e"
           stroke="#ffffff"
           stroke-width="1"
         />
       </template>
     </g>
 
-    <!-- 2. 构词与固定表达轻量贴边线 -->
-    <g class="l7-layer-underlines">
-      <template v-for="mark in underlines" :key="mark.key">
-        <g v-for="(rect, idx) in mark.rects" :key="`${mark.key}:${idx}`">
-          <rect
-            v-if="mark.fill"
-            :x="rect.left"
-            :y="rect.top"
-            :width="rect.right - rect.left"
-            :height="rect.bottom - rect.top"
-            rx="3"
-            :fill="mark.fill"
-          />
-          <line
-            :x1="rect.left + 1"
-            :y1="rect.bottom + 2.2"
-            :x2="rect.right - 1"
-            :y2="rect.bottom + 2.2"
-            :stroke="mark.color"
-            stroke-width="1.35"
-            :stroke-dasharray="mark.dashed ? '3 2' : undefined"
-            stroke-opacity="0.72"
-          />
-        </g>
-      </template>
-    </g>
-
-    <!-- 3. 引号域 / 侧栏预览 / 弧线悬停完整词组高亮 -->
+    <!-- 2. 侧栏预览 / 弧线悬停完整三段高亮 -->
     <g class="l7-layer-highlights">
       <template v-for="hl in [...highlights, ...hoveredArcHighlights]" :key="hl.key">
         <rect
           v-for="(rect, idx) in hl.rects"
           :key="`${hl.key}:${idx}`"
-          :x="rect.left - 1"
+          :x="rect.left - (hl.expandX ?? 1)"
           :y="rect.top - 1"
-          :width="rect.right - rect.left + 2"
+          :width="Math.max(2, rect.right - rect.left + (hl.expandX ?? 1) * 2)"
           :height="rect.bottom - rect.top + 2"
           rx="4"
           :fill="hl.fill"
@@ -1180,7 +1097,7 @@ onBeforeUnmount(() => {
       </template>
     </g>
 
-    <!-- 4. 统一防碰撞底部托盘（文节 / 闭合词组 / 句法小句） -->
+    <!-- 3. 统一底部托盘（文节托盘 + 嵌套范围托盘 + 分段主句下方绕行虚线） -->
     <g class="l7-layer-trays">
       <g
         v-for="tray in bottomTrays"
@@ -1189,16 +1106,16 @@ onBeforeUnmount(() => {
         @click.stop="emit('focusRange', tray.range)"
       >
         <title>{{ tray.tooltip }}</title>
-        <line
-          v-if="tray.bridgeFromX !== undefined && tray.bridgeY !== undefined"
-          :x1="tray.bridgeFromX"
-          :y1="tray.bridgeY"
-          :x2="tray.x"
-          :y2="tray.bridgeY"
+        <path
+          v-if="tray.bridgePath"
+          :d="tray.bridgePath"
+          fill="none"
           :stroke="tray.color"
           stroke-dasharray="3 2.5"
           stroke-width="1.2"
-          stroke-opacity="0.75"
+          stroke-opacity="0.78"
+          stroke-linecap="round"
+          stroke-linejoin="round"
         />
         <rect
           :x="tray.x"
@@ -1214,16 +1131,16 @@ onBeforeUnmount(() => {
         <text
           v-if="tray.showLabel"
           :x="tray.x + tray.width / 2"
-          :y="tray.y + 10.5"
+          :y="tray.y + 10.4"
           text-anchor="middle"
           :fill="tray.color"
-          font-size="8.8"
+          :font-size="tray.labelFontSize"
           font-weight="600"
         >{{ tray.label }}</text>
       </g>
     </g>
 
-    <!-- 5. 上方正交圆角依存与修饰弧线 -->
+    <!-- 4. 上方正交圆角统一句法弧线 -->
     <g class="l7-layer-arcs">
       <g
         v-for="arc in orderedArcs"

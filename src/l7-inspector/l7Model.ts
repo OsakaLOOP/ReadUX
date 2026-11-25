@@ -13,6 +13,23 @@ import type {
   UnifiedDocument,
   WordFormationUnit,
 } from "../types/nlp";
+import {
+  ADJUSTMENT_LABELS,
+  CASE_MARKER_KIND_LABELS,
+  CASE_ROLE_META,
+  CLAUSE_KIND_META,
+  DIAGNOSTIC_LABELS,
+  FIXED_GROUP_LABELS,
+  MODIFICATION_META,
+  PHRASE_KIND_META,
+  QUOTE_SCOPE_META,
+  ROOT_ROLE_META,
+  WORD_FORMATION_META,
+  formatPosChinese,
+  resolveDepLabelMeta,
+  type ClauseKind,
+  type PhraseKind,
+} from "./l7Taxonomy.ts";
 
 export type CharRange = [number, number];
 
@@ -41,12 +58,15 @@ export interface GlobalBunsetsu extends NormalizedBunsetsu {
   globalKey: string;
   globalRange: CharRange;
   globalHeadRange: CharRange;
+  /** 剔除末尾标点后的功能附属区间（与主辞区间严格互斥）。 */
+  globalAttachmentRange: CharRange | null;
   surface: string;
   headSurface: string;
   headBaseSurface: string;
   attachmentSurface: string;
   targetGlobalKey: string | null;
   constituentRanges: CharRange[];
+  constituentMarkerRanges: CharRange[];
   constituentSurface: string;
 }
 
@@ -107,6 +127,7 @@ export interface GlobalModification extends ModificationRelation {
   globalModifierAnchorRange: CharRange;
   globalHeadAnchorRange: CharRange;
   fullModifierRanges: CharRange[];
+  markerRanges: CharRange[];
   modifierSurface: string;
   fullModifierSurface: string;
   headSurface: string;
@@ -123,6 +144,7 @@ export interface GlobalCaseRelation extends BasicCaseRelation {
   globalArgumentRange: CharRange;
   globalArgumentAnchorRange: CharRange;
   fullArgumentRanges: CharRange[];
+  markerRanges: CharRange[];
   globalPredicateRange: CharRange | null;
   argumentSurface: string;
   fullArgumentSurface: string;
@@ -320,11 +342,262 @@ const SKIP_SUBTREE_DEPS = new Set(["discourse", "dep", "punct", "dislocated"]);
 const NOMINAL_POS = new Set(["NOUN", "PROPN", "PRON", "NUM"]);
 const UTTERANCE_BREAK_RE = /[。！？…\.]{2,}|[。！？]/;
 
+/** 非活用链型的纯功能复合接续词表（此类保留为独立固定功能表达）。 */
+const NON_CONJUGATION_COMPOUND_CONNECTIVES = new Set([
+  "につれて",
+  "に連れて",
+  "にしたがい",
+  "に従って",
+  "にかかわらず",
+  "に関わらず",
+  "だけでなく",
+  "うえに",
+  "上に",
+  "ものの",
+  "わりに",
+  "割に",
+  "にせよ",
+  "にしろ",
+  "どころか",
+  "ために",
+  "ため",
+]);
+
+/**
+ * 判断 fixed_group 是否属于 L4 活用链内部已经承载的语法串连（如「ている」「んです」「てみる」「たところで」「じゃない」）：
+ * - 句末复合活用（compound_ending）均属语法活用；
+ * - compound_connective 若成员含动词/助动词或完全落入 L4 活用链区间且非纯功能复合接续词，同样归为语法活用，不再用固定词组强调。
+ */
+export function isGrammarConjugationFixedGroup(
+  fg: { group_kind: string; member_morpheme_indices: number[]; surface: string },
+  tokenByMorphIdx: Map<number, TokenIdentity>,
+  doc: UnifiedDocument,
+): boolean {
+  if (fg.group_kind === "compound_ending") {
+    return true;
+  }
+  if (fg.group_kind !== "compound_connective") {
+    return false;
+  }
+  if (NON_CONJUGATION_COMPOUND_CONNECTIVES.has(fg.surface)) {
+    return false;
+  }
+  const hasVerbOrAuxMember = fg.member_morpheme_indices.some((idx) => {
+    const ti = tokenByMorphIdx.get(idx);
+    if (ti && (ti.identity.ud_pos === "VERB" || ti.identity.ud_pos === "AUX")) {
+      return true;
+    }
+    const pos0 = doc.morphemes[idx]?.pos?.[0];
+    return pos0 === "動詞" || pos0 === "助動詞";
+  });
+  if (hasVerbOrAuxMember) {
+    return true;
+  }
+  const memberRanges = fg.member_morpheme_indices
+    .map((idx) => doc.morphemes[idx]?.char_range)
+    .filter((r): r is CharRange => Boolean(r));
+  if (!memberRanges.length) return false;
+  const fgSpan = rangeBounds(memberRanges);
+  return Boolean(
+    doc.morphology?.chains?.some(
+      (chain) => chain.char_range[0] <= fgSpan[0] && fgSpan[1] <= chain.char_range[1],
+    ),
+  );
+}
+
+function isMorphPunctOrSym(
+  mIdx: number,
+  doc: UnifiedDocument,
+  tokenByMorphIdx: Map<number, TokenIdentity>,
+): boolean {
+  const ti = tokenByMorphIdx.get(mIdx);
+  if (ti) {
+    return ti.identity.ud_pos === "PUNCT" || ti.identity.ud_pos === "SYM";
+  }
+  const pos0 = doc.morphemes[mIdx]?.pos?.[0];
+  return pos0 === "補助記号" || pos0 === "記号" || pos0 === "空白";
+}
+
+function isMorphFinalParticle(
+  mIdx: number,
+  b: GlobalBunsetsu,
+  doc: UnifiedDocument,
+  tokenByMorphIdx: Map<number, TokenIdentity>,
+): boolean {
+  if (b.attachments.case_morpheme_indices.includes(mIdx)) {
+    return false;
+  }
+  if (b.attachments.final_particle_indices.includes(mIdx)) {
+    return true;
+  }
+  const ti = tokenByMorphIdx.get(mIdx);
+  if (ti) {
+    return ti.identity.ud_pos === "PART" && ti.identity.subkind === "final";
+  }
+  const pos = doc.morphemes[mIdx]?.pos;
+  return pos?.[0] === "助詞" && pos?.[1] === "終助詞";
+}
+
+function mergeContiguousRanges(ranges: CharRange[]): CharRange[] {
+  const sorted = ranges
+    .filter((r) => r[1] > r[0])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const out: CharRange[] = [];
+  for (const [s, e] of sorted) {
+    const prev = out[out.length - 1];
+    if (prev && s <= prev[1]) {
+      prev[1] = Math.max(prev[1], e);
+    } else {
+      out.push([s, e]);
+    }
+  }
+  return out;
+}
+
+/**
+ * 将关系起始文节切分为：
+ * - contentRange：主辞及完整活用结束范围（不含助词/连接标记、不含首尾标点及句末终助词）；
+ * - markerRanges：独立于起始与目标之外的中间标记区间（格助词/提示助词/复合助词/准体+助词/形动な・に・で/末端接续助词）。
+ */
+function splitSourceBunsetsuForArc(
+  doc: UnifiedDocument,
+  offset: number,
+  b: GlobalBunsetsu,
+  tokenByMorphIdx: Map<number, TokenIdentity>,
+  relationKind: "case" | "mod" | "dep",
+  keepLeadingPunct = false,
+): { contentRange: CharRange | null; markerRanges: CharRange[]; trimmedLeftRange: CharRange | null } {
+  const mIndices = b.morpheme_indices;
+  if (!mIndices.length) {
+    return {
+      contentRange: b.globalHeadRange,
+      markerRanges: [],
+      trimmedLeftRange: b.globalRange,
+    };
+  }
+
+  let leftPos = 0;
+  let rightPos = mIndices.length - 1;
+  while (
+    rightPos >= leftPos
+    && (isMorphPunctOrSym(mIndices[rightPos], doc, tokenByMorphIdx)
+      || isMorphFinalParticle(mIndices[rightPos], b, doc, tokenByMorphIdx))
+  ) {
+    rightPos -= 1;
+  }
+  if (!keepLeadingPunct) {
+    while (leftPos <= rightPos && isMorphPunctOrSym(mIndices[leftPos], doc, tokenByMorphIdx)) {
+      leftPos += 1;
+    }
+  }
+  if (leftPos > rightPos) {
+    return { contentRange: null, markerRanges: [], trimmedLeftRange: null };
+  }
+
+  const trimmedStartMorph = doc.morphemes[mIndices[leftPos]];
+  const trimmedEndMorph = doc.morphemes[mIndices[rightPos]];
+  const trimmedLeftRange: CharRange | null =
+    trimmedStartMorph && trimmedEndMorph
+      ? shiftRange([trimmedStartMorph.char_range[0], trimmedEndMorph.char_range[1]], offset)
+      : null;
+
+  const activeIndices = mIndices.slice(leftPos, rightPos + 1);
+  const activeSet = new Set(activeIndices);
+  const headSet = new Set(b.head_morpheme_indices);
+  const allAreNonHead = activeIndices.every((idx) => !headSet.has(idx));
+  const markerSet = new Set<number>();
+
+  // 1. 格助词/提示助词/复合助词（case_morpheme_indices）
+  for (const idx of b.attachments.case_morpheme_indices) {
+    if (activeSet.has(idx) && (!headSet.has(idx) || allAreNonHead)) {
+      markerSet.add(idx);
+    }
+  }
+
+  // 2. 若存在 case 标记，紧邻其左侧的准体助词（の/ん，如「行くのが」「めくれるのも」）与铺垫「に/な」合并为中间标记
+  if (markerSet.size > 0) {
+    const firstCasePos = activeIndices.findIndex((idx) => markerSet.has(idx));
+    for (let pos = firstCasePos - 1; pos >= 0; pos -= 1) {
+      const idx = activeIndices[pos];
+      if (headSet.has(idx)) break;
+      const ti = tokenByMorphIdx.get(idx);
+      const subkind = ti?.identity.subkind;
+      const isNom = subkind === "nominalizer" && b.attachments.connective_morpheme_indices.includes(idx);
+      const isBridgeNaNi =
+        subkind === "na_inflection"
+        && b.attachments.auxiliary_morpheme_indices.includes(idx)
+        && (doc.morphemes[idx]?.surface === "に" || doc.morphemes[idx]?.surface === "な");
+      if (isNom || isBridgeNaNi) {
+        markerSet.add(idx);
+      } else {
+        break;
+      }
+    }
+  } else {
+    // 3. 修饰/依存弧线：提取末端的形动/断定桥接标记「な/に/で」，或位于补助动词/活用词之后的关系接续助词
+    const tailIdx = activeIndices[activeIndices.length - 1];
+    const tailTi = tokenByMorphIdx.get(tailIdx);
+    const tailSurf = doc.morphemes[tailIdx]?.surface ?? "";
+    const isBridgeNaNiDe =
+      !headSet.has(tailIdx)
+      && b.attachments.auxiliary_morpheme_indices.includes(tailIdx)
+      && tailTi?.identity.subkind === "na_inflection"
+      && (tailSurf === "な" || tailSurf === "に" || tailSurf === "で");
+
+    if (isBridgeNaNiDe) {
+      markerSet.add(tailIdx);
+    } else if (relationKind !== "case") {
+      // 从有效末端向左回溯连续的 connective_morpheme_indices；一旦遇到 VERB/AUX（如「てみる」的「みる」、「ている」的「いる」）立即停止
+      for (let pos = activeIndices.length - 1; pos >= 0; pos -= 1) {
+        const idx = activeIndices[pos];
+        if (headSet.has(idx)) break;
+        if (!b.attachments.connective_morpheme_indices.includes(idx)) break;
+        const ti = tokenByMorphIdx.get(idx);
+        const pos0 = doc.morphemes[idx]?.pos?.[0];
+        if (
+          ti?.identity.ud_pos === "VERB"
+          || ti?.identity.ud_pos === "AUX"
+          || pos0 === "動詞"
+          || pos0 === "助動詞"
+        ) {
+          break;
+        }
+        markerSet.add(idx);
+      }
+    }
+  }
+
+  const firstMarkerPos = activeIndices.findIndex((idx) => markerSet.has(idx));
+  let contentEndPos = firstMarkerPos >= 0 ? firstMarkerPos - 1 : activeIndices.length - 1;
+  // 剔除内容区间与中间标记之间可能夹杂的标点（例如「いるんですけど？』といった」中的「？』」）
+  while (contentEndPos >= 0 && isMorphPunctOrSym(activeIndices[contentEndPos], doc, tokenByMorphIdx)) {
+    contentEndPos -= 1;
+  }
+
+  let contentRange: CharRange | null = null;
+  if (contentEndPos >= 0) {
+    const startMorph = doc.morphemes[activeIndices[0]];
+    const endMorph = doc.morphemes[activeIndices[contentEndPos]];
+    if (startMorph && endMorph) {
+      contentRange = shiftRange([startMorph.char_range[0], endMorph.char_range[1]], offset);
+    }
+  }
+
+  const rawMarkerRanges = activeIndices
+    .filter((idx) => markerSet.has(idx))
+    .map((idx) => doc.morphemes[idx]?.char_range)
+    .filter((r): r is CharRange => Boolean(r))
+    .map((r) => shiftRange(r, offset));
+  const markerRanges = mergeContiguousRanges(rawMarkerRanges);
+
+  return { contentRange, markerRanges, trimmedLeftRange };
+}
+
 /**
  * 沿同一逻辑句内的文节依存子树递归收集前项完整句法成分范围：
  * - 体言节点仅吸收连体修饰/构词/并列成分，且不跨越句末标点或省略号；
  * - 谓语/从句节点吸收其所属论元与状语修饰子树，同时严格排除目标主辞及其右侧成分；
- * - 返回合并后的最小有序区间集合（非连续多段成分保留分段，不吞入无关中间正文）。
+ * - 起始文节末端扩展到活用结束并剥离中间助词与首尾标点，保持全部弧线口径一致。
  */
 function expandConstituentRanges(
   chars: string[],
@@ -333,7 +606,8 @@ function expandConstituentRanges(
   logicalSentenceOfBunsetsu: Map<string, string>,
   srcId: string,
   tgtId: string | null,
-  excludeSrcAttachment: boolean,
+  srcContentRange: CharRange | null,
+  leftTrimmedById?: Map<string, CharRange | null>,
 ): CharRange[] {
   const src = localBunsetsuMap.get(srcId);
   if (!src) return [];
@@ -373,19 +647,30 @@ function expandConstituentRanges(
     .sort((a, b) => a.globalRange[0] - b.globalRange[0]);
 
   const ranges: CharRange[] = [];
-  for (const m of members) {
-    let [start, end] = excludeSrcAttachment && m.id === srcId ? m.globalHeadRange : m.globalRange;
+  members.forEach((m, memberPos) => {
+    let seg: CharRange | null = m.globalRange;
+    if (m.id === srcId) {
+      seg = srcContentRange;
+    } else if (memberPos === 0 && leftTrimmedById?.has(m.id)) {
+      const trimmed = leftTrimmedById.get(m.id) ?? null;
+      if (trimmed) {
+        seg = [trimmed[0], m.globalRange[1]];
+      }
+    }
+    if (!seg) return;
+    let [start, end] = seg;
     while (start < end && /\s/u.test(chars[start] ?? "")) start += 1;
     while (end > start && /\s/u.test(chars[end - 1] ?? "")) end -= 1;
-    if (start >= end) continue;
+    if (start >= end) return;
     const prev = ranges[ranges.length - 1];
     if (prev && start <= prev[1]) {
       prev[1] = Math.max(prev[1], end);
     } else {
       ranges.push([start, end]);
     }
-  }
-  return ranges.length ? ranges : [excludeSrcAttachment ? src.globalHeadRange : src.globalRange];
+  });
+  if (ranges.length) return ranges;
+  return srcContentRange ? [srcContentRange] : [];
 }
 
 /** 将前 N 个静态单元的 L7 PhraseArtifact 投影为统一全局字符坐标索引，消除相邻单元上下文重叠重复。 */
@@ -447,9 +732,11 @@ export function buildL7CorpusIndex(
     units.push(summary);
     if (!doc || !phrase) return;
 
-    // 1. TokenIdentity（严格归属 anchor）
+    // 1. TokenIdentity（构建全单元索引供构词与分界裁剪使用，并将归属 anchor 写入全局列表）
     const unitTokenRanges = new Map<number, CharRange>();
+    const unitTokenByMorphIdx = new Map<number, TokenIdentity>();
     for (const ti of phrase.token_identities) {
+      unitTokenByMorphIdx.set(ti.morpheme_index, ti);
       const globalRange = shiftRange(ti.char_range, offset);
       unitTokenRanges.set(ti.morpheme_index, globalRange);
       if (!ownedByAnchor(globalRange, anchor)) continue;
@@ -468,10 +755,11 @@ export function buildL7CorpusIndex(
       summary.counts.tokens += 1;
     }
 
-    // 收集聚合后的固定功能表达
+    // 收集聚合后的固定功能表达（排除 L4 活用链内部已经承载的语法串连）
     for (const ti of phrase.token_identities) {
       const fg = ti.identity.fixed_group;
       if (!fg) continue;
+      if (isGrammarConjugationFixedGroup(fg, unitTokenByMorphIdx, doc)) continue;
       const memberRanges = fg.member_morpheme_indices
         .map((idx) => unitTokenRanges.get(idx))
         .filter((r): r is CharRange => Boolean(r));
@@ -519,6 +807,28 @@ export function buildL7CorpusIndex(
       const fullSurface = sliceText(chars, globalRange);
       const headSurface = sliceText(chars, globalHeadRange);
       const headBaseSurface = resolveHeadBaseSurface(b, doc, headSurface);
+      let attEnd = globalRange[1];
+      if (attEnd > globalHeadRange[1]) {
+        const trailingIndices = b.morpheme_indices.filter((idx) => {
+          const mr = doc.morphemes[idx]?.char_range;
+          return mr && mr[0] + offset >= globalHeadRange[1];
+        });
+        let lastNonPunctPos = trailingIndices.length - 1;
+        while (
+          lastNonPunctPos >= 0
+          && isMorphPunctOrSym(trailingIndices[lastNonPunctPos], doc, unitTokenByMorphIdx)
+        ) {
+          lastNonPunctPos -= 1;
+        }
+        if (lastNonPunctPos >= 0) {
+          const lastMorph = doc.morphemes[trailingIndices[lastNonPunctPos]];
+          attEnd = lastMorph ? lastMorph.char_range[1] + offset : globalHeadRange[1];
+        } else {
+          attEnd = globalHeadRange[1];
+        }
+      }
+      const globalAttachmentRange: CharRange | null =
+        attEnd > globalHeadRange[1] ? [globalHeadRange[1], attEnd] : null;
       const attachmentSurface = sliceText(chars, [globalHeadRange[1], globalRange[1]]);
       const gb: GlobalBunsetsu = {
         ...b,
@@ -527,12 +837,14 @@ export function buildL7CorpusIndex(
         globalKey: gKey(b.id),
         globalRange,
         globalHeadRange,
+        globalAttachmentRange,
         surface: fullSurface,
         headSurface,
         headBaseSurface,
         attachmentSurface,
         targetGlobalKey: b.dep_target_bunsetsu_id ? gKey(b.dep_target_bunsetsu_id) : null,
         constituentRanges: [globalRange],
+        constituentMarkerRanges: [],
         constituentSurface: fullSurface,
       };
       localBunsetsuMap.set(b.id, gb);
@@ -647,7 +959,14 @@ export function buildL7CorpusIndex(
         logicalSentenceOfBunsetsu.set(bid, ls.id);
       }
     }
+    const leftTrimmedById = new Map<string, CharRange | null>();
     for (const gb of localBunsetsuMap.values()) {
+      const depSplit = splitSourceBunsetsuForArc(doc, offset, gb, unitTokenByMorphIdx, "dep", false);
+      leftTrimmedById.set(gb.id, depSplit.trimmedLeftRange);
+    }
+
+    for (const gb of localBunsetsuMap.values()) {
+      const depSplit = splitSourceBunsetsuForArc(doc, offset, gb, unitTokenByMorphIdx, "dep", false);
       const expanded = expandConstituentRanges(
         chars,
         localBunsetsuMap,
@@ -655,9 +974,11 @@ export function buildL7CorpusIndex(
         logicalSentenceOfBunsetsu,
         gb.id,
         gb.dep_target_bunsetsu_id,
-        false,
+        depSplit.contentRange,
+        leftTrimmedById,
       );
       gb.constituentRanges = expanded;
+      gb.constituentMarkerRanges = depSplit.markerRanges;
       gb.constituentSurface = expanded.map((r) => sliceText(chars, r)).join(" … ");
     }
 
@@ -671,17 +992,61 @@ export function buildL7CorpusIndex(
       if (!ownedByAnchor(globalModifierRange, anchor)) continue;
       const modBunsetsu = localBunsetsuMap.get(m.modifier_id);
       const headBunsetsu = localBunsetsuMap.get(m.head_id);
-      const fullModifierRanges = m.modifier_constituent_ranges?.length
-        ? m.modifier_constituent_ranges.map((r) => shiftRange(r, offset))
-        : expandConstituentRanges(
-            chars,
-            localBunsetsuMap,
-            childrenById,
-            logicalSentenceOfBunsetsu,
-            m.modifier_id,
-            m.head_id,
-            false,
-          );
+      const modSplit = modBunsetsu
+        ? splitSourceBunsetsuForArc(doc, offset, modBunsetsu, unitTokenByMorphIdx, "mod", false)
+        : { contentRange: globalModifierRange, markerRanges: [] as CharRange[], trimmedLeftRange: globalModifierRange };
+
+      let fullModifierRanges: CharRange[];
+      if (m.modifier_constituent_ranges?.length && modBunsetsu) {
+        const shifted = m.modifier_constituent_ranges.map((r) => shiftRange(r, offset));
+        const trimmedOut: CharRange[] = [];
+        shifted.forEach(([rawS, rawE], idx) => {
+          let s = rawS;
+          let e = rawE;
+          if (idx === 0) {
+            for (const gb of localBunsetsuMap.values()) {
+              if (s >= gb.globalRange[0] && s < gb.globalRange[1]) {
+                const lt = leftTrimmedById.get(gb.id);
+                if (lt) s = Math.max(s, lt[0]);
+                break;
+              }
+            }
+          }
+          if (idx === shifted.length - 1 && e >= modBunsetsu.globalRange[0] && e <= modBunsetsu.globalRange[1]) {
+            if (!modSplit.contentRange) {
+              e = Math.min(e, modBunsetsu.globalRange[0]);
+            } else if (e > modSplit.contentRange[1]) {
+              e = modSplit.contentRange[1];
+            }
+          }
+          while (s < e && /\s/u.test(chars[s] ?? "")) s += 1;
+          while (e > s && /\s/u.test(chars[e - 1] ?? "")) e -= 1;
+          if (s < e) trimmedOut.push([s, e]);
+        });
+        fullModifierRanges = trimmedOut.length
+          ? trimmedOut
+          : expandConstituentRanges(
+              chars,
+              localBunsetsuMap,
+              childrenById,
+              logicalSentenceOfBunsetsu,
+              m.modifier_id,
+              m.head_id,
+              modSplit.contentRange,
+              leftTrimmedById,
+            );
+      } else {
+        fullModifierRanges = expandConstituentRanges(
+          chars,
+          localBunsetsuMap,
+          childrenById,
+          logicalSentenceOfBunsetsu,
+          m.modifier_id,
+          m.head_id,
+          modSplit.contentRange,
+          leftTrimmedById,
+        );
+      }
       const modifierSurface = sliceText(chars, globalModifierRange);
       const fullModifierSurface = fullModifierRanges.map((r) => sliceText(chars, r)).join(" … ") || modifierSurface;
       modifications.push({
@@ -696,6 +1061,7 @@ export function buildL7CorpusIndex(
         globalModifierAnchorRange: modBunsetsu ? modBunsetsu.globalHeadRange : globalModifierRange,
         globalHeadAnchorRange: headBunsetsu ? headBunsetsu.globalHeadRange : globalHeadRange,
         fullModifierRanges,
+        markerRanges: modSplit.markerRanges,
         modifierSurface,
         fullModifierSurface,
         headSurface: sliceText(chars, globalHeadRange),
@@ -711,6 +1077,10 @@ export function buildL7CorpusIndex(
       const argBunsetsu = localBunsetsuMap.get(cr.argument_bunsetsu_id);
       const predBunsetsu = cr.predicate_bunsetsu_id ? localBunsetsuMap.get(cr.predicate_bunsetsu_id) : null;
       if (!ownedBunsetsuKeys.has(argKey)) continue;
+      const isQuoteComp = cr.role === "quote_complement";
+      const caseSplit = argBunsetsu
+        ? splitSourceBunsetsuForArc(doc, offset, argBunsetsu, unitTokenByMorphIdx, "case", isQuoteComp)
+        : { contentRange: globalArgumentRange, markerRanges: [] as CharRange[], trimmedLeftRange: globalArgumentRange };
       let fullArgumentRanges = expandConstituentRanges(
         chars,
         localBunsetsuMap,
@@ -718,15 +1088,26 @@ export function buildL7CorpusIndex(
         logicalSentenceOfBunsetsu,
         cr.argument_bunsetsu_id,
         cr.predicate_bunsetsu_id,
-        true,
+        caseSplit.contentRange,
+        isQuoteComp ? undefined : leftTrimmedById,
       );
       if (
-        cr.role === "quote_complement"
+        isQuoteComp
         && globalArgumentRange[1] > globalArgumentRange[0]
-        && (globalArgumentRange[0] < fullArgumentRanges[0][0]
+        && (!fullArgumentRanges.length
+          || globalArgumentRange[0] < fullArgumentRanges[0][0]
           || globalArgumentRange[1] > fullArgumentRanges[fullArgumentRanges.length - 1][1])
       ) {
         fullArgumentRanges = [globalArgumentRange];
+      }
+      let caseMarkerRanges = caseSplit.markerRanges;
+      if (!caseMarkerRanges.length && cr.marker_morpheme_indices?.length) {
+        caseMarkerRanges = mergeContiguousRanges(
+          cr.marker_morpheme_indices
+            .map((idx) => doc.morphemes[idx]?.char_range)
+            .filter((r): r is CharRange => Boolean(r))
+            .map((r) => shiftRange(r, offset)),
+        );
       }
       const argumentSurface = sliceText(chars, globalArgumentRange);
       const fullArgumentSurface = fullArgumentRanges.map((r) => sliceText(chars, r)).join(" … ") || argumentSurface;
@@ -742,6 +1123,7 @@ export function buildL7CorpusIndex(
         globalArgumentRange,
         globalArgumentAnchorRange: argBunsetsu ? argBunsetsu.globalHeadRange : globalArgumentRange,
         fullArgumentRanges,
+        markerRanges: caseMarkerRanges,
         globalPredicateRange: predBunsetsu ? predBunsetsu.globalHeadRange : null,
         argumentSurface,
         fullArgumentSurface,
@@ -813,7 +1195,7 @@ function buildPhenomenonCatalog(data: {
       globalRange: c.globalTextRanges[0],
       title: c.segments.join(" … "),
       subtitle: `${c.globalTextRanges.length} 段非连续区间`,
-      badge: c.kind,
+      badge: CLAUSE_KIND_META[c.kind]?.short ?? "小句",
     }));
 
   const reconstructed_sentence: PhenomenonItem[] = data.logicalSentences
@@ -824,7 +1206,7 @@ function buildPhenomenonCatalog(data: {
       unitIndex: ls.unitIndex,
       globalRange: ls.globalTextRanges[0] ?? ls.globalRange,
       title: ls.surface.slice(0, 42),
-      subtitle: ls.diagnostics.join(", ") || "跨界重整",
+      subtitle: ls.diagnostics.map((d) => DIAGNOSTIC_LABELS[d] ?? d).join("；") || "跨界重整",
       badge: `${ls.bunsetsuGlobalKeys.length} 文节`,
     }));
 
@@ -834,8 +1216,8 @@ function buildPhenomenonCatalog(data: {
     unitIndex: fg.unitIndex,
     globalRange: fg.globalRange,
     title: fg.surface,
-    subtitle: fg.groupKind,
-    badge: fg.groupKind,
+    subtitle: FIXED_GROUP_LABELS[fg.groupKind]?.label ?? "固定表达",
+    badge: FIXED_GROUP_LABELS[fg.groupKind]?.label ?? "固定表达",
   }));
 
   const word_formation: PhenomenonItem[] = data.wordFormations.map((wf) => ({
@@ -844,8 +1226,8 @@ function buildPhenomenonCatalog(data: {
     unitIndex: wf.unitIndex,
     globalRange: wf.globalRange,
     title: wf.surface,
-    subtitle: `→ ${wf.overall_identity.ud_pos}${wf.overall_identity.subkind ? `(${wf.overall_identity.subkind})` : ""}`,
-    badge: wf.kind,
+    subtitle: `→ ${formatPosChinese(wf.overall_identity.ud_pos, wf.overall_identity.subkind)}`,
+    badge: WORD_FORMATION_META[wf.kind]?.short ?? "构词",
   }));
 
   const compound_case: PhenomenonItem[] = data.caseRelations
@@ -856,8 +1238,8 @@ function buildPhenomenonCatalog(data: {
       unitIndex: cr.unitIndex,
       globalRange: cr.globalArgumentRange,
       title: `${cr.argumentSurface}【${cr.marker_surface}】→ ${cr.predicateSurface}`,
-      subtitle: `${cr.marker_kind} · ${cr.role}`,
-      badge: cr.role,
+      subtitle: `${CASE_MARKER_KIND_LABELS[cr.marker_kind]} · ${CASE_ROLE_META[cr.role].label}`,
+      badge: CASE_ROLE_META[cr.role].short,
     }));
 
   const candidate_identity: PhenomenonItem[] = data.tokenIdentities
@@ -868,8 +1250,8 @@ function buildPhenomenonCatalog(data: {
       unitIndex: ti.unitIndex,
       globalRange: ti.globalRange,
       title: ti.surface,
-      subtitle: `主选 ${ti.identity.ud_pos} / 备选 ${ti.identity.candidate_identities.map(([p]) => p).join(", ")}`,
-      badge: ti.identity.ud_pos,
+      subtitle: `主选 ${formatPosChinese(ti.identity.ud_pos, ti.identity.subkind)} / 备选 ${ti.identity.candidate_identities.map(([p, s]) => formatPosChinese(p, s)).join("、")}`,
+      badge: formatPosChinese(ti.identity.ud_pos, ti.identity.subkind),
     }));
 
   const bunsetsu_adjustment: PhenomenonItem[] = data.bunsetsu
@@ -880,8 +1262,8 @@ function buildPhenomenonCatalog(data: {
       unitIndex: b.unitIndex,
       globalRange: b.globalRange,
       title: b.surface,
-      subtitle: b.adjustments.join(", "),
-      badge: b.dep_label || "调整",
+      subtitle: b.adjustments.map((a) => ADJUSTMENT_LABELS[a] ?? a).join("；"),
+      badge: b.dep_label ? resolveDepLabelMeta(b.dep_label).name : "调整",
     }));
 
   const quote_scope: PhenomenonItem[] = data.quoteScopes.map((qs) => ({
@@ -890,8 +1272,8 @@ function buildPhenomenonCatalog(data: {
     unitIndex: qs.unitIndex,
     globalRange: qs.globalRange,
     title: qs.surface.slice(0, 38),
-    subtitle: `深度 ${qs.depth}`,
-    badge: qs.kind,
+    subtitle: `嵌套深度 ${qs.depth}`,
+    badge: QUOTE_SCOPE_META[qs.kind]?.short ?? "引号域",
   }));
 
   return {
@@ -1127,6 +1509,696 @@ export function layoutBottomTrayLanes(
       }
       rowOffset += maxLocalLane + 1;
     }
+    if (rowOffset > 0) {
+      rowCountByLine.set(lineIndex, rowOffset);
+    }
+  }
+
+  return { lanesById, rowCountByLine };
+}
+
+/** 统一后的句法关系边（合并格关系、修饰关系与中文文节依存，供句中弧线与结构图共用）。 */
+export interface UnifiedSyntaxEdge {
+  key: string;
+  kind: "case" | "mod" | "dep";
+  srcKey: string;
+  tgtKey: string;
+  srcAnchorRange: CharRange;
+  fullSourceRanges: CharRange[];
+  markerRanges: CharRange[];
+  targetRange: CharRange;
+  roleShort: string;
+  roleFull: string;
+  label: string;
+  color: string;
+  softBg: string;
+  border: string;
+  dashed: boolean;
+  tooltip: string;
+}
+
+/** 文节统一视觉角色（主辞着色、文节托盘、结构图卡片色条与角色标唯一数据源）。 */
+export interface BunsetsuVisualRole {
+  roleLabel: string;
+  color: string;
+  softBg: string;
+  border: string;
+  isRoot: boolean;
+  dashedBottom: boolean;
+  hasRole: boolean;
+  tooltip: string;
+}
+
+/**
+ * 构建统一句法关系边集合：
+ * 1. 优先采用语义更精确的格关系与修饰关系（按 src->tgt 去重）；
+ * 2. 对未覆盖且非标点/符号的文节依存，使用纯中文名称兜底，不暴露 advcl/obl 等内部标签；
+ * 3. 同时返回每个源文节的主出向边映射 primaryEdgeBySrc，作为主辞与文节托盘颜色的唯一依据。
+ */
+export function buildUnifiedSyntaxEdges(params: {
+  bunsetsu: GlobalBunsetsu[];
+  caseRelations: GlobalCaseRelation[];
+  modifications: GlobalModification[];
+  bunsetsuByKey?: Map<string, GlobalBunsetsu>;
+}): {
+  edges: UnifiedSyntaxEdge[];
+  primaryEdgeBySrc: Map<string, UnifiedSyntaxEdge>;
+} {
+  const localMap = new Map<string, GlobalBunsetsu>();
+  for (const b of params.bunsetsu) {
+    localMap.set(b.globalKey, b);
+  }
+  const lookupBunsetsu = (key: string): GlobalBunsetsu | undefined =>
+    localMap.get(key) ?? params.bunsetsuByKey?.get(key);
+
+  const edges: UnifiedSyntaxEdge[] = [];
+  const primaryEdgeBySrc = new Map<string, UnifiedSyntaxEdge>();
+  const seenPairs = new Set<string>();
+
+  for (const cr of params.caseRelations) {
+    if (!cr.globalPredicateRange || !cr.predicateBunsetsuGlobalKey) continue;
+    const srcKey = cr.argumentBunsetsuGlobalKey;
+    const tgtKey = cr.predicateBunsetsuGlobalKey;
+    if (srcKey === tgtKey) continue;
+    const pairKey = `${srcKey}->${tgtKey}`;
+    if (seenPairs.has(pairKey)) continue;
+    const meta = CASE_ROLE_META[cr.role];
+    const marker = cr.marker_surface ? ` ${cr.marker_surface}` : "";
+    const edge: UnifiedSyntaxEdge = {
+      key: `edge-case:${cr.globalKey}`,
+      kind: "case",
+      srcKey,
+      tgtKey,
+      srcAnchorRange: cr.globalArgumentAnchorRange,
+      fullSourceRanges: cr.fullArgumentRanges,
+      markerRanges: cr.markerRanges,
+      targetRange: cr.globalPredicateRange,
+      roleShort: meta.short,
+      roleFull: meta.label,
+      label: `${meta.short}${marker}`,
+      color: meta.color,
+      softBg: meta.softBg,
+      border: meta.border,
+      dashed: cr.marker_kind === "compound_case",
+      tooltip: `${cr.fullArgumentSurface}${cr.marker_surface ? `［${cr.marker_surface}］` : ""} → ${cr.predicateSurface}（${meta.label}）`,
+    };
+    edges.push(edge);
+    seenPairs.add(pairKey);
+    if (!primaryEdgeBySrc.has(srcKey)) primaryEdgeBySrc.set(srcKey, edge);
+  }
+
+  for (const m of params.modifications) {
+    const srcKey = m.modifierGlobalKey;
+    const tgtKey = m.headGlobalKey;
+    if (srcKey === tgtKey) continue;
+    const pairKey = `${srcKey}->${tgtKey}`;
+    if (seenPairs.has(pairKey)) continue;
+    const meta = MODIFICATION_META[m.method];
+    const marker = m.marker_surface ? ` ${m.marker_surface}` : "";
+    const edge: UnifiedSyntaxEdge = {
+      key: `edge-mod:${m.globalKey}`,
+      kind: "mod",
+      srcKey,
+      tgtKey,
+      srcAnchorRange: m.globalModifierAnchorRange,
+      fullSourceRanges: m.fullModifierRanges,
+      markerRanges: m.markerRanges,
+      targetRange: m.globalHeadAnchorRange,
+      roleShort: meta.short,
+      roleFull: meta.label,
+      label: `${meta.short}${marker}`,
+      color: meta.color,
+      softBg: meta.softBg,
+      border: meta.border,
+      dashed: true,
+      tooltip: `${m.fullModifierSurface} → ${m.headSurface}（${meta.label}）`,
+    };
+    edges.push(edge);
+    seenPairs.add(pairKey);
+    if (!primaryEdgeBySrc.has(srcKey)) primaryEdgeBySrc.set(srcKey, edge);
+  }
+
+  for (const b of params.bunsetsu) {
+    if (!b.targetGlobalKey || !b.dep_label || b.dep_label === "ROOT" || b.dep_label === "punct") continue;
+    if (b.head_identity.ud_pos === "PUNCT" || b.head_identity.ud_pos === "SYM") continue;
+    if (b.globalKey === b.targetGlobalKey) continue;
+    if (primaryEdgeBySrc.has(b.globalKey)) continue;
+    const pairKey = `${b.globalKey}->${b.targetGlobalKey}`;
+    if (seenPairs.has(pairKey)) continue;
+    const target = lookupBunsetsu(b.targetGlobalKey);
+    if (!target) continue;
+    if (target.head_identity.ud_pos === "PUNCT" || target.head_identity.ud_pos === "SYM") continue;
+    const depMeta = resolveDepLabelMeta(b.dep_label);
+    const edge: UnifiedSyntaxEdge = {
+      key: `edge-dep:${b.globalKey}`,
+      kind: "dep",
+      srcKey: b.globalKey,
+      tgtKey: b.targetGlobalKey,
+      srcAnchorRange: b.globalHeadRange,
+      fullSourceRanges: b.constituentRanges,
+      markerRanges: b.constituentMarkerRanges,
+      targetRange: target.globalHeadRange,
+      roleShort: depMeta.name,
+      roleFull: depMeta.name,
+      label: depMeta.name,
+      color: depMeta.color,
+      softBg: depMeta.softBg,
+      border: depMeta.border,
+      dashed: true,
+      tooltip: `${b.constituentSurface} → ${target.headSurface || target.surface}（${depMeta.name}）`,
+    };
+    edges.push(edge);
+    seenPairs.add(pairKey);
+    primaryEdgeBySrc.set(b.globalKey, edge);
+  }
+
+  return { edges, primaryEdgeBySrc };
+}
+
+/**
+ * 解析文节的唯一视觉角色与配色：
+ * - 句根（ROOT）采用柔和红色；
+ * - 其余文节只要存在出向句法关系，其主辞与文节托盘颜色严格由该关系决定，不被 is_predicate 覆盖；
+ * - 仅在无出向关系时才回退为独立谓语或无角色中性态。
+ */
+export function resolveBunsetsuVisualRole(
+  b: GlobalBunsetsu,
+  primaryEdge: UnifiedSyntaxEdge | null | undefined,
+): BunsetsuVisualRole {
+  if (b.dep_label === "ROOT") {
+    return {
+      roleLabel: ROOT_ROLE_META.short,
+      color: ROOT_ROLE_META.color,
+      softBg: ROOT_ROLE_META.softBg,
+      border: ROOT_ROLE_META.border,
+      isRoot: true,
+      dashedBottom: false,
+      hasRole: true,
+      tooltip: `句根谓语：${b.surface}`,
+    };
+  }
+  if (primaryEdge) {
+    return {
+      roleLabel: primaryEdge.roleShort,
+      color: primaryEdge.color,
+      softBg: primaryEdge.softBg,
+      border: primaryEdge.border,
+      isRoot: false,
+      dashedBottom: primaryEdge.kind !== "case",
+      hasRole: true,
+      tooltip: primaryEdge.tooltip,
+    };
+  }
+  if (b.is_predicate) {
+    return {
+      roleLabel: "谓语",
+      color: "#0f766e",
+      softBg: "rgba(15, 118, 110, 0.09)",
+      border: "rgba(15, 118, 110, 0.36)",
+      isRoot: false,
+      dashedBottom: false,
+      hasRole: true,
+      tooltip: `谓语核心：${b.surface}`,
+    };
+  }
+  return {
+    roleLabel: "",
+    color: "#64748b",
+    softBg: "rgba(100, 116, 139, 0.06)",
+    border: "rgba(100, 116, 139, 0.24)",
+    isRoot: false,
+    dashedBottom: false,
+    hasRole: false,
+    tooltip: `${b.surface}（${formatPosChinese(b.head_identity.ud_pos, b.head_identity.subkind)}）`,
+  };
+}
+
+/** 统一后的范围托盘项（合并词组、从句与主句，按真实嵌套关系分配层级）。 */
+export interface SentenceScopeTray {
+  key: string;
+  sentenceKey: string;
+  source: "clause" | "phrase";
+  kind: ClauseKind | PhraseKind;
+  isMain: boolean;
+  shortLabel: string;
+  fullLabel: string;
+  color: string;
+  softBg: string;
+  border: string;
+  dashed: boolean;
+  /** 本范围包含的有序文节索引（对应句内排好序的文节列表）。 */
+  memberIndices: number[];
+  /** 本范围包含的文节 globalKey 集合，便于按焦点过滤嵌套链。 */
+  memberKeys: Set<string>;
+  /** 合并后的连续文节索引段（结构图使用）。 */
+  bunsetsuSpans: [number, number][];
+  /** 与文节段一一对应的字符区间（正文叠加层使用）。 */
+  charRanges: CharRange[];
+  /** 逻辑嵌套层级：0 为最内层（贴近文节），越大越靠外。 */
+  lane: number;
+  /** 对多段范围，第 k 个空隙（span[k] 与 span[k+1] 之间）是否夹有嵌入从句。 */
+  gapHasEmbeddedClause: boolean[];
+  tooltip: string;
+}
+
+function spansFromSortedIndices(indices: number[]): [number, number][] {
+  const spans: [number, number][] = [];
+  for (const idx of indices) {
+    const last = spans[spans.length - 1];
+    if (last && idx === last[1] + 1) {
+      last[1] = idx;
+    } else if (!last || idx > last[1]) {
+      spans.push([idx, idx]);
+    }
+  }
+  return spans;
+}
+
+function bunsetsuSpansOverlap(a: [number, number][], b: [number, number][]): boolean {
+  for (const [a0, a1] of a) {
+    for (const [b0, b1] of b) {
+      if (a0 <= b1 && b0 <= a1) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * 为单个逻辑句构建统一范围托盘（合并词组、从句、主句）：
+ * 1. 非主句小句递归并入子从句及其中心文节出向关系的完整高亮前项范围，确保开头完整；
+ * 2. 剔除与状语从句完全重复的 clausal_modifier，并去重覆盖相同文节段的重复词组；
+ * 3. 按真实包含嵌套关系自内向外分配 lane，主句位于被其包围或重叠成分之外/同层，且标出分段间是否夹有从句。
+ */
+export function buildSentenceScopeTrays(params: {
+  sentence: GlobalLogicalSentence;
+  bunsetsu: GlobalBunsetsu[];
+  clauses: GlobalClause[];
+  phrases: GlobalPhrase[];
+  modifications: GlobalModification[];
+  caseRelations: GlobalCaseRelation[];
+}): SentenceScopeTray[] {
+  const orderedBunsetsu = [...params.bunsetsu].sort((a, b) => a.globalRange[0] - b.globalRange[0]);
+  if (!orderedBunsetsu.length) return [];
+
+  const idxByKey = new Map<string, number>();
+  const bunsetsuByKey = new Map<string, GlobalBunsetsu>();
+  orderedBunsetsu.forEach((b, idx) => {
+    idxByKey.set(b.globalKey, idx);
+    bunsetsuByKey.set(b.globalKey, b);
+  });
+
+  const sentenceClauses = params.clauses.filter(
+    (c) => c.logicalSentenceGlobalKey === params.sentence.globalKey,
+  );
+  const clauseByKey = new Map(sentenceClauses.map((c) => [c.globalKey, c]));
+  const childClausesByParent = new Map<string, string[]>();
+  for (const c of sentenceClauses) {
+    if (!c.parentGlobalKey) continue;
+    const list = childClausesByParent.get(c.parentGlobalKey) ?? [];
+    list.push(c.globalKey);
+    childClausesByParent.set(c.parentGlobalKey, list);
+  }
+
+  const modBySrc = new Map<string, GlobalModification>();
+  for (const m of params.modifications) {
+    if (idxByKey.has(m.modifierGlobalKey) && !modBySrc.has(m.modifierGlobalKey)) {
+      modBySrc.set(m.modifierGlobalKey, m);
+    }
+  }
+  const caseByArg = new Map<string, GlobalCaseRelation>();
+  for (const cr of params.caseRelations) {
+    if (cr.predicateBunsetsuGlobalKey && idxByKey.has(cr.argumentBunsetsuGlobalKey) && !caseByArg.has(cr.argumentBunsetsuGlobalKey)) {
+      caseByArg.set(cr.argumentBunsetsuGlobalKey, cr);
+    }
+  }
+
+  interface DraftTray {
+    key: string;
+    source: "clause" | "phrase";
+    kind: ClauseKind | PhraseKind;
+    isMain: boolean;
+    shortLabel: string;
+    fullLabel: string;
+    color: string;
+    softBg: string;
+    border: string;
+    dashed: boolean;
+    memberIndices: number[];
+    memberKeys: Set<string>;
+    bunsetsuSpans: [number, number][];
+    charRanges: CharRange[];
+    outerMin: number;
+    outerMax: number;
+    tooltip: string;
+  }
+
+  const drafts: DraftTray[] = [];
+  const seenSignatures = new Set<string>();
+
+  const buildCharRangesFromSpans = (spans: [number, number][]): CharRange[] =>
+    spans.map(([startIdx, endIdx]) => [
+      orderedBunsetsu[startIdx].globalRange[0],
+      orderedBunsetsu[endIdx].globalRange[1],
+    ]);
+
+  // 1. 收集小句（非主句展开完整前项范围；主句保留非连续分段以体现嵌入从句）
+  for (const c of sentenceClauses) {
+    const memberKeys = new Set<string>();
+    for (const mk of c.memberGlobalKeys) {
+      if (idxByKey.has(mk)) memberKeys.add(mk);
+    }
+
+    if (c.kind !== "main") {
+      const stack = [...(childClausesByParent.get(c.globalKey) ?? [])];
+      const visitedClauses = new Set<string>([c.globalKey]);
+      while (stack.length) {
+        const cid = stack.pop()!;
+        if (visitedClauses.has(cid)) continue;
+        visitedClauses.add(cid);
+        const childClause = clauseByKey.get(cid);
+        if (!childClause) continue;
+        for (const mk of childClause.memberGlobalKeys) {
+          if (idxByKey.has(mk)) memberKeys.add(mk);
+        }
+        for (const grandId of childClausesByParent.get(cid) ?? []) {
+          stack.push(grandId);
+        }
+      }
+
+      // 与中心文节对应关系的高亮范围对齐，确保不丢失修饰/论元开头
+      const headB = bunsetsuByKey.get(c.headGlobalKey);
+      if (headB) {
+        memberKeys.add(headB.globalKey);
+        const relRanges: CharRange[] =
+          modBySrc.get(headB.globalKey)?.fullModifierRanges
+          ?? caseByArg.get(headB.globalKey)?.fullArgumentRanges
+          ?? headB.constituentRanges;
+        for (const [rs, re] of relRanges) {
+          for (const b of orderedBunsetsu) {
+            if (b.globalRange[0] < re && rs < b.globalRange[1] && b.globalRange[1] <= headB.globalRange[1]) {
+              memberKeys.add(b.globalKey);
+            }
+          }
+        }
+      }
+    }
+
+    const memberIndices = [...memberKeys]
+      .map((k) => idxByKey.get(k))
+      .filter((i): i is number => i !== undefined)
+      .sort((a, b) => a - b);
+    if (!memberIndices.length) continue;
+
+    const bunsetsuSpans = spansFromSortedIndices(memberIndices);
+    const sig = bunsetsuSpans.map(([s, e]) => `${s}-${e}`).join("|");
+    if (seenSignatures.has(sig)) continue;
+    seenSignatures.add(sig);
+
+    const charRanges = buildCharRangesFromSpans(bunsetsuSpans);
+    const meta = CLAUSE_KIND_META[c.kind];
+    const segTexts = bunsetsuSpans.map(([s, e]) =>
+      orderedBunsetsu.slice(s, e + 1).map((b) => b.surface).join(""),
+    );
+    drafts.push({
+      key: `scope-cl:${c.globalKey}`,
+      source: "clause",
+      kind: c.kind,
+      isMain: c.kind === "main",
+      shortLabel: meta.short,
+      fullLabel: meta.label,
+      color: meta.color,
+      softBg: meta.softBg,
+      border: meta.border,
+      dashed: false,
+      memberIndices,
+      memberKeys,
+      bunsetsuSpans,
+      charRanges,
+      outerMin: memberIndices[0],
+      outerMax: memberIndices[memberIndices.length - 1],
+      tooltip: `${meta.label}：${segTexts.join(" … ")}`,
+    });
+  }
+
+  // 2. 收集闭合词组：先剔除与状语从句重复的 clausal_modifier 与单文节词组，
+  //    再对连续名词词组链（如「その中」⊂「その中のひとり」、「会話を中断した八つ」⊂「会話を中断した八つの目」）仅保留最外围一个，
+  //    最后与已收集小句按文节段去重（保证「我が校」先归并入「我が校のトップスター」后再与同跨度连体从句去重）。
+  const NOMINAL_PHRASE_KINDS = new Set<PhraseKind>([
+    "nominal_phrase",
+    "compound_nominal",
+    "nominalized_phrase",
+    "coordination_phrase",
+  ]);
+
+  interface PhraseCandidate {
+    ph: GlobalPhrase;
+    memberKeys: Set<string>;
+    memberIndices: number[];
+    bunsetsuSpans: [number, number][];
+    sig: string;
+  }
+
+  const phraseCandidates: PhraseCandidate[] = [];
+  const seenPhraseSigs = new Set<string>();
+  for (const ph of params.phrases) {
+    if (ph.kind === "clausal_modifier") continue;
+    if (!idxByKey.has(ph.headGlobalKey)) continue;
+    const memberKeys = new Set<string>();
+    for (const mk of ph.memberGlobalKeys) {
+      if (idxByKey.has(mk)) memberKeys.add(mk);
+    }
+    const memberIndices = [...memberKeys]
+      .map((k) => idxByKey.get(k))
+      .filter((i): i is number => i !== undefined)
+      .sort((a, b) => a - b);
+    if (memberIndices.length <= 1) continue;
+    const bunsetsuSpans = spansFromSortedIndices(memberIndices);
+    const sig = bunsetsuSpans.map(([s, e]) => `${s}-${e}`).join("|");
+    if (seenPhraseSigs.has(sig)) continue;
+    seenPhraseSigs.add(sig);
+    phraseCandidates.push({ ph, memberKeys, memberIndices, bunsetsuSpans, sig });
+  }
+
+  const isSubset = (sub: Set<string>, sup: Set<string>): boolean => {
+    if (sub.size > sup.size) return false;
+    for (const key of sub) {
+      if (!sup.has(key)) return false;
+    }
+    return true;
+  };
+  const isStrictSubset = (sub: Set<string>, sup: Set<string>): boolean =>
+    sub.size < sup.size && isSubset(sub, sup);
+
+  const nonMainClauseDrafts = drafts.filter((d) => !d.isMain);
+
+  for (const cand of phraseCandidates) {
+    // 连续名词构词/の修饰链：若当前名词词组严格包含于另一名词词组内，且两者间没有非主句从句隔开，则仅保留外围词组
+    if (NOMINAL_PHRASE_KINDS.has(cand.ph.kind)) {
+      const coveredByDirectOuterNominal = phraseCandidates.some(
+        (outer) =>
+          outer !== cand
+          && NOMINAL_PHRASE_KINDS.has(outer.ph.kind)
+          && isStrictSubset(cand.memberKeys, outer.memberKeys)
+          && !nonMainClauseDrafts.some(
+            (cl) => isSubset(cand.memberKeys, cl.memberKeys) && isStrictSubset(cl.memberKeys, outer.memberKeys),
+          ),
+      );
+      if (coveredByDirectOuterNominal) continue;
+    }
+
+    if (seenSignatures.has(cand.sig)) continue;
+    seenSignatures.add(cand.sig);
+
+    const { ph, memberKeys, memberIndices, bunsetsuSpans } = cand;
+    const charRanges: CharRange[] =
+      bunsetsuSpans.length === 1 && ph.globalRange[1] > ph.globalRange[0]
+        ? [ph.globalRange]
+        : buildCharRangesFromSpans(bunsetsuSpans);
+    const meta = PHRASE_KIND_META[ph.kind];
+    drafts.push({
+      key: `scope-ph:${ph.globalKey}`,
+      source: "phrase",
+      kind: ph.kind,
+      isMain: false,
+      shortLabel: meta.short,
+      fullLabel: meta.label,
+      color: meta.color,
+      softBg: meta.softBg,
+      border: meta.border,
+      dashed: true,
+      memberIndices,
+      memberKeys,
+      bunsetsuSpans,
+      charRanges,
+      outerMin: memberIndices[0],
+      outerMax: memberIndices[memberIndices.length - 1],
+      tooltip: `${meta.label}「${ph.surface}」`,
+    });
+  }
+
+  // 3. 按真实包含关系自内向外分配嵌套层级（非主句按跨度从小到大排布，主句置后避免浮在嵌入从句上方）
+  const nonMain = drafts
+    .filter((d) => !d.isMain)
+    .sort(
+      (a, b) =>
+        a.memberIndices.length - b.memberIndices.length
+        || (a.outerMax - a.outerMin) - (b.outerMax - b.outerMin)
+        || a.outerMin - b.outerMin
+        || (a.source === "phrase" ? 0 : 1) - (b.source === "phrase" ? 0 : 1),
+    );
+  const mains = drafts
+    .filter((d) => d.isMain)
+    .sort((a, b) => a.outerMin - b.outerMin);
+
+  const placed: (DraftTray & { lane: number })[] = [];
+  for (const item of [...nonMain, ...mains]) {
+    let minLane = 0;
+    for (const prev of placed) {
+      if (bunsetsuSpansOverlap(item.bunsetsuSpans, prev.bunsetsuSpans)) {
+        minLane = Math.max(minLane, prev.lane + 1);
+      } else if (item.outerMin <= prev.outerMin && prev.outerMax <= item.outerMax) {
+        // 被包裹在当前多段范围空隙中的内层从句/词组，外层不得排在其上方
+        minLane = Math.max(minLane, prev.lane);
+      }
+    }
+    let lane = minLane;
+    while (placed.some((p) => p.lane === lane && bunsetsuSpansOverlap(item.bunsetsuSpans, p.bunsetsuSpans))) {
+      lane += 1;
+    }
+    placed.push({ ...item, lane });
+  }
+
+  // 4. 判定多段范围的相邻分段空隙内是否存在嵌入从句（用于主句虚线下方绕行）
+  return placed.map((item) => {
+    const gapHasEmbeddedClause: boolean[] = [];
+    for (let k = 0; k < item.bunsetsuSpans.length - 1; k += 1) {
+      const gapStart = item.bunsetsuSpans[k][1];
+      const gapEnd = item.bunsetsuSpans[k + 1][0];
+      const hasClause = placed.some(
+        (other) =>
+          other.key !== item.key
+          && !other.isMain
+          && other.source === "clause"
+          && other.outerMax > gapStart
+          && other.outerMin < gapEnd,
+      );
+      gapHasEmbeddedClause.push(hasClause);
+    }
+    return {
+      key: item.key,
+      sentenceKey: params.sentence.globalKey,
+      source: item.source,
+      kind: item.kind,
+      isMain: item.isMain,
+      shortLabel: item.shortLabel,
+      fullLabel: item.fullLabel,
+      color: item.color,
+      softBg: item.softBg,
+      border: item.border,
+      dashed: item.dashed,
+      memberIndices: item.memberIndices,
+      memberKeys: item.memberKeys,
+      bunsetsuSpans: item.bunsetsuSpans,
+      charRanges: item.charRanges,
+      lane: item.lane,
+      gapHasEmbeddedClause,
+      tooltip: item.tooltip,
+    };
+  });
+}
+
+export interface UnifiedBottomTrayInput {
+  id: string;
+  groupId: string;
+  layer: "bunsetsu" | "scope";
+  lineIndex: number;
+  left: number;
+  right: number;
+  /** 仅 scope 层使用：来自 buildSentenceScopeTrays 的真实嵌套层级。 */
+  logicalLane: number;
+}
+
+/**
+ * 为正文下方的「文节托盘 + 范围托盘」分配紧凑视觉轨道：
+ * - 文节层固定占第 0 行（开启且该行存在文节时）；
+ * - 范围层按各视觉行内实际出现的 logicalLane 升序紧缩映射，严格保持嵌套顺序，
+ *   并确保同一 groupId 在同行的多段（如分段主句）处于同一视觉行。
+ */
+export function layoutUnifiedBottomTrays(
+  items: UnifiedBottomTrayInput[],
+): { lanesById: Map<string, number>; rowCountByLine: Map<number, number> } {
+  const lanesById = new Map<string, number>();
+  const rowCountByLine = new Map<number, number>();
+
+  const byLine = new Map<number, UnifiedBottomTrayInput[]>();
+  for (const item of items) {
+    const list = byLine.get(item.lineIndex) ?? [];
+    list.push(item);
+    byLine.set(item.lineIndex, list);
+  }
+
+  const OVERLAP_EPSILON = 1;
+
+  for (const [lineIndex, lineItems] of byLine.entries()) {
+    let rowOffset = 0;
+    const bunsetsuItems = lineItems.filter((item) => item.layer === "bunsetsu");
+    if (bunsetsuItems.length) {
+      for (const item of bunsetsuItems) {
+        lanesById.set(item.id, rowOffset);
+      }
+      rowOffset += 1;
+    }
+
+    const scopeItems = lineItems.filter((item) => item.layer === "scope");
+    if (scopeItems.length) {
+      // 按 (logicalLane, groupId) 分组，确保同组多段共享同一轨道
+      const byGroup = new Map<string, { groupId: string; logicalLane: number; items: UnifiedBottomTrayInput[] }>();
+      for (const item of scopeItems) {
+        const entry = byGroup.get(item.groupId) ?? {
+          groupId: item.groupId,
+          logicalLane: item.logicalLane,
+          items: [],
+        };
+        entry.items.push(item);
+        byGroup.set(item.groupId, entry);
+      }
+
+      const distinctLogical = [...new Set([...byGroup.values()].map((g) => g.logicalLane))].sort((a, b) => a - b);
+      const compactRank = new Map<number, number>();
+      distinctLogical.forEach((lvl, idx) => compactRank.set(lvl, idx));
+
+      const sortedGroups = [...byGroup.values()].sort(
+        (a, b) =>
+          a.logicalLane - b.logicalLane
+          || Math.min(...a.items.map((x) => x.left)) - Math.min(...b.items.map((x) => x.left)),
+      );
+
+      const placed: { minX: number; maxX: number; lane: number }[] = [];
+      let maxLocalLane = 0;
+
+      for (const group of sortedGroups) {
+        let localLane = compactRank.get(group.logicalLane) ?? 0;
+        const collidesAt = (candidateLane: number) =>
+          group.items.some((seg) =>
+            placed.some(
+              (p) =>
+                p.lane === candidateLane
+                && p.minX + OVERLAP_EPSILON < seg.right
+                && seg.left + OVERLAP_EPSILON < p.maxX,
+            ),
+          );
+        while (collidesAt(localLane)) {
+          localLane += 1;
+        }
+        for (const seg of group.items) {
+          placed.push({ minX: seg.left, maxX: seg.right, lane: localLane });
+          lanesById.set(seg.id, rowOffset + localLane);
+        }
+        if (localLane > maxLocalLane) maxLocalLane = localLane;
+      }
+      rowOffset += maxLocalLane + 1;
+    }
+
     if (rowOffset > 0) {
       rowCountByLine.set(lineIndex, rowOffset);
     }

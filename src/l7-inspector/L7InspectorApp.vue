@@ -141,18 +141,13 @@ const findInput = ref<HTMLInputElement | null>(null);
 const panelOrder = ref<"dict-first" | "l7-first">("dict-first");
 const sidePanelOpen = ref(true);
 
-// 叠加层控制选项（默认聚焦联动：成分主谓宾着色 + 正交聚焦弧线 + 轻量构词线，正文保持整洁）
+// 叠加层控制选项（默认聚焦联动：主辞关系着色 + 统一句法弧线，正文保持整洁）
 const overlayOptions = reactive<OverlayOptions>({
   scope: "focus",
   showRoles: true,
-  showCaseArcs: true,
-  showModArcs: true,
-  showDepArcs: false,
-  showClauses: false,
-  showPhrases: false,
+  showArcs: true,
   showBunsetsu: false,
-  showWordFormations: true,
-  showQuoteScopes: false,
+  showScopes: false,
 });
 
 // 动态记录各段落上方弧线、下方托盘与多行内部所需的最小行高，防止跨段与行间碰撞
@@ -181,14 +176,12 @@ function paragraphLineHeightStyle(blockId: string): string | undefined {
 
 const activePreset = computed<"focus" | "sentence" | "clean" | "custom">(() => {
   if (
-    !overlayOptions.showRoles && !overlayOptions.showCaseArcs && !overlayOptions.showModArcs && !overlayOptions.showDepArcs
-    && !overlayOptions.showClauses && !overlayOptions.showPhrases && !overlayOptions.showBunsetsu
-    && !overlayOptions.showWordFormations && !overlayOptions.showQuoteScopes && !showSentenceDrawer.value
+    !overlayOptions.showRoles && !overlayOptions.showArcs
+    && !overlayOptions.showBunsetsu && !overlayOptions.showScopes && !showSentenceDrawer.value
   ) return "clean";
   if (
-    overlayOptions.scope === "focus" && overlayOptions.showRoles && overlayOptions.showCaseArcs && overlayOptions.showModArcs
-    && !overlayOptions.showDepArcs && !overlayOptions.showClauses && !overlayOptions.showPhrases
-    && !overlayOptions.showBunsetsu && overlayOptions.showWordFormations && !overlayOptions.showQuoteScopes
+    overlayOptions.scope === "focus" && overlayOptions.showRoles && overlayOptions.showArcs
+    && !overlayOptions.showBunsetsu && !overlayOptions.showScopes
     && !showSentenceDrawer.value
   ) return "focus";
   if (showSentenceDrawer.value && overlayOptions.showRoles) return "sentence";
@@ -199,39 +192,24 @@ function applyPreset(preset: "focus" | "sentence" | "clean") {
   if (preset === "clean") {
     overlayOptions.scope = "focus";
     overlayOptions.showRoles = false;
-    overlayOptions.showCaseArcs = false;
-    overlayOptions.showModArcs = false;
-    overlayOptions.showDepArcs = false;
-    overlayOptions.showClauses = false;
-    overlayOptions.showPhrases = false;
+    overlayOptions.showArcs = false;
     overlayOptions.showBunsetsu = false;
-    overlayOptions.showWordFormations = false;
-    overlayOptions.showQuoteScopes = false;
+    overlayOptions.showScopes = false;
     showSentenceDrawer.value = false;
   } else if (preset === "focus") {
     overlayOptions.scope = "focus";
     overlayOptions.showRoles = true;
-    overlayOptions.showCaseArcs = true;
-    overlayOptions.showModArcs = true;
-    overlayOptions.showDepArcs = false;
-    overlayOptions.showClauses = false;
-    overlayOptions.showPhrases = false;
+    overlayOptions.showArcs = true;
     overlayOptions.showBunsetsu = false;
-    overlayOptions.showWordFormations = true;
-    overlayOptions.showQuoteScopes = false;
+    overlayOptions.showScopes = false;
     showSentenceDrawer.value = false;
   } else {
-    // 全句骨架：正文保留清爽成分着色与聚焦弧线，同时在当前段落正下方原位展开正交句结构图
+    // 全句骨架：正文保留焦点着色与弧线，同时在当前段落下方以紧凑卡片展开当前句结构图
     overlayOptions.scope = "focus";
     overlayOptions.showRoles = true;
-    overlayOptions.showCaseArcs = true;
-    overlayOptions.showModArcs = true;
-    overlayOptions.showDepArcs = false;
-    overlayOptions.showClauses = false;
-    overlayOptions.showPhrases = false;
+    overlayOptions.showArcs = true;
     overlayOptions.showBunsetsu = false;
-    overlayOptions.showWordFormations = true;
-    overlayOptions.showQuoteScopes = false;
+    overlayOptions.showScopes = false;
     showSentenceDrawer.value = true;
   }
 }
@@ -532,7 +510,10 @@ function paragraphNeedsOverlay(para: RenderParagraph): boolean {
     && hoveredHighlightRange.value[1] > para.block.charRange[0]) {
     return true;
   }
-  if (overlayOptions.scope === "paragraph" || overlayOptions.showWordFormations || overlayOptions.showQuoteScopes) {
+  if (
+    overlayOptions.scope === "paragraph"
+    && (overlayOptions.showRoles || overlayOptions.showArcs || overlayOptions.showBunsetsu || overlayOptions.showScopes)
+  ) {
     return true;
   }
   if (!activeL7Focus.value) return false;
@@ -554,8 +535,11 @@ function activeRangesForCapsule(capsule: TextCapsule): CapsuleActiveRange[] {
     );
   }
   if (activeDetail.value) {
+    const outerTargetId = activeHit.value.target.id;
     const related = capsule.parts.filter(
-      (part) => part.hit?.unit.unit.unit_id === query.unit.unit.unit_id && part.hit.target.id === query.target.id,
+      (part) =>
+        part.hit?.unit.unit.unit_id === query.unit.unit.unit_id
+        && (part.hit.target.id === query.target.id || part.hit.target.id === outerTargetId),
     );
     const selected = related.filter((part) => part.detail?.id === activeDetail.value!.id);
     if (!selected.length) return [];
@@ -1107,40 +1091,25 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <!-- 第二层细工具条：按关系弧线 / 成分着色 / 结构分组 / 范围 / 行距 / 侧栏顺序清晰分组 -->
+    <!-- 第二层细工具条：统一成分与弧线 / 下方托盘（文节托盘 + 范围托盘）/ 范围 / 行距 / 侧栏顺序 -->
     <div class="l7-controlbar" role="toolbar" aria-label="L7 展示图层控制">
       <div class="l7-ctl-group">
         <span class="l7-ctl-label">成分与弧线</span>
         <button type="button" class="l7-pill" :class="{ on: overlayOptions.showRoles }" @click="overlayOptions.showRoles = !overlayOptions.showRoles">
-          <span class="l7-dot" style="background:#0f766e" />主谓宾着色
+          <span class="l7-dot" style="background:#c83e3e" />主辞着色
         </button>
-        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showCaseArcs }" @click="overlayOptions.showCaseArcs = !overlayOptions.showCaseArcs">
-          <span class="l7-dot" style="background:#1d4ed8" />格依存
-        </button>
-        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showModArcs }" @click="overlayOptions.showModArcs = !overlayOptions.showModArcs">
-          <span class="l7-dot" style="background:#7c3aed" />修饰
-        </button>
-        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showDepArcs }" @click="overlayOptions.showDepArcs = !overlayOptions.showDepArcs">
-          <span class="l7-dot" style="background:#64748b" />文节依存
+        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showArcs }" @click="overlayOptions.showArcs = !overlayOptions.showArcs">
+          <span class="l7-dot" style="background:#1d4ed8" />句法弧线
         </button>
       </div>
 
       <div class="l7-ctl-group">
-        <span class="l7-ctl-label">行内分组</span>
-        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showClauses }" @click="overlayOptions.showClauses = !overlayOptions.showClauses">
-          小句托盘
-        </button>
-        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showPhrases }" @click="overlayOptions.showPhrases = !overlayOptions.showPhrases">
-          闭合词组
-        </button>
+        <span class="l7-ctl-label">下方托盘</span>
         <button type="button" class="l7-pill" :class="{ on: overlayOptions.showBunsetsu }" @click="overlayOptions.showBunsetsu = !overlayOptions.showBunsetsu">
           文节托盘
         </button>
-        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showWordFormations }" @click="overlayOptions.showWordFormations = !overlayOptions.showWordFormations">
-          构词/固定
-        </button>
-        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showQuoteScopes }" @click="overlayOptions.showQuoteScopes = !overlayOptions.showQuoteScopes">
-          引号域
+        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showScopes }" @click="overlayOptions.showScopes = !overlayOptions.showScopes">
+          范围托盘
         </button>
       </div>
 
@@ -1198,9 +1167,9 @@ onBeforeUnmount(() => {
           <div class="l7-legend">
             <span><i style="background:#1d4ed8" />主语/主题</span>
             <span><i style="background:#0284c7" />直宾</span>
-            <span><i style="background:#0d9488" />对象/斜格</span>
-            <span><i style="background:#7c3aed" />修饰</span>
-            <span><i style="background:#0f766e" />谓语</span>
+            <span><i style="background:#0f766e" />对象/斜格</span>
+            <span><i style="background:#6d28d9" />修饰/引用</span>
+            <span><i style="background:#c83e3e" />句根</span>
             <span><i style="background:#b45309" />附属</span>
             <button
               v-if="activeFocusRange || activeHit"
@@ -1254,8 +1223,9 @@ onBeforeUnmount(() => {
                 class="l7-paragraph__stage"
               >
                 <ParagraphSyntaxOverlay
-                  v-if="paragraphNeedsOverlay(para)"
+                  v-if="corpus && paragraphNeedsOverlay(para)"
                   :container="stageRefs[para.block.id] ?? null"
+                  :corpus="corpus"
                   :para-range="para.block.charRange"
                   :slice="para.l7Slice"
                   :focus="activeL7Focus"
@@ -1868,13 +1838,16 @@ onBeforeUnmount(() => {
   cursor: pointer;
   border-radius: 3px;
 }
+/* L7 叠加了半透明成分底色与底线，外围激活框比阅读器略深一点以保持清晰度 */
+.l7-paragraph__text :deep(.reader-capsule--group.reader-capsule--active),
+.l7-paragraph__text :deep(.reader-capsule--active) {
+  outline: 1.75px solid color-mix(in srgb, var(--accent-color) 52%, var(--border-color));
+}
 .reader-capsule__part--lookup:hover {
   background: rgba(43, 76, 126, 0.08);
 }
-.l7-part--focused {
-  text-decoration: underline;
-  text-decoration-color: rgba(43, 76, 126, 0.45);
-  text-underline-offset: 4px;
+.l7-part--focused:not(.reader-capsule__part--lookup) {
+  background: rgba(43, 76, 126, 0.08);
 }
 .reader-find-match {
   background: rgba(250, 204, 21, 0.35);

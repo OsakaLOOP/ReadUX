@@ -4,7 +4,6 @@ import { ChevronDown, ChevronRight, Copy, Check, GitBranch } from "@lucide/vue";
 import type { CharRange, L7CorpusIndex, L7FocusContext } from "./l7Model";
 import {
   ADJUSTMENT_LABELS,
-  BUNSETSU_DEP_LABELS,
   BUNSETSU_POSITION_LABELS,
   CASE_MARKER_KIND_LABELS,
   CASE_ROLE_META,
@@ -14,12 +13,14 @@ import {
   MODIFICATION_META,
   PHRASE_KIND_META,
   QUOTE_SCOPE_META,
+  ROOT_ROLE_META,
   STATUS_LABELS,
-  SUBKIND_LABELS,
   UD_POS_META,
   WORD_FORMATION_META,
   formatEvidence,
   formatIdentityShort,
+  formatPosChinese,
+  resolveDepLabelMeta,
 } from "./l7Taxonomy";
 
 const props = defineProps<{
@@ -47,6 +48,15 @@ const headTargetBunsetsu = computed(() => {
   return key ? props.corpus.bunsetsuByKey.get(key) ?? null : null;
 });
 
+const hasFallbackDep = computed(() => {
+  const f = props.focus;
+  if (!f?.bunsetsu || !headTargetBunsetsu.value) return false;
+  if (f.outgoingCase.length > 0 || f.outgoingMods.length > 0) return false;
+  const dep = f.bunsetsu.dep_label;
+  if (!dep || dep === "ROOT" || dep === "punct") return false;
+  return f.bunsetsu.head_identity.ud_pos !== "PUNCT" && f.bunsetsu.head_identity.ud_pos !== "SYM";
+});
+
 const hasRelations = computed(() => {
   const f = props.focus;
   if (!f) return false;
@@ -55,7 +65,7 @@ const hasRelations = computed(() => {
     || f.incomingCase.length > 0
     || f.outgoingMods.length > 0
     || f.incomingMods.length > 0
-    || Boolean(f.bunsetsu?.dep_label)
+    || hasFallbackDep.value
   );
 });
 
@@ -119,7 +129,7 @@ function posStyle(pos: keyof typeof UD_POS_META) {
         v-if="focus.primaryToken?.identity.entity_label"
         class="l7-badge l7-badge--entity"
       >
-        ENE · {{ focus.primaryToken.identity.entity_label }}
+        实体 · {{ focus.primaryToken.identity.entity_label }}
       </span>
       <span
         v-for="wf in focus.wordFormations"
@@ -131,7 +141,7 @@ function posStyle(pos: keyof typeof UD_POS_META) {
           borderColor: WORD_FORMATION_META[wf.kind].border,
         }"
       >
-        {{ WORD_FORMATION_META[wf.kind].label }}「{{ wf.surface }}」→ {{ wf.overall_identity.ud_pos }}
+        {{ WORD_FORMATION_META[wf.kind].label }}「{{ wf.surface }}」→ {{ formatPosChinese(wf.overall_identity.ud_pos, wf.overall_identity.subkind) }}
       </span>
       <span
         v-for="fg in focus.fixedGroups"
@@ -148,7 +158,7 @@ function posStyle(pos: keyof typeof UD_POS_META) {
       </span>
     </div>
     <div v-if="focus.outgoingCase.length || focus.outgoingMods.length || focus.bunsetsu?.dep_label === 'ROOT'" class="l7-strip__rel">
-      <span v-if="focus.bunsetsu?.dep_label === 'ROOT'" class="l7-chip l7-chip--root">句根 ROOT</span>
+      <span v-if="focus.bunsetsu?.dep_label === 'ROOT'" class="l7-chip l7-chip--root">句根</span>
       <button
         v-for="cr in focus.outgoingCase"
         :key="cr.globalKey"
@@ -219,7 +229,7 @@ function posStyle(pos: keyof typeof UD_POS_META) {
             v-if="focus.primaryToken.identity.entity_label"
             class="l7-badge l7-badge--entity"
           >
-            ENE · {{ focus.primaryToken.identity.entity_label }}
+            实体 · {{ focus.primaryToken.identity.entity_label }}
           </span>
           <span
             v-if="focus.primaryToken.identity.status !== 'observed'"
@@ -227,8 +237,8 @@ function posStyle(pos: keyof typeof UD_POS_META) {
           >
             {{ STATUS_LABELS[focus.primaryToken.identity.status].label }}
           </span>
-          <span v-if="focus.bunsetsu?.is_predicate" class="l7-badge l7-badge--pred">谓语核心</span>
-          <span v-if="focus.bunsetsu?.dep_label === 'ROOT'" class="l7-badge l7-badge--root">句根 ROOT</span>
+          <span v-if="focus.bunsetsu?.is_predicate && focus.bunsetsu?.dep_label !== 'ROOT'" class="l7-badge l7-badge--pred">谓语核心</span>
+          <span v-if="focus.bunsetsu?.dep_label === 'ROOT'" class="l7-badge l7-badge--root">{{ ROOT_ROLE_META.label }}</span>
         </div>
 
         <!-- 备选多义身份 -->
@@ -328,24 +338,28 @@ function posStyle(pos: keyof typeof UD_POS_META) {
           </span>
         </button>
 
-        <!-- 文节级依存（兜底展示，避免遗漏如 cc / dislocated / ROOT） -->
+        <!-- 兜底句法关系（仅在无出向格/修饰关系时展示，统一以中文名称命名） -->
         <button
-          v-if="focus.bunsetsu && headTargetBunsetsu"
+          v-if="hasFallbackDep && focus.bunsetsu && headTargetBunsetsu"
           type="button"
           class="l7-rel-card l7-rel-card--subtle"
           @mouseenter="emit('hoverRange', headTargetBunsetsu.globalRange)"
           @mouseleave="emit('hoverRange', null)"
           @click="emit('focusRange', headTargetBunsetsu.globalRange)"
         >
-          <span class="l7-rel-card__tag l7-rel-card__tag--mono">
-            {{ focus.bunsetsu.dep_label || "dep" }}
+          <span
+            class="l7-rel-card__tag"
+            :style="{
+              color: resolveDepLabelMeta(focus.bunsetsu.dep_label).color,
+              background: resolveDepLabelMeta(focus.bunsetsu.dep_label).softBg,
+            }"
+          >
+            {{ resolveDepLabelMeta(focus.bunsetsu.dep_label).name }}
           </span>
           <span class="l7-rel-card__body">
-            <span class="l7-muted">文节依存 →</span>
-            <strong lang="ja">{{ headTargetBunsetsu.surface }}</strong>
-          </span>
-          <span v-if="focus.bunsetsu.dep_label && BUNSETSU_DEP_LABELS[focus.bunsetsu.dep_label]" class="l7-rel-card__meta">
-            {{ BUNSETSU_DEP_LABELS[focus.bunsetsu.dep_label].name }}
+            <span lang="ja">{{ focus.bunsetsu.constituentSurface }}</span>
+            <span class="l7-arrow">→</span>
+            <strong lang="ja">{{ headTargetBunsetsu.headSurface || headTargetBunsetsu.surface }}</strong>
           </span>
         </button>
 
@@ -538,10 +552,7 @@ function posStyle(pos: keyof typeof UD_POS_META) {
               </td>
               <td>
                 <div class="l7-cell-pos" :style="{ color: UD_POS_META[tok.identity.ud_pos].color }">
-                  {{ tok.identity.ud_pos }}
-                  <span v-if="tok.identity.subkind" class="l7-cell-sub">
-                    {{ SUBKIND_LABELS[tok.identity.subkind] ?? tok.identity.subkind }}
-                  </span>
+                  {{ formatPosChinese(tok.identity.ud_pos, tok.identity.subkind) }}
                 </div>
                 <div v-if="tok.identity.evidence.length" class="l7-cell-ev">
                   {{ tok.identity.evidence.map(formatEvidence).join("、") }}
@@ -581,7 +592,7 @@ function posStyle(pos: keyof typeof UD_POS_META) {
                 @mouseleave="emit('hoverRange', null)"
                 @click="emit('focusRange', anc.globalRange)"
               >
-                {{ anc.surface }}<small v-if="anc.dep_label === 'ROOT'"> [ROOT]</small>
+                {{ anc.surface }}<small v-if="anc.dep_label === 'ROOT'"> [句根]</small>
               </button>
             </template>
           </div>
@@ -712,9 +723,9 @@ function posStyle(pos: keyof typeof UD_POS_META) {
   align-items: center;
   padding: 1px 6px;
   border-radius: 5px;
-  color: #b91c1c;
-  background: rgba(185, 28, 28, 0.09);
-  border: 1px solid rgba(185, 28, 28, 0.28);
+  color: #c83e3e;
+  background: rgba(200, 62, 62, 0.095);
+  border: 1px solid rgba(200, 62, 62, 0.36);
   font-size: 11px;
   font-weight: 600;
 }

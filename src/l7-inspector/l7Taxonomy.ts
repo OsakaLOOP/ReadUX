@@ -1,14 +1,21 @@
 import type {
   AnalysisStatus,
-  BasicArgumentRole,
-  BasicCaseMarkerKind,
-  ClauseKind,
-  ModificationMethod,
-  PhraseKind,
-  QuoteScopeKind,
+  BasicCaseRelation,
+  ModificationRelation,
+  PhraseUnit,
+  QuoteScope,
+  SyntacticClause,
   UdPos,
-  WordFormationKind,
+  WordFormationUnit,
 } from "../types/nlp";
+
+export type BasicArgumentRole = BasicCaseRelation["role"];
+export type BasicCaseMarkerKind = BasicCaseRelation["marker_kind"];
+export type ClauseKind = SyntacticClause["kind"];
+export type ModificationMethod = ModificationRelation["method"];
+export type PhraseKind = PhraseUnit["kind"];
+export type QuoteScopeKind = QuoteScope["kind"];
+export type WordFormationKind = WordFormationUnit["kind"];
 
 export interface LabelMeta {
   label: string;
@@ -85,12 +92,12 @@ export const WORD_FORMATION_META: Record<WordFormationKind, LabelMeta> = {
   compound_nominal: { label: "复合名词", short: "复合名", color: "#4338ca", softBg: "rgba(67, 56, 202, 0.09)", border: "rgba(67, 56, 202, 0.30)" },
 };
 
-/** 固定功能表达群组类别。 */
+/** 固定功能表达群组类别（语法活用串连由 L4 活用链承载，此处仅保留非活用固定表达）。 */
 export const FIXED_GROUP_LABELS: Record<string, { label: string; color: string }> = {
   compound_case: { label: "复合助词", color: "#b45309" },
-  compound_connective: { label: "复合接续", color: "#be123c" },
+  compound_connective: { label: "复合接续", color: "#0f766e" },
   discourse_conjunction: { label: "话语接续词", color: "#0284c7" },
-  compound_ending: { label: "句末固定表达", color: "#c2410c" },
+  compound_ending: { label: "句末固定表达", color: "#64748b" },
 };
 
 /** 嵌套范围类型。 */
@@ -182,33 +189,116 @@ export const BUNSETSU_POSITION_LABELS: Record<string, string> = {
   ROOT: "句根 (ROOT)",
 };
 
-/** L7.2 文节级 UD 依存标签简要说明。 */
-export const BUNSETSU_DEP_LABELS: Record<string, { name: string; color: string }> = {
-  ROOT: { name: "句根", color: "#b91c1c" },
-  nsubj: { name: "主语", color: "#1d4ed8" },
-  csubj: { name: "主语从句", color: "#1d4ed8" },
-  obj: { name: "直宾", color: "#0284c7" },
-  ccomp: { name: "补语从句", color: "#0369a1" },
-  obl: { name: "斜格", color: "#0d9488" },
-  advcl: { name: "状语从句", color: "#059669" },
-  advmod: { name: "副词修饰", color: "#10b981" },
-  acl: { name: "连体从句", color: "#7c3aed" },
-  nmod: { name: "名词修饰", color: "#8b5cf6" },
-  amod: { name: "形容修饰", color: "#9333ea" },
-  det: { name: "指示限定", color: "#a855f7" },
-  cc: { name: "并列/连词", color: "#0284c7" },
-  compound: { name: "复合构词", color: "#4338ca" },
-  dislocated: { name: "倒装/外置", color: "#b45309" },
-  discourse: { name: "话语成分", color: "#64748b" },
-  dep: { name: "未定依存", color: "#64748b" },
-  punct: { name: "标点", color: "#94a3b8" },
+/** 句根（ROOT）统一视觉配色：柔和红色，正文叠加与结构图保持一致。 */
+export const ROOT_ROLE_META: LabelMeta = {
+  label: "句根谓语",
+  short: "句根",
+  color: "#c83e3e",
+  softBg: "rgba(200, 62, 62, 0.095)",
+  border: "rgba(200, 62, 62, 0.42)",
 };
 
+/** L7.2 文节级 UD 依存标签中文说明与配色（对外仅展示中文名称）。 */
+export const BUNSETSU_DEP_LABELS: Record<string, { name: string; color: string; softBg: string; border: string }> = {
+  ROOT: { name: "句根", color: ROOT_ROLE_META.color, softBg: ROOT_ROLE_META.softBg, border: ROOT_ROLE_META.border },
+  nsubj: { name: "主语", color: "#1d4ed8", softBg: "rgba(29, 78, 216, 0.11)", border: "rgba(29, 78, 216, 0.38)" },
+  csubj: { name: "主语从句", color: "#1d4ed8", softBg: "rgba(29, 78, 216, 0.10)", border: "rgba(29, 78, 216, 0.36)" },
+  obj: { name: "直宾", color: "#0284c7", softBg: "rgba(2, 132, 199, 0.11)", border: "rgba(2, 132, 199, 0.38)" },
+  ccomp: { name: "补语从句", color: "#0369a1", softBg: "rgba(3, 105, 161, 0.10)", border: "rgba(3, 105, 161, 0.36)" },
+  obl: { name: "斜格", color: "#0f766e", softBg: "rgba(15, 118, 110, 0.10)", border: "rgba(15, 118, 110, 0.36)" },
+  advcl: { name: "状语", color: "#0f766e", softBg: "rgba(15, 118, 110, 0.10)", border: "rgba(15, 118, 110, 0.36)" },
+  advmod: { name: "副修", color: "#059669", softBg: "rgba(5, 150, 105, 0.10)", border: "rgba(5, 150, 105, 0.36)" },
+  acl: { name: "连体", color: "#6d28d9", softBg: "rgba(109, 40, 217, 0.10)", border: "rgba(109, 40, 217, 0.36)" },
+  nmod: { name: "名修", color: "#7c3aed", softBg: "rgba(124, 58, 237, 0.10)", border: "rgba(124, 58, 237, 0.36)" },
+  amod: { name: "形修", color: "#9333ea", softBg: "rgba(147, 51, 234, 0.10)", border: "rgba(147, 51, 234, 0.36)" },
+  det: { name: "限定", color: "#8b5cf6", softBg: "rgba(139, 92, 246, 0.10)", border: "rgba(139, 92, 246, 0.36)" },
+  cc: { name: "并列", color: "#0284c7", softBg: "rgba(2, 132, 199, 0.10)", border: "rgba(2, 132, 199, 0.36)" },
+  compound: { name: "复合", color: "#4338ca", softBg: "rgba(67, 56, 202, 0.10)", border: "rgba(67, 56, 202, 0.36)" },
+  aux: { name: "助动", color: "#c2410c", softBg: "rgba(194, 65, 12, 0.09)", border: "rgba(194, 65, 12, 0.32)" },
+  dislocated: { name: "外置", color: "#b45309", softBg: "rgba(180, 83, 9, 0.10)", border: "rgba(180, 83, 9, 0.36)" },
+  discourse: { name: "话语", color: "#64748b", softBg: "rgba(100, 116, 139, 0.09)", border: "rgba(100, 116, 139, 0.32)" },
+  dep: { name: "关联", color: "#64748b", softBg: "rgba(100, 116, 139, 0.09)", border: "rgba(100, 116, 139, 0.32)" },
+  punct: { name: "标点", color: "#94a3b8", softBg: "rgba(148, 163, 184, 0.08)", border: "rgba(148, 163, 184, 0.28)" },
+};
+
+export function resolveDepLabelMeta(depLabel: string | null | undefined): {
+  name: string;
+  color: string;
+  softBg: string;
+  border: string;
+} {
+  if (depLabel && BUNSETSU_DEP_LABELS[depLabel]) {
+    return BUNSETSU_DEP_LABELS[depLabel];
+  }
+  return {
+    name: "关联",
+    color: "#64748b",
+    softBg: "rgba(100, 116, 139, 0.09)",
+    border: "rgba(100, 116, 139, 0.32)",
+  };
+}
+
+/** 紧凑中文词性名（用于结构图卡片、侧栏与提示，不暴露 NOUN/VERB 等内部标签）。 */
+export function formatPosChinese(udPos: UdPos, subkind: string | null): string {
+  switch (udPos) {
+    case "NOUN":
+      if (subkind === "formal") return "形式名词";
+      if (subkind === "adverbial") return "副词性名词";
+      return "名词";
+    case "PROPN":
+      return "专有名词";
+    case "PRON":
+      return "代名词";
+    case "NUM":
+      return "数词";
+    case "VERB":
+      if (subkind === "sahen") return "サ变动词";
+      if (subkind === "auxiliary_verb") return "补助动词";
+      return "动词";
+    case "ADJ":
+      if (subkind === "i_adjective") return "イ形容词";
+      if (subkind === "na_adjective") return "形容动词";
+      if (subkind === "adnominal") return "连体词";
+      return "形容词";
+    case "ADV":
+      return "副词";
+    case "DET":
+      return "连体词";
+    case "ADP":
+      if (subkind && SUBKIND_LABELS[subkind]) return SUBKIND_LABELS[subkind];
+      return "助词";
+    case "SCONJ":
+      return "接续助词";
+    case "CCONJ":
+      return "接续词";
+    case "AUX":
+      if (subkind === "copula") return "判断词";
+      return "助动词";
+    case "PART":
+      if (subkind && SUBKIND_LABELS[subkind]) return SUBKIND_LABELS[subkind];
+      return "终助词";
+    case "INTJ":
+      return "感叹词";
+    case "PUNCT":
+      if (subkind && SUBKIND_LABELS[subkind]) return SUBKIND_LABELS[subkind];
+      return "标点";
+    case "SYM":
+      return "符号";
+    default:
+      return "成分";
+  }
+}
+
+/** 语法身份纯中文展示（侧栏与摘要条复用）。 */
 export function formatIdentityShort(udPos: UdPos, subkind: string | null): string {
-  const posLabel = UD_POS_META[udPos]?.label ?? udPos;
-  if (!subkind) return `${udPos} · ${posLabel}`;
-  const sub = SUBKIND_LABELS[subkind] ?? subkind;
-  return `${udPos} · ${sub}`;
+  const posLabel = UD_POS_META[udPos]?.label ?? "成分";
+  if (!subkind) return posLabel;
+  const sub = SUBKIND_LABELS[subkind];
+  if (!sub || sub === posLabel) return posLabel;
+  if (udPos === "PUNCT" || udPos === "ADP" || udPos === "ADJ" || udPos === "VERB") {
+    return sub;
+  }
+  return `${posLabel} · ${sub}`;
 }
 
 export function formatEvidence(code: string): string {
