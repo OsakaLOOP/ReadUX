@@ -358,11 +358,15 @@ test("复合活用链如読まなかった按现实原型展示标题并逐步�
   const pastHit = hits.find((h) => h.detail.id === "occ-past");
   const coreHit = hits.find((h) => h.detail.id.endsWith("core-conjugation"));
 
-  // 1. 核心词未然形屈折命中
+  // 1. 核心词未然形屈折命中（五段未然形拆出词干与可变词尾）
   assert.ok(coreHit);
   assert.equal(coreHit.detail.title, "动词・五段活用");
   assert.equal(coreHit.detail.conjugation, "未然形");
   assert.equal(coreHit.detail.description, "読む → 読ま（む→ま）");
+  assert.deepEqual(coreHit.detail.highlight.segments, [
+    { range: [0, 1], tone: "blue" },
+    { range: [1, 2], tone: "grammar" },
+  ]);
 
   // 否定步骤采用统一功能名，原型与推导范围分别保存。
   assert.ok(negHit);
@@ -522,4 +526,115 @@ test("L7 整体构词推导为非活用名词时不再弹出异常活用卡片",
   ];
   const hits = readerMorphologyHits(targets, document);
   assert.equal(hits.length, 0, `非活用构词不应产出活用卡片: ${JSON.stringify(hits)}`);
+});
+
+test("五段可能动词、形容词语干与同形原形按预期生成渐变区分且不产生重复命中", () => {
+  const document = {
+    text: "めくれるなれ涼し上げるの",
+    source: {
+      tokens: [
+        { index: 0, fields: [{ name: "cType", value: "下一段-ラ行" }, { name: "cForm", value: "連体形-一般" }] },
+        { index: 1, fields: [{ name: "cType", value: "下一段-ラ行" }, { name: "cForm", value: "未然形-一般" }] },
+        { index: 2, fields: [{ name: "cType", value: "形容詞" }, { name: "cForm", value: "語幹-一般" }] },
+        { index: 3, fields: [{ name: "cType", value: "下一段-ガ行" }, { name: "cForm", value: "連体形-一般" }] },
+        { index: 4, fields: [] },
+      ],
+    },
+    morphemes: [
+      { id: "m0", source_index: 0, surface: "めくれる", lemma: "捲る", char_range: [0, 4], pos: ["動詞", "一般"] },
+      { id: "m1", source_index: 1, surface: "なれ", lemma: "成る", char_range: [4, 6], pos: ["動詞", "非自立可能"] },
+      { id: "m2", source_index: 2, surface: "涼し", lemma: "涼しい", char_range: [6, 8], pos: ["形容詞", "一般"] },
+      { id: "m3", source_index: 3, surface: "上げる", lemma: "上げる", char_range: [8, 11], pos: ["動詞", "非自立可能"] },
+      { id: "m4", source_index: 4, surface: "の", lemma: "の", char_range: [11, 12], pos: ["助詞", "準体助詞"] },
+    ],
+    formation: { nodes: [] },
+    morphology: {
+      chains: [
+        {
+          chain_id: "c0", role: "lexical", parent_chain_id: null, anchor_morpheme: 0, anchor_range: [0, 4], char_range: [0, 4],
+          lookup_form: "めくる", dictionary_form: "めくれる", surface_form: "めくれる",
+          final_state: { category: "動詞", form: "attributive", conjugation_type: "下一段-ラ行", conjugation_form: "連体形-一般" },
+          operators: [{
+            operator_id: "op0", kind: "conjugation", char_range: [0, 4], source_morpheme_range: [0, 1],
+            evidence: ["unidic:potential"],
+            state_after: { category: "動詞", form: "attributive", conjugation_type: "下一段-ラ行", conjugation_form: "連体形-一般" },
+          }],
+        },
+        {
+          chain_id: "c1", role: "lexical", parent_chain_id: null, anchor_morpheme: 1, anchor_range: [4, 6], char_range: [4, 6],
+          lookup_form: "なる", dictionary_form: "なれる", surface_form: "なれ",
+          final_state: { category: "動詞", form: "irrealis", conjugation_type: "下一段-ラ行", conjugation_form: "未然形-一般" },
+          operators: [{
+            operator_id: "op1", kind: "conjugation", char_range: [4, 6], source_morpheme_range: [1, 2],
+            evidence: ["unidic:potential"],
+            state_after: { category: "動詞", form: "irrealis", conjugation_type: "下一段-ラ行", conjugation_form: "未然形-一般" },
+          }],
+        },
+        {
+          chain_id: "c2", role: "lexical", parent_chain_id: null, anchor_morpheme: 2, anchor_range: [6, 8], char_range: [6, 8],
+          lookup_form: "涼しい", dictionary_form: "涼しい", surface_form: "涼し",
+          final_state: { category: "形容詞", form: "stem", conjugation_type: "形容詞", conjugation_form: "語幹-一般" },
+          operators: [{
+            operator_id: "op2", kind: "conjugation", char_range: [6, 8], source_morpheme_range: [2, 3],
+            evidence: [],
+            state_after: { category: "形容詞", form: "stem", conjugation_type: "形容詞", conjugation_form: "語幹-一般" },
+          }],
+        },
+        {
+          chain_id: "c3", role: "lexical", parent_chain_id: null, anchor_morpheme: 3, anchor_range: [8, 11], char_range: [8, 12],
+          morpheme_range: [3, 5], core_morpheme_indices: [3], morpheme_indices: [3, 4],
+          lookup_form: "上げる", dictionary_form: "上げる", surface_form: "上げるの",
+          final_state: { category: "名詞", form: "stem", conjugation_type: "", conjugation_form: "" },
+          operators: [
+            {
+              operator_id: "op3", kind: "conjugation", char_range: [8, 11], source_morpheme_range: [3, 4],
+              evidence: [],
+              state_after: { category: "動詞", form: "attributive", conjugation_type: "下一段-ガ行", conjugation_form: "連体形-一般" },
+            },
+            {
+              operator_id: "op4", kind: "nominalization", concept_id: "grammar.nominalization.no",
+              char_range: [11, 12], source_morpheme_range: [4, 5],
+              evidence: [],
+              state_before: { category: "動詞", form: "attributive", conjugation_type: "下一段-ガ行", conjugation_form: "連体形-一般" },
+              state_after: { category: "名詞", form: "stem", conjugation_type: "", conjugation_form: "" },
+            },
+          ],
+        },
+      ],
+      occurrences: [],
+    },
+  };
+  const targets = [
+    { id: "t0", char_range: [0, 4], lexical_core_ids: ["c0"], source_formation_ids: [] },
+    { id: "t1", char_range: [4, 6], lexical_core_ids: ["c1"], source_formation_ids: [] },
+    { id: "t2", char_range: [6, 8], lexical_core_ids: ["c2"], source_formation_ids: [] },
+    { id: "t3", char_range: [8, 11], lexical_core_ids: ["c3"], source_formation_ids: [] },
+  ];
+  const hits = readerMorphologyHits(targets, document);
+
+  const mekuHits = hits.filter((hit) => hit.targetId === "t0");
+  assert.deepEqual(mekuHits.map((hit) => [hit.range, hit.role]), [
+    [[0, 2], "stem"],
+    [[2, 4], "grammar"],
+  ]);
+  assert.deepEqual(mekuHits[0].detail.highlight.segments, [
+    { range: [0, 2], tone: "blue" },
+    { range: [2, 4], tone: "grammar" },
+  ]);
+
+  const nareHits = hits.filter((hit) => hit.targetId === "t1");
+  assert.deepEqual(nareHits.map((hit) => [hit.range, hit.role]), [
+    [[4, 5], "stem"],
+    [[5, 6], "grammar"],
+  ]);
+
+  const suzushiHits = hits.filter((hit) => hit.targetId === "t2");
+  assert.equal(suzushiHits.length, 1);
+  assert.equal(suzushiHits[0].role, "stem");
+  assert.deepEqual(suzushiHits[0].detail.highlight.segments, [{ range: [6, 8], tone: "blue" }]);
+
+  const ageruHits = hits.filter((hit) => hit.targetId === "t3");
+  assert.equal(ageruHits.length, 1);
+  assert.equal(ageruHits[0].role, "stem");
+  assert.deepEqual(ageruHits[0].detail.highlight.segments, [{ range: [8, 11], tone: "blue" }]);
 });

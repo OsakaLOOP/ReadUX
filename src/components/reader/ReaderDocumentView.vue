@@ -1295,8 +1295,9 @@ function activeRangesForCapsule(capsule: TextCapsule): CapsuleActiveRange[] {
       ? [{ range: part.range, tone: "grammar" as const, group: query.target.id }]
       : []);
   if (activeDetail.value) {
+    const outerTargetId = activeHit.value.target.id;
     const related = capsule.parts.filter((part) => part.hit?.unit.unit.unit_id === query.unit.unit.unit_id
-      && part.hit.target.id === query.target.id);
+      && (part.hit.target.id === query.target.id || part.hit.target.id === outerTargetId));
     const selected = related.filter((part) => part.detail?.id === activeDetail.value!.id);
     if (!selected.length) return [];
     const clicked = selected.find((part) => activePartRange.value
@@ -3050,20 +3051,6 @@ function toggleEinkMode() {
 .reader-view__image {
   max-width: 100%;
   margin: 24px auto;
-}
-.reader-capsule {
-  display: inline;
-}
-.reader-capsule--group {
-  border-radius: var(--radius-sm);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
-}
-.reader-capsule--group:hover {
-  outline: 1px solid var(--border-color);
-}
-.reader-capsule--merged {
-  outline: 1px solid var(--accent-color);
 }
 .reader-capsule__part--lookup {
   cursor: pointer;

@@ -12,26 +12,44 @@ function highlightGroups() {
   return groupCapsuleRuns(props.runs, props.activeRanges ?? []);
 }
 function highlightStyle(group?: string) {
-  const active = props.activeRanges?.filter((item) => group ? (item.group ?? `${item.range[0]}:${item.range[1]}`) === group : true) ?? [];
+  const active = (props.activeRanges?.filter((item) => group ? (item.group ?? `${item.range[0]}:${item.range[1]}`) === group : true) ?? [])
+    .slice()
+    .sort((left, right) => left.range[0] - right.range[0] || left.range[1] - right.range[1]);
   const blue = active.filter((item) => item.tone === "blue");
   const grammar = active.filter((item) => item.tone === "grammar");
   if (!blue.length) return {
     background: "color-mix(in srgb, #e2bb38 26%, transparent)",
-    boxShadow: "0 0 0 2px color-mix(in srgb, #d4a91c 24%, transparent), 0 0 9px color-mix(in srgb, #d4a91c 32%, transparent)",
   };
   if (!grammar.length) return {
     background: "color-mix(in srgb, #378bc4 18%, transparent)",
-    boxShadow: "0 0 0 2px color-mix(in srgb, #378bc4 22%, transparent), 0 0 9px color-mix(in srgb, #378bc4 28%, transparent)",
   };
   const bounds = active.reduce<[number, number]>((range, item) => [Math.min(range[0], item.range[0]), Math.max(range[1], item.range[1])], [Infinity, -Infinity]);
+  if (bounds[1] <= bounds[0]) return {
+    background: "color-mix(in srgb, #378bc4 18%, transparent)",
+  };
   const percent = (offset: number) => Math.max(0, Math.min(100, (offset - bounds[0]) / (bounds[1] - bounds[0]) * 100));
-  const stops = active.flatMap((item) => {
-    const color = item.tone === "blue" ? "color-mix(in srgb, #378bc4 18%, transparent)" : "color-mix(in srgb, #e2bb38 26%, transparent)";
-    return [`${color} ${percent(item.range[0])}%`, `${color} ${percent(item.range[1])}%`];
-  });
+  const toneColor = (tone: "blue" | "grammar") => tone === "blue"
+    ? "color-mix(in srgb, #378bc4 18%, transparent)"
+    : "color-mix(in srgb, #e2bb38 26%, transparent)";
+  const stops: string[] = [];
+  for (let index = 0; index < active.length; index += 1) {
+    const item = active[index];
+    const prev = active[index - 1];
+    const next = active[index + 1];
+    const color = toneColor(item.tone);
+    const startPct = percent(item.range[0]);
+    const endPct = percent(item.range[1]);
+    const width = endPct - startPct;
+    const prevFeather = prev && prev.tone !== item.tone && prev.range[1] === item.range[0]
+      ? Math.min(2.2, width * 0.14, (percent(prev.range[1]) - percent(prev.range[0])) * 0.14)
+      : 0;
+    const nextFeather = next && next.tone !== item.tone && item.range[1] === next.range[0]
+      ? Math.min(2.2, width * 0.14, (percent(next.range[1]) - percent(next.range[0])) * 0.14)
+      : 0;
+    stops.push(`${color} ${+(startPct + prevFeather).toFixed(2)}%`, `${color} ${+(endPct - nextFeather).toFixed(2)}%`);
+  }
   return {
     background: `linear-gradient(90deg, ${stops.join(", ")})`,
-    boxShadow: "0 0 0 2px color-mix(in srgb, #458bb2 20%, #d4a91c 16%), 0 0 9px color-mix(in srgb, #458bb2 24%, #d4a91c 20%)",
   };
 }
 </script>
@@ -51,10 +69,16 @@ function highlightStyle(group?: string) {
 
 <style scoped>
 .reader-capsule { display: inline; }
-.reader-capsule--group { border-radius: var(--radius-sm); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.reader-capsule--group:hover,
-.reader-capsule--group.reader-capsule--active { outline: 1px solid var(--border-color); }
-.reader-capsule--merged { outline: 1px solid var(--accent-color); }
+.reader-capsule--group,
+.reader-capsule--active { border-radius: var(--radius-sm); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.reader-capsule--group:not(.reader-capsule--active):hover { outline: 1px solid var(--border-color); }
+.reader-capsule--group.reader-capsule--active,
+.reader-capsule--active {
+  outline: 1.5px solid color-mix(in srgb, var(--accent-color) 42%, var(--border-color));
+}
+.reader-capsule--merged {
+  outline: 1.5px solid var(--accent-color);
+}
 .reader-capsule__query-object { border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 rt { user-select: none; }
 </style>

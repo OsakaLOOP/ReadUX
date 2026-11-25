@@ -2,7 +2,7 @@ import type { DictionaryLookup, PosTag } from "../types";
 import { isIntrinsicFeature, morphologyCategoryLabel, morphologyFormLabel, morphologyPresentation, morphologyPrototype, morphologyRuleTree, morphologyTags, morphologyUsage, operatorDefinitions } from "./morphologyConfig.ts";
 import type { MorphologyChain, MorphologyOperator, MorphologyState, QueryOutput, UnifiedDocument } from "../types/nlp";
 import { morphologyConnectionDiagram, morphologyEntry, morphologyStemDiagram, type ConnectionDiagram, type MorphologyEntryContent } from "./morphologyBubble.ts";
-import { inflectionStemAndEnding } from "./japaneseInflectionRanges.ts";
+import { classifyInflection, type InflectionSplit } from "./japaneseInflectionRanges.ts";
 import { adverbCapabilityLabel, adverbInflecting, adverbStemLabel } from "./adverbCapabilities.ts";
 
 export interface ReaderTargetPresentation {
@@ -684,6 +684,72 @@ export function readerChains(
   }));
 }
 
+function hitsCoverRange(hits: ReadonlyArray<ReaderMorphologyHit>, anchor: [number, number]) {
+  const ordered = hits
+    .filter((hit) => hit.range[0] < anchor[1] && hit.range[1] > anchor[0])
+    .sort((left, right) => left.range[0] - right.range[0] || left.range[1] - right.range[1]);
+  let covered = anchor[0];
+  for (const hit of ordered) {
+    if (hit.range[0] > covered) return false;
+    covered = Math.max(covered, hit.range[1]);
+    if (covered >= anchor[1]) return true;
+  }
+  return false;
+}
+
+function splitHitsForDetail(
+  split: InflectionSplit | null,
+  fullRange: [number, number],
+  targetId: string,
+  detail: ReaderMorphologyDetail,
+): ReaderMorphologyHit[] {
+  if (split?.stem && split.ending) {
+    const groupedDetail: ReaderMorphologyDetail = {
+      ...detail,
+      highlight: {
+        unit: detail.highlight?.unit ?? detail.id,
+        range: [split.stem[0], split.ending[1]],
+        segments: [
+          { range: split.stem, tone: "blue" },
+          { range: split.ending, tone: "grammar" },
+        ],
+      },
+    };
+    return [
+      { range: split.stem, targetId, role: "stem", detail: groupedDetail },
+      { range: split.ending, targetId, role: "grammar", detail: groupedDetail },
+    ];
+  }
+  if (split?.stem) {
+    return [{
+      range: fullRange,
+      targetId,
+      role: "stem",
+      detail: {
+        ...detail,
+        highlight: {
+          unit: detail.highlight?.unit ?? detail.id,
+          range: fullRange,
+          segments: [{ range: fullRange, tone: "blue" }],
+        },
+      },
+    }];
+  }
+  return [{
+    range: fullRange,
+    targetId,
+    role: "grammar",
+    detail: {
+      ...detail,
+      highlight: {
+        unit: detail.highlight?.unit ?? detail.id,
+        range: fullRange,
+        segments: [{ range: fullRange, tone: "grammar" }],
+      },
+    },
+  }];
+}
+
 export function readerMorphologyHits(
   targets: { id: string; char_range: [number, number]; lexical_core_ids: string[]; source_formation_ids: string[] }[],
   document: UnifiedDocument | null | undefined,
@@ -757,33 +823,49 @@ export function readerMorphologyHits(
     const syntheticRange: [number, number] = [chainRange[0], firstOperator?.char_range ? firstOperator.char_range[0] : chainRange[0]];
     const syntheticDiagram = synthetic && syntheticRange[0] < syntheticRange[1]
       ? morphologyStemDiagram(chain, document, syntheticRange) : null;
-    const syntheticHits: ReaderMorphologyHit[] = synthetic && syntheticRange[0] < syntheticRange[1] ? [{
-      range: syntheticRange,
-      targetId: target.id,
-      role: "stem" as const,
-      detail: {
-        id: `${chain.chain_id}:core-conjugation`,
-        connection: syntheticDiagram,
-        highlight: {
-          unit: `${chain.chain_id}:core`,
-          range: syntheticRange,
-          segments: [{ range: syntheticRange, tone: "blue" as const }],
-        },
-        status: chain.status,
-        title: stemConjugationTitle(chain, firstOperator?.state_before, document),
-        surface: characters.slice(...syntheticRange).join(""),
-        conjugation: synthetic.label,
-        description: synthetic.description,
-        tags: synthetic.tags,
-        candidates: [],
-      },
-    }] : [];
+    const syntheticHits: ReaderMorphologyHit[] = synthetic && syntheticRange[0] < syntheticRange[1]
+      ? (() => {
+        const syntheticSurface = characters.slice(...syntheticRange).join("");
+        const syntheticDetail: ReaderMorphologyDetail = {
+          id: `${chain.chain_id}:core-conjugation`,
+          connection: syntheticDiagram,
+          highlight: {
+            unit: `${chain.chain_id}:core`,
+            range: syntheticRange,
+            segments: [{ range: syntheticRange, tone: "blue" as const }],
+          },
+          status: chain.status,
+          title: stemConjugationTitle(chain, firstOperator?.state_before, document),
+          surface: syntheticSurface,
+          conjugation: synthetic.label,
+          description: synthetic.description,
+          tags: synthetic.tags,
+          candidates: [],
+        };
+        if (chain.parent_chain_id !== null) {
+          return [{ range: syntheticRange, targetId: target.id, role: "grammar" as const, detail: {
+            ...syntheticDetail,
+            highlight: { unit: `${chain.chain_id}:core`, range: syntheticRange, segments: [{ range: syntheticRange, tone: "grammar" }] },
+          } }];
+        }
+        const split = classifyInflection(syntheticSurface, syntheticRange, {
+          conjugationType: firstOperator?.state_before?.conjugation_type || chain.final_state?.conjugation_type || "",
+          conjugationForm: firstOperator?.state_before?.conjugation_form || chain.final_state?.conjugation_form || "",
+          lookupForm: chain.lookup_form,
+          dictionaryForm: chain.dictionary_form,
+          evidence: [],
+        });
+        return split
+          ? splitHitsForDetail(split, syntheticRange, target.id, syntheticDetail)
+          : [{ range: syntheticRange, targetId: target.id, role: "stem" as const, detail: syntheticDetail }];
+      })()
+      : [];
     const operatorHits = (chain.operators ?? []).filter((operator) => operator.kind === "conjugation" && operator.char_range && operator.char_range[0] < operator.char_range[1])
       .flatMap((operator) => {
         const step = resolveOperatorStep(chain, operator, document, document.morphology?.chains ?? []);
         if (step.input === step.output) return [];
         const diagram = morphologyStemDiagram(chain, document, operator.char_range);
-        const detail = {
+        const detail: ReaderMorphologyDetail = {
           id: operator.operator_id,
           connection: diagram,
           highlight: morphologyHighlightForToken(diagram, operator.char_range, operator.operator_id),
@@ -797,46 +879,44 @@ export function readerMorphologyHits(
           tags: morphologyTags(operator.kind, operator.state_after?.conjugation_form, operator.evidence),
           candidates: [],
         };
+        if (chain.parent_chain_id !== null) {
+          return [{ range: operator.char_range, targetId: target.id, role: "grammar" as const, detail }];
+        }
         const surface = characters.slice(operator.char_range[0], operator.char_range[1]).join("");
         const sourceToken = document.morphemes[operator.source_morpheme_range[0]];
         const sourceFields = document.source.tokens.find((token) => token.index === sourceToken?.source_index)?.fields ?? [];
-        const conjugationType = sourceFields.find((field) => field.name === "cType")?.value ?? "";
-        const conjugationForm = sourceFields.find((field) => field.name === "cForm")?.value ?? "";
-        // 一段动词的未然形和连用形保留完整词干，如「いない」中的「い」。
-        const stemOnly = chain.parent_chain_id === null && /一段/u.test(conjugationType)
-          && /^(未然形|連用形)/u.test(conjugationForm);
-        const split = chain.parent_chain_id === null && !stemOnly
-          ? inflectionStemAndEnding(surface, operator.char_range, conjugationType, conjugationForm)
-          : null;
-        if (split) {
-          const groupedDetail = {
-            ...detail,
-            highlight: {
-              unit: detail.highlight.unit,
-              range: [split.stem[0], split.ending[1]] as [number, number],
-              segments: [
-                { range: split.stem, tone: "blue" as const },
-                { range: split.ending, tone: "grammar" as const },
-              ],
-            },
-          };
-          return [
-            { range: split.stem, targetId: target.id, role: "stem" as const, detail: groupedDetail },
-            { range: split.ending, targetId: target.id, role: "grammar" as const, detail: groupedDetail },
-          ];
+        const conjugationType = sourceFields.find((field) => field.name === "cType")?.value
+          || operator.state_after?.conjugation_type
+          || chain.final_state?.conjugation_type
+          || "";
+        const conjugationForm = sourceFields.find((field) => field.name === "cForm")?.value
+          || operator.state_after?.conjugation_form
+          || chain.final_state?.conjugation_form
+          || "";
+        const splitOptions = {
+          conjugationType,
+          conjugationForm,
+          lookupForm: chain.lookup_form,
+          dictionaryForm: chain.dictionary_form,
+          evidence: operator.evidence ?? [],
+        };
+        let split: InflectionSplit | null = null;
+        if (
+          sourceToken?.char_range
+          && operator.char_range[0] < sourceToken.char_range[0]
+          && sourceToken.char_range[1] === operator.char_range[1]
+        ) {
+          // 复合活用词元（如サ变「検索し」）：先拆分末尾活用语素，再将前缀并入不变词干。
+          const tokenSplit = classifyInflection(sourceToken.surface, sourceToken.char_range, splitOptions);
+          if (tokenSplit?.ending) {
+            split = { stem: [operator.char_range[0], tokenSplit.ending[0]], ending: tokenSplit.ending };
+          } else if (tokenSplit?.stem) {
+            split = { stem: operator.char_range, ending: null };
+          }
+        } else {
+          split = classifyInflection(surface, operator.char_range, splitOptions);
         }
-        return [{
-          range: operator.char_range,
-          targetId: target.id,
-          role: stemOnly ? "stem" as const : "grammar" as const,
-          detail: stemOnly ? {
-            ...detail,
-            highlight: {
-              ...detail.highlight,
-              segments: [{ range: detail.highlight.range, tone: "blue" as const }],
-            },
-          } : detail,
-        }];
+        return splitHitsForDetail(split, operator.char_range, target.id, detail);
       });
     const hits: ReaderMorphologyHit[] = [...syntheticHits, ...operatorHits];
     const sahenVerb = chain.lookup_form?.endsWith("する")
@@ -856,7 +936,7 @@ export function readerMorphologyHits(
       || (phraseIdentity != null ? phraseInflecting : !['名詞', '代名詞', '副詞', '接頭辞', '接続詞', '助詞'].includes(rawAnchorPos));
     for (const hit of hits) hit.detail.entryVisible = entryVisible;
     const anchor = chain.anchor_range;
-    if (!anchor || hits.some((hit) => hit.range[0] <= anchor[0] && anchor[1] <= hit.range[1])) return hits;
+    if (!anchor || hitsCoverRange(hits, anchor)) return hits;
     // 同形词干与无活用词干沿用完整接续图，使链内悬浮保持连续。
     const diagram = morphologyStemDiagram(chain, document, anchor);
     const stem = diagram?.sentence.find((part) => part.unit === `${chain.chain_id}:core` && part.selected);

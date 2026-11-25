@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { groupCapsuleRuns, stemEndingHighlights } from "./capsuleRuns.ts";
 import { morphologyHighlightForToken } from "./lookupPresentation.ts";
-import { volitionalStemAndEnding } from "./japaneseInflectionRanges.ts";
+import { classifyInflection, inflectionStemAndEnding, volitionalStemAndEnding } from "./japaneseInflectionRanges.ts";
 
 const parts = [
   { key: "prepare", text: "準備", range: [8, 10] },
@@ -120,9 +120,62 @@ test("点击词尾时显示蓝色词干和黄色连续尾缀", () => {
   ], [5, 7]), null);
 });
 
-test("整形态素的五段意志形保留词干与末尾う的边界", () => {
-  assert.deepEqual(volitionalStemAndEnding("作ろう", [3, 6]), {
-    stem: [3, 5],
-    ending: [5, 6],
+test("整形态素的五段意志形与一段意志形各自保留不变词干与可变词尾边界", () => {
+  assert.deepEqual(volitionalStemAndEnding("作ろう", [3, 6], "五段-ラ行"), {
+    stem: [3, 4],
+    ending: [4, 6],
   });
+  assert.deepEqual(volitionalStemAndEnding("逃げ出そう", [0, 5], "五段-サ行"), {
+    stem: [0, 3],
+    ending: [3, 5],
+  });
+  assert.deepEqual(volitionalStemAndEnding("入れよう", [0, 4], "下一段-ラ行"), {
+    stem: [0, 2],
+    ending: [2, 4],
+  });
+});
+
+test("各类动词与形容词的活用拆分规则覆盖全部主要活用型与活用形", () => {
+  // 五段各活用形（非意向形结尾为 う/よう 的词不被误判为意向形）
+  assert.deepEqual(inflectionStemAndEnding("かよう", [0, 3], "五段-ワア行", "終止形-一般"), { stem: [0, 2], ending: [2, 3] });
+  assert.deepEqual(inflectionStemAndEnding("潜っ", [0, 2], "五段-ラ行", "連用形-促音便"), { stem: [0, 1], ending: [1, 2] });
+  assert.deepEqual(inflectionStemAndEnding("書けりゃ", [0, 4], "五段-カ行", "仮定形-融合"), { stem: [0, 1], ending: [1, 4] });
+
+  // 普通一段：未然/连用与くれ命令形保留纯词干，其余拆出词尾
+  assert.deepEqual(classifyInflection("食べ", [0, 2], { conjugationType: "下一段-バ行", conjugationForm: "未然形-一般" }), { stem: [0, 2], ending: null });
+  assert.deepEqual(classifyInflection("見", [0, 1], { conjugationType: "上一段-マ行", conjugationForm: "連用形-一般" }), { stem: [0, 1], ending: null });
+  assert.deepEqual(classifyInflection("くれ", [0, 2], { conjugationType: "下一段-ラ行", conjugationForm: "命令形-一般" }), { stem: [0, 2], ending: null });
+  assert.deepEqual(inflectionStemAndEnding("食べろ", [0, 3], "下一段-バ行", "命令形-一般"), { stem: [0, 2], ending: [2, 3] });
+
+  // 五段可能动词：相对五段词干区分可变部分
+  assert.deepEqual(inflectionStemAndEnding("めくれる", [0, 4], "下一段-ラ行", "連体形-一般", {
+    lookupForm: "めくる", dictionaryForm: "めくれる", evidence: ["unidic:potential"],
+  }), { stem: [0, 2], ending: [2, 4] });
+  assert.deepEqual(inflectionStemAndEnding("なれ", [0, 2], "下一段-ラ行", "未然形-一般", {
+    lookupForm: "なる", dictionaryForm: "なれる", evidence: ["unidic:potential"],
+  }), { stem: [0, 1], ending: [1, 2] });
+  assert.deepEqual(inflectionStemAndEnding("めくれよう", [0, 5], "下一段-ラ行", "意志推量形", {
+    lookupForm: "めくる", dictionaryForm: "めくれる", evidence: ["unidic:potential"],
+  }), { stem: [0, 2], ending: [2, 5] });
+
+  // サ変・カ変：区分独立假名与带词干/汉字形式
+  assert.deepEqual(classifyInflection("し", [0, 1], { conjugationType: "サ行変格", conjugationForm: "連用形-一般" }), { stem: null, ending: [0, 1] });
+  assert.deepEqual(classifyInflection("すれ", [0, 2], { conjugationType: "サ行変格", conjugationForm: "仮定形-一般" }), { stem: null, ending: [0, 2] });
+  assert.deepEqual(inflectionStemAndEnding("ようする", [0, 4], "サ行変格", "終止形-一般"), { stem: [0, 2], ending: [2, 4] });
+  assert.deepEqual(inflectionStemAndEnding("信じ", [0, 2], "サ行変格", "未然形-一般"), { stem: [0, 1], ending: [1, 2] });
+  assert.deepEqual(classifyInflection("こ", [0, 1], { conjugationType: "カ行変格", conjugationForm: "未然形-一般" }), { stem: null, ending: [0, 1] });
+  assert.deepEqual(classifyInflection("来", [0, 1], { conjugationType: "カ行変格", conjugationForm: "連用形-一般" }), { stem: [0, 1], ending: null });
+  assert.deepEqual(inflectionStemAndEnding("来よう", [0, 3], "カ行変格", "意志推量形"), { stem: [0, 1], ending: [1, 3] });
+
+  // 形容词：语干、未然、音便、假定、融合与文言
+  assert.deepEqual(classifyInflection("涼し", [0, 2], { conjugationType: "形容詞", conjugationForm: "語幹-一般" }), { stem: [0, 2], ending: null });
+  assert.deepEqual(inflectionStemAndEnding("高かろ", [0, 3], "形容詞", "未然形-一般"), { stem: [0, 1], ending: [1, 3] });
+  assert.deepEqual(inflectionStemAndEnding("高かろう", [0, 4], "形容詞", "意志推量形"), { stem: [0, 1], ending: [1, 4] });
+  assert.deepEqual(inflectionStemAndEnding("よう", [0, 2], "形容詞", "連用形-ウ音便"), { stem: [0, 1], ending: [1, 2] });
+  assert.deepEqual(inflectionStemAndEnding("嬉しゅう", [0, 4], "形容詞", "連用形-ウ音便"), { stem: [0, 2], ending: [2, 4] });
+  assert.deepEqual(inflectionStemAndEnding("すげー", [0, 3], "形容詞", "終止形-融合", { lookupForm: "すごい" }), { stem: [0, 1], ending: [1, 3] });
+  assert.deepEqual(inflectionStemAndEnding("懐かしー", [0, 4], "形容詞", "終止形-融合", { lookupForm: "懐かしい" }), { stem: [0, 3], ending: [3, 4] });
+  assert.deepEqual(inflectionStemAndEnding("高けりゃ", [0, 4], "形容詞", "仮定形-融合"), { stem: [0, 1], ending: [1, 4] });
+  assert.deepEqual(inflectionStemAndEnding("起くる", [0, 3], "文語上二段-カ行", "連体形-一般"), { stem: [0, 1], ending: [1, 3] });
+  assert.deepEqual(inflectionStemAndEnding("高かり", [0, 3], "文語形容詞-ク", "連用形-カリ"), { stem: [0, 1], ending: [1, 3] });
 });
