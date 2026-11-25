@@ -612,6 +612,8 @@
 | Hoshi Reader | <https://github.com/Manhhao/Hoshi-Reader> (iOS), <https://github.com/HuangAntimony/Hoshi-Reader-Android> (Android) | 跨平台开源日文小说/有声书阅读器，集成查词与闪卡创建，验证核心阅读器需求边界。 |
 | moemeter (萌メーター) | <https://moemeter.netlify.app/books> | 针对 TMW Novel Club 的 Bookmeter 增强工具，提供社区阅读统计、排行榜功能参考。 |
 | Jiten.moe | <https://jiten.moe/decks/media> | 提供媒体词汇统计、阅读跟踪与已知/未知词汇状态管理，为本地阅读数据持久化提供参考。 |
+| Fushi | <https://fushi.moe>、<https://github.com/hajisensai/Fushi> | 开源跨平台沉浸式语言学习阅读套件（支持 EPUB、视频字幕查词、有声书同步、一键 Anki 制卡）。 |
+| Yomitan | <https://github.com/yomidevs/yomitan>、<https://yomitan.wiki/> | 浏览器划词查词与自动去活用插件，通过 AnkiConnect 实现即时制卡，构成当前主流生肉查词/挖句基线。 |
 
 ## GiNZA CUDA 实验来源与索引（2026-10-13）
 
