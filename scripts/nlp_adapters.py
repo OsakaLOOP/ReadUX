@@ -106,7 +106,7 @@ def node_ref(node_id):
 
 
 class GinzaAdapter:
-    def __init__(self, model="ja_ginza", dictionary_path=None):
+    def __init__(self, model="ja_ginza_electra", dictionary_path=None):
         import spacy
         import sudachipy
         import sudachidict_core

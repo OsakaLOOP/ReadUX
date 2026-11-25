@@ -663,7 +663,8 @@ fn classify_modification(
             .auxiliary_morpheme_indices
             .iter()
             .any(|&m| morphemes[m].surface == "に" && token_identities[m].identity.has_subkind("na_inflection"));
-        let is_i_ku = mod_b.head_identity.has_subkind("i_adjective")
+        let is_i_ku = !mod_b.is_predicate
+            && mod_b.head_identity.has_subkind("i_adjective")
             && mod_b
                 .head_morpheme_indices
                 .last()

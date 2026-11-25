@@ -44,7 +44,7 @@ impl ProviderSettings {
         Self {
             ginza: ProviderConfig {
                 python: root.join("experiments/ginza311/Scripts/python.exe"),
-                model: "ja_ginza".into(),
+                model: "ja_ginza_electra".into(),
                 enabled: true,
                 timeout_seconds: 120,
                 dictionary: PathBuf::new(),

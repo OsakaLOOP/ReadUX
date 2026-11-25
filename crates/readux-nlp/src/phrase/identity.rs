@@ -1197,15 +1197,30 @@ fn is_formal_noun_context(
         {
             return true;
         }
-        // 检查是否为 compound 接收动词的异常合并（如「投げ出すわけ」）
+        // 检查是否为 compound 接收非连用形动词的异常合并（如「投げ出すわけ」）；排除「連用形＋名詞」复合名词（如「買い物」「食べ物」）。
         if token.incoming_deps.iter().any(|edge| {
             edge.label == "compound"
                 && alignment
                     .tokens
                     .get(edge.dependent_index)
-                    .is_some_and(|dep| dep.pos.as_deref() == Some("VERB"))
+                    .is_some_and(|dep| {
+                        dep.pos.as_deref() == Some("VERB")
+                            && !dep
+                                .inflection
+                                .as_deref()
+                                .is_some_and(|inf| inf.contains("連用形"))
+                    })
         }) {
             return true;
+        }
+    }
+    // 若当前名词与前一个词元同属 GiNZA 单个 1:n 正式词元（如「食べ物」「飲み物」），属词汇复合名词而非形式名词结构。
+    if let Some(token) = ginza_token {
+        if index > 0
+            && token.morpheme_indices.len() > 1
+            && token.morpheme_indices.contains(&(index - 1))
+        {
+            return false;
         }
     }
     if index > 0 && l4.predicate_attributive_end_indices.contains(&(index - 1)) {
@@ -1214,7 +1229,7 @@ fn is_formal_noun_context(
     index > 0
         && matches!(
             morphemes[index - 1].pos[0].as_deref(),
-            Some("動詞" | "形容詞" | "助動詞")
+            Some("形容詞" | "助動詞")
         )
 }
 
@@ -1281,7 +1296,7 @@ fn is_consistent_with_unidic(
     let pos0 = morpheme.pos[0].as_deref().unwrap_or("");
     let pos1 = morpheme.pos[1].as_deref().unwrap_or("");
     match pos0 {
-        "名詞" => matches!(ud_pos, UdPos::Noun | UdPos::Propn | UdPos::Num | UdPos::Adj),
+        "名詞" => matches!(ud_pos, UdPos::Noun | UdPos::Propn | UdPos::Num),
         "代名詞" => ud_pos == UdPos::Pron,
         "動詞" => ud_pos == UdPos::Verb,
         "形容詞" => ud_pos == UdPos::Adj,

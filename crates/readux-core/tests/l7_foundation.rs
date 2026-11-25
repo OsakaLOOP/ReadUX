@@ -998,4 +998,94 @@ fn l7_live_ginza_end_to_end_verification() {
         outer10c.contains(&"だっ") && outer10c.contains(&"た") && outer10c.contains(&"んだ"),
         "引号后的孤立「だったんだ」不应被排除成死区: {outer10c:?}"
     );
+
+    // 11. 動詞連用形＋名詞 复合名词（居場所、買い物/食べ物）与形容词连用中止「なく、」
+    let (doc11, targets11) =
+        enrich_and_targets("友達付き合いでやらかしちゃったせいで、学校に居場所がなく、ぼっちまっしぐら。");
+    let slice_chars = |range: [usize; 2]| -> String {
+        doc11
+            .text
+            .chars()
+            .skip(range[0])
+            .take(range[1] - range[0])
+            .collect()
+    };
+    let wf_surfaces11: Vec<String> = doc11
+        .phrase
+        .word_formations
+        .iter()
+        .map(|wf| slice_chars(wf.char_range))
+        .collect();
+    assert!(
+        wf_surfaces11.iter().any(|s| s == "居場所"),
+        "「居場所」应保留为复合名词 WordFormationUnit: {wf_surfaces11:?}"
+    );
+    assert!(
+        wf_surfaces11.iter().any(|s| s == "ぼっちまっしぐら"),
+        "「ぼっちまっしぐら」应保留为复合名词 WordFormationUnit: {wf_surfaces11:?}"
+    );
+
+    let naku_b = doc11
+        .phrase
+        .bunsetsu
+        .iter()
+        .find(|b| slice_chars(b.char_range) == "なく、")
+        .expect("缺少「なく、」文节");
+    assert!(naku_b.is_predicate, "连用中止「なく、」应判为谓语");
+    assert_eq!(
+        naku_b.dep_label.as_deref(),
+        Some("advcl"),
+        "连用中止「なく、」依存标签应修正为 advcl: {:?}",
+        naku_b
+    );
+
+    let ibasho_b = doc11
+        .phrase
+        .bunsetsu
+        .iter()
+        .find(|b| slice_chars(b.char_range) == "居場所が")
+        .expect("「居場所が」应合并为单一文节");
+    assert_eq!(slice_chars(ibasho_b.head_morpheme_range), "居場所");
+
+    assert!(
+        doc11
+            .phrase
+            .clauses
+            .iter()
+            .all(|c| !c.text_ranges.iter().any(|&r| slice_chars(r).ends_with("学校に居"))),
+        "不应再切出畸形小句「せいで、学校に居」: {:?}",
+        doc11.phrase.clauses
+    );
+
+    for (arg_surface, expected_role) in [
+        ("友達付き合い", BasicArgumentRole::Oblique),
+        ("学校", BasicArgumentRole::IndirectTarget),
+        ("居場所", BasicArgumentRole::Subject),
+    ] {
+        let cr = doc11
+            .phrase
+            .case_relations
+            .iter()
+            .find(|cr| slice_chars(cr.argument_char_range).contains(arg_surface))
+            .unwrap_or_else(|| panic!("缺少「{arg_surface}」格关系: {:?}", doc11.phrase.case_relations));
+        assert_eq!(cr.role, expected_role);
+        if arg_surface != "友達付き合い" {
+            assert_eq!(
+                cr.predicate_bunsetsu_id.as_deref(),
+                Some(naku_b.id.as_str()),
+                "「{arg_surface}」的谓语应指向「なく、」"
+            );
+        }
+    }
+
+    let outer11: Vec<&str> = targets11["outer_targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["surface"].as_str())
+        .collect();
+    assert!(
+        outer11.contains(&"居場所"),
+        "查词外层目标应包含完整「居場所」: {outer11:?}"
+    );
 }

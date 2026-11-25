@@ -443,6 +443,7 @@ pub fn analyze(
         identity::resolve_token_identities(source_tokens, morphemes, morphology, alignment);
     let word_formations = word_formation::derive_word_formations(
         text,
+        source_tokens,
         morphemes,
         &token_identities,
         alignment,

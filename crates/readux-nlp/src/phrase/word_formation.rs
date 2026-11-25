@@ -2,7 +2,7 @@
 //! 独立于词典整体收录状态，综合消费 GiNZA BasicPhrase（bunsetu_phrase_span）、
 //! CONT/SEM_HEAD、Sudachi B/A 级 sub_tokens、compound 依存边与 ENE 命名实体。
 use crate::{
-    model::MorphemeToken,
+    model::{MorphemeToken, ProviderToken},
     phrase::{
         AnalysisStatus, GrammaticalIdentity, TokenIdentity, UdPos, WordFormationKind,
         WordFormationUnit,
@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// 推导词级接辞构词与复合名词单元。
 pub fn derive_word_formations(
     _text: &str,
+    source_tokens: &[ProviderToken],
     morphemes: &[MorphemeToken],
     token_identities: &[TokenIdentity],
     alignment: &SourceAlignmentIndex,
@@ -29,9 +30,13 @@ pub fn derive_word_formations(
         {
             continue;
         }
-        if contains_verb_morpheme(morphemes, &g_token.morpheme_indices)
-            && !ends_with_suffix(morphemes, &g_token.morpheme_indices)
-        {
+        if !allow_verb_in_lexical_formation(
+            source_tokens,
+            morphemes,
+            token_identities,
+            &g_token.morpheme_indices,
+            alignment,
+        ) {
             continue;
         }
         let sub_levels = collect_sub_token_levels(&[g_token]);
@@ -47,7 +52,7 @@ pub fn derive_word_formations(
         }
     }
 
-    // 2. 消费 GiNZA BasicPhrase（bunsetu_phrase_span），涵盖接头辞+主干（如「お墨付き」）与复合名词短语（如「自動翻訳システム」「田中さん」）。
+    // 2. 消费 GiNZA BasicPhrase（bunsetu_phrase_span），涵盖接头辞+主干（如「お墨付き」）与复合名词短语（如「自動翻訳システム」「田中さん」「居場所」）。
     for bp in &alignment.basic_phrases {
         if bp.morpheme_indices.len() < 2
             || !are_contiguous(morphemes, &bp.morpheme_indices)
@@ -55,11 +60,15 @@ pub fn derive_word_formations(
         {
             continue;
         }
-        // 排除含独立动词的异常 compound 合并（例如「投げ出すわけ」），该类由 L7.2 拆分。
-        if contains_verb_morpheme(morphemes, &bp.morpheme_indices)
-            && !starts_with_prefix(morphemes, &bp.morpheme_indices)
-            && !ends_with_suffix(morphemes, &bp.morpheme_indices)
-        {
+        // 排除含独立动词的异常 compound 合并（例如「投げ出すわけ」），该类由 L7.2 拆分；
+        // 同时放行「動詞連用形＋実名詞」复合名词（例如「居場所」「食べ物」）。
+        if !allow_verb_in_lexical_formation(
+            source_tokens,
+            morphemes,
+            token_identities,
+            &bp.morpheme_indices,
+            alignment,
+        ) {
             continue;
         }
         let member_tokens: Vec<&AlignedGinzaToken> = bp
@@ -117,11 +126,14 @@ pub fn derive_word_formations(
         {
             continue;
         }
-        // 避免把「動詞 --[compound]--> 形式名詞」当成复合名词
-        if contains_verb_morpheme(morphemes, &members)
-            && !starts_with_prefix(morphemes, &members)
-            && !ends_with_suffix(morphemes, &members)
-        {
+        // 避免把「動詞 --[compound]--> 形式名詞」（如「投げ出すわけ」）当成复合名词，放行「動詞連用形＋実名詞」（如「居場所」）。
+        if !allow_verb_in_lexical_formation(
+            source_tokens,
+            morphemes,
+            token_identities,
+            &members,
+            alignment,
+        ) {
             continue;
         }
         let sub_levels = collect_sub_token_levels(&aligned_tokens);
@@ -485,6 +497,67 @@ fn contains_verb_morpheme(morphemes: &[MorphemeToken], indices: &[usize]) -> boo
     indices
         .iter()
         .any(|&i| morphemes[i].pos[0].as_deref() == Some("動詞"))
+}
+
+/// 判定含动词成员的序列是否允许构词：
+/// - 若不含动词或以接頭辞开头、接尾辞结尾，直接放行；
+/// - 若属于「動詞連用形＋実名詞」复合名词（如「居場所」「食べ物」），且末位非形式名词、动词成员未充当独立句法谓语，亦放行；
+/// - 阻止「動詞連体形/終止形＋形式名詞」（如「投げ出すわけ」）误合并为复合名词。
+fn allow_verb_in_lexical_formation(
+    source_tokens: &[ProviderToken],
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+    members: &[usize],
+    alignment: &SourceAlignmentIndex,
+) -> bool {
+    if !contains_verb_morpheme(morphemes, members) {
+        return true;
+    }
+    if starts_with_prefix(morphemes, members) || ends_with_suffix(morphemes, members) {
+        return true;
+    }
+    if members.len() < 2 {
+        return false;
+    }
+    let Some(&last) = members.last() else {
+        return false;
+    };
+    if morphemes[last].pos[0].as_deref() != Some("名詞")
+        || token_identities[last].identity.has_subkind("formal")
+    {
+        return false;
+    }
+
+    members.iter().all(|&m_idx| {
+        if morphemes[m_idx].pos[0].as_deref() != Some("動詞") {
+            return true;
+        }
+        if m_idx == last {
+            return false;
+        }
+        let is_renyoukei_unidic = source_tokens
+            .iter()
+            .find(|t| t.index == morphemes[m_idx].source_index)
+            .and_then(|t| t.fields.iter().find(|f| f.name == "cForm"))
+            .and_then(|f| f.value.as_deref())
+            .is_some_and(|v| v.starts_with("連用形"));
+        let ginza_tok = alignment.primary_token_for_morpheme(m_idx);
+        let is_renyoukei_ginza = ginza_tok
+            .and_then(|t| t.inflection.as_deref())
+            .is_some_and(|v| v.contains("連用形"));
+        if !is_renyoukei_unidic && !is_renyoukei_ginza {
+            return false;
+        }
+        // 仅允许作为 compound 附着于后续词元，或同处 GiNZA 1:n 正式词元内部，拒绝独立句法谓语边
+        match ginza_tok {
+            Some(tok) if tok.morpheme_indices.len() > 1 => true,
+            Some(tok) => tok
+                .outgoing_dep
+                .as_ref()
+                .is_some_and(|e| e.label == "compound"),
+            None => false,
+        }
+    })
 }
 
 fn starts_with_prefix(morphemes: &[MorphemeToken], indices: &[usize]) -> bool {

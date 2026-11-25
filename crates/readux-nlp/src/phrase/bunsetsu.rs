@@ -190,6 +190,48 @@ pub fn build_normalized_bunsetsu(
         }
     }
 
+    // 二阶段修正：
+    // 1) 若「く」结尾イ形容词携带自身论元/状语从属文节（如「場所が」「学校に」），即使省略逗号也应判为连用中止谓语；
+    // 2) 若连用中止「く」结尾イ形容词谓语因后接体言止名词而被 GiNZA 标为 acl（如「なく、」->「ぼっちまっしぐら。」），修正为 advcl。
+    let mut has_clause_argument_dependent = vec![false; result.len()];
+    let id_to_idx: HashMap<&str, usize> = result
+        .iter()
+        .enumerate()
+        .map(|(idx, b)| (b.id.as_str(), idx))
+        .collect();
+    for b in &result {
+        if matches!(
+            b.dep_label.as_deref(),
+            Some("nsubj" | "csubj" | "obj" | "iobj" | "obl" | "advcl" | "ccomp")
+        ) {
+            if let Some(target_idx) = b
+                .dep_target_bunsetsu_id
+                .as_deref()
+                .and_then(|id| id_to_idx.get(id).copied())
+            {
+                has_clause_argument_dependent[target_idx] = true;
+            }
+        }
+    }
+    for (idx, b) in result.iter_mut().enumerate() {
+        if !is_bare_ku_i_adjective(
+            &b.head_morpheme_indices,
+            &b.head_identity,
+            &b.attachments,
+            morphemes,
+        ) {
+            continue;
+        }
+        if !b.is_predicate && has_clause_argument_dependent[idx] {
+            b.is_predicate = true;
+            b.adjustments.push("promote_ku_continuative_predicate".into());
+        }
+        if b.is_predicate && b.dep_label.as_deref() == Some("acl") {
+            b.dep_label = Some("advcl".into());
+            b.adjustments.push("reclassify_ku_acl_to_advcl".into());
+        }
+    }
+
     result
 }
 
@@ -901,6 +943,22 @@ fn classify_attachments(
     attachments
 }
 
+/// 判断是否是不带助动词、接续助词与格助词且末语素以「く」结尾的イ形容词连用形。
+fn is_bare_ku_i_adjective(
+    head_indices: &[usize],
+    head_identity: &GrammaticalIdentity,
+    attachments: &BunsetsuAttachments,
+    morphemes: &[MorphemeToken],
+) -> bool {
+    head_identity.has_subkind("i_adjective")
+        && attachments.auxiliary_morpheme_indices.is_empty()
+        && attachments.connective_morpheme_indices.is_empty()
+        && attachments.case_morpheme_indices.is_empty()
+        && head_indices
+            .last()
+            .is_some_and(|&i| morphemes[i].surface.ends_with('く'))
+}
+
 fn determine_is_predicate(
     head_indices: &[usize],
     head_identity: &GrammaticalIdentity,
@@ -962,11 +1020,15 @@ fn determine_is_predicate(
             return false;
         }
         // イ形容词连用形「く」直接修饰动词时（如「厳しくなる」）由 L7.4 归为连用修饰，不作为独立小句中心，
-        // 除非带有接续助词（如「高くて」）或助动词（如「高くなかった」）。
-        if head_identity.has_subkind("i_adjective")
-            && attachments.auxiliary_morpheme_indices.is_empty()
-            && attachments.connective_morpheme_indices.is_empty()
-            && head_indices.last().is_some_and(|&i| morphemes[i].surface.ends_with('く'))
+        // 除非带有接续助词（如「高くて」）、助动词（如「高くなかった」）或读点/句末停顿构成连用中止（如「居場所がなく、」）。
+        let has_clause_pause_punct = attachments.punctuation_indices.iter().any(|&m| {
+            matches!(
+                token_identities[m].identity.subkind.as_deref(),
+                Some("comma" | "period")
+            )
+        });
+        if !has_clause_pause_punct
+            && is_bare_ku_i_adjective(head_indices, head_identity, attachments, morphemes)
         {
             return false;
         }
@@ -1313,6 +1375,46 @@ mod tests {
             &morphs2,
             &empty_morph,
             &tis2
+        ));
+    }
+
+    #[test]
+    fn i_adjective_ku_continuative_distinguishes_adverbial_from_clause_pause() {
+        let morphs = vec![
+            mock_morph(0, "厳しく", "厳しい", "形容詞", [0, 3]),
+            mock_morph(1, "なく", "無い", "形容詞", [3, 5]),
+            mock_morph(2, "、", "、", "補助記号", [5, 6]),
+        ];
+        let tis = vec![
+            mock_ti(0, [0, 3], UdPos::Adj, Some("i_adjective")),
+            mock_ti(1, [3, 5], UdPos::Adj, Some("i_adjective")),
+            mock_ti(2, [5, 6], UdPos::Punct, Some("comma")),
+        ];
+        let empty_morph = empty_morphology();
+
+        // 无读点的连用修饰「厳しく（なる）」保持非谓语
+        let bare_att = BunsetsuAttachments::default();
+        assert!(!determine_is_predicate(
+            &[0],
+            &tis[0].identity,
+            &bare_att,
+            &morphs,
+            &empty_morph,
+            &tis
+        ));
+
+        // 带读点停顿的连用中止「なく、」应判为小句谓语
+        let pause_att = BunsetsuAttachments {
+            punctuation_indices: vec![2],
+            ..Default::default()
+        };
+        assert!(determine_is_predicate(
+            &[1],
+            &tis[1].identity,
+            &pause_att,
+            &morphs,
+            &empty_morph,
+            &tis
         ));
     }
 }
