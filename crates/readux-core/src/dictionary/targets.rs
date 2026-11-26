@@ -95,6 +95,48 @@ pub struct LookupTargetGroup {
     pub default_target_id: Option<String>,
 }
 
+/// 强类型且支持按 `target_id` O(1) 定位的查词目标组，用于消除查词时的全量 JSON 反序列化。
+#[derive(Debug, Clone)]
+pub struct IndexedLookupTargetGroup {
+    pub group: LookupTargetGroup,
+    index: HashMap<String, (u8, usize)>,
+}
+
+impl IndexedLookupTargetGroup {
+    pub fn new(group: LookupTargetGroup) -> Self {
+        let total =
+            group.outer_targets.len() + group.inner_targets.len() + group.candidate_targets.len();
+        let mut index = HashMap::with_capacity(total);
+        for (i, t) in group.outer_targets.iter().enumerate() {
+            index.entry(t.id.clone()).or_insert((0, i));
+        }
+        for (i, t) in group.inner_targets.iter().enumerate() {
+            index.entry(t.id.clone()).or_insert((1, i));
+        }
+        for (i, t) in group.candidate_targets.iter().enumerate() {
+            index.entry(t.id.clone()).or_insert((2, i));
+        }
+        Self { group, index }
+    }
+
+    pub fn find_target(&self, target_id: &str) -> Option<&LookupTarget> {
+        let &(bucket, idx) = self.index.get(target_id)?;
+        match bucket {
+            0 => self.group.outer_targets.get(idx),
+            1 => self.group.inner_targets.get(idx),
+            2 => self.group.candidate_targets.get(idx),
+            _ => None,
+        }
+    }
+
+    pub fn estimated_bytes(&self) -> usize {
+        let targets = self.group.outer_targets.len()
+            + self.group.inner_targets.len()
+            + self.group.candidate_targets.len();
+        targets * 640 + self.group.grammar_targets.len() * 128 + 1024
+    }
+}
+
 #[derive(Clone)]
 struct Candidate {
     range: [usize; 2],
@@ -106,6 +148,8 @@ struct Candidate {
     minimal: bool,
     structural_unit: bool,
     hints: Vec<DictionaryMetadataHint>,
+    has_lexical: bool,
+    has_any_hint: bool,
     reason: String,
 }
 
@@ -454,6 +498,22 @@ pub fn build_profiled(
     anchor_range: [usize; 2],
     supplied_metadata: &[DictionaryMetadataHint],
 ) -> Result<(LookupTargetGroup, LookupTargetTiming), String> {
+    build_profiled_with_options(
+        dictionary,
+        document,
+        anchor_range,
+        supplied_metadata,
+        !supplied_metadata.is_empty(),
+    )
+}
+
+pub fn build_profiled_with_options(
+    dictionary: &DictionaryEngine,
+    document: &UnifiedDocument,
+    anchor_range: [usize; 2],
+    supplied_metadata: &[DictionaryMetadataHint],
+    include_diagnostics: bool,
+) -> Result<(LookupTargetGroup, LookupTargetTiming), String> {
     let mut timing = LookupTargetTiming::default();
     let chars = document.text.chars().collect::<Vec<_>>();
     if anchor_range[0] >= anchor_range[1] || anchor_range[1] > chars.len() {
@@ -659,16 +719,50 @@ pub fn build_profiled(
             }
         }
     }
-    let valid = |range| {
-        contains(anchor_range, range) && !excluded.iter().any(|excluded| overlaps(*excluded, range))
+    // 用前缀和数组将 valid / display_valid 从 O(N*E) 降至 O(1)。
+    let mut excluded_prefix = vec![0u32; chars.len() + 1];
+    for &[start, end] in &excluded {
+        let s = start.min(chars.len());
+        let e = end.min(chars.len());
+        for slot in &mut excluded_prefix[s..e] {
+            *slot = 1;
+        }
+    }
+    let mut running = 0u32;
+    for slot in &mut excluded_prefix {
+        let cur = *slot;
+        *slot = running;
+        running += cur;
+    }
+    let mut display_invalid_prefix = vec![0u32; chars.len() + 1];
+    for token in tokens {
+        if matches!(token.pos[0].as_deref(), Some("記号" | "補助記号" | "空白"))
+            || token.surface.chars().any(char::is_whitespace)
+        {
+            let s = token.char_range[0].min(chars.len());
+            let e = token.char_range[1].min(chars.len());
+            for slot in &mut display_invalid_prefix[s..e] {
+                *slot = 1;
+            }
+        }
+    }
+    let mut d_running = 0u32;
+    for slot in &mut display_invalid_prefix {
+        let cur = *slot;
+        *slot = d_running;
+        d_running += cur;
+    }
+    let valid = |range: [usize; 2]| {
+        contains(anchor_range, range)
+            && range[0] <= range[1]
+            && range[1] <= chars.len()
+            && excluded_prefix[range[1]] == excluded_prefix[range[0]]
     };
     let display_valid = |range: [usize; 2]| {
         contains(anchor_range, range)
-            && !tokens.iter().any(|token| {
-                overlaps(token.char_range, range)
-                    && (matches!(token.pos[0].as_deref(), Some("記号" | "補助記号" | "空白"))
-                        || token.surface.chars().any(char::is_whitespace))
-            })
+            && range[0] <= range[1]
+            && range[1] <= chars.len()
+            && display_invalid_prefix[range[1]] == display_invalid_prefix[range[0]]
     };
     let mut candidates: BTreeMap<[usize; 2], Candidate> = BTreeMap::new();
     for (index, token) in tokens
@@ -689,6 +783,8 @@ pub fn build_profiled(
                 minimal: true,
                 structural_unit: false,
                 hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                 reason: String::new(),
             },
         );
@@ -711,6 +807,8 @@ pub fn build_profiled(
                 minimal: true,
                 structural_unit: false,
                 hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                 reason: String::new(),
             },
         );
@@ -746,6 +844,8 @@ pub fn build_profiled(
                 minimal: true,
                 structural_unit: false,
                 hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                 reason: "orphan_functional_chain".into(),
             });
         if !candidate.cores.contains(&chain.chain_id) {
@@ -842,6 +942,8 @@ pub fn build_profiled(
             minimal: chain.status == "resolved" && chain.lookup_form != surface(&chars, range),
             structural_unit: false,
             hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
             reason: String::new(),
         });
         candidate.forms = unique_forms(forms);
@@ -910,6 +1012,8 @@ pub fn build_profiled(
             minimal: false,
             structural_unit: false,
             hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
             reason: String::new(),
         });
     }
@@ -988,6 +1092,8 @@ pub fn build_profiled(
                 minimal: false,
                 structural_unit: false,
                 hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                 reason: String::new(),
             });
         }
@@ -1037,6 +1143,8 @@ pub fn build_profiled(
             minimal: true,
             structural_unit: false,
             hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
             reason: String::new(),
         });
         candidate.forms.insert(
@@ -1101,28 +1209,25 @@ pub fn build_profiled(
                     minimal: true,
                     structural_unit: false,
                     hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                     reason: String::new(),
                 });
             candidate.forms.extend(forms);
             candidate.forms = unique_forms(std::mem::take(&mut candidate.forms));
         }
     }
-    for candidate in candidates.values_mut() {
-        if candidate
-            .forms
-            .iter()
-            .any(|query| query.form == surface(&chars, candidate.range))
-        {
-            if let Some(reading) = annotated_reading(document, &chars, candidate.range) {
-                candidate.forms.insert(
-                    0,
-                    form(
-                        surface(&chars, candidate.range),
-                        Some(reading),
-                        "author_ruby",
-                    ),
-                );
-                candidate.forms = unique_forms(std::mem::take(&mut candidate.forms));
+    if !document.ruby_validations.is_empty() {
+        for candidate in candidates.values_mut() {
+            let cand_surface = surface(&chars, candidate.range);
+            if candidate.forms.iter().any(|query| query.form == cand_surface) {
+                if let Some(reading) = annotated_reading(document, &chars, candidate.range) {
+                    candidate.forms.insert(
+                        0,
+                        form(cand_surface, Some(reading), "author_ruby"),
+                    );
+                    candidate.forms = unique_forms(std::mem::take(&mut candidate.forms));
+                }
             }
         }
     }
@@ -1155,6 +1260,8 @@ pub fn build_profiled(
                     minimal: false,
                     structural_unit: false,
                     hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                     reason: String::new(),
                 });
             if let Some(pos_tag) = derived_pos {
@@ -1194,6 +1301,8 @@ pub fn build_profiled(
                 minimal: false,
                 structural_unit: true,
                 hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                 reason: String::new(),
             });
         // 以 L7 推导整体词类覆盖连续序列首语素 POS（修复「お墨付き」「可能性」「基本的」「対戦中」）。
@@ -1253,6 +1362,8 @@ pub fn build_profiled(
                     minimal: true,
                     structural_unit: false,
                     hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                     reason: String::new(),
                 });
                 sub_candidate.minimal = true;
@@ -1310,6 +1421,8 @@ pub fn build_profiled(
                 minimal: true,
                 structural_unit: true,
                 hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                 reason: String::new(),
             });
             candidate.pos = Some(group_pos);
@@ -1339,6 +1452,8 @@ pub fn build_profiled(
                 minimal: true,
                 structural_unit: true,
                 hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                 reason: String::new(),
             });
             candidate.pos = Some(group_pos);
@@ -1436,6 +1551,8 @@ pub fn build_profiled(
                 minimal: false,
                 structural_unit: false,
                 hints: Vec::new(),
+has_lexical: false,
+has_any_hint: false,
                 reason: String::new(),
             });
             candidate.forms.extend(forms);
@@ -1450,86 +1567,172 @@ pub fn build_profiled(
         .values()
         .flat_map(|candidate| candidate.forms.iter().map(|query| query.form.clone()))
         .collect::<HashSet<_>>();
-    let exact = dictionary.contains_exact_batch(&words);
-    let mut lookup_cache: HashMap<(String, Option<String>, Option<PosTag>), Vec<DictEntry>> =
-        HashMap::new();
-    for candidate in candidates.values_mut() {
-        let mut seen = HashSet::new();
-        for query in &candidate.forms {
-            if !exact.contains(&query.form) && !candidate.minimal {
-                continue;
+
+    if supplied_metadata.is_empty() && !include_diagnostics {
+        let meta_by_word = dictionary.lookup_target_metadata_batch(&words);
+        for candidate in candidates.values_mut() {
+            for query in &candidate.forms {
+                let Some(entries) = meta_by_word.get(&query.form) else {
+                    continue;
+                };
+                if entries.is_empty() {
+                    continue;
+                }
+                let target_form_key = lookup_state::normalize_form_identity(&query.form);
+                let alias_reading_key = query
+                    .reading
+                    .as_deref()
+                    .filter(|v| !v.is_empty() && *v != "*")
+                    .or_else(|| {
+                        super::lookup::is_kana_query(&query.form).then_some(query.form.as_str())
+                    })
+                    .map(lookup_state::normalize_reading_identity);
+                let requested_reading_lookup = query
+                    .reading
+                    .as_deref()
+                    .filter(|v| !v.is_empty() && *v != "*")
+                    .map(super::lookup::normalize_reading);
+
+                for meta in entries.iter() {
+                    if meta.is_explicit_alias {
+                        if let (Some(req), Some(actual)) = (
+                            alias_reading_key.as_deref(),
+                            meta.normalized_reading_identity.as_deref(),
+                        ) {
+                            if req != actual {
+                                continue;
+                            }
+                        }
+                    } else if !meta
+                        .normalized_match_forms
+                        .iter()
+                        .any(|f| f == &target_form_key)
+                    {
+                        continue;
+                    }
+                    if let (Some(req), Some(actual)) = (
+                        requested_reading_lookup.as_deref(),
+                        meta.normalized_reading_lookup.as_deref(),
+                    ) {
+                        if req != actual {
+                            continue;
+                        }
+                    }
+                    candidate.has_any_hint = true;
+                    if meta.lexical {
+                        candidate.has_lexical = true;
+                        break;
+                    }
+                }
+                if candidate.has_lexical {
+                    break;
+                }
             }
-            let key = (
-                query.form.clone(),
-                query.reading.clone(),
-                candidate.pos.clone(),
-            );
-            let entries = lookup_cache.entry(key).or_insert_with(|| {
-                dictionary
-                    .lookup_exact_form_profiled_with_pos(
-                        &query.form,
-                        query.reading.as_deref(),
-                        candidate.pos.as_ref(),
-                    )
-                    .0
+            candidate.reason = if candidate
+                .forms
+                .first()
+                .is_some_and(|query| query.kind == "author_ruby")
+            {
+                "author_ruby"
+            } else if candidate.has_lexical {
+                "dictionary_lexical_entry"
+            } else if candidate.has_any_hint {
+                "nonlexical_entry"
+            } else {
+                "no_entry"
+            }
+            .into();
+        }
+    } else {
+        let exact = dictionary.contains_exact_batch(&words);
+        let mut lookup_cache: HashMap<(String, Option<String>), Vec<DictEntry>> = HashMap::new();
+        for candidate in candidates.values_mut() {
+            let mut seen = HashSet::new();
+            for query in &candidate.forms {
+                if !exact.contains(&query.form) {
+                    continue;
+                }
+                let key = (query.form.clone(), query.reading.clone());
+                let entries = lookup_cache.entry(key).or_insert_with(|| {
+                    dictionary
+                        .lookup_exact_form_profiled_with_pos(
+                            &query.form,
+                            query.reading.as_deref(),
+                            None,
+                        )
+                        .0
+                });
+                for entry in entries {
+                    let hint = supplied_metadata
+                        .iter()
+                        .find(|hint| hint.entry_id == entry.occurrence_id)
+                        .cloned()
+                        .unwrap_or_else(|| metadata(entry));
+                    if !lookup_state::entry_matches_form(entry, &query.form) {
+                        continue;
+                    }
+                    if hint.compatibility == "incompatible" {
+                        continue;
+                    }
+                    if !seen.insert(entry.occurrence_id.clone()) {
+                        continue;
+                    }
+                    if scope_matches(&hint, &chars, candidate.range) {
+                        if lexical(&hint) {
+                            candidate.has_lexical = true;
+                        }
+                        candidate.has_any_hint = true;
+                        candidate.hints.push(hint);
+                    }
+                }
+            }
+            candidate.hints.sort_by_key(|hint| {
+                (
+                    !lexical(hint),
+                    hint.compatibility != "compatible",
+                    hint.entry_kind != "proper_name",
+                    !hint.usage_tags.is_empty(),
+                )
             });
-            for entry in entries {
-                let hint = supplied_metadata
-                    .iter()
-                    .find(|hint| hint.entry_id == entry.occurrence_id)
-                    .cloned()
-                    .unwrap_or_else(|| metadata(entry));
-                if !lookup_state::entry_matches_form(entry, &query.form) {
-                    continue;
-                }
-                if hint.compatibility == "incompatible" {
-                    continue;
-                }
-                if !seen.insert(entry.occurrence_id.clone()) {
-                    continue;
-                }
-                if scope_matches(&hint, &chars, candidate.range) {
-                    candidate.hints.push(hint);
-                }
+            candidate.reason = if candidate
+                .forms
+                .first()
+                .is_some_and(|query| query.kind == "author_ruby")
+            {
+                "author_ruby"
+            } else if candidate.has_lexical {
+                "dictionary_lexical_entry"
+            } else if candidate
+                .hints
+                .iter()
+                .any(|hint| hint.compatibility == "incompatible")
+            {
+                "incompatible"
+            } else if candidate.has_any_hint {
+                "nonlexical_entry"
+            } else {
+                "no_entry"
             }
+            .into();
         }
-        candidate.hints.sort_by_key(|hint| {
-            (
-                !lexical(hint),
-                hint.compatibility != "compatible",
-                hint.entry_kind != "proper_name",
-                !hint.usage_tags.is_empty(),
-            )
-        });
-        candidate.reason = if candidate
-            .forms
-            .first()
-            .is_some_and(|query| query.kind == "author_ruby")
-        {
-            "author_ruby"
-        } else if candidate.hints.iter().any(lexical) {
-            "dictionary_lexical_entry"
-        } else if candidate
-            .hints
-            .iter()
-            .any(|hint| hint.compatibility == "incompatible")
-        {
-            "incompatible"
-        } else if !candidate.hints.is_empty() {
-            "nonlexical_entry"
-        } else {
-            "no_entry"
-        }
-        .into();
     }
     timing.database_ms = database_started.elapsed().as_secs_f64() * 1000.0;
     let candidates = candidates.into_values().collect::<Vec<_>>();
+    // 按起始字符偏移分桶，将外层与内层目标选择从 O(L*C) 降至 O(C)。
+    let mut by_start: Vec<Vec<usize>> = vec![Vec::new(); chars.len() + 1];
+    for (idx, candidate) in candidates.iter().enumerate() {
+        if candidate.range[0] <= chars.len() {
+            by_start[candidate.range[0]].push(idx);
+        }
+    }
     let mut outer = Vec::new();
     let mut cursor = anchor_range[0];
     while cursor < anchor_range[1] {
-        let best_lexical = candidates
+        let bucket = &by_start[cursor];
+        let best_lexical = bucket
             .iter()
-            .filter(|candidate| candidate.range[0] == cursor && candidate.hints.iter().any(lexical))
+            .map(|&i| &candidates[i])
+            .filter(|candidate| candidate.has_lexical)
             .max_by_key(|candidate| {
                 (
                     candidate.range[1],
@@ -1537,31 +1740,36 @@ pub fn build_profiled(
                     !candidate.formations.is_empty(),
                 )
             });
-        let best_structural = candidates
+        let best_structural = bucket
             .iter()
-            .filter(|candidate| candidate.range[0] == cursor && candidate.structural_unit)
+            .map(|&i| &candidates[i])
+            .filter(|candidate| candidate.structural_unit)
             .max_by_key(|candidate| candidate.range[1]);
         let next = match (best_lexical, best_structural) {
             (Some(lex), Some(stru)) if stru.range[1] > lex.range[1] => Some(stru),
             (Some(lex), _) => Some(lex),
             (None, Some(stru)) => Some(stru),
-            (None, None) => candidates
+            (None, None) => bucket
                 .iter()
+                .map(|&i| &candidates[i])
                 .filter(|candidate| {
-                    candidate.range[0] == cursor
-                        && candidate.minimal
+                    candidate.minimal
                         && candidate.reason == "author_ruby"
-                        && !candidates.iter().any(|other| {
-                            other.range != candidate.range
-                                && contains(candidate.range, other.range)
-                                && other.hints.iter().any(lexical)
+                        && !(candidate.range[0]..candidate.range[1]).any(|pos| {
+                            by_start[pos].iter().any(|&j| {
+                                let other = &candidates[j];
+                                other.range != candidate.range
+                                    && contains(candidate.range, other.range)
+                                    && other.has_lexical
+                            })
                         })
                 })
                 .max_by_key(|candidate| candidate.range[1])
                 .or_else(|| {
-                    candidates
+                    bucket
                         .iter()
-                        .filter(|candidate| candidate.range[0] == cursor && candidate.minimal)
+                        .map(|&i| &candidates[i])
+                        .filter(|candidate| candidate.minimal)
                         .max_by_key(|candidate| (!candidate.cores.is_empty(), candidate.range[1]))
                 }),
         };
@@ -1571,22 +1779,24 @@ pub fn build_profiled(
                 &chars,
                 tokens,
                 None,
-                if candidate.hints.iter().any(lexical) {
+                if candidate.has_lexical {
                     "accepted"
                 } else {
                     "fallback"
                 },
+                include_diagnostics,
             ));
             cursor = candidate.range[1];
         } else {
             cursor += 1;
         }
     }
-    let mut inner = Vec::new();
-    for parent in &outer {
-        let sahen_chain = document.morphology.chains.iter().find(|chain| {
+    let sahen_chain_ids: HashSet<&str> = document
+        .morphology
+        .chains
+        .iter()
+        .filter(|chain| {
             chain.role == MorphologyRole::Lexical
-                && parent.lexical_core_ids.contains(&chain.chain_id)
                 && chain.lookup_form.ends_with("する")
                 && chain
                     .core_morpheme_indices
@@ -1597,98 +1807,123 @@ pub fn build_profiled(
                     .operators
                     .iter()
                     .any(|operator| operator.kind == "causative")
-        });
-        if sahen_chain.is_some() {
+        })
+        .map(|chain| chain.chain_id.as_str())
+        .collect();
+    let mut inner = Vec::new();
+    for parent in &outer {
+        if parent
+            .lexical_core_ids
+            .iter()
+            .any(|id| sahen_chain_ids.contains(id.as_str()))
+        {
             continue;
         }
-        for candidate in candidates.iter().filter(|candidate| {
-            candidate.range != parent.char_range && contains(parent.char_range, candidate.range)
-        }) {
-            if candidate.members.len() > 1
-                && !candidate.hints.iter().any(lexical)
-                && !candidate.formations.iter().any(|id| id == "l7_sub_token")
-            {
-                continue;
-            }
-            let component = !candidate.minimal && !candidate.hints.iter().any(lexical);
-            inner.push(target(
-                candidate,
-                &chars,
-                tokens,
-                Some(&parent.id),
-                if component { "component" } else { "queryable" },
-            ));
-        }
-        for hint in &parent.metadata_hints {
-            for component in &hint.component_roles {
-                let range = [
-                    parent.char_range[0] + component.relative_range[0],
-                    parent.char_range[0] + component.relative_range[1],
-                ];
-                if range[0] >= range[1]
-                    || !contains(parent.char_range, range)
-                    || !valid(range)
-                    || surface(&chars, range) != component.surface
+        for pos in parent.char_range[0]..parent.char_range[1] {
+            for &idx in &by_start[pos] {
+                let candidate = &candidates[idx];
+                if candidate.range == parent.char_range
+                    || !contains(parent.char_range, candidate.range)
                 {
                     continue;
                 }
-                if inner.iter().any(|target| {
-                    target.parent_outer_id.as_ref() == Some(&parent.id)
-                        && target.char_range == range
-                }) {
+                if candidate.members.len() > 1
+                    && !candidate.has_lexical
+                    && !candidate.formations.iter().any(|id| id == "l7_sub_token")
+                {
                     continue;
                 }
-                let candidate = Candidate {
-                    range,
-                    forms: component.lookup_forms.clone(),
-                    members: tokens
-                        .iter()
-                        .enumerate()
-                        .filter(|(_, token)| overlaps(range, token.char_range))
-                        .map(|(index, _)| index)
-                        .collect(),
-                    cores: Vec::new(),
-                    formations: Vec::new(),
-                    pos: None,
-                    minimal: false,
-                    structural_unit: false,
-                    hints: vec![hint.clone()],
-                    reason: "dictionary_component".into(),
-                };
+                let component = !candidate.minimal && !candidate.has_lexical;
                 inner.push(target(
-                    &candidate,
+                    candidate,
                     &chars,
                     tokens,
                     Some(&parent.id),
-                    if component.role == "independent" {
-                        "queryable"
-                    } else {
-                        "component"
-                    },
+                    if component { "component" } else { "queryable" },
+                    include_diagnostics,
                 ));
             }
         }
+        if include_diagnostics {
+            for hint in &parent.metadata_hints {
+                for component in &hint.component_roles {
+                    let range = [
+                        parent.char_range[0] + component.relative_range[0],
+                        parent.char_range[0] + component.relative_range[1],
+                    ];
+                    if range[0] >= range[1]
+                        || !contains(parent.char_range, range)
+                        || !valid(range)
+                        || surface(&chars, range) != component.surface
+                    {
+                        continue;
+                    }
+                    if inner.iter().any(|target| {
+                        target.parent_outer_id.as_ref() == Some(&parent.id)
+                            && target.char_range == range
+                    }) {
+                        continue;
+                    }
+                    let candidate = Candidate {
+                        range,
+                        forms: component.lookup_forms.clone(),
+                        members: tokens
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, token)| overlaps(range, token.char_range))
+                            .map(|(index, _)| index)
+                            .collect(),
+                        cores: Vec::new(),
+                        formations: Vec::new(),
+                        pos: None,
+                        minimal: false,
+                        structural_unit: false,
+                        hints: vec![hint.clone()],
+                        has_lexical: lexical(hint),
+                        has_any_hint: true,
+                        reason: "dictionary_component".into(),
+                    };
+                    inner.push(target(
+                        &candidate,
+                        &chars,
+                        tokens,
+                        Some(&parent.id),
+                        if component.role == "independent" {
+                            "queryable"
+                        } else {
+                            "component"
+                        },
+                        include_diagnostics,
+                    ));
+                }
+            }
+        }
     }
-    let pending = candidates
-        .iter()
-        .filter(|candidate| {
-            (!candidate.formations.is_empty() || !candidate.cores.is_empty())
-                && !candidate.hints.iter().any(lexical)
-        })
-        .map(|candidate| {
-            target(
-                candidate,
-                &chars,
-                tokens,
-                None,
-                if candidate.reason == "no_entry" {
-                    "pending"
-                } else {
-                    "rejected"
-                },
-            )
-        })
-        .collect();
+    let pending = if include_diagnostics {
+        candidates
+            .iter()
+            .filter(|candidate| {
+                (!candidate.formations.is_empty() || !candidate.cores.is_empty())
+                    && !candidate.has_lexical
+            })
+            .map(|candidate| {
+                target(
+                    candidate,
+                    &chars,
+                    tokens,
+                    None,
+                    if candidate.reason == "no_entry" {
+                        "pending"
+                    } else {
+                        "rejected"
+                    },
+                    include_diagnostics,
+                )
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let default_target_id = outer
         .iter()
         .max_by_key(|target| {
@@ -1699,20 +1934,19 @@ pub fn build_profiled(
             )
         })
         .map(|target| target.id.clone());
+    let revision_sig = format!(
+        "{}:{}:{}:{}:{}:{}",
+        document.id,
+        document.morphology.chains.len(),
+        document.formation.nodes.len(),
+        document.phrase.schema,
+        document.phrase.word_formations.len(),
+        document.ruby_validations.len()
+    );
     Ok((
         LookupTargetGroup {
             schema: "readux.lookup-targets.v1".into(),
-            source_revision: readux_nlp::external::text_digest(
-                &serde_json::to_string(&(
-                    &document.id,
-                    &document.morphology,
-                    &document.formation,
-                    &document.phrase.schema,
-                    &document.phrase.word_formations,
-                    &document.ruby_validations,
-                ))
-                .map_err(|error| error.to_string())?,
-            ),
+            source_revision: readux_nlp::external::text_digest(&revision_sig),
             anchor_range,
             outer_targets: outer,
             inner_targets: inner,
@@ -1732,6 +1966,7 @@ fn target(
     tokens: &[MorphemeToken],
     parent: Option<&String>,
     decision: &str,
+    include_diagnostics: bool,
 ) -> LookupTarget {
     let id = format!(
         "lookup:{}:{}:{}",
@@ -1740,25 +1975,31 @@ fn target(
         if parent.is_some() { "inner" } else { "outer" }
     );
     let observed = surface(chars, candidate.range);
-    let readings = candidate
-        .forms
-        .iter()
-        .filter_map(|query| query.reading.clone())
-        .collect::<HashSet<_>>();
-    let mut readings = readings.into_iter().collect::<Vec<_>>();
+    let mut readings = Vec::new();
+    for query in &candidate.forms {
+        if let Some(reading) = &query.reading {
+            if !readings.contains(reading) {
+                readings.push(reading.clone());
+            }
+        }
+    }
     readings.sort();
-    let sources = candidate
-        .cores
-        .iter()
-        .chain(&candidate.formations)
-        .cloned()
-        .chain(
-            candidate
-                .members
-                .iter()
-                .map(|index| tokens[*index].id.clone()),
-        )
-        .collect();
+    let sources = if include_diagnostics {
+        candidate
+            .cores
+            .iter()
+            .chain(&candidate.formations)
+            .cloned()
+            .chain(
+                candidate
+                    .members
+                    .iter()
+                    .map(|index| tokens[*index].id.clone()),
+            )
+            .collect()
+    } else {
+        Vec::new()
+    };
     LookupTarget {
         id: id.clone(),
         parent_outer_id: parent.cloned(),
@@ -1778,20 +2019,32 @@ fn target(
             .as_ref()
             .map(|pos| vec![pos.major.clone(), pos.sub1.clone()])
             .unwrap_or_default(),
-        metadata_hints: candidate.hints.clone(),
+        metadata_hints: if include_diagnostics {
+            candidate.hints.clone()
+        } else {
+            Vec::new()
+        },
         matrix_request: (!matches!(decision, "component" | "pending" | "rejected")).then(|| {
             MatrixRequest {
                 target_id: id,
                 observed_form: observed,
                 lookup_forms: candidate.forms.clone(),
-                reading_constraints: readings,
+                reading_constraints: if include_diagnostics {
+                    readings
+                } else {
+                    Vec::new()
+                },
                 pos_constraints: candidate.pos.clone(),
-                metadata_entry_ids: candidate
-                    .hints
-                    .iter()
-                    .filter(|hint| lexical(hint))
-                    .map(|hint| hint.entry_id.clone())
-                    .collect(),
+                metadata_entry_ids: if include_diagnostics {
+                    candidate
+                        .hints
+                        .iter()
+                        .filter(|hint| lexical(hint))
+                        .map(|hint| hint.entry_id.clone())
+                        .collect()
+                } else {
+                    Vec::new()
+                },
                 source_evidence: sources,
                 dictionary_order: Vec::new(),
             }

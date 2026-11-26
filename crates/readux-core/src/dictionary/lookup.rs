@@ -1,3 +1,4 @@
+use crate::dictionary::exact_index::{ExactExistenceIndex, ExactRouteMask};
 use crate::dictionary::model::{
     DictEntry, DictionaryEntryPreview, DictionaryEntryRef, DictionaryLookup,
     DictionaryLookupTiming, DictionaryMatchEvidence, PosTag,
@@ -5,18 +6,255 @@ use crate::dictionary::model::{
 use crate::dictionary::{aggregate, bundle, lookup_state, presentation};
 use flate2::read::ZlibDecoder;
 use rusqlite::{Connection, OpenFlags, Row};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Instant, UNIX_EPOCH};
 use unicode_normalization::UnicodeNormalization;
 
 const FORM_KEY: i64 = 0;
 const READING_KEY: i64 = 1;
 const DEFINITION_CACHE_BLOCKS: usize = 64;
 const PRESENTATION_CACHE_ENTRIES: usize = 128;
+const TARGET_META_CACHE_ENTRIES: usize = 24_576;
+const TARGET_META_WARM_LIMIT: usize = 16_384;
+const TARGET_META_WARM_VERSION: u32 = 1;
+
+/// 供 `targets::build_profiled` 使用的轻量词条元数据（不含正文、链接与诊断字段）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(crate) struct TargetMetaEntry {
+    pub is_explicit_alias: bool,
+    pub lexical: bool,
+    pub normalized_match_forms: Vec<String>,
+    pub normalized_reading_lookup: Option<String>,
+    pub normalized_reading_identity: Option<String>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct TargetMetaWarmSnapshot {
+    version: u32,
+    signature: String,
+    entries: Vec<(String, u32, Vec<TargetMetaEntry>)>,
+}
+
+#[derive(Deserialize)]
+struct CompactPreviewEntry {
+    #[serde(default)]
+    occurrence_suffix: String,
+    #[serde(default)]
+    entry_kind: String,
+    #[serde(default)]
+    header: CompactPreviewHeader,
+    #[serde(default)]
+    has_definition: bool,
+    #[serde(default)]
+    metadata_pos_tags: Vec<CompactTag>,
+}
+
+#[derive(Default, Deserialize)]
+struct CompactPreviewHeader {
+    #[serde(default)]
+    display_form: String,
+    #[serde(default)]
+    reading: Option<String>,
+    #[serde(default)]
+    scoped_forms: Vec<CompactForm>,
+    #[serde(default)]
+    pos_tags: Vec<CompactTag>,
+}
+
+#[derive(Default, Deserialize)]
+struct CompactForm {
+    #[serde(default)]
+    form: String,
+    #[serde(default)]
+    kind: String,
+}
+
+#[derive(Default, Deserialize)]
+struct CompactTag {
+    #[serde(default)]
+    label: String,
+}
+
+#[derive(Default)]
+struct TargetMetaCache {
+    entries: HashMap<String, Arc<Vec<TargetMetaEntry>>>,
+    hits: HashMap<String, u32>,
+    order: VecDeque<String>,
+    dirty_inserts: usize,
+    snapshot_path: Option<PathBuf>,
+    dict_signature: String,
+}
+
+impl TargetMetaCache {
+    fn with_persistence(snapshot_path: Option<PathBuf>, dict_signature: String) -> Self {
+        let mut cache = Self {
+            entries: HashMap::with_capacity(4096),
+            hits: HashMap::with_capacity(4096),
+            order: VecDeque::with_capacity(4096),
+            dirty_inserts: 0,
+            snapshot_path,
+            dict_signature,
+        };
+        cache.load_warm_snapshot();
+        cache
+    }
+
+    fn get(&mut self, key: &str) -> Option<Arc<Vec<TargetMetaEntry>>> {
+        // 高频词形查表仅拷贝 Arc，不执行 O(N) VecDeque::retain，降低热路径锁持有时间。
+        let value = self.entries.get(key).cloned()?;
+        if let Some(count) = self.hits.get_mut(key) {
+            *count = count.saturating_add(1);
+        }
+        Some(value)
+    }
+
+    fn insert(&mut self, key: String, value: Arc<Vec<TargetMetaEntry>>) {
+        if !self.entries.contains_key(&key) {
+            self.order.push_back(key.clone());
+            self.dirty_inserts += 1;
+        }
+        self.entries.insert(key.clone(), value);
+        *self.hits.entry(key).or_insert(0) += 1;
+        while self.entries.len() > TARGET_META_CACHE_ENTRIES {
+            if let Some(expired) = self.order.pop_front() {
+                self.entries.remove(&expired);
+                self.hits.remove(&expired);
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn load_warm_snapshot(&mut self) {
+        let Some(path) = self.snapshot_path.as_ref() else {
+            return;
+        };
+        let Ok(compressed) = std::fs::read(path) else {
+            return;
+        };
+        let Ok(raw) = zstd::stream::decode_all(compressed.as_slice()) else {
+            return;
+        };
+        let Ok(snapshot) = rmp_serde::from_slice::<TargetMetaWarmSnapshot>(&raw) else {
+            return;
+        };
+        if snapshot.version != TARGET_META_WARM_VERSION
+            || snapshot.signature != self.dict_signature
+        {
+            return;
+        }
+        for (word, hit_count, list) in snapshot.entries {
+            if self.entries.len() >= TARGET_META_CACHE_ENTRIES {
+                break;
+            }
+            self.order.push_back(word.clone());
+            self.entries.insert(word.clone(), Arc::new(list));
+            self.hits.insert(word, hit_count.max(1));
+        }
+    }
+
+    fn export_warm_snapshot(&mut self, min_dirty: usize) -> Option<(PathBuf, TargetMetaWarmSnapshot)> {
+        let path = self.snapshot_path.clone()?;
+        if self.dirty_inserts < min_dirty || self.entries.is_empty() {
+            return None;
+        }
+        self.dirty_inserts = 0;
+        let mut ranked: Vec<(&String, u32, &Arc<Vec<TargetMetaEntry>>)> = self
+            .entries
+            .iter()
+            .map(|(k, v)| (k, self.hits.get(k).copied().unwrap_or(1), v))
+            .collect();
+        ranked.sort_unstable_by(|a, b| b.1.cmp(&a.1));
+        ranked.truncate(TARGET_META_WARM_LIMIT);
+        let entries = ranked
+            .into_iter()
+            .map(|(k, h, v)| (k.clone(), h, (**v).clone()))
+            .collect();
+        Some((
+            path,
+            TargetMetaWarmSnapshot {
+                version: TARGET_META_WARM_VERSION,
+                signature: self.dict_signature.clone(),
+                entries,
+            },
+        ))
+    }
+}
+
+fn write_warm_snapshot(path: &Path, snapshot: &TargetMetaWarmSnapshot) {
+    let result = (|| -> Result<(), String> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let raw = rmp_serde::to_vec(snapshot).map_err(|e| e.to_string())?;
+        let compressed = zstd::stream::encode_all(raw.as_slice(), 3).map_err(|e| e.to_string())?;
+        let tmp = path.with_extension(format!("zst.{}.tmp", std::process::id()));
+        std::fs::write(&tmp, compressed).map_err(|e| e.to_string())?;
+        if path.exists() {
+            let _ = std::fs::remove_file(path);
+        }
+        std::fs::rename(&tmp, path).map_err(|e| e.to_string())
+    })();
+    if let Err(err) = result {
+        log::warn!("高频词元数据热身快照写入失败：{err}");
+    }
+}
+
+fn compute_dict_signature(databases: &[DictionaryDatabase]) -> String {
+    let mut parts = Vec::with_capacity(databases.len());
+    for db in databases {
+        let meta = std::fs::metadata(&db.path).ok();
+        let len = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let mtime = meta
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        parts.push(format!("{}:{}:{}:{}", db.file_name, db.name, len, mtime));
+    }
+    parts.join("|")
+}
+
+fn open_readonly_connection(path: &Path) -> rusqlite::Result<Connection> {
+    let raw = path.to_string_lossy().replace('\\', "/");
+    let mut encoded = String::with_capacity(raw.len() + 32);
+    encoded.push_str("file:");
+    if !raw.starts_with('/') {
+        encoded.push('/');
+    }
+    for ch in raw.chars() {
+        match ch {
+            '%' => encoded.push_str("%25"),
+            '?' => encoded.push_str("%3F"),
+            '#' => encoded.push_str("%23"),
+            other => encoded.push(other),
+        }
+    }
+    encoded.push_str("?mode=ro&immutable=1");
+    let connection = Connection::open_with_flags(
+        &encoded,
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+            | OpenFlags::SQLITE_OPEN_URI
+            | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .or_else(|_| {
+        Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+    })?;
+    let _ = connection.execute_batch(
+        "PRAGMA query_only = ON;\
+         PRAGMA temp_store = MEMORY;\
+         PRAGMA mmap_size = 268435456;\
+         PRAGMA cache_size = -16000;",
+    );
+    Ok(connection)
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct DictionaryStats {
@@ -35,6 +273,7 @@ struct DictionaryDatabase {
     file_name: String,
     path: std::path::PathBuf,
     connection: Connection,
+    has_previews: bool,
 }
 
 struct RawEntry {
@@ -127,10 +366,12 @@ impl DefinitionBlockCache {
 
 pub struct DictionaryEngine {
     databases: Vec<DictionaryDatabase>,
-    exists_cache: Arc<Mutex<HashMap<String, bool>>>,
+    exact_index: Option<Arc<ExactExistenceIndex>>,
+    exists_cache: Arc<Mutex<HashMap<(String, String), bool>>>,
     definition_cache: Arc<Mutex<DefinitionBlockCache>>,
     presentation_cache: Arc<Mutex<PresentationCache>>,
     matrix_cache: Arc<Mutex<MatrixCache>>,
+    target_meta_cache: Arc<Mutex<TargetMetaCache>>,
 }
 
 impl DictionaryEngine {
@@ -162,8 +403,7 @@ impl DictionaryEngine {
                 .and_then(|value| value.to_str())
                 .unwrap_or("unknown.db")
                 .to_string();
-            let connection =
-                Connection::open_with_flags(&file_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+            let connection = open_readonly_connection(&file_path)?;
             let Ok(schema_version) = connection.query_row(
                 "SELECT schema_version FROM metadata WHERE id = 1",
                 [],
@@ -189,19 +429,44 @@ impl DictionaryEngine {
                 [],
                 |row| row.get(0),
             )?;
+            let has_previews = connection
+                .query_row("SELECT EXISTS(SELECT 1 FROM entry_previews)", [], |row| {
+                    row.get::<_, bool>(0)
+                })
+                .unwrap_or(false);
             databases.push(DictionaryDatabase {
                 name: source_name,
                 file_name,
                 path: file_path,
                 connection,
+                has_previews,
             });
         }
+        let dict_signature = compute_dict_signature(&databases);
+        let conn_refs: Vec<&Connection> = databases.iter().map(|db| &db.connection).collect();
+        let exact_index = ExactExistenceIndex::load_or_build(
+            &path.join("exact-index.v1.bin"),
+            &dict_signature,
+            &conn_refs,
+        )
+        .map(Arc::new);
+        // 仅在生产规模词典目录启用持久化高频词热身快照，避免污染极小单元测试夹具目录。
+        let total_db_bytes: u64 = databases
+            .iter()
+            .filter_map(|db| std::fs::metadata(&db.path).ok().map(|m| m.len()))
+            .sum();
+        let warm_snapshot_path = (total_db_bytes >= 1_000_000)
+            .then(|| path.join("target-meta-warm.v1.zst"));
+        let target_meta_cache =
+            TargetMetaCache::with_persistence(warm_snapshot_path, dict_signature);
         Ok(Self {
             databases,
+            exact_index,
             exists_cache: Arc::new(Mutex::new(HashMap::new())),
             definition_cache: Arc::new(Mutex::new(DefinitionBlockCache::default())),
             presentation_cache: Arc::new(Mutex::new(PresentationCache::default())),
             matrix_cache: Arc::new(Mutex::new(MatrixCache::default())),
+            target_meta_cache: Arc::new(Mutex::new(target_meta_cache)),
         })
     }
 
@@ -210,23 +475,37 @@ impl DictionaryEngine {
             .databases
             .iter()
             .map(|database| {
-                let connection =
-                    Connection::open_with_flags(&database.path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+                let connection = open_readonly_connection(&database.path)?;
                 Ok(DictionaryDatabase {
                     name: database.name.clone(),
                     file_name: database.file_name.clone(),
                     path: database.path.clone(),
                     connection,
+                    has_previews: database.has_previews,
                 })
             })
             .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?;
         Ok(Self {
             databases,
+            exact_index: self.exact_index.clone(),
             exists_cache: self.exists_cache.clone(),
             definition_cache: self.definition_cache.clone(),
             presentation_cache: self.presentation_cache.clone(),
             matrix_cache: self.matrix_cache.clone(),
+            target_meta_cache: self.target_meta_cache.clone(),
         })
+    }
+
+    /// 将当前高频词元数据缓存持久化至热身快照，用于缓解下次冷启动与热态的性能差距。
+    pub fn flush_warm_cache(&self) {
+        let exported = self
+            .target_meta_cache
+            .lock()
+            .ok()
+            .and_then(|mut cache| cache.export_warm_snapshot(1));
+        if let Some((path, snapshot)) = exported {
+            write_warm_snapshot(&path, &snapshot);
+        }
     }
 
     pub fn stats(&self) -> Vec<DictionaryStats> {
@@ -453,18 +732,22 @@ impl DictionaryEngine {
 
     pub fn contains_exact(&self, word: &str) -> bool {
         let normalized = normalize_form(word);
+        if let Some(index) = &self.exact_index {
+            return index.route(word, &normalized).any();
+        }
+        let cache_key = (word.to_string(), normalized.clone());
         if let Some(value) = self
             .exists_cache
             .lock()
             .ok()
-            .and_then(|cache| cache.get(&normalized).copied())
+            .and_then(|cache| cache.get(&cache_key).copied())
         {
             return value;
         }
         let value = self.databases.iter().any(|database| {
             database
                 .connection
-                .query_row(
+                .prepare_cached(
                     "SELECT EXISTS(
                          SELECT 1 FROM entry_keys WHERE kind = 0 AND normalized_value = ?1
                          UNION ALL
@@ -474,18 +757,31 @@ impl DictionaryEngine {
                          UNION ALL
                          SELECT 1 FROM alias_keys WHERE kind = 0 AND normalized_value = ?1
                      )",
-                    [&normalized, word],
-                    |row| row.get::<_, bool>(0),
                 )
+                .ok()
+                .and_then(|mut stmt| {
+                    stmt.query_row([&normalized, word], |row| row.get::<_, bool>(0))
+                        .ok()
+                })
                 .unwrap_or(false)
         });
         if let Ok(mut cache) = self.exists_cache.lock() {
-            cache.insert(normalized, value);
+            cache.insert(cache_key, value);
         }
         value
     }
 
     pub fn contains_exact_batch(&self, words: &HashSet<String>) -> HashSet<String> {
+        if let Some(index) = &self.exact_index {
+            let mut matched = HashSet::with_capacity(words.len());
+            for word in words {
+                let normalized = normalize_form(word);
+                if index.route(word, &normalized).any() {
+                    matched.insert(word.clone());
+                }
+            }
+            return matched;
+        }
         const BATCH_SIZE: usize = 2_000;
         let mut matched = HashSet::new();
         let candidates = words
@@ -515,7 +811,7 @@ impl DictionaryEngine {
                            SELECT DISTINCT candidates.word \
                            FROM candidates JOIN alias_keys k \
                              ON k.kind = 0 AND k.normalized_value = candidates.normalized";
-                let Ok(mut statement) = database.connection.prepare(sql) else {
+                let Ok(mut statement) = database.connection.prepare_cached(sql) else {
                     continue;
                 };
                 let Ok(rows) = statement.query_map([&payload], |row| row.get::<_, String>(0))
@@ -526,6 +822,488 @@ impl DictionaryEngine {
             }
         }
         matched
+    }
+
+    /// 供 `targets::build_profiled` 专用的跨单元缓存 + Layer 1 路由裁剪 + 批量 SQL 轻量元数据检索接口。
+    pub(crate) fn lookup_target_metadata_batch(
+        &self,
+        words: &HashSet<String>,
+    ) -> HashMap<String, Arc<Vec<TargetMetaEntry>>> {
+        let mut result: HashMap<String, Arc<Vec<TargetMetaEntry>>> =
+            HashMap::with_capacity(words.len());
+        let mut missing: Vec<(String, String, Option<ExactRouteMask>)> = Vec::new();
+        let mut empty_misses: Vec<String> = Vec::new();
+        if let Ok(mut cache) = self.target_meta_cache.lock() {
+            for word in words {
+                if let Some(cached) = cache.get(word) {
+                    result.insert(word.clone(), cached);
+                } else {
+                    let norm = normalize_form(word);
+                    if let Some(index) = &self.exact_index {
+                        let mask = index.route(word, &norm);
+                        if !mask.any() {
+                            empty_misses.push(word.clone());
+                            continue;
+                        }
+                        missing.push((word.clone(), norm, Some(mask)));
+                    } else {
+                        missing.push((word.clone(), norm, None));
+                    }
+                }
+            }
+            if !empty_misses.is_empty() {
+                let empty_arc = Arc::new(Vec::new());
+                for word in empty_misses {
+                    result.insert(word.clone(), empty_arc.clone());
+                    cache.insert(word, empty_arc.clone());
+                }
+            }
+        } else {
+            for word in words {
+                let norm = normalize_form(word);
+                let mask = self.exact_index.as_ref().map(|idx| idx.route(word, &norm));
+                if mask.is_some_and(|m| !m.any()) {
+                    result.insert(word.clone(), Arc::new(Vec::new()));
+                } else {
+                    missing.push((word.clone(), norm, mask));
+                }
+            }
+        }
+        if missing.is_empty() {
+            return result;
+        }
+
+        // 若存在未建 entry_previews 的最小词典（如单元测试夹具），直接走精确回退并缓存。
+        let all_have_previews = self.databases.iter().all(|db| db.has_previews);
+        if !all_have_previews {
+            let mut computed: Vec<(String, Arc<Vec<TargetMetaEntry>>)> =
+                Vec::with_capacity(missing.len());
+            for (word, _, _) in missing {
+                let entries = self.build_target_meta_fallback(&word);
+                let arc = Arc::new(entries);
+                result.insert(word.clone(), arc.clone());
+                computed.push((word, arc));
+            }
+            if let Ok(mut cache) = self.target_meta_cache.lock() {
+                for (word, arc) in computed {
+                    cache.insert(word, arc);
+                }
+            }
+            return result;
+        }
+
+        let mut acc: HashMap<String, (Vec<TargetMetaEntry>, HashSet<String>)> =
+            HashMap::with_capacity(missing.len());
+        for (word, _, _) in &missing {
+            acc.insert(word.clone(), (Vec::new(), HashSet::new()));
+        }
+
+        const BATCH_SIZE: usize = 1_500;
+        let sql_direct_key = "WITH c(word, norm) AS (\
+                                  SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')\
+                                  FROM json_each(?1)\
+                              ) \
+                              SELECT c.word, e.id, COALESCE(k.display_value, k.normalized_value), p.data \
+                              FROM c \
+                              JOIN entry_keys k ON k.kind = 0 AND k.normalized_value = c.norm \
+                              JOIN entries e ON e.id = k.entry_id \
+                              LEFT JOIN entry_previews p ON p.entry_id = e.id \
+                              ORDER BY c.word, k.rank, e.id";
+        let sql_direct_headword = "WITH c(word) AS (\
+                                       SELECT value FROM json_each(?1)\
+                                   ) \
+                                   SELECT c.word, e.id, e.headword, p.data \
+                                   FROM c \
+                                   JOIN entries e ON e.headword = c.word \
+                                   LEFT JOIN entry_previews p ON p.entry_id = e.id \
+                                   ORDER BY c.word, e.id";
+        let sql_alias = "WITH c(word, norm) AS (\
+                             SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')\
+                             FROM json_each(?1)\
+                         ) \
+                         SELECT c.word, a.target, e.id, e.headword, p.data \
+                         FROM c \
+                         JOIN aliases a ON a.alias = c.word OR a.normalized_alias = c.norm \
+                         LEFT JOIN entries e ON e.headword = a.target \
+                         LEFT JOIN entry_previews p ON p.entry_id = e.id";
+
+        let mut fallback_words: HashSet<String> = HashSet::new();
+
+        for (database_index, database) in self.databases.iter().enumerate() {
+            for chunk in missing.chunks(BATCH_SIZE) {
+                // 1) 直查 entry_keys(kind = 0) —— 依据 Layer 1 路由位图跳过未收录本库的词
+                let direct_key_pairs: Vec<(&str, &str)> = chunk
+                    .iter()
+                    .filter(|(_, _, mask)| {
+                        mask.map_or(true, |m| m.has_direct_key(database_index))
+                    })
+                    .map(|(w, n, _)| (w.as_str(), n.as_str()))
+                    .collect();
+
+                let mut hit_in_db_direct: HashSet<String> = HashSet::new();
+                if !direct_key_pairs.is_empty() {
+                    if let Ok(payload) = serde_json::to_string(&direct_key_pairs) {
+                        if let Ok(mut stmt) = database.connection.prepare_cached(sql_direct_key) {
+                            if let Ok(rows) = stmt.query_map([&payload], |row| {
+                                Ok((
+                                    row.get::<_, String>(0)?,
+                                    row.get::<_, i64>(1)?,
+                                    row.get::<_, String>(2)?,
+                                    row.get::<_, Option<Vec<u8>>>(3)?,
+                                ))
+                            }) {
+                                for row in rows.flatten() {
+                                    let (word, entry_id, fallback_headword, preview_bytes) = row;
+                                    hit_in_db_direct.insert(word.clone());
+                                    if let Some(bytes) = preview_bytes {
+                                        if let Some((list, seen)) = acc.get_mut(&word) {
+                                            if !Self::append_compact_preview(
+                                                database,
+                                                entry_id,
+                                                &fallback_headword,
+                                                &bytes,
+                                                false,
+                                                list,
+                                                seen,
+                                            ) {
+                                                fallback_words.insert(word);
+                                            }
+                                        }
+                                    } else {
+                                        fallback_words.insert(word);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2) 仅对本库 entry_keys(k=0) 未命中且存在 entries.headword 的词形查 headword
+                let headword_candidates: Vec<&str> = chunk
+                    .iter()
+                    .filter(|(w, _, mask)| {
+                        !hit_in_db_direct.contains(w)
+                            && mask.map_or(true, |m| m.has_direct_headword(database_index))
+                    })
+                    .map(|(w, _, _)| w.as_str())
+                    .collect();
+                if !headword_candidates.is_empty() {
+                    if let Ok(hw_payload) = serde_json::to_string(&headword_candidates) {
+                        if let Ok(mut stmt) = database.connection.prepare_cached(sql_direct_headword)
+                        {
+                            if let Ok(rows) = stmt.query_map([&hw_payload], |row| {
+                                Ok((
+                                    row.get::<_, String>(0)?,
+                                    row.get::<_, i64>(1)?,
+                                    row.get::<_, String>(2)?,
+                                    row.get::<_, Option<Vec<u8>>>(3)?,
+                                ))
+                            }) {
+                                for row in rows.flatten() {
+                                    let (word, entry_id, fallback_headword, preview_bytes) = row;
+                                    if let Some(bytes) = preview_bytes {
+                                        if let Some((list, seen)) = acc.get_mut(&word) {
+                                            if !Self::append_compact_preview(
+                                                database,
+                                                entry_id,
+                                                &fallback_headword,
+                                                &bytes,
+                                                false,
+                                                list,
+                                                seen,
+                                            ) {
+                                                fallback_words.insert(word);
+                                            }
+                                        }
+                                    } else {
+                                        fallback_words.insert(word);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3) 批量别名跳转 —— 依据 Layer 1 路由位图跳过无别名词（减少 ~80%+ 无效别名 SQL）
+                let alias_pairs: Vec<(&str, &str)> = chunk
+                    .iter()
+                    .filter(|(_, _, mask)| mask.map_or(true, |m| m.has_alias(database_index)))
+                    .map(|(w, n, _)| (w.as_str(), n.as_str()))
+                    .collect();
+                let mut unresolved_aliases: Vec<(String, String)> = Vec::new();
+                if !alias_pairs.is_empty() {
+                    if let Ok(alias_payload) = serde_json::to_string(&alias_pairs) {
+                        if let Ok(mut stmt) = database.connection.prepare_cached(sql_alias) {
+                            if let Ok(rows) = stmt.query_map([&alias_payload], |row| {
+                                Ok((
+                                    row.get::<_, String>(0)?,
+                                    row.get::<_, String>(1)?,
+                                    row.get::<_, Option<i64>>(2)?,
+                                    row.get::<_, Option<String>>(3)?,
+                                    row.get::<_, Option<Vec<u8>>>(4)?,
+                                ))
+                            }) {
+                                for row in rows.flatten() {
+                                    let (word, target, entry_id, fallback_headword, preview_bytes) =
+                                        row;
+                                    match (entry_id, fallback_headword, preview_bytes) {
+                                        (Some(eid), Some(hw), Some(bytes)) => {
+                                            if let Some((list, seen)) = acc.get_mut(&word) {
+                                                if !Self::append_compact_preview(
+                                                    database,
+                                                    eid,
+                                                    &hw,
+                                                    &bytes,
+                                                    true,
+                                                    list,
+                                                    seen,
+                                                ) {
+                                                    fallback_words.insert(word);
+                                                }
+                                            }
+                                        }
+                                        (Some(_), _, None) => {
+                                            fallback_words.insert(word);
+                                        }
+                                        (None, _, _) => {
+                                            unresolved_aliases.push((word, target));
+                                        }
+                                        _ => {}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 极少数未命中 entries.headword 的别名目标（<0.4%），精确回退 entry_keys 查询
+                if !unresolved_aliases.is_empty() {
+                    let mut timing = DictionaryLookupTiming::default();
+                    for (word, target) in unresolved_aliases {
+                        for entry in self.lookup_exact_in_database(
+                            database_index,
+                            &target,
+                            "explicit_alias",
+                            &mut timing,
+                        ) {
+                            if !is_substantive(&entry) {
+                                continue;
+                            }
+                            if let Some((list, seen)) = acc.get_mut(&word) {
+                                if seen.insert(entry.occurrence_id.clone()) {
+                                    list.push(Self::target_meta_from_dict_entry(&entry, true));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 若个别词条缺少 preview，走完整精确查询兜底以维持 100% 等价
+        for word in fallback_words {
+            let rebuilt = self.build_target_meta_fallback(&word);
+            acc.insert(word, (rebuilt, HashSet::new()));
+        }
+
+        let mut to_cache: Vec<(String, Arc<Vec<TargetMetaEntry>>)> = Vec::with_capacity(acc.len());
+        for (word, (list, _)) in acc {
+            let arc = Arc::new(list);
+            result.insert(word.clone(), arc.clone());
+            to_cache.push((word, arc));
+        }
+        let exported = if let Ok(mut cache) = self.target_meta_cache.lock() {
+            for (word, arc) in to_cache {
+                cache.insert(word, arc);
+            }
+            cache.export_warm_snapshot(512)
+        } else {
+            None
+        };
+        if let Some((path, snapshot)) = exported {
+            std::thread::spawn(move || {
+                write_warm_snapshot(&path, &snapshot);
+            });
+        }
+        result
+    }
+
+    fn append_compact_preview(
+        database: &DictionaryDatabase,
+        entry_id: i64,
+        fallback_headword: &str,
+        preview_bytes: &[u8],
+        is_explicit_alias: bool,
+        out: &mut Vec<TargetMetaEntry>,
+        seen: &mut HashSet<String>,
+    ) -> bool {
+        let Ok(previews) = serde_json::from_slice::<Vec<CompactPreviewEntry>>(preview_bytes) else {
+            return false;
+        };
+        if previews.is_empty() {
+            return false;
+        }
+        let mut fallback_reading: Option<Option<String>> = None;
+        for preview in previews {
+            let substantive = !matches!(preview.entry_kind.as_str(), "navigation" | "redirect")
+                && preview.has_definition;
+            if !substantive {
+                continue;
+            }
+            let occurrence_id = if preview.occurrence_suffix.is_empty() {
+                format!("{}\u{1f}{entry_id}", database.name)
+            } else {
+                format!(
+                    "{}\u{1f}{entry_id}\u{1f}{}",
+                    database.name, preview.occurrence_suffix
+                )
+            };
+            if !seen.insert(occurrence_id.clone()) {
+                continue;
+            }
+            let functional = preview
+                .header
+                .pos_tags
+                .iter()
+                .chain(preview.metadata_pos_tags.iter())
+                .any(|tag| tag.label.contains("助動") || tag.label.contains("助詞"));
+            let component = preview
+                .header
+                .pos_tags
+                .iter()
+                .chain(preview.metadata_pos_tags.iter())
+                .any(|tag| tag.label.contains("接尾") || tag.label.contains("接頭"))
+                || matches!(
+                    preview.entry_kind.as_str(),
+                    "prefix" | "suffix" | "bound_morpheme" | "kanji"
+                );
+            let lexical = !functional && !component && substantive;
+            let headword = if preview.header.display_form.is_empty() {
+                fallback_headword
+            } else {
+                preview.header.display_form.as_str()
+            };
+            let reading_ref: Option<&str> = match preview.header.reading.as_deref() {
+                Some(r) => Some(r),
+                None => {
+                    let cached = fallback_reading.get_or_insert_with(|| {
+                        database
+                            .connection
+                            .prepare_cached(
+                                "SELECT COALESCE(display_value, normalized_value) \
+                                 FROM entry_keys \
+                                 WHERE entry_id = ?1 AND kind = 1 \
+                                 ORDER BY rank LIMIT 1",
+                            )
+                            .ok()
+                            .and_then(|mut s| s.query_row([entry_id], |r| r.get::<_, String>(0)).ok())
+                    });
+                    cached.as_deref()
+                }
+            };
+            let normalized_reading_lookup = reading_ref.map(normalize_reading);
+            let normalized_reading_identity =
+                reading_ref.map(lookup_state::normalize_reading_identity);
+            let normalized_match_forms = if is_explicit_alias {
+                Vec::new()
+            } else {
+                lookup_state::compute_normalized_match_forms(
+                    headword,
+                    &preview.header.display_form,
+                    preview
+                        .header
+                        .scoped_forms
+                        .iter()
+                        .map(|f| (f.kind.as_str(), f.form.as_str())),
+                )
+            };
+            out.push(TargetMetaEntry {
+                is_explicit_alias,
+                lexical,
+                normalized_match_forms,
+                normalized_reading_lookup,
+                normalized_reading_identity,
+            });
+        }
+        true
+    }
+
+    fn target_meta_from_dict_entry(entry: &DictEntry, is_explicit_alias: bool) -> TargetMetaEntry {
+        let mut functional = false;
+        let mut component = matches!(
+            entry.entry_kind.as_str(),
+            "prefix" | "suffix" | "bound_morpheme" | "kanji"
+        );
+        for label in entry
+            .header
+            .pos_tags
+            .iter()
+            .chain(entry.metadata_pos_tags.iter())
+            .map(|t| t.label.as_str())
+            .chain(entry.senses.iter().flat_map(|s| {
+                s.tags
+                    .iter()
+                    .filter(|t| t.kind == "pos")
+                    .map(|t| t.label.as_str())
+            }))
+        {
+            if label.contains("助動") || label.contains("助詞") {
+                functional = true;
+            }
+            if label.contains("接尾") || label.contains("接頭") {
+                component = true;
+            }
+        }
+        let substantive = is_substantive(entry);
+        let reading_ref = entry.header.reading.as_deref().or(entry.reading.as_deref());
+        let normalized_match_forms = if is_explicit_alias {
+            Vec::new()
+        } else {
+            lookup_state::compute_normalized_match_forms(
+                &entry.headword,
+                &entry.header.display_form,
+                entry
+                    .header
+                    .scoped_forms
+                    .iter()
+                    .map(|f| (f.kind.as_str(), f.form.as_str())),
+            )
+        };
+        TargetMetaEntry {
+            is_explicit_alias,
+            lexical: !functional && !component && substantive,
+            normalized_match_forms,
+            normalized_reading_lookup: entry.reading.as_deref().map(normalize_reading),
+            normalized_reading_identity: reading_ref.map(lookup_state::normalize_reading_identity),
+        }
+    }
+
+    fn build_target_meta_fallback(&self, form: &str) -> Vec<TargetMetaEntry> {
+        let mut timing = DictionaryLookupTiming::default();
+        let mut out = Vec::new();
+        let mut seen = HashSet::new();
+        for database_index in 0..self.databases.len() {
+            for entry in
+                self.lookup_exact_in_database(database_index, form, "exact_form", &mut timing)
+            {
+                if is_substantive(&entry) && seen.insert(entry.occurrence_id.clone()) {
+                    out.push(Self::target_meta_from_dict_entry(&entry, false));
+                }
+            }
+            for target in self.redirect_targets_in_database(database_index, form, &mut timing) {
+                for entry in self.lookup_exact_in_database(
+                    database_index,
+                    &target,
+                    "explicit_alias",
+                    &mut timing,
+                ) {
+                    if is_substantive(&entry) && seen.insert(entry.occurrence_id.clone()) {
+                        out.push(Self::target_meta_from_dict_entry(&entry, true));
+                    }
+                }
+            }
+        }
+        out
     }
 
     pub fn resolve_exact_forms_batch(
@@ -565,7 +1343,7 @@ impl DictionaryEngine {
                                    ORDER BY r.rank LIMIT 1), \
                                   'headword' \
                            FROM candidates JOIN entries e ON e.headword = candidates.word";
-                let Ok(mut statement) = database.connection.prepare(sql) else {
+                let Ok(mut statement) = database.connection.prepare_cached(sql) else {
                     continue;
                 };
                 let Ok(rows) = statement.query_map([&payload], |row| {
@@ -671,9 +1449,17 @@ impl DictionaryEngine {
         let normalized_reading = effective_reading.map(normalize_reading);
         let mut direct = Vec::new();
         let mut seen = HashSet::new();
+        let normalized_headword = normalize_form(headword);
+        let route_mask = self
+            .exact_index
+            .as_ref()
+            .map(|idx| idx.route(headword, &normalized_headword));
         for database_index in 0..self.databases.len() {
-            let direct_in_database =
-                self.lookup_exact_in_database(database_index, headword, "exact_form", &mut timing);
+            let direct_in_database = if route_mask.map_or(true, |m| m.has_direct(database_index)) {
+                self.lookup_exact_in_database(database_index, headword, "exact_form", &mut timing)
+            } else {
+                Vec::new()
+            };
             let has_content = direct_in_database.iter().any(|entry| {
                 is_substantive(entry)
                     && lookup_state::entry_matches_reading(entry, effective_reading)
@@ -683,8 +1469,11 @@ impl DictionaryEngine {
                     direct.push(entry);
                 }
             }
-            let mut targets =
-                self.redirect_targets_in_database(database_index, headword, &mut timing);
+            let mut targets = if route_mask.map_or(true, |m| m.has_alias(database_index)) {
+                self.redirect_targets_in_database(database_index, headword, &mut timing)
+            } else {
+                Vec::new()
+            };
             for target in direct_in_database
                 .iter()
                 .flat_map(|entry| &entry.links)
@@ -776,38 +1565,45 @@ impl DictionaryEngine {
         let alias_reading = reading
             .filter(|value| !value.is_empty() && *value != "*")
             .or_else(|| is_kana_query(form).then_some(form));
+        let normalized_form = normalize_form(form);
+        let route_mask = self
+            .exact_index
+            .as_ref()
+            .map(|idx| idx.route(form, &normalized_form));
         for database_index in 0..self.databases.len() {
-            for entry in
-                self.lookup_exact_in_database(database_index, form, "exact_form", &mut timing)
-            {
-                if is_substantive(&entry) && seen.insert(entry.occurrence_id.clone()) {
-                    entries.push(entry);
+            if route_mask.map_or(true, |m| m.has_direct(database_index)) {
+                for entry in
+                    self.lookup_exact_in_database(database_index, form, "exact_form", &mut timing)
+                {
+                    if is_substantive(&entry) && seen.insert(entry.occurrence_id.clone()) {
+                        entries.push(entry);
+                    }
                 }
             }
             // 连续候选沿词典自身的别名查询，例如めいっぱい→目一杯。
-            for target in self.redirect_targets_in_database(database_index, form, &mut timing) {
-                for mut entry in self.lookup_exact_in_database(
-                    database_index,
-                    &target,
-                    "explicit_alias",
-                    &mut timing,
-                ) {
-                    if !is_substantive(&entry)
-                        || !lookup_state::entry_matches_reading(&entry, alias_reading)
-                        || !seen.insert(entry.occurrence_id.clone())
-                    {
-                        continue;
+            if route_mask.map_or(true, |m| m.has_alias(database_index)) {
+                for target in self.redirect_targets_in_database(database_index, form, &mut timing) {
+                    for mut entry in self.lookup_exact_in_database(
+                        database_index,
+                        &target,
+                        "explicit_alias",
+                        &mut timing,
+                    ) {
+                        if !is_substantive(&entry)
+                            || !lookup_state::entry_matches_reading(&entry, alias_reading)
+                            || !seen.insert(entry.occurrence_id.clone())
+                        {
+                            continue;
+                        }
+                        if let Some(evidence) = entry.match_evidence.as_mut() {
+                            evidence.query_form = form.to_string();
+                        }
+                        entries.push(entry);
                     }
-                    if let Some(evidence) = entry.match_evidence.as_mut() {
-                        evidence.query_form = form.to_string();
-                    }
-                    entries.push(entry);
                 }
             }
         }
-        let normalized_reading = reading
-            .filter(|value| !value.is_empty() && *value != "*")
-            .map(normalize_reading);
+        let normalized_reading = alias_reading.map(normalize_reading);
         rank_entries(&mut entries, form, normalized_reading.as_deref(), pos);
         timing.entries = entries.len();
         timing.service_ms = started.elapsed().as_millis() as u64;
@@ -894,10 +1690,9 @@ impl DictionaryEngine {
         let normalized = normalize_form(headword);
         let mut targets = Vec::new();
         let database = &self.databases[database_index];
-        if let Ok(mut statement) = database.connection.prepare(
+        if let Ok(mut statement) = database.connection.prepare_cached(
             "SELECT target FROM aliases \
-             WHERE alias = ?1 OR normalized_alias = ?2 \
-             ORDER BY target",
+             WHERE alias = ?1 OR normalized_alias = ?2",
         ) {
             targets = statement
                 .query_map([headword, &normalized], |row| row.get::<_, String>(0))
@@ -953,7 +1748,7 @@ impl DictionaryEngine {
                    WHERE k.kind = ?1 AND k.normalized_value = ?2 \
                    ORDER BY k.rank, e.id";
         let database = &self.databases[database_index];
-        let Ok(mut statement) = database.connection.prepare(sql) else {
+        let Ok(mut statement) = database.connection.prepare_cached(sql) else {
             return Vec::new();
         };
         let query_started = Instant::now();
@@ -962,6 +1757,9 @@ impl DictionaryEngine {
         };
         let rows = rows.flatten().collect::<Vec<_>>();
         timing.sqlite_ms += query_started.elapsed().as_millis() as u64;
+        if rows.is_empty() {
+            return Vec::new();
+        }
         self.materialize_index(database_index, rows.into_iter(), match_type, timing)
     }
 
@@ -1002,7 +1800,7 @@ impl DictionaryEngine {
                        ORDER BY r.rank LIMIT 1) \
                    FROM entries e WHERE e.headword = ?1 ORDER BY e.id";
         let database = &self.databases[database_index];
-        let Ok(mut statement) = database.connection.prepare(sql) else {
+        let Ok(mut statement) = database.connection.prepare_cached(sql) else {
             return Vec::new();
         };
         let query_started = Instant::now();
@@ -1011,6 +1809,9 @@ impl DictionaryEngine {
         };
         let rows = rows.flatten().collect::<Vec<_>>();
         timing.sqlite_ms += query_started.elapsed().as_millis() as u64;
+        if rows.is_empty() {
+            return Vec::new();
+        }
         self.materialize_index(database_index, rows.into_iter(), match_type, timing)
     }
 
@@ -1021,6 +1822,18 @@ impl DictionaryEngine {
         match_type: &str,
         timing: &mut DictionaryLookupTiming,
     ) -> Vec<DictEntry> {
+        // 别名目标 97%+ 含词典括注（【/〖），优先查 entries.headword 避免首查 entry_keys 空跑。
+        if match_type == "explicit_alias" && (headword.contains('【') || headword.contains('〖')) {
+            let results = self.query_exact_headword_in_database(
+                database_index,
+                headword,
+                match_type,
+                timing,
+            );
+            if !results.is_empty() {
+                return results;
+            }
+        }
         let mut results = self.query_key_in_database(
             database_index,
             FORM_KEY,
@@ -1043,21 +1856,15 @@ impl DictionaryEngine {
         timing: &mut DictionaryLookupTiming,
     ) -> Vec<DictEntry> {
         let database = &self.databases[database_index];
+        if !database.has_previews {
+            return self.materialize_full(database_index, rows, match_type, timing);
+        }
         let Ok(mut previews_query) = database
             .connection
             .prepare_cached("SELECT data FROM entry_previews WHERE entry_id = ?1")
         else {
             return self.materialize_full(database_index, rows, match_type, timing);
         };
-        let has_previews = database
-            .connection
-            .query_row("SELECT EXISTS(SELECT 1 FROM entry_previews)", [], |row| {
-                row.get::<_, bool>(0)
-            })
-            .unwrap_or(false);
-        if !has_previews {
-            return self.materialize_full(database_index, rows, match_type, timing);
-        }
         rows.flat_map(|row| {
             let previews = previews_query
                 .query_row([row.entry_id], |item| item.get::<_, Vec<u8>>(0))
@@ -1593,13 +2400,11 @@ fn dictionary_sense_tags(
 pub(super) fn normalize_reading(value: &str) -> String {
     normalize_form(value)
         .chars()
-        .flat_map(|character| {
+        .map(|character| {
             if ('\u{3041}'..='\u{3096}').contains(&character) {
-                char::from_u32(character as u32 + 0x60)
-                    .into_iter()
-                    .collect::<Vec<_>>()
+                char::from_u32(character as u32 + 0x60).unwrap_or(character)
             } else {
-                vec![character]
+                character
             }
         })
         .collect()

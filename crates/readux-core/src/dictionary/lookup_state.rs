@@ -391,6 +391,33 @@ fn form_id(normalized: &str) -> String {
     format!("form:{normalized}")
 }
 
+pub(crate) fn compute_normalized_match_forms<'a>(
+    headword: &str,
+    display_form: &str,
+    scoped_forms: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Vec<String> {
+    let mut forms = Vec::new();
+    for (kind, form) in scoped_forms {
+        if kind == "original" {
+            continue;
+        }
+        for expanded in expand_form(form) {
+            push_unique(&mut forms, normalize_form_identity(&expanded));
+        }
+    }
+    if forms.is_empty() {
+        let base = if display_form.is_empty() {
+            headword
+        } else {
+            display_form
+        };
+        for expanded in expand_form(base) {
+            push_unique(&mut forms, normalize_form_identity(&expanded));
+        }
+    }
+    forms
+}
+
 fn entry_forms(entry: &DictEntry) -> Vec<String> {
     let mut forms = Vec::new();
     for scoped in &entry.header.scoped_forms {

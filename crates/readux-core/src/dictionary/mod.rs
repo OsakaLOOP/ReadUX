@@ -2,6 +2,7 @@ mod adapters;
 pub mod aggregate;
 pub mod bubble_html;
 pub mod bundle;
+mod exact_index;
 mod html;
 pub mod lookup;
 pub mod lookup_state;
