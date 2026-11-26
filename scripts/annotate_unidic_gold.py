@@ -1,7 +1,7 @@
 """按批次人工审阅验证集，使用一行分隔字符串生成分层金标。
 
-输入格式：S=g;T=g;C=g;B=g 选择各层 GiNZA 候选；`k`、`u` 分别选择
-KWJA、UniDic 候选，`g:1-3` 选择指定 provider 的锚点，`@起点-终点`
+输入格式：S=g;T=g;C=g;B=g 选择各层 GiNZA 候选；`u` 选择
+UniDic 候选，`g:1-3` 选择指定 provider 的锚点，`@起点-终点`
 提交人工范围。每批固定 5--10 句，范围均使用 Unicode scalar 坐标。
 """
 from __future__ import annotations
@@ -18,7 +18,6 @@ from build_unidic_gold import paragraph_spans, sentence_spans
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data" / "validation" / "unidic-2000.json"
 GINZA = ROOT / "experiments" / "ginza-provider-validation.json"
-KWJA = ROOT / "experiments" / "kwja-provider-validation.json"
 UNIDIC = ROOT / "experiments" / "unidic-provider-validation.json"
 OUT = ROOT / "data" / "validation" / "unidic-2000.gold.json"
 LAYERS = ("sentences", "tokens", "compounds", "bunsetsu")
@@ -95,12 +94,12 @@ def parse_selection(value: str, candidates: dict[str, list[list[int]]], text: st
     if value in {"-", "r", "reject"}:
         return "reject", []
     provider = "ginza"
-    if value in {"g", "g1", "ginza", "k", "kwja", "u", "unidic", "l", "local"}:
-        provider = {"g1": "ginza", "g": "ginza", "ginza": "ginza", "k": "kwja", "kwja": "kwja", "u": "unidic", "unidic": "unidic", "l": "local", "local": "local"}[value]
+    if value in {"g", "g1", "ginza", "u", "unidic", "l", "local"}:
+        provider = {"g1": "ginza", "g": "ginza", "ginza": "ginza", "u": "unidic", "unidic": "unidic", "l": "local", "local": "local"}[value]
         return "accept", checked_ranges(candidates.get(provider, []), text, label=label)
-    if ":" in value and value.split(":", 1)[0] in {"g", "ginza", "k", "kwja", "u", "unidic", "l", "local", "e"}:
+    if ":" in value and value.split(":", 1)[0] in {"g", "ginza", "u", "unidic", "l", "local", "e"}:
         prefix, value = value.split(":", 1)
-        provider = {"g": "ginza", "ginza": "ginza", "k": "kwja", "kwja": "kwja", "u": "unidic", "unidic": "unidic", "l": "local", "local": "local", "e": "ginza"}[prefix]
+        provider = {"g": "ginza", "ginza": "ginza", "u": "unidic", "unidic": "unidic", "l": "local", "local": "local", "e": "ginza"}[prefix]
     anchors = candidates.get(provider, [])
     decision = "edit"
     selected: list[list[int]] = []
@@ -148,7 +147,6 @@ def main() -> None:
     parser.add_argument("--operator", default="codex-human-review")
     parser.add_argument("--data", type=Path, default=DATA)
     parser.add_argument("--ginza", type=Path, default=GINZA)
-    parser.add_argument("--kwja", type=Path, default=KWJA)
     parser.add_argument("--unidic", type=Path, default=UNIDIC)
     parser.add_argument("--output", type=Path, default=OUT)
     parser.add_argument("--only", action="append", help="只审阅指定 segment，可重复")
@@ -157,10 +155,8 @@ def main() -> None:
 
     data = json.loads(args.data.read_text(encoding="utf-8"))
     ginza = json.loads(args.ginza.read_text(encoding="utf-8"))
-    kwja = json.loads(args.kwja.read_text(encoding="utf-8"))
     unidic = json.loads(args.unidic.read_text(encoding="utf-8"))
     g_by = {x["id"]: x for x in ginza["segments"]}
-    k_by = {x["id"]: x for x in kwja["segments"]}
     u_by = {x["id"]: x for x in unidic["segments"]}
 
     segments: list[dict[str, Any]] = []
@@ -170,9 +166,8 @@ def main() -> None:
         if selected and source["id"] not in selected:
             continue
         sid, text = source["id"], source["text"]
-        g, k, u = g_by[sid], k_by[sid], u_by[sid]
+        g, u = g_by[sid], u_by[sid]
         g = {**g, **{layer: provider_items(g.get(layer, []), text) for layer in ("tokens", "compounds", "bunsetsu", "sentences")}}
-        k = {**k, **{layer: provider_items(k.get(layer, []), text) for layer in ("tokens", "bunsetsu", "sentences")}}
         u = {**u, **{layer: provider_items(u.get(layer, []), text) for layer in ("tokens", "sentences")}}
         paragraphs = checked_ranges(paragraph_spans(text), text, label="paragraphs")
         sentence_candidates = sentence_spans(text)
@@ -187,12 +182,10 @@ def main() -> None:
                 "sentences": {
                     "local": checked_ranges(batch, text, label="sentences"),
                     "ginza": checked_ranges(intersect(g["sentences"], start, end), text, label="sentences"),
-                    "kwja": checked_ranges(intersect(k["sentences"], start, end), text, label="sentences"),
                     "unidic": checked_ranges(intersect(u["sentences"], start, end), text, label="sentences"),
                 },
                 "tokens": {
                     "ginza": checked_ranges(intersect(g["tokens"], start, end), text, label="tokens"),
-                    "kwja": checked_ranges(intersect(k["tokens"], start, end), text, label="tokens"),
                     "unidic": checked_ranges(intersect(u["tokens"], start, end), text, label="tokens"),
                 },
                 "compounds": {
@@ -200,18 +193,16 @@ def main() -> None:
                 },
                 "bunsetsu": {
                     "ginza": checked_ranges(intersect(g["bunsetsu"], start, end), text, label="bunsetsu"),
-                    "kwja": checked_ranges(intersect(k["bunsetsu"], start, end), text, label="bunsetsu"),
                 },
             }
-            for provider, prefix in (("ginza", "G"), ("kwja", "K"), ("unidic", "U")):
+            for provider, prefix in (("ginza", "G"), ("unidic", "U")):
                 if provider in candidates["sentences"]:
                     print(render_provider(f"S({prefix})", candidates["sentences"][provider], text))
-            for provider, prefix in (("ginza", "G"), ("kwja", "K"), ("unidic", "U")):
+            for provider, prefix in (("ginza", "G"), ("unidic", "U")):
                 print(render_provider(f"T({prefix})", candidates["tokens"].get(provider, []), text))
             print(render_provider("C(G)", candidates["compounds"]["ginza"], text))
-            for provider, prefix in (("ginza", "G"), ("kwja", "K")):
-                print(render_provider(f"B({prefix})", candidates["bunsetsu"].get(provider, []), text))
-            print("  一行提交：S=g|k|u，T=g|k|u，C=g，B=g|k；可用 g:1-3 或 @起点-终点，- 表示拒绝")
+            print(render_provider("B(G)", candidates["bunsetsu"].get("ginza", []), text))
+            print("  一行提交：S=g|u，T=g|u，C=g，B=g；可用 g:1-3 或 @起点-终点，- 表示拒绝")
             while True:
                 line = input("  提交：").strip()
                 try:
@@ -240,7 +231,6 @@ def main() -> None:
                         "surface": [text[a:b] for a, b in decisions[layer][1]],
                         "provider_ranges": {
                             "ginza": intersect(g.get(layer, []), start, end),
-                            "kwja": intersect(k.get(layer, []), start, end),
                             "unidic": intersect(u.get(layer, []), start, end),
                             "local": intersect(candidates[layer].get("local", []), start, end),
                         },
@@ -257,8 +247,8 @@ def main() -> None:
             "operator": args.operator,
             "reviewed_at": datetime.now(timezone.utc).isoformat(),
             "batch_size": args.batch_size,
-            "source_comparison": ["ginza 5.2.1", "kwja 2.1.3", "unidic 2025.12"],
-            "method": "每批固定句数，显示编号锚点与三方候选，使用一行 S/T/C/B 分隔字符串提交逐层人工判断；结果校验 Unicode scalar 范围与原文 surface。",
+            "source_comparison": ["ginza 5.2.1", "unidic 2025.12"],
+            "method": "每批固定句数，显示编号锚点与候选，使用一行 S/T/C/B 分隔字符串提交逐层人工判断；结果校验 Unicode scalar 范围与原文 surface。",
             "review_batches": len(review_log),
             "reviewed_spans": sum(len(s[layer]) for s in segments for layer in ("paragraphs", *LAYERS)),
         },

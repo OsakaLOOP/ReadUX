@@ -1,5 +1,30 @@
 # 来源与文档索引
 
+## 冻结来源架构与外部语料接口（2026-11-26）
+
+本轮设计文档位于 [冻结来源与批量管线](docs/frozen_source_pipeline.md)。
+
+| 外部来源 | 链接 | 使用内容 |
+| --- | --- | --- |
+| 青空文库全量作品目录 | <https://www.aozora.gr.jp/index_pages/list_person_all_extended_utf8.zip> | 作品 ID、作者、著作権标志、文字遣い種別、文本 ZIP 下载地址与图书卡 URL |
+| 青空文库官方访问排行 | <https://www.aozora.gr.jp/access_ranking/> | 年度/月度文本与 XHTML 访问量排行页结构 |
+| 青空文库注记形式说明 | <https://www.aozora.gr.jp/annotation/> | `｜`、`《》`、`［＃...］` ルビ、见出し与底本注记规范 |
+| Bangumi API v0 | <https://api.bgm.tv/v0/search/subjects> | `POST /v0/search/subjects`（`sort=rank`、`filter.type=[1]`）、`GET /v0/subjects/{id}`、`GET /v0/subjects/{id}/subjects` 及 User-Agent 要求 |
+| Bangumi Legacy 搜索接口 | <https://bangumi.github.io/api/> | `GET https://api.bgm.tv/search/subject/{keywords}?type=1` 补充精确关键词检索（弥补 v0 分词对部分日文书名漏召回） |
+| ja-ginza-bert-large | <https://huggingface.co/megagonlabs/transformers-ud-japanese-bert-large-ginza> | `ja_ginza_bert_large` 安装依赖（`spacy`、`ginza`、`ja-ginza-bert-large`、`sudachipy`、`sudachidict-core`）及 Colab GPU 使用方式 |
+| Z-Library Python EAPI 参考 | <https://github.com/sertraline/zlibrary> | `/eapi/user/login`、`/eapi/book/search`（`languages[]`、`extensions[]`）及 `remix_userid`/`remix_userkey` 会话机制 |
+| DiamWall HTTP 307 拦截说明 | <https://github.com/sertraline/zlibrary/issues> | `z-library.sk` 等镜像在自动化请求 `/eapi/book/search` 时返回 `HTTP 307` + `Set-Cookie: __diamwall` 反爬拦截，需停止自动请求并交由用户浏览器访问 |
+| Google Colab CLI | <https://github.com/googlecolab/google-colab-cli> | `google-colab-cli`（0.8.0，`colab` 命令）OAuth2/ADC 认证、远程 GPU 会话管理、`exec`/`ssh`/`upload`/`download` 交互规范 |
+| Google Colab CLI (PyPI) | <https://pypi.org/project/google-colab-cli/> | `pip install google-colab-cli==0.8.0` 分发包与依赖元数据 |
+
+### 设计文档标题索引
+
+- 冻结来源产物架构与 Colab / 书库批量处理管线
+  - 一、架构动机与两层分离模型
+  - 二、核心对象与存储设计：冻结存储 `FrozenSourceStore`、来源继承策略与模型优先级、语义缓存键
+  - 三、批量语料获取与 Colab 推理管线：青空文库管线、Bangumi 榜单与 Z-Library 管线、统一批处理编排与 Colab 执行
+  - 四、Colab 部署与 GPU/CPU 协同优化：部署方式与文件清单、GPU/CPU 协同优化架构、L4 实测性能演进与问题修复记录
+
 ## DeepSeek Responses API
 
 | 外部来源 | 链接 | 使用内容 |
@@ -696,4 +721,35 @@
     - 5.4 痛点四：多源分词粒度冲突的启发式修补
     - 5.5 痛点五：规则的可维护性与自动化验证闭环
   - 6. 重构架构设计建议（Blueprint）
+
+## 活用规则清洗标准用语与分类参考（2026-11-25）
+
+| 外部来源 | 链接 | 使用内容 |
+| --- | --- | --- |
+| 日语语法（中文维基百科） | <https://zh.wikipedia.org/wiki/日語語法> | 品词体系（用言、体言、助动词、助词、副词）、活用与接续基础框架 |
+| 活用（中文维基百科） | <https://zh.wikipedia.org/wiki/活用_(日語)> | 活用形与五段／上一段／下一段／カ变／サ变标准命名 |
+| 助动词（日文维基百科） | <https://ja.wikipedia.org/wiki/助動詞_(日本語)> | 现代助动词功能分类（使役、被动・可能・自发・尊敬、否定、过去、愿望、推量・比况・样态・传闻） |
+| 补助动词（日文维基百科） | <https://ja.wikipedia.org/wiki/補助動詞> | 「〜ている」「〜始める」等补助用言与实义动词的语法化界定 |
+| 准体助词（日文维基百科） | <https://ja.wikipedia.org/wiki/準体助詞> | 准体助词「の」的体言化功能与连接要求 |
+| 接尾辞（日文维基百科） | <https://ja.wikipedia.org/wiki/接尾辞> | 「〜さ」「〜げ」「〜やすい」等派生接尾辞的品词归属 |
+
+## NVIDIA L4 与 RTX 4060 Ti 16GB 硬件规格参考（2026-11-26）
+
+| 来源 | 链接 | 核查内容 |
+| --- | --- | --- |
+| NVIDIA L4 Tensor Core GPU | <https://www.nvidia.com/en-us/data-center/l4/> | Ada Lovelace (AD104)、24 GB GDDR6、300 GB/s、72W TDP、PCIe Gen4 x16 |
+| NVIDIA L4 Product Brief | <https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/l4/pdf/nvidia-l4-product-brief.pdf> | 7424 CUDA cores / 58 SMs、232 Tensor Cores、FP16 Tensor 121/242 TFLOPS（稠密/稀疏）、FP32 30.3 TFLOPS、48 MB L2 |
+| NVIDIA GeForce RTX 4060 Ti | <https://www.nvidia.com/en-us/geforce/graphics-cards/40-series/rtx-4060-4060ti/> | Ada Lovelace (AD106)、4352 CUDA cores / 34 SMs、136 Tensor Cores、2.54 GHz boost、16 GB GDDR6、128-bit、288 GB/s、32 MB L2、165W TGP、353 AI TOPS |
+| RunPod Pricing (L4 24GB 档) | <https://www.runpod.io/pricing> | L4 24GB Serverless `$0.75/hr`（按秒计费）；Dedicated Pod 约 `$0.44–$0.69/hr` |
+| Google Colab Pay As You Go | <https://colab.research.google.com> | 100 Compute Units `$9.99`、500 Compute Units `$49.99`（约 `$0.10/CU`）；L4 运行时社区实测消耗约 `2.4–3.0 CU/h` |
+| Sarathi-Serve | <https://arxiv.org/abs/2403.02310> | 生产 LLM 服务中 Prefill/Decode 耦合导致的延迟气泡与 Chunked-Prefill 调度方法 |
+| DistServe | <https://arxiv.org/abs/2401.09670> | Prefill 与 Decode 阶段解耦（Disaggregation）及面向 Goodput 的资源隔离 |
+| NVIDIA Triton Optimization | <https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/user_guide/optimization.html> | Dynamic Batching、并发模型实例（`instance_group`）与推理吞吐优化流程 |
+| NVIDIA Triton Batcher | <https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/user_guide/batcher.html> | `max_batch_size`、`preferred_batch_size` 与 `max_queue_delay_microseconds` 调度机制 |
+| Steam Hardware & Software Survey | <https://store.steampowered.com/hwsurvey> | PC 游戏玩家 GPU 厂商占比（NVIDIA ~72%–79%、AMD ~14%–19%、Intel ~3%–8%）与显存容量分布（8 GB / 12 GB / 16 GB+ 主流） |
+
+
+
+
+
 

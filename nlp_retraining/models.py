@@ -1,6 +1,6 @@
 """UniDic token 输入的自有模型骨架。
 
-模型只依赖 token 特征，不调用 GiNZA、KWJA、Sudachi 或 Juman 的运行时代码。
+模型只依赖 token 特征，不调用 GiNZA、Sudachi 或 Juman 的运行时代码。
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ if torch is not None:
 
 
     class SemanticModel(nn.Module):
-        """KWJA 能力域：UniDic 词元级共享 encoder 与可独立关闭的任务 head。"""
+        """语义能力域：UniDic 词元级共享 encoder 与可独立关闭的任务 head。"""
 
         def __init__(self, *, vocab_size: int = 32768, hidden_size: int = 384, layers: int = 8, heads: int = 8, dropout: float = 0.15, max_positions: int = 256) -> None:
             super().__init__()

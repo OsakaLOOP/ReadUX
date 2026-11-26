@@ -105,56 +105,88 @@ def node_ref(node_id):
     return {"kind": "node", "id": node_id}
 
 
-class GinzaAdapter:
-    def __init__(self, model="ja_ginza_electra", dictionary_path=None):
-        import spacy
-        import sudachipy
-        import sudachidict_core
-        self.nlp = spacy.load(model)
-        dictionary_path = Path(dictionary_path).resolve() if dictionary_path else Path(sudachidict_core.__file__).parent / "resources/system.dic"
-        resources = file_resources("sudachi_dictionary", dictionary_path)
-        self.nlp.tokenizer.tokenizer = sudachipy.Dictionary(dict=str(dictionary_path)).create(mode=self.nlp.tokenizer.split_mode or "A")
-        self.manifest = {"id": "ginza", "version": importlib.metadata.version("ginza"),
-            "model": model, "model_version": self.nlp.meta["version"],
-            "versions": {key: importlib.metadata.version(key) for key in ("spacy", "sudachipy", "sudachidict-core")},
-            "tasks": self.nlp.pipe_names,
-            "capabilities": ["token", "compound", "bunsetsu", "basic_phrase", "sentence", "clause", "dependency", "entity"],
-            "coordinate_system": "unicode_scalar"}
-        resources += file_resources("ginza_model", self.nlp.path)
-        resources += file_resources("sudachi_config", Path(sudachipy.__file__).parent / "resources")
-        identify(self.manifest, resources, {"split_mode": self.nlp.tokenizer.split_mode, "device": "cpu"})
+def build_ginza_manifest(nlp, model, dictionary_path=None, execution=None):
+    import importlib.metadata
+    import sudachipy
+    import sudachidict_core
 
-    def analyze(self, text):
-        import ginza
-        started = time.perf_counter()
-        doc = self.nlp(text)
-        result = Artifact(self.manifest, text, text, [[i, i + 1] for i in range(len(text))])
-        ranges = {t.i: [t.idx, t.idx + len(t.text)] for t in doc}
-        sub_tokens = doc.user_data.get("sub_tokens") or [None] * len(doc)
-        clause_heads = doc.user_data.get("clause_heads")
-        for token in doc:
-            sub = sub_tokens[token.i]
-            parts = None if sub is None else [
-                [
-                    {
-                        "surface": x.surface,
-                        "lemma": x.lemma,
-                        "reading": x.reading,
-                        "tag": getattr(x, "tag", None),
-                        "inf": getattr(x, "inf", None),
-                        "norm": getattr(x, "norm", None),
-                    }
-                    for x in mode
-                ]
-                for mode in sub
+    dictionary_path = (
+        Path(dictionary_path).resolve()
+        if dictionary_path
+        else Path(sudachidict_core.__file__).parent / "resources/system.dic"
+    )
+    resources = file_resources("sudachi_dictionary", dictionary_path)
+    manifest = {
+        "id": "ginza",
+        "version": importlib.metadata.version("ginza"),
+        "model": model,
+        "model_version": nlp.meta["version"],
+        "versions": {
+            key: importlib.metadata.version(key)
+            for key in ("spacy", "sudachipy", "sudachidict-core")
+        },
+        "tasks": list(nlp.pipe_names),
+        "capabilities": [
+            "token",
+            "compound",
+            "bunsetsu",
+            "basic_phrase",
+            "sentence",
+            "clause",
+            "dependency",
+            "entity",
+        ],
+        "coordinate_system": "unicode_scalar",
+    }
+    if getattr(nlp, "path", None) is not None:
+        resources += file_resources("ginza_model", nlp.path)
+    resources += file_resources("sudachi_config", Path(sudachipy.__file__).parent / "resources")
+    options = {"split_mode": nlp.tokenizer.split_mode, "device": "cpu"}
+    if execution:
+        options.update(execution)
+    identify(manifest, resources, options)
+    return manifest, dictionary_path
+
+
+def doc_to_source_artifact(doc, manifest, text=None, elapsed_ms=0.0):
+    """将已分析的 spaCy/GiNZA Doc 转换为 readux.source-analysis.v1 产物。"""
+    import ginza
+
+    if text is None:
+        text = doc.text
+    result = Artifact(manifest, text, text, [[i, i + 1] for i in range(len(text))])
+    ranges = {t.i: [t.idx, t.idx + len(t.text)] for t in doc}
+    sub_tokens = doc.user_data.get("sub_tokens") or [None] * len(doc)
+    clause_heads = doc.user_data.get("clause_heads")
+    for token in doc:
+        sub = sub_tokens[token.i]
+        parts = None if sub is None else [
+            [
+                {
+                    "surface": x.surface,
+                    "lemma": x.lemma,
+                    "reading": x.reading,
+                    "tag": getattr(x, "tag", None),
+                    "inf": getattr(x, "inf", None),
+                    "norm": getattr(x, "norm", None),
+                }
+                for x in mode
             ]
-            reading_form = ginza.reading_form(token, False)
-            clause_head = (
-                f"t{clause_heads[token.i]}"
-                if clause_heads is not None and token.i < len(clause_heads) and clause_heads[token.i] is not None
-                else None
-            )
-            result.node(f"t{token.i}", "token", [ranges[token.i]], features={
+            for mode in sub
+        ]
+        reading_form = ginza.reading_form(token, False)
+        clause_head = (
+            f"t{clause_heads[token.i]}"
+            if clause_heads is not None
+            and token.i < len(clause_heads)
+            and clause_heads[token.i] is not None
+            else None
+        )
+        result.node(
+            f"t{token.i}",
+            "token",
+            [ranges[token.i]],
+            features={
                 "lemma": token.lemma_,
                 "norm": token.norm_,
                 "pos": token.pos_,
@@ -167,33 +199,88 @@ class GinzaAdapter:
                 "bunsetu_position": ginza.bunsetu_position_type(token),
                 "bunsetu_bi_label": ginza.bunsetu_bi_label(token),
                 "clause_head": clause_head,
-            })
-            target = {"kind": "root"} if token.head == token else node_ref(f"t{token.head.i}")
-            result.relation("dependency", f"t{token.i}", target, token.dep_)
-            if sub is not None and len(sub[0]) > 1:
-                result.node(f"compound{token.i}", "compound", [ranges[token.i]],
-                            head=f"t{token.i}", members=[f"t{token.i}"], features={"parts": parts})
-        for i, head in enumerate(ginza.bunsetu_head_tokens(doc)):
-            span = ginza.bunsetu_span(head)
-            if span.start_char < span.end_char:
-                result.node(f"b{i}", "bunsetsu", [[span.start_char, span.end_char]], head=f"t{head.i}", members=[f"t{t.i}" for t in span])
-        for i, span in enumerate(ginza.bunsetu_phrase_spans(doc)):
-            if span.start_char < span.end_char and len(span) > 0:
-                result.node(
-                    f"bp{i}",
-                    "basic_phrase",
-                    [[span.start_char, span.end_char]],
-                    head=f"t{span.root.i}",
-                    members=[f"t{t.i}" for t in span],
-                )
-        for i, sentence in enumerate(doc.sents):
-            if sentence.start_char < sentence.end_char:
-                result.node(f"s{i}", "sentence", [[sentence.start_char, sentence.end_char]], head=f"t{sentence.root.i}", members=[f"t{t.i}" for t in sentence])
-        for head, members in doc.user_data["clauses"].items():
-            if members:
-                result.node(f"clause{head}", "clause", [ranges[i] for i in members], head=f"t{head}", members=[f"t{i}" for i in members])
-        for i, entity in enumerate(doc.ents):
-            if entity.start_char < entity.end_char:
-                result.node(f"e{i}", "entity", [[entity.start_char, entity.end_char]], members=[f"t{t.i}" for t in entity], features={"label": entity.label_})
-        result.payload["elapsed_ms"] = (time.perf_counter() - started) * 1000
-        return result.payload
+            },
+        )
+        target = {"kind": "root"} if token.head == token else node_ref(f"t{token.head.i}")
+        result.relation("dependency", f"t{token.i}", target, token.dep_)
+        if sub is not None and len(sub[0]) > 1:
+            result.node(
+                f"compound{token.i}",
+                "compound",
+                [ranges[token.i]],
+                head=f"t{token.i}",
+                members=[f"t{token.i}"],
+                features={"parts": parts},
+            )
+    for i, head in enumerate(ginza.bunsetu_head_tokens(doc)):
+        span = ginza.bunsetu_span(head)
+        if span.start_char < span.end_char:
+            result.node(
+                f"b{i}",
+                "bunsetsu",
+                [[span.start_char, span.end_char]],
+                head=f"t{head.i}",
+                members=[f"t{t.i}" for t in span],
+            )
+    for i, span in enumerate(ginza.bunsetu_phrase_spans(doc)):
+        if span.start_char < span.end_char and len(span) > 0:
+            result.node(
+                f"bp{i}",
+                "basic_phrase",
+                [[span.start_char, span.end_char]],
+                head=f"t{span.root.i}",
+                members=[f"t{t.i}" for t in span],
+            )
+    for i, sentence in enumerate(doc.sents):
+        if sentence.start_char < sentence.end_char:
+            result.node(
+                f"s{i}",
+                "sentence",
+                [[sentence.start_char, sentence.end_char]],
+                head=f"t{sentence.root.i}",
+                members=[f"t{t.i}" for t in sentence],
+            )
+    for head, members in doc.user_data["clauses"].items():
+        if members:
+            result.node(
+                f"clause{head}",
+                "clause",
+                [ranges[i] for i in members],
+                head=f"t{head}",
+                members=[f"t{i}" for i in members],
+            )
+    for i, entity in enumerate(doc.ents):
+        if entity.start_char < entity.end_char:
+            result.node(
+                f"e{i}",
+                "entity",
+                [[entity.start_char, entity.end_char]],
+                members=[f"t{t.i}" for t in entity],
+                features={"label": entity.label_},
+            )
+    result.payload["elapsed_ms"] = elapsed_ms
+    return result.payload
+
+
+class GinzaAdapter:
+    def __init__(self, model="ja_ginza_electra", dictionary_path=None):
+        import spacy
+        import sudachipy
+
+        self.nlp = spacy.load(model)
+        self.manifest, dictionary_path = build_ginza_manifest(
+            self.nlp, model, dictionary_path=dictionary_path
+        )
+        self.nlp.tokenizer.tokenizer = sudachipy.Dictionary(dict=str(dictionary_path)).create(
+            mode=self.nlp.tokenizer.split_mode or "A"
+        )
+
+    def analyze(self, text):
+        started = time.perf_counter()
+        doc = self.nlp(text)
+        return doc_to_source_artifact(
+            doc,
+            self.manifest,
+            text=text,
+            elapsed_ms=(time.perf_counter() - started) * 1000,
+        )

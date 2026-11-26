@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""测量本地 GiNZA/KWJA 安装的组件、配置和参数规模。"""
+"""测量本地 GiNZA 安装的组件、配置和参数规模。"""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def _count_torch(path: Path) -> dict[str, int] | None:
     try:
         state = torch.load(path, map_location="cpu", weights_only=True)
     except Exception:
-        # checkpoint 来自本地已审计目录；KWJA 旧格式包含 OmegaConf 配置，
+        # checkpoint 来自本地已审计目录；旧格式 checkpoint 可能包含 OmegaConf 配置，
         # 仅在安全加载失败后读取其 Python pickle 容器，不执行训练代码。
         state = torch.load(path, map_location="cpu", weights_only=False)
     values = state.get("state_dict", state) if isinstance(state, dict) else {}
@@ -45,26 +45,12 @@ def measure_ginza(model_dir: Path | None) -> dict[str, object]:
     return result
 
 
-def measure_kwja(checkpoint_dir: Path | None) -> dict[str, object]:
-    result: dict[str, object] = {"python_module": _module_path("kwja"), "checkpoint_dir": str(checkpoint_dir) if checkpoint_dir else None, "checkpoints": []}
-    if checkpoint_dir:
-        for path in sorted(checkpoint_dir.rglob("*.ckpt")):
-            item: dict[str, object] = {"path": str(path), "bytes": path.stat().st_size}
-            try:
-                item["torch"] = _count_torch(path)
-            except Exception as error:  # checkpoint formats differ across versions
-                item["load_error"] = f"{type(error).__name__}: {error}"
-            result["checkpoints"].append(item)
-    return result
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ginza-model", type=Path)
-    parser.add_argument("--kwja-checkpoints", type=Path)
     parser.add_argument("--output", type=Path, default=Path("experiments/unidic-nlp-architecture.json"))
     args = parser.parse_args()
-    result = {"schema": "readux.unidic-nlp-architecture.v1", "python": sys.version, "ginza": measure_ginza(args.ginza_model), "kwja": measure_kwja(args.kwja_checkpoints)}
+    result = {"schema": "readux.unidic-nlp-architecture.v1", "python": sys.version, "ginza": measure_ginza(args.ginza_model)}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(result, ensure_ascii=False, indent=2))

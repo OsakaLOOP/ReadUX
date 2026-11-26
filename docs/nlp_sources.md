@@ -68,7 +68,7 @@ CWJ／CSJ 在分析单元上选择，保存请求语域、实际语域及选择�
 
 `readux.provider-token-alignment.v2` 按字符交集建立两侧 token 的连通分量，保存完整、部分及单侧未匹配分组。`readux.structure-graph.v1` 保存来源实体、组合主辞、类型化关系和选择候选；所有引用在 `document_id` 内解析。当前默认选择 GiNZA 的结构候选。同范围同类型合并证据，同类交叉边界保留竞争候选，小句与实体允许嵌套。部分覆盖、主辞越界、构词内部 gap 及跨句依存形成明确诊断，消费层继承待定状态。
 
-连续结构导入采用 `readux.syntax-artifact.v2`，校验完整正文字符数、SHA-256 和表面串。GiNZA 离线采集器复用应用适配器；研究用 KWJA 采集器位于 `scripts/kwja_adapter.py`。导出器保留内部主辞与规范化后的原文映射，字符数包含末尾空白。完整关系和非连续跨度保存在来源结果中。
+连续结构导入采用 `readux.syntax-artifact.v2`，校验完整正文字符数、SHA-256 和表面串。GiNZA 离线采集器复用应用适配器。导出器保留内部主辞与规范化后的原文映射，字符数包含末尾空白。完整关系和非连续跨度保存在来源结果中。
 
 ## 本机执行
 
@@ -80,6 +80,6 @@ Rust 启动配置指定的解释器与适配器，复用模型进程，通过版
 
 本机适配器位于 [nlp_adapters.py](../scripts/nlp_adapters.py)，常驻入口位于 [nlp_provider.py](../scripts/nlp_provider.py)。[providers.rs](../crates/readux-core/src/providers.rs) 管理进程与配置；[external.rs](../crates/readux-nlp/src/external.rs) 定义完整来源实体、规范化映射及关系，并校验正文身份。
 
-[sources.rs](../crates/readux-nlp/src/sources.rs)、[prepare.rs](../crates/readux-nlp/src/prepare.rs)、[routing.rs](../crates/readux-nlp/src/routing.rs)负责基础输入；[syntax.rs](../crates/readux-nlp/src/syntax.rs)、[alignment.rs](../crates/readux-nlp/src/alignment.rs)负责外部结果和对齐。当前离线转换器为 [GiNZA](../scripts/emit_ginza_syntax_artifact.py)；[KWJA 转换器](../scripts/emit_kwja_syntax_artifact.py)仅供研究。
+[sources.rs](../crates/readux-nlp/src/sources.rs)、[prepare.rs](../crates/readux-nlp/src/prepare.rs)、[routing.rs](../crates/readux-nlp/src/routing.rs)负责基础输入；[syntax.rs](../crates/readux-nlp/src/syntax.rs)、[alignment.rs](../crates/readux-nlp/src/alignment.rs)负责外部结果和对齐。当前离线转换器为 [GiNZA](../scripts/emit_ginza_syntax_artifact.py)。
 
 [alignment_group.rs](../crates/readux-nlp/src/alignment_group.rs) 生成多对多分组；[structure_graph.rs](../crates/readux-nlp/src/structure_graph.rs) 负责实体映射、关系校验和多来源选择。`unify_with_sources` 接收完整来源，在应用层生成前完成选择；统一结果版本为 `readux.unified-document.v5`。

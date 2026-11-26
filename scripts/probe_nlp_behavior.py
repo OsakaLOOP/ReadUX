@@ -59,49 +59,6 @@ def ginza_probe(cases):
     return {"load_ms": load_ms, "pipeline": nlp.pipe_names, "segments": results}
 
 
-def kwja_probe(cases):
-    os.environ["KWJA_CLI_MODE"] = "1"
-    os.environ["HF_HUB_OFFLINE"] = "1"
-    os.environ["TRANSFORMERS_OFFLINE"] = "1"
-    os.environ["KWJA_CACHE_DIR"] = str(ROOT / "experiments/kwja-cache")
-    os.environ["HF_HOME"] = str(ROOT / "experiments/hf-cache")
-    from kwja.cli.cli import CLIProcessor, _normalize_text
-    from kwja.cli.config import CLIConfig, Device, ModelSize
-    from pytorch_lightning.callbacks.progress.rich_progress import RichProgressBar
-    from rhoknp import Document
-    import torch
-    torch.set_num_threads(4)
-    started = time.perf_counter()
-    processor = CLIProcessor(CLIConfig(model_size=ModelSize.tiny, device=Device.cpu), ["senter", "char", "word"])
-    processor.load_all_modules()
-    for item in processor.processors:
-        if item.trainer is not None:
-            item.trainer.callbacks = [cb for cb in item.trainer.callbacks if not isinstance(cb, RichProgressBar)]
-    load_ms = (time.perf_counter() - started) * 1000
-    results = []
-    try:
-        for case in cases:
-            started = time.perf_counter()
-            raw = processor.run([case["text"]], interactive=True)
-            doc = Document.from_knp(raw)
-            results.append({**case, "elapsed_ms": (time.perf_counter() - started) * 1000,
-                "normalized": _normalize_text(case["text"]), "document_text": doc.text, "raw": raw,
-                "sentences": [{"id": s.sid, "text": s.text,
-                    "tokens": [{"index": m.global_index, "text": m.text, "reading": m.reading,
-                                "lemma": m.lemma, "features": dict(m.features)} for m in s.morphemes],
-                    "base_phrases": [{"index": b.global_index, "text": b.text,
-                                      "head": b.head.global_index, "parent_index": b.parent_index,
-                                      "features": dict(b.features)} for b in s.base_phrases],
-                    "phrases": [{"index": p.global_index, "text": p.text, "parent_index": p.parent_index,
-                                 "features": dict(p.features)} for p in s.phrases]}
-                    for s in doc.sentences]})
-            processor.refresh()
-            print(f"KWJA {case['id']}: {len(doc.morphemes)} tokens", file=sys.stderr, flush=True)
-    finally:
-        processor.refresh()
-    return {"load_ms": load_ms, "tasks": ["senter", "char", "word"], "model_size": "tiny", "segments": results}
-
-
 def unidic_probe(cases):
     requests = [(register, case) for register in ("cwj", "csj") for case in cases]
     payload = "".join(json.dumps({"command": "analyze", "register": register, "text": case["text"]}, ensure_ascii=False) + "\n" for register, case in requests)
@@ -123,16 +80,15 @@ def unidic_probe(cases):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("provider", choices=["ginza", "kwja", "unidic"])
+    parser.add_argument("provider", choices=["ginza", "unidic"])
     parser.add_argument("--cases", nargs="*")
     args = parser.parse_args()
     source, cases = samples()
     if args.cases:
         cases = [case for case in cases if case["id"] in args.cases]
-    packages = {"ginza": ["ginza", "ja-ginza", "spacy", "sudachipy", "sudachidict-core"],
-                "kwja": ["kwja", "rhoknp", "torch", "transformers", "pytorch-lightning"], "unidic": []}[args.provider]
+    packages = {"ginza": ["ginza", "ja-ginza", "spacy", "sudachipy", "sudachidict-core"], "unidic": []}[args.provider]
     with contextlib.redirect_stdout(sys.stderr):
-        result = {"ginza": ginza_probe, "kwja": kwja_probe, "unidic": unidic_probe}[args.provider](cases)
+        result = {"ginza": ginza_probe, "unidic": unidic_probe}[args.provider](cases)
     result.update({"provider": args.provider, "python": sys.version, "executable": sys.executable,
                    "utf8_mode": sys.flags.utf8_mode, "platform": platform.platform(),
                    "versions": {name: importlib.metadata.version(name) for name in packages},

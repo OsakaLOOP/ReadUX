@@ -12,7 +12,6 @@ GOLD = ROOT / "data" / "validation" / "unidic-2000.gold.json"
 PROVIDERS = {
     "unidic": ROOT / "experiments" / "unidic-provider-validation.json",
     "ginza": ROOT / "experiments" / "ginza-provider-validation.json",
-    "kwja": ROOT / "experiments" / "kwja-provider-validation.json",
 }
 
 def score_layer(predicted, gold):
@@ -53,7 +52,7 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("--prediction", type=Path, default=None, help="只评估指定预测文件")
-    parser.add_argument("--all-providers", action="store_true", help="评估 UniDic、GiNZA、KWJA 三方")
+    parser.add_argument("--all-providers", action="store_true", help="评估全部已配置的 provider")
     args = parser.parse_args()
     payload = json.loads(DATA.read_text(encoding="utf-8"))
     total = sum(item["characters"] for item in payload["segments"])

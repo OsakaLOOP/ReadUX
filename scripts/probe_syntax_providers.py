@@ -28,8 +28,8 @@ def main() -> None:
     payload = {
         "schema": "readux.syntax-provider-probe.v1",
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "commands": [command(name) for name in ("cabocha", "jumanpp", "kwja")],
-        "python_modules": {name: importlib.util.find_spec(name) is not None for name in ("spacy", "ginza", "ja_ginza", "kwja", "rhoknp")},
+        "commands": [command(name) for name in ("cabocha", "jumanpp")],
+        "python_modules": {name: importlib.util.find_spec(name) is not None for name in ("spacy", "ginza", "ja_ginza")},
         "decision": "unavailable_locally",
         "reason": "未安装外部提供者；保留可插拔协议与本地边界候选，暂不将任何外部结果写入规范结构。",
     }

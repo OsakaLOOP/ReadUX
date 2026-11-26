@@ -54,7 +54,6 @@ def main():
     parser.add_argument('--data', type=Path, default=Path('data/validation/sources-validation.json'))
     parser.add_argument('--gold', type=Path, default=Path('data/validation/sources-validation.gold.json'))
     parser.add_argument('--ginza', type=Path, default=Path('experiments/sources-ginza-validation.json'))
-    parser.add_argument('--kwja', type=Path, default=Path('experiments/sources-kwja-validation.json'))
     parser.add_argument('--unidic', type=Path, default=Path('experiments/sources-unidic-validation.json'))
     parser.add_argument('--output', type=Path, default=Path('experiments/sources-validation-report.json'))
     args = parser.parse_args()
@@ -64,7 +63,7 @@ def main():
     gold_by_id = {item['id']: item for item in gold['segments']}
     annotation = gold.get('annotation', {})
     segment_status = annotation.get('segment_status', {})
-    providers = {name: json.loads(path.read_text(encoding='utf-8')) for name, path in [('ginza', args.ginza), ('kwja', args.kwja), ('unidic', args.unidic)]}
+    providers = {name: json.loads(path.read_text(encoding='utf-8')) for name, path in [('ginza', args.ginza), ('unidic', args.unidic)]}
     report = {'schema': 'readux.external-source-validation-report.v1', 'characters': sum(len(x['text']) for x in data['segments']), 'segments': {}, 'providers': {}}
     for sid, expected in gold_by_id.items():
         report['segments'][sid] = {

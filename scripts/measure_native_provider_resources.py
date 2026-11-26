@@ -36,16 +36,9 @@ def main() -> None:
     args = parser.parse_args()
     ginza_model = ROOT / "experiments/ginza311/Lib/site-packages/ja_ginza/ja_ginza-5.2.0"
     sudachi_core = ROOT / "experiments/ginza311/Lib/site-packages/sudachidict_core/resources/system.dic"
-    kwja_resources = ROOT / "experiments/kwja311/Lib/site-packages/kwja/resource"
-    kwja_weights = [
-        ROOT / "experiments/kwja-cache/v2.1/char_deberta-v2-tiny-wwm.ckpt",
-        ROOT / "experiments/kwja-cache/v2.1/word_deberta-v2-tiny.ckpt",
-    ]
     resource_sets = [
         collect("ginza-model", [ginza_model]),
         collect("sudachi-core", [sudachi_core]),
-        collect("kwja-resources", [kwja_resources]),
-        collect("kwja-weights", kwja_weights),
     ]
     by_id = {item["id"]: item["installed_bytes"] for item in resource_sets}
     total = sum(by_id.values())
@@ -56,7 +49,6 @@ def main() -> None:
         "equivalent_provider_resources_mib": total / (1024 * 1024),
         "composition": {
             "ginza": by_id["ginza-model"] + by_id["sudachi-core"],
-            "kwja": by_id["kwja-resources"] + by_id["kwja-weights"],
         },
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
