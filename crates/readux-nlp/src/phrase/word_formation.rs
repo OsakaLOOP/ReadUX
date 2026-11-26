@@ -464,10 +464,11 @@ fn all_lexical_formation_members(
         {
             return false;
         }
-        matches!(
-            morphemes[i].pos[0].as_deref(),
-            Some("名詞" | "代名詞" | "動詞" | "形容詞" | "形状詞" | "接頭辞" | "接尾辞")
-        )
+        ident.ud_pos == UdPos::Propn
+            || matches!(
+                morphemes[i].pos[0].as_deref(),
+                Some("名詞" | "代名詞" | "動詞" | "形容詞" | "形状詞" | "接頭辞" | "接尾辞")
+            )
     })
 }
 
@@ -486,10 +487,11 @@ fn all_nominal_or_affix(
         {
             return false;
         }
-        matches!(
-            morphemes[i].pos[0].as_deref(),
-            Some("名詞" | "接頭辞" | "接尾辞" | "形状詞")
-        )
+        ident.ud_pos == UdPos::Propn
+            || matches!(
+                morphemes[i].pos[0].as_deref(),
+                Some("名詞" | "接頭辞" | "接尾辞" | "形状詞")
+            )
     })
 }
 

@@ -2,9 +2,11 @@
 import { computed, ref } from "vue";
 import { X } from "@lucide/vue";
 import {
+  assignArcEndpointAnchors,
   buildSentenceScopeTrays,
   buildUnifiedSyntaxEdges,
-  distributeCenteredOffsets,
+  fitArcPillLabel,
+  layoutTopArcLanes,
   resolveBunsetsuVisualRole,
   type CharRange,
   type GlobalBunsetsu,
@@ -74,10 +76,6 @@ function estimateTextWidth(text: string, fontSize: number): number {
   return Math.ceil(w);
 }
 
-function estimatePillWidth(text: string, fontSize = 9): number {
-  return Math.max(24, estimateTextWidth(text, fontSize) + 10);
-}
-
 function buildOrthogonalPath(x1: number, y1: number, x2: number, y2: number, railY: number): string {
   const dx = x2 - x1;
   const dir = dx >= 0 ? 1 : -1;
@@ -133,18 +131,29 @@ const layout = computed(() => {
   const sentMods = props.corpus.modifications.filter(
     (m) => keys.has(m.modifierGlobalKey) && keys.has(m.headGlobalKey),
   );
-  const { edges: unifiedEdges, primaryEdgeBySrc } = buildUnifiedSyntaxEdges({
+  const {
+    edges: unifiedEdges,
+    primaryEdgeBySrc,
+    independentMarkers,
+    independentByKey,
+  } = buildUnifiedSyntaxEdges({
     bunsetsu: items,
     caseRelations: sentCase,
     modifications: sentMods,
     bunsetsuByKey: props.corpus.bunsetsuByKey,
+    quoteScopes: props.corpus.quoteScopes,
+    logicalSentences: props.sentence ? [props.sentence] : undefined,
   });
 
   const gap = 7;
   const padX = 12;
   let x = padX;
   const nodes = items.map((b, index) => {
-    const role = resolveBunsetsuVisualRole(b, primaryEdgeBySrc.get(b.globalKey));
+    const role = resolveBunsetsuVisualRole(
+      b,
+      primaryEdgeBySrc.get(b.globalKey),
+      independentByKey.get(b.globalKey),
+    );
     const posLabel = formatPosChinese(b.head_identity.ud_pos, b.head_identity.subkind);
     const surfaceW = estimateTextWidth(b.surface, 13);
     const titleW = estimateTextWidth(posLabel, 9);
@@ -174,44 +183,82 @@ const layout = computed(() => {
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-  // 同目标入边在卡片中央窄带内紧凑错开
-  const incomingMap = new Map<number, typeof rawEdges>();
-  for (const e of rawEdges) {
-    const arr = incomingMap.get(e.tgtIdx) ?? [];
-    arr.push(e);
-    incomingMap.set(e.tgtIdx, arr);
-  }
-  const targetXMap = new Map<string, number>();
-  for (const [tgtIdx, list] of incomingMap.entries()) {
-    const node = nodes[tgtIdx];
-    list.sort((a, b) => b.srcIdx - a.srcIdx);
-    const xs = distributeCenteredOffsets(node.centerX, node.width, list.length, {
-      stepPx: 4.8,
-      maxSpanPx: 14,
-      maxWidthRatio: 0.28,
-    });
-    list.forEach((e, i) => targetXMap.set(e.key, xs[i] ?? node.centerX));
-  }
+  // 节点起止端口分配（同节点左右来去连边分居中心两侧）与短跨度标签自适应
+  const portAnchors = assignArcEndpointAnchors(
+    rawEdges.map((e) => ({
+      key: e.key,
+      srcNodeKey: String(e.srcIdx),
+      tgtNodeKey: String(e.tgtIdx),
+      srcCenterX: nodes[e.srcIdx].centerX,
+      srcWidth: nodes[e.srcIdx].width,
+      tgtCenterX: nodes[e.tgtIdx].centerX,
+      tgtWidth: nodes[e.tgtIdx].width,
+    })),
+    { stepPx: 4.8, maxSpanPx: 14, maxWidthRatio: 0.34 },
+  );
 
-  rawEdges.sort((a, b) => Math.abs(a.tgtIdx - a.srcIdx) - Math.abs(b.tgtIdx - b.srcIdx));
-  const placedLanes: { minX: number; maxX: number; lane: number }[] = [];
-  let maxLane = -1;
-
-  const edgesWithLane = rawEdges.map((edge) => {
-    const x1 = nodes[edge.srcIdx].centerX;
-    const x2 = targetXMap.get(edge.key) ?? nodes[edge.tgtIdx].centerX;
-    const pillW = estimatePillWidth(edge.label, 9);
+  const preparedEdges = rawEdges.map((edge) => {
+    const anchor = portAnchors.get(edge.key);
+    const x1 = anchor?.x1 ?? nodes[edge.srcIdx].centerX;
+    const x2 = anchor?.x2 ?? nodes[edge.tgtIdx].centerX;
     const midX = (x1 + x2) / 2;
-    const minX = Math.min(x1, x2, midX - pillW / 2) - 4;
-    const maxX = Math.max(x1, x2, midX + pillW / 2) + 4;
-    let lane = 0;
-    while (placedLanes.some((p) => p.lane === lane && p.minX < maxX && minX < p.maxX)) {
-      lane += 1;
-    }
-    placedLanes.push({ minX, maxX, lane });
-    maxLane = Math.max(maxLane, lane);
-    return { ...edge, x1, x2, midX, pillW, lane };
+    const pillSpec = fitArcPillLabel({
+      fullLabel: edge.label,
+      roleShort: edge.roleShort,
+      spanPx: Math.abs(x2 - x1),
+      baseFontSize: 9,
+    });
+    return { ...edge, x1, x2, midX, pillSpec };
   });
+
+  const preparedIndependents = independentMarkers
+    .map((marker) => {
+      const nodeIdx = idxMap.get(marker.bunsetsuKey);
+      if (nodeIdx === undefined) return null;
+      const pillSpec = fitArcPillLabel({
+        fullLabel: marker.label,
+        roleShort: marker.label,
+        spanPx: Number.POSITIVE_INFINITY,
+        baseFontSize: 9,
+      });
+      const centerX = nodes[nodeIdx].centerX;
+      return { marker, nodeIdx, centerX, pillSpec };
+    })
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+  const lanesByKey = layoutTopArcLanes([
+    ...preparedEdges.map((edge) => ({
+      key: edge.key,
+      lineIndex: 0,
+      x1: edge.x1,
+      x2: edge.x2,
+      pillW: edge.pillSpec.pillW,
+    })),
+    ...preparedIndependents.map(({ marker, centerX, pillSpec }) => ({
+      key: marker.key,
+      lineIndex: 0,
+      x1: centerX - pillSpec.pillW / 2,
+      x2: centerX + pillSpec.pillW / 2,
+      pillW: pillSpec.pillW,
+    })),
+  ]);
+
+  let maxLane = -1;
+  const edgesWithLane = preparedEdges.map((edge) => {
+    const lane = lanesByKey.get(edge.key) ?? 0;
+    maxLane = Math.max(maxLane, lane);
+    return {
+      ...edge,
+      lane,
+      displayLabel: edge.pillSpec.label,
+      pillW: edge.pillSpec.pillW,
+      pillH: edge.pillSpec.pillH,
+      pillFontSize: edge.pillSpec.fontSize,
+    };
+  });
+  for (const { marker } of preparedIndependents) {
+    maxLane = Math.max(maxLane, lanesByKey.get(marker.key) ?? 0);
+  }
 
   const hasRoot = nodes.some((n) => n.isRoot);
   const LANE_STEP = 19;
@@ -228,30 +275,118 @@ const layout = computed(() => {
     };
   });
 
-  // 下方统一范围托盘（完全复用 buildSentenceScopeTrays，按真实嵌套层级排布）
+  const independents = preparedIndependents.map(({ marker, centerX, pillSpec }) => {
+    const lane = lanesByKey.get(marker.key) ?? 0;
+    const railY = nodeY - 14 - lane * LANE_STEP;
+    return {
+      ...marker,
+      centerX,
+      railY,
+      pillW: pillSpec.pillW,
+      pillH: pillSpec.pillH,
+      pillFontSize: pillSpec.fontSize,
+      displayLabel: pillSpec.label,
+    };
+  });
+
+  // 下方统一范围托盘（完全复用 buildSentenceScopeTrays，按真实嵌套层级排布；同行包裹的连体从句嵌套于外围名词词组框内）
   const TRAY_H = 15;
   const TRAY_STEP = 18.5;
+  const WRAP_TOP_PAD = 1.5;
+  const WRAP_BOTTOM_PAD = 2.0;
   const BYPASS_DROP = 5.5;
   const scopeBaseY = nodeY + nodeHeight + 8;
+
+  const traysByKey = new Map(sentenceScopeTrays.value.map((t) => [t.key, t]));
+  const wrappedLanes = [...new Set(
+    sentenceScopeTrays.value
+      .filter((t) => Boolean(t.wrappedClauseKey || t.wrappedByPhraseKey))
+      .map((t) => t.lane),
+  )].sort((a, b) => a - b);
 
   let maxTrayBottom = nodeY + nodeHeight + 8;
   const scopeBands = sentenceScopeTrays.value
     .map((tray) => {
-      const y = scopeBaseY + tray.lane * TRAY_STEP;
+      const wrappedBefore = wrappedLanes.filter((l) => l < tray.lane).length;
+      const isWrappedRow = wrappedLanes.includes(tray.lane);
+      const y =
+        scopeBaseY
+        + tray.lane * TRAY_STEP
+        + wrappedBefore * (WRAP_TOP_PAD + WRAP_BOTTOM_PAD)
+        + (isWrappedRow ? WRAP_TOP_PAD : 0);
+
+      const wrappedRole: "outer" | "inner" | undefined = tray.wrappedClauseKey
+        ? "outer"
+        : tray.wrappedByPhraseKey
+          ? "inner"
+          : undefined;
+      const boxY = wrappedRole === "outer" ? y - 1.5 : wrappedRole === "inner" ? y + 0.5 : y;
+      const boxH = wrappedRole === "outer" ? TRAY_H + 3 : wrappedRole === "inner" ? TRAY_H - 1 : TRAY_H;
+      const boxRx = wrappedRole === "outer" ? 4.5 : wrappedRole === "inner" ? 3 : 3.5;
+
       const segments = tray.bunsetsuSpans.map(([startIdx, endIdx], sIdx) => {
-        const segX = nodes[startIdx].x;
-        const segRight = nodes[endIdx].x + nodes[endIdx].width;
-        const segW = Math.max(12, segRight - segX);
+        const rawX = nodes[startIdx].x;
+        const rawRight = nodes[endIdx].x + nodes[endIdx].width;
+        const segX = wrappedRole === "inner" ? rawX + 2 : rawX;
+        const segRight = wrappedRole === "inner" ? Math.max(segX + 8, rawRight - 2) : rawRight;
+        const segW = Math.max(10, segRight - segX);
         return { startIdx, endIdx, sIdx, x: segX, right: segRight, width: segW };
       });
       if (!segments.length) return null;
 
-      // 在最宽分段中展示纯中文标签（宽段优先完整名，窄段用短名）
+      // 在最宽分段中展示纯中文标签（外围包裹框仅在未被内层连体从句覆盖的空余区间显示标签）
       const fullW = estimateTextWidth(tray.fullLabel, 9) + 10;
       const shortW = estimateTextWidth(tray.shortLabel, 9) + 6;
-      const widestSeg = [...segments].sort((a, b) => b.width - a.width)[0];
-      const labelSegIdx = widestSeg && widestSeg.width >= shortW ? widestSeg.sIdx : -1;
-      const displayLabel = widestSeg && widestSeg.width >= fullW ? tray.fullLabel : tray.shortLabel;
+      let labelSegIdx = -1;
+      let displayLabel = tray.shortLabel;
+      let labelX = segments[0].x + segments[0].width / 2;
+      let labelFontSize = 8.8;
+
+      if (wrappedRole === "outer" && tray.wrappedClauseKey) {
+        const innerTray = traysByKey.get(tray.wrappedClauseKey);
+        const innerRanges = (innerTray?.bunsetsuSpans ?? []).map(([s, e]) => [
+          nodes[s].x,
+          nodes[e].x + nodes[e].width,
+        ]);
+        const inMin = innerRanges.length ? Math.min(...innerRanges.map((r) => r[0])) : Infinity;
+        const inMax = innerRanges.length ? Math.max(...innerRanges.map((r) => r[1])) : -Infinity;
+        let bestGap: { sIdx: number; width: number; midX: number } | null = null;
+        for (const seg of segments) {
+          const leftGapW = Number.isFinite(inMin) ? Math.max(0, Math.min(seg.right, inMin) - seg.x) : seg.width;
+          const rightGapW = Number.isFinite(inMax) ? Math.max(0, seg.right - Math.max(seg.x, inMax)) : seg.width;
+          const candW = rightGapW >= leftGapW ? rightGapW : leftGapW;
+          const candMidX = !Number.isFinite(inMin)
+            ? seg.x + seg.width / 2
+            : rightGapW >= leftGapW
+              ? (Math.max(seg.x, inMax) + seg.right) / 2
+              : (seg.x + Math.min(seg.right, inMin)) / 2;
+          if (!bestGap || candW > bestGap.width) {
+            bestGap = { sIdx: seg.sIdx, width: candW, midX: candMidX };
+          }
+        }
+        const minCharW = estimateTextWidth("名", 7.6) + 2;
+        if (bestGap) {
+          labelX = bestGap.midX;
+          if (bestGap.width >= fullW) {
+            labelSegIdx = bestGap.sIdx;
+            displayLabel = tray.fullLabel;
+            labelFontSize = 8.8;
+          } else if (bestGap.width >= shortW) {
+            labelSegIdx = bestGap.sIdx;
+            displayLabel = tray.shortLabel;
+            labelFontSize = 8.4;
+          } else if (bestGap.width >= minCharW) {
+            labelSegIdx = bestGap.sIdx;
+            displayLabel = Array.from(tray.shortLabel)[0] ?? "名";
+            labelFontSize = 7.6;
+          }
+        }
+      } else {
+        const widestSeg = [...segments].sort((a, b) => b.width - a.width)[0];
+        labelSegIdx = widestSeg && widestSeg.width >= shortW ? widestSeg.sIdx : -1;
+        displayLabel = widestSeg && widestSeg.width >= fullW ? tray.fullLabel : tray.shortLabel;
+        if (widestSeg) labelX = widestSeg.x + widestSeg.width / 2;
+      }
 
       const bridges: string[] = [];
       let hasBypass = false;
@@ -261,31 +396,38 @@ const layout = computed(() => {
         const useBypass = tray.isMain && Boolean(tray.gapHasEmbeddedClause[k - 1]);
         if (useBypass) {
           hasBypass = true;
-          bridges.push(buildBottomBypassPath(prev.right, prev.width, cur.x, cur.width, y + TRAY_H, BYPASS_DROP));
+          bridges.push(buildBottomBypassPath(prev.right, prev.width, cur.x, cur.width, boxY + boxH, BYPASS_DROP));
         } else {
-          const midY = y + TRAY_H / 2;
+          const midY = boxY + boxH / 2;
           bridges.push(`M ${prev.right.toFixed(1)},${midY.toFixed(1)} L ${cur.x.toFixed(1)},${midY.toFixed(1)}`);
         }
       }
 
-      maxTrayBottom = Math.max(maxTrayBottom, y + TRAY_H + (hasBypass ? BYPASS_DROP + 4 : 2));
+      maxTrayBottom = Math.max(maxTrayBottom, boxY + boxH + (hasBypass ? BYPASS_DROP + 4 : 2));
       return {
         tray,
-        y,
-        height: TRAY_H,
+        y: boxY,
+        height: boxH,
+        rx: boxRx,
+        wrappedRole,
         segments,
         labelSegIdx,
+        labelX,
+        labelY: boxY + boxH / 2 + 3.1,
+        labelFontSize,
         displayLabel,
         bridges,
       };
     })
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+    .filter((item): item is NonNullable<typeof item> => Boolean(item))
+    .sort((a, b) => (a.wrappedRole === "outer" ? 0 : 1) - (b.wrappedRole === "outer" ? 0 : 1));
 
   const totalHeight = Math.ceil(maxTrayBottom + 8);
 
   return {
     nodes,
     edges,
+    independents,
     totalWidth,
     totalHeight,
     nodeY,
@@ -396,9 +538,9 @@ const layout = computed(() => {
           />
           <rect
             :x="edge.midX - edge.pillW / 2"
-            :y="edge.railY - 7.25"
+            :y="edge.railY - edge.pillH / 2"
             :width="edge.pillW"
-            height="14.5"
+            :height="edge.pillH"
             rx="4"
             fill="#ffffff"
             :stroke="edge.color"
@@ -406,12 +548,58 @@ const layout = computed(() => {
           />
           <text
             :x="edge.midX"
-            :y="edge.railY + 3.1"
+            :y="edge.railY + edge.pillFontSize * 0.35"
             text-anchor="middle"
             :fill="edge.color"
-            font-size="9"
+            :font-size="edge.pillFontSize"
             font-weight="600"
-          >{{ edge.label }}</text>
+          >{{ edge.displayLabel }}</text>
+        </g>
+
+        <!-- 独立语插入标注（仅标签与指向自身的插入箭头，无其他语素连线） -->
+        <g
+          v-for="ind in layout.independents"
+          :key="ind.key"
+          class="l7-diag-ind"
+          @click.stop="emit('focusRange', ind.anchorRange)"
+        >
+          <title>{{ ind.tooltip }}</title>
+          <line
+            :x1="ind.centerX"
+            :y1="ind.railY + ind.pillH / 2"
+            :x2="ind.centerX"
+            :y2="layout.nodeY"
+            :stroke="ind.color"
+            stroke-width="1.35"
+            stroke-dasharray="3 2"
+            stroke-linecap="round"
+          />
+          <polyline
+            :points="`${ind.centerX - 3.2},${layout.nodeY - 5.2} ${ind.centerX},${layout.nodeY} ${ind.centerX + 3.2},${layout.nodeY - 5.2}`"
+            fill="none"
+            :stroke="ind.color"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <rect
+            :x="ind.centerX - ind.pillW / 2"
+            :y="ind.railY - ind.pillH / 2"
+            :width="ind.pillW"
+            :height="ind.pillH"
+            rx="4"
+            fill="#ffffff"
+            :stroke="ind.color"
+            stroke-width="1"
+          />
+          <text
+            :x="ind.centerX"
+            :y="ind.railY + ind.pillFontSize * 0.35"
+            text-anchor="middle"
+            :fill="ind.color"
+            :font-size="ind.pillFontSize"
+            font-weight="600"
+          >{{ ind.displayLabel }}</text>
         </g>
 
         <!-- 中层：紧凑文节卡片（顶部色条 + 中文词性标题在上 + 日文内容在下） -->
@@ -490,7 +678,7 @@ const layout = computed(() => {
               :y="band.y"
               :width="seg.width"
               :height="band.height"
-              rx="3.5"
+              :rx="band.rx"
               :fill="band.tray.softBg"
               :stroke="band.tray.border"
               :stroke-dasharray="band.tray.dashed ? '3 2' : undefined"
@@ -498,11 +686,11 @@ const layout = computed(() => {
             />
             <text
               v-if="seg.sIdx === band.labelSegIdx"
-              :x="seg.x + seg.width / 2"
-              :y="band.y + 10.8"
+              :x="band.labelX"
+              :y="band.labelY"
               text-anchor="middle"
               :fill="band.tray.color"
-              font-size="9"
+              :font-size="band.labelFontSize"
               font-weight="600"
             >{{ band.displayLabel }}</text>
           </template>

@@ -56,7 +56,7 @@ P0–P3 已完成基础接入；P4 提供 token、活用链和构词候选。P4 
 - [x] 输出完整的实际任务结果。GiNZA 保留 compound、bunsetsu、主辞和依存标签；KWJA 保留基本句、谓语、论元及启用任务的实体、照应和篇章关系。能力清单逐项对应输出。来源实体、原始 KNP、typed relation 与 checkpoint 任务清单进入 `external_sources`。
 - [x] 在 `AnalysisService` 的普通分析路径调用两项服务，先返回基础正文，再追加已校验的结构。增加桌面配置、运行状态和结构查看入口。Tauri 已验证自动结构追加、两来源切换、取消与重试；证据见 `data/validation/behavior/desktop.json`。
 
-入口：[analysis.rs](../crates/readux-core/src/analysis.rs)、[native.rs](../crates/readux-nlp/src/native.rs)、[collect_ginza_validation.py](../scripts/collect_ginza_validation.py)、[probe_kwja_provider.py](../scripts/probe_kwja_provider.py)、[src-tauri/src/lib.rs](../src-tauri/src/lib.rs)。
+入口：[analysis.rs](../crates/readux-core/src/analysis.rs)、[native.rs](../crates/readux-nlp/src/native.rs)、[collect_ginza_validation.py](../scripts/collect_ginza_validation.py)、[src-tauri/src/lib.rs](../src-tauri/src/lib.rs)。
 
 当前完成条件：Tauri 窗口输入真实文本，GiNZA 服务实际执行，来源和结构结果可查看；连续请求复用模型，服务异常具有明确恢复路径。上方勾选项保留当时的双来源验收记录。
 

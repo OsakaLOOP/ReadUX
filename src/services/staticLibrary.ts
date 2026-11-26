@@ -9,8 +9,22 @@ interface CatalogBook extends LibraryBookSummary { manifest: string }
 const packages = new Map<string, Promise<unknown>>();
 
 export function staticUrl(path: string) {
-  const resource = import.meta.env.MODE === 'frontend' ? `dist/${path}` : path;
-  return new URL(resource, new URL(import.meta.env.BASE_URL, location.href)).href;
+  return new URL(path, new URL(import.meta.env.BASE_URL, location.href)).href;
+}
+
+async function fetchStaticJson<T>(url: string, path: string): Promise<T> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`图书资源加载失败：${response.status}（${path}）`);
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const isGzip = bytes[0] === 0x1f && bytes[1] === 0x8b;
+  const contentType = response.headers.get('content-type') ?? '';
+  if (!isGzip && (contentType.includes('text/html') || bytes[0] === 0x3c)) {
+    throw new Error(`图书资源不存在或返回了 HTML 页面（${path}）`);
+  }
+  const body = isGzip
+    ? new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
+    : new Response(bytes);
+  return body.json() as Promise<T>;
 }
 
 export function loadStaticJson<T>(path: string): Promise<T> {
@@ -20,14 +34,18 @@ export function loadStaticJson<T>(path: string): Promise<T> {
     packages.delete(url);
     packages.set(url, pending);
   } else {
-    pending = fetch(url).then(async response => {
-      if (!response.ok) throw new Error(`图书资源加载失败：${response.status}（${path}）`);
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      const body = bytes[0] === 0x1f && bytes[1] === 0x8b
-        ? new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')))
-        : new Response(bytes);
-      return body.json();
-    }).catch(error => { packages.delete(url); throw error; });
+    pending = fetchStaticJson<T>(url, path).catch(async error => {
+      // 兼容仅存在 dist/ 静态构建产物而无 public/ 资源的旧前端预览环境
+      if (import.meta.env.DEV && import.meta.env.MODE === 'frontend' && !path.startsWith('dist/')) {
+        try {
+          return await fetchStaticJson<T>(staticUrl(`dist/${path}`), path);
+        } catch {
+          // 保留原始缺失错误
+        }
+      }
+      packages.delete(url);
+      throw error;
+    });
     packages.set(url, pending);
     if (packages.size > 8) packages.delete(packages.keys().next().value!);
   }

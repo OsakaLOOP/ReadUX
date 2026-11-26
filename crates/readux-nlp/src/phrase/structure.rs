@@ -334,7 +334,7 @@ pub fn build_phrases_and_relations(
                 .last()
                 .is_some_and(|&m| matches!(morphemes[m].surface.as_str(), "こと" | "事" | "もの" | "物"));
         if has_nominalizer_no || is_formal_nominalizer {
-            let members = collect_nominal_closure(
+            let mut member_set: BTreeSet<usize> = collect_nominal_closure(
                 b_idx,
                 &chars,
                 bunsetsu_list,
@@ -342,7 +342,60 @@ pub fn build_phrases_and_relations(
                 &id_to_b_idx,
                 &adnominal_modifiers_by_head,
                 &nominal_coord_links,
-            );
+            )
+            .into_iter()
+            .collect();
+            // 若以「の／ん＋が／を／は／も」构成名词化从句，吸收同一逻辑句内指向该谓语的左侧论元与修饰文节（如「スカートがめくれるの」）。
+            if has_nominalizer_no
+                && super::clause::has_case_marked_nominalizer(b, morphemes, token_identities)
+            {
+                let head_sent = bunsetsu_to_sentence.get(&b_idx).copied();
+                let head_scope =
+                    super::clause::effective_quote_scope(b, quote_scopes, morphemes, token_identities)
+                        .map(|s| s.id.as_str());
+                let mut stack = vec![b_idx];
+                while let Some(cur) = stack.pop() {
+                    let Some(children) = children_by_bunsetsu.get(&cur) else {
+                        continue;
+                    };
+                    let cur_b = &bunsetsu_list[cur];
+                    for &child_idx in children {
+                        if child_idx >= b_idx || member_set.contains(&child_idx) {
+                            continue;
+                        }
+                        if head_sent.is_some()
+                            && bunsetsu_to_sentence.get(&child_idx).copied() != head_sent
+                        {
+                            continue;
+                        }
+                        let child_b = &bunsetsu_list[child_idx];
+                        let child_scope = super::clause::effective_quote_scope(
+                            child_b,
+                            quote_scopes,
+                            morphemes,
+                            token_identities,
+                        )
+                        .map(|s| s.id.as_str());
+                        if is_skipped_subtree_bunsetsu(child_b)
+                            || !super::clause::is_compatible_scope_target(
+                                child_scope,
+                                head_scope,
+                                quote_scopes,
+                            )
+                            || has_utterance_break(
+                                &chars,
+                                child_b.head_morpheme_range[1],
+                                cur_b.char_range[0],
+                            )
+                        {
+                            continue;
+                        }
+                        member_set.insert(child_idx);
+                        stack.push(child_idx);
+                    }
+                }
+            }
+            let members: Vec<usize> = member_set.into_iter().collect();
             let range = content_bounding_range(&members, bunsetsu_list, morphemes, token_identities);
             let child_ids = collect_child_phrases(&members, &head_to_phrase_ids);
             let pid = format!("ph{}", phrases.len());
@@ -657,7 +710,7 @@ fn classify_modification(
             vec!["ginza_advmod".into()],
         ));
     }
-    if dep_label == "advcl" {
+    if dep_label == "advcl" || (dep_label == "dep" && mod_b.is_predicate) {
         let is_na_ni = mod_b
             .attachments
             .auxiliary_morpheme_indices
@@ -669,23 +722,35 @@ fn classify_modification(
                 .head_morpheme_indices
                 .last()
                 .is_some_and(|&m| morphemes[m].surface.ends_with('く'));
-        if is_na_ni || is_i_ku {
+        if dep_label == "advcl" && (is_na_ni || is_i_ku) {
             return Some((
                 ModificationMethod::AdjectivalContinuative,
                 if is_na_ni { Some("に".into()) } else { None },
                 vec!["ginza_advcl_adjectival".into()],
             ));
         }
-        if mod_b.is_predicate {
+        if mod_b.is_predicate && !mod_b.attachments.connective_morpheme_indices.is_empty() {
             let conn: String = mod_b
                 .attachments
                 .connective_morpheme_indices
                 .iter()
                 .map(|&m| morphemes[m].surface.as_str())
                 .collect();
+            let ev = if dep_label == "dep" {
+                "repaired_dep_connective_clausal"
+            } else {
+                "ginza_advcl_clause"
+            };
             return Some((
                 ModificationMethod::ClausalAdverbial,
                 (!conn.is_empty()).then_some(conn),
+                vec![ev.into()],
+            ));
+        }
+        if dep_label == "advcl" && mod_b.is_predicate {
+            return Some((
+                ModificationMethod::ClausalAdverbial,
+                None,
                 vec!["ginza_advcl_clause".into()],
             ));
         }
@@ -1023,22 +1088,43 @@ fn build_basic_case_relations(
 ) -> Vec<BasicCaseRelation> {
     let mut relations = Vec::new();
 
-    // 预统计每个谓语文节是否已有显式「が」主语，供区分 Subject 与 Topic。
+    // 预统计每个谓语文节是否已有显式「が」主语、「を」宾语与「は」主题，供区分 Subject / DirectObject / Topic 及裸体言推断。
     let mut predicates_with_ga_subject: HashSet<usize> = HashSet::new();
+    let mut predicates_with_wo_object: HashSet<usize> = HashSet::new();
+    let mut predicates_with_topic_wa: HashSet<usize> = HashSet::new();
     for b in bunsetsu_list {
+        let Some(&target_idx) = b
+            .dep_target_bunsetsu_id
+            .as_deref()
+            .and_then(|id| id_to_b_idx.get(id))
+        else {
+            continue;
+        };
         if b.dep_label.as_deref() == Some("nsubj")
             && b.attachments
                 .case_morpheme_indices
                 .iter()
                 .any(|&m| morphemes[m].surface == "が")
         {
-            if let Some(&target_idx) = b
-                .dep_target_bunsetsu_id
-                .as_deref()
-                .and_then(|id| id_to_b_idx.get(id))
-            {
-                predicates_with_ga_subject.insert(target_idx);
-            }
+            predicates_with_ga_subject.insert(target_idx);
+        }
+        if (b.dep_label.as_deref() == Some("obj")
+            || b.attachments
+                .case_morpheme_indices
+                .iter()
+                .any(|&m| morphemes[m].surface == "を"))
+            && !b.attachments.case_morpheme_indices.iter().any(|&m| {
+                token_identities[m].identity.has_subkind("compound_case_head")
+            })
+        {
+            predicates_with_wo_object.insert(target_idx);
+        }
+        if b.attachments
+            .case_morpheme_indices
+            .iter()
+            .any(|&m| token_identities[m].identity.has_subkind("topic_focus"))
+        {
+            predicates_with_topic_wa.insert(target_idx);
         }
     }
 
@@ -1082,7 +1168,19 @@ fn build_basic_case_relations(
         let is_zero_marked_adverbial = !has_case_markers
             && arg_b.head_identity.has_subkind("adverbial")
             && arg_b.dep_label.as_deref() == Some("obl");
-        if !has_case_markers && !is_zero_marked_adverbial {
+        let is_zero_marked_bare_nominal = !has_case_markers
+            && !is_zero_marked_adverbial
+            && arg_b.head_identity.ud_pos.is_nominal()
+            && !arg_b.is_predicate
+            && arg_b.attachments.connective_morpheme_indices.is_empty()
+            && arg_b.attachments.auxiliary_morpheme_indices.is_empty()
+            && arg_b.attachments.final_particle_indices.is_empty()
+            && (matches!(
+                arg_b.dep_label.as_deref(),
+                Some("nsubj" | "csubj" | "obj" | "dislocated" | "obl")
+            ) || (arg_b.dep_label.as_deref() == Some("dep")
+                && arg_b.dep_target_bunsetsu_id.is_some()));
+        if !has_case_markers && !is_zero_marked_adverbial && !is_zero_marked_bare_nominal {
             continue;
         }
 
@@ -1092,7 +1190,7 @@ fn build_basic_case_relations(
             .map(|&m| morphemes[m].surface.as_str())
             .collect();
 
-        let marker_kind = if is_zero_marked_adverbial {
+        let marker_kind = if is_zero_marked_adverbial || is_zero_marked_bare_nominal {
             BasicCaseMarkerKind::ZeroMarked
         } else if marker_indices.iter().any(|&m| {
             token_identities[m].identity.has_subkind("compound_case_head")
@@ -1145,7 +1243,15 @@ fn build_basic_case_relations(
             logical_sentences,
             quote_scopes,
         );
-        if repaired_by_scope {
+        if is_zero_marked_bare_nominal && predicate_idx.is_none() {
+            continue;
+        }
+        if repaired_by_scope
+            || arg_b
+                .adjustments
+                .iter()
+                .any(|a| a == "repaired_by:quote_scope_dep")
+        {
             evidence.push("repaired_by:quote_scope_check".into());
         } else if arg_b.dep_target_bunsetsu_id.is_some() {
             evidence.push("ginza_dep".into());
@@ -1188,6 +1294,7 @@ fn build_basic_case_relations(
                 || matches!(marker_surface.as_str(), "とは" | "って"));
 
         let dep_label = arg_b.dep_label.as_deref().unwrap_or("");
+        let mut status = AnalysisStatus::Observed;
         let role = if marker_kind == BasicCaseMarkerKind::CompoundCase {
             // 复合助词角色覆写（例如「経験を通じて」即使原始边为 obj 也覆写为 CompoundOblique）
             if dep_label == "obj" {
@@ -1203,6 +1310,79 @@ fn build_basic_case_relations(
             // 引用「と」/「って」归并（统一 ccomp、advcl 与带引号引语）
             evidence.push("normalized_quote_complement".into());
             BasicArgumentRole::QuoteComplement
+        } else if is_zero_marked_bare_nominal {
+            let ent = arg_b.head_identity.entity_label.as_deref().unwrap_or("");
+            let is_temporal_ent = ent == "Date"
+                || ent == "Time"
+                || ent == "Era"
+                || ent == "Age"
+                || ent.starts_with("Period_")
+                || ent.starts_with("Timex_");
+            let is_quantifier = arg_b.head_identity.ud_pos == UdPos::Num
+                || ent.starts_with("N_")
+                || ent.starts_with("Numex")
+                || matches!(ent, "Frequency" | "Ordinal_Number" | "Rank" | "Percent" | "Money");
+            let is_location_ent = matches!(
+                ent,
+                "Location" | "Location_Other" | "City" | "Province" | "Country"
+                    | "Domestic_Region" | "GPE_Other" | "Facility" | "Facility_Part"
+                    | "Station" | "GOE_Other"
+            );
+            let is_animate = arg_b.head_identity.ud_pos == UdPos::Pron
+                || matches!(ent, "Person" | "God" | "Organization" | "Company" | "School" | "Animal");
+
+            if matches!(dep_label, "nsubj" | "csubj") {
+                evidence.push("zero_marked_nsubj".into());
+                BasicArgumentRole::Subject
+            } else if dep_label == "obj" {
+                evidence.push("zero_marked_obj".into());
+                BasicArgumentRole::DirectObject
+            } else if dep_label == "dislocated" {
+                evidence.push("zero_marked_dislocated".into());
+                BasicArgumentRole::Topic
+            } else if is_temporal_ent || is_quantifier {
+                evidence.push(if is_quantifier {
+                    "zero_marked_quantifier".into()
+                } else {
+                    "zero_marked_adverbial".into()
+                });
+                BasicArgumentRole::Oblique
+            } else if is_location_ent {
+                evidence.push("zero_marked_bare_nominal_oblique".into());
+                status = AnalysisStatus::Candidate;
+                BasicArgumentRole::Oblique
+            } else if is_animate {
+                status = AnalysisStatus::Candidate;
+                if predicate_idx.is_some_and(|p| !predicates_with_ga_subject.contains(&p)) {
+                    evidence.push("zero_marked_bare_nominal_subject".into());
+                    BasicArgumentRole::Subject
+                } else if predicate_idx.is_some_and(|p| !predicates_with_topic_wa.contains(&p)) {
+                    evidence.push("zero_marked_bare_nominal_topic".into());
+                    BasicArgumentRole::Topic
+                } else {
+                    evidence.push("zero_marked_bare_nominal_target".into());
+                    BasicArgumentRole::IndirectTarget
+                }
+            } else {
+                status = AnalysisStatus::Candidate;
+                if predicate_idx.is_some_and(|p| {
+                    predicates_with_ga_subject.contains(&p) && !predicates_with_wo_object.contains(&p)
+                }) {
+                    evidence.push("zero_marked_bare_nominal_obj".into());
+                    BasicArgumentRole::DirectObject
+                } else if predicate_idx.is_some_and(|p| {
+                    !predicates_with_ga_subject.contains(&p) && predicates_with_wo_object.contains(&p)
+                }) {
+                    evidence.push("zero_marked_bare_nominal_subject".into());
+                    BasicArgumentRole::Subject
+                } else if predicate_idx.is_some_and(|p| !predicates_with_topic_wa.contains(&p)) {
+                    evidence.push("zero_marked_bare_nominal_topic".into());
+                    BasicArgumentRole::Topic
+                } else {
+                    evidence.push("zero_marked_bare_nominal_oblique".into());
+                    BasicArgumentRole::Oblique
+                }
+            }
         } else if matches!(dep_label, "nsubj" | "csubj") {
             if marker_kind == BasicCaseMarkerKind::TopicFocus
                 && predicate_idx.is_some_and(|p| predicates_with_ga_subject.contains(&p))
@@ -1249,7 +1429,7 @@ fn build_basic_case_relations(
             clause_id,
             entity_label: arg_b.head_identity.entity_label.clone(),
             evidence,
-            status: AnalysisStatus::Observed,
+            status,
         });
     }
 
@@ -1549,6 +1729,66 @@ mod tests {
         assert_eq!(relations.len(), 2);
         assert_eq!(relations[0].role, BasicArgumentRole::QuoteComplement);
         assert_eq!(relations[0].argument_char_range, [0, 5]);
+        assert_eq!(relations[1].role, BasicArgumentRole::Oblique);
+    }
+
+    #[test]
+    fn zero_marked_bare_nominals_and_repaired_dep_connective_clauses() {
+        // 「わたし、一羽食べてて！」：
+        // 1) 「わたし、」(PRON, obl -> 食べてて！) 纳入 ZeroMarked + Subject(Candidate)
+        // 2) 「一羽」(NUM/N_Animal, obl -> 食べてて！) 保持 ZeroMarked + Oblique，不误标为主/宾语
+        let _text = "わたし、一羽食べてて！";
+        let morphs = vec![
+            MorphemeToken {
+                id: "m0".into(), source_index: 0, surface: "わたし".into(), char_range: [0, 3],
+                pos: [Some("代名詞".into()), None, None, None], lemma: Some("私".into()), reading: None, query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m1".into(), source_index: 1, surface: "、".into(), char_range: [3, 4],
+                pos: [Some("補助記号".into()), None, None, None], lemma: Some("、".into()), reading: None, query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m2".into(), source_index: 2, surface: "一羽".into(), char_range: [4, 6],
+                pos: [Some("名詞".into()), Some("数詞".into()), None, None], lemma: Some("一羽".into()), reading: None, query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m3".into(), source_index: 3, surface: "食べ".into(), char_range: [6, 8],
+                pos: [Some("動詞".into()), None, None, None], lemma: Some("食べる".into()), reading: None, query_forms: Vec::new(),
+            },
+        ];
+        let tis = vec![
+            TokenIdentity { morpheme_index: 0, ginza_token_id: None, char_range: [0, 3], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Pron, None, Vec::new()) },
+            TokenIdentity { morpheme_index: 1, ginza_token_id: None, char_range: [3, 4], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Punct, Some("comma"), Vec::new()) },
+            TokenIdentity { morpheme_index: 2, ginza_token_id: None, char_range: [4, 6], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Num, None, Vec::new()) },
+            TokenIdentity { morpheme_index: 3, ginza_token_id: None, char_range: [6, 8], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Verb, Some("main"), Vec::new()) },
+        ];
+        let mut b0 = mock_bunsetsu("nb0", [0, 4], [0, 3], UdPos::Pron, false, Some("nb2"), Some("obl"));
+        b0.head_morpheme_indices = vec![0];
+        let mut b1 = mock_bunsetsu("nb1", [4, 6], [4, 6], UdPos::Num, false, Some("nb2"), Some("obl"));
+        b1.head_morpheme_indices = vec![2];
+        let mut b2 = mock_bunsetsu("nb2", [6, 11], [6, 8], UdPos::Verb, true, None, Some("ROOT"));
+        b2.head_morpheme_indices = vec![3];
+        let bunsetsu = vec![b0, b1, b2];
+        let scopes = Vec::new();
+        let ls = vec![LogicalSentence {
+            id: "ls0".into(), char_range: [0, 11], text_ranges: vec![[0, 11]],
+            bunsetsu_ids: vec!["nb0".into(), "nb1".into(), "nb2".into()],
+            root_bunsetsu_id: Some("nb2".into()), reconstructed: false, diagnostics: Vec::new(),
+        }];
+        let id_to_b_idx: HashMap<&str, usize> = bunsetsu.iter().enumerate().map(|(i, b)| (b.id.as_str(), i)).collect();
+        let mut b_to_sent = HashMap::new();
+        b_to_sent.insert(0usize, 0usize);
+        b_to_sent.insert(1usize, 0usize);
+        b_to_sent.insert(2usize, 0usize);
+        let relations = build_basic_case_relations(
+            &morphs, &tis, &scopes, &ls, &bunsetsu, &id_to_b_idx, &b_to_sent,
+            &HashMap::new(), &[], &HashMap::new(), &HashMap::new(),
+        );
+        assert_eq!(relations.len(), 2);
+        assert_eq!(relations[0].marker_kind, BasicCaseMarkerKind::ZeroMarked);
+        assert_eq!(relations[0].role, BasicArgumentRole::Subject);
+        assert_eq!(relations[0].status, AnalysisStatus::Candidate);
+        assert_eq!(relations[1].marker_kind, BasicCaseMarkerKind::ZeroMarked);
         assert_eq!(relations[1].role, BasicArgumentRole::Oblique);
     }
 }

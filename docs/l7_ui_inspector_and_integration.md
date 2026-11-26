@@ -2,7 +2,7 @@
 
 更新日期：2026-11-25。本文记录面向语言分析 L7 的独立静态 HTML 观察台（`l7-inspector.html`）的当前实现、在前 10 单元实测中识别并修订的 L7 语言分析边界条件、观察台自身后续改进项，以及将 L7 能力正式接入 ReadUX 主阅读器与解说界面的设计与分阶段实施计划。
 
-相关前置文档：[L7 实现说明](language_analysis/phrases.md)、[L7 阶段交接](language_analysis/l7_handoff.md)、[L11 结果与解说投影](language_analysis/presentation.md)、[M2 阅读器](reader.md)、[M3 气泡、侧栏与抽屉](explanation_layout.md)、[E2 静态 Web 与部署](static_library.md)。
+相关前置文档：[L7 正式接入与重构设计](l7_ui_integration_design.md)、[L7 实现说明](language_analysis/phrases.md)、[L7 阶段交接](language_analysis/l7_handoff.md)、[L11 结果与解说投影](language_analysis/presentation.md)、[M2 阅读器](reader.md)、[M3 气泡、侧栏与抽屉](explanation_layout.md)、[E2 静态 Web 与部署](static_library.md)。
 
 ---
 
@@ -17,7 +17,7 @@
 | HTML 入口与构建配置 | [l7-inspector.html](../l7-inspector.html)，由 [vite.config.ts](../vite.config.ts) 多入口配置共同构建为 `dist/l7-inspector.html` |
 | 本地预览脚本 | `npm run l7:dev`（[package.json](../package.json)）或 `npm run build && npx vite preview` 后访问 `/l7-inspector.html` |
 | 数据来源与范围 | 读取 `public/library/catalog.json` 中已发布静态书籍的前 10 个分析单元（当前书籍为 7,412 字符、181 段落，覆盖 `analysis/0000.json.gz` 与 `analysis/0001.json.gz`，默认 `ja_ginza_electra` 推理），通过 `staticLibrary.ts` 与 `staticAnalysis.ts` 加载正文、查询快照与词典正文 |
-| 统计基线（前 10 单元） | 4,467 个语素身份、197 个词级构词、23 个非活用固定功能表达、65 个嵌套引号/括号域、251 个逻辑句（含 35 个跨界重整逻辑句）、1,600 个规范化文节、541 个句法小句（含 86 个非连续多段小句）、654 个闭合词组、614 条基础修饰关系、581 条基础格关系 |
+| 统计基线（前 10 单元） | 4,855 个语素身份、223 个词级构词、10 个固定功能表达组、68 个嵌套引号/括号域、302 个逻辑句（含 61 个跨界重整逻辑句）、1,721 个规范化文节、591 个句法小句（含 93 个非连续多段小句）、727 个闭合词组、665 条基础修饰关系、654 条基础格关系（含 35 条零标记格关系） |
 
 ### 1.2 代码模块划分
 
@@ -48,7 +48,7 @@
 
 | 通道 | 承载内容 | 视觉与交互规则 |
 | --- | --- | --- |
-| 通道 1：文字上方正交圆角弧线 | 统一句法关系边（优先格关系与修饰关系，未覆盖的非标点文节依存以纯中文名称兜底，不暴露 `advcl`/`obl`/`nmod` 等内部标签，取消分拆筛选） | 垂直起笔 + 圆角水平横梁 + 垂直箭头落笔；起止点锚定文节主辞（`globalHeadRange`）中心并对部分重叠 DOM 文本节点按 Unicode 码点偏移精确裁剪，同目标多入边在目标中心窄带内紧凑错开（`distributeCenteredOffsets`）且悬停弧线置顶高亮；轨道高度按跨度与标签宽度联合防碰撞分配并避开 `<rt>` 注音；悬停弧线标签呈三段独立高亮：**起始成分**（扩展至活用结束、剔除首尾标点与终助词，保留蓝色高亮）、**中间标记**（独立提取格/提示/复合助词、准体助词组合、`な/に/で` 及末端非补助接续助词，使用与该弧线箭头同色高亮）、**目标主辞**（仅保留中心主辞，使用琥珀橙高亮） |
+| 通道 1：文字上方正交圆角弧线 | 统一句法关系边（优先格关系与修饰关系，未覆盖的非标点文节依存以「未知关联」等纯中文名称兜底；感叹/填充/插入语/独立呼语拆分为独立插入标注，不连向其他语素） | 同行关系采用垂直起笔 + 圆角水平横梁 + 垂直箭头落笔；跨行关系简化为「源端保留实线入边与标签（移除出边），目标端上方补充靠近目标主辞的出发词胶囊、关系标签与实线正交转角连线（左向优先，行首自动右翻）」；感叹/填充/插入语/独立呼语仅在自身主辞上方绘制标签胶囊与向下插入虚线箭头（参与同轨防碰撞），不向其他语素拉线；零标记裸体言与候选格关系采用虚线弧；起止点锚定文节主辞（`globalHeadRange`）中心并对部分重叠 DOM 文本节点按 Unicode 码点偏移精确裁剪，同目标多入边在目标中心窄带内紧凑错开（`distributeCenteredOffsets`）且悬停弧线置顶高亮；轨道高度按跨度与标签宽度联合防碰撞分配并避开 `<rt>` 注音；悬停任一端同步高亮跨行两端弧线及正文三段（**起始成分**保留蓝色高亮、**中间标记**使用箭头同色高亮、**目标主辞**还原自身角色主辞色），点击代理出发词胶囊可跳回真实源词 |
 | 通道 2：正文主辞与附属着色 | 主辞关系着色（主语/主题、直宾、对象/斜格、修饰、引用、句根）与功能附属成分 | 句根（`ROOT`）在正文中以柔和红色底色、柔和红底线与中心红点标示；其余文节的主辞颜色严格由其主出向关系决定，不被 `is_predicate` 覆盖（例如连体从句谓语「潜った」显示紫色）；附属成分仅覆盖剔除末尾标点后的有效功能区间，以浅琥珀虚底线与主辞严格互斥，不叠加构词下划线或焦点 CSS 下划线 |
 | 通道 3：文字下方统一托盘（仅保留「文节托盘」与「范围托盘」） | 文节托盘（单行固定，原型标签，颜色与主辞一致）+ 统一范围托盘（合并词组、从句与主句） | 按 `文节托盘（单行固定，使用纯文本宽度精确判定与字号/表层回退防止窄文节空块） → 范围托盘（按真实包含嵌套自内向外分层，视觉行内紧缩空轨）` 排布（`layoutUnifiedBottomTrays`）；非主句小句递归并入子从句及其中心文节对应关系的高亮前项范围，确保开头完整（如「限界まで潜った水中から顔を上げるみたいに」从「限界」起）；自动剔除与状语从句重复的 `clausal_modifier`（从修）并合并连续嵌套的名词词组链（如连续 `の` 修饰「その中」⊂「その中のひとり」、「会話を中断した八つ」⊂「会話を中断した八つの目」仅显示外围一个，夹有从句交替的名词词组予以保留）；分段主句中间夹有嵌入从句时，连接虚线由水平贯穿改为从下方略低处以短圆弧绕过两端（`buildBottomBypassPath`） |
 | 通道 4：当前句结构图（紧凑卡片） | 完整逻辑句全景（含跨行长句与重整句），最终形态下与正文按焦点显示配合作为下方可选展开卡片 | 在激活段落正下方原位展开，直接共享统一句法关系边、主辞配色与统一范围托盘模型（含主句下方绕行虚线），不再提供边层筛选与内部英文标签；卡片采用紧凑双行排布（顶部 3px 关系色条 + 中文词性标题在上 + 日文主辞/附属在下，取消与弧线标签重复的角色标题，缩小水平/纵向留白）；句根顶标改为中文「句根」柔和红胶囊，点击卡片同步联动正文与侧栏 |
@@ -74,8 +74,9 @@
 | 修饰关系仅提供末尾中心文节 `modifier_range`（如 `ない → 踊り場`、`ついた → 途端`、`上げるみたいに → 出し`、`校の → トップスター`），无法直接获取完整修饰成分（`人気のない`、`人気のない踊り場についた`、`限界まで潜った水中から顔を上げるみたいに`、`我が校の`） | [phrase/mod.rs](../crates/readux-nlp/src/phrase/mod.rs) `ModificationRelation` 仅保存单文节 `modifier_range` | `ModificationRelation` 新增 `#[serde(default)] pub modifier_constituent_ranges: Vec<[usize; 2]>`；[structure.rs](../crates/readux-nlp/src/phrase/structure.rs) 新增 `expand_modifier_constituent_ranges` 沿同逻辑句文节依存子树展开（体言节点仅吸收连体/构词/并列且不跨句末断隔，非连续成分保留分段）；同步更新 [nlp.ts](../src/types/nlp.ts) 与 [l7Model.ts](../src/l7-inspector/l7Model.ts) | 新增可选字段完全向后兼容 `readux.phrase-artifact.v1`；旧静态快照缺失该字段时由 `l7Model.ts` 自动回退至同构展开逻辑，新生成分析直接消费后端权威结果 |
 | 默认 `ja_ginza` 将 `居場所` 拆为独立谓语 `居 (VERB)` 与 `場所が`、`ぼっち` 标为 `ADJ`，且 L7 后处理对 `なく、` 判非谓语并拦截含动词构词，导致 `学校に居場所がなく、ぼっちまっしぐら。` 切分出畸形小句 `せいで、学校に居` 与错误格关系 | [providers.rs](../crates/readux-core/src/providers.rs) 默认使用 `ja_ginza`；[word_formation.rs](../crates/readux-nlp/src/phrase/word_formation.rs) 禁止含动词成员构词；[identity.rs](../crates/readux-nlp/src/phrase/identity.rs) 允许普通 `名詞` 匹配 `ADJ`；[bunsetsu.rs](../crates/readux-nlp/src/phrase/bunsetsu.rs) 一刀切将无助动词 `く` 形判为非谓语 | 默认 GiNZA 模型切换为 `ja_ginza_electra`（同步更新 [nlp_adapters.py](../scripts/nlp_adapters.py)）；`word_formation.rs` 与 `identity.rs` 放行「動詞連用形＋実名詞」复合名词（区分于「投げ出すわけ」形式名词结构）并禁止普通 `名詞` 覆盖为 `ADJ`；`bunsetsu.rs` 对带读点或入向论元依存的 `く` 形连用中止保留谓语身份并将后接体言止的 `acl` 修正为 `advcl`（同步 [structure.rs](../crates/readux-nlp/src/phrase/structure.rs)） | 已重新编译 `readux-nlp` 并刷新前 10 单元静态缓存（`edge-223e93586023b469`），`居場所` 与 `なく、` 小句及格关系全面修复，原有「投げ出すわけにはいかないが、」等测试全部通过 |
 | 观察台将 L4 已处理的 `ている`/`んです` 等标成红色固定词组强调，且 `case`/`mod`/`dep` 弧线悬停的起始高亮对活用结束、助词分离与三段配色不统一 | [l7Model.ts](../src/l7-inspector/l7Model.ts) 全量展示 `fixed_group` 且 `case`（`excludeSrcAttachment=true`）与 `mod`/`dep`（整文节）范围策略分裂；[ParagraphSyntaxOverlay.vue](../src/l7-inspector/ParagraphSyntaxOverlay.vue) 仅绘制起止双高亮框 | 新增 `isGrammarConjugationFixedGroup` 过滤 `compound_ending` 及 L4 活用链内部 `compound_connective`，[l7Taxonomy.ts](../src/l7-inspector/l7Taxonomy.ts) 去红降噪；新增 `splitSourceBunsetsuForArc` 统一扩展起始至活用结束并独立提取中间助词/格标记/`な・に・で`/末尾非补助接续助词到 `markerRanges`；悬停三段高亮采用“起始原蓝 / 中间标记箭头同色 / 目标原琥珀橙”并内缩消除相邻叠边 | 保持后端协议不变，侧栏关系卡片同步受益（去除表面文本中多余尾助词与开引号）；`l7Model.test.mjs` 新增单测与前 10 单元真数据实测均已通过 |
+| 口语对话内多个感叹句粘连、省略号/停顿打断接续谓语（`あって......`）与悬垂句（`生き返る～～......。` / `なってる......。`）、口语裸体言（`わたし、`）漏出格体系，以及感叹/填充语（`えと、`、`あの、`）经 `dep` 误连句根并显示为宽泛「关联」 | [clause.rs](../crates/readux-nlp/src/phrase/clause.rs) 仅按外层标点断句且未清理跨句/标点目标；[bunsetsu.rs](../crates/readux-nlp/src/phrase/bunsetsu.rs) 一刀切排除 `auxiliary_verb` 独立主辞谓语并允许指向标点；[structure.rs](../crates/readux-nlp/src/phrase/structure.rs) `ZeroMarked` 仅限时间副词性名词且只收 `advcl` 状语从句；前端 `buildUnifiedSyntaxEdges` 无条件将 `dep` 连线至目标并标为「关联」 | L7.1 在 [identity.rs](../crates/readux-nlp/src/phrase/identity.rs) 保留 `感動詞-フィラー` 为 `INTJ(filler)`；L7.2 在 `bunsetsu.rs` 屏蔽纯标点/符号目标并支持独立成文节的 `auxiliary_verb` 谓语；L7.3 在 `clause.rs` 对独立对话引号内 `。`/`！`/`？` 断句（`split_dialogue_utterance`）、清理跨句依存、恢复 `dep` 接续谓语为 `advcl`（`repaired_broken_connective_predicate`）并将句末悬垂谓语升格为 `ROOT`（`promote_trailing_predicate_root`）；L7.4 在 `structure.rs` 将口语裸体言纳入 `ZeroMarked` 格关系（区分 `PRON`/`Person`、`Date`/`Time`、量词与普通体言候选）并恢复 `dep` 接续从句；前端 [model.ts](../src/reader/syntax/model.ts)、[taxonomy.ts](../src/reader/syntax/taxonomy.ts)、[presentation.ts](../src/reader/syntax/presentation.ts) 及两套叠加层/结构图区分独立语（仅上方标签与自指插入箭头，不连线），剩余未覆盖依存显示为「未知关联」 | 保持 `PhraseArtifact`（`readux.phrase-artifact.v1`）序列化兼容并升级 `ALGORITHM_REVISION = 4` 与 `PHRASE_CACHE_REVISION = 4`；已重生成前 10 单元静态缓存并验证 `phrase_revision = 4` |
 
-> 注：完整单元缓存已升级至 `v8`，且已同步重新生成 `public/library/` 10 单元静态书库样例（`edge-223e93586023b469`）与 `readux-nlp` 构建产物，观察台与分析引擎均已携带 `ja_ginza_electra` 推理及上述全部修订。
+> 注：完整单元缓存已升级至 `readux.complete-unit.v9`（`ALGORITHM_REVISION = 4`），且已同步重新生成 `public/library/` 10 单元静态书库样例与 `readux-nlp` release 构建产物，观察台与分析引擎均已携带 `ja_ginza_electra` 推理及上述全部修订。
 
 ---
 
@@ -84,7 +85,7 @@
 面向继续打磨观察台并验证交互细节，后续改进按优先级分为三组：
 
 ### P1（可读性与长文本扩展）
-1. **跨行长弧线呈现优化**：当前跨行弧线采用虚线 S 曲线连接上下行，在跨 2 行以上时视觉引导偏弱。计划为跨行弧线在源端增加「出站微标（`角色 → 目标词`）」、在目标端增加「入站短标」，悬停任一端同时高亮完整源成分与目标中心词，降低跨行连线穿越中间行的干扰。
+1. **跨行长弧线呈现优化（已实施）**：移除跨行长距离虚线 S 曲线，改为源端保留实线入边与标签（到标签为止，移除出边）、目标主辞上方就近补充「出发词胶囊 + 关系标签 + 实线连线」（均采用实线，目标靠近行首时自动右翻）；悬停任一端同步置顶两端、淡化其余弧线并高亮正文完整源成分、中间标记与目标主辞，点击代理出发词胶囊直接跳回真实出发词。
 2. **全书范围虚拟化适配**：当前观察台直接渲染前 10 单元（181 段落），适用于样本研究；若扩展至整书观察，需与 `@tanstack/vue-virtual` 的 `measureElement` 协同，将 `ParagraphSyntaxOverlay` 上报的 `minLineHeightPx` / `topPadding` / `bottomPadding` 纳入行高重测回调，避免虚拟列表滚动跳动。
 3. **窄屏与键盘导航**：在 960 px 以下窄屏复用 `useExplanationSheet` 底部抽屉交互；为正文焦点增加 `ArrowLeft` / `ArrowRight` 按文节步进与 `Tab` 在关联论元/谓语间跳转的快捷键。
 

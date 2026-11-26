@@ -22,7 +22,8 @@ function index(session: StaticSession) {
 async function contents(session: StaticSession, keys: string[]): Promise<Record<string, unknown>> {
   if (!keys.length) return {};
   const lookup = await index(session);
-  const files = [...new Set(keys.map(key => lookup.contents[key]))];
+  const files = [...new Set(keys.map(key => lookup.contents[key]).filter((file): file is string => Boolean(file)))];
+  if (!files.length) return {};
   const values = await Promise.all(files.map(file => loadStaticJson<Record<string, unknown>>(session.base + file)));
   return Object.assign({}, ...values);
 }
@@ -107,7 +108,9 @@ export async function staticNlpRequest(request: Record<string, unknown>): Promis
       const qid = unit?.queries[String(request.target_id)];
       if (qid === undefined) throw new Error('该词条没有静态查询结果');
       const lookup = await index(session);
-      const queries = await loadStaticJson<Record<string, Record<string, LookupSnapshot>>>(session.base + lookup.queries[qid]);
+      const queryFile = lookup.queries[qid];
+      if (!queryFile) throw new Error('该词条静态查询索引缺失');
+      const queries = await loadStaticJson<Record<string, Record<string, LookupSnapshot>>>(session.base + queryFile);
       const variants = queries[qid];
       const saved = variants[request.selected_form ? String(request.selected_form) : 'default'];
       if (!saved) throw new Error('该表记没有静态查询结果');

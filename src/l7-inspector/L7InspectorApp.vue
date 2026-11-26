@@ -4,7 +4,6 @@ import {
   ChevronDown,
   ChevronUp,
   Compass,
-  GitBranch,
   Search,
   Settings2,
   Type,
@@ -21,19 +20,25 @@ import ParticleGrammarPopover from "../components/grammar/ParticleGrammarPopover
 import ReaderAppearancePanel from "../components/reader/ReaderAppearancePanel.vue";
 import DictionarySettingsPanel from "../components/dictionary/DictionarySettingsPanel.vue";
 import ReaderSurface from "../components/reader/ReaderSurface.vue";
-import ParagraphSyntaxOverlay, { type OverlayOptions } from "./ParagraphSyntaxOverlay.vue";
-import L7SidePanelSection from "./L7SidePanelSection.vue";
-import LogicalSentenceDrawer from "./LogicalSentenceDrawer.vue";
+import ParagraphSyntaxOverlay from "../components/reader/syntax/ParagraphSyntaxOverlay.vue";
+import SyntaxStructureDiagram from "../components/reader/syntax/SyntaxStructureDiagram.vue";
+import ReaderSyntaxPanel from "../components/reader/syntax/ReaderSyntaxPanel.vue";
 import L7ObservationIndex from "./L7ObservationIndex.vue";
 import {
+  DEFAULT_INSPECTOR_SYNTAX_OPTIONS,
   buildL7CorpusIndex,
+  buildSyntaxPanelView,
+  hasActiveSyntaxDecoration,
   resolveL7Focus,
+  resolveSentenceHoverPreviewRange,
   sliceParagraphL7,
   type CharRange,
   type L7CorpusIndex,
   type L7FocusContext,
   type ParagraphL7Slice,
-} from "./l7Model";
+  type ParagraphSyntaxMetrics,
+  type SyntaxDisplayOptions,
+} from "../reader/syntax";
 import { compileReaderDocumentAsync, type ReaderDocument, type ReaderTextBlock } from "../reader/document";
 import { capsulesForParts, componentForRange, type LookupGroup, type LookupTarget } from "../reader/capsuleProjection";
 import type { CapsuleActiveRange } from "../reader/capsuleRuns";
@@ -119,43 +124,35 @@ const unitLookups = shallowRef<UnitLookup[]>([]);
 const corpus = shallowRef<L7CorpusIndex | null>(null);
 const preparedCharacters = computed(() => Array.from(plan.value?.prepared.text ?? ""));
 
-// 排版与交互外观（观察台默认更宽行距，确保弧线与 ruby 清晰分离）
+// 使用标准阅读行距与排版参数
 const appearance = ref<ReaderAppearance>({
   ...DEFAULT_READER_APPEARANCE,
-  fontSize: 19,
-  lineHeight: 2.75,
-  paragraphGap: 28,
-  contentWidth: 780,
 });
 const layoutVersion = ref(0);
 const showAppearance = ref(false);
 const showDictionarySettings = ref(false);
 const showIndex = ref(false);
-const showSentenceDrawer = ref(false);
 const showFind = ref(false);
 const findQuery = ref("");
 const findActiveIndex = ref(0);
 const findInput = ref<HTMLInputElement | null>(null);
 
-// 侧栏排布偏好：研究正式应用集成时可一键切换
-const panelOrder = ref<"dict-first" | "l7-first">("dict-first");
 const sidePanelOpen = ref(true);
 
-// 叠加层控制选项（默认聚焦联动：主辞关系着色 + 统一句法弧线，正文保持整洁）
-const overlayOptions = reactive<OverlayOptions>({
-  scope: "focus",
-  showRoles: true,
-  showArcs: true,
-  showBunsetsu: false,
-  showScopes: false,
+// 仅保留「语法高亮（无 / 仅焦点）」与「结构显示（文节结构 / 从句结构）」两项选项
+const overlayOptions = reactive<SyntaxDisplayOptions>({
+  ...DEFAULT_INSPECTOR_SYNTAX_OPTIONS,
 });
 
+// 双击正文句子打开的全宽语法结构图（失焦、按 Esc 或点击关闭按钮后关闭）
+const activeDiagram = shallowRef<{ sentenceKey: string; blockId: string } | null>(null);
+
 // 动态记录各段落上方弧线、下方托盘与多行内部所需的最小行高，防止跨段与行间碰撞
-const paragraphMetrics = reactive<Record<string, { topPadding: number; bottomPadding: number; minLineHeightPx: number }>>({});
+const paragraphMetrics = reactive<Record<string, ParagraphSyntaxMetrics>>({});
 
 function updateParagraphMetrics(
   blockId: string,
-  metrics: { topPadding: number; bottomPadding: number; minLineHeightPx: number },
+  metrics: ParagraphSyntaxMetrics,
 ) {
   const prev = paragraphMetrics[blockId];
   if (
@@ -174,49 +171,20 @@ function paragraphLineHeightStyle(blockId: string): string | undefined {
   return needed > basePx ? `${needed}px` : undefined;
 }
 
-const activePreset = computed<"focus" | "sentence" | "clean" | "custom">(() => {
-  if (
-    !overlayOptions.showRoles && !overlayOptions.showArcs
-    && !overlayOptions.showBunsetsu && !overlayOptions.showScopes && !showSentenceDrawer.value
-  ) return "clean";
-  if (
-    overlayOptions.scope === "focus" && overlayOptions.showRoles && overlayOptions.showArcs
-    && !overlayOptions.showBunsetsu && !overlayOptions.showScopes
-    && !showSentenceDrawer.value
-  ) return "focus";
-  if (showSentenceDrawer.value && overlayOptions.showRoles) return "sentence";
-  return "custom";
-});
-
-function applyPreset(preset: "focus" | "sentence" | "clean") {
-  if (preset === "clean") {
-    overlayOptions.scope = "focus";
-    overlayOptions.showRoles = false;
-    overlayOptions.showArcs = false;
-    overlayOptions.showBunsetsu = false;
-    overlayOptions.showScopes = false;
-    showSentenceDrawer.value = false;
-  } else if (preset === "focus") {
-    overlayOptions.scope = "focus";
-    overlayOptions.showRoles = true;
-    overlayOptions.showArcs = true;
-    overlayOptions.showBunsetsu = false;
-    overlayOptions.showScopes = false;
-    showSentenceDrawer.value = false;
-  } else {
-    // 全句骨架：正文保留焦点着色与弧线，同时在当前段落下方以紧凑卡片展开当前句结构图
-    overlayOptions.scope = "focus";
-    overlayOptions.showRoles = true;
-    overlayOptions.showArcs = true;
-    overlayOptions.showBunsetsu = false;
-    overlayOptions.showScopes = false;
-    showSentenceDrawer.value = true;
+function setHighlightMode(mode: "off" | "focus") {
+  overlayOptions.highlight = mode;
+  if (!hasActiveSyntaxDecoration(overlayOptions)) {
+    for (const key of Object.keys(paragraphMetrics)) {
+      paragraphMetrics[key] = { topPadding: 0, bottomPadding: 0, minLineHeightPx: 0 };
+    }
   }
+  layoutVersion.value += 1;
 }
 
-function setLineSpacingPreset(lh: number, gap: number) {
-  appearance.value = { ...appearance.value, lineHeight: lh, paragraphGap: gap };
-  layoutVersion.value += 1;
+function closeDiagram() {
+  activeDiagram.value = null;
+  hoveredHighlightRanges.value = null;
+  hoveredEdgeKey.value = null;
 }
 
 // 词典与查询状态（完全复用原静态阅读器协议）
@@ -241,9 +209,10 @@ const dictionaryOrder = ref<string[]>([]);
 let queryGeneration = 0;
 let componentGeneration = 0;
 
-// L7 焦点与预览状态
+// L7 焦点与双向联动状态
 const activeFocusRange = shallowRef<CharRange | null>(null);
-const hoveredHighlightRange = shallowRef<CharRange | null>(null);
+const hoveredHighlightRanges = shallowRef<CharRange[] | null>(null);
+const hoveredEdgeKey = ref<string | null>(null);
 const activeUnitIndex = ref(0);
 const scrollElement = ref<HTMLElement | null>(null);
 const paragraphRefs = new Map<string, HTMLElement>();
@@ -254,6 +223,29 @@ let visibilityObserver: IntersectionObserver | null = null;
 const activeL7Focus = computed<L7FocusContext | null>(() => {
   if (!corpus.value || !activeFocusRange.value) return null;
   return resolveL7Focus(corpus.value, activeFocusRange.value);
+});
+
+const activeSyntaxView = computed(() => {
+  const focus = activeL7Focus.value;
+  if (!focus) return null;
+  const lookup = unitLookups.value[focus.unitIndex];
+  const explanations = lookup?.unit.document?.application?.explanations ?? [];
+  const contextOffset = lookup?.contextOffset ?? 0;
+  return buildSyntaxPanelView(focus, explanations, contextOffset, corpus.value);
+});
+
+const activeSyntaxHeaderIdentity = computed(() =>
+  relatedWord.value ? null : activeSyntaxView.value?.headerIdentity ?? null,
+);
+
+const activeDiagramSentence = computed(() => {
+  if (!activeDiagram.value || !corpus.value) return null;
+  return corpus.value.sentenceByKey.get(activeDiagram.value.sentenceKey) ?? null;
+});
+
+const syntaxFallbackSurface = computed(() => {
+  if (activeHit.value || !activeFocusRange.value) return "";
+  return preparedCharacters.value.slice(...activeFocusRange.value).join("");
 });
 
 const dictionarySettings = computed<DictionarySettings>(() => ({
@@ -505,16 +497,18 @@ function setStageRef(blockId: string, el: unknown) {
 
 function paragraphNeedsOverlay(para: RenderParagraph): boolean {
   if (!visibleParagraphIds.value.has(para.block.id)) return false;
-  if (hoveredHighlightRange.value
-    && hoveredHighlightRange.value[0] < para.block.charRange[1]
-    && hoveredHighlightRange.value[1] > para.block.charRange[0]) {
-    return true;
-  }
   if (
-    overlayOptions.scope === "paragraph"
-    && (overlayOptions.showRoles || overlayOptions.showArcs || overlayOptions.showBunsetsu || overlayOptions.showScopes)
+    hoveredHighlightRanges.value?.some(
+      (r) => r[0] < para.block.charRange[1] && r[1] > para.block.charRange[0],
+    )
   ) {
     return true;
+  }
+  if (hoveredEdgeKey.value && activeDiagram.value?.blockId === para.block.id) {
+    return true;
+  }
+  if (!hasActiveSyntaxDecoration(overlayOptions) && activeDiagram.value?.blockId !== para.block.id) {
+    return false;
   }
   if (!activeL7Focus.value) return false;
   const sentRange = activeL7Focus.value.logicalSentence?.globalRange ?? activeL7Focus.value.range;
@@ -659,7 +653,9 @@ function clearSelection() {
   activeQuery.value = null;
   componentHit.value = null;
   componentQuery.value = null;
-  hoveredHighlightRange.value = null;
+  hoveredHighlightRanges.value = null;
+  hoveredEdgeKey.value = null;
+  activeDiagram.value = null;
   relatedWord.value = "";
   relatedSearch.value = null;
   lookupHistory.value = [];
@@ -673,6 +669,166 @@ function clearSelection() {
   for (const key of Object.keys(paragraphMetrics)) {
     paragraphMetrics[key] = { topPadding: 0, bottomPadding: 0, minLineHeightPx: 0 };
   }
+}
+
+let lastInspectorTap: { blockId: string; part: TextPart; range: CharRange; time: number } | null = null;
+let lastInspectorDoubleClickAt = 0;
+
+function findPartInParagraph(para: ParagraphVm, target: EventTarget | null): TextPart | undefined {
+  const hitEl =
+    target instanceof Element
+      ? target.closest<HTMLElement>("[data-char-start][data-char-end]")
+      : null;
+  if (!hitEl) return undefined;
+  const parts = para.capsules.flatMap((c) => c.parts);
+  const start = Number(hitEl.dataset.charStart);
+  const part = hitEl.dataset.partKey ? parts.find((p) => p.key === hitEl.dataset.partKey) : undefined;
+  if (part) return part;
+  if (Number.isFinite(start)) {
+    return parts.find((p) => p.range[0] <= start && start < p.range[1]);
+  }
+  return undefined;
+}
+
+function handleInspectorParaMouseDown(para: ParagraphVm, event: MouseEvent) {
+  if (event.button !== 0) return;
+  if (event.detail === 1) {
+    const part = findPartInParagraph(para, event.target);
+    if (part) {
+      lastInspectorTap = {
+        blockId: para.block.id,
+        part,
+        range: part.range,
+        time: performance.now(),
+      };
+    }
+  } else if (event.detail >= 2 && !event.shiftKey) {
+    event.preventDefault();
+  }
+}
+
+function handleInspectorParaClick(para: ParagraphVm, event: MouseEvent) {
+  if (event.button === 0 && event.detail >= 2) {
+    event.stopPropagation();
+    openDiagramByDoubleClick(para, event);
+    return;
+  }
+  if (
+    lastInspectorTap
+    && lastInspectorTap.blockId === para.block.id
+    && performance.now() - lastInspectorTap.time < 650
+  ) {
+    event.stopPropagation();
+  }
+}
+
+function handleInspectorPartPointerEnter(para: ParagraphVm, part: TextPart) {
+  if (!hasActiveSyntaxDecoration(overlayOptions) && activeDiagram.value?.blockId !== para.block.id) {
+    return;
+  }
+  const activeSentence = activeDiagramSentence.value ?? activeL7Focus.value?.logicalSentence ?? null;
+  const bRange = resolveSentenceHoverPreviewRange({
+    activeSentence,
+    slice: para.l7Slice,
+    partRange: part.range,
+  });
+  if (!bRange) {
+    clearInspectorBodyHover();
+    return;
+  }
+  const prev = hoveredHighlightRanges.value?.[0];
+  if (!prev || prev[0] !== bRange[0] || prev[1] !== bRange[1]) {
+    hoveredHighlightRanges.value = [bRange];
+  }
+}
+
+function clearInspectorBodyHover() {
+  if (hoveredHighlightRanges.value) {
+    hoveredHighlightRanges.value = null;
+  }
+}
+
+function handleInspectorPartClick(para: ParagraphVm, part: TextPart, event: MouseEvent) {
+  if (event.button === 0 && event.detail >= 2) {
+    openDiagramByDoubleClick(para, event);
+    return;
+  }
+  lastInspectorTap = {
+    blockId: para.block.id,
+    part,
+    range: part.range,
+    time: performance.now(),
+  };
+  activatePart(part, true);
+}
+
+function openDiagramByDoubleClick(para: ParagraphVm, event: MouseEvent) {
+  if (!corpus.value) return;
+  if (event.target instanceof Element && event.target.closest("[data-syntax-diagram]")) return;
+  event.stopPropagation();
+  window.getSelection()?.removeAllRanges();
+  const now = performance.now();
+  if (now - lastInspectorDoubleClickAt < 120) return;
+
+  const hitEl =
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>("[data-char-start][data-char-end]")
+      : null;
+  const parts = para.capsules.flatMap((c) => c.parts);
+  let part: TextPart | undefined;
+  let range: CharRange | null = null;
+  if (hitEl) {
+    const start = Number(hitEl.dataset.charStart);
+    const end = Number(hitEl.dataset.charEnd);
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+      part = parts.find((p) => p.key === hitEl.dataset.partKey) ?? parts.find((p) => p.range[0] <= start && start < p.range[1]);
+      range = part?.range ?? [start, end];
+    }
+  }
+  if (
+    !range
+    && lastInspectorTap
+    && lastInspectorTap.blockId === para.block.id
+    && now - lastInspectorTap.time < 650
+  ) {
+    part = lastInspectorTap.part;
+    range = lastInspectorTap.range;
+  }
+  if (!range && activePartRange.value) {
+    const [s, e] = activePartRange.value;
+    if (s < para.block.charRange[1] && e > para.block.charRange[0]) {
+      part = parts.find((p) => p.range[0] < e && p.range[1] > s);
+      range = part?.range ?? [s, e];
+    }
+  }
+  if (!range) return;
+  lastInspectorDoubleClickAt = now;
+  if (part) {
+    activatePart(part, false);
+  } else {
+    focusByGlobalRange(range, false);
+  }
+  const focus = resolveL7Focus(corpus.value, range);
+  if (!focus?.logicalSentence) return;
+  const blockId = para.block.id;
+  activeDiagram.value = {
+    sentenceKey: focus.logicalSentence.globalKey,
+    blockId,
+  };
+  void nextTick().then(() => {
+    const scroll = scrollElement.value;
+    const paraEl = paragraphRefs.get(blockId);
+    const diagramEl = scroll?.querySelector<HTMLElement>("[data-syntax-diagram]");
+    if (!scroll || !paraEl || !diagramEl) return;
+    const sRect = scroll.getBoundingClientRect();
+    const dRect = diagramEl.getBoundingClientRect();
+    const pRect = paraEl.getBoundingClientRect();
+    if (dRect.bottom > sRect.bottom - 16) {
+      const maxShift = Math.max(0, pRect.top - sRect.top - 16);
+      const shift = Math.min(dRect.bottom - (sRect.bottom - 16), maxShift);
+      if (shift > 4) scroll.scrollBy({ top: shift, behavior: "smooth" });
+    }
+  });
 }
 
 function activatePart(part: TextPart, allowToggleOff = false) {
@@ -884,14 +1040,14 @@ function updateDictionaryOrder(order: string[]) {
   if (componentQuery.value) componentQuery.value = orderLookupDictionaries(componentQuery.value);
 }
 
-const activeSentenceParagraphId = computed<string | null>(() => {
-  if (!activeL7Focus.value) return null;
-  const targetOffset = activeL7Focus.value.range[0];
-  const matched = paragraphs.value.find(
-    (p) => p.block.charRange[0] <= targetOffset && targetOffset < p.block.charRange[1],
-  );
-  return matched?.block.id ?? null;
-});
+watch(
+  () => activeL7Focus.value?.logicalSentence?.globalKey ?? null,
+  (sentenceKey) => {
+    if (activeDiagram.value && sentenceKey && sentenceKey !== activeDiagram.value.sentenceKey) {
+      closeDiagram();
+    }
+  },
+);
 
 function handleKeyboard(event: KeyboardEvent) {
   const mod = event.ctrlKey || event.metaKey;
@@ -903,6 +1059,7 @@ function handleKeyboard(event: KeyboardEvent) {
   if (event.key === "Escape") {
     if (showFind.value) showFind.value = false;
     else if (showIndex.value) showIndex.value = false;
+    else if (activeDiagram.value) closeDiagram();
     else if (activeFocusRange.value || activeHit.value) clearSelection();
   }
 }
@@ -1043,12 +1200,6 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="l7-topbar__actions">
-        <div class="l7-preset-group" role="group" aria-label="观察预设">
-          <button type="button" :class="{ active: activePreset === 'focus' }" @click="applyPreset('focus')">聚焦联动</button>
-          <button type="button" :class="{ active: activePreset === 'sentence' }" @click="applyPreset('sentence')">全句骨架</button>
-          <button type="button" :class="{ active: activePreset === 'clean' }" @click="applyPreset('clean')">纯净阅读</button>
-        </div>
-
         <button
           type="button"
           class="l7-icon-btn"
@@ -1058,18 +1209,6 @@ onBeforeUnmount(() => {
         >
           <Compass :size="15" aria-hidden="true" />
           <span>观测索引</span>
-        </button>
-
-        <button
-          type="button"
-          class="l7-icon-btn"
-          :class="{ active: showSentenceDrawer }"
-          :disabled="!activeL7Focus?.logicalSentence"
-          title="展开当前逻辑句 L7 结构图"
-          @click="showSentenceDrawer = !showSentenceDrawer"
-        >
-          <GitBranch :size="15" aria-hidden="true" />
-          <span>句结构图</span>
         </button>
 
         <button type="button" class="l7-icon-btn" title="查找 (Ctrl+F)" aria-label="查找" @click="openFind">
@@ -1091,53 +1230,27 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <!-- 第二层细工具条：统一成分与弧线 / 下方托盘（文节托盘 + 范围托盘）/ 范围 / 行距 / 侧栏顺序 -->
-    <div class="l7-controlbar" role="toolbar" aria-label="L7 展示图层控制">
+    <!-- 精简控制条：仅保留「语法高亮（无 / 仅焦点）」与「结构显示（文节结构 / 从句结构）」 -->
+    <div class="l7-controlbar" role="toolbar" aria-label="语法与结构显示选项">
       <div class="l7-ctl-group">
-        <span class="l7-ctl-label">成分与弧线</span>
-        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showRoles }" @click="overlayOptions.showRoles = !overlayOptions.showRoles">
-          <span class="l7-dot" style="background:#c83e3e" />主辞着色
-        </button>
-        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showArcs }" @click="overlayOptions.showArcs = !overlayOptions.showArcs">
-          <span class="l7-dot" style="background:#1d4ed8" />句法弧线
-        </button>
+        <span class="l7-ctl-label">语法高亮</span>
+        <div class="l7-mini-seg">
+          <button type="button" :class="{ active: overlayOptions.highlight === 'off' }" @click="setHighlightMode('off')">无</button>
+          <button type="button" :class="{ active: overlayOptions.highlight === 'focus' }" @click="setHighlightMode('focus')">仅焦点</button>
+        </div>
       </div>
 
       <div class="l7-ctl-group">
-        <span class="l7-ctl-label">下方托盘</span>
+        <span class="l7-ctl-label">结构显示</span>
         <button type="button" class="l7-pill" :class="{ on: overlayOptions.showBunsetsu }" @click="overlayOptions.showBunsetsu = !overlayOptions.showBunsetsu">
-          文节托盘
+          文节结构
         </button>
-        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showScopes }" @click="overlayOptions.showScopes = !overlayOptions.showScopes">
-          范围托盘
+        <button type="button" class="l7-pill" :class="{ on: overlayOptions.showClauses }" @click="overlayOptions.showClauses = !overlayOptions.showClauses">
+          从句结构
         </button>
       </div>
 
-      <div class="l7-ctl-group">
-        <span class="l7-ctl-label">范围</span>
-        <div class="l7-mini-seg">
-          <button type="button" :class="{ active: overlayOptions.scope === 'focus' }" @click="overlayOptions.scope = 'focus'">焦点</button>
-          <button type="button" :class="{ active: overlayOptions.scope === 'sentence' }" @click="overlayOptions.scope = 'sentence'">逻辑句</button>
-          <button type="button" :class="{ active: overlayOptions.scope === 'paragraph' }" @click="overlayOptions.scope = 'paragraph'">全段</button>
-        </div>
-      </div>
-
-      <div class="l7-ctl-group">
-        <span class="l7-ctl-label">行距</span>
-        <div class="l7-mini-seg">
-          <button type="button" :class="{ active: appearance.lineHeight <= 2.25 }" @click="setLineSpacingPreset(2.15, 20)">紧凑</button>
-          <button type="button" :class="{ active: appearance.lineHeight > 2.25 && appearance.lineHeight < 3.0 }" @click="setLineSpacingPreset(2.75, 28)">标准</button>
-          <button type="button" :class="{ active: appearance.lineHeight >= 3.0 }" @click="setLineSpacingPreset(3.25, 36)">宽松</button>
-        </div>
-      </div>
-
-      <div class="l7-ctl-group">
-        <span class="l7-ctl-label">侧栏</span>
-        <div class="l7-mini-seg">
-          <button type="button" :class="{ active: panelOrder === 'dict-first' }" @click="panelOrder = 'dict-first'">词典优先</button>
-          <button type="button" :class="{ active: panelOrder === 'l7-first' }" @click="panelOrder = 'l7-first'">L7 优先</button>
-        </div>
-      </div>
+      <span class="l7-ctl-hint">双击正文句子展开语法结构图</span>
     </div>
 
     <!-- 主工作区：左侧正文阅读 + 右侧固定词典/活用/接续/L7 解说栏 -->
@@ -1186,14 +1299,14 @@ onBeforeUnmount(() => {
         <main
           class="l7-reader-content"
           :style="{
-            maxWidth: `${appearance.contentWidth}px`,
+            '--l7-text-width': `${appearance.contentWidth}px`,
             fontSize: `${appearance.fontSize}px`,
             lineHeight: appearance.lineHeight,
             '--l7-para-gap': `${appearance.paragraphGap}px`,
           }"
         >
           <template v-for="para in paragraphs" :key="para.block.id">
-            <div v-if="para.startsUnit && corpus" class="l7-unit-divider" @click.stop>
+            <div v-if="para.startsUnit && corpus" class="l7-unit-divider l7-text-col" @click.stop>
               <span>单元 U{{ String(para.unitIndex + 1).padStart(2, "0") }}</span>
               <span class="l7-unit-divider__meta">
                 {{ corpus.units[para.unitIndex].counts.bunsetsu }} 文节 ·
@@ -1205,7 +1318,7 @@ onBeforeUnmount(() => {
 
             <section
               :ref="(el) => setParagraphRef(para.block.id, el)"
-              class="l7-paragraph"
+              class="l7-paragraph l7-text-col"
               :class="{ 'l7-paragraph--heading': para.block.kind === 'heading' }"
               :style="{
                 paddingTop: paragraphMetrics[para.block.id]?.topPadding
@@ -1217,6 +1330,9 @@ onBeforeUnmount(() => {
               }"
               :data-block-id="para.block.id"
               :data-char-start="para.block.charRange[0]"
+              @mousedown="handleInspectorParaMouseDown(para, $event)"
+              @click="handleInspectorParaClick(para, $event)"
+              @dblclick.stop="openDiagramByDoubleClick(para, $event)"
             >
               <div
                 :ref="(el) => setStageRef(para.block.id, el)"
@@ -1229,16 +1345,20 @@ onBeforeUnmount(() => {
                   :para-range="para.block.charRange"
                   :slice="para.l7Slice"
                   :focus="activeL7Focus"
-                  :hovered-highlight-range="hoveredHighlightRange"
+                  :hovered-highlight-ranges="hoveredHighlightRanges"
+                  :external-hovered-edge-key="hoveredEdgeKey"
                   :options="overlayOptions"
                   :layout-version="layoutVersion"
                   @focus-range="focusByGlobalRange($event, false)"
+                  @hover-edge="hoveredEdgeKey = $event"
+                  @hover-ranges="hoveredHighlightRanges = $event"
                   @metrics="updateParagraphMetrics(para.block.id, $event)"
                 />
                 <component
                   :is="para.block.kind === 'heading' ? 'h2' : 'p'"
                   class="l7-paragraph__text"
                   :style="{ lineHeight: paragraphLineHeightStyle(para.block.id) }"
+                  @pointerleave="clearInspectorBodyHover"
                 >
                   <ReaderCapsule
                     v-for="capsule in para.capsules"
@@ -1260,7 +1380,8 @@ onBeforeUnmount(() => {
                         :data-part-key="part.key"
                         :data-char-start="part.range[0]"
                         :data-char-end="part.range[1]"
-                        @click.stop="activatePart(part, true)"
+                        @pointerenter="handleInspectorPartPointerEnter(para, part)"
+                        @click.stop="handleInspectorPartClick(para, part, $event)"
                       >{{ part.text }}</span>
                     </template>
                   </ReaderCapsule>
@@ -1268,55 +1389,36 @@ onBeforeUnmount(() => {
               </div>
             </section>
 
-            <!-- 原位展开当前逻辑句正交结构图（就在激活段落正下方，不遮挡正文与侧栏） -->
+            <!-- 双击正文句子在段落下方展开全宽语法结构图（宽度最大为页面减去右侧面板，不受文档宽度限制） -->
             <div
-              v-if="corpus && showSentenceDrawer && activeSentenceParagraphId === para.block.id && activeL7Focus?.logicalSentence"
+              v-if="corpus && activeDiagram?.blockId === para.block.id && activeDiagramSentence"
+              class="l7-diagram-fullwidth"
               @click.stop
             >
-              <LogicalSentenceDrawer
+              <SyntaxStructureDiagram
                 :show="true"
-                variant="inline"
                 :corpus="corpus"
-                :sentence="activeL7Focus.logicalSentence"
-                :active-bunsetsu-key="activeL7Focus.bunsetsu?.globalKey ?? null"
-                @close="showSentenceDrawer = false"
+                :sentence="activeDiagramSentence"
+                :active-bunsetsu-key="activeL7Focus?.bunsetsu?.globalKey ?? null"
+                :external-hovered-edge-key="hoveredEdgeKey"
+                :external-hovered-ranges="hoveredHighlightRanges"
+                @close="closeDiagram"
                 @focus-range="focusByGlobalRange($event, false)"
+                @hover-edge="hoveredEdgeKey = $event"
+                @hover-ranges="hoveredHighlightRanges = $event"
               />
             </div>
           </template>
         </main>
       </div>
 
-      <!-- 右侧固定解说栏：完整继承原词典/助词/活用/接续组件，并无缝整合 L7 标签与结构分区 -->
-      <aside v-if="sidePanelOpen" class="l7-side-panel" aria-label="词典、活用与 L7 语法解说栏">
+      <!-- 右侧固定解说栏：词典（含右上第三栏全中文 L7 语法身份，无结果隐藏词典选择条）+ 活用/接续 + 精简语法面板 -->
+      <aside v-if="sidePanelOpen" class="l7-side-panel" aria-label="词典、活用与语法解说栏">
         <div v-if="!activeHit && !activeL7Focus" class="l7-side-empty">
-          点击正文中的任意词条或标点，即可同步观察词典释义、活用接续图及 L7 语法身份与句法关系。
+          点击正文中的词条查看词典释义与语法构成；双击句子元素在下方展开全宽语法结构图。
         </div>
 
         <template v-else>
-          <!-- 模式 A：词典优先 -> 顶部嵌紧凑 L7 身份摘要条，词典/活用/接续原样呈现，底部接完整 L7 句法分区 -->
-          <L7SidePanelSection
-            v-if="corpus && activeL7Focus && panelOrder === 'dict-first'"
-            :corpus="corpus"
-            :focus="activeL7Focus"
-            mode="strip"
-            @focus-range="focusByGlobalRange($event, true)"
-            @hover-range="hoveredHighlightRange = $event"
-            @open-sentence-drawer="showSentenceDrawer = true"
-          />
-
-          <!-- 模式 B：L7 优先 -> 完整 L7 句法分区置顶 -->
-          <L7SidePanelSection
-            v-if="corpus && activeL7Focus && panelOrder === 'l7-first'"
-            :corpus="corpus"
-            :focus="activeL7Focus"
-            mode="full"
-            @focus-range="focusByGlobalRange($event, true)"
-            @hover-range="hoveredHighlightRange = $event"
-            @open-sentence-drawer="showSentenceDrawer = true"
-          />
-
-          <!-- 原有静态书库词典、助词、活用与接续组件（完全原样继承） -->
           <TooltipPanel
             :show="Boolean(activeHit) && !activeParticle && (activeHit?.target.decision !== 'grammar' || Boolean(activeHit && builtinParticle(activeHit)))"
             :x="0"
@@ -1326,6 +1428,7 @@ onBeforeUnmount(() => {
             :headword="relatedWord || activeHit?.target.surface"
             :lookup="activeQuery"
             :source-presentation="relatedWord ? null : activeSourcePresentation"
+            :syntax-identity="activeSyntaxHeaderIdentity"
             :loading="queryBusy"
             :can-go-back="lookupHistory.length > 0"
             :summary-visible="!relatedWord && chainOverview"
@@ -1370,6 +1473,7 @@ onBeforeUnmount(() => {
             :x="0"
             :y="0"
             :lookup="activeParticle"
+            :syntax-identity="activeSyntaxHeaderIdentity"
             :docked="true"
           />
 
@@ -1424,15 +1528,12 @@ onBeforeUnmount(() => {
             />
           </ReaderExplanationBubble>
 
-          <!-- 模式 A 下，完整 L7 句法结构分区置于词典/活用/接续之后 -->
-          <L7SidePanelSection
-            v-if="corpus && activeL7Focus && panelOrder === 'dict-first'"
-            :corpus="corpus"
-            :focus="activeL7Focus"
-            mode="full"
+          <ReaderSyntaxPanel
+            v-if="activeSyntaxView && !relatedWord"
+            :view="activeSyntaxView"
+            :fallback-surface="syntaxFallbackSurface"
             @focus-range="focusByGlobalRange($event, true)"
-            @hover-range="hoveredHighlightRange = $event"
-            @open-sentence-drawer="showSentenceDrawer = true"
+            @hover-ranges="hoveredHighlightRanges = $event"
           />
         </template>
       </aside>
@@ -1787,10 +1888,27 @@ onBeforeUnmount(() => {
   background: var(--accent-light);
 }
 
+.l7-ctl-hint {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
 .l7-reader-content {
+  width: 100%;
   margin: 0 auto;
   font-family: var(--font-ja);
   color: var(--text-primary);
+}
+.l7-text-col {
+  width: 100%;
+  max-width: var(--l7-text-width, 760px);
+  margin-inline: auto;
+}
+.l7-diagram-fullwidth {
+  width: 100%;
+  max-width: 100%;
 }
 .l7-unit-divider {
   display: flex;

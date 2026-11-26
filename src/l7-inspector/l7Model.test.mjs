@@ -1,13 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  assignArcEndpointAnchors,
   buildL7CorpusIndex,
   buildSentenceScopeTrays,
   buildUnifiedSyntaxEdges,
   distributeCenteredOffsets,
+  fitArcPillLabel,
   layoutBottomTrayLanes,
+  layoutCrossLineProxyArc,
+  layoutTopArcLanes,
   layoutUnifiedBottomTrays,
   resolveBunsetsuVisualRole,
+  truncateProxySourceLabel,
 } from "./l7Model.ts";
 import { CASE_ROLE_META, MODIFICATION_META, ROOT_ROLE_META, formatPosChinese } from "./l7Taxonomy.ts";
 
@@ -883,31 +888,33 @@ test("统一关系边、主辞配色不被谓语覆盖、句根柔和红与范�
 
   // 状语从句范围严格从「限界」开始，不再丢失开头
   assert.equal(text.slice(adv.charRanges[0][0], adv.charRanges[0][1]), "限界まで潜った水中から顔を上げるみたいに");
-  // 真实嵌套层级：连体(0) -> 名组(1) -> 状语(2) 及 主句(2)
+  // 同行内嵌包裹：连体(0) 与 名组(0) 共享首层，状语(1) 及 主句(1) 位于第 2 层
   assert.equal(adnom.lane, 0);
+  assert.equal(adnom.wrappedByPhraseKey, nomWater.key);
+  assert.equal(nomWater.lane, 0);
+  assert.equal(nomWater.wrappedClauseKey, adnom.key);
   assert.equal(nomVoice.lane, 0);
-  assert.equal(nomWater.lane, 1);
-  assert.equal(adv.lane, 2);
-  assert.equal(main.lane, 2);
+  assert.equal(adv.lane, 1);
+  assert.equal(main.lane, 1);
   // 主句两段之间夹有嵌入从句，标记为需下方绕行
   assert.deepEqual(main.gapHasEmbeddedClause, [true]);
 
-  // 3. 统一底部托盘视觉行紧缩：文节占 lane 0，范围按嵌套顺延至 lane 1..3，且主句两段同轨
+  // 3. 统一底部托盘视觉行紧缩：文节占 lane 0，配对包裹的 连体/名组 同处 lane 1，状语与主句同处 lane 2
   const { lanesById, rowCountByLine } = layoutUnifiedBottomTrays([
     { id: "nb0", groupId: "nb0", layer: "bunsetsu", lineIndex: 0, left: 0, right: 50, logicalLane: 0 },
-    { id: "adnom", groupId: "adnom", layer: "scope", lineIndex: 0, left: 50, right: 150, logicalLane: 0 },
-    { id: "nomWater", groupId: "nomWater", layer: "scope", lineIndex: 0, left: 50, right: 190, logicalLane: 1 },
-    { id: "adv", groupId: "adv", layer: "scope", lineIndex: 0, left: 50, right: 320, logicalLane: 2 },
-    { id: "main0", groupId: "main", layer: "scope", lineIndex: 0, left: 0, right: 50, logicalLane: 2 },
-    { id: "main1", groupId: "main", layer: "scope", lineIndex: 0, left: 320, right: 480, logicalLane: 2 },
+    { id: "adnom", groupId: "adnom", layer: "scope", lineIndex: 0, left: 50, right: 150, logicalLane: 0, wrappedPairGroupId: "nomWater" },
+    { id: "nomWater", groupId: "nomWater", layer: "scope", lineIndex: 0, left: 50, right: 190, logicalLane: 0, wrappedPairGroupId: "adnom" },
+    { id: "adv", groupId: "adv", layer: "scope", lineIndex: 0, left: 50, right: 320, logicalLane: 1 },
+    { id: "main0", groupId: "main", layer: "scope", lineIndex: 0, left: 0, right: 50, logicalLane: 1 },
+    { id: "main1", groupId: "main", layer: "scope", lineIndex: 0, left: 320, right: 480, logicalLane: 1 },
   ]);
   assert.equal(lanesById.get("nb0"), 0);
   assert.equal(lanesById.get("adnom"), 1);
-  assert.equal(lanesById.get("nomWater"), 2);
-  assert.equal(lanesById.get("adv"), 3);
-  assert.equal(lanesById.get("main0"), 3);
-  assert.equal(lanesById.get("main1"), 3);
-  assert.equal(rowCountByLine.get(0), 4);
+  assert.equal(lanesById.get("nomWater"), 1);
+  assert.equal(lanesById.get("adv"), 2);
+  assert.equal(lanesById.get("main0"), 2);
+  assert.equal(lanesById.get("main1"), 2);
+  assert.equal(rowCountByLine.get(0), 3);
 });
 
 test("连续嵌套名词词组（如连续の修饰）仅保留外围，夹有从句交替的名词词组予以保留", () => {
@@ -1074,4 +1081,306 @@ test("连续嵌套名词词组（如连续の修饰）仅保留外围，夹有�
 
   const phraseKeysB = traysB.filter((t) => t.source === "phrase").map((t) => t.key);
   assert.deepEqual(phraseKeysB, ["scope-ph:u0:pb0", "scope-ph:u0:pb1"]);
+  // 「人気のない踊り場」⊂「人気のない踊り場についた途端」4 层交替嵌套压缩为上下 2 行包裹对
+  const byKeyB = new Map(traysB.map((t) => [t.key, t]));
+  assert.equal(byKeyB.get("scope-ph:u0:pb0").wrappedClauseKey, "scope-cl:u0:cl0");
+  assert.equal(byKeyB.get("scope-ph:u0:pb0").lane, 0);
+  assert.equal(byKeyB.get("scope-cl:u0:cl0").lane, 0);
+  assert.equal(byKeyB.get("scope-ph:u0:pb1").wrappedClauseKey, "scope-cl:u0:cl1");
+  assert.equal(byKeyB.get("scope-ph:u0:pb1").lane, 1);
+  assert.equal(byKeyB.get("scope-cl:u0:cl1").lane, 1);
+});
+
+test("相邻首尾相接弧线共享底层高度，跨接穿插弧线逐层上移且短跨度标签不溢出", () => {
+  // 模拟「ようやく(30) 視界(75) 開け(125) 気(170) し(202)」
+  const edges = [
+    { key: "e_adv", srcNodeKey: "b0", tgtNodeKey: "b2", srcCenterX: 30, srcWidth: 48, tgtCenterX: 125, tgtWidth: 32 },
+    { key: "e_subj1", srcNodeKey: "b1", tgtNodeKey: "b2", srcCenterX: 75, srcWidth: 28, tgtCenterX: 125, tgtWidth: 32 },
+    { key: "e_acl", srcNodeKey: "b2", tgtNodeKey: "b3", srcCenterX: 125, srcWidth: 32, tgtCenterX: 170, tgtWidth: 16 },
+    { key: "e_subj2", srcNodeKey: "b3", tgtNodeKey: "b4", srcCenterX: 170, srcWidth: 16, tgtCenterX: 202, tgtWidth: 16 },
+  ];
+  const anchors = assignArcEndpointAnchors(edges);
+
+  // 相邻节点端口分居左右中心两侧：視界->開け 的落点严格在 開け->気 起点的左侧
+  assert.ok(anchors.get("e_subj1").x2 < anchors.get("e_acl").x1);
+  assert.ok(anchors.get("e_acl").x2 < anchors.get("e_subj2").x1);
+
+  const labels = {
+    e_adv: { fullLabel: "副修", roleShort: "副修" },
+    e_subj1: { fullLabel: "主语 が", roleShort: "主语" },
+    e_acl: { fullLabel: "连体句", roleShort: "连体句" },
+    e_subj2: { fullLabel: "主语 が", roleShort: "主语" },
+  };
+  const pillSpecs = Object.fromEntries(
+    edges.map((e) => {
+      const a = anchors.get(e.key);
+      return [
+        e.key,
+        fitArcPillLabel({
+          ...labels[e.key],
+          spanPx: Math.abs(a.x2 - a.x1),
+          baseFontSize: 9.2,
+        }),
+      ];
+    }),
+  );
+
+  // 短跨度「気 -> し」（约 28px）应自动省略助词收敛为「主语」或更紧凑标签，避免溢出两侧竖线
+  const subj2Span = Math.abs(anchors.get("e_subj2").x2 - anchors.get("e_subj2").x1);
+  assert.ok(pillSpecs.e_subj2.pillW <= subj2Span - 2, `短跨度胶囊不应溢出 (${pillSpecs.e_subj2.pillW} <= ${subj2Span - 2})`);
+
+  const lanes = layoutTopArcLanes(
+    edges.map((e) => {
+      const a = anchors.get(e.key);
+      return {
+        key: e.key,
+        lineIndex: 0,
+        x1: a.x1,
+        x2: a.x2,
+        pillW: pillSpecs[e.key].pillW,
+      };
+    }),
+  );
+
+  // 相邻不穿插的 視界->開け、開け->気、気->し 应齐平于 lane 0；跨接的 ようやく->開け 升至 lane 1
+  assert.equal(lanes.get("e_subj1"), 0);
+  assert.equal(lanes.get("e_acl"), 0);
+  assert.equal(lanes.get("e_subj2"), 0);
+  assert.equal(lanes.get("e_adv"), 1);
+
+  // 验证极窄与宽跨度标签分级自适应
+  const wide = fitArcPillLabel({ fullLabel: "斜格 で", roleShort: "斜格", spanPx: 80 });
+  assert.equal(wide.label, "斜格 で");
+  const tight = fitArcPillLabel({ fullLabel: "主语 が", roleShort: "主语", spanPx: 26 });
+  assert.equal(tight.label, "主语");
+  assert.ok(tight.pillW <= 24);
+  const ultraTight = fitArcPillLabel({ fullLabel: "状修 で", roleShort: "状修", spanPx: 16 });
+  assert.equal(ultraTight.label, "状");
+  assert.ok(ultraTight.pillW <= 14);
+});
+
+test("统一关系边为悬停目标提供实际视觉角色配色而非固定橙色", () => {
+  const mkB = (id, s, e, surf, depLabel, targetId) => ({
+    id,
+    unitId: "u0",
+    unitIndex: 0,
+    globalKey: `u0:${id}`,
+    char_range: [s, e],
+    globalRange: [s, e],
+    globalHeadRange: [s, e],
+    globalAttachmentRange: null,
+    morpheme_indices: [],
+    ginza_token_ids: [],
+    head_morpheme_range: [s, e],
+    head_morpheme_indices: [],
+    head_chain_id: null,
+    head_identity: { ud_pos: "VERB", subkind: null, fixed_group: null, entity_label: null, evidence: [], candidate_identities: [], status: "observed" },
+    attachments: { case_morpheme_indices: [], connective_morpheme_indices: [], auxiliary_morpheme_indices: [], discourse_conjunction_indices: [], final_particle_indices: [], punctuation_indices: [] },
+    is_predicate: depLabel === "ROOT" || depLabel === "acl",
+    dep_target_bunsetsu_id: targetId,
+    dep_label: depLabel,
+    adjustments: [],
+    status: "observed",
+    surface: surf,
+    headSurface: surf,
+    headBaseSurface: surf,
+    attachmentSurface: "",
+    targetGlobalKey: targetId ? `u0:${targetId}` : null,
+    constituentRanges: [[s, e]],
+    constituentMarkerRanges: [],
+    constituentSurface: surf,
+  });
+  const b0 = mkB("b0", 0, 2, "視界", "nsubj", "b1");
+  const b1 = mkB("b1", 3, 6, "開けた", "acl", "b2");
+  const b2 = mkB("b2", 6, 8, "気が", "nsubj", "b3");
+  const b3 = mkB("b3", 8, 10, "した", "ROOT", null);
+  const { edges } = buildUnifiedSyntaxEdges({
+    bunsetsu: [b0, b1, b2, b3],
+    caseRelations: [
+      {
+        id: "cr0", unitId: "u0", unitIndex: 0, globalKey: "u0:cr0",
+        role: "subject", marker_kind: "case_particle", marker_surface: "が",
+        argument_bunsetsu_id: "b0", argumentBunsetsuGlobalKey: "u0:b0",
+        argument_phrase_id: null, argumentPhraseGlobalKey: null,
+        predicate_bunsetsu_id: "b1", predicateBunsetsuGlobalKey: "u0:b1",
+        clause_id: null, clauseGlobalKey: null,
+        argument_char_range: [0, 2], globalArgumentRange: [0, 2], globalArgumentAnchorRange: [0, 2],
+        fullArgumentRanges: [[0, 2]], markerRanges: [],
+        predicate_char_range: [3, 6], globalPredicateRange: [3, 6],
+        argumentSurface: "視界", fullArgumentSurface: "視界", predicateSurface: "開けた",
+        evidence: [], status: "observed",
+      },
+      {
+        id: "cr1", unitId: "u0", unitIndex: 0, globalKey: "u0:cr1",
+        role: "subject", marker_kind: "case_particle", marker_surface: "が",
+        argument_bunsetsu_id: "b2", argumentBunsetsuGlobalKey: "u0:b2",
+        argument_phrase_id: null, argumentPhraseGlobalKey: null,
+        predicate_bunsetsu_id: "b3", predicateBunsetsuGlobalKey: "u0:b3",
+        clause_id: null, clauseGlobalKey: null,
+        argument_char_range: [6, 8], globalArgumentRange: [6, 8], globalArgumentAnchorRange: [6, 8],
+        fullArgumentRanges: [[6, 8]], markerRanges: [],
+        predicate_char_range: [8, 10], globalPredicateRange: [8, 10],
+        argumentSurface: "気", fullArgumentSurface: "気", predicateSurface: "した",
+        evidence: [], status: "observed",
+      },
+    ],
+    modifications: [
+      {
+        id: "m0", unitId: "u0", unitIndex: 0, globalKey: "u0:m0",
+        method: "adnominal_clause", marker_surface: null,
+        modifier_bunsetsu_id: "b1", modifierGlobalKey: "u0:b1",
+        head_bunsetsu_id: "b2", headGlobalKey: "u0:b2",
+        modifier_range: [3, 6], globalModifierRange: [3, 6], globalModifierAnchorRange: [3, 6],
+        modifier_constituent_ranges: [[3, 6]], fullModifierRanges: [[3, 6]], markerRanges: [],
+        head_range: [6, 8], globalHeadRange: [6, 8], globalHeadAnchorRange: [6, 8],
+        modifierSurface: "開けた", fullModifierSurface: "開けた", headSurface: "気",
+        evidence: [], status: "observed",
+      },
+    ],
+  });
+  const edgeToRoot = edges.find((e) => e.tgtKey === "u0:b3");
+  const edgeToAclPred = edges.find((e) => e.tgtKey === "u0:b1");
+  assert.equal(edgeToRoot.targetColor, ROOT_ROLE_META.color);
+  assert.equal(edgeToAclPred.targetColor, MODIFICATION_META.adnominal_clause.color);
+  assert.equal(edgeToRoot.srcHeadSurface, "気が");
+  assert.equal(edgeToRoot.sourceColor, CASE_ROLE_META.subject.color);
+  assert.equal(edgeToAclPred.srcHeadSurface, "視界");
+});
+
+test("跨行长弧线目标端代理布局自适应左右翻转、窄幅降级与无交叉轨道分配", () => {
+  // 1. 常规目标在行中/右侧：出发词胶囊优先置于目标左侧（[会話] — [直宾 を] —┐ ↓）
+  const leftProxy = layoutCrossLineProxyArc({
+    x2: 260,
+    containerWidth: 780,
+    srcHeadSurface: "会話",
+    fullLabel: "直宾 を",
+    roleShort: "直宾",
+  });
+  assert.equal(leftProxy.side, "left");
+  assert.equal(leftProxy.chipLabel, "会話");
+  assert.equal(leftProxy.pillSpec.label, "直宾 を");
+  assert.ok(leftProxy.chipX >= 4);
+  assert.ok(leftProxy.chipConnX < leftProxy.pillX - leftProxy.pillSpec.pillW / 2);
+  assert.ok(leftProxy.pillX + leftProxy.pillSpec.pillW / 2 < 260);
+
+  // 2. 目标靠近行首（如第二行首「中断」x2=20）：左侧空间不足时自动翻转至目标右侧
+  const rightProxy = layoutCrossLineProxyArc({
+    x2: 20,
+    containerWidth: 780,
+    srcHeadSurface: "会話",
+    fullLabel: "直宾 を",
+    roleShort: "直宾",
+  });
+  assert.equal(rightProxy.side, "right");
+  assert.equal(rightProxy.pillSpec.label, "直宾 を");
+  assert.ok(20 < rightProxy.pillX - rightProxy.pillSpec.pillW / 2);
+  assert.ok(rightProxy.pillX + rightProxy.pillSpec.pillW / 2 < rightProxy.chipConnX);
+  assert.ok(rightProxy.occMaxX <= 776);
+
+  // 3. 极窄容器自动压缩标签并保持不越界
+  const narrowProxy = layoutCrossLineProxyArc({
+    x2: 18,
+    containerWidth: 112,
+    srcHeadSurface: "とても長い表現です",
+    fullLabel: "直宾 を",
+    roleShort: "直宾",
+  });
+  assert.equal(truncateProxySourceLabel("とても長い表現です", 7), "とても長い表…");
+  assert.ok(narrowProxy.occMinX >= 4);
+  assert.ok(narrowProxy.occMaxX <= 108);
+  assert.ok(narrowProxy.pillSpec.pillW <= fitArcPillLabel({ fullLabel: "直宾 を", roleShort: "直宾", spanPx: 999 }).pillW);
+
+  // 4. 端口分配与上方轨道联合验证：跨行代理与同行「连体句」不交叉，且避开底层同目标同行弧线
+  const anchors = assignArcEndpointAnchors([
+    {
+      key: "same_acl",
+      srcNodeKey: "1:chudan",
+      tgtNodeKey: "1:yattsu",
+      srcCenterX: 20,
+      srcWidth: 36,
+      tgtCenterX: 78,
+      tgtWidth: 28,
+    },
+    {
+      key: "cross_obj:tgt",
+      srcNodeKey: "__cross_proxy__:cross_obj",
+      tgtNodeKey: "1:chudan",
+      srcCenterX: rightProxy.chipX + rightProxy.chipW / 2,
+      srcWidth: rightProxy.chipW,
+      tgtCenterX: 20,
+      tgtWidth: 36,
+    },
+  ]);
+  const crossTgtX2 = anchors.get("cross_obj:tgt").x2;
+  const aclSrcX1 = anchors.get("same_acl").x1;
+  assert.ok(crossTgtX2 < aclSrcX1, `更高跨行代理落点(${crossTgtX2})应在低层向右出边(${aclSrcX1})左侧以避免竖线穿越横梁`);
+
+  const lanes = layoutTopArcLanes([
+    { key: "same_acl", lineIndex: 1, x1: aclSrcX1, x2: anchors.get("same_acl").x2, pillW: 36, crossLine: false },
+    { key: "same_subj", lineIndex: 1, x1: 128, x2: 240, pillW: 40, crossLine: false },
+    { key: "cross_obj:tgt", lineIndex: 1, x1: rightProxy.occMinX, x2: rightProxy.occMaxX, pillW: rightProxy.pillSpec.pillW, crossLine: true },
+  ]);
+  assert.equal(lanes.get("same_acl"), 0);
+  assert.equal(lanes.get("same_subj"), 0);
+  assert.equal(lanes.get("cross_obj:tgt"), 1);
+});
+
+test("感叹与填充等独立语仅产出独立插入标注且不连向其他语素，剩余兜底显示为未知关联", () => {
+  const mkB = (id, s, e, surf, udPos, subkind, depLabel, targetId, isPred = false) => ({
+    id,
+    unitId: "u0",
+    unitIndex: 0,
+    globalKey: `u0:${id}`,
+    char_range: [s, e],
+    globalRange: [s, e],
+    globalHeadRange: [s, e],
+    globalAttachmentRange: null,
+    morpheme_indices: [],
+    ginza_token_ids: [],
+    head_morpheme_range: [s, e],
+    head_morpheme_indices: [],
+    head_chain_id: null,
+    head_identity: { ud_pos: udPos, subkind, fixed_group: null, entity_label: null, evidence: [], candidate_identities: [], status: "observed" },
+    attachments: { case_morpheme_indices: [], connective_morpheme_indices: [], auxiliary_morpheme_indices: [], discourse_conjunction_indices: [], final_particle_indices: [], punctuation_indices: [] },
+    is_predicate: isPred,
+    dep_target_bunsetsu_id: targetId,
+    dep_label: depLabel,
+    adjustments: [],
+    status: "observed",
+    surface: surf,
+    headSurface: surf,
+    headBaseSurface: surf,
+    attachmentSurface: "",
+    targetGlobalKey: targetId ? `u0:${targetId}` : null,
+    constituentRanges: [[s, e]],
+    constituentMarkerRanges: [],
+    constituentSurface: surf,
+  });
+
+  const bAno = mkB("b0", 0, 3, "あの、", "ADJ", "adnominal", "dep", "b3");
+  const bEto = mkB("b1", 3, 6, "えと、", "INTJ", "filler", "dep", "b3");
+  const bDakara = mkB("b2", 6, 10, "だから、", "CCONJ", "discourse", "dep", "b3");
+  const bRoot = mkB("b3", 10, 14, "食べてて", "VERB", "main", "ROOT", null, true);
+
+  const { edges, independentMarkers, independentByKey } = buildUnifiedSyntaxEdges({
+    bunsetsu: [bAno, bEto, bDakara, bRoot],
+    caseRelations: [],
+    modifications: [],
+  });
+
+  assert.equal(independentMarkers.length, 2);
+  assert.deepEqual(
+    independentMarkers.map((m) => [m.bunsetsuKey, m.label]),
+    [["u0:b0", "填充"], ["u0:b1", "填充"]],
+  );
+  // 感叹与填充独立语不得再生成连向「食べてて」的连线
+  assert.equal(edges.some((e) => e.srcKey === "u0:b0" || e.srcKey === "u0:b1"), false);
+  // 剩余未覆盖的非独立语 dep 边显示为「未知关联」
+  assert.equal(edges.length, 1);
+  assert.equal(edges[0].srcKey, "u0:b2");
+  assert.equal(edges[0].label, "未知关联");
+  // 独立语视觉角色优先采用独立语样式
+  const etoRole = resolveBunsetsuVisualRole(bEto, null, independentByKey.get("u0:b1"));
+  assert.equal(etoRole.roleLabel, "填充");
+  assert.equal(etoRole.hasRole, true);
 });

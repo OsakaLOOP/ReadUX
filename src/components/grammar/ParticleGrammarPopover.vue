@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { DictionaryLookup } from "../../types";
+import type { SyntaxHeaderIdentity } from "../../reader/syntax/options";
+import { particlePopoverStyle } from "../../explanation/geometry";
 import ParticleGrammarBlock from "./ParticleGrammarBlock.vue";
 
 const props = defineProps<{
   show: boolean;
   x: number;
   y: number;
+  width?: number;
+  maxHeight?: number;
   lookup: DictionaryLookup | null;
+  syntaxIdentity?: SyntaxHeaderIdentity | null;
   docked?: boolean;
   panelId?: string;
 }>();
@@ -15,13 +20,14 @@ const emit = defineEmits<{
   enter: [event: PointerEvent];
   leave: [event: PointerEvent];
 }>();
-const style = computed(() => {
-  if (props.docked) return {};
-  const width = Math.min(390, window.innerWidth - 24);
-  const left = Math.max(12, Math.min(window.innerWidth - width - 12, props.x));
-  const top = Math.min(window.innerHeight - 12, props.y);
-  return { left: `${left}px`, top: `${top}px`, width: `${width}px` };
-});
+const style = computed(() => particlePopoverStyle({
+  docked: props.docked,
+  x: props.x,
+  y: props.y,
+  width: props.width,
+  maxHeight: props.maxHeight,
+  viewport: { width: window.innerWidth, height: window.innerHeight },
+}));
 const particleKind = computed(
   () =>
     (
@@ -42,6 +48,7 @@ const particleKind = computed(
   <Transition name="fade">
     <aside
       v-if="show && lookup"
+      :id="panelId || undefined"
       class="particle-popover"
       :class="{ 'particle-popover--docked': docked }"
       :style="style"
@@ -50,18 +57,25 @@ const particleKind = computed(
       aria-label="助词语法查询"
       @pointerenter="emit('enter', $event)"
       @pointerleave="emit('leave', $event)"
+      @wheel.stop
     >
+      <div class="particle-popover__content" :data-explanation-content="panelId || 'particle-grammar'">
       <h2 v-if="docked" class="dock-section-title">词典</h2>
-      <header class="particle-popover__header">
-        <div>
+      <header class="particle-popover__header" :class="{ 'particle-popover__header--triple': Boolean(syntaxIdentity?.primary) }">
+        <div class="particle-popover__headword">
           <strong>{{ lookup.entries[0]?.headword ?? lookup.query }}</strong>
         </div>
-        <div>
-          <span>{{ particleKind }}</span
-          ><span>无活用</span>
+        <div class="particle-popover__pos">
+          <span>{{ particleKind }}</span>
+          <span>无活用</span>
+        </div>
+        <div v-if="syntaxIdentity?.primary" class="particle-popover__syntax" aria-label="句中语法身份">
+          <span class="particle-popover__syntax-primary">{{ syntaxIdentity.primary }}</span>
+          <span v-if="syntaxIdentity.secondary.length" class="particle-popover__syntax-secondary">{{ syntaxIdentity.secondary.join(" · ") }}</span>
         </div>
       </header>
       <ParticleGrammarBlock :lookup="lookup" :show-header="false" />
+      </div>
     </aside>
   </Transition>
 </template>
@@ -111,16 +125,26 @@ const particleKind = computed(
 }
 .particle-popover__header {
   display: grid;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
+  gap: 10px;
+  align-items: start;
   margin-bottom: 10px;
   padding-bottom: 9px;
   border-bottom: 1px solid var(--border-color);
 }
-.particle-popover__header > div {
+.particle-popover__header--triple {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 0.85fr);
+}
+.particle-popover__headword {
+  min-width: 0;
+}
+.particle-popover__pos,
+.particle-popover__syntax {
+  min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr);
-  gap: 12px;
-  align-items: baseline;
+  gap: 2px;
+  padding-left: 10px;
+  border-left: 1px solid color-mix(in srgb, var(--border-color) 72%, transparent);
 }
 .particle-popover__header strong {
   color: var(--accent-color);
@@ -129,7 +153,16 @@ const particleKind = computed(
 .particle-popover__header span {
   min-width: 0;
   color: var(--text-secondary);
-  font: 12px/1.4 var(--font-ui);
+  font: 600 12px/1.45 var(--font-ui);
+  overflow-wrap: anywhere;
+}
+.particle-popover__syntax-primary {
+  color: var(--text-primary) !important;
+}
+.particle-popover__syntax-secondary {
+  color: var(--text-muted) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
 }
 .particle-popover__header span[lang="ja"] {
   color: var(--text-primary);

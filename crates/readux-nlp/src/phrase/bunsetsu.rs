@@ -53,11 +53,27 @@ pub fn build_normalized_bunsetsu(
         alignment,
     );
     drafts = apply_compound_function_merge_rule(drafts, token_identities);
+    drafts = apply_auxiliary_chain_merge_rule(
+        text,
+        drafts,
+        morphemes,
+        morphology,
+        token_identities,
+        word_formations,
+        alignment,
+    );
 
     // 3. 过滤空分组，为每个文节分离主辞短语与附属成分。
     drafts.retain(|d| !d.morpheme_indices.is_empty());
     let mut morpheme_to_bunsetsu: HashMap<usize, usize> = HashMap::new();
+    let mut pure_punct_or_sym = vec![false; drafts.len()];
     for (b_idx, draft) in drafts.iter().enumerate() {
+        pure_punct_or_sym[b_idx] = draft.morpheme_indices.iter().all(|&m_idx| {
+            matches!(
+                token_identities[m_idx].identity.ud_pos,
+                UdPos::Punct | UdPos::Sym
+            )
+        });
         for &m_idx in &draft.morpheme_indices {
             morpheme_to_bunsetsu.insert(m_idx, b_idx);
         }
@@ -121,6 +137,8 @@ pub fn build_normalized_bunsetsu(
             draft,
             &head_morpheme_indices,
             &morpheme_to_bunsetsu,
+            &pure_punct_or_sym,
+            token_identities,
             alignment,
         );
 
@@ -714,6 +732,100 @@ fn apply_compound_function_merge_rule(
     output
 }
 
+/// 规则 4：将 GiNZA 误拆为相邻文节的 L4 补助用言子链（如「進んで | ゆく。」、「話しかけて | きて」）
+/// 并回父链所在文节，锁定主谓语为主辞并从最右侧补助用言继承外部句法依存（如 ROOT）。
+fn apply_auxiliary_chain_merge_rule(
+    text: &str,
+    drafts: Vec<DraftBunsetsu>,
+    morphemes: &[MorphemeToken],
+    morphology: &MorphologyArtifact,
+    token_identities: &[TokenIdentity],
+    word_formations: &[WordFormationUnit],
+    alignment: &SourceAlignmentIndex,
+) -> Vec<DraftBunsetsu> {
+    if morphology.chains.is_empty() || drafts.len() < 2 {
+        return drafts;
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let chain_by_id: HashMap<&str, &crate::morphology::MorphologyChain> = morphology
+        .chains
+        .iter()
+        .map(|c| (c.chain_id.as_str(), c))
+        .collect();
+
+    let is_aux_verb_support = |chain: &crate::morphology::MorphologyChain| -> bool {
+        chain.parent_chain_id.is_some()
+            && chain.operators.iter().any(|op| {
+                op.concept_id.starts_with("grammar.auxiliary.")
+                    && !matches!(
+                        op.concept_id.as_str(),
+                        "grammar.auxiliary.da" | "grammar.auxiliary.desu"
+                    )
+            })
+    };
+
+    let mut output: Vec<DraftBunsetsu> = Vec::with_capacity(drafts.len());
+    for draft in drafts {
+        let should_merge = if let Some(prev) = output.last() {
+            let prev_last = *prev.morpheme_indices.last().unwrap();
+            let cur_first = *draft.morpheme_indices.first().unwrap();
+            let prev_ends_with_punct = matches!(
+                token_identities[prev_last].identity.ud_pos,
+                UdPos::Punct | UdPos::Sym
+            );
+            let gap_s = morphemes[prev_last].char_range[1].min(chars.len());
+            let gap_e = morphemes[cur_first].char_range[0].min(chars.len());
+            let crosses_newline =
+                gap_s <= gap_e && chars[gap_s..gap_e].iter().any(|&c| c == '\n');
+
+            !prev_ends_with_punct
+                && !crosses_newline
+                && morphology.chains.iter().any(|child| {
+                    if !is_aux_verb_support(child)
+                        || !child.core_morpheme_indices.contains(&cur_first)
+                    {
+                        return false;
+                    }
+                    let Some(parent) = child
+                        .parent_chain_id
+                        .as_deref()
+                        .and_then(|pid| chain_by_id.get(pid).copied())
+                    else {
+                        return false;
+                    };
+                    parent.morpheme_indices.contains(&prev_last)
+                        && parent
+                            .core_morpheme_indices
+                            .iter()
+                            .any(|m| prev.morpheme_indices.contains(m))
+                })
+        } else {
+            false
+        };
+
+        if should_merge {
+            let prev = output.last_mut().unwrap();
+            if prev.forced_head_morphemes.is_none() {
+                let head = select_head_morphemes(
+                    prev,
+                    morphemes,
+                    token_identities,
+                    word_formations,
+                    alignment,
+                );
+                prev.forced_head_morphemes = Some(head);
+            }
+            prev.morpheme_indices.extend(draft.morpheme_indices);
+            prev.invalidated_dep_morphemes
+                .extend(draft.invalidated_dep_morphemes);
+            prev.adjustments.push("merge_split_auxiliary_chain".into());
+        } else {
+            output.push(draft);
+        }
+    }
+    output
+}
+
 fn select_head_morphemes(
     draft: &DraftBunsetsu,
     morphemes: &[MorphemeToken],
@@ -971,11 +1083,16 @@ fn determine_is_predicate(
         .case_morpheme_indices
         .iter()
         .any(|&m_idx| token_identities[m_idx].identity.has_subkind("compound_case_head"));
+    let has_compound_connective_head = attachments
+        .connective_morpheme_indices
+        .iter()
+        .any(|&m_idx| token_identities[m_idx].identity.has_subkind("compound_connective_head"));
 
-    // 1. 主辞为动词（Main/Sahen；排除附属于 compound_case 的 fixed_member 动词片段如独立「といった」）
+    // 1. 主辞为动词（含独立成文节的补助型动词如「なる」「いる」，排除附属于复合助词/接续的 fixed_member 动词片段如「といった」「について」）
     if head_identity.ud_pos == UdPos::Verb
-        && !head_identity.has_subkind("auxiliary_verb")
-        && !(head_identity.has_subkind("fixed_member") && has_compound_case_head)
+        && !((head_identity.has_subkind("fixed_member")
+            || head_identity.has_subkind("auxiliary_verb"))
+            && (has_compound_case_head || has_compound_connective_head))
     {
         return true;
     }
@@ -1088,11 +1205,15 @@ fn determine_is_predicate(
                     .iter()
                     .chain(&attachments.auxiliary_morpheme_indices)
                     .any(|&m_idx| {
+                        let ident = &token_identities[m_idx].identity;
                         !is_na_attributive_or_ni(m_idx)
-                            && matches!(
-                                morphemes[m_idx].lemma.as_deref(),
-                                Some("だ" | "です" | "である" | "ない" | "た" | "ます")
-                            )
+                            && (ident.has_subkind("copula")
+                                || ident.has_subkind("tense_modal")
+                                || ident.has_subkind("compound_ending_head")
+                                || matches!(
+                                    morphemes[m_idx].lemma.as_deref(),
+                                    Some("だ" | "です" | "である" | "ない" | "た" | "ます")
+                                ))
                     })
                 || attachments.connective_morpheme_indices.iter().any(|&m_idx| {
                     let surf = morphemes[m_idx].surface.as_str();
@@ -1113,14 +1234,21 @@ fn resolve_bunsetsu_dependency(
     draft: &DraftBunsetsu,
     head_indices: &[usize],
     morpheme_to_bunsetsu: &HashMap<usize, usize>,
+    pure_punct_or_sym: &[bool],
+    token_identities: &[TokenIdentity],
     alignment: &SourceAlignmentIndex,
 ) -> (Option<String>, Option<String>) {
-    // 优先检查主辞词元（从右向左，因为日语主辞靠右）的出边是否指向其他文节。
-    for &m_idx in head_indices
-        .iter()
-        .rev()
-        .chain(draft.morpheme_indices.iter().rev())
-    {
+    if pure_punct_or_sym.get(current_b_idx).copied().unwrap_or(false) {
+        return (None, None);
+    }
+    // 优先检查主辞词元（从右向左，因为日语主辞靠右），再检查非标点附属词元（如并入的补助用言）的出边。
+    for &m_idx in head_indices.iter().rev().chain(
+        draft
+            .morpheme_indices
+            .iter()
+            .rev()
+            .filter(|&&m| !matches!(token_identities[m].identity.ud_pos, UdPos::Punct | UdPos::Sym)),
+    ) {
         if draft.invalidated_dep_morphemes.contains(&m_idx) {
             continue;
         }
@@ -1137,7 +1265,9 @@ fn resolve_bunsetsu_dependency(
             if let Some(target_tok) = alignment.tokens.get(target_t_idx) {
                 for &target_m_idx in &target_tok.morpheme_indices {
                     if let Some(&target_b_idx) = morpheme_to_bunsetsu.get(&target_m_idx) {
-                        if target_b_idx != current_b_idx {
+                        if target_b_idx != current_b_idx
+                            && !pure_punct_or_sym.get(target_b_idx).copied().unwrap_or(false)
+                        {
                             // 标点切分后右侧词元回指左侧的 dep 边无效
                             if edge.label == "dep" && target_b_idx < current_b_idx {
                                 continue;
@@ -1412,6 +1542,31 @@ mod tests {
             &[1],
             &tis[1].identity,
             &pause_att,
+            &morphs,
+            &empty_morph,
+            &tis
+        ));
+    }
+
+    #[test]
+    fn standalone_auxiliary_verb_head_like_natteru_is_predicate() {
+        let morphs = vec![
+            mock_morph(0, "なっ", "成る", "動詞", [0, 2]),
+            mock_morph(1, "てる", "てる", "助動詞", [2, 4]),
+        ];
+        let tis = vec![
+            mock_ti(0, [0, 2], UdPos::Verb, Some("auxiliary_verb")),
+            mock_ti(1, [2, 4], UdPos::Aux, Some("tense_modal")),
+        ];
+        let empty_morph = empty_morphology();
+        let att = BunsetsuAttachments {
+            auxiliary_morpheme_indices: vec![1],
+            ..Default::default()
+        };
+        assert!(determine_is_predicate(
+            &[0],
+            &tis[0].identity,
+            &att,
             &morphs,
             &empty_morph,
             &tis

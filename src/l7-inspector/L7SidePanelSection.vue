@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { ChevronDown, ChevronRight, Copy, Check, GitBranch } from "@lucide/vue";
-import type { CharRange, L7CorpusIndex, L7FocusContext } from "./l7Model";
+import { classifyIndependentBunsetsu, type CharRange, type L7CorpusIndex, type L7FocusContext } from "./l7Model";
 import {
   ADJUSTMENT_LABELS,
   BUNSETSU_POSITION_LABELS,
@@ -48,10 +48,25 @@ const headTargetBunsetsu = computed(() => {
   return key ? props.corpus.bunsetsuByKey.get(key) ?? null : null;
 });
 
+const independentRole = computed(() => {
+  const f = props.focus;
+  if (!f?.bunsetsu) return null;
+  if (f.outgoingCase.length > 0 || f.outgoingMods.length > 0) return null;
+  return classifyIndependentBunsetsu(f.bunsetsu, {
+    hasOutgoingEdge: false,
+    hasIncomingEdge: f.incomingCase.length > 0 || f.incomingMods.length > 0 || f.bunsetsuChildren.length > 0,
+    quoteScopes: f.quoteScopes,
+  });
+});
+
 const hasFallbackDep = computed(() => {
   const f = props.focus;
   if (!f?.bunsetsu || !headTargetBunsetsu.value) return false;
+  if (independentRole.value) return false;
   if (f.outgoingCase.length > 0 || f.outgoingMods.length > 0) return false;
+  if (f.logicalSentence && !f.logicalSentence.bunsetsuGlobalKeys.includes(headTargetBunsetsu.value.globalKey)) {
+    return false;
+  }
   const dep = f.bunsetsu.dep_label;
   if (!dep || dep === "ROOT" || dep === "punct") return false;
   return f.bunsetsu.head_identity.ud_pos !== "PUNCT" && f.bunsetsu.head_identity.ud_pos !== "SYM";
@@ -61,7 +76,8 @@ const hasRelations = computed(() => {
   const f = props.focus;
   if (!f) return false;
   return (
-    f.outgoingCase.length > 0
+    Boolean(independentRole.value)
+    || f.outgoingCase.length > 0
     || f.incomingCase.length > 0
     || f.outgoingMods.length > 0
     || f.incomingMods.length > 0
@@ -337,6 +353,25 @@ function posStyle(pos: keyof typeof UD_POS_META) {
             <strong lang="ja">{{ m.headSurface }}</strong>
           </span>
         </button>
+
+        <!-- 独立成分（感叹/填充/插入语/独立呼语：不连接其他语素） -->
+        <div
+          v-if="independentRole && focus.bunsetsu"
+          class="l7-rel-card l7-rel-card--subtle"
+          @mouseenter="emit('hoverRange', focus.bunsetsu.globalHeadRange)"
+          @mouseleave="emit('hoverRange', null)"
+        >
+          <span
+            class="l7-rel-card__tag"
+            :style="{ color: independentRole.color, background: independentRole.softBg }"
+          >
+            {{ independentRole.fullLabel }}
+          </span>
+          <span class="l7-rel-card__body">
+            <strong lang="ja">{{ focus.bunsetsu.surface }}</strong>
+          </span>
+          <span class="l7-rel-card__meta">独立成分</span>
+        </div>
 
         <!-- 兜底句法关系（仅在无出向格/修饰关系时展示，统一以中文名称命名） -->
         <button

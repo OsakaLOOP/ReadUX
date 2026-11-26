@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupCapsuleRuns, stemEndingHighlights } from "./capsuleRuns.ts";
+import { capsuleRenderBlocks, groupCapsuleRuns, stemEndingHighlights } from "./capsuleRuns.ts";
 import { morphologyHighlightForToken } from "./lookupPresentation.ts";
 import { classifyInflection, inflectionStemAndEnding, volitionalStemAndEnding } from "./japaneseInflectionRanges.ts";
 
@@ -178,4 +178,52 @@ test("各类动词与形容词的活用拆分规则覆盖全部主要活用型�
   assert.deepEqual(inflectionStemAndEnding("高けりゃ", [0, 4], "形容詞", "仮定形-融合"), { stem: [0, 1], ending: [1, 4] });
   assert.deepEqual(inflectionStemAndEnding("起くる", [0, 3], "文語上二段-カ行", "連体形-一般"), { stem: [0, 1], ending: [1, 3] });
   assert.deepEqual(inflectionStemAndEnding("高かり", [0, 3], "文語形容詞-ク", "連用形-カリ"), { stem: [0, 1], ending: [1, 3] });
+});
+
+test("选中共享整词注音的内部片段时保留单一 ruby 容器而不重复假名", () => {
+  const blocks = capsuleRenderBlocks([
+    {
+      key: "name",
+      reading: "おうづかまい",
+      parts: [
+        { key: "surname", text: "王塚", range: [151, 153] },
+        { key: "given1", text: "真", range: [153, 154] },
+        { key: "given2", text: "唯", range: [154, 155] },
+      ],
+    },
+  ], [{ range: [153, 154], tone: "blue", group: "lookup:153:154:outer" }]);
+
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].kind, "ruby");
+  assert.equal(blocks[0].reading, "おうづかまい");
+  assert.deepEqual(
+    blocks[0].slices.map((slice) => ({
+      active: slice.active,
+      text: slice.parts.map((part) => part.text).join(""),
+    })),
+    [
+      { active: false, text: "王塚" },
+      { active: true, text: "真" },
+      { active: false, text: "唯" },
+    ],
+  );
+});
+
+test("整词注音全部处于同一高亮组时保持可合并的常规 group 渲染块", () => {
+  const blocks = capsuleRenderBlocks([
+    {
+      key: "name",
+      reading: "おうづかまい",
+      parts: [
+        { key: "surname", text: "王塚", range: [151, 153] },
+        { key: "given", text: "真唯", range: [153, 155] },
+      ],
+    },
+  ], [{ range: [151, 155], tone: "blue", group: "lookup:151:155:outer" }]);
+
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].kind, "group");
+  assert.equal(blocks[0].active, true);
+  assert.equal(blocks[0].runs.length, 1);
+  assert.equal(blocks[0].runs[0].reading, "おうづかまい");
 });

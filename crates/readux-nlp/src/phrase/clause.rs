@@ -177,8 +177,8 @@ fn build_logical_sentences(
         }
     }
 
-    // 划分文节序列为逻辑句分组。
-    let mut groups: Vec<(Vec<usize>, Vec<String>)> = Vec::new();
+    // 划分文节序列为初步逻辑句分组。
+    let mut raw_groups: Vec<(Vec<usize>, Vec<String>)> = Vec::new();
     let mut current: Vec<usize> = Vec::new();
     let mut current_diags: Vec<String> = Vec::new();
 
@@ -193,7 +193,7 @@ fn build_logical_sentences(
                 })
         {
             current_diags.push("split_adjacent_dialogue_quotes".into());
-            groups.push((std::mem::take(&mut current), std::mem::take(&mut current_diags)));
+            raw_groups.push((std::mem::take(&mut current), std::mem::take(&mut current_diags)));
         }
 
         // 检查前一文节与当前文节之间是否存在外层换行符
@@ -205,25 +205,115 @@ fn build_logical_sentences(
                     .enumerate()
                     .any(|(off, &c)| c == '\n' && !is_inside_any_scope(scopes, prev_end + off))
             {
-                groups.push((std::mem::take(&mut current), std::mem::take(&mut current_diags)));
+                raw_groups.push((std::mem::take(&mut current), std::mem::take(&mut current_diags)));
             }
         }
 
         current.push(b_idx);
 
-        // 检查当前文节是否以“外层句末标点”结尾（不在任何 QuoteScope 内部）
+        // 检查当前文节是否以“外层句末标点”或“独立闭合对话引号（如「……！」后紧接叙述句）”结尾
         let ends_outer_sentence = bunsetsu.morpheme_indices.iter().any(|&m_idx| {
             let ident = &token_identities[m_idx].identity;
             ident.ud_pos == UdPos::Punct
                 && ident.has_subkind("period")
                 && !is_inside_any_scope(scopes, morphemes[m_idx].char_range[0])
         });
-        if ends_outer_sentence {
-            groups.push((std::mem::take(&mut current), std::mem::take(&mut current_diags)));
+        let ends_closed_dialogue_quote = top_quotes.iter().any(|s| {
+            bunsetsu.char_range[1] == s.char_range[1]
+                && bunsetsu.morpheme_indices.iter().any(|&m_idx| {
+                    let ident = &token_identities[m_idx].identity;
+                    ident.ud_pos == UdPos::Punct
+                        && ident.has_subkind("period")
+                        && morphemes[m_idx].char_range[1] <= s.inner_range[1]
+                })
+        });
+        if ends_outer_sentence || ends_closed_dialogue_quote {
+            raw_groups.push((std::mem::take(&mut current), std::mem::take(&mut current_diags)));
         }
     }
     if !current.is_empty() {
-        groups.push((current, current_diags));
+        raw_groups.push((current, current_diags));
+    }
+
+    // 对独立对话引号（「...。...！...？」且引号外无外层实词成分）按引号内终结标点拆分为独立话语逻辑句。
+    let is_pure_punct_or_sym = |b_idx: usize| -> bool {
+        bunsetsu_list[b_idx].morpheme_indices.iter().all(|&m_idx| {
+            matches!(
+                token_identities[m_idx].identity.ud_pos,
+                UdPos::Punct | UdPos::Sym
+            )
+        })
+    };
+    let is_pure_whitespace_sym = |b_idx: usize| -> bool {
+        bunsetsu_list[b_idx].head_identity.ud_pos == UdPos::Sym
+            && bunsetsu_list[b_idx].morpheme_indices.iter().all(|&m_idx| {
+                token_identities[m_idx].identity.ud_pos == UdPos::Sym
+                    && morphemes[m_idx].surface.chars().all(char::is_whitespace)
+            })
+    };
+    let mut groups: Vec<(Vec<usize>, Vec<String>)> = Vec::with_capacity(raw_groups.len());
+    for (g_indices, g_diags) in raw_groups {
+        let non_punct: Vec<usize> = g_indices
+            .iter()
+            .copied()
+            .filter(|&i| !is_pure_punct_or_sym(i))
+            .collect();
+        let standalone_scope = non_punct.first().and_then(|&first_i| {
+            let s = top_quotes.iter().copied().find(|q| {
+                q.char_range[0] <= bunsetsu_list[first_i].char_range[0]
+                    && bunsetsu_list[first_i].char_range[1] <= q.char_range[1]
+            })?;
+            let all_inside = non_punct.iter().all(|&i| {
+                s.char_range[0] <= bunsetsu_list[i].char_range[0]
+                    && bunsetsu_list[i].char_range[1] <= s.char_range[1]
+            });
+            all_inside.then_some(s)
+        });
+        let Some(scope) = standalone_scope else {
+            groups.push((g_indices, g_diags));
+            continue;
+        };
+
+        let mut sub_parts: Vec<Vec<usize>> = Vec::new();
+        let mut cur_sub: Vec<usize> = Vec::new();
+        for (pos, &b_idx) in g_indices.iter().enumerate() {
+            if cur_sub.is_empty() && !sub_parts.is_empty() && is_pure_whitespace_sym(b_idx) {
+                continue;
+            }
+            cur_sub.push(b_idx);
+            let ends_quote_utterance = bunsetsu_list[b_idx].morpheme_indices.iter().any(|&m_idx| {
+                let ident = &token_identities[m_idx].identity;
+                if ident.ud_pos != UdPos::Punct || !ident.has_subkind("period") {
+                    return false;
+                }
+                let m_off = morphemes[m_idx].char_range[0];
+                innermost_scope_for_range(scopes, [m_off, m_off + 1])
+                    .is_some_and(|inner| inner.id == scope.id)
+            });
+            let has_more_content = g_indices[pos + 1..]
+                .iter()
+                .any(|&next_i| !is_pure_punct_or_sym(next_i));
+            if ends_quote_utterance && has_more_content {
+                sub_parts.push(std::mem::take(&mut cur_sub));
+            }
+        }
+        if !cur_sub.is_empty() {
+            sub_parts.push(cur_sub);
+        }
+
+        if sub_parts.len() <= 1 {
+            groups.push((g_indices, g_diags));
+        } else {
+            for (part_idx, part) in sub_parts.into_iter().enumerate() {
+                let mut diags = if part_idx == 0 {
+                    g_diags.clone()
+                } else {
+                    Vec::new()
+                };
+                diags.push("split_dialogue_utterance".into());
+                groups.push((part, diags));
+            }
+        }
     }
 
     // 组织 LogicalSentence，并检测是否对 GiNZA 碎片句进行了重整。
@@ -258,7 +348,10 @@ fn build_logical_sentences(
             reconstructed = true;
             diagnostics.push("merged_fragmented_outer_sentence".into());
         }
-        if diagnostics.iter().any(|d| d == "split_adjacent_dialogue_quotes") {
+        if diagnostics
+            .iter()
+            .any(|d| matches!(d.as_str(), "split_adjacent_dialogue_quotes" | "split_dialogue_utterance"))
+        {
             reconstructed = true;
         }
 
@@ -389,14 +482,8 @@ fn build_syntactic_clauses(
             }
         }
 
-        // 先建立本句的 pred_idx -> clause_id 映射，便于填写 parent_clause_id。
-        let base_clause_index = clauses.len();
-        let pred_to_clause_id: HashMap<usize, String> = predicate_indices
-            .iter()
-            .enumerate()
-            .map(|(offset, &p_idx)| (p_idx, format!("sc{}", base_clause_index + offset)))
-            .collect();
-
+        // 名词化论元/主题从句（如「スカートがめくれるのも構わず」中的「めくれるのも」）
+        // 不单独切为状语从句，而是并入上级宿主谓语小句（由 L7.4 NominalizedPhrase 承载其名词化区间）。
         let root_b_idx = sentence
             .root_bunsetsu_id
             .as_deref()
@@ -406,7 +493,79 @@ fn build_syntactic_clauses(
                 .map(|s| s.id.as_str())
         });
 
+        let mut parent_of: HashMap<usize, Option<usize>> = HashMap::new();
         for &p_idx in &predicate_indices {
+            parent_of.insert(
+                p_idx,
+                find_parent_predicate(
+                    p_idx,
+                    &sent_b_set,
+                    &pred_set,
+                    root_b_idx,
+                    morphemes,
+                    token_identities,
+                    bunsetsu_list,
+                    &id_to_idx,
+                    scopes,
+                ),
+            );
+        }
+
+        let mut absorbed_into_parent: HashMap<usize, usize> = HashMap::new();
+        for &p_idx in &predicate_indices {
+            let pred_b = &bunsetsu_list[p_idx];
+            let quote_scope =
+                effective_quote_scope(pred_b, scopes, morphemes, token_identities);
+            let is_standalone_quote =
+                quote_scope.is_some() && root_scope_id == quote_scope.map(|s| s.id.as_str());
+            let Some(parent_p) = parent_of[&p_idx] else {
+                continue;
+            };
+            let parent_scope_id =
+                effective_quote_scope(&bunsetsu_list[parent_p], scopes, morphemes, token_identities)
+                    .map(|s| s.id.as_str());
+            if is_nominalized_argument_clause_candidate(pred_b, morphemes, token_identities)
+                && (quote_scope.is_none()
+                    || is_standalone_quote
+                    || parent_scope_id == quote_scope.map(|s| s.id.as_str()))
+            {
+                absorbed_into_parent.insert(p_idx, parent_p);
+            }
+        }
+        let resolve_host_pred = |mut p: usize| -> usize {
+            let mut seen = BTreeSet::new();
+            while let Some(&next_p) = absorbed_into_parent.get(&p) {
+                if !seen.insert(p) {
+                    break;
+                }
+                p = next_p;
+            }
+            p
+        };
+        for &child_p in absorbed_into_parent.keys() {
+            let host_p = resolve_host_pred(child_p);
+            if host_p != child_p {
+                if let Some(moved) = pred_members.remove(&child_p) {
+                    pred_members.entry(host_p).or_default().extend(moved);
+                }
+            }
+        }
+
+        let active_predicate_indices: Vec<usize> = predicate_indices
+            .iter()
+            .copied()
+            .filter(|p_idx| !absorbed_into_parent.contains_key(p_idx))
+            .collect();
+
+        // 先建立本句的 pred_idx -> clause_id 映射，便于填写 parent_clause_id。
+        let base_clause_index = clauses.len();
+        let pred_to_clause_id: HashMap<usize, String> = active_predicate_indices
+            .iter()
+            .enumerate()
+            .map(|(offset, &p_idx)| (p_idx, format!("sc{}", base_clause_index + offset)))
+            .collect();
+
+        for &p_idx in &active_predicate_indices {
             let pred_b = &bunsetsu_list[p_idx];
             let mut members = pred_members.remove(&p_idx).unwrap_or_else(|| vec![p_idx]);
             members.sort_unstable();
@@ -422,17 +581,7 @@ fn build_syntactic_clauses(
                 effective_quote_scope(pred_b, scopes, morphemes, token_identities);
 
             let connective_surface = extract_connective_surface(pred_b, morphemes, token_identities);
-            let parent_pred_idx = find_parent_predicate(
-                p_idx,
-                &sent_b_set,
-                &pred_set,
-                root_b_idx,
-                morphemes,
-                token_identities,
-                bunsetsu_list,
-                &id_to_idx,
-                scopes,
-            );
+            let parent_pred_idx = parent_of[&p_idx].map(resolve_host_pred);
             let kind = classify_clause_kind(
                 p_idx,
                 root_b_idx,
@@ -527,6 +676,34 @@ fn repair_quote_scope_dependencies(
         .enumerate()
         .map(|(i, b)| (b.id.clone(), i))
         .collect();
+
+    let mut bunsetsu_to_sentence: HashMap<usize, usize> = HashMap::new();
+    for (s_idx, sentence) in logical_sentences.iter().enumerate() {
+        for id in &sentence.bunsetsu_ids {
+            if let Some(&b_idx) = id_to_idx.get(id) {
+                bunsetsu_to_sentence.insert(b_idx, s_idx);
+            }
+        }
+    }
+
+    // 0) 清理跨逻辑句的残留依存边（如「れなちゃん？」误指向下段「うっ......。」或独立话语拆分后的跨界边）
+    for b_idx in 0..bunsetsu_list.len() {
+        let Some(tgt_id) = bunsetsu_list[b_idx].dep_target_bunsetsu_id.as_deref() else {
+            continue;
+        };
+        let Some(&tgt_idx) = id_to_idx.get(tgt_id) else {
+            continue;
+        };
+        if bunsetsu_to_sentence.get(&b_idx) != bunsetsu_to_sentence.get(&tgt_idx) {
+            bunsetsu_list[b_idx].dep_target_bunsetsu_id = None;
+            if bunsetsu_list[b_idx].dep_label.as_deref() != Some("ROOT") {
+                bunsetsu_list[b_idx].dep_label = None;
+            }
+            bunsetsu_list[b_idx]
+                .adjustments
+                .push("cleared_cross_sentence_dep".into());
+        }
+    }
 
     for sentence in logical_sentences {
         let sent_b_indices: Vec<usize> = sentence
@@ -646,6 +823,94 @@ fn repair_quote_scope_dependencies(
                 bunsetsu_list[b_idx]
                     .adjustments
                     .push("repaired_by:quote_scope_dep".into());
+            }
+        }
+
+        // 3) 补救被省略号或停顿打断的接续谓语（如「あって......」「言うんだけどー...」「なんだけど......」）：
+        //    若带接续助词的谓语在句中右侧存在同作用域宿主谓语且原 dep 为 dep/空，恢复为 advcl 指向宿主谓语。
+        for &b_idx in &sent_b_indices {
+            if !bunsetsu_list[b_idx].is_predicate
+                || bunsetsu_list[b_idx]
+                    .attachments
+                    .connective_morpheme_indices
+                    .is_empty()
+                || has_case_marked_nominalizer(&bunsetsu_list[b_idx], morphemes, token_identities)
+                || bunsetsu_list[b_idx].dep_label.as_deref() == Some("ROOT")
+                || Some(bunsetsu_list[b_idx].id.as_str()) == sentence.root_bunsetsu_id.as_deref()
+            {
+                continue;
+            }
+            let cur_dep = bunsetsu_list[b_idx].dep_label.as_deref();
+            if !matches!(cur_dep, None | Some("dep")) {
+                continue;
+            }
+            let src_scope = effective_quote_scope(
+                &bunsetsu_list[b_idx],
+                scopes,
+                morphemes,
+                token_identities,
+            )
+            .map(|s| s.id.as_str());
+            let valid_cur_tgt = bunsetsu_list[b_idx]
+                .dep_target_bunsetsu_id
+                .as_deref()
+                .and_then(|id| id_to_idx.get(id).copied())
+                .filter(|&tgt_idx| {
+                    sent_b_set.contains(&tgt_idx)
+                        && tgt_idx > b_idx
+                        && bunsetsu_list[tgt_idx].is_predicate
+                        && is_compatible_scope_target(
+                            src_scope,
+                            effective_quote_scope(
+                                &bunsetsu_list[tgt_idx],
+                                scopes,
+                                morphemes,
+                                token_identities,
+                            )
+                            .map(|s| s.id.as_str()),
+                            scopes,
+                        )
+                });
+            let resolved_tgt = valid_cur_tgt.or_else(|| {
+                sent_b_indices.iter().copied().find(|&cand_idx| {
+                    cand_idx > b_idx
+                        && bunsetsu_list[cand_idx].is_predicate
+                        && is_compatible_scope_target(
+                            src_scope,
+                            effective_quote_scope(
+                                &bunsetsu_list[cand_idx],
+                                scopes,
+                                morphemes,
+                                token_identities,
+                            )
+                            .map(|s| s.id.as_str()),
+                            scopes,
+                        )
+                })
+            });
+            if let Some(tgt_idx) = resolved_tgt {
+                let tgt_id = bunsetsu_list[tgt_idx].id.clone();
+                bunsetsu_list[b_idx].dep_target_bunsetsu_id = Some(tgt_id);
+                bunsetsu_list[b_idx].dep_label = Some("advcl".into());
+                bunsetsu_list[b_idx]
+                    .adjustments
+                    .push("repaired_broken_connective_predicate".into());
+            }
+        }
+
+        // 4) 支持悬垂句（句末以省略号/接续助词收尾而未标 ROOT 的逻辑句核心谓语）：
+        //    当句根谓语因省略号等失去 ROOT 标记或退化为 dep 时，恢复其 ROOT 句根身份。
+        if let Some(root_id) = sentence.root_bunsetsu_id.as_deref() {
+            if let Some(&root_idx) = id_to_idx.get(root_id) {
+                if bunsetsu_list[root_idx].is_predicate
+                    && matches!(bunsetsu_list[root_idx].dep_label.as_deref(), None | Some("dep"))
+                {
+                    bunsetsu_list[root_idx].dep_target_bunsetsu_id = None;
+                    bunsetsu_list[root_idx].dep_label = Some("ROOT".into());
+                    bunsetsu_list[root_idx]
+                        .adjustments
+                        .push("promote_trailing_predicate_root".into());
+                }
             }
         }
     }
@@ -960,6 +1225,50 @@ fn classify_clause_kind(
     }
 }
 
+/// 判断文节是否带有纯准体助词「の／ん」并紧随主题或格助词（が／を／は／も），排除「のだ／ので／のに」等用法。
+pub(crate) fn has_case_marked_nominalizer(
+    b: &NormalizedBunsetsu,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+) -> bool {
+    let Some(nom_m) = b
+        .attachments
+        .connective_morpheme_indices
+        .iter()
+        .copied()
+        .rfind(|&m| token_identities[m].identity.has_subkind("nominalizer"))
+    else {
+        return false;
+    };
+    let has_later_conn_or_aux = b
+        .attachments
+        .connective_morpheme_indices
+        .iter()
+        .chain(&b.attachments.auxiliary_morpheme_indices)
+        .any(|&m| m > nom_m);
+    if has_later_conn_or_aux {
+        return false;
+    }
+    b.attachments
+        .case_morpheme_indices
+        .iter()
+        .any(|&m| m > nom_m && matches!(morphemes[m].surface.as_str(), "が" | "を" | "は" | "も"))
+}
+
+/// 判断是否为非主语小句的名词化论元/主题从句（如「スカートがめくれるのも」「生えているのは」被误标为 advcl 时），
+/// 应归并入上级宿主小句并由 NominalizedPhrase 承载，而非独立切出状语/接续从句。
+fn is_nominalized_argument_clause_candidate(
+    pred_b: &NormalizedBunsetsu,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+) -> bool {
+    let dep_label = pred_b.dep_label.as_deref().unwrap_or("");
+    if matches!(dep_label, "" | "ROOT" | "acl" | "nsubj" | "csubj" | "ccomp") {
+        return false;
+    }
+    has_case_marked_nominalizer(pred_b, morphemes, token_identities)
+}
+
 /// 检查谓语文节是否携带终助词且以顿号结尾（口语倒装/呼语阻断条件）。
 fn has_colloquial_inversion_pause(
     pred_b: &NormalizedBunsetsu,
@@ -1252,5 +1561,92 @@ mod tests {
         let clauses3 = build_syntactic_clauses(&morphs3, &tis3, &bunsetsu3, &scopes3, &ls3);
         let search_clause3 = clauses3.iter().find(|c| c.head_bunsetsu_id == "nb2").unwrap();
         assert_eq!(search_clause3.member_bunsetsu_ids, vec!["nb0", "nb1", "nb2"]);
+    }
+
+    #[test]
+    fn splits_standalone_dialogue_utterances_and_repairs_broken_and_trailing_predicates() {
+        // 「ごめん！　あっ、て……食べてて！　ごめん！」 -> 独立对话按内部叹号切为 3 句；
+        // 「あって……」的 dep 接续谓语恢复为 advcl -> 「食べてて！」；
+        // 引号内「食べてて！」因省略或未标 ROOT 时补全为 ROOT，悬垂句「生き返る……」同样补全为 ROOT。
+        let text = "「ごめん！　あって……食べてて！　ごめんね！」生き返る……。";
+        let scopes = build_quote_scopes(text);
+        let morphs = vec![
+            mock_morph(0, "「", "「", "補助記号", [0, 1]),
+            mock_morph(1, "ごめん", "御免", "名詞", [1, 4]),
+            mock_morph(2, "！", "！", "補助記号", [4, 5]),
+            mock_morph(3, "　", "　", "空白", [5, 6]),
+            mock_morph(4, "あっ", "有る", "動詞", [6, 8]),
+            mock_morph(5, "て", "て", "助詞", [8, 9]),
+            mock_morph(6, "……", "……", "補助記号", [9, 11]),
+            mock_morph(7, "食べ", "食べる", "動詞", [11, 13]),
+            mock_morph(8, "てて", "てる", "助動詞", [13, 15]),
+            mock_morph(9, "！", "！", "補助記号", [15, 16]),
+            mock_morph(10, "　", "　", "空白", [16, 17]),
+            mock_morph(11, "ごめん", "御免", "名詞", [17, 20]),
+            mock_morph(12, "ね", "ね", "助詞", [20, 21]),
+            mock_morph(13, "！", "！", "補助記号", [21, 22]),
+            mock_morph(14, "」", "」", "補助記号", [22, 23]),
+            mock_morph(15, "生き返る", "生き返る", "動詞", [23, 27]),
+            mock_morph(16, "……", "……", "補助記号", [27, 29]),
+            mock_morph(17, "。", "。", "補助記号", [29, 30]),
+        ];
+        let tis = vec![
+            mock_ti(0, [0, 1], UdPos::Punct, Some("quote_open")),
+            mock_ti(1, [1, 4], UdPos::Noun, Some("common")),
+            mock_ti(2, [4, 5], UdPos::Punct, Some("period")),
+            mock_ti(3, [5, 6], UdPos::Sym, Some("other")),
+            mock_ti(4, [6, 8], UdPos::Verb, Some("main")),
+            mock_ti(5, [8, 9], UdPos::Sconj, Some("connective")),
+            mock_ti(6, [9, 11], UdPos::Punct, Some("other")),
+            mock_ti(7, [11, 13], UdPos::Verb, Some("main")),
+            mock_ti(8, [13, 15], UdPos::Aux, Some("tense_modal")),
+            mock_ti(9, [15, 16], UdPos::Punct, Some("period")),
+            mock_ti(10, [16, 17], UdPos::Sym, Some("other")),
+            mock_ti(11, [17, 20], UdPos::Noun, Some("common")),
+            mock_ti(12, [20, 21], UdPos::Part, Some("final")),
+            mock_ti(13, [21, 22], UdPos::Punct, Some("period")),
+            mock_ti(14, [22, 23], UdPos::Punct, Some("quote_close")),
+            mock_ti(15, [23, 27], UdPos::Verb, Some("main")),
+            mock_ti(16, [27, 29], UdPos::Punct, Some("other")),
+            mock_ti(17, [29, 30], UdPos::Punct, Some("period")),
+        ];
+        let mut nb0 = mock_b("nb0", [0, 5], [1, 4], vec![1], UdPos::Noun, false, Some("nb3"), Some("dep"), BunsetsuAttachments::default());
+        nb0.morpheme_indices = vec![0, 1, 2];
+        let mut nb1 = mock_b("nb1", [5, 6], [5, 6], vec![3], UdPos::Sym, false, None, None, BunsetsuAttachments::default());
+        nb1.morpheme_indices = vec![3];
+        let mut nb2 = mock_b("nb2", [6, 11], [6, 8], vec![4], UdPos::Verb, true, Some("nb3"), Some("dep"), BunsetsuAttachments { connective_morpheme_indices: vec![5], ..Default::default() });
+        nb2.morpheme_indices = vec![4, 5, 6];
+        let mut nb3 = mock_b("nb3", [11, 16], [11, 13], vec![7], UdPos::Verb, true, Some("nb4"), Some("dep"), BunsetsuAttachments::default());
+        nb3.morpheme_indices = vec![7, 8, 9];
+        let mut nb4 = mock_b("nb4", [16, 17], [16, 17], vec![10], UdPos::Sym, false, None, None, BunsetsuAttachments::default());
+        nb4.morpheme_indices = vec![10];
+        let mut nb5 = mock_b("nb5", [17, 23], [17, 20], vec![11], UdPos::Noun, false, None, Some("ROOT"), BunsetsuAttachments { final_particle_indices: vec![12], ..Default::default() });
+        nb5.morpheme_indices = vec![11, 12, 13, 14];
+        let mut nb6 = mock_b("nb6", [23, 30], [23, 27], vec![15], UdPos::Verb, true, None, Some("dep"), BunsetsuAttachments::default());
+        nb6.morpheme_indices = vec![15, 16, 17];
+        let mut bunsetsu = vec![nb0, nb1, nb2, nb3, nb4, nb5, nb6];
+        let align = SourceAlignmentIndex::default();
+        let sentences = build_logical_sentences(text, &morphs, &tis, &bunsetsu, &scopes, &align);
+        assert_eq!(sentences.len(), 4, "{sentences:?}");
+        assert_eq!(sentences[0].char_range, [0, 5]);
+        assert_eq!(sentences[1].char_range, [6, 16]);
+        assert_eq!(sentences[2].char_range, [17, 23]);
+        assert_eq!(sentences[3].char_range, [23, 30]);
+
+        repair_quote_scope_dependencies(&mut bunsetsu, &scopes, &sentences, &morphs, &tis);
+        // nb0 跨出切分后的句界指向 nb3，已被清理
+        assert_eq!(bunsetsu[0].dep_target_bunsetsu_id, None);
+        assert_eq!(bunsetsu[0].dep_label, None);
+        // nb2 「あって……」从 dep 恢复为 advcl 指向 nb3 「食べてて！」
+        assert_eq!(bunsetsu[2].dep_label.as_deref(), Some("advcl"));
+        assert_eq!(bunsetsu[2].dep_target_bunsetsu_id.as_deref(), Some("nb3"));
+        // nb3 与悬垂句 nb6 恢复为 ROOT
+        assert_eq!(bunsetsu[3].dep_label.as_deref(), Some("ROOT"));
+        assert_eq!(bunsetsu[6].dep_label.as_deref(), Some("ROOT"));
+
+        let clauses = build_syntactic_clauses(&morphs, &tis, &bunsetsu, &scopes, &sentences);
+        assert!(clauses.iter().any(|c| c.head_bunsetsu_id == "nb2" && c.kind == ClauseKind::Adverbial));
+        assert!(clauses.iter().any(|c| c.head_bunsetsu_id == "nb3" && c.kind == ClauseKind::Main));
+        assert!(clauses.iter().any(|c| c.head_bunsetsu_id == "nb6" && c.kind == ClauseKind::Main));
     }
 }

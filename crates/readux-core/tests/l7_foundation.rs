@@ -1088,4 +1088,123 @@ fn l7_live_ginza_end_to_end_verification() {
         outer11.contains(&"居場所"),
         "查词外层目标应包含完整「居場所」: {outer11:?}"
     );
+
+    // 12. L4 补助用言子链（「進んで + ゆく。」）并回主谓语文节并继承 ROOT
+    let (doc12, _) = enrich_and_targets("廊下を早歩きで進んでゆく。");
+    let slice12 = |range: [usize; 2]| -> String {
+        doc12
+            .text
+            .chars()
+            .skip(range[0])
+            .take(range[1] - range[0])
+            .collect()
+    };
+    let susunde_yuku = doc12
+        .phrase
+        .bunsetsu
+        .iter()
+        .find(|b| slice12(b.char_range) == "進んでゆく。")
+        .expect("「進んで」与「ゆく。」应合并为单一文节「進んでゆく。」");
+    assert_eq!(slice12(susunde_yuku.head_morpheme_range), "進ん");
+    assert!(susunde_yuku.is_predicate, "合并后的「進んでゆく。」应判为谓语");
+    assert_eq!(
+        susunde_yuku.dep_label.as_deref(),
+        Some("ROOT"),
+        "合并后的「進んでゆく。」应从补助用言继承 ROOT: {:?}",
+        susunde_yuku
+    );
+    assert!(
+        !doc12
+            .phrase
+            .modifications
+            .iter()
+            .any(|m| slice12(m.modifier_range) == "進んで"),
+        "不应再保留「進んで -> ゆく」的修饰箭头: {:?}",
+        doc12.phrase.modifications
+    );
+
+    // 13. 名词化论元/主题从句（「スカートがめくれるのも構わず」）不重复切出双层状语从句，并扩展完整 NominalizedPhrase
+    let (doc13, _) =
+        enrich_and_targets("スカートがめくれるのも構わず駆け足で階段を一足飛びに昇った。");
+    let slice13 = |range: [usize; 2]| -> String {
+        doc13
+            .text
+            .chars()
+            .skip(range[0])
+            .take(range[1] - range[0])
+            .collect()
+    };
+    let adv_clauses13: Vec<Vec<String>> = doc13
+        .phrase
+        .clauses
+        .iter()
+        .filter(|c| c.kind == ClauseKind::Adverbial)
+        .map(|c| c.text_ranges.iter().map(|&r| slice13(r)).collect())
+        .collect();
+    assert_eq!(
+        adv_clauses13,
+        vec![vec!["スカートがめくれるのも構わず".to_string()]],
+        "「めくれるのも」应并入「構わず」，只保留单一状语从句: {:?}",
+        adv_clauses13
+    );
+    let nom_phrase13 = doc13
+        .phrase
+        .phrases
+        .iter()
+        .find(|p| p.kind == PhraseKind::NominalizedPhrase)
+        .expect("应生成完整 NominalizedPhrase");
+    assert_eq!(slice13(nom_phrase13.char_range), "スカートがめくれるの");
+
+    // 14. 复合专名（如「王塚真唯」）含 UniDic 误标副词/接续词用字时，仍整合为 PROPN WordFormationUnit 与单一 outer_target，子字归入 inner_targets
+    let (doc14, targets14) = enrich_and_targets(
+        "その中のひとり、我が校のトップスターである王《オウ》塚《ヅカ》真《マ》唯《イ》とだけは決して目を合わせないようにして、手を上げる。",
+    );
+    let slice14 = |range: [usize; 2]| -> String {
+        doc14
+            .text
+            .chars()
+            .skip(range[0])
+            .take(range[1] - range[0])
+            .collect()
+    };
+    let name_wf14 = doc14
+        .phrase
+        .word_formations
+        .iter()
+        .find(|wf| slice14(wf.char_range) == "王塚真唯")
+        .expect("「王塚真唯」应产出完整 WordFormationUnit");
+    assert_eq!(name_wf14.overall_identity.ud_pos, UdPos::Propn);
+
+    let name_b14 = doc14
+        .phrase
+        .bunsetsu
+        .iter()
+        .find(|b| slice14(b.head_morpheme_range) == "王塚真唯")
+        .expect("「王塚真唯とだけは」主辞范围应覆盖王塚真唯");
+    assert_eq!(name_b14.head_identity.ud_pos, UdPos::Propn);
+
+    let outer14: Vec<&str> = targets14["outer_targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["surface"].as_str())
+        .collect();
+    assert!(
+        outer14.contains(&"王塚真唯"),
+        "查词外层目标应整合为完整「王塚真唯」: {outer14:?}"
+    );
+    assert!(
+        !outer14.contains(&"真") && !outer14.contains(&"唯"),
+        "「真」「唯」不应再作为独立 outer_target 拆出: {outer14:?}"
+    );
+    let inner14: Vec<&str> = targets14["inner_targets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|t| t["surface"].as_str())
+        .collect();
+    assert!(
+        inner14.contains(&"真") && inner14.contains(&"唯"),
+        "「真」「唯」应归入 inner_targets 作为内部组分: {inner14:?}"
+    );
 }

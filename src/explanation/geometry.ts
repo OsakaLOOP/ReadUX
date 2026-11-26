@@ -83,6 +83,30 @@ export function explanationPanelWidth(viewportWidth: number, paired: boolean) {
   return Math.min(DEFAULT_PANEL_WIDTH, Math.max(0, availableWidth));
 }
 
+export function particlePopoverStyle(options: {
+  docked?: boolean;
+  x: number;
+  y: number;
+  width?: number;
+  maxHeight?: number;
+  viewport: Size;
+}) {
+  if (options.docked) return {};
+  const width = options.width ?? Math.min(390, Math.max(0, options.viewport.width - MARGIN * 2));
+  const left = options.width === undefined
+    ? clamp(options.x, MARGIN, Math.max(MARGIN, options.viewport.width - width - MARGIN))
+    : options.x;
+  const top = options.maxHeight === undefined
+    ? clamp(options.y, MARGIN, Math.max(MARGIN, options.viewport.height - MARGIN))
+    : options.y;
+  return {
+    left: `${left}px`,
+    top: `${top}px`,
+    width: `${width}px`,
+    maxHeight: options.maxHeight === undefined ? undefined : `${options.maxHeight}px`,
+  };
+}
+
 export function isWithinPanelStackGap(x: number, y: number, first: RectSnapshot, second: RectSnapshot) {
   const upper = first.top < second.top ? first : second;
   const lower = upper === first ? second : first;

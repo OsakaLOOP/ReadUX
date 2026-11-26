@@ -8,7 +8,7 @@ import { grammarMorphemeLookup } from "../../grammar/particleEntries";
 import { componentForRange, projectReaderSentence, type LookupTarget } from "../../reader/capsuleProjection";
 import type { CapsuleActiveRange } from "../../reader/capsuleRuns";
 import { kanjiRubySegments, readerChains, readerTargetPresentation, type ReaderMorphologyDetail } from "../../reader/lookupPresentation";
-import { snapshotRect, type RectSnapshot } from "../../explanation/geometry";
+import { explanationPanelWidth, measureIntrinsicPanel, placeExplanationPanels, snapshotRect, type PanelPlacement, type RectSnapshot } from "../../explanation/geometry";
 import { EXPLANATION_CLOSE_GRACE_MS } from "../../explanation/closeGrace";
 import { useMorphologyLayout } from "../../explanation/morphologyLayout";
 import { useTouchBrush } from "../../composables/useTouchBrush";
@@ -47,8 +47,36 @@ const componentSourcePresentation = computed(() => component.value && props.snap
   ? readerTargetPresentation(component.value, props.snapshot.document)
   : null);
 const activeParticle = computed(() => active.value ? particleFor(active.value) : null);
-const particleX = computed(() => Math.max(12, (anchor.value?.left ?? 12) + (anchor.value?.width ?? 0) / 2 - 195));
-const particleY = computed(() => Math.min(window.innerHeight - 12, (anchor.value?.bottom ?? 0) + 8));
+const particlePanelId = computed(() => `guide-${props.id}-particle-panel`);
+const particlePlacement = ref<PanelPlacement>({ left: -10000, top: -10000, width: 420, height: 320, maxHeight: 480 });
+let particleObserver: ResizeObserver | null = null;
+function placeParticle() {
+  if (morphologyLayout.docked.value || !activeParticle.value || !anchor.value) return;
+  const width = explanationPanelWidth(window.innerWidth, false);
+  const panel = document.getElementById(particlePanelId.value);
+  const intrinsic = panel ? measureIntrinsicPanel(panel) : { width, height: 320 };
+  particlePlacement.value = placeExplanationPanels(
+    anchor.value,
+    anchor.value,
+    { width, height: intrinsic.height },
+    { width: window.innerWidth, height: window.innerHeight },
+  ).component;
+}
+function connectParticleObserver() {
+  particleObserver?.disconnect();
+  if (morphologyLayout.docked.value || !activeParticle.value) return;
+  const targets = [
+    document.getElementById(particlePanelId.value),
+    document.querySelector(`[data-explanation-content="${particlePanelId.value}"]`),
+  ].filter((node): node is Element => Boolean(node));
+  if (!targets.length) return;
+  particleObserver = new ResizeObserver(placeParticle);
+  targets.forEach((node) => particleObserver?.observe(node));
+}
+watch([activeParticle, anchor, morphologyLayout.mode], () => {
+  connectParticleObserver();
+  placeParticle();
+}, { flush: "post" });
 const hasCompanion = computed(() => Boolean(component.value || detail.value));
 const whole = computed(() => hasCompanion.value ? wholeLookup.value : null);
 const displayedComponent = computed(() => hasCompanion.value ? componentLookup.value : wholeLookup.value);
@@ -78,6 +106,8 @@ function close() {
   wholeLookup.value = null;
   componentLookup.value = null;
   sourceElement.value = null;
+  particleObserver?.disconnect();
+  particlePlacement.value = { left: -10000, top: -10000, width: 420, height: 320, maxHeight: 480 };
 }
 function scheduleClose(event?: PointerEvent) {
   if (morphologyLayout.docked.value) return;
@@ -282,6 +312,7 @@ onMounted(() => {
   window.addEventListener("scroll", onViewportChange, true);
 });
 onBeforeUnmount(() => {
+  particleObserver?.disconnect();
   window.removeEventListener("pointermove", monitorPointer);
   close();
   window.removeEventListener("readux:guide-lookup", otherSource);
@@ -344,8 +375,18 @@ onBeforeUnmount(() => {
       <template #summary><ReaderMorphologySummary :chains="chains" /></template>
     </ExplanationPopover>
     <Teleport v-if="activeParticle" defer :disabled="!morphologyLayout.docked.value" :to="morphologyLayout.docked.value ? '#grammar-guide-dock-pane-content' : 'body'">
-      <ParticleGrammarPopover :show="Boolean(activeParticle)" :x="particleX" :y="particleY" :lookup="activeParticle"
-        :docked="morphologyLayout.docked.value" :panel-id="`guide-${id}-particle-panel`" @enter="cancelClose" @leave="scheduleClose" />
+      <ParticleGrammarPopover
+        :show="Boolean(activeParticle)"
+        :x="particlePlacement.left"
+        :y="particlePlacement.top"
+        :width="particlePlacement.width"
+        :max-height="particlePlacement.maxHeight"
+        :lookup="activeParticle"
+        :docked="morphologyLayout.docked.value"
+        :panel-id="particlePanelId"
+        @enter="cancelClose"
+        @leave="scheduleClose"
+      />
     </Teleport>
   </div>
 </template>

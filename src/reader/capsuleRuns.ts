@@ -29,17 +29,71 @@ export function stemEndingHighlights(
   return null;
 }
 
+export interface CapsuleGroupRun<T> {
+  key: string;
+  reading?: string;
+  parts: T[];
+}
+
+export interface CapsuleHighlightSlice<T> {
+  key: string;
+  active: boolean;
+  activeGroup?: string;
+  spanRange?: [number, number];
+  parts: T[];
+}
+
+export type CapsuleRenderBlock<T> =
+  | {
+      kind: "group";
+      key: string;
+      active: boolean;
+      activeGroup?: string;
+      spanRange?: [number, number];
+      runs: CapsuleGroupRun<T>[];
+    }
+  | {
+      kind: "ruby";
+      key: string;
+      reading: string;
+      slices: CapsuleHighlightSlice<T>[];
+    };
+
+function matchActiveRange(
+  range: [number, number] | undefined,
+  activeRanges: CapsuleActiveRange[],
+) {
+  if (!range) return undefined;
+  return activeRanges.find((candidate) => range[0] < candidate.range[1] && range[1] > candidate.range[0]);
+}
+
+function spanForParts<T extends { range?: [number, number] }>(parts: T[]): [number, number] | undefined {
+  let start = Infinity;
+  let end = -Infinity;
+  for (const part of parts) {
+    if (!part.range) continue;
+    start = Math.min(start, part.range[0]);
+    end = Math.max(end, part.range[1]);
+  }
+  return start < end ? [start, end] : undefined;
+}
+
+function mergeSpan(left: [number, number] | undefined, right: [number, number] | undefined): [number, number] | undefined {
+  if (!left) return right;
+  if (!right) return left;
+  return [Math.min(left[0], right[0]), Math.max(left[1], right[1])];
+}
+
 export function groupCapsuleRuns<T extends { key: string; text: string; range?: [number, number] }>(
   runs: { key: string; reading?: string; parts: T[] }[],
   activeRanges: CapsuleActiveRange[] = [],
 ) {
   type Atom = { part: T; run: (typeof runs)[number]; active: boolean; activeGroup?: string };
   const atoms: Atom[] = runs.flatMap((run) => run.parts.map((part) => {
-    const range = part.range;
-    const active = range && activeRanges.find((candidate) => range[0] < candidate.range[1] && range[1] > candidate.range[0]);
+    const active = matchActiveRange(part.range, activeRanges);
     return { part, run, active: Boolean(active), activeGroup: active ? active.group ?? `${active.range[0]}:${active.range[1]}` : undefined };
   }));
-  const result: { key: string; active: boolean; activeGroup?: string; runs: { key: string; reading?: string; parts: T[] }[] }[] = [];
+  const result: { key: string; active: boolean; activeGroup?: string; runs: CapsuleGroupRun<T>[] }[] = [];
   for (const [index, atom] of atoms.entries()) {
     let group = result[result.length - 1];
     const previous = atoms[index - 1];
@@ -57,4 +111,83 @@ export function groupCapsuleRuns<T extends { key: string; text: string; range?: 
     run.parts.push(atom.part);
   }
   return result;
+}
+
+/**
+ * 构建胶囊渲染块，保持跨高亮边界的单个 ruby run 不被拆分为多个带重复 rt 的元素。
+ */
+export function capsuleRenderBlocks<T extends { key: string; text: string; range?: [number, number] }>(
+  runs: { key: string; reading?: string; parts: T[] }[],
+  activeRanges: CapsuleActiveRange[] = [],
+): CapsuleRenderBlock<T>[] {
+  const blocks: CapsuleRenderBlock<T>[] = [];
+  let lastAtomPart: T | undefined;
+  let lastAtomActive = false;
+
+  for (const run of runs) {
+    const slices: CapsuleHighlightSlice<T>[] = [];
+    for (const part of run.parts) {
+      const matched = matchActiveRange(part.range, activeRanges);
+      const active = Boolean(matched);
+      const activeGroup = matched ? matched.group ?? `${matched.range[0]}:${matched.range[1]}` : undefined;
+      const separated = active && lastAtomActive && part.range && lastAtomPart?.range
+        && part.range[0] !== lastAtomPart.range[1];
+      const prevSlice = slices[slices.length - 1];
+      if (!prevSlice || prevSlice.active !== active || prevSlice.activeGroup !== activeGroup || separated) {
+        slices.push({ key: part.key, active, activeGroup, parts: [part] });
+      } else {
+        prevSlice.parts.push(part);
+      }
+      lastAtomPart = part;
+      lastAtomActive = active;
+    }
+    for (const slice of slices) {
+      slice.spanRange = spanForParts(slice.parts);
+    }
+
+    // 同一注音块内部跨越多个高亮状态时，保持单个 <ruby> 容器避免重复渲染 <rt>
+    if (run.reading && slices.length > 1) {
+      blocks.push({
+        kind: "ruby",
+        key: run.key,
+        reading: run.reading,
+        slices,
+      });
+      continue;
+    }
+
+    for (const slice of slices) {
+      const prevBlock = blocks[blocks.length - 1];
+      const prevRun = prevBlock?.kind === "group" ? prevBlock.runs[prevBlock.runs.length - 1] : undefined;
+      const prevPart = prevRun?.parts[prevRun.parts.length - 1];
+      const firstPart = slice.parts[0];
+      const separated = slice.active && prevBlock?.kind === "group" && prevBlock.active
+        && firstPart?.range && prevPart?.range && firstPart.range[0] !== prevPart.range[1];
+
+      if (
+        prevBlock?.kind === "group"
+        && prevBlock.active === slice.active
+        && prevBlock.activeGroup === slice.activeGroup
+        && !separated
+      ) {
+        prevBlock.spanRange = mergeSpan(prevBlock.spanRange, slice.spanRange);
+        if (prevRun && prevRun.key === run.key) {
+          prevRun.parts.push(...slice.parts);
+        } else {
+          prevBlock.runs.push({ key: run.key, reading: run.reading, parts: slice.parts });
+        }
+      } else {
+        blocks.push({
+          kind: "group",
+          key: slice.key,
+          active: slice.active,
+          activeGroup: slice.activeGroup,
+          spanRange: slice.spanRange,
+          runs: [{ key: run.key, reading: run.reading, parts: slice.parts }],
+        });
+      }
+    }
+  }
+
+  return blocks;
 }

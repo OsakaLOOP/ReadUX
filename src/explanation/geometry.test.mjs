@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { explanationPanelWidth, isWithinPanelGroupTriangle, measureIntrinsicPanel, placeExplanationPanels } from "./geometry.ts";
+import { explanationPanelWidth, isWithinPanelGroupTriangle, measureIntrinsicPanel, particlePopoverStyle, placeExplanationPanels } from "./geometry.ts";
 
 const rect = (left, top, width, height) => ({
   left,
@@ -130,4 +130,63 @@ test("窄屏安全收窄时仍保持左右捆绑", () => {
   assert.equal(overlaps(placement.whole, placement.component), false);
   assert.equal(overlaps(placement.whole, anchor), false);
   assert.equal(overlaps(placement.component, anchor), false);
+});
+
+test("助词气泡应用布局宽高与 maxHeight 约束且不遮挡下方与上方锚点", () => {
+  const viewport = { width: 1280, height: 800 };
+  const lowerAnchor = rect(520, 440, 24, 28);
+  const tallPlacement = placeExplanationPanels(
+    lowerAnchor,
+    lowerAnchor,
+    { width: 420, height: 620 },
+    viewport,
+  ).component;
+  assert.equal(tallPlacement.top + tallPlacement.maxHeight <= lowerAnchor.top - 10, true);
+  assert.deepEqual(
+    particlePopoverStyle({
+      docked: false,
+      x: tallPlacement.left,
+      y: tallPlacement.top,
+      width: tallPlacement.width,
+      maxHeight: tallPlacement.maxHeight,
+      viewport,
+    }),
+    {
+      left: `${tallPlacement.left}px`,
+      top: `${tallPlacement.top}px`,
+      width: `${tallPlacement.width}px`,
+      maxHeight: `${tallPlacement.maxHeight}px`,
+    },
+  );
+
+  const shortPlacement = placeExplanationPanels(
+    lowerAnchor,
+    lowerAnchor,
+    { width: 420, height: 180 },
+    viewport,
+  ).component;
+  assert.equal(shortPlacement.top + shortPlacement.height, lowerAnchor.top - 10);
+  assert.equal(overlaps(shortPlacement, lowerAnchor), false);
+
+  const bottomAnchor = rect(520, 740, 24, 28);
+  const flipped = placeExplanationPanels(
+    bottomAnchor,
+    bottomAnchor,
+    { width: 420, height: 320 },
+    viewport,
+  ).component;
+  assert.equal(flipped.top + flipped.height <= bottomAnchor.top - 10, true);
+  assert.equal(overlaps(flipped, bottomAnchor), false);
+
+  assert.deepEqual(
+    particlePopoverStyle({
+      docked: true,
+      x: 100,
+      y: 200,
+      width: 420,
+      maxHeight: 300,
+      viewport,
+    }),
+    {},
+  );
 });

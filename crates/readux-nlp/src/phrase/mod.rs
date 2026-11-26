@@ -13,6 +13,8 @@ use crate::{
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "readux.phrase-artifact.v1";
+/// L7 分句、文节合并、名词化从句与修饰范围展开的算法修订号，供分析缓存失效校验使用。
+pub const ALGORITHM_REVISION: u32 = 4;
 
 pub(crate) const QUOTE_SPEECH_PREDICATE_LEMMAS: &[&str] = &[
     "言う", "いう", "話す", "はなす", "語る", "述べる", "伝える", "答える", "尋ねる", "聞く",

@@ -237,7 +237,7 @@ mod tests {
             schema: crate::syntax::SCHEMA.into(),
             segment_id: None,
             provider: crate::syntax::SyntaxProviderDescriptor {
-                id: "kwja".into(),
+                id: "secondary".into(),
                 version: Some("2.1.3".into()),
                 capabilities: vec!["bunsetsu_identity".into()],
                 license: None,

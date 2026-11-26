@@ -677,13 +677,19 @@ fn arbitrate_single_morpheme(
         .map(|e| e.label.as_str());
     let ginza_pos = ginza_token.and_then(|t| t.pos.as_deref());
     let ginza_tag = ginza_token.and_then(|t| t.tag.as_deref()).unwrap_or("");
+    // 若 GiNZA 已将覆盖词元判为 PROPN（结合专名实体或多语素专名长词），不按 UniDic 单字接续词误判
+    let is_ginza_propn_override = ginza_pos == Some("PROPN")
+        && !matches!(pos0, "動詞" | "形容詞" | "助詞" | "助動詞" | "接頭辞" | "接尾辞")
+        && (entity_label.is_some_and(is_propn_entity)
+            || ginza_token.is_some_and(|t| t.morpheme_indices.len() > 1));
 
-    if ginza_pos == Some("CCONJ")
-        || ginza_dep == Some("cc")
-        || pos0 == "接続詞"
-        || (is_clause_start_position(morphemes, index)
-            && DISCOURSE_SINGLE_CONJUNCTIONS.contains(&surface))
-        || COORDINATING_SINGLE_CONJUNCTIONS.contains(&surface)
+    if !is_ginza_propn_override
+        && (ginza_pos == Some("CCONJ")
+            || ginza_dep == Some("cc")
+            || pos0 == "接続詞"
+            || (is_clause_start_position(morphemes, index)
+                && DISCOURSE_SINGLE_CONJUNCTIONS.contains(&surface))
+            || COORDINATING_SINGLE_CONJUNCTIONS.contains(&surface))
     {
         let sub = if COORDINATING_SINGLE_CONJUNCTIONS.contains(&surface)
             || (ginza_dep == Some("cc") && !is_clause_start_position(morphemes, index))
@@ -828,9 +834,9 @@ fn arbitrate_single_morpheme(
         );
     }
 
-    // 3j. ENE 命名实体支撑 PROPN 与时间 NOUN(Adverbial)
+    // 3j. ENE 命名实体与 GiNZA 多语素专名支撑 PROPN 与时间 NOUN(Adverbial)
     if let Some(label) = entity_label {
-        if is_propn_entity(label) && pos0 == "名詞" {
+        if is_propn_entity(label) && (pos0 == "名詞" || is_ginza_propn_override) {
             return GrammaticalIdentity::observed(
                 UdPos::Propn,
                 None,
@@ -844,6 +850,13 @@ fn arbitrate_single_morpheme(
                 vec![format!("ginza_entity:{label}")],
             );
         }
+    }
+    if is_ginza_propn_override {
+        return GrammaticalIdentity::observed(
+            UdPos::Propn,
+            None,
+            vec!["ginza_propn_token".into()],
+        );
     }
 
     // 3k. 形式名词判定（前接 acl 或连体形谓语）
@@ -1339,6 +1352,7 @@ fn default_subkind(ud_pos: UdPos, morpheme: &MorphemeToken) -> Option<&'static s
         UdPos::Adp => Some("case"),
         UdPos::Sconj => Some("connective"),
         UdPos::Cconj => Some("discourse"),
+        UdPos::Intj if pos1 == "フィラー" => Some("filler"),
         UdPos::Aux => Some("tense_modal"),
         UdPos::Part => {
             if pos1 == "終助詞" {
@@ -1382,7 +1396,7 @@ fn map_unidic_fallback_pos(morpheme: &MorphemeToken) -> (UdPos, Option<&'static 
             }
         }
         "接続詞" => (UdPos::Cconj, Some("discourse")),
-        "感動詞" => (UdPos::Intj, None),
+        "感動詞" => (UdPos::Intj, (pos1 == "フィラー").then_some("filler")),
         "助動詞" => (UdPos::Aux, Some("tense_modal")),
         "助詞" => match pos1 {
             "接続助詞" => (UdPos::Sconj, Some("connective")),

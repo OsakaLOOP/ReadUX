@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
+  assignArcEndpointAnchors,
   buildSentenceScopeTrays,
   buildUnifiedSyntaxEdges,
-  distributeCenteredOffsets,
+  fitArcPillLabel,
+  layoutCrossLineProxyArc,
+  layoutTopArcLanes,
   layoutUnifiedBottomTrays,
   resolveBunsetsuVisualRole,
   type CharRange,
@@ -50,31 +53,52 @@ interface BottomTray {
   y: number;
   width: number;
   height: number;
+  rx: number;
   color: string;
   fill: string;
   border: string;
   dashed: boolean;
   label: string;
+  labelX: number;
+  labelY: number;
   labelFontSize: number;
   showLabel: boolean;
   range: CharRange;
   tooltip: string;
   bridgePath?: string;
+  wrappedRole?: "outer" | "inner";
 }
 
 interface ArcItem {
   key: string;
+  edgeKey: string;
+  variant: "same-line" | "cross-src" | "cross-tgt";
   kind: "case" | "mod" | "dep";
   path: string;
   color: string;
+  sourceColor: string;
+  sourceSoftBg: string;
+  targetColor: string;
   dashed: boolean;
   crossLine: boolean;
   label: string;
+  labelFontSize: number;
   labelX: number;
   labelY: number;
   pillW: number;
-  srcDot: { x: number; y: number };
-  arrowPoints: string;
+  pillH: number;
+  srcDot?: { x: number; y: number };
+  arrowPoints?: string;
+  proxyChip?: {
+    label: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    fontSize: number;
+    fullSurface: string;
+  };
+  srcAnchorRange: CharRange;
   fullSourceRanges: CharRange[];
   markerRanges: CharRange[];
   targetRange: CharRange;
@@ -91,6 +115,24 @@ interface HighlightBox {
   stroke: string;
   strokeDash?: string;
   expandX?: number;
+}
+
+interface IndependentAnnotation {
+  key: string;
+  bunsetsuKey: string;
+  anchorRange: CharRange;
+  path: string;
+  arrowPoints: string;
+  color: string;
+  softBg: string;
+  label: string;
+  labelFontSize: number;
+  labelX: number;
+  labelY: number;
+  pillW: number;
+  pillH: number;
+  highlightRects: LineSegment[];
+  tooltip: string;
 }
 
 const props = defineProps<{
@@ -115,19 +157,20 @@ const roleTints = ref<RoleTint[]>([]);
 const highlights = ref<HighlightBox[]>([]);
 const bottomTrays = ref<BottomTray[]>([]);
 const arcs = ref<ArcItem[]>([]);
+const independentAnnotations = ref<IndependentAnnotation[]>([]);
 const hoveredArcKey = ref<string | null>(null);
 const hoveredArcHighlights = ref<HighlightBox[]>([]);
 
-/** 悬停弧线置于绘制顺序末尾，防止中心汇聚线段被淡化弧线遮盖。 */
+/** 悬停弧线置于绘制顺序末尾（跨行关系两端同步置顶），防止中心汇聚线段被淡化弧线遮盖。 */
 const orderedArcs = computed(() => {
   if (!hoveredArcKey.value) return arcs.value;
   const rest: ArcItem[] = [];
-  let hovered: ArcItem | null = null;
+  const hovered: ArcItem[] = [];
   for (const arc of arcs.value) {
-    if (arc.key === hoveredArcKey.value) hovered = arc;
+    if (arc.edgeKey === hoveredArcKey.value) hovered.push(arc);
     else rest.push(arc);
   }
-  return hovered ? [...rest, hovered] : arcs.value;
+  return hovered.length ? [...rest, ...hovered] : arcs.value;
 });
 
 let resizeObserver: ResizeObserver | null = null;
@@ -176,11 +219,6 @@ function estimateRawTextWidth(text: string, fontSize = 8.8): number {
     width += ch.charCodeAt(0) > 127 ? fontSize : fontSize * 0.58;
   }
   return Math.ceil(width);
-}
-
-/** 弧线标签胶囊宽度估算（含左右胶囊留白与最小宽度下限）。 */
-function estimateTextWidth(text: string, fontSize = 9.5): number {
-  return Math.max(24, estimateRawTextWidth(text, fontSize) + 10);
 }
 
 /** 测量单个 DOM 片段在指定全局字符范围上的客户端矩形，必要时按 Unicode 码点偏移精确裁剪。 */
@@ -277,7 +315,7 @@ function measureRangeSegments(
   return [...byLine.values()].sort((a, b) => a.lineIndex - b.lineIndex || a.left - b.left);
 }
 
-/** 生成正交圆角折线路径（用于文字上方句法弧线）。 */
+/** 生成正交圆角折线路径（用于文字上方同行句法弧线）。 */
 function buildOrthogonalPath(x1: number, y1: number, x2: number, y2: number, railY: number): string {
   const dx = x2 - x1;
   const dir = dx >= 0 ? 1 : -1;
@@ -290,6 +328,54 @@ function buildOrthogonalPath(x1: number, y1: number, x2: number, y2: number, rai
     `M ${x1.toFixed(1)},${y1.toFixed(1)}`,
     `L ${x1.toFixed(1)},${(railY + r).toFixed(1)}`,
     `Q ${x1.toFixed(1)},${railY.toFixed(1)} ${(x1 + dir * r).toFixed(1)},${railY.toFixed(1)}`,
+    `L ${(x2 - dir * r).toFixed(1)},${railY.toFixed(1)}`,
+    `Q ${x2.toFixed(1)},${railY.toFixed(1)} ${x2.toFixed(1)},${(railY + r).toFixed(1)}`,
+    `L ${x2.toFixed(1)},${y2.toFixed(1)}`,
+  ].join(" ");
+}
+
+/** 生成跨行关系源端入边路径（出发词向上直连标签，若标签因边距偏移过远则微折接回）。 */
+function buildSourceStubPath(
+  x1: number,
+  y1: number,
+  labelX: number,
+  railY: number,
+  pillW: number,
+  pillH: number,
+): string {
+  if (Math.abs(labelX - x1) <= Math.max(2, pillW / 2 - 4)) {
+    return `M ${x1.toFixed(1)},${y1.toFixed(1)} L ${x1.toFixed(1)},${railY.toFixed(1)}`;
+  }
+  const elbowY = Math.min(y1 - 2, railY + pillH / 2 + 4);
+  const dx = labelX - x1;
+  const dir = dx >= 0 ? 1 : -1;
+  const r = Math.max(
+    0,
+    Math.min(4.5, Math.abs(dx) / 2, Math.max(0, y1 - elbowY - 1), Math.max(0, elbowY - railY - 1)),
+  );
+  if (r < 1) {
+    return `M ${x1.toFixed(1)},${y1.toFixed(1)} L ${x1.toFixed(1)},${elbowY.toFixed(1)} L ${labelX.toFixed(1)},${elbowY.toFixed(1)} L ${labelX.toFixed(1)},${railY.toFixed(1)}`;
+  }
+  return [
+    `M ${x1.toFixed(1)},${y1.toFixed(1)}`,
+    `L ${x1.toFixed(1)},${(elbowY + r).toFixed(1)}`,
+    `Q ${x1.toFixed(1)},${elbowY.toFixed(1)} ${(x1 + dir * r).toFixed(1)},${elbowY.toFixed(1)}`,
+    `L ${(labelX - dir * r).toFixed(1)},${elbowY.toFixed(1)}`,
+    `Q ${labelX.toFixed(1)},${elbowY.toFixed(1)} ${labelX.toFixed(1)},${(elbowY - r).toFixed(1)}`,
+    `L ${labelX.toFixed(1)},${railY.toFixed(1)}`,
+  ].join(" ");
+}
+
+/** 生成跨行关系目标端代理实线路径（从出发词胶囊侧边水平穿过标签，再圆角直落目标主辞）。 */
+function buildProxyElbowPath(connX: number, railY: number, x2: number, y2: number): string {
+  const dx = x2 - connX;
+  const dir = dx >= 0 ? 1 : -1;
+  const r = Math.max(0, Math.min(7, Math.abs(dx) - 1, Math.max(0, y2 - railY - 2)));
+  if (r < 1.2) {
+    return `M ${connX.toFixed(1)},${railY.toFixed(1)} L ${x2.toFixed(1)},${railY.toFixed(1)} L ${x2.toFixed(1)},${y2.toFixed(1)}`;
+  }
+  return [
+    `M ${connX.toFixed(1)},${railY.toFixed(1)}`,
     `L ${(x2 - dir * r).toFixed(1)},${railY.toFixed(1)}`,
     `Q ${x2.toFixed(1)},${railY.toFixed(1)} ${x2.toFixed(1)},${(railY + r).toFixed(1)}`,
     `L ${x2.toFixed(1)},${y2.toFixed(1)}`,
@@ -338,7 +424,7 @@ function colorWithAlpha(color: string, alpha: number): string {
 }
 
 function handleArcHover(arc: ArcItem | null) {
-  hoveredArcKey.value = arc?.key ?? null;
+  hoveredArcKey.value = arc?.edgeKey ?? null;
   if (!arc) {
     hoveredArcHighlights.value = [];
     return;
@@ -366,12 +452,31 @@ function handleArcHover(arc: ArcItem | null) {
     boxes.push({
       key: "arc-hover-tgt",
       rects: arc.targetHighlightRects,
-      fill: "rgba(217, 119, 6, 0.14)",
-      stroke: "#d97706",
+      fill: colorWithAlpha(arc.targetColor, 0.14),
+      stroke: arc.targetColor,
       expandX: -0.25,
     });
   }
   hoveredArcHighlights.value = boxes;
+}
+
+function handleIndependentHover(ind: IndependentAnnotation | null) {
+  hoveredArcKey.value = null;
+  if (!ind) {
+    hoveredArcHighlights.value = [];
+    return;
+  }
+  hoveredArcHighlights.value = ind.highlightRects.length
+    ? [
+        {
+          key: `ind-hover:${ind.key}`,
+          rects: ind.highlightRects,
+          fill: ind.softBg,
+          stroke: ind.color,
+          expandX: -0.25,
+        },
+      ]
+    : [];
 }
 
 function recompute() {
@@ -381,6 +486,7 @@ function recompute() {
     highlights.value = [];
     bottomTrays.value = [];
     arcs.value = [];
+    independentAnnotations.value = [];
     return;
   }
 
@@ -415,17 +521,25 @@ function recompute() {
   const focusBunsetsuKey = focus?.bunsetsu?.globalKey ?? null;
 
   // 统一关系边与每个文节的主视觉角色（正文着色、文节托盘、句法弧线三处唯一同源）
-  const { edges: unifiedEdges, primaryEdgeBySrc } = buildUnifiedSyntaxEdges({
+  const {
+    edges: unifiedEdges,
+    primaryEdgeBySrc,
+    independentMarkers,
+    independentByKey,
+  } = buildUnifiedSyntaxEdges({
     bunsetsu: props.slice.bunsetsu,
     caseRelations: props.slice.caseRelations,
     modifications: props.slice.modifications,
     bunsetsuByKey: props.corpus.bunsetsuByKey,
+    quoteScopes: props.slice.quoteScopes,
+    logicalSentences: props.slice.logicalSentences,
   });
 
   const nextRoles: RoleTint[] = [];
   const nextHighlights: HighlightBox[] = [];
   const nextTrays: BottomTray[] = [];
   const nextArcs: ArcItem[] = [];
+  const nextIndependent: IndependentAnnotation[] = [];
 
   // 0. 侧栏悬停预览范围高亮
   if (props.hoveredHighlightRange && overlaps(props.hoveredHighlightRange, props.paraRange)) {
@@ -450,7 +564,11 @@ function recompute() {
     });
 
     for (const b of visibleBunsetsuForRoles) {
-      const role = resolveBunsetsuVisualRole(b, primaryEdgeBySrc.get(b.globalKey));
+      const role = resolveBunsetsuVisualRole(
+        b,
+        primaryEdgeBySrc.get(b.globalKey),
+        independentByKey.get(b.globalKey),
+      );
       if (!role.hasRole) continue;
       const headRects = measure(b.globalHeadRange);
       if (!headRects.length) continue;
@@ -518,10 +636,12 @@ function recompute() {
     showLabel: boolean;
     displayLabel: string;
     labelFontSize: number;
+    labelX?: number;
     range: CharRange;
     tooltip: string;
     isMain: boolean;
     gapHasEmbeddedClause: boolean[];
+    wrappedRole?: "outer" | "inner";
   }
 
   const pendingTrays: PendingTray[] = [];
@@ -541,6 +661,8 @@ function recompute() {
     logicalLane: number;
     isMain?: boolean;
     gapHasEmbeddedClause?: boolean[];
+    wrappedRole?: "outer" | "inner";
+    wrappedPairGroupId?: string;
     insetX?: number;
   }) => {
     const insetX = params.insetX ?? 0.75;
@@ -564,6 +686,8 @@ function recompute() {
           left: rect.left,
           right: rect.right,
           logicalLane: params.logicalLane,
+          wrappedPairGroupId: params.wrappedPairGroupId,
+          wrappedRole: params.wrappedRole,
           x,
           width: w,
           baseBottom: lineBottomY.get(rect.lineIndex) ?? rect.bottom,
@@ -594,7 +718,11 @@ function recompute() {
       return focusBunsetsuKey === b.globalKey;
     });
     for (const b of visibleB) {
-      const role = resolveBunsetsuVisualRole(b, primaryEdgeBySrc.get(b.globalKey));
+      const role = resolveBunsetsuVisualRole(
+        b,
+        primaryEdgeBySrc.get(b.globalKey),
+        independentByKey.get(b.globalKey),
+      );
       const baseTip = b.headBaseSurface !== b.headSurface
         ? `${b.headBaseSurface}（原文：${b.headSurface}）`
         : b.headSurface;
@@ -657,18 +785,24 @@ function recompute() {
           logicalLane: tray.lane,
           isMain: tray.isMain,
           gapHasEmbeddedClause: tray.gapHasEmbeddedClause,
+          wrappedRole: tray.wrappedClauseKey ? "outer" : tray.wrappedByPhraseKey ? "inner" : undefined,
+          wrappedPairGroupId: tray.wrappedClauseKey ?? tray.wrappedByPhraseKey,
         });
       }
     }
   }
 
-  // 为跨行及多段托盘分配标签显示位：使用纯文本宽度精确判定，避免窄文节出现空白托盘
+  // 为跨行及多段托盘分配标签显示位：使用纯文本宽度精确判定，避免窄文节出现空白托盘；
+  // 同行内嵌外围名词词组仅在未被内层连体从句覆盖的空余区间显示标签。
   const traysByGroup = new Map<string, PendingTray[]>();
   for (const item of pendingTrays) {
     const group = traysByGroup.get(item.groupId) ?? [];
     group.push(item);
     traysByGroup.set(item.groupId, group);
   }
+  const hasActivePair = (item: PendingTray): boolean =>
+    Boolean(item.wrappedRole && item.wrappedPairGroupId && traysByGroup.has(item.wrappedPairGroupId));
+
   for (const group of traysByGroup.values()) {
     if (group[0].layer === "bunsetsu") {
       const best = [...group].sort((a, b) => b.width - a.width)[0];
@@ -688,6 +822,60 @@ function recompute() {
         best.showLabel = true;
         best.displayLabel = best.fallbackLabel;
         best.labelFontSize = 8.0;
+      }
+    } else if (group[0].wrappedRole === "outer" && hasActivePair(group[0])) {
+      const innerGroup = traysByGroup.get(group[0].wrappedPairGroupId!) ?? [];
+      const minFullW = estimateRawTextWidth(group[0].fullLabel, 8.8) + 6;
+      const minShortW = estimateRawTextWidth(group[0].label, 8.4) + 4;
+      const minCharW = estimateRawTextWidth("名", 7.6) + 2;
+      const byLine = new Map<number, PendingTray[]>();
+      for (const item of group) {
+        const list = byLine.get(item.lineIndex) ?? [];
+        list.push(item);
+        byLine.set(item.lineIndex, list);
+      }
+      for (const [lineIdx, lineItems] of byLine.entries()) {
+        const innerOnLine = innerGroup.filter((it) => it.lineIndex === lineIdx);
+        let bestGap: { item: PendingTray; width: number; midX: number } | null = null;
+        for (const item of lineItems) {
+          const segStart = item.x;
+          const segEnd = item.x + item.width;
+          if (!innerOnLine.length) {
+            if (!bestGap || item.width > bestGap.width) {
+              bestGap = { item, width: item.width, midX: (segStart + segEnd) / 2 };
+            }
+            continue;
+          }
+          const inMin = Math.min(...innerOnLine.map((it) => it.x));
+          const inMax = Math.max(...innerOnLine.map((it) => it.x + it.width));
+          const leftGapW = Math.max(0, Math.min(segEnd, inMin) - segStart);
+          const rightGapW = Math.max(0, segEnd - Math.max(segStart, inMax));
+          const candW = rightGapW >= leftGapW ? rightGapW : leftGapW;
+          const candMidX =
+            rightGapW >= leftGapW
+              ? (Math.max(segStart, inMax) + segEnd) / 2
+              : (segStart + Math.min(segEnd, inMin)) / 2;
+          if (!bestGap || candW > bestGap.width) {
+            bestGap = { item, width: candW, midX: candMidX };
+          }
+        }
+        if (!bestGap) continue;
+        if (bestGap.width >= minFullW) {
+          bestGap.item.showLabel = true;
+          bestGap.item.displayLabel = bestGap.item.fullLabel;
+          bestGap.item.labelFontSize = 8.8;
+          bestGap.item.labelX = bestGap.midX;
+        } else if (bestGap.width >= minShortW) {
+          bestGap.item.showLabel = true;
+          bestGap.item.displayLabel = bestGap.item.label;
+          bestGap.item.labelFontSize = 8.4;
+          bestGap.item.labelX = bestGap.midX;
+        } else if (bestGap.width >= minCharW) {
+          bestGap.item.showLabel = true;
+          bestGap.item.displayLabel = Array.from(bestGap.item.label)[0] ?? "名";
+          bestGap.item.labelFontSize = 7.6;
+          bestGap.item.labelX = bestGap.midX;
+        }
       }
     } else {
       const minShortW = estimateRawTextWidth(group[0].label, 8.8) + 4;
@@ -712,12 +900,42 @@ function recompute() {
   }
 
   const { lanesById, rowCountByLine } = layoutUnifiedBottomTrays(pendingTrays);
+  const WRAP_TOP_PAD = 1.5;
+  const WRAP_BOTTOM_PAD = 2.0;
+  const wrappedLanesByLine = new Map<number, number[]>();
+  for (const item of pendingTrays) {
+    if (!hasActivePair(item)) continue;
+    const lane = lanesById.get(item.id) ?? 0;
+    const list = wrappedLanesByLine.get(item.lineIndex) ?? [];
+    if (!list.includes(lane)) {
+      list.push(lane);
+      list.sort((a, b) => a - b);
+      wrappedLanesByLine.set(item.lineIndex, list);
+    }
+  }
+
   const lastEndByGroup = new Map<string, { lineIndex: number; right: number; width: number; y: number }>();
   const lineBypassExtra = new Map<number, number>();
 
   for (const item of pendingTrays) {
     const lane = lanesById.get(item.id) ?? 0;
-    const y = item.baseBottom + TRAY_START_GAP + lane * TRAY_STEP;
+    const wrappedList = wrappedLanesByLine.get(item.lineIndex) ?? [];
+    const wrappedBefore = wrappedList.filter((l) => l < lane).length;
+    const isWrappedRow = wrappedList.includes(lane);
+    const y =
+      item.baseBottom
+      + TRAY_START_GAP
+      + lane * TRAY_STEP
+      + wrappedBefore * (WRAP_TOP_PAD + WRAP_BOTTOM_PAD)
+      + (isWrappedRow ? WRAP_TOP_PAD : 0);
+
+    const activeWrapped = hasActivePair(item) ? item.wrappedRole : undefined;
+    const boxX = activeWrapped === "inner" ? item.x + 2 : item.x;
+    const boxW = activeWrapped === "inner" ? Math.max(6, item.width - 4) : item.width;
+    const boxY = activeWrapped === "outer" ? y - 1.5 : activeWrapped === "inner" ? y + 0.5 : y;
+    const boxH = activeWrapped === "outer" ? TRAY_H + 3 : activeWrapped === "inner" ? TRAY_H - 1 : TRAY_H;
+    const boxRx = activeWrapped === "outer" ? 4.5 : activeWrapped === "inner" ? 3 : 3.5;
+
     const prevEnd = lastEndByGroup.get(item.groupId);
     let bridgePath: string | undefined;
 
@@ -733,37 +951,46 @@ function recompute() {
         bridgePath = buildBottomBypassPath(
           prevEnd.right,
           prevEnd.width,
-          item.x,
-          item.width,
-          y + TRAY_H,
+          boxX,
+          boxW,
+          boxY + boxH,
           BYPASS_DROP,
         );
         lineBypassExtra.set(item.lineIndex, Math.max(lineBypassExtra.get(item.lineIndex) ?? 0, BYPASS_DROP + 3));
       } else {
-        const midY = y + TRAY_H / 2;
-        bridgePath = `M ${prevEnd.right.toFixed(1)},${midY.toFixed(1)} L ${item.x.toFixed(1)},${midY.toFixed(1)}`;
+        const midY = boxY + boxH / 2;
+        bridgePath = `M ${prevEnd.right.toFixed(1)},${midY.toFixed(1)} L ${boxX.toFixed(1)},${midY.toFixed(1)}`;
       }
     }
 
     nextTrays.push({
       key: item.id,
-      x: item.x,
-      y,
-      width: item.width,
-      height: TRAY_H,
+      x: boxX,
+      y: boxY,
+      width: boxW,
+      height: boxH,
+      rx: boxRx,
       color: item.color,
       fill: item.fill,
       border: item.border,
       dashed: item.dashed,
       label: item.displayLabel,
+      labelX: item.labelX ?? boxX + boxW / 2,
+      labelY: boxY + boxH / 2 + 3.1,
       labelFontSize: item.labelFontSize,
       showLabel: item.showLabel,
       range: item.range,
       tooltip: item.tooltip,
       bridgePath,
+      wrappedRole: activeWrapped,
     });
-    lastEndByGroup.set(item.groupId, { lineIndex: item.lineIndex, right: item.x + item.width, width: item.width, y });
+    lastEndByGroup.set(item.groupId, { lineIndex: item.lineIndex, right: boxX + boxW, width: boxW, y });
   }
+  // 确保外围包裹框绘制在最底、内层连体从句框绘制在其上
+  nextTrays.sort(
+    (a, b) =>
+      (a.wrappedRole === "outer" ? 0 : 1) - (b.wrappedRole === "outer" ? 0 : 1),
+  );
 
   // 3. 上方正交圆角弧线层（统一关系边，锚定文节主辞 + 同目标中心窄带错开）
   const shouldIncludeEdge = (srcKey: string, tgtKey: string | null): boolean => {
@@ -789,52 +1016,62 @@ function recompute() {
     })
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
 
-  const incomingByTarget = new Map<string, typeof measuredArcs>();
-  for (const item of measuredArcs) {
-    const groupKey = `${item.tgtSeg.lineIndex}:${item.arc.tgtKey}`;
-    const list = incomingByTarget.get(groupKey) ?? [];
-    list.push(item);
-    incomingByTarget.set(groupKey, list);
-  }
-  const assignedTargetX = new Map<string, number>();
-  for (const list of incomingByTarget.values()) {
-    list.sort((a, b) => b.srcSeg.midX - a.srcSeg.midX);
-    const seg = list[0].tgtSeg;
-    const xs = distributeCenteredOffsets(seg.midX, seg.right - seg.left, list.length, {
-      stepPx: 3.8,
-      maxSpanPx: 10,
-      maxWidthRatio: 0.36,
-    });
-    list.forEach((item, i) => {
-      assignedTargetX.set(item.arc.key, xs[i] ?? seg.midX);
-    });
-  }
-
-  measuredArcs.sort(
-    (a, b) =>
-      Math.abs(a.tgtSeg.midX - a.srcSeg.midX) - Math.abs(b.tgtSeg.midX - b.srcSeg.midX),
-  );
-
-  const topLanesByLine = new Map<number, { minX: number; maxX: number; lane: number }[]>();
-  const ARC_STEP = 20;
-
-  const allocateTopLane = (lineIdx: number, x1: number, x2: number, pillW: number): number => {
-    const midX = (x1 + x2) / 2;
-    const minX = Math.min(x1, x2, midX - pillW / 2) - 5;
-    const maxX = Math.max(x1, x2, midX + pillW / 2) + 5;
-    const placed = topLanesByLine.get(lineIdx) ?? [];
-    let lane = 0;
-    while (placed.some((p) => p.lane === lane && p.minX < maxX && minX < p.maxX)) {
-      lane += 1;
+  // 为起止端口分配精确横坐标：同节点兼有左右来去连边时分居中心两侧，使相邻弧线不碰撞；
+  // 跨行关系的源端入边与目标端代理短弧同样参与端口错开分配。
+  const portInputs = measuredArcs.flatMap(({ arc, srcSeg, tgtSeg }) => {
+    const crossLine = srcSeg.lineIndex !== tgtSeg.lineIndex;
+    if (!crossLine) {
+      return [
+        {
+          key: arc.key,
+          srcNodeKey: `${srcSeg.lineIndex}:${arc.srcKey}`,
+          tgtNodeKey: `${tgtSeg.lineIndex}:${arc.tgtKey}`,
+          srcCenterX: srcSeg.midX,
+          srcWidth: srcSeg.right - srcSeg.left,
+          tgtCenterX: tgtSeg.midX,
+          tgtWidth: tgtSeg.right - tgtSeg.left,
+        },
+      ];
     }
-    placed.push({ minX, maxX, lane });
-    topLanesByLine.set(lineIdx, placed);
-    return lane;
-  };
+    const prelimProxy = layoutCrossLineProxyArc({
+      x2: tgtSeg.midX,
+      containerWidth: svgWidth.value,
+      srcHeadSurface: arc.srcHeadSurface,
+      fullLabel: arc.label,
+      roleShort: arc.roleShort,
+      baseFontSize: 9.2,
+    });
+    return [
+      {
+        key: `${arc.key}:src`,
+        srcNodeKey: `${srcSeg.lineIndex}:${arc.srcKey}`,
+        tgtNodeKey: `__cross_stub__:${arc.key}`,
+        srcCenterX: srcSeg.midX,
+        srcWidth: srcSeg.right - srcSeg.left,
+        tgtCenterX: srcSeg.midX,
+        tgtWidth: 0,
+      },
+      {
+        key: `${arc.key}:tgt`,
+        srcNodeKey: `__cross_proxy__:${arc.key}`,
+        tgtNodeKey: `${tgtSeg.lineIndex}:${arc.tgtKey}`,
+        srcCenterX: prelimProxy.chipX + prelimProxy.chipW / 2,
+        srcWidth: prelimProxy.chipW,
+        tgtCenterX: tgtSeg.midX,
+        tgtWidth: tgtSeg.right - tgtSeg.left,
+      },
+    ];
+  });
+  const portAnchors = assignArcEndpointAnchors(portInputs, {
+    stepPx: 3.8,
+    maxSpanPx: 11,
+    maxWidthRatio: 0.38,
+  });
 
   const lineTopReach = new Map<number, number>();
   const lineBottomReach = new Map<number, number>();
   const lineHasRuby = new Map<number, boolean>();
+  const lineMinTop = new Map<number, number>();
   let glyphHeight = 22;
   for (const node of partNodes) {
     const r = node.el.getClientRects()[0];
@@ -843,52 +1080,203 @@ function recompute() {
     const idx = lineTops.findIndex((t) => Math.abs(t - top) < 12);
     if (idx >= 0) {
       if (node.hasRuby) lineHasRuby.set(idx, true);
+      const prevTop = lineMinTop.get(idx);
+      lineMinTop.set(idx, prevTop === undefined ? top : Math.min(prevTop, top));
       glyphHeight = Math.max(glyphHeight, Math.min(48, Math.ceil(r.height)));
     }
   }
   for (const [idx, rowCount] of rowCountByLine.entries()) {
     if (rowCount > 0) {
       const bypassExtra = lineBypassExtra.get(idx) ?? 0;
-      lineBottomReach.set(idx, TRAY_START_GAP + rowCount * TRAY_STEP + bypassExtra + 2);
+      const wrappedExtra = (wrappedLanesByLine.get(idx)?.length ?? 0) * (WRAP_TOP_PAD + WRAP_BOTTOM_PAD);
+      lineBottomReach.set(idx, TRAY_START_GAP + rowCount * TRAY_STEP + wrappedExtra + bypassExtra + 2);
     }
+  }
+
+  const preparedArcs = measuredArcs.map(({ arc, srcSeg, tgtSeg }) => {
+    const crossLine = srcSeg.lineIndex !== tgtSeg.lineIndex;
+    if (!crossLine) {
+      const anchor = portAnchors.get(arc.key);
+      const x1 = anchor?.x1 ?? srcSeg.midX;
+      const x2 = anchor?.x2 ?? tgtSeg.midX;
+      const pillSpec = fitArcPillLabel({
+        fullLabel: arc.label,
+        roleShort: arc.roleShort,
+        spanPx: Math.abs(x2 - x1),
+        baseFontSize: 9.2,
+      });
+      return {
+        arc,
+        srcSeg,
+        tgtSeg,
+        crossLine: false as const,
+        x1,
+        x2,
+        pillSpec,
+        srcLabelX: (x1 + x2) / 2,
+        proxy: null,
+      };
+    }
+    const x1 = portAnchors.get(`${arc.key}:src`)?.x1 ?? srcSeg.midX;
+    const x2 = portAnchors.get(`${arc.key}:tgt`)?.x2 ?? tgtSeg.midX;
+    const srcPillSpec = fitArcPillLabel({
+      fullLabel: arc.label,
+      roleShort: arc.roleShort,
+      spanPx: Number.POSITIVE_INFINITY,
+      baseFontSize: 9.2,
+    });
+    const srcLabelX = Math.max(
+      srcPillSpec.pillW / 2 + 4,
+      Math.min(Math.max(srcPillSpec.pillW / 2 + 4, svgWidth.value - srcPillSpec.pillW / 2 - 4), x1),
+    );
+    const proxy = layoutCrossLineProxyArc({
+      x2,
+      containerWidth: svgWidth.value,
+      srcHeadSurface: arc.srcHeadSurface,
+      fullLabel: arc.label,
+      roleShort: arc.roleShort,
+      baseFontSize: 9.2,
+    });
+    return {
+      arc,
+      srcSeg,
+      tgtSeg,
+      crossLine: true as const,
+      x1,
+      x2,
+      pillSpec: srcPillSpec,
+      srcLabelX,
+      proxy,
+    };
+  });
+
+  const activeIndependentMarkers = props.options.showArcs
+    ? independentMarkers.filter((m) => {
+        if (props.options.scope === "paragraph") return true;
+        if (props.options.scope === "sentence") return activeSentenceBunsetsu.has(m.bunsetsuKey);
+        return Boolean(focusBunsetsuKey && m.bunsetsuKey === focusBunsetsuKey);
+      })
+    : [];
+
+  const measuredIndependent = activeIndependentMarkers
+    .map((marker) => {
+      const segs = measure(marker.anchorRange);
+      if (!segs.length) return null;
+      const seg = segs[segs.length - 1];
+      const pillSpec = fitArcPillLabel({
+        fullLabel: marker.label,
+        roleShort: marker.label,
+        spanPx: Number.POSITIVE_INFINITY,
+        baseFontSize: 9.2,
+      });
+      const labelX = Math.max(
+        pillSpec.pillW / 2 + 2,
+        Math.min(Math.max(pillSpec.pillW / 2 + 2, svgWidth.value - pillSpec.pillW / 2 - 2), seg.midX),
+      );
+      return { marker, seg, pillSpec, labelX };
+    })
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+  const arcLanesByKey = layoutTopArcLanes([
+    ...preparedArcs.flatMap((item) => {
+      if (!item.crossLine || !item.proxy) {
+        return [
+          {
+            key: item.arc.key,
+            lineIndex: item.srcSeg.lineIndex,
+            x1: item.x1,
+            x2: item.x2,
+            pillW: item.pillSpec.pillW,
+            crossLine: false,
+          },
+        ];
+      }
+      return [
+        {
+          key: `${item.arc.key}:src`,
+          lineIndex: item.srcSeg.lineIndex,
+          x1: Math.min(item.x1, item.srcLabelX - item.pillSpec.pillW / 2),
+          x2: Math.max(item.x1, item.srcLabelX + item.pillSpec.pillW / 2),
+          pillW: item.pillSpec.pillW,
+          crossLine: true,
+        },
+        {
+          key: `${item.arc.key}:tgt`,
+          lineIndex: item.tgtSeg.lineIndex,
+          x1: item.proxy.occMinX,
+          x2: item.proxy.occMaxX,
+          pillW: item.proxy.pillSpec.pillW,
+          crossLine: true,
+        },
+      ];
+    }),
+    ...measuredIndependent.map(({ marker, seg, pillSpec, labelX }) => ({
+      key: marker.key,
+      lineIndex: seg.lineIndex,
+      x1: Math.min(seg.midX, labelX - pillSpec.pillW / 2),
+      x2: Math.max(seg.midX, labelX + pillSpec.pillW / 2),
+      pillW: pillSpec.pillW,
+      crossLine: false,
+    })),
+  ]);
+
+  const RUBY_CLEARANCE = 9;
+  const PLAIN_CLEARANCE = 3.5;
+  const RAIL_GAP = 11;
+  const ARC_STEP = 19;
+  const arcLineHasRuby = new Map<number, boolean>();
+  for (const item of preparedArcs) {
+    if (item.srcSeg.hasRuby) arcLineHasRuby.set(item.srcSeg.lineIndex, true);
+    if (item.tgtSeg.hasRuby) arcLineHasRuby.set(item.tgtSeg.lineIndex, true);
+  }
+  for (const item of measuredIndependent) {
+    if (item.seg.hasRuby) arcLineHasRuby.set(item.seg.lineIndex, true);
   }
 
   let minTopY = 0;
   let maxBottomY = svgHeight.value;
 
-  for (const { arc, srcSeg, tgtSeg } of measuredArcs) {
-    const x1 = srcSeg.midX;
-    const x2 = assignedTargetX.get(arc.key) ?? tgtSeg.midX;
-    const srcClearance = srcSeg.hasRuby ? 14 : 4;
-    const tgtClearance = tgtSeg.hasRuby ? 14 : 4;
+  for (const { arc, srcSeg, tgtSeg, crossLine, x1, x2, pillSpec, srcLabelX, proxy } of preparedArcs) {
+    const srcClearance = srcSeg.hasRuby ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+    const tgtClearance = tgtSeg.hasRuby ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
     const y1 = srcSeg.top - srcClearance;
     const y2 = tgtSeg.top - tgtClearance;
-    const pillW = estimateTextWidth(arc.label, 9.2);
     const sourceHighlightRects = arc.fullSourceRanges.flatMap((r) => measure(r));
     const markerHighlightRects = arc.markerRanges.flatMap((r) => measure(r));
     const targetHighlightRects = measure(arc.targetRange);
 
-    if (srcSeg.lineIndex === tgtSeg.lineIndex) {
-      const lane = allocateTopLane(srcSeg.lineIndex, x1, x2, pillW);
-      const railY = Math.min(y1, y2) - 13 - lane * ARC_STEP;
-      const reachAboveText = Math.min(srcSeg.top, tgtSeg.top) - (railY - 10);
+    if (!crossLine) {
+      const lane = arcLanesByKey.get(arc.key) ?? 0;
+      const lineTop = lineMinTop.get(srcSeg.lineIndex) ?? Math.min(srcSeg.top, tgtSeg.top);
+      const lineClearance = arcLineHasRuby.get(srcSeg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+      const lineBaseRailY = lineTop - lineClearance - RAIL_GAP;
+      const railY = lineBaseRailY - lane * ARC_STEP;
+      const reachAboveText = Math.min(srcSeg.top, tgtSeg.top) - (railY - 9);
       lineTopReach.set(srcSeg.lineIndex, Math.max(lineTopReach.get(srcSeg.lineIndex) ?? 0, reachAboveText));
-      minTopY = Math.min(minTopY, railY - 10);
+      minTopY = Math.min(minTopY, railY - 9);
       const path = buildOrthogonalPath(x1, y1, x2, y2, railY);
       const labelX = (x1 + x2) / 2;
       nextArcs.push({
         key: arc.key,
+        edgeKey: arc.key,
+        variant: "same-line",
         kind: arc.kind,
         path,
         color: arc.color,
+        sourceColor: arc.sourceColor,
+        sourceSoftBg: arc.sourceSoftBg,
+        targetColor: arc.targetColor,
         dashed: arc.dashed,
         crossLine: false,
-        label: arc.label,
+        label: pillSpec.label,
+        labelFontSize: pillSpec.fontSize,
         labelX,
         labelY: railY,
-        pillW,
+        pillW: pillSpec.pillW,
+        pillH: pillSpec.pillH,
         srcDot: { x: x1, y: y1 },
         arrowPoints: buildDownArrow(x2, y2),
+        srcAnchorRange: arc.srcAnchorRange,
         fullSourceRanges: arc.fullSourceRanges,
         markerRanges: arc.markerRanges,
         targetRange: arc.targetRange,
@@ -897,34 +1285,86 @@ function recompute() {
         targetHighlightRects,
         tooltip: arc.tooltip,
       });
-    } else {
-      const lane = allocateTopLane(srcSeg.lineIndex, x1 - pillW / 2, x1 + pillW / 2, pillW);
-      const srcRailY = y1 - 12 - lane * ARC_STEP;
-      const tgtRailY = y2 - 12;
+    } else if (proxy) {
+      // 1) 源端（出发词上方）：仅保留实线入边与标签，移除跨行出边
+      const srcLane = arcLanesByKey.get(`${arc.key}:src`) ?? 0;
+      const srcLineTop = lineMinTop.get(srcSeg.lineIndex) ?? srcSeg.top;
+      const srcLineClearance = arcLineHasRuby.get(srcSeg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+      const srcRailY = srcLineTop - srcLineClearance - RAIL_GAP - srcLane * ARC_STEP;
       lineTopReach.set(
         srcSeg.lineIndex,
-        Math.max(lineTopReach.get(srcSeg.lineIndex) ?? 0, srcSeg.top - (srcRailY - 10)),
+        Math.max(lineTopReach.get(srcSeg.lineIndex) ?? 0, srcSeg.top - (srcRailY - 9)),
       );
+      minTopY = Math.min(minTopY, srcRailY - 9);
+      nextArcs.push({
+        key: `${arc.key}:src`,
+        edgeKey: arc.key,
+        variant: "cross-src",
+        kind: arc.kind,
+        path: buildSourceStubPath(x1, y1, srcLabelX, srcRailY, pillSpec.pillW, pillSpec.pillH),
+        color: arc.color,
+        sourceColor: arc.sourceColor,
+        sourceSoftBg: arc.sourceSoftBg,
+        targetColor: arc.targetColor,
+        dashed: false,
+        crossLine: true,
+        label: pillSpec.label,
+        labelFontSize: pillSpec.fontSize,
+        labelX: srcLabelX,
+        labelY: srcRailY,
+        pillW: pillSpec.pillW,
+        pillH: pillSpec.pillH,
+        srcDot: { x: x1, y: y1 },
+        srcAnchorRange: arc.srcAnchorRange,
+        fullSourceRanges: arc.fullSourceRanges,
+        markerRanges: arc.markerRanges,
+        targetRange: arc.targetRange,
+        sourceHighlightRects,
+        markerHighlightRects,
+        targetHighlightRects,
+        tooltip: arc.tooltip,
+      });
+
+      // 2) 目标端（目标主辞上方）：在目标上方补充靠近的出发词胶囊、关系标签与实线连接
+      const tgtLane = arcLanesByKey.get(`${arc.key}:tgt`) ?? 0;
+      const tgtLineTop = lineMinTop.get(tgtSeg.lineIndex) ?? tgtSeg.top;
+      const tgtLineClearance = arcLineHasRuby.get(tgtSeg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+      const tgtRailY = tgtLineTop - tgtLineClearance - RAIL_GAP - tgtLane * ARC_STEP;
       lineTopReach.set(
         tgtSeg.lineIndex,
-        Math.max(lineTopReach.get(tgtSeg.lineIndex) ?? 0, tgtSeg.top - (tgtRailY - 6)),
+        Math.max(lineTopReach.get(tgtSeg.lineIndex) ?? 0, tgtSeg.top - (tgtRailY - 10)),
       );
-      minTopY = Math.min(minTopY, srcRailY - 10);
-      const midY = (srcRailY + tgtRailY) / 2;
-      const path = `M ${x1.toFixed(1)},${y1.toFixed(1)} L ${x1.toFixed(1)},${srcRailY.toFixed(1)} C ${x1.toFixed(1)},${midY.toFixed(1)} ${x2.toFixed(1)},${midY.toFixed(1)} ${x2.toFixed(1)},${tgtRailY.toFixed(1)} L ${x2.toFixed(1)},${y2.toFixed(1)}`;
+      minTopY = Math.min(minTopY, tgtRailY - 10);
       nextArcs.push({
-        key: arc.key,
+        key: `${arc.key}:tgt`,
+        edgeKey: arc.key,
+        variant: "cross-tgt",
         kind: arc.kind,
-        path,
+        path: buildProxyElbowPath(proxy.chipConnX, tgtRailY, x2, y2),
         color: arc.color,
-        dashed: true,
+        sourceColor: arc.sourceColor,
+        sourceSoftBg: arc.sourceSoftBg,
+        targetColor: arc.targetColor,
+        dashed: false,
         crossLine: true,
-        label: arc.label,
-        labelX: Math.max(pillW / 2 + 4, Math.min(svgWidth.value - pillW / 2 - 4, x1)),
-        labelY: srcRailY,
-        pillW,
-        srcDot: { x: x1, y: y1 },
+        label: proxy.pillSpec.label,
+        labelFontSize: proxy.pillSpec.fontSize,
+        labelX: proxy.pillX,
+        labelY: tgtRailY,
+        pillW: proxy.pillSpec.pillW,
+        pillH: proxy.pillSpec.pillH,
+        srcDot: { x: proxy.chipConnX, y: tgtRailY },
         arrowPoints: buildDownArrow(x2, y2),
+        proxyChip: {
+          label: proxy.chipLabel,
+          x: proxy.chipX,
+          y: tgtRailY - proxy.chipH / 2,
+          width: proxy.chipW,
+          height: proxy.chipH,
+          fontSize: proxy.chipFontSize,
+          fullSurface: arc.srcHeadSurface,
+        },
+        srcAnchorRange: arc.srcAnchorRange,
         fullSourceRanges: arc.fullSourceRanges,
         markerRanges: arc.markerRanges,
         targetRange: arc.targetRange,
@@ -934,6 +1374,40 @@ function recompute() {
         tooltip: arc.tooltip,
       });
     }
+  }
+
+  for (const { marker, seg, pillSpec, labelX } of measuredIndependent) {
+    const lane = arcLanesByKey.get(marker.key) ?? 0;
+    const lineTop = lineMinTop.get(seg.lineIndex) ?? seg.top;
+    const lineClearance = arcLineHasRuby.get(seg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+    const railY = lineTop - lineClearance - RAIL_GAP - lane * ARC_STEP;
+    const segClearance = seg.hasRuby ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+    const y2 = seg.top - segClearance;
+    const reachAboveText = seg.top - (railY - 9);
+    lineTopReach.set(seg.lineIndex, Math.max(lineTopReach.get(seg.lineIndex) ?? 0, reachAboveText));
+    minTopY = Math.min(minTopY, railY - 9);
+    const stemStartY = railY + pillSpec.pillH / 2;
+    const path =
+      Math.abs(labelX - seg.midX) < 1.5
+        ? `M ${seg.midX.toFixed(1)},${stemStartY.toFixed(1)} L ${seg.midX.toFixed(1)},${y2.toFixed(1)}`
+        : `M ${labelX.toFixed(1)},${stemStartY.toFixed(1)} L ${seg.midX.toFixed(1)},${y2.toFixed(1)}`;
+    nextIndependent.push({
+      key: marker.key,
+      bunsetsuKey: marker.bunsetsuKey,
+      anchorRange: marker.anchorRange,
+      path,
+      arrowPoints: buildDownArrow(seg.midX, y2),
+      color: marker.color,
+      softBg: marker.softBg,
+      label: pillSpec.label,
+      labelFontSize: pillSpec.fontSize,
+      labelX,
+      labelY: railY,
+      pillW: pillSpec.pillW,
+      pillH: pillSpec.pillH,
+      highlightRects: measure(marker.anchorRange),
+      tooltip: marker.tooltip,
+    });
   }
 
   for (const tray of nextTrays) {
@@ -948,10 +1422,10 @@ function recompute() {
       const belowPrev = lineBottomReach.get(i) ?? 0;
       const aboveNext = Math.max(
         lineTopReach.get(i + 1) ?? 0,
-        lineHasRuby.get(i + 1) ? 14 : 0,
+        lineHasRuby.get(i + 1) ? RUBY_CLEARANCE : 0,
       );
-      if (belowPrev > 0 || aboveNext > 14) {
-        maxInterGap = Math.max(maxInterGap, belowPrev + aboveNext + 12);
+      if (belowPrev > 0 || aboveNext > RUBY_CLEARANCE) {
+        maxInterGap = Math.max(maxInterGap, belowPrev + aboveNext + 10);
       }
     }
     if (maxInterGap > 0) {
@@ -976,6 +1450,7 @@ function recompute() {
   highlights.value = nextHighlights;
   bottomTrays.value = nextTrays;
   arcs.value = nextArcs;
+  independentAnnotations.value = nextIndependent;
 }
 
 function scheduleRecompute() {
@@ -1122,7 +1597,7 @@ onBeforeUnmount(() => {
           :y="tray.y"
           :width="tray.width"
           :height="tray.height"
-          rx="3.5"
+          :rx="tray.rx"
           :fill="tray.fill"
           :stroke="tray.border"
           :stroke-dasharray="tray.dashed ? '3 2' : undefined"
@@ -1130,8 +1605,8 @@ onBeforeUnmount(() => {
         />
         <text
           v-if="tray.showLabel"
-          :x="tray.x + tray.width / 2"
-          :y="tray.y + 10.4"
+          :x="tray.labelX"
+          :y="tray.labelY"
           text-anchor="middle"
           :fill="tray.color"
           :font-size="tray.labelFontSize"
@@ -1140,7 +1615,7 @@ onBeforeUnmount(() => {
       </g>
     </g>
 
-    <!-- 4. 上方正交圆角统一句法弧线 -->
+    <!-- 4. 上方正交圆角统一句法弧线（跨行关系简化为源端入边标签 + 目标端代理出发词与实线连线） -->
     <g class="l7-layer-arcs">
       <g
         v-for="arc in orderedArcs"
@@ -1148,28 +1623,67 @@ onBeforeUnmount(() => {
         class="l7-arc"
         :class="{
           'l7-arc--cross': arc.crossLine,
-          'l7-arc--hovered': hoveredArcKey === arc.key,
-          'l7-arc--dimmed': hoveredArcKey && hoveredArcKey !== arc.key,
+          'l7-arc--hovered': hoveredArcKey === arc.edgeKey,
+          'l7-arc--dimmed': hoveredArcKey && hoveredArcKey !== arc.edgeKey,
         }"
       >
         <path
           :d="arc.path"
           fill="none"
           :stroke="arc.color"
-          :stroke-width="hoveredArcKey === arc.key ? 2.1 : 1.45"
+          :stroke-width="hoveredArcKey === arc.edgeKey ? 2.1 : 1.45"
           :stroke-dasharray="arc.dashed ? '4 2.5' : undefined"
           stroke-linecap="round"
           stroke-linejoin="round"
         />
-        <circle :cx="arc.srcDot.x" :cy="arc.srcDot.y" r="2.1" :fill="arc.color" />
         <polyline
+          v-if="arc.arrowPoints"
           :points="arc.arrowPoints"
           fill="none"
           :stroke="arc.color"
-          :stroke-width="hoveredArcKey === arc.key ? 2 : 1.45"
+          :stroke-width="hoveredArcKey === arc.edgeKey ? 2 : 1.45"
           stroke-linecap="round"
           stroke-linejoin="round"
         />
+        <g
+          v-if="arc.proxyChip"
+          class="l7-arc-proxy-chip"
+          @mouseenter="handleArcHover(arc)"
+          @mouseleave="handleArcHover(null)"
+          @click.stop="emit('focusRange', arc.srcAnchorRange)"
+        >
+          <title>跳回出发词「{{ arc.proxyChip.fullSurface }}」｜{{ arc.tooltip }}</title>
+          <rect
+            :x="arc.proxyChip.x"
+            :y="arc.proxyChip.y"
+            :width="arc.proxyChip.width"
+            :height="arc.proxyChip.height"
+            rx="4"
+            fill="#ffffff"
+            fill-opacity="0.96"
+          />
+          <rect
+            :x="arc.proxyChip.x"
+            :y="arc.proxyChip.y"
+            :width="arc.proxyChip.width"
+            :height="arc.proxyChip.height"
+            rx="4"
+            :fill="arc.sourceSoftBg"
+            :stroke="arc.sourceColor"
+            :stroke-opacity="hoveredArcKey === arc.edgeKey ? 1 : 0.78"
+            :stroke-width="hoveredArcKey === arc.edgeKey ? 1.5 : 1"
+          />
+          <text
+            :x="arc.proxyChip.x + arc.proxyChip.width / 2"
+            :y="arc.proxyChip.y + arc.proxyChip.height / 2 + arc.proxyChip.fontSize * 0.34"
+            text-anchor="middle"
+            fill="#1c2438"
+            :font-size="arc.proxyChip.fontSize"
+            font-weight="600"
+            class="l7-arc-proxy-chip__text"
+          >{{ arc.proxyChip.label }}</text>
+        </g>
+        <circle v-if="arc.srcDot" :cx="arc.srcDot.x" :cy="arc.srcDot.y" r="2.1" :fill="arc.color" />
         <g
           class="l7-arc-pill"
           @mouseenter="handleArcHover(arc)"
@@ -1179,23 +1693,72 @@ onBeforeUnmount(() => {
           <title>{{ arc.tooltip }}</title>
           <rect
             :x="arc.labelX - arc.pillW / 2"
-            :y="arc.labelY - 7.5"
+            :y="arc.labelY - arc.pillH / 2"
             :width="arc.pillW"
-            height="15"
+            :height="arc.pillH"
             rx="4.5"
             fill="#ffffff"
             fill-opacity="0.96"
             :stroke="arc.color"
-            :stroke-width="hoveredArcKey === arc.key ? 1.5 : 1"
+            :stroke-width="hoveredArcKey === arc.edgeKey ? 1.5 : 1"
           />
           <text
             :x="arc.labelX"
-            :y="arc.labelY + 3.2"
+            :y="arc.labelY + arc.labelFontSize * 0.35"
             text-anchor="middle"
             :fill="arc.color"
-            font-size="9.2"
+            :font-size="arc.labelFontSize"
             font-weight="600"
           >{{ arc.label }}</text>
+        </g>
+      </g>
+
+      <!-- 独立语（感叹/填充/插入语/呼语：仅标签与指向自身的插入箭头，无其他语素连线） -->
+      <g
+        v-for="ind in independentAnnotations"
+        :key="ind.key"
+        class="l7-arc l7-ind-marker"
+        @mouseenter="handleIndependentHover(ind)"
+        @mouseleave="handleIndependentHover(null)"
+        @click.stop="emit('focusRange', ind.anchorRange)"
+      >
+        <title>{{ ind.tooltip }}</title>
+        <path
+          :d="ind.path"
+          fill="none"
+          :stroke="ind.color"
+          stroke-width="1.35"
+          stroke-dasharray="3 2"
+          stroke-linecap="round"
+        />
+        <polyline
+          :points="ind.arrowPoints"
+          fill="none"
+          :stroke="ind.color"
+          stroke-width="1.45"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <g class="l7-arc-pill">
+          <rect
+            :x="ind.labelX - ind.pillW / 2"
+            :y="ind.labelY - ind.pillH / 2"
+            :width="ind.pillW"
+            :height="ind.pillH"
+            rx="4.5"
+            fill="#ffffff"
+            fill-opacity="0.96"
+            :stroke="ind.color"
+            stroke-width="1"
+          />
+          <text
+            :x="ind.labelX"
+            :y="ind.labelY + ind.labelFontSize * 0.35"
+            text-anchor="middle"
+            :fill="ind.color"
+            :font-size="ind.labelFontSize"
+            font-weight="600"
+          >{{ ind.label }}</text>
         </g>
       </g>
     </g>
@@ -1217,10 +1780,6 @@ onBeforeUnmount(() => {
   transition: opacity 120ms ease;
 }
 
-.l7-arc--cross {
-  opacity: 0.65;
-}
-
 .l7-arc--hovered {
   opacity: 1 !important;
 }
@@ -1230,8 +1789,13 @@ onBeforeUnmount(() => {
 }
 
 .l7-arc-pill,
+.l7-arc-proxy-chip,
 .l7-tray {
   pointer-events: auto;
   cursor: pointer;
+}
+
+.l7-arc-proxy-chip__text {
+  font-family: var(--font-ja);
 }
 </style>

@@ -9,6 +9,8 @@ export interface ReaderRowEstimateInput {
   contentWidth: number;
   text?: string;
   paragraphGap?: number;
+  /** L7 叠加层上下留白与展开语法结构图带来的附加行高。 */
+  extraHeight?: number;
   imageWidth?: number;
   imageHeight?: number;
   imageLayout?: "single" | "pair" | "symbols";
@@ -40,7 +42,12 @@ export function estimateReaderRow(input: ReaderRowEstimateInput): number {
   const columns = Math.max(1, Math.floor(input.contentWidth / fontSize));
   const lines = input.text === undefined ? 2 : input.text.split("\n")
     .reduce((total, line) => total + Math.max(1, Math.ceil(Array.from(line).length / columns)), 0);
-  return Math.round(fontSize * input.lineHeight * lines + (input.paragraphGap ?? 0) + (input.heading ? 52 : 0));
+  return Math.round(
+    fontSize * input.lineHeight * lines
+    + (input.paragraphGap ?? 0)
+    + (input.heading ? 52 : 0)
+    + Math.max(0, input.extraHeight ?? 0),
+  );
 }
 
 /** 图片解码完成前保留已有尺寸或估算值，不能用接近 0 的占位 DOM 覆盖缓存。 */

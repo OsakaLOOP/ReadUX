@@ -1,0 +1,76 @@
+/** 阅读器 L7 句法辅助显示选项（仅保留「语法高亮」与「结构显示」两项，废除全句/全段高亮）。 */
+export type SyntaxHighlightMode = "off" | "focus";
+
+export interface SyntaxDisplayOptions {
+  /** 语法高亮：无（off）或仅焦点（focus，包含主辞/附属成分着色、焦点弧线与范围高亮）。 */
+  highlight: SyntaxHighlightMode;
+  /** 结构显示：是否展示正文下方的文节结构托盘。 */
+  showBunsetsu: boolean;
+  /** 结构显示：是否展示正文下方的从句/词组范围结构托盘。 */
+  showClauses: boolean;
+}
+
+export interface ParagraphSyntaxMetrics {
+  topPadding: number;
+  bottomPadding: number;
+  minLineHeightPx: number;
+}
+
+/** 词典 Header 右上第三栏展示的 L7 全中文语法身份（普通文字格式）。 */
+export interface SyntaxHeaderIdentity {
+  /** 主身份行，例如「专有名词」「动词」「形式名词」。 */
+  primary: string;
+  /** 补充行，例如「人名」「复合名词」「句根」「多义候选」。 */
+  secondary: string[];
+}
+
+export const SYNTAX_OPTIONS_STORAGE_KEY = "readux.reader.syntaxOptions";
+
+export const DEFAULT_READER_SYNTAX_OPTIONS: SyntaxDisplayOptions = {
+  highlight: "off",
+  showBunsetsu: false,
+  showClauses: false,
+};
+
+export const DEFAULT_INSPECTOR_SYNTAX_OPTIONS: SyntaxDisplayOptions = {
+  highlight: "focus",
+  showBunsetsu: false,
+  showClauses: false,
+};
+
+export function normalizeSyntaxDisplayOptions(
+  input: Partial<SyntaxDisplayOptions> | null | undefined,
+  fallback: SyntaxDisplayOptions = DEFAULT_READER_SYNTAX_OPTIONS,
+): SyntaxDisplayOptions {
+  return {
+    highlight: input?.highlight === "focus" ? "focus" : input?.highlight === "off" ? "off" : fallback.highlight,
+    showBunsetsu: typeof input?.showBunsetsu === "boolean" ? input.showBunsetsu : fallback.showBunsetsu,
+    showClauses: typeof input?.showClauses === "boolean" ? input.showClauses : fallback.showClauses,
+  };
+}
+
+export function loadSyntaxDisplayOptions(
+  fallback: SyntaxDisplayOptions = DEFAULT_READER_SYNTAX_OPTIONS,
+): SyntaxDisplayOptions {
+  if (typeof localStorage === "undefined") return { ...fallback };
+  try {
+    const raw = localStorage.getItem(SYNTAX_OPTIONS_STORAGE_KEY);
+    if (!raw) return { ...fallback };
+    return normalizeSyntaxDisplayOptions(JSON.parse(raw) as Partial<SyntaxDisplayOptions>, fallback);
+  } catch {
+    return { ...fallback };
+  }
+}
+
+export function saveSyntaxDisplayOptions(options: SyntaxDisplayOptions): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(SYNTAX_OPTIONS_STORAGE_KEY, JSON.stringify(options));
+  } catch {
+    // 忽略受限环境存储异常
+  }
+}
+
+export function hasActiveSyntaxDecoration(options: SyntaxDisplayOptions): boolean {
+  return options.highlight === "focus" || options.showBunsetsu || options.showClauses;
+}

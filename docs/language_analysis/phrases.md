@@ -1,6 +1,6 @@
 # L7 · 词元身份、构词、文节、小句与词组
 
-更新日期：2026-11-23。状态：已完成实施。本文说明语言分析 L7（L7.0–L7.4）的流水线架构、数据结构、判定规则与上下游联动。实测语料观测见 [GiNZA 观测记录](ginza_dependency_audit_2026-11-21.md)，历史问题映射见 [L7 问题与目标基线（已归档）](l7_issues_and_goals.md)，交付接口与验证命令见 [L7 阶段交接](l7_handoff.md)。
+更新日期：2026-11-25。状态：已完成实施。本文说明语言分析 L7（L7.0–L7.4）的流水线架构、数据结构、判定规则与上下游联动。实测语料观测见 [GiNZA 观测记录](ginza_dependency_audit_2026-11-21.md)，历史问题映射见 [L7 问题与目标基线（已归档）](l7_issues_and_goals.md)，交付接口与验证命令见 [L7 阶段交接](l7_handoff.md)。
 
 ## 1. 流水线定位与模块映射
 
@@ -23,7 +23,7 @@ flowchart TD
 | L7.2 | 规范化语法文节构建（含闭引号回附、孤立开引号并入、闭引号后孤立助词/复合引述合并、谓语规则修正与主辞/附属分离）及 `bunsetsu.rs` 协议输出 | [phrase/bunsetsu.rs](../../crates/readux-nlp/src/phrase/bunsetsu.rs)、[bunsetsu.rs](../../crates/readux-nlp/src/bunsetsu.rs) |
 | L7.3 | 嵌套范围树、逻辑句重整、跨引号非法依存边修正、仅含连体修饰的标题引号放行、外层系词域区分及 `clause.rs` 协议输出 | [phrase/clause.rs](../../crates/readux-nlp/src/phrase/clause.rs)、[clause.rs](../../crates/readux-nlp/src/clause.rs) |
 | L7.4 | 八类修饰关系（含 `QuoteScope` 跨界修饰阻断）、七类词组闭合、口语倒装例外处理与基础格依存关系 | [structure.rs](../../crates/readux-nlp/src/phrase/structure.rs) |
-| 装配与联动 | 统一文档装配、完整单元缓存（`v8`）、查询目标构建与前端活用卡片过滤 | [phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs)、[unify.rs](../../crates/readux-nlp/src/unify.rs)、[targets.rs](../../crates/readux-core/src/dictionary/targets.rs)、[lookupPresentation.ts](../../src/reader/lookupPresentation.ts) |
+| 装配与联动 | 统一文档装配、完整单元缓存（`v9` / `ALGORITHM_REVISION = 4`）、查询目标构建与前端活用卡片过滤 | [phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs)、[unify.rs](../../crates/readux-nlp/src/unify.rs)、[targets.rs](../../crates/readux-core/src/dictionary/targets.rs)、[lookupPresentation.ts](../../src/reader/lookupPresentation.ts) |
 
 ---
 
@@ -48,7 +48,7 @@ flowchart TD
 | `CCONJ` | `coordinating` / `discourse` | 句内并列连词（`および`/`または`/`あるいは`/`かつ`/`しかも`）与话语接续词（`しかし`/`だから`/`それでも`/`しかしながら`/`したがって`/`もっとも`） |
 | `AUX` | `tense_modal` / `copula` / `na_inflection` / `compound_ending_head` | 助动词（`た`/`ない`/`れる`/`ます`）；判断系词（`だ`/`です`/`である`）；形容动词／断定连用词尾（`な`/`に`/`で`）；句末固定表达首词（如「にほかならない」的 `に`） |
 | `PART` | `final` / `suffix_nominalizer` / `suffix_other` | 终助词（`よ`/`ね`/`か`）；名词化接尾辞（`さ`）；其他功能性接尾辞（`かね` 等） |
-| `PUNCT` / `INTJ` / `SYM` | 标点细分 / — | 句读点、引号、括号、感叹词与符号 |
+| `PUNCT` / `INTJ` / `SYM` | 标点细分 / `filler` / — | 句读点、引号、括号、感叹词（区分 `感動詞-フィラー` 填充词子类）与符号 |
 
 在 GiNZA 中具 `dep == "fixed"` 或命中复合功能补充表的非首词成员，附加 `fixed_group: Option<FixedGroupRef>`（记录首词索引与群组类别），下游不再将其按独立动词或独立名词处理（如「について」的 `つい`、「にほかならない」的 `なら`、「しかしながら」的 `ながら`）。
 
@@ -82,6 +82,7 @@ L7.2 将语法文节与前端正文胶囊展示范围分离，基于 GiNZA 初�
 1. **句中标点切分**：文节内部出现非配对句中标点（`Period`/`Comma`）且右侧存在非标点词元时，在标点后拆分为两个文节，并移除右侧词元回指左侧的跨标点依存边（如修正「ふけっていようと、また」）。
 2. **含动词 `compound` 拆分**：当文节内存在以动词为端点的 `compound` 边且导致主辞落入形式名词（如「投げ出すわけにはいかないが、」中 `投げ出す --[compound]--> わけ`）时，沿 L4 谓语边界拆分为「投げ出す」与「わけにはいかないが、」；属于 L4 活用链或已登记句末结构（如「上げることができた」）时保留单一文节。
 3. **跨文节复合助词合并**：前文节末尾助词与后文节首部成分共同命中复合助词或复合接续表（如「移り変わるに | つれて、」）时合并为连续附属成分。
+4. **独立补助型谓语识别与纯标点目标过滤**：独立成文节主辞（非固定复合助词/接续片段）的补助型动词（如「なってる」「なる」）保留谓语身份，并禁止非标点文节将 `dep_target_bunsetsu_id` 指向纯标点或空白符号文节。
 
 在无 GiNZA 来源（基础 `Analyze`）时，按本地词法边界与 `MorphologyChain` 构建等价的 `NormalizedBunsetsu`。
 
@@ -92,7 +93,7 @@ L7.2 将语法文节与前端正文胶囊展示范围分离，基于 GiNZA 初�
 L7.3 将句法小句分析与表面标点断句分离，不直接沿用易受标点截断的 GiNZA 原始 `clauses` 与 `doc.sents`，而是按四步构建 `SyntacticClause`：
 
 1. **嵌套范围树（`QuoteScope`）**：按成对引号（`「」`/`『』`）、括号（`（）`）及成对破折号插入段（`――…――`）构建嵌套树结构。
-2. **逻辑句重整（`LogicalSentence`）**：对连续闭合与开启的相邻对话引号（`」「`）断开跨界依存；当外层长句因引号内句号、括号内句号或破折号插入段被切碎时，在逻辑句层重新关联外层前后片段，恢复外层主语到外层谓语的检索通道。
+2. **逻辑句重整与独立对话断句（`LogicalSentence`）**：对连续闭合与开启的相邻对话引号（`」「`）断开跨界依存；对引号外无外层实词的独立对话引号，按内部终结标点（`。`/`！`/`？`）进一步切分为独立话语逻辑句（`split_dialogue_utterance`）；当外层长句因引号内句号、括号内句号或破折号插入段被切碎时，在逻辑句层重新关联外层前后片段，恢复外层主语到外层谓语的检索通道。同时清理跨逻辑句残留依存，将因省略号/停顿退化为 `dep` 的带接续助词谓语恢复为 `advcl`（`repaired_broken_connective_predicate`），并将句末悬垂谓语升格为 `ROOT`（`promote_trailing_predicate_root`）。
 3. **谓语中心小句选取**：仅以包含谓语身份（`VERB`、`ADJ` 或带 `AUX(copula)` 的名词谓语）的规范化文节作为小句中心，避免纯逗号体言短语生成无谓语小句；右侧无谓语时仅回退至同范围层级内左侧非 `acl` 谓语，避免体言止句主体被左侧连体修饰小句吸收。
 4. **小句分类与多段区间**：按 `Main`（含句根）、`Adnominal`（连体修饰 `acl`）、`ComplementQuote`（引用/补语）、`SubjectClause`（主语小句 `csubj`）与 `Adverbial`（状语/接续 `advcl` 或带 `SCONJ`）划分 `ClauseKind`，使用 `text_ranges: Vec<[usize; 2]>` 原生保留嵌套从句造成的非连续小句区间。
 
@@ -119,7 +120,8 @@ L7.3 将句法小句分析与表面标点断句分离，不直接沿用易受标
 - **八类 `ModificationMethod`**：连体修饰包括 `NoAttributive`（`の`）、`AdnominalClause`（用言连体形 `acl`）、`CopulaAttributive`（`な`/`である`）、`AppositiveToiu`（「という」「といった」及修饰体言的口语「って」）与 `Determiner`（`det`/`amod`）；连用修饰包括 `AdverbialDirect`（`advmod` / `AdverbialPhrase`）、`AdjectivalContinuative`（形容词く形或形容动词に形 `advcl`）与 `ClausalAdverbial`（状语小句 `advcl`）。每条 `ModificationRelation` 除记录中心修饰文节区间 `modifier_range` 外，另提供沿同逻辑句文节依存子树展开的前项完整句法成分区间 `modifier_constituent_ranges`（体言节点仅吸收连体/构词/并列且不跨句末标点或省略号断隔，非连续成分保留分段）。
 - **名词词组闭合边界约束**：`collect_nominal_closure` 闭合 `NominalPhrase`、`NominalizedPhrase` 与 `CoordinationPhrase` 时，限定吸收成员位于中心体言左侧，过滤感叹词（`INTJ`）及 `discourse`/`dep`/`punct`/`dislocated` 成分，并阻断跨越句末标点与省略号的误闭合。
 - **口语倒装与呼语例外条件**：当 `acl`/`advcl` 的源谓语带有终助词、命令形或独立请求て形且后紧接顿号与体言（如「いいねえ、凍らせる系」「待って、ハナタレさんっ」）时，不闭合为 `NominalPhrase`，保留前项为独立谓语并将右侧体言标记为 `Candidate` 倒装/呼语候选。
-- **基础格关系（`BasicCaseRelation`）**：绑定 L7.4 闭合的论元词组范围，完成复合助词 `obj` → `CompoundOblique` 角色覆写、引用「と」/「とは」/「って」→ `QuoteComplement` 归并并将紧接或内嵌于 `Quote`/`BookQuote` 的引用论元范围扩展为完整引号域（`qs.char_range`），同时依据 `QuoteScope` 约束防止跨引号误挂接（在 `evidence` 中记录 `repaired_by:quote_scope_check`），并在文节阶段将前置闭引号（`」`/`』`/`）`）回附至前文节、将孤立开引号并入后文节，小句阶段隔离含谓语引号域与独立引号句。
+- **基础格关系（`BasicCaseRelation`）与裸体言支持**：绑定 L7.4 闭合的论元词组范围，完成复合助词 `obj` → `CompoundOblique` 角色覆写、引用「と」/「とは」/「って」→ `QuoteComplement` 归并并将紧接或内嵌于 `Quote`/`BookQuote` 的引用论元范围扩展为完整引号域（`qs.char_range`），同时将口语无助词裸体言纳入 `ZeroMarked` 格关系（确定性采信 `nsubj`/`obj`/`dislocated` 及时间/量词斜格，对其余裸体言结合谓语格框空槽、词性与实体标签推导主语/宾语/主题/斜格候选并置为 `Candidate`），依据 `QuoteScope` 约束防止跨引号误挂接（在 `evidence` 中记录 `repaired_by:quote_scope_check`），并在文节阶段将前置闭引号（`」`/`』`/`）`）回附至前文节、将孤立开引号并入后文节，小句阶段隔离含谓语引号域与独立引号句。
+- **独立语与兜底展示分离（前端协同）**：前端统一关系层将非格/非修饰的 `INTJ` 感叹词与填充词（`filler`）、脱离体言的填充化连体词（`あの、`/`その、`）、括号/破折号内独立插入语及无谓语独立呼语归入独立标注（仅绘制上方标签胶囊与指向自身的向下插入箭头，不向其他语素连线）；剩余未覆盖且非跨句的合法依存关系统一以「未知关联」展示。
 
 ---
 

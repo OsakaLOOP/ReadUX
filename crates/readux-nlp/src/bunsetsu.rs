@@ -278,7 +278,7 @@ mod tests {
             clauses: Vec::new(),
             bunsetsu: vec![
                 span("g", [0, 4], "ginza", None),
-                span("k", [2, 6], "kwja", None),
+                span("k", [2, 6], "secondary", None),
             ],
             compounds: Vec::new(),
         };
@@ -298,7 +298,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(result.conflict_groups[0].char_range, [2, 4]);
-        assert_eq!(result.conflict_groups[0].providers, vec!["ginza", "kwja"]);
+        assert_eq!(result.conflict_groups[0].providers, vec!["ginza", "secondary"]);
     }
 
     #[test]
@@ -306,7 +306,7 @@ mod tests {
         let mut structure = crate::structure::local_candidates("時折雨");
         structure
             .bunsetsu
-            .push(span("kwja:b0", [0, 1], "kwja", Some([0, 1])));
+            .push(span("secondary:b0", [0, 1], "secondary", Some([0, 1])));
         let formation = FormationArtifact {
             schema: crate::formation::SCHEMA.into(),
             nodes: Vec::new(),

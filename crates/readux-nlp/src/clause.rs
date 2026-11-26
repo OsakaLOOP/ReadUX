@@ -305,7 +305,7 @@ mod tests {
             paragraphs: Vec::new(),
             sentences: vec![
                 span("g", "sentence", [0, 4], "ginza"),
-                span("k", "sentence", [2, 6], "kwja"),
+                span("k", "sentence", [2, 6], "secondary"),
             ],
             clauses: Vec::new(),
             bunsetsu: Vec::new(),
@@ -318,6 +318,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(result.conflicts[0].char_range, [2, 4]);
-        assert_eq!(result.conflicts[0].providers, vec!["ginza", "kwja"]);
+        assert_eq!(result.conflicts[0].providers, vec!["ginza", "secondary"]);
     }
 }

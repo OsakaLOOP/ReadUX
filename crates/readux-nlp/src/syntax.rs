@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn parses_segment_artifact_bundle() {
-        let json = r#"{"schema":"readux.kwja-syntax-artifacts.v1","artifacts":[{"segment_id":"source-collective","schema":"readux.syntax-artifact.v1","provider":{"id":"kwja","version":"2.1.3","capabilities":[],"license":null},"text_characters":1,"spans":[]}] }"#;
+        let json = r#"{"schema":"readux.secondary-syntax-artifacts.v1","artifacts":[{"segment_id":"source-collective","schema":"readux.syntax-artifact.v1","provider":{"id":"secondary","version":"1.0.0","capabilities":[],"license":null},"text_characters":1,"spans":[]}] }"#;
         let bundle = parse_bundle_json(json).unwrap();
         assert_eq!(
             bundle.artifacts[0].segment_id.as_deref(),
