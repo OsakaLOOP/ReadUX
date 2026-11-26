@@ -13,6 +13,8 @@ import time
 from generate_grammar_guide_analysis import request
 
 ROOT = Path(__file__).resolve().parents[1]
+PHRASE_CACHE_SCHEMA = "readux.phrase-artifact.v1"
+PHRASE_CACHE_REVISION = 4
 
 
 def clean_library(root):
@@ -73,6 +75,7 @@ def main():
     parser.add_argument("--version", default=time.strftime("%Y%m%d"))
     parser.add_argument("--work-dir", type=Path, default=ROOT / "data/edgeone-cache")
     parser.add_argument("--max-units", type=int, help="仅生成前 N 个单元的静态样例快照（默认全书）")
+    parser.add_argument("--force-refresh", action="store_true", help="忽略本地 generation.sqlite 单元缓存并重新分析")
     parser.add_argument("--clean", action="store_true", help="清理公开书库中目录索引未引用的版本")
     args = parser.parse_args()
     if args.clean:
@@ -176,9 +179,16 @@ def main():
         latest = {unit["unit_id"]: unit for unit in update["changes"]}
         for number, unit_plan in enumerate(target_units):
             uid = unit_plan["id"]
-            cached_unit = cache.execute("SELECT value FROM units WHERE id=?", (uid,)).fetchone()
+            cached_unit = None if args.force_refresh else cache.execute("SELECT value FROM units WHERE id=?", (uid,)).fetchone()
             if cached_unit:
-                if "source" in json.loads(cached_unit[0])["document"]:
+                cached_payload = json.loads(cached_unit[0])
+                cached_doc = cached_payload.get("document", {})
+                cached_phrase = cached_doc.get("phrase") or {}
+                if (
+                    "source" in cached_doc
+                    and cached_phrase.get("schema") == PHRASE_CACHE_SCHEMA
+                    and cached_payload.get("phrase_revision") == PHRASE_CACHE_REVISION
+                ):
                     continue
                 cache.execute("DELETE FROM units WHERE id=?", (uid,))
             control = dict(session_id=update["session_id"], text_version=update["text_version"], generation=update["generation"])
@@ -227,8 +237,15 @@ def main():
             for field in ("outer_targets", "inner_targets"):
                 group[field] = [{key: t[key] for key in target_keys if key in t} for t in group[field]]
             group["candidate_targets"] = []
-            saved_unit = {**unit, "document": intern_grammar(document), "lookup": group, "queries": queries, "timing": None}
-            cache.execute("INSERT INTO units VALUES (?,?)", (uid, encode(saved_unit)))
+            saved_unit = {
+                **unit,
+                "document": intern_grammar(document),
+                "lookup": group,
+                "queries": queries,
+                "timing": None,
+                "phrase_revision": PHRASE_CACHE_REVISION,
+            }
+            cache.execute("INSERT OR REPLACE INTO units VALUES (?,?)", (uid, encode(saved_unit)))
             cache.commit()
             print(f'完成 {number + 1}/{len(target_units)} 个单元，{cache.execute("SELECT count(*) FROM queries").fetchone()[0]} 组查询', flush=True)
     finally:
