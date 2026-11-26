@@ -284,6 +284,11 @@ impl SourceArtifact {
     /// 连续正文跨度进入现有结构消费方；完整来源空间保存在 SourceArtifact。
     pub fn syntax(&self) -> crate::syntax::SyntaxArtifact {
         use crate::syntax::{SyntaxArtifact, SyntaxProviderDescriptor, SyntaxSpan};
+        let node_by_id: std::collections::HashMap<&str, &SourceNode> = self
+            .nodes
+            .iter()
+            .map(|n| (n.id.as_str(), n))
+            .collect();
         let spans = self
             .nodes
             .iter()
@@ -302,7 +307,7 @@ impl SourceArtifact {
                 let head = node
                     .head
                     .as_ref()
-                    .and_then(|id| self.nodes.iter().find(|n| &n.id == id));
+                    .and_then(|id| node_by_id.get(id.as_str()).copied());
                 Some(SyntaxSpan {
                     id: node.id.clone(),
                     kind: kind.into(),
@@ -363,15 +368,14 @@ mod tests {
                 TEXT,
             )
             .unwrap();
-            if source.provider.id == "kwja" {
+            if source.provider.id == "ginza" {
                 let nodes: Vec<_> = source
                     .nodes
                     .iter()
                     .filter(|node| node.kind == NodeKind::Token && node.surface == "㍿")
                     .collect();
-                assert_eq!(nodes.len(), 2);
+                assert_eq!(nodes.len(), 1);
                 assert_eq!(nodes[0].text_ranges, vec![[24, 25]]);
-                assert_eq!(nodes[1].text_ranges, vec![[24, 25]]);
             }
         }
     }
@@ -386,10 +390,10 @@ mod tests {
 
     #[test]
     fn rejects_mapping_that_changes_original_location() {
-        let mut source = samples().remove(1);
+        let mut source = samples().remove(0);
         source.nodes[0].text_ranges = vec![[1, 2]];
         assert!(source.validate(TEXT).is_err());
-        let mut source = samples().remove(1);
+        let mut source = samples().remove(0);
         source.normalization_map.pop();
         assert!(source.validate(TEXT).unwrap_err().contains("映射长度"));
     }

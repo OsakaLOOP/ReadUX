@@ -75,7 +75,7 @@ fn status(value: &StructureStatus) -> FormationStatus {
 }
 
 fn add_ginza_candidates(
-    text: &str,
+    chars: &[char],
     morphemes: &[MorphemeToken],
     sources: &[crate::external::SourceArtifact],
     nodes: &mut Vec<FormationNode>,
@@ -88,6 +88,24 @@ fn add_ginza_candidates(
             .filter(|n| n.kind == NodeKind::Token)
             .map(|n| (n.id.as_str(), n))
             .collect();
+        // 预先按 head 建立 compound 依存倒排表，消除每个 token 内 O(R * depth) 全表扫描。
+        let mut compound_children: std::collections::HashMap<&str, Vec<(&str, &str)>> =
+            std::collections::HashMap::new();
+        for relation in &source.relations {
+            if !matches!(relation.kind, RelationKind::Dependency) || relation.label != "compound" {
+                continue;
+            }
+            if let (Endpoint::Node { id: child }, Endpoint::Node { id: head }) =
+                (&relation.source, &relation.target)
+            {
+                if tokens.contains_key(child.as_str()) {
+                    compound_children
+                        .entry(head.as_str())
+                        .or_default()
+                        .push((child.as_str(), relation.id.as_str()));
+                }
+            }
+        }
         let mut proposals = Vec::new();
         for compound in source
             .nodes
@@ -116,7 +134,7 @@ fn add_ginza_candidates(
         }
         for token in tokens.values().filter(|n| n.text_ranges.len() == 1) {
             let range = token.text_ranges[0];
-            let covered = crate::alignment::cover_range(range, morphemes, text);
+            let covered = crate::alignment::cover_range_chars(range, morphemes, chars);
             if covered.morpheme_indices.len() > 1
                 && !matches!(
                     token.features["pos"].as_str(),
@@ -133,26 +151,15 @@ fn add_ginza_candidates(
             }
             let mut member_ids = BTreeSet::from([token.id.clone()]);
             let mut relation_ids = BTreeSet::new();
-            loop {
-                let before = member_ids.len();
-                for relation in &source.relations {
-                    if !matches!(relation.kind, RelationKind::Dependency)
-                        || relation.label != "compound"
-                    {
-                        continue;
+            let mut frontier: Vec<&str> = vec![token.id.as_str()];
+            while let Some(head_id) = frontier.pop() {
+                if let Some(children) = compound_children.get(head_id) {
+                    for &(child_id, rel_id) in children {
+                        relation_ids.insert(rel_id.to_string());
+                        if member_ids.insert(child_id.to_string()) {
+                            frontier.push(child_id);
+                        }
                     }
-                    let (Endpoint::Node { id: child }, Endpoint::Node { id: head }) =
-                        (&relation.source, &relation.target)
-                    else {
-                        continue;
-                    };
-                    if member_ids.contains(head) && tokens.contains_key(child.as_str()) {
-                        member_ids.insert(child.clone());
-                        relation_ids.insert(relation.id.clone());
-                    }
-                }
-                if before == member_ids.len() {
-                    break;
                 }
             }
             if member_ids.len() < 2 {
@@ -179,10 +186,10 @@ fn add_ginza_candidates(
             }
         }
         for (range, token_ids, relation_ids, kind, head_range) in proposals {
-            if range[1] > text.chars().count() {
+            if range[1] > chars.len() {
                 return Err("GiNZA 构词范围超出正文".into());
             }
-            let coverage = crate::alignment::cover_range(range, morphemes, text);
+            let coverage = crate::alignment::cover_range_chars(range, morphemes, chars);
             let lexical_members = coverage.morpheme_indices.iter().all(|&i| {
                 matches!(
                     morphemes[i].pos[0].as_deref(),
@@ -233,11 +240,7 @@ fn add_ginza_candidates(
                 node.status = FormationStatus::Pending;
             }
             let word = node.word.get_or_insert_with(|| FormationWord {
-                surface: text
-                    .chars()
-                    .skip(range[0])
-                    .take(range[1] - range[0])
-                    .collect(),
+                surface: chars[range[0]..range[1]].iter().collect(),
                 head_morpheme: None,
                 output_pos: Vec::new(),
                 core_morpheme_indices: coverage.morpheme_indices.clone(),
@@ -485,7 +488,7 @@ pub fn collect_formations_with_sources(
         if observed.trim().is_empty() {
             continue;
         }
-        let coverage = crate::alignment::cover_range(span.char_range, morphemes, text);
+        let coverage = crate::alignment::cover_range_chars(span.char_range, morphemes, &chars);
         nodes.push(FormationNode {
             id: format!("formation:{}", span.id),
             kind: span.kind.clone(),
@@ -504,7 +507,7 @@ pub fn collect_formations_with_sources(
             }],
         });
     }
-    add_ginza_candidates(text, morphemes, sources, &mut nodes)?;
+    add_ginza_candidates(&chars, morphemes, sources, &mut nodes)?;
     let mut merged: Vec<FormationNode> = Vec::new();
     for node in nodes {
         if let Some(existing) = merged.iter_mut().find(|n| {
@@ -630,7 +633,7 @@ mod tests {
             sentences: Vec::new(),
             clauses: Vec::new(),
             bunsetsu: Vec::new(),
-            compounds: vec![span("g", [0, 4], "ginza"), span("k", [2, 6], "kwja")],
+            compounds: vec![span("g", [0, 4], "ginza"), span("k", [2, 6], "secondary")],
         };
         let result = collect_formations(
             "情報処理技術",

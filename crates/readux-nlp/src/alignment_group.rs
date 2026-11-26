@@ -130,7 +130,16 @@ fn collect(
             group.1.push(index - count);
         }
     }
-    let mut result = Vec::new();
+    // 预先按连通分量分桶聚合边，消除每个分量内全量扫描 edges 的 O(M^2) 开销。
+    let mut edges_by_root: std::collections::HashMap<usize, Vec<(usize, usize, [usize; 2])>> =
+        std::collections::HashMap::with_capacity(components.len());
+    for &(i, j, char_range) in &edges {
+        edges_by_root
+            .entry(root(&mut parents, i))
+            .or_default()
+            .push((i, j, char_range));
+    }
+    let mut result = Vec::with_capacity(components.len());
     for (parent, (left, right)) in components {
         let provider_ranges: Vec<_> = left
             .iter()
@@ -169,10 +178,11 @@ fn collect(
             (_, 1) => "n:1",
             _ => "n:m",
         };
-        let intersections = edges
-            .iter()
-            .filter(|&&(i, _, _)| root(&mut parents, i) == parent)
-            .map(|&(i, j, char_range)| Intersection {
+        let intersections = edges_by_root
+            .remove(&parent)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(i, j, char_range)| Intersection {
                 provider_token_id: members[i].id.clone(),
                 morpheme_id: morphemes[j].id.clone(),
                 char_range,

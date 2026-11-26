@@ -1,18 +1,59 @@
 use std::io::{prelude::*, BufReader, Read};
 
-use bincode::{Decode, Encode};
+use bincode::{
+    de::{read::Reader, Decoder},
+    error::DecodeError,
+    Decode, Encode,
+};
 
 use crate::dictionary::connector::{Connector, ConnectorCost};
 use crate::dictionary::mapper::ConnIdMapper;
 use crate::errors::{Result, VibratoError};
 
 /// Matrix of connection costs.
-#[derive(Decode, Encode)]
+#[derive(Encode)]
 pub struct MatrixConnector {
     data: Vec<i16>,
     num_right: usize,
     num_left: usize,
 }
+
+impl<Context> Decode<Context> for MatrixConnector {
+    fn decode<D: Decoder>(decoder: &mut D) -> std::result::Result<Self, DecodeError> {
+        let len = usize::decode(decoder)?;
+        #[cfg(target_endian = "little")]
+        let data = {
+            let byte_len = len
+                .checked_mul(std::mem::size_of::<i16>())
+                .ok_or(DecodeError::Other("MatrixConnector length overflow"))?;
+            let mut data = vec![0i16; len];
+            if byte_len > 0 {
+                // Safety: i16 无 padding 且小端 fixint 布局与内存完全一致。
+                let bytes = unsafe {
+                    std::slice::from_raw_parts_mut(data.as_mut_ptr() as *mut u8, byte_len)
+                };
+                decoder.reader().read(bytes)?;
+            }
+            data
+        };
+        #[cfg(not(target_endian = "little"))]
+        let data = {
+            let mut data = Vec::with_capacity(len);
+            for _ in 0..len {
+                data.push(i16::decode(decoder)?);
+            }
+            data
+        };
+        let num_right = usize::decode(decoder)?;
+        let num_left = usize::decode(decoder)?;
+        Ok(Self {
+            data,
+            num_right,
+            num_left,
+        })
+    }
+}
+bincode::impl_borrow_decode!(MatrixConnector);
 
 impl MatrixConnector {
     pub const fn new(data: Vec<i16>, num_right: usize, num_left: usize) -> Self {

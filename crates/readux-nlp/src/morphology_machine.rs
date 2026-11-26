@@ -1323,8 +1323,13 @@ fn set_field(token: &mut ProviderToken, index: usize, value: &str) {
 }
 
 /// 恢复被 UniDic 误标为过去助动词「た」的愿望助动词「たい」词干及紧随的名词化「さ」。
-fn recover_desire_stem_tokens(source: &mut [ProviderToken], atoms: &mut [MorphologyChain]) {
-    for i in 1..source.len().saturating_sub(1) {
+/// 使用写时拷贝（Cow）避免在未命中任何恢复模式时复制整段 29 列 `ProviderToken`。
+fn recover_desire_stem_tokens(
+    source: &mut std::borrow::Cow<'_, [ProviderToken]>,
+    atoms: &mut [MorphologyChain],
+) {
+    let len = source.len();
+    for i in 1..len.saturating_sub(1) {
         let contiguous = source[i - 1].char_range[1] == source[i].char_range[0]
             && source[i].char_range[1] == source[i + 1].char_range[0];
         if !contiguous {
@@ -1367,11 +1372,12 @@ fn recover_desire_stem_tokens(source: &mut [ProviderToken], atoms: &mut [Morphol
         if !(next_ge || next_sugiru || next_sou || next_sa) {
             continue;
         }
-        set_field(&mut source[i], 4, "助動詞-タイ");
-        set_field(&mut source[i], 5, "語幹-一般");
-        set_field(&mut source[i], 7, "たい");
-        set_field(&mut source[i], 10, "たい");
-        let recovered_state = state(&source[i]);
+        let owned = source.to_mut();
+        set_field(&mut owned[i], 4, "助動詞-タイ");
+        set_field(&mut owned[i], 5, "語幹-一般");
+        set_field(&mut owned[i], 7, "たい");
+        set_field(&mut owned[i], 10, "たい");
+        let recovered_state = state(&owned[i]);
         if let Some(atom) = atoms.iter_mut().find(|atom| atom.anchor_morpheme == i) {
             atom.base_lexeme = "たい".into();
             atom.dictionary_form = "たい".into();
@@ -1385,10 +1391,10 @@ fn recover_desire_stem_tokens(source: &mut [ProviderToken], atoms: &mut [Morphol
                 conj.label = "助動詞-タイ/語幹-一般".into();
             }
         }
-        if next_sa && field(&source[i + 1], 0) == "助詞" {
-            set_field(&mut source[i + 1], 0, "接尾辞");
-            set_field(&mut source[i + 1], 1, "名詞的");
-            let sa_state = state(&source[i + 1]);
+        if next_sa && field(&owned[i + 1], 0) == "助詞" {
+            set_field(&mut owned[i + 1], 0, "接尾辞");
+            set_field(&mut owned[i + 1], 1, "名詞的");
+            let sa_state = state(&owned[i + 1]);
             if let Some(atom) = atoms.iter_mut().find(|atom| atom.anchor_morpheme == i + 1) {
                 atom.role = MorphologyRole::Lexical;
                 atom.final_state = sa_state;
@@ -1398,21 +1404,26 @@ fn recover_desire_stem_tokens(source: &mut [ProviderToken], atoms: &mut [Morphol
     }
 }
 
-fn recover_colloquial_particles(source: &mut [ProviderToken], atoms: &mut [MorphologyChain]) {
-    for i in 0..source.len() {
+fn recover_colloquial_particles(
+    source: &mut std::borrow::Cow<'_, [ProviderToken]>,
+    atoms: &mut [MorphologyChain],
+) {
+    let len = source.len();
+    for i in 0..len {
         let is_colloquial_tte = source[i].surface == "って"
             && field(&source[i], 0) == "助動詞"
             && matches!(field(&source[i], 7), "つう" | "って");
         if !is_colloquial_tte {
             continue;
         }
-        set_field(&mut source[i], 0, "助詞");
-        set_field(&mut source[i], 1, "副助詞");
-        set_field(&mut source[i], 4, "");
-        set_field(&mut source[i], 5, "");
-        set_field(&mut source[i], 7, "って");
-        set_field(&mut source[i], 10, "って");
-        let recovered_state = state(&source[i]);
+        let owned = source.to_mut();
+        set_field(&mut owned[i], 0, "助詞");
+        set_field(&mut owned[i], 1, "副助詞");
+        set_field(&mut owned[i], 4, "");
+        set_field(&mut owned[i], 5, "");
+        set_field(&mut owned[i], 7, "って");
+        set_field(&mut owned[i], 10, "って");
+        let recovered_state = state(&owned[i]);
         if let Some(atom) = atoms.iter_mut().find(|atom| atom.anchor_morpheme == i) {
             atom.base_lexeme = "って".into();
             atom.dictionary_form = "って".into();
@@ -1487,16 +1498,29 @@ fn is_standalone_discourse_conjunction(
 }
 
 pub(crate) fn compose(
-    mut atoms: Vec<MorphologyChain>,
+    atoms: Vec<MorphologyChain>,
     source: &[ProviderToken],
     morphemes: &[MorphemeToken],
     external: &[SourceArtifact],
 ) -> MorphologyArtifact {
-    let mut resolved_source = source.to_vec();
+    compose_with_alignment(atoms, source, morphemes, external, None)
+}
+
+pub(crate) fn compose_with_alignment(
+    mut atoms: Vec<MorphologyChain>,
+    source: &[ProviderToken],
+    morphemes: &[MorphemeToken],
+    external: &[SourceArtifact],
+    precomputed_alignment: Option<&crate::source_alignment::SourceAlignmentIndex>,
+) -> MorphologyArtifact {
+    let mut resolved_source = std::borrow::Cow::Borrowed(source);
     recover_desire_stem_tokens(&mut resolved_source, &mut atoms);
     recover_colloquial_particles(&mut resolved_source, &mut atoms);
-    let source = resolved_source.as_slice();
-    let context = Context::with_morphemes(external, morphemes);
+    let source = resolved_source.as_ref();
+    let context = match precomputed_alignment {
+        Some(alignment) => Context::with_alignment(external, alignment),
+        None => Context::with_morphemes(external, morphemes),
+    };
     let mut chains: Vec<MorphologyChain> = Vec::new();
     let mut diagnostics = Vec::new();
     let mut atoms: std::collections::VecDeque<_> = atoms.into();

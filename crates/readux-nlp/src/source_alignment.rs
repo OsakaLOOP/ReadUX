@@ -300,17 +300,33 @@ impl SourceAlignmentIndex {
             .collect()
     }
 
-    /// 返回与给定正文字符范围相交的全部 GiNZA 词元。
+    /// 返回与给定正文字符范围相交的全部 GiNZA 词元（利用已排序区间二分剪枝）。
     pub fn tokens_overlapping_range(&self, range: [usize; 2]) -> Vec<&AlignedGinzaToken> {
-        self.tokens
-            .iter()
-            .filter(|token| {
-                token
-                    .text_ranges
-                    .iter()
-                    .any(|&[a, b]| a < range[1] && range[0] < b)
-            })
-            .collect()
+        if self.tokens.is_empty() || range[0] >= range[1] {
+            return Vec::new();
+        }
+        // tokens 按 bounding_range[0] 升序排列，起点 >= range[1] 的后缀不可能相交。
+        let upper = self.tokens.partition_point(|token| {
+            token
+                .text_ranges
+                .iter()
+                .map(|r| r[0])
+                .min()
+                .unwrap_or(0)
+                < range[1]
+        });
+        // 从 upper 往前线性回扫通常仅数个 token（极少跨长不连续 span），避免从 0 扫全表。
+        let mut matched = Vec::new();
+        for token in &self.tokens[..upper] {
+            if token
+                .text_ranges
+                .iter()
+                .any(|&[a, b]| a < range[1] && range[0] < b)
+            {
+                matched.push(token);
+            }
+        }
+        matched
     }
 
     /// 返回覆盖指定形态素的全部 ENE 命名实体。
@@ -435,8 +451,31 @@ fn bounding_range(ranges: &[[usize; 2]]) -> [usize; 2] {
 }
 
 fn overlapping_morphemes(morphemes: &[MorphemeToken], ranges: &[[usize; 2]]) -> Vec<usize> {
+    if ranges.is_empty() || morphemes.is_empty() {
+        return Vec::new();
+    }
+    if ranges.len() == 1 {
+        let [a, b] = ranges[0];
+        let first = morphemes.partition_point(|m| m.char_range[1] <= a);
+        let mut indices = Vec::new();
+        for (m_idx, morpheme) in morphemes.iter().enumerate().skip(first) {
+            if morpheme.char_range[0] >= b {
+                break;
+            }
+            if a < morpheme.char_range[1] {
+                indices.push(m_idx);
+            }
+        }
+        return indices;
+    }
+    let min_start = ranges.iter().map(|r| r[0]).min().unwrap_or(0);
+    let max_end = ranges.iter().map(|r| r[1]).max().unwrap_or(0);
+    let first = morphemes.partition_point(|m| m.char_range[1] <= min_start);
     let mut indices = Vec::new();
-    for (m_idx, morpheme) in morphemes.iter().enumerate() {
+    for (m_idx, morpheme) in morphemes.iter().enumerate().skip(first) {
+        if morpheme.char_range[0] >= max_end {
+            break;
+        }
         if ranges
             .iter()
             .any(|&[a, b]| morpheme.char_range[0] < b && a < morpheme.char_range[1])

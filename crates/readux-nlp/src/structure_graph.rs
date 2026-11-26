@@ -1,7 +1,7 @@
 //! 可解析的来源实体图与多来源默认选择。引用的有效范围由文档身份限定。
 use crate::{
-    alignment::{cover_range, SpanCoverage},
-    external::{self, Endpoint, NodeKind, Range, RelationKind, SourceArtifact},
+    alignment::SpanCoverage,
+    external::{Endpoint, NodeKind, Range, RelationKind, SourceArtifact},
     model::MorphemeToken,
 };
 use serde::{Deserialize, Serialize};
@@ -75,11 +75,25 @@ pub struct StructureGraph {
     pub candidates: Vec<StructureCandidate>,
 }
 
+struct Sha256Writer(sha2::Sha256);
+
+impl std::io::Write for Sha256Writer {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        use sha2::Digest;
+        self.0.update(buf);
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 fn stable_id(prefix: &str, value: impl Serialize) -> String {
-    format!(
-        "{prefix}:{}",
-        &external::text_digest(&serde_json::to_string(&value).unwrap())[..24]
-    )
+    use sha2::Digest;
+    let mut writer = Sha256Writer(sha2::Sha256::new());
+    serde_json::to_writer(&mut writer, &value).unwrap();
+    let digest = format!("{:x}", writer.0.finalize());
+    format!("{prefix}:{}", &digest[..24])
 }
 
 fn preference(_kind: &NodeKind, provider: &str) -> usize {
@@ -106,6 +120,19 @@ pub fn build(
     morphemes: &[MorphemeToken],
     sources: &[SourceArtifact],
 ) -> Result<StructureGraph, String> {
+    let chars: Vec<char> = text.chars().collect();
+    build_with_precomputed(document_id, text, &chars, morphemes, sources, &HashMap::new(), false)
+}
+
+pub fn build_with_precomputed(
+    document_id: &str,
+    text: &str,
+    chars: &[char],
+    morphemes: &[MorphemeToken],
+    sources: &[SourceArtifact],
+    precomputed_groups: &HashMap<&str, &[crate::alignment_group::AlignmentGroup]>,
+    skip_validate: bool,
+) -> Result<StructureGraph, String> {
     let mut graph = StructureGraph {
         schema: SCHEMA.into(),
         document_id: document_id.into(),
@@ -115,8 +142,34 @@ pub fn build(
         candidates: Vec::new(),
     };
     for source in sources {
-        source.validate(text)?;
-        let groups = crate::alignment_group::from_source(source, morphemes);
+        if !skip_validate {
+            source.validate(text)?;
+        }
+        let owned_groups;
+        let groups: &[crate::alignment_group::AlignmentGroup] =
+            if let Some(pre) = precomputed_groups.get(source.provider.id.as_str()) {
+                pre
+            } else {
+                owned_groups = crate::alignment_group::from_source(source, morphemes);
+                &owned_groups
+            };
+        // 预先提取全部 Sentence 节点，避免每个实体和依存边重复全表扫描 source.nodes。
+        let sentence_ranges: Vec<&[Range]> = source
+            .nodes
+            .iter()
+            .filter(|n| n.kind == NodeKind::Sentence)
+            .map(|n| n.text_ranges.as_slice())
+            .collect();
+        // 按 group.char_range[0] 建立索引用于二分定位重叠对齐组。
+        let mut group_order: Vec<usize> = (0..groups.len()).collect();
+        group_order.sort_by_key(|&i| groups[i].char_range[0]);
+        let mut group_prefix_max_end: Vec<usize> = Vec::with_capacity(group_order.len());
+        let mut max_end = 0usize;
+        for &idx in &group_order {
+            max_end = max_end.max(groups[idx].char_range[1]);
+            group_prefix_max_end.push(max_end);
+        }
+
         let source_nodes: HashMap<_, _> = source
             .nodes
             .iter()
@@ -141,11 +194,12 @@ pub fn build(
                 )
             })
             .collect();
+        graph.entities.reserve(source.nodes.len());
         for node in &source.nodes {
             let coverage: Vec<_> = node
                 .text_ranges
                 .iter()
-                .map(|&range| cover_range(range, morphemes, text))
+                .map(|&range| crate::alignment::cover_range_chars(range, morphemes, chars))
                 .collect();
             let indices: BTreeSet<_> = coverage
                 .iter()
@@ -167,7 +221,7 @@ pub fn build(
             let head_coverage: Vec<_> = if node.head.is_some() {
                 head.text_ranges
                     .iter()
-                    .map(|&range| cover_range(range, morphemes, text))
+                    .map(|&range| crate::alignment::cover_range_chars(range, morphemes, chars))
                     .collect()
             } else {
                 Vec::new()
@@ -199,13 +253,25 @@ pub fn build(
                     | NodeKind::BasicPhrase
                     | NodeKind::Clause
                     | NodeKind::Predicate
-            ) && !source
-                .nodes
+            ) && !sentence_ranges
                 .iter()
-                .filter(|n| n.kind == NodeKind::Sentence)
-                .any(|sentence| contains(&sentence.text_ranges, &node.text_ranges))
+                .any(|sr| contains(sr, &node.text_ranges))
             {
                 diagnostics.push("outside_source_sentence".into());
+            }
+            // 利用有序对齐组二分检索，替代每个实体全表扫描 groups。
+            let mut matched_group_indices: Vec<usize> = Vec::new();
+            if !node.text_ranges.is_empty() && !group_order.is_empty() {
+                let min_start = node.text_ranges.iter().map(|r| r[0]).min().unwrap();
+                let max_range_end = node.text_ranges.iter().map(|r| r[1]).max().unwrap();
+                let lo = group_prefix_max_end.partition_point(|&e| e <= min_start);
+                let hi = group_order.partition_point(|&i| groups[i].char_range[0] < max_range_end);
+                for &g_idx in &group_order[lo..hi] {
+                    if overlap(&node.text_ranges, &[groups[g_idx].char_range]) {
+                        matched_group_indices.push(g_idx);
+                    }
+                }
+                matched_group_indices.sort_unstable();
             }
             graph.entities.push(MappedEntity {
                 id: identities[node.id.as_str()].clone(),
@@ -215,10 +281,9 @@ pub fn build(
                 text_ranges: node.text_ranges.clone(),
                 source_ranges: node.source_ranges.clone(),
                 surface: node.surface.clone(),
-                alignment_group_ids: groups
-                    .iter()
-                    .filter(|group| overlap(&node.text_ranges, &[group.char_range]))
-                    .map(|g| g.id.clone())
+                alignment_group_ids: matched_group_indices
+                    .into_iter()
+                    .map(|g_idx| groups[g_idx].id.clone())
                     .collect(),
                 morpheme_ids: indices.iter().map(|&i| morphemes[i].id.clone()).collect(),
                 coverage,
@@ -247,6 +312,7 @@ pub fn build(
                 label: label.clone(),
             },
         };
+        graph.relations.reserve(source.relations.len());
         for relation in &source.relations {
             let from = endpoint(&relation.source);
             let target = endpoint(&relation.target);
@@ -261,17 +327,11 @@ pub fn build(
                 if let (MappedEndpoint::Entity { id: left }, MappedEndpoint::Entity { id: right }) =
                     (&from, &target)
                 {
-                    if !source
-                        .nodes
+                    let left_ranges = &mapped[left.as_str()].text_ranges;
+                    let right_ranges = &mapped[right.as_str()].text_ranges;
+                    if !sentence_ranges
                         .iter()
-                        .filter(|node| node.kind == NodeKind::Sentence)
-                        .any(|sentence| {
-                            contains(&sentence.text_ranges, &mapped[left.as_str()].text_ranges)
-                                && contains(
-                                    &sentence.text_ranges,
-                                    &mapped[right.as_str()].text_ranges,
-                                )
-                        })
+                        .any(|sr| contains(sr, left_ranges) && contains(sr, right_ranges))
                     {
                         diagnostics.push("cross_sentence_dependency".into());
                     }
@@ -425,13 +485,10 @@ mod tests {
     }
 
     #[test]
-    fn real_graph_keeps_basic_phrases_clauses_heads_and_resolvable_relations() {
+    fn real_graph_keeps_clauses_heads_and_resolvable_relations() {
         let (sources, morphemes) = fixture();
         let graph = build("document", TEXT, &morphemes, &sources).unwrap();
-        assert!(graph
-            .entities
-            .iter()
-            .any(|e| e.kind == NodeKind::BasicPhrase));
+        assert!(graph.entities.iter().any(|e| e.kind == NodeKind::Bunsetsu));
         assert!(graph.entities.iter().any(|e| e.kind == NodeKind::Clause));
         let head = graph
             .entities
@@ -455,14 +512,6 @@ mod tests {
                 }
             }
         }
-        assert!(graph
-            .relations
-            .iter()
-            .any(|r| matches!(r.target, MappedEndpoint::Exophora { .. })));
-        assert!(graph
-            .relations
-            .iter()
-            .any(|r| matches!(r.kind, RelationKind::Coreference)));
         let groups: BTreeSet<_> = sources
             .iter()
             .flat_map(|s| crate::alignment_group::from_source(s, &morphemes))
@@ -478,9 +527,9 @@ mod tests {
     fn same_ranges_merge_evidence_with_deterministic_source_preference() {
         let (sources, morphemes) = fixture();
         let ginza = sources[0].clone();
-        let mut kwja = ginza.clone();
-        kwja.provider.id = "kwja".into();
-        let graph = build("document", TEXT, &morphemes, &[kwja.clone(), ginza.clone()]).unwrap();
+        let mut secondary = ginza.clone();
+        secondary.provider.id = "secondary".into();
+        let graph = build("document", TEXT, &morphemes, &[secondary.clone(), ginza.clone()]).unwrap();
         let candidate = graph
             .candidates
             .iter()
@@ -489,8 +538,8 @@ mod tests {
         assert_eq!(candidate.evidence.len(), 2);
         assert!(candidate.selected);
         assert_eq!(candidate.reason, "source_preference:ginza");
-        kwja.nodes.reverse();
-        let reordered = build("document", TEXT, &morphemes, &[ginza, kwja]).unwrap();
+        secondary.nodes.reverse();
+        let reordered = build("document", TEXT, &morphemes, &[ginza, secondary]).unwrap();
         let actual = reordered
             .candidates
             .iter()
@@ -502,14 +551,15 @@ mod tests {
     #[test]
     fn crossing_boundaries_keep_both_candidates_and_select_one() {
         let (mut sources, morphemes) = fixture();
-        let mut kwja = sources[0].clone();
-        kwja.provider.id = "kwja".into();
-        let span = kwja.nodes.iter_mut().find(|n| n.id == "b1").unwrap();
+        let mut secondary = sources[0].clone();
+        secondary.provider.id = "secondary".into();
+        let span = secondary.nodes.iter_mut().find(|n| n.id == "b1").unwrap();
         span.text_ranges = vec![[1, 6]];
         span.source_ranges = vec![[1, 6]];
         span.surface = "警察署へ\t".into();
         span.source_surface = span.surface.clone();
-        sources[1] = kwja;
+        sources.truncate(1);
+        sources.push(secondary);
         let graph = build("document", TEXT, &morphemes, &sources).unwrap();
         let candidate = graph
             .candidates

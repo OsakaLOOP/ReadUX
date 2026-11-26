@@ -50,6 +50,16 @@ pub fn unify_with_sources(
     for artifact in external {
         artifact.validate(&prepared.text)?;
     }
+    unify_with_verified_sources(prepared, source, routing, external)
+}
+
+/// 当外部 `SourceArtifact` 已在调用方完成 `validate(&prepared.text)` 时直接组装，避免重复验证。
+pub fn unify_with_verified_sources(
+    prepared: &PreparedText,
+    source: SourceAnalysis,
+    routing: RegisterRouting,
+    external: &[crate::external::SourceArtifact],
+) -> Result<UnifiedDocument, String> {
     let syntax: Vec<_> = external.iter().map(|artifact| artifact.syntax()).collect();
     assemble(prepared, source, routing, &syntax, external)
 }
@@ -143,7 +153,15 @@ fn assemble(
         let (merged, diagnostics) = crate::structure::merge_external(structure, artifact, text)?;
         structure = merged;
         structure_diagnostics.extend(diagnostics);
-        provider_token_alignments.push(crate::alignment::align_artifact(artifact, &morphemes));
+        if complete_sources
+            .iter()
+            .any(|source| source.provider.id == artifact.provider.id)
+        {
+            provider_token_alignments
+                .push(crate::alignment::align_artifact_without_groups(artifact, &morphemes));
+        } else {
+            provider_token_alignments.push(crate::alignment::align_artifact(artifact, &morphemes));
+        }
     }
     for alignment in &mut provider_token_alignments {
         if let Some(source) = complete_sources
@@ -153,7 +171,20 @@ fn assemble(
             alignment.groups = crate::alignment_group::from_source(source, &morphemes);
         }
     }
-    let structure_graph = crate::structure_graph::build(&id, text, &morphemes, complete_sources)?;
+    let precomputed_groups: std::collections::HashMap<&str, &[crate::alignment_group::AlignmentGroup]> =
+        provider_token_alignments
+            .iter()
+            .map(|a| (a.external_provider.as_str(), a.groups.as_slice()))
+            .collect();
+    let structure_graph = crate::structure_graph::build_with_precomputed(
+        &id,
+        text,
+        &chars,
+        &morphemes,
+        complete_sources,
+        &precomputed_groups,
+        true,
+    )?;
     if complete_sources
         .iter()
         .any(|s| s.provider.model != "syntax_import")
@@ -162,8 +193,12 @@ fn assemble(
     }
     let source_alignment =
         crate::source_alignment::SourceAlignmentIndex::build(&morphemes, complete_sources);
-    let morphology =
-        crate::morphology::collect_with_external(&source.tokens, &morphemes, complete_sources)?;
+    let morphology = crate::morphology::collect_with_alignment(
+        &source.tokens,
+        &morphemes,
+        complete_sources,
+        &source_alignment,
+    )?;
     let phrase = crate::phrase::analyze(
         text,
         &source.tokens,

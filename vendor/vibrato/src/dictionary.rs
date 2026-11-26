@@ -184,6 +184,19 @@ impl Dictionary {
         })
     }
 
+    /// 从内存字节切片直接解码词典，避免流式小块读取开销。
+    pub fn read_from_slice(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() < MODEL_MAGIC.len() || &bytes[..MODEL_MAGIC.len()] != MODEL_MAGIC {
+            return Err(VibratoError::invalid_argument(
+                "bytes",
+                "The magic number of the input model mismatches.",
+            ));
+        }
+        let config = common::bincode_config();
+        let (data, _) = bincode::decode_from_slice(&bytes[MODEL_MAGIC.len()..], config)?;
+        Ok(Self { data })
+    }
+
     fn read_common<R>(mut rdr: R) -> Result<DictionaryInner>
     where
         R: Read,

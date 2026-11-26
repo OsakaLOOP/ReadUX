@@ -15,9 +15,24 @@ pub struct SourceEvidence {
     pub reason: String,
 }
 
+pub enum AlignmentRef<'a> {
+    Owned(SourceAlignmentIndex),
+    Borrowed(&'a SourceAlignmentIndex),
+}
+
+impl<'a> std::ops::Deref for AlignmentRef<'a> {
+    type Target = SourceAlignmentIndex;
+    fn deref(&self) -> &Self::Target {
+        match self {
+            AlignmentRef::Owned(idx) => idx,
+            AlignmentRef::Borrowed(idx) => idx,
+        }
+    }
+}
+
 pub struct Context<'a> {
     pub ginza: Option<&'a SourceArtifact>,
-    pub alignment: SourceAlignmentIndex,
+    pub alignment: AlignmentRef<'a>,
 }
 
 impl<'a> Context<'a> {
@@ -28,7 +43,17 @@ impl<'a> Context<'a> {
     pub fn with_morphemes(sources: &'a [SourceArtifact], morphemes: &[MorphemeToken]) -> Self {
         Self {
             ginza: sources.iter().find(|s| s.provider.id == "ginza"),
-            alignment: SourceAlignmentIndex::build(morphemes, sources),
+            alignment: AlignmentRef::Owned(SourceAlignmentIndex::build(morphemes, sources)),
+        }
+    }
+
+    pub fn with_alignment(
+        sources: &'a [SourceArtifact],
+        alignment: &'a SourceAlignmentIndex,
+    ) -> Self {
+        Self {
+            ginza: sources.iter().find(|s| s.provider.id == "ginza"),
+            alignment: AlignmentRef::Borrowed(alignment),
         }
     }
 

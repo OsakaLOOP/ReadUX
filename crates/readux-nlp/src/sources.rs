@@ -7,19 +7,103 @@ use std::{
 };
 use vibrato::{dictionary::LexType, Dictionary, Tokenizer};
 
-pub fn parse_fields(raw: &str, unknown: bool) -> Result<Vec<FeatureField>, String> {
-    let mut reader = csv::ReaderBuilder::new()
-        .has_headers(false)
-        .flexible(true)
-        .from_reader(raw.as_bytes());
-    let record = reader
-        .records()
-        .next()
-        .ok_or("UniDic 字段为空")?
-        .map_err(|e| format!("UniDic CSV 错误：{e}"))?;
-    if reader.records().next().is_some() {
-        return Err("UniDic token 包含多条记录".into());
+struct HashingReader<R> {
+    inner: R,
+    hasher: Sha256,
+}
+
+impl<R: Read> Read for HashingReader<R> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        if n > 0 {
+            self.hasher.update(&buf[..n]);
+        }
+        Ok(n)
     }
+}
+
+/// 高速解析单行 UniDic CSV 字段，规避每个 token 重建 `csv::ReaderBuilder` 的开销。
+fn split_csv_fields(raw: &str) -> Result<Vec<std::borrow::Cow<'_, str>>, String> {
+    if raw.is_empty() {
+        return Err("UniDic 字段为空".into());
+    }
+    if !raw.as_bytes().contains(&b'"') && !raw.as_bytes().contains(&b'\n') && !raw.as_bytes().contains(&b'\r') {
+        return Ok(raw.split(',').map(std::borrow::Cow::Borrowed).collect());
+    }
+    // 含引号或换行符时按标准 CSV 语义解析，保持与 csv::Reader 完全一致。
+    let mut fields = Vec::with_capacity(32);
+    let bytes = raw.as_bytes();
+    let mut i = 0;
+    let len = bytes.len();
+    loop {
+        if i < len && bytes[i] == b'"' {
+            i += 1;
+            let mut buf = String::new();
+            let mut closed = false;
+            while i < len {
+                if bytes[i] == b'"' {
+                    if i + 1 < len && bytes[i + 1] == b'"' {
+                        buf.push('"');
+                        i += 2;
+                    } else {
+                        i += 1;
+                        closed = true;
+                        break;
+                    }
+                } else {
+                    let start = i;
+                    while i < len && bytes[i] != b'"' {
+                        i += 1;
+                    }
+                    buf.push_str(&raw[start..i]);
+                }
+            }
+            if !closed {
+                return Err("UniDic CSV 引号未闭合".into());
+            }
+            fields.push(std::borrow::Cow::Owned(buf));
+            if i < len {
+                if bytes[i] == b',' {
+                    i += 1;
+                    continue;
+                } else if bytes[i] == b'\r' || bytes[i] == b'\n' {
+                    while i < len && (bytes[i] == b'\r' || bytes[i] == b'\n') {
+                        i += 1;
+                    }
+                    if i < len {
+                        return Err("UniDic token 包含多条记录".into());
+                    }
+                    break;
+                } else {
+                    return Err("UniDic CSV 字段分隔符非法".into());
+                }
+            } else {
+                break;
+            }
+        } else {
+            let start = i;
+            while i < len && bytes[i] != b',' && bytes[i] != b'\r' && bytes[i] != b'\n' {
+                i += 1;
+            }
+            fields.push(std::borrow::Cow::Borrowed(&raw[start..i]));
+            if i < len && bytes[i] == b',' {
+                i += 1;
+                continue;
+            }
+            while i < len && (bytes[i] == b'\r' || bytes[i] == b'\n') {
+                i += 1;
+            }
+            if i < len {
+                return Err("UniDic token 包含多条记录".into());
+            }
+            break;
+        }
+    }
+    Ok(fields)
+}
+
+pub fn parse_fields(raw: &str, unknown: bool) -> Result<Vec<FeatureField>, String> {
+    let record = split_csv_fields(raw)?;
     if (!unknown && record.len() != 29) || (unknown && record.len() != 6 && record.len() != 29) {
         return Err(format!(
             "UniDic 字段数量不符：{}，预期系统词 29 列或未知词 6 列",
@@ -30,16 +114,17 @@ pub fn parse_fields(raw: &str, unknown: bool) -> Result<Vec<FeatureField>, Strin
         .iter()
         .enumerate()
         .map(|(index, name)| {
-            let raw = record.get(index).map(str::to_owned);
+            let raw_val = record.get(index).map(|s| s.as_ref().to_owned());
+            let value = raw_val
+                .as_ref()
+                .filter(|s| !s.is_empty() && s.as_str() != "*")
+                .cloned();
             FeatureField {
                 index,
-                name: name.to_string(),
+                name: (*name).to_string(),
                 label: FIELD_LABELS[index].into(),
-                value: raw
-                    .as_ref()
-                    .filter(|s| !s.is_empty() && s.as_str() != "*")
-                    .cloned(),
-                raw,
+                value,
+                raw: raw_val,
             }
         })
         .collect())
@@ -55,32 +140,53 @@ impl UniDicProvider {
         &self.metadata
     }
 
-    pub fn open(register: Register, path: &Path) -> Result<Self, String> {
-        let mut reader =
-            BufReader::new(File::open(path).map_err(|e| format!("{}：{e}", path.display()))?);
-        let mut digest = Sha256::new();
-        let mut buffer = vec![0; 1024 * 1024];
-        loop {
-            let size = reader.read(&mut buffer).map_err(|e| e.to_string())?;
-            if size == 0 {
-                break;
-            }
-            digest.update(&buffer[..size]);
-        }
-        let dictionary_sha256 = format!("{:x}", digest.finalize());
-        let expected = match register {
+    pub fn expected_sha256(register: Register) -> &'static str {
+        match register {
             Register::Cwj => "4add7eb2de073611ff9a01f62b1ca07e157a559381d7de9ab0d060f786fcc5e7",
             Register::Csj => "24ed4e27613479ac9a45ec8669dfbf1dadfc75679dd5689db36b8783da3f7330",
-        };
-        if dictionary_sha256 != expected {
-            return Err(format!(
-                "{} 资源摘要与 UniDic 2025.12 清单不符",
-                register.name()
-            ));
         }
-        let dictionary =
-            Dictionary::read(BufReader::new(File::open(path).map_err(|e| e.to_string())?))
-                .map_err(|e| e.to_string())?;
+    }
+
+    pub fn open(register: Register, path: &Path) -> Result<Self, String> {
+        Self::open_with_verified_sha256(register, path, None)
+    }
+
+    /// 打开 UniDic 词典；当调用方已依据 `(文件大小, 修改时间)` 确认历史 SHA-256 印记与清单一致时，
+    /// 传入 `verified_sha256 = Some(expected)` 可跳过 377 MB 的重复软件 SHA-256 哈希计算。
+    pub fn open_with_verified_sha256(
+        register: Register,
+        path: &Path,
+        verified_sha256: Option<&str>,
+    ) -> Result<Self, String> {
+        let expected = Self::expected_sha256(register);
+        let file = File::open(path).map_err(|e| format!("{}：{e}", path.display()))?;
+        let (dictionary, dictionary_sha256) = if verified_sha256 == Some(expected) {
+            let mut reader = BufReader::with_capacity(4 * 1024 * 1024, file);
+            let dictionary = Dictionary::read(&mut reader).map_err(|e| e.to_string())?;
+            (dictionary, expected.to_string())
+        } else {
+            let mut reader = HashingReader {
+                inner: BufReader::with_capacity(4 * 1024 * 1024, file),
+                hasher: Sha256::new(),
+            };
+            // 单遍读盘同时加载 Vibrato 词典与计算 SHA-256，消除冷启动双遍大文件读取。
+            let dictionary = Dictionary::read(&mut reader).map_err(|e| e.to_string())?;
+            let mut tail = [0u8; 64 * 1024];
+            loop {
+                let n = reader.read(&mut tail).map_err(|e| e.to_string())?;
+                if n == 0 {
+                    break;
+                }
+            }
+            let digest = format!("{:x}", reader.hasher.finalize());
+            if digest != expected {
+                return Err(format!(
+                    "{} 资源摘要与 UniDic 2025.12 清单不符",
+                    register.name()
+                ));
+            }
+            (dictionary, digest)
+        };
         let tokenizer = Tokenizer::new(dictionary)
             .max_grouping_len(10)
             .ignore_space(true)

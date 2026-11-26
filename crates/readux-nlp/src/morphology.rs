@@ -257,7 +257,26 @@ pub fn collect_with_external(
     external: &[crate::external::SourceArtifact],
 ) -> Result<MorphologyArtifact, String> {
     Ok(crate::morphology_machine::compose(
-        collect_atoms(source_tokens, morphemes)?, source_tokens, morphemes, external,
+        collect_atoms(source_tokens, morphemes)?,
+        source_tokens,
+        morphemes,
+        external,
+    ))
+}
+
+/// 复用外部已构建的 `SourceAlignmentIndex`，避免在 unify 主链路中重复构建对齐索引。
+pub fn collect_with_alignment(
+    source_tokens: &[crate::model::ProviderToken],
+    morphemes: &[MorphemeToken],
+    external: &[crate::external::SourceArtifact],
+    alignment: &crate::source_alignment::SourceAlignmentIndex,
+) -> Result<MorphologyArtifact, String> {
+    Ok(crate::morphology_machine::compose_with_alignment(
+        collect_atoms(source_tokens, morphemes)?,
+        source_tokens,
+        morphemes,
+        external,
+        Some(alignment),
     ))
 }
 

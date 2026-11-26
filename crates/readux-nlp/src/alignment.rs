@@ -25,14 +25,27 @@ pub struct SpanCoverage {
 
 /// 核对整个范围的词元覆盖；空白保留为 gap，词元内部切点保留为部分映射。
 pub fn cover_range(range: [usize; 2], morphemes: &[MorphemeToken], text: &str) -> SpanCoverage {
-    let [start, end] = range;
     let chars: Vec<char> = text.chars().collect();
-    let indices: Vec<usize> = morphemes
-        .iter()
-        .enumerate()
-        .filter(|(_, t)| t.char_range[0] < end && start < t.char_range[1])
-        .map(|(i, _)| i)
-        .collect();
+    cover_range_chars(range, morphemes, &chars)
+}
+
+/// 复用已切分的字符切片并通过二分定位相交词元，避免热路径反复 `chars().collect()`。
+pub fn cover_range_chars(
+    range: [usize; 2],
+    morphemes: &[MorphemeToken],
+    chars: &[char],
+) -> SpanCoverage {
+    let [start, end] = range;
+    let first = morphemes.partition_point(|t| t.char_range[1] <= start);
+    let mut indices = Vec::new();
+    for (i, t) in morphemes.iter().enumerate().skip(first) {
+        if t.char_range[0] >= end {
+            break;
+        }
+        if start < t.char_range[1] {
+            indices.push(i);
+        }
+    }
     let intersections: Vec<_> = indices
         .iter()
         .map(|&i| {
@@ -107,6 +120,16 @@ pub fn align_artifact(
     artifact: &SyntaxArtifact,
     morphemes: &[MorphemeToken],
 ) -> TokenAlignmentArtifact {
+    let mut aligned = align_artifact_without_groups(artifact, morphemes);
+    aligned.groups = crate::alignment_group::from_syntax(artifact, morphemes);
+    aligned
+}
+
+/// 当调用方紧接着会用 `alignment_group::from_source` 填充 groups 时跳过冗余 `from_syntax`。
+pub fn align_artifact_without_groups(
+    artifact: &SyntaxArtifact,
+    morphemes: &[MorphemeToken],
+) -> TokenAlignmentArtifact {
     let alignments = artifact
         .spans
         .iter()
@@ -119,7 +142,7 @@ pub fn align_artifact(
         unidic_provider: "unidic".into(),
         external_provider: artifact.provider.id.clone(),
         alignments,
-        groups: crate::alignment_group::from_syntax(artifact, morphemes),
+        groups: Vec::new(),
     }
 }
 
