@@ -2,14 +2,17 @@
 use crate::{
     analysis::ResourcePaths,
     analysis_cache::AnalysisCache,
+    cache_v2::{CacheV2Store, LAYER_B_SCHEMA_VERSION, LAYER_C_SCHEMA_VERSION},
     dictionary::lookup::DictionaryEngine,
     document_plan::DocumentPlan,
+    frozen_sources::{routing_digest, FrozenSourceStore, SourcePolicy},
     output,
     performance::{PerformanceEvent, PerformanceRecorder, PerformanceSnapshot},
     providers::ProviderManager,
     rule_store::{RuleSnapshot, RuleStore},
 };
 use readux_nlp::{
+    external::SourceArtifact,
     model::{
         MorphemeToken, QueryForm, Register, RegisterRouting, SourceAnalysis, SourceRun,
         StageTiming, UnifiedDocument,
@@ -18,18 +21,27 @@ use readux_nlp::{
     sources::UniDicProvider,
     syntax::SyntaxArtifact,
 };
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
-    collections::HashMap,
     fs,
     path::{Path, PathBuf},
-    sync::{atomic::AtomicU64, Arc, Condvar, Mutex},
+    sync::{atomic::AtomicU64, Arc, Condvar, Mutex, OnceLock, RwLock},
     time::{Instant, UNIX_EPOCH},
 };
 
+use crate::dictionary::targets::{IndexedLookupTargetGroup, LookupTargetGroup};
+
 const DICTIONARY_FOREGROUND_POOL_SIZE: usize = 3;
-const DICTIONARY_BACKGROUND_POOL_SIZE: usize = 1;
+const DICTIONARY_BACKGROUND_POOL_SIZE: usize = 4;
+const COMPLETE_UNIT_CACHE_VERSION: &str = "readux.complete-unit.v13-zstd-layered";
+
+fn estimate_document_bytes(doc: &UnifiedDocument) -> usize {
+    doc.text.len() * 4
+        + doc.morphemes.len() * 256
+        + doc.source.tokens.len() * 512
+        + doc.external_sources.len() * 128 * 1024
+        + 4096
+}
 
 struct DictionaryPoolState {
     initialized: bool,
@@ -41,7 +53,8 @@ struct DictionaryPool {
     source_dir: PathBuf,
     database_dir: PathBuf,
     state: Mutex<DictionaryPoolState>,
-    available: Condvar,
+    foreground_available: Condvar,
+    background_available: Condvar,
 }
 
 impl DictionaryPool {
@@ -54,7 +67,8 @@ impl DictionaryPool {
                 foreground: Vec::new(),
                 background: Vec::new(),
             }),
-            available: Condvar::new(),
+            foreground_available: Condvar::new(),
+            background_available: Condvar::new(),
         }
     }
 
@@ -84,7 +98,11 @@ impl DictionaryPool {
         } else {
             state.background.is_empty()
         } {
-            state = self.available.wait(state).unwrap();
+            state = if foreground {
+                self.foreground_available.wait(state).unwrap()
+            } else {
+                self.background_available.wait(state).unwrap()
+            };
         }
         let wait_ms = (started.elapsed().as_secs_f64() * 1000.0 - prepare_ms).max(0.0);
         let dictionary = if foreground {
@@ -99,30 +117,54 @@ impl DictionaryPool {
         let mut state = self.state.lock().unwrap();
         if actor == "foreground" {
             state.foreground.push(dictionary);
+            self.foreground_available.notify_one();
         } else {
             state.background.push(dictionary);
+            self.background_available.notify_one();
         }
-        self.available.notify_one();
+    }
+
+    fn flush_warm_cache(&self) {
+        if let Ok(state) = self.state.lock() {
+            if let Some(dict) = state.foreground.first().or_else(|| state.background.first()) {
+                dict.flush_warm_cache();
+            }
+        }
     }
 }
 
 pub struct AnalysisEngine {
     pub paths: ResourcePaths,
-    providers: Mutex<HashMap<Register, UniDicProvider>>,
+    cwj_provider: OnceLock<Arc<UniDicProvider>>,
+    csj_provider: OnceLock<Arc<UniDicProvider>>,
+    cwj_init_lock: Mutex<()>,
+    csj_init_lock: Mutex<()>,
+    dictionary_signature: OnceLock<Vec<Value>>,
+    cwj_identity: OnceLock<Value>,
+    csj_identity: OnceLock<Value>,
+    settings_cache: Arc<RwLock<Option<crate::providers::ProviderSettings>>>,
     dictionary: DictionaryPool,
     documents: Mutex<AnalysisCache<UnifiedDocument>>,
     complete_units: Mutex<AnalysisCache<CompleteUnit>>,
+    target_groups: Mutex<AnalysisCache<IndexedLookupTargetGroup>>,
     query_cache: Mutex<AnalysisCache<Value>>,
+    cache_v2: CacheV2Store,
+    pub frozen: FrozenSourceStore,
     pub external: Mutex<ProviderManager>,
     pub rules: RuleStore,
     pub cancellation: Arc<AtomicU64>,
     pub performance: PerformanceRecorder,
 }
 
-#[derive(Serialize, Deserialize)]
+impl Drop for AnalysisEngine {
+    fn drop(&mut self) {
+        self.dictionary.flush_warm_cache();
+    }
+}
+
 struct CompleteUnit {
     document: Arc<UnifiedDocument>,
-    lookup: Value,
+    lookup: Arc<IndexedLookupTargetGroup>,
 }
 
 impl AnalysisEngine {
@@ -133,16 +175,29 @@ impl AnalysisEngine {
             paths.provider_defaults.clone(),
         );
         let cancellation = external.cancellation.clone();
+        let settings_cache = external.settings_handle();
         let rules = RuleStore::open(paths.provider_config.with_file_name("language-rules.json"));
         let dictionary =
             DictionaryPool::new(paths.dictionary_sources.clone(), paths.dictionaries.clone());
+        let frozen = FrozenSourceStore::open(&paths.frozen_store);
+        let cache_v2 = CacheV2Store::open(&paths.provider_config.with_file_name("cache-v2.sqlite"));
         Self {
             paths,
-            providers: Mutex::new(HashMap::new()),
+            cwj_provider: OnceLock::new(),
+            csj_provider: OnceLock::new(),
+            cwj_init_lock: Mutex::new(()),
+            csj_init_lock: Mutex::new(()),
+            dictionary_signature: OnceLock::new(),
+            cwj_identity: OnceLock::new(),
+            csj_identity: OnceLock::new(),
+            settings_cache,
             dictionary,
             documents: Mutex::new(AnalysisCache::new(64 * 1024 * 1024)),
             complete_units: Mutex::new(AnalysisCache::new(128 * 1024 * 1024)),
+            target_groups: Mutex::new(AnalysisCache::new(16 * 1024 * 1024)),
             query_cache: Mutex::new(AnalysisCache::new(16 * 1024 * 1024)),
+            cache_v2,
+            frozen,
             external: Mutex::new(external),
             rules,
             cancellation,
@@ -150,18 +205,148 @@ impl AnalysisEngine {
         }
     }
 
+    /// 进程/应用启动后在低优先级后台并行预热词典池（含 Layer 1 微索引与热身快照）与主 UniDic CWJ，
+    /// 显著压缩首次开书与冷查词延迟。
+    pub fn warmup_background(self: &Arc<Self>) {
+        let engine_dict = self.clone();
+        let _ = std::thread::Builder::new()
+            .name("readux-warmup-dict".into())
+            .spawn(move || {
+                if let Ok((dict, _, _)) = engine_dict.dictionary.checkout("background") {
+                    engine_dict.dictionary.release(dict, "background");
+                }
+            });
+        let engine_cwj = self.clone();
+        let _ = std::thread::Builder::new()
+            .name("readux-warmup-cwj".into())
+            .spawn(move || {
+                let _ = engine_cwj.get_or_init_provider(Register::Cwj);
+            });
+    }
+
+    /// 无阻塞读取当前配置快照，避免在外部 GiNZA 推理持锁期间卡死会话与缓存计算。
+    pub fn settings_snapshot(&self) -> Result<crate::providers::ProviderSettings, String> {
+        if let Ok(guard) = self.settings_cache.read() {
+            if let Some(cached) = guard.as_ref() {
+                return Ok(cached.clone());
+            }
+        }
+        let loaded = match fs::read_to_string(&self.paths.provider_config) {
+            Ok(contents) => {
+                serde_json::from_str(&contents).map_err(|e| format!("来源配置无效：{e}"))?
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                self.paths.provider_defaults.clone()
+            }
+            Err(e) => return Err(format!("无法读取来源配置：{e}")),
+        };
+        if let Ok(mut guard) = self.settings_cache.write() {
+            *guard = Some(loaded.clone());
+        }
+        Ok(loaded)
+    }
+
+    fn get_or_init_provider(&self, register: Register) -> Result<Arc<UniDicProvider>, String> {
+        let (slot, init_lock) = match register {
+            Register::Cwj => (&self.cwj_provider, &self.cwj_init_lock),
+            Register::Csj => (&self.csj_provider, &self.csj_init_lock),
+        };
+        if let Some(provider) = slot.get() {
+            return Ok(provider.clone());
+        }
+        let _guard = init_lock.lock().unwrap();
+        if let Some(provider) = slot.get() {
+            return Ok(provider.clone());
+        }
+        let path = if register == Register::Cwj {
+            &self.paths.cwj
+        } else {
+            &self.paths.csj
+        };
+        // 查询 `(size, mtime)` 历史校验印记，命中则跳过 377 MB 纯软件 SHA-256 重复计算。
+        let meta = fs::metadata(path).ok();
+        let file_size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+        let mtime_nanos = meta
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let cached_sha = if file_size > 0 && mtime_nanos > 0 {
+            self.cache_v2
+                .lookup_verified_digest(path, file_size, mtime_nanos)
+        } else {
+            None
+        };
+        let loaded = Arc::new(UniDicProvider::open_with_verified_sha256(
+            register,
+            path,
+            cached_sha.as_deref(),
+        )?);
+        if cached_sha.is_none() && file_size > 0 && mtime_nanos > 0 {
+            self.cache_v2.remember_verified_digest(
+                path,
+                file_size,
+                mtime_nanos,
+                &loaded.metadata().dictionary_sha256,
+            );
+        }
+        let _ = slot.set(loaded.clone());
+        Ok(loaded)
+    }
+
+    fn dictionary_sources_signature(&self) -> &[Value] {
+        self.dictionary_signature.get_or_init(|| {
+            // 仅基于词典文件名与字节数构造内容指纹，脱离路径与 mtime，防止复制/移动目录误失效 Layer C。
+            let mut dictionaries = Vec::new();
+            for dir in [&self.paths.dictionaries, &self.paths.dictionary_sources] {
+                if let Ok(entries) = fs::read_dir(dir) {
+                    for entry in entries.flatten() {
+                        let path = entry.path();
+                        if !path.is_file() {
+                            continue;
+                        }
+                        let name = path
+                            .file_name()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or_default();
+                        if name.starts_with("exact-index.")
+                            || name.starts_with("target-meta-warm.")
+                            || name.ends_with(".tmp")
+                        {
+                            continue;
+                        }
+                        let size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                        dictionaries.push(json!({"name": name, "size": size}));
+                    }
+                }
+            }
+            dictionaries.sort_by_key(Value::to_string);
+            dictionaries.dedup();
+            dictionaries
+        })
+    }
+
     pub fn status(&self) -> Value {
-        let providers = self.providers.lock().unwrap();
-        json!({"schema": readux_nlp::model::SCHEMA, "providers": [
-            {"register":"cwj", "available": self.paths.cwj.is_file(), "loaded": providers.contains_key(&Register::Cwj)},
-            {"register":"csj", "available": self.paths.csj.is_file(), "loaded": providers.contains_key(&Register::Csj)}]})
+        let frozen = self.frozen.stats().ok();
+        json!({
+            "schema": readux_nlp::model::SCHEMA,
+            "phrase_schema": readux_nlp::phrase::SCHEMA,
+            "phrase_revision": readux_nlp::phrase::ALGORITHM_REVISION,
+            "complete_cache_version": COMPLETE_UNIT_CACHE_VERSION,
+            "providers": [
+                {"register":"cwj", "available": self.paths.cwj.is_file(), "loaded": self.cwj_provider.get().is_some()},
+                {"register":"csj", "available": self.paths.csj.is_file(), "loaded": self.csj_provider.get().is_some()}
+            ],
+            "frozen": frozen,
+        })
     }
 
     pub fn remember(&self, document: Arc<UnifiedDocument>) {
+        let size = estimate_document_bytes(&document);
         self.documents
             .lock()
             .unwrap()
-            .insert(format!("document:{}", document.id), document);
+            .insert_sized(format!("document:{}", document.id), document, size);
     }
 
     pub fn document(&self, id: &str) -> Result<Arc<UnifiedDocument>, String> {
@@ -184,27 +369,23 @@ impl AnalysisEngine {
         let mut stage_timings = stage_timings;
         let started = Instant::now();
         let unidic_started = Instant::now();
-        let mut providers = self.providers.lock().unwrap();
-        for run in &routing.runs {
-            if !providers.contains_key(&run.selected) {
-                let path = if run.selected == Register::Cwj {
-                    &self.paths.cwj
-                } else {
-                    &self.paths.csj
-                };
-                providers.insert(run.selected, UniDicProvider::open(run.selected, path)?);
-            }
-        }
-        let resources: Vec<_> = routing
-            .runs
-            .iter()
-            .map(|run| providers[&run.selected].metadata())
-            .collect();
+        let settings = self
+            .settings_snapshot()
+            .unwrap_or_else(|_| self.paths.provider_defaults.clone());
+        let (source, _unidic_frozen) = self.resolve_unidic_source(
+            prepared,
+            &routing,
+            settings.source_policy,
+            settings.auto_freeze_sources,
+        )?;
+        let resources: Vec<_> = source.runs.iter().map(|run| &run.provider).collect();
         let key = format!(
             "base:{}",
             readux_nlp::external::text_digest(
                 &serde_json::to_string(&(
                     readux_nlp::model::SCHEMA,
+                    readux_nlp::phrase::SCHEMA,
+                    readux_nlp::phrase::ALGORITHM_REVISION,
                     readux_nlp::morphology_config::SOURCE,
                     &prepared.mapping.source_sha256,
                     &routing,
@@ -216,14 +397,10 @@ impl AnalysisEngine {
                 .map_err(|e| e.to_string())?
             )
         );
-        let cached = self.documents.lock().unwrap().get(&key);
-        if let Some(document) = cached {
-            drop(providers);
+        if let Some(document) = self.documents.lock().unwrap().get(&key) {
             self.remember(document.clone());
             return Ok(document);
         }
-        drop(providers);
-        let source = self.analyze_source(prepared, &routing)?;
         stage_timings.push(StageTiming::new("unidic", unidic_started));
         let unify_started = Instant::now();
         let mut document =
@@ -240,8 +417,12 @@ impl AnalysisEngine {
         // P4 分析只生成来源级证据；规则扫描和词典绑定由后置交互显式触发。
         document.stage_timings = stage_timings;
         document.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let doc_bytes = estimate_document_bytes(&document);
         let document = Arc::new(document);
-        self.documents.lock().unwrap().insert(key, document.clone());
+        self.documents
+            .lock()
+            .unwrap()
+            .insert_sized(key, document.clone(), doc_bytes);
         self.remember(document.clone());
         Ok(document)
     }
@@ -251,17 +432,33 @@ impl AnalysisEngine {
         prepared: &PreparedText,
         routing: &RegisterRouting,
     ) -> Result<SourceAnalysis, String> {
-        let mut providers = self.providers.lock().unwrap();
-        for run in &routing.runs {
-            if !providers.contains_key(&run.selected) {
-                let path = if run.selected == Register::Cwj {
-                    &self.paths.cwj
-                } else {
-                    &self.paths.csj
-                };
-                providers.insert(run.selected, UniDicProvider::open(run.selected, path)?);
-            }
-        }
+        let need_cwj = routing.runs.iter().any(|r| r.selected == Register::Cwj);
+        let need_csj = routing.runs.iter().any(|r| r.selected == Register::Csj);
+        // 同时需要 CWJ 与 CSJ 且均未加载时，在双线程并行初始化，将冷加载延迟减半。
+        let (loaded_cwj, loaded_csj) = if need_cwj
+            && need_csj
+            && (self.cwj_provider.get().is_none() || self.csj_provider.get().is_none())
+        {
+            std::thread::scope(|s| {
+                let h_cwj = s.spawn(|| self.get_or_init_provider(Register::Cwj));
+                let h_csj = s.spawn(|| self.get_or_init_provider(Register::Csj));
+                let cwj = h_cwj.join().map_err(|_| "CWJ 初始化线程异常".to_string())??;
+                let csj = h_csj.join().map_err(|_| "CSJ 初始化线程异常".to_string())??;
+                Ok::<_, String>((Some(cwj), Some(csj)))
+            })?
+        } else {
+            let cwj = if need_cwj {
+                Some(self.get_or_init_provider(Register::Cwj)?)
+            } else {
+                None
+            };
+            let csj = if need_csj {
+                Some(self.get_or_init_provider(Register::Csj)?)
+            } else {
+                None
+            };
+            (cwj, csj)
+        };
         let offsets: Vec<_> = prepared
             .text
             .char_indices()
@@ -275,8 +472,11 @@ impl AnalysisEngine {
         for run in &routing.runs {
             let [start, end] = run.char_range;
             let byte_start = offsets[start];
-            let part =
-                providers[&run.selected].analyze(&prepared.text[byte_start..offsets[end]])?;
+            let provider = match run.selected {
+                Register::Cwj => loaded_cwj.as_ref().unwrap(),
+                Register::Csj => loaded_csj.as_ref().unwrap(),
+            };
+            let part = provider.analyze(&prepared.text[byte_start..offsets[end]])?;
             let token_start = source.tokens.len();
             source.runs.push(SourceRun {
                 provider: part.runs[0].provider.clone(),
@@ -296,112 +496,73 @@ impl AnalysisEngine {
         Ok(source)
     }
 
-    fn complete_cache_digest(
+    pub fn analyze_unidic_raw(
         &self,
         prepared: &PreparedText,
         routing: &RegisterRouting,
-        range: [usize; 2],
-    ) -> Result<String, String> {
-        let settings = self.external.lock().unwrap().settings()?;
-        let resources: Vec<_> = [
-            &self.paths.cwj,
-            &self.paths.csj,
-            &self.paths.provider_script,
-            &settings.ginza.python,
-            &settings.ginza.dictionary,
-        ]
-        .iter()
-        .map(|path| resource_identity(path))
-        .collect();
-        let mut dictionaries = fs::read_dir(&self.paths.dictionary_sources)
-            .ok()
-            .into_iter()
-            .flatten()
-            .filter_map(Result::ok)
-            .map(|entry| resource_identity(&entry.path()))
-            .collect::<Vec<_>>();
-        dictionaries.sort_by_key(Value::to_string);
-        Ok(readux_nlp::external::text_digest(
-            &serde_json::to_string(&(
-                "readux.complete-unit.v8",
-                readux_nlp::model::SCHEMA,
-                env!("CARGO_PKG_VERSION"),
-                readux_nlp::morphology_config::SOURCE,
-                &prepared.mapping.source_sha256,
-                routing,
-                range,
-                self.external.lock().unwrap().cache_identity()?,
-                resources,
-                dictionaries,
-            ))
-            .map_err(|e| e.to_string())?,
-        ))
+    ) -> Result<SourceAnalysis, String> {
+        self.analyze_source(prepared, routing)
     }
 
-    pub(crate) fn cached_units(&self, plan: &DocumentPlan) -> Vec<bool> {
-        plan.units
-            .iter()
-            .enumerate()
-            .map(|(index, unit)| {
-                let (prepared, routing) = plan.unit_input(index);
-                let range = [
-                    unit.anchor.char_range[0] - unit.context_range[0],
-                    unit.anchor.char_range[1] - unit.context_range[0],
-                ];
-                let Ok(digest) = self.complete_cache_digest(&prepared, &routing, range) else {
-                    return false;
-                };
-                self.complete_units
-                    .lock()
-                    .unwrap()
-                    .get(&format!("complete:{digest}"))
-                    .is_some()
-                    || self.complete_cache_path(&digest).is_file()
-            })
-            .collect()
-    }
-
-    pub fn analyze_complete(
+    pub fn resolve_unidic_source(
         &self,
         prepared: &PreparedText,
-        routing: RegisterRouting,
-        range: [usize; 2],
-        generation: u64,
-    ) -> Result<(Arc<UnifiedDocument>, Value, Vec<Value>, bool, bool), String> {
-        let started = Instant::now();
-        let timing_enabled = self.external.lock().unwrap().analysis_timing_enabled()?;
-        let digest = self.complete_cache_digest(prepared, &routing, range)?;
-        let cache_key = format!("complete:{digest}");
-        let memory_cached = self.complete_units.lock().unwrap().get(&cache_key);
-        let cached = memory_cached.or_else(|| self.read_complete_cache(&digest, prepared));
-        if let Some(unit) = cached {
-            let providers = unit
-                .document
-                .external_sources
-                .iter()
-                .map(|source| {
-                    json!({
-                        "id": source.provider.id, "status": "ready", "cache_hit": true,
-                    })
-                })
-                .collect();
-            return Ok((
-                self.document_for_timing(unit.document.clone(), timing_enabled),
-                unit.lookup.clone(),
-                providers,
-                timing_enabled,
-                true,
-            ));
+        routing: &RegisterRouting,
+        policy: SourcePolicy,
+        auto_freeze: bool,
+    ) -> Result<(SourceAnalysis, bool), String> {
+        if policy != SourcePolicy::LiveOnly {
+            if let Some(source) = self.frozen.get_unidic(prepared, routing)? {
+                return Ok((source, true));
+            }
+            if policy == SourcePolicy::FrozenOnly {
+                return Err(format!(
+                    "冻结 UniDic 词法产物缺失（frozen_only 模式，text_sha256={}）",
+                    prepared.mapping.text_sha256
+                ));
+            }
         }
-        let unidic_started = Instant::now();
-        let source = self.analyze_source(prepared, &routing)?;
-        let unidic_timing = StageTiming::new("unidic", unidic_started);
-        let ginza_started = Instant::now();
+        let source = self.analyze_source(prepared, routing)?;
+        if auto_freeze {
+            if let Err(error) = self.frozen.put_unidic(prepared, routing, &source, None) {
+                log::warn!("自动冻结 UniDic 来源失败：{error}");
+            }
+        }
+        Ok((source, false))
+    }
+
+    fn resolve_external_sources(
+        &self,
+        text: &str,
+        generation: u64,
+        policy: SourcePolicy,
+        auto_freeze: bool,
+        preferred_models: &[String],
+    ) -> Result<(Vec<SourceArtifact>, Vec<Value>, bool), String> {
+        if policy != SourcePolicy::LiveOnly {
+            if let Some(artifact) = self.frozen.get_external(text, "ginza", preferred_models)? {
+                let diagnostic = json!({
+                    "id": artifact.provider.id,
+                    "status": "ready",
+                    "frozen": true,
+                    "model": artifact.provider.model,
+                    "resource_digest": artifact.provider.resource_digest,
+                    "cache_hit": true,
+                });
+                return Ok((vec![artifact], vec![diagnostic], true));
+            }
+            if policy == SourcePolicy::FrozenOnly {
+                return Err(format!(
+                    "冻结 GiNZA 来源产物缺失（frozen_only 模式，text_sha256={}）",
+                    readux_nlp::external::text_digest(text)
+                ));
+            }
+        }
         let (sources, diagnostics) = self
             .external
             .lock()
             .unwrap()
-            .analyze(&prepared.text, generation);
+            .analyze(text, generation);
         if diagnostics.iter().any(|item| item["status"] != "ready") || sources.is_empty() {
             let errors = diagnostics
                 .iter()
@@ -425,12 +586,303 @@ impl AnalysisEngine {
                 }
             ));
         }
-        let ginza_timing = StageTiming::new("ginza", ginza_started);
+        if auto_freeze {
+            for artifact in &sources {
+                if let Err(error) = self.frozen.put_external(artifact, None) {
+                    log::warn!("自动冻结外部来源失败：{error}");
+                }
+            }
+        }
+        Ok((sources, diagnostics, false))
+    }
+
+    /// 计算正交分层缓存键 `(layer_b_digest, layer_c_digest)`：
+    /// - `layer_b_digest`：仅依赖文本、路由与语言分析来源，彻底脱离 `CARGO_PKG_VERSION` 与本地词典；
+    /// - `layer_c_digest`：在 `layer_b_digest` 基础上叠加锚点范围与词典内容指纹，词典变更仅失效 Layer C。
+    fn layered_cache_digests(
+        &self,
+        prepared: &PreparedText,
+        routing: &RegisterRouting,
+        range: [usize; 2],
+        policy: SourcePolicy,
+    ) -> Result<(String, String), String> {
+        let settings = self.settings_snapshot()?;
+        let r_digest = routing_digest(routing)?;
+        let cwj_id = self
+            .cwj_identity
+            .get_or_init(|| stable_resource_identity(&self.paths.cwj, Some(UniDicProvider::expected_sha256(Register::Cwj))));
+        let csj_id = self
+            .csj_identity
+            .get_or_init(|| stable_resource_identity(&self.paths.csj, Some(UniDicProvider::expected_sha256(Register::Csj))));
+        let unidic_identity = if policy != SourcePolicy::LiveOnly {
+            if let Some((cwj, csj)) = self
+                .frozen
+                .unidic_identity(&prepared.mapping.text_sha256, &r_digest)?
+            {
+                json!({"frozen": true, "cwj": cwj, "csj": csj})
+            } else if policy == SourcePolicy::FrozenOnly {
+                return Err("冻结 UniDic 产物缺失".into());
+            } else {
+                json!({
+                    "frozen": false,
+                    "cwj": cwj_id,
+                    "csj": csj_id,
+                })
+            }
+        } else {
+            json!({
+                "frozen": false,
+                "cwj": cwj_id,
+                "csj": csj_id,
+            })
+        };
+        let ginza_identity = if policy != SourcePolicy::LiveOnly {
+            if let Some((model, res_digest, _)) = self.frozen.external_identity(
+                &prepared.mapping.text_sha256,
+                "ginza",
+                &settings.preferred_models,
+            )? {
+                json!({"frozen": true, "id": "ginza", "model": model, "resource_digest": res_digest})
+            } else if policy == SourcePolicy::FrozenOnly {
+                return Err("冻结 GiNZA 产物缺失".into());
+            } else {
+                json!({
+                    "frozen": false,
+                    "identity": self.external.lock().unwrap().cache_identity()?,
+                    "resources": [
+                        resource_identity(&self.paths.provider_script),
+                        resource_identity(&settings.ginza.python),
+                        resource_identity(&settings.ginza.dictionary),
+                    ]
+                })
+            }
+        } else {
+            json!({
+                "frozen": false,
+                "identity": self.external.lock().unwrap().cache_identity()?,
+                "resources": [
+                    resource_identity(&self.paths.provider_script),
+                    resource_identity(&settings.ginza.python),
+                    resource_identity(&settings.ginza.dictionary),
+                ]
+            })
+        };
+        let layer_b_digest = readux_nlp::external::text_digest(
+            &serde_json::to_string(&(
+                LAYER_B_SCHEMA_VERSION,
+                readux_nlp::model::SCHEMA,
+                readux_nlp::phrase::SCHEMA,
+                readux_nlp::phrase::ALGORITHM_REVISION,
+                readux_nlp::morphology_config::SOURCE,
+                &prepared.mapping.source_sha256,
+                routing,
+                unidic_identity,
+                ginza_identity,
+            ))
+            .map_err(|e| e.to_string())?,
+        );
+        let dictionaries = self.dictionary_sources_signature();
+        let layer_c_digest = readux_nlp::external::text_digest(
+            &serde_json::to_string(&(
+                LAYER_C_SCHEMA_VERSION,
+                &layer_b_digest,
+                range,
+                dictionaries,
+            ))
+            .map_err(|e| e.to_string())?,
+        );
+        Ok((layer_b_digest, layer_c_digest))
+    }
+
+    pub(crate) fn cached_units(&self, plan: &DocumentPlan) -> Vec<bool> {
+        let policy = self
+            .settings_snapshot()
+            .map(|s| s.source_policy)
+            .unwrap_or_default();
+        let mut pairs: Vec<Option<(String, String)>> = Vec::with_capacity(plan.units.len());
+        let mut disk_query_indices: Vec<usize> = Vec::new();
+        let mut disk_query_pairs: Vec<(String, String)> = Vec::new();
+        let mut result = vec![false; plan.units.len()];
+
+        let mem_guard = self.complete_units.lock().unwrap();
+        for (index, unit) in plan.units.iter().enumerate() {
+            let (prepared, routing) = plan.unit_input(index);
+            let range = [
+                unit.anchor.char_range[0] - unit.context_range[0],
+                unit.anchor.char_range[1] - unit.context_range[0],
+            ];
+            let Ok((b_key, c_key)) = self.layered_cache_digests(&prepared, &routing, range, policy)
+            else {
+                pairs.push(None);
+                continue;
+            };
+            if mem_guard.contains(&format!("complete:{c_key}")) {
+                result[index] = true;
+                pairs.push(None);
+            } else {
+                disk_query_indices.push(index);
+                disk_query_pairs.push((b_key.clone(), c_key.clone()));
+                pairs.push(Some((b_key, c_key)));
+            }
+        }
+        drop(mem_guard);
+
+        if !disk_query_pairs.is_empty() {
+            let hits = self.cache_v2.contains_complete_pairs(&disk_query_pairs);
+            for (idx, hit) in disk_query_indices.into_iter().zip(hits) {
+                if hit {
+                    result[idx] = true;
+                }
+            }
+        }
+        result
+    }
+
+    pub fn analyze_complete(
+        &self,
+        prepared: &PreparedText,
+        routing: RegisterRouting,
+        range: [usize; 2],
+        generation: u64,
+    ) -> Result<
+        (
+            Arc<UnifiedDocument>,
+            Arc<IndexedLookupTargetGroup>,
+            Vec<Value>,
+            bool,
+            bool,
+        ),
+        String,
+    > {
+        let policy = self.settings_snapshot()?.source_policy;
+        self.analyze_complete_with_policy(prepared, routing, range, generation, policy)
+    }
+
+    pub fn analyze_complete_with_policy(
+        &self,
+        prepared: &PreparedText,
+        routing: RegisterRouting,
+        range: [usize; 2],
+        generation: u64,
+        policy: SourcePolicy,
+    ) -> Result<
+        (
+            Arc<UnifiedDocument>,
+            Arc<IndexedLookupTargetGroup>,
+            Vec<Value>,
+            bool,
+            bool,
+        ),
+        String,
+    > {
+        let started = Instant::now();
+        let settings = self.settings_snapshot()?;
+        let timing_enabled = settings.analysis_timing_enabled;
+        let (b_key, c_key) = self.layered_cache_digests(prepared, &routing, range, policy)?;
+        let cache_key = format!("complete:{c_key}");
+        if let Some(unit) = self.complete_units.lock().unwrap().get(&cache_key) {
+            let providers = cached_provider_diagnostics(&unit.document);
+            return Ok((
+                self.document_for_timing(unit.document.clone(), timing_enabled),
+                unit.lookup.clone(),
+                providers,
+                timing_enabled,
+                true,
+            ));
+        }
+
+        // 先尝试从 cache-v2.sqlite 读取 Layer B 语言层；若命中但 Layer C 失效（例如词典变更），
+        // 跳过 UniDic + GiNZA + Unify 仅重算 Layer C。
+        if let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) {
+            if let Some(layer_c_group) = self.cache_v2.get_layer_c(&c_key) {
+                let lookup = Arc::new(IndexedLookupTargetGroup::new(layer_c_group));
+                let document = Arc::new(layer_b_doc);
+                let est_bytes = estimate_document_bytes(&document) + lookup.estimated_bytes();
+                let unit = Arc::new(CompleteUnit {
+                    document: document.clone(),
+                    lookup: lookup.clone(),
+                });
+                self.complete_units
+                    .lock()
+                    .unwrap()
+                    .insert_sized(cache_key, unit.clone(), est_bytes);
+                let providers = cached_provider_diagnostics(&document);
+                return Ok((
+                    self.document_for_timing(document, timing_enabled),
+                    lookup,
+                    providers,
+                    timing_enabled,
+                    true,
+                ));
+            }
+            // Layer B 命中、Layer C 未命中：仅执行词典目标构建并落盘 Layer C。
+            let lookup_started = Instant::now();
+            let lookup = self.lookup_targets_group_for(&layer_b_doc, range, "background")?;
+            let lookup_timing = StageTiming::new("lookup", lookup_started);
+            let mut doc = layer_b_doc;
+            doc.stage_timings = vec![lookup_timing, StageTiming::new("complete", started)];
+            doc.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+            let est_bytes = estimate_document_bytes(&doc) + lookup.estimated_bytes();
+            let document = Arc::new(doc);
+            let unit = Arc::new(CompleteUnit {
+                document: document.clone(),
+                lookup: lookup.clone(),
+            });
+            self.complete_units
+                .lock()
+                .unwrap()
+                .insert_sized(cache_key, unit, est_bytes);
+            self.cache_v2.put_layer_c_async(c_key, &lookup.group);
+            let providers = cached_provider_diagnostics(&document);
+            return Ok((
+                self.document_for_timing(document, timing_enabled),
+                lookup,
+                providers,
+                timing_enabled,
+                false,
+            ));
+        }
+
+        let unidic_started = Instant::now();
+        let (source, unidic_frozen) = self.resolve_unidic_source(
+            prepared,
+            &routing,
+            policy,
+            settings.auto_freeze_sources,
+        )?;
+        let unidic_timing = StageTiming::new(
+            if unidic_frozen {
+                "unidic.frozen"
+            } else {
+                "unidic"
+            },
+            unidic_started,
+        );
+        let ginza_started = Instant::now();
+        let (sources, diagnostics, ginza_frozen) = self.resolve_external_sources(
+            &prepared.text,
+            generation,
+            policy,
+            settings.auto_freeze_sources,
+            &settings.preferred_models,
+        )?;
+        let ginza_timing = StageTiming::new(
+            if ginza_frozen {
+                "ginza.frozen"
+            } else {
+                "ginza"
+            },
+            ginza_started,
+        );
         let unify_started = Instant::now();
-        let mut value = readux_nlp::unify::unify_with_sources(prepared, source, routing, &sources)?;
+        let mut value = if ginza_frozen {
+            readux_nlp::unify::unify_with_verified_sources(prepared, source, routing, &sources)?
+        } else {
+            readux_nlp::unify::unify_with_sources(prepared, source, routing, &sources)?
+        };
         let unify_timing = StageTiming::new("unify", unify_started);
         let lookup_started = Instant::now();
-        let lookup = self.lookup_targets_for(&value, range, "background")?;
+        let lookup = self.lookup_targets_group_for(&value, range, "background")?;
         let lookup_timing = StageTiming::new("lookup", lookup_started);
         value.stage_timings = vec![
             unidic_timing,
@@ -440,6 +892,7 @@ impl AnalysisEngine {
             StageTiming::new("complete", started),
         ];
         value.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let est_bytes = estimate_document_bytes(&value) + lookup.estimated_bytes();
         let document = Arc::new(value);
         let unit = Arc::new(CompleteUnit {
             document: document.clone(),
@@ -448,8 +901,9 @@ impl AnalysisEngine {
         self.complete_units
             .lock()
             .unwrap()
-            .insert(cache_key, unit.clone());
-        self.write_complete_cache(&digest, &unit);
+            .insert_sized(cache_key, unit, est_bytes);
+        self.cache_v2
+            .put_complete_async(b_key, &document, c_key, &lookup.group);
         Ok((
             self.document_for_timing(document, timing_enabled),
             lookup,
@@ -459,50 +913,48 @@ impl AnalysisEngine {
         ))
     }
 
-    fn complete_cache_path(&self, digest: &str) -> PathBuf {
-        self.paths
-            .provider_config
-            .with_file_name("analysis-cache")
-            .join(format!("{digest}.msgpack"))
+    /// 直接消费云端流式/在线缓存已验证的 `SourceArtifact` 执行本地多核后处理（UniDic + Unify + Lookup），
+    /// 供 Phase 5 流式管线与 25,000 tok/s 端到端压测使用。
+    pub fn analyze_with_streamed_artifact(
+        &self,
+        prepared: &PreparedText,
+        routing: RegisterRouting,
+        range: [usize; 2],
+        artifact: Arc<SourceArtifact>,
+    ) -> Result<(Arc<UnifiedDocument>, Arc<IndexedLookupTargetGroup>), String> {
+        let started = Instant::now();
+        let unidic_started = Instant::now();
+        let source = self.analyze_source(prepared, &routing)?;
+        let unidic_timing = StageTiming::new("unidic", unidic_started);
+        let unify_started = Instant::now();
+        let sources = vec![(*artifact).clone()];
+        let mut value =
+            readux_nlp::unify::unify_with_verified_sources(prepared, source, routing, &sources)?;
+        let unify_timing = StageTiming::new("unify", unify_started);
+        let lookup_started = Instant::now();
+        let lookup = self.lookup_targets_group_for(&value, range, "background")?;
+        let lookup_timing = StageTiming::new("lookup", lookup_started);
+        value.stage_timings = vec![
+            unidic_timing,
+            unify_timing,
+            lookup_timing,
+            StageTiming::new("complete", started),
+        ];
+        value.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+        Ok((Arc::new(value), lookup))
     }
 
-    fn read_complete_cache(
-        &self,
-        digest: &str,
-        prepared: &PreparedText,
-    ) -> Option<Arc<CompleteUnit>> {
-        let bytes = fs::read(self.complete_cache_path(digest)).ok()?;
-        let unit: CompleteUnit = rmp_serde::from_slice(&bytes).ok()?;
-        if unit.document.schema != readux_nlp::model::SCHEMA
-            || unit.document.preparation.source_sha256 != prepared.mapping.source_sha256
-            || unit.document.text != prepared.text
-            || unit.document.external_sources.is_empty()
+    fn read_layer_b_cache(&self, b_key: &str, prepared: &PreparedText) -> Option<UnifiedDocument> {
+        let doc = self.cache_v2.get_layer_b(b_key)?;
+        if doc.schema != readux_nlp::model::SCHEMA
+            || doc.phrase.schema != readux_nlp::phrase::SCHEMA
+            || doc.preparation.source_sha256 != prepared.mapping.source_sha256
+            || doc.text != prepared.text
+            || doc.external_sources.is_empty()
         {
             return None;
         }
-        let unit = Arc::new(unit);
-        self.complete_units
-            .lock()
-            .unwrap()
-            .insert(format!("complete:{digest}"), unit.clone());
-        Some(unit)
-    }
-
-    fn write_complete_cache(&self, digest: &str, unit: &CompleteUnit) {
-        let path = self.complete_cache_path(digest);
-        let result = (|| -> Result<(), String> {
-            fs::create_dir_all(path.parent().unwrap()).map_err(|error| error.to_string())?;
-            let bytes = rmp_serde::to_vec_named(unit).map_err(|error| error.to_string())?;
-            let temporary = path.with_extension(format!("{}.tmp", std::process::id()));
-            fs::write(&temporary, bytes).map_err(|error| error.to_string())?;
-            if path.exists() {
-                fs::remove_file(&path).map_err(|error| error.to_string())?;
-            }
-            fs::rename(temporary, path).map_err(|error| error.to_string())
-        })();
-        if let Err(error) = result {
-            log::warn!("完整分析缓存写入失败：{error}");
-        }
+        Some(doc)
     }
 
     fn document_for_timing(
@@ -526,11 +978,54 @@ impl AnalysisEngine {
     ) -> Result<(Arc<UnifiedDocument>, Vec<Value>), String> {
         let mut stage_timings = document.stage_timings.clone();
         let external_started = Instant::now();
-        let (sources, diagnostics) = self
-            .external
-            .lock()
-            .unwrap()
-            .analyze(&document.text, generation);
+        let settings = self
+            .settings_snapshot()
+            .unwrap_or_else(|_| self.paths.provider_defaults.clone());
+        let (sources, diagnostics) = if settings.source_policy != SourcePolicy::LiveOnly {
+            if let Some(artifact) =
+                self.frozen
+                    .get_external(&document.text, "ginza", &settings.preferred_models)?
+            {
+                let diagnostic = json!({
+                    "id": artifact.provider.id,
+                    "status": "ready",
+                    "frozen": true,
+                    "model": artifact.provider.model,
+                    "resource_digest": artifact.provider.resource_digest,
+                    "cache_hit": true,
+                });
+                (vec![artifact], vec![diagnostic])
+            } else if settings.source_policy == SourcePolicy::FrozenOnly {
+                (
+                    Vec::new(),
+                    vec![json!({"id": "ginza", "status": "failed", "error": "冻结 GiNZA 来源产物缺失（frozen_only 模式）"})],
+                )
+            } else {
+                let (sources, diagnostics) = self
+                    .external
+                    .lock()
+                    .unwrap()
+                    .analyze(&document.text, generation);
+                if settings.auto_freeze_sources {
+                    for artifact in &sources {
+                        let _ = self.frozen.put_external(artifact, None);
+                    }
+                }
+                (sources, diagnostics)
+            }
+        } else {
+            let (sources, diagnostics) = self
+                .external
+                .lock()
+                .unwrap()
+                .analyze(&document.text, generation);
+            if settings.auto_freeze_sources {
+                for artifact in &sources {
+                    let _ = self.frozen.put_external(artifact, None);
+                }
+            }
+            (sources, diagnostics)
+        };
         stage_timings.push(StageTiming::new("enrich.external", external_started));
         let unify_started = Instant::now();
         let prepared = PreparedText {
@@ -626,7 +1121,8 @@ impl AnalysisEngine {
         document: &UnifiedDocument,
         range: [usize; 2],
     ) -> Result<Value, String> {
-        self.lookup_targets_for(document, range, "foreground")
+        let group = self.lookup_targets_group_for(document, range, "foreground")?;
+        serde_json::to_value(&group.group).map_err(|error| error.to_string())
     }
 
     pub fn lookup_targets_for(
@@ -635,27 +1131,45 @@ impl AnalysisEngine {
         range: [usize; 2],
         actor: &str,
     ) -> Result<Value, String> {
-        self.with_dictionary("lookup_targets", actor, |dictionary, event| {
+        let group = self.lookup_targets_group_for(document, range, actor)?;
+        serde_json::to_value(&group.group).map_err(|error| error.to_string())
+    }
+
+    pub fn lookup_targets_group_for(
+        &self,
+        document: &UnifiedDocument,
+        range: [usize; 2],
+        actor: &str,
+    ) -> Result<Arc<IndexedLookupTargetGroup>, String> {
+        let cache_key = format!("targets:{}:{}:{}", document.id, range[0], range[1]);
+        if let Some(cached) = self.target_groups.lock().unwrap().get(&cache_key) {
+            return Ok(cached);
+        }
+        let indexed = self.with_dictionary("lookup_targets", actor, |dictionary, event| {
             let build_started = Instant::now();
             let (group, timing) =
                 crate::dictionary::targets::build_profiled(dictionary, document, range, &[])?;
             event.target_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
             event.database_ms = timing.database_ms;
-            let serialization_started = Instant::now();
-            let value = serde_json::to_value(group).map_err(|error| error.to_string())?;
-            event.serialization_ms = serialization_started.elapsed().as_secs_f64() * 1000.0;
-            Ok(value)
-        })
+            Ok(Arc::new(IndexedLookupTargetGroup::new(group)))
+        })?;
+        let est = indexed.estimated_bytes();
+        self.target_groups
+            .lock()
+            .unwrap()
+            .insert_sized(cache_key, indexed.clone(), est);
+        Ok(indexed)
     }
 
     pub fn lookup_report(&self, document: &UnifiedDocument) -> Result<Value, String> {
         self.with_dictionary("lookup_report", "diagnostic", |dictionary, event| {
             let build_started = Instant::now();
-            let (group, timing) = crate::dictionary::targets::build_profiled(
+            let (group, timing) = crate::dictionary::targets::build_profiled_with_options(
                 dictionary,
                 document,
                 [0, document.characters],
                 &[],
+                true,
             )?;
             event.target_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
             event.database_ms = timing.database_ms;
@@ -669,47 +1183,19 @@ impl AnalysisEngine {
         target_id: &str,
         selected_form: Option<&str>,
     ) -> Result<Value, String> {
-        self.with_dictionary("query_target", "foreground", |dictionary, event| {
-            let build_started = Instant::now();
-            let (group, build_timing) = crate::dictionary::targets::build_profiled(
-                dictionary,
-                document,
-                [0, document.characters],
-                &[],
-            )?;
-            event.target_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
-            event.database_ms = build_timing.database_ms;
-            let target = group
-                .outer_targets
-                .iter()
-                .chain(group.inner_targets.iter())
-                .chain(group.candidate_targets.iter())
-                .find(|target| target.id == target_id)
-                .ok_or("查词目标引用无效")?;
-            let request = target.matrix_request.as_ref().ok_or("该目标没有词条矩阵")?;
-            let result = crate::dictionary::targets::query(dictionary, request, selected_form);
-            if let Some(timing) = &result.timing {
-                event.sqlite_ms += timing.sqlite_ms as f64;
-                event.database_ms += timing.service_ms as f64;
-            }
-            serde_json::to_value(result).map_err(|error| error.to_string())
-        })
+        let group =
+            self.lookup_targets_group_for(document, [0, document.characters], "foreground")?;
+        self.query_indexed_group(&group, target_id, selected_form)
     }
 
-    pub fn query_group(
+    pub fn query_indexed_group(
         &self,
-        group: Value,
+        group: &IndexedLookupTargetGroup,
         target_id: &str,
         selected_form: Option<&str>,
     ) -> Result<Value, String> {
-        let group: crate::dictionary::targets::LookupTargetGroup =
-            serde_json::from_value(group).map_err(|error| error.to_string())?;
         let target = group
-            .outer_targets
-            .iter()
-            .chain(group.inner_targets.iter())
-            .chain(group.candidate_targets.iter())
-            .find(|target| target.id == target_id)
+            .find_target(target_id)
             .ok_or("查词目标引用无效")?;
         let request = target.matrix_request.as_ref().ok_or("该目标没有词条矩阵")?;
         let cache_key = format!(
@@ -733,8 +1219,20 @@ impl AnalysisEngine {
         self.query_cache
             .lock()
             .unwrap()
-            .insert(cache_key, Arc::new(result.clone()));
+            .insert_sized(cache_key, Arc::new(result.clone()), 16 * 1024);
         Ok(result)
+    }
+
+    pub fn query_group(
+        &self,
+        group: Value,
+        target_id: &str,
+        selected_form: Option<&str>,
+    ) -> Result<Value, String> {
+        let group: LookupTargetGroup =
+            serde_json::from_value(group).map_err(|error| error.to_string())?;
+        let indexed = IndexedLookupTargetGroup::new(group);
+        self.query_indexed_group(&indexed, target_id, selected_form)
     }
 
     pub fn query_entry(&self, entry_key: &str) -> Result<Value, String> {
@@ -770,6 +1268,27 @@ impl AnalysisEngine {
         self.performance.record(event);
         result
     }
+}
+
+fn cached_provider_diagnostics(document: &UnifiedDocument) -> Vec<Value> {
+    document
+        .external_sources
+        .iter()
+        .map(|source| {
+            json!({
+                "id": source.provider.id,
+                "status": "ready",
+                "cache_hit": true,
+                "model": source.provider.model,
+            })
+        })
+        .collect()
+}
+
+fn stable_resource_identity(path: &Path, expected_sha256: Option<&str>) -> Value {
+    let size = fs::metadata(path).ok().map(|m| m.len());
+    let name = path.file_name().and_then(|s| s.to_str());
+    json!({"name": name, "size": size, "sha256": expected_sha256})
 }
 
 fn resource_identity(path: &Path) -> Value {

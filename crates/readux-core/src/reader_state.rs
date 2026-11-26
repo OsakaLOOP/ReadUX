@@ -29,6 +29,11 @@ pub struct SavedSelection {
 impl ReaderState {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, rusqlite::Error> {
         let connection = Connection::open(path)?;
+        connection.busy_timeout(std::time::Duration::from_secs(5))?;
+        connection.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             PRAGMA synchronous = NORMAL;",
+        )?;
         connection.execute_batch(
             "BEGIN;
             CREATE TABLE IF NOT EXISTS exposure_history (

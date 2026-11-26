@@ -1,4 +1,5 @@
 use crate::analysis_engine::AnalysisEngine;
+pub use crate::document_session::SessionPushCallback;
 use readux_nlp::{
     model::{QueryForm, Register, StageTiming},
     prepare::prepare_text,
@@ -21,6 +22,7 @@ pub struct ResourcePaths {
     pub dictionaries: PathBuf,
     pub provider_config: PathBuf,
     pub provider_script: PathBuf,
+    pub frozen_store: PathBuf,
     pub provider_defaults: crate::providers::ProviderSettings,
 }
 
@@ -44,6 +46,9 @@ impl ResourcePaths {
             dictionaries: data.join("dicts"),
             provider_config: data.join("providers.local.json"),
             provider_script: root.join("scripts/nlp_provider.py"),
+            frozen_store: std::env::var_os("READUX_FROZEN_STORE")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| data.join("frozen-sources.sqlite")),
             provider_defaults: crate::providers::ProviderSettings::development(root),
         }
     }
@@ -208,6 +213,32 @@ pub enum Request {
     Search {
         word: String,
     },
+    FrozenStatus,
+    ListFrozenPacks,
+    ImportFrozenSources {
+        path: PathBuf,
+        #[serde(default)]
+        pack_name: Option<String>,
+        #[serde(default)]
+        origin: Option<String>,
+    },
+    ExportFrozenSources {
+        path: PathBuf,
+        #[serde(default)]
+        book_id: Option<String>,
+        #[serde(default)]
+        pack_id: Option<String>,
+    },
+    DeleteFrozenPack {
+        pack_id: String,
+    },
+    BookFrozenCoverage {
+        #[serde(default)]
+        book_id: Option<String>,
+        text: String,
+        #[serde(default)]
+        policy: RegisterPolicy,
+    },
 }
 
 #[derive(Debug, Serialize)]
@@ -231,6 +262,22 @@ impl AnalysisService {
     }
     pub fn cancellation(&self) -> std::sync::Arc<std::sync::atomic::AtomicU64> {
         self.engine.cancellation.clone()
+    }
+    pub fn engine(&self) -> &Arc<AnalysisEngine> {
+        &self.engine
+    }
+    pub fn warmup_background(&self) {
+        self.engine.warmup_background();
+    }
+    pub fn subscribe_session(
+        &self,
+        session_id: &str,
+        callback: crate::document_session::SessionPushCallback,
+    ) -> Result<u64, String> {
+        self.sessions.subscribe(session_id, callback)
+    }
+    pub fn unsubscribe_session(&self, session_id: &str, token: u64) {
+        self.sessions.unsubscribe(session_id, token);
     }
     pub fn dispatch(&self, request: Request) -> Response {
         if matches!(request, Request::CancelExternal) {
@@ -532,7 +579,7 @@ impl AnalysisService {
                 )?;
                 let mut result =
                     self.engine
-                        .query_group(group, &target_id, selected_form.as_deref())?;
+                        .query_indexed_group(&group, &target_id, selected_form.as_deref())?;
                 result["target"] = json!({"session_id": session_id, "text_version": text_version, "generation": generation, "unit_id": unit_id, "artifact_revision": artifact_revision, "target_id": target_id});
                 Ok(result)
             }
@@ -558,6 +605,62 @@ impl AnalysisService {
                     reading_field: None,
                 }];
                 self.engine.query(None, None, &forms, None)
+            }
+            Request::FrozenStatus => serde_json::to_value(self.engine.frozen.stats()?)
+                .map_err(|error| error.to_string()),
+            Request::ListFrozenPacks => serde_json::to_value(self.engine.frozen.list_packs()?)
+                .map_err(|error| error.to_string()),
+            Request::ImportFrozenSources {
+                path,
+                pack_name,
+                origin,
+            } => {
+                let report = self.engine.frozen.import_jsonl_gz(
+                    &path,
+                    pack_name.as_deref(),
+                    origin.as_deref(),
+                )?;
+                self.sessions.invalidate_sources();
+                serde_json::to_value(report).map_err(|error| error.to_string())
+            }
+            Request::ExportFrozenSources {
+                path,
+                book_id,
+                pack_id,
+            } => {
+                let report = self.engine.frozen.export_jsonl_gz(
+                    &path,
+                    book_id.as_deref(),
+                    pack_id.as_deref(),
+                )?;
+                serde_json::to_value(report).map_err(|error| error.to_string())
+            }
+            Request::DeleteFrozenPack { pack_id } => {
+                let deleted = self.engine.frozen.delete_pack(&pack_id)?;
+                if deleted {
+                    self.sessions.invalidate_sources();
+                }
+                Ok(json!({"deleted": deleted, "pack_id": pack_id}))
+            }
+            Request::BookFrozenCoverage {
+                book_id,
+                text,
+                policy,
+            } => {
+                let plan = crate::document_plan::DocumentPlan::new(book_id.clone(), &text, policy);
+                let preferred = self
+                    .engine
+                    .external
+                    .lock()
+                    .unwrap()
+                    .settings()
+                    .map(|s| s.preferred_models)
+                    .unwrap_or_default();
+                let coverage =
+                    self.engine
+                        .frozen
+                        .coverage(book_id.as_deref(), &plan, &preferred)?;
+                serde_json::to_value(coverage).map_err(|error| error.to_string())
             }
         }
     }

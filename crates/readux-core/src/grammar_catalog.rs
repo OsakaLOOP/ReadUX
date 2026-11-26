@@ -119,12 +119,37 @@ struct ExplanationFile {
     explanations: Vec<GrammarExplanationDocument>,
 }
 
-fn files() -> Result<(CatalogFile, ExplanationFile), String> {
-    let catalog =
-        serde_json::from_str(CATALOG_JSON).map_err(|error| format!("语法目录解析失败：{error}"))?;
-    let explanations = serde_json::from_str(EXPLANATIONS_JSON)
-        .map_err(|error| format!("语法讲解库解析失败：{error}"))?;
-    Ok((catalog, explanations))
+struct CachedGrammarStore {
+    catalog: CatalogFile,
+    explanations: ExplanationFile,
+    concept_index: std::collections::HashMap<String, usize>,
+}
+
+static GRAMMAR_STORE: std::sync::OnceLock<Result<CachedGrammarStore, String>> =
+    std::sync::OnceLock::new();
+
+fn store() -> Result<&'static CachedGrammarStore, String> {
+    let entry = GRAMMAR_STORE.get_or_init(|| {
+        let catalog: CatalogFile = serde_json::from_str(CATALOG_JSON)
+            .map_err(|error| format!("语法目录解析失败：{error}"))?;
+        let explanations: ExplanationFile = serde_json::from_str(EXPLANATIONS_JSON)
+            .map_err(|error| format!("语法讲解库解析失败：{error}"))?;
+        let concept_index = catalog
+            .concepts
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (c.concept_id.clone(), i))
+            .collect();
+        Ok(CachedGrammarStore {
+            catalog,
+            explanations,
+            concept_index,
+        })
+    });
+    match entry {
+        Ok(data) => Ok(data),
+        Err(err) => Err(err.clone()),
+    }
 }
 
 pub fn search(
@@ -134,11 +159,12 @@ pub fn search(
     audit_status: Option<&str>,
     source_ref: Option<&str>,
 ) -> Result<Vec<GrammarConcept>, String> {
-    let (catalog, _) = files()?;
+    let data = store()?;
     let query = query.unwrap_or("").trim().to_lowercase();
-    let result = catalog
+    let result = data
+        .catalog
         .concepts
-        .into_iter()
+        .iter()
         .filter(|concept| {
             if !concept.enabled {
                 return false;
@@ -177,26 +203,31 @@ pub fn search(
                 .chain(concept.aliases.iter());
             fields.any(|field| field.to_lowercase().contains(&query))
         })
+        .cloned()
         .collect();
     Ok(result)
 }
 
 pub fn get(concept_id: &str) -> Result<GrammarConceptBundle, String> {
-    let (catalog, explanations) = files()?;
-    let concept = catalog
-        .concepts
-        .into_iter()
-        .find(|item| item.concept_id == concept_id)
+    let data = store()?;
+    let &idx = data
+        .concept_index
+        .get(concept_id)
         .ok_or_else(|| format!("语法 concept 不存在：{concept_id}"))?;
-    let senses = catalog
+    let concept = data.catalog.concepts[idx].clone();
+    let senses = data
+        .catalog
         .senses
-        .into_iter()
+        .iter()
         .filter(|item| item.concept_id == concept_id)
+        .cloned()
         .collect::<Vec<_>>();
-    let related = explanations
+    let related = data
         .explanations
-        .into_iter()
+        .explanations
+        .iter()
         .filter(|item| item.concept_id == concept_id)
+        .cloned()
         .collect::<Vec<_>>();
     let explanation = related
         .iter()

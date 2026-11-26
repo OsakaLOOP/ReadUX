@@ -1,5 +1,4 @@
-//! 分析产物按序列化体积和条目数限制容量。
-use serde::Serialize;
+//! 分析产物按估算内存体积和条目数限制容量，避免写入时重复整包 JSON 序列化。
 use std::{
     collections::{HashMap, VecDeque},
     sync::Arc,
@@ -12,7 +11,7 @@ pub struct AnalysisCache<T> {
     limit: usize,
 }
 
-impl<T: Serialize> AnalysisCache<T> {
+impl<T> AnalysisCache<T> {
     pub fn new(limit: usize) -> Self {
         Self {
             entries: HashMap::new(),
@@ -22,6 +21,10 @@ impl<T: Serialize> AnalysisCache<T> {
         }
     }
 
+    pub fn contains(&self, key: &str) -> bool {
+        self.entries.contains_key(key)
+    }
+
     pub fn get(&mut self, key: &str) -> Option<Arc<T>> {
         let value = self.entries.get(key)?.0.clone();
         self.order.retain(|item| item != key);
@@ -29,10 +32,9 @@ impl<T: Serialize> AnalysisCache<T> {
         Some(value)
     }
 
-    pub fn insert(&mut self, key: String, value: Arc<T>) {
-        let size = serde_json::to_vec(value.as_ref())
-            .expect("分析产物序列化")
-            .len();
+    /// 按显式字节估算写入缓存，避免热路径中执行高开销的全量序列化。
+    pub fn insert_sized(&mut self, key: String, value: Arc<T>, size: usize) {
+        let size = size.max(64);
         if let Some((_, old)) = self.entries.remove(&key) {
             self.bytes -= old;
         }

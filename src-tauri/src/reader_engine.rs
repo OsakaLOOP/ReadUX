@@ -95,6 +95,25 @@ impl ReaderEngine {
         }
     }
 
+    /// 统一登记通过 `nlp_request(OpenDocument)` 打开的文档会话，确保 `reader_close` 与切书时同步关闭旧会话。
+    pub fn track_session(&self, session_id: String) {
+        let mut active = self.active_session.lock().unwrap();
+        if let Some(previous) = active.replace(session_id.clone()) {
+            if previous != session_id {
+                self.analysis.dispatch(Request::CloseDocument {
+                    session_id: previous,
+                });
+            }
+        }
+    }
+
+    pub fn untrack_session(&self, session_id: &str) {
+        let mut active = self.active_session.lock().unwrap();
+        if active.as_deref() == Some(session_id) {
+            *active = None;
+        }
+    }
+
     pub fn progress(
         &self,
         id: &str,

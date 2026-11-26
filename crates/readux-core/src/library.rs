@@ -113,6 +113,98 @@ impl ReaderLibrary {
         Ok(book)
     }
 
+    pub fn import_markdown(
+        &self,
+        source_path: impl AsRef<Path>,
+        title_override: Option<&str>,
+        author_override: Option<&str>,
+        tags: &[String],
+    ) -> Result<LibraryBook, Box<dyn std::error::Error>> {
+        let source_path = source_path.as_ref();
+        let id = content_id(source_path)?;
+        let raw = std::fs::read_to_string(source_path)?;
+        let (front_title, front_author, front_language, body) = parse_markdown_frontmatter(&raw);
+        let fallback_title = source_path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("无题")
+            .to_string();
+        let title = title_override
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .or(front_title)
+            .unwrap_or(fallback_title);
+        let author = author_override
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .or(front_author)
+            .unwrap_or_default();
+        let language = front_language.unwrap_or_else(|| "ja".to_string());
+        let chapter_titles = extract_markdown_chapters(&body);
+        let analysis_text = crate::reader_markdown::compile_analysis_text(&raw);
+        let total_characters = analysis_text.chars().count();
+        let source_name = source_path
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("source.md")
+            .to_string();
+
+        validate_book_id(&id)?;
+        let book_dir = self.root.join("books").join(&id);
+        std::fs::create_dir_all(book_dir.join("assets"))?;
+        std::fs::copy(source_path, book_dir.join("source.md"))?;
+        std::fs::write(book_dir.join("content.md"), raw.as_bytes())?;
+
+        let now = Utc::now().to_rfc3339();
+        let mut connection = self.connection()?;
+        let transaction = connection.transaction()?;
+        transaction.execute(
+            "INSERT INTO books (
+                id, title, author, language, source_name, format, cover_path,
+                chapter_count, total_characters, created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, 'markdown', NULL, ?6, ?7, ?8, ?8)
+             ON CONFLICT(id) DO UPDATE SET
+                title = excluded.title,
+                author = excluded.author,
+                language = excluded.language,
+                source_name = excluded.source_name,
+                chapter_count = excluded.chapter_count,
+                total_characters = MAX(books.total_characters, excluded.total_characters),
+                updated_at = excluded.updated_at",
+            params![
+                id,
+                title,
+                author,
+                language,
+                source_name,
+                chapter_titles.len() as i64,
+                total_characters as i64,
+                now,
+            ],
+        )?;
+        transaction.execute("DELETE FROM chapters WHERE book_id = ?1", [&id])?;
+        for (index, chapter) in chapter_titles.iter().enumerate() {
+            transaction.execute(
+                "INSERT INTO chapters (book_id, position, title) VALUES (?1, ?2, ?3)",
+                params![id, index as i64, chapter],
+            )?;
+        }
+        if !tags.is_empty() {
+            let normalized_tags = normalize_tags(tags)?;
+            transaction.execute("DELETE FROM book_tags WHERE book_id = ?1", [&id])?;
+            for (position, tag) in normalized_tags.iter().enumerate() {
+                transaction.execute(
+                    "INSERT INTO book_tags (book_id, position, tag) VALUES (?1, ?2, ?3)",
+                    params![id, position as i64, tag],
+                )?;
+            }
+        }
+        transaction.commit()?;
+        self.open_book(&id)
+    }
+
     pub fn open_book(&self, id: &str) -> Result<LibraryBook, Box<dyn std::error::Error>> {
         validate_book_id(id)?;
         let now = Utc::now().to_rfc3339();
@@ -275,8 +367,12 @@ impl ReaderLibrary {
 
     fn connection(&self) -> Result<Connection, rusqlite::Error> {
         let connection = Connection::open(self.root.join("library.sqlite"))?;
-        connection.pragma_update(None, "foreign_keys", "ON")?;
         connection.busy_timeout(std::time::Duration::from_secs(5))?;
+        let _ = connection.execute_batch(
+            "PRAGMA journal_mode = WAL;
+             PRAGMA synchronous = NORMAL;
+             PRAGMA foreign_keys = ON;",
+        );
         Ok(connection)
     }
 
@@ -614,6 +710,59 @@ fn safe_extension(href: &str) -> String {
         "jpeg" | "jpg" | "png" | "gif" | "webp" | "svg" => extension,
         _ => "bin".to_string(),
     }
+}
+
+fn parse_markdown_frontmatter(source: &str) -> (Option<String>, Option<String>, Option<String>, String) {
+    let trimmed = source.strip_prefix('\u{feff}').unwrap_or(source);
+    let normalized = trimmed.replace("\r\n", "\n");
+    if let Some(rest) = normalized.strip_prefix("---\n") {
+        if let Some(end) = rest.find("\n---\n").or_else(|| rest.find("\n---")) {
+            let header = &rest[..end];
+            let body = &rest[end + 4..];
+            let mut title = None;
+            let mut author = None;
+            let mut language = None;
+            for line in header.lines() {
+                if let Some((key, value)) = line.split_once(':') {
+                    let key = key.trim();
+                    let val = value.trim().trim_matches('"').trim_matches('\'').trim();
+                    if val.is_empty() {
+                        continue;
+                    }
+                    match key {
+                        "title" => title = Some(val.to_string()),
+                        "author" => author = Some(val.to_string()),
+                        "language" => language = Some(val.to_string()),
+                        _ => {}
+                    }
+                }
+            }
+            return (title, author, language, body.to_string());
+        }
+    }
+    (None, None, None, normalized)
+}
+
+fn extract_markdown_chapters(body: &str) -> Vec<String> {
+    let mut chapters = Vec::new();
+    let mut in_fence = false;
+    for line in body.lines() {
+        let trimmed = line.trim();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if in_fence {
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix('#') {
+            let text = rest.trim_start_matches('#').trim();
+            if !text.is_empty() && !matches!(text.to_lowercase().as_str(), "目次" | "もくじ" | "contents") {
+                chapters.push(text.to_string());
+            }
+        }
+    }
+    chapters
 }
 
 #[cfg(test)]

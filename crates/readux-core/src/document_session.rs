@@ -1,19 +1,23 @@
 //! 文档会话与单工作线程调度。控制操作立即更新代次，迟到产物在提交前失效。
 use crate::{
-    analysis_engine::AnalysisEngine, document_plan::DocumentPlan, performance::PerformanceEvent,
+    analysis_engine::AnalysisEngine,
+    dictionary::targets::IndexedLookupTargetGroup,
+    document_plan::DocumentPlan,
+    performance::PerformanceEvent,
 };
 use readux_nlp::{model::UnifiedDocument, routing::RegisterPolicy};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{json, Value};
 use std::{
     collections::{BTreeMap, HashMap, VecDeque},
     sync::{
         atomic::Ordering,
-        mpsc::{self, SyncSender},
-        Arc, Mutex,
+        Arc, Condvar, Mutex,
     },
     thread::JoinHandle,
 };
+
+const BACKGROUND_WORKER_COUNT: usize = 3;
 
 pub const SCHEMA: &str = "readux.document-update.v1";
 
@@ -26,6 +30,98 @@ pub enum UnitStage {
     Failed,
 }
 
+fn serialize_optional_lookup<S>(
+    value: &Option<Arc<IndexedLookupTargetGroup>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    let Some(indexed) = value else {
+        return serializer.serialize_none();
+    };
+    let mut slim = indexed.group.clone();
+    slim.candidate_targets.clear();
+    for target in slim
+        .outer_targets
+        .iter_mut()
+        .chain(slim.inner_targets.iter_mut())
+    {
+        target.pos_evidence.clear();
+        target.metadata_hints.clear();
+        if let Some(mr) = target.matrix_request.as_mut() {
+            mr.lookup_forms.clear();
+            mr.reading_constraints.clear();
+            mr.pos_constraints = None;
+            mr.metadata_entry_ids.clear();
+            mr.source_evidence.clear();
+            mr.dictionary_order.clear();
+        }
+    }
+    slim.serialize(serializer)
+}
+
+/// 会话推送专用文档投影：裁剪主阅读器未消费的 27 列中文 `fields`、冗余 `structure_graph` /
+/// `dictionary_candidates` / `projection` / 旧 `bunsetsu` / 旧 `clause` / `preparation` 原文副本与外部全量节点，
+/// 保留前端所需的 `cType`/`cForm`、`formation.word`、`morphology`、`phrase` 及 `external_sources` 摘要。
+fn serialize_optional_session_document<S>(
+    value: &Option<Arc<UnifiedDocument>>,
+    serializer: S,
+) -> Result<S::Ok, S::Error>
+where
+    S: Serializer,
+{
+    let Some(doc) = value else {
+        return serializer.serialize_none();
+    };
+    let mut slim = (**doc).clone();
+    for token in &mut slim.source.tokens {
+        token.raw_feature.clear();
+        token.fields.retain(|f| f.index == 4 || f.index == 5);
+        for f in &mut token.fields {
+            f.label.clear();
+        }
+    }
+    slim.preparation.source_text.clear();
+    slim.preparation.origins.clear();
+    slim.preparation.removed.clear();
+    slim.structure_diagnostics.clear();
+    slim.dictionary_candidates.candidates.clear();
+    slim.projection.targets.clear();
+    slim.bunsetsu.nodes.clear();
+    slim.bunsetsu.conflict_groups.clear();
+    slim.clause.sentences.clear();
+    slim.clause.clauses.clear();
+    slim.clause.conflicts.clear();
+    slim.formation.conflicts.clear();
+    slim.formation.nodes.retain(|n| n.word.is_some());
+    for node in &mut slim.formation.nodes {
+        node.evidence.clear();
+    }
+    slim.grammar.occurrences.clear();
+    for chain in &mut slim.morphology.chains {
+        chain.source_evidence.clear();
+        chain.query_forms.clear();
+        chain.evidence.clear();
+    }
+    slim.structure_graph.entities.clear();
+    slim.structure_graph.relations.clear();
+    slim.structure_graph.candidates.clear();
+    slim.provider_token_alignments.clear();
+    slim.structure.compounds.clear();
+    slim.structure.bunsetsu.clear();
+    slim.structure.sentences.clear();
+    slim.structure.clauses.clear();
+    for ext in &mut slim.external_sources {
+        ext.normalized_text.clear();
+        ext.normalization_map.clear();
+        ext.deleted_ranges.clear();
+        ext.nodes.clear();
+        ext.relations.clear();
+    }
+    slim.serialize(serializer)
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct UnitUpdate {
     pub unit_id: String,
@@ -34,8 +130,10 @@ pub struct UnitUpdate {
     pub analysis_runs: usize,
     pub cache_reads: usize,
     pub artifact_revision: u64,
+    #[serde(serialize_with = "serialize_optional_session_document")]
     pub document: Option<Arc<UnifiedDocument>>,
-    pub lookup: Option<Value>,
+    #[serde(serialize_with = "serialize_optional_lookup")]
+    pub lookup: Option<Arc<IndexedLookupTargetGroup>>,
     pub providers: Vec<Value>,
     pub cache_hit: bool,
     pub timing: Option<UnitTiming>,
@@ -50,6 +148,8 @@ pub struct UnitTiming {
     pub cache_hit: bool,
 }
 
+pub type SessionPushCallback = Arc<dyn Fn(Value) -> bool + Send + Sync>;
+
 struct Session {
     id: String,
     plan: Arc<DocumentPlan>,
@@ -63,6 +163,7 @@ struct Session {
     retained: VecDeque<usize>,
     load_analysis: Vec<usize>,
     load_cache: Vec<usize>,
+    subscribers: Vec<(u64, SessionPushCallback)>,
 }
 
 impl Session {
@@ -178,9 +279,19 @@ impl Session {
         }
         self.priority_count = priority.len();
         self.order = priority;
-        self.order.extend(
-            (0..first.saturating_sub(1)).chain((last + 1).min(self.units.len())..self.units.len()),
-        );
+        // 非优先区按距离当前阅读视口由近及远交替扩散排序（略偏向下文），提升翻页跟随体验。
+        let mut ahead = (last + 1).min(self.units.len());
+        let mut behind = first.saturating_sub(1);
+        while ahead < self.units.len() || behind > 0 {
+            if ahead < self.units.len() {
+                self.order.push(ahead);
+                ahead += 1;
+            }
+            if behind > 0 {
+                behind -= 1;
+                self.order.push(behind);
+            }
+        }
         let mut changed = Vec::new();
         for &index in &self.order[..self.priority_count] {
             let unit = &mut self.units[index];
@@ -206,7 +317,7 @@ struct State {
     sessions: HashMap<String, Session>,
     recent: VecDeque<String>,
     sequence: u64,
-    active: Option<String>,
+    active_workers: usize,
     shutdown: bool,
 }
 
@@ -218,20 +329,28 @@ impl State {
                 continue;
             }
             let primary = &session.order[..session.priority_count];
+            // 优先确保首屏主单元率先完成：当首位优先单元未完成时，仅派发优先区任务。
+            let first_pending_or_processing = primary
+                .first()
+                .is_some_and(|&i| session.units[i].stage != UnitStage::Complete);
             let index = primary
                 .iter()
                 .copied()
                 .find(|&i| session.units[i].stage == UnitStage::Pending)
                 .or_else(|| {
-                    session.order[session.priority_count..]
-                        .iter()
-                        .copied()
-                        .find(|&i| session.units[i].stage == UnitStage::Pending)
+                    if first_pending_or_processing {
+                        None
+                    } else {
+                        session.order[session.priority_count..]
+                            .iter()
+                            .copied()
+                            .find(|&i| session.units[i].stage == UnitStage::Pending)
+                    }
                 });
             if let Some(index) = index {
                 session.units[index].stage = UnitStage::Processing;
                 session.publish(&[index]);
-                self.active = Some(id.clone());
+                self.active_workers += 1;
                 return Some(Job {
                     session_id: id.clone(),
                     generation: session.generation,
@@ -241,138 +360,168 @@ impl State {
                 });
             }
         }
-        self.active = None;
         None
     }
 }
 
 pub struct DocumentSessions {
     state: Arc<Mutex<State>>,
-    wake: Option<SyncSender<()>>,
-    worker: Option<JoinHandle<()>>,
+    wake: Arc<Condvar>,
+    workers: Vec<JoinHandle<()>>,
     engine: Arc<AnalysisEngine>,
 }
 
 impl DocumentSessions {
     pub fn new(engine: Arc<AnalysisEngine>) -> Self {
         let state = Arc::new(Mutex::new(State::default()));
-        let (wake, receiver) = mpsc::sync_channel(1);
-        let worker_state = state.clone();
-        let worker_engine = engine.clone();
-        let worker = std::thread::spawn(move || loop {
-            let job = {
-                let mut state = worker_state.lock().unwrap();
-                if state.shutdown {
-                    break;
-                }
-                state.next(worker_engine.cancellation.load(Ordering::Relaxed))
-            };
-            let Some(job) = job else {
-                if receiver.recv().is_err() {
-                    break;
+        let wake = Arc::new(Condvar::new());
+        let mut workers = Vec::with_capacity(BACKGROUND_WORKER_COUNT);
+        for _ in 0..BACKGROUND_WORKER_COUNT {
+            let worker_state = state.clone();
+            let worker_wake = wake.clone();
+            let worker_engine = engine.clone();
+            let handle = std::thread::spawn(move || loop {
+                let job = {
+                    let mut state = worker_state.lock().unwrap();
+                    loop {
+                        if state.shutdown {
+                            return;
+                        }
+                        if let Some(job) =
+                            state.next(worker_engine.cancellation.load(Ordering::Relaxed))
+                        {
+                            break job;
+                        }
+                        state = worker_wake.wait(state).unwrap();
+                    }
+                };
+                let started = std::time::Instant::now();
+                let (prepared, routing) = job.plan.unit_input(job.index);
+                let unit = &job.plan.units[job.index];
+                let range = [
+                    unit.anchor.char_range[0] - unit.context_range[0],
+                    unit.anchor.char_range[1] - unit.context_range[0],
+                ];
+                let result =
+                    worker_engine.analyze_complete(&prepared, routing, range, job.cancellation);
+                let mut event = PerformanceEvent::new("background.unit", "background");
+                event.background_task_ms = started.elapsed().as_secs_f64() * 1000.0;
+                event.elapsed_ms = event.background_task_ms;
+                event.execution_ms = event.background_task_ms;
+                event.status = if result.is_ok() {
+                    "ok".into()
                 } else {
+                    "error".into()
+                };
+                event
+                    .details
+                    .insert("sessionId".into(), json!(job.session_id));
+                event.details.insert("unitId".into(), json!(unit.id));
+                event.details.insert("unitIndex".into(), json!(job.index));
+                worker_engine.performance.record(event);
+                let mut state = worker_state.lock().unwrap();
+                state.active_workers = state.active_workers.saturating_sub(1);
+                let Some(session) = state.sessions.get_mut(&job.session_id) else {
+                    continue;
+                };
+                if session.generation != job.generation {
                     continue;
                 }
-            };
-            let started = std::time::Instant::now();
-            let (prepared, routing) = job.plan.unit_input(job.index);
-            let unit = &job.plan.units[job.index];
-            let range = [
-                unit.anchor.char_range[0] - unit.context_range[0],
-                unit.anchor.char_range[1] - unit.context_range[0],
-            ];
-            let result =
-                worker_engine.analyze_complete(&prepared, routing, range, job.cancellation);
-            let mut event = PerformanceEvent::new("background.unit", "background");
-            event.background_task_ms = started.elapsed().as_secs_f64() * 1000.0;
-            event.elapsed_ms = event.background_task_ms;
-            event.execution_ms = event.background_task_ms;
-            event.status = if result.is_ok() {
-                "ok".into()
-            } else {
-                "error".into()
-            };
-            event
-                .details
-                .insert("sessionId".into(), json!(job.session_id));
-            event.details.insert("unitId".into(), json!(unit.id));
-            event.details.insert("unitIndex".into(), json!(job.index));
-            worker_engine.performance.record(event);
-            let mut state = worker_state.lock().unwrap();
-            state.active = None;
-            let Some(session) = state.sessions.get_mut(&job.session_id) else {
-                continue;
-            };
-            if session.generation != job.generation {
-                continue;
-            }
-            let unit = &mut session.units[job.index];
-            match result {
-                Ok((document, lookup, providers, timing_enabled, cache_hit)) => {
-                    let failed = providers
-                        .iter()
-                        .any(|p| p["status"] == "failed" || p["status"] == "cancelled");
-                    unit.stage = if failed {
-                        UnitStage::Failed
-                    } else {
-                        UnitStage::Complete
-                    };
-                    if !failed {
-                        unit.analysis_complete = true;
-                        if cache_hit {
-                            unit.cache_reads += 1;
+                let unit = &mut session.units[job.index];
+                match result {
+                    Ok((document, lookup, providers, timing_enabled, cache_hit)) => {
+                        let failed = providers
+                            .iter()
+                            .any(|p| p["status"] == "failed" || p["status"] == "cancelled");
+                        unit.stage = if failed {
+                            UnitStage::Failed
                         } else {
-                            unit.analysis_runs += 1;
+                            UnitStage::Complete
+                        };
+                        if !failed {
+                            unit.analysis_complete = true;
+                            if cache_hit {
+                                unit.cache_reads += 1;
+                            } else {
+                                unit.analysis_runs += 1;
+                            }
+                        }
+                        unit.artifact_revision += 1;
+                        unit.timing = timing_enabled.then(|| UnitTiming {
+                            elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
+                            generated_ms: document.elapsed_ms,
+                            stages: document.stage_timings.clone(),
+                            cache_hit,
+                        });
+                        unit.document = (!failed).then_some(document);
+                        unit.lookup = (!failed).then_some(lookup);
+                        unit.providers = providers;
+                        unit.cache_hit = cache_hit;
+                        unit.error = failed.then(|| "部分来源分析未完成，可重试该单元".into());
+                    }
+                    Err(error) => {
+                        unit.stage = UnitStage::Failed;
+                        unit.error = Some(error);
+                    }
+                }
+                if session.units[job.index].document.is_some() {
+                    session.retained.retain(|&index| index != job.index);
+                    session.retained.push_back(job.index);
+                }
+                let mut changed = vec![job.index];
+                while session.retained.len() > 24 {
+                    let Some(position) = session
+                        .retained
+                        .iter()
+                        .position(|index| !session.order[..session.priority_count].contains(index))
+                    else {
+                        break;
+                    };
+                    let index = session.retained.remove(position).unwrap();
+                    session.units[index].document = None;
+                    session.units[index].lookup = None;
+                    changed.push(index);
+                }
+                session.publish(&changed);
+                // 若存在实时推送订阅者（Tauri Channel），先在锁内提取增量更新与回调引用，锁外推送。
+                let push_task = if !session.subscribers.is_empty() {
+                    let prev_rev = session.revision.saturating_sub(1);
+                    let payload = session.update(Some(prev_rev));
+                    let cbs: Vec<(u64, SessionPushCallback)> = session.subscribers.clone();
+                    Some((job.session_id.clone(), payload, cbs))
+                } else {
+                    None
+                };
+                drop(state);
+                if let Some((sid, payload, cbs)) = push_task {
+                    let mut dead = Vec::new();
+                    for (token, cb) in cbs {
+                        if !cb(payload.clone()) {
+                            dead.push(token);
                         }
                     }
-                    unit.artifact_revision += 1;
-                    unit.timing = timing_enabled.then(|| UnitTiming {
-                        elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
-                        generated_ms: document.elapsed_ms,
-                        stages: document.stage_timings.clone(),
-                        cache_hit,
-                    });
-                    unit.document = (!failed).then_some(document);
-                    unit.lookup = (!failed).then_some(lookup);
-                    unit.providers = providers;
-                    unit.cache_hit = cache_hit;
-                    unit.error = failed.then(|| "部分来源分析未完成，可重试该单元".into());
+                    if !dead.is_empty() {
+                        let mut st = worker_state.lock().unwrap();
+                        if let Some(sess) = st.sessions.get_mut(&sid) {
+                            sess.subscribers.retain(|(t, _)| !dead.contains(t));
+                        }
+                    }
                 }
-                Err(error) => {
-                    unit.stage = UnitStage::Failed;
-                    unit.error = Some(error);
-                }
-            }
-            if session.units[job.index].document.is_some() {
-                session.retained.retain(|&index| index != job.index);
-                session.retained.push_back(job.index);
-            }
-            let mut changed = vec![job.index];
-            while session.retained.len() > 24 {
-                let Some(position) = session
-                    .retained
-                    .iter()
-                    .position(|index| !session.order[..session.priority_count].contains(index))
-                else {
-                    break;
-                };
-                let index = session.retained.remove(position).unwrap();
-                session.units[index].document = None;
-                session.units[index].lookup = None;
-                changed.push(index);
-            }
-            session.publish(&changed);
-        });
+                // 若首屏主单元刚完成，唤醒其余空闲 worker 并发处理后台剩余单元。
+                worker_wake.notify_all();
+            });
+            workers.push(handle);
+        }
         Self {
             state,
-            wake: Some(wake),
-            worker: Some(worker),
+            wake,
+            workers,
             engine,
         }
     }
 
     fn wake(&self) {
-        let _ = self.wake.as_ref().unwrap().try_send(());
+        self.wake.notify_all();
     }
 
     pub fn open(
@@ -389,8 +538,10 @@ impl DocumentSessions {
         if plan.units.is_empty() {
             return Err("输入内容没有可分析的正文".into());
         }
+        // 在获取会话全局锁前完成缓存状态探测，避免在持锁期间阻塞并发轮询和查词。
+        let cached = self.engine.cached_units(&plan);
         let mut state = self.state.lock().unwrap();
-        if state.active.is_some() {
+        if state.active_workers > 0 {
             self.engine.cancellation.fetch_add(1, Ordering::Relaxed);
         }
         for session in state.sessions.values_mut() {
@@ -431,6 +582,7 @@ impl DocumentSessions {
             retained: VecDeque::new(),
             load_analysis: Vec::new(),
             load_cache: Vec::new(),
+            subscribers: Vec::new(),
         };
         let start = initial_offset.min(plan.prepared.mapping.origins.len().saturating_sub(1));
         session.request_range([
@@ -438,7 +590,7 @@ impl DocumentSessions {
             (start + crate::document_plan::UNIT_CHARACTERS)
                 .min(plan.prepared.mapping.origins.len()),
         ])?;
-        session.start_load(&self.engine.cached_units(&plan));
+        session.start_load(&cached);
         let result = json!({"plan": plan.as_ref(), "update": session.update(None)});
         state.sessions.insert(id.clone(), session);
         state.recent.push_back(id);
@@ -474,7 +626,7 @@ impl DocumentSessions {
 
     pub fn invalidate_sources(&self) {
         let mut state = self.state.lock().unwrap();
-        if state.active.is_some() {
+        if state.active_workers > 0 {
             self.engine.cancellation.fetch_add(1, Ordering::Relaxed);
         }
         for session in state.sessions.values_mut() {
@@ -545,7 +697,7 @@ impl DocumentSessions {
             return Err("未知文档操作".into());
         }
         let interrupts = matches!(action, "cancel" | "retry");
-        if interrupts && state.active.as_deref() == Some(id) {
+        if interrupts && state.active_workers > 0 {
             self.engine.cancellation.fetch_add(1, Ordering::Relaxed);
         }
         let session = state.sessions.get_mut(id).unwrap();
@@ -596,9 +748,30 @@ impl DocumentSessions {
         Ok(result)
     }
 
+    pub fn subscribe(
+        &self,
+        id: &str,
+        callback: SessionPushCallback,
+    ) -> Result<u64, String> {
+        let mut state = self.state.lock().unwrap();
+        state.sequence += 1;
+        let token = state.sequence;
+        let session = state.sessions.get_mut(id).ok_or("文档会话已关闭")?;
+        session.subscribers.push((token, callback));
+        Ok(token)
+    }
+
+    pub fn unsubscribe(&self, id: &str, token: u64) {
+        if let Ok(mut state) = self.state.lock() {
+            if let Some(session) = state.sessions.get_mut(id) {
+                session.subscribers.retain(|(t, _)| *t != token);
+            }
+        }
+    }
+
     pub fn close(&self, id: &str) -> Result<Value, String> {
         let mut state = self.state.lock().unwrap();
-        if state.active.as_deref() == Some(id) {
+        if state.active_workers > 0 {
             self.engine.cancellation.fetch_add(1, Ordering::Relaxed);
         }
         state.sessions.remove(id);
@@ -640,7 +813,7 @@ impl DocumentSessions {
         generation: u64,
         unit_id: &str,
         revision: u64,
-    ) -> Result<Value, String> {
+    ) -> Result<Arc<IndexedLookupTargetGroup>, String> {
         let state = self.state.lock().unwrap();
         let session = state.sessions.get(id).ok_or("文档会话已关闭")?;
         session.validate(text_version, generation)?;
@@ -662,8 +835,8 @@ impl Drop for DocumentSessions {
     fn drop(&mut self) {
         self.state.lock().unwrap().shutdown = true;
         self.engine.cancellation.fetch_add(1, Ordering::Relaxed);
-        self.wake.take();
-        if let Some(worker) = self.worker.take() {
+        self.wake.notify_all();
+        for worker in self.workers.drain(..) {
             let _ = worker.join();
         }
     }
@@ -712,6 +885,7 @@ mod tests {
             retained: VecDeque::new(),
             load_analysis: Vec::new(),
             load_cache: Vec::new(),
+            subscribers: Vec::new(),
         };
         session.request_range([0, 1]).unwrap();
         session.start_load(&vec![false; session.units.len()]);
@@ -731,7 +905,20 @@ mod tests {
         session.units[0].stage = UnitStage::Failed;
         session.units[0].analysis_complete = true;
         session.units[0].artifact_revision = 7;
-        session.units[0].lookup = Some(json!({"stale": true}));
+        session.units[0].lookup = Some(Arc::new(IndexedLookupTargetGroup::new(
+            crate::dictionary::targets::LookupTargetGroup {
+                schema: "readux.lookup-targets.v1".into(),
+                source_revision: "stale".into(),
+                anchor_range: [0, 1],
+                outer_targets: Vec::new(),
+                inner_targets: Vec::new(),
+                candidate_targets: Vec::new(),
+                grammar_targets: Vec::new(),
+                excluded_ranges: Vec::new(),
+                coverage_status: "complete".into(),
+                default_target_id: None,
+            },
+        )));
         session.units[0].providers = vec![json!({"status": "failed"})];
         session.units[0].error = Some("来源进程已退出".into());
         session.units[1].stage = UnitStage::Complete;

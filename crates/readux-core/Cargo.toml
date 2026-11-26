@@ -24,6 +24,7 @@ ammonia = "4"
 html5ever = "0.39"
 regex = "1"
 flate2 = "1"
+zstd = "0.13"
 roxmltree = "0.21"
 zip = { version = "4", default-features = false, features = ["deflate"] }
 imagesize = "0.14"

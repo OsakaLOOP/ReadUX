@@ -1,10 +1,13 @@
 pub mod analysis;
 mod analysis_cache;
 mod analysis_engine;
+pub mod cache_v2;
 pub mod dictionary;
 pub mod document_plan;
 mod document_session;
 pub mod expression_catalog;
+pub mod external_provider;
+pub mod frozen_sources;
 pub mod grammar_catalog;
 pub mod import;
 pub mod language_analysis;

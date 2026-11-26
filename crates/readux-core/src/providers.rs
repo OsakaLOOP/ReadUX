@@ -1,4 +1,5 @@
 //! 本机模型进程管理。请求串行复用模型，取消和超时释放对应进程。
+use crate::frozen_sources::SourcePolicy;
 use readux_nlp::external::SourceArtifact;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -33,9 +34,19 @@ pub struct ProviderSettings {
     pub ginza: ProviderConfig,
     #[serde(default = "default_analysis_timing_enabled")]
     pub analysis_timing_enabled: bool,
+    #[serde(default)]
+    pub source_policy: SourcePolicy,
+    #[serde(default = "default_auto_freeze_sources")]
+    pub auto_freeze_sources: bool,
+    #[serde(default)]
+    pub preferred_models: Vec<String>,
 }
 
 fn default_analysis_timing_enabled() -> bool {
+    true
+}
+
+fn default_auto_freeze_sources() -> bool {
     true
 }
 
@@ -50,6 +61,9 @@ impl ProviderSettings {
                 dictionary: PathBuf::new(),
             },
             analysis_timing_enabled: true,
+            source_policy: SourcePolicy::PreferFrozen,
+            auto_freeze_sources: true,
+            preferred_models: Vec::new(),
         }
     }
 
@@ -92,6 +106,8 @@ struct Worker {
     output: Receiver<Result<Value, String>>,
     manifest: Value,
     identity: String,
+    /// 非破坏性取消后尚未排空的旧响应计数；下次复用该常驻子进程时自动跳过过期响应，避免切书杀进程重启。
+    pending_stale: usize,
 }
 
 /// 主程序退出或被安装器结束时，Windows 同步释放所属分析进程。
@@ -196,6 +212,7 @@ impl Worker {
             output: receiver,
             manifest: Value::Null,
             identity,
+            pending_stale: 0,
             #[cfg(windows)]
             _job: job,
         };
@@ -244,14 +261,37 @@ impl Worker {
         cancel: &AtomicU64,
         generation: u64,
     ) -> Result<SourceArtifact, String> {
+        // 先非阻塞清理已到达管道的过期响应，复用常驻进程。
+        while self.pending_stale > 0 {
+            match self.output.try_recv() {
+                Ok(_) => self.pending_stale -= 1,
+                Err(_) => break,
+            }
+        }
         let message = json!({"protocol": PROTOCOL, "command": "analyze", "request_id": request_id, "text": text});
         writeln!(self.input, "{message}")
             .and_then(|_| self.input.flush())
             .map_err(|e| format!("来源请求发送失败：{e}"))?;
-        let value = self.receive(timeout, cancel, generation)?;
-        if value["request_id"] != request_id {
-            return Err("来源响应请求身份不匹配".into());
-        }
+        let value = loop {
+            match self.receive(timeout, cancel, generation) {
+                Ok(v) => {
+                    if v["request_id"] == request_id {
+                        break v;
+                    }
+                    if self.pending_stale > 0 {
+                        self.pending_stale -= 1;
+                        continue;
+                    }
+                    return Err("来源响应请求身份不匹配".into());
+                }
+                Err(err) => {
+                    if cancel.load(Ordering::Relaxed) != generation {
+                        self.pending_stale += 1;
+                    }
+                    return Err(err);
+                }
+            }
+        };
         if value["event"] != "result" {
             return Err(value["error"].as_str().unwrap_or("来源分析失败").into());
         }
@@ -281,6 +321,8 @@ pub struct ProviderManager {
     pub cancellation: Arc<AtomicU64>,
     sequence: u64,
     cache: Mutex<crate::analysis_cache::AnalysisCache<SourceArtifact>>,
+    /// 共享只读配置镜像，避免 GiNZA 推理持有 external 锁期间阻塞配置读取及反复读盘。
+    settings_cache: Arc<std::sync::RwLock<Option<ProviderSettings>>>,
 }
 
 impl ProviderManager {
@@ -293,17 +335,31 @@ impl ProviderManager {
             cancellation: Arc::new(AtomicU64::new(0)),
             sequence: 0,
             cache: Mutex::new(crate::analysis_cache::AnalysisCache::new(32 * 1024 * 1024)),
+            settings_cache: Arc::new(std::sync::RwLock::new(None)),
         }
     }
 
+    pub fn settings_handle(&self) -> Arc<std::sync::RwLock<Option<ProviderSettings>>> {
+        self.settings_cache.clone()
+    }
+
     pub fn settings(&self) -> Result<ProviderSettings, String> {
-        match fs::read_to_string(&self.config_path) {
-            Ok(contents) => {
-                serde_json::from_str(&contents).map_err(|e| format!("来源配置无效：{e}"))
+        if let Ok(guard) = self.settings_cache.read() {
+            if let Some(cached) = guard.as_ref() {
+                return Ok(cached.clone());
             }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(self.defaults.clone()),
-            Err(e) => Err(format!("无法读取来源配置：{e}")),
         }
+        let loaded = match fs::read_to_string(&self.config_path) {
+            Ok(contents) => {
+                serde_json::from_str(&contents).map_err(|e| format!("来源配置无效：{e}"))?
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => self.defaults.clone(),
+            Err(e) => return Err(format!("无法读取来源配置：{e}")),
+        };
+        if let Ok(mut guard) = self.settings_cache.write() {
+            *guard = Some(loaded.clone());
+        }
+        Ok(loaded)
     }
 
     pub fn analysis_timing_enabled(&self) -> Result<bool, String> {
@@ -313,9 +369,12 @@ impl ProviderManager {
     pub fn cache_identity(&self) -> Result<String, String> {
         let mut value =
             serde_json::to_value(self.settings()?).map_err(|error| error.to_string())?;
-        value
-            .as_object_mut()
-            .map(|object| object.remove("analysis_timing_enabled"));
+        if let Some(object) = value.as_object_mut() {
+            object.remove("analysis_timing_enabled");
+            object.remove("auto_freeze_sources");
+            object.remove("source_policy");
+            object.remove("preferred_models");
+        }
         serde_json::to_string(&value).map_err(|error| error.to_string())
     }
 
@@ -332,6 +391,9 @@ impl ProviderManager {
             serde_json::to_vec_pretty(&settings).map_err(|e| e.to_string())?,
         )
         .map_err(|e| e.to_string())?;
+        if let Ok(mut guard) = self.settings_cache.write() {
+            *guard = Some(settings.clone());
+        }
         let new_identity = worker_identity("ginza", &settings.ginza, &self.script);
         let keep_worker = settings.ginza.enabled
             && self
@@ -366,6 +428,9 @@ impl ProviderManager {
             serde_json::to_vec_pretty(&settings).map_err(|error| error.to_string())?,
         )
         .map_err(|error| error.to_string())?;
+        if let Ok(mut guard) = self.settings_cache.write() {
+            *guard = Some(settings);
+        }
         Ok(json!({"analysis_timing_enabled": enabled}))
     }
 
@@ -500,10 +565,11 @@ impl ProviderManager {
                     &self.cancellation,
                     generation,
                 )?;
+                let est_bytes = artifact.nodes.len() * 512 + artifact.relations.len() * 128 + 1024;
                 self.cache
                     .lock()
                     .unwrap()
-                    .insert(key, Arc::new(artifact.clone()));
+                    .insert_sized(key, Arc::new(artifact.clone()), est_bytes);
                 Ok::<_, String>(artifact)
             })();
             match result {
@@ -512,8 +578,18 @@ impl ProviderManager {
                     artifacts.push(artifact);
                 }
                 Err(error) => {
-                    self.workers.remove(id);
-                    diagnostics.push(json!({"id": id, "status": if self.cancellation.load(Ordering::Relaxed) != generation { "cancelled" } else { "failed" }, "error": error, "request_id": request_id}));
+                    let cancelled = self.cancellation.load(Ordering::Relaxed) != generation;
+                    // 非破坏性取消：仅在非取消故障或子进程已退出时移除并重启进程，切书/翻页保持常驻复用。
+                    let should_remove = !cancelled || {
+                        self.workers
+                            .get(id)
+                            .map(|w| !w.lock().unwrap().is_alive())
+                            .unwrap_or(true)
+                    };
+                    if should_remove {
+                        self.workers.remove(id);
+                    }
+                    diagnostics.push(json!({"id": id, "status": if cancelled { "cancelled" } else { "failed" }, "error": error, "request_id": request_id}));
                 }
             }
         }

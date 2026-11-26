@@ -47,27 +47,63 @@ fn cancel_external(state: State<'_, AppState>) {
 }
 
 #[tauri::command]
-fn search_grammar_catalog(
+async fn search_grammar_catalog(
     query: Option<String>,
     family: Option<String>,
     jlpt_level: Option<u8>,
     audit_status: Option<String>,
     source_ref: Option<String>,
 ) -> Result<Vec<readux_core::grammar_catalog::GrammarConcept>, String> {
-    readux_core::grammar_catalog::search(
-        query.as_deref(),
-        family.as_deref(),
-        jlpt_level,
-        audit_status.as_deref(),
-        source_ref.as_deref(),
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        readux_core::grammar_catalog::search(
+            query.as_deref(),
+            family.as_deref(),
+            jlpt_level,
+            audit_status.as_deref(),
+            source_ref.as_deref(),
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn get_grammar_concept(
+async fn get_grammar_concept(
     concept_id: String,
 ) -> Result<readux_core::grammar_catalog::GrammarConceptBundle, String> {
-    readux_core::grammar_catalog::get(&concept_id)
+    tauri::async_runtime::spawn_blocking(move || readux_core::grammar_catalog::get(&concept_id))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn subscribe_document_session(
+    state: State<'_, AppState>,
+    session_id: String,
+    on_event: tauri::ipc::Channel<serde_json::Value>,
+) -> Result<u64, String> {
+    let analysis = state.reader.analysis.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let cb: readux_core::analysis::SessionPushCallback =
+            Arc::new(move |payload| on_event.send(payload).is_ok());
+        analysis.subscribe_session(&session_id, cb)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn unsubscribe_document_session(
+    state: State<'_, AppState>,
+    session_id: String,
+    token: u64,
+) -> Result<(), String> {
+    let analysis = state.reader.analysis.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        analysis.unsubscribe_session(&session_id, token);
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -79,18 +115,42 @@ async fn nlp_request(state: State<'_, AppState>, request: Request) -> Result<Res
             error: None,
         });
     }
-    let service = state.reader.analysis.clone();
+    let reader = state.reader.clone();
+    let is_open = matches!(request, Request::OpenDocument { .. });
+    let closed_session_id = match &request {
+        Request::CloseDocument { session_id } => Some(session_id.clone()),
+        _ => None,
+    };
     let generation = state
         .cancellation
         .load(std::sync::atomic::Ordering::Relaxed);
-    tauri::async_runtime::spawn_blocking(move || Ok(service.dispatch_at(request, generation)))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        let response = reader.analysis.dispatch_at(request, generation);
+        if is_open {
+            if let Some(sid) = response
+                .result
+                .as_ref()
+                .and_then(|v| v["update"]["session_id"].as_str())
+            {
+                reader.track_session(sid.to_string());
+            }
+        } else if let Some(sid) = closed_session_id {
+            reader.untrack_session(&sid);
+        }
+        Ok(response)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
-fn reader_library(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
-    Ok(serde_json::json!({"books": state.reader.books()?, "path": state.reader.library_path()}))
+async fn reader_library(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(serde_json::json!({"books": reader.books()?, "path": reader.library_path()}))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -138,8 +198,11 @@ async fn reader_open_text(
 }
 
 #[tauri::command]
-fn reader_close(state: State<'_, AppState>) {
-    state.reader.close();
+async fn reader_close(state: State<'_, AppState>) -> Result<(), String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.close())
+        .await
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -166,7 +229,7 @@ fn set_reading_taskbar_icon(
 }
 
 #[tauri::command]
-fn reader_progress(
+async fn reader_progress(
     state: State<'_, AppState>,
     id: String,
     offset: usize,
@@ -174,93 +237,132 @@ fn reader_progress(
     chapter: Option<String>,
     seconds: u64,
 ) -> Result<readux_core::library::LibraryBookSummary, String> {
-    state
-        .reader
-        .progress(&id, offset, total, chapter.as_deref(), seconds)
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        reader.progress(&id, offset, total, chapter.as_deref(), seconds)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn reader_organize(
+async fn reader_organize(
     state: State<'_, AppState>,
     id: String,
     color: Option<String>,
     tags: Vec<String>,
 ) -> Result<readux_core::library::LibraryBookSummary, String> {
-    state.reader.organize(&id, color.as_deref(), &tags)
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.organize(&id, color.as_deref(), &tags))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn reader_reset(
+async fn reader_reset(
     state: State<'_, AppState>,
     id: String,
 ) -> Result<readux_core::library::LibraryBookSummary, String> {
-    state.reader.reset(&id)
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.reset(&id))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn reader_remove(state: State<'_, AppState>, id: String) -> Result<bool, String> {
-    state.reader.remove(&id)
+async fn reader_remove(state: State<'_, AppState>, id: String) -> Result<bool, String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.remove(&id))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn reader_word(
+async fn reader_word(
     state: State<'_, AppState>,
     base: String,
     reading: String,
 ) -> Result<WordState, String> {
-    state.reader.word(&base, &reading)
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.word(&base, &reading))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn reader_mark(
+async fn reader_mark(
     state: State<'_, AppState>,
     base: String,
     reading: String,
     known: bool,
 ) -> Result<WordState, String> {
-    state.reader.mark(&base, &reading, known)
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.mark(&base, &reading, known))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn reader_expose(state: State<'_, AppState>, base: String, reading: String) -> Result<(), String> {
-    state.reader.expose(&base, &reading)
+async fn reader_expose(
+    state: State<'_, AppState>,
+    base: String,
+    reading: String,
+) -> Result<(), String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.expose(&base, &reading))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn reader_selections(
+async fn reader_selections(
     state: State<'_, AppState>,
     book: String,
     version: String,
 ) -> Result<Vec<SavedSelection>, String> {
-    state.reader.selections(&book, &version)
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.selections(&book, &version))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn reader_save_selection(
+async fn reader_save_selection(
     state: State<'_, AppState>,
     selection: SavedSelection,
 ) -> Result<(), String> {
-    state.reader.save_selection(&selection)
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.save_selection(&selection))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn reader_delete_selection(
+async fn reader_delete_selection(
     state: State<'_, AppState>,
     book: String,
     version: String,
     start: usize,
     end: usize,
 ) -> Result<(), String> {
-    state.reader.delete_selection(&book, &version, start, end)
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        reader.delete_selection(&book, &version, start, end)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-fn reader_clear_selections(
+async fn reader_clear_selections(
     state: State<'_, AppState>,
     book: String,
     version: String,
 ) -> Result<(), String> {
-    state.reader.clear_selections(&book, &version)
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.clear_selections(&book, &version))
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 pub fn run() {
@@ -326,6 +428,16 @@ pub fn run() {
                     dictionaries: data.join("dicts"),
                     provider_config: data.join("providers.local.json"),
                     provider_script: bundled("scripts/nlp_provider.py"),
+                    frozen_store: std::env::var_os("READUX_FROZEN_STORE")
+                        .map(PathBuf::from)
+                        .unwrap_or_else(|| {
+                            let local = portable.join("frozen-sources.sqlite");
+                            if local.is_file() && !data.join("frozen-sources.sqlite").is_file() {
+                                local
+                            } else {
+                                data.join("frozen-sources.sqlite")
+                            }
+                        }),
                     provider_defaults:
                         readux_core::providers::ProviderSettings::portable_with_resource_dir(
                             &portable,
@@ -339,6 +451,8 @@ pub fn run() {
             let library = app.path().document_dir()?.join("ReadUX Library");
             let reader =
                 Arc::new(ReaderEngine::new(paths, library, data).map_err(std::io::Error::other)?);
+            // 应用启动即在低优先级后台预热词典微索引、高频词热身快照与主 UniDic CWJ，缓解冷启动延迟。
+            reader.analysis.warmup_background();
             let background_reader = Arc::clone(&reader);
             tauri::async_runtime::spawn_blocking(move || {
                 if let Err(error) = background_reader.backfill_resource_dimensions() {
@@ -354,6 +468,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             nlp_request,
+            subscribe_document_session,
+            unsubscribe_document_session,
             search_grammar_catalog,
             get_grammar_concept,
             cancel_external,
