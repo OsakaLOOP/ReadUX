@@ -2,7 +2,7 @@
 import { convertFileSrc, isTauri } from "@tauri-apps/api/core";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { BookMarked } from "@lucide/vue";
 import AnalysisProgressPanel from "./components/AnalysisProgressPanel.vue";
 import AppHeader from "./components/common/AppHeader.vue";
@@ -32,8 +32,9 @@ const libraryError = ref("");
 const importing = ref(false);
 const openingBookId = ref<string | null>(null);
 const openingSummary = ref<LibraryBookSummary | null>(null);
-const currentBook = ref<LibraryBook | null>(null);
-const currentDocument = ref<ReaderDocument | null>(null);
+const currentBook = shallowRef<LibraryBook | null>(null);
+const currentDocument = shallowRef<ReaderDocument | null>(null);
+let cachedAnalysisCharCount = 0;
 const readerPreparing = ref(false);
 const textInputOpen = ref(false);
 const textDraft = ref("");
@@ -156,11 +157,12 @@ async function openBook(id: string) {
     if (generation !== openGeneration) return;
     const book = await readerRequest<LibraryBook>("reader_open_book", { id });
     if (generation !== openGeneration) return;
-    currentBook.value = book;
+    currentBook.value = markRaw(book);
     void loadLibrary(false);
     const compiled = await compileReaderDocumentAsync(book.markdown);
     if (generation !== openGeneration) return;
-    currentDocument.value = compiled;
+    cachedAnalysisCharCount = Array.from(compiled.analysisText).length;
+    currentDocument.value = markRaw(compiled);
     await session.open(currentDocument.value.analysisText, "auto", book.id, book.progressOffset);
     if (generation !== openGeneration) { await session.close(); return; }
     if (!sessionState.value) throw new Error(session.error.value || "文档分析启动失败");
@@ -191,9 +193,11 @@ async function startText() {
     textError.value = "请输入正文";
     return;
   }
+  const generation = ++openGeneration;
   textError.value = "";
   try {
     await session.close();
+    if (generation !== openGeneration) return;
     readerEntered.value = false;
     const inputText = textDraft.value;
     currentBook.value = null;
@@ -201,17 +205,23 @@ async function startText() {
     textInputOpen.value = false;
     view.value = "reader";
     readerPreparing.value = true;
-    currentDocument.value = await compileReaderDocumentAsync(inputText);
+    const compiled = await compileReaderDocumentAsync(inputText);
+    if (generation !== openGeneration) return;
+    cachedAnalysisCharCount = Array.from(compiled.analysisText).length;
+    currentDocument.value = markRaw(compiled);
     await session.open(currentDocument.value.analysisText, "auto");
+    if (generation !== openGeneration) { await session.close(); return; }
     if (!sessionState.value) throw new Error(session.error.value || "文档分析启动失败");
     void session.control("continue_document");
     void loadSelections(sessionState.value.text_version, "__text__");
     readerPreparing.value = false;
   } catch (error) {
-    readerPreparing.value = false;
-    textInputOpen.value = true;
-    view.value = "library";
-    textError.value = error instanceof Error ? error.message : String(error);
+    if (generation === openGeneration) {
+      readerPreparing.value = false;
+      textInputOpen.value = true;
+      view.value = "library";
+      textError.value = error instanceof Error ? error.message : String(error);
+    }
   }
 }
 
@@ -365,11 +375,13 @@ async function saveProgress(offset: number, chapter: string | null, seconds: num
     const summary = await readerRequest<LibraryBookSummary>("reader_progress", {
       id: currentBook.value.id,
       offset,
-      total: currentDocument.value ? Array.from(currentDocument.value.analysisText).length : currentBook.value.totalCharacters,
+      total: sessionState.value?.plan.prepared.mapping.origins.length
+        || cachedAnalysisCharCount
+        || currentBook.value.totalCharacters,
       chapter,
       seconds,
     });
-    currentBook.value = { ...currentBook.value, ...summary };
+    currentBook.value = markRaw({ ...currentBook.value, ...summary });
   } catch (error) {
     readerPreparing.value = false;
     view.value = "library";

@@ -1,5 +1,32 @@
+<script lang="ts">
+import type { DictEntry as SharedDictEntry } from "../types";
+
+// 主弹窗与组分弹窗共享的有界词条正文 LRU（容量 256）及并发去重表，防止弹窗重建丢缓存或无限增长。
+const SHARED_ENTRY_LRU_LIMIT = 256;
+const sharedLoadedEntries = new Map<string, SharedDictEntry[]>();
+const sharedInflightEntries = new Map<string, Promise<SharedDictEntry[]>>();
+
+function getSharedLoadedEntry(key: string): SharedDictEntry[] | undefined {
+  const existing = sharedLoadedEntries.get(key);
+  if (!existing) return undefined;
+  sharedLoadedEntries.delete(key);
+  sharedLoadedEntries.set(key, existing);
+  return existing;
+}
+
+function setSharedLoadedEntry(key: string, entries: SharedDictEntry[]) {
+  if (sharedLoadedEntries.has(key)) sharedLoadedEntries.delete(key);
+  sharedLoadedEntries.set(key, entries);
+  while (sharedLoadedEntries.size > SHARED_ENTRY_LRU_LIMIT) {
+    const oldest = sharedLoadedEntries.keys().next().value;
+    if (oldest === undefined) break;
+    sharedLoadedEntries.delete(oldest);
+  }
+}
+</script>
+
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ChevronLeft } from "@lucide/vue";
 import { AnnotatedToken, DictEntry, DictionaryChoiceOption, DictionaryLink, DictionaryLookup } from "../types";
 import { nlpRequest } from "../services/nlp";
@@ -25,6 +52,7 @@ import {
   readingForMorphologyLemma,
 } from "../explanation/morphologyView";
 import type { ReaderTargetPresentation } from "../reader/lookupPresentation";
+import type { SyntaxHeaderIdentity } from "../reader/syntax/options";
 
 const props = defineProps<{
   show: boolean;
@@ -43,6 +71,8 @@ const props = defineProps<{
   shortcutsEnabled?: boolean;
   presentation?: "reader" | "guide";
   sourcePresentation?: ReaderTargetPresentation | null;
+  /** 来自 L7 的句中语法身份（全中文、普通格式），显示于 Header 右上第三栏。 */
+  syntaxIdentity?: SyntaxHeaderIdentity | null;
   docked?: boolean;
 }>();
 
@@ -204,6 +234,21 @@ const dictionaryOptions = computed<DictionaryChoiceOption[]>(() =>
   })),
 );
 
+/** 无可用词典条目时不展示词典选择条与空表记矩阵。 */
+const hasAvailableDictionaries = computed(() => (
+  displayableEntries.value.length > 0
+  || dictionaryOptions.value.some((option) => !option.disabled)
+));
+
+const hasPosColumn = computed(() => Boolean(activePosLabel.value || dictionaryFormConjugation.value));
+const hasSyntaxColumn = computed(() => Boolean(props.syntaxIdentity?.primary));
+const headerGridClass = computed(() => {
+  const cols = 1 + (hasPosColumn.value ? 1 : 0) + (hasSyntaxColumn.value ? 1 : 0);
+  if (cols >= 3) return "header-grid--triple";
+  if (cols === 2) return "header-grid--double";
+  return "header-grid--single";
+});
+
 const unavailableFormIds = computed(() => (
   (props.lookup?.forms ?? [])
     .filter((form) => activeDictionaryName.value
@@ -226,13 +271,14 @@ const activeEntry = computed(() => {
     ?? undefined;
 });
 
-const loadedEntries = shallowRef(new Map<string, DictEntry[]>());
+const loadedEntriesVersion = ref(0);
 const entryLoading = ref(false);
 const entryError = ref("");
 const displayedEntry = computed(() => {
+  void loadedEntriesVersion.value;
   const entry = activeEntry.value;
   if (!entry) return undefined;
-  const loaded = loadedEntries.value.get(entry.entry_key);
+  const loaded = getSharedLoadedEntry(entry.entry_key);
   return loaded?.find((candidate) => candidate.occurrence_id === entry.occurrence_id)
     ?? loaded?.find((candidate) => candidate.headword === entry.headword && candidate.reading === entry.reading)
     ?? loaded?.[0]
@@ -240,7 +286,7 @@ const displayedEntry = computed(() => {
 });
 
 watch([activeEntry, () => props.show], async ([entry, show], _previous, onCleanup) => {
-  if (!show || !entry || entry.content_loaded || loadedEntries.value.has(entry.entry_key)) {
+  if (!show || !entry || entry.content_loaded || sharedLoadedEntries.has(entry.entry_key)) {
     entryLoading.value = false;
     if (!entry || !show) entryError.value = "";
     return;
@@ -250,11 +296,20 @@ watch([activeEntry, () => props.show], async ([entry, show], _previous, onCleanu
   entryLoading.value = true;
   entryError.value = "";
   try {
-    const result = await nlpRequest<DictEntry[]>({ command: "query_entry", entry_key: entry.entry_key });
+    let inflight = sharedInflightEntries.get(entry.entry_key);
+    if (!inflight) {
+      inflight = nlpRequest<DictEntry[]>({ command: "query_entry", entry_key: entry.entry_key })
+        .finally(() => {
+          if (sharedInflightEntries.get(entry.entry_key) === inflight) {
+            sharedInflightEntries.delete(entry.entry_key);
+          }
+        });
+      sharedInflightEntries.set(entry.entry_key, inflight);
+    }
+    const result = await inflight;
+    setSharedLoadedEntry(entry.entry_key, result);
     if (!cancelled) {
-      const nextEntries = new Map(loadedEntries.value);
-      nextEntries.set(entry.entry_key, result);
-      loadedEntries.value = nextEntries;
+      loadedEntriesVersion.value += 1;
     }
   } catch (error) {
     if (!cancelled) entryError.value = error instanceof Error ? error.message : String(error);
@@ -495,7 +550,7 @@ function handleDefinitionClick(event: MouseEvent) {
         <h2 v-if="docked" class="dock-section-title">{{ kindLabel ? `${kindLabel}词典` : '词典' }}</h2>
         <header class="tooltip-header">
           <button v-if="canGoBack" type="button" class="back-button" aria-label="返回上一词条" @click="emit('back')"><ChevronLeft :size="20" aria-hidden="true" /></button>
-          <div class="header-grid" :class="{ 'header-grid--single': !activePosLabel && !dictionaryFormConjugation }">
+          <div class="header-grid" :class="headerGridClass">
             <div class="headword-block">
               <div class="headword-line">
                 <span class="base-form">{{ activeHeadword }}</span>
@@ -508,9 +563,13 @@ function handleDefinitionClick(event: MouseEvent) {
                 <span v-if="kindLabel" class="tooltip-kind">{{ kindLabel }}</span>
               </div>
             </div>
-            <div v-if="activePosLabel || dictionaryFormConjugation" class="header-pos" aria-label="词性">
+            <div v-if="hasPosColumn" class="header-pos" aria-label="词性">
               <span v-if="activePosLabel">{{ activePosLabel }}</span>
               <span v-if="dictionaryFormConjugation" class="header-conjugation">{{ dictionaryFormConjugation }}</span>
+            </div>
+            <div v-if="hasSyntaxColumn && syntaxIdentity" class="header-syntax" aria-label="句中语法身份">
+              <span class="header-syntax__primary">{{ syntaxIdentity.primary }}</span>
+              <span v-if="syntaxIdentity.secondary.length" class="header-syntax__secondary">{{ syntaxIdentity.secondary.join(" · ") }}</span>
             </div>
           </div>
           <slot name="actions" />
@@ -529,7 +588,7 @@ function handleDefinitionClick(event: MouseEvent) {
           <slot name="context" />
 
           <DictionaryFormSelector
-          v-if="lookup?.forms.length"
+          v-if="lookup?.forms.length && (hasAvailableDictionaries || loading)"
           :forms="lookup.forms"
           :selected-form-id="lookup.selected_form_id"
           :unavailable-form-ids="unavailableFormIds"
@@ -538,7 +597,7 @@ function handleDefinitionClick(event: MouseEvent) {
         />
 
         <DictionaryChoiceBar
-          v-if="dictionaryOptions.length"
+          v-if="!loading && hasAvailableDictionaries && dictionaryOptions.length"
           class="dictionary-switcher"
           label="词典"
           :options="dictionaryOptions"
@@ -596,10 +655,12 @@ function handleDefinitionClick(event: MouseEvent) {
 .tooltip-header :deep(.morphology-layout-toggle) { margin-left: auto; }
 .tooltip-panel--docked { flex: 0 0 auto; overflow: visible; padding: 20px; border: 0; border-bottom: 1px solid #dce1e8; border-radius: 0; background: #fff; backdrop-filter: none; box-shadow: none; scrollbar-gutter: auto; }
 .tooltip-panel--docked .tooltip-header { position: static; margin: 0 0 12px; padding: 0 0 12px; background: transparent; backdrop-filter: none; }
-.tooltip-panel--docked .header-grid { grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 12px; }
+.tooltip-panel--docked .header-grid { grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: 10px; }
+.tooltip-panel--docked .header-grid--triple { grid-template-columns: minmax(0, 1.08fr) minmax(0, .78fr) minmax(0, .78fr); gap: 10px; }
 .tooltip-panel--docked .header-grid--single { grid-template-columns: minmax(0, 1fr); }
 .dock-section-title { margin: 0 0 14px; color: var(--text-secondary); font: 600 13px/1.5 var(--font-ui); }
-.header-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, .9fr) minmax(160px, 1.1fr); gap: 12px; align-items: center; }
+.header-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, .9fr) minmax(130px, 1fr); gap: 10px; align-items: start; }
+.header-grid--triple { grid-template-columns: minmax(0, 1.05fr) minmax(0, .82fr) minmax(0, .82fr); }
 .header-grid--single { grid-template-columns: minmax(0, 1fr); }
 .headword-block { min-width: 0; }
 .headword-line { display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: baseline; }
@@ -610,7 +671,10 @@ function handleDefinitionClick(event: MouseEvent) {
 .tooltip-kind { color: var(--text-muted); font: 700 .68rem var(--font-ui); }
 .header-tag, .match-hint { display: inline-flex; align-items: center; border: 1px solid color-mix(in srgb, var(--border-color) 82%, transparent); border-radius: 4px; padding: 0 5px; color: var(--text-secondary); font: 700 .66rem/1.55 var(--font-ui); }
 .header-tag[data-kind="usage"], .header-tag[data-kind="entry-kind"], .match-hint { background: var(--accent-light); color: var(--accent-color); }
-.header-pos { min-width: 0; display: grid; gap: 2px; align-content: center; padding-left: 11px; border-left: 1px solid color-mix(in srgb, var(--border-color) 72%, transparent); color: var(--text-secondary); font: 700 .76rem/1.45 var(--font-ui); }
+.header-pos,
+.header-syntax { min-width: 0; display: grid; gap: 2px; align-content: start; padding-left: 10px; border-left: 1px solid color-mix(in srgb, var(--border-color) 72%, transparent); color: var(--text-secondary); font: 600 .75rem/1.45 var(--font-ui); overflow-wrap: anywhere; }
+.header-syntax__primary { color: var(--text-primary); font-weight: 600; }
+.header-syntax__secondary { color: var(--text-muted); font-size: .71rem; font-weight: 500; }
 .header-conjugation { color: var(--grammar-text, #1769aa); }
 .tooltip-section { border-top: 1px solid var(--border-color); padding-top: 10px; margin-top: 6px; }
 .tooltip-header + :deep(.dictionary-choice-bar) { margin-top: 0; padding-top: 9px; border-top: 0; }
@@ -640,5 +704,5 @@ button:hover, button.active { border-color: var(--accent-color); background: var
 .relation-list button[data-relation="parent"], .relation-list button[data-relation="child"] { color: var(--text-secondary); }
 .fade-enter-active, .fade-leave-active { transition: opacity .12s ease; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
-@media (max-width: 420px) { .header-grid { grid-template-columns: minmax(0, 1fr); } .header-pos { padding: 7px 0 0; border-top: 1px solid color-mix(in srgb, var(--border-color) 72%, transparent); border-left: 0; } }
+@media (max-width: 360px) { .header-grid, .header-grid--triple { grid-template-columns: minmax(0, 1fr); } .header-pos, .header-syntax { padding: 6px 0 0; border-top: 1px solid color-mix(in srgb, var(--border-color) 72%, transparent); border-left: 0; } }
 </style>

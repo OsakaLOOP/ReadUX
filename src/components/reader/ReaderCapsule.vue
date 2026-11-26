@@ -1,6 +1,9 @@
 <script setup lang="ts" generic="T extends { key: string; text: string }">
+import { computed } from "vue";
 import type { CapsuleActiveRange } from "../../reader/capsuleRuns";
-import { groupCapsuleRuns } from "../../reader/capsuleRuns";
+import { capsuleRenderBlocks } from "../../reader/capsuleRuns";
+
+const EMPTY_RANGES: CapsuleActiveRange[] = [];
 
 const props = defineProps<{
   grouped?: boolean;
@@ -8,11 +11,15 @@ const props = defineProps<{
   activeRanges?: CapsuleActiveRange[];
   runs: { key: string; reading?: string; parts: T[] }[];
 }>();
-function highlightGroups() {
-  return groupCapsuleRuns(props.runs, props.activeRanges ?? []);
-}
-function highlightStyle(group?: string) {
-  const active = (props.activeRanges?.filter((item) => group ? (item.group ?? `${item.range[0]}:${item.range[1]}`) === group : true) ?? [])
+const renderBlocks = computed(() =>
+  capsuleRenderBlocks(props.runs, props.activeRanges ?? EMPTY_RANGES),
+);
+function highlightStyle(group?: string, spanRange?: [number, number]) {
+  const active = (props.activeRanges?.filter((item) => {
+    const sameGroup = group ? (item.group ?? `${item.range[0]}:${item.range[1]}`) === group : true;
+    const inSpan = spanRange ? item.range[0] < spanRange[1] && item.range[1] > spanRange[0] : true;
+    return sameGroup && inSpan;
+  }) ?? [])
     .slice()
     .sort((left, right) => left.range[0] - right.range[0] || left.range[1] - right.range[1]);
   const blue = active.filter((item) => item.tone === "blue");
@@ -56,14 +63,31 @@ function highlightStyle(group?: string) {
 
 <template>
   <span class="reader-capsule" :class="{ 'reader-capsule--group': grouped, 'reader-capsule--merged': merged, 'reader-capsule--active': activeRanges?.length }">
-    <span v-for="group in highlightGroups()" :key="group.key" class="reader-capsule__query-object" :style="group.active ? highlightStyle(group.activeGroup) : undefined">
-      <template v-for="run in group.runs" :key="run.key">
-        <component :is="run.reading ? 'ruby' : 'span'">
-          <span v-for="part in run.parts" :key="part.key"><slot :part="part">{{ part.text }}</slot></span>
-          <rt v-if="run.reading">{{ run.reading }}</rt>
-        </component>
-      </template>
-    </span>
+    <template v-for="block in renderBlocks" :key="`${block.kind}:${block.key}`">
+      <span
+        v-if="block.kind === 'group'"
+        class="reader-capsule__query-object"
+        :style="block.active ? highlightStyle(block.activeGroup, block.spanRange) : undefined"
+      >
+        <template v-for="run in block.runs" :key="run.key">
+          <component :is="run.reading ? 'ruby' : 'span'">
+            <span v-for="part in run.parts" :key="part.key"><slot :part="part">{{ part.text }}</slot></span>
+            <rt v-if="run.reading">{{ run.reading }}</rt>
+          </component>
+        </template>
+      </span>
+      <ruby v-else>
+        <span
+          v-for="slice in block.slices"
+          :key="slice.key"
+          class="reader-capsule__query-object"
+          :style="slice.active ? highlightStyle(slice.activeGroup, slice.spanRange) : undefined"
+        >
+          <span v-for="part in slice.parts" :key="part.key"><slot :part="part">{{ part.text }}</slot></span>
+        </span>
+        <rt>{{ block.reading }}</rt>
+      </ruby>
+    </template>
   </span>
 </template>
 

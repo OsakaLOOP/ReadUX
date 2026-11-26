@@ -1,3 +1,37 @@
+<script lang="ts">
+import type { DictionaryLookup as SharedDictionaryLookup } from "../../types";
+import type { CapsuleActiveRange as SharedCapsuleActiveRange } from "../../reader/capsuleRuns";
+
+// 模块级共享冻结空数组，避免每次父组件重渲染生成新 [] 破坏数百个 ReaderCapsule 的浅比较。
+const EMPTY_ACTIVE_RANGES: SharedCapsuleActiveRange[] = Object.freeze(
+  [],
+) as unknown as SharedCapsuleActiveRange[];
+
+// 前端查词结果有界 LRU（容量 512）及并发请求去重表，实现二次点击/悬停 < 1 ms 响应。
+const LOOKUP_RESULT_LRU_LIMIT = 512;
+const FRONTEND_UNIT_LRU_LIMIT = 64;
+const lookupResultCache = new Map<string, SharedDictionaryLookup>();
+const inflightLookupMap = new Map<string, Promise<SharedDictionaryLookup>>();
+
+function getCachedLookupResult(key: string): SharedDictionaryLookup | undefined {
+  const cached = lookupResultCache.get(key);
+  if (!cached) return undefined;
+  lookupResultCache.delete(key);
+  lookupResultCache.set(key, cached);
+  return cached;
+}
+
+function setCachedLookupResult(key: string, value: SharedDictionaryLookup) {
+  if (lookupResultCache.has(key)) lookupResultCache.delete(key);
+  lookupResultCache.set(key, value);
+  while (lookupResultCache.size > LOOKUP_RESULT_LRU_LIMIT) {
+    const oldest = lookupResultCache.keys().next().value;
+    if (oldest === undefined) break;
+    lookupResultCache.delete(oldest);
+  }
+}
+</script>
+
 <script setup lang="ts">
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { useVirtualizer, type Virtualizer } from "@tanstack/vue-virtual";
@@ -5,6 +39,7 @@ import {
   BriefcaseBusiness,
   ChevronDown,
   ChevronUp,
+  GitBranch,
   ListTree,
   LoaderCircle,
   Moon,
@@ -19,7 +54,9 @@ import {
   nextTick,
   onBeforeUnmount,
   onMounted,
+  reactive,
   ref,
+  shallowReactive,
   shallowRef,
   watch,
 } from "vue";
@@ -31,6 +68,26 @@ import ReaderCapsule from "./ReaderCapsule.vue";
 import ReaderMorphologySummary from "./ReaderMorphologySummary.vue";
 import ParticleGrammarPopover from "../grammar/ParticleGrammarPopover.vue";
 import MorphologyLayoutToggle from "../explanation/MorphologyLayoutToggle.vue";
+import ParagraphSyntaxOverlay from "./syntax/ParagraphSyntaxOverlay.vue";
+import SyntaxStructureDiagram from "./syntax/SyntaxStructureDiagram.vue";
+import ReaderSyntaxPanel from "./syntax/ReaderSyntaxPanel.vue";
+import ReaderSyntaxMenu from "./syntax/ReaderSyntaxMenu.vue";
+import {
+  DEFAULT_READER_SYNTAX_OPTIONS,
+  L7SessionIndex,
+  buildSyntaxPanelView,
+  hasActiveSyntaxDecoration,
+  loadSyntaxDisplayOptions,
+  resolveL7Focus,
+  resolveSentenceHoverPreviewRange,
+  saveSyntaxDisplayOptions,
+  type CharRange,
+  type L7CorpusIndex,
+  type L7FocusContext,
+  type ParagraphL7Slice,
+  type ParagraphSyntaxMetrics,
+  type SyntaxDisplayOptions,
+} from "../../reader/syntax";
 import { useMorphologyLayout } from "../../explanation/morphologyLayout";
 import { useExplanationSheet } from "../../composables/useExplanationSheet";
 import { useTouchBrush } from "../../composables/useTouchBrush";
@@ -226,8 +283,24 @@ const emit = defineEmits<{
 const scrollElement = ref<HTMLElement | null>(null);
 const showNavigation = ref(false);
 const showAppearance = ref(false);
+const showSyntaxMenu = ref(false);
 const showExport = ref(false);
 const showDictionarySettings = ref(false);
+const syntaxOptions = ref<SyntaxDisplayOptions>(
+  loadSyntaxDisplayOptions(DEFAULT_READER_SYNTAX_OPTIONS),
+);
+const syntaxEnabled = computed(() => hasActiveSyntaxDecoration(syntaxOptions.value));
+const syntaxIndex = new L7SessionIndex({ includePhenomena: false });
+const syntaxCorpus = shallowRef<L7CorpusIndex | null>(null);
+const syntaxIndexVersion = ref(0);
+const syntaxLayoutVersion = ref(0);
+const syntaxFocusRange = shallowRef<CharRange | null>(null);
+const hoveredSyntaxRanges = shallowRef<CharRange[] | null>(null);
+const hoveredSyntaxEdgeKey = ref<string | null>(null);
+const activeDiagram = shallowRef<{ sentenceKey: string; rowKey: string } | null>(null);
+const paragraphSyntaxMetrics = reactive<Record<string, ParagraphSyntaxMetrics>>({});
+const paragraphStageElements = shallowReactive<Record<string, HTMLElement>>({});
+const diagramHeights = reactive<Record<string, number>>({});
 const morphologyLayout = useMorphologyLayout();
 const panelExpanded = ref(false);
 const { element: sheetElement, height: sheetHeight, dragging: sheetDragging,
@@ -251,10 +324,10 @@ const componentBusy = ref(false);
 const componentError = ref("");
 const componentWord = ref("");
 const componentSearch = shallowRef<QueryOutput | null>(null);
-const componentHistory = ref<
+const componentHistory = shallowRef<
   { query: DictionaryLookup; word: string; search: QueryOutput | null }[]
 >([]);
-const activeDetail = ref<ReaderMorphologyDetail | null>(null);
+const activeDetail = shallowRef<ReaderMorphologyDetail | null>(null);
 const activeDetailRole = ref<"stem" | "grammar" | undefined>();
 const activeQuery = shallowRef<DictionaryLookup | null>(null);
 const lookupSource = shallowRef<HTMLElement | null>(null);
@@ -283,7 +356,7 @@ const dictionarySettings = computed<DictionarySettings>(() => ({
   default_dictionary:
     dictionaryOrder.value[0] ?? dictionaryNames.value[0] ?? null,
 }));
-const lookupHistory = ref<
+const lookupHistory = shallowRef<
   { query: DictionaryLookup; word: string; search: QueryOutput | null }[]
 >([]);
 let queryGeneration = 0;
@@ -316,6 +389,31 @@ const rows = computed<ReaderRow[]>(() =>
 );
 const prepared = computed(() => props.session.plan.prepared);
 const preparedCharacters = computed(() => Array.from(prepared.value.text));
+// 整书作者注音按段落区间预索引分桶，消除 partsFor() 中每段排序全书数千条注音的热点。
+const paragraphAnnotationsMap = computed(() => {
+  const annotations = prepared.value.annotations;
+  const map = new Map<string, typeof annotations>();
+  if (!annotations.length) return map;
+  const sorted = annotations.slice().sort((a, b) => a.char_range[0] - b.char_range[0]);
+  let cursor = 0;
+  for (const row of rows.value) {
+    if (row.kind !== "text") continue;
+    const [pStart, pEnd] = row.paragraph.charRange;
+    while (cursor < sorted.length && sorted[cursor].char_range[1] <= pStart) {
+      cursor += 1;
+    }
+    let probe = cursor;
+    const bucket: typeof annotations = [];
+    while (probe < sorted.length && sorted[probe].char_range[0] < pEnd) {
+      if (sorted[probe].char_range[0] >= pStart && sorted[probe].char_range[1] <= pEnd) {
+        bucket.push(sorted[probe]);
+      }
+      probe += 1;
+    }
+    if (bucket.length) map.set(row.key, bucket);
+  }
+  return map;
+});
 const findMatches = computed<FindMatch[]>(() => {
   return findTextMatches(prepared.value.text, findQuery.value);
 });
@@ -333,6 +431,15 @@ function estimateRow(index: number): number {
     row?.kind === "image" && row.layout === "pair"
       ? images.reduce((total, item) => total + (item.intrinsicWidth ?? 0), 0)
       : images[0]?.intrinsicWidth;
+  const metrics = row?.kind === "text" ? paragraphSyntaxMetrics[row.key] : undefined;
+  const diagramExtra =
+    row?.kind === "text" && activeDiagram.value?.rowKey === row.key
+      ? (diagramHeights[row.key] ?? 220)
+      : 0;
+  const extraHeight =
+    (metrics?.topPadding ? metrics.topPadding + 6 : 0)
+    + (metrics?.bottomPadding ? metrics.bottomPadding + 6 : 0)
+    + diagramExtra;
   return estimateReaderRow({
     kind: row?.kind ?? "text",
     heading: row?.kind === "text" && Boolean(row.heading),
@@ -349,6 +456,7 @@ function estimateRow(index: number): number {
     ),
     text: row?.kind === "text" ? row.paragraph.text : undefined,
     paragraphGap: props.appearance.paragraphGap,
+    extraHeight,
     imageWidth,
     imageHeight:
       images.reduce(
@@ -471,12 +579,175 @@ function sourcePresentationForHit(hit: TargetHit | null) {
 const activeSourcePresentation = computed(() => sourcePresentationForHit(activeHit.value));
 const componentSourcePresentation = computed(() => sourcePresentationForHit(componentHit.value));
 
+const activeSyntaxFocus = computed<L7FocusContext | null>(() => {
+  if (!syntaxCorpus.value || !syntaxFocusRange.value) return null;
+  // 依赖 syntaxIndexVersion 确保增量单元到达后自动重算焦点
+  void syntaxIndexVersion.value;
+  return resolveL7Focus(syntaxCorpus.value, syntaxFocusRange.value);
+});
+
+const activeSyntaxView = computed(() => {
+  const focus = activeSyntaxFocus.value;
+  if (!focus) return null;
+  const unitPlan = props.session.plan.units[focus.unitIndex];
+  const unitUpdate = unitPlan ? props.session.units[unitPlan.id] : undefined;
+  const explanations = unitUpdate?.document?.application?.explanations ?? [];
+  const contextOffset = unitPlan?.context_range[0] ?? 0;
+  return buildSyntaxPanelView(focus, explanations, contextOffset, syntaxCorpus.value);
+});
+
+const activeSyntaxHeaderIdentity = computed(() =>
+  relatedWord.value ? null : activeSyntaxView.value?.headerIdentity ?? null,
+);
+
+const activeDiagramSentence = computed(() => {
+  if (!activeDiagram.value || !syntaxCorpus.value) return null;
+  void syntaxIndexVersion.value;
+  return syntaxCorpus.value.sentenceByKey.get(activeDiagram.value.sentenceKey) ?? null;
+});
+
+const syntaxFallbackSurface = computed(() => {
+  if (activeHit.value || !syntaxFocusRange.value) return "";
+  return preparedCharacters.value.slice(...syntaxFocusRange.value).join("");
+});
+
+const visibleSyntaxSlices = computed(() => {
+  void syntaxIndexVersion.value;
+  const result = new Map<string, ParagraphL7Slice>();
+  if (!syntaxCorpus.value) return result;
+  for (const { row } of visibleRows.value) {
+    if (row.kind !== "text") continue;
+    const slice = syntaxIndex.sliceParagraph(row.paragraph.charRange);
+    if (slice) result.set(row.key, slice);
+  }
+  return result;
+});
+
+function paragraphNeedsSyntaxOverlay(row: ReaderTextRow): boolean {
+  if (!syntaxCorpus.value) return false;
+  const paraRange = row.paragraph.charRange;
+  if (
+    hoveredSyntaxRanges.value?.some(
+      (r) => r[0] < paraRange[1] && r[1] > paraRange[0],
+    )
+  ) {
+    return true;
+  }
+  if (hoveredSyntaxEdgeKey.value && activeDiagram.value?.rowKey === row.key) {
+    return true;
+  }
+  if (
+    !hasActiveSyntaxDecoration(syntaxOptions.value)
+    && activeDiagram.value?.rowKey !== row.key
+  ) {
+    return false;
+  }
+  const focus = activeSyntaxFocus.value;
+  if (!focus) return false;
+  const sentRange = focus.logicalSentence?.globalRange ?? focus.range;
+  return sentRange[0] < paraRange[1] && sentRange[1] > paraRange[0];
+}
+
+function setParagraphStageRef(rowKey: string, node: unknown) {
+  if (node instanceof HTMLElement) {
+    if (paragraphStageElements[rowKey] !== node) {
+      paragraphStageElements[rowKey] = node;
+    }
+  } else if (rowKey in paragraphStageElements) {
+    delete paragraphStageElements[rowKey];
+  }
+}
+
+function syncRowMeasurement(rowKey: string) {
+  void nextTick().then(() => {
+    const element = rowElements.get(rowKey);
+    if (!element?.isConnected) return;
+    const index = Number(element.dataset.index);
+    if (!Number.isFinite(index) || rows.value[index]?.key !== rowKey) return;
+    const diagramEl = element.querySelector<HTMLElement>("[data-syntax-diagram]");
+    if (diagramEl) {
+      diagramHeights[rowKey] = Math.ceil(diagramEl.getBoundingClientRect().height + 26);
+    } else {
+      delete diagramHeights[rowKey];
+    }
+    const measured = measureReaderRow(element, undefined, virtualizer.value);
+    virtualizer.value.resizeItem(index, measured);
+  });
+}
+
+function updateParagraphSyntaxMetrics(rowKey: string, metrics: ParagraphSyntaxMetrics) {
+  const prev = paragraphSyntaxMetrics[rowKey];
+  if (
+    prev
+    && prev.topPadding === metrics.topPadding
+    && prev.bottomPadding === metrics.bottomPadding
+    && prev.minLineHeightPx === metrics.minLineHeightPx
+  ) {
+    return;
+  }
+  paragraphSyntaxMetrics[rowKey] = metrics;
+  syncRowMeasurement(rowKey);
+}
+
+function paragraphLineHeightStyle(rowKey: string): string | undefined {
+  const needed = paragraphSyntaxMetrics[rowKey]?.minLineHeightPx ?? 0;
+  if (!needed) return undefined;
+  const basePx = props.appearance.fontSize * props.appearance.lineHeight;
+  return needed > basePx ? `${needed}px` : undefined;
+}
+
+function updateSyntaxOptions(next: SyntaxDisplayOptions) {
+  syntaxOptions.value = next;
+  saveSyntaxDisplayOptions(next);
+  if (!hasActiveSyntaxDecoration(next)) {
+    for (const key of Object.keys(paragraphSyntaxMetrics)) {
+      paragraphSyntaxMetrics[key] = { topPadding: 0, bottomPadding: 0, minLineHeightPx: 0 };
+      syncRowMeasurement(key);
+    }
+  }
+  syntaxLayoutVersion.value += 1;
+}
+
+function closeSyntaxDiagram() {
+  const prevRowKey = activeDiagram.value?.rowKey;
+  activeDiagram.value = null;
+  hoveredSyntaxEdgeKey.value = null;
+  hoveredSyntaxRanges.value = null;
+  if (prevRowKey) syncRowMeasurement(prevRowKey);
+}
+
+function handleWorkspaceTransitionEnd(event: TransitionEvent) {
+  if (event.propertyName === "grid-template-columns") {
+    syntaxLayoutVersion.value += 1;
+    virtualizer.value.measure();
+  }
+}
+
+async function ensureDiagramAndFocusVisible(rowKey: string) {
+  await nextTick();
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  syncRowMeasurement(rowKey);
+  await nextTick();
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  const scroll = scrollElement.value;
+  const rowEl = rowElements.get(rowKey);
+  const diagramEl = rowEl?.querySelector<HTMLElement>("[data-syntax-diagram]");
+  if (!scroll || !rowEl || !diagramEl) return;
+  const scrollRect = scroll.getBoundingClientRect();
+  const diagramRect = diagramEl.getBoundingClientRect();
+  const rowRect = rowEl.getBoundingClientRect();
+  if (diagramRect.bottom > scrollRect.bottom - 16) {
+    const maxShift = Math.max(0, rowRect.top - scrollRect.top - 16);
+    const needed = diagramRect.bottom - (scrollRect.bottom - 16);
+    const shift = Math.min(needed, maxShift);
+    if (shift > 4) {
+      scroll.scrollBy({ top: shift, behavior: "smooth" });
+    }
+  }
+}
+
 const activeParticle = computed(() => activeHit.value ? builtinParticle(activeHit.value) : null);
 const componentParticle = computed(() => componentHit.value ? builtinParticle(componentHit.value) : null);
-const activeParticleX = computed(() => lookupPosition.value.x);
-const activeParticleY = computed(() => lookupPosition.value.y);
-const componentParticleX = computed(() => componentPosition.value.x);
-const componentParticleY = computed(() => componentPosition.value.y);
 function createUnitLookup(
   unitPlan: AnalysisUnit,
   unit: UnitUpdate,
@@ -651,16 +922,20 @@ async function syncTargets(retry = false) {
     );
     if (errors.size !== targetErrors.value.size) targetErrors.value = errors;
   }
-  const retained = new Map(
-    [...groups.value].filter(([, lookup]) => {
-      const current = documentUnit(lookup.unit.unit_id);
-      return (
-        current?.document &&
-        current.stage === "complete" &&
-        current.artifact_revision === lookup.unit.artifact_revision
-      );
-    }),
-  );
+  // 前端独立有界 64 单元投影 LRU：仅在同一会话/代次切换或显式失效时淘汰，不再因后端 24 单元淘汰清空前端已投影缓存。
+  const retained = new Map<string, UnitLookup>();
+  for (const [key, lookup] of groups.value) {
+    if (!matchesSessionGeneration(props.session, lookup.sessionId, lookup.generation)) continue;
+    const current = documentUnit(lookup.unit.unit_id);
+    if (current && current.stage === "failed") continue;
+    if (current && current.artifact_revision !== lookup.unit.artifact_revision) continue;
+    retained.set(key, lookup);
+  }
+  while (retained.size > FRONTEND_UNIT_LRU_LIMIT) {
+    const oldest = retained.keys().next().value;
+    if (oldest === undefined) break;
+    retained.delete(oldest);
+  }
   if (retained.size !== groups.value.size) groups.value = retained;
   const tasks = props.session.plan.units
     .map((unitPlan) => [unitPlan, documentUnit(unitPlan.id)] as const)
@@ -708,7 +983,7 @@ function lookupIsCurrent(lookup: UnitLookup): boolean {
     ) &&
     current?.stage === "complete" &&
     current.artifact_revision === lookup.unit.artifact_revision &&
-    Boolean(current.document)
+    Boolean(current.document || lookup.unit.document)
   );
 }
 
@@ -888,14 +1163,14 @@ function partsFor(row: ReaderTextRow, lookups: UnitLookup[]): TextPart[] {
       ] as [number, number],
     })),
   );
-  const annotations = readerRubyAnnotations(
-    prepared.value.annotations,
-    validations,
-  ).filter(
-    (annotation) =>
-      annotation.char_range[0] >= block.charRange[0] &&
-      annotation.char_range[1] <= block.charRange[1],
-  );
+  const rawAnnotations = paragraphAnnotationsMap.value.get(row.key) ?? [];
+  const annotations = rawAnnotations.length
+    ? readerRubyAnnotations(rawAnnotations, validations).filter(
+        (annotation) =>
+          annotation.char_range[0] >= block.charRange[0] &&
+          annotation.char_range[1] <= block.charRange[1],
+      )
+    : [];
   for (const annotation of annotations) {
     boundaries.add(annotation.char_range[0]);
     boundaries.add(annotation.char_range[1]);
@@ -951,11 +1226,13 @@ let rowProjectionCache = new Map<
     prepared: typeof prepared.value;
     selection: TargetHit | null;
     highlight: string;
+    findKey: string;
     capsules: TextCapsule[];
   }
 >();
 const visibleCapsules = computed(() => {
   const lookups = unitLookups();
+  const matches = findMatches.value;
   const next: typeof rowProjectionCache = new Map();
   const result = new Map<string, TextCapsule[]>();
   for (const { row } of visibleRows.value) {
@@ -978,12 +1255,21 @@ const visibleCapsules = computed(() => {
       range[1] > row.paragraph.charRange[0]
         ? range.join(":")
         : "";
+    let findKey = "";
+    if (matches.length) {
+      for (const m of matches) {
+        if (m.start < row.paragraph.charRange[1] && m.end > row.paragraph.charRange[0]) {
+          findKey += `${m.start}-${m.end},`;
+        }
+      }
+    }
     let entry = rowProjectionCache.get(row);
     if (
       !entry ||
       entry.prepared !== prepared.value ||
       entry.selection !== selection ||
       entry.highlight !== highlight ||
+      entry.findKey !== findKey ||
       entry.lookups.length !== relevant.length ||
       entry.lookups.some((lookup, index) => lookup !== relevant[index])
     ) {
@@ -992,6 +1278,7 @@ const visibleCapsules = computed(() => {
         prepared: prepared.value,
         selection,
         highlight,
+        findKey,
         capsules: capsulesForParts(partsFor(row, relevant)),
       };
     }
@@ -1267,18 +1554,285 @@ function finishMerge(event: PointerEvent) {
   });
 }
 
-function clickPart(part: TextPart, event: MouseEvent) {
+let lastParagraphTap: { blockId: string; part: TextPart; range: CharRange; time: number } | null = null;
+let lastDoubleClickAt = 0;
+
+function clickPart(part: TextPart, event: MouseEvent, row?: ReaderTextRow) {
   if (touchBrush.consumeClick()) return;
   if (suppressPartClick) {
     suppressPartClick = false;
     return;
   }
+  if (row) {
+    if (event.button === 0 && event.detail >= 2) {
+      handleParagraphDoubleClick(row, event);
+      return;
+    }
+    lastParagraphTap = {
+      blockId: row.paragraph.id,
+      part,
+      range: part.range,
+      time: performance.now(),
+    };
+  }
   if (part.hit && (part.hit.target.decision !== "grammar" || builtinParticle(part.hit))) {
     event.stopPropagation();
     openLookup(part.hit, event.currentTarget as HTMLElement, part.range, part.detail);
-  }
-  else if (part.hit && part.detail)
+  } else if (part.hit && part.detail) {
     scheduleLookup(part.hit, event, part.detail);
+  } else if (morphologyLayout.docked.value && syntaxCorpus.value) {
+    // 无词典目标的标点/纯功能词在固定侧栏下仍可更新 L7 焦点与精简语法面板
+    const focus = resolveL7Focus(syntaxCorpus.value, part.range);
+    if (focus) {
+      event.stopPropagation();
+      syntaxFocusRange.value = part.range;
+      activeHit.value = null;
+      activePartRange.value = part.range;
+      activeDetail.value = null;
+      activeQuery.value = null;
+      componentHit.value = null;
+      componentQuery.value = null;
+      morphologyLayout.active.value = true;
+      morphologyLayout.contentKey.value = `syntax:${part.range[0]}:${part.range[1]}`;
+    }
+  }
+}
+
+function handleParagraphMouseDown(row: ReaderTextRow, event: MouseEvent) {
+  if (event.button !== 0) return;
+  if (event.detail === 1 && event.target instanceof Element) {
+    const hitEl = event.target.closest<HTMLElement>("[data-char-start][data-char-end]");
+    const part = hitEl?.dataset.partKey ? visibleParts.value.get(hitEl.dataset.partKey) : undefined;
+    if (part) {
+      lastParagraphTap = {
+        blockId: row.paragraph.id,
+        part,
+        range: part.range,
+        time: performance.now(),
+      };
+    }
+  } else if (event.detail >= 2 && !event.shiftKey) {
+    // 阻止双击/多击正文时触发浏览器原生文本选中，保留单次按下或 Shift 自由选区能力
+    event.preventDefault();
+  }
+}
+
+function handleParagraphClick(row: ReaderTextRow, event: MouseEvent) {
+  if (event.button === 0 && event.detail >= 2) {
+    handleParagraphDoubleClick(row, event);
+  }
+}
+
+function resolveRowDoubleClickTarget(
+  row: ReaderTextRow,
+  event: MouseEvent,
+): { part: TextPart | null; range: CharRange | null; sourceEl: HTMLElement | null } {
+  const capsules = visibleCapsules.value.get(row.key) ?? [];
+  const rowParts = capsules.flatMap((c) => c.parts);
+
+  const hitEl =
+    event.target instanceof Element
+      ? event.target.closest<HTMLElement>("[data-char-start][data-char-end]")
+      : null;
+  if (hitEl) {
+    const start = Number(hitEl.dataset.charStart);
+    const end = Number(hitEl.dataset.charEnd);
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+      const part =
+        (hitEl.dataset.partKey ? visibleParts.value.get(hitEl.dataset.partKey) : undefined)
+        ?? rowParts.find((p) => p.range[0] <= start && start < p.range[1])
+        ?? null;
+      return { part, range: part?.range ?? [start, end], sourceEl: hitEl };
+    }
+  }
+
+  const caret = (
+    document as Document & {
+      caretRangeFromPoint(x: number, y: number): Range | null;
+    }
+  ).caretRangeFromPoint(event.clientX, event.clientY);
+  const caretOffset = caret ? selectionOffset(caret.startContainer, caret.startOffset) : null;
+  if (
+    caretOffset !== null
+    && caretOffset >= row.paragraph.charRange[0]
+    && caretOffset < row.paragraph.charRange[1]
+  ) {
+    const part =
+      rowParts.find((p) => p.range[0] <= caretOffset && caretOffset < p.range[1])
+      ?? rowParts.find((p) => p.range[0] <= caretOffset && caretOffset <= p.range[1])
+      ?? null;
+    const sourceEl = part
+      ? scrollElement.value?.querySelector<HTMLElement>(`[data-part-key="${CSS.escape(part.key)}"]`) ?? null
+      : null;
+    return {
+      part,
+      range: part?.range ?? [caretOffset, Math.min(row.paragraph.charRange[1], caretOffset + 1)],
+      sourceEl,
+    };
+  }
+
+  // 若首击撑开留白或打开右侧栏引起版心移动导致第二次点击落入空白处，回退至本次双击首击或当前段激活区间
+  const tap =
+    lastParagraphTap
+    && lastParagraphTap.blockId === row.paragraph.id
+    && performance.now() - lastParagraphTap.time < 650
+      ? lastParagraphTap
+      : null;
+  const fallbackRange = tap?.range ?? activePartRange.value ?? syntaxFocusRange.value;
+  if (
+    fallbackRange
+    && fallbackRange[0] < row.paragraph.charRange[1]
+    && fallbackRange[1] > row.paragraph.charRange[0]
+  ) {
+    const part =
+      tap?.part
+      ?? rowParts.find((p) => p.range[0] < fallbackRange[1] && p.range[1] > fallbackRange[0])
+      ?? null;
+    const sourceEl = part
+      ? scrollElement.value?.querySelector<HTMLElement>(`[data-part-key="${CSS.escape(part.key)}"]`) ?? null
+      : null;
+    return { part, range: part?.range ?? fallbackRange, sourceEl };
+  }
+
+  return { part: null, range: null, sourceEl: null };
+}
+
+function handleParagraphDoubleClick(row: ReaderTextRow, event: MouseEvent) {
+  if (!syntaxCorpus.value) return;
+  if (event.target instanceof Element && event.target.closest("[data-syntax-diagram]")) return;
+  event.stopPropagation();
+  cancelMerge();
+  clearTimeout(hoverTimer);
+  pendingSelection.value = null;
+  window.getSelection()?.removeAllRanges();
+  const now = performance.now();
+  if (now - lastDoubleClickAt < 120) return;
+
+  const { part, range, sourceEl } = resolveRowDoubleClickTarget(row, event);
+  if (!range) return;
+
+  const focus = resolveL7Focus(syntaxCorpus.value, range);
+  if (!focus?.logicalSentence) return;
+  lastDoubleClickAt = now;
+
+  if (part?.hit && sourceEl && (part.hit.target.decision !== "grammar" || builtinParticle(part.hit))) {
+    openLookup(part.hit, sourceEl, part.range, part.detail);
+  } else {
+    syntaxFocusRange.value = range;
+    activePartRange.value = range;
+    if (morphologyLayout.docked.value) {
+      morphologyLayout.active.value = true;
+      morphologyLayout.contentKey.value = `syntax:${range[0]}:${range[1]}`;
+    }
+  }
+
+  const prevRowKey = activeDiagram.value?.rowKey;
+  activeDiagram.value = {
+    sentenceKey: focus.logicalSentence.globalKey,
+    rowKey: row.key,
+  };
+  if (prevRowKey && prevRowKey !== row.key) {
+    syncRowMeasurement(prevRowKey);
+  }
+  void ensureDiagramAndFocusVisible(row.key);
+}
+
+function handlePartPointerEnter(part: TextPart, event: PointerEvent, row: ReaderTextRow) {
+  if (hasActiveSyntaxDecoration(syntaxOptions.value) || activeDiagram.value?.rowKey === row.key) {
+    const slice = visibleSyntaxSlices.value.get(row.key);
+    const activeSentence = activeDiagramSentence.value ?? activeSyntaxFocus.value?.logicalSentence ?? null;
+    const bRange = resolveSentenceHoverPreviewRange({
+      activeSentence,
+      slice,
+      partRange: part.range,
+    });
+    if (!bRange) {
+      clearBodySyntaxHover();
+    } else {
+      const prev = hoveredSyntaxRanges.value?.[0];
+      if (!prev || prev[0] !== bRange[0] || prev[1] !== bRange[1]) {
+        hoveredSyntaxRanges.value = [bRange];
+      }
+    }
+  }
+  if (part.hit) {
+    scheduleLookup(part.hit, event, part.detail);
+  } else {
+    scheduleCloseLookup(event);
+  }
+}
+
+function handlePartPointerLeave() {
+  leavePart();
+}
+
+function clearBodySyntaxHover() {
+  if (hoveredSyntaxRanges.value) {
+    hoveredSyntaxRanges.value = null;
+  }
+}
+
+/** 根据全局字符区间定位虚拟行与正文片段，完成查词、L7 焦点与必要自动滚动。 */
+async function focusSyntaxRange(
+  range: CharRange,
+  options: { scrollIntoView?: boolean } = {},
+) {
+  const scrollIntoView = options.scrollIntoView ?? true;
+  const rowIndex = rowIndexForOffset(rows.value, range[0]);
+  const targetRow = rows.value[rowIndex];
+  if (!targetRow || targetRow.kind !== "text") {
+    syntaxFocusRange.value = range;
+    return;
+  }
+
+  let rowEl = rowElements.get(targetRow.key);
+  if (scrollIntoView) {
+    const scroll = scrollElement.value;
+    let needsScroll = !rowEl?.isConnected;
+    if (!needsScroll && scroll && rowEl) {
+      const sRect = scroll.getBoundingClientRect();
+      const rRect = rowEl.getBoundingClientRect();
+      if (rRect.top < sRect.top + 16 || rRect.bottom > sRect.bottom - 16) {
+        needsScroll = true;
+      }
+    }
+    if (needsScroll) {
+      virtualizer.value.scrollToIndex(rowIndex, { align: "center" });
+      await nextTick();
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      rowEl = rowElements.get(targetRow.key);
+    }
+  }
+
+  const capsules = visibleCapsules.value.get(targetRow.key) ?? [];
+  const parts = capsules.flatMap((c) => c.parts);
+  const matched =
+    parts.find((p) => p.range[0] <= range[0] && range[0] < p.range[1] && p.hit)
+    ?? parts.find((p) => p.range[0] < range[1] && range[0] < p.range[1] && p.hit)
+    ?? parts.find((p) => p.range[0] <= range[0] && range[0] < p.range[1]);
+
+  if (matched) {
+    const sourceEl = scrollElement.value?.querySelector<HTMLElement>(
+      `[data-part-key="${CSS.escape(matched.key)}"]`,
+    );
+    if (matched.hit && sourceEl && (matched.hit.target.decision !== "grammar" || builtinParticle(matched.hit))) {
+      openLookup(matched.hit, sourceEl, matched.range, matched.detail);
+      if (scrollIntoView && scrollElement.value) {
+        const sRect = scrollElement.value.getBoundingClientRect();
+        const tRect = sourceEl.getBoundingClientRect();
+        if (tRect.top < sRect.top + 12 || tRect.bottom > sRect.bottom - 12) {
+          sourceEl.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+      }
+      return;
+    }
+  }
+
+  syntaxFocusRange.value = range;
+  activePartRange.value = range;
+  if (morphologyLayout.docked.value) {
+    morphologyLayout.active.value = true;
+  }
 }
 
 function preventCapsuleTextSelection(event: Event) {
@@ -1287,19 +1841,22 @@ function preventCapsuleTextSelection(event: Event) {
 }
 
 function activeRangesForCapsule(capsule: TextCapsule): CapsuleActiveRange[] {
-  if (!activeHit.value) return [];
+  if (!activeHit.value) return EMPTY_ACTIVE_RANGES;
   const query = componentHit.value ?? activeHit.value;
-  if (!capsule.parts.some((part) => part.hit?.unit.unit.unit_id === query.unit.unit.unit_id)) return [];
-  if (query.target.decision === "grammar") return capsule.parts.flatMap((part) =>
-    part.hit?.unit.unit.unit_id === query.unit.unit.unit_id && part.range[0] < query.range[1] && part.range[1] > query.range[0]
-      ? [{ range: part.range, tone: "grammar" as const, group: query.target.id }]
-      : []);
+  if (!capsule.parts.some((part) => part.hit?.unit.unit.unit_id === query.unit.unit.unit_id)) return EMPTY_ACTIVE_RANGES;
+  if (query.target.decision === "grammar") {
+    const grammarRanges = capsule.parts.flatMap((part) =>
+      part.hit?.unit.unit.unit_id === query.unit.unit.unit_id && part.range[0] < query.range[1] && part.range[1] > query.range[0]
+        ? [{ range: part.range, tone: "grammar" as const, group: query.target.id }]
+        : []);
+    return grammarRanges.length ? grammarRanges : EMPTY_ACTIVE_RANGES;
+  }
   if (activeDetail.value) {
     const outerTargetId = activeHit.value.target.id;
     const related = capsule.parts.filter((part) => part.hit?.unit.unit.unit_id === query.unit.unit.unit_id
       && (part.hit.target.id === query.target.id || part.hit.target.id === outerTargetId));
     const selected = related.filter((part) => part.detail?.id === activeDetail.value!.id);
-    if (!selected.length) return [];
+    if (!selected.length) return EMPTY_ACTIVE_RANGES;
     const clicked = selected.find((part) => activePartRange.value
       && part.range[0] < activePartRange.value[1] && part.range[1] > activePartRange.value[0]) ?? selected[0];
     if (clicked.detail?.highlight) {
@@ -1313,10 +1870,11 @@ function activeRangesForCapsule(capsule: TextCapsule): CapsuleActiveRange[] {
     const detailRange = clicked.detailRange ?? clicked.range;
     return [{ range: detailRange, tone: clicked.detailRole === "stem" ? "blue" : "grammar", group: clicked.detail?.id }];
   }
-  return capsule.parts.flatMap((part) => {
+  const matchedRanges = capsule.parts.flatMap((part) => {
     if (part.hit?.unit.unit.unit_id !== query.unit.unit.unit_id || part.range[0] >= query.range[1] || part.range[1] <= query.range[0]) return [];
     return [{ range: part.range, tone: part.detailRole === "grammar" || query.target.decision === "grammar" ? "grammar" as const : "blue" as const, group: query.target.id }];
   });
+  return matchedRanges.length ? matchedRanges : EMPTY_ACTIVE_RANGES;
 }
 
 async function scrollMorphologyToTop() {
@@ -1468,6 +2026,15 @@ function intrinsicLookupPanelSize(panelId: string, fallback: Size): Size {
   return panel ? measureIntrinsicPanel(panel) : fallback;
 }
 
+function activeDictionaryPanelId(kind: "main" | "component") {
+  if (kind === "main") {
+    return activeParticle.value ? "reader-particle-dictionary" : "reader-dictionary";
+  }
+  return componentParticle.value
+    ? "reader-component-particle-dictionary"
+    : "reader-component-dictionary";
+}
+
 function refreshLookupPosition() {
   if (morphologyLayout.docked.value) return;
   const anchor = lookupAnchor.value;
@@ -1476,7 +2043,7 @@ function refreshLookupPosition() {
   const width = explanationPanelWidth(window.innerWidth, Boolean(companion));
   const dictionaryWidth =
     companion === "component" ? Math.min(365, width) : width;
-  const dictionarySize = intrinsicLookupPanelSize("reader-dictionary", {
+  const dictionarySize = intrinsicLookupPanelSize(activeDictionaryPanelId("main"), {
     width: dictionaryWidth,
     height: 420,
   });
@@ -1494,7 +2061,7 @@ function refreshLookupPosition() {
   }
   const companionSize =
     companion === "component"
-      ? intrinsicLookupPanelSize("reader-component-dictionary", {
+      ? intrinsicLookupPanelSize(activeDictionaryPanelId("component"), {
           width: dictionaryWidth,
           height: 420,
         })
@@ -1532,15 +2099,17 @@ function refreshLookupPosition() {
 
 function observeLookupPosition() {
   lookupPositionObserver?.disconnect();
+  const dictionaryIds = [
+    "reader-dictionary",
+    "reader-particle-dictionary",
+    "reader-component-dictionary",
+    "reader-component-particle-dictionary",
+  ];
   const elements = [
-    document.getElementById("reader-dictionary"),
-    document.getElementById("reader-component-dictionary"),
+    ...dictionaryIds.map((id) => document.getElementById(id)),
+    ...dictionaryIds.map((id) => document.querySelector(`[data-explanation-content="${id}"]`)),
     document.getElementById("reader-morphology-detail"),
     document.getElementById("reader-morphology-connection"),
-    document.querySelector('[data-explanation-content="reader-dictionary"]'),
-    document.querySelector(
-      '[data-explanation-content="reader-component-dictionary"]',
-    ),
   ].filter((element): element is Element => Boolean(element));
   if (!elements.length) return;
   lookupPositionObserver = new ResizeObserver(refreshLookupPosition);
@@ -1617,6 +2186,7 @@ function openLookup(
   morphologyLayout.active.value = true;
   morphologyLayout.contentKey.value = `${hit.key}:${range.join(':')}`;
   activePartRange.value = range;
+  syntaxFocusRange.value = range;
   if (mergedHit.value?.key === hit.key) detail ??= activeDetail.value;
   const outer = outerForHit(hit);
   const component = componentForHit(hit, range, detail);
@@ -1648,12 +2218,24 @@ function builtinParticle(hit: TargetHit) {
   return morpheme ? grammarMorphemeLookup(morpheme, hit.unit.unit.document ?? undefined) : null;
 }
 
-async function queryComponent(hit: TargetHit, selectedForm?: string) {
-  const generation = ++componentGeneration;
-  componentBusy.value = true;
-  componentError.value = "";
-  try {
-    const result = builtinParticle(hit) ?? await nlpRequest<DictionaryLookup>({
+function lookupCacheKeyForHit(hit: TargetHit, selectedForm?: string): string {
+  const forms = hit.target.lookup_forms
+    .map((f) => `${f.kind}:${f.form}:${f.reading ?? ""}`)
+    .join("|");
+  const readings = (hit.target.reading_evidence ?? []).join(",");
+  return `${hit.target.surface}\u001f${forms}\u001f${readings}\u001f${selectedForm ?? ""}`;
+}
+
+async function fetchLookupDocumentCached(
+  hit: TargetHit,
+  selectedForm?: string,
+): Promise<DictionaryLookup> {
+  const cacheKey = lookupCacheKeyForHit(hit, selectedForm);
+  const cached = getCachedLookupResult(cacheKey);
+  if (cached) return cached;
+  let inflight = inflightLookupMap.get(cacheKey);
+  if (!inflight) {
+    inflight = nlpRequest<DictionaryLookup>({
       command: "query_lookup_document",
       session_id: props.session.session_id,
       text_version: props.session.text_version,
@@ -1662,7 +2244,42 @@ async function queryComponent(hit: TargetHit, selectedForm?: string) {
       artifact_revision: hit.unit.unit.artifact_revision,
       target_id: hit.target.id,
       selected_form: selectedForm || null,
-    });
+    })
+      .then((res) => {
+        setCachedLookupResult(cacheKey, res);
+        return res;
+      })
+      .finally(() => {
+        if (inflightLookupMap.get(cacheKey) === inflight) {
+          inflightLookupMap.delete(cacheKey);
+        }
+      });
+    inflightLookupMap.set(cacheKey, inflight);
+  }
+  return inflight;
+}
+
+async function queryComponent(hit: TargetHit, selectedForm?: string) {
+  const generation = ++componentGeneration;
+  const builtin = builtinParticle(hit);
+  if (builtin) {
+    componentError.value = "";
+    componentBusy.value = false;
+    componentQuery.value = orderedLookup(builtin);
+    return;
+  }
+  const cacheKey = lookupCacheKeyForHit(hit, selectedForm);
+  const cached = getCachedLookupResult(cacheKey);
+  if (cached) {
+    componentError.value = "";
+    componentBusy.value = false;
+    componentQuery.value = orderedLookup(cached);
+    return;
+  }
+  componentBusy.value = true;
+  componentError.value = "";
+  try {
+    const result = await fetchLookupDocumentCached(hit, selectedForm);
     if (generation === componentGeneration && lookupIsCurrent(hit.unit))
       componentQuery.value = orderedLookup(result);
   } catch (error) {
@@ -1737,7 +2354,7 @@ function scheduleLookup(
     }
   };
   pendingCapsule = capsule;
-  hoverTimer = setTimeout(open, 60);
+  hoverTimer = setTimeout(open, 100);
 }
 
 function scheduleCloseLookup(event?: PointerEvent) {
@@ -1762,7 +2379,7 @@ function scheduleCloseLookup(event?: PointerEvent) {
       cancelCloseLookup();
       return;
     }
-    closeLookup();
+    closeLookup({ preserveDiagram: true });
   }, EXPLANATION_CLOSE_GRACE_MS);
 }
 
@@ -1786,13 +2403,21 @@ function insideLookupRegion(
   }
   if (target instanceof Element && target.closest("[data-explanation-panel]"))
     return true;
+  if (target instanceof Element && target.closest("[data-syntax-diagram]"))
+    return true;
+  if (target instanceof Element && target.closest(".l7-overlay-svg"))
+    return true;
   const insideElement =
     target instanceof Node &&
     Boolean(
       activeCapsule?.contains(target) ||
       document.getElementById("reader-dictionary")?.contains(target) ||
+      document.getElementById("reader-particle-dictionary")?.contains(target) ||
       document
         .getElementById("reader-component-dictionary")
+        ?.contains(target) ||
+      document
+        .getElementById("reader-component-particle-dictionary")
         ?.contains(target) ||
       document.getElementById("reader-morphology-detail")?.contains(target) ||
       document.getElementById("reader-morphology-connection")?.contains(target) ||
@@ -1801,13 +2426,23 @@ function insideLookupRegion(
   return insideElement;
 }
 
+let pointerMonitorRaf: number | null = null;
+let lastPointerEvent: PointerEvent | null = null;
+
 function monitorLookupPointer(event: PointerEvent) {
   pointerPosition = { x: event.clientX, y: event.clientY };
   if (!activeHit.value || mergedHit.value || morphologyLayout.docked.value) return;
-  const target = document.elementFromPoint(event.clientX, event.clientY);
-  if (insideLookupRegion(target, event.clientX, event.clientY))
-    cancelCloseLookup();
-  else scheduleCloseLookup(event);
+  lastPointerEvent = event;
+  if (pointerMonitorRaf !== null) return;
+  pointerMonitorRaf = requestAnimationFrame(() => {
+    pointerMonitorRaf = null;
+    const ev = lastPointerEvent;
+    if (!ev || !activeHit.value || mergedHit.value || morphologyLayout.docked.value) return;
+    const target = document.elementFromPoint(ev.clientX, ev.clientY);
+    if (insideLookupRegion(target, ev.clientX, ev.clientY))
+      cancelCloseLookup();
+    else scheduleCloseLookup(ev);
+  });
 }
 
 function leaveCapsule(event: PointerEvent) {
@@ -1857,13 +2492,42 @@ async function queryTarget(hit: TargetHit, selectedForm?: string) {
   if (!lookupIsCurrent(hit.unit)) return;
   const generation = ++queryGeneration;
   activeHit.value = hit;
-  activeQuery.value = null;
   wordState.value = null;
   relatedWord.value = "";
   relatedSearch.value = null;
   lookupHistory.value = [];
-  queryBusy.value = true;
   queryError.value = "";
+
+  // 并行启动词汇熟悉度刷新与曝光上报，绝不阻塞主词典释义展示（解除 queryBusy 串行等待）。
+  const fireWordTracking = (targetHit: TargetHit) => {
+    const form = targetHit.target.lookup_forms[0];
+    if (!form) return;
+    void refreshWord(form.form, form.reading || "", generation);
+    if (!exposedTargets.has(targetHit.key)) {
+      exposedTargets.add(targetHit.key);
+      void readerRequest("reader_expose", {
+        base: form.form,
+        reading: form.reading || "",
+      }).catch(() => undefined);
+    }
+  };
+
+  if (hit.target.decision !== "selection") {
+    const builtin = builtinParticle(hit);
+    const cached = builtin ?? getCachedLookupResult(lookupCacheKeyForHit(hit, selectedForm));
+    if (cached) {
+      activeQuery.value = orderedLookup(cached);
+      queryBusy.value = false;
+      fireWordTracking(hit);
+      return;
+    }
+  }
+
+  activeQuery.value = null;
+  queryBusy.value = true;
+  if (hit.target.decision !== "selection") {
+    fireWordTracking(hit);
+  }
   try {
     if (hit.target.decision === "selection") {
       if (!hit.selectionDocument && !isStaticReader) {
@@ -1891,6 +2555,7 @@ async function queryTarget(hit: TargetHit, selectedForm?: string) {
             activeDetail.value ? "detail" : null,
           );
       }
+      fireWordTracking(hit);
       const word =
         selectedForm || hit.target.lookup_forms[0]?.form || hit.target.surface;
       const result = await nlpRequest<QueryOutput>({ command: "search", word });
@@ -1901,30 +2566,9 @@ async function queryTarget(hit: TargetHit, selectedForm?: string) {
         observed_form: hit.target.surface,
       });
     } else {
-      const result = builtinParticle(hit) ?? await nlpRequest<DictionaryLookup>({
-        command: "query_lookup_document",
-        session_id: props.session.session_id,
-        text_version: props.session.text_version,
-        generation: props.session.generation,
-        unit_id: hit.unit.unit.unit_id,
-        artifact_revision: hit.unit.unit.artifact_revision,
-        target_id: hit.target.id,
-        selected_form: selectedForm || null,
-      });
+      const result = await fetchLookupDocumentCached(hit, selectedForm);
       if (generation !== queryGeneration || !lookupIsCurrent(hit.unit)) return;
       activeQuery.value = orderedLookup(result);
-    }
-    const form = hit.target.lookup_forms[0];
-    if (form) {
-      await refreshWord(form.form, form.reading || "", generation);
-      if (generation !== queryGeneration) return;
-      if (!exposedTargets.has(hit.key)) {
-        exposedTargets.add(hit.key);
-        void readerRequest("reader_expose", {
-          base: form.form,
-          reading: form.reading || "",
-        }).catch(() => undefined);
-      }
     }
   } catch (error) {
     if (generation === queryGeneration) {
@@ -1940,7 +2584,7 @@ async function queryTarget(hit: TargetHit, selectedForm?: string) {
   }
 }
 
-function closeLookup() {
+function closeLookup(options: { preserveDiagram?: boolean } = {}) {
   ++queryGeneration;
   ++componentGeneration;
   clearTimeout(hoverTimer);
@@ -1954,6 +2598,21 @@ function closeLookup() {
   pointerPosition = null;
   activeHit.value = null;
   activePartRange.value = null;
+  if (!options.preserveDiagram) {
+    syntaxFocusRange.value = null;
+    hoveredSyntaxRanges.value = null;
+    hoveredSyntaxEdgeKey.value = null;
+    const prevDiagramRow = activeDiagram.value?.rowKey;
+    activeDiagram.value = null;
+    for (const key of Object.keys(paragraphSyntaxMetrics)) {
+      const m = paragraphSyntaxMetrics[key];
+      if (m.topPadding || m.bottomPadding || m.minLineHeightPx) {
+        paragraphSyntaxMetrics[key] = { topPadding: 0, bottomPadding: 0, minLineHeightPx: 0 };
+        syncRowMeasurement(key);
+      }
+    }
+    if (prevDiagramRow) syncRowMeasurement(prevDiagramRow);
+  }
   morphologyLayout.active.value = false;
   mergedHit.value = null;
   activeDetail.value = null;
@@ -2112,17 +2771,26 @@ async function markWord(known: boolean) {
   }
 }
 
+let scrollOffsetRaf: number | null = null;
+
 function handleScroll() {
   const element = scrollElement.value;
   if (!element) return;
   cancelMerge();
   if (mergedHit.value) handleLookupResize();
-  else if (!morphologyLayout.docked.value) closeLookup();
-  const firstVisible = virtualizer.value
-    .getVirtualItems()
-    .find((item) => item.end > element.scrollTop);
-  if (firstVisible)
-    currentOffset.value = rowCharacterOffset(rows.value[firstVisible.index]);
+  else if (!morphologyLayout.docked.value) closeLookup({ preserveDiagram: true });
+  if (scrollOffsetRaf === null) {
+    scrollOffsetRaf = requestAnimationFrame(() => {
+      scrollOffsetRaf = null;
+      const el = scrollElement.value;
+      if (!el) return;
+      const firstVisible = virtualizer.value
+        .getVirtualItems()
+        .find((item) => item.end > el.scrollTop);
+      if (firstVisible)
+        currentOffset.value = rowCharacterOffset(rows.value[firstVisible.index]);
+    });
+  }
   clearTimeout(progressTimer);
   progressTimer = setTimeout(() => {
     const now = Date.now();
@@ -2133,6 +2801,7 @@ function handleScroll() {
 }
 
 function handleLookupResize() {
+  syntaxLayoutVersion.value += 1;
   if (morphologyLayout.docked.value) {
     refreshLookupPosition();
     return;
@@ -2178,6 +2847,17 @@ function dismissLookup(event: PointerEvent) {
   if (mergeDrag.value) return;
   if (event.target instanceof Element && event.target.closest(".morphology-layout-toggle")) return;
   if (event.target instanceof Element && event.target.closest("[data-lookup-key]")) return;
+  if (event.target instanceof Element && event.target.closest("[data-syntax-diagram]")) return;
+  if (event.target instanceof Element && event.target.closest(".l7-overlay-svg")) return;
+  // 若同段首击撑开留白或移动版心导致双击第二次按下落在段落留白区，保留当前焦点以让双击正常完成
+  if (
+    lastParagraphTap
+    && performance.now() - lastParagraphTap.time < 650
+    && event.target instanceof Element
+    && event.target.closest<HTMLElement>("[data-block-id]")?.dataset.blockId === lastParagraphTap.blockId
+  ) {
+    return;
+  }
   if (!insideLookupRegion(event.target)) closeLookup();
 }
 
@@ -2213,19 +2893,36 @@ function handleKeyboard(event: KeyboardEvent) {
 }
 
 watch(
-  () => props.session,
+  () => [
+    props.session,
+    props.session.session_id,
+    props.session.generation,
+    props.session.revision,
+  ],
   () => {
+    syntaxCorpus.value = syntaxIndex.syncSession(props.session);
+    syntaxIndexVersion.value = syntaxIndex.version;
     const drag = mergeDrag.value;
     if (drag && !lookupIsCurrent(drag.unit)) cancelMerge();
     if (activeHit.value && !lookupIsCurrent(activeHit.value.unit))
       closeLookup();
   },
-  { flush: "sync" },
+  { immediate: true },
+);
+watch(
+  () => activeSyntaxFocus.value?.logicalSentence?.globalKey ?? null,
+  (sentenceKey) => {
+    // 焦点切换到另一逻辑句时，原句失去焦点，自动关闭原句的语法结构图
+    if (activeDiagram.value && sentenceKey && sentenceKey !== activeDiagram.value.sentenceKey) {
+      closeSyntaxDiagram();
+    }
+  },
 );
 watch(
   () => [
     showNavigation.value,
     showAppearance.value,
+    showSyntaxMenu.value,
     showExport.value,
     showDictionarySettings.value,
   ],
@@ -2259,6 +2956,7 @@ watch(
     props.appearance.contentWidth,
   ],
   () => {
+    syntaxLayoutVersion.value += 1;
     virtualizer.value.measure();
   },
 );
@@ -2272,6 +2970,11 @@ watch([morphologyLayout.active, morphologyLayout.mode], ([active, mode]) => {
 });
 watch([activeQuery, componentQuery, activeDetail, activeDetailRole], () => {
   if (activeDetailRole.value === "grammar") void scrollMorphologyToTop();
+}, { flush: "post" });
+watch([activeParticle, componentParticle], () => {
+  if (!activeHit.value || !lookupAnchor.value || morphologyLayout.docked.value) return;
+  refreshLookupPosition();
+  observeLookupPosition();
 }, { flush: "post" });
 watch([findQuery, () => prepared.value.text], () => {
   findActiveIndex.value = 0;
@@ -2317,6 +3020,14 @@ onBeforeUnmount(() => {
   clearTimeout(hoverTimer);
   clearTimeout(closeTimer);
   clearTimeout(progressTimer);
+  if (pointerMonitorRaf !== null) {
+    cancelAnimationFrame(pointerMonitorRaf);
+    pointerMonitorRaf = null;
+  }
+  if (scrollOffsetRaf !== null) {
+    cancelAnimationFrame(scrollOffsetRaf);
+    scrollOffsetRaf = null;
+  }
   document.body.classList.remove("eink-mode");
 });
 
@@ -2348,6 +3059,15 @@ function toggleEinkMode() {
             @click="showAppearance = true"
           >
             <Type :size="17" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            title="语法显示"
+            aria-label="语法显示"
+            :aria-pressed="syntaxEnabled"
+            @click="showSyntaxMenu = true"
+          >
+            <GitBranch :size="17" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -2418,7 +3138,11 @@ function toggleEinkMode() {
       <button type="button" @click="void syncTargets(true)">重试</button>
     </div>
 
-    <div class="reader-view__workspace" :class="{ 'reader-view__workspace--panel': morphologyLayout.active.value && morphologyLayout.mode.value === 'panel' }">
+    <div
+      class="reader-view__workspace"
+      :class="{ 'reader-view__workspace--panel': morphologyLayout.active.value && morphologyLayout.mode.value === 'panel' }"
+      @transitionend="handleWorkspaceTransitionEnd"
+    >
     <div
       ref="scrollElement"
       class="reader-view__scroll"
@@ -2430,7 +3154,6 @@ function toggleEinkMode() {
       <main
         class="reader-view__content"
         :style="{
-          maxWidth: `${appearance.contentWidth}px`,
           '--reader-text-width': `${appearance.contentWidth}px`,
           fontSize: `${appearance.fontSize}px`,
           lineHeight: appearance.lineHeight,
@@ -2448,72 +3171,127 @@ function toggleEinkMode() {
             class="reader-row"
             :data-index="visible.item.index"
             :style="{ transform: `translateY(${visible.item.start - 42}px)` }"
+            @dblclick="visible.row.kind === 'text' && handleParagraphDoubleClick(visible.row, $event)"
           >
-            <ReaderImageBlock
-              v-if="visible.row.kind === 'image'"
-              :items="visible.row.items"
-              :layout="visible.row.layout"
-              class="reader-view__image"
-              @settled="measureSettledImage(visible.row.key)"
-            />
-            <section
-              v-else
-              class="reader-view__paragraph"
-              :class="{ 'reader-view__heading': visible.row.heading }"
-              :data-char-start="visible.row.paragraph.charRange[0]"
-              :data-block-id="visible.row.paragraph.id"
+            <div class="reader-row__body">
+              <ReaderImageBlock
+                v-if="visible.row.kind === 'image'"
+                :items="visible.row.items"
+                :layout="visible.row.layout"
+                class="reader-view__image"
+                @settled="measureSettledImage(visible.row.key)"
+              />
+              <section
+                v-else
+                class="reader-view__paragraph"
+                :class="{ 'reader-view__heading': visible.row.heading }"
+                :style="{
+                  paddingTop: paragraphSyntaxMetrics[visible.row.key]?.topPadding
+                    ? `${paragraphSyntaxMetrics[visible.row.key].topPadding + 6}px`
+                    : undefined,
+                  paddingBottom: paragraphSyntaxMetrics[visible.row.key]?.bottomPadding
+                    ? `${paragraphSyntaxMetrics[visible.row.key].bottomPadding + 6}px`
+                    : undefined,
+                }"
+                :data-char-start="visible.row.paragraph.charRange[0]"
+                :data-block-id="visible.row.paragraph.id"
+                @mousedown="handleParagraphMouseDown(visible.row, $event)"
+                @click="handleParagraphClick(visible.row, $event)"
+              >
+                <div
+                  :ref="(node) => setParagraphStageRef(visible.row.key, node)"
+                  class="reader-view__paragraph-stage"
+                >
+                  <ParagraphSyntaxOverlay
+                    v-if="syntaxCorpus && paragraphNeedsSyntaxOverlay(visible.row) && visibleSyntaxSlices.get(visible.row.key)"
+                    :container="paragraphStageElements[visible.row.key] ?? null"
+                    :corpus="syntaxCorpus"
+                    :para-range="visible.row.paragraph.charRange"
+                    :slice="visibleSyntaxSlices.get(visible.row.key)!"
+                    :focus="activeSyntaxFocus"
+                    :hovered-highlight-ranges="hoveredSyntaxRanges"
+                    :external-hovered-edge-key="hoveredSyntaxEdgeKey"
+                    :options="syntaxOptions"
+                    :layout-version="syntaxLayoutVersion"
+                    @focus-range="void focusSyntaxRange($event, { scrollIntoView: true })"
+                    @hover-edge="hoveredSyntaxEdgeKey = $event"
+                    @hover-ranges="hoveredSyntaxRanges = $event"
+                    @metrics="updateParagraphSyntaxMetrics(visible.row.key, $event)"
+                  />
+                  <component
+                    :is="visible.row.heading ? 'h2' : 'p'"
+                    class="reader-view__paragraph-text"
+                    :style="{ lineHeight: paragraphLineHeightStyle(visible.row.key) }"
+                    @pointerleave="clearBodySyntaxHover"
+                  >
+                    <ReaderCapsule
+                      v-for="capsule in visibleCapsules.get(visible.row.key) ?? []"
+                      :key="capsule.key"
+                      :grouped="Boolean(capsule.capsuleKey)"
+                      :merged="Boolean(mergedHit && capsule.capsuleKey === mergedHit.key)"
+                      :active-ranges="activeRangesForCapsule(capsule)"
+                      :runs="capsule.runs"
+                      @pointerleave="leaveCapsule"
+                      ><template #default="{ part }"><span
+                          class="reader-capsule__part"
+                          :class="[
+                            {
+                              'reader-capsule__part--lookup': part.hit,
+                              'reader-capsule__part--merging':
+                                highlightedRange &&
+                                part.range[0] < highlightedRange[1] &&
+                                part.range[1] > highlightedRange[0],
+                            },
+                            findMatchClass(part.range),
+                          ]"
+                          :data-part-key="part.key"
+                          :data-detail-role="part.detailRole"
+                          :data-touch-brush="part.hit && part.hit.target.decision !== 'grammar' || part.detail || part.hit && builtinParticle(part.hit) ? part.key : undefined"
+                          :data-char-start="part.range[0]"
+                          :data-char-end="part.range[1]"
+                          :data-find-active="
+                            findMatchClass(part.range) ===
+                            'reader-find-match--active'
+                              ? 'true'
+                              : undefined
+                          "
+                          :data-lookup-key="
+                            part.hit
+                              ? `${part.hit.unit.unit.unit_id}:${part.hit.target.parent_outer_id || part.hit.target.id}`
+                              : undefined
+                          "
+                          @pointerenter="handlePartPointerEnter(part, $event, visible.row)"
+                          @pointerleave="handlePartPointerLeave"
+                          @pointerdown="
+                            (touchBrush.start($event), startMerge(part, visible.row.paragraph, $event))
+                          "
+                          @click="clickPart(part, $event, visible.row)"
+                          >{{ part.text }}</span
+                        ></template></ReaderCapsule>
+                  </component>
+                </div>
+              </section>
+            </div>
+
+            <!-- 双击正文句子后在段落下方原位插入全宽语法结构图（最大宽度为页面减去右侧面板） -->
+            <div
+              v-if="visible.row.kind === 'text' && syntaxCorpus && activeDiagram?.rowKey === visible.row.key && activeDiagramSentence"
+              class="reader-row__diagram"
             >
-              <component :is="visible.row.heading ? 'h2' : 'p'">
-                <ReaderCapsule
-                  v-for="capsule in visibleCapsules.get(visible.row.key) ?? []"
-                  :key="capsule.key"
-                  :grouped="Boolean(capsule.capsuleKey)"
-                  :merged="Boolean(mergedHit && capsule.capsuleKey === mergedHit.key)"
-                  :active-ranges="activeRangesForCapsule(capsule)"
-                  :runs="capsule.runs"
-                  @pointerleave="leaveCapsule"
-                  ><template #default="{ part }"><span
-                      class="reader-capsule__part"
-                      :class="[
-                        {
-                          'reader-capsule__part--lookup': part.hit,
-                          'reader-capsule__part--merging':
-                            highlightedRange &&
-                            part.range[0] < highlightedRange[1] &&
-                            part.range[1] > highlightedRange[0],
-                        },
-                        findMatchClass(part.range),
-                      ]"
-                      :data-part-key="part.key"
-                      :data-detail-role="part.detailRole"
-                      :data-touch-brush="part.hit && part.hit.target.decision !== 'grammar' || part.detail || part.hit && builtinParticle(part.hit) ? part.key : undefined"
-                      :data-char-start="part.range[0]"
-                      :data-char-end="part.range[1]"
-                      :data-find-active="
-                        findMatchClass(part.range) ===
-                        'reader-find-match--active'
-                          ? 'true'
-                          : undefined
-                      "
-                      :data-lookup-key="
-                        part.hit
-                          ? `${part.hit.unit.unit.unit_id}:${part.hit.target.parent_outer_id || part.hit.target.id}`
-                          : undefined
-                      "
-                      @pointerenter="
-                        part.hit
-                          ? scheduleLookup(part.hit, $event, part.detail)
-                          : scheduleCloseLookup($event)
-                      "
-                      @pointerleave="leavePart"
-                      @pointerdown="
-                        (touchBrush.start($event), startMerge(part, visible.row.paragraph, $event))
-                      "
-                      @click="clickPart(part, $event)"
-                      >{{ part.text }}</span
-                    ></template></ReaderCapsule>
-              </component>
-            </section>
+              <SyntaxStructureDiagram
+                :show="true"
+                :corpus="syntaxCorpus"
+                :sentence="activeDiagramSentence"
+                :active-bunsetsu-key="activeSyntaxFocus?.bunsetsu?.globalKey ?? null"
+                :external-hovered-edge-key="hoveredSyntaxEdgeKey"
+                :external-hovered-ranges="hoveredSyntaxRanges"
+                @close="closeSyntaxDiagram"
+                @focus-range="void focusSyntaxRange($event, { scrollIntoView: true })"
+                @hover-edge="hoveredSyntaxEdgeKey = $event"
+                @hover-ranges="hoveredSyntaxRanges = $event"
+                @resized="syncRowMeasurement(visible.row.key)"
+              />
+            </div>
           </section>
         </div>
       </main>
@@ -2549,6 +3327,7 @@ function toggleEinkMode() {
       :headword="relatedWord || activeHit?.target.surface"
       :lookup="activeQuery"
       :source-presentation="relatedWord ? null : activeSourcePresentation"
+      :syntax-identity="activeSyntaxHeaderIdentity"
       :loading="queryBusy"
       :can-go-back="lookupHistory.length > 0"
       :summary-visible="!relatedWord && Boolean(chainOverview)"
@@ -2629,12 +3408,32 @@ function toggleEinkMode() {
         </p>
       </template>
     </TooltipPanel>
-    <ParticleGrammarPopover :show="Boolean(activeParticle)" :x="activeParticleX" :y="activeParticleY" :lookup="activeParticle"
+    <ParticleGrammarPopover
+      :show="Boolean(activeParticle)"
+      :x="lookupPosition.x"
+      :y="lookupPosition.y"
+      :width="lookupPosition.width"
+      :max-height="lookupPosition.maxHeight"
+      :lookup="activeParticle"
+      :syntax-identity="activeSyntaxHeaderIdentity"
       :docked="morphologyLayout.docked.value"
-      @enter="cancelCloseLookup" @leave="scheduleCloseLookup" />
-    <ParticleGrammarPopover v-if="componentParticle" :show="Boolean(activeHit)" :x="componentParticleX" :y="componentParticleY" :lookup="componentParticle"
+      panel-id="reader-particle-dictionary"
+      @enter="cancelCloseLookup"
+      @leave="scheduleCloseLookup"
+    />
+    <ParticleGrammarPopover
+      v-if="componentParticle"
+      :show="Boolean(activeHit) && !activeParticle"
+      :x="componentPosition.x"
+      :y="componentPosition.y"
+      :width="componentPosition.width"
+      :max-height="componentPosition.maxHeight"
+      :lookup="componentParticle"
       :docked="morphologyLayout.docked.value"
-      @enter="cancelCloseLookup" @leave="scheduleCloseLookup" />
+      panel-id="reader-component-particle-dictionary"
+      @enter="cancelCloseLookup"
+      @leave="scheduleCloseLookup"
+    />
     <ReaderExplanationBubble
       v-if="activeDetail && activeDetail.entryVisible !== false && !relatedWord && !componentHit"
       id="reader-morphology-detail"
@@ -2668,6 +3467,13 @@ function toggleEinkMode() {
     >
       <ReaderConnectionTree :key="activeDetail.connection.sentence[0]?.id ?? activeDetail.connection.id" :diagram="activeDetail.connection" :max-height="morphologyLayout.docked.value ? Number.POSITIVE_INFINITY : available" :scroll-mode="morphologyLayout.docked.value ? 'flow' : 'split'" @resize="refreshLookupPosition" @select="selectConnectionPart" />
     </ReaderExplanationBubble>
+    <ReaderSyntaxPanel
+      v-if="morphologyLayout.docked.value && activeSyntaxView && !relatedWord"
+      :view="activeSyntaxView"
+      :fallback-surface="syntaxFallbackSurface"
+      @focus-range="void focusSyntaxRange($event, { scrollIntoView: true })"
+      @hover-ranges="hoveredSyntaxRanges = $event"
+    />
       </div>
       </div>
       </Transition>
@@ -2764,6 +3570,12 @@ function toggleEinkMode() {
       @close="showAppearance = false"
       @update="emit('updateAppearance', $event)"
     />
+    <ReaderSyntaxMenu
+      :show="showSyntaxMenu"
+      :options="syntaxOptions"
+      @close="showSyntaxMenu = false"
+      @update="updateSyntaxOptions"
+    />
     <DictionarySettingsPanel
       :show="showDictionarySettings"
       :settings="dictionarySettings"
@@ -2805,7 +3617,7 @@ function toggleEinkMode() {
   grid-template-columns: minmax(0, 1fr) var(--reader-side-panel-width);
 }
 @media (min-width: 961px) {
-  .reader-view__content {
+  .reader-row__body {
     width: min(var(--reader-text-width), calc(100vw - var(--reader-side-panel-width) - 64px));
     min-width: min(var(--reader-text-width), calc(100vw - var(--reader-side-panel-width) - 64px));
   }
@@ -3017,6 +3829,7 @@ function toggleEinkMode() {
   padding: 42px 24px 92px;
 }
 .reader-view__content {
+  width: 100%;
   margin: 0 auto;
   color: var(--text-primary);
   font-family: var(--font-ja);
@@ -3031,8 +3844,25 @@ function toggleEinkMode() {
   left: 0;
   width: 100%;
 }
+.reader-row__body {
+  width: 100%;
+  max-width: var(--reader-text-width);
+  margin: 0 auto;
+}
+.reader-row__diagram {
+  width: 100%;
+  max-width: 100%;
+  margin: 0 auto;
+}
 .reader-view__paragraph {
   margin: 0 0 var(--reader-paragraph-gap, 20px);
+}
+.reader-view__paragraph-stage {
+  position: relative;
+}
+.reader-view__paragraph-text {
+  position: relative;
+  z-index: 1;
 }
 .reader-view__paragraph p,
 .reader-view__paragraph h2 {

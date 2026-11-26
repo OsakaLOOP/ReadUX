@@ -131,45 +131,91 @@ export function readerCapsuleRanges(
   document: UnifiedDocument,
 ): ReaderCapsuleRange[] {
   const chains = document.morphology?.chains ?? [];
+  const chainById = new Map<string, MorphologyChain>();
+  const childrenByParent = new Map<string, MorphologyChain[]>();
+  const chainsByMorpheme = new Map<number, MorphologyChain[]>();
+  for (const chain of chains) {
+    chainById.set(chain.chain_id, chain);
+    if (chain.parent_chain_id) {
+      let children = childrenByParent.get(chain.parent_chain_id);
+      if (!children) {
+        children = [];
+        childrenByParent.set(chain.parent_chain_id, children);
+      }
+      children.push(chain);
+    }
+    for (const index of chain.core_morpheme_indices ?? []) {
+      let list = chainsByMorpheme.get(index);
+      if (!list) {
+        list = [];
+        chainsByMorpheme.set(index, list);
+      }
+      list.push(chain);
+    }
+  }
+  const formationChainIdsById = new Map<string, string[]>();
+  for (const node of document.formation?.nodes ?? []) {
+    if (node.word?.chain_ids?.length) {
+      formationChainIdsById.set(node.id, node.word.chain_ids);
+    }
+  }
+  const morphemes = document.morphemes ?? [];
   const projected = targets.map((target) => {
-    const formationChainIds = (target.source_formation_ids ?? []).flatMap((id) =>
-      document.formation?.nodes?.find((node) => node.id === id)?.word?.chain_ids ?? []);
-    const memberChainIds = chains.filter((chain) => (chain.core_morpheme_indices ?? []).some((index) => {
-      const token = document.morphemes?.[index];
-      return token && token.char_range && token.char_range[0] < target.char_range[1] && token.char_range[1] > target.char_range[0];
-    })).map((chain) => chain.chain_id);
-    const rootIds = [...(target.lexical_core_ids ?? []), ...formationChainIds, ...memberChainIds];
-    const roots = rootIds.flatMap((id) => {
-      let chain = chains.find((item) => item.chain_id === id);
-      if (!chain) return [];
+    const tStart = target.char_range?.[0] ?? 0;
+    const tEnd = target.char_range?.[1] ?? 0;
+    const rootIds: string[] = [...(target.lexical_core_ids ?? [])];
+    for (const id of target.source_formation_ids ?? []) {
+      const ids = formationChainIdsById.get(id);
+      if (ids) rootIds.push(...ids);
+    }
+    // 二分定位与 target.char_range 重叠的 morphemes（morphemes 按 char_range[0] 升序排列）
+    let lo = 0;
+    let hi = morphemes.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if ((morphemes[mid].char_range?.[1] ?? 0) <= tStart) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let idx = lo; idx < morphemes.length; idx += 1) {
+      const token = morphemes[idx];
+      if (!token.char_range || token.char_range[0] >= tEnd) break;
+      const linked = chainsByMorpheme.get(idx);
+      if (linked) {
+        for (const chain of linked) rootIds.push(chain.chain_id);
+      }
+    }
+    const included = new Set<string>();
+    const queue: MorphologyChain[] = [];
+    let start = tStart;
+    let end = tEnd;
+    for (const id of rootIds) {
+      let chain = chainById.get(id);
+      if (!chain) continue;
       while (chain.parent_chain_id) {
-        const parent = chains.find((item) => item.chain_id === chain!.parent_chain_id);
+        const parent = chainById.get(chain.parent_chain_id);
         if (!parent) break;
         chain = parent;
       }
-      return [chain];
-    });
-    const included = new Set(roots.map((chain) => chain.chain_id));
-    let start = target.char_range?.[0] ?? 0;
-    let end = target.char_range?.[1] ?? 0;
-    for (const chain of roots) {
-      const chainRange = chain.char_range ?? chain.anchor_range;
-      if (chainRange) {
-        start = Math.min(start, chainRange[0]);
-        end = Math.max(end, chainRange[1]);
+      if (!included.has(chain.chain_id)) {
+        included.add(chain.chain_id);
+        queue.push(chain);
       }
     }
-    for (let changed = true; changed;) {
-      changed = false;
-      for (const chain of chains) {
-        if (!chain.parent_chain_id || !included.has(chain.parent_chain_id) || included.has(chain.chain_id)) continue;
-        included.add(chain.chain_id);
-        const chainRange = chain.char_range ?? chain.anchor_range;
-        if (chainRange) {
-          start = Math.min(start, chainRange[0]);
-          end = Math.max(end, chainRange[1]);
+    for (let head = 0; head < queue.length; head += 1) {
+      const chain = queue[head];
+      const chainRange = chain.char_range ?? chain.anchor_range;
+      if (chainRange) {
+        if (chainRange[0] < start) start = chainRange[0];
+        if (chainRange[1] > end) end = chainRange[1];
+      }
+      const children = childrenByParent.get(chain.chain_id);
+      if (children) {
+        for (const child of children) {
+          if (!included.has(child.chain_id)) {
+            included.add(child.chain_id);
+            queue.push(child);
+          }
         }
-        changed = true;
       }
     }
     return { id: target.id, range: [start, end] as [number, number] };
@@ -756,7 +802,39 @@ export function readerMorphologyHits(
 ): ReaderMorphologyHit[] {
   if (!document) return [];
   const source = document;
-  const chains = new Map((document.morphology?.chains ?? []).map((chain) => [chain.chain_id, chain]));
+  const allChains = document.morphology?.chains ?? [];
+  const chains = new Map(allChains.map((chain) => [chain.chain_id, chain]));
+  const operatorLookup = new Map<string, { operator: MorphologyOperator; owner: MorphologyChain }>();
+  for (const chain of allChains) {
+    for (const op of chain.operators ?? []) {
+      if (!operatorLookup.has(op.operator_id)) {
+        operatorLookup.set(op.operator_id, { operator: op, owner: chain });
+      }
+    }
+  }
+  const targetById = new Map(targets.map((item) => [item.id, item]));
+  const targetByCoreId = new Map<string, (typeof targets)[number]>();
+  const targetByFormationChainId = new Map<string, (typeof targets)[number]>();
+  const formationNodesById = new Map(
+    (source.formation?.nodes ?? []).map((node) => [node.id, node]),
+  );
+  for (const item of targets) {
+    for (const cid of item.lexical_core_ids ?? []) {
+      if (!targetByCoreId.has(cid)) targetByCoreId.set(cid, item);
+    }
+    for (const fid of item.source_formation_ids ?? []) {
+      const fnode = formationNodesById.get(fid);
+      for (const cid of fnode?.word?.chain_ids ?? []) {
+        if (!targetByFormationChainId.has(cid)) targetByFormationChainId.set(cid, item);
+      }
+    }
+  }
+  const sourceTokenByIndex = new Map(
+    (document.source?.tokens ?? []).map((t) => [t.index, t]),
+  );
+  const phraseIdentityByMorpheme = new Map(
+    (document.phrase?.token_identities ?? []).map((ti) => [ti.morpheme_index, ti.identity]),
+  );
   const characters = Array.from(document.text ?? "");
   function rootChain(chainId: string) {
     let root = chains.get(chainId);
@@ -767,52 +845,93 @@ export function readerMorphologyHits(
   function targetForChain(chainId: string) {
     const root = rootChain(chainId);
     if (!root) return undefined;
-    const target = targets.find((item) => (item.lexical_core_ids ?? []).includes(root.chain_id))
-      ?? targets.find((item) => (item.source_formation_ids ?? []).some((id) => source.formation?.nodes?.find((node) => node.id === id)?.word?.chain_ids.includes(root.chain_id)))
+    const target = targetByCoreId.get(root.chain_id)
+      ?? targetByFormationChainId.get(root.chain_id)
       ?? targets.find((item) => root.anchor_range && item.char_range && item.char_range[0] <= root.anchor_range[0] && root.anchor_range[1] <= item.char_range[1]);
     // 正文悬浮入口关联外层目标；最小内部对象仍由阅读器在当前位置选择。
-    return target && targets.find((item) => item.id === (target as { parent_outer_id?: string | null }).parent_outer_id) || target;
+    const parentId = (target as { parent_outer_id?: string | null } | undefined)?.parent_outer_id;
+    return (parentId ? targetById.get(parentId) : undefined) || target;
   }
   const occurrences = (document.morphology?.occurrences ?? []).flatMap((occurrence) => {
     const target = targetForChain(occurrence.chain_id);
     if (!target) return [];
-    const operators = (occurrence.operator_ids ?? []).flatMap((id) =>
-      (document.morphology?.chains ?? []).flatMap((chain) => (chain.operators ?? []).filter((operator) => operator.operator_id === id)));
-    const operator = operators.find((item) => item.kind === occurrence.kind) ?? operators[operators.length - 1];
-    if (!operator) return [];
-    const owner = (document.morphology?.chains ?? []).find((chain) =>
-      (chain.operators ?? []).some((item) => item.operator_id === operator.operator_id));
-    const step = owner
-      ? resolveOperatorStep(owner, operator, document, document.morphology?.chains ?? [])
-      : null;
-    const detail: ReaderMorphologyDetail = {
-      id: occurrence.id,
-      entry: morphologyEntry(operator, document, step?.description, step?.fullTransition),
-      connection: morphologyConnectionDiagram(operator, owner, document, occurrence.status),
-      status: occurrence.status,
-      title: step ? step.conceptTitle : grammaticalConceptTitle(operator),
-      surface: step ? step.prototypeForm : operatorPrototypeForm(operator, document.morphemes),
-      description: step ? step.description : (operator.description || ""),
-      tags: morphologyTags(operator.kind, operator.state_after?.conjugation_form, operator.evidence),
-      candidates: (occurrence.candidates ?? []).map((value) =>
-        (morphologyPresentation.label_aliases as Record<string, string>)[value] || value),
-      entityClass: owner?.final_state?.entity_class || operator.state_after?.entity_class,
-      connectionTree: ruleTreeForChain(owner?.final_state?.entity_class || operator.state_after?.entity_class, owner),
-      ruleMetadata: {
-        stage: operator.stage, executor: operator.executor, ruleGroup: operator.rule_group,
-        inputCategory: operator.input_category, outputCategory: operator.output_category,
-        terminalMode: operator.terminal_mode, orderRank: operator.order_rank,
-      },
+    const foundOps = (occurrence.operator_ids ?? [])
+      .map((id) => operatorLookup.get(id))
+      .filter((item): item is { operator: MorphologyOperator; owner: MorphologyChain } => Boolean(item));
+    const chosen = foundOps.find((item) => item.operator.kind === occurrence.kind)
+      ?? foundOps[foundOps.length - 1];
+    if (!chosen) return [];
+    const { operator, owner } = chosen;
+    const step = resolveOperatorStep(owner, operator, document, allChains);
+    const connection = morphologyConnectionDiagram(operator, owner, document, occurrence.status);
+    // 惰性按需计算并缓存昂贵的 morphologyEntry 与 connectionTree（仅用户实际悬浮/点击该词时求值）。
+    let cachedEntry: MorphologyEntryContent | undefined;
+    let entryComputed = false;
+    let cachedTree: ReaderMorphologyDetail["connectionTree"] | undefined;
+    let treeComputed = false;
+    const entityClass = owner.final_state?.entity_class || operator.state_after?.entity_class;
+    const baseTitle = step ? step.conceptTitle : grammaticalConceptTitle(operator);
+    const baseSurface = step ? step.prototypeForm : operatorPrototypeForm(operator, document.morphemes);
+    const baseDesc = step ? step.description : (operator.description || "");
+    const baseTags = morphologyTags(operator.kind, operator.state_after?.conjugation_form, operator.evidence);
+    const baseCandidates = (occurrence.candidates ?? []).map((value) =>
+      (morphologyPresentation.label_aliases as Record<string, string>)[value] || value);
+    const baseRuleMetadata = {
+      stage: operator.stage, executor: operator.executor, ruleGroup: operator.rule_group,
+      inputCategory: operator.input_category, outputCategory: operator.output_category,
+      terminalMode: operator.terminal_mode, orderRank: operator.order_rank,
     };
-    return (occurrence.hit_ranges ?? []).map((range) => ({
-      range,
-      targetId: target.id,
-      detail: {
-        ...detail,
-        highlight: morphologyHighlightForToken(detail.connection, range, operator.operator_id),
-      },
-      role: "grammar" as const,
-    }));
+    return (occurrence.hit_ranges ?? []).map((range) => {
+      const detail: ReaderMorphologyDetail = {
+        id: occurrence.id,
+        connection,
+        status: occurrence.status,
+        title: baseTitle,
+        surface: baseSurface,
+        description: baseDesc,
+        tags: baseTags,
+        candidates: baseCandidates,
+        entityClass,
+        ruleMetadata: baseRuleMetadata,
+        highlight: morphologyHighlightForToken(connection, range, operator.operator_id),
+      };
+      Object.defineProperty(detail, "entry", {
+        enumerable: true,
+        configurable: true,
+        get() {
+          if (!entryComputed) {
+            cachedEntry = morphologyEntry(operator, document, step?.description, step?.fullTransition);
+            entryComputed = true;
+          }
+          return cachedEntry;
+        },
+        set(v) {
+          cachedEntry = v;
+          entryComputed = true;
+        },
+      });
+      Object.defineProperty(detail, "connectionTree", {
+        enumerable: true,
+        configurable: true,
+        get() {
+          if (!treeComputed) {
+            cachedTree = ruleTreeForChain(entityClass, owner);
+            treeComputed = true;
+          }
+          return cachedTree;
+        },
+        set(v) {
+          cachedTree = v;
+          treeComputed = true;
+        },
+      });
+      return {
+        range,
+        targetId: target.id,
+        detail,
+        role: "grammar" as const,
+      };
+    });
   });
   const conjugations = (document.morphology?.chains ?? []).flatMap((chain) => {
     const target = targetForChain(chain.chain_id);
@@ -884,7 +1003,7 @@ export function readerMorphologyHits(
         }
         const surface = characters.slice(operator.char_range[0], operator.char_range[1]).join("");
         const sourceToken = document.morphemes[operator.source_morpheme_range[0]];
-        const sourceFields = document.source.tokens.find((token) => token.index === sourceToken?.source_index)?.fields ?? [];
+        const sourceFields = (sourceToken ? sourceTokenByIndex.get(sourceToken.source_index)?.fields : undefined) ?? [];
         const conjugationType = sourceFields.find((field) => field.name === "cType")?.value
           || operator.state_after?.conjugation_type
           || chain.final_state?.conjugation_type
@@ -925,7 +1044,7 @@ export function readerMorphologyHits(
       wf.char_range[0] <= (chain.anchor_range?.[0] ?? -1)
       && (chain.anchor_range?.[1] ?? -1) <= wf.char_range[1]);
     const phraseIdentity = phraseFormation?.overall_identity
-      ?? document.phrase?.token_identities?.find((ti) => ti.morpheme_index === chain.anchor_morpheme)?.identity;
+      ?? phraseIdentityByMorpheme.get(chain.anchor_morpheme);
     const phraseNonInflecting = phraseIdentity != null
       && ['NOUN', 'PROPN', 'PRON', 'NUM', 'ADP', 'SCONJ', 'CCONJ', 'PUNCT', 'SYM', 'DET', 'INTJ'].includes(phraseIdentity.ud_pos);
     const phraseInflecting = phraseIdentity != null
