@@ -113,11 +113,14 @@ def main():
             service.request("close_document", session_id=restarted["session_id"])
         finally:
             service.close()
-        cache_files = list((data / "analysis-cache").glob("*.msgpack"))
-        assert cache_files
+        cache_db = data / "cache-v2.sqlite"
+        assert cache_db.is_file()
         # 故障注入仅修改临时数据目录，用户书库和正式缓存保持独立。
-        for path in cache_files:
-            path.write_bytes(b"broken-cache")
+        cache_db.write_bytes(b"broken-cache")
+        for suffix in ("-wal", "-shm"):
+            sidecar = data / f"cache-v2.sqlite{suffix}"
+            if sidecar.exists():
+                sidecar.unlink()
         service = Service(args.binary.resolve(), environment)
         try:
             opened = service.request("open_document", text=text, policy="auto")

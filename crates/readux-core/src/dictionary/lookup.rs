@@ -2252,15 +2252,19 @@ pub(super) fn rank_entries(
         entry.is_preferred = false;
         let matches_form = lookup_state::entry_matches_form(entry, query);
         if let Some(evidence) = entry.match_evidence.as_mut() {
-            evidence.kind = if matches_form && reading_match == "conflict" {
-                "form_fallback"
-            } else if !matches_form && reading_match == "exact" {
-                "reading_fallback"
+            if entry.match_type == "explicit_alias" {
+                evidence.kind = "explicit_alias".to_string();
             } else {
-                &entry.match_type
+                evidence.kind = if matches_form && reading_match == "conflict" {
+                    "form_fallback"
+                } else if !matches_form && reading_match == "exact" {
+                    "reading_fallback"
+                } else {
+                    &entry.match_type
+                }
+                .to_string();
+                evidence.query_form = query.to_string();
             }
-            .to_string();
-            evidence.query_form = query.to_string();
             evidence.requested_reading = requested.map(str::to_string);
             evidence.reading_match = reading_match.to_string();
             evidence.pos_match = pos_match.to_string();

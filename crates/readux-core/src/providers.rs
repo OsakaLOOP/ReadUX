@@ -14,7 +14,7 @@ use std::{
         mpsc::{self, Receiver},
         Arc, Mutex,
     },
-    time::{Duration, Instant},
+    time::{Duration, Instant, UNIX_EPOCH},
 };
 
 const PROTOCOL: &str = "readux.provider-process.v1";
@@ -313,6 +313,52 @@ impl Drop for Worker {
     }
 }
 
+/// 带文件元数据戳的配置缓存快照，支持零读盘命中与外部配置文件修改感知。
+pub(crate) struct CachedSettingsSnapshot {
+    stamp: Option<(u64, u128)>,
+    settings: ProviderSettings,
+}
+
+fn config_file_stamp(path: &Path) -> Option<(u64, u128)> {
+    let meta = fs::metadata(path).ok()?;
+    let nanos = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    Some((meta.len(), nanos))
+}
+
+pub(crate) fn load_settings_cached(
+    config_path: &Path,
+    defaults: &ProviderSettings,
+    cache: &std::sync::RwLock<Option<CachedSettingsSnapshot>>,
+) -> Result<ProviderSettings, String> {
+    let current_stamp = config_file_stamp(config_path);
+    if let Ok(guard) = cache.read() {
+        if let Some(cached) = guard.as_ref() {
+            if cached.stamp == current_stamp {
+                return Ok(cached.settings.clone());
+            }
+        }
+    }
+    let loaded = match fs::read_to_string(config_path) {
+        Ok(contents) => {
+            serde_json::from_str(&contents).map_err(|e| format!("来源配置无效：{e}"))?
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => defaults.clone(),
+        Err(e) => return Err(format!("无法读取来源配置：{e}")),
+    };
+    if let Ok(mut guard) = cache.write() {
+        *guard = Some(CachedSettingsSnapshot {
+            stamp: current_stamp,
+            settings: loaded.clone(),
+        });
+    }
+    Ok(loaded)
+}
+
 pub struct ProviderManager {
     config_path: PathBuf,
     script: PathBuf,
@@ -322,7 +368,7 @@ pub struct ProviderManager {
     sequence: u64,
     cache: Mutex<crate::analysis_cache::AnalysisCache<SourceArtifact>>,
     /// 共享只读配置镜像，避免 GiNZA 推理持有 external 锁期间阻塞配置读取及反复读盘。
-    settings_cache: Arc<std::sync::RwLock<Option<ProviderSettings>>>,
+    settings_cache: Arc<std::sync::RwLock<Option<CachedSettingsSnapshot>>>,
 }
 
 impl ProviderManager {
@@ -339,27 +385,14 @@ impl ProviderManager {
         }
     }
 
-    pub fn settings_handle(&self) -> Arc<std::sync::RwLock<Option<ProviderSettings>>> {
+    pub(crate) fn settings_handle(
+        &self,
+    ) -> Arc<std::sync::RwLock<Option<CachedSettingsSnapshot>>> {
         self.settings_cache.clone()
     }
 
     pub fn settings(&self) -> Result<ProviderSettings, String> {
-        if let Ok(guard) = self.settings_cache.read() {
-            if let Some(cached) = guard.as_ref() {
-                return Ok(cached.clone());
-            }
-        }
-        let loaded = match fs::read_to_string(&self.config_path) {
-            Ok(contents) => {
-                serde_json::from_str(&contents).map_err(|e| format!("来源配置无效：{e}"))?
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => self.defaults.clone(),
-            Err(e) => return Err(format!("无法读取来源配置：{e}")),
-        };
-        if let Ok(mut guard) = self.settings_cache.write() {
-            *guard = Some(loaded.clone());
-        }
-        Ok(loaded)
+        load_settings_cached(&self.config_path, &self.defaults, &self.settings_cache)
     }
 
     pub fn analysis_timing_enabled(&self) -> Result<bool, String> {
@@ -378,6 +411,15 @@ impl ProviderManager {
         serde_json::to_string(&value).map_err(|error| error.to_string())
     }
 
+    fn write_settings_cache(&self, settings: ProviderSettings) {
+        if let Ok(mut guard) = self.settings_cache.write() {
+            *guard = Some(CachedSettingsSnapshot {
+                stamp: config_file_stamp(&self.config_path),
+                settings,
+            });
+        }
+    }
+
     pub fn configure(&mut self, settings: ProviderSettings) -> Result<Value, String> {
         for (id, config) in [("ginza", &settings.ginza)] {
             if config.timeout_seconds == 0 || config.model.trim().is_empty() {
@@ -391,9 +433,7 @@ impl ProviderManager {
             serde_json::to_vec_pretty(&settings).map_err(|e| e.to_string())?,
         )
         .map_err(|e| e.to_string())?;
-        if let Ok(mut guard) = self.settings_cache.write() {
-            *guard = Some(settings.clone());
-        }
+        self.write_settings_cache(settings.clone());
         let new_identity = worker_identity("ginza", &settings.ginza, &self.script);
         let keep_worker = settings.ginza.enabled
             && self
@@ -428,9 +468,7 @@ impl ProviderManager {
             serde_json::to_vec_pretty(&settings).map_err(|error| error.to_string())?,
         )
         .map_err(|error| error.to_string())?;
-        if let Ok(mut guard) = self.settings_cache.write() {
-            *guard = Some(settings);
-        }
+        self.write_settings_cache(settings);
         Ok(json!({"analysis_timing_enabled": enabled}))
     }
 
@@ -460,7 +498,7 @@ impl ProviderManager {
         id: &str,
         config: &ProviderConfig,
         generation: u64,
-    ) -> Result<Arc<Mutex<Worker>>, String> {
+    ) -> Result<(Arc<Mutex<Worker>>, bool), String> {
         if self.cancellation.load(Ordering::Relaxed) != generation {
             return Err("来源初始化已取消".into());
         }
@@ -471,7 +509,7 @@ impl ProviderManager {
                 worker.identity == identity && worker.is_alive()
             };
             if reusable {
-                return Ok(existing);
+                return Ok((existing, true));
             }
             self.workers.remove(id);
         }
@@ -488,7 +526,7 @@ impl ProviderManager {
         .map_err(|error| format!("{id} 初始化失败：{error}"))?;
         let worker = Arc::new(Mutex::new(worker));
         self.workers.insert(id.into(), worker.clone());
-        Ok(worker)
+        Ok((worker, false))
     }
 
     pub fn check(&mut self, generation: u64) -> Result<Value, String> {
@@ -502,7 +540,7 @@ impl ProviderManager {
             }
             let result = self.ensure_worker(id, config, generation);
             diagnostics.push(match result {
-                Ok(worker) => { let worker = worker.lock().unwrap(); json!({"id": id, "status": "ready", "manifest": worker.manifest, "pid": worker.child.id()}) },
+                Ok((worker, _)) => { let worker = worker.lock().unwrap(); json!({"id": id, "status": "ready", "manifest": worker.manifest, "pid": worker.child.id()}) },
                 Err(error) => json!({"id": id, "status": if self.cancellation.load(Ordering::Relaxed) != generation { "cancelled" } else { "failed" }, "error": error}),
             });
         }
@@ -532,16 +570,17 @@ impl ProviderManager {
             }
             self.sequence += 1;
             let request_id = format!("{id}-{}", self.sequence);
-            let worker = match self.ensure_worker(id, &config, generation) {
-                Ok(worker) => worker,
-                Err(error) => {
-                    diagnostics.push(json!({"id": id, "status": if self.cancellation.load(Ordering::Relaxed) != generation { "cancelled" } else { "failed" }, "error": error, "request_id": request_id}));
-                    continue;
-                }
-            };
             let started = Instant::now();
             let mut cache_hit = false;
-            let result = (|| {
+            let mut result = Err("来源分析未启动".to_string());
+            for attempt in 0..2 {
+                let (worker, reused) = match self.ensure_worker(id, &config, generation) {
+                    Ok(pair) => pair,
+                    Err(error) => {
+                        result = Err(error);
+                        break;
+                    }
+                };
                 let (resource, identity) = {
                     let worker = worker.lock().unwrap();
                     (
@@ -556,22 +595,43 @@ impl ProviderManager {
                 let key = format!("{id}:{identity}:{resource}:{digest}");
                 if let Some(artifact) = self.cache.lock().unwrap().get(&key) {
                     cache_hit = true;
-                    return Ok((*artifact).clone());
+                    result = Ok((*artifact).clone());
+                    break;
                 }
-                let artifact = worker.lock().unwrap().analyze(
-                    text,
-                    &request_id,
-                    config.timeout_seconds,
-                    &self.cancellation,
-                    generation,
-                )?;
-                let est_bytes = artifact.nodes.len() * 512 + artifact.relations.len() * 128 + 1024;
-                self.cache
-                    .lock()
-                    .unwrap()
-                    .insert_sized(key, Arc::new(artifact.clone()), est_bytes);
-                Ok::<_, String>(artifact)
-            })();
+                let attempt_result = {
+                    worker.lock().unwrap().analyze(
+                        text,
+                        &request_id,
+                        config.timeout_seconds,
+                        &self.cancellation,
+                        generation,
+                    )
+                };
+                match attempt_result {
+                    Ok(artifact) => {
+                        let est_bytes =
+                            artifact.nodes.len() * 512 + artifact.relations.len() * 128 + 1024;
+                        self.cache
+                            .lock()
+                            .unwrap()
+                            .insert_sized(key, Arc::new(artifact.clone()), est_bytes);
+                        result = Ok(artifact);
+                        break;
+                    }
+                    Err(err) => {
+                        result = Err(err);
+                        // 若复用的常驻进程刚被外部终止或管道已断，移除旧句柄并拉起新进程透明重试一次。
+                        if attempt == 0
+                            && reused
+                            && self.cancellation.load(Ordering::Relaxed) == generation
+                        {
+                            self.workers.remove(id);
+                            continue;
+                        }
+                        break;
+                    }
+                }
+            }
             match result {
                 Ok(artifact) => {
                     diagnostics.push(json!({"id": id, "status": "ready", "elapsed_ms": started.elapsed().as_millis(), "request_id": request_id, "cache_hit": cache_hit}));

@@ -493,20 +493,22 @@ pub struct BatchInferenceRequest {
 - [x] **Phase 5（多源流式 Provider 与 25,000 tok/s 压测）**
   - [x] `readux-core/src/external_provider.rs` & `bin/readux-nlp.rs`：抽象统一 `ExternalSourceProvider` / `CloudSseInferenceClient` / `route_multi_tier_stream`，支持 Level 0 本地冻结库 → Level 2 云端 HTTP SSE/NDJSON 首屏微批 + 后台大批 + `/reprioritize` 翻页重排控制帧 + 有界背压通道（`sync_channel`）；新增 `readux-nlp bench-stream` 压测子命令与 `scripts/bench_stream_25k.py` 完成 25,000 tok/s 及突发速率回归验证。
 
-### 7.3 下一轮回归验收与待排查交接清单
+### 7.3 回归验收与收尾修复记录
 
-- [x] 已通过验证：
-  - `cargo check --workspace` & `cargo build --release -p readux-core --bin readux-nlp`（0 警告 0 错误）；
-  - `cargo test --release -p readux-core --lib`（58 / 58 通过，0.94 s）；
-  - `npm run test:ui`（144 / 144 通过）& `npm run build`（`vue-tsc --noEmit` + `vite build` 0 错误通过）；
-  - `run_postproc_benchmark.py`（Phase 3b + 冷/热缓解 10 单元全指标达标，30/30 词界指纹完全一致）；
-  - `scripts/bench_stream_25k.py`（25,000 tok/s & 突发 SSE 10/10 单元零丢失通过）。
-- [ ] 待下一轮测试 Agent 执行与排查：
-  1. **集成测试内存并发限制**：`crates/readux-core/tests/p4_language.rs` 内 14 个并行测试各自独立调用 `AnalysisService::new()`，高并发下同时加载 14 份 377 MB CWJ 词典（~5.3 GB）且并发访问同一 `data/cache-v2.sqlite` 易引发换页卡滞；建议使用 `cargo test --release -p readux-core -- --test-threads=2` 运行完整集成测试，并复核 `tara_and_dara_are_complete_conditional_forms`（`p4_language.rs:1079`）与 `morphology_machine::adverb_acceptance::real_unidic_adverb_connections_and_boundaries`（`はっきりしている。` 前链范围，工作区既有规则变更相关）两个断言。
-  2. **清理 `target/debug/readux-nlp.exe` 文件锁后运行完整调试/脚本回归**：
-     - `python -X utf8 scripts/inspect_lookup_cases.py --binary target/release/readux-nlp.exe`
-     - `python -X utf8 scripts/test_reader_pipeline.py --binary target/release/readux-nlp.exe`
-     - `python -X utf8 scripts/test_reader_recovery.py --binary target/release/readux-nlp.exe`
-  3. **待产品评审决策（备选）**：第 6 节「首屏渐进式分层渲染（Tier 0→1→2）」方案评审与排期。
+- [x] 已完成全部收尾修复与验证：
+  - **并发与缓存稳定性修复**：
+    - `analysis_engine.rs`：修复 `AnalysisEngine::analyze` 命中 `documents` 缓存持有 `MutexGuard` 调用 `self.remember` 导致的单线程自死锁；修复 `auto_freeze_sources` 入库后未刷新 `cache-v2.sqlite` 键导致新书二次打开 100% 穿透缓存的问题；
+    - `document_session.rs`：修复 `State::next` 在首位优先单元 `Processing` 期间仍向其他 worker 派发次级优先单元的问题；将 `Session::update` 增量变更收集由按 `unit_id` 字典序的 `BTreeMap` 改为保序去重，避免多核极速缓存恢复时打乱完成顺序；
+    - `providers.rs` & `analysis_engine.rs`：`settings_cache` 增加 `(len, mtime_nanos)` 文件元数据校验以感知外部改写 `providers.local.json`；`ProviderManager::analyze` 为被外部终止的复用子进程增加透明重建重试一次；
+    - `cache_v2.rs`：初始化 `cache-v2.sqlite` 失败时自动清理损坏文件（含 `-wal`/`-shm`）并重试重建；
+    - `dictionary/lookup.rs`：修复 `rank_entries` 覆写 `explicit_alias` 词条的 `evidence.kind` / `query_form` 导致 `entry_matches_form` 语义破坏的问题；
+    - 同步更新过期测试/脚本断言：`p4_language.rs`（`tara_condition` 规范显示形 `"たら"`）、`p5_lookup.rs`（`"たら"` 与 `"て形接续"`）、`morphology_machine.rs`（`"はっきりしている。"` 词表接续与显式 `Capabilities::NONE` 边界对照）及 `scripts/test_reader_recovery.py`（适配 `cache-v2.sqlite`）。
+  - **全量回归实测结果**：
+    - `cargo test --release -p readux-core -- --test-threads=2`：单元测试 `58 / 58`、`frozen_inheritance` `1 / 1`、`l7_foundation` `5 / 5`、`p4_language` `14 / 14`、`p4_samples` `5 / 5`、`p5_lookup` `12 / 12`、`unidic_flow` `5 / 5` 全部通过；
+    - `cargo test --release -p readux-nlp`：单元测试 `71 / 71`、`morphology_reconstruction` `15 / 15`、`morphology_stages_5_6` `7 / 7`、`probe_probe` `1 / 1` 全部通过；
+    - `npm run test:ui`（`144 / 144` 通过）、`npm run morphology:check`（157 operator / 95 规则 / 474 路径）及 `npm run build`（`vue-tsc --noEmit` + `vite build` 0 错误）全部通过；
+    - Python E2E 回归（`--binary target/release/readux-nlp.exe`）：`inspect_lookup_cases.py`、`test_reader_pipeline.py`（冷启动 `18,313.91 ms` / 缓存重启 `495.08 ms`）、`test_reader_recovery.py`（3 单元全部场景）全部通过；
+    - 10 本书 × 10 单元跨体裁抽样压测（`ReadUX Library`，合计 `100` 单元 / `76,921` 字符）：新书冷态均耗时 `871.84 ms`（`797.61–938.12 ms`，吞吐 `8,470–9,272 字/s`，单单元 P50 `137.45–173.87 ms`），热缓存重开 `10/10` 全部命中、均耗时 `196.93 ms`（`177.12–229.49 ms`），`cache-v2.sqlite` 总占用 `25.24 MB`，L7 与查词投影完整输出。
+- [ ] 待产品评审决策（备选）：第 6 节「首屏渐进式分层渲染（Tier 0→1→2）」方案评审与排期。
 
 

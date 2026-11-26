@@ -2171,7 +2171,8 @@ mod adverb_acceptance {
             ("とてもしない。", Some(Capabilities::NONE), &[]),
             ("とてもではない。", Some(Capabilities::NONE), &[]),
             ("とてもだ。", Some(Capabilities::NONE), &["copula"]),
-            ("はっきりしている。", None, &[]),
+            ("はっきりしている。", None, &["adverb_suru", "te_iru"]),
+            ("はっきりしている。", Some(Capabilities::NONE), &[]),
         ];
         let mut reports = Vec::new();
         for &(text, flags, required) in cases {

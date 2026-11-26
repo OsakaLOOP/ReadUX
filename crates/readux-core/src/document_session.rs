@@ -9,7 +9,7 @@ use readux_nlp::{model::UnifiedDocument, routing::RegisterPolicy};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{json, Value};
 use std::{
-    collections::{BTreeMap, HashMap, VecDeque},
+    collections::{HashMap, VecDeque},
     sync::{
         atomic::Ordering,
         Arc, Condvar, Mutex,
@@ -215,17 +215,23 @@ impl Session {
                     .is_some_and(|(first, _)| after + 1 >= *first)
         });
         let changes: Vec<_> = if let Some(after) = incremental {
-            let mut changed = BTreeMap::new();
+            let mut ordered: Vec<&UnitUpdate> = Vec::new();
+            let mut index_by_id: HashMap<&str, usize> = HashMap::new();
             for (_, units) in self
                 .history
                 .iter()
                 .filter(|(revision, _)| *revision > after)
             {
                 for unit in units {
-                    changed.insert(&unit.unit_id, unit);
+                    if let Some(&pos) = index_by_id.get(unit.unit_id.as_str()) {
+                        ordered[pos] = unit;
+                    } else {
+                        index_by_id.insert(unit.unit_id.as_str(), ordered.len());
+                        ordered.push(unit);
+                    }
                 }
             }
-            changed.into_values().collect()
+            ordered
         } else {
             self.units.iter().collect()
         };
@@ -329,24 +335,29 @@ impl State {
                 continue;
             }
             let primary = &session.order[..session.priority_count];
-            // 优先确保首屏主单元率先完成：当首位优先单元未完成时，仅派发优先区任务。
-            let first_pending_or_processing = primary
-                .first()
-                .is_some_and(|&i| session.units[i].stage != UnitStage::Complete);
-            let index = primary
-                .iter()
-                .copied()
-                .find(|&i| session.units[i].stage == UnitStage::Pending)
-                .or_else(|| {
-                    if first_pending_or_processing {
-                        None
-                    } else {
-                        session.order[session.priority_count..]
-                            .iter()
-                            .copied()
-                            .find(|&i| session.units[i].stage == UnitStage::Pending)
-                    }
-                });
+            // 优先确保首屏主单元率先完成：当首位优先单元仍在处理中时，暂不向其他工作线程派发其余单元。
+            let index = if let Some(&head) = primary.first() {
+                match session.units[head].stage {
+                    UnitStage::Pending => Some(head),
+                    UnitStage::Processing => None,
+                    UnitStage::Complete | UnitStage::Failed => primary[1..]
+                        .iter()
+                        .copied()
+                        .find(|&i| session.units[i].stage == UnitStage::Pending)
+                        .or_else(|| {
+                            session.order[session.priority_count..]
+                                .iter()
+                                .copied()
+                                .find(|&i| session.units[i].stage == UnitStage::Pending)
+                        }),
+                }
+            } else {
+                session
+                    .order
+                    .iter()
+                    .copied()
+                    .find(|&i| session.units[i].stage == UnitStage::Pending)
+            };
             if let Some(index) = index {
                 session.units[index].stage = UnitStage::Processing;
                 session.publish(&[index]);

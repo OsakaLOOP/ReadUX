@@ -142,7 +142,7 @@ pub struct AnalysisEngine {
     dictionary_signature: OnceLock<Vec<Value>>,
     cwj_identity: OnceLock<Value>,
     csj_identity: OnceLock<Value>,
-    settings_cache: Arc<RwLock<Option<crate::providers::ProviderSettings>>>,
+    settings_cache: Arc<RwLock<Option<crate::providers::CachedSettingsSnapshot>>>,
     dictionary: DictionaryPool,
     documents: Mutex<AnalysisCache<UnifiedDocument>>,
     complete_units: Mutex<AnalysisCache<CompleteUnit>>,
@@ -226,24 +226,11 @@ impl AnalysisEngine {
 
     /// 无阻塞读取当前配置快照，避免在外部 GiNZA 推理持锁期间卡死会话与缓存计算。
     pub fn settings_snapshot(&self) -> Result<crate::providers::ProviderSettings, String> {
-        if let Ok(guard) = self.settings_cache.read() {
-            if let Some(cached) = guard.as_ref() {
-                return Ok(cached.clone());
-            }
-        }
-        let loaded = match fs::read_to_string(&self.paths.provider_config) {
-            Ok(contents) => {
-                serde_json::from_str(&contents).map_err(|e| format!("来源配置无效：{e}"))?
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                self.paths.provider_defaults.clone()
-            }
-            Err(e) => return Err(format!("无法读取来源配置：{e}")),
-        };
-        if let Ok(mut guard) = self.settings_cache.write() {
-            *guard = Some(loaded.clone());
-        }
-        Ok(loaded)
+        crate::providers::load_settings_cached(
+            &self.paths.provider_config,
+            &self.paths.provider_defaults,
+            &self.settings_cache,
+        )
     }
 
     fn get_or_init_provider(&self, register: Register) -> Result<Arc<UniDicProvider>, String> {
@@ -397,7 +384,9 @@ impl AnalysisEngine {
                 .map_err(|e| e.to_string())?
             )
         );
-        if let Some(document) = self.documents.lock().unwrap().get(&key) {
+        // 先释放 documents 互斥锁再调用 remember，避免同线程二次加锁导致自死锁。
+        let cached = self.documents.lock().unwrap().get(&key);
+        if let Some(document) = cached {
             self.remember(document.clone());
             return Ok(document);
         }
@@ -898,12 +887,30 @@ impl AnalysisEngine {
             document: document.clone(),
             lookup: lookup.clone(),
         });
+        // 若本轮实时来源在分析过程中自动冻结入库，则同步刷新分层缓存键，
+        // 确保后续重开或缓存探测直接以冻结来源身份命中 cache-v2.sqlite。
+        let (store_b_key, store_c_key, store_cache_key) =
+            if settings.auto_freeze_sources
+                && policy != SourcePolicy::LiveOnly
+                && (!unidic_frozen || !ginza_frozen)
+            {
+                if let Ok((fb, fc)) =
+                    self.layered_cache_digests(prepared, &document.routing, range, policy)
+                {
+                    let fk = format!("complete:{fc}");
+                    (fb, fc, fk)
+                } else {
+                    (b_key, c_key, cache_key)
+                }
+            } else {
+                (b_key, c_key, cache_key)
+            };
         self.complete_units
             .lock()
             .unwrap()
-            .insert_sized(cache_key, unit, est_bytes);
+            .insert_sized(store_cache_key, unit, est_bytes);
         self.cache_v2
-            .put_complete_async(b_key, &document, c_key, &lookup.group);
+            .put_complete_async(store_b_key, &document, store_c_key, &lookup.group);
         Ok((
             self.document_for_timing(document, timing_enabled),
             lookup,

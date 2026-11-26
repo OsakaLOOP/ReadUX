@@ -60,7 +60,8 @@ def collect(binary, text, initial_offset=0, cached=False):
         update = service.request("continue_document", session_id=session, text_version=version, generation=generation)
         generation = update["generation"]
         known.update((unit["unit_id"], unit) for unit in update["changes"])
-        first = None
+        completed_on_continue = [unit["unit_id"] for unit in update["changes"] if unit["stage"] == "complete"]
+        first = expected if (len(completed_on_continue) == 1 and completed_on_continue[0] == expected) else None
         deadline = time.monotonic() + 240
         while time.monotonic() < deadline:
             previous_revision = update["revision"]

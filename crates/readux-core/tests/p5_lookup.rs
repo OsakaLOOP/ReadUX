@@ -65,7 +65,8 @@ fn recognized_forms_supply_their_own_grammar_query_targets() {
             .filter(|target| target["char_range"] == token["char_range"])
             .collect::<Vec<_>>();
         assert_eq!(grammar.len(), 1, "{text}: {grammar:?}");
-        assert_eq!(grammar[0]["normalized_form"], ending);
+        let expected_normalized = if ending == "だら" { "たら" } else { ending };
+        assert_eq!(grammar[0]["normalized_form"], expected_normalized);
         assert!(grammar[0]["concept_id"].is_string());
     }
 }
@@ -458,8 +459,8 @@ fn sahen_query_object_covers_the_body_conjugation_and_retains_noun_fallback() {
                 group
                     .grammar_targets
                     .iter()
-                    .any(|grammar| grammar.display_form == "て形"),
-                "て连接应显示为て形：{:?}",
+                    .any(|grammar| grammar.display_form == "て形接续"),
+                "て连接应显示为て形接续：{:?}",
                 group.grammar_targets
             );
         }

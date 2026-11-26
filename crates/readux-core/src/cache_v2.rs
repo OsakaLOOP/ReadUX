@@ -340,6 +340,20 @@ fn evict_if_needed(conn: &mut Connection, max_bytes: i64) {
     let _ = tx.commit();
 }
 
+fn open_and_init(path: &Path) -> Result<Connection, String> {
+    let conn = open_connection(path)?;
+    ensure_schema(&conn)?;
+    Ok(conn)
+}
+
+fn remove_corrupt_sqlite_files(path: &Path) {
+    let _ = std::fs::remove_file(path);
+    for suffix in ["-wal", "-shm"] {
+        let sidecar = PathBuf::from(format!("{}{}", path.display(), suffix));
+        let _ = std::fs::remove_file(sidecar);
+    }
+}
+
 impl CacheV2Store {
     pub fn open(path: &Path) -> Self {
         let max_bytes = std::env::var("READUX_CACHE_MAX_MB")
@@ -348,14 +362,18 @@ impl CacheV2Store {
             .filter(|&mb| mb >= 32)
             .map(|mb| mb * 1024 * 1024)
             .unwrap_or(DEFAULT_MAX_CACHE_BYTES);
-        let conn = match open_connection(path).and_then(|c| {
-            ensure_schema(&c)?;
-            Ok(c)
-        }) {
+        let conn = match open_and_init(path) {
             Ok(c) => Some(c),
             Err(err) => {
-                log::warn!("cache-v2.sqlite 初始化失败（{}）：{err}", path.display());
-                None
+                log::warn!("cache-v2.sqlite 初始化失败，尝试清理重建（{}）：{err}", path.display());
+                remove_corrupt_sqlite_files(path);
+                match open_and_init(path) {
+                    Ok(c) => Some(c),
+                    Err(retry_err) => {
+                        log::warn!("cache-v2.sqlite 重建失败（{}）：{retry_err}", path.display());
+                        None
+                    }
+                }
             }
         };
         let (tx, handle) = if conn.is_some() {

@@ -1079,12 +1079,12 @@ fn yuku_forms_a_support_chain_after_te() {
 fn tara_and_dara_are_complete_conditional_forms() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
-    for (text, ending) in [
-        ("なれたら。", "たら"),
-        ("食べたら。", "たら"),
-        ("読んだら。", "だら"),
-        ("静かだったら。", "たら"),
-        ("なれたらいいな。", "たら"),
+    for (text, ending, normalized) in [
+        ("なれたら。", "たら", "たら"),
+        ("食べたら。", "たら", "たら"),
+        ("読んだら。", "だら", "たら"),
+        ("静かだったら。", "たら", "たら"),
+        ("なれたらいいな。", "たら", "たら"),
     ] {
         let doc = analyze(&service, text);
         let occurrence = doc
@@ -1109,7 +1109,7 @@ fn tara_and_dara_are_complete_conditional_forms() {
             .filter(|op| op.char_range == occurrence.char_range)
             .collect::<Vec<_>>();
         assert_eq!(operators.len(), 1, "{text}");
-        assert_eq!(operators[0].normalized_form.as_deref(), Some(ending));
+        assert_eq!(operators[0].normalized_form.as_deref(), Some(normalized));
     }
     for (text, kind) in [("読んだ。", "past"), ("読めば。", "ba_connection")] {
         let doc = analyze(&service, text);
