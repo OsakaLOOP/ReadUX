@@ -4,7 +4,7 @@ mod windows_icons;
 
 use reader_engine::ReaderEngine;
 use readux_core::analysis::{Request, ResourcePaths, Response};
-use readux_core::reader_state::{SavedSelection, WordState};
+use readux_core::reader_state::{ReaderBookmark, SavedSelection, WordState};
 use std::{path::PathBuf, sync::Arc};
 use tauri::{Manager, State};
 
@@ -354,6 +354,41 @@ async fn reader_delete_selection(
     .map_err(|error| error.to_string())?
 }
 
+
+#[tauri::command]
+async fn reader_bookmarks_list(
+    state: State<'_, AppState>,
+    book: String,
+    version: String,
+) -> Result<Vec<ReaderBookmark>, String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.bookmarks(&book, &version))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn reader_bookmark_add(
+    state: State<'_, AppState>,
+    bookmark: ReaderBookmark,
+) -> Result<(), String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.add_bookmark(&bookmark))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn reader_bookmark_remove(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<bool, String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.remove_bookmark(&id))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 async fn reader_clear_selections(
     state: State<'_, AppState>,
@@ -504,6 +539,9 @@ pub fn run() {
             reader_save_selection,
             reader_delete_selection,
             reader_clear_selections,
+            reader_bookmarks_list,
+            reader_bookmark_add,
+            reader_bookmark_remove,
             set_reading_taskbar_icon
         ])
         .run(tauri::generate_context!())

@@ -1,7 +1,7 @@
 use readux_core::{
     analysis::{AnalysisService, Request, ResourcePaths},
     library::{LibraryBook, LibraryBookSummary, ReaderLibrary},
-    reader_state::{ReaderState, SavedSelection, WordState},
+    reader_state::{ReaderState, ReaderBookmark, SavedSelection, WordState},
 };
 use serde_json::Value;
 use std::{
@@ -186,6 +186,21 @@ impl ReaderEngine {
     pub fn clear_selections(&self, book: &str, version: &str) -> Result<(), String> {
         self.profile
             .clear_selections(book, version)
+            .map_err(|error| error.to_string())
+    }
+    pub fn bookmarks(&self, book: &str, version: &str) -> Result<Vec<ReaderBookmark>, String> {
+        self.profile
+            .bookmarks(book, version)
+            .map_err(|error| error.to_string())
+    }
+    pub fn add_bookmark(&self, bookmark: &ReaderBookmark) -> Result<(), String> {
+        self.profile
+            .add_bookmark(bookmark)
+            .map_err(|error| error.to_string())
+    }
+    pub fn remove_bookmark(&self, id: &str) -> Result<bool, String> {
+        self.profile
+            .remove_bookmark(id)
             .map_err(|error| error.to_string())
     }
 }
