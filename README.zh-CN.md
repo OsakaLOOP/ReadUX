@@ -13,7 +13,8 @@
 [![Tauri 2](https://img.shields.io/badge/Tauri-2.0-24C8DB.svg?logo=tauri&logoColor=white)](src-tauri/tauri.conf.json)
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-4FC08D.svg?logo=vue.js&logoColor=white)](package.json)
 [![WebAssembly](https://img.shields.io/badge/WebAssembly-readux--wasm-654FF0.svg?logo=webassembly&logoColor=white)](crates/readux-wasm/Cargo.toml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Code License: Apache-2.0](https://img.shields.io/badge/Code-Apache--2.0-blue.svg)](LICENSE)
+[![Content: All Rights Reserved](https://img.shields.io/badge/Rules%20%26%20Entries-All%20Rights%20Reserved-red.svg)](LICENSE-CONTENT.md)
 
 </div>
 
@@ -217,4 +218,12 @@ Windows 便携包通过 `npm run insider` 构建，产物位于 `packages/ReadUX
 - [语言分析与产品总体规划](docs/language_analysis_and_product_roadmap.md) — `L8–L10` 设计、AST 扩展功能、`Phase 0.5–4` 排期与分发方案。
 - [正式静态 Web 与 WASM 架构](docs/web_wasm_architecture.md) — `readux-wasm` 模块边界、OPFS `.kdict` 按块读取与 `SHA-256`/`SimHash` 协议。
 - [文档更新总计划](docs/documentation_update_plan.md) 与 [TODO 基线](docs/TODO.md) — 模块追踪（`G1–G3`、`L0–L11`、`E1–E3`、`M1–M14`、`P0–P10`）。
-- [第三方开源与许可声明](THIRD_PARTY_NOTICES.md)
+- [贡献指南](CONTRIBUTING.md) — 协作流程及代码与规则词条的授权边界。
+
+---
+
+## 许可与版权边界
+
+- **软件源代码（[LICENSE](LICENSE)、[NOTICE](NOTICE)）**：采用 **Apache License, Version 2.0**（涵盖 `crates/`、除 `src/grammar-guide/` 外的 `src/`、`src-tauri/`、`server/` 与 `scripts/`）。
+- **原创规则、词条与指南内容（[LICENSE-CONTENT.md](LICENSE-CONTENT.md)）**：**保留所有权利（All Rights Reserved）**（涵盖 `configs/unidic-nlp/morphology/`、`configs/grammar/`、`crates/readux-core/resources/grammar/`、`src/grammar-guide/` 与自研 `starter.kdict`）。允许随本仓库源码编译及在本地用于个人非商业学习与研究；未经书面许可禁止提取、修改再分发或用于商业用途。
+- **第三方资源（[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）**：UniDic、GiNZA/Sudachi、Vibrato 及第三方 `.kdict` 词典各自遵循其原版权方许可与声明。

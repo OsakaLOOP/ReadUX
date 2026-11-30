@@ -62,6 +62,13 @@ def main() -> int:
     for name in PROVIDER_SCRIPTS:
         copy_file(ROOT / "scripts" / name, package_dir / "scripts" / name)
     copy_file(resources / "python-manifest.json", package_dir / "manifest.json")
+    for doc_name, dest_name in (
+        ("LICENSE", "LICENSE.txt"),
+        ("NOTICE", "NOTICE.txt"),
+        ("LICENSE-CONTENT.md", "LICENSE-CONTENT.md"),
+        ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
+    ):
+        copy_file(ROOT / doc_name, package_dir / dest_name)
     zip_directory(package_dir, archive)
     print(f"便携包：{archive}")
     return 0

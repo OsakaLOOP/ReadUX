@@ -32,7 +32,7 @@
     "active": true,
     "targets": [],
     "publisher": "ReadUX",
-    "license": "MIT",
+    "license": "Apache-2.0",
     "resources": {
       "../release-resources/nlp/": "nlp/",
       "../release-resources/python/": "python/",
@@ -42,6 +42,8 @@
       "../scripts/nlp_adapters.py": "scripts/nlp_adapters.py",
       "../scripts/nlp_resources.py": "scripts/nlp_resources.py",
       "../LICENSE": "LICENSE.txt",
+      "../NOTICE": "NOTICE.txt",
+      "../LICENSE-CONTENT.md": "LICENSE-CONTENT.md",
       "../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md"
     },
     "icon": [

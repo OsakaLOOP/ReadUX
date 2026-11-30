@@ -13,7 +13,8 @@ A redux of the Japanese reader—integrating ahead-of-time multi-layer linguisti
 [![Tauri 2](https://img.shields.io/badge/Tauri-2.0-24C8DB.svg?logo=tauri&logoColor=white)](src-tauri/tauri.conf.json)
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-4FC08D.svg?logo=vue.js&logoColor=white)](package.json)
 [![WebAssembly](https://img.shields.io/badge/WebAssembly-readux--wasm-654FF0.svg?logo=webassembly&logoColor=white)](crates/readux-wasm/Cargo.toml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Code License: Apache-2.0](https://img.shields.io/badge/Code-Apache--2.0-blue.svg)](LICENSE)
+[![Content: All Rights Reserved](https://img.shields.io/badge/Rules%20%26%20Entries-All%20Rights%20Reserved-red.svg)](LICENSE-CONTENT.md)
 
 </div>
 
@@ -217,4 +218,12 @@ Windows portable builds are generated via `npm run insider` (`packages/ReadUX-in
 - [Language Analysis & Product Roadmap](docs/language_analysis_and_product_roadmap.md) — `L8–L10` design, AST-powered extensions, `Phase 0.5–4` schedule, and distribution model.
 - [Web & WASM Architecture](docs/web_wasm_architecture.md) — `readux-wasm` crate boundary, OPFS `.kdict` block reader, and `SHA-256`/`SimHash` protocol.
 - [Documentation Update Plan](docs/documentation_update_plan.md) & [TODO Baseline](docs/TODO.md) — Module tracking (`G1–G3`, `L0–L11`, `E1–E3`, `M1–M14`, `P0–P10`).
-- [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+- [Contributing Guide](CONTRIBUTING.md) — Contribution workflow and licensing terms for code vs. linguistic content.
+
+---
+
+## Licensing & Copyright
+
+- **Software Source Code ([LICENSE](LICENSE), [NOTICE](NOTICE))**: Licensed under the **Apache License, Version 2.0** (`crates/`, `src/` excluding `src/grammar-guide/`, `src-tauri/`, `server/`, `scripts/`).
+- **Linguistic Rules, Entries & Guide Content ([LICENSE-CONTENT.md](LICENSE-CONTENT.md))**: **All Rights Reserved** (`configs/unidic-nlp/morphology/`, `configs/grammar/`, `crates/readux-core/resources/grammar/`, `src/grammar-guide/`, `starter.kdict`). Permitted for local compilation and personal non-commercial use with ReadUX; extraction, redistribution, or commercial use requires prior written permission.
+- **Third-Party Resources ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))**: UniDic, GiNZA/Sudachi, Vibrato, and packaged third-party `.kdict` dictionaries remain governed by their respective licenses and copyright holders.
