@@ -12,7 +12,7 @@ use crate::{
     rule_store::{RuleSnapshot, RuleStore},
 };
 use readux_nlp::{
-    external::SourceArtifact,
+    external::{fast_digest, FastHasher128, SourceArtifact},
     model::{
         MorphemeToken, QueryForm, Register, RegisterRouting, SourceAnalysis, SourceRun,
         StageTiming, UnifiedDocument,
@@ -32,8 +32,18 @@ use std::{
 use crate::dictionary::targets::{IndexedLookupTargetGroup, LookupTargetGroup};
 
 const DICTIONARY_FOREGROUND_POOL_SIZE: usize = 3;
-const DICTIONARY_BACKGROUND_POOL_SIZE: usize = 4;
-const COMPLETE_UNIT_CACHE_VERSION: &str = "readux.complete-unit.v13-zstd-layered";
+const COMPLETE_UNIT_CACHE_VERSION: &str = "readux.complete-unit.v15-fastkey";
+
+fn dictionary_background_pool_size() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get().clamp(4, 8))
+        .unwrap_or(4)
+}
+
+fn morphology_config_digest() -> &'static str {
+    static DIGEST: OnceLock<String> = OnceLock::new();
+    DIGEST.get_or_init(|| fast_digest(readux_nlp::morphology_config::SOURCE.as_bytes()))
+}
 
 fn estimate_document_bytes(doc: &UnifiedDocument) -> usize {
     doc.text.len() * 4
@@ -81,7 +91,8 @@ impl DictionaryPool {
             let first = DictionaryEngine::prepare(&self.source_dir, &self.database_dir)
                 .map_err(|error| error.to_string())?;
             let mut forks = Vec::new();
-            for _ in 1..DICTIONARY_FOREGROUND_POOL_SIZE + DICTIONARY_BACKGROUND_POOL_SIZE {
+            let bg_size = dictionary_background_pool_size();
+            for _ in 1..DICTIONARY_FOREGROUND_POOL_SIZE + bg_size {
                 forks.push(first.fork().map_err(|error| error.to_string())?);
             }
             state.foreground.push(first);
@@ -139,9 +150,10 @@ pub struct AnalysisEngine {
     csj_provider: OnceLock<Arc<UniDicProvider>>,
     cwj_init_lock: Mutex<()>,
     csj_init_lock: Mutex<()>,
-    dictionary_signature: OnceLock<Vec<Value>>,
-    cwj_identity: OnceLock<Value>,
-    csj_identity: OnceLock<Value>,
+    dictionary_signature: OnceLock<String>,
+    cwj_identity: OnceLock<String>,
+    csj_identity: OnceLock<String>,
+    live_ginza_cache: Mutex<Option<(String, String)>>,
     settings_cache: Arc<RwLock<Option<crate::providers::CachedSettingsSnapshot>>>,
     dictionary: DictionaryPool,
     documents: Mutex<AnalysisCache<UnifiedDocument>>,
@@ -150,7 +162,8 @@ pub struct AnalysisEngine {
     query_cache: Mutex<AnalysisCache<Value>>,
     cache_v2: CacheV2Store,
     pub frozen: FrozenSourceStore,
-    pub external: Mutex<ProviderManager>,
+    pub external: ProviderManager,
+    pub active_live_external: std::sync::atomic::AtomicUsize,
     pub rules: RuleStore,
     pub cancellation: Arc<AtomicU64>,
     pub performance: PerformanceRecorder,
@@ -179,7 +192,10 @@ impl AnalysisEngine {
         let rules = RuleStore::open(paths.provider_config.with_file_name("language-rules.json"));
         let dictionary =
             DictionaryPool::new(paths.dictionary_sources.clone(), paths.dictionaries.clone());
-        let frozen = FrozenSourceStore::open(&paths.frozen_store);
+        let frozen = FrozenSourceStore::open_with_readonly(
+            &paths.frozen_store,
+            paths.extra_frozen_stores.clone(),
+        );
         let cache_v2 = CacheV2Store::open(&paths.provider_config.with_file_name("cache-v2.sqlite"));
         Self {
             paths,
@@ -190,6 +206,7 @@ impl AnalysisEngine {
             dictionary_signature: OnceLock::new(),
             cwj_identity: OnceLock::new(),
             csj_identity: OnceLock::new(),
+            live_ginza_cache: Mutex::new(None),
             settings_cache,
             dictionary,
             documents: Mutex::new(AnalysisCache::new(64 * 1024 * 1024)),
@@ -198,7 +215,8 @@ impl AnalysisEngine {
             query_cache: Mutex::new(AnalysisCache::new(16 * 1024 * 1024)),
             cache_v2,
             frozen,
-            external: Mutex::new(external),
+            external,
+            active_live_external: std::sync::atomic::AtomicUsize::new(0),
             rules,
             cancellation,
             performance: PerformanceRecorder::default(),
@@ -250,67 +268,49 @@ impl AnalysisEngine {
         } else {
             &self.paths.csj
         };
-        // 查询 `(size, mtime)` 历史校验印记，命中则跳过 377 MB 纯软件 SHA-256 重复计算。
-        let meta = fs::metadata(path).ok();
-        let file_size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
-        let mtime_nanos = meta
-            .and_then(|m| m.modified().ok())
-            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-            .map(|d| d.as_nanos())
-            .unwrap_or(0);
-        let cached_sha = if file_size > 0 && mtime_nanos > 0 {
-            self.cache_v2
-                .lookup_verified_digest(path, file_size, mtime_nanos)
-        } else {
-            None
-        };
-        let loaded = Arc::new(UniDicProvider::open_with_verified_sha256(
-            register,
-            path,
-            cached_sha.as_deref(),
-        )?);
-        if cached_sha.is_none() && file_size > 0 && mtime_nanos > 0 {
-            self.cache_v2.remember_verified_digest(
-                path,
-                file_size,
-                mtime_nanos,
-                &loaded.metadata().dictionary_sha256,
-            );
-        }
+        let loaded = Arc::new(UniDicProvider::open(register, path)?);
         let _ = slot.set(loaded.clone());
         Ok(loaded)
     }
 
-    fn dictionary_sources_signature(&self) -> &[Value] {
-        self.dictionary_signature.get_or_init(|| {
-            // 仅基于词典文件名与字节数构造内容指纹，脱离路径与 mtime，防止复制/移动目录误失效 Layer C。
-            let mut dictionaries = Vec::new();
-            for dir in [&self.paths.dictionaries, &self.paths.dictionary_sources] {
-                if let Ok(entries) = fs::read_dir(dir) {
-                    for entry in entries.flatten() {
-                        let path = entry.path();
-                        if !path.is_file() {
-                            continue;
+    fn dictionary_sources_signature(&self) -> &str {
+        self.dictionary_signature
+            .get_or_init(|| {
+                // 仅基于词典文件名与字节数构造内容指纹，脱离路径与 mtime，防止复制/移动目录误失效 Layer C。
+                let mut entries_list: Vec<(String, u64)> = Vec::new();
+                for dir in [&self.paths.dictionaries, &self.paths.dictionary_sources] {
+                    if let Ok(entries) = fs::read_dir(dir) {
+                        for entry in entries.flatten() {
+                            let path = entry.path();
+                            if !path.is_file() {
+                                continue;
+                            }
+                            let name = path
+                                .file_name()
+                                .and_then(|s| s.to_str())
+                                .unwrap_or_default();
+                            if name.starts_with("exact-index.")
+                                || name.starts_with("target-meta-warm.")
+                                || name.ends_with(".tmp")
+                            {
+                                continue;
+                            }
+                            let size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+                            entries_list.push((name.to_string(), size));
                         }
-                        let name = path
-                            .file_name()
-                            .and_then(|s| s.to_str())
-                            .unwrap_or_default();
-                        if name.starts_with("exact-index.")
-                            || name.starts_with("target-meta-warm.")
-                            || name.ends_with(".tmp")
-                        {
-                            continue;
-                        }
-                        let size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                        dictionaries.push(json!({"name": name, "size": size}));
                     }
                 }
-            }
-            dictionaries.sort_by_key(Value::to_string);
-            dictionaries.dedup();
-            dictionaries
-        })
+                entries_list.sort();
+                entries_list.dedup();
+                let mut h = FastHasher128::new();
+                h.update_usize(entries_list.len());
+                for (name, size) in entries_list {
+                    h.update_str(&name);
+                    h.update_u64(size);
+                }
+                h.finish_hex()
+            })
+            .as_str()
     }
 
     pub fn status(&self) -> Value {
@@ -366,24 +366,18 @@ impl AnalysisEngine {
             settings.auto_freeze_sources,
         )?;
         let resources: Vec<_> = source.runs.iter().map(|run| &run.provider).collect();
-        let key = format!(
-            "base:{}",
-            readux_nlp::external::text_digest(
-                &serde_json::to_string(&(
-                    readux_nlp::model::SCHEMA,
-                    readux_nlp::phrase::SCHEMA,
-                    readux_nlp::phrase::ALGORITHM_REVISION,
-                    readux_nlp::morphology_config::SOURCE,
-                    &prepared.mapping.source_sha256,
-                    &routing,
-                    resources,
-                    artifacts,
-                    &grammar,
-                    &expression,
-                ))
-                .map_err(|e| e.to_string())?
-            )
-        );
+        let mut key_hasher = FastHasher128::new();
+        key_hasher.update_str(readux_nlp::model::SCHEMA);
+        key_hasher.update_str(readux_nlp::phrase::SCHEMA);
+        key_hasher.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
+        key_hasher.update_str(morphology_config_digest());
+        key_hasher.update_str(&prepared.mapping.source_sha256);
+        let _ = serde_json::to_writer(&mut key_hasher, &routing);
+        let _ = serde_json::to_writer(&mut key_hasher, &resources);
+        let _ = serde_json::to_writer(&mut key_hasher, artifacts);
+        let _ = serde_json::to_writer(&mut key_hasher, &grammar);
+        let _ = serde_json::to_writer(&mut key_hasher, &expression);
+        let key = format!("base:{}", key_hasher.finish_hex());
         // 先释放 documents 互斥锁再调用 remember，避免同线程二次加锁导致自死锁。
         let cached = self.documents.lock().unwrap().get(&key);
         if let Some(document) = cached {
@@ -523,13 +517,20 @@ impl AnalysisEngine {
     fn resolve_external_sources(
         &self,
         text: &str,
+        text_sha256: &str,
+        text_chars: usize,
         generation: u64,
         policy: SourcePolicy,
         auto_freeze: bool,
         preferred_models: &[String],
     ) -> Result<(Vec<SourceArtifact>, Vec<Value>, bool), String> {
         if policy != SourcePolicy::LiveOnly {
-            if let Some(artifact) = self.frozen.get_external(text, "ginza", preferred_models)? {
+            if let Some(artifact) = self.frozen.get_external_by_digest(
+                text_sha256,
+                text_chars,
+                "ginza",
+                preferred_models,
+            )? {
                 let diagnostic = json!({
                     "id": artifact.provider.id,
                     "status": "ready",
@@ -542,16 +543,23 @@ impl AnalysisEngine {
             }
             if policy == SourcePolicy::FrozenOnly {
                 return Err(format!(
-                    "冻结 GiNZA 来源产物缺失（frozen_only 模式，text_sha256={}）",
-                    readux_nlp::external::text_digest(text)
+                    "冻结 GiNZA 来源产物缺失（frozen_only 模式，text_sha256={text_sha256}）"
                 ));
             }
         }
+        struct LiveExternalGuard<'a>(&'a std::sync::atomic::AtomicUsize);
+        impl<'a> Drop for LiveExternalGuard<'a> {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+        self.active_live_external
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let _live_guard = LiveExternalGuard(&self.active_live_external);
         let (sources, diagnostics) = self
             .external
-            .lock()
-            .unwrap()
-            .analyze(text, generation);
+            .analyze_with_digest(text, Some(text_sha256), generation);
+        drop(_live_guard);
         if diagnostics.iter().any(|item| item["status"] != "ready") || sources.is_empty() {
             let errors = diagnostics
                 .iter()
@@ -585,6 +593,89 @@ impl AnalysisEngine {
         Ok((sources, diagnostics, false))
     }
 
+    fn live_ginza_digest(&self, settings: &crate::providers::ProviderSettings) -> Result<String, String> {
+        let identity = crate::providers::cache_identity_from_settings(settings)?;
+        if let Ok(guard) = self.live_ginza_cache.lock() {
+            if let Some((cached_id, cached_digest)) = guard.as_ref() {
+                if cached_id == &identity {
+                    return Ok(cached_digest.clone());
+                }
+            }
+        }
+        let mut h = FastHasher128::new();
+        h.update_str(&identity);
+        for path in [
+            &self.paths.provider_script,
+            &settings.ginza.python,
+            &settings.ginza.dictionary,
+        ] {
+            append_resource_identity(&mut h, path);
+        }
+        let digest = h.finish_hex();
+        if let Ok(mut guard) = self.live_ginza_cache.lock() {
+            *guard = Some((identity, digest.clone()));
+        }
+        Ok(digest)
+    }
+
+    fn compute_layered_digests(
+        &self,
+        source_sha256: &str,
+        routing: &RegisterRouting,
+        range: [usize; 2],
+        frozen_unidic: Option<&(String, String)>,
+        frozen_ginza: Option<&(String, String, String)>,
+        live_ginza_digest: &str,
+    ) -> (String, String) {
+        let cwj_id = self
+            .cwj_identity
+            .get_or_init(|| stable_resource_identity(&self.paths.cwj, Some(UniDicProvider::expected_sha256(Register::Cwj))));
+        let csj_id = self
+            .csj_identity
+            .get_or_init(|| stable_resource_identity(&self.paths.csj, Some(UniDicProvider::expected_sha256(Register::Csj))));
+        let mut b_hasher = FastHasher128::new();
+        b_hasher.update_str(LAYER_B_SCHEMA_VERSION);
+        b_hasher.update_str(readux_nlp::model::SCHEMA);
+        b_hasher.update_str(readux_nlp::phrase::SCHEMA);
+        b_hasher.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
+        b_hasher.update_str(morphology_config_digest());
+        b_hasher.update_str(source_sha256);
+        b_hasher.update_usize(routing.runs.len());
+        for run in &routing.runs {
+            b_hasher.update_usize(run.char_range[0]);
+            b_hasher.update_usize(run.char_range[1]);
+            b_hasher.update_str(run.selected.name());
+        }
+        if let Some((cwj, csj)) = frozen_unidic {
+            b_hasher.update_u64(1);
+            b_hasher.update_str(cwj);
+            b_hasher.update_str(csj);
+        } else {
+            b_hasher.update_u64(0);
+            b_hasher.update_str(cwj_id);
+            b_hasher.update_str(csj_id);
+        }
+        if let Some((model, res_digest, _)) = frozen_ginza {
+            b_hasher.update_u64(1);
+            b_hasher.update_str(model);
+            b_hasher.update_str(res_digest);
+        } else {
+            b_hasher.update_u64(0);
+            b_hasher.update_str(live_ginza_digest);
+        }
+        let layer_b_digest = b_hasher.finish_hex();
+
+        let dict_sig = self.dictionary_sources_signature();
+        let mut c_hasher = FastHasher128::new();
+        c_hasher.update_str(LAYER_C_SCHEMA_VERSION);
+        c_hasher.update_str(&layer_b_digest);
+        c_hasher.update_usize(range[0]);
+        c_hasher.update_usize(range[1]);
+        c_hasher.update_str(dict_sig);
+        let layer_c_digest = c_hasher.finish_hex();
+        (layer_b_digest, layer_c_digest)
+    }
+
     /// 计算正交分层缓存键 `(layer_b_digest, layer_c_digest)`：
     /// - `layer_b_digest`：仅依赖文本、路由与语言分析来源，彻底脱离 `CARGO_PKG_VERSION` 与本地词典；
     /// - `layer_c_digest`：在 `layer_b_digest` 基础上叠加锚点范围与词典内容指纹，词典变更仅失效 Layer C。
@@ -596,135 +687,226 @@ impl AnalysisEngine {
         policy: SourcePolicy,
     ) -> Result<(String, String), String> {
         let settings = self.settings_snapshot()?;
+        let live_ginza = self.live_ginza_digest(&settings)?;
+        self.layered_cache_digests_with_live(prepared, routing, range, policy, &settings, &live_ginza)
+    }
+
+    fn layered_cache_digests_with_live(
+        &self,
+        prepared: &PreparedText,
+        routing: &RegisterRouting,
+        range: [usize; 2],
+        policy: SourcePolicy,
+        settings: &crate::providers::ProviderSettings,
+        live_ginza: &str,
+    ) -> Result<(String, String), String> {
         let r_digest = routing_digest(routing)?;
-        let cwj_id = self
-            .cwj_identity
-            .get_or_init(|| stable_resource_identity(&self.paths.cwj, Some(UniDicProvider::expected_sha256(Register::Cwj))));
-        let csj_id = self
-            .csj_identity
-            .get_or_init(|| stable_resource_identity(&self.paths.csj, Some(UniDicProvider::expected_sha256(Register::Csj))));
-        let unidic_identity = if policy != SourcePolicy::LiveOnly {
-            if let Some((cwj, csj)) = self
+        let frozen_unidic = if policy != SourcePolicy::LiveOnly {
+            let hit = self
                 .frozen
-                .unidic_identity(&prepared.mapping.text_sha256, &r_digest)?
-            {
-                json!({"frozen": true, "cwj": cwj, "csj": csj})
-            } else if policy == SourcePolicy::FrozenOnly {
+                .unidic_identity(&prepared.mapping.text_sha256, &r_digest)?;
+            if hit.is_none() && policy == SourcePolicy::FrozenOnly {
                 return Err("冻结 UniDic 产物缺失".into());
-            } else {
-                json!({
-                    "frozen": false,
-                    "cwj": cwj_id,
-                    "csj": csj_id,
-                })
             }
+            hit
         } else {
-            json!({
-                "frozen": false,
-                "cwj": cwj_id,
-                "csj": csj_id,
-            })
+            None
         };
-        let ginza_identity = if policy != SourcePolicy::LiveOnly {
-            if let Some((model, res_digest, _)) = self.frozen.external_identity(
+        let frozen_ginza = if policy != SourcePolicy::LiveOnly {
+            let hit = self.frozen.external_identity(
                 &prepared.mapping.text_sha256,
                 "ginza",
                 &settings.preferred_models,
-            )? {
-                json!({"frozen": true, "id": "ginza", "model": model, "resource_digest": res_digest})
-            } else if policy == SourcePolicy::FrozenOnly {
+            )?;
+            if hit.is_none() && policy == SourcePolicy::FrozenOnly {
                 return Err("冻结 GiNZA 产物缺失".into());
-            } else {
-                json!({
-                    "frozen": false,
-                    "identity": self.external.lock().unwrap().cache_identity()?,
-                    "resources": [
-                        resource_identity(&self.paths.provider_script),
-                        resource_identity(&settings.ginza.python),
-                        resource_identity(&settings.ginza.dictionary),
-                    ]
-                })
             }
+            hit
         } else {
-            json!({
-                "frozen": false,
-                "identity": self.external.lock().unwrap().cache_identity()?,
-                "resources": [
-                    resource_identity(&self.paths.provider_script),
-                    resource_identity(&settings.ginza.python),
-                    resource_identity(&settings.ginza.dictionary),
-                ]
-            })
+            None
         };
-        let layer_b_digest = readux_nlp::external::text_digest(
-            &serde_json::to_string(&(
-                LAYER_B_SCHEMA_VERSION,
-                readux_nlp::model::SCHEMA,
-                readux_nlp::phrase::SCHEMA,
-                readux_nlp::phrase::ALGORITHM_REVISION,
-                readux_nlp::morphology_config::SOURCE,
-                &prepared.mapping.source_sha256,
-                routing,
-                unidic_identity,
-                ginza_identity,
-            ))
-            .map_err(|e| e.to_string())?,
-        );
-        let dictionaries = self.dictionary_sources_signature();
-        let layer_c_digest = readux_nlp::external::text_digest(
-            &serde_json::to_string(&(
-                LAYER_C_SCHEMA_VERSION,
-                &layer_b_digest,
-                range,
-                dictionaries,
-            ))
-            .map_err(|e| e.to_string())?,
-        );
-        Ok((layer_b_digest, layer_c_digest))
+        Ok(self.compute_layered_digests(
+            &prepared.mapping.source_sha256,
+            routing,
+            range,
+            frozen_unidic.as_ref(),
+            frozen_ginza.as_ref(),
+            live_ginza,
+        ))
     }
 
     pub(crate) fn cached_units(&self, plan: &DocumentPlan) -> Vec<bool> {
-        let policy = self
-            .settings_snapshot()
-            .map(|s| s.source_policy)
-            .unwrap_or_default();
-        let mut pairs: Vec<Option<(String, String)>> = Vec::with_capacity(plan.units.len());
-        let mut disk_query_indices: Vec<usize> = Vec::new();
-        let mut disk_query_pairs: Vec<(String, String)> = Vec::new();
-        let mut result = vec![false; plan.units.len()];
+        let indices: Vec<usize> = (0..plan.units.len()).collect();
+        self.cached_units_for_indices(plan, &indices)
+    }
 
-        let mem_guard = self.complete_units.lock().unwrap();
-        for (index, unit) in plan.units.iter().enumerate() {
+    pub(crate) fn cached_units_for_indices(
+        &self,
+        plan: &DocumentPlan,
+        indices: &[usize],
+    ) -> Vec<bool> {
+        if indices.is_empty() {
+            return Vec::new();
+        }
+        let settings = self
+            .settings_snapshot()
+            .unwrap_or_else(|_| self.paths.provider_defaults.clone());
+        let policy = settings.source_policy;
+        let Ok(live_ginza) = self.live_ginza_digest(&settings) else {
+            return vec![false; indices.len()];
+        };
+        let mut prepared_items = Vec::with_capacity(indices.len());
+        let mut query_pairs = Vec::with_capacity(indices.len());
+        for (pos, &index) in indices.iter().enumerate() {
+            let Some(unit) = plan.units.get(index) else {
+                continue;
+            };
             let (prepared, routing) = plan.unit_input(index);
+            let Ok(r_digest) = routing_digest(&routing) else {
+                continue;
+            };
             let range = [
                 unit.anchor.char_range[0] - unit.context_range[0],
                 unit.anchor.char_range[1] - unit.context_range[0],
             ];
-            let Ok((b_key, c_key)) = self.layered_cache_digests(&prepared, &routing, range, policy)
-            else {
-                pairs.push(None);
-                continue;
-            };
-            if mem_guard.contains(&format!("complete:{c_key}")) {
-                result[index] = true;
-                pairs.push(None);
+            query_pairs.push((prepared.mapping.text_sha256.clone(), r_digest.clone()));
+            prepared_items.push((pos, prepared, routing, r_digest, range));
+        }
+        let (ext_map, uni_map) = if policy != SourcePolicy::LiveOnly && !query_pairs.is_empty() {
+            let refs: Vec<(&str, &str)> = query_pairs
+                .iter()
+                .map(|(sha, rd)| (sha.as_str(), rd.as_str()))
+                .collect();
+            self.frozen
+                .batch_identities(&refs, "ginza", &settings.preferred_models)
+                .unwrap_or_default()
+        } else {
+            Default::default()
+        };
+
+        let mut prepared_digests: Vec<(usize, String, String)> =
+            Vec::with_capacity(prepared_items.len());
+        for (pos, prepared, routing, r_digest, range) in prepared_items {
+            let frozen_unidic = if policy != SourcePolicy::LiveOnly {
+                let hit = uni_map.get(&(prepared.mapping.text_sha256.clone(), r_digest));
+                if hit.is_none() && policy == SourcePolicy::FrozenOnly {
+                    continue;
+                }
+                hit
             } else {
-                disk_query_indices.push(index);
-                disk_query_pairs.push((b_key.clone(), c_key.clone()));
-                pairs.push(Some((b_key, c_key)));
+                None
+            };
+            let frozen_ginza = if policy != SourcePolicy::LiveOnly {
+                let hit = ext_map.get(&prepared.mapping.text_sha256);
+                if hit.is_none() && policy == SourcePolicy::FrozenOnly {
+                    continue;
+                }
+                hit
+            } else {
+                None
+            };
+            let (b_key, c_key) = self.compute_layered_digests(
+                &prepared.mapping.source_sha256,
+                &routing,
+                range,
+                frozen_unidic,
+                frozen_ginza,
+                &live_ginza,
+            );
+            prepared_digests.push((pos, b_key, c_key));
+        }
+
+        let mut disk_query_positions: Vec<usize> = Vec::new();
+        let mut disk_query_pairs: Vec<(String, String)> = Vec::new();
+        let mut result = vec![false; indices.len()];
+
+        {
+            let mem_guard = self.complete_units.lock().unwrap();
+            for (pos, b_key, c_key) in prepared_digests {
+                if mem_guard.contains(&format!("complete:{c_key}")) {
+                    result[pos] = true;
+                } else {
+                    disk_query_positions.push(pos);
+                    disk_query_pairs.push((b_key, c_key));
+                }
             }
         }
-        drop(mem_guard);
 
         if !disk_query_pairs.is_empty() {
             let hits = self.cache_v2.contains_complete_pairs(&disk_query_pairs);
-            for (idx, hit) in disk_query_indices.into_iter().zip(hits) {
+            for (pos, hit) in disk_query_positions.into_iter().zip(hits) {
                 if hit {
-                    result[idx] = true;
+                    result[pos] = true;
                 }
             }
         }
         result
+    }
+
+    /// 无推理缓存回读：供滑窗外重新进入视口的已完成单元即时回填 `document` 与 `lookup`，避免退回 `Pending`。
+    pub fn load_cached_complete_unit(
+        &self,
+        prepared: &PreparedText,
+        routing: &RegisterRouting,
+        range: [usize; 2],
+    ) -> Result<Option<(Arc<UnifiedDocument>, Arc<IndexedLookupTargetGroup>)>, String> {
+        let settings = self.settings_snapshot()?;
+        let policy = settings.source_policy;
+        let timing_enabled = settings.analysis_timing_enabled;
+        let (b_key, c_key) = self.layered_cache_digests(prepared, routing, range, policy)?;
+        let cache_key = format!("complete:{c_key}");
+        if let Some(unit) = self.complete_units.lock().unwrap().get(&cache_key) {
+            return Ok(Some((
+                self.document_for_timing(unit.document.clone(), timing_enabled),
+                unit.lookup.clone(),
+            )));
+        }
+        let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) else {
+            return Ok(None);
+        };
+        let Some(layer_c_group) = self.cache_v2.get_layer_c(&c_key) else {
+            return Ok(None);
+        };
+        let lookup = Arc::new(IndexedLookupTargetGroup::new(layer_c_group));
+        let document = Arc::new(layer_b_doc);
+        let est_bytes = estimate_document_bytes(&document) + lookup.estimated_bytes();
+        let unit = Arc::new(CompleteUnit {
+            document: document.clone(),
+            lookup: lookup.clone(),
+        });
+        self.complete_units
+            .lock()
+            .unwrap()
+            .insert_sized(cache_key, unit, est_bytes);
+        Ok(Some((
+            self.document_for_timing(document, timing_enabled),
+            lookup,
+        )))
+    }
+
+    /// 供前台查词在会话滑窗已释放 `lookup` 时直接从内存或 `cache-v2` 回读词典目标组，不阻塞于会话锁。
+    pub fn load_cached_lookup_group(
+        &self,
+        prepared: &PreparedText,
+        routing: &RegisterRouting,
+        range: [usize; 2],
+    ) -> Result<Option<Arc<IndexedLookupTargetGroup>>, String> {
+        let settings = self.settings_snapshot()?;
+        let policy = settings.source_policy;
+        let (b_key, c_key) = self.layered_cache_digests(prepared, routing, range, policy)?;
+        let cache_key = format!("complete:{c_key}");
+        if let Some(unit) = self.complete_units.lock().unwrap().get(&cache_key) {
+            return Ok(Some(unit.lookup.clone()));
+        }
+        if let Some(layer_c_group) = self.cache_v2.get_layer_c(&c_key) {
+            return Ok(Some(Arc::new(IndexedLookupTargetGroup::new(layer_c_group))));
+        }
+        let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) else {
+            return Ok(None);
+        };
+        let lookup = self.lookup_targets_group_for(&layer_b_doc, range, "foreground")?;
+        self.cache_v2.put_layer_c_async(c_key, &lookup.group);
+        Ok(Some(lookup))
     }
 
     pub fn analyze_complete(
@@ -850,6 +1032,8 @@ impl AnalysisEngine {
         let ginza_started = Instant::now();
         let (sources, diagnostics, ginza_frozen) = self.resolve_external_sources(
             &prepared.text,
+            &prepared.mapping.text_sha256,
+            prepared.text.chars().count(),
             generation,
             policy,
             settings.auto_freeze_sources,
@@ -955,8 +1139,7 @@ impl AnalysisEngine {
         let doc = self.cache_v2.get_layer_b(b_key)?;
         if doc.schema != readux_nlp::model::SCHEMA
             || doc.phrase.schema != readux_nlp::phrase::SCHEMA
-            || doc.preparation.source_sha256 != prepared.mapping.source_sha256
-            || doc.text != prepared.text
+            || doc.text.len() != prepared.text.len()
             || doc.external_sources.is_empty()
         {
             return None;
@@ -989,10 +1172,12 @@ impl AnalysisEngine {
             .settings_snapshot()
             .unwrap_or_else(|_| self.paths.provider_defaults.clone());
         let (sources, diagnostics) = if settings.source_policy != SourcePolicy::LiveOnly {
-            if let Some(artifact) =
-                self.frozen
-                    .get_external(&document.text, "ginza", &settings.preferred_models)?
-            {
+            if let Some(artifact) = self.frozen.get_external_by_digest(
+                &document.preparation.text_sha256,
+                document.characters,
+                "ginza",
+                &settings.preferred_models,
+            )? {
                 let diagnostic = json!({
                     "id": artifact.provider.id,
                     "status": "ready",
@@ -1008,11 +1193,11 @@ impl AnalysisEngine {
                     vec![json!({"id": "ginza", "status": "failed", "error": "冻结 GiNZA 来源产物缺失（frozen_only 模式）"})],
                 )
             } else {
-                let (sources, diagnostics) = self
-                    .external
-                    .lock()
-                    .unwrap()
-                    .analyze(&document.text, generation);
+                let (sources, diagnostics) = self.external.analyze_with_digest(
+                    &document.text,
+                    Some(&document.preparation.text_sha256),
+                    generation,
+                );
                 if settings.auto_freeze_sources {
                     for artifact in &sources {
                         let _ = self.frozen.put_external(artifact, None);
@@ -1021,11 +1206,11 @@ impl AnalysisEngine {
                 (sources, diagnostics)
             }
         } else {
-            let (sources, diagnostics) = self
-                .external
-                .lock()
-                .unwrap()
-                .analyze(&document.text, generation);
+            let (sources, diagnostics) = self.external.analyze_with_digest(
+                &document.text,
+                Some(&document.preparation.text_sha256),
+                generation,
+            );
             if settings.auto_freeze_sources {
                 for artifact in &sources {
                     let _ = self.frozen.put_external(artifact, None);
@@ -1205,13 +1390,10 @@ impl AnalysisEngine {
             .find_target(target_id)
             .ok_or("查词目标引用无效")?;
         let request = target.matrix_request.as_ref().ok_or("该目标没有词条矩阵")?;
-        let cache_key = format!(
-            "query-group:{}",
-            readux_nlp::external::text_digest(
-                &serde_json::to_string(&(request, selected_form))
-                    .map_err(|error| error.to_string())?
-            )
-        );
+        let mut q_hasher = FastHasher128::new();
+        let _ = serde_json::to_writer(&mut q_hasher, request);
+        q_hasher.update_str(selected_form.unwrap_or(""));
+        let cache_key = format!("query-group:{}", q_hasher.finish_hex());
         if let Some(value) = self.query_cache.lock().unwrap().get(&cache_key) {
             return Ok(value.as_ref().clone());
         }
@@ -1292,14 +1474,25 @@ fn cached_provider_diagnostics(document: &UnifiedDocument) -> Vec<Value> {
         .collect()
 }
 
-fn stable_resource_identity(path: &Path, expected_sha256: Option<&str>) -> Value {
-    let size = fs::metadata(path).ok().map(|m| m.len());
-    let name = path.file_name().and_then(|s| s.to_str());
-    json!({"name": name, "size": size, "sha256": expected_sha256})
+fn stable_resource_identity(path: &Path, expected_sha256: Option<&str>) -> String {
+    let size = fs::metadata(path).ok().map(|m| m.len()).unwrap_or(0);
+    let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
+    format!("{name}:{size}:{}", expected_sha256.unwrap_or(""))
 }
 
-fn resource_identity(path: &Path) -> Value {
-    let metadata = fs::metadata(path).ok();
-    json!({"path": path, "size": metadata.as_ref().map(|item| item.len()),
-        "modified": metadata.and_then(|item| item.modified().ok()).and_then(|time| time.duration_since(UNIX_EPOCH).ok()).map(|time| time.as_nanos())})
+fn append_resource_identity(h: &mut FastHasher128, path: &Path) {
+    h.update_str(&path.to_string_lossy());
+    if let Ok(meta) = fs::metadata(path) {
+        h.update_u64(meta.len());
+        let nanos = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|time| time.as_nanos() as u64)
+            .unwrap_or(0);
+        h.update_u64(nanos);
+    } else {
+        h.update_u64(0);
+        h.update_u64(0);
+    }
 }

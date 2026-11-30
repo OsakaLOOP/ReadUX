@@ -145,7 +145,27 @@ pub fn merge_external(
     text: &str,
 ) -> Result<(StructureArtifact, Vec<crate::syntax::AlignmentDiagnostic>), String> {
     let diagnostics = crate::syntax::align_to_text_content(external, text);
-    for (span, diagnostic) in external.spans.iter().zip(&diagnostics) {
+    merge_with_diagnostics(&mut base, external, &diagnostics)?;
+    Ok((base, diagnostics))
+}
+
+/// 内部可信管线用结构合并：调用方已完成边界检查，仅执行字符范围对齐，跳过重复 SHA-256 与全量切片比对。
+pub fn merge_external_trusted(
+    mut base: StructureArtifact,
+    external: &crate::syntax::SyntaxArtifact,
+    text_characters: usize,
+) -> Result<(StructureArtifact, Vec<crate::syntax::AlignmentDiagnostic>), String> {
+    let diagnostics = crate::syntax::align_to_text(external, text_characters);
+    merge_with_diagnostics(&mut base, external, &diagnostics)?;
+    Ok((base, diagnostics))
+}
+
+fn merge_with_diagnostics(
+    base: &mut StructureArtifact,
+    external: &crate::syntax::SyntaxArtifact,
+    diagnostics: &[crate::syntax::AlignmentDiagnostic],
+) -> Result<(), String> {
+    for (span, diagnostic) in external.spans.iter().zip(diagnostics) {
         if diagnostic.status != "aligned" {
             continue;
         }
@@ -169,7 +189,7 @@ pub fn merge_external(
             _ => return Err(format!("未知的外部结构类型：{}", span.kind)),
         }
     }
-    Ok((base, diagnostics))
+    Ok(())
 }
 
 fn span(kind: &str, index: usize, range: [usize; 2], provider: &str) -> StructureSpan {

@@ -6,11 +6,20 @@ edition = "2021"
 [lib]
 crate-type = ["lib", "cdylib"]
 
+[[bin]]
+name = "readux-nlp"
+path = "src/bin/readux-nlp.rs"
+required-features = ["desktop"]
+
+[features]
+default = ["desktop"]
+desktop = ["dep:rusqlite", "dep:zstd", "dep:chrono"]
+
 [dependencies]
 readux-nlp = { path = "../readux-nlp" }
 vibrato = { path = "../../vendor/vibrato", version = "0.5.2" }
 aho-corasick = "1.1"
-rusqlite = { version = "0.31", features = ["bundled", "bundled-full"] }
+rusqlite = { version = "0.31", features = ["bundled", "bundled-full"], optional = true }
 serde = { version = "1", features = ["derive", "rc"] }
 serde_json = "1"
 rmp-serde = "1.3"
@@ -18,17 +27,20 @@ unicode-segmentation = "1.11"
 unicode-normalization = "0.1"
 log = "0.4"
 thiserror = "1"
-chrono = { version = "0.4", features = ["serde"] }
+chrono = { version = "0.4", features = ["serde"], optional = true }
 sha2 = "0.10"
 ammonia = "4"
 html5ever = "0.39"
 regex = "1"
 flate2 = "1"
-zstd = "0.13"
+zstd = { version = "0.13", optional = true }
 roxmltree = "0.21"
 zip = { version = "4", default-features = false, features = ["deflate"] }
 imagesize = "0.14"
 cjclassifier = "0.1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.2", features = ["js"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security"] }

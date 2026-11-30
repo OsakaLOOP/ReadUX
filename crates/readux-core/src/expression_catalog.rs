@@ -36,8 +36,15 @@ struct Atom {
     pos: Option<String>,
 }
 
-fn load() -> Result<PatternFile, String> {
-    serde_json::from_str(PATTERNS_JSON).map_err(|error| format!("表达目录解析失败：{error}"))
+fn load() -> Result<&'static PatternFile, String> {
+    static PATTERNS: std::sync::OnceLock<Result<PatternFile, String>> = std::sync::OnceLock::new();
+    PATTERNS
+        .get_or_init(|| {
+            serde_json::from_str(PATTERNS_JSON)
+                .map_err(|error| format!("表达目录解析失败：{error}"))
+        })
+        .as_ref()
+        .map_err(Clone::clone)
 }
 
 fn atom_matches(atom: &Atom, token: &MorphemeToken) -> bool {
@@ -58,7 +65,8 @@ fn atom_matches(atom: &Atom, token: &MorphemeToken) -> bool {
 
 /// 在连续 UniDic token 上生成表达候选；不跨越 gap，也不修改原始 token。
 pub fn collect(text: &str, morphemes: &[MorphemeToken]) -> Result<ExpressionArtifact, String> {
-    let patterns = load()?.patterns;
+    let patterns = &load()?.patterns;
+    let text_chars = text.chars().count();
     let mut occurrences = Vec::new();
     for pattern in patterns {
         if pattern.atoms.is_empty() || pattern.atoms.len() > morphemes.len() {
@@ -78,7 +86,7 @@ pub fn collect(text: &str, morphemes: &[MorphemeToken]) -> Result<ExpressionArti
                 morphemes[start].char_range[0],
                 morphemes[end - 1].char_range[1],
             ];
-            if char_range[1] > text.chars().count() {
+            if char_range[1] > text_chars {
                 return Err(format!("表达 {} 范围超出文本", pattern.id));
             }
             let expression_type = pattern

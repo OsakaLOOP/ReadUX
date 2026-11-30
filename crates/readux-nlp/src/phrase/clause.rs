@@ -913,6 +913,125 @@ fn repair_quote_scope_dependencies(
                 }
             }
         }
+
+        // 5) 外层话题/主语「は」剥离：带顿号或复合助词＋「は」（如「〜については、」「〜は、」）
+        //    若被 GiNZA 就近挂入 acl 连体谓语，且同逻辑句同引号域右侧存在非 acl 宿主谓语，将其重挂至该宿主谓语；
+        //    无顿号的一般对比「は」（如「私は知らない人」）与无外层宿主谓语时保持原状。
+        for &b_idx in &sent_b_indices {
+            let b = &bunsetsu_list[b_idx];
+            if b.is_predicate
+                || !matches!(
+                    b.dep_label.as_deref(),
+                    Some("nsubj" | "obl" | "dislocated" | "csubj")
+                )
+            {
+                continue;
+            }
+            let has_topic_wa = b.attachments.case_morpheme_indices.iter().any(|&m| {
+                morphemes[m].surface == "は"
+                    && token_identities[m].identity.has_subkind("topic_focus")
+            });
+            if !has_topic_wa {
+                continue;
+            }
+            let has_comma = b
+                .attachments
+                .punctuation_indices
+                .iter()
+                .any(|&m| token_identities[m].identity.has_subkind("comma"));
+            let has_compound_topic_wa = b.attachments.case_morpheme_indices.iter().any(|&m| {
+                token_identities[m].identity.has_subkind("compound_case_head")
+                    || token_identities[m]
+                        .identity
+                        .fixed_group
+                        .as_ref()
+                        .is_some_and(|fg| fg.group_kind == "compound_case")
+            });
+            if !has_comma && !has_compound_topic_wa {
+                continue;
+            }
+            let Some(tgt_idx) = b
+                .dep_target_bunsetsu_id
+                .as_deref()
+                .and_then(|id| id_to_idx.get(id).copied())
+            else {
+                continue;
+            };
+            if !sent_b_set.contains(&tgt_idx)
+                || !bunsetsu_list[tgt_idx].is_predicate
+                || bunsetsu_list[tgt_idx].dep_label.as_deref() != Some("acl")
+            {
+                continue;
+            }
+            let src_scope =
+                effective_quote_scope(b, scopes, morphemes, token_identities).map(|s| s.id.as_str());
+            let tgt_scope = effective_quote_scope(
+                &bunsetsu_list[tgt_idx],
+                scopes,
+                morphemes,
+                token_identities,
+            )
+            .map(|s| s.id.as_str());
+            if tgt_scope != src_scope {
+                continue;
+            }
+
+            // 沿 acl 谓语的依存链向上寻找同作用域的非 acl 宿主谓语；若中断则向右检索同作用域非 acl 谓语
+            let mut host_idx: Option<usize> = None;
+            let mut cursor = tgt_idx;
+            let mut visited = BTreeSet::new();
+            while visited.insert(cursor) {
+                let Some(next_id) = bunsetsu_list[cursor].dep_target_bunsetsu_id.as_deref() else {
+                    break;
+                };
+                let Some(&next_idx) = id_to_idx.get(next_id) else {
+                    break;
+                };
+                if !sent_b_set.contains(&next_idx) {
+                    break;
+                }
+                let next_scope = effective_quote_scope(
+                    &bunsetsu_list[next_idx],
+                    scopes,
+                    morphemes,
+                    token_identities,
+                )
+                .map(|s| s.id.as_str());
+                if next_scope != src_scope {
+                    break;
+                }
+                if next_idx > tgt_idx
+                    && bunsetsu_list[next_idx].is_predicate
+                    && bunsetsu_list[next_idx].dep_label.as_deref() != Some("acl")
+                {
+                    host_idx = Some(next_idx);
+                    break;
+                }
+                cursor = next_idx;
+            }
+            if host_idx.is_none() {
+                host_idx = sent_b_indices.iter().copied().find(|&cand_idx| {
+                    cand_idx > tgt_idx
+                        && bunsetsu_list[cand_idx].is_predicate
+                        && bunsetsu_list[cand_idx].dep_label.as_deref() != Some("acl")
+                        && effective_quote_scope(
+                            &bunsetsu_list[cand_idx],
+                            scopes,
+                            morphemes,
+                            token_identities,
+                        )
+                        .map(|s| s.id.as_str())
+                            == src_scope
+                });
+            }
+            if let Some(new_host_idx) = host_idx {
+                let new_host_id = bunsetsu_list[new_host_idx].id.clone();
+                bunsetsu_list[b_idx].dep_target_bunsetsu_id = Some(new_host_id);
+                bunsetsu_list[b_idx]
+                    .adjustments
+                    .push("reattach_topic_out_of_acl".into());
+            }
+        }
     }
 }
 
@@ -994,8 +1113,9 @@ fn resolve_owning_predicate(
         }
     }
 
-    // 悬空或违反范围约束时：向右检索同范围层级内最近的合法谓语；
-    // 若右侧无谓语，仅回退至同层级左侧非连体（非 acl）谓语，避免体言止句主体被左侧连体小句吸收。
+    // 悬空或违反范围约束时：优先向右检索同范围层级内最近的非连体（非 acl）宿主谓语，
+    // 防止句首孤立/标题体言（如「第九条」）掉入紧邻右侧的连体修饰从句；
+    // 若同层级无非 acl 右侧谓语，依次回退至同层级左侧非 acl 谓语、同层级右侧 acl 谓语及跨层右/末谓语。
     let fallback_scope = if start_scope_has_pred {
         start_scope
     } else {
@@ -1006,6 +1126,7 @@ fn resolve_owning_predicate(
         .copied()
         .find(|&p_idx| {
             p_idx > start_b_idx
+                && bunsetsu_list[p_idx].dep_label.as_deref() != Some("acl")
                 && effective_quote_scope(&bunsetsu_list[p_idx], scopes, morphemes, token_identities)
                     .map(|s| s.id.as_str())
                     == fallback_scope
@@ -1021,6 +1142,23 @@ fn resolve_owning_predicate(
                             .map(|s| s.id.as_str())
                             == fallback_scope
                 })
+        })
+        .or_else(|| {
+            predicate_indices
+                .iter()
+                .copied()
+                .find(|&p_idx| {
+                    p_idx > start_b_idx
+                        && effective_quote_scope(&bunsetsu_list[p_idx], scopes, morphemes, token_identities)
+                            .map(|s| s.id.as_str())
+                            == fallback_scope
+                })
+        })
+        .or_else(|| {
+            predicate_indices
+                .iter()
+                .copied()
+                .find(|&p_idx| p_idx > start_b_idx && bunsetsu_list[p_idx].dep_label.as_deref() != Some("acl"))
         })
         .or_else(|| {
             predicate_indices

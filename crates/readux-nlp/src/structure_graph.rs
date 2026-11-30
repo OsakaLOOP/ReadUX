@@ -75,24 +75,10 @@ pub struct StructureGraph {
     pub candidates: Vec<StructureCandidate>,
 }
 
-struct Sha256Writer(sha2::Sha256);
-
-impl std::io::Write for Sha256Writer {
-    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        use sha2::Digest;
-        self.0.update(buf);
-        Ok(buf.len())
-    }
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 fn stable_id(prefix: &str, value: impl Serialize) -> String {
-    use sha2::Digest;
-    let mut writer = Sha256Writer(sha2::Sha256::new());
-    serde_json::to_writer(&mut writer, &value).unwrap();
-    let digest = format!("{:x}", writer.0.finalize());
+    let mut hasher = crate::external::FastHasher128::new();
+    let _ = serde_json::to_writer(&mut hasher, &value);
+    let digest = hasher.finish_hex();
     format!("{prefix}:{}", &digest[..24])
 }
 

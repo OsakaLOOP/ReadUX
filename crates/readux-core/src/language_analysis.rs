@@ -97,8 +97,10 @@ pub fn apply(
         });
     }
 
-    let mut grammar_rules = crate::language_rules::grammar()?.to_vec();
-    let mut expression_rules = crate::language_rules::expressions()?;
+    let builtin_grammar = crate::language_rules::grammar()?;
+    let builtin_expressions = crate::language_rules::expressions()?;
+    let mut user_grammar = Vec::new();
+    let mut user_expressions = Vec::new();
     for rule in user_rules.iter().filter(|rule| {
         rule.document_id
             .as_deref()
@@ -109,15 +111,28 @@ pub fn apply(
             "functional_morpheme" | "morphology_feature"
         ) || rule.concept_id.is_some()
         {
-            grammar_rules.push(rule.clone());
+            user_grammar.push(rule);
         } else {
-            expression_rules.push(rule.clone());
+            user_expressions.push(rule);
         }
     }
-    grammar_rules.sort_by_key(|rule| std::cmp::Reverse(rule.priority));
-    expression_rules.sort_by_key(|rule| std::cmp::Reverse(rule.priority));
+    let text_chars: Vec<char> = document.text.chars().collect();
+    let grammar_iter: Vec<&Rule> = if user_grammar.is_empty() {
+        builtin_grammar.iter().collect()
+    } else {
+        let mut combined: Vec<&Rule> = builtin_grammar.iter().chain(user_grammar).collect();
+        combined.sort_by_key(|rule| std::cmp::Reverse(rule.priority));
+        combined
+    };
+    let expression_iter: Vec<&Rule> = if user_expressions.is_empty() {
+        builtin_expressions.iter().collect()
+    } else {
+        let mut combined: Vec<&Rule> = builtin_expressions.iter().chain(user_expressions).collect();
+        combined.sort_by_key(|rule| std::cmp::Reverse(rule.priority));
+        combined
+    };
 
-    for rule in &grammar_rules {
+    for rule in grammar_iter {
         if rule.kind == "grammar_construction"
             && rule
                 .concept_id
@@ -126,7 +141,7 @@ pub fn apply(
         {
             continue;
         }
-        for found in find(document, rule)? {
+        for found in find_chars(document, &text_chars, rule)? {
             let status = if rule.sense_ids.len() <= 1 {
                 GrammarStatus::Observed
             } else {
@@ -151,8 +166,8 @@ pub fn apply(
             explanations.push(rule_explanation(document, "grammar", rule, &found, &id));
         }
     }
-    for rule in &expression_rules {
-        for found in find(document, rule)? {
+    for rule in expression_iter {
+        for found in find_chars(document, &text_chars, rule)? {
             let id = occurrence_id("expression", rule, &found);
             document.expression.occurrences.push(ExpressionOccurrence {
                 id: id.clone(),
@@ -279,6 +294,23 @@ fn find(document: &UnifiedDocument, rule: &Rule) -> Result<Vec<RuleMatch>, Strin
     let found = rules::matches(
         rule,
         &document.text,
+        &document.morphemes,
+        &document.source.tokens,
+    )?;
+    Ok(found
+        .into_iter()
+        .filter(|item| rules::respects_bunsetsu_gap(rule, item, &document.bunsetsu))
+        .collect())
+}
+
+fn find_chars(
+    document: &UnifiedDocument,
+    text_chars: &[char],
+    rule: &Rule,
+) -> Result<Vec<RuleMatch>, String> {
+    let found = rules::matches_chars_unchecked(
+        rule,
+        text_chars,
         &document.morphemes,
         &document.source.tokens,
     )?;

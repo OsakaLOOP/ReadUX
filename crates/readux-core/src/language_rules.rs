@@ -198,6 +198,8 @@ fn compile_grammar() -> Result<Vec<Rule>, String> {
         gap_after_atom: None,
         gap_bunsetsu: None,
     });
+    // 编译期静态规则按优先级降序预排序，运行期仅缓存并直接引用，避免每次分析重复拷贝与排序。
+    rules.sort_by_key(|rule| std::cmp::Reverse(rule.priority));
     Ok(rules)
 }
 
@@ -229,7 +231,16 @@ fn expression_atom(value: &Value) -> Atom {
     }
 }
 
-pub fn expressions() -> Result<Vec<Rule>, String> {
+pub fn expressions() -> Result<&'static [Rule], String> {
+    static RULES: OnceLock<Result<Vec<Rule>, String>> = OnceLock::new();
+    RULES
+        .get_or_init(compile_expressions)
+        .as_ref()
+        .map(|r| r.as_slice())
+        .map_err(Clone::clone)
+}
+
+fn compile_expressions() -> Result<Vec<Rule>, String> {
     let file: Value = serde_json::from_str(include_str!("../resources/expression_patterns.json"))
         .map_err(|e| e.to_string())?;
     let mut rules = file["patterns"]
@@ -330,10 +341,20 @@ pub fn expressions() -> Result<Vec<Rule>, String> {
             }
         }
     }
+    rules.sort_by_key(|rule| std::cmp::Reverse(rule.priority));
     Ok(rules)
 }
 
-pub fn word_formations() -> Result<Vec<Rule>, String> {
+pub fn word_formations() -> Result<&'static [Rule], String> {
+    static RULES: OnceLock<Result<Vec<Rule>, String>> = OnceLock::new();
+    RULES
+        .get_or_init(compile_word_formations)
+        .as_ref()
+        .map(|r| r.as_slice())
+        .map_err(Clone::clone)
+}
+
+fn compile_word_formations() -> Result<Vec<Rule>, String> {
     let file: Value =
         serde_json::from_str(include_str!("../resources/word_formation_patterns.json"))
             .map_err(|error| error.to_string())?;

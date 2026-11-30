@@ -2,7 +2,6 @@ use crate::model::*;
 use crate::prepare::PreparedText;
 use crate::ruby::validate_ruby;
 use crate::structure::StructureProvider;
-use sha2::{Digest, Sha256};
 
 pub fn unify(
     prepared: &PreparedText,
@@ -47,8 +46,9 @@ pub fn unify_with_sources(
     routing: RegisterRouting,
     external: &[crate::external::SourceArtifact],
 ) -> Result<UnifiedDocument, String> {
+    let text_chars = prepared.text.chars().count();
     for artifact in external {
-        artifact.validate(&prepared.text)?;
+        artifact.validate_lightweight(text_chars)?;
     }
     unify_with_verified_sources(prepared, source, routing, external)
 }
@@ -73,14 +73,17 @@ fn assemble(
 ) -> Result<UnifiedDocument, String> {
     let text = &prepared.text;
     let chars: Vec<char> = text.chars().collect();
-    let id = format!(
-        "{:x}",
-        Sha256::digest(format!(
-            "{SCHEMA}\0{}\0{}\0{text}",
-            serde_json::to_string(&source.runs).map_err(|e| e.to_string())?,
-            prepared.mapping.source_sha256
-        ))
-    );
+    let mut id_hasher = crate::external::FastHasher128::new();
+    id_hasher.update_str(SCHEMA);
+    for run in &source.runs {
+        id_hasher.update_str(&run.provider.id);
+        id_hasher.update_str(&run.provider.dictionary_sha256);
+        id_hasher.update_usize(run.char_range[0]);
+        id_hasher.update_usize(run.char_range[1]);
+    }
+    id_hasher.update_str(&prepared.mapping.source_sha256);
+    id_hasher.update_str(text);
+    let id = id_hasher.finish_hex();
     let mut gaps = Vec::new();
     let mut morphemes = Vec::new();
     let mut end = 0;
@@ -149,8 +152,11 @@ fn assemble(
     let mut structure_diagnostics = Vec::new();
     let mut provider_token_alignments = Vec::new();
     for artifact in external {
-        crate::syntax::validate_identity(artifact, text)?;
-        let (merged, diagnostics) = crate::structure::merge_external(structure, artifact, text)?;
+        if artifact.schema != crate::syntax::SCHEMA || artifact.text_characters != chars.len() {
+            return Err("来源协议或字符数不匹配".into());
+        }
+        let (merged, diagnostics) =
+            crate::structure::merge_external_trusted(structure, artifact, chars.len())?;
         structure = merged;
         structure_diagnostics.extend(diagnostics);
         if complete_sources

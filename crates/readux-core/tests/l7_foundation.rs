@@ -1207,4 +1207,260 @@ fn l7_live_ginza_end_to_end_verification() {
         inner14.contains(&"真") && inner14.contains(&"唯"),
         "「真」「唯」应归入 inner_targets 作为内部组分: {inner14:?}"
     );
+
+    // 15. 第九条：连体复合助词「による」、句首「第九条」不掉入连体从句、「と/又は」邻近并列链及完整并列词组闭合
+    let (doc15, _) = enrich_and_targets(
+        "第九条　日本国民は、正義と秩序を基調とする国際平和を誠実に希求し、国権の発動たる戦争と、武力による威嚇又は武力の行使は、国際紛争を解決する手段としては、永久にこれを放棄する。",
+    );
+    let slice15 = |range: [usize; 2]| -> String {
+        doc15
+            .text
+            .chars()
+            .skip(range[0])
+            .take(range[1] - range[0])
+            .collect()
+    };
+    assert!(
+        !doc15.phrase.case_relations.iter().any(|cr| cr.marker_surface == "による"),
+        "「武力による」不应被挂入 BasicCaseRelation: {:?}",
+        doc15.phrase.case_relations
+    );
+    let mod_niyoru = doc15
+        .phrase
+        .modifications
+        .iter()
+        .find(|m| m.marker_surface.as_deref() == Some("による"))
+        .expect("「武力による」应生成 CaseAttributive 修饰关系");
+    assert_eq!(mod_niyoru.method, ModificationMethod::CaseAttributive);
+    assert_eq!(slice15(mod_niyoru.head_range), "威嚇");
+    assert!(
+        !doc15
+            .phrase
+            .clauses
+            .iter()
+            .filter(|c| c.kind == ClauseKind::Adnominal)
+            .any(|c| c.text_ranges.iter().any(|&r| slice15(r).contains("第九条"))),
+        "句首「第九条」不应被吸收进连体从句: {:?}",
+        doc15.phrase.clauses
+    );
+    let coord_ph15 = doc15
+        .phrase
+        .phrases
+        .iter()
+        .filter(|p| p.kind == PhraseKind::CoordinationPhrase)
+        .map(|p| slice15(p.char_range))
+        .collect::<Vec<_>>();
+    assert!(
+        coord_ph15.iter().any(|s| s == "正義と秩序"),
+        "「正義と秩序」应形成并列词组: {coord_ph15:?}"
+    );
+    assert!(
+        coord_ph15
+            .iter()
+            .any(|s| s == "国権の発動たる戦争と、武力による威嚇又は武力の行使"),
+        "「国権の発動たる戦争と、武力による威嚇又は武力の行使」应完整闭合无断口: {coord_ph15:?}"
+    );
+    let coord_edges15: Vec<(String, String, Option<String>)> = doc15
+        .phrase
+        .coordinations
+        .iter()
+        .map(|c| {
+            let l = doc15.phrase.bunsetsu.iter().find(|b| b.id == c.left_bunsetsu_id).unwrap();
+            let r = doc15.phrase.bunsetsu.iter().find(|b| b.id == c.right_bunsetsu_id).unwrap();
+            (slice15(l.char_range), slice15(r.char_range), c.marker_surface.clone())
+        })
+        .collect();
+    assert!(
+        coord_edges15.iter().any(|(l, r, m)| l == "正義と" && r == "秩序を" && m.as_deref() == Some("と")),
+        "「正義と -> 秩序を」应产出邻近并列链接: {coord_edges15:?}"
+    );
+    assert!(
+        coord_edges15.iter().any(|(l, r, m)| l == "戦争と、" && r == "威嚇" && m.as_deref() == Some("と"))
+            && coord_edges15.iter().any(|(l, r, _)| l == "威嚇" && r == "又は")
+            && coord_edges15.iter().any(|(l, r, _)| l == "又は" && r == "行使は、"),
+        "「戦争と、-> 威嚇 -> 又は -> 行使は、」应产出相邻并列链接: {coord_edges15:?}"
+    );
+
+    // 16. 前文：「諸国民との」「協和による」与「わが国全土にわたつて自由のもたらす恵沢」
+    let (doc16, _) = enrich_and_targets(
+        "諸国民との協和による成果と、わが国全土にわたつて自由のもたらす恵沢を確保し、政府の行為によつて再び戦争の惨禍が起ることのないやうにすることを決意し、ここに主権が国民に存することを宣言し、この憲法を確定する。",
+    );
+    let slice16 = |range: [usize; 2]| -> String {
+        doc16
+            .text
+            .chars()
+            .skip(range[0])
+            .take(range[1] - range[0])
+            .collect()
+    };
+    assert!(
+        doc16.phrase.modifications.iter().any(|m| {
+            m.method == ModificationMethod::CaseAttributive
+                && m.marker_surface.as_deref() == Some("との")
+                && slice16(m.head_range) == "協和"
+        }),
+        "「諸国民との」应跨 token 对齐并产出 CaseAttributive(との -> 協和): {:?}",
+        doc16.phrase.modifications
+    );
+    assert!(
+        doc16.phrase.modifications.iter().any(|m| {
+            m.method == ModificationMethod::CaseAttributive
+                && m.marker_surface.as_deref() == Some("による")
+                && slice16(m.head_range) == "成果"
+        }),
+        "「協和による」应产出 CaseAttributive(による -> 成果): {:?}",
+        doc16.phrase.modifications
+    );
+    assert!(
+        !doc16
+            .phrase
+            .case_relations
+            .iter()
+            .any(|cr| matches!(cr.marker_surface.as_str(), "との" | "による")),
+        "「との」「による」不应降级为 BasicCaseRelation: {:?}",
+        doc16.phrase.case_relations
+    );
+    let keitaku_phrases: Vec<String> = doc16
+        .phrase
+        .phrases
+        .iter()
+        .filter(|p| slice16(p.char_range).contains("恵沢"))
+        .map(|p| slice16(p.char_range))
+        .collect();
+    assert!(
+        keitaku_phrases
+            .iter()
+            .any(|s| s.contains("わが国全土にわたつて自由のもたらす恵沢")),
+        "「恵沢」词组闭合应包含「わが国全土にわたつて」子从句: {keitaku_phrases:?}"
+    );
+
+    // 17. 前文二：连体从句不越过顿号状语分句「維持し、」回溯至句首
+    let (doc17, _) = enrich_and_targets(
+        "平和を維持し、専制と隷従、圧迫と偏狭を地上から永遠に除去しようと努めてゐる国際社会において、名誉ある地位を占めたいと思ふ。",
+    );
+    let slice17 = |range: [usize; 2]| -> String {
+        doc17
+            .text
+            .chars()
+            .skip(range[0])
+            .take(range[1] - range[0])
+            .collect()
+    };
+    let tsutometeiru_mod = doc17
+        .phrase
+        .modifications
+        .iter()
+        .find(|m| m.method == ModificationMethod::AdnominalClause && slice17(m.modifier_range).contains("努めてゐる"))
+        .expect("应存在「努めてゐる -> 国際社会」连体修饰");
+    let tsutome_full: String = tsutometeiru_mod
+        .modifier_constituent_ranges
+        .iter()
+        .map(|&r| slice17(r))
+        .collect();
+    assert!(
+        !tsutome_full.contains("平和を維持し"),
+        "连体修饰展开不应越过顿号吞并「平和を維持し、」: {tsutome_full}"
+    );
+
+    // 18. 前文「であり、」纠偏为 advcl，且第十三条外层主题「権利については、」从 acl 迁往外层宿主谓语
+    let (doc18, _) = enrich_and_targets(
+        "これは人類普遍の原理であり、この憲法は、かかる原理に基くものである。すべて国民は、個人として尊重される。生命、自由及び幸福追求に対する国民の権利については、公共の福祉に反しない限り、立法その他の国政の上で、最大の尊重を必要とする。",
+    );
+    let slice18 = |range: [usize; 2]| -> String {
+        doc18
+            .text
+            .chars()
+            .skip(range[0])
+            .take(range[1] - range[0])
+            .collect()
+    };
+    assert!(
+        !doc18
+            .phrase
+            .clauses
+            .iter()
+            .filter(|c| c.kind == ClauseKind::Adnominal)
+            .any(|c| c.text_ranges.iter().any(|&r| {
+                let s = slice18(r);
+                s.contains("これは") || s.contains("権利については")
+            })),
+        "「これは」与「権利については、」不应被归入连体修饰从句: {:?}",
+        doc18.phrase.clauses
+    );
+    assert!(
+        doc18.phrase.modifications.iter().any(|m| {
+            m.method == ModificationMethod::CaseAttributive
+                && m.marker_surface.as_deref() == Some("に対する")
+                && slice18(m.head_range) == "権利"
+        }),
+        "「幸福追求に対する」应为 CaseAttributive(に対する -> 権利): {:?}",
+        doc18.phrase.modifications
+    );
+    let kenri_topic = doc18
+        .phrase
+        .case_relations
+        .iter()
+        .find(|cr| slice18(cr.argument_char_range).contains("権利"))
+        .expect("「権利については、」应保留为论元格关系");
+    assert_eq!(kenri_topic.role, BasicArgumentRole::CompoundOblique);
+    assert_eq!(kenri_topic.marker_surface, "については");
+    let kenri_pred = kenri_topic
+        .predicate_bunsetsu_id
+        .as_deref()
+        .and_then(|id| doc18.phrase.bunsetsu.iter().find(|b| b.id == id))
+        .map(|b| slice18(b.char_range))
+        .unwrap_or_default();
+    assert!(
+        kenri_topic
+            .evidence
+            .iter()
+            .any(|e| e == "repaired_by:topic_out_of_acl")
+            && kenri_pred.contains("する"),
+        "「権利については、」目标谓语应外迁至「必要とする」而非「反しない」: {kenri_topic:?} -> {kenri_pred}"
+    );
+
+    // 19. 第九十六条：「特別の」不判为伪谓语，且「又は」正确连接至右并列中心「投票」
+    let (doc19, _) = enrich_and_targets(
+        "国民が承認するには、特別の国民投票又は国会の定める選挙の際に行われる投票において、その過半数の賛成を必要とする。",
+    );
+    let slice19 = |range: [usize; 2]| -> String {
+        doc19
+            .text
+            .chars()
+            .skip(range[0])
+            .take(range[1] - range[0])
+            .collect()
+    };
+    let tokubetsu_b = doc19
+        .phrase
+        .bunsetsu
+        .iter()
+        .find(|b| slice19(b.char_range) == "特別の")
+        .expect("应存在「特別の」文节");
+    assert!(!tokubetsu_b.is_predicate, "「特別の」不应被判为谓语");
+    let coord_phrases19: Vec<String> = doc19
+        .phrase
+        .phrases
+        .iter()
+        .filter(|p| p.kind == PhraseKind::CoordinationPhrase)
+        .map(|p| slice19(p.char_range))
+        .collect();
+    assert!(
+        !coord_phrases19.is_empty()
+            && !coord_phrases19.iter().any(|s| s == "特別の国民投票又は国会")
+            && coord_phrases19.iter().any(|s| {
+                s == "特別の国民投票又は国会の定める選挙"
+                    || s == "特別の国民投票又は国会の定める選挙の際に行われる投票"
+            }),
+        "第九十六条并列词组不应截断在「国会」，应延伸至右并列中心「選挙」或「投票」: {coord_phrases19:?}"
+    );
+    assert!(
+        doc19.phrase.coordinations.iter().any(|c| {
+            let l = doc19.phrase.bunsetsu.iter().find(|b| b.id == c.left_bunsetsu_id).unwrap();
+            let r = doc19.phrase.bunsetsu.iter().find(|b| b.id == c.right_bunsetsu_id).unwrap();
+            slice19(l.char_range) == "国民投票" && slice19(r.char_range) == "又は"
+        }),
+        "第九十六条应产出「国民投票 -> 又は」相邻并列链接: {:?}",
+        doc19.phrase.coordinations
+    );
 }

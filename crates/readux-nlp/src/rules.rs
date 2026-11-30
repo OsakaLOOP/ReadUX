@@ -220,13 +220,23 @@ pub fn matches(
     sources: &[ProviderToken],
 ) -> Result<Vec<RuleMatch>, String> {
     rule.validate()?;
+    let chars: Vec<_> = text.chars().collect();
+    matches_chars_unchecked(rule, &chars, tokens, sources)
+}
+
+/// 针对已预先验证规则与拆分字符数组的批量匹配入口，避免每条规则重复校验与反复构建 `Vec<char>`。
+pub fn matches_chars_unchecked(
+    rule: &Rule,
+    chars: &[char],
+    tokens: &[MorphemeToken],
+    sources: &[ProviderToken],
+) -> Result<Vec<RuleMatch>, String> {
     if tokens.len() != sources.len() {
         return Err("规则的来源词元数量不一致".into());
     }
     if !rule.enabled {
         return Ok(Vec::new());
     }
-    let chars: Vec<_> = text.chars().collect();
     let mut results = Vec::new();
     for start in 0..tokens.len() {
         let mut states = vec![(start, Vec::<(usize, usize)>::new())];
@@ -243,7 +253,7 @@ pub fn matches(
                 };
                 for index in cursor..limit.min(tokens.len()) {
                     if let Some(&(_, previous)) = selected.last() {
-                        if !connected(&chars, tokens, previous, index, rule.allow_whitespace) {
+                        if !connected(chars, tokens, previous, index, rule.allow_whitespace) {
                             break;
                         }
                     }

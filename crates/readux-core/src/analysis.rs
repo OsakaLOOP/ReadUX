@@ -23,7 +23,19 @@ pub struct ResourcePaths {
     pub provider_config: PathBuf,
     pub provider_script: PathBuf,
     pub frozen_store: PathBuf,
+    pub extra_frozen_stores: Vec<PathBuf>,
     pub provider_defaults: crate::providers::ProviderSettings,
+}
+
+/// 从 `READUX_EXTRA_FROZEN_STORES` 环境变量解析附加只读冻结库路径列表。
+pub fn extra_frozen_stores_from_env() -> Vec<PathBuf> {
+    std::env::var_os("READUX_EXTRA_FROZEN_STORES")
+        .map(|raw| {
+            std::env::split_paths(&raw)
+                .filter(|path| !path.as_os_str().is_empty())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 impl ResourcePaths {
@@ -49,6 +61,7 @@ impl ResourcePaths {
             frozen_store: std::env::var_os("READUX_FROZEN_STORE")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| data.join("frozen-sources.sqlite")),
+            extra_frozen_stores: extra_frozen_stores_from_env(),
             provider_defaults: crate::providers::ProviderSettings::development(root),
         }
     }
@@ -272,9 +285,11 @@ impl AnalysisService {
     pub fn subscribe_session(
         &self,
         session_id: &str,
+        after_revision: Option<u64>,
         callback: crate::document_session::SessionPushCallback,
     ) -> Result<u64, String> {
-        self.sessions.subscribe(session_id, callback)
+        self.sessions
+            .subscribe(session_id, after_revision, callback)
     }
     pub fn unsubscribe_session(&self, session_id: &str, token: u64) {
         self.sessions.unsubscribe(session_id, token);
@@ -306,25 +321,22 @@ impl AnalysisService {
     fn execute(&self, request: Request, generation: u64) -> Result<Value, String> {
         match request {
             Request::CancelExternal => Ok(json!({"cancelled": true})),
-            Request::ProviderStatus => self.engine.external.lock().unwrap().status(),
+            Request::ProviderStatus => self.engine.external.status(),
             Request::CheckProviders => {
-                let result = self.engine.external.lock().unwrap().check(generation);
+                let result = self.engine.external.check(generation);
                 self.sessions.invalidate_sources();
                 result
             }
             Request::ConfigureProviders { settings } => {
-                let result = self.engine.external.lock().unwrap().configure(settings);
+                let result = self.engine.external.configure(settings);
                 if result.is_ok() {
                     self.sessions.invalidate_sources();
                 }
                 result
             }
-            Request::SetAnalysisTiming { enabled } => self
-                .engine
-                .external
-                .lock()
-                .unwrap()
-                .set_analysis_timing(enabled),
+            Request::SetAnalysisTiming { enabled } => {
+                self.engine.external.set_analysis_timing(enabled)
+            }
             Request::PerformanceStats { clear } => {
                 serde_json::to_value(self.engine.performance_snapshot(clear))
                     .map_err(|error| error.to_string())
@@ -570,13 +582,26 @@ impl AnalysisService {
                 target_id,
                 selected_form,
             } => {
-                let group = self.sessions.lookup(
+                let group = match self.sessions.lookup_access(
                     &session_id,
                     &text_version,
                     generation,
                     &unit_id,
                     artifact_revision,
-                )?;
+                )? {
+                    crate::document_session::LookupAccess::Ready(group) => group,
+                    crate::document_session::LookupAccess::ReloadFromCache { plan, index } => {
+                        let (prepared, routing) = plan.unit_input(index);
+                        let unit = &plan.units[index];
+                        let range = [
+                            unit.anchor.char_range[0] - unit.context_range[0],
+                            unit.anchor.char_range[1] - unit.context_range[0],
+                        ];
+                        self.engine
+                            .load_cached_lookup_group(&prepared, &routing, range)?
+                            .ok_or_else(|| "正文范围已释放，请重新请求该范围".to_string())?
+                    }
+                };
                 let mut result =
                     self.engine
                         .query_indexed_group(&group, &target_id, selected_form.as_deref())?;
@@ -651,8 +676,6 @@ impl AnalysisService {
                 let preferred = self
                     .engine
                     .external
-                    .lock()
-                    .unwrap()
                     .settings()
                     .map(|s| s.preferred_models)
                     .unwrap_or_default();

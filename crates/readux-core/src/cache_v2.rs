@@ -9,11 +9,12 @@
 //! 并在总占用超过可配置上限（默认 512 MiB）时按 LRU 淘汰最久未访问记录。
 
 use crate::dictionary::targets::LookupTargetGroup;
+use crate::sqlite_pool::{configure_wal_connection, SqliteReadPool};
 use readux_nlp::model::UnifiedDocument;
 use rusqlite::{params, Connection};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{mpsc, Mutex};
+use std::sync::mpsc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const DEFAULT_MAX_CACHE_BYTES: i64 = 512 * 1024 * 1024;
@@ -21,8 +22,8 @@ const WRITE_BATCH_LIMIT: usize = 16;
 const WRITE_BATCH_WAIT_MS: u64 = 40;
 const ZSTD_LEVEL: i32 = 3;
 
-pub(crate) const LAYER_B_SCHEMA_VERSION: &str = "readux.layer-b.v1";
-pub(crate) const LAYER_C_SCHEMA_VERSION: &str = "readux.layer-c.v1";
+pub(crate) const LAYER_B_SCHEMA_VERSION: &str = "readux.layer-b.v2";
+pub(crate) const LAYER_C_SCHEMA_VERSION: &str = "readux.layer-c.v2";
 
 enum WriteOp {
     PutPair {
@@ -39,16 +40,10 @@ enum WriteOp {
         b_key: Option<String>,
         c_key: Option<String>,
     },
-    PutDigest {
-        path: String,
-        file_size: i64,
-        mtime_nanos: i64,
-        sha256: String,
-    },
 }
 
 pub struct CacheV2Store {
-    read_conn: Mutex<Option<Connection>>,
+    read_pool: Option<SqliteReadPool>,
     writer_tx: Option<mpsc::SyncSender<WriteOp>>,
     writer_handle: Option<std::thread::JoinHandle<()>>,
 }
@@ -74,12 +69,7 @@ fn open_connection(path: &Path) -> Result<Connection, String> {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let conn = Connection::open(path).map_err(|e| e.to_string())?;
-    let _ = conn.busy_timeout(Duration::from_millis(5000));
-    let _ = conn.pragma_update(None, "journal_mode", "WAL");
-    let _ = conn.pragma_update(None, "synchronous", "NORMAL");
-    let _ = conn.pragma_update(None, "temp_store", "MEMORY");
-    let _ = conn.pragma_update(None, "cache_size", -16000i64);
-    let _ = conn.pragma_update(None, "mmap_size", 134217728i64);
+    let _ = configure_wal_connection(&conn, false);
     Ok(conn)
 }
 
@@ -264,21 +254,6 @@ fn flush_write_batch(conn: &mut Connection, ops: &[WriteOp], now: i64) -> usize 
                     }
                 }
             }
-            WriteOp::PutDigest {
-                path,
-                file_size,
-                mtime_nanos,
-                sha256,
-            } => {
-                if let Ok(mut s) = tx.prepare_cached(
-                    "INSERT INTO resource_digests(path, file_size, mtime_nanos, sha256) \
-                     VALUES(?1, ?2, ?3, ?4) \
-                     ON CONFLICT(path) DO UPDATE SET file_size = excluded.file_size, \
-                     mtime_nanos = excluded.mtime_nanos, sha256 = excluded.sha256",
-                ) {
-                    let _ = s.execute(params![path, file_size, mtime_nanos, sha256]);
-                }
-            }
         }
     }
     let _ = tx.commit();
@@ -362,80 +337,45 @@ impl CacheV2Store {
             .filter(|&mb| mb >= 32)
             .map(|mb| mb * 1024 * 1024)
             .unwrap_or(DEFAULT_MAX_CACHE_BYTES);
-        let conn = match open_and_init(path) {
-            Ok(c) => Some(c),
+        let initialized = match open_and_init(path) {
+            Ok(conn) => {
+                drop(conn);
+                true
+            }
             Err(err) => {
                 log::warn!("cache-v2.sqlite 初始化失败，尝试清理重建（{}）：{err}", path.display());
                 remove_corrupt_sqlite_files(path);
                 match open_and_init(path) {
-                    Ok(c) => Some(c),
+                    Ok(conn) => {
+                        drop(conn);
+                        true
+                    }
                     Err(retry_err) => {
                         log::warn!("cache-v2.sqlite 重建失败（{}）：{retry_err}", path.display());
-                        None
+                        false
                     }
                 }
             }
         };
-        let (tx, handle) = if conn.is_some() {
+        let (read_pool, tx, handle) = if initialized {
             let (tx, rx) = mpsc::sync_channel::<WriteOp>(128);
             let writer_path = path.to_path_buf();
             let handle = std::thread::spawn(move || writer_loop(writer_path, rx, max_bytes));
-            (Some(tx), Some(handle))
+            (Some(SqliteReadPool::new(path.to_path_buf())), Some(tx), Some(handle))
         } else {
-            (None, None)
+            (None, None, None)
         };
         Self {
-            read_conn: Mutex::new(conn),
+            read_pool,
             writer_tx: tx,
             writer_handle: handle,
         }
     }
 
-    /// 查验大文件资源（如 UniDic）的历史已校验 SHA-256，命中时跳过 377 MB 重复哈希。
-    pub fn lookup_verified_digest(
-        &self,
-        path: &Path,
-        file_size: u64,
-        mtime_nanos: u128,
-    ) -> Option<String> {
-        let key = path.to_string_lossy();
-        let guard = self.read_conn.lock().ok()?;
-        let conn = guard.as_ref()?;
-        let mut stmt = conn
-            .prepare_cached(
-                "SELECT sha256 FROM resource_digests \
-                 WHERE path = ?1 AND file_size = ?2 AND mtime_nanos = ?3",
-            )
-            .ok()?;
-        stmt.query_row(
-            params![key.as_ref(), file_size as i64, mtime_nanos as i64],
-            |row| row.get::<_, String>(0),
-        )
-        .ok()
-    }
-
-    pub fn remember_verified_digest(
-        &self,
-        path: &Path,
-        file_size: u64,
-        mtime_nanos: u128,
-        sha256: &str,
-    ) {
-        if let Some(tx) = &self.writer_tx {
-            let _ = tx.try_send(WriteOp::PutDigest {
-                path: path.to_string_lossy().into_owned(),
-                file_size: file_size as i64,
-                mtime_nanos: mtime_nanos as i64,
-                sha256: sha256.to_string(),
-            });
-        }
-    }
-
-    /// 读取 Layer B 语言产物（解压与反序列化完全在数据库锁外执行）。
+    /// 读取 Layer B 语言产物（并发只读连接池读取，解压与反序列化在池连接归还后执行）。
     pub fn get_layer_b(&self, b_key: &str) -> Option<UnifiedDocument> {
         let compressed: Vec<u8> = {
-            let guard = self.read_conn.lock().ok()?;
-            let conn = guard.as_ref()?;
+            let conn = self.read_pool.as_ref()?.checkout().ok()?;
             let mut stmt = conn
                 .prepare_cached("SELECT payload FROM linguistic_units WHERE key = ?1")
                 .ok()?;
@@ -451,11 +391,10 @@ impl CacheV2Store {
         Some(doc)
     }
 
-    /// 读取 Layer C 词典目标产物（解压与反序列化完全在数据库锁外执行）。
+    /// 读取 Layer C 词典目标产物（并发只读连接池读取，解压与反序列化在池连接归还后执行）。
     pub fn get_layer_c(&self, c_key: &str) -> Option<LookupTargetGroup> {
         let compressed: Vec<u8> = {
-            let guard = self.read_conn.lock().ok()?;
-            let conn = guard.as_ref()?;
+            let conn = self.read_pool.as_ref()?.checkout().ok()?;
             let mut stmt = conn
                 .prepare_cached("SELECT payload FROM lookup_groups WHERE key = ?1")
                 .ok()?;
@@ -476,11 +415,10 @@ impl CacheV2Store {
         if pairs.is_empty() {
             return Vec::new();
         }
-        let guard = match self.read_conn.lock() {
-            Ok(g) => g,
-            Err(_) => return vec![false; pairs.len()],
+        let Some(pool) = &self.read_pool else {
+            return vec![false; pairs.len()];
         };
-        let Some(conn) = guard.as_ref() else {
+        let Ok(conn) = pool.checkout() else {
             return vec![false; pairs.len()];
         };
         let b_keys: Vec<&str> = pairs.iter().map(|(b, _)| b.as_str()).collect();

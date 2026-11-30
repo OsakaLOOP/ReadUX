@@ -1,6 +1,6 @@
 use crate::dictionary::{
-    lookup::DictionaryEngine,
     model::{DictEntry, DictionaryFormGroup, DictionaryLookupTiming, PosTag},
+    target_source::DictionaryTargetSource,
 };
 use readux_nlp::model::{MorphemeToken, QueryForm};
 use serde::Serialize;
@@ -35,7 +35,7 @@ pub struct QueryOutput {
 }
 
 pub fn query(
-    dictionary: &DictionaryEngine,
+    dictionary: &impl DictionaryTargetSource,
     analysis_id: Option<String>,
     token: Option<&MorphemeToken>,
     forms: &[QueryForm],

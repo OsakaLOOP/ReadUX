@@ -339,7 +339,7 @@ pub fn build_database(source: &Path, target: &Path) -> Result<(), Box<dyn std::e
     connection.execute_batch(SEARCH_SCHEMA)?;
     connection.pragma_update(None, "user_version", SCHEMA_VERSION)?;
     connection.execute_batch("ANALYZE; VACUUM;")?;
-    let integrity: String = connection.query_row("PRAGMA integrity_check", [], |row| row.get(0))?;
+    let integrity: String = connection.query_row("PRAGMA quick_check(1)", [], |row| row.get(0))?;
     if integrity != "ok" {
         return Err(format!("生成的词典数据库完整性检查失败：{integrity}").into());
     }

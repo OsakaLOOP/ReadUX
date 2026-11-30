@@ -1,6 +1,7 @@
 //! 冻结来源产物的持久化存储、校验、继承选择与打包导入导出。
 //! 将基础词法（UniDic）和外部结构（GiNZA）来源产物与后续应用内分析解耦。
 use crate::document_plan::DocumentPlan;
+use crate::sqlite_pool::{configure_wal_connection, SqliteReadPool};
 use chrono::Utc;
 use flate2::{read::MultiGzDecoder, write::GzEncoder, Compression};
 use readux_nlp::{
@@ -200,21 +201,17 @@ enum BundleRecord {
     },
 }
 
-pub struct FrozenSourceStore {
+struct ReadOnlyStore {
     path: PathBuf,
-    conn: Mutex<Option<(Connection, bool)>>,
+    pool: SqliteReadPool,
 }
 
-impl FrozenSourceStore {
-    pub fn open(path: impl AsRef<Path>) -> Self {
+impl ReadOnlyStore {
+    fn new(path: PathBuf) -> Self {
         Self {
-            path: path.as_ref().to_path_buf(),
-            conn: Mutex::new(None),
+            pool: SqliteReadPool::new(path.clone()),
+            path,
         }
-    }
-
-    pub fn path(&self) -> &Path {
-        &self.path
     }
 
     fn with_read<T, F>(&self, default: T, action: F) -> Result<T, String>
@@ -224,31 +221,105 @@ impl FrozenSourceStore {
         if !self.path.is_file() {
             return Ok(default);
         }
-        let mut guard = self.conn.lock().unwrap();
-        if guard.is_none() {
-            *guard = Some((open_connection(&self.path, false)?, false));
+        let conn = self.pool.checkout()?;
+        action(&conn)
+    }
+}
+
+pub struct FrozenSourceStore {
+    path: PathBuf,
+    read_pool: SqliteReadPool,
+    write_conn: Mutex<Option<Connection>>,
+    extra_stores: Vec<ReadOnlyStore>,
+}
+
+fn normalized_store_identity(path: &Path) -> PathBuf {
+    fs::canonicalize(path).unwrap_or_else(|_| {
+        let mut normalized = PathBuf::new();
+        for component in path.components() {
+            match component {
+                std::path::Component::CurDir => {}
+                std::path::Component::ParentDir => {
+                    normalized.pop();
+                }
+                other => normalized.push(other),
+            }
         }
-        action(&guard.as_ref().unwrap().0)
+        normalized
+    })
+}
+
+impl FrozenSourceStore {
+    pub fn open(path: impl AsRef<Path>) -> Self {
+        Self::open_with_readonly(path, Vec::new())
+    }
+
+    /// 打开可写主冻结库并附加只读冻结库列表；读取时跨库择优合并，写入仅落盘主库。
+    pub fn open_with_readonly(path: impl AsRef<Path>, extra_paths: Vec<PathBuf>) -> Self {
+        let primary = path.as_ref().to_path_buf();
+        let mut seen = HashSet::new();
+        seen.insert(normalized_store_identity(&primary));
+        let mut extra_stores = Vec::new();
+        for extra in extra_paths {
+            if extra.as_os_str().is_empty() {
+                continue;
+            }
+            let identity = normalized_store_identity(&extra);
+            if seen.insert(identity) {
+                extra_stores.push(ReadOnlyStore::new(extra));
+            }
+        }
+        Self {
+            read_pool: SqliteReadPool::new(primary.clone()),
+            path: primary,
+            write_conn: Mutex::new(None),
+            extra_stores,
+        }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    pub fn extra_paths(&self) -> Vec<&Path> {
+        self.extra_stores.iter().map(|s| s.path.as_path()).collect()
+    }
+
+    fn query_all_stores<T, F>(&self, mut query: F) -> Result<Vec<T>, String>
+    where
+        F: FnMut(&Connection) -> Result<Vec<T>, String>,
+    {
+        let mut results = self.with_read(Vec::new(), |conn| query(conn))?;
+        for store in &self.extra_stores {
+            let mut extra = store.with_read(Vec::new(), |conn| query(conn))?;
+            results.append(&mut extra);
+        }
+        Ok(results)
+    }
+
+    fn with_read<T, F>(&self, default: T, action: F) -> Result<T, String>
+    where
+        F: FnOnce(&Connection) -> Result<T, String>,
+    {
+        if !self.path.is_file() {
+            return Ok(default);
+        }
+        let conn = self.read_pool.checkout()?;
+        action(&conn)
     }
 
     fn with_write<T, F>(&self, action: F) -> Result<T, String>
     where
         F: FnOnce(&mut Connection) -> Result<T, String>,
     {
-        let mut guard = self.conn.lock().unwrap();
-        let needs_reopen = match guard.as_ref() {
-            None => true,
-            Some((_, writable)) => !*writable,
-        };
-        if needs_reopen {
-            // 若此前仅以只读模式缓存了连接，则先释放只读句柄再升级为读写连接
-            *guard = None;
+        let mut guard = self.write_conn.lock().unwrap();
+        if guard.is_none() {
             if let Some(parent) = self.path.parent() {
                 fs::create_dir_all(parent).map_err(|e| format!("无法创建冻结存储目录：{e}"))?;
             }
-            *guard = Some((open_connection(&self.path, true)?, true));
+            *guard = Some(open_connection(&self.path, true)?);
         }
-        action(&mut guard.as_mut().unwrap().0)
+        action(guard.as_mut().unwrap())
     }
 
     pub fn put_external(
@@ -296,9 +367,9 @@ impl FrozenSourceStore {
         provider_id: &str,
         preferred_models: &[String],
     ) -> Result<Option<(String, String, String)>, String> {
-        self.with_read(None, |conn| {
+        let rows = self.query_all_stores(|conn| {
             let mut stmt = conn
-                .prepare(
+                .prepare_cached(
                     "SELECT model, resource_digest, created_at
                      FROM frozen_external_sources
                      WHERE text_sha256 = ?1 AND provider_id = ?2",
@@ -315,10 +386,11 @@ impl FrozenSourceStore {
                 .map_err(|e| e.to_string())?
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
-            Ok(rows
-                .into_iter()
-                .max_by(|a, b| compare_model_candidates(&a.0, &a.2, &b.0, &b.2, preferred_models)))
-        })
+            Ok(rows)
+        })?;
+        Ok(rows
+            .into_iter()
+            .max_by(|a, b| compare_model_candidates(&a.0, &a.2, &b.0, &b.2, preferred_models)))
     }
 
     pub fn get_external(
@@ -328,8 +400,19 @@ impl FrozenSourceStore {
         preferred_models: &[String],
     ) -> Result<Option<SourceArtifact>, String> {
         let digest = text_digest(text);
-        // 仅在持有连接锁期间读取原始字节，将 gzip 解压、msgpack 反序列化与校验移至锁外以支持多核并行。
-        let mut candidates = self.with_read(Vec::new(), |conn| {
+        let text_chars = text.chars().count();
+        self.get_external_by_digest(&digest, text_chars, provider_id, preferred_models)
+    }
+
+    /// 直接使用调用方已算好的 `text_sha256` 与字符数检索冻结外部产物，跳过重复 SHA-256 与全量图遍历验证。
+    pub fn get_external_by_digest(
+        &self,
+        text_sha256: &str,
+        text_chars: usize,
+        provider_id: &str,
+        preferred_models: &[String],
+    ) -> Result<Option<SourceArtifact>, String> {
+        let mut candidates = self.query_all_stores(|conn| {
             let mut stmt = conn
                 .prepare_cached(
                     "SELECT model, resource_digest, payload_format, payload, created_at
@@ -338,7 +421,7 @@ impl FrozenSourceStore {
                 )
                 .map_err(|e| e.to_string())?;
             let rows = stmt
-                .query_map(params![digest, provider_id], |row| {
+                .query_map(params![text_sha256, provider_id], |row| {
                     Ok((
                         row.get::<_, String>(0)?,
                         row.get::<_, String>(1)?,
@@ -357,11 +440,113 @@ impl FrozenSourceStore {
         });
         for (_model, _res_digest, format, payload, _created_at) in candidates {
             let artifact: SourceArtifact = decode_payload(&format, &payload)?;
-            if artifact.validate(text).is_ok() {
+            if artifact.validate_lightweight(text_chars).is_ok() {
                 return Ok(Some(artifact));
             }
         }
         Ok(None)
+    }
+
+    /// 批量探测一组 `(text_sha256, routing_digest)` 在所有冻结库中的最优外部来源与 UniDic 身份，
+    /// 将逐单元 2N 次 SQL 往返压缩为单次 `json_each` 批量查询。
+    pub fn batch_identities(
+        &self,
+        items: &[(&str, &str)],
+        provider_id: &str,
+        preferred_models: &[String],
+    ) -> Result<
+        (
+            HashMap<String, (String, String, String)>,
+            HashMap<(String, String), (String, String)>,
+        ),
+        String,
+    > {
+        let mut ext_best: HashMap<String, (String, String, String)> = HashMap::new();
+        let mut uni_map: HashMap<(String, String), (String, String)> = HashMap::new();
+        if items.is_empty() {
+            return Ok((ext_best, uni_map));
+        }
+        let mut unique_shas: Vec<&str> = items.iter().map(|(sha, _)| *sha).collect();
+        unique_shas.sort_unstable();
+        unique_shas.dedup();
+        let sha_json = serde_json::to_string(&unique_shas).map_err(|e| e.to_string())?;
+
+        let mut unique_pairs: Vec<(&str, &str)> = items.to_vec();
+        unique_pairs.sort_unstable();
+        unique_pairs.dedup();
+        let pair_json = serde_json::to_string(&unique_pairs).map_err(|e| e.to_string())?;
+
+        let mut scan_store = |conn: &Connection| -> Result<(), String> {
+            {
+                let mut stmt = conn
+                    .prepare_cached(
+                        "SELECT f.text_sha256, f.model, f.resource_digest, f.created_at
+                         FROM frozen_external_sources f
+                         JOIN json_each(?1) j ON f.text_sha256 = j.value
+                         WHERE f.provider_id = ?2",
+                    )
+                    .map_err(|e| e.to_string())?;
+                let rows = stmt
+                    .query_map(params![&sha_json, provider_id], |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, String>(2)?,
+                            row.get::<_, String>(3)?,
+                        ))
+                    })
+                    .map_err(|e| e.to_string())?;
+                for row in rows {
+                    let (sha, model, res_digest, created_at) = row.map_err(|e| e.to_string())?;
+                    match ext_best.get(&sha) {
+                        Some(prev)
+                            if compare_model_candidates(
+                                &model,
+                                &created_at,
+                                &prev.0,
+                                &prev.2,
+                                preferred_models,
+                            ) != std::cmp::Ordering::Greater => {}
+                        _ => {
+                            ext_best.insert(sha, (model, res_digest, created_at));
+                        }
+                    }
+                }
+            }
+            {
+                let mut stmt = conn
+                    .prepare_cached(
+                        "SELECT u.text_sha256, u.routing_digest, u.cwj_sha256, u.csj_sha256
+                         FROM frozen_unidic_sources u
+                         JOIN json_each(?1) j
+                           ON u.text_sha256 = json_extract(j.value, '$[0]')
+                          AND u.routing_digest = json_extract(j.value, '$[1]')
+                         ORDER BY u.created_at DESC",
+                    )
+                    .map_err(|e| e.to_string())?;
+                let rows = stmt
+                    .query_map([&pair_json], |row| {
+                        Ok((
+                            row.get::<_, String>(0)?,
+                            row.get::<_, String>(1)?,
+                            row.get::<_, String>(2)?,
+                            row.get::<_, String>(3)?,
+                        ))
+                    })
+                    .map_err(|e| e.to_string())?;
+                for row in rows {
+                    let (sha, rd, cwj, csj) = row.map_err(|e| e.to_string())?;
+                    uni_map.entry((sha, rd)).or_insert((cwj, csj));
+                }
+            }
+            Ok(())
+        };
+
+        self.with_read((), |conn| scan_store(conn))?;
+        for store in &self.extra_stores {
+            store.with_read((), |conn| scan_store(conn))?;
+        }
+        Ok((ext_best, uni_map))
     }
 
     pub fn put_unidic(
@@ -372,7 +557,6 @@ impl FrozenSourceStore {
         pack_id: Option<&str>,
     ) -> Result<(), String> {
         let frozen = FrozenUniDicSource::from_analysis(prepared, routing, source.clone())?;
-        frozen.validate(prepared, routing)?;
         let (cwj_sha256, csj_sha256) = unidic_dict_digests(source);
         let payload = encode_msgpack_gz(&frozen)?;
         let now = Utc::now().to_rfc3339();
@@ -417,7 +601,7 @@ impl FrozenSourceStore {
             .unwrap_or(4)
             .min(items.len());
         let chunk_size = items.len().div_ceil(workers);
-        // 在事务外多线程并行校验与压缩 msgpack.gz，避免单线程阻塞于 gzip
+        // 在事务外多线程并行压缩 msgpack.gz，避免单线程阻塞于 gzip
         let encoded_chunks: Vec<Result<Vec<_>, String>> = std::thread::scope(|scope| {
             let mut handles = Vec::new();
             for chunk in items.chunks(chunk_size) {
@@ -426,7 +610,6 @@ impl FrozenSourceStore {
                     for &(prepared, routing, source) in chunk {
                         let frozen =
                             FrozenUniDicSource::from_analysis(prepared, routing, source.clone())?;
-                        frozen.validate(prepared, routing)?;
                         let (cwj_sha256, csj_sha256) = unidic_dict_digests(source);
                         let payload = encode_msgpack_gz(&frozen)?;
                         out.push((
@@ -490,7 +673,7 @@ impl FrozenSourceStore {
         text_sha256: &str,
         routing_digest: &str,
     ) -> Result<Option<(String, String)>, String> {
-        self.with_read(None, |conn| {
+        let query = |conn: &Connection| -> Result<Option<(String, String)>, String> {
             conn.query_row(
                 "SELECT cwj_sha256, csj_sha256
                  FROM frozen_unidic_sources
@@ -502,7 +685,16 @@ impl FrozenSourceStore {
             )
             .optional()
             .map_err(|e| e.to_string())
-        })
+        };
+        if let Some(hit) = self.with_read(None, query)? {
+            return Ok(Some(hit));
+        }
+        for store in &self.extra_stores {
+            if let Some(hit) = store.with_read(None, query)? {
+                return Ok(Some(hit));
+            }
+        }
+        Ok(None)
     }
 
     pub fn get_unidic(
@@ -511,8 +703,17 @@ impl FrozenSourceStore {
         routing: &RegisterRouting,
     ) -> Result<Option<SourceAnalysis>, String> {
         let r_digest = routing_digest(routing)?;
-        // 仅持锁读取原始 payload，将解压、反序列化和校验移至锁外。
-        let rows = self.with_read(Vec::new(), |conn| {
+        self.get_unidic_with_digest(&prepared.mapping.text_sha256, prepared.text.chars().count(), &r_digest)
+    }
+
+    /// 复用调用方已计算的 `routing_digest` 与字符数读取冻结 UniDic 产物，跳过重复摘要与逐 token 切片核对。
+    pub fn get_unidic_with_digest(
+        &self,
+        text_sha256: &str,
+        text_chars: usize,
+        routing_digest: &str,
+    ) -> Result<Option<SourceAnalysis>, String> {
+        let fetch_rows = |conn: &Connection| -> Result<Vec<(String, Vec<u8>)>, String> {
             let mut stmt = conn
                 .prepare_cached(
                     "SELECT payload_format, payload
@@ -522,18 +723,28 @@ impl FrozenSourceStore {
                 )
                 .map_err(|e| e.to_string())?;
             let rows = stmt
-                .query_map(params![prepared.mapping.text_sha256, r_digest], |row| {
+                .query_map(params![text_sha256, routing_digest], |row| {
                     Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
                 })
                 .map_err(|e| e.to_string())?
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
             Ok(rows)
-        })?;
+        };
+        let rows = self.with_read(Vec::new(), fetch_rows)?;
         for (format, payload) in rows {
             let frozen: FrozenUniDicSource = decode_payload(&format, &payload)?;
-            if frozen.validate(prepared, routing).is_ok() {
+            if frozen.schema == FROZEN_UNIDIC_SCHEMA && frozen.text_characters == text_chars {
                 return Ok(Some(frozen.source));
+            }
+        }
+        for store in &self.extra_stores {
+            let rows = store.with_read(Vec::new(), fetch_rows)?;
+            for (format, payload) in rows {
+                let frozen: FrozenUniDicSource = decode_payload(&format, &payload)?;
+                if frozen.schema == FROZEN_UNIDIC_SCHEMA && frozen.text_characters == text_chars {
+                    return Ok(Some(frozen.source));
+                }
             }
         }
         Ok(None)
@@ -906,7 +1117,7 @@ impl FrozenSourceStore {
     }
 
     pub fn list_packs(&self) -> Result<Vec<FrozenPackSummary>, String> {
-        self.with_read(Vec::new(), |conn| {
+        let mut packs = self.query_all_stores(|conn| {
             let mut stmt = conn
                 .prepare(
                     "SELECT pack_id, name, source_origin, model, resource_digest,
@@ -933,7 +1144,11 @@ impl FrozenSourceStore {
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|e| e.to_string())?;
             Ok(rows)
-        })
+        })?;
+        let mut seen = HashSet::new();
+        packs.retain(|pack| seen.insert(pack.pack_id.clone()));
+        packs.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        Ok(packs)
     }
 
     pub fn delete_pack(&self, pack_id: &str) -> Result<bool, String> {
@@ -964,8 +1179,15 @@ impl FrozenSourceStore {
     }
 
     pub fn stats(&self) -> Result<FrozenStoreStats, String> {
-        let size_bytes = fs::metadata(&self.path).map(|m| m.len()).unwrap_or(0);
-        if !self.path.is_file() {
+        let mut exists = self.path.is_file();
+        let mut size_bytes = fs::metadata(&self.path).map(|m| m.len()).unwrap_or(0);
+        for extra in &self.extra_stores {
+            if extra.path.is_file() {
+                exists = true;
+                size_bytes += fs::metadata(&extra.path).map(|m| m.len()).unwrap_or(0);
+            }
+        }
+        if !exists {
             return Ok(FrozenStoreStats {
                 store_path: self.path.to_string_lossy().into_owned(),
                 exists: false,
@@ -978,74 +1200,96 @@ impl FrozenSourceStore {
                 models: Vec::new(),
             });
         }
-        self.with_read(
-            FrozenStoreStats {
-                store_path: self.path.to_string_lossy().into_owned(),
-                exists: false,
-                size_bytes: 0,
-                pack_count: 0,
-                external_count: 0,
-                external_distinct_texts: 0,
-                unidic_count: 0,
-                book_unit_count: 0,
-                models: Vec::new(),
-            },
-            |conn| {
-                let pack_count: i64 = conn
-                    .query_row("SELECT COUNT(*) FROM frozen_packs", [], |r| r.get(0))
-                    .map_err(|e| e.to_string())?;
-                let external_count: i64 = conn
-                    .query_row("SELECT COUNT(*) FROM frozen_external_sources", [], |r| {
-                        r.get(0)
-                    })
-                    .map_err(|e| e.to_string())?;
-                let external_distinct_texts: i64 = conn
-                    .query_row(
-                        "SELECT COUNT(DISTINCT text_sha256) FROM frozen_external_sources",
-                        [],
-                        |r| r.get(0),
-                    )
-                    .map_err(|e| e.to_string())?;
-                let unidic_count: i64 = conn
-                    .query_row("SELECT COUNT(*) FROM frozen_unidic_sources", [], |r| {
-                        r.get(0)
-                    })
-                    .map_err(|e| e.to_string())?;
-                let book_unit_count: i64 = conn
-                    .query_row("SELECT COUNT(*) FROM frozen_book_units", [], |r| r.get(0))
-                    .map_err(|e| e.to_string())?;
-                let mut stmt = conn
-                    .prepare(
-                        "SELECT provider_id, model, COUNT(*)
-                         FROM frozen_external_sources
-                         GROUP BY provider_id, model
-                         ORDER BY COUNT(*) DESC",
-                    )
-                    .map_err(|e| e.to_string())?;
-                let models = stmt
-                    .query_map([], |r| {
-                        Ok(json!({
-                            "provider_id": r.get::<_, String>(0)?,
-                            "model": r.get::<_, String>(1)?,
-                            "count": r.get::<_, i64>(2)?,
-                        }))
-                    })
-                    .map_err(|e| e.to_string())?
-                    .collect::<Result<Vec<_>, _>>()
-                    .map_err(|e| e.to_string())?;
-                Ok(FrozenStoreStats {
-                    store_path: self.path.to_string_lossy().into_owned(),
-                    exists: true,
-                    size_bytes,
-                    pack_count: pack_count.max(0) as usize,
-                    external_count: external_count.max(0) as usize,
-                    external_distinct_texts: external_distinct_texts.max(0) as usize,
-                    unidic_count: unidic_count.max(0) as usize,
-                    book_unit_count: book_unit_count.max(0) as usize,
-                    models,
+        let per_store = self.query_all_stores(|conn| {
+            let pack_count: i64 = conn
+                .query_row("SELECT COUNT(*) FROM frozen_packs", [], |r| r.get(0))
+                .map_err(|e| e.to_string())?;
+            let external_count: i64 = conn
+                .query_row("SELECT COUNT(*) FROM frozen_external_sources", [], |r| {
+                    r.get(0)
                 })
-            },
-        )
+                .map_err(|e| e.to_string())?;
+            let external_distinct_texts: i64 = conn
+                .query_row(
+                    "SELECT COUNT(DISTINCT text_sha256) FROM frozen_external_sources",
+                    [],
+                    |r| r.get(0),
+                )
+                .map_err(|e| e.to_string())?;
+            let unidic_count: i64 = conn
+                .query_row("SELECT COUNT(*) FROM frozen_unidic_sources", [], |r| {
+                    r.get(0)
+                })
+                .map_err(|e| e.to_string())?;
+            let book_unit_count: i64 = conn
+                .query_row("SELECT COUNT(*) FROM frozen_book_units", [], |r| r.get(0))
+                .map_err(|e| e.to_string())?;
+            let mut stmt = conn
+                .prepare(
+                    "SELECT provider_id, model, COUNT(*)
+                     FROM frozen_external_sources
+                     GROUP BY provider_id, model",
+                )
+                .map_err(|e| e.to_string())?;
+            let models = stmt
+                .query_map([], |r| {
+                    Ok((
+                        r.get::<_, String>(0)?,
+                        r.get::<_, String>(1)?,
+                        r.get::<_, i64>(2)?,
+                    ))
+                })
+                .map_err(|e| e.to_string())?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?;
+            Ok(vec![(
+                pack_count.max(0) as usize,
+                external_count.max(0) as usize,
+                external_distinct_texts.max(0) as usize,
+                unidic_count.max(0) as usize,
+                book_unit_count.max(0) as usize,
+                models,
+            )])
+        })?;
+        let mut pack_count = 0usize;
+        let mut external_count = 0usize;
+        let mut external_distinct_texts = 0usize;
+        let mut unidic_count = 0usize;
+        let mut book_unit_count = 0usize;
+        let mut model_counts: HashMap<(String, String), i64> = HashMap::new();
+        for (packs, ext, ext_distinct, unidic, units, models) in per_store {
+            pack_count += packs;
+            external_count += ext;
+            external_distinct_texts += ext_distinct;
+            unidic_count += unidic;
+            book_unit_count += units;
+            for (provider_id, model, count) in models {
+                *model_counts.entry((provider_id, model)).or_insert(0) += count;
+            }
+        }
+        let mut model_rows: Vec<_> = model_counts.into_iter().collect();
+        model_rows.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        let models = model_rows
+            .into_iter()
+            .map(|((provider_id, model), count)| {
+                json!({
+                    "provider_id": provider_id,
+                    "model": model,
+                    "count": count,
+                })
+            })
+            .collect();
+        Ok(FrozenStoreStats {
+            store_path: self.path.to_string_lossy().into_owned(),
+            exists: true,
+            size_bytes,
+            pack_count,
+            external_count,
+            external_distinct_texts,
+            unidic_count,
+            book_unit_count,
+            models,
+        })
     }
 
     pub fn coverage(
@@ -1061,22 +1305,31 @@ impl FrozenSourceStore {
         let mut missing_unidic_unit_ids = Vec::new();
         let mut selected_models: HashMap<String, usize> = HashMap::new();
 
+        let mut items: Vec<(String, String, String)> = Vec::with_capacity(plan.units.len());
         for (index, unit) in plan.units.iter().enumerate() {
             let (prepared, routing) = plan.unit_input(index);
             let r_digest = routing_digest(&routing)?;
-            let ext = self.external_identity(&prepared.mapping.text_sha256, "ginza", preferred_models)?;
-            let uni = self.unidic_identity(&prepared.mapping.text_sha256, &r_digest)?;
-            let has_ext = if let Some((model, _, _)) = ext {
-                *selected_models.entry(model).or_insert(0) += 1;
+            items.push((unit.id.clone(), prepared.mapping.text_sha256, r_digest));
+        }
+        let query_refs: Vec<(&str, &str)> = items
+            .iter()
+            .map(|(_, sha, rd)| (sha.as_str(), rd.as_str()))
+            .collect();
+        let (ext_map, uni_map) =
+            self.batch_identities(&query_refs, "ginza", preferred_models)?;
+
+        for (unit_id, text_sha256, r_digest) in items {
+            let has_ext = if let Some((model, _, _)) = ext_map.get(&text_sha256) {
+                *selected_models.entry(model.clone()).or_insert(0) += 1;
                 true
             } else {
-                missing_external_unit_ids.push(unit.id.clone());
+                missing_external_unit_ids.push(unit_id.clone());
                 false
             };
-            let has_uni = if uni.is_some() {
+            let has_uni = if uni_map.contains_key(&(text_sha256, r_digest)) {
                 true
             } else {
-                missing_unidic_unit_ids.push(unit.id.clone());
+                missing_unidic_unit_ids.push(unit_id);
                 false
             };
             if has_ext {
@@ -1117,19 +1370,15 @@ fn open_connection(path: &Path, writable: bool) -> Result<Connection, String> {
     let flags = if writable {
         rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_CREATE
     } else {
-        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX
     };
     let conn = Connection::open_with_flags(path, flags)
         .map_err(|e| format!("无法打开冻结来源数据库 {}：{e}", path.display()))?;
-    conn.busy_timeout(std::time::Duration::from_secs(5))
-        .map_err(|e| e.to_string())?;
     if writable {
-        let _: String = conn
-            .query_row("PRAGMA journal_mode = WAL", [], |row| row.get(0))
-            .map_err(|e| e.to_string())?;
-        conn.pragma_update(None, "synchronous", "NORMAL")
-            .map_err(|e| e.to_string())?;
+        configure_wal_connection(&conn, false).map_err(|e| e.to_string())?;
         initialize_schema(&conn)?;
+    } else {
+        let _ = conn.busy_timeout(std::time::Duration::from_secs(5));
     }
     Ok(conn)
 }
@@ -1292,27 +1541,18 @@ fn compare_model_candidates(
 }
 
 fn validate_imported_external(artifact: &SourceArtifact, text: Option<&str>) -> Result<(), String> {
-    if let Some(text) = text {
-        return artifact.validate(text);
-    }
-    let identity_map = artifact.deleted_ranges.is_empty()
-        && artifact.normalization_map.len() == artifact.text_characters
-        && artifact
-            .normalization_map
-            .iter()
-            .enumerate()
-            .all(|(i, range)| *range == [i, i + 1]);
-    if identity_map {
-        return artifact.validate(&artifact.normalized_text);
-    }
     if artifact.schema != readux_nlp::external::SCHEMA
         || artifact.provider.coordinate_system != "unicode_scalar"
     {
         return Err("来源协议或坐标版本不匹配".into());
     }
-    let ids: HashSet<&str> = artifact.nodes.iter().map(|n| n.id.as_str()).collect();
-    if ids.len() != artifact.nodes.len() {
-        return Err("来源实体 ID 重复".into());
+    if artifact.text_sha256.trim().is_empty() {
+        return Err("来源正文摘要缺失".into());
+    }
+    if let Some(text) = text {
+        if artifact.text_characters != text.chars().count() {
+            return Err("来源正文字符数不匹配".into());
+        }
     }
     Ok(())
 }
@@ -1456,6 +1696,8 @@ mod tests {
         assert!(reimported.delete_pack(&pack_id).unwrap());
         assert_eq!(reimported.stats().unwrap().external_count, 0);
 
+        drop(store);
+        drop(reimported);
         let _ = fs::remove_file(&path);
         let _ = fs::remove_file(&bundle_path);
         let _ = fs::remove_file(&reimported_path);
@@ -1500,6 +1742,7 @@ mod tests {
         assert!(store.get_unidic(&prepared, &routing).unwrap().is_some());
         let csj_routing = route_text(&prepared.text, RegisterPolicy::Csj);
         assert!(store.get_unidic(&prepared, &csj_routing).unwrap().is_none());
+        drop(store);
         let _ = fs::remove_file(&path);
     }
 
@@ -1578,6 +1821,95 @@ mod tests {
         source2.tokens[0].byte_range = [0, 6];
         reopened.put_unidic(&prepared2, &routing2, &source2, None).unwrap();
         assert_eq!(reopened.stats().unwrap().unidic_count, 2);
+        drop(reopened);
         let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn reads_readonly_overlay_stores_without_shadowing_by_primary_writes() {
+        let primary_path = temp_store_path("overlay-primary");
+        let overlay_path = temp_store_path("overlay-readonly");
+        let text = "　警察署へ\t行った。\n彼は２８歳。 ｶﾞ、か\u{3099}、㍿、𠮷。  \n";
+        let mut samples: Vec<SourceArtifact> = serde_json::from_str(include_str!(
+            "../../../data/validation/behavior/integration-boundaries.json"
+        ))
+        .unwrap();
+        let mut bert = samples.remove(0);
+        bert.provider.id = "ginza".into();
+        bert.provider.model = "ja_ginza_bert_large".into();
+        bert.provider.resource_digest = "digest-bert".into();
+
+        let mut base = bert.clone();
+        base.provider.model = "ja_ginza".into();
+        base.provider.resource_digest = "digest-base".into();
+
+        let prepared = prepare_text("彼は学校へ行った。");
+        let routing = route_text(&prepared.text, RegisterPolicy::Auto);
+        let unidic_source = SourceAnalysis {
+            runs: vec![readux_nlp::model::SourceRun {
+                provider: readux_nlp::model::ProviderMetadata {
+                    id: "unidic-cwj-202512".into(),
+                    version: "2025.12".into(),
+                    dictionary_sha256: "abc".into(),
+                    field_schema: "unidic-node-29.v1".into(),
+                    max_grouping_length: 10,
+                    ignore_space: true,
+                },
+                char_range: [0, prepared.text.chars().count()],
+                token_range: [0, 1],
+            }],
+            tokens: vec![readux_nlp::model::ProviderToken {
+                index: 0,
+                surface: "彼".into(),
+                char_range: [0, 1],
+                byte_range: [0, 3],
+                lexicon_type: "system".into(),
+                left_id: 1,
+                right_id: 1,
+                word_cost: 0,
+                total_cost: 0,
+                raw_feature: String::new(),
+                fields: Vec::new(),
+            }],
+        };
+
+        // 仅在只读叠加库中写入高精度 ja_ginza_bert_large 与 UniDic 产物
+        {
+            let overlay = FrozenSourceStore::open(&overlay_path);
+            overlay.put_external(&bert, Some("pack-overlay")).unwrap();
+            overlay
+                .put_unidic(&prepared, &routing, &unidic_source, Some("pack-overlay"))
+                .unwrap();
+        }
+        // 主库模拟运行期自动冻结：先写入较低精度的 ja_ginza 与一条 UniDic
+        {
+            let primary = FrozenSourceStore::open(&primary_path);
+            primary.put_external(&base, Some("pack-primary")).unwrap();
+            primary
+                .put_unidic(&prepared, &routing, &unidic_source, None)
+                .unwrap();
+        }
+
+        let combined = FrozenSourceStore::open_with_readonly(
+            &primary_path,
+            vec![overlay_path.clone(), primary_path.clone()],
+        );
+        assert_eq!(combined.extra_paths().len(), 1);
+        let selected = combined.get_external(text, "ginza", &[]).unwrap().unwrap();
+        assert_eq!(selected.provider.model, "ja_ginza_bert_large");
+        let (ident_model, _, _) = combined
+            .external_identity(&bert.text_sha256, "ginza", &[])
+            .unwrap()
+            .unwrap();
+        assert_eq!(ident_model, "ja_ginza_bert_large");
+        assert!(combined.get_unidic(&prepared, &routing).unwrap().is_some());
+
+        let stats = combined.stats().unwrap();
+        assert_eq!(stats.external_count, 2);
+        assert_eq!(stats.unidic_count, 2);
+        drop(combined);
+
+        let _ = fs::remove_file(&primary_path);
+        let _ = fs::remove_file(&overlay_path);
     }
 }

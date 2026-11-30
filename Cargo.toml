@@ -2,6 +2,7 @@
 members = [
     "crates/readux-core",
     "crates/readux-nlp",
+    "crates/readux-wasm",
     "src-tauri",
 ]
 exclude = ["crates/readux-quality-audit"]
@@ -12,10 +13,10 @@ resolver = "2"
 debug = 0
 incremental = true
 
-# Insider 只生成发布产物，不保留 release 增量缓存。
+# Release 保留增量编译缓存，减少仅修改工作区代码时的重复编译耗时。
 [profile.release]
 debug = 0
-incremental = false
+incremental = true
 
 # 开启所有开发渠道下第三方包的编译器优化，降低 debug 模式下 Vibrato 与 SQLite 的初始化开销。
 [profile.dev.package."*"]

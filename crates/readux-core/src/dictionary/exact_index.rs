@@ -5,14 +5,34 @@
 //! 冷启动加载耗时约 10–15 ms，使 `contains_exact_batch` 零 SQL 完成，并使 `lookup_target_metadata_batch`
 //! 与前台查词按库精准跳过未收录词典与无别名词典。
 
+#[cfg(feature = "desktop")]
 use rusqlite::Connection;
 use std::collections::HashMap;
+#[cfg(feature = "desktop")]
 use std::fs;
+#[cfg(feature = "desktop")]
 use std::io::Write;
+#[cfg(feature = "desktop")]
 use std::path::Path;
 
 const MAGIC: &[u8; 8] = b"RDXEX001";
 pub(crate) const MAX_INDEXED_DATABASES: usize = 8;
+
+/// 单词典在精确路由位图中的原始键集，供纯 Rust `.kdict` 引擎构建 `ExactExistenceIndex`。
+#[derive(Debug, Default)]
+pub struct ExactKeySource {
+    pub direct_keys: Vec<String>,
+    pub headwords: Vec<String>,
+    pub aliases: Vec<String>,
+}
+
+/// 预哈希的单词典键指纹（零 String 克隆），`bit`: 1=direct_key, 2=headword, 4=alias。
+pub type ExactKeyFingerprint = (u64, u64, u8);
+
+#[inline]
+pub fn hash_key128(s: &str) -> (u64, u64) {
+    fingerprint128(s)
+}
 
 /// 单条词典路由位图（按 `db_idx < 8` 编码）：
 /// - bits 0..8：命中 `entry_keys(kind = 0)`（按 `normalized_form` 查询）
@@ -120,7 +140,84 @@ impl ExactExistenceIndex {
         }
     }
 
+    /// 从预哈希指纹列表直接构建精确路由索引（零 String 克隆）。
+    pub fn build_from_fingerprints(sources: &[&[ExactKeyFingerprint]]) -> Option<Self> {
+        if sources.len() > MAX_INDEXED_DATABASES {
+            return None;
+        }
+        let total: usize = sources.iter().map(|s| s.len()).sum();
+        let mut map: HashMap<(u64, u64), u32> = HashMap::with_capacity(total / 2 + 1024);
+        for (db_idx, source) in sources.iter().enumerate() {
+            let direct_key_bit = 1u32 << db_idx;
+            let headword_bit = 1u32 << (8 + db_idx);
+            let alias_bit = 1u32 << (16 + db_idx);
+            for &(k1, k2, flags) in *source {
+                let mut mask = 0u32;
+                if (flags & 1) != 0 {
+                    mask |= direct_key_bit;
+                }
+                if (flags & 2) != 0 {
+                    mask |= headword_bit;
+                }
+                if (flags & 4) != 0 {
+                    mask |= alias_bit;
+                }
+                if mask != 0 {
+                    *map.entry((k1, k2)).or_insert(0) |= mask;
+                }
+            }
+        }
+        Some(Self::from_map(map))
+    }
+
+    /// 从纯 Rust 键集合列表构建精确路由索引（共用于 `.kdict` 与 WASM）。
+    pub fn build_from_key_sources(sources: &[ExactKeySource]) -> Option<Self> {
+        if sources.len() > MAX_INDEXED_DATABASES {
+            return None;
+        }
+        let mut map: HashMap<(u64, u64), u32> = HashMap::with_capacity(64 * 1024);
+        for (db_idx, source) in sources.iter().enumerate() {
+            let direct_key_bit = 1u32 << db_idx;
+            let headword_bit = 1u32 << (8 + db_idx);
+            let alias_bit = 1u32 << (16 + db_idx);
+
+            for key in &source.direct_keys {
+                if !key.is_empty() {
+                    *map.entry(fingerprint128(key)).or_insert(0) |= direct_key_bit;
+                }
+            }
+            for key in &source.headwords {
+                if !key.is_empty() {
+                    *map.entry(fingerprint128(key)).or_insert(0) |= headword_bit;
+                }
+            }
+            for key in &source.aliases {
+                if !key.is_empty() {
+                    *map.entry(fingerprint128(key)).or_insert(0) |= alias_bit;
+                }
+            }
+        }
+        Some(Self::from_map(map))
+    }
+
+    fn from_map(map: HashMap<(u64, u64), u32>) -> Self {
+        let mut entries: Vec<((u64, u64), u32)> = map.into_iter().collect();
+        entries.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+
+        let n = entries.len();
+        let mut h1 = Vec::with_capacity(n);
+        let mut h2 = Vec::with_capacity(n);
+        let mut masks = Vec::with_capacity(n);
+        for ((k1, k2), m) in entries {
+            h1.push(k1);
+            h2.push(k2);
+            masks.push(m);
+        }
+        Self { h1, h2, masks }
+    }
+
     /// 优先从侧车二进制文件加载；若不存在或签名失配，则从词典连接构建并持久化。
+    #[cfg(feature = "desktop")]
     pub fn load_or_build(
         sidecar_path: &Path,
         signature: &str,
@@ -142,6 +239,7 @@ impl ExactExistenceIndex {
         Some(built)
     }
 
+    #[cfg(feature = "desktop")]
     fn build_from_connections(connections: &[&Connection]) -> Self {
         let mut map: HashMap<(u64, u64), u32> = HashMap::with_capacity(512 * 1024);
         for (db_idx, conn) in connections.iter().enumerate() {
@@ -179,25 +277,10 @@ impl ExactExistenceIndex {
             }
         }
 
-        let mut entries: Vec<((u64, u64), u32)> = map.into_iter().collect();
-        entries.sort_unstable_by(|a, b| a.0.cmp(&b.0));
-
-        let n = entries.len();
-        let mut h1 = Vec::with_capacity(n);
-        let mut h2 = Vec::with_capacity(n);
-        let mut masks = Vec::with_capacity(n);
-        for ((k1, k2), m) in entries {
-            h1.push(k1);
-            h2.push(k2);
-            masks.push(m);
-        }
-        Self { h1, h2, masks }
+        Self::from_map(map)
     }
 
-    fn save_to_file(&self, path: &Path, signature: &str) -> Result<(), String> {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
+    pub fn to_bytes(&self, signature: &str) -> Vec<u8> {
         let sig_bytes = signature.as_bytes();
         let count = self.h1.len();
         let total = 8 + 4 + sig_bytes.len() + 4 + count * (8 + 8 + 4);
@@ -215,6 +298,15 @@ impl ExactExistenceIndex {
         for &v in &self.masks {
             buf.extend_from_slice(&v.to_le_bytes());
         }
+        buf
+    }
+
+    #[cfg(feature = "desktop")]
+    fn save_to_file(&self, path: &Path, signature: &str) -> Result<(), String> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let buf = self.to_bytes(signature);
         let tmp = path.with_extension(format!("bin.{}.tmp", std::process::id()));
         {
             let mut f = fs::File::create(&tmp).map_err(|e| e.to_string())?;
@@ -226,8 +318,13 @@ impl ExactExistenceIndex {
         fs::rename(&tmp, path).map_err(|e| e.to_string())
     }
 
+    #[cfg(feature = "desktop")]
     fn load_from_file(path: &Path, expected_signature: &str) -> Option<Self> {
         let bytes = fs::read(path).ok()?;
+        Self::from_bytes(&bytes, expected_signature)
+    }
+
+    pub fn from_bytes(bytes: &[u8], expected_signature: &str) -> Option<Self> {
         if bytes.len() < 16 || &bytes[..8] != MAGIC {
             return None;
         }
@@ -246,7 +343,7 @@ impl ExactExistenceIndex {
         if bytes.len() != expected_len {
             return None;
         }
-        let mut cursor = header_end;
+        let cursor = header_end;
         let h1_end = cursor + count * 8;
         let h2_end = h1_end + count * 8;
         let mut h1 = vec![0u64; count];
@@ -284,7 +381,6 @@ impl ExactExistenceIndex {
                 masks[i] = u32::from_le_bytes(bytes[om..om + 4].try_into().ok()?);
             }
         }
-        let _ = &mut cursor;
         Some(Self { h1, h2, masks })
     }
 }

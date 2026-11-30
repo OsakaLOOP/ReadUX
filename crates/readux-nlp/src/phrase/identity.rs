@@ -99,10 +99,30 @@ const COORDINATING_SINGLE_CONJUNCTIONS: &[&str] = &[
 ];
 
 const COMPOUND_CASE_SEQUENCES: &[&[&str]] = &[
+    &["に", "とっ", "て", "の"],
+    &["に", "つい", "て", "の"],
+    &["に", "対し", "て", "の"],
+    &["に", "たいし", "て", "の"],
+    &["を", "通じ", "て", "の"],
+    &["を", "通し", "て", "の"],
+    &["に", "あたっ", "て", "の"],
+    &["に", "当たっ", "て", "の"],
+    &["に", "おい", "て", "の"],
+    &["に", "よっ", "て", "の"],
+    &["を", "めぐっ", "て", "の"],
+    &["を", "巡っ", "て", "の"],
+    &["に", "わたっ", "て", "の"],
+    &["と", "し", "て", "の"],
     &["に", "とっ", "て"],
     &["に", "つい", "て"],
     &["に", "対し", "て"],
     &["に", "たいし", "て"],
+    &["に", "対する"],
+    &["に", "たいする"],
+    &["に", "対", "する"],
+    &["に", "関する"],
+    &["に", "かんする"],
+    &["に", "関", "する"],
     &["を", "通じ", "て"],
     &["を", "通じ", "た"],
     &["を", "通し", "て"],
@@ -116,6 +136,8 @@ const COMPOUND_CASE_SEQUENCES: &[&[&str]] = &[
     &["に", "おける"],
     &["を", "めぐっ", "て"],
     &["を", "巡っ", "て"],
+    &["を", "めぐる"],
+    &["を", "巡る"],
     &["を", "もと", "に"],
     &["を", "基", "に"],
     &["を", "はじめ"],
@@ -1059,18 +1081,23 @@ fn classify_particle(
                 vec!["to_connective".into()],
             );
         }
-        // 前接体言且宿主依存为 nmod（例如「知識と経験」「伊豆諸島と静岡県」）
-        let host_is_nmod_nominal = ginza_token
-            .and_then(|t| t.outgoing_dep.as_ref())
-            .and_then(|edge| edge.head_index)
-            .and_then(|h_idx| alignment.tokens.get(h_idx))
-            .is_some_and(|host| {
-                matches!(host.pos.as_deref(), Some("NOUN" | "PROPN" | "PRON"))
-                    && host
-                        .outgoing_dep
-                        .as_ref()
-                        .is_some_and(|e| e.label == "nmod")
-            });
+        // 前接体言且宿主依存为 nmod（例如「知識と経験」「伊豆諸島と静岡県」），排除后接「の/は/も」的复合助词（如「諸国民との協和」）
+        let followed_by_case_or_topic = morphemes
+            .get(index + 1)
+            .filter(|next| morpheme.char_range[1] == next.char_range[0])
+            .is_some_and(|next| matches!(next.surface.as_str(), "の" | "は" | "も"));
+        let host_is_nmod_nominal = !followed_by_case_or_topic
+            && ginza_token
+                .and_then(|t| t.outgoing_dep.as_ref())
+                .and_then(|edge| edge.head_index)
+                .and_then(|h_idx| alignment.tokens.get(h_idx))
+                .is_some_and(|host| {
+                    matches!(host.pos.as_deref(), Some("NOUN" | "PROPN" | "PRON"))
+                        && host
+                            .outgoing_dep
+                            .as_ref()
+                            .is_some_and(|e| e.label == "nmod")
+                });
         if host_is_nmod_nominal {
             return GrammaticalIdentity::observed(
                 UdPos::Adp,

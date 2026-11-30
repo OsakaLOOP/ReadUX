@@ -1,4 +1,5 @@
 use crate::import::epub::{import_epub, ImportedEpub};
+use crate::sqlite_pool::{configure_wal_connection, SqliteReadPool};
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
@@ -6,6 +7,7 @@ use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 const LIBRARY_SCHEMA_VERSION: i64 = 3;
 const BOOK_ACCENT_COLORS: [&str; 6] = ["red", "amber", "lime", "teal", "blue", "violet"];
@@ -13,6 +15,8 @@ const BOOK_ACCENT_COLORS: [&str; 6] = ["red", "amber", "lime", "teal", "blue", "
 #[derive(Debug, Clone)]
 pub struct ReaderLibrary {
     root: PathBuf,
+    read_pool: Arc<SqliteReadPool>,
+    write_conn: Arc<Mutex<Connection>>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -59,17 +63,21 @@ pub struct LibraryBook {
 
 impl ReaderLibrary {
     pub fn open(root: impl AsRef<Path>) -> Result<Self, Box<dyn std::error::Error>> {
-        let library = Self {
-            root: root.as_ref().to_path_buf(),
-        };
-        std::fs::create_dir_all(library.root.join("books"))?;
-        let connection = library.connection()?;
+        let root = root.as_ref().to_path_buf();
+        std::fs::create_dir_all(root.join("books"))?;
+        let db_path = root.join("library.sqlite");
+        let connection = Connection::open(&db_path)?;
+        configure_wal_connection(&connection, true)?;
         initialize_schema(&connection)?;
-        Ok(library)
+        Ok(Self {
+            root,
+            read_pool: Arc::new(SqliteReadPool::new(db_path)),
+            write_conn: Arc::new(Mutex::new(connection)),
+        })
     }
 
     pub fn backfill_resource_dimensions(&self) -> Result<(), Box<dyn std::error::Error>> {
-        let connection = self.connection()?;
+        let connection = self.write_conn.lock().unwrap();
         backfill_resource_dimensions(&connection, &self.root)
     }
 
@@ -78,8 +86,11 @@ impl ReaderLibrary {
     }
 
     pub fn list_books(&self) -> Result<Vec<LibraryBookSummary>, Box<dyn std::error::Error>> {
-        let connection = self.connection()?;
-        let mut statement = connection.prepare(
+        let conn = self
+            .read_pool
+            .checkout()
+            .map_err(|e| std::io::Error::other(e))?;
+        let mut statement = conn.prepare_cached(
             "SELECT id, title, author, language, source_name, cover_path,
                     chapter_count, total_characters, progress_offset, progress_percent,
                     current_chapter, created_at, last_opened_at, accent_color
@@ -94,7 +105,7 @@ impl ReaderLibrary {
                 .cover_path
                 .take()
                 .map(|path| self.root.join(path).to_string_lossy().into_owned());
-            book.tags = self.book_tags(&connection, &book.id)?;
+            book.tags = self.book_tags(&conn, &book.id)?;
         }
         Ok(books)
     }
@@ -158,57 +169,59 @@ impl ReaderLibrary {
         std::fs::write(book_dir.join("content.md"), raw.as_bytes())?;
 
         let now = Utc::now().to_rfc3339();
-        let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
-        transaction.execute(
-            "INSERT INTO books (
-                id, title, author, language, source_name, format, cover_path,
-                chapter_count, total_characters, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, 'markdown', NULL, ?6, ?7, ?8, ?8)
-             ON CONFLICT(id) DO UPDATE SET
-                title = excluded.title,
-                author = excluded.author,
-                language = excluded.language,
-                source_name = excluded.source_name,
-                chapter_count = excluded.chapter_count,
-                total_characters = MAX(books.total_characters, excluded.total_characters),
-                updated_at = excluded.updated_at",
-            params![
-                id,
-                title,
-                author,
-                language,
-                source_name,
-                chapter_titles.len() as i64,
-                total_characters as i64,
-                now,
-            ],
-        )?;
-        transaction.execute("DELETE FROM chapters WHERE book_id = ?1", [&id])?;
-        for (index, chapter) in chapter_titles.iter().enumerate() {
+        {
+            let mut connection = self.write_conn.lock().unwrap();
+            let transaction = connection.transaction()?;
             transaction.execute(
-                "INSERT INTO chapters (book_id, position, title) VALUES (?1, ?2, ?3)",
-                params![id, index as i64, chapter],
+                "INSERT INTO books (
+                    id, title, author, language, source_name, format, cover_path,
+                    chapter_count, total_characters, created_at, updated_at
+                 ) VALUES (?1, ?2, ?3, ?4, ?5, 'markdown', NULL, ?6, ?7, ?8, ?8)
+                 ON CONFLICT(id) DO UPDATE SET
+                    title = excluded.title,
+                    author = excluded.author,
+                    language = excluded.language,
+                    source_name = excluded.source_name,
+                    chapter_count = excluded.chapter_count,
+                    total_characters = MAX(books.total_characters, excluded.total_characters),
+                    updated_at = excluded.updated_at",
+                params![
+                    id,
+                    title,
+                    author,
+                    language,
+                    source_name,
+                    chapter_titles.len() as i64,
+                    total_characters as i64,
+                    now,
+                ],
             )?;
-        }
-        if !tags.is_empty() {
-            let normalized_tags = normalize_tags(tags)?;
-            transaction.execute("DELETE FROM book_tags WHERE book_id = ?1", [&id])?;
-            for (position, tag) in normalized_tags.iter().enumerate() {
+            transaction.execute("DELETE FROM chapters WHERE book_id = ?1", [&id])?;
+            for (index, chapter) in chapter_titles.iter().enumerate() {
                 transaction.execute(
-                    "INSERT INTO book_tags (book_id, position, tag) VALUES (?1, ?2, ?3)",
-                    params![id, position as i64, tag],
+                    "INSERT INTO chapters (book_id, position, title) VALUES (?1, ?2, ?3)",
+                    params![id, index as i64, chapter],
                 )?;
             }
+            if !tags.is_empty() {
+                let normalized_tags = normalize_tags(tags)?;
+                transaction.execute("DELETE FROM book_tags WHERE book_id = ?1", [&id])?;
+                for (position, tag) in normalized_tags.iter().enumerate() {
+                    transaction.execute(
+                        "INSERT INTO book_tags (book_id, position, tag) VALUES (?1, ?2, ?3)",
+                        params![id, position as i64, tag],
+                    )?;
+                }
+            }
+            transaction.commit()?;
         }
-        transaction.commit()?;
         self.open_book(&id)
     }
 
     pub fn open_book(&self, id: &str) -> Result<LibraryBook, Box<dyn std::error::Error>> {
         validate_book_id(id)?;
         let now = Utc::now().to_rfc3339();
-        let connection = self.connection()?;
+        let connection = self.write_conn.lock().unwrap();
         connection.execute(
             "UPDATE books SET last_opened_at = ?2, updated_at = ?2 WHERE id = ?1",
             params![id, now],
@@ -229,10 +242,11 @@ impl ReaderLibrary {
             .take()
             .map(|path| self.root.join(path).to_string_lossy().into_owned());
         summary.tags = self.book_tags(&connection, id)?;
-        let markdown =
-            std::fs::read_to_string(self.root.join("books").join(id).join("content.md"))?;
         let chapter_titles = self.chapter_titles(&connection, id)?;
         let resources = self.resources(&connection, id)?;
+        drop(connection);
+        let markdown =
+            std::fs::read_to_string(self.root.join("books").join(id).join("content.md"))?;
         Ok(LibraryBook {
             summary,
             markdown,
@@ -258,7 +272,7 @@ impl ReaderLibrary {
         } else {
             bounded_offset as f64 / total_characters as f64
         };
-        let connection = self.connection()?;
+        let connection = self.write_conn.lock().unwrap();
         connection.execute(
             "UPDATE books
              SET progress_offset = ?2, progress_percent = ?3, total_characters = ?4,
@@ -301,23 +315,25 @@ impl ReaderLibrary {
             return Err("书籍颜色无效".into());
         }
         let normalized_tags = normalize_tags(tags)?;
-        let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
-        let updated = transaction.execute(
-            "UPDATE books SET accent_color = ?2, updated_at = ?3 WHERE id = ?1",
-            params![id, accent_color, Utc::now().to_rfc3339()],
-        )?;
-        if updated == 0 {
-            return Err(format!("书库中不存在书籍：{id}").into());
-        }
-        transaction.execute("DELETE FROM book_tags WHERE book_id = ?1", [id])?;
-        for (position, tag) in normalized_tags.iter().enumerate() {
-            transaction.execute(
-                "INSERT INTO book_tags (book_id, position, tag) VALUES (?1, ?2, ?3)",
-                params![id, position as i64, tag],
+        {
+            let mut connection = self.write_conn.lock().unwrap();
+            let transaction = connection.transaction()?;
+            let updated = transaction.execute(
+                "UPDATE books SET accent_color = ?2, updated_at = ?3 WHERE id = ?1",
+                params![id, accent_color, Utc::now().to_rfc3339()],
             )?;
+            if updated == 0 {
+                return Err(format!("书库中不存在书籍：{id}").into());
+            }
+            transaction.execute("DELETE FROM book_tags WHERE book_id = ?1", [id])?;
+            for (position, tag) in normalized_tags.iter().enumerate() {
+                transaction.execute(
+                    "INSERT INTO book_tags (book_id, position, tag) VALUES (?1, ?2, ?3)",
+                    params![id, position as i64, tag],
+                )?;
+            }
+            transaction.commit()?;
         }
-        transaction.commit()?;
         self.book_summary(id)
     }
 
@@ -326,16 +342,18 @@ impl ReaderLibrary {
         id: &str,
     ) -> Result<LibraryBookSummary, Box<dyn std::error::Error>> {
         validate_book_id(id)?;
-        let connection = self.connection()?;
-        let updated = connection.execute(
-            "UPDATE books
-             SET progress_offset = 0, progress_percent = 0, current_chapter = NULL,
-                 reading_seconds = 0, updated_at = ?2
-             WHERE id = ?1",
-            params![id, Utc::now().to_rfc3339()],
-        )?;
-        if updated == 0 {
-            return Err(format!("书库中不存在书籍：{id}").into());
+        {
+            let connection = self.write_conn.lock().unwrap();
+            let updated = connection.execute(
+                "UPDATE books
+                 SET progress_offset = 0, progress_percent = 0, current_chapter = NULL,
+                     reading_seconds = 0, updated_at = ?2
+                 WHERE id = ?1",
+                params![id, Utc::now().to_rfc3339()],
+            )?;
+            if updated == 0 {
+                return Err(format!("书库中不存在书籍：{id}").into());
+            }
         }
         self.book_summary(id)
     }
@@ -350,30 +368,22 @@ impl ReaderLibrary {
         } else {
             false
         };
-        let mut connection = self.connection()?;
-        let transaction = connection.transaction()?;
-        let deleted = transaction.execute("DELETE FROM books WHERE id = ?1", [id])? > 0;
-        if let Err(error) = transaction.commit() {
-            if moved {
-                let _ = std::fs::rename(&trash_dir, &book_dir);
+        let deleted = {
+            let mut connection = self.write_conn.lock().unwrap();
+            let transaction = connection.transaction()?;
+            let deleted = transaction.execute("DELETE FROM books WHERE id = ?1", [id])? > 0;
+            if let Err(error) = transaction.commit() {
+                if moved {
+                    let _ = std::fs::rename(&trash_dir, &book_dir);
+                }
+                return Err(error.into());
             }
-            return Err(error.into());
-        }
+            deleted
+        };
         if moved {
             std::fs::remove_dir_all(trash_dir)?;
         }
         Ok(deleted)
-    }
-
-    fn connection(&self) -> Result<Connection, rusqlite::Error> {
-        let connection = Connection::open(self.root.join("library.sqlite"))?;
-        connection.busy_timeout(std::time::Duration::from_secs(5))?;
-        let _ = connection.execute_batch(
-            "PRAGMA journal_mode = WAL;
-             PRAGMA synchronous = NORMAL;
-             PRAGMA foreign_keys = ON;",
-        );
-        Ok(connection)
     }
 
     fn persist_imported(
@@ -407,7 +417,7 @@ impl ReaderLibrary {
             .or_else(|| stored_resources.first())
             .map(|(_, path)| path.to_string_lossy().replace('\\', "/"));
         let now = Utc::now().to_rfc3339();
-        let mut connection = self.connection()?;
+        let mut connection = self.write_conn.lock().unwrap();
         let transaction = connection.transaction()?;
         transaction.execute(
             "INSERT INTO books (
@@ -483,7 +493,10 @@ impl ReaderLibrary {
 
     pub fn book_summary(&self, id: &str) -> Result<LibraryBookSummary, Box<dyn std::error::Error>> {
         validate_book_id(id)?;
-        let connection = self.connection()?;
+        let connection = self
+            .read_pool
+            .checkout()
+            .map_err(|e| std::io::Error::other(e))?;
         let mut summary = connection
             .query_row(
                 "SELECT id, title, author, language, source_name, cover_path,
@@ -782,6 +795,17 @@ mod tests {
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(&source, b"fixture-source").unwrap();
         let library = ReaderLibrary::open(&root).unwrap();
+        {
+            let conn = library.write_conn.lock().unwrap();
+            let foreign_keys: i64 = conn
+                .query_row("PRAGMA foreign_keys", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(foreign_keys, 1);
+            let journal_mode: String = conn
+                .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(journal_mode.to_ascii_lowercase(), "wal");
+        }
         let id = content_id(&source).unwrap();
         library
             .persist_imported(
@@ -837,6 +861,7 @@ mod tests {
         assert_eq!(reset.current_chapter, None);
         assert!(library.remove_book(&id).unwrap());
         assert!(library.list_books().unwrap().is_empty());
+        drop(library);
         std::fs::remove_dir_all(root).unwrap();
     }
 }

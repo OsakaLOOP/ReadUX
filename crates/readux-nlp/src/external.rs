@@ -109,6 +109,109 @@ pub fn text_digest(text: &str) -> String {
     format!("{:x}", Sha256::digest(text.as_bytes()))
 }
 
+/// 128-bit 确定性流式非加密指纹器（FNV-1a 64 + SplitMix64 双路混淆），
+/// 用于内部缓存键、派生图节点 ID 等高频热路径，替代密码学 SHA-256 与整包 JSON 序列化。
+#[derive(Clone, Copy)]
+pub struct FastHasher128 {
+    a: u64,
+    b: u64,
+    len: u64,
+}
+
+impl Default for FastHasher128 {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FastHasher128 {
+    #[inline]
+    pub const fn new() -> Self {
+        Self {
+            a: 0xcbf29ce484222325,
+            b: 0x9e3779b97f4a7c15,
+            len: 0,
+        }
+    }
+
+    #[inline]
+    pub fn update(&mut self, bytes: &[u8]) {
+        self.len = self.len.wrapping_add(bytes.len() as u64);
+        for &byte in bytes {
+            self.a ^= byte as u64;
+            self.a = self.a.wrapping_mul(0x100000001b3);
+            self.b ^= (byte as u64).wrapping_add(0x9e3779b97f4a7c15);
+            self.b = self.b.rotate_left(13).wrapping_mul(0x94d049bb133111eb);
+        }
+    }
+
+    #[inline]
+    pub fn update_str(&mut self, s: &str) {
+        self.update(&(s.len() as u64).to_le_bytes());
+        self.update(s.as_bytes());
+    }
+
+    #[inline]
+    pub fn update_u64(&mut self, v: u64) {
+        self.update(&v.to_le_bytes());
+    }
+
+    #[inline]
+    pub fn update_usize(&mut self, v: usize) {
+        self.update(&(v as u64).to_le_bytes());
+    }
+
+    #[inline]
+    pub fn finish_pair(self) -> (u64, u64) {
+        let mut a = self.a ^ self.len.wrapping_mul(0xbf58476d1ce4e5b9);
+        let mut b = self.b ^ self.len.wrapping_mul(0x94d049bb133111eb);
+
+        a ^= a >> 30;
+        a = a.wrapping_mul(0xbf58476d1ce4e5b9);
+        a ^= a >> 27;
+        a = a.wrapping_mul(0x94d049bb133111eb);
+        a ^= a >> 31;
+
+        b ^= b >> 33;
+        b = b.wrapping_mul(0xff51afd7ed558ccd);
+        b ^= b >> 33;
+        b = b.wrapping_mul(0xc4ceb9fe1a85ec53);
+        b ^= b >> 33;
+        (a, b)
+    }
+
+    #[inline]
+    pub fn finish_hex(self) -> String {
+        let (a, b) = self.finish_pair();
+        format!("{a:016x}{b:016x}")
+    }
+}
+
+impl std::io::Write for FastHasher128 {
+    #[inline]
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.update(buf);
+        Ok(buf.len())
+    }
+
+    #[inline]
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[inline]
+pub fn fast_digest(bytes: &[u8]) -> String {
+    let mut h = FastHasher128::new();
+    h.update(bytes);
+    h.finish_hex()
+}
+
+#[inline]
+pub fn fast_digest_str(text: &str) -> String {
+    fast_digest(text.as_bytes())
+}
+
 pub fn merge_ranges(mut ranges: Vec<Range>) -> Vec<Range> {
     ranges.sort_unstable();
     let mut result: Vec<Range> = Vec::new();
@@ -210,6 +313,18 @@ impl SourceArtifact {
             raw: None,
             elapsed_ms: 0.0,
         })
+    }
+
+    /// 内部可信管线用轻量边界校验（O(1)）：仅检查协议版本、坐标系及正文长度契约，
+    /// 避免在每单元分析热路径上重算 SHA-256 或遍历全量节点/关系图。
+    pub fn validate_lightweight(&self, text_chars: usize) -> Result<(), String> {
+        if self.schema != SCHEMA || self.provider.coordinate_system != "unicode_scalar" {
+            return Err("来源协议或坐标版本不匹配".into());
+        }
+        if self.text_characters != text_chars {
+            return Err("来源正文字符数不匹配".into());
+        }
+        Ok(())
     }
 
     pub fn validate(&self, text: &str) -> Result<(), String> {

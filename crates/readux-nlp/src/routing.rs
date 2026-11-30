@@ -112,8 +112,12 @@ fn push(runs: &mut Vec<RegisterRun>, char_range: [usize; 2], selected: Register,
 
 /// 从全文策略提取窗口，保留窗口起点之前的引号上下文。
 pub fn slice(routing: &RegisterRouting, range: [usize; 2]) -> RegisterRouting {
-    let runs: Vec<_> = routing
+    let start_idx = routing
         .runs
+        .partition_point(|run| run.char_range[1] <= range[0]);
+    let end_idx = start_idx
+        + routing.runs[start_idx..].partition_point(|run| run.char_range[0] < range[1]);
+    let runs: Vec<_> = routing.runs[start_idx..end_idx]
         .iter()
         .filter_map(|run| {
             let start = range[0].max(run.char_range[0]);

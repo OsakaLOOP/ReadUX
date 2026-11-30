@@ -3,6 +3,12 @@ use crate::dictionary::model::{
     DictEntry, DictionaryEntryPreview, DictionaryEntryRef, DictionaryLookup,
     DictionaryLookupTiming, DictionaryMatchEvidence, PosTag,
 };
+pub(crate) use crate::dictionary::target_source::TargetMetaEntry;
+use crate::dictionary::target_source::{
+    compatibility_redirect_target, is_kana_query, is_substantive, normalize_form,
+    normalize_reading, ordered_dictionary_names, rank_entries, reading_candidates,
+    target_meta_from_dict_entry, DictionaryTargetSource,
+};
 use crate::dictionary::{aggregate, bundle, lookup_state, presentation};
 use flate2::read::ZlibDecoder;
 use rusqlite::{Connection, OpenFlags, Row};
@@ -12,7 +18,6 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Instant, UNIX_EPOCH};
-use unicode_normalization::UnicodeNormalization;
 
 const FORM_KEY: i64 = 0;
 const READING_KEY: i64 = 1;
@@ -21,16 +26,6 @@ const PRESENTATION_CACHE_ENTRIES: usize = 128;
 const TARGET_META_CACHE_ENTRIES: usize = 24_576;
 const TARGET_META_WARM_LIMIT: usize = 16_384;
 const TARGET_META_WARM_VERSION: u32 = 1;
-
-/// 供 `targets::build_profiled` 使用的轻量词条元数据（不含正文、链接与诊断字段）。
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct TargetMetaEntry {
-    pub is_explicit_alias: bool,
-    pub lexical: bool,
-    pub normalized_match_forms: Vec<String>,
-    pub normalized_reading_lookup: Option<String>,
-    pub normalized_reading_identity: Option<String>,
-}
 
 #[derive(Serialize, Deserialize)]
 struct TargetMetaWarmSnapshot {
@@ -247,12 +242,11 @@ fn open_readonly_connection(path: &Path) -> rusqlite::Result<Connection> {
             OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )
     })?;
-    let _ = connection.execute_batch(
-        "PRAGMA query_only = ON;\
-         PRAGMA temp_store = MEMORY;\
-         PRAGMA mmap_size = 268435456;\
-         PRAGMA cache_size = -16000;",
-    );
+    // mmap_size 会返回结果行，独立消费以避免同批后续 cache_size 设置被跳过。
+    let _ = connection.pragma_update(None, "query_only", "ON");
+    let _ = connection.pragma_update(None, "temp_store", "MEMORY");
+    let _ = connection.query_row("PRAGMA mmap_size = 268435456", [], |row| row.get::<_, i64>(0));
+    let _ = connection.pragma_update(None, "cache_size", -16000i64);
     Ok(connection)
 }
 
@@ -553,17 +547,25 @@ impl DictionaryEngine {
         selected_form: Option<&str>,
         priority_list: &[String],
     ) -> DictionaryLookup {
-        let cache_key = readux_nlp::external::text_digest(
-            &serde_json::to_string(&(
-                query,
-                observed_form,
-                reading,
-                pos,
-                selected_form,
-                priority_list,
-            ))
-            .unwrap_or_default(),
-        );
+        let mut cache_hasher = readux_nlp::external::FastHasher128::new();
+        cache_hasher.update_str(query);
+        cache_hasher.update_str(observed_form.unwrap_or(""));
+        cache_hasher.update_str(reading.unwrap_or(""));
+        if let Some(tag) = pos {
+            cache_hasher.update_u64(1);
+            cache_hasher.update_str(&tag.major);
+            cache_hasher.update_str(&tag.sub1);
+            cache_hasher.update_str(&tag.sub2);
+            cache_hasher.update_str(&tag.sub3);
+        } else {
+            cache_hasher.update_u64(0);
+        }
+        cache_hasher.update_str(selected_form.unwrap_or(""));
+        cache_hasher.update_usize(priority_list.len());
+        for name in priority_list {
+            cache_hasher.update_str(name);
+        }
+        let cache_key = cache_hasher.finish_hex();
         if let Some(mut cached) = self
             .matrix_cache
             .lock()
@@ -1229,53 +1231,7 @@ impl DictionaryEngine {
     }
 
     fn target_meta_from_dict_entry(entry: &DictEntry, is_explicit_alias: bool) -> TargetMetaEntry {
-        let mut functional = false;
-        let mut component = matches!(
-            entry.entry_kind.as_str(),
-            "prefix" | "suffix" | "bound_morpheme" | "kanji"
-        );
-        for label in entry
-            .header
-            .pos_tags
-            .iter()
-            .chain(entry.metadata_pos_tags.iter())
-            .map(|t| t.label.as_str())
-            .chain(entry.senses.iter().flat_map(|s| {
-                s.tags
-                    .iter()
-                    .filter(|t| t.kind == "pos")
-                    .map(|t| t.label.as_str())
-            }))
-        {
-            if label.contains("助動") || label.contains("助詞") {
-                functional = true;
-            }
-            if label.contains("接尾") || label.contains("接頭") {
-                component = true;
-            }
-        }
-        let substantive = is_substantive(entry);
-        let reading_ref = entry.header.reading.as_deref().or(entry.reading.as_deref());
-        let normalized_match_forms = if is_explicit_alias {
-            Vec::new()
-        } else {
-            lookup_state::compute_normalized_match_forms(
-                &entry.headword,
-                &entry.header.display_form,
-                entry
-                    .header
-                    .scoped_forms
-                    .iter()
-                    .map(|f| (f.kind.as_str(), f.form.as_str())),
-            )
-        };
-        TargetMetaEntry {
-            is_explicit_alias,
-            lexical: !functional && !component && substantive,
-            normalized_match_forms,
-            normalized_reading_lookup: entry.reading.as_deref().map(normalize_reading),
-            normalized_reading_identity: reading_ref.map(lookup_state::normalize_reading_identity),
-        }
+        target_meta_from_dict_entry(entry, is_explicit_alias)
     }
 
     fn build_target_meta_fallback(&self, form: &str) -> Vec<TargetMetaEntry> {
@@ -2104,6 +2060,60 @@ impl DictionaryEngine {
     }
 }
 
+impl DictionaryTargetSource for DictionaryEngine {
+    fn names(&self) -> Vec<String> {
+        self.names()
+    }
+
+    fn contains_exact_batch(&self, words: &HashSet<String>) -> HashSet<String> {
+        self.contains_exact_batch(words)
+    }
+
+    fn lookup_target_metadata_batch(
+        &self,
+        words: &HashSet<String>,
+    ) -> HashMap<String, Arc<Vec<TargetMetaEntry>>> {
+        self.lookup_target_metadata_batch(words)
+    }
+
+    fn lookup_matrix_profiled(
+        &self,
+        query: &str,
+        observed_form: Option<&str>,
+        reading: Option<&str>,
+        pos: Option<&PosTag>,
+        selected_form: Option<&str>,
+        priority_list: &[String],
+    ) -> DictionaryLookup {
+        self.lookup_matrix_profiled(
+            query,
+            observed_form,
+            reading,
+            pos,
+            selected_form,
+            priority_list,
+        )
+    }
+
+    fn lookup_profiled_with_pos(
+        &self,
+        headword: &str,
+        reading: Option<&str>,
+        pos: Option<&PosTag>,
+    ) -> (Vec<DictEntry>, DictionaryLookupTiming) {
+        self.lookup_profiled_with_pos(headword, reading, pos)
+    }
+
+    fn lookup_exact_form_profiled_with_pos(
+        &self,
+        form: &str,
+        reading: Option<&str>,
+        pos: Option<&PosTag>,
+    ) -> (Vec<DictEntry>, DictionaryLookupTiming) {
+        self.lookup_exact_form_profiled_with_pos(form, reading, pos)
+    }
+}
+
 fn raw_entry(row: &Row<'_>) -> rusqlite::Result<RawEntry> {
     Ok(RawEntry {
         entry_id: row.get(0)?,
@@ -2114,14 +2124,6 @@ fn raw_entry(row: &Row<'_>) -> rusqlite::Result<RawEntry> {
         definition_length: row.get(5)?,
         reading: row.get(6).ok(),
     })
-}
-
-fn is_substantive(entry: &DictEntry) -> bool {
-    !matches!(entry.entry_kind.as_str(), "navigation" | "redirect")
-        && (entry.has_definition
-            || !entry.senses.is_empty()
-            || !entry.sections.is_empty()
-            || !entry.content_blocks.is_empty())
 }
 
 fn reference_matches_reading(
@@ -2140,20 +2142,6 @@ fn reference_matches_reading(
             .any(|reading| normalize_reading(reading) == requested)
 }
 
-fn ordered_dictionary_names(available: Vec<String>, priority_list: &[String]) -> Vec<String> {
-    let mut ordered = priority_list
-        .iter()
-        .filter(|name| available.contains(name))
-        .cloned()
-        .collect::<Vec<_>>();
-    for name in available {
-        if !ordered.contains(&name) {
-            ordered.push(name);
-        }
-    }
-    ordered
-}
-
 fn merge_timing(target: &mut DictionaryLookupTiming, source: DictionaryLookupTiming) {
     target.redirect_ms += source.redirect_ms;
     target.sqlite_ms += source.sqlite_ms;
@@ -2161,327 +2149,6 @@ fn merge_timing(target: &mut DictionaryLookupTiming, source: DictionaryLookupTim
     target.presentation_ms += source.presentation_ms;
     target.definition_cache_hits += source.definition_cache_hits;
     target.definition_cache_misses += source.definition_cache_misses;
-}
-
-fn compatibility_redirect_target(headword: &str) -> Option<&'static str> {
-    match normalize_form(headword).as_str() {
-        "だっせえ" => Some("ダサい"),
-        _ => None,
-    }
-}
-
-pub(super) fn rank_entries(
-    entries: &mut [DictEntry],
-    query: &str,
-    requested: Option<&str>,
-    requested_pos: Option<&PosTag>,
-) {
-    let normalized_query = normalize_form(query);
-    for entry in entries.iter_mut() {
-        let mut score = match entry.match_type.as_str() {
-            "exact_headword" => 180,
-            "exact_form" => 160,
-            "explicit_alias" => 120,
-            "compatibility_alias" => 105,
-            "reading_fallback" => 55,
-            "fuzzy" => 10,
-            _ => 80,
-        };
-        let mut penalties = Vec::new();
-        if normalize_form(&entry.header.display_form) == normalized_query
-            || normalize_form(&entry.headword) == normalized_query
-        {
-            score += 45;
-        }
-        let reading_match = match (requested, entry.reading.as_deref()) {
-            (Some(requested), Some(reading)) if normalize_reading(reading) == requested => {
-                score += 30;
-                "exact"
-            }
-            (Some(_), Some(_)) => {
-                score -= 45;
-                penalties.push("reading_conflict".to_string());
-                "conflict"
-            }
-            (Some(_), None) => "absent",
-            (None, _) => "absent",
-        };
-        let pos_match = pos_compatibility(requested_pos, entry);
-        match pos_match {
-            // 词性只作为软证据。上游分词结果与词典底层分类并不总能一一对应，
-            // 不能仅凭 POS 冲突把真实 occurrence 压到候选列表之外。
-            "exact" => score += 24,
-            "compatible" => score += 12,
-            "conflict" => {
-                score -= 20;
-                penalties.push("pos_conflict".to_string());
-            }
-            _ => {}
-        }
-        match entry.entry_kind.as_str() {
-            "kanji" => {
-                score -= 80;
-                penalties.push("kanji_entry".to_string());
-            }
-            "surname" => {
-                score -= 65;
-                penalties.push("surname".to_string());
-            }
-            "prefix" | "suffix" | "bound_morpheme" => {
-                if !query.starts_with('-') && !query.ends_with('-') {
-                    score -= 75;
-                    penalties.push("bound_morpheme".to_string());
-                }
-            }
-            "navigation" | "redirect" => {
-                score -= 120;
-                penalties.push("navigation_only".to_string());
-            }
-            _ => {}
-        }
-        if entry.reading.as_deref().is_some_and(|reading| {
-            (reading.starts_with('-') || reading.ends_with('-'))
-                && !query.starts_with('-')
-                && !query.ends_with('-')
-        }) {
-            score -= 60;
-            if !penalties.iter().any(|penalty| penalty == "bound_morpheme") {
-                penalties.push("bound_morpheme".to_string());
-            }
-        }
-        entry.is_preferred = false;
-        let matches_form = lookup_state::entry_matches_form(entry, query);
-        if let Some(evidence) = entry.match_evidence.as_mut() {
-            if entry.match_type == "explicit_alias" {
-                evidence.kind = "explicit_alias".to_string();
-            } else {
-                evidence.kind = if matches_form && reading_match == "conflict" {
-                    "form_fallback"
-                } else if !matches_form && reading_match == "exact" {
-                    "reading_fallback"
-                } else {
-                    &entry.match_type
-                }
-                .to_string();
-                evidence.query_form = query.to_string();
-            }
-            evidence.requested_reading = requested.map(str::to_string);
-            evidence.reading_match = reading_match.to_string();
-            evidence.pos_match = pos_match.to_string();
-            evidence.penalties = penalties;
-            evidence.score = score;
-        }
-    }
-    entries.sort_by(|left, right| {
-        let reading_order = |entry: &DictEntry| match entry
-            .match_evidence
-            .as_ref()
-            .map(|evidence| evidence.reading_match.as_str())
-        {
-            Some("exact") => 0,
-            Some("conflict") => 2,
-            _ => 1,
-        };
-        let left_score = left.match_evidence.as_ref().map_or(0, |value| value.score);
-        let right_score = right.match_evidence.as_ref().map_or(0, |value| value.score);
-        reading_order(left)
-            .cmp(&reading_order(right))
-            .then_with(|| right_score.cmp(&left_score))
-            .then_with(|| left.dict_name.cmp(&right.dict_name))
-            .then_with(|| left.source_record_index.cmp(&right.source_record_index))
-    });
-    let mut dictionary_indices = HashMap::<String, Vec<usize>>::new();
-    for (index, entry) in entries.iter().enumerate() {
-        dictionary_indices
-            .entry(entry.dict_name.clone())
-            .or_default()
-            .push(index);
-    }
-    for indices in dictionary_indices.values() {
-        let substantive = indices
-            .iter()
-            .copied()
-            .filter(|index| {
-                !matches!(
-                    entries[*index].entry_kind.as_str(),
-                    "navigation" | "redirect"
-                )
-            })
-            .collect::<Vec<_>>();
-        let candidates = if substantive.is_empty() {
-            indices.as_slice()
-        } else {
-            substantive.as_slice()
-        };
-        let Some(best_index) = candidates.first().copied() else {
-            continue;
-        };
-        let best_score = entries[best_index]
-            .match_evidence
-            .as_ref()
-            .map_or(i32::MIN, |evidence| evidence.score);
-        let second_score = candidates.get(1).and_then(|index| {
-            entries[*index]
-                .match_evidence
-                .as_ref()
-                .map(|evidence| evidence.score)
-        });
-        let has_clear_margin = second_score.is_none_or(|score| best_score - score >= 16);
-        if best_score >= 80 && has_clear_margin {
-            entries[best_index].is_preferred = true;
-        }
-    }
-}
-
-fn pos_compatibility(requested: Option<&PosTag>, entry: &DictEntry) -> &'static str {
-    let Some(requested) = requested else {
-        return "unknown";
-    };
-    let labels = entry
-        .header
-        .pos_tags
-        .iter()
-        .chain(
-            entry
-                .senses
-                .iter()
-                .flat_map(dictionary_sense_tags)
-                .filter(|tag| tag.kind == "pos"),
-        )
-        .map(|tag| tag.label.as_str())
-        .collect::<Vec<_>>();
-    if labels.is_empty() {
-        return match entry.entry_kind.as_str() {
-            "surname" if requested.major == "名詞" => "compatible",
-            "prefix" | "suffix" | "bound_morpheme"
-                if requested.sub1.contains("接尾") || requested.sub1.contains("接頭") =>
-            {
-                "compatible"
-            }
-            "surname" | "kanji" | "prefix" | "suffix" | "bound_morpheme" => "conflict",
-            _ => "unknown",
-        };
-    }
-    if labels.iter().all(|label| label.contains("連語")) {
-        return "unknown";
-    }
-    let markers = match requested.major.as_str() {
-        "動詞" => &["動"][..],
-        "形容詞" => &["形"][..],
-        "副詞" => &["副"][..],
-        "連体詞" => &["連体"][..],
-        "接続詞" => &["接続", "接"][..],
-        "名詞" => &["名", "姓"][..],
-        "助詞" => &["助詞"][..],
-        "助動詞" => &["助動"][..],
-        "感動詞" => &["感"][..],
-        _ => &[][..],
-    };
-    if markers.is_empty() {
-        return "unknown";
-    }
-    if labels
-        .iter()
-        .any(|label| markers.iter().any(|marker| label.contains(marker)))
-    {
-        "exact"
-    } else {
-        "conflict"
-    }
-}
-
-fn dictionary_sense_tags(
-    sense: &crate::dictionary::model::DictionarySense,
-) -> Box<dyn Iterator<Item = &crate::dictionary::model::DictionaryTag> + '_> {
-    Box::new(
-        sense
-            .tags
-            .iter()
-            .chain(sense.children.iter().flat_map(dictionary_sense_tags)),
-    )
-}
-
-pub(super) fn normalize_reading(value: &str) -> String {
-    normalize_form(value)
-        .chars()
-        .map(|character| {
-            if ('\u{3041}'..='\u{3096}').contains(&character) {
-                char::from_u32(character as u32 + 0x60).unwrap_or(character)
-            } else {
-                character
-            }
-        })
-        .collect()
-}
-
-fn normalize_form(value: &str) -> String {
-    value
-        .nfkc()
-        .map(|character| match character {
-            '繋' => '繫',
-            _ => character,
-        })
-        .filter(|character| {
-            !character.is_whitespace()
-                && !matches!(
-                    character,
-                    '・' | '･' | '-' | '‐' | '‑' | '‒' | '–' | '—' | '―'
-                )
-        })
-        .collect()
-}
-
-pub(super) fn is_kana_query(value: &str) -> bool {
-    let mut has_kana = false;
-    for character in normalize_form(value).chars() {
-        if ('\u{3041}'..='\u{30ff}').contains(&character) || character == 'ー' {
-            has_kana = true;
-        } else {
-            return false;
-        }
-    }
-    has_kana
-}
-
-fn reading_candidates(headword: &str, reading: &str) -> Vec<String> {
-    let normalized = normalize_reading(reading);
-    let mut candidates = vec![normalized.clone()];
-    let Some(base_ending) = headword
-        .chars()
-        .last()
-        .filter(|character| ('\u{3041}'..='\u{30ff}').contains(character))
-    else {
-        return candidates;
-    };
-    let normalized_ending = normalize_reading(&base_ending.to_string());
-    let Some(ending) = normalized_ending.chars().next() else {
-        return candidates;
-    };
-    let mut characters = normalized.chars().collect::<Vec<_>>();
-    if let Some(last) = characters.last_mut() {
-        if ('\u{30a1}'..='\u{30ff}').contains(last) && *last != ending {
-            let inflection_row = match ending {
-                'ウ' => "ワイウエオッ",
-                'ク' => "カキクケコイッ",
-                'グ' => "ガギグゲゴイッ",
-                'ス' => "サシスセソ",
-                'ツ' => "タチツテトッ",
-                'ヌ' => "ナニヌネノン",
-                'ブ' => "バビブベボン",
-                'ム' => "マミムメモン",
-                'ル' => "ラリルレロッ",
-                _ => "",
-            };
-            let candidate = if inflection_row.contains(*last) {
-                *last = ending;
-                characters.into_iter().collect()
-            } else {
-                format!("{normalized}{ending}")
-            };
-            candidates.push(candidate);
-        }
-    }
-    candidates
 }
 
 #[cfg(test)]

@@ -2,8 +2,10 @@ use regex::Regex;
 use roxmltree::{Document, Node};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs::File;
 use std::io::{Read, Seek};
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 use std::sync::OnceLock;
 use thiserror::Error;
@@ -131,6 +133,7 @@ enum InlinePart {
     Image { href: String, alt: String },
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn import_epub(path: impl AsRef<Path>) -> Result<ImportedEpub, EpubImportError> {
     let path = path.as_ref();
     let source_name = path
@@ -143,11 +146,20 @@ pub fn import_epub(path: impl AsRef<Path>) -> Result<ImportedEpub, EpubImportErr
         .and_then(|name| name.to_str())
         .unwrap_or("未命名")
         .to_string();
-    let mut archive = ZipArchive::new(File::open(path)?)?;
+    import_epub_from_reader(&source_name, &fallback_title, File::open(path)?)
+}
+
+/// 从任意 `Read + Seek` 字节流（桌面文件或 WASM 内存切片）解析 EPUB。
+pub fn import_epub_from_reader<R: Read + Seek>(
+    source_name: &str,
+    fallback_title: &str,
+    reader: R,
+) -> Result<ImportedEpub, EpubImportError> {
+    let mut archive = ZipArchive::new(reader)?;
     let opf_path = locate_opf(&mut archive)?;
     let opf = normalize_xml_source(&read_zip_text(&mut archive, &opf_path)?);
     let opf_document = Document::parse(strip_xml_declaration(&opf))?;
-    let metadata = read_metadata(&opf_document, &fallback_title);
+    let metadata = read_metadata(&opf_document, fallback_title);
     let package = read_package(&opf_document, &opf_path)?;
     let mut warnings = Vec::new();
     let known_images = image_entries(&mut archive)?;
@@ -216,7 +228,7 @@ pub fn import_epub(path: impl AsRef<Path>) -> Result<ImportedEpub, EpubImportErr
     )?;
 
     Ok(ImportedEpub {
-        source_name,
+        source_name: source_name.to_string(),
         title: metadata.title,
         author: metadata.author,
         date: metadata.date,

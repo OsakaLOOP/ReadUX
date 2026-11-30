@@ -1,11 +1,15 @@
-mod adapters;
+pub mod adapters;
 pub mod aggregate;
 pub mod bubble_html;
+#[cfg(feature = "desktop")]
 pub mod bundle;
-mod exact_index;
-mod html;
+pub mod exact_index;
+pub mod html;
+pub mod kdict;
+#[cfg(feature = "desktop")]
 pub mod lookup;
 pub mod lookup_state;
 pub mod model;
 pub mod presentation;
+pub mod target_source;
 pub mod targets;

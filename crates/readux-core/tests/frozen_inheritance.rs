@@ -242,3 +242,81 @@ fn frozen_only_in_app_analysis_works_without_unidic_or_python() {
 
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn extra_frozen_store_serves_book_even_after_primary_autofreeze() {
+    let dir = temp_dir("frozen-overlay-book");
+    let data_dir = dir.join("appdata");
+    let extra_dir = dir.join("workspace-data");
+    fs::create_dir_all(data_dir.join("dict-sources")).unwrap();
+    fs::create_dir_all(data_dir.join("dicts")).unwrap();
+    fs::create_dir_all(&extra_dir).unwrap();
+
+    let text = "本。";
+    let plan = DocumentPlan::new(Some("book:test".into()), text, RegisterPolicy::Auto);
+    let (prepared, routing) = plan.unit_input(0);
+
+    let source = SourceAnalysis {
+        runs: vec![SourceRun {
+            provider: ProviderMetadata {
+                id: "unidic-cwj-202512".into(),
+                version: "2025.12".into(),
+                dictionary_sha256: "frozen-cwj-sha".into(),
+                field_schema: "unidic-node-29.v1".into(),
+                max_grouping_length: 10,
+                ignore_space: true,
+            },
+            char_range: [0, prepared.text.chars().count()],
+            token_range: [0, 1],
+        }],
+        tokens: vec![minimal_unidic_token(
+            0,
+            &prepared.text,
+            0,
+            prepared.text.chars().count(),
+        )],
+    };
+
+    let primary_path = data_dir.join("frozen-sources.sqlite");
+    let extra_path = extra_dir.join("frozen-sources.sqlite");
+    // 主库模拟便携版已自动冻结 UniDic 但不含 GiNZA
+    {
+        let primary = readux_core::frozen_sources::FrozenSourceStore::open(&primary_path);
+        primary.put_unidic(&prepared, &routing, &source, None).unwrap();
+    }
+    // 附加只读库模拟工作区 data/frozen-sources.sqlite 含有 ja_ginza_bert_large
+    {
+        let extra = readux_core::frozen_sources::FrozenSourceStore::open(&extra_path);
+        extra
+            .put_external(&minimal_ginza_artifact(&prepared.text), Some("colab-pack"))
+            .unwrap();
+    }
+
+    let mut paths = ResourcePaths::development(&dir);
+    paths.cwj = dir.join("missing-cwj.dic");
+    paths.csj = dir.join("missing-csj.dic");
+    paths.dictionary_sources = data_dir.join("dict-sources");
+    paths.dictionaries = data_dir.join("dicts");
+    paths.provider_config = data_dir.join("providers.local.json");
+    paths.frozen_store = primary_path;
+    paths.extra_frozen_stores = vec![extra_path];
+    paths.provider_defaults.ginza.python = dir.join("missing-python.exe");
+    paths.provider_defaults.source_policy = SourcePolicy::PreferFrozen;
+
+    let service = AnalysisService::new(paths);
+    let unit = &plan.units[0];
+    let range = [
+        unit.anchor.char_range[0] - unit.context_range[0],
+        unit.anchor.char_range[1] - unit.context_range[0],
+    ];
+    let (doc, _lookup, providers, _timing, cache_hit) = service
+        .engine()
+        .analyze_complete_with_policy(&prepared, routing, range, 0, SourcePolicy::PreferFrozen)
+        .unwrap();
+    assert!(!cache_hit);
+    assert_eq!(providers[0]["frozen"], true);
+    assert_eq!(providers[0]["model"], "ja_ginza_bert_large");
+    assert_eq!(doc.external_sources[0].provider.model, "ja_ginza_bert_large");
+
+    let _ = fs::remove_dir_all(&dir);
+}

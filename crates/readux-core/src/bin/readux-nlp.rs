@@ -224,8 +224,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let engine = service.engine();
             let preferred = engine
                 .external
-                .lock()
-                .unwrap()
                 .settings()
                 .map(|s| s.preferred_models)
                 .unwrap_or_default();
@@ -395,8 +393,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let preferred = service
                     .engine()
                     .external
-                    .lock()
-                    .unwrap()
                     .settings()
                     .map(|s| s.preferred_models)
                     .unwrap_or_default();

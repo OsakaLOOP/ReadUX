@@ -166,51 +166,84 @@ pub fn build_normalized_bunsetsu(
         });
     }
 
-    // 闭引号后并入「といった」「という」等复合引述助词后，若原先无依存或越过了紧邻体言，回挂至该体言构成同位连体修饰
+    // 闭引号后并入「といった」「という」等复合引述助词，或纯连体复合助词（における/による/に対する/に関する/を通じた/を通した/をめぐる/としての等）
+    // 若原先无依存或越过/误指非体言（如动词 obl），回挂至同段右侧最近体言构成连体修饰
     let text_chars: Vec<char> = text.chars().collect();
     for i in 0..result.len().saturating_sub(1) {
-        if !result[i]
-            .adjustments
-            .iter()
-            .any(|a| a == "merge_trailing_quote_compound_case")
-        {
-            continue;
-        }
-        let next_b = &result[i + 1];
-        if !next_b.head_identity.ud_pos.is_nominal() {
-            continue;
-        }
-        let gap_s = result[i].char_range[1].min(text_chars.len());
-        let gap_e = next_b.char_range[0].min(text_chars.len());
-        if gap_s <= gap_e && text_chars[gap_s..gap_e].iter().any(|&c| c == '\n') {
-            continue;
-        }
         let case_surf: String = result[i]
             .attachments
             .case_morpheme_indices
             .iter()
             .map(|&m| morphemes[m].surface.as_str())
             .collect();
-        if !matches!(case_surf.as_str(), "といった" | "という") {
+        let is_quote_toiu = result[i]
+            .adjustments
+            .iter()
+            .any(|a| a == "merge_trailing_quote_compound_case")
+            && matches!(case_surf.as_str(), "といった" | "という");
+        let is_adnominal_cc = !result[i].is_predicate
+            && result[i].dep_label.as_deref() != Some("ROOT")
+            && crate::phrase::is_adnominal_compound_case_surface(&case_surf);
+        if !is_quote_toiu && !is_adnominal_cc {
             continue;
         }
-        let skips_next = result[i]
+        if is_quote_toiu {
+            let next_b = &result[i + 1];
+            if !next_b.head_identity.ud_pos.is_nominal() {
+                continue;
+            }
+            let gap_s = result[i].char_range[1].min(text_chars.len());
+            let gap_e = next_b.char_range[0].min(text_chars.len());
+            if gap_s <= gap_e && text_chars[gap_s..gap_e].iter().any(|&c| c == '\n') {
+                continue;
+            }
+            let skips_next = result[i]
+                .dep_target_bunsetsu_id
+                .as_deref()
+                .and_then(|id| id.strip_prefix("nb"))
+                .and_then(|num| num.parse::<usize>().ok())
+                .is_none_or(|target_idx| target_idx > i + 1);
+            if skips_next {
+                let next_id = next_b.id.clone();
+                result[i].dep_target_bunsetsu_id = Some(next_id);
+                result[i].dep_label = Some("nmod".into());
+                result[i].adjustments.push("retarget_quote_appositive_toiu".into());
+            }
+            continue;
+        }
+        // 纯连体复合助词若已正确指向同句左侧右侧的体言则保留，仅在指向谓语/非体言或缺失目标时向紧邻体言纠偏
+        let current_target_idx = result[i]
             .dep_target_bunsetsu_id
             .as_deref()
             .and_then(|id| id.strip_prefix("nb"))
-            .and_then(|num| num.parse::<usize>().ok())
-            .is_none_or(|target_idx| target_idx > i + 1);
-        if skips_next {
+            .and_then(|num| num.parse::<usize>().ok());
+        let points_to_nominal = current_target_idx.is_some_and(|t_idx| {
+            t_idx > i
+                && result
+                    .get(t_idx)
+                    .is_some_and(|tb| tb.head_identity.ud_pos.is_nominal() && !tb.is_predicate)
+        });
+        if points_to_nominal {
+            continue;
+        }
+        let next_b = &result[i + 1];
+        let gap_s = result[i].char_range[1].min(text_chars.len());
+        let gap_e = next_b.char_range[0].min(text_chars.len());
+        if gap_s <= gap_e && text_chars[gap_s..gap_e].iter().any(|&c| c == '\n') {
+            continue;
+        }
+        if next_b.head_identity.ud_pos.is_nominal() && !next_b.is_predicate {
             let next_id = next_b.id.clone();
             result[i].dep_target_bunsetsu_id = Some(next_id);
             result[i].dep_label = Some("nmod".into());
-            result[i].adjustments.push("retarget_quote_appositive_toiu".into());
+            result[i].adjustments.push("retarget_adnominal_compound_case".into());
         }
     }
 
     // 二阶段修正：
     // 1) 若「く」结尾イ形容词携带自身论元/状语从属文节（如「場所が」「学校に」），即使省略逗号也应判为连用中止谓语；
-    // 2) 若连用中止「く」结尾イ形容词谓语因后接体言止名词而被 GiNZA 标为 acl（如「なく、」->「ぼっちまっしぐら。」），修正为 advcl。
+    // 2) 若连用中止「く」结尾イ形容词谓语因后接体言止名词而被 GiNZA 标为 acl（如「なく、」->「ぼっちまっしぐら。」），修正为 advcl；
+    // 3) 若带顿号的判断连用中止（如「〜であり、」「〜で、」「〜でなく、」）被 GiNZA 误标为 acl，修正为 advcl。
     let mut has_clause_argument_dependent = vec![false; result.len()];
     let id_to_idx: HashMap<&str, usize> = result
         .iter()
@@ -232,21 +265,66 @@ pub fn build_normalized_bunsetsu(
         }
     }
     for (idx, b) in result.iter_mut().enumerate() {
-        if !is_bare_ku_i_adjective(
+        if is_bare_ku_i_adjective(
             &b.head_morpheme_indices,
             &b.head_identity,
             &b.attachments,
             morphemes,
         ) {
+            if !b.is_predicate && has_clause_argument_dependent[idx] {
+                b.is_predicate = true;
+                b.adjustments.push("promote_ku_continuative_predicate".into());
+            }
+            if b.is_predicate && b.dep_label.as_deref() == Some("acl") {
+                b.dep_label = Some("advcl".into());
+                b.adjustments.push("reclassify_ku_acl_to_advcl".into());
+            }
             continue;
         }
-        if !b.is_predicate && has_clause_argument_dependent[idx] {
-            b.is_predicate = true;
-            b.adjustments.push("promote_ku_continuative_predicate".into());
-        }
-        if b.is_predicate && b.dep_label.as_deref() == Some("acl") {
-            b.dep_label = Some("advcl".into());
-            b.adjustments.push("reclassify_ku_acl_to_advcl".into());
+        let has_comma = b
+            .attachments
+            .punctuation_indices
+            .iter()
+            .any(|&m| token_identities[m].identity.has_subkind("comma"));
+        if has_comma
+            && b.is_predicate
+            && b.dep_label.as_deref() == Some("acl")
+            && b.attachments.connective_morpheme_indices.is_empty()
+            && b.attachments.final_particle_indices.is_empty()
+        {
+            let non_punct: Vec<usize> = b
+                .morpheme_indices
+                .iter()
+                .copied()
+                .filter(|&m| !matches!(token_identities[m].identity.ud_pos, UdPos::Punct | UdPos::Sym))
+                .collect();
+            let is_copula_continuative = match non_punct.as_slice() {
+                [.., prev_m, last_m]
+                    if morphemes[*prev_m].surface == "で"
+                        && morphemes[*last_m].surface == "あり" =>
+                {
+                    true
+                }
+                [.., last_m]
+                    if morphemes[*last_m].surface == "で"
+                        && token_identities[*last_m].identity.ud_pos == UdPos::Aux =>
+                {
+                    true
+                }
+                [.., last_m]
+                    if morphemes[*last_m].surface.ends_with('く')
+                        && morphemes[*last_m].lemma.as_deref() == Some("ない")
+                        && token_identities[*last_m].identity.ud_pos == UdPos::Aux =>
+                {
+                    true
+                }
+                _ => false,
+            };
+            if is_copula_continuative {
+                b.dep_label = Some("advcl".into());
+                b.adjustments
+                    .push("reclassify_continuative_acl_to_advcl".into());
+            }
         }
     }
 
@@ -1153,10 +1231,7 @@ fn determine_is_predicate(
             && attachments.auxiliary_morpheme_indices.is_empty()
             && attachments.connective_morpheme_indices.is_empty()
             && attachments.final_particle_indices.is_empty()
-            && attachments
-                .case_morpheme_indices
-                .iter()
-                .any(|&m| morphemes[m].surface == "と")
+            && !attachments.case_morpheme_indices.is_empty()
         {
             return false;
         }
@@ -1252,30 +1327,31 @@ fn resolve_bunsetsu_dependency(
         if draft.invalidated_dep_morphemes.contains(&m_idx) {
             continue;
         }
-        let Some(g_tok) = alignment.primary_token_for_morpheme(m_idx) else {
-            continue;
-        };
-        let Some(edge) = &g_tok.outgoing_dep else {
-            continue;
-        };
-        if edge.label == "ROOT" || edge.head_index.is_none() {
-            return (None, Some("ROOT".into()));
-        }
-        if let Some(target_t_idx) = edge.head_index {
-            if let Some(target_tok) = alignment.tokens.get(target_t_idx) {
-                for &target_m_idx in &target_tok.morpheme_indices {
-                    if let Some(&target_b_idx) = morpheme_to_bunsetsu.get(&target_m_idx) {
-                        if target_b_idx != current_b_idx
-                            && !pure_punct_or_sym.get(target_b_idx).copied().unwrap_or(false)
-                        {
-                            // 标点切分后右侧词元回指左侧的 dep 边无效
-                            if edge.label == "dep" && target_b_idx < current_b_idx {
-                                continue;
+        // 同一 UniDic 形态素可能跨越多个 GiNZA 子词元（如「諸国民」->「諸国」+「民」），
+        // 从右向左遍历全部对齐词元以优先拾取外向依存边。
+        for g_tok in alignment.tokens_for_morpheme(m_idx).into_iter().rev() {
+            let Some(edge) = &g_tok.outgoing_dep else {
+                continue;
+            };
+            if edge.label == "ROOT" || edge.head_index.is_none() {
+                return (None, Some("ROOT".into()));
+            }
+            if let Some(target_t_idx) = edge.head_index {
+                if let Some(target_tok) = alignment.tokens.get(target_t_idx) {
+                    for &target_m_idx in &target_tok.morpheme_indices {
+                        if let Some(&target_b_idx) = morpheme_to_bunsetsu.get(&target_m_idx) {
+                            if target_b_idx != current_b_idx
+                                && !pure_punct_or_sym.get(target_b_idx).copied().unwrap_or(false)
+                            {
+                                // 标点切分后右侧词元回指左侧的 dep 边无效
+                                if edge.label == "dep" && target_b_idx < current_b_idx {
+                                    continue;
+                                }
+                                return (
+                                    Some(format!("nb{target_b_idx}")),
+                                    Some(edge.label.clone()),
+                                );
                             }
-                            return (
-                                Some(format!("nb{target_b_idx}")),
-                                Some(edge.label.clone()),
-                            );
                         }
                     }
                 }

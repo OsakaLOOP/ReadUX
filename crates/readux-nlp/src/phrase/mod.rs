@@ -14,7 +14,43 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "readux.phrase-artifact.v1";
 /// L7 分句、文节合并、名词化从句与修饰范围展开的算法修订号，供分析缓存失效校验使用。
-pub const ALGORITHM_REVISION: u32 = 4;
+pub const ALGORITHM_REVISION: u32 = 5;
+
+/// 判断表面形是否为连体复合助词或「格助词＋の」连体形式（不包含单格助词「の」与同位「という/といった」）。
+pub(crate) fn is_adnominal_compound_case_surface(surface: &str) -> bool {
+    matches!(
+        surface,
+        "における"
+            | "による"
+            | "に対する"
+            | "にたいする"
+            | "に関する"
+            | "にかんする"
+            | "を通じた"
+            | "を通した"
+            | "をめぐる"
+            | "を巡る"
+            | "としての"
+            | "についての"
+            | "にあたっての"
+            | "に当たっての"
+            | "に対しての"
+            | "にたいしての"
+            | "においての"
+            | "によっての"
+            | "にとっての"
+            | "をめぐっての"
+            | "を通じての"
+            | "を通しての"
+            | "にわたっての"
+            | "との"
+            | "への"
+            | "からの"
+            | "までの"
+            | "での"
+            | "よりの"
+    )
+}
 
 pub(crate) const QUOTE_SPEECH_PREDICATE_LEMMAS: &[&str] = &[
     "言う", "いう", "話す", "はなす", "語る", "述べる", "伝える", "答える", "尋ねる", "聞く",
@@ -320,11 +356,12 @@ pub struct PhraseUnit {
     pub status: AnalysisStatus,
 }
 
-/// 八类基础修饰方法。
+/// 九类基础修饰方法（含复合连体格修饰）。
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum ModificationMethod {
     NoAttributive,
+    CaseAttributive,
     AdnominalClause,
     CopulaAttributive,
     AppositiveToiu,
@@ -332,6 +369,19 @@ pub enum ModificationMethod {
     AdverbialDirect,
     AdjectivalContinuative,
     ClausalAdverbial,
+}
+
+/// 体言并列相邻链接（L7.4 输出，供前端投射相邻并列箭头）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CoordinationLink {
+    pub id: String,
+    pub left_bunsetsu_id: String,
+    pub right_bunsetsu_id: String,
+    pub marker_surface: Option<String>,
+    pub phrase_id: Option<String>,
+    #[serde(default)]
+    pub evidence: Vec<String>,
+    pub status: AnalysisStatus,
 }
 
 /// 小句内基础修饰关系（L7.4 输出）。
@@ -414,6 +464,8 @@ pub struct PhraseArtifact {
     pub modifications: Vec<ModificationRelation>,
     #[serde(default)]
     pub case_relations: Vec<BasicCaseRelation>,
+    #[serde(default)]
+    pub coordinations: Vec<CoordinationLink>,
 }
 
 impl Default for PhraseArtifact {
@@ -429,6 +481,7 @@ impl Default for PhraseArtifact {
             phrases: Vec::new(),
             modifications: Vec::new(),
             case_relations: Vec::new(),
+            coordinations: Vec::new(),
         }
     }
 }
@@ -465,7 +518,7 @@ pub fn analyze(
         &mut bunsetsu_list,
         alignment,
     );
-    let (phrases, modifications, case_relations) = structure::build_phrases_and_relations(
+    let (phrases, modifications, case_relations, coordinations) = structure::build_phrases_and_relations(
         text,
         morphemes,
         morphology,
@@ -488,5 +541,6 @@ pub fn analyze(
         phrases,
         modifications,
         case_relations,
+        coordinations,
     }
 }

@@ -1,6 +1,6 @@
 //! 文档坐标、分析窗口与出现锚点。规划阶段处理全文，模型按窗口执行。
 use readux_nlp::{
-    external::text_digest,
+    external::{text_digest, FastHasher128},
     model::RegisterRouting,
     prepare::{prepare_text, PreparationMap, PreparedText},
     routing::{self, RegisterPolicy},
@@ -173,21 +173,25 @@ impl DocumentPlan {
                 boundary_diagnostics.push("context_end_inside_quote".into());
             }
             let surface: String = chars[start..end].iter().collect();
+            let anchor_sha = text_digest(&surface);
+            let mut unit_hasher = FastHasher128::new();
+            unit_hasher.update_str(&id);
+            unit_hasher.update_str(&text_version);
+            unit_hasher.update_usize(start);
+            unit_hasher.update_usize(end);
+            unit_hasher.update_str(&anchor_sha);
             let anchor = OccurrenceAnchor {
                 document_id: id.clone(),
                 text_version: text_version.clone(),
                 char_range: [start, end],
-                text_sha256: text_digest(&surface),
+                text_sha256: anchor_sha,
             };
             let source_range = [
                 source_boundary(&prepared.mapping, start),
                 source_boundary(&prepared.mapping, end),
             ];
             units.push(AnalysisUnit {
-                id: format!(
-                    "unit:{}",
-                    &text_digest(&serde_json::to_string(&anchor).unwrap())[..24]
-                ),
+                id: format!("unit:{}", &unit_hasher.finish_hex()[..24]),
                 anchor,
                 context_range: [context_start, context_end],
                 source_range,
@@ -236,28 +240,34 @@ impl DocumentPlan {
                 .iter()
                 .map(|&offset| offset - source_start)
                 .collect(),
-            removed: map
-                .removed
-                .iter()
-                .filter(|item| {
-                    item.source_range[0] >= source_start && item.source_range[1] <= source_end
-                })
-                .map(|item| {
-                    let mut item = item.clone();
-                    item.source_range = [
-                        item.source_range[0] - source_start,
-                        item.source_range[1] - source_start,
-                    ];
-                    item.text_offset -= start;
-                    item
-                })
-                .collect(),
+            removed: {
+                let rem_start = map
+                    .removed
+                    .partition_point(|item| item.source_range[0] < source_start);
+                map.removed[rem_start..]
+                    .iter()
+                    .take_while(|item| item.source_range[0] <= source_end)
+                    .filter(|item| item.source_range[1] <= source_end)
+                    .map(|item| {
+                        let mut item = item.clone();
+                        item.source_range = [
+                            item.source_range[0] - source_start,
+                            item.source_range[1] - source_start,
+                        ];
+                        item.text_offset -= start;
+                        item
+                    })
+                    .collect()
+            },
         };
-        let annotations = self
+        let ann_start = self
             .prepared
             .annotations
+            .partition_point(|a| a.char_range[0] < start);
+        let annotations = self.prepared.annotations[ann_start..]
             .iter()
-            .filter(|a| a.char_range[0] >= start && a.char_range[1] <= end)
+            .take_while(|a| a.char_range[0] <= end)
+            .filter(|a| a.char_range[1] <= end)
             .map(|a| {
                 let mut a = a.clone();
                 a.char_range = [a.char_range[0] - start, a.char_range[1] - start];

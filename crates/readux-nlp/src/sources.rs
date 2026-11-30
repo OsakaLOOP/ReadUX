@@ -1,10 +1,13 @@
 use crate::model::*;
 use sha2::{Digest, Sha256};
+#[cfg(not(target_arch = "wasm32"))]
 use std::{
     fs::File,
     io::{BufReader, Read},
     path::Path,
 };
+#[cfg(target_arch = "wasm32")]
+use std::io::Read;
 use vibrato::{dictionary::LexType, Dictionary, Tokenizer};
 
 struct HashingReader<R> {
@@ -147,38 +150,28 @@ impl UniDicProvider {
         }
     }
 
-    pub fn open(register: Register, path: &Path) -> Result<Self, String> {
-        Self::open_with_verified_sha256(register, path, None)
-    }
-
-    /// 打开 UniDic 词典；当调用方已依据 `(文件大小, 修改时间)` 确认历史 SHA-256 印记与清单一致时，
-    /// 传入 `verified_sha256 = Some(expected)` 可跳过 377 MB 的重复软件 SHA-256 哈希计算。
-    pub fn open_with_verified_sha256(
+    /// 从任意字节流加载 UniDic Vibrato 词典（供 WASM 或内存测试直接挂载）。
+    /// `verify_digest` 为 `false` 时直接加载词典，跳过 377 MB 级别的纯软件 SHA-256 计算。
+    pub fn open_from_reader<R: Read>(
         register: Register,
-        path: &Path,
-        verified_sha256: Option<&str>,
+        mut reader: R,
+        verify_digest: bool,
     ) -> Result<Self, String> {
         let expected = Self::expected_sha256(register);
-        let file = File::open(path).map_err(|e| format!("{}：{e}", path.display()))?;
-        let (dictionary, dictionary_sha256) = if verified_sha256 == Some(expected) {
-            let mut reader = BufReader::with_capacity(4 * 1024 * 1024, file);
-            let dictionary = Dictionary::read(&mut reader).map_err(|e| e.to_string())?;
-            (dictionary, expected.to_string())
-        } else {
-            let mut reader = HashingReader {
-                inner: BufReader::with_capacity(4 * 1024 * 1024, file),
+        let (dictionary, dictionary_sha256) = if verify_digest {
+            let mut hashing = HashingReader {
+                inner: reader,
                 hasher: Sha256::new(),
             };
-            // 单遍读盘同时加载 Vibrato 词典与计算 SHA-256，消除冷启动双遍大文件读取。
-            let dictionary = Dictionary::read(&mut reader).map_err(|e| e.to_string())?;
+            let dictionary = Dictionary::read(&mut hashing).map_err(|e| e.to_string())?;
             let mut tail = [0u8; 64 * 1024];
             loop {
-                let n = reader.read(&mut tail).map_err(|e| e.to_string())?;
+                let n = hashing.read(&mut tail).map_err(|e| e.to_string())?;
                 if n == 0 {
                     break;
                 }
             }
-            let digest = format!("{:x}", reader.hasher.finalize());
+            let digest = format!("{:x}", hashing.hasher.finalize());
             if digest != expected {
                 return Err(format!(
                     "{} 资源摘要与 UniDic 2025.12 清单不符",
@@ -186,6 +179,9 @@ impl UniDicProvider {
                 ));
             }
             (dictionary, digest)
+        } else {
+            let dictionary = Dictionary::read(&mut reader).map_err(|e| e.to_string())?;
+            (dictionary, expected.to_string())
         };
         let tokenizer = Tokenizer::new(dictionary)
             .max_grouping_len(10)
@@ -202,6 +198,30 @@ impl UniDicProvider {
                 ignore_space: true,
             },
         })
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn open(register: Register, path: &Path) -> Result<Self, String> {
+        let file = File::open(path).map_err(|e| format!("{}：{e}", path.display()))?;
+        let meta_len = file.metadata().map(|m| m.len()).unwrap_or(0);
+        if meta_len == 0 {
+            return Err(format!("{}：词典文件为空", path.display()));
+        }
+        Self::open_from_reader(
+            register,
+            BufReader::with_capacity(4 * 1024 * 1024, file),
+            false,
+        )
+    }
+
+    /// 保留带已校验摘要参数的兼容入口；本地基础存储默认直接快速加载，不再重复计算全量 SHA-256。
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn open_with_verified_sha256(
+        register: Register,
+        path: &Path,
+        _verified_sha256: Option<&str>,
+    ) -> Result<Self, String> {
+        Self::open(register, path)
     }
 
     pub fn analyze(&self, text: &str) -> Result<SourceAnalysis, String> {

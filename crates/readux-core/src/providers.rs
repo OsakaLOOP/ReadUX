@@ -50,6 +50,66 @@ fn default_auto_freeze_sources() -> bool {
     true
 }
 
+fn python_site_packages_dirs(python: &Path) -> Vec<PathBuf> {
+    let Some(parent) = python.parent() else {
+        return Vec::new();
+    };
+    let is_bin_dir = parent
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("Scripts") || name.eq_ignore_ascii_case("bin"));
+    let env_root = if is_bin_dir {
+        parent.parent().unwrap_or(parent)
+    } else {
+        parent
+    };
+    let mut dirs = Vec::new();
+    let win_site = env_root.join("Lib/site-packages");
+    if win_site.is_dir() {
+        dirs.push(win_site);
+    }
+    let unix_lib = env_root.join("lib");
+    if let Ok(entries) = fs::read_dir(unix_lib) {
+        for entry in entries.flatten() {
+            let candidate = entry.path().join("site-packages");
+            if candidate.is_dir() {
+                dirs.push(candidate);
+            }
+        }
+    }
+    dirs
+}
+
+fn python_has_spacy_model(python: &Path, model: &str) -> Option<bool> {
+    let trimmed = model.trim();
+    if trimmed.is_empty() {
+        return Some(false);
+    }
+    if Path::new(trimmed).exists() {
+        return Some(true);
+    }
+    if trimmed.contains('/') || trimmed.contains('\\') {
+        return Some(false);
+    }
+    let site_dirs = python_site_packages_dirs(python);
+    if site_dirs.is_empty() {
+        return None;
+    }
+    Some(site_dirs.iter().any(|dir| dir.join(trimmed).is_dir()))
+}
+
+/// 当环境缺少 `ja_ginza_electra`（如精简便携 Python 运行时）但已安装 `ja_ginza` 时，回退至 `ja_ginza`。
+pub(crate) fn effective_ginza_config(config: &ProviderConfig) -> ProviderConfig {
+    let mut resolved = config.clone();
+    if resolved.model == "ja_ginza_electra"
+        && python_has_spacy_model(&resolved.python, "ja_ginza_electra") == Some(false)
+        && python_has_spacy_model(&resolved.python, "ja_ginza") == Some(true)
+    {
+        resolved.model = "ja_ginza".into();
+    }
+    resolved
+}
+
 impl ProviderSettings {
     pub fn development(root: &Path) -> Self {
         Self {
@@ -67,7 +127,7 @@ impl ProviderSettings {
         }
     }
 
-    /// 便携包默认值：随程序分发的 Python 运行时位于 `python` 目录。
+    /// 便携包默认值：随程序分发的 Python 运行时位于 `python` 目录，并按实际内置模型选择默认模型。
     pub fn portable(root: &Path) -> Self {
         Self::portable_with_resource_dir(root, None)
     }
@@ -94,6 +154,7 @@ impl ProviderSettings {
                 break;
             }
         }
+        settings.ginza = effective_ginza_config(&settings.ginza);
         settings
     }
 }
@@ -297,7 +358,7 @@ impl Worker {
         }
         let artifact: SourceArtifact = serde_json::from_value(value["result"].clone())
             .map_err(|e| format!("来源结果协议不匹配：{e}"))?;
-        artifact.validate(text)?;
+        artifact.validate_lightweight(text.chars().count())?;
         Ok(artifact)
     }
 
@@ -363,12 +424,25 @@ pub struct ProviderManager {
     config_path: PathBuf,
     script: PathBuf,
     defaults: ProviderSettings,
-    workers: HashMap<String, Arc<Mutex<Worker>>>,
+    workers: Mutex<HashMap<String, Arc<Mutex<Worker>>>>,
     pub cancellation: Arc<AtomicU64>,
-    sequence: u64,
+    sequence: AtomicU64,
     cache: Mutex<crate::analysis_cache::AnalysisCache<SourceArtifact>>,
-    /// 共享只读配置镜像，避免 GiNZA 推理持有 external 锁期间阻塞配置读取及反复读盘。
+    /// 共享只读配置镜像，避免任何锁竞争并支持跨线程零读盘缓存命中。
     settings_cache: Arc<std::sync::RwLock<Option<CachedSettingsSnapshot>>>,
+}
+
+pub(crate) fn cache_identity_from_settings(settings: &ProviderSettings) -> Result<String, String> {
+    let mut normalized = settings.clone();
+    normalized.ginza = effective_ginza_config(&settings.ginza);
+    let mut value = serde_json::to_value(normalized).map_err(|error| error.to_string())?;
+    if let Some(object) = value.as_object_mut() {
+        object.remove("analysis_timing_enabled");
+        object.remove("auto_freeze_sources");
+        object.remove("source_policy");
+        object.remove("preferred_models");
+    }
+    serde_json::to_string(&value).map_err(|error| error.to_string())
 }
 
 impl ProviderManager {
@@ -377,9 +451,9 @@ impl ProviderManager {
             config_path,
             script,
             defaults,
-            workers: HashMap::new(),
+            workers: Mutex::new(HashMap::new()),
             cancellation: Arc::new(AtomicU64::new(0)),
-            sequence: 0,
+            sequence: AtomicU64::new(0),
             cache: Mutex::new(crate::analysis_cache::AnalysisCache::new(32 * 1024 * 1024)),
             settings_cache: Arc::new(std::sync::RwLock::new(None)),
         }
@@ -400,15 +474,7 @@ impl ProviderManager {
     }
 
     pub fn cache_identity(&self) -> Result<String, String> {
-        let mut value =
-            serde_json::to_value(self.settings()?).map_err(|error| error.to_string())?;
-        if let Some(object) = value.as_object_mut() {
-            object.remove("analysis_timing_enabled");
-            object.remove("auto_freeze_sources");
-            object.remove("source_policy");
-            object.remove("preferred_models");
-        }
-        serde_json::to_string(&value).map_err(|error| error.to_string())
+        cache_identity_from_settings(&self.settings()?)
     }
 
     fn write_settings_cache(&self, settings: ProviderSettings) {
@@ -420,7 +486,7 @@ impl ProviderManager {
         }
     }
 
-    pub fn configure(&mut self, settings: ProviderSettings) -> Result<Value, String> {
+    pub fn configure(&self, settings: ProviderSettings) -> Result<Value, String> {
         for (id, config) in [("ginza", &settings.ginza)] {
             if config.timeout_seconds == 0 || config.model.trim().is_empty() {
                 return Err(format!("{id} 的模型和超时设置无效"));
@@ -435,17 +501,19 @@ impl ProviderManager {
         .map_err(|e| e.to_string())?;
         self.write_settings_cache(settings.clone());
         let new_identity = worker_identity("ginza", &settings.ginza, &self.script);
-        let keep_worker = settings.ginza.enabled
-            && self
-                .workers
-                .get("ginza")
-                .map(|worker| {
-                    let mut worker = worker.lock().unwrap();
-                    worker.identity == new_identity && worker.is_alive()
-                })
-                .unwrap_or(false);
-        if !keep_worker {
-            self.workers.remove("ginza");
+        {
+            let mut workers = self.workers.lock().unwrap();
+            let keep_worker = settings.ginza.enabled
+                && workers
+                    .get("ginza")
+                    .map(|worker| {
+                        let mut worker = worker.lock().unwrap();
+                        worker.identity == new_identity && worker.is_alive()
+                    })
+                    .unwrap_or(false);
+            if !keep_worker {
+                workers.remove("ginza");
+            }
         }
         let previous_config = previous
             .as_ref()
@@ -474,27 +542,41 @@ impl ProviderManager {
 
     pub fn status(&self) -> Result<Value, String> {
         let settings = self.settings()?;
-        let providers: Vec<Value> = [("ginza", &settings.ginza)].into_iter().map(|(id, config)| {
-            let identity = worker_identity(id, config, &self.script);
-            let state = self.workers.get(id).map(|worker| {
-                let mut worker = worker.lock().unwrap();
-                if worker.identity == identity && worker.is_alive() {
-                    (Some(worker.child.id()), Some(worker.manifest.clone()))
-                } else {
-                    (None, None)
-                }
-            }).unwrap_or((None, None));
-            let loaded = state.0.is_some();
-            json!({"id": id, "configured": config.python.is_file() && self.script.is_file(), "available": loaded, "enabled": config.enabled,
-                "loaded": loaded, "pid": state.0, "manifest": state.1})
-        }).collect();
+        let workers_snapshot: Vec<(String, Option<Arc<Mutex<Worker>>>)> = {
+            let workers = self.workers.lock().unwrap();
+            [("ginza", &settings.ginza)]
+                .into_iter()
+                .map(|(id, _)| (id.to_string(), workers.get(id).cloned()))
+                .collect()
+        };
+        let providers: Vec<Value> = [("ginza", &settings.ginza)]
+            .into_iter()
+            .zip(workers_snapshot)
+            .map(|((id, config), (_, worker_opt))| {
+                let effective = effective_ginza_config(config);
+                let identity = worker_identity(id, &effective, &self.script);
+                let state = worker_opt
+                    .map(|worker| {
+                        let mut worker = worker.lock().unwrap();
+                        if worker.identity == identity && worker.is_alive() {
+                            (Some(worker.child.id()), Some(worker.manifest.clone()))
+                        } else {
+                            (None, None)
+                        }
+                    })
+                    .unwrap_or((None, None));
+                let loaded = state.0.is_some();
+                json!({"id": id, "configured": effective.python.is_file() && self.script.is_file(), "available": loaded, "enabled": effective.enabled,
+                    "loaded": loaded, "pid": state.0, "manifest": state.1})
+            })
+            .collect();
         Ok(
             json!({"settings": settings, "providers": providers, "config_path": self.config_path, "script": self.script}),
         )
     }
 
     fn ensure_worker(
-        &mut self,
+        &self,
         id: &str,
         config: &ProviderConfig,
         generation: u64,
@@ -502,22 +584,26 @@ impl ProviderManager {
         if self.cancellation.load(Ordering::Relaxed) != generation {
             return Err("来源初始化已取消".into());
         }
-        let identity = worker_identity(id, config, &self.script);
-        if let Some(existing) = self.workers.get(id).cloned() {
-            let reusable = {
-                let mut worker = existing.lock().unwrap();
-                worker.identity == identity && worker.is_alive()
-            };
-            if reusable {
-                return Ok((existing, true));
+        let config = effective_ginza_config(config);
+        let identity = worker_identity(id, &config, &self.script);
+        {
+            let mut workers = self.workers.lock().unwrap();
+            if let Some(existing) = workers.get(id).cloned() {
+                let reusable = {
+                    let mut worker = existing.lock().unwrap();
+                    worker.identity == identity && worker.is_alive()
+                };
+                if reusable {
+                    return Ok((existing, true));
+                }
+                workers.remove(id);
             }
-            self.workers.remove(id);
         }
         let log_dir = self.config_path.parent().unwrap().join("provider-logs");
         fs::create_dir_all(&log_dir).map_err(|e| e.to_string())?;
         let worker = Worker::start(
             id,
-            config,
+            &config,
             &self.script,
             &log_dir.join(format!("{id}.log")),
             &self.cancellation,
@@ -525,16 +611,17 @@ impl ProviderManager {
         )
         .map_err(|error| format!("{id} 初始化失败：{error}"))?;
         let worker = Arc::new(Mutex::new(worker));
-        self.workers.insert(id.into(), worker.clone());
+        let mut workers = self.workers.lock().unwrap();
+        workers.insert(id.into(), worker.clone());
         Ok((worker, false))
     }
 
-    pub fn check(&mut self, generation: u64) -> Result<Value, String> {
+    pub fn check(&self, generation: u64) -> Result<Value, String> {
         let settings = self.settings()?;
         let mut diagnostics = Vec::new();
         for (id, config) in [("ginza", &settings.ginza)] {
             if !config.enabled {
-                self.workers.remove(id);
+                self.workers.lock().unwrap().remove(id);
                 diagnostics.push(json!({"id": id, "status": "disabled"}));
                 continue;
             }
@@ -547,7 +634,16 @@ impl ProviderManager {
         Ok(json!({"providers": diagnostics}))
     }
 
-    pub fn analyze(&mut self, text: &str, generation: u64) -> (Vec<SourceArtifact>, Vec<Value>) {
+    pub fn analyze(&self, text: &str, generation: u64) -> (Vec<SourceArtifact>, Vec<Value>) {
+        self.analyze_with_digest(text, None, generation)
+    }
+
+    pub fn analyze_with_digest(
+        &self,
+        text: &str,
+        text_sha256: Option<&str>,
+        generation: u64,
+    ) -> (Vec<SourceArtifact>, Vec<Value>) {
         let settings = match self.settings() {
             Ok(s) => s,
             Err(e) => {
@@ -559,6 +655,9 @@ impl ProviderManager {
         };
         let mut artifacts = Vec::new();
         let mut diagnostics = Vec::new();
+        let digest = text_sha256
+            .map(str::to_owned)
+            .unwrap_or_else(|| readux_nlp::external::fast_digest_str(text));
         for (id, config) in [("ginza", settings.ginza.clone())] {
             if !config.enabled {
                 diagnostics.push(json!({"id": id, "status": "disabled"}));
@@ -568,8 +667,8 @@ impl ProviderManager {
                 diagnostics.push(json!({"id": id, "status": "cancelled"}));
                 continue;
             }
-            self.sequence += 1;
-            let request_id = format!("{id}-{}", self.sequence);
+            let seq = self.sequence.fetch_add(1, Ordering::Relaxed) + 1;
+            let request_id = format!("{id}-{seq}");
             let started = Instant::now();
             let mut cache_hit = false;
             let mut result = Err("来源分析未启动".to_string());
@@ -591,7 +690,6 @@ impl ProviderManager {
                         worker.identity.clone(),
                     )
                 };
-                let digest = readux_nlp::external::text_digest(text);
                 let key = format!("{id}:{identity}:{resource}:{digest}");
                 if let Some(artifact) = self.cache.lock().unwrap().get(&key) {
                     cache_hit = true;
@@ -625,7 +723,7 @@ impl ProviderManager {
                             && reused
                             && self.cancellation.load(Ordering::Relaxed) == generation
                         {
-                            self.workers.remove(id);
+                            self.workers.lock().unwrap().remove(id);
                             continue;
                         }
                         break;
@@ -642,12 +740,14 @@ impl ProviderManager {
                     // 非破坏性取消：仅在非取消故障或子进程已退出时移除并重启进程，切书/翻页保持常驻复用。
                     let should_remove = !cancelled || {
                         self.workers
+                            .lock()
+                            .unwrap()
                             .get(id)
                             .map(|w| !w.lock().unwrap().is_alive())
                             .unwrap_or(true)
                     };
                     if should_remove {
-                        self.workers.remove(id);
+                        self.workers.lock().unwrap().remove(id);
                     }
                     diagnostics.push(json!({"id": id, "status": if cancelled { "cancelled" } else { "failed" }, "error": error, "request_id": request_id}));
                 }
@@ -656,5 +756,46 @@ impl ProviderManager {
         artifacts.sort_by(|a, b| a.provider.id.cmp(&b.provider.id));
         diagnostics.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
         (artifacts, diagnostics)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temp_portable_dir(label: &str) -> PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("readux-provider-{label}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn portable_defaults_select_ja_ginza_when_electra_absent() {
+        let dir = temp_portable_dir("minimal");
+        let python = dir.join("python/python.exe");
+        let site = dir.join("python/Lib/site-packages");
+        fs::create_dir_all(site.join("ja_ginza")).unwrap();
+        fs::write(&python, b"").unwrap();
+
+        let minimal_settings = ProviderSettings::portable_with_resource_dir(&dir, None);
+        assert_eq!(minimal_settings.ginza.python, python);
+        assert_eq!(minimal_settings.ginza.model, "ja_ginza");
+
+        // 显式指定自定义模型路径/名称时不应被意外覆盖
+        let mut custom = minimal_settings.ginza.clone();
+        custom.model = "custom_model".into();
+        assert_eq!(effective_ginza_config(&custom).model, "custom_model");
+
+        // 若便携环境中存在 ja_ginza_electra，则保持使用 ja_ginza_electra
+        fs::create_dir_all(site.join("ja_ginza_electra")).unwrap();
+        let electra_settings = ProviderSettings::portable_with_resource_dir(&dir, None);
+        assert_eq!(electra_settings.ginza.model, "ja_ginza_electra");
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -1,7 +1,7 @@
 use super::{
-    lookup::DictionaryEngine,
     lookup_state,
     model::{DictEntry, DictionaryLookup, DictionaryLookupTiming, PosTag},
+    target_source::{is_kana_query, normalize_reading, DictionaryTargetSource},
 };
 use readux_nlp::{
     model::{MorphemeToken, QueryForm, UnifiedDocument},
@@ -484,7 +484,7 @@ pub struct LookupTargetTiming {
 }
 
 pub fn build(
-    dictionary: &DictionaryEngine,
+    dictionary: &impl DictionaryTargetSource,
     document: &UnifiedDocument,
     anchor_range: [usize; 2],
     supplied_metadata: &[DictionaryMetadataHint],
@@ -493,7 +493,7 @@ pub fn build(
 }
 
 pub fn build_profiled(
-    dictionary: &DictionaryEngine,
+    dictionary: &impl DictionaryTargetSource,
     document: &UnifiedDocument,
     anchor_range: [usize; 2],
     supplied_metadata: &[DictionaryMetadataHint],
@@ -508,7 +508,7 @@ pub fn build_profiled(
 }
 
 pub fn build_profiled_with_options(
-    dictionary: &DictionaryEngine,
+    dictionary: &impl DictionaryTargetSource,
     document: &UnifiedDocument,
     anchor_range: [usize; 2],
     supplied_metadata: &[DictionaryMetadataHint],
@@ -1562,6 +1562,7 @@ has_any_hint: false,
             }
         }
     }
+    #[cfg(not(target_arch = "wasm32"))]
     let database_started = std::time::Instant::now();
     let words = candidates
         .values()
@@ -1584,14 +1585,14 @@ has_any_hint: false,
                     .as_deref()
                     .filter(|v| !v.is_empty() && *v != "*")
                     .or_else(|| {
-                        super::lookup::is_kana_query(&query.form).then_some(query.form.as_str())
+                        is_kana_query(&query.form).then_some(query.form.as_str())
                     })
                     .map(lookup_state::normalize_reading_identity);
                 let requested_reading_lookup = query
                     .reading
                     .as_deref()
                     .filter(|v| !v.is_empty() && *v != "*")
-                    .map(super::lookup::normalize_reading);
+                    .map(normalize_reading);
 
                 for meta in entries.iter() {
                     if meta.is_explicit_alias {
@@ -1716,7 +1717,10 @@ has_any_hint: false,
             .into();
         }
     }
-    timing.database_ms = database_started.elapsed().as_secs_f64() * 1000.0;
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        timing.database_ms = database_started.elapsed().as_secs_f64() * 1000.0;
+    }
     let candidates = candidates.into_values().collect::<Vec<_>>();
     // 按起始字符偏移分桶，将外层与内层目标选择从 O(L*C) 降至 O(C)。
     let mut by_start: Vec<Vec<usize>> = vec![Vec::new(); chars.len() + 1];
@@ -1934,19 +1938,17 @@ has_any_hint: false,
             )
         })
         .map(|target| target.id.clone());
-    let revision_sig = format!(
-        "{}:{}:{}:{}:{}:{}",
-        document.id,
-        document.morphology.chains.len(),
-        document.formation.nodes.len(),
-        document.phrase.schema,
-        document.phrase.word_formations.len(),
-        document.ruby_validations.len()
-    );
+    let mut rev_hasher = readux_nlp::external::FastHasher128::new();
+    rev_hasher.update_str(&document.id);
+    rev_hasher.update_usize(document.morphology.chains.len());
+    rev_hasher.update_usize(document.formation.nodes.len());
+    rev_hasher.update_str(&document.phrase.schema);
+    rev_hasher.update_usize(document.phrase.word_formations.len());
+    rev_hasher.update_usize(document.ruby_validations.len());
     Ok((
         LookupTargetGroup {
             schema: "readux.lookup-targets.v1".into(),
-            source_revision: readux_nlp::external::text_digest(&revision_sig),
+            source_revision: rev_hasher.finish_hex(),
             anchor_range,
             outer_targets: outer,
             inner_targets: inner,
@@ -2055,7 +2057,7 @@ fn target(
 }
 
 pub fn query(
-    dictionary: &DictionaryEngine,
+    dictionary: &impl DictionaryTargetSource,
     request: &MatrixRequest,
     selected_form: Option<&str>,
 ) -> DictionaryLookup {
@@ -2121,7 +2123,7 @@ pub fn query(
             merged.selected_form_id = matrix.selected_form_id.clone();
             merged.reading = form.reading.clone();
             selected_by_reading =
-                super::lookup::is_kana_query(&form.form) && explicit_match.is_none();
+                is_kana_query(&form.form) && explicit_match.is_none();
         }
         // 同音发现之后仍须考虑来源明确提供的词元，如ある → 有る。
         if selected_by_reading {
@@ -2196,8 +2198,8 @@ pub fn query(
         let normalized_reading = merged
             .reading
             .as_deref()
-            .map(super::lookup::normalize_reading);
-        super::lookup::rank_entries(
+            .map(normalize_reading);
+        super::target_source::rank_entries(
             &mut merged.entries,
             &merged.query,
             normalized_reading.as_deref(),
@@ -2222,7 +2224,7 @@ fn merge_timing(target: &mut DictionaryLookupTiming, source: &DictionaryLookupTi
 }
 
 pub fn report(
-    dictionary: &DictionaryEngine,
+    dictionary: &impl DictionaryTargetSource,
     group: &LookupTargetGroup,
 ) -> Result<serde_json::Value, String> {
     let mut result = serde_json::to_value(group).map_err(|error| error.to_string())?;

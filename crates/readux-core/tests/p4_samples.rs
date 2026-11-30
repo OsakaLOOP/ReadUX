@@ -323,7 +323,7 @@ fn sample_grammar_and_correlative_rules_match_precise_ranges() {
                 }
             }
         }
-        for rule in &expressions {
+        for rule in expressions {
             let found =
                 readux_nlp::rules::matches(rule, &sample.text, &sample.morphemes, &sample.sources)
                     .unwrap();
