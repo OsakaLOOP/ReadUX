@@ -1,3 +1,5 @@
+import type { RichBookAst } from "./ast/types";
+
 export interface LibraryBookSummary {
   id: string;
   title: string;
@@ -30,6 +32,7 @@ export interface LibraryBook extends LibraryBookSummary {
   resources: LibraryResource[];
   warnings: string[];
   libraryPath: string;
+  richAst?: RichBookAst;
 }
 
 export function resourceKey(path: string): string {

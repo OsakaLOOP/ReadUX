@@ -1,3 +1,8 @@
+use crate::import::rich_ast::{
+    parse_inline_ruby_runs, BookWritingMode, FigureLayout, PageProgression,
+    RenditionLayout, RichAstCursor, RichBlockNode, RichBookAst, RichImageRef, RichInlineNode,
+    RichPublicationMeta, RichSectionNode, RichSectionRole, RichTocNode, RICH_AST_SCHEMA,
+};
 use regex::Regex;
 use roxmltree::{Document, Node};
 use serde::Serialize;
@@ -26,6 +31,7 @@ pub struct ImportedEpub {
     pub chapter_titles: Vec<String>,
     pub resources: Vec<ImportedEpubResource>,
     pub warnings: Vec<String>,
+    pub rich_ast: RichBookAst,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -82,6 +88,15 @@ struct PackageDocument {
     manifest: HashMap<String, ManifestItem>,
     spine: Vec<SpineItem>,
     role_hints: HashMap<String, Vec<String>>,
+    page_progression: PageProgression,
+    rendition_layout: RenditionLayout,
+}
+
+#[derive(Debug, Default, Clone)]
+struct CssStyleHints {
+    writing_mode: Option<BookWritingMode>,
+    tcy_classes: HashSet<String>,
+    bouten_classes: HashSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -188,7 +203,9 @@ pub fn import_epub_from_reader<R: Read + Seek>(
         },
     );
 
+    let css_hints = scan_package_stylesheets(&mut archive, &package, &opf_path);
     let mut blocks = Vec::new();
+    let mut section_blocks: Vec<(String, DocumentRole, Vec<CanonicalBlock>)> = Vec::new();
     let mut referenced_images = Vec::new();
     let first_body_path = chapters.first().map(|chapter| chapter.path.as_str());
     let mut body_started = first_body_path.is_none();
@@ -200,6 +217,7 @@ pub fn import_epub_from_reader<R: Read + Seek>(
             .get(&document.path)
             .map(Vec::as_slice)
             .unwrap_or_default();
+        let before = blocks.len();
         render_spine_document(
             document,
             targets,
@@ -209,6 +227,10 @@ pub fn import_epub_from_reader<R: Read + Seek>(
             &mut warnings,
             body_started,
         )?;
+        let produced = blocks[before..].to_vec();
+        if !produced.is_empty() {
+            section_blocks.push((document.path.clone(), document.role, produced));
+        }
     }
     normalize_blocks(&mut blocks);
 
@@ -226,6 +248,14 @@ pub fn import_epub_from_reader<R: Read + Seek>(
         &referenced_images,
         &mut warnings,
     )?;
+    let rich_ast = build_rich_book_ast(
+        &metadata,
+        &package,
+        &css_hints,
+        &section_blocks,
+        &blocks,
+        &resources,
+    );
 
     Ok(ImportedEpub {
         source_name: source_name.to_string(),
@@ -237,6 +267,7 @@ pub fn import_epub_from_reader<R: Read + Seek>(
         chapter_titles,
         resources,
         warnings,
+        rich_ast,
     })
 }
 
@@ -382,10 +413,37 @@ fn read_package(
         hints.extend(token_list(reference.attribute("type")));
         hints.extend(token_list(reference.attribute("title")));
     }
+    let page_progression = match spine_node
+        .attribute("page-progression-direction")
+        .map(|v| v.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("rtl") => PageProgression::Rtl,
+        Some("ltr") => PageProgression::Ltr,
+        _ => PageProgression::Default,
+    };
+    let rendition_layout = document
+        .descendants()
+        .find(|node| {
+            node.has_tag_name("meta") && node.attribute("property") == Some("rendition:layout")
+        })
+        .and_then(|node| node.text())
+        .map(|v| v.trim().to_ascii_lowercase())
+        .as_deref()
+        .map(|v| {
+            if v == "pre-paginated" {
+                RenditionLayout::PrePaginated
+            } else {
+                RenditionLayout::Reflowable
+            }
+        })
+        .unwrap_or(RenditionLayout::Reflowable);
     Ok(PackageDocument {
         manifest,
         spine,
         role_hints,
+        page_progression,
+        rendition_layout,
     })
 }
 
@@ -1623,6 +1681,272 @@ fn escape_markdown_alt(value: &str) -> String {
     value.replace('\\', "\\\\").replace(']', "\\]")
 }
 
+
+fn scan_package_stylesheets<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    package: &PackageDocument,
+    opf_path: &str,
+) -> CssStyleHints {
+    let mut hints = CssStyleHints::default();
+    static CLASS_RULE: OnceLock<Regex> = OnceLock::new();
+    let rule_re = CLASS_RULE.get_or_init(|| Regex::new(r"(?s)([^{}]+)\{([^{}]+)\}").unwrap());
+
+    for item in package.manifest.values() {
+        let is_css = item.media_type.eq_ignore_ascii_case("text/css")
+            || item.href.to_ascii_lowercase().ends_with(".css");
+        if !is_css {
+            continue;
+        }
+        let css_path = resolve_zip_path(opf_path, &item.href);
+        let Ok(css) = read_zip_text(archive, &css_path) else {
+            continue;
+        };
+        let lower = css.to_ascii_lowercase();
+        if hints.writing_mode.is_none() {
+            if lower.contains("writing-mode: vertical-rl")
+                || lower.contains("writing-mode:vertical-rl")
+            {
+                hints.writing_mode = Some(BookWritingMode::VerticalRl);
+            } else if lower.contains("writing-mode: horizontal-tb")
+                || lower.contains("writing-mode:horizontal-tb")
+            {
+                hints.writing_mode = Some(BookWritingMode::HorizontalTb);
+            }
+        }
+        for cap in rule_re.captures_iter(&css) {
+            let selector = &cap[1];
+            let body = cap[2].to_ascii_lowercase();
+            let is_tcy = body.contains("text-combine-upright")
+                || body.contains("-webkit-text-combine")
+                || body.contains("-epub-text-combine");
+            let is_bouten = body.contains("text-emphasis-style")
+                || body.contains("-webkit-text-emphasis-style")
+                || body.contains("-epub-text-emphasis-style");
+            if !is_tcy && !is_bouten {
+                continue;
+            }
+            for token in selector.split(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_' && c != '.') {
+                if let Some(cls) = token.strip_prefix('.') {
+                    if !cls.is_empty() {
+                        if is_tcy {
+                            hints.tcy_classes.insert(cls.to_string());
+                        }
+                        if is_bouten {
+                            hints.bouten_classes.insert(cls.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    hints
+}
+
+fn map_document_role(role: DocumentRole) -> RichSectionRole {
+    match role {
+        DocumentRole::Cover => RichSectionRole::Cover,
+        DocumentRole::TitlePage => RichSectionRole::Titlepage,
+        DocumentRole::Toc => RichSectionRole::Toc,
+        DocumentRole::Illustration => RichSectionRole::Illustration,
+        DocumentRole::Backmatter => RichSectionRole::Backmatter,
+        DocumentRole::Content | DocumentRole::Notice => RichSectionRole::Content,
+    }
+}
+
+fn build_rich_book_ast(
+    metadata: &Metadata,
+    package: &PackageDocument,
+    css_hints: &CssStyleHints,
+    section_blocks: &[(String, DocumentRole, Vec<CanonicalBlock>)],
+    deduped_blocks: &[CanonicalBlock],
+    resources: &[ImportedEpubResource],
+) -> RichBookAst {
+    let default_writing_mode = css_hints.writing_mode.unwrap_or_else(|| {
+        if package.page_progression == PageProgression::Rtl {
+            BookWritingMode::VerticalRl
+        } else {
+            BookWritingMode::HorizontalTb
+        }
+    });
+
+    let dim_map: HashMap<String, (Option<u32>, Option<u32>)> = resources
+        .iter()
+        .map(|r| (r.href.to_ascii_lowercase(), (r.width, r.height)))
+        .collect();
+
+    // 将全局去重后的 CanonicalBlock 按原始 spine 分节边界归属回各 RichSectionNode，
+    // 保证 RichBookAst 的文本序列与 serialize_markdown -> compile_analysis_text 100% 逐字符一致。
+    let mut section_cursor = 0usize;
+    let mut block_in_section = 0usize;
+    let mut grouped: Vec<(String, DocumentRole, Vec<CanonicalBlock>)> = section_blocks
+        .iter()
+        .map(|(path, role, _)| (path.clone(), *role, Vec::new()))
+        .collect();
+
+    for block in deduped_blocks {
+        let mut placed = false;
+        while section_cursor < section_blocks.len() {
+            let list = &section_blocks[section_cursor].2;
+            if let Some(pos) = list[block_in_section..].iter().position(|b| b == block) {
+                grouped[section_cursor].2.push(block.clone());
+                block_in_section += pos + 1;
+                placed = true;
+                break;
+            }
+            section_cursor += 1;
+            block_in_section = 0;
+        }
+        if !placed {
+            if let Some(last) = grouped.last_mut() {
+                last.2.push(block.clone());
+            } else {
+                grouped.push(("body".to_string(), DocumentRole::Content, vec![block.clone()]));
+            }
+        }
+    }
+
+    let mut block_seq = 0usize;
+    let mut img_seq = 0usize;
+    let mut sections: Vec<RichSectionNode> = Vec::new();
+    for (sec_idx, (spine_path, role, items)) in grouped.into_iter().enumerate() {
+        if items.is_empty() {
+            continue;
+        }
+        let section_id = format!("section-{}", sec_idx + 1);
+        let mut rich_blocks = Vec::with_capacity(items.len());
+        for item in items {
+            block_seq += 1;
+            let block_id = format!("block-{block_seq}");
+            match item {
+                CanonicalBlock::Heading(title) => {
+                    let inlines = parse_inline_ruby_runs(&title);
+                    rich_blocks.push(RichBlockNode::Heading {
+                        id: block_id,
+                        level: 2,
+                        char_range: [0, 0],
+                        inlines,
+                        style: None,
+                        anchor_ids: None,
+                    });
+                }
+                CanonicalBlock::Paragraph(text) => {
+                    let inlines = parse_inline_ruby_runs(&text);
+                    rich_blocks.push(RichBlockNode::Paragraph {
+                        id: block_id,
+                        char_range: [0, 0],
+                        inlines,
+                        style: None,
+                        anchor_ids: None,
+                    });
+                }
+                CanonicalBlock::Image { href, alt } => {
+                    img_seq += 1;
+                    let (width, height) = dim_map
+                        .get(&href.to_ascii_lowercase())
+                        .copied()
+                        .unwrap_or((None, None));
+                    let layout = if matches!(role, DocumentRole::Cover | DocumentRole::Illustration)
+                    {
+                        FigureLayout::FullPage
+                    } else {
+                        FigureLayout::Single
+                    };
+                    rich_blocks.push(RichBlockNode::Figure {
+                        id: block_id,
+                        char_offset: 0,
+                        layout,
+                        images: vec![RichImageRef {
+                            id: format!("img-{img_seq}"),
+                            src: href,
+                            alt,
+                            width,
+                            height,
+                        }],
+                        caption: None,
+                    });
+                }
+            }
+        }
+        sections.push(RichSectionNode {
+            id: section_id,
+            spine_path: Some(spine_path),
+            role: map_document_role(role),
+            char_range: [0, 0],
+            writing_mode_override: None,
+            blocks: rich_blocks,
+        });
+    }
+
+    let mut cursor = RichAstCursor::new();
+    let _ = cursor.assign_sections(&mut sections);
+    let total_prepared_chars = cursor.offset();
+
+    let mut toc: Vec<RichTocNode> = Vec::new();
+    let mut toc_idx = 0usize;
+    for section in &sections {
+        for block in &section.blocks {
+            if let RichBlockNode::Heading {
+                id,
+                level,
+                char_range,
+                inlines,
+                ..
+            } = block
+            {
+                let title = collect_plain_inline_title(inlines);
+                if title.is_empty() || is_toc_title(&title) {
+                    continue;
+                }
+                toc_idx += 1;
+                toc.push(RichTocNode {
+                    id: format!("toc-{toc_idx}"),
+                    title,
+                    level: *level,
+                    section_id: section.id.clone(),
+                    target_block_id: Some(id.clone()),
+                    char_offset: char_range[0],
+                    children: Vec::new(),
+                });
+            }
+        }
+    }
+
+    RichBookAst {
+        schema: RICH_AST_SCHEMA.to_string(),
+        book_id: None,
+        publication: RichPublicationMeta {
+            title: metadata.title.clone(),
+            author: metadata.author.clone(),
+            language: metadata.language.clone(),
+            page_progression: package.page_progression,
+            default_writing_mode,
+            rendition_layout: package.rendition_layout,
+        },
+        total_prepared_chars,
+        toc,
+        sections,
+    }
+}
+
+fn collect_plain_inline_title(inlines: &[RichInlineNode]) -> String {
+    let mut out = String::new();
+    for node in inlines {
+        match node {
+            RichInlineNode::Text { text, .. } => out.push_str(text),
+            RichInlineNode::Ruby { runs, .. } => {
+                for run in runs {
+                    out.push_str(&run.base);
+                }
+            }
+            RichInlineNode::Mark { children, .. } | RichInlineNode::Link { children, .. } => {
+                out.push_str(&collect_plain_inline_title(children));
+            }
+            RichInlineNode::LineBreak { .. } | RichInlineNode::InlineImage { .. } => {}
+        }
+    }
+    out.trim().to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1980,4 +2304,69 @@ mod tests {
         writer.write_all(b"front").unwrap();
         writer.finish().unwrap();
     }
+
+    #[test]
+    fn rich_ast_coordinates_match_compiled_analysis_text_and_rtl_metadata() {
+        let entries: Vec<(&str, Vec<u8>)> = vec![
+            (
+                "META-INF/container.xml",
+                r#"<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/content.opf",
+                r#"<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>縦書きテスト</dc:title>
+    <dc:creator>著者</dc:creator>
+    <dc:language>ja</dc:language>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="css" href="style.css" media-type="text/css"/>
+    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine page-progression-direction="rtl">
+    <itemref idref="ch1"/>
+  </spine>
+</package>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/style.css",
+                b"html { writing-mode: vertical-rl; } .tcy { text-combine-upright: all; }".to_vec(),
+            ),
+            (
+                "OEBPS/nav.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="ch1.xhtml">第一章</a></li></ol></nav></body></html>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/ch1.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>第一章</h1><p><ruby>煙草<rt>たばこ</rt></ruby>を吸う。</p><p>𠮷野の<ruby>古<rt>ふる</rt>川<rt>かわ</rt></ruby>。</p></body></html>"#.as_bytes().to_vec(),
+            ),
+        ];
+        let mut cursor = std::io::Cursor::new(Vec::new());
+        {
+            let mut zip = zip::ZipWriter::new(&mut cursor);
+            let opts = zip::write::SimpleFileOptions::default();
+            for (name, bytes) in entries {
+                zip.start_file(name, opts).unwrap();
+                std::io::Write::write_all(&mut zip, &bytes).unwrap();
+            }
+            zip.finish().unwrap();
+        }
+        let epub = cursor.into_inner();
+        let imported = import_epub_from_reader("rtl.epub", "fallback", std::io::Cursor::new(epub))
+            .expect("import rtl epub");
+        assert_eq!(imported.rich_ast.publication.page_progression, PageProgression::Rtl);
+        assert_eq!(
+            imported.rich_ast.publication.default_writing_mode,
+            BookWritingMode::VerticalRl
+        );
+        let analysis_text = crate::reader_markdown::compile_analysis_text(&imported.markdown);
+        crate::import::rich_ast::validate_ast_coordinates(&imported.rich_ast, &analysis_text)
+            .expect("RichBookAst coordinates must match compile_analysis_text");
+        assert_eq!(imported.rich_ast.toc.len(), 1);
+        assert_eq!(imported.rich_ast.toc[0].title, "第一章");
+    }
+
 }

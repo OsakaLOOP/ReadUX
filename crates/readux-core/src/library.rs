@@ -1,4 +1,5 @@
 use crate::import::epub::{import_epub, ImportedEpub};
+use crate::import::rich_ast::RichBookAst;
 use crate::sqlite_pool::{configure_wal_connection, SqliteReadPool};
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -59,6 +60,8 @@ pub struct LibraryBook {
     pub resources: Vec<LibraryResource>,
     pub warnings: Vec<String>,
     pub library_path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rich_ast: Option<RichBookAst>,
 }
 
 impl ReaderLibrary {
@@ -245,8 +248,9 @@ impl ReaderLibrary {
         let chapter_titles = self.chapter_titles(&connection, id)?;
         let resources = self.resources(&connection, id)?;
         drop(connection);
-        let markdown =
-            std::fs::read_to_string(self.root.join("books").join(id).join("content.md"))?;
+        let book_dir = self.root.join("books").join(id);
+        let markdown = std::fs::read_to_string(book_dir.join("content.md"))?;
+        let rich_ast = load_or_rebuild_rich_ast(&book_dir, id);
         Ok(LibraryBook {
             summary,
             markdown,
@@ -254,6 +258,7 @@ impl ReaderLibrary {
             resources,
             warnings: Vec::new(),
             library_path: self.root.to_string_lossy().into_owned(),
+            rich_ast,
         })
     }
 
@@ -398,6 +403,11 @@ impl ReaderLibrary {
         std::fs::create_dir_all(&asset_dir)?;
         std::fs::copy(source_path, book_dir.join("source.epub"))?;
         std::fs::write(book_dir.join("content.md"), imported.markdown.as_bytes())?;
+        let mut ast_to_save = imported.rich_ast.clone();
+        ast_to_save.book_id = Some(id.to_string());
+        if let Ok(ast_bytes) = serde_json::to_vec(&ast_to_save) {
+            let _ = std::fs::write(book_dir.join("book.ast.json"), ast_bytes);
+        }
 
         let mut stored_resources = Vec::with_capacity(imported.resources.len());
         for (index, resource) in imported.resources.iter().enumerate() {
@@ -778,6 +788,31 @@ fn extract_markdown_chapters(body: &str) -> Vec<String> {
     chapters
 }
 
+
+fn load_or_rebuild_rich_ast(book_dir: &Path, book_id: &str) -> Option<RichBookAst> {
+    let ast_path = book_dir.join("book.ast.json");
+    if let Ok(raw) = std::fs::read(&ast_path) {
+        if let Ok(mut ast) = serde_json::from_slice::<RichBookAst>(&raw) {
+            if ast.book_id.is_none() {
+                ast.book_id = Some(book_id.to_string());
+            }
+            return Some(ast);
+        }
+    }
+    let source_epub = book_dir.join("source.epub");
+    if source_epub.exists() {
+        if let Ok(imported) = import_epub(&source_epub) {
+            let mut ast = imported.rich_ast;
+            ast.book_id = Some(book_id.to_string());
+            if let Ok(bytes) = serde_json::to_vec(&ast) {
+                let _ = std::fs::write(&ast_path, bytes);
+            }
+            return Some(ast);
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -827,6 +862,21 @@ mod tests {
                         bytes: b"cover".to_vec(),
                     }],
                     warnings: Vec::new(),
+                    rich_ast: crate::import::rich_ast::RichBookAst {
+                        schema: crate::import::rich_ast::RICH_AST_SCHEMA.to_string(),
+                        book_id: None,
+                        publication: crate::import::rich_ast::RichPublicationMeta {
+                            title: "测试书".to_string(),
+                            author: "作者".to_string(),
+                            language: "ja".to_string(),
+                            page_progression: crate::import::rich_ast::PageProgression::Default,
+                            default_writing_mode: crate::import::rich_ast::BookWritingMode::HorizontalTb,
+                            rendition_layout: crate::import::rich_ast::RenditionLayout::Reflowable,
+                        },
+                        total_prepared_chars: 0,
+                        toc: Vec::new(),
+                        sections: Vec::new(),
+                    },
                 },
             )
             .unwrap();

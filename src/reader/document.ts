@@ -1,3 +1,5 @@
+import type { RichBookAst } from "./ast/types";
+
 export interface MarkdownMetadata {
   title?: string;
   author?: string;
@@ -47,6 +49,7 @@ export interface ReaderDocument {
   chapters: ReaderChapter[];
   images: ReaderImageBlock[];
   cleanup: ReaderCleanupStats;
+  richAst?: RichBookAst;
 }
 
 const FRONTMATTER_PATTERN = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
