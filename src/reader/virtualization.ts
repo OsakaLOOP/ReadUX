@@ -26,6 +26,32 @@ export interface ReaderRowMeasurementInput {
   elementSize: number;
 }
 
+/** 消除高 DPI 缩放下 0.05px 以内浮点误差引起的 1px 测量抖动，同时防止非整数高度侵入下一行。 */
+export function normalizeMeasuredRowSize(rawHeight: number): number {
+  if (!Number.isFinite(rawHeight) || rawHeight <= 0) return 0;
+  const rounded = Math.round(rawHeight);
+  return Math.abs(rawHeight - rounded) <= 0.05 ? rounded : Math.ceil(rawHeight);
+}
+
+/** 与 CSS .reader-row__body 宽度规则保持一致，避免宽屏下按全宽估算行数导致偏差。 */
+export function effectiveReaderContentWidth(
+  appearanceContentWidth: number,
+  viewportWidth: number,
+  scrollClientWidth?: number,
+): number {
+  const paddingX = viewportWidth <= 700 ? 32 : 48;
+  const availableScrollWidth = Math.max(0, (scrollClientWidth ?? viewportWidth) - paddingX);
+  if (viewportWidth >= 961) {
+    const sidePanelWidth = Math.min(400, Math.max(340, viewportWidth * 0.32));
+    return Math.min(
+      appearanceContentWidth,
+      availableScrollWidth,
+      Math.max(0, viewportWidth - sidePanelWidth - 64),
+    );
+  }
+  return Math.min(appearanceContentWidth, availableScrollWidth);
+}
+
 export function estimateReaderRow(input: ReaderRowEstimateInput): number {
   if (input.kind === "image") {
     if (input.imageLayout === "symbols") {
@@ -56,5 +82,5 @@ export function resolveReaderRowMeasurement(input: ReaderRowMeasurementInput): n
     return input.cachedSize ?? input.estimatedSize;
   }
   // 虚拟行使用绝对定位；向下取整不足 1px 也可能让下一行侵入当前行的下沿。
-  return Math.ceil(input.observedSize ?? input.elementSize);
+  return normalizeMeasuredRowSize(input.observedSize ?? input.elementSize);
 }

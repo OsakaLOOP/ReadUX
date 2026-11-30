@@ -1,8 +1,8 @@
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core';
 import { onUnmounted, ref, shallowRef } from 'vue';
 import { nlpRequest } from '../services/nlp';
-import { isStaticReader } from '../services/staticAnalysis';
-import { documentControlRequest, isSessionGenerationError, mergeSession, openSession, type DocumentControlCommand, type DocumentPlan, type DocumentSession, type DocumentUpdate } from '../reader/session';
+import { isStaticTestMode } from '../services/runtime';
+import { documentControlRequest, isSessionGenerationError, mergeSession, mergeSessionBatch, openSession, type DocumentControlCommand, type DocumentPlan, type DocumentSession, type DocumentUpdate } from '../reader/session';
 import type { RegisterPolicy } from '../types/nlp';
 
 export function useDocumentSession() {
@@ -11,6 +11,8 @@ export function useDocumentSession() {
   const opening = ref(false);
   const controlling = ref(0);
   let operation = 0;
+  // 独立会话生命周期代次：仅在 open / adopt / close 时递增，避免普通 control 操作误退订 Tauri Channel。
+  let sessionEpoch = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let controls = Promise.resolve();
   let synchronization: { sessionId: string; promise: Promise<void> } | null = null;
@@ -20,12 +22,81 @@ export function useDocumentSession() {
   // request_range 最新值合并（latest-only coalescing）：快速翻页时仅发送最新视口范围，覆盖过期排队项。
   let pendingRange: { sessionId: string; payload: Record<string, unknown>; resolveList: Array<() => void> } | null = null;
   let flushingRange = false;
+  // Channel 帧级合并队列：单帧内到达的多条增量更新合并为一次响应式状态提交。
+  let queuedChannelSessionId = '';
+  let queuedChannelUpdates: DocumentUpdate[] = [];
+  let channelFlushHandle: number | null = null;
+  let channelFlushKind: 'raf' | 'timeout' | null = null;
+
+  function cancelQueuedChannelUpdates() {
+    if (channelFlushHandle !== null) {
+      if (channelFlushKind === 'raf' && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(channelFlushHandle);
+      } else {
+        clearTimeout(channelFlushHandle);
+      }
+      channelFlushHandle = null;
+      channelFlushKind = null;
+    }
+    queuedChannelSessionId = '';
+    queuedChannelUpdates = [];
+  }
+
+  function flushQueuedChannelUpdates() {
+    if (channelFlushHandle !== null) {
+      if (channelFlushKind === 'raf' && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(channelFlushHandle);
+      } else {
+        clearTimeout(channelFlushHandle);
+      }
+      channelFlushHandle = null;
+      channelFlushKind = null;
+    }
+    if (!queuedChannelUpdates.length) return;
+    const expectedSessionId = queuedChannelSessionId;
+    const batch = queuedChannelUpdates;
+    queuedChannelSessionId = '';
+    queuedChannelUpdates = [];
+    const current = state.value;
+    if (!current || current.session_id !== expectedSessionId) return;
+    const merged = mergeSessionBatch(current, batch);
+    if (merged) {
+      if (merged !== current) state.value = merged;
+      return;
+    }
+    void synchronize();
+  }
+
+  function enqueueChannelUpdate(sessionId: string, update: DocumentUpdate) {
+    const current = state.value;
+    if (!current || current.session_id !== sessionId) return;
+    if (update.snapshot || update.generation !== current.generation) {
+      flushQueuedChannelUpdates();
+      void apply(update);
+      return;
+    }
+    if (queuedChannelSessionId !== sessionId) {
+      queuedChannelUpdates = [];
+      queuedChannelSessionId = sessionId;
+    }
+    queuedChannelUpdates.push(update);
+    if (channelFlushHandle === null) {
+      if (typeof requestAnimationFrame === 'function' && typeof document !== 'undefined' && !document.hidden) {
+        channelFlushKind = 'raf';
+        channelFlushHandle = requestAnimationFrame(() => flushQueuedChannelUpdates());
+      } else {
+        channelFlushKind = 'timeout';
+        channelFlushHandle = window.setTimeout(() => flushQueuedChannelUpdates(), 16);
+      }
+    }
+  }
 
   async function teardownSubscription() {
+    cancelQueuedChannelUpdates();
     channelActive = false;
     const prev = subscription;
     subscription = null;
-    if (prev && isTauri() && !isStaticReader) {
+    if (prev && isTauri() && !isStaticTestMode) {
       try {
         await invoke('unsubscribe_document_session', {
           sessionId: prev.sessionId,
@@ -37,53 +108,39 @@ export function useDocumentSession() {
     }
   }
 
-  async function setupSubscription(sessionId: string, expectedOp: number) {
-    if (!isTauri() || isStaticReader) {
+  async function setupSubscription(sessionId: string, expectedEpoch: number) {
+    if (!isTauri() || isStaticTestMode) {
       void poll();
       return;
     }
     try {
       const channel = new Channel<DocumentUpdate>();
       channel.onmessage = (update) => {
-        if (state.value?.session_id !== sessionId) return;
-        void apply(update);
+        enqueueChannelUpdate(sessionId, update);
       };
+      const afterRevision = state.value?.session_id === sessionId ? state.value.revision : null;
       const token = await invoke<number>('subscribe_document_session', {
         sessionId,
+        afterRevision,
         onEvent: channel,
       });
-      if (expectedOp !== operation || state.value?.session_id !== sessionId) {
+      if (expectedEpoch !== sessionEpoch || state.value?.session_id !== sessionId) {
         void invoke('unsubscribe_document_session', { sessionId, token }).catch(() => undefined);
         return;
       }
       subscription = { sessionId, token };
       channelActive = true;
-      // 订阅建立后补做一次增量拉取，覆盖 open 与 subscribe 之间已完成的首批单元。
-      const current = state.value;
-      if (current && current.session_id === sessionId && current.progress.pending > 0) {
-        try {
-          const update = await nlpRequest<DocumentUpdate>({
-            command: 'poll_document',
-            session_id: current.session_id,
-            text_version: current.text_version,
-            generation: current.generation,
-            after_revision: current.revision,
-          });
-          if (state.value?.session_id === sessionId) await apply(update);
-        } catch {
-          // 推送通道正常运行，忽略单次补拉异常
-        }
-      }
     } catch {
       // 回退至自适应轮询
       channelActive = false;
-      if (expectedOp === operation && state.value?.session_id === sessionId) {
+      if (expectedEpoch === sessionEpoch && state.value?.session_id === sessionId) {
         void poll();
       }
     }
   }
 
   function synchronize(): Promise<void> {
+    flushQueuedChannelUpdates();
     const current = state.value;
     if (!current) return Promise.resolve();
     if (synchronization?.sessionId === current.session_id) return synchronization.promise;
@@ -91,6 +148,7 @@ export function useDocumentSession() {
       sessionId: current.session_id,
       promise: nlpRequest<DocumentUpdate>({ command: 'sync_document', session_id: current.session_id }).then((snapshot) => {
         if (state.value?.session_id === current.session_id) {
+          flushQueuedChannelUpdates();
           state.value = mergeSession(state.value, snapshot);
           error.value = '';
         }
@@ -107,12 +165,15 @@ export function useDocumentSession() {
     const current = state.value;
     if (!current) return;
     const merged = mergeSession(current, update);
-    if (merged) { state.value = merged; return; }
+    if (merged) {
+      if (merged !== current) state.value = merged;
+      return;
+    }
     await synchronize();
   }
 
   async function poll() {
-    if (isStaticReader || channelActive) return;
+    if (isStaticTestMode || channelActive) return;
     const current = state.value;
     const expected = operation;
     if (!current) return;
@@ -134,49 +195,53 @@ export function useDocumentSession() {
   }
 
   async function close() {
-    operation++; clearTimeout(timer);
+    operation++; sessionEpoch++; clearTimeout(timer);
     pendingRange = null;
     opening.value = false;
-    await teardownSubscription();
     const current = state.value; state.value = null;
+    await teardownSubscription();
     if (current) await nlpRequest({ command: 'close_document', session_id: current.session_id });
   }
 
   async function open(text: string, policy: RegisterPolicy, documentId?: string, initialOffset = 0) {
-    const expected = ++operation;
+    ++operation;
+    const expectedEpoch = ++sessionEpoch;
     clearTimeout(timer);
     pendingRange = null;
-    await teardownSubscription();
     const previous = state.value; state.value = null;
+    await teardownSubscription();
     opening.value = true; error.value = '';
     try {
       if (previous) await nlpRequest({ command: 'close_document', session_id: previous.session_id });
-      if (expected !== operation) return;
+      if (expectedEpoch !== sessionEpoch) return;
       const value = await nlpRequest<{ plan: DocumentPlan; update: DocumentUpdate }>({ command: 'open_document', text, policy, document_id: documentId ?? null, initial_offset: initialOffset });
-      if (expected !== operation) { await nlpRequest({ command: 'close_document', session_id: value.update.session_id }); return; }
+      if (expectedEpoch !== sessionEpoch) { await nlpRequest({ command: 'close_document', session_id: value.update.session_id }); return; }
       state.value = openSession(value.plan, value.update);
-      void setupSubscription(value.update.session_id, expected);
-    } catch (e) { if (expected === operation) error.value = String(e); }
-    finally { if (expected === operation) opening.value = false; }
+      void setupSubscription(value.update.session_id, expectedEpoch);
+    } catch (e) { if (expectedEpoch === sessionEpoch) error.value = String(e); }
+    finally { if (expectedEpoch === sessionEpoch) opening.value = false; }
   }
 
   function adopt(plan: DocumentPlan, update: DocumentUpdate) {
-    const expected = ++operation;
+    ++operation;
+    const expectedEpoch = ++sessionEpoch;
     clearTimeout(timer);
     pendingRange = null;
     void teardownSubscription();
     error.value = '';
     state.value = openSession(plan, update);
     opening.value = false;
-    void setupSubscription(update.session_id, expected);
+    void setupSubscription(update.session_id, expectedEpoch);
   }
 
   async function executeControlOnce(sessionId: string, command: DocumentControlCommand, payload: Record<string, unknown>) {
     async function send() {
+      flushQueuedChannelUpdates();
       const current = state.value;
       if (!current || current.session_id !== sessionId) return;
       const update = await nlpRequest<DocumentUpdate>(documentControlRequest(current, command, payload));
       if (state.value?.session_id === sessionId) {
+        flushQueuedChannelUpdates();
         await apply(update);
         error.value = '';
       }

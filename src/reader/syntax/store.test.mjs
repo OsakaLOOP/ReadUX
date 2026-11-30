@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { L7SessionIndex } from "./store.ts";
 import { buildSyntaxHeaderIdentity, buildSyntaxPanelView } from "./presentation.ts";
-import { resolveL7Focus } from "./model.ts";
+import { resolveL7Focus, buildSentenceScopeTrays } from "./model.ts";
 import { formatEntityChinese, UD_POS_META, WORD_FORMATION_META } from "./taxonomy.ts";
 import { normalizeSyntaxDisplayOptions } from "./options.ts";
 
@@ -188,6 +188,26 @@ test("L7SessionIndex 按单元缓存并仅在 revision 或 generation 变更时�
   const c3 = store.syncSession(s2);
   assert.notEqual(c3, c1);
   assert.equal(store.stats().projectedCount, 2);
+
+  // 视口范围过滤：不在活跃范围内的单元延后投影，后端释放 document 后已投影单元保持不丢失
+  const storeFiltered = new L7SessionIndex({ includePhenomena: false });
+  const cEmpty = storeFiltered.syncSession(s2, [[1000, 2000]]);
+  assert.equal(cEmpty.bunsetsu.length, 0);
+  assert.equal(storeFiltered.stats().projectedCount, 0);
+  const cInView = storeFiltered.syncSession(s2, [[0, 100]]);
+  assert.equal(cInView.bunsetsu.length, 3);
+  assert.equal(storeFiltered.stats().projectedCount, 1);
+  const vBeforeEvict = storeFiltered.version;
+  const sEvicted = {
+    ...s2,
+    revision: 3,
+    units: {
+      u0: { ...s2.units.u0, document: null },
+    },
+  };
+  const cAfterEvict = storeFiltered.syncSession(sEvicted, [[0, 100]]);
+  assert.equal(cAfterEvict, cInView);
+  assert.equal(storeFiltered.version, vBeforeEvict);
 });
 
 test("词典 Header 第三栏与精简语法面板全部使用中文标签且去重冗余词组", () => {
@@ -515,4 +535,143 @@ test("感叹独立语与零标记裸体言在文节构成中区分展示，不�
   assert.equal(bareView.bunsetsu.actions[0].roleLabel, "主语");
   assert.equal(bareView.bunsetsu.actions[0].marker, "零标记");
   assert.equal(bareView.bunsetsu.actions[0].targetSurface, "食べてて");
+});
+
+test("状语/接续从句在范围托盘中严格保留小句切边界，不因依存链向上拓展吞并前导状语从句", () => {
+  const text = "日本国民は行動し、恵沢を確保し、決意し、確定する。";
+  const segs = [
+    ["b0", 0, 5, "日本国民は", false, "b1", "nsubj"],
+    ["b1", 5, 9, "行動し、", true, "b3", "advcl"],
+    ["b2", 9, 12, "恵沢を", false, "b3", "obj"],
+    ["b3", 12, 16, "確保し、", true, "b4", "advcl"],
+    ["b4", 16, 20, "決意し、", true, "b5", "advcl"],
+    ["b5", 20, 25, "確定する。", true, null, "ROOT"],
+  ];
+  const bunsetsu = segs.map(([id, s, e, surf, isPred, tgt, dep]) => ({
+    id,
+    unitId: "u0",
+    unitIndex: 0,
+    globalKey: `u0:${id}`,
+    char_range: [s, e],
+    globalRange: [s, e],
+    globalHeadRange: [s, e],
+    globalAttachmentRange: null,
+    morpheme_indices: [],
+    ginza_token_ids: [],
+    head_morpheme_range: [s, e],
+    head_morpheme_indices: [],
+    head_chain_id: null,
+    head_identity: { ud_pos: isPred ? "VERB" : "NOUN", subkind: null, fixed_group: null, entity_label: null, evidence: [], candidate_identities: [], status: "observed" },
+    attachments: { case_morpheme_indices: [], connective_morpheme_indices: [], auxiliary_morpheme_indices: [], discourse_conjunction_indices: [], final_particle_indices: [], punctuation_indices: [] },
+    is_predicate: isPred,
+    dep_target_bunsetsu_id: tgt,
+    dep_label: dep,
+    adjustments: [],
+    status: "observed",
+    surface: surf,
+    headSurface: surf,
+    headBaseSurface: surf,
+    attachmentSurface: "",
+    targetGlobalKey: tgt ? `u0:${tgt}` : null,
+    constituentRanges: [[s, e]],
+    constituentMarkerRanges: [],
+    constituentSurface: surf,
+  }));
+
+  const sentence = {
+    id: "ls0",
+    unitId: "u0",
+    unitIndex: 0,
+    globalKey: "u0:ls0",
+    char_range: [0, text.length],
+    globalRange: [0, text.length],
+    text_ranges: [[0, text.length]],
+    globalTextRanges: [[0, text.length]],
+    bunsetsu_ids: segs.map(([id]) => id),
+    bunsetsuGlobalKeys: segs.map(([id]) => `u0:${id}`),
+    root_bunsetsu_id: "b5",
+    rootGlobalKey: "u0:b5",
+    reconstructed: false,
+    diagnostics: [],
+    surface: text,
+  };
+
+  const clauses = [
+    {
+      id: "sc0", unitId: "u0", unitIndex: 0, globalKey: "u0:sc0", kind: "adverbial",
+      logical_sentence_id: "ls0", logicalSentenceGlobalKey: "u0:ls0", quote_scope_id: null, quoteScopeGlobalKey: null,
+      parent_clause_id: "sc1", parentGlobalKey: "u0:sc1", head_bunsetsu_id: "b1", headGlobalKey: "u0:b1",
+      member_bunsetsu_ids: ["b0", "b1"], memberGlobalKeys: ["u0:b0", "u0:b1"],
+      text_ranges: [[0, 9]], globalTextRanges: [[0, 9]], globalRange: [0, 9], segments: ["日本国民は行動し、"],
+      connective_surface: "し", status: "observed",
+    },
+    {
+      id: "sc1", unitId: "u0", unitIndex: 0, globalKey: "u0:sc1", kind: "adverbial",
+      logical_sentence_id: "ls0", logicalSentenceGlobalKey: "u0:ls0", quote_scope_id: null, quoteScopeGlobalKey: null,
+      parent_clause_id: "sc2", parentGlobalKey: "u0:sc2", head_bunsetsu_id: "b3", headGlobalKey: "u0:b3",
+      member_bunsetsu_ids: ["b2", "b3"], memberGlobalKeys: ["u0:b2", "u0:b3"],
+      text_ranges: [[9, 16]], globalTextRanges: [[9, 16]], globalRange: [9, 16], segments: ["恵沢を確保し、"],
+      connective_surface: "し", status: "observed",
+    },
+    {
+      id: "sc2", unitId: "u0", unitIndex: 0, globalKey: "u0:sc2", kind: "adverbial",
+      logical_sentence_id: "ls0", logicalSentenceGlobalKey: "u0:ls0", quote_scope_id: null, quoteScopeGlobalKey: null,
+      parent_clause_id: "sc3", parentGlobalKey: "u0:sc3", head_bunsetsu_id: "b4", headGlobalKey: "u0:b4",
+      member_bunsetsu_ids: ["b4"], memberGlobalKeys: ["u0:b4"],
+      text_ranges: [[16, 20]], globalTextRanges: [[16, 20]], globalRange: [16, 20], segments: ["決意し、"],
+      connective_surface: "し", status: "observed",
+    },
+    {
+      id: "sc3", unitId: "u0", unitIndex: 0, globalKey: "u0:sc3", kind: "main",
+      logical_sentence_id: "ls0", logicalSentenceGlobalKey: "u0:ls0", quote_scope_id: null, quoteScopeGlobalKey: null,
+      parent_clause_id: null, parentGlobalKey: null, head_bunsetsu_id: "b5", headGlobalKey: "u0:b5",
+      member_bunsetsu_ids: ["b5"], memberGlobalKeys: ["u0:b5"],
+      text_ranges: [[20, 25]], globalTextRanges: [[20, 25]], globalRange: [20, 25], segments: ["確定する。"],
+      connective_surface: null, status: "observed",
+    },
+  ];
+
+  // 即使后端提供了向左侧整条依存子树展开的 fullModifierRanges，状语/接续从句也不得向外扩张
+  const modifications = [
+    {
+      id: "m0", unitId: "u0", unitIndex: 0, globalKey: "u0:m0",
+      method: "clausal_adverbial", marker_surface: "し",
+      modifier_bunsetsu_id: "b3", modifierGlobalKey: "u0:b3",
+      head_bunsetsu_id: "b4", headGlobalKey: "u0:b4",
+      modifier_range: [12, 16], globalModifierRange: [12, 16], globalModifierAnchorRange: [12, 16],
+      modifier_constituent_ranges: [[0, 16]], fullModifierRanges: [[0, 16]], markerRanges: [],
+      head_range: [16, 20], globalHeadRange: [16, 20], globalHeadAnchorRange: [16, 20],
+      modifierSurface: "確保し、", fullModifierSurface: "日本国民は行動し、恵沢を確保し、", headSurface: "決意し、",
+      evidence: [], status: "observed",
+    },
+    {
+      id: "m1", unitId: "u0", unitIndex: 0, globalKey: "u0:m1",
+      method: "clausal_adverbial", marker_surface: "し",
+      modifier_bunsetsu_id: "b4", modifierGlobalKey: "u0:b4",
+      head_bunsetsu_id: "b5", headGlobalKey: "u0:b5",
+      modifier_range: [16, 20], globalModifierRange: [16, 20], globalModifierAnchorRange: [16, 20],
+      modifier_constituent_ranges: [[0, 20]], fullModifierRanges: [[0, 20]], markerRanges: [],
+      head_range: [20, 25], globalHeadRange: [20, 25], globalHeadAnchorRange: [20, 25],
+      modifierSurface: "決意し、", fullModifierSurface: "日本国民は行動し、恵沢を確保し、決意し、", headSurface: "確定する。",
+      evidence: [], status: "observed",
+    },
+  ];
+
+  const trays = buildSentenceScopeTrays({
+    sentence,
+    bunsetsu,
+    clauses,
+    phrases: [],
+    modifications,
+    caseRelations: [],
+  });
+  const byKey = new Map(trays.map((t) => [t.key, t]));
+
+  assert.equal(text.slice(...byKey.get("scope-cl:u0:sc0").charRanges[0]), "日本国民は行動し、");
+  assert.equal(text.slice(...byKey.get("scope-cl:u0:sc1").charRanges[0]), "恵沢を確保し、");
+  assert.equal(text.slice(...byKey.get("scope-cl:u0:sc2").charRanges[0]), "決意し、");
+  assert.equal(text.slice(...byKey.get("scope-cl:u0:sc3").charRanges[0]), "確定する。");
+  // 「日本国民は」仅归属首个状语从句 sc0，不再叠出多层重复状语托盘
+  const traysContainingSubject = trays.filter((t) => t.memberKeys.has("u0:b0"));
+  assert.deepEqual(traysContainingSubject.map((t) => t.key), ["scope-cl:u0:sc0"]);
 });

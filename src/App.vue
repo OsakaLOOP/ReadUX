@@ -16,10 +16,12 @@ import { compileReaderDocumentAsync, type ReaderDocument } from "./reader/docume
 import { DEFAULT_READER_APPEARANCE, type ReaderAppearance } from "./reader/reading";
 import type { LibraryBook, LibraryBookSummary } from "./reader/library";
 import { readerRequest } from "./services/reader";
+import { isWebWasmMode } from "./services/runtime";
 import { staticUrl } from "./services/staticLibrary";
-import { nlpRequest } from "./services/nlp";
+import { importBookFile } from "./services/webWasmDriver";
+import WebWorkspaceControls from "./components/web/WebWorkspaceControls.vue";
 import type { SavedSelection } from "./types/reader";
-import { readerAnalysisProgress } from "./reader/readerProgress";
+import { readerAnalysisProgress, readerViewportProgressStatus } from "./reader/readerProgress";
 import "./styles/main.css";
 
 type View = "library" | "reader";
@@ -34,6 +36,7 @@ const openingBookId = ref<string | null>(null);
 const openingSummary = ref<LibraryBookSummary | null>(null);
 const currentBook = shallowRef<LibraryBook | null>(null);
 const currentDocument = shallowRef<ReaderDocument | null>(null);
+const webBookInput = ref<HTMLInputElement | null>(null);
 let cachedAnalysisCharCount = 0;
 const readerPreparing = ref(false);
 const textInputOpen = ref(false);
@@ -44,17 +47,21 @@ const selections = ref<SavedSelection[]>([]);
 const session = useDocumentSession();
 const sessionState = session.state;
 const sessionControlling = session.controlling;
-const readerAnalysisError = computed(() => session.error.value || Object.values(sessionState.value?.units || {})
-  .find((unit) => unit.stage === 'failed' && unit.error)?.error || '');
+const readerAnalysisError = computed(() => {
+  if (session.error.value) return session.error.value;
+  const state = sessionState.value;
+  if (!state || !state.progress.failed) return "";
+  return Object.values(state.units).find((unit) => unit.stage === "failed" && unit.error)?.error || "部分单元分析失败";
+});
 const readerProgress = computed(() => readerAnalysisProgress(sessionState.value, readerPreparing.value));
+const readerViewportRange = shallowRef<[number, number] | null>(null);
+const readerBarStatus = computed(() => readerViewportProgressStatus(sessionState.value, readerPreparing.value, readerViewportRange.value));
 const readerEntered = ref(false);
 const readerVisible = ref(false);
 const grammarGuideOpen = ref(new URLSearchParams(window.location.search).get("view") === "grammar-guide");
 const headerRef = ref<{ playBookAnimation: (open: boolean) => Promise<void> } | null>(null);
 const headerReading = computed(() => view.value === "reader");
 const progressTransitioning = ref(false);
-const timingEnabled = ref(true);
-const timingSaving = ref(false);
 const readerReady = computed(() => {
   const state = sessionState.value;
   const offset = Math.min(currentBook.value?.progressOffset || 0, Math.max(0, (state?.plan.prepared.mapping.origins.length || 1) - 1));
@@ -64,39 +71,30 @@ const readerReady = computed(() => {
 });
 watch(readerReady, (ready) => {
   if (ready) {
+    clearRevealFallback();
     readerEntered.value = true;
     void revealReader();
   }
 });
-const readerAnalysisActive = computed(() => view.value === "reader" && (!readerVisible.value || progressTransitioning.value || readerProgress.value.phase !== "completed"));
+const readerAnalysisActive = computed(() => view.value === "reader" && (readerBarStatus.value.active || Boolean(readerAnalysisError.value)));
 let openGeneration = 0;
+let revealFallbackTimer: ReturnType<typeof setTimeout> | undefined;
 
-async function toggleTiming() {
-  timingSaving.value = true;
-  try {
-    const result = await nlpRequest<{ analysis_timing_enabled: boolean }>({ command: "set_analysis_timing", enabled: !timingEnabled.value });
-    timingEnabled.value = result.analysis_timing_enabled;
-  } catch (error) {
-    libraryError.value = error instanceof Error ? error.message : String(error);
-  } finally {
-    timingSaving.value = false;
-  }
+function clearRevealFallback() {
+  clearTimeout(revealFallbackTimer);
+  revealFallbackTimer = undefined;
 }
 
-function exportTiming() {
-  const state = sessionState.value;
-  if (!state) return;
-  const units = state.plan.units.map((plan) => ({
-    unit_id: plan.id, char_range: plan.anchor.char_range,
-    stage: state.units[plan.id]?.stage, cache_hit: state.units[plan.id]?.cache_hit, timing: state.units[plan.id]?.timing,
-    providers: state.units[plan.id]?.providers,
-  }));
-  const payload = JSON.stringify({ document_id: state.plan.id, text_version: state.text_version, progress: state.progress, units }, null, 2);
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([payload], { type: "application/json" }));
-  link.download = `readux-analysis-${state.plan.id.replace(/[^\w-]/g, "-")}.json`;
-  link.click();
-  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+function scheduleRevealFallback(generation: number) {
+  clearRevealFallback();
+  if (readerVisible.value || readerReady.value) return;
+  // 极短首屏缓存宽限（150ms）：本地命中一帧带气泡进入，冷推理超时则立即展示可读正文。
+  revealFallbackTimer = window.setTimeout(() => {
+    revealFallbackTimer = undefined;
+    if (generation !== openGeneration || view.value !== "reader" || !currentDocument.value || !sessionState.value) return;
+    readerEntered.value = true;
+    void revealReader();
+  }, 150);
 }
 
 async function transitionToReader() {
@@ -107,7 +105,8 @@ async function transitionToReader() {
 async function revealReader() {
   if (readerVisible.value) return;
   const generation = openGeneration;
-  if (generation !== openGeneration || view.value !== "reader" || !readerReady.value) return;
+  if (generation !== openGeneration || view.value !== "reader" || !currentDocument.value || !sessionState.value) return;
+  if (!readerReady.value && !readerEntered.value) return;
   readerVisible.value = true;
 }
 
@@ -135,9 +134,11 @@ async function closeSession() {
 
 async function openBook(id: string) {
   const generation = ++openGeneration;
+  clearRevealFallback();
   openingBookId.value = id;
   openingSummary.value = null;
   readerVisible.value = false;
+  readerViewportRange.value = null;
   libraryError.value = "";
   const openingAnimation = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ? Promise.resolve()
@@ -166,11 +167,13 @@ async function openBook(id: string) {
     await session.open(currentDocument.value.analysisText, "auto", book.id, book.progressOffset);
     if (generation !== openGeneration) { await session.close(); return; }
     if (!sessionState.value) throw new Error(session.error.value || "文档分析启动失败");
-    void session.control("continue_document");
+    if (sessionState.value.paused) void session.control("continue_document");
     void loadSelections(sessionState.value.text_version, book.id);
     readerPreparing.value = false;
+    scheduleRevealFallback(generation);
   } catch (error) {
     if (generation === openGeneration) {
+      clearRevealFallback();
       readerPreparing.value = false;
       openingSummary.value = null;
       view.value = "library";
@@ -194,11 +197,14 @@ async function startText() {
     return;
   }
   const generation = ++openGeneration;
+  clearRevealFallback();
   textError.value = "";
   try {
     await session.close();
     if (generation !== openGeneration) return;
     readerEntered.value = false;
+    readerVisible.value = false;
+    readerViewportRange.value = null;
     const inputText = textDraft.value;
     currentBook.value = null;
     currentDocument.value = null;
@@ -212,12 +218,15 @@ async function startText() {
     await session.open(currentDocument.value.analysisText, "auto");
     if (generation !== openGeneration) { await session.close(); return; }
     if (!sessionState.value) throw new Error(session.error.value || "文档分析启动失败");
-    void session.control("continue_document");
+    if (sessionState.value.paused) void session.control("continue_document");
     void loadSelections(sessionState.value.text_version, "__text__");
     readerPreparing.value = false;
+    scheduleRevealFallback(generation);
   } catch (error) {
     if (generation === openGeneration) {
+      clearRevealFallback();
       readerPreparing.value = false;
+      readerVisible.value = false;
       textInputOpen.value = true;
       view.value = "library";
       textError.value = error instanceof Error ? error.message : String(error);
@@ -293,6 +302,10 @@ function exportSelections() {
 }
 
 async function importEpub() {
+  if (isWebWasmMode) {
+    webBookInput.value?.click();
+    return;
+  }
   if (!isTauri()) {
     libraryError.value = "导入 EPUB 需要在 ReadUX 桌面窗口中运行";
     return;
@@ -361,8 +374,31 @@ async function removeBook(book: LibraryBookSummary) {
   }
 }
 
+async function handleWebBookUpload(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  importing.value = true;
+  libraryError.value = "";
+  try {
+    const imported = await importBookFile(file);
+    await loadLibrary(false);
+    await openBook(imported.book.id);
+  } catch (error) {
+    libraryError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    importing.value = false;
+  }
+}
+
 function coverUrl(book: LibraryBookSummary) {
-  return book.coverPath ? isTauri() ? convertFileSrc(book.coverPath) : staticUrl(book.coverPath) : undefined;
+  if (!book.coverPath) return undefined;
+  if (isTauri()) return convertFileSrc(book.coverPath);
+  if (isWebWasmMode || book.coverPath.startsWith("blob:") || book.coverPath.startsWith("data:")) {
+    return book.coverPath;
+  }
+  return staticUrl(book.coverPath);
 }
 
 const headerBook = computed(() => openingSummary.value || currentBook.value || books.value.find((book) => book.id === openingBookId.value) || null);
@@ -383,17 +419,18 @@ async function saveProgress(offset: number, chapter: string | null, seconds: num
     });
     currentBook.value = markRaw({ ...currentBook.value, ...summary });
   } catch (error) {
-    readerPreparing.value = false;
-    view.value = "library";
-    libraryError.value = error instanceof Error ? error.message : String(error);
+    // 进度保存失败仅记录告警，避免打断当前阅读。
+    console.warn("保存阅读进度失败：", error);
   }
 }
 
 async function leaveReader() {
   ++openGeneration;
+  clearRevealFallback();
   view.value = "library";
   readerPreparing.value = false;
   readerVisible.value = false;
+  readerViewportRange.value = null;
   progressTransitioning.value = false;
   openingBookId.value = null;
   openingSummary.value = null;
@@ -418,14 +455,12 @@ onMounted(() => {
     if (saved) appearance.value = { ...DEFAULT_READER_APPEARANCE, ...JSON.parse(saved) };
   } catch { /* 使用默认排版 */ }
   void loadLibrary();
-  if (isTauri()) {
-    void nlpRequest<{ settings: { analysis_timing_enabled: boolean } }>({ command: "provider_status" })
-      .then((result) => { timingEnabled.value = result.settings.analysis_timing_enabled; })
-      .catch((error) => { libraryError.value = String(error); });
-  }
 });
 
-onBeforeUnmount(() => { void closeSession(); });
+onBeforeUnmount(() => {
+  clearRevealFallback();
+  void closeSession();
+});
 </script>
 
 <template>
@@ -446,12 +481,25 @@ onBeforeUnmount(() => { void closeSession(); });
     >
       <template #actions>
         <div id="reader-header-actions" v-show="readerVisible" />
+        <WebWorkspaceControls
+          v-if="isWebWasmMode"
+          :active-book-id="currentBook?.id || null"
+          :active-book-title="currentBook?.title || null"
+        />
         <button v-if="view === 'library'" class="grammar-guide-header" type="button" @click="grammarGuideOpen = true">
           <BookMarked :size="16" aria-hidden="true" />
           <span>语法指南</span>
         </button>
       </template>
     </AppHeader>
+    <input
+      v-if="isWebWasmMode"
+      ref="webBookInput"
+      type="file"
+      accept=".epub,.txt,.md,.markdown"
+      style="display: none"
+      @change="void handleWebBookUpload($event)"
+    />
     <LibraryHome
       v-if="view === 'library'"
       :books="books"
@@ -462,6 +510,7 @@ onBeforeUnmount(() => { void closeSession(); });
       :library-path="libraryPath"
       :cover-url="coverUrl"
       :desktop="isTauri()"
+      :can-import="isTauri() || isWebWasmMode"
       @import="void importEpub()"
       @open="void openBook($event)"
       @input="openTextInput"
@@ -470,6 +519,18 @@ onBeforeUnmount(() => { void closeSession(); });
       @remove="void removeBook($event)"
       @update-organization="handleOrganization"
       @reset-progress="void resetProgress($event)"
+    />
+
+    <AnalysisProgressPanel
+      v-if="view === 'reader' && readerAnalysisActive"
+      compact
+      :active="true"
+      :progress="readerProgress"
+      :status="readerBarStatus"
+      :error="readerAnalysisError"
+      :retrying="sessionControlling > 0"
+      @continue="void session.control('continue_document')"
+      @retry="void session.control('retry_document', { unit_id: null })"
     />
 
     <Transition name="analysis-view" :css="!progressTransitioning">
@@ -488,6 +549,7 @@ onBeforeUnmount(() => { void closeSession(); });
       @update-appearance="appearanceUpdated"
       @continue="void session.control('continue_document')"
       @range="void session.control('request_range', { range: $event })"
+      @viewport-range="readerViewportRange = $event"
       @retry="void session.control('retry_document', { unit_id: $event || null })"
       @sync="void session.synchronize().catch(() => undefined)"
       @save-selection="saveSelection"
@@ -498,26 +560,19 @@ onBeforeUnmount(() => { void closeSession(); });
     />
     </Transition>
 
-    <main v-if="view === 'reader'" class="reader-progress" :class="{ 'reader-progress--blocking': !readerVisible }">
-      <div v-if="!readerVisible" class="reader-progress__identity">
-        <div v-if="openingSummary || currentBook" class="reader-progress__cover">
+    <main v-if="view === 'reader' && !readerVisible" class="reader-preparing">
+      <div class="reader-preparing__identity">
+        <div v-if="openingSummary || currentBook" class="reader-preparing__cover">
           <img v-if="coverUrl((openingSummary || currentBook)!)" :src="coverUrl((openingSummary || currentBook)!)" alt="" />
           <BookMarked v-else :size="34" aria-hidden="true" />
         </div>
         <ReaderOpeningMark v-else />
-        <div class="reader-progress__copy">
+        <div class="reader-preparing__copy">
           <strong>{{ openingSummary?.title || currentBook?.title || currentDocument?.metadata.title || "文本阅读" }}</strong>
           <span v-if="openingSummary?.author || currentBook?.author">{{ openingSummary?.author || currentBook?.author }}</span>
           <small v-if="openingSummary || currentBook">{{ (openingSummary || currentBook)!.chapterCount }} 章 · {{ (openingSummary || currentBook)!.totalCharacters.toLocaleString("zh-CN") }} 字</small>
         </div>
       </div>
-      <AnalysisProgressPanel :progress="readerProgress" :active="readerAnalysisActive" />
-      <p v-if="readerAnalysisError" class="reader-progress__error" role="alert">{{ readerAnalysisError }}</p>
-      <div v-if="sessionState && isTauri()" class="reader-progress__diagnostics">
-        <button type="button" :disabled="timingSaving" @click="void toggleTiming()">{{ timingEnabled ? '关闭耗时记录' : '开启耗时记录' }}</button>
-        <button type="button" @click="exportTiming">导出耗时</button>
-      </div>
-      <button v-if="readerAnalysisError && sessionState" class="reader-progress__retry" type="button" :disabled="sessionControlling > 0" @click="void session.control('retry_document', { unit_id: null })">{{ sessionControlling > 0 ? '正在重试' : isTauri() ? '重试分析' : '重试加载' }}</button>
     </main>
 
     <ReaderSurface :show="textInputOpen" variant="modal" title="打开文本" @close="textInputOpen = false">
@@ -535,30 +590,22 @@ onBeforeUnmount(() => { void closeSession(); });
 .reader-app { display: flex; min-height: 0; height: 100vh; flex-direction: column; overflow: hidden; background: var(--bg-primary); }
 .grammar-guide-header { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 10px; border: 1px solid var(--border-color); border-radius: 5px; background: var(--bg-primary); color: var(--text-secondary); cursor: pointer; font-size: 12px; }
 .grammar-guide-header:hover { border-color: var(--accent-color); color: var(--accent-color); }
-.reader-progress { position: fixed; z-index: 50; top: 70px; right: 18px; width: min(560px, calc(100vw - 36px)); pointer-events: none; }
-.reader-progress :deep(.analysis-progress-panel) { pointer-events: auto; }
-.reader-progress__diagnostics { display: flex; justify-content: flex-end; gap: 8px; margin-top: 5px; pointer-events: auto; }
-.reader-progress__diagnostics button { padding: 4px 8px; border: 1px solid var(--border-color); border-radius: 5px; background: var(--bg-primary); color: var(--text-secondary); cursor: pointer; font-size: .7rem; }
-.reader-progress--blocking { position: relative; inset: auto; display: flex; width: 100%; min-height: 0; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 42px 24px 72px; background: var(--bg-primary); pointer-events: auto; }
-.reader-progress--blocking > * { width: min(620px, 100%); }
-.reader-progress__identity { display: flex; align-items: center; gap: 22px; color: var(--text-primary); }
-.reader-progress__cover { position: relative; display: grid; width: 86px; aspect-ratio: 3 / 4; flex: 0 0 auto; place-items: center; border: 1px solid var(--border-color); border-radius: 4px; background: var(--accent-light); color: var(--accent-color); view-transition-name: book-cover; }
-.reader-progress__cover::before { position: absolute; inset: -20px; border-radius: 50%; background: color-mix(in srgb, var(--accent-color) 12%, transparent); content: ""; animation: analysis-cover-halo 360ms cubic-bezier(0, 0, .2, 1) both; }
-.reader-progress__cover img { position: relative; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
-.reader-progress__copy { display: flex; min-width: 0; flex-direction: column; animation: analysis-content-enter 220ms 60ms cubic-bezier(0, 0, .2, 1) both; }
-.reader-progress__copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reader-progress__copy strong { font-size: 1.08rem; }
-.reader-progress__copy span { color: var(--text-secondary); font-size: .82rem; }
-.reader-progress__copy small { color: var(--text-muted); font-size: .72rem; }
-.reader-progress__retry { align-self: center; max-width: max-content; padding: 7px 14px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--text-primary); cursor: pointer; }
-.reader-progress__retry:disabled { opacity: .6; cursor: wait; }
-.reader-progress__error { margin: 4px 0; max-width: 100%; overflow-wrap: anywhere; color: var(--novelty-high-text); font-size: .8rem; }
+.reader-preparing { display: flex; width: 100%; min-height: 0; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 36px 24px 64px; background: var(--bg-primary); }
+.reader-preparing__identity { display: flex; align-items: center; gap: 22px; max-width: min(560px, 100%); color: var(--text-primary); }
+.reader-preparing__cover { position: relative; display: grid; width: 86px; aspect-ratio: 3 / 4; flex: 0 0 auto; place-items: center; border: 1px solid var(--border-color); border-radius: 4px; background: var(--accent-light); color: var(--accent-color); view-transition-name: book-cover; }
+.reader-preparing__cover::before { position: absolute; inset: -20px; border-radius: 50%; background: color-mix(in srgb, var(--accent-color) 12%, transparent); content: ""; animation: analysis-cover-halo 360ms cubic-bezier(0, 0, .2, 1) both; }
+.reader-preparing__cover img { position: relative; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.reader-preparing__copy { display: flex; min-width: 0; flex-direction: column; animation: analysis-content-enter 220ms 60ms cubic-bezier(0, 0, .2, 1) both; }
+.reader-preparing__copy > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reader-preparing__copy strong { font-size: 1.08rem; }
+.reader-preparing__copy span { color: var(--text-secondary); font-size: .82rem; }
+.reader-preparing__copy small { color: var(--text-muted); font-size: .72rem; }
 .analysis-view-enter-active { transition: opacity 200ms ease, transform 200ms cubic-bezier(0, 0, .2, 1); }
 .analysis-view-enter-from { opacity: 0; transform: translateY(12px); }
 @keyframes analysis-cover-halo { from { opacity: .7; transform: scale(.55); } to { opacity: 0; transform: scale(1); } }
 @keyframes analysis-content-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-@media (prefers-reduced-motion: reduce) { .reader-progress__cover::before { display: none; } .reader-progress__copy { animation: none; } .analysis-view-enter-active { transition: none; } }
-@media (max-width: 640px) { .reader-progress__cover { width: 72px; } .reader-progress__identity { gap: 16px; } }
+@media (prefers-reduced-motion: reduce) { .reader-preparing__cover::before { display: none; } .reader-preparing__copy { animation: none; } .analysis-view-enter-active { transition: none; } }
+@media (max-width: 640px) { .reader-preparing__cover { width: 72px; } .reader-preparing__identity { gap: 16px; } }
 .text-input-panel { display: flex; gap: 12px; padding: 6px 18px 20px; flex-direction: column; }
 .text-input-panel textarea { min-height: 260px; resize: vertical; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-primary); font: 1rem/1.7 var(--font-ja); }
 .text-input-panel button { align-self: flex-end; padding: 8px 15px; border: 0; border-radius: var(--radius-sm); background: var(--accent-color); color: #fff; cursor: pointer; }

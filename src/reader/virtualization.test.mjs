@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { estimateReaderRow, resolveReaderRowMeasurement } from "./virtualization.ts";
+import {
+  effectiveReaderContentWidth,
+  estimateReaderRow,
+  normalizeMeasuredRowSize,
+  resolveReaderRowMeasurement,
+} from "./virtualization.ts";
 
 test("图片解码前不会用折叠高度覆盖虚拟行估算", () => {
   assert.equal(resolveReaderRowMeasurement({
@@ -45,4 +50,17 @@ test("已知图片宽高时按版心与视口上限精确估算", () => {
     imageWidth: 1200,
     imageHeight: 1600,
   }), 780);
+});
+
+test("测量尺寸归一化吸收 0.05px 以内高 DPI 浮点误差且保留向上取整保护", () => {
+  assert.equal(normalizeMeasuredRowSize(144.000015), 144);
+  assert.equal(normalizeMeasuredRowSize(143.97), 144);
+  assert.equal(normalizeMeasuredRowSize(144.2), 145);
+  assert.equal(normalizeMeasuredRowSize(0), 0);
+});
+
+test("宽屏有效版心宽度与侧栏预留规则保持一致", () => {
+  assert.equal(effectiveReaderContentWidth(760, 1280, 1280), 760);
+  assert.equal(effectiveReaderContentWidth(760, 1000, 1000), 596);
+  assert.equal(effectiveReaderContentWidth(760, 800, 800), 752);
 });

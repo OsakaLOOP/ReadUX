@@ -63,8 +63,34 @@ export function openSession(plan: DocumentPlan, update: DocumentUpdate): Documen
 export function mergeSession(state: DocumentSession, update: DocumentUpdate): DocumentSession | null {
   if (update.session_id !== state.session_id || update.text_version !== state.text_version || update.generation < state.generation) return state;
   if (update.revision < state.revision) return state;
-  if (!update.snapshot && (update.generation !== state.generation || update.base_revision !== state.revision)) return null;
+  if (!update.snapshot && (update.generation !== state.generation || update.base_revision === null || update.base_revision > state.revision)) return null;
   if (update.revision === state.revision && update.generation === state.generation) return state;
+  const nextUnits: Record<string, UnitUpdate> = update.snapshot ? {} : { ...state.units };
+  for (const unit of update.changes) {
+    const prev = state.units[unit.unit_id];
+    const sameArtifact =
+      unit.stage === 'complete'
+      && prev?.stage === 'complete'
+      && prev.artifact_revision === unit.artifact_revision;
+    if (sameArtifact && !unit.document && prev.document) {
+      nextUnits[unit.unit_id] = { ...unit, document: prev.document, lookup: unit.lookup ?? prev.lookup };
+    } else if (sameArtifact && unit.document && !unit.lookup && prev.lookup) {
+      nextUnits[unit.unit_id] = { ...unit, lookup: prev.lookup };
+    } else {
+      nextUnits[unit.unit_id] = unit;
+    }
+  }
   return { ...state, generation: update.generation, revision: update.revision, paused: update.paused, progress: update.progress,
-    units: { ...(update.snapshot ? {} : state.units), ...Object.fromEntries(update.changes.map(unit => [unit.unit_id, unit])) } };
+    units: nextUnits };
+}
+
+/** 将同一帧内到达的多个有序会话增量合并为单次状态提交，减少 Vue 响应式重算。 */
+export function mergeSessionBatch(state: DocumentSession, updates: readonly DocumentUpdate[]): DocumentSession | null {
+  let current = state;
+  for (const update of updates) {
+    const next = mergeSession(current, update);
+    if (!next) return null;
+    current = next;
+  }
+  return current;
 }

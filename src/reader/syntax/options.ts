@@ -10,10 +10,17 @@ export interface SyntaxDisplayOptions {
   showClauses: boolean;
 }
 
+export interface LineStrutSpec {
+  heightPx: number;
+  verticalAlignPx: number;
+}
+
 export interface ParagraphSyntaxMetrics {
   topPadding: number;
   bottomPadding: number;
   minLineHeightPx: number;
+  /** 仅针对当前激活句涉及的视觉行注入零宽撑杆（key 为锚定 partKey），其余行保持原排版。 */
+  lineStruts?: Record<string, LineStrutSpec>;
 }
 
 /** 词典 Header 右上第三栏展示的 L7 全中文语法身份（普通文字格式）。 */

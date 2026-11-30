@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { capsuleRenderBlocks, groupCapsuleRuns, stemEndingHighlights } from "./capsuleRuns.ts";
+import { capsuleRenderBlocks, groupCapsuleRuns, splitCapsulesAtOffset, stemEndingHighlights } from "./capsuleRuns.ts";
 import { morphologyHighlightForToken } from "./lookupPresentation.ts";
 import { classifyInflection, inflectionStemAndEnding, volitionalStemAndEnding } from "./japaneseInflectionRanges.ts";
 
@@ -226,4 +226,25 @@ test("整词注音全部处于同一高亮组时保持可合并的常规 group �
   assert.equal(blocks[0].active, true);
   assert.equal(blocks[0].runs.length, 1);
   assert.equal(blocks[0].runs[0].reading, "おうづかまい");
+});
+
+test("在句末偏移切分段落胶囊时保持整句不断裂并拆分跨越句界的无查询标点空白", () => {
+  const mkCap = (key, text, range, capsuleKey = null) => ({
+    key,
+    capsuleKey,
+    parts: [{ key, text, range }],
+    runs: [{ key: `run:${key}`, parts: [{ key, text, range }] }],
+  });
+  const capsules = [
+    mkCap("c0", "醜く", [0, 2], "w0"),
+    mkCap("c1", "？　", [2, 4], null),
+    mkCap("c2", "けれども", [4, 8], "w1"),
+  ];
+  const { before, after } = splitCapsulesAtOffset(capsules, 3);
+  assert.equal(before.map((c) => c.parts.map((p) => p.text).join("")).join(""), "醜く？");
+  assert.equal(after.map((c) => c.parts.map((p) => p.text).join("")).join(""), "　けれども");
+  assert.deepEqual(before[1].parts[0].range, [2, 3]);
+  assert.deepEqual(after[0].parts[0].range, [3, 4]);
+  assert.equal(before[0], capsules[0]);
+  assert.equal(after[1], capsules[2]);
 });

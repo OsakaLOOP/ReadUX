@@ -1,6 +1,7 @@
 import type { AnalysisUnit, UnitUpdate } from "../session";
 import type {
   BasicCaseRelation,
+  CoordinationLink,
   LogicalSentence,
   ModificationRelation,
   MorphemeToken,
@@ -18,6 +19,7 @@ import {
   CASE_MARKER_KIND_LABELS,
   CASE_ROLE_META,
   CLAUSE_KIND_META,
+  COORDINATION_EDGE_META,
   DIAGNOSTIC_LABELS,
   FIXED_GROUP_LABELS,
   INDEPENDENT_ROLE_META,
@@ -30,6 +32,7 @@ import {
   resolveDepLabelMeta,
   type ClauseKind,
   type IndependentMarkerKind,
+  type ModificationMethod,
   type PhraseKind,
 } from "./taxonomy.ts";
 
@@ -153,6 +156,15 @@ export interface GlobalCaseRelation extends BasicCaseRelation {
   predicateSurface: string;
 }
 
+export interface GlobalCoordination extends CoordinationLink {
+  unitId: string;
+  unitIndex: number;
+  globalKey: string;
+  leftGlobalKey: string;
+  rightGlobalKey: string;
+  phraseGlobalKey: string | null;
+}
+
 export interface GlobalFixedGroup {
   globalKey: string;
   unitId: string;
@@ -215,6 +227,7 @@ export interface L7CorpusIndex {
   phrases: GlobalPhrase[];
   modifications: GlobalModification[];
   caseRelations: GlobalCaseRelation[];
+  coordinations?: GlobalCoordination[];
   bunsetsuByKey: Map<string, GlobalBunsetsu>;
   clauseByKey: Map<string, GlobalClause>;
   phraseByKey: Map<string, GlobalPhrase>;
@@ -241,6 +254,7 @@ export interface L7FocusContext {
   incomingCase: GlobalCaseRelation[];
   outgoingMods: GlobalModification[];
   incomingMods: GlobalModification[];
+  outgoingCoords?: GlobalCoordination[];
 }
 
 export interface ParagraphL7Slice {
@@ -252,6 +266,7 @@ export interface ParagraphL7Slice {
   fixedGroups: GlobalFixedGroup[];
   modifications: GlobalModification[];
   caseRelations: GlobalCaseRelation[];
+  coordinations?: GlobalCoordination[];
   logicalSentences: GlobalLogicalSentence[];
 }
 
@@ -339,10 +354,19 @@ function resolveHeadBaseSurface(
   return `${prefix}${baseTail}`;
 }
 
-const NOMINAL_MOD_DEPS = new Set(["acl", "nmod", "amod", "det", "nummod", "compound", "appos", "conj"]);
+const NOMINAL_MOD_DEPS = new Set(["acl", "nmod", "amod", "det", "nummod", "compound", "appos", "conj", "cc", "advmod"]);
 const SKIP_SUBTREE_DEPS = new Set(["discourse", "dep", "punct", "dislocated"]);
 const NOMINAL_POS = new Set(["NOUN", "PROPN", "PRON", "NUM"]);
 const UTTERANCE_BREAK_RE = /[。！？…\.]{2,}|[。！？]/;
+
+function isCommaSeparatedCoordinatingAdvcl(b: GlobalBunsetsu): boolean {
+  if (!b.is_predicate || b.dep_label !== "advcl") return false;
+  const trimmed = b.surface.trimEnd();
+  if (!trimmed.endsWith("、") && !b.attachmentSurface.includes("、")) return false;
+  if (b.attachments.connective_morpheme_indices.length === 0) return true;
+  const attClean = b.attachmentSurface.replace(/[、。．，！？\s]+$/u, "");
+  return /^[てで](?:たり)?$|^たり$/u.test(attClean);
+}
 
 /** 非活用链型的纯功能复合接续词表（此类保留为独立固定功能表达）。 */
 const NON_CONJUGATION_COMPOUND_CONNECTIVES = new Set([
@@ -634,7 +658,12 @@ function expandConstituentRanges(
       if (SKIP_SUBTREE_DEPS.has(dep) || child.head_identity.ud_pos === "INTJ") continue;
       if (curIsNominal) {
         if (!NOMINAL_MOD_DEPS.has(dep)) continue;
+        if (dep === "advmod" && child.is_predicate) continue;
         // 体言前项若与中心体言之间存在句号或省略号断隔，视为独立话语，不纳入连体成分
+        const between = sliceText(chars, [child.globalHeadRange[1], cur.globalRange[0]]);
+        if (UTTERANCE_BREAK_RE.test(between)) continue;
+      } else {
+        if (isCommaSeparatedCoordinatingAdvcl(child)) continue;
         const between = sliceText(chars, [child.globalHeadRange[1], cur.globalRange[0]]);
         if (UTTERANCE_BREAK_RE.test(between)) continue;
       }
@@ -698,6 +727,7 @@ export interface L7UnitProjection {
   allPhrases: GlobalPhrase[];
   modifications: GlobalModification[];
   caseRelations: GlobalCaseRelation[];
+  coordinations?: GlobalCoordination[];
 }
 
 /** 将单个已分析单元的 L7 PhraseArtifact 投影为全局坐标结构，供整书增量缓存与全量构建共享。 */
@@ -748,6 +778,7 @@ export function projectUnitL7(
   const allPhrases: GlobalPhrase[] = [];
   const modifications: GlobalModification[] = [];
   const caseRelations: GlobalCaseRelation[] = [];
+  const coordinations: GlobalCoordination[] = [];
 
   if (!doc || !phrase) {
     return {
@@ -770,6 +801,7 @@ export function projectUnitL7(
       allPhrases,
       modifications,
       caseRelations,
+      coordinations,
     };
   }
 
@@ -1175,6 +1207,24 @@ export function projectUnitL7(
     summary.counts.caseRelations += 1;
   }
 
+  // 10. CoordinationLink（相邻体言并列箭头链）
+  for (const coord of phrase.coordinations ?? []) {
+    const leftKey = gKey(coord.left_bunsetsu_id);
+    const rightKey = gKey(coord.right_bunsetsu_id);
+    if (!ownedBunsetsuKeys.has(leftKey) && !ownedBunsetsuKeys.has(rightKey)) continue;
+    const leftB = localBunsetsuMap.get(coord.left_bunsetsu_id);
+    if (leftB && !ownedByAnchor(leftB.globalRange, anchor)) continue;
+    coordinations.push({
+      ...coord,
+      unitId: uid,
+      unitIndex,
+      globalKey: gKey(coord.id),
+      leftGlobalKey: leftKey,
+      rightGlobalKey: rightKey,
+      phraseGlobalKey: coord.phrase_id ? gKey(coord.phrase_id) : null,
+    });
+  }
+
   return {
     unitId: uid,
     unitIndex,
@@ -1195,6 +1245,7 @@ export function projectUnitL7(
     allPhrases,
     modifications,
     caseRelations,
+    coordinations,
   };
 }
 
@@ -1219,6 +1270,7 @@ export function assembleL7CorpusIndex(
   const phrases: GlobalPhrase[] = [];
   const modifications: GlobalModification[] = [];
   const caseRelations: GlobalCaseRelation[] = [];
+  const coordinations: GlobalCoordination[] = [];
 
   const bunsetsuByKey = new Map<string, GlobalBunsetsu>();
   const clauseByKey = new Map<string, GlobalClause>();
@@ -1249,6 +1301,7 @@ export function assembleL7CorpusIndex(
     for (const ph of unit.allPhrases) phraseByKey.set(ph.globalKey, ph);
     modifications.push(...unit.modifications);
     caseRelations.push(...unit.caseRelations);
+    if (unit.coordinations?.length) coordinations.push(...unit.coordinations);
   }
 
   tokenIdentities.sort((a, b) => a.globalRange[0] - b.globalRange[0] || a.globalRange[1] - b.globalRange[1]);
@@ -1295,6 +1348,7 @@ export function assembleL7CorpusIndex(
     phrases,
     modifications,
     caseRelations,
+    coordinations,
     bunsetsuByKey,
     clauseByKey,
     phraseByKey,
@@ -1430,8 +1484,10 @@ function buildPhenomenonCatalog(data: {
 
 /** 提取指定段落字符区间内的全部 L7 结构对象。 */
 export function sliceParagraphL7(index: L7CorpusIndex, paraRange: CharRange): ParagraphL7Slice {
+  const bunsetsu = index.bunsetsu.filter((b) => overlaps(b.globalRange, paraRange));
+  const bunsetsuKeySet = new Set(bunsetsu.map((b) => b.globalKey));
   return {
-    bunsetsu: index.bunsetsu.filter((b) => overlaps(b.globalRange, paraRange)),
+    bunsetsu,
     clauses: index.clauses.filter((c) => c.globalTextRanges.some((r) => overlaps(r, paraRange))),
     phrases: index.phrases.filter((p) => overlaps(p.globalRange, paraRange)),
     quoteScopes: index.quoteScopes.filter((q) => overlaps(q.globalRange, paraRange)),
@@ -1444,6 +1500,9 @@ export function sliceParagraphL7(index: L7CorpusIndex, paraRange: CharRange): Pa
       (cr) =>
         overlaps(cr.globalArgumentRange, paraRange)
         || (cr.globalPredicateRange ? overlaps(cr.globalPredicateRange, paraRange) : false),
+    ),
+    coordinations: (index.coordinations ?? []).filter(
+      (c) => bunsetsuKeySet.has(c.leftGlobalKey) || bunsetsuKeySet.has(c.rightGlobalKey),
     ),
     logicalSentences: index.logicalSentences.filter((ls) =>
       ls.globalTextRanges.some((r) => overlaps(r, paraRange)),
@@ -1530,6 +1589,9 @@ export function resolveL7Focus(index: L7CorpusIndex, range: CharRange): L7FocusC
   const incomingMods = bunsetsu
     ? index.modifications.filter((m) => m.headGlobalKey === bunsetsu.globalKey)
     : [];
+  const outgoingCoords = bunsetsu
+    ? (index.coordinations ?? []).filter((c) => c.leftGlobalKey === bunsetsu.globalKey)
+    : [];
 
   return {
     range,
@@ -1549,6 +1611,7 @@ export function resolveL7Focus(index: L7CorpusIndex, range: CharRange): L7FocusC
     incomingCase,
     outgoingMods,
     incomingMods,
+    outgoingCoords,
   };
 }
 
@@ -2091,7 +2154,8 @@ export function layoutBottomTrayLanes(
 /** 统一后的句法关系边（合并格关系、修饰关系与中文文节依存，供句中弧线与结构图共用）。 */
 export interface UnifiedSyntaxEdge {
   key: string;
-  kind: "case" | "mod" | "dep";
+  kind: "case" | "mod" | "coord" | "dep";
+  modMethod?: ModificationMethod;
   srcKey: string;
   tgtKey: string;
   srcAnchorRange: CharRange;
@@ -2263,6 +2327,7 @@ export function buildUnifiedSyntaxEdges(params: {
   bunsetsu: GlobalBunsetsu[];
   caseRelations: GlobalCaseRelation[];
   modifications: GlobalModification[];
+  coordinations?: GlobalCoordination[];
   bunsetsuByKey?: Map<string, GlobalBunsetsu>;
   quoteScopes?: GlobalQuoteScope[];
   logicalSentences?: GlobalLogicalSentence[];
@@ -2349,6 +2414,7 @@ export function buildUnifiedSyntaxEdges(params: {
     const edge: UnifiedSyntaxEdge = {
       key: `edge-mod:${m.globalKey}`,
       kind: "mod",
+      modMethod: m.method,
       srcKey,
       tgtKey,
       srcAnchorRange: m.globalModifierAnchorRange,
@@ -2373,6 +2439,88 @@ export function buildUnifiedSyntaxEdges(params: {
     edges.push(edge);
     seenPairs.add(pairKey);
     if (!primaryEdgeBySrc.has(srcKey)) primaryEdgeBySrc.set(srcKey, edge);
+  }
+
+  for (const coord of params.coordinations ?? []) {
+    const srcKey = coord.leftGlobalKey;
+    const tgtKey = coord.rightGlobalKey;
+    if (srcKey === tgtKey) continue;
+    const pairKey = `${srcKey}->${tgtKey}`;
+    if (seenPairs.has(pairKey)) continue;
+    const srcBunsetsu = lookupBunsetsu(srcKey);
+    const tgtBunsetsu = lookupBunsetsu(tgtKey);
+    if (!srcBunsetsu || !tgtBunsetsu) continue;
+    const marker = coord.marker_surface ? ` ${coord.marker_surface}` : "";
+    const markerNote = coord.marker_surface ? `［${coord.marker_surface}］` : "";
+    const edge: UnifiedSyntaxEdge = {
+      key: `edge-coord:${coord.globalKey}`,
+      kind: "coord",
+      srcKey,
+      tgtKey,
+      srcAnchorRange: srcBunsetsu.globalHeadRange,
+      fullSourceRanges: srcBunsetsu.constituentRanges,
+      markerRanges: coord.marker_surface ? srcBunsetsu.constituentMarkerRanges : [],
+      targetRange: tgtBunsetsu.globalHeadRange,
+      srcHeadSurface: srcBunsetsu.headSurface || srcBunsetsu.surface,
+      roleShort: COORDINATION_EDGE_META.short,
+      roleFull: COORDINATION_EDGE_META.label,
+      label: `${COORDINATION_EDGE_META.short}${marker}`,
+      color: COORDINATION_EDGE_META.color,
+      softBg: COORDINATION_EDGE_META.softBg,
+      border: COORDINATION_EDGE_META.border,
+      sourceColor: COORDINATION_EDGE_META.color,
+      sourceSoftBg: COORDINATION_EDGE_META.softBg,
+      sourceBorder: COORDINATION_EDGE_META.border,
+      targetColor: COORDINATION_EDGE_META.color,
+      targetSoftBg: COORDINATION_EDGE_META.softBg,
+      dashed: true,
+      tooltip: `${srcBunsetsu.constituentSurface}${markerNote} → ${tgtBunsetsu.headSurface || tgtBunsetsu.surface}（${COORDINATION_EDGE_META.label}）`,
+    };
+    edges.push(edge);
+    seenPairs.add(pairKey);
+    if (!primaryEdgeBySrc.has(srcKey)) primaryEdgeBySrc.set(srcKey, edge);
+  }
+
+  // 兼容未携带 coordinations 字段的快照或测试夹具：对带并列助词的体言 nmod 回退投射为「并列」箭头
+  if (!params.coordinations?.length) {
+    for (const b of params.bunsetsu) {
+      if (primaryEdgeBySrc.has(b.globalKey)) continue;
+      if (!b.targetGlobalKey || (b.dep_label !== "nmod" && b.dep_label !== "conj")) continue;
+      if (!NOMINAL_POS.has(b.head_identity.ud_pos) || b.is_predicate) continue;
+      const attClean = b.attachmentSurface.replace(/[、。．，！？\s]+$/u, "");
+      if (!/^(と|や|やら|なり|だの|とか)$/u.test(attClean)) continue;
+      const target = lookupBunsetsu(b.targetGlobalKey);
+      if (!target || !NOMINAL_POS.has(target.head_identity.ud_pos)) continue;
+      const pairKey = `${b.globalKey}->${target.globalKey}`;
+      if (seenPairs.has(pairKey)) continue;
+      const edge: UnifiedSyntaxEdge = {
+        key: `edge-coord-fallback:${b.globalKey}`,
+        kind: "coord",
+        srcKey: b.globalKey,
+        tgtKey: target.globalKey,
+        srcAnchorRange: b.globalHeadRange,
+        fullSourceRanges: b.constituentRanges,
+        markerRanges: b.constituentMarkerRanges,
+        targetRange: target.globalHeadRange,
+        srcHeadSurface: b.headSurface || b.surface,
+        roleShort: COORDINATION_EDGE_META.short,
+        roleFull: COORDINATION_EDGE_META.label,
+        label: `${COORDINATION_EDGE_META.short} ${attClean}`,
+        color: COORDINATION_EDGE_META.color,
+        softBg: COORDINATION_EDGE_META.softBg,
+        border: COORDINATION_EDGE_META.border,
+        sourceColor: COORDINATION_EDGE_META.color,
+        sourceSoftBg: COORDINATION_EDGE_META.softBg,
+        sourceBorder: COORDINATION_EDGE_META.border,
+        targetColor: COORDINATION_EDGE_META.color,
+        targetSoftBg: COORDINATION_EDGE_META.softBg,
+        dashed: true,
+        tooltip: `${b.constituentSurface}［${attClean}］ → ${target.headSurface || target.surface}（${COORDINATION_EDGE_META.label}）`,
+      };
+      edges.push(edge);
+      seenPairs.add(pairKey);
+      primaryEdgeBySrc.set(b.globalKey, edge);
+    }
   }
 
   const incomingTargetKeys = new Set<string>();
@@ -2608,7 +2756,8 @@ function bunsetsuSpansOverlap(a: [number, number][], b: [number, number][]): boo
 
 /**
  * 为单个逻辑句构建统一范围托盘（合并词组、从句、主句）：
- * 1. 非主句小句递归并入子从句及其中心文节出向关系的完整高亮前项范围，确保开头完整；
+ * 1. 连体/主语/补语等嵌入式非主句从句并入子从句及其中心文节前项范围，确保开头完整；
+ *    状语/接续从句（adverbial）与主句保持 L7.3 原始小句切成员范围，不向左侧连用链扩张吞并前句；
  * 2. 剔除与状语从句完全重复的 clausal_modifier，并去重覆盖相同文节段的重复词组；
  * 3. 按真实包含嵌套关系自内向外分配 lane，主句位于被其包围或重叠成分之外/同层，且标出分段间是否夹有从句。
  */
@@ -2619,6 +2768,7 @@ export function buildSentenceScopeTrays(params: {
   phrases: GlobalPhrase[];
   modifications: GlobalModification[];
   caseRelations: GlobalCaseRelation[];
+  coordinations?: GlobalCoordination[];
 }): SentenceScopeTray[] {
   const orderedBunsetsu = [...params.bunsetsu].sort((a, b) => a.globalRange[0] - b.globalRange[0]);
   if (!orderedBunsetsu.length) return [];
@@ -2686,14 +2836,14 @@ export function buildSentenceScopeTrays(params: {
       orderedBunsetsu[endIdx].globalRange[1],
     ]);
 
-  // 1. 收集小句（非主句展开完整前项范围；主句保留非连续分段以体现嵌入从句）
+  // 1. 收集小句（仅对连体/主语/引用补语等嵌入式从句展开完整前项范围；主句与状语/接续从句严格保留原始小句切分）
   for (const c of sentenceClauses) {
     const memberKeys = new Set<string>();
     for (const mk of c.memberGlobalKeys) {
       if (idxByKey.has(mk)) memberKeys.add(mk);
     }
 
-    if (c.kind !== "main") {
+    if (c.kind !== "main" && c.kind !== "adverbial") {
       const stack = [...(childClausesByParent.get(c.globalKey) ?? [])];
       const visitedClauses = new Set<string>([c.globalKey]);
       while (stack.length) {
@@ -2702,6 +2852,12 @@ export function buildSentenceScopeTrays(params: {
         visitedClauses.add(cid);
         const childClause = clauseByKey.get(cid);
         if (!childClause) continue;
+        if (childClause.kind === "adverbial") {
+          const childHeadB = bunsetsuByKey.get(childClause.headGlobalKey);
+          if (childHeadB && isCommaSeparatedCoordinatingAdvcl(childHeadB)) {
+            continue;
+          }
+        }
         for (const mk of childClause.memberGlobalKeys) {
           if (idxByKey.has(mk)) memberKeys.add(mk);
         }
@@ -2766,13 +2922,13 @@ export function buildSentenceScopeTrays(params: {
   }
 
   // 2. 收集闭合词组：先剔除与状语从句重复的 clausal_modifier 与单文节词组，
-  //    再对连续名词词组链（如「その中」⊂「その中のひとり」、「会話を中断した八つ」⊂「会話を中断した八つの目」）仅保留最外围一个，
+  //    再对连续单线名词词组链（如「その中」⊂「その中のひとり」、「会話を中断した八つ」⊂「会話を中断した八つの目」）仅保留最外围一个，
+  //    并列词组（coordination_phrase）内部各自独立的并列枝（如「武力による威嚇」「武力の行使」）予以保留，
   //    最后与已收集小句按文节段去重（保证「我が校」先归并入「我が校のトップスター」后再与同跨度连体从句去重）。
-  const NOMINAL_PHRASE_KINDS = new Set<PhraseKind>([
+  const NOMINAL_CHAIN_KINDS = new Set<PhraseKind>([
     "nominal_phrase",
     "compound_nominal",
     "nominalized_phrase",
-    "coordination_phrase",
   ]);
 
   interface PhraseCandidate {
@@ -2817,12 +2973,12 @@ export function buildSentenceScopeTrays(params: {
   const nonMainClauseDrafts = drafts.filter((d) => !d.isMain);
 
   for (const cand of phraseCandidates) {
-    // 连续名词构词/の修饰链：若当前名词词组严格包含于另一名词词组内，且两者间没有非主句从句隔开，则仅保留外围词组
-    if (NOMINAL_PHRASE_KINDS.has(cand.ph.kind)) {
+    // 连续单线名词构词/の修饰链：若当前名词词组严格包含于另一单线名词词组内，且两者间没有非主句从句隔开，则仅保留外围词组
+    if (NOMINAL_CHAIN_KINDS.has(cand.ph.kind)) {
       const coveredByDirectOuterNominal = phraseCandidates.some(
         (outer) =>
           outer !== cand
-          && NOMINAL_PHRASE_KINDS.has(outer.ph.kind)
+          && NOMINAL_CHAIN_KINDS.has(outer.ph.kind)
           && isStrictSubset(cand.memberKeys, outer.memberKeys)
           && !nonMainClauseDrafts.some(
             (cl) => isSubset(cand.memberKeys, cl.memberKeys) && isStrictSubset(cl.memberKeys, outer.memberKeys),

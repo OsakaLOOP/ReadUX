@@ -10,7 +10,7 @@ import {
 } from "./model.ts";
 
 /** 前端 L7 单元投影缓存版本号，投影逻辑变动时递增以避免复用旧结构。 */
-export const L7_PROJECTION_VERSION = 1;
+export const L7_PROJECTION_VERSION = 2;
 
 export interface L7SessionIndexOptions {
   /** 是否构建 8 类观察现象索引（主阅读器默认关闭以减少整书遍历开销）。 */
@@ -36,10 +36,14 @@ export class L7SessionIndex {
   private sessionKey = "";
   private preparedText = "";
   private preparedChars: string[] = [];
-  private unitCache = new Map<string, { unitKey: string; range: CharRange; projection: L7UnitProjection }>();
+  private unitCache = new Map<
+    string,
+    { unitKey: string; artifactRevision: number; range: CharRange; projection: L7UnitProjection }
+  >();
   private indexVersion = 0;
   private lastCorpus: L7CorpusIndex | null = null;
   private paragraphCache = new Map<string, { range: CharRange; version: number; slice: ParagraphL7Slice }>();
+  private static readonly MAX_UNIT_CACHE = 96;
   private static readonly MAX_PARAGRAPH_CACHE = 256;
   private projectedCount = 0;
   private cacheHitCount = 0;
@@ -64,8 +68,12 @@ export class L7SessionIndex {
     this.indexVersion += 1;
   }
 
-  /** 增量同步当前 DocumentSession，仅对新增或变更单元重新投影。 */
-  syncSession(session: DocumentSession): L7CorpusIndex {
+  /**
+   * 增量同步当前 DocumentSession，仅对新增或变更单元重新投影。
+   * 若提供 `activeRanges`，则仅对落入活跃区间（当前视口与焦点区）的新单元立即执行 L7 投影，
+   * 避免后台远端单元完成时在主线程同步重装整书句法索引并触发阅读器重渲染。
+   */
+  syncSession(session: DocumentSession, activeRanges?: CharRange[]): L7CorpusIndex {
     const nextSessionKey = `${session.session_id}:${session.generation}:${session.text_version}`;
     let changed = false;
 
@@ -85,25 +93,49 @@ export class L7SessionIndex {
 
     session.plan.units.forEach((unitPlan, unitIndex) => {
       const update = session.units[unitPlan.id];
-      if (!update || update.stage !== "complete" || !update.document?.phrase) return;
-      activeUnitIds.add(unitPlan.id);
-      const cacheKey = this.unitCacheKey(session, update);
+      if (!update || update.stage !== "complete") return;
       const existing = this.unitCache.get(unitPlan.id);
-      if (existing && existing.unitKey === cacheKey) {
+      if (update.document?.phrase) {
+        const cacheKey = this.unitCacheKey(session, update);
+        if (existing && existing.unitKey === cacheKey) {
+          activeUnitIds.add(unitPlan.id);
+          this.cacheHitCount += 1;
+          orderedProjections.push(existing.projection);
+          return;
+        }
+        if (
+          activeRanges
+          && activeRanges.length > 0
+          && !activeRanges.some(
+            (r) => unitPlan.anchor.char_range[1] > r[0] && unitPlan.anchor.char_range[0] < r[1],
+          )
+        ) {
+          if (existing && existing.artifactRevision === update.artifact_revision) {
+            activeUnitIds.add(unitPlan.id);
+            this.cacheHitCount += 1;
+            orderedProjections.push(existing.projection);
+          }
+          return;
+        }
+        activeUnitIds.add(unitPlan.id);
+        const projection = projectUnitL7(this.preparedChars, unitPlan, update, unitIndex);
+        this.unitCache.delete(unitPlan.id);
+        this.unitCache.set(unitPlan.id, {
+          unitKey: cacheKey,
+          artifactRevision: update.artifact_revision,
+          range: unitPlan.anchor.char_range,
+          projection,
+        });
+        this.projectedCount += 1;
+        orderedProjections.push(projection);
+        dirtyRanges.push(unitPlan.anchor.char_range);
+        changed = true;
+      } else if (existing && existing.artifactRevision === update.artifact_revision) {
+        // 后端滑窗释放远端 document 后保留前端已投影的轻量 L7 缓存，防止触发无意义全书重装。
+        activeUnitIds.add(unitPlan.id);
         this.cacheHitCount += 1;
         orderedProjections.push(existing.projection);
-        return;
       }
-      const projection = projectUnitL7(this.preparedChars, unitPlan, update, unitIndex);
-      this.unitCache.set(unitPlan.id, {
-        unitKey: cacheKey,
-        range: unitPlan.anchor.char_range,
-        projection,
-      });
-      this.projectedCount += 1;
-      orderedProjections.push(projection);
-      dirtyRanges.push(unitPlan.anchor.char_range);
-      changed = true;
     });
 
     for (const cachedId of [...this.unitCache.keys()]) {
@@ -113,6 +145,25 @@ export class L7SessionIndex {
         this.unitCache.delete(cachedId);
         changed = true;
       }
+    }
+
+    while (this.unitCache.size > L7SessionIndex.MAX_UNIT_CACHE) {
+      const oldest = this.unitCache.keys().next().value;
+      if (oldest === undefined) break;
+      const inActive =
+        activeRanges?.length
+        && (() => {
+          const entry = this.unitCache.get(oldest);
+          return (
+            entry
+            && activeRanges.some((r) => entry.range[1] > r[0] && entry.range[0] < r[1])
+          );
+        })();
+      if (inActive) break;
+      const removed = this.unitCache.get(oldest);
+      if (removed) dirtyRanges.push(removed.range);
+      this.unitCache.delete(oldest);
+      changed = true;
     }
 
     if (!changed && this.lastCorpus) {

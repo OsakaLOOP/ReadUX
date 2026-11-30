@@ -7,16 +7,28 @@ import {
   progressStagesForMode,
   type AnalysisProgress,
 } from "../reader/analysisProgress";
+import type { ReaderViewportProgressStatus } from "../reader/readerProgress";
 
 const props = defineProps<{
   progress: AnalysisProgress;
   active: boolean;
+  compact?: boolean;
+  status?: ReaderViewportProgressStatus;
+  error?: string;
+  retrying?: boolean;
+}>();
+
+const emit = defineEmits<{
+  continue: [];
+  retry: [];
 }>();
 
 const stages = computed(() => progressStagesForMode(props.progress.mode));
 const phaseIndex = computed(() => progressPhaseIndex(props.progress));
 const currentLabel = computed(() => progressCurrentLabel(props.progress));
-const indeterminate = computed(() => isProgressIndeterminate(props.progress));
+const indeterminate = computed(() =>
+  props.status ? props.status.indeterminate : isProgressIndeterminate(props.progress),
+);
 const stageListLabel = computed(() =>
   props.progress.mode === "cache" ? "缓存恢复阶段" : "NLP 分析阶段",
 );
@@ -25,12 +37,83 @@ const countText = computed(() => {
   if (indeterminate.value || props.progress.total <= 0) return "";
   return `${props.progress.completed.toLocaleString()} / ${props.progress.total.toLocaleString()}`;
 });
+
+const compactPercent = computed(() => {
+  const value = props.status ? props.status.percent : props.progress.percent;
+  return Math.min(100, Math.max(0, value));
+});
+
+const compactLabel = computed(() => props.status?.label || currentLabel.value);
+const compactDetail = computed(() => props.status?.detail || countText.value);
+const compactAnimating = computed(() =>
+  !indeterminate.value && (!props.status || props.status.phase === "processing"),
+);
 </script>
 
 <template>
   <Transition name="analysis-progress">
     <section
-      v-if="active"
+      v-if="active && compact"
+      class="analysis-progress-bar"
+      :class="{
+        'analysis-progress-bar--failed': Boolean(error || status?.failed),
+        'analysis-progress-bar--paused': Boolean(status?.paused),
+      }"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <div class="analysis-progress-bar__row">
+        <span
+          v-if="!status?.paused && !status?.failed && !error"
+          class="progress-pulse"
+          aria-hidden="true"
+        ></span>
+        <strong class="analysis-progress-bar__label">{{ compactLabel }}</strong>
+        <span v-if="compactDetail" class="analysis-progress-bar__detail">{{ compactDetail }}</span>
+        <span
+          v-if="error"
+          class="analysis-progress-bar__error"
+          role="alert"
+          :title="error"
+        >{{ error }}</span>
+        <div class="analysis-progress-bar__actions">
+          <button
+            v-if="status?.paused"
+            type="button"
+            class="analysis-progress-bar__btn"
+            @click="emit('continue')"
+          >
+            继续
+          </button>
+          <button
+            v-if="(status?.failed ?? 0) > 0 || error"
+            type="button"
+            class="analysis-progress-bar__btn"
+            :disabled="retrying"
+            @click="emit('retry')"
+          >
+            {{ retrying ? "重试中" : "重试" }}
+          </button>
+        </div>
+      </div>
+      <div
+        class="progress-track progress-track--thin"
+        :class="{ indeterminate }"
+        role="progressbar"
+        :aria-valuenow="indeterminate ? undefined : Math.round(compactPercent)"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        :aria-label="compactLabel"
+      >
+        <span
+          class="progress-fill"
+          :class="{ 'progress-fill--static': !compactAnimating }"
+          :style="indeterminate ? undefined : { width: `${compactPercent}%` }"
+        ></span>
+      </div>
+    </section>
+    <section
+      v-else-if="active"
       class="analysis-progress-panel"
       aria-live="polite"
       aria-atomic="true"
@@ -291,5 +374,98 @@ const countText = computed(() => {
 :global(body.eink-mode) .progress-pulse {
   border-radius: 0;
   background: #000;
+}
+
+.analysis-progress-bar {
+  position: relative;
+  z-index: 8;
+  flex: 0 0 auto;
+  width: 100%;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--bg-secondary);
+}
+
+.analysis-progress-bar__row {
+  display: flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 20px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.analysis-progress-bar__label {
+  flex: 0 0 auto;
+  color: var(--text-primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.analysis-progress-bar__detail {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.analysis-progress-bar__error {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--novelty-high-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.analysis-progress-bar__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.analysis-progress-bar__btn {
+  padding: 2px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.analysis-progress-bar__btn:hover:not(:disabled) {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}
+
+.analysis-progress-bar__btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.progress-track--thin {
+  height: 2px;
+  border-radius: 0;
+}
+
+.progress-fill--static::after {
+  animation: none;
+  display: none;
+}
+
+:global(body.eink-mode) .analysis-progress-bar {
+  border-bottom: 1px solid #000;
+  background: #fff;
+}
+
+@media (max-width: 640px) {
+  .analysis-progress-bar__row {
+    padding: 4px 12px;
+  }
 }
 </style>

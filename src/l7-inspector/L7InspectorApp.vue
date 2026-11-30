@@ -57,9 +57,12 @@ import { grammarMorphemeLookup } from "../grammar/particleEntries";
 import { findTextMatches, type FindMatch } from "../reader/find";
 import { DEFAULT_READER_APPEARANCE, type ReaderAppearance } from "../reader/reading";
 import type { DocumentPlan, DocumentUpdate, UnitUpdate } from "../reader/session";
-import type { LibraryBook } from "../reader/library";
+import type { LibraryBook, LibraryBookSummary } from "../reader/library";
 import { staticCatalog, staticReaderRequest } from "../services/staticLibrary";
 import { staticNlpRequest } from "../services/staticAnalysis";
+import { isWebWasmMode } from "../services/runtime";
+import { readerRequest } from "../services/reader";
+import { nlpRequest } from "../services/nlp";
 import type { DictionaryLookup, DictionarySettings } from "../types";
 import type { QueryOutput, UnifiedDocument } from "../types/nlp";
 import "../styles/main.css";
@@ -599,13 +602,21 @@ async function queryTarget(hit: TargetHit, selectedForm?: string) {
       activeQuery.value = null;
       return;
     }
-    const result = await staticNlpRequest({
-      command: "query_lookup_document",
-      session_id: sessionId.value,
-      unit_id: hit.unit.unit.unit_id,
-      target_id: hit.target.id,
-      ...(selectedForm ? { selected_form: selectedForm } : {}),
-    }) as DictionaryLookup;
+    const result = await (isWebWasmMode
+      ? nlpRequest<DictionaryLookup>({
+          command: "query_lookup_document",
+          session_id: sessionId.value,
+          unit_id: hit.unit.unit.unit_id,
+          target_id: hit.target.id,
+          ...(selectedForm ? { selected_form: selectedForm } : {}),
+        })
+      : staticNlpRequest({
+          command: "query_lookup_document",
+          session_id: sessionId.value,
+          unit_id: hit.unit.unit.unit_id,
+          target_id: hit.target.id,
+          ...(selectedForm ? { selected_form: selectedForm } : {}),
+        })) as DictionaryLookup;
     if (gen !== queryGeneration) return;
     activeQuery.value = orderLookupDictionaries(result);
   } catch (error) {
@@ -627,13 +638,21 @@ async function queryComponent(hit: TargetHit, selectedForm?: string) {
       componentQuery.value = null;
       return;
     }
-    const result = await staticNlpRequest({
-      command: "query_lookup_document",
-      session_id: sessionId.value,
-      unit_id: hit.unit.unit.unit_id,
-      target_id: hit.target.id,
-      ...(selectedForm ? { selected_form: selectedForm } : {}),
-    }) as DictionaryLookup;
+    const result = await (isWebWasmMode
+      ? nlpRequest<DictionaryLookup>({
+          command: "query_lookup_document",
+          session_id: sessionId.value,
+          unit_id: hit.unit.unit.unit_id,
+          target_id: hit.target.id,
+          ...(selectedForm ? { selected_form: selectedForm } : {}),
+        })
+      : staticNlpRequest({
+          command: "query_lookup_document",
+          session_id: sessionId.value,
+          unit_id: hit.unit.unit.unit_id,
+          target_id: hit.target.id,
+          ...(selectedForm ? { selected_form: selectedForm } : {}),
+        })) as DictionaryLookup;
     if (gen !== componentGeneration) return;
     componentQuery.value = orderLookupDictionaries(result);
   } catch (error) {
@@ -918,7 +937,9 @@ async function navigateLookup(word: string) {
   queryBusy.value = true;
   queryError.value = "";
   try {
-    const search = await staticNlpRequest({ command: "search", session_id: sessionId.value, word }) as QueryOutput;
+    const search = await (isWebWasmMode
+      ? nlpRequest<QueryOutput>({ command: "search", session_id: sessionId.value, word })
+      : staticNlpRequest({ command: "search", session_id: sessionId.value, word })) as QueryOutput;
     relatedWord.value = word;
     relatedSearch.value = search;
     activeQuery.value = orderLookupDictionaries(dictionaryLookupFromSearch(word, search));
@@ -944,7 +965,9 @@ async function navigateComponent(word: string) {
   componentBusy.value = true;
   componentError.value = "";
   try {
-    const search = await staticNlpRequest({ command: "search", session_id: sessionId.value, word }) as QueryOutput;
+    const search = await (isWebWasmMode
+      ? nlpRequest<QueryOutput>({ command: "search", session_id: sessionId.value, word })
+      : staticNlpRequest({ command: "search", session_id: sessionId.value, word })) as QueryOutput;
     componentWord.value = word;
     componentSearch.value = search;
     componentQuery.value = orderLookupDictionaries(dictionaryLookupFromSearch(word, search));
@@ -1068,22 +1091,39 @@ async function bootStaticBook() {
   loading.value = true;
   loadError.value = "";
   try {
-    const catalog = await staticCatalog();
     const paramBookId = new URLSearchParams(location.search).get("book");
-    const targetBook = (paramBookId ? catalog.books.find((b) => b.id === paramBookId) : null) ?? catalog.books[0];
-    if (!targetBook) throw new Error("静态书库 catalog.json 中没有已发布书籍");
+    let openedBook: LibraryBook;
+    let openedSession: { plan: DocumentPlan; update: DocumentUpdate };
 
-    const openedBook = await staticReaderRequest("reader_open_book", { id: targetBook.id }) as LibraryBook;
+    if (isWebWasmMode) {
+      const lib = await readerRequest<{ books: LibraryBookSummary[] }>("reader_library");
+      const targetBook = (paramBookId ? lib.books.find((b) => b.id === paramBookId) : null) ?? lib.books[0];
+      if (!targetBook) throw new Error("浏览器本地书库为空，请先在主应用导入 EPUB 或 Markdown");
+      openedBook = await readerRequest<LibraryBook>("reader_open_book", { id: targetBook.id });
+      const compiled = await compileReaderDocumentAsync(openedBook.markdown);
+      readerDoc.value = compiled;
+      openedSession = await nlpRequest<{ plan: DocumentPlan; update: DocumentUpdate }>({
+        command: "open_document",
+        document_id: openedBook.id,
+        text: compiled.analysisText,
+        policy: "auto",
+        initial_offset: 0,
+      });
+    } else {
+      const catalog = await staticCatalog();
+      const targetBook = (paramBookId ? catalog.books.find((b) => b.id === paramBookId) : null) ?? catalog.books[0];
+      if (!targetBook) throw new Error("静态书库 catalog.json 中没有已发布书籍");
+      openedBook = await staticReaderRequest("reader_open_book", { id: targetBook.id }) as LibraryBook;
+      const compiled = await compileReaderDocumentAsync(openedBook.markdown);
+      readerDoc.value = compiled;
+      openedSession = await staticNlpRequest({
+        command: "open_document",
+        document_id: openedBook.id,
+        initial_offset: 0,
+      }) as { plan: DocumentPlan; update: DocumentUpdate };
+    }
+
     book.value = openedBook;
-    const compiled = await compileReaderDocumentAsync(openedBook.markdown);
-    readerDoc.value = compiled;
-
-    const openedSession = await staticNlpRequest({
-      command: "open_document",
-      document_id: openedBook.id,
-      initial_offset: 0,
-    }) as { plan: DocumentPlan; update: DocumentUpdate };
-
     plan.value = openedSession.plan;
     sessionId.value = openedSession.update.session_id;
 
@@ -1091,11 +1131,17 @@ async function bootStaticBook() {
     if (!firstUnits.length) throw new Error("文档计划中无可用分析单元");
     const endOffset = firstUnits[firstUnits.length - 1].anchor.char_range[1];
 
-    const rangeUpdate = await staticNlpRequest({
-      command: "request_range",
-      session_id: sessionId.value,
-      range: [0, endOffset],
-    }) as DocumentUpdate;
+    const rangeUpdate = await (isWebWasmMode
+      ? nlpRequest<DocumentUpdate>({
+          command: "request_range",
+          session_id: sessionId.value,
+          range: [0, endOffset],
+        })
+      : staticNlpRequest({
+          command: "request_range",
+          session_id: sessionId.value,
+          range: [0, endOffset],
+        })) as DocumentUpdate;
 
     const updateById = new Map(rangeUpdate.changes.map((u) => [u.unit_id, u]));
     const loadedEntries = firstUnits

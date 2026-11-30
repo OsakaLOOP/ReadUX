@@ -240,8 +240,13 @@ export interface ModificationRelation {
   id: string; modifier_id: string; head_id: string; modifier_range: [number, number];
   modifier_constituent_ranges?: [number, number][];
   head_range: [number, number];
-  method: 'no_attributive' | 'adnominal_clause' | 'copula_attributive' | 'appositive_toiu' | 'determiner' | 'adverbial_direct' | 'adjectival_continuative' | 'clausal_adverbial';
+  method: 'no_attributive' | 'case_attributive' | 'adnominal_clause' | 'copula_attributive' | 'appositive_toiu' | 'determiner' | 'adverbial_direct' | 'adjectival_continuative' | 'clausal_adverbial';
   marker_surface: string | null; evidence: string[]; status: AnalysisStatus;
+}
+export interface CoordinationLink {
+  id: string; left_bunsetsu_id: string; right_bunsetsu_id: string;
+  marker_surface: string | null; phrase_id: string | null;
+  evidence: string[]; status: AnalysisStatus;
 }
 export interface BasicCaseRelation {
   id: string; argument_bunsetsu_id: string; argument_phrase_id: string | null; argument_char_range: [number, number];
@@ -262,6 +267,7 @@ export interface PhraseArtifact {
   phrases: PhraseUnit[];
   modifications: ModificationRelation[];
   case_relations: BasicCaseRelation[];
+  coordinations?: CoordinationLink[];
 }
 export interface DictionaryBinding { dictionary: string; entry_key: string; occurrence_id: string; headword: string; reading: string; }
 export interface LexicalDecision {

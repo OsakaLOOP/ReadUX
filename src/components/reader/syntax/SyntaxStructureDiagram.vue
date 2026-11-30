@@ -42,10 +42,18 @@ const localHoveredEdgeKey = ref<string | null>(null);
 const localHoveredBunsetsuKey = ref<string | null>(null);
 const localHoveredBandKey = ref<string | null>(null);
 let resizeObserver: ResizeObserver | null = null;
+let lastEmittedHeight = -1;
 let rangeLeaveTimer: ReturnType<typeof setTimeout> | null = null;
 let edgeLeaveTimer: ReturnType<typeof setTimeout> | null = null;
 let lastEmittedRanges: CharRange[] | null = null;
 let lastEmittedEdgeKey: string | null = null;
+
+function emitResizedIfChanged() {
+  const height = rootRef.value ? rootRef.value.getBoundingClientRect().height : 0;
+  if (height > 0 && Math.abs(height - lastEmittedHeight) < 0.5) return;
+  lastEmittedHeight = height;
+  emit("resized");
+}
 
 const activeHoveredEdgeKey = computed(() => localHoveredEdgeKey.value ?? props.externalHoveredEdgeKey ?? null);
 
@@ -147,6 +155,9 @@ const layout = computed(() => {
   const sentMods = props.corpus.modifications.filter(
     (m) => keys.has(m.modifierGlobalKey) && keys.has(m.headGlobalKey),
   );
+  const sentCoords = (props.corpus.coordinations ?? []).filter(
+    (c) => keys.has(c.leftGlobalKey) && keys.has(c.rightGlobalKey),
+  );
   const {
     edges: unifiedEdges,
     primaryEdgeBySrc,
@@ -156,6 +167,7 @@ const layout = computed(() => {
     bunsetsu: items,
     caseRelations: sentCase,
     modifications: sentMods,
+    coordinations: sentCoords,
     bunsetsuByKey: props.corpus.bunsetsuByKey,
     quoteScopes: props.corpus.quoteScopes,
     logicalSentences: props.sentence ? [props.sentence] : undefined,
@@ -595,7 +607,6 @@ watch(
   () => {
     void nextTick(() => {
       ensureActiveNodeVisible("smooth");
-      emit("resized");
     });
   },
   { flush: "post" },
@@ -604,19 +615,20 @@ watch(
 watch(
   () => layout.value.totalHeight,
   () => {
-    void nextTick(() => emit("resized"));
+    void nextTick(() => emitResizedIfChanged());
   },
   { flush: "post" },
 );
 
 onMounted(() => {
   if (rootRef.value) {
-    resizeObserver = new ResizeObserver(() => emit("resized"));
+    lastEmittedHeight = rootRef.value.getBoundingClientRect().height;
+    resizeObserver = new ResizeObserver(() => emitResizedIfChanged());
     resizeObserver.observe(rootRef.value);
   }
   void nextTick(() => {
     ensureActiveNodeVisible("auto");
-    emit("resized");
+    emitResizedIfChanged();
   });
 });
 
@@ -913,14 +925,28 @@ onBeforeUnmount(() => {
   box-shadow: 0 2px 10px rgba(28, 36, 56, 0.05);
   overflow: hidden;
   font-family: var(--font-ui);
+  transform-origin: top center;
+  animation: syntax-diagram-enter 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes syntax-diagram-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .syntax-diagram__header {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 10px;
+  gap: 8px 10px;
+  min-height: 36px;
   padding: 6px 12px;
   background: #ffffff;
   border-bottom: 1px solid #ebe6de;
@@ -928,9 +954,13 @@ onBeforeUnmount(() => {
 
 .syntax-diagram__title {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px;
+  overflow: hidden;
+  white-space: nowrap;
   font-size: 12px;
   color: var(--text-primary);
 }
@@ -1003,5 +1033,14 @@ onBeforeUnmount(() => {
 
 .syntax-diag-ja {
   font-family: var(--font-ja);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .syntax-diagram {
+    animation: none;
+  }
+  .syntax-diag-edge {
+    transition: none;
+  }
 }
 </style>

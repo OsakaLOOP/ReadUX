@@ -131,6 +131,9 @@ const layout = computed(() => {
   const sentMods = props.corpus.modifications.filter(
     (m) => keys.has(m.modifierGlobalKey) && keys.has(m.headGlobalKey),
   );
+  const sentCoords = (props.corpus.coordinations ?? []).filter(
+    (c) => keys.has(c.leftGlobalKey) && keys.has(c.rightGlobalKey),
+  );
   const {
     edges: unifiedEdges,
     primaryEdgeBySrc,
@@ -140,6 +143,7 @@ const layout = computed(() => {
     bunsetsu: items,
     caseRelations: sentCase,
     modifications: sentMods,
+    coordinations: sentCoords,
     bunsetsuByKey: props.corpus.bunsetsuByKey,
     quoteScopes: props.corpus.quoteScopes,
     logicalSentences: props.sentence ? [props.sentence] : undefined,

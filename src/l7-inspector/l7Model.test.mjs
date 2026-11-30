@@ -865,7 +865,7 @@ test("统一关系边、主辞配色不被谓语覆盖、句根柔和红与范�
   assert.equal(watashiRole.color, CASE_ROLE_META.subject.color);
   assert.equal(formatPosChinese(watashi.head_identity.ud_pos, watashi.head_identity.subkind), "代名词");
 
-  // 2. 统一范围托盘：剔除重复「从修」、补全状语从句开头至「限界」、按 连体 -> 名组 -> 状语及主句 分层
+  // 2. 统一范围托盘：剔除重复「从修」、状语保持自身小句切边界、按 连体 -> 名组 -> 状语及主句 分层
   const trays = buildSentenceScopeTrays({
     sentence: index.logicalSentences[0],
     bunsetsu: index.bunsetsu,
@@ -886,8 +886,8 @@ test("统一关系边、主辞配色不被谓语覆盖、句根柔和红与范�
   const adv = byKey.get("scope-cl:u0:sc1");
   const main = byKey.get("scope-cl:u0:sc2");
 
-  // 状语从句范围严格从「限界」开始，不再丢失开头
-  assert.equal(text.slice(adv.charRanges[0][0], adv.charRanges[0][1]), "限界まで潜った水中から顔を上げるみたいに");
+  // 状语/接续从句严格保持自身小句切边界（「水中から顔を上げるみたいに」），不再向外拓展吞并左侧连体成分
+  assert.equal(text.slice(adv.charRanges[0][0], adv.charRanges[0][1]), "水中から顔を上げるみたいに");
   // 同行内嵌包裹：连体(0) 与 名组(0) 共享首层，状语(1) 及 主句(1) 位于第 2 层
   assert.equal(adnom.lane, 0);
   assert.equal(adnom.wrappedByPhraseKey, nomWater.key);
@@ -1383,4 +1383,177 @@ test("感叹与填充等独立语仅产出独立插入标注且不连向其他�
   const etoRole = resolveBunsetsuVisualRole(bEto, null, independentByKey.get("u0:b1"));
   assert.equal(etoRole.roleLabel, "填充");
   assert.equal(etoRole.hasRole, true);
+});
+
+test("格连体修饰、相邻并列箭头投射及并列词组独立分支与顿号分句截断", () => {
+  const text = "平和を維持し、戦争と、武力による威嚇又は武力の行使は解決する。";
+  const segs = [
+    ["b0", 0, 3, "平和を", false, "b1", "obj", "NOUN"],
+    ["b1", 3, 7, "維持し、", true, "b6", "advcl", "VERB"],
+    ["b2", 7, 10, "戦争と、", false, "b6", "nmod", "NOUN"],
+    ["b3", 10, 14, "武力による", false, "b4", "nmod", "NOUN"],
+    ["b4", 14, 16, "威嚇", false, "b6", "nmod", "NOUN"],
+    ["b5", 16, 18, "又は", false, "b6", "cc", "CCONJ"],
+    ["b6", 18, 21, "武力の", false, "b7", "nmod", "NOUN"],
+    ["b7", 21, 25, "行使は", false, "b8", "nsubj", "NOUN"],
+    ["b8", 25, 30, "解決する。", true, null, "ROOT", "VERB"],
+  ];
+  const bunsetsu = segs.map(([id, s, e, surf, isPred, tgt, dep, udPos]) => ({
+    id,
+    unitId: "u0",
+    unitIndex: 0,
+    globalKey: `u0:${id}`,
+    char_range: [s, e],
+    globalRange: [s, e],
+    globalHeadRange: [s, e],
+    globalAttachmentRange: null,
+    morpheme_indices: [],
+    ginza_token_ids: [],
+    head_morpheme_range: [s, e],
+    head_morpheme_indices: [],
+    head_chain_id: null,
+    head_identity: {
+      ud_pos: udPos,
+      subkind: udPos === "CCONJ" ? "coordinating" : "common",
+      fixed_group: null,
+      entity_label: null,
+      evidence: [],
+      candidate_identities: [],
+      status: "observed",
+    },
+    attachments: {
+      case_morpheme_indices: [],
+      connective_morpheme_indices: [],
+      auxiliary_morpheme_indices: [],
+      discourse_conjunction_indices: [],
+      final_particle_indices: [],
+      punctuation_indices: [],
+    },
+    is_predicate: isPred,
+    dep_target_bunsetsu_id: tgt,
+    dep_label: dep,
+    adjustments: [],
+    status: "observed",
+    surface: surf,
+    headSurface: surf,
+    headBaseSurface: surf,
+    attachmentSurface: "",
+    targetGlobalKey: tgt ? `u0:${tgt}` : null,
+    constituentRanges: [[s, e]],
+    constituentMarkerRanges: [],
+    constituentSurface: surf,
+  }));
+
+  const modifications = [
+    {
+      id: "m0", unitId: "u0", unitIndex: 0, globalKey: "u0:m0",
+      method: "case_attributive", marker_surface: "による",
+      modifier_id: "b3", head_id: "b4",
+      modifierGlobalKey: "u0:b3", headGlobalKey: "u0:b4",
+      modifier_range: [10, 14], globalModifierRange: [10, 14], globalModifierAnchorRange: [10, 14],
+      modifier_constituent_ranges: [[10, 14]], fullModifierRanges: [[10, 14]], markerRanges: [],
+      head_range: [14, 16], globalHeadRange: [14, 16], globalHeadAnchorRange: [14, 16],
+      modifierSurface: "武力による", fullModifierSurface: "武力による", headSurface: "威嚇",
+      evidence: [], status: "observed",
+    },
+    {
+      id: "m1", unitId: "u0", unitIndex: 0, globalKey: "u0:m1",
+      method: "no_attributive", marker_surface: "の",
+      modifier_id: "b6", head_id: "b7",
+      modifierGlobalKey: "u0:b6", headGlobalKey: "u0:b7",
+      modifier_range: [18, 21], globalModifierRange: [18, 21], globalModifierAnchorRange: [18, 21],
+      modifier_constituent_ranges: [[18, 21]], fullModifierRanges: [[18, 21]], markerRanges: [],
+      head_range: [21, 25], globalHeadRange: [21, 25], globalHeadAnchorRange: [21, 25],
+      modifierSurface: "武力の", fullModifierSurface: "武力の", headSurface: "行使は",
+      evidence: [], status: "observed",
+    },
+  ];
+  const coordinations = [
+    {
+      id: "c0", unitId: "u0", unitIndex: 0, globalKey: "u0:c0",
+      left_bunsetsu_id: "b2", right_bunsetsu_id: "b4",
+      leftGlobalKey: "u0:b2", rightGlobalKey: "u0:b4",
+      marker_surface: "と", phrase_id: "ph2", phraseGlobalKey: "u0:ph2",
+      evidence: [], status: "observed",
+    },
+    {
+      id: "c1", unitId: "u0", unitIndex: 0, globalKey: "u0:c1",
+      left_bunsetsu_id: "b4", right_bunsetsu_id: "b5",
+      leftGlobalKey: "u0:b4", rightGlobalKey: "u0:b5",
+      marker_surface: null, phrase_id: "ph2", phraseGlobalKey: "u0:ph2",
+      evidence: [], status: "observed",
+    },
+    {
+      id: "c2", unitId: "u0", unitIndex: 0, globalKey: "u0:c2",
+      left_bunsetsu_id: "b5", right_bunsetsu_id: "b7",
+      leftGlobalKey: "u0:b5", rightGlobalKey: "u0:b7",
+      marker_surface: null, phrase_id: "ph2", phraseGlobalKey: "u0:ph2",
+      evidence: [], status: "observed",
+    },
+  ];
+
+  const { edges } = buildUnifiedSyntaxEdges({
+    bunsetsu,
+    caseRelations: [],
+    modifications,
+    coordinations,
+  });
+
+  const bySrc = new Map(edges.map((e) => [e.srcKey, e]));
+  assert.equal(bySrc.get("u0:b3").label, "格连体 による");
+  assert.equal(bySrc.get("u0:b3").color, MODIFICATION_META.case_attributive.color);
+  assert.equal(bySrc.get("u0:b2").label, "并列 と");
+  assert.equal(bySrc.get("u0:b2").tgtKey, "u0:b4");
+  assert.equal(bySrc.get("u0:b4").label, "并列");
+  assert.equal(bySrc.get("u0:b4").tgtKey, "u0:b5");
+  assert.equal(bySrc.get("u0:b5").label, "并列");
+  assert.equal(bySrc.get("u0:b5").tgtKey, "u0:b7");
+
+  // 范围托盘：并列词组内保留各自独立的名词词组分支，且连体从句不越过「維持し、」顿号分句
+  const sentence = {
+    id: "ls0", unitId: "u0", unitIndex: 0, globalKey: "u0:ls0",
+    char_range: [0, text.length], globalRange: [0, text.length],
+    text_ranges: [[0, text.length]], globalTextRanges: [[0, text.length]],
+    bunsetsu_ids: segs.map(([id]) => id), bunsetsuGlobalKeys: segs.map(([id]) => `u0:${id}`),
+    root_bunsetsu_id: "b8", rootGlobalKey: "u0:b8", reconstructed: false, diagnostics: [], surface: text,
+  };
+  const phrases = [
+    {
+      id: "ph0", unitId: "u0", unitIndex: 0, globalKey: "u0:ph0", kind: "nominal_phrase",
+      overall_identity: { ud_pos: "NOUN", subkind: "common", fixed_group: null, entity_label: null, evidence: [], candidate_identities: [], status: "observed" },
+      head_bunsetsu_id: "b4", headGlobalKey: "u0:b4",
+      member_bunsetsu_ids: ["b3", "b4"], memberGlobalKeys: ["u0:b3", "u0:b4"],
+      child_phrase_ids: [], childGlobalKeys: [],
+      char_range: [10, 16], globalRange: [10, 16], surface: "武力による威嚇", status: "observed",
+    },
+    {
+      id: "ph1", unitId: "u0", unitIndex: 0, globalKey: "u0:ph1", kind: "nominal_phrase",
+      overall_identity: { ud_pos: "NOUN", subkind: "common", fixed_group: null, entity_label: null, evidence: [], candidate_identities: [], status: "observed" },
+      head_bunsetsu_id: "b7", headGlobalKey: "u0:b7",
+      member_bunsetsu_ids: ["b6", "b7"], memberGlobalKeys: ["u0:b6", "u0:b7"],
+      child_phrase_ids: [], childGlobalKeys: [],
+      char_range: [18, 24], globalRange: [18, 24], surface: "武力の行使", status: "observed",
+    },
+    {
+      id: "ph2", unitId: "u0", unitIndex: 0, globalKey: "u0:ph2", kind: "coordination_phrase",
+      overall_identity: { ud_pos: "NOUN", subkind: "common", fixed_group: null, entity_label: null, evidence: [], candidate_identities: [], status: "observed" },
+      head_bunsetsu_id: "b7", headGlobalKey: "u0:b7",
+      member_bunsetsu_ids: ["b2", "b3", "b4", "b5", "b6", "b7"],
+      memberGlobalKeys: ["u0:b2", "u0:b3", "u0:b4", "u0:b5", "u0:b6", "u0:b7"],
+      child_phrase_ids: ["ph0", "ph1"], childGlobalKeys: ["u0:ph0", "u0:ph1"],
+      char_range: [7, 24], globalRange: [7, 24], surface: "戦争と、武力による威嚇又は武力の行使", status: "observed",
+    },
+  ];
+  const trays = buildSentenceScopeTrays({
+    sentence,
+    bunsetsu,
+    clauses: [],
+    phrases,
+    modifications,
+    caseRelations: [],
+  });
+  const trayKeys = new Set(trays.map((t) => t.key));
+  assert.ok(trayKeys.has("scope-ph:u0:ph0"), "并列词组内部独立名词词组「武力による威嚇」应予以保留");
+  assert.ok(trayKeys.has("scope-ph:u0:ph1"), "并列词组内部独立名词词组「武力の行使」应予以保留");
+  assert.ok(trayKeys.has("scope-ph:u0:ph2"), "外层并列词组应保留");
 });

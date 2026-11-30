@@ -39,7 +39,6 @@ import {
   BriefcaseBusiness,
   ChevronDown,
   ChevronUp,
-  GitBranch,
   ListTree,
   LoaderCircle,
   Moon,
@@ -49,6 +48,7 @@ import {
   Type,
   X,
 } from "@lucide/vue";
+import GraphHubIcon from "../common/GraphHubIcon.vue";
 import {
   computed,
   nextTick,
@@ -95,6 +95,7 @@ import ReaderMorphologyEntry from "./ReaderMorphologyEntry.vue";
 import { morphologyLocalTransition } from "../../reader/morphologyBubble";
 import ReaderConnectionTree from "./ReaderConnectionTree.vue";
 import { capsulesForParts, componentForRange } from "../../reader/capsuleProjection";
+import { splitCapsulesAtOffset } from "../../reader/capsuleRuns";
 import type { CapsuleActiveRange } from "../../reader/capsuleRuns";
 import { grammarMorphemeLookup } from "../../grammar/particleEntries";
 import ReaderExplanationBubble from "./ReaderExplanationBubble.vue";
@@ -104,7 +105,8 @@ import ReaderProgressBar from "./ReaderProgressBar.vue";
 import ReaderSurface from "./ReaderSurface.vue";
 import { isTauri } from "@tauri-apps/api/core";
 import { nlpRequest } from "../../services/nlp";
-import { isStaticReader } from "../../services/staticAnalysis";
+import { hasLocalNlpRuntime, isWebWasmMode } from "../../services/runtime";
+import { getMountedDictsSnapshot, subscribeWebDriver } from "../../services/webWasmDriver";
 import { readerRequest } from "../../services/reader";
 import {
   isSessionGenerationError,
@@ -123,9 +125,11 @@ import {
 import { findTextMatches, type FindMatch } from "../../reader/find";
 import { readingEstimate, type ReaderAppearance } from "../../reader/reading";
 import {
+  effectiveReaderContentWidth,
   estimateReaderRow,
   resolveReaderRowMeasurement,
 } from "../../reader/virtualization";
+import { computeCoreViewportRange } from "../../reader/viewportRange";
 import {
   dictionaryLookupFromSearch,
   readerCapsuleRanges,
@@ -271,6 +275,7 @@ const emit = defineEmits<{
   updateAppearance: [appearance: ReaderAppearance];
   continue: [];
   range: [range: [number, number]];
+  viewportRange: [range: [number, number]];
   retry: [unitId?: string];
   sync: [];
   saveSelection: [selection: SelectionDraft];
@@ -364,6 +369,9 @@ let componentGeneration = 0;
 let disposed = false;
 const wordState = ref<{ known: boolean; exposures: number } | null>(null);
 const pendingSelection = ref<SelectionDraft | null>(null);
+const pendingLookupRequest = shallowRef<{ charOffset: number; rowKey: string } | null>(null);
+const quickSearch = shallowRef<{ surface: string; query: DictionaryLookup | null; busy: boolean; error: string } | null>(null);
+let quickSearchGeneration = 0;
 const mergeDrag = shallowRef<MergeDrag | null>(null);
 const mergedHit = shallowRef<TargetHit | null>(null);
 let suppressPartClick = false;
@@ -432,27 +440,24 @@ function estimateRow(index: number): number {
       ? images.reduce((total, item) => total + (item.intrinsicWidth ?? 0), 0)
       : images[0]?.intrinsicWidth;
   const metrics = row?.kind === "text" ? paragraphSyntaxMetrics[row.key] : undefined;
-  const diagramExtra =
-    row?.kind === "text" && activeDiagram.value?.rowKey === row.key
-      ? (diagramHeights[row.key] ?? 220)
-      : 0;
+  const hasDiagram = row?.kind === "text" && activeDiagram.value?.rowKey === row.key;
+  const diagramExtra = hasDiagram ? (diagramHeights[row.key] ?? 220) : 0;
+  const splitExtra = row?.kind === "text" && activeDiagramSplit.value?.rowKey === row.key ? 4 : 0;
   const extraHeight =
     (metrics?.topPadding ? metrics.topPadding + 6 : 0)
     + (metrics?.bottomPadding ? metrics.bottomPadding + 6 : 0)
-    + diagramExtra;
+    + diagramExtra
+    + splitExtra;
   return estimateReaderRow({
     kind: row?.kind ?? "text",
     heading: row?.kind === "text" && Boolean(row.heading),
     viewportHeight: scrollElement.value?.clientHeight ?? window.innerHeight,
     fontSize: props.appearance.fontSize,
     lineHeight: props.appearance.lineHeight,
-    contentWidth: Math.min(
+    contentWidth: effectiveReaderContentWidth(
       props.appearance.contentWidth,
-      Math.max(
-        0,
-        (scrollElement.value?.clientWidth ?? window.innerWidth) -
-          (window.innerWidth <= 700 ? 32 : 48),
-      ),
+      window.innerWidth,
+      scrollElement.value?.clientWidth,
     ),
     text: row?.kind === "text" ? row.paragraph.text : undefined,
     paragraphGap: props.appearance.paragraphGap,
@@ -478,7 +483,8 @@ function measureReaderRow(
 ): number {
   const index = Number(element.dataset.index);
   const row = rows.value[index];
-  const observedSize = entry?.borderBoxSize?.[0]?.blockSize;
+  const rectHeight = element.isConnected ? element.getBoundingClientRect().height : 0;
+  const observedSize = rectHeight > 0 ? rectHeight : entry?.borderBoxSize?.[0]?.blockSize;
   return resolveReaderRowMeasurement({
     kind: row?.kind ?? "text",
     imageState:
@@ -487,7 +493,7 @@ function measureReaderRow(
     cachedSize: row ? instance.itemSizeCache.get(row.key) : undefined,
     estimatedSize: row?.kind === "image" ? estimateRow(index) : 0,
     observedSize,
-    elementSize: observedSize ?? element.getBoundingClientRect().height,
+    elementSize: observedSize ?? 0,
   });
 }
 
@@ -506,24 +512,123 @@ virtualizer.value.shouldAdjustScrollPositionOnItemSizeChange = (
   item,
   _delta,
   instance,
-) => item.end <= (instance.scrollOffset ?? 0);
+) => item.end <= (scrollElement.value?.scrollTop ?? instance.scrollOffset ?? 0);
+
+// 控制台排版诊断探针：记录 resizeItem、滚动补偿与指标变更序列，便于验证 0 爬行与 0 二次跳跃。
+interface LayoutProbeEntry {
+  seq: number;
+  timeMs: number;
+  kind: "resize" | "metrics" | "diagram" | "remeasure";
+  rowKey?: string;
+  index?: number;
+  source?: string;
+  prevSize?: number;
+  nextSize?: number;
+  delta?: number;
+  scrollTopBefore?: number;
+  scrollTopAfter?: number;
+  totalSizeAfter?: number;
+  detail?: unknown;
+}
+
+const layoutProbeState = {
+  liveLog: false,
+  seq: 0,
+  currentSource: "observer",
+  entries: [] as LayoutProbeEntry[],
+};
+
+function pushLayoutProbe(entry: Omit<LayoutProbeEntry, "seq" | "timeMs">) {
+  const full: LayoutProbeEntry = {
+    seq: ++layoutProbeState.seq,
+    timeMs: Number(performance.now().toFixed(2)),
+    ...entry,
+  };
+  layoutProbeState.entries.push(full);
+  if (layoutProbeState.entries.length > 240) {
+    layoutProbeState.entries.shift();
+  }
+  if (layoutProbeState.liveLog) {
+    console.info("[ReadUX:LayoutProbe]", full);
+  }
+}
+
+const rawVirtualizerResizeItem = virtualizer.value.resizeItem;
+virtualizer.value.resizeItem = (index: number, size: number) => {
+  const row = rows.value[index];
+  const prevSize = row ? virtualizer.value.itemSizeCache.get(row.key) : undefined;
+  const scrollTopBefore = scrollElement.value?.scrollTop;
+  rawVirtualizerResizeItem(index, size);
+  const nextSize = row ? virtualizer.value.itemSizeCache.get(row.key) : size;
+  const delta = prevSize !== undefined && nextSize !== undefined ? nextSize - prevSize : undefined;
+  if (delta !== 0) {
+    pushLayoutProbe({
+      kind: "resize",
+      rowKey: row?.key,
+      index,
+      source: layoutProbeState.currentSource,
+      prevSize,
+      nextSize,
+      delta,
+      scrollTopBefore,
+      scrollTopAfter: scrollElement.value?.scrollTop,
+      totalSizeAfter: virtualizer.value.getTotalSize(),
+    });
+  }
+};
+
+function withResizeSource(source: string, fn: () => void) {
+  const prev = layoutProbeState.currentSource;
+  layoutProbeState.currentSource = source;
+  try {
+    fn();
+  } finally {
+    layoutProbeState.currentSource = prev;
+  }
+}
+const currentOffset = ref(props.initialOffset);
+const offsetRestored = ref(!props.initialOffset);
+const scrollViewportTop = ref(0);
+const scrollViewportHeight = ref(0);
 const visibleRows = computed(() =>
   virtualizer.value
     .getVirtualItems()
     .map((item) => ({ item, row: rows.value[item.index] }))
     .filter((value) => value.row),
 );
+const coreViewportRange = computed<[number, number]>(() =>
+  computeCoreViewportRange({
+    offsetRestored: offsetRestored.value,
+    initialOffset: props.initialOffset,
+    currentOffset: currentOffset.value,
+    scrollTop: scrollViewportTop.value,
+    clientHeight: scrollViewportHeight.value || scrollElement.value?.clientHeight || window.innerHeight,
+    textLength: preparedCharacters.value.length,
+    rows: rows.value,
+    virtualItems: visibleRows.value.map(({ item }) => ({
+      index: item.index,
+      start: item.start,
+      end: item.end,
+    })),
+  }),
+);
 const visibleRange = computed<[number, number]>(() => {
+  if (!offsetRestored.value) {
+    const anchor = Math.max(0, props.initialOffset || 0);
+    return [anchor, anchor + 2304];
+  }
   const ranges = visibleRows.value
     .map(({ row }) => (row.kind === "text" ? row.paragraph.charRange : null))
     .filter((range): range is [number, number] => Boolean(range));
-  if (ranges.length === 0) return [0, 1536];
+  if (ranges.length === 0) {
+    const anchor = Math.max(0, currentOffset.value || props.initialOffset || 0);
+    return [Math.max(0, anchor - 768), anchor + 2304];
+  }
   return [
     Math.max(0, Math.min(...ranges.map((range) => range[0])) - 768),
     Math.max(...ranges.map((range) => range[1])) + 768,
   ];
 });
-const currentOffset = ref(props.initialOffset);
 const estimate = computed(() =>
   readingEstimate(currentOffset.value, preparedCharacters.value.length),
 );
@@ -606,6 +711,48 @@ const activeDiagramSentence = computed(() => {
   return syntaxCorpus.value.sentenceByKey.get(activeDiagram.value.sentenceKey) ?? null;
 });
 
+const activeDiagramSplit = computed(() => {
+  const diag = activeDiagram.value;
+  const sent = activeDiagramSentence.value;
+  if (!diag || !sent) return null;
+  const capsules = visibleCapsules.value.get(diag.rowKey);
+  if (!capsules?.length) return null;
+  const row = rows.value.find((r): r is ReaderTextRow => r.kind === "text" && r.key === diag.rowKey);
+  if (!row) return null;
+  const sentEnd = sent.globalRange[1];
+  if (sentEnd >= row.paragraph.charRange[1]) return null;
+  const { before, after } = splitCapsulesAtOffset(capsules, sentEnd);
+  const hasVisibleAfter = after.some((c) => c.parts.some((p) => !/^\s*$/u.test(p.text)));
+  if (!before.length || !hasVisibleAfter) return null;
+  return {
+    rowKey: diag.rowKey,
+    before,
+    after,
+    paraBeforeRange: [row.paragraph.charRange[0], sentEnd] as CharRange,
+  };
+});
+
+function rowBeforeCapsules(row: ReaderTextRow): TextCapsule[] {
+  if (activeDiagramSplit.value?.rowKey === row.key) {
+    return activeDiagramSplit.value.before;
+  }
+  return visibleCapsules.value.get(row.key) ?? [];
+}
+
+function rowAfterCapsules(row: ReaderTextRow): TextCapsule[] {
+  if (activeDiagramSplit.value?.rowKey === row.key) {
+    return activeDiagramSplit.value.after;
+  }
+  return [];
+}
+
+function rowOverlayParaRange(row: ReaderTextRow): CharRange {
+  if (activeDiagramSplit.value?.rowKey === row.key) {
+    return activeDiagramSplit.value.paraBeforeRange;
+  }
+  return row.paragraph.charRange;
+}
+
 const syntaxFallbackSurface = computed(() => {
   if (activeHit.value || !syntaxFocusRange.value) return "";
   return preparedCharacters.value.slice(...syntaxFocusRange.value).join("");
@@ -658,21 +805,107 @@ function setParagraphStageRef(rowKey: string, node: unknown) {
   }
 }
 
-function syncRowMeasurement(rowKey: string) {
-  void nextTick().then(() => {
-    const element = rowElements.get(rowKey);
-    if (!element?.isConnected) return;
-    const index = Number(element.dataset.index);
-    if (!Number.isFinite(index) || rows.value[index]?.key !== rowKey) return;
-    const diagramEl = element.querySelector<HTMLElement>("[data-syntax-diagram]");
-    if (diagramEl) {
-      diagramHeights[rowKey] = Math.ceil(diagramEl.getBoundingClientRect().height + 26);
-    } else {
+const pendingRowMeasurements = new Set<string>();
+let rowMeasurementScheduled = false;
+
+function flushRowMeasurements() {
+  rowMeasurementScheduled = false;
+  if (disposed) {
+    pendingRowMeasurements.clear();
+    return;
+  }
+  const keys = [...pendingRowMeasurements];
+  pendingRowMeasurements.clear();
+  withResizeSource("syncRowMeasurement", () => {
+    for (const rowKey of keys) {
+      const element = rowElements.get(rowKey);
+      if (element?.isConnected) {
+        const index = Number(element.dataset.index);
+        if (!Number.isFinite(index) || rows.value[index]?.key !== rowKey) continue;
+        const diagramEl = element.querySelector<HTMLElement>("[data-syntax-diagram]");
+        if (diagramEl) {
+          diagramHeights[rowKey] = Math.ceil(diagramEl.getBoundingClientRect().height + 26);
+        } else {
+          delete diagramHeights[rowKey];
+        }
+        const measured = measureReaderRow(element, undefined, virtualizer.value);
+        virtualizer.value.resizeItem(index, measured);
+        continue;
+      }
+      // 离屏行在结构图或 L7 留白退出时需同步刷新缓存，防止保留旧的展开态高度导致回滚爬行。
       delete diagramHeights[rowKey];
+      const offscreenIndex = rows.value.findIndex((row) => row.key === rowKey);
+      if (offscreenIndex >= 0 && virtualizer.value.itemSizeCache.has(rowKey)) {
+        virtualizer.value.resizeItem(offscreenIndex, estimateRow(offscreenIndex));
+      }
     }
-    const measured = measureReaderRow(element, undefined, virtualizer.value);
-    virtualizer.value.resizeItem(index, measured);
   });
+}
+
+function syncRowMeasurement(rowKey: string) {
+  pendingRowMeasurements.add(rowKey);
+  if (rowMeasurementScheduled) return;
+  rowMeasurementScheduled = true;
+  void nextTick().then(flushRowMeasurements);
+}
+
+/** 仅刷新已挂载行（按需将离屏缓存更新为新估算值），避免 virtualizer.measure() 整表清空缓存引起回退估算与二次跳跃。 */
+function remeasureMountedRows(invalidateUnmounted: boolean, source: string) {
+  void nextTick().then(() => {
+    if (disposed) return;
+    withResizeSource(source, () => {
+      if (invalidateUnmounted) {
+        const mountedKeys = new Set<string>();
+        for (const [key, element] of rowElements) {
+          if (element.isConnected) mountedKeys.add(key);
+        }
+        const staleKeys = [...virtualizer.value.itemSizeCache.keys()].filter(
+          (key): key is string => typeof key === "string" && !mountedKeys.has(key),
+        );
+        if (staleKeys.length > 0) {
+          const staleSet = new Set(staleKeys);
+          for (let i = 0; i < rows.value.length; i++) {
+            const key = rows.value[i].key;
+            if (!staleSet.has(key)) continue;
+            virtualizer.value.resizeItem(i, estimateRow(i));
+          }
+        }
+      }
+      for (const [rowKey, element] of rowElements) {
+        if (!element.isConnected) continue;
+        const index = Number(element.dataset.index);
+        if (!Number.isFinite(index) || rows.value[index]?.key !== rowKey) continue;
+        const diagramEl = element.querySelector<HTMLElement>("[data-syntax-diagram]");
+        if (diagramEl) {
+          diagramHeights[rowKey] = Math.ceil(diagramEl.getBoundingClientRect().height + 26);
+        }
+        const measured = measureReaderRow(element, undefined, virtualizer.value);
+        virtualizer.value.resizeItem(index, measured);
+      }
+    });
+    pushLayoutProbe({
+      kind: "remeasure",
+      source,
+      totalSizeAfter: virtualizer.value.getTotalSize(),
+      detail: { invalidateUnmounted },
+    });
+  });
+}
+
+function lineStrutsMatch(
+  a: ParagraphSyntaxMetrics["lineStruts"],
+  b: ParagraphSyntaxMetrics["lineStruts"],
+): boolean {
+  const keysA = a ? Object.keys(a) : [];
+  const keysB = b ? Object.keys(b) : [];
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    const va = a?.[key];
+    const vb = b?.[key];
+    if (!va || !vb) return false;
+    if (va.heightPx !== vb.heightPx || va.verticalAlignPx !== vb.verticalAlignPx) return false;
+  }
+  return true;
 }
 
 function updateParagraphSyntaxMetrics(rowKey: string, metrics: ParagraphSyntaxMetrics) {
@@ -682,10 +915,20 @@ function updateParagraphSyntaxMetrics(rowKey: string, metrics: ParagraphSyntaxMe
     && prev.topPadding === metrics.topPadding
     && prev.bottomPadding === metrics.bottomPadding
     && prev.minLineHeightPx === metrics.minLineHeightPx
+    && lineStrutsMatch(prev.lineStruts, metrics.lineStruts)
   ) {
     return;
   }
   paragraphSyntaxMetrics[rowKey] = metrics;
+  pushLayoutProbe({
+    kind: "metrics",
+    rowKey,
+    detail: {
+      topPadding: metrics.topPadding,
+      bottomPadding: metrics.bottomPadding,
+      strutCount: metrics.lineStruts ? Object.keys(metrics.lineStruts).length : 0,
+    },
+  });
   syncRowMeasurement(rowKey);
 }
 
@@ -694,6 +937,22 @@ function paragraphLineHeightStyle(rowKey: string): string | undefined {
   if (!needed) return undefined;
   const basePx = props.appearance.fontSize * props.appearance.lineHeight;
   return needed > basePx ? `${needed}px` : undefined;
+}
+
+function capsuleStrutStyle(
+  rowKey: string,
+  capsule: TextCapsule,
+): { height: string; verticalAlign: string } | undefined {
+  const struts = paragraphSyntaxMetrics[rowKey]?.lineStruts;
+  if (!struts) return undefined;
+  const lastKey = capsule.parts[capsule.parts.length - 1]?.key;
+  const spec = (lastKey ? struts[lastKey] : undefined)
+    ?? capsule.parts.map((p) => struts[p.key]).find(Boolean);
+  if (!spec) return undefined;
+  return {
+    height: `${spec.heightPx}px`,
+    verticalAlign: `${spec.verticalAlignPx}px`,
+  };
 }
 
 function updateSyntaxOptions(next: SyntaxDisplayOptions) {
@@ -710,39 +969,52 @@ function updateSyntaxOptions(next: SyntaxDisplayOptions) {
 
 function closeSyntaxDiagram() {
   const prevRowKey = activeDiagram.value?.rowKey;
+  const prevSentenceKey = activeDiagram.value?.sentenceKey;
   activeDiagram.value = null;
   hoveredSyntaxEdgeKey.value = null;
   hoveredSyntaxRanges.value = null;
-  if (prevRowKey) syncRowMeasurement(prevRowKey);
-}
-
-function handleWorkspaceTransitionEnd(event: TransitionEvent) {
-  if (event.propertyName === "grid-template-columns") {
-    syntaxLayoutVersion.value += 1;
-    virtualizer.value.measure();
+  if (prevRowKey) {
+    delete diagramHeights[prevRowKey];
+  }
+  // 未开启常驻 L7 语法菜单选项时，关闭结构图同步清除临时焦点与段落留白，使行高恢复初始测量值。
+  if (!hasActiveSyntaxDecoration(syntaxOptions.value)) {
+    syntaxFocusRange.value = null;
+    if (!activeHit.value && !mergedHit.value && !quickSearch.value) {
+      activePartRange.value = null;
+      if (morphologyLayout.docked.value && morphologyLayout.contentKey.value.startsWith("syntax:")) {
+        morphologyLayout.active.value = false;
+        morphologyLayout.contentKey.value = "";
+      }
+    }
+    if (prevRowKey) {
+      const m = paragraphSyntaxMetrics[prevRowKey];
+      if (m && (m.topPadding || m.bottomPadding || m.minLineHeightPx || m.lineStruts)) {
+        paragraphSyntaxMetrics[prevRowKey] = { topPadding: 0, bottomPadding: 0, minLineHeightPx: 0 };
+      }
+    }
+  }
+  if (prevRowKey) {
+    pushLayoutProbe({
+      kind: "diagram",
+      rowKey: prevRowKey,
+      detail: { action: "close", sentenceKey: prevSentenceKey },
+    });
+    syncRowMeasurement(prevRowKey);
   }
 }
 
-async function ensureDiagramAndFocusVisible(rowKey: string) {
-  await nextTick();
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  syncRowMeasurement(rowKey);
-  await nextTick();
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  const scroll = scrollElement.value;
-  const rowEl = rowElements.get(rowKey);
-  const diagramEl = rowEl?.querySelector<HTMLElement>("[data-syntax-diagram]");
-  if (!scroll || !rowEl || !diagramEl) return;
-  const scrollRect = scroll.getBoundingClientRect();
-  const diagramRect = diagramEl.getBoundingClientRect();
-  const rowRect = rowEl.getBoundingClientRect();
-  if (diagramRect.bottom > scrollRect.bottom - 16) {
-    const maxShift = Math.max(0, rowRect.top - scrollRect.top - 16);
-    const needed = diagramRect.bottom - (scrollRect.bottom - 16);
-    const shift = Math.min(needed, maxShift);
-    if (shift > 4) {
-      scroll.scrollBy({ top: shift, behavior: "smooth" });
-    }
+function handleWorkspaceTransitionEnd(event: TransitionEvent) {
+  if (event.propertyName !== "grid-template-columns") return;
+  const hasOverlayOrDiagram =
+    hasActiveSyntaxDecoration(syntaxOptions.value)
+    || Boolean(activeDiagram.value)
+    || Boolean(hoveredSyntaxRanges.value?.length);
+  if (hasOverlayOrDiagram) {
+    syntaxLayoutVersion.value += 1;
+  }
+  // 宽屏下 .reader-row__body 宽度与侧栏开关解耦，仅在窄屏或存在结构图/叠加层时重测已挂载行，保留缓存。
+  if (window.innerWidth <= 960 || hasOverlayOrDiagram) {
+    remeasureMountedRows(false, "workspaceTransitionEnd");
   }
 }
 
@@ -906,6 +1178,102 @@ async function loadTargets(
   }
 }
 
+let pendingRequestedRange = "";
+
+const readyUnitIds = computed(() => {
+  const ids = new Set<string>();
+  for (const lookup of groups.value.values()) {
+    ids.add(lookup.unit.unit_id);
+  }
+  return ids;
+});
+
+function rowAnalysisState(
+  row: ReaderTextRow,
+): { kind: "ready" } | { kind: "analyzing" } | { kind: "failed"; unitId: string; error: string } {
+  const [pStart, pEnd] = row.paragraph.charRange;
+  const readyIds = readyUnitIds.value;
+  let allReady = true;
+  let hasOverlap = false;
+  for (const unitPlan of props.session.plan.units) {
+    const [uStart, uEnd] = unitPlan.anchor.char_range;
+    if (uEnd <= pStart || uStart >= pEnd) continue;
+    hasOverlap = true;
+    const unit = documentUnit(unitPlan.id);
+    if (unit?.stage === "failed") {
+      return {
+        kind: "failed",
+        unitId: unit.unit_id,
+        error: unit.error || "分析失败",
+      };
+    }
+    if (!readyIds.has(unitPlan.id)) {
+      allReady = false;
+    }
+  }
+  return hasOverlap && !allReady ? { kind: "analyzing" } : { kind: "ready" };
+}
+
+const visibleRowStates = computed(() => {
+  const map = new Map<
+    string,
+    { kind: "ready" } | { kind: "analyzing" } | { kind: "failed"; unitId: string; error: string }
+  >();
+  for (const { row } of visibleRows.value) {
+    if (row.kind === "text") {
+      map.set(row.key, rowAnalysisState(row));
+    }
+  }
+  return map;
+});
+
+function retryFailedRow(rowKey: string) {
+  const state = visibleRowStates.value.get(rowKey);
+  if (state?.kind === "failed") {
+    emit("retry", state.unitId);
+  }
+}
+
+async function tryFulfillPendingLookup() {
+  const pending = pendingLookupRequest.value;
+  if (!pending || disposed) return;
+  const [vStart, vEnd] = visibleRange.value;
+  if (pending.charOffset < vStart || pending.charOffset >= vEnd) {
+    pendingLookupRequest.value = null;
+    return;
+  }
+  const coveringUnit = props.session.plan.units.find(
+    (unit) => unit.anchor.char_range[0] <= pending.charOffset && pending.charOffset < unit.anchor.char_range[1],
+  );
+  if (!coveringUnit || !readyUnitIds.value.has(coveringUnit.id)) return;
+  await nextTick();
+  if (disposed || pendingLookupRequest.value?.charOffset !== pending.charOffset) return;
+  const capsules = visibleCapsules.value.get(pending.rowKey) ?? [];
+  const rowParts = capsules.flatMap((c) => c.parts);
+  const part =
+    rowParts.find(
+      (p) =>
+        p.range[0] <= pending.charOffset
+        && pending.charOffset < p.range[1]
+        && p.hit
+        && (p.hit.target.decision !== "grammar" || builtinParticle(p.hit)),
+    )
+    ?? rowParts.find(
+      (p) =>
+        p.hit
+        && (p.hit.target.decision !== "grammar" || builtinParticle(p.hit))
+        && Math.abs(p.range[0] - pending.charOffset) <= 8,
+    );
+  pendingLookupRequest.value = null;
+  if (!part?.hit) return;
+  const sourceEl = scrollElement.value?.querySelector<HTMLElement>(
+    `[data-part-key="${CSS.escape(part.key)}"]`,
+  );
+  if (sourceEl) {
+    openLookup(part.hit, sourceEl, part.range, part.detail);
+  }
+}
+
 async function syncTargets(retry = false) {
   if (retry) targetErrors.value = new Map();
   if (targetErrors.value.size) {
@@ -922,54 +1290,130 @@ async function syncTargets(retry = false) {
     );
     if (errors.size !== targetErrors.value.size) targetErrors.value = errors;
   }
-  // 前端独立有界 64 单元投影 LRU：仅在同一会话/代次切换或显式失效时淘汰，不再因后端 24 单元淘汰清空前端已投影缓存。
+  const [vStart, vEnd] = visibleRange.value;
+  const sessionId = props.session.session_id;
+  const generation = props.session.generation;
+  // 前端独立有界 64 单元投影 LRU：同会话重世代次（retry）时保留未变动已完成单元，防止气泡闪烁。
   const retained = new Map<string, UnitLookup>();
-  for (const [key, lookup] of groups.value) {
-    if (!matchesSessionGeneration(props.session, lookup.sessionId, lookup.generation)) continue;
+  let groupsMutated = false;
+  for (const [, lookup] of groups.value) {
+    if (lookup.sessionId !== sessionId) {
+      groupsMutated = true;
+      continue;
+    }
     const current = documentUnit(lookup.unit.unit_id);
-    if (current && current.stage === "failed") continue;
-    if (current && current.artifact_revision !== lookup.unit.artifact_revision) continue;
-    retained.set(key, lookup);
+    if (current && current.stage === "failed") {
+      groupsMutated = true;
+      continue;
+    }
+    if (current && current.artifact_revision !== lookup.unit.artifact_revision) {
+      groupsMutated = true;
+      continue;
+    }
+    const adoptedLookup =
+      lookup.generation === generation ? lookup : { ...lookup, generation };
+    if (adoptedLookup !== lookup) groupsMutated = true;
+    const key = `${sessionId}:${generation}:${lookup.unit.unit_id}:${lookup.unit.artifact_revision}`;
+    retained.set(key, adoptedLookup);
   }
+
+  // 合并视口及邻近预热窗口（前 3072 字、后 4608 字）内已随会话到达的 lookup 单元，单次响应式提交。
+  const prefetchStart = Math.max(0, vStart - 3072);
+  const prefetchEnd = vEnd + 4608;
+  const asyncTasks: Promise<void>[] = [];
+
+  for (const unitPlan of props.session.plan.units) {
+    const [uStart, uEnd] = unitPlan.anchor.char_range;
+    if (uEnd <= prefetchStart || uStart >= prefetchEnd) continue;
+    const unit = documentUnit(unitPlan.id);
+    if (!unit || unit.stage !== "complete" || !unit.document) continue;
+    const key = `${sessionId}:${generation}:${unit.unit_id}:${unit.artifact_revision}`;
+    const inVisible = uEnd > vStart && uStart < vEnd;
+    const existing = retained.get(key);
+    if (existing) {
+      if (inVisible) {
+        // 刷新当前视口单元在 LRU 中的近度，确保不被淘汰。
+        retained.delete(key);
+        retained.set(key, existing);
+      }
+      continue;
+    }
+    if (unit.lookup) {
+      retained.set(
+        key,
+        createUnitLookup(unitPlan, unit, unit.lookup as LookupGroup),
+      );
+      groupsMutated = true;
+    } else if (inVisible) {
+      asyncTasks.push(loadTargets(unitPlan, unit));
+    }
+  }
+
   while (retained.size > FRONTEND_UNIT_LRU_LIMIT) {
-    const oldest = retained.keys().next().value;
-    if (oldest === undefined) break;
-    retained.delete(oldest);
+    let evicted = false;
+    for (const [key, lookup] of retained) {
+      if (lookup.range[1] <= vStart || lookup.range[0] >= vEnd) {
+        retained.delete(key);
+        groupsMutated = true;
+        evicted = true;
+        break;
+      }
+    }
+    if (!evicted) break;
   }
-  if (retained.size !== groups.value.size) groups.value = retained;
-  const tasks = props.session.plan.units
-    .map((unitPlan) => [unitPlan, documentUnit(unitPlan.id)] as const)
-    .filter(
-      (item): item is [(typeof props.session.plan.units)[number], UnitUpdate] =>
-        Boolean(item[1]) &&
-        item[0].anchor.char_range[1] > visibleRange.value[0] &&
-        item[0].anchor.char_range[0] < visibleRange.value[1],
-    )
-    .map(([unitPlan, unit]) => loadTargets(unitPlan, unit));
-  await Promise.all(tasks);
+
+  if (groupsMutated || retained.size !== groups.value.size) {
+    groups.value = retained;
+  }
+  if (asyncTasks.length) {
+    await Promise.all(asyncTasks);
+  }
+  if (pendingLookupRequest.value) {
+    void tryFulfillPendingLookup();
+  }
 }
 
-function requestVisibleUnits() {
-  clearTimeout(rangeTimer);
-  if (!visibleRows.value.length || props.session.paused) return;
+function requestVisibleUnits(immediate = false, overrideRange?: [number, number]) {
+  if (props.session.paused) return;
+  if (!overrideRange && !visibleRows.value.length && offsetRestored.value) return;
+  const [vStart, vEnd] = overrideRange ?? coreViewportRange.value;
   const visible = props.session.plan.units.filter(
     (unit) =>
-      unit.anchor.char_range[1] > visibleRange.value[0] &&
-      unit.anchor.char_range[0] < visibleRange.value[1],
+      unit.anchor.char_range[1] > vStart &&
+      unit.anchor.char_range[0] < vEnd,
   );
-  const key = `${props.session.session_id}:${visible[0]?.id}:${visible[visible.length - 1]?.id}`;
-  if (key === requestedRange || !visible.length) return;
-  rangeTimer = setTimeout(() => {
+  if (!visible.length) return;
+  const sessionId = props.session.session_id;
+  const generation = props.session.generation;
+  const needsEvictedReload = visible.some((unitPlan) => {
+    const unit = documentUnit(unitPlan.id);
+    if (!unit || unit.stage !== "complete" || unit.document) return false;
+    const key = `${sessionId}:${generation}:${unit.unit_id}:${unit.artifact_revision}`;
+    return !groups.value.has(key);
+  });
+  const key = `${sessionId}:${generation}:${visible[0].id}:${visible[visible.length - 1].id}`;
+  // 若目标视口范围未变且无缺失已淘汰单元，绝不因后台 revision 推进重置正在计时的 rangeTimer。
+  if (!needsEvictedReload && (key === requestedRange || (!immediate && key === pendingRequestedRange))) return;
+  clearTimeout(rangeTimer);
+  const fire = () => {
+    rangeTimer = undefined;
+    pendingRequestedRange = "";
     requestedRange = key;
     emit("range", [
       visible[0].anchor.char_range[0],
       visible[visible.length - 1].anchor.char_range[1],
     ]);
-  }, 120);
+  };
+  if (immediate || !requestedRange || needsEvictedReload) {
+    fire();
+  } else {
+    pendingRequestedRange = key;
+    rangeTimer = setTimeout(fire, 80);
+  }
 }
 
 function unitLookups(): UnitLookup[] {
-  return [...groups.value.values()].filter(lookupIsCurrent);
+  return [...groups.value.values()];
 }
 
 function lookupIsCurrent(lookup: UnitLookup): boolean {
@@ -1230,6 +1674,7 @@ let rowProjectionCache = new Map<
     capsules: TextCapsule[];
   }
 >();
+let lastVisibleCapsulesResult = new Map<string, TextCapsule[]>();
 const visibleCapsules = computed(() => {
   const lookups = unitLookups();
   const matches = findMatches.value;
@@ -1286,17 +1731,36 @@ const visibleCapsules = computed(() => {
     result.set(row.key, entry.capsules);
   }
   rowProjectionCache = next;
+  // 窗口缩放或后台远端单元推进未改变当前可见文本行与胶囊数组引用时，复用上次 Map 引用以阻断 visibleParts 与胶囊子树重渲染。
+  if (result.size === lastVisibleCapsulesResult.size) {
+    let identical = true;
+    for (const [key, capsules] of result) {
+      if (lastVisibleCapsulesResult.get(key) !== capsules) {
+        identical = false;
+        break;
+      }
+    }
+    if (identical) return lastVisibleCapsulesResult;
+  }
+  lastVisibleCapsulesResult = result;
   return result;
 });
 
-const visibleParts = computed(
-  () =>
-    new Map(
-      [...visibleCapsules.value.values()]
-        .flatMap((capsules) => capsules.flatMap((capsule) => capsule.parts))
-        .map((part) => [part.key, part]),
-    ),
-);
+const visibleParts = computed(() => {
+  const map = new Map(
+    [...visibleCapsules.value.values()]
+      .flatMap((capsules) => capsules.flatMap((capsule) => capsule.parts))
+      .map((part) => [part.key, part]),
+  );
+  if (activeDiagramSplit.value) {
+    for (const capsule of [...activeDiagramSplit.value.before, ...activeDiagramSplit.value.after]) {
+      for (const part of capsule.parts) {
+        map.set(part.key, part);
+      }
+    }
+  }
+  return map;
+});
 const touchBrush = useTouchBrush("[data-touch-brush]", (element, key) => {
   const part = visibleParts.value.get(key);
   if (part?.hit) openLookup(part.hit, element, part.range, part.detail);
@@ -1371,6 +1835,10 @@ function revealFindMatch() {
   const rowIndex = rowIndexForOffset(rows.value, match.start);
   virtualizer.value.scrollToIndex(rowIndex, { align: "center" });
   currentOffset.value = match.start;
+  requestVisibleUnits(true, [
+    match.start,
+    Math.min(preparedCharacters.value.length, match.end + 1024),
+  ]);
   void nextTick().then(() => {
     const active = scrollElement.value?.querySelector<HTMLElement>(
       "[data-find-active='true']",
@@ -1396,7 +1864,7 @@ function capsuleRange(part: TextPart): [number, number] {
   );
 }
 
-function pointerTextOffset(event: PointerEvent): number | null {
+function pointerTextOffset(event: { clientX: number; clientY: number }): number | null {
   const caret = (
     document as Document & {
       caretRangeFromPoint(x: number, y: number): Range | null;
@@ -1579,9 +2047,14 @@ function clickPart(part: TextPart, event: MouseEvent, row?: ReaderTextRow) {
     event.stopPropagation();
     openLookup(part.hit, event.currentTarget as HTMLElement, part.range, part.detail);
   } else if (part.hit && part.detail) {
+    if (syntaxEnabled.value && syntaxCorpus.value) {
+      event.stopPropagation();
+      syntaxFocusRange.value = part.range;
+      activePartRange.value = part.range;
+    }
     scheduleLookup(part.hit, event, part.detail);
-  } else if (morphologyLayout.docked.value && syntaxCorpus.value) {
-    // 无词典目标的标点/纯功能词在固定侧栏下仍可更新 L7 焦点与精简语法面板
+  } else if ((morphologyLayout.docked.value || syntaxEnabled.value) && syntaxCorpus.value) {
+    // 无词典目标的标点/纯功能词在固定侧栏或句法激活态下点击时，切换 L7 焦点与精简语法面板
     const focus = resolveL7Focus(syntaxCorpus.value, part.range);
     if (focus) {
       event.stopPropagation();
@@ -1592,8 +2065,10 @@ function clickPart(part: TextPart, event: MouseEvent, row?: ReaderTextRow) {
       activeQuery.value = null;
       componentHit.value = null;
       componentQuery.value = null;
-      morphologyLayout.active.value = true;
-      morphologyLayout.contentKey.value = `syntax:${part.range[0]}:${part.range[1]}`;
+      if (morphologyLayout.docked.value) {
+        morphologyLayout.active.value = true;
+        morphologyLayout.contentKey.value = `syntax:${part.range[0]}:${part.range[1]}`;
+      }
     }
   }
 }
@@ -1618,9 +2093,23 @@ function handleParagraphMouseDown(row: ReaderTextRow, event: MouseEvent) {
 }
 
 function handleParagraphClick(row: ReaderTextRow, event: MouseEvent) {
-  if (event.button === 0 && event.detail >= 2) {
+  if (event.button !== 0) return;
+  if (event.detail >= 2) {
     handleParagraphDoubleClick(row, event);
+    return;
   }
+  if (window.getSelection()?.isCollapsed === false) return;
+  if (rowAnalysisState(row).kind !== "analyzing") return;
+  event.stopPropagation();
+  const clickedOffset = pointerTextOffset(event);
+  const charOffset =
+    clickedOffset !== null
+    && clickedOffset >= row.paragraph.charRange[0]
+    && clickedOffset < row.paragraph.charRange[1]
+      ? clickedOffset
+      : row.paragraph.charRange[0];
+  pendingLookupRequest.value = { charOffset, rowKey: row.key };
+  requestVisibleUnits(true, row.paragraph.charRange);
 }
 
 function resolveRowDoubleClickTarget(
@@ -1731,14 +2220,38 @@ function handleParagraphDoubleClick(row: ReaderTextRow, event: MouseEvent) {
     sentenceKey: focus.logicalSentence.globalKey,
     rowKey: row.key,
   };
+  pushLayoutProbe({
+    kind: "diagram",
+    rowKey: row.key,
+    detail: { action: "open", sentenceKey: focus.logicalSentence.globalKey },
+  });
   if (prevRowKey && prevRowKey !== row.key) {
+    delete diagramHeights[prevRowKey];
     syncRowMeasurement(prevRowKey);
   }
-  void ensureDiagramAndFocusVisible(row.key);
+  syncRowMeasurement(row.key);
+}
+
+function isRangeInsideActiveSentence(range: CharRange, row: ReaderTextRow): boolean {
+  const activeSentence = activeDiagramSentence.value ?? activeSyntaxFocus.value?.logicalSentence ?? null;
+  const slice = visibleSyntaxSlices.value.get(row.key);
+  if (!activeSentence || !slice) return false;
+  return Boolean(
+    resolveSentenceHoverPreviewRange({
+      activeSentence,
+      slice,
+      partRange: range,
+    }),
+  );
 }
 
 function handlePartPointerEnter(part: TextPart, event: PointerEvent, row: ReaderTextRow) {
-  if (hasActiveSyntaxDecoration(syntaxOptions.value) || activeDiagram.value?.rowKey === row.key) {
+  if (hoveredSyntaxEdgeKey.value) {
+    hoveredSyntaxEdgeKey.value = null;
+  }
+  const syntaxActive = hasActiveSyntaxDecoration(syntaxOptions.value) || activeDiagram.value?.rowKey === row.key;
+  let insideActiveSentence = true;
+  if (syntaxActive) {
     const slice = visibleSyntaxSlices.value.get(row.key);
     const activeSentence = activeDiagramSentence.value ?? activeSyntaxFocus.value?.logicalSentence ?? null;
     const bRange = resolveSentenceHoverPreviewRange({
@@ -1746,17 +2259,22 @@ function handlePartPointerEnter(part: TextPart, event: PointerEvent, row: Reader
       slice,
       partRange: part.range,
     });
+    insideActiveSentence = Boolean(bRange);
     if (!bRange) {
       clearBodySyntaxHover();
     } else {
       const prev = hoveredSyntaxRanges.value?.[0];
-      if (!prev || prev[0] !== bRange[0] || prev[1] !== bRange[1]) {
+      if (hoveredSyntaxRanges.value?.length !== 1 || !prev || prev[0] !== bRange[0] || prev[1] !== bRange[1]) {
         hoveredSyntaxRanges.value = [bRange];
       }
     }
   }
+  if (syntaxEnabled.value && !insideActiveSentence) {
+    // 激活语法显示下仅可悬浮查看本句，切换下一句需要新点击
+    return;
+  }
   if (part.hit) {
-    scheduleLookup(part.hit, event, part.detail);
+    scheduleLookup(part.hit, event, part.detail, row);
   } else {
     scheduleCloseLookup(event);
   }
@@ -1766,9 +2284,15 @@ function handlePartPointerLeave() {
   leavePart();
 }
 
-function clearBodySyntaxHover() {
+function clearBodySyntaxHover(event?: PointerEvent) {
+  if (event?.relatedTarget instanceof Element && event.relatedTarget.closest(".l7-overlay-svg")) {
+    return;
+  }
   if (hoveredSyntaxRanges.value) {
     hoveredSyntaxRanges.value = null;
+  }
+  if (hoveredSyntaxEdgeKey.value) {
+    hoveredSyntaxEdgeKey.value = null;
   }
 }
 
@@ -1786,22 +2310,11 @@ async function focusSyntaxRange(
   }
 
   let rowEl = rowElements.get(targetRow.key);
-  if (scrollIntoView) {
-    const scroll = scrollElement.value;
-    let needsScroll = !rowEl?.isConnected;
-    if (!needsScroll && scroll && rowEl) {
-      const sRect = scroll.getBoundingClientRect();
-      const rRect = rowEl.getBoundingClientRect();
-      if (rRect.top < sRect.top + 16 || rRect.bottom > sRect.bottom - 16) {
-        needsScroll = true;
-      }
-    }
-    if (needsScroll) {
-      virtualizer.value.scrollToIndex(rowIndex, { align: "center" });
-      await nextTick();
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      rowEl = rowElements.get(targetRow.key);
-    }
+  if (scrollIntoView && !rowEl?.isConnected) {
+    virtualizer.value.scrollToIndex(rowIndex, { align: "center" });
+    await nextTick();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    rowEl = rowElements.get(targetRow.key);
   }
 
   const capsules = visibleCapsules.value.get(targetRow.key) ?? [];
@@ -1825,6 +2338,14 @@ async function focusSyntaxRange(
         }
       }
       return;
+    }
+  }
+
+  if (scrollIntoView && scrollElement.value && rowEl?.isConnected) {
+    const sRect = scrollElement.value.getBoundingClientRect();
+    const rRect = rowEl.getBoundingClientRect();
+    if (rRect.bottom < sRect.top + 16 || rRect.top > sRect.bottom - 16) {
+      virtualizer.value.scrollToIndex(rowIndex, { align: "center" });
     }
   }
 
@@ -2013,6 +2534,50 @@ function savePendingSelection() {
   clearPendingSelection();
 }
 
+async function lookupPendingSelection() {
+  const selection = pendingSelection.value;
+  if (!selection) return;
+  const word = selection.baseForm || selection.surface;
+  const domSelection = window.getSelection();
+  const rect = domSelection && domSelection.rangeCount > 0
+    ? domSelection.getRangeAt(0).getBoundingClientRect()
+    : null;
+  closeLookup({ preserveDiagram: true });
+  clearPendingSelection();
+  if (rect && (rect.width > 0 || rect.height > 0)) {
+    positionLookupAt(snapshotRect(rect));
+  }
+  if (morphologyLayout.docked.value) {
+    morphologyLayout.active.value = true;
+    morphologyLayout.contentKey.value = `selection:${word}`;
+  }
+  const generation = ++quickSearchGeneration;
+  quickSearch.value = { surface: selection.surface, query: null, busy: true, error: "" };
+  try {
+    const result = await nlpRequest<QueryOutput>({ command: "search", word });
+    if (generation !== quickSearchGeneration || disposed) return;
+    relatedSearch.value = result;
+    relatedWord.value = "";
+    quickSearch.value = {
+      surface: selection.surface,
+      query: orderedLookup({
+        ...dictionaryLookupFromSearch(result, word),
+        observed_form: selection.surface,
+      }),
+      busy: false,
+      error: "",
+    };
+  } catch (error) {
+    if (generation !== quickSearchGeneration || disposed) return;
+    quickSearch.value = {
+      surface: selection.surface,
+      query: null,
+      busy: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
 function updateSelection(selection: SavedSelection, note: string) {
   emit("updateSelection", selection, note);
 }
@@ -2154,6 +2719,17 @@ function updateDictionaryOrder(order: string[]) {
     componentQuery.value = orderedLookup(componentQuery.value);
 }
 
+let unsubscribeWebDictionaries: (() => void) | null = null;
+
+function refreshWebDictionaryNames() {
+  if (!isWebWasmMode) return;
+  const mounted = getMountedDictsSnapshot().map((item) => item.display_name);
+  dictionaryNames.value = [...new Set([...mounted, ...dictionaryNames.value.filter((name) => mounted.includes(name))])];
+  lookupResultCache.clear();
+  if (activeHit.value) void queryTarget(activeHit.value);
+  if (componentHit.value) void queryComponent(componentHit.value);
+}
+
 function componentForHit(
   hit: TargetHit,
   range: [number, number],
@@ -2178,15 +2754,21 @@ function openLookup(
   source: HTMLElement,
   range: [number, number],
   detail: ReaderMorphologyDetail | null,
+  options: { preserveSyntaxFocus?: boolean } = {},
 ) {
   clearTimeout(closeTimer);
   closeTimer = undefined;
+  pendingLookupRequest.value = null;
+  quickSearch.value = null;
+  ++quickSearchGeneration;
   lookupSource.value = source;
   if (morphologyLayout.mode.value === "sheet") void keepLookupSourceAboveSheet();
   morphologyLayout.active.value = true;
   morphologyLayout.contentKey.value = `${hit.key}:${range.join(':')}`;
   activePartRange.value = range;
-  syntaxFocusRange.value = range;
+  if (!options.preserveSyntaxFocus) {
+    syntaxFocusRange.value = range;
+  }
   if (mergedHit.value?.key === hit.key) detail ??= activeDetail.value;
   const outer = outerForHit(hit);
   const component = componentForHit(hit, range, detail);
@@ -2245,6 +2827,20 @@ async function fetchLookupDocumentCached(
       target_id: hit.target.id,
       selected_form: selectedForm || null,
     })
+      .catch(async (err) => {
+        const message = err instanceof Error ? err.message : String(err);
+        if (message.includes("正文范围已释放") && hasLocalNlpRuntime) {
+          emit("range", hit.unit.range);
+          const word =
+            selectedForm || hit.target.lookup_forms[0]?.form || hit.target.surface;
+          const fallback = await nlpRequest<QueryOutput>({ command: "search", word });
+          return {
+            ...dictionaryLookupFromSearch(fallback, word),
+            observed_form: hit.target.surface,
+          };
+        }
+        throw err;
+      })
       .then((res) => {
         setCachedLookupResult(cacheKey, res);
         return res;
@@ -2295,6 +2891,7 @@ function scheduleLookup(
   hit: TargetHit,
   event: MouseEvent,
   detail: ReaderMorphologyDetail | null,
+  row?: ReaderTextRow,
 ) {
   if (morphologyLayout.docked.value) return;
   if (
@@ -2306,16 +2903,20 @@ function scheduleLookup(
     window.getSelection()?.isCollapsed === false
   )
     return;
-  cancelCloseLookup();
-  clearTimeout(hoverTimer);
-  pendingCapsule = null;
   const source = event.currentTarget as HTMLElement;
-  const capsule = source.closest<HTMLElement>(".reader-capsule") ?? source;
-  const anchor = snapshotRect(source.getBoundingClientRect());
   const range: [number, number] = [
     Number(source.dataset.charStart),
     Number(source.dataset.charEnd),
   ];
+  if (syntaxEnabled.value) {
+    if (!activeSyntaxFocus.value?.logicalSentence) return;
+    if (row && !isRangeInsideActiveSentence(range, row)) return;
+  }
+  cancelCloseLookup();
+  clearTimeout(hoverTimer);
+  pendingCapsule = null;
+  const capsule = source.closest<HTMLElement>(".reader-capsule") ?? source;
+  const anchor = snapshotRect(source.getBoundingClientRect());
   const outer = outerForHit(hit);
   const component = componentForHit(hit, range, detail);
   if (
@@ -2339,10 +2940,13 @@ function scheduleLookup(
       window.getSelection()?.isCollapsed === false
     )
       return;
+    if (syntaxEnabled.value && (!activeSyntaxFocus.value?.logicalSentence || (row && !isRangeInsideActiveSentence(range, row)))) {
+      return;
+    }
     pendingCapsule = null;
     activeCapsule = capsule;
     if (hit.target.decision !== "grammar" || builtinParticle(hit))
-      openLookup(hit, source, range, detail);
+      openLookup(hit, source, range, detail, { preserveSyntaxFocus: syntaxEnabled.value });
     else {
       ++queryGeneration;
       ++componentGeneration;
@@ -2359,7 +2963,7 @@ function scheduleLookup(
 
 function scheduleCloseLookup(event?: PointerEvent) {
   if (morphologyLayout.docked.value) return;
-  if (mergedHit.value) return;
+  if (mergedHit.value || quickSearch.value) return;
   if (event) pointerPosition = { x: event.clientX, y: event.clientY };
   if (
     event &&
@@ -2379,7 +2983,7 @@ function scheduleCloseLookup(event?: PointerEvent) {
       cancelCloseLookup();
       return;
     }
-    closeLookup({ preserveDiagram: true });
+    closeLookup({ preserveDiagram: true, preserveSyntaxFocus: syntaxEnabled.value });
   }, EXPLANATION_CLOSE_GRACE_MS);
 }
 
@@ -2431,13 +3035,13 @@ let lastPointerEvent: PointerEvent | null = null;
 
 function monitorLookupPointer(event: PointerEvent) {
   pointerPosition = { x: event.clientX, y: event.clientY };
-  if (!activeHit.value || mergedHit.value || morphologyLayout.docked.value) return;
+  if (!activeHit.value || mergedHit.value || quickSearch.value || morphologyLayout.docked.value) return;
   lastPointerEvent = event;
   if (pointerMonitorRaf !== null) return;
   pointerMonitorRaf = requestAnimationFrame(() => {
     pointerMonitorRaf = null;
     const ev = lastPointerEvent;
-    if (!ev || !activeHit.value || mergedHit.value || morphologyLayout.docked.value) return;
+    if (!ev || !activeHit.value || mergedHit.value || quickSearch.value || morphologyLayout.docked.value) return;
     const target = document.elementFromPoint(ev.clientX, ev.clientY);
     if (insideLookupRegion(target, ev.clientX, ev.clientY))
       cancelCloseLookup();
@@ -2530,7 +3134,7 @@ async function queryTarget(hit: TargetHit, selectedForm?: string) {
   }
   try {
     if (hit.target.decision === "selection") {
-      if (!hit.selectionDocument && !isStaticReader) {
+      if (!hit.selectionDocument && hasLocalNlpRuntime) {
         const document = await nlpRequest<UnifiedDocument>({
           command: "analyze_routed",
           text: hit.target.surface,
@@ -2584,9 +3188,10 @@ async function queryTarget(hit: TargetHit, selectedForm?: string) {
   }
 }
 
-function closeLookup(options: { preserveDiagram?: boolean } = {}) {
+function closeLookup(options: { preserveDiagram?: boolean; preserveSyntaxFocus?: boolean } = {}) {
   ++queryGeneration;
   ++componentGeneration;
+  ++quickSearchGeneration;
   clearTimeout(hoverTimer);
   clearTimeout(closeTimer);
   closeTimer = undefined;
@@ -2598,20 +3203,33 @@ function closeLookup(options: { preserveDiagram?: boolean } = {}) {
   pointerPosition = null;
   activeHit.value = null;
   activePartRange.value = null;
-  if (!options.preserveDiagram) {
+  quickSearch.value = null;
+  pendingLookupRequest.value = null;
+  if (!options.preserveSyntaxFocus && !(options.preserveDiagram && activeDiagram.value)) {
     syntaxFocusRange.value = null;
     hoveredSyntaxRanges.value = null;
     hoveredSyntaxEdgeKey.value = null;
-    const prevDiagramRow = activeDiagram.value?.rowKey;
-    activeDiagram.value = null;
     for (const key of Object.keys(paragraphSyntaxMetrics)) {
       const m = paragraphSyntaxMetrics[key];
-      if (m.topPadding || m.bottomPadding || m.minLineHeightPx) {
+      if (m.topPadding || m.bottomPadding || m.minLineHeightPx || m.lineStruts) {
         paragraphSyntaxMetrics[key] = { topPadding: 0, bottomPadding: 0, minLineHeightPx: 0 };
         syncRowMeasurement(key);
       }
     }
-    if (prevDiagramRow) syncRowMeasurement(prevDiagramRow);
+  }
+  if (!options.preserveDiagram) {
+    const prevDiagramRow = activeDiagram.value?.rowKey;
+    const prevSentenceKey = activeDiagram.value?.sentenceKey;
+    activeDiagram.value = null;
+    if (prevDiagramRow) {
+      delete diagramHeights[prevDiagramRow];
+      pushLayoutProbe({
+        kind: "diagram",
+        rowKey: prevDiagramRow,
+        detail: { action: "closeLookup", sentenceKey: prevSentenceKey },
+      });
+      syncRowMeasurement(prevDiagramRow);
+    }
   }
   morphologyLayout.active.value = false;
   mergedHit.value = null;
@@ -2632,6 +3250,19 @@ function closeLookup(options: { preserveDiagram?: boolean } = {}) {
 }
 
 function selectLookupForm(formId: string) {
+  if (quickSearch.value) {
+    if (!relatedSearch.value) return;
+    const updated = orderedLookup({
+      ...dictionaryLookupFromSearch(
+        relatedSearch.value,
+        relatedWord.value || quickSearch.value.query?.query || quickSearch.value.surface,
+        formId,
+      ),
+      observed_form: relatedWord.value || quickSearch.value.surface,
+    });
+    quickSearch.value = { ...quickSearch.value, query: updated };
+    return;
+  }
   const form = activeQuery.value?.forms.find((item) => item.form_id === formId);
   if (!form || !activeHit.value) return;
   if (relatedSearch.value)
@@ -2703,12 +3334,38 @@ function backComponent() {
 }
 
 async function navigateLookup(word: string) {
-  if (!activeQuery.value) return;
+  const currentQuery = quickSearch.value?.query ?? activeQuery.value;
+  if (!currentQuery) return;
   const previous = {
-    query: activeQuery.value,
+    query: currentQuery,
     word: relatedWord.value,
     search: relatedSearch.value,
   };
+  if (quickSearch.value) {
+    const generation = ++quickSearchGeneration;
+    quickSearch.value = { ...quickSearch.value, busy: true, error: "" };
+    try {
+      const result = await nlpRequest<QueryOutput>({ command: "search", word });
+      if (generation !== quickSearchGeneration || disposed || !quickSearch.value) return;
+      lookupHistory.value = [...lookupHistory.value, previous];
+      relatedWord.value = word;
+      relatedSearch.value = result;
+      quickSearch.value = {
+        ...quickSearch.value,
+        query: orderedLookup(dictionaryLookupFromSearch(result, word)),
+        busy: false,
+      };
+    } catch (error) {
+      if (generation === quickSearchGeneration && quickSearch.value) {
+        quickSearch.value = {
+          ...quickSearch.value,
+          busy: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      }
+    }
+    return;
+  }
   const generation = ++queryGeneration;
   queryBusy.value = true;
   queryError.value = "";
@@ -2730,6 +3387,19 @@ async function navigateLookup(word: string) {
 function backLookup() {
   const previous = lookupHistory.value[lookupHistory.value.length - 1];
   if (!previous) return;
+  if (quickSearch.value) {
+    ++quickSearchGeneration;
+    lookupHistory.value = lookupHistory.value.slice(0, -1);
+    relatedWord.value = previous.word;
+    relatedSearch.value = previous.search;
+    quickSearch.value = {
+      ...quickSearch.value,
+      query: orderedLookup(previous.query),
+      busy: false,
+      error: "",
+    };
+    return;
+  }
   ++queryGeneration;
   lookupHistory.value = lookupHistory.value.slice(0, -1);
   activeQuery.value = orderedLookup(previous.query);
@@ -2777,18 +3447,29 @@ function handleScroll() {
   const element = scrollElement.value;
   if (!element) return;
   cancelMerge();
-  if (mergedHit.value) handleLookupResize();
+  if (mergedHit.value || quickSearch.value) handleLookupResize();
   else if (!morphologyLayout.docked.value) closeLookup({ preserveDiagram: true });
   if (scrollOffsetRaf === null) {
     scrollOffsetRaf = requestAnimationFrame(() => {
       scrollOffsetRaf = null;
       const el = scrollElement.value;
       if (!el) return;
+      scrollViewportTop.value = el.scrollTop;
+      scrollViewportHeight.value = el.clientHeight;
       const firstVisible = virtualizer.value
         .getVirtualItems()
         .find((item) => item.end > el.scrollTop);
       if (firstVisible)
         currentOffset.value = rowCharacterOffset(rows.value[firstVisible.index]);
+      if (pendingLookupRequest.value) {
+        const [vStart, vEnd] = visibleRange.value;
+        if (
+          pendingLookupRequest.value.charOffset < vStart
+          || pendingLookupRequest.value.charOffset >= vEnd
+        ) {
+          pendingLookupRequest.value = null;
+        }
+      }
     });
   }
   clearTimeout(progressTimer);
@@ -2800,22 +3481,39 @@ function handleScroll() {
   }, 700);
 }
 
+let lookupResizeRaf: number | null = null;
+
 function handleLookupResize() {
-  syntaxLayoutVersion.value += 1;
-  if (morphologyLayout.docked.value) {
+  if (lookupResizeRaf !== null) return;
+  lookupResizeRaf = requestAnimationFrame(() => {
+    lookupResizeRaf = null;
+    if (disposed) return;
+    if (scrollElement.value) {
+      scrollViewportTop.value = scrollElement.value.scrollTop;
+      scrollViewportHeight.value = scrollElement.value.clientHeight;
+    }
+    if (
+      hasActiveSyntaxDecoration(syntaxOptions.value)
+      || activeDiagram.value
+      || hoveredSyntaxRanges.value?.length
+    ) {
+      syntaxLayoutVersion.value += 1;
+    }
+    if (morphologyLayout.docked.value) {
+      if (activeHit.value && lookupAnchor.value) refreshLookupPosition();
+      return;
+    }
+    if (!mergedHit.value) {
+      if (activeHit.value) closeLookup();
+      return;
+    }
+    const element = scrollElement.value?.querySelector<HTMLElement>(
+      `[data-lookup-key="${mergedHit.value.key}"]`,
+    );
+    if (element)
+      lookupAnchor.value = snapshotRect(element.getBoundingClientRect());
     refreshLookupPosition();
-    return;
-  }
-  if (!mergedHit.value) {
-    closeLookup();
-    return;
-  }
-  const element = scrollElement.value?.querySelector<HTMLElement>(
-    `[data-lookup-key="${mergedHit.value.key}"]`,
-  );
-  if (element)
-    lookupAnchor.value = snapshotRect(element.getBoundingClientRect());
-  refreshLookupPosition();
+  });
 }
 
 function navigate(chapter: { charOffset: number }) {
@@ -2831,16 +3529,53 @@ function navigate(chapter: { charOffset: number }) {
   );
   currentOffset.value = chapter.charOffset;
   showNavigation.value = false;
+  requestVisibleUnits(true, [
+    chapter.charOffset,
+    Math.min(preparedCharacters.value.length, chapter.charOffset + 1536),
+  ]);
+  void nextTick().then(() => {
+    if (scrollElement.value) {
+      scrollViewportTop.value = scrollElement.value.scrollTop;
+      scrollViewportHeight.value = scrollElement.value.clientHeight;
+    }
+  });
 }
 
 async function restoreOffset() {
   await nextTick();
-  if (!scrollElement.value || !props.initialOffset) return;
-  virtualizer.value.scrollToIndex(
-    rowIndexForOffset(rows.value, props.initialOffset),
-    { align: "start" },
-  );
+  if (scrollElement.value) {
+    scrollViewportTop.value = scrollElement.value.scrollTop;
+    scrollViewportHeight.value = scrollElement.value.clientHeight;
+  }
+  if (!props.initialOffset || !scrollElement.value) {
+    offsetRestored.value = true;
+    void syncTargets();
+    requestVisibleUnits(true);
+    return;
+  }
+  const targetIndex = rowIndexForOffset(rows.value, props.initialOffset);
+  virtualizer.value.scrollToIndex(targetIndex, { align: "start" });
   currentOffset.value = props.initialOffset;
+  let lastTop = -1;
+  for (let frame = 0; frame < 3; frame++) {
+    await nextTick();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    if (disposed || !scrollElement.value) return;
+    const currentTop = scrollElement.value.scrollTop;
+    const settled = virtualizer.value
+      .getVirtualItems()
+      .some((item) => item.index === targetIndex);
+    if (settled && Math.abs(currentTop - lastTop) < 2) break;
+    lastTop = currentTop;
+    virtualizer.value.scrollToIndex(targetIndex, { align: "start" });
+  }
+  if (scrollElement.value) {
+    scrollViewportTop.value = scrollElement.value.scrollTop;
+    scrollViewportHeight.value = scrollElement.value.clientHeight;
+  }
+  offsetRestored.value = true;
+  void syncTargets();
+  requestVisibleUnits(true);
 }
 
 function dismissLookup(event: PointerEvent) {
@@ -2892,16 +3627,36 @@ function handleKeyboard(event: KeyboardEvent) {
   }
 }
 
+function syncActiveSyntaxCorpus() {
+  const [vStart, vEnd] = visibleRange.value;
+  const activeRanges: CharRange[] = [
+    [Math.max(0, vStart - 1536), vEnd + 1536],
+  ];
+  if (syntaxFocusRange.value) {
+    activeRanges.push([
+      Math.max(0, syntaxFocusRange.value[0] - 1536),
+      syntaxFocusRange.value[1] + 1536,
+    ]);
+  }
+  syntaxCorpus.value = syntaxIndex.syncSession(props.session, activeRanges);
+  if (syntaxIndexVersion.value !== syntaxIndex.version) {
+    syntaxIndexVersion.value = syntaxIndex.version;
+  }
+}
+
 watch(
   () => [
     props.session,
     props.session.session_id,
     props.session.generation,
     props.session.revision,
+    visibleRange.value[0],
+    visibleRange.value[1],
+    syntaxFocusRange.value?.[0] ?? -1,
+    syntaxFocusRange.value?.[1] ?? -1,
   ],
   () => {
-    syntaxCorpus.value = syntaxIndex.syncSession(props.session);
-    syntaxIndexVersion.value = syntaxIndex.version;
+    syncActiveSyntaxCorpus();
     const drag = mergeDrag.value;
     if (drag && !lookupIsCurrent(drag.unit)) cancelMerge();
     if (activeHit.value && !lookupIsCurrent(activeHit.value.unit))
@@ -2930,18 +3685,33 @@ watch(
 );
 
 watch(
+  coreViewportRange,
+  (range) => {
+    emit("viewportRange", range);
+    requestVisibleUnits();
+  },
+  { immediate: true },
+);
+
+watch(
   [
     () => props.session.session_id,
     () => props.session.revision,
     () => props.session.generation,
+    () => props.session.paused,
+    () => visibleRows.value.length,
     () => visibleRange.value[0],
     () => visibleRange.value[1],
   ],
-  ([sessionId, , generation], previous) => {
-    if (!previous || sessionId !== previous[0] || generation !== previous[2]) {
+  ([sessionId], previous) => {
+    if (!previous || sessionId !== previous[0]) {
+      clearTimeout(rangeTimer);
+      rangeTimer = undefined;
       requestedRange = "";
+      pendingRequestedRange = "";
       groups.value = new Map();
       targetErrors.value = new Map();
+      pendingLookupRequest.value = null;
     }
     void syncTargets();
     requestVisibleUnits();
@@ -2957,7 +3727,7 @@ watch(
   ],
   () => {
     syntaxLayoutVersion.value += 1;
-    virtualizer.value.measure();
+    remeasureMountedRows(true, "appearanceOrDocumentChange");
   },
 );
 watch([morphologyLayout.docked, morphologyLayout.mode, sheetHeight], () => {
@@ -2980,7 +3750,73 @@ watch([findQuery, () => prepared.value.text], () => {
   findActiveIndex.value = 0;
   void nextTick().then(revealFindMatch);
 });
+function installLayoutProbe() {
+  const probe = {
+    startTrace: () => {
+      layoutProbeState.liveLog = true;
+      return "已开启排版诊断实时日志";
+    },
+    stopTrace: () => {
+      layoutProbeState.liveLog = false;
+      return "已关闭排版诊断实时日志";
+    },
+    clear: () => {
+      layoutProbeState.entries.length = 0;
+      layoutProbeState.seq = 0;
+    },
+    getLog: () => layoutProbeState.entries.map((item) => ({ ...item })),
+    snapshot: () => {
+      const mountedRows = [...rowElements.entries()]
+        .filter(([, el]) => el.isConnected)
+        .map(([rowKey, el]) => {
+          const index = Number(el.dataset.index);
+          const cachedSize = virtualizer.value.itemSizeCache.get(rowKey);
+          const domHeight = Number(el.getBoundingClientRect().height.toFixed(2));
+          const estimatedSize = Number.isFinite(index) ? estimateRow(index) : undefined;
+          const metrics = paragraphSyntaxMetrics[rowKey];
+          return {
+            rowKey,
+            index,
+            cachedSize,
+            domHeight,
+            diff: cachedSize !== undefined ? Number((domHeight - cachedSize).toFixed(2)) : null,
+            estimatedSize,
+            topPadding: metrics?.topPadding ?? 0,
+            bottomPadding: metrics?.bottomPadding ?? 0,
+            strutCount: metrics?.lineStruts ? Object.keys(metrics.lineStruts).length : 0,
+            hasDiagram: Boolean(el.querySelector("[data-syntax-diagram]")),
+          };
+        })
+        .sort((a, b) => a.index - b.index);
+      return {
+        scrollTop: scrollElement.value?.scrollTop ?? 0,
+        totalSize: virtualizer.value.getTotalSize(),
+        cacheCount: virtualizer.value.itemSizeCache.size,
+        activeDiagram: activeDiagram.value ? { ...activeDiagram.value } : null,
+        syntaxFocusRange: syntaxFocusRange.value ? [...syntaxFocusRange.value] : null,
+        syntaxOptions: { ...syntaxOptions.value },
+        mountedRows,
+      };
+    },
+    checkAlignment: () => {
+      const snap = probe.snapshot();
+      const mismatches = snap.mountedRows.filter(
+        (r) => r.diff === null || Math.abs(r.diff) > 1,
+      );
+      return {
+        ok: mismatches.length === 0,
+        scrollTop: snap.scrollTop,
+        totalSize: snap.totalSize,
+        mismatchCount: mismatches.length,
+        mismatches,
+      };
+    },
+  };
+  (window as unknown as Record<string, unknown>).__readuxLayoutProbe = probe;
+}
+
 onMounted(() => {
+  installLayoutProbe();
   window.addEventListener("blur", cancelMerge);
   document.addEventListener("pointermove", moveMerge);
   document.addEventListener("pointerup", finishMerge);
@@ -3000,9 +3836,21 @@ onMounted(() => {
   } catch {
     dictionaryOrder.value = [];
   }
+  if (isWebWasmMode) {
+    refreshWebDictionaryNames();
+    unsubscribeWebDictionaries = subscribeWebDriver(() => {
+      const mounted = getMountedDictsSnapshot().map((item) => item.display_name);
+      dictionaryNames.value = mounted;
+    });
+  }
   void restoreOffset();
 });
 onBeforeUnmount(() => {
+  const hostWindow = window as unknown as Record<string, unknown>;
+  if (hostWindow.__readuxLayoutProbe) {
+    delete hostWindow.__readuxLayoutProbe;
+  }
+  unsubscribeWebDictionaries?.();
   disposed = true;
   lookupPositionObserver?.disconnect();
   window.removeEventListener("blur", cancelMerge);
@@ -3027,6 +3875,10 @@ onBeforeUnmount(() => {
   if (scrollOffsetRaf !== null) {
     cancelAnimationFrame(scrollOffsetRaf);
     scrollOffsetRaf = null;
+  }
+  if (lookupResizeRaf !== null) {
+    cancelAnimationFrame(lookupResizeRaf);
+    lookupResizeRaf = null;
   }
   document.body.classList.remove("eink-mode");
 });
@@ -3067,7 +3919,7 @@ function toggleEinkMode() {
             :aria-pressed="syntaxEnabled"
             @click="showSyntaxMenu = true"
           >
-            <GitBranch :size="17" aria-hidden="true" />
+            <GraphHubIcon :size="17" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -3184,7 +4036,12 @@ function toggleEinkMode() {
               <section
                 v-else
                 class="reader-view__paragraph"
-                :class="{ 'reader-view__heading': visible.row.heading }"
+                :class="{
+                  'reader-view__heading': visible.row.heading,
+                  'reader-view__paragraph--split-before': rowAfterCapsules(visible.row).length > 0,
+                  'reader-view__paragraph--analyzing': visibleRowStates.get(visible.row.key)?.kind === 'analyzing',
+                  'reader-view__paragraph--failed': visibleRowStates.get(visible.row.key)?.kind === 'failed',
+                }"
                 :style="{
                   paddingTop: paragraphSyntaxMetrics[visible.row.key]?.topPadding
                     ? `${paragraphSyntaxMetrics[visible.row.key].topPadding + 6}px`
@@ -3206,14 +4063,16 @@ function toggleEinkMode() {
                     v-if="syntaxCorpus && paragraphNeedsSyntaxOverlay(visible.row) && visibleSyntaxSlices.get(visible.row.key)"
                     :container="paragraphStageElements[visible.row.key] ?? null"
                     :corpus="syntaxCorpus"
-                    :para-range="visible.row.paragraph.charRange"
+                    :para-range="rowOverlayParaRange(visible.row)"
                     :slice="visibleSyntaxSlices.get(visible.row.key)!"
                     :focus="activeSyntaxFocus"
                     :hovered-highlight-ranges="hoveredSyntaxRanges"
                     :external-hovered-edge-key="hoveredSyntaxEdgeKey"
                     :options="syntaxOptions"
                     :layout-version="syntaxLayoutVersion"
-                    @focus-range="void focusSyntaxRange($event, { scrollIntoView: true })"
+                    :base-line-height-px="appearance.fontSize * (visible.row.heading ? 1.25 : 1) * appearance.lineHeight"
+                    :reset-metrics-on-unmount="true"
+                    @focus-range="void focusSyntaxRange($event, { scrollIntoView: false })"
                     @hover-edge="hoveredSyntaxEdgeKey = $event"
                     @hover-ranges="hoveredSyntaxRanges = $event"
                     @metrics="updateParagraphSyntaxMetrics(visible.row.key, $event)"
@@ -3222,10 +4081,119 @@ function toggleEinkMode() {
                     :is="visible.row.heading ? 'h2' : 'p'"
                     class="reader-view__paragraph-text"
                     :style="{ lineHeight: paragraphLineHeightStyle(visible.row.key) }"
-                    @pointerleave="clearBodySyntaxHover"
+                    @pointerleave="clearBodySyntaxHover($event)"
+                  >
+                    <template v-for="capsule in rowBeforeCapsules(visible.row)" :key="capsule.key">
+                      <ReaderCapsule
+                        :grouped="Boolean(capsule.capsuleKey)"
+                        :merged="Boolean(mergedHit && capsule.capsuleKey === mergedHit.key)"
+                        :active-ranges="activeRangesForCapsule(capsule)"
+                        :runs="capsule.runs"
+                        @pointerleave="leaveCapsule"
+                        ><template #default="{ part }"><span
+                            class="reader-capsule__part"
+                            :class="[
+                              {
+                                'reader-capsule__part--lookup': part.hit,
+                                'reader-capsule__part--merging':
+                                  highlightedRange &&
+                                  part.range[0] < highlightedRange[1] &&
+                                  part.range[1] > highlightedRange[0],
+                              },
+                              findMatchClass(part.range),
+                            ]"
+                            :data-part-key="part.key"
+                            :data-detail-role="part.detailRole"
+                            :data-touch-brush="part.hit && part.hit.target.decision !== 'grammar' || part.detail || part.hit && builtinParticle(part.hit) ? part.key : undefined"
+                            :data-char-start="part.range[0]"
+                            :data-char-end="part.range[1]"
+                            :data-find-active="
+                              findMatchClass(part.range) ===
+                              'reader-find-match--active'
+                                ? 'true'
+                                : undefined
+                            "
+                            :data-lookup-key="
+                              part.hit
+                                ? `${part.hit.unit.unit.unit_id}:${part.hit.target.parent_outer_id || part.hit.target.id}`
+                                : undefined
+                            "
+                            @pointerenter="handlePartPointerEnter(part, $event, visible.row)"
+                            @pointerleave="handlePartPointerLeave"
+                            @pointerdown="
+                              (touchBrush.start($event), startMerge(part, visible.row.paragraph, $event))
+                            "
+                            @click="clickPart(part, $event, visible.row)"
+                            >{{ part.text }}</span
+                          ></template></ReaderCapsule
+                      ><span
+                        v-if="capsuleStrutStyle(visible.row.key, capsule)"
+                        class="reader-line-strut"
+                        aria-hidden="true"
+                        :style="capsuleStrutStyle(visible.row.key, capsule)"
+                      />
+                    </template>
+                  </component>
+                </div>
+                <div
+                  v-if="rowAfterCapsules(visible.row).length === 0 && visibleRowStates.get(visible.row.key)?.kind === 'failed'"
+                  class="reader-view__paragraph-failed"
+                >
+                  <span>该段分析失败</span>
+                  <button
+                    type="button"
+                    :disabled="retrying"
+                    @click.stop="retryFailedRow(visible.row.key)"
+                  >
+                    {{ retrying ? "重试中" : "重试此段" }}
+                  </button>
+                </div>
+              </section>
+            </div>
+
+            <!-- 双击正文句子后在句末直接断行并在下方原位插入全宽语法结构图（最大宽度为页面减去右侧面板） -->
+            <div
+              v-if="visible.row.kind === 'text' && syntaxCorpus && activeDiagram?.rowKey === visible.row.key && activeDiagramSentence"
+              class="reader-row__diagram"
+            >
+              <SyntaxStructureDiagram
+                :show="true"
+                :corpus="syntaxCorpus"
+                :sentence="activeDiagramSentence"
+                :active-bunsetsu-key="activeSyntaxFocus?.bunsetsu?.globalKey ?? null"
+                :external-hovered-edge-key="hoveredSyntaxEdgeKey"
+                :external-hovered-ranges="hoveredSyntaxRanges"
+                @close="closeSyntaxDiagram"
+                @focus-range="void focusSyntaxRange($event, { scrollIntoView: false })"
+                @hover-edge="hoveredSyntaxEdgeKey = $event"
+                @hover-ranges="hoveredSyntaxRanges = $event"
+                @resized="syncRowMeasurement(visible.row.key)"
+              />
+            </div>
+
+            <!-- 若目标句后同段仍有后续语句，于结构图下方断行续排 -->
+            <div
+              v-if="visible.row.kind === 'text' && rowAfterCapsules(visible.row).length > 0"
+              class="reader-row__body"
+            >
+              <section
+                class="reader-view__paragraph reader-view__paragraph--split-after"
+                :class="{
+                  'reader-view__paragraph--analyzing': visibleRowStates.get(visible.row.key)?.kind === 'analyzing',
+                  'reader-view__paragraph--failed': visibleRowStates.get(visible.row.key)?.kind === 'failed',
+                }"
+                :data-char-start="rowAfterCapsules(visible.row)[0]?.parts[0]?.range[0] ?? visible.row.paragraph.charRange[1]"
+                :data-block-id="visible.row.paragraph.id"
+                @mousedown="handleParagraphMouseDown(visible.row, $event)"
+                @click="handleParagraphClick(visible.row, $event)"
+              >
+                <div class="reader-view__paragraph-stage">
+                  <component
+                    :is="visible.row.heading ? 'h2' : 'p'"
+                    class="reader-view__paragraph-text"
                   >
                     <ReaderCapsule
-                      v-for="capsule in visibleCapsules.get(visible.row.key) ?? []"
+                      v-for="capsule in rowAfterCapsules(visible.row)"
                       :key="capsule.key"
                       :grouped="Boolean(capsule.capsuleKey)"
                       :merged="Boolean(mergedHit && capsule.capsuleKey === mergedHit.key)"
@@ -3270,27 +4238,20 @@ function toggleEinkMode() {
                         ></template></ReaderCapsule>
                   </component>
                 </div>
+                <div
+                  v-if="visibleRowStates.get(visible.row.key)?.kind === 'failed'"
+                  class="reader-view__paragraph-failed"
+                >
+                  <span>该段分析失败</span>
+                  <button
+                    type="button"
+                    :disabled="retrying"
+                    @click.stop="retryFailedRow(visible.row.key)"
+                  >
+                    {{ retrying ? "重试中" : "重试此段" }}
+                  </button>
+                </div>
               </section>
-            </div>
-
-            <!-- 双击正文句子后在段落下方原位插入全宽语法结构图（最大宽度为页面减去右侧面板） -->
-            <div
-              v-if="visible.row.kind === 'text' && syntaxCorpus && activeDiagram?.rowKey === visible.row.key && activeDiagramSentence"
-              class="reader-row__diagram"
-            >
-              <SyntaxStructureDiagram
-                :show="true"
-                :corpus="syntaxCorpus"
-                :sentence="activeDiagramSentence"
-                :active-bunsetsu-key="activeSyntaxFocus?.bunsetsu?.globalKey ?? null"
-                :external-hovered-edge-key="hoveredSyntaxEdgeKey"
-                :external-hovered-ranges="hoveredSyntaxRanges"
-                @close="closeSyntaxDiagram"
-                @focus-range="void focusSyntaxRange($event, { scrollIntoView: true })"
-                @hover-edge="hoveredSyntaxEdgeKey = $event"
-                @hover-ranges="hoveredSyntaxRanges = $event"
-                @resized="syncRowMeasurement(visible.row.key)"
-              />
             </div>
           </section>
         </div>
@@ -3317,20 +4278,20 @@ function toggleEinkMode() {
       <div class="reader-view__layout-content" data-explanation-flow :class="{ 'reader-view__layout-content--modal': morphologyLayout.mode.value === 'modal' }">
 
     <TooltipPanel
-      :show="Boolean(activeHit) && !activeParticle && (activeHit?.target.decision !== 'grammar' || Boolean(activeHit && builtinParticle(activeHit)))"
+      :show="(Boolean(activeHit) && !activeParticle && (activeHit?.target.decision !== 'grammar' || Boolean(activeHit && builtinParticle(activeHit)))) || Boolean(quickSearch)"
       :x="lookupPosition.x"
       :y="lookupPosition.y"
       :width="lookupPosition.width"
       :max-height="lookupPosition.maxHeight"
       :docked="morphologyLayout.docked.value"
       :token="null"
-      :headword="relatedWord || activeHit?.target.surface"
-      :lookup="activeQuery"
-      :source-presentation="relatedWord ? null : activeSourcePresentation"
-      :syntax-identity="activeSyntaxHeaderIdentity"
-      :loading="queryBusy"
+      :headword="relatedWord || quickSearch?.surface || activeHit?.target.surface"
+      :lookup="quickSearch ? quickSearch.query : activeQuery"
+      :source-presentation="relatedWord || quickSearch ? null : activeSourcePresentation"
+      :syntax-identity="quickSearch ? null : activeSyntaxHeaderIdentity"
+      :loading="quickSearch ? quickSearch.busy : queryBusy"
       :can-go-back="lookupHistory.length > 0"
-      :summary-visible="!relatedWord && Boolean(chainOverview)"
+      :summary-visible="!relatedWord && !quickSearch && Boolean(chainOverview)"
       panel-id="reader-dictionary"
       @enter="cancelCloseLookup"
       @leave="scheduleCloseLookup"
@@ -3340,11 +4301,11 @@ function toggleEinkMode() {
       @navigate="void navigateLookup($event)"
     >
       <template #summary>
-        <ReaderMorphologySummary v-if="!relatedWord" :chains="chainSummaries" />
+        <ReaderMorphologySummary v-if="!relatedWord && !quickSearch" :chains="chainSummaries" />
       </template>
       <template #context>
-        <div v-if="activeHit" class="reader-lookup__context">
-          <div v-if="wordState && !relatedWord" class="reader-lookup__state">
+        <div v-if="activeHit || quickSearch" class="reader-lookup__context">
+          <div v-if="activeHit && wordState && !relatedWord" class="reader-lookup__state">
             <span
               >{{ wordState.known ? "已知" : "未标记" }} · 曝光
               {{ wordState.exposures }}</span
@@ -3360,7 +4321,7 @@ function toggleEinkMode() {
               标为未掌握
             </button>
           </div>
-          <p v-if="queryError" class="reader-lookup__error">{{ queryError }}</p>
+          <p v-if="quickSearch?.error || queryError" class="reader-lookup__error">{{ quickSearch?.error || queryError }}</p>
         </div>
       </template>
     </TooltipPanel>
@@ -3486,6 +4447,10 @@ function toggleEinkMode() {
       :remaining-label="`剩余 ${estimate.remainingCharacters} 字符`"
       :completion-label="estimate.completionLabel"
     />
+    <div v-if="pendingLookupRequest" class="reader-pending-lookup" role="status" aria-live="polite">
+      <span>当前段落分析中，完成后自动查词</span>
+      <button type="button" @click="pendingLookupRequest = null">关闭</button>
+    </div>
     <div v-if="pendingSelection" class="reader-selection-action">
       <span
         >已选择 {{ pendingSelection.end - pendingSelection.start }} 字符</span
@@ -3497,6 +4462,7 @@ function toggleEinkMode() {
       >
         取消
       </button>
+      <button type="button" @click="void lookupPendingSelection()">查词</button>
       <button type="button" @click="savePendingSelection">保存选择</button>
     </div>
     <ReaderSurface
@@ -3581,6 +4547,7 @@ function toggleEinkMode() {
       :settings="dictionarySettings"
       @close="showDictionarySettings = false"
       @reorder="updateDictionaryOrder"
+      @dictionaries-changed="refreshWebDictionaryNames"
     />
     <ExportPanel
       :show="showExport"
@@ -3855,7 +4822,81 @@ function toggleEinkMode() {
   margin: 0 auto;
 }
 .reader-view__paragraph {
+  position: relative;
   margin: 0 0 var(--reader-paragraph-gap, 20px);
+}
+.reader-view__paragraph--split-before {
+  margin-bottom: 4px;
+}
+.reader-view__paragraph--split-after {
+  margin-top: 0;
+}
+.reader-view__paragraph--analyzing::before,
+.reader-view__paragraph--failed::before {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: -10px;
+  width: 2px;
+  border-radius: 999px;
+  content: "";
+  pointer-events: none;
+}
+.reader-view__paragraph--analyzing::before {
+  background: color-mix(in srgb, var(--accent-color) 42%, transparent);
+  animation: reader-paragraph-pulse 1.5s ease-in-out infinite;
+}
+.reader-view__paragraph--failed::before {
+  background: var(--novelty-high-text);
+}
+.reader-view__paragraph-failed {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--novelty-high-text);
+  font-size: 0.74rem;
+}
+.reader-view__paragraph-failed button {
+  padding: 2px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 0.72rem;
+}
+.reader-view__paragraph-failed button:hover:not(:disabled) {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}
+.reader-pending-lookup {
+  position: fixed;
+  z-index: 41;
+  bottom: 56px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-sm);
+  transform: translateX(-50%);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  white-space: nowrap;
+}
+.reader-pending-lookup button {
+  border: 0;
+  background: transparent;
+  color: var(--accent-color);
+  cursor: pointer;
+  font-size: 0.74rem;
+}
+@keyframes reader-paragraph-pulse {
+  50% { opacity: 0.35; }
 }
 .reader-view__paragraph-stage {
   position: relative;
@@ -3863,6 +4904,15 @@ function toggleEinkMode() {
 .reader-view__paragraph-text {
   position: relative;
   z-index: 1;
+}
+.reader-line-strut {
+  display: inline-block;
+  width: 0;
+  overflow: hidden;
+  font-size: 0;
+  line-height: 0;
+  pointer-events: none;
+  user-select: none;
 }
 .reader-view__paragraph p,
 .reader-view__paragraph h2 {
@@ -4013,6 +5063,7 @@ function toggleEinkMode() {
 }
 @media (prefers-reduced-motion: reduce) {
   .reader-view__workspace { transition: none; }
+  .reader-view__paragraph--analyzing::before { animation: none; }
   .reader-dock-enter-active,
   .reader-dock-leave-active { transition: none; }
 }

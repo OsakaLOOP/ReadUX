@@ -191,3 +191,91 @@ export function capsuleRenderBlocks<T extends { key: string; text: string; range
 
   return blocks;
 }
+
+/**
+ * 在指定字符偏移（例如逻辑句末）将段落胶囊列表拆分为前后两段，
+ * 用于在段内句子末尾直接断行插入全宽结构图而不影响其余语句排版与字符坐标。
+ */
+export function splitCapsulesAtOffset<
+  T extends { key: string; text: string; range: [number, number] },
+  C extends { key: string; capsuleKey: string | null; parts: T[]; runs: CapsuleGroupRun<T>[] },
+>(capsules: C[], offset: number): { before: C[]; after: C[] } {
+  const before: C[] = [];
+  const after: C[] = [];
+
+  for (const capsule of capsules) {
+    const firstPart = capsule.parts[0];
+    const lastPart = capsule.parts[capsule.parts.length - 1];
+    if (!firstPart || !lastPart) continue;
+    if (lastPart.range[1] <= offset) {
+      before.push(capsule);
+      continue;
+    }
+    if (firstPart.range[0] >= offset) {
+      after.push(capsule);
+      continue;
+    }
+
+    const leftRuns: CapsuleGroupRun<T>[] = [];
+    const rightRuns: CapsuleGroupRun<T>[] = [];
+    const leftAllParts: T[] = [];
+    const rightAllParts: T[] = [];
+
+    for (const run of capsule.runs) {
+      const leftRunParts: T[] = [];
+      const rightRunParts: T[] = [];
+      for (const part of run.parts) {
+        if (part.range[1] <= offset) {
+          leftRunParts.push(part);
+        } else if (part.range[0] >= offset) {
+          rightRunParts.push(part);
+        } else {
+          const chars = Array.from(part.text);
+          const cut = Math.max(0, Math.min(chars.length, offset - part.range[0]));
+          if (cut > 0) {
+            leftRunParts.push({
+              ...part,
+              key: `${part.key}:L`,
+              text: chars.slice(0, cut).join(""),
+              range: [part.range[0], offset] as [number, number],
+            });
+          }
+          if (cut < chars.length) {
+            rightRunParts.push({
+              ...part,
+              key: `${part.key}:R`,
+              text: chars.slice(cut).join(""),
+              range: [offset, part.range[1]] as [number, number],
+            });
+          }
+        }
+      }
+      if (leftRunParts.length) {
+        leftRuns.push({ ...run, parts: leftRunParts });
+        leftAllParts.push(...leftRunParts);
+      }
+      if (rightRunParts.length) {
+        rightRuns.push({ ...run, key: `${run.key}:R`, parts: rightRunParts });
+        rightAllParts.push(...rightRunParts);
+      }
+    }
+
+    if (leftAllParts.length) {
+      before.push({
+        ...capsule,
+        parts: leftAllParts,
+        runs: leftRuns,
+      });
+    }
+    if (rightAllParts.length) {
+      after.push({
+        ...capsule,
+        key: `${capsule.key}:splitR`,
+        parts: rightAllParts,
+        runs: rightRuns,
+      });
+    }
+  }
+
+  return { before, after };
+}

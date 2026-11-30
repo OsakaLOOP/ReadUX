@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import {
   assignArcEndpointAnchors,
   buildSentenceScopeTrays,
@@ -16,7 +16,7 @@ import {
   type ParagraphL7Slice,
   type UnifiedBottomTrayInput,
 } from "../../../reader/syntax/model";
-import type { ParagraphSyntaxMetrics, SyntaxDisplayOptions } from "../../../reader/syntax/options";
+import type { LineStrutSpec, ParagraphSyntaxMetrics, SyntaxDisplayOptions } from "../../../reader/syntax/options";
 import { formatPosChinese } from "../../../reader/syntax/taxonomy";
 
 interface LineSegment {
@@ -66,7 +66,7 @@ interface ArcItem {
   key: string;
   edgeKey: string;
   variant: "same-line" | "cross-src" | "cross-tgt";
-  kind: "case" | "mod" | "dep";
+  kind: "case" | "mod" | "coord" | "dep";
   path: string;
   color: string;
   sourceColor: string;
@@ -140,6 +140,7 @@ const props = defineProps<{
   externalHoveredEdgeKey?: string | null;
   options: SyntaxDisplayOptions;
   layoutVersion: number;
+  baseLineHeightPx?: number;
   resetMetricsOnUnmount?: boolean;
 }>();
 
@@ -177,14 +178,37 @@ const orderedArcs = computed(() => {
 
 let resizeObserver: ResizeObserver | null = null;
 let rafId: number | null = null;
+let recomputeGeneration = 0;
+let overlayDisposed = false;
+let lastMeasuredStageWidth = 0;
+let lastMeasuredStageHeight = 0;
 let lastTopPad = 0;
 let lastBottomPad = 0;
 let lastMinLineHeight = 0;
+let lastLineStruts: Record<string, LineStrutSpec> = {};
 let cachedOverlaySnapshot: {
   partNodes: { el: HTMLElement; start: number; end: number; hasRuby: boolean; cachedRects?: DOMRect[] }[];
   lineTops: number[];
   unifiedEdges: ReturnType<typeof buildUnifiedSyntaxEdges>["edges"];
 } | null = null;
+
+function lineStrutsEqual(
+  a: Record<string, LineStrutSpec>,
+  b: Record<string, LineStrutSpec>,
+): boolean {
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const k of keysA) {
+    const va = a[k];
+    const vb = b[k];
+    if (!va || !vb) return false;
+    if (Math.abs(va.heightPx - vb.heightPx) >= 2 || Math.abs(va.verticalAlignPx - vb.verticalAlignPx) >= 2) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function overlaps(a: CharRange, b: CharRange): boolean {
   return a[0] < b[1] && b[0] < a[1];
@@ -445,8 +469,8 @@ function handleArcHover(arc: ArcItem | null) {
     boxes.push({
       key: "arc-hover-src",
       rects: arc.sourceHighlightRects,
-      fill: "rgba(37, 99, 235, 0.13)",
-      stroke: "#2563eb",
+      fill: colorWithAlpha(arc.sourceColor, 0.13),
+      stroke: arc.sourceColor,
       expandX: -0.25,
     });
   }
@@ -469,6 +493,17 @@ function handleArcHover(arc: ArcItem | null) {
     });
   }
   hoveredArcHighlights.value = boxes;
+}
+
+function handleArcLeave(event: MouseEvent) {
+  handleArcHover(null);
+  const related = event.relatedTarget;
+  if (
+    !(related instanceof Element)
+    || (!related.closest(".reader-view__paragraph-text") && !related.closest(".l7-overlay-svg"))
+  ) {
+    emit("hoverRanges", null);
+  }
 }
 
 function handleIndependentHover(ind: IndependentAnnotation | null) {
@@ -514,8 +549,8 @@ function refreshExternalEdgeHighlights() {
     nextExternalEdgeHighlights.push({
       key: "ext-arc-src",
       rects: srcRects,
-      fill: "rgba(37, 99, 235, 0.13)",
-      stroke: "#2563eb",
+      fill: colorWithAlpha(extEdge.sourceColor, 0.13),
+      stroke: extEdge.sourceColor,
       expandX: -0.25,
     });
   }
@@ -540,10 +575,13 @@ function refreshExternalEdgeHighlights() {
   externalEdgeHighlights.value = nextExternalEdgeHighlights;
 }
 
-function recompute() {
+function recompute(settlePass = 0) {
+  const generation = ++recomputeGeneration;
   const container = props.container;
   if (!container) {
     cachedOverlaySnapshot = null;
+    lastMeasuredStageWidth = 0;
+    lastMeasuredStageHeight = 0;
     roleTints.value = [];
     externalEdgeHighlights.value = [];
     bottomTrays.value = [];
@@ -553,6 +591,8 @@ function recompute() {
   }
 
   const containerRect = container.getBoundingClientRect();
+  lastMeasuredStageWidth = containerRect.width;
+  lastMeasuredStageHeight = containerRect.height;
   svgWidth.value = Math.ceil(containerRect.width);
   svgHeight.value = Math.ceil(containerRect.height);
 
@@ -632,6 +672,7 @@ function recompute() {
     bunsetsu: props.slice.bunsetsu,
     caseRelations: props.slice.caseRelations,
     modifications: props.slice.modifications,
+    coordinations: props.slice.coordinations,
     bunsetsuByKey: props.corpus.bunsetsuByKey,
     quoteScopes: props.slice.quoteScopes,
     logicalSentences: props.slice.logicalSentences,
@@ -713,6 +754,35 @@ function recompute() {
             tooltip: `附属成分：${b.attachmentSurface}`,
           });
         }
+      }
+    }
+  }
+
+  // 1b. 连体修饰小句（连体句）激活时，对其展开范围（fullSourceRanges）内的其余从属成分补全同类连体句背景高亮，
+  //     使背景高亮范围与悬浮「连体句」连线时的完整前项高亮范围保持一致。
+  if (effectiveShowHighlight && activeEdges.length > 0) {
+    const adnominalMemberHandled = new Set<string>();
+    for (const e of activeEdges) {
+      if (e.kind !== "mod" || e.modMethod !== "adnominal_clause" || !e.fullSourceRanges.length) continue;
+      const srcB = props.corpus.bunsetsuByKey.get(e.srcKey) ?? props.slice.bunsetsu.find((x) => x.globalKey === e.srcKey);
+      if (!srcB) continue;
+      for (const b of props.slice.bunsetsu) {
+        if (roleTargetKeys.has(b.globalKey) || adnominalMemberHandled.has(b.globalKey)) continue;
+        if (b.globalRange[1] > srcB.globalRange[1]) continue;
+        if (!e.fullSourceRanges.some((r) => overlaps(b.globalRange, r))) continue;
+        adnominalMemberHandled.add(b.globalKey);
+        const spanStart = Math.min(b.globalHeadRange[0], b.globalAttachmentRange?.[0] ?? b.globalHeadRange[0]);
+        const spanEnd = Math.max(b.globalHeadRange[1], b.globalAttachmentRange?.[1] ?? b.globalHeadRange[1]);
+        const memberRects = measure([spanStart, spanEnd]);
+        if (!memberRects.length) continue;
+        nextRoles.push({
+          key: `role-acl-span:${e.key}:${b.globalKey}`,
+          rects: memberRects,
+          fill: e.sourceSoftBg,
+          bottomStroke: e.sourceColor,
+          dashedBottom: true,
+          tooltip: e.tooltip,
+        });
       }
     }
   }
@@ -826,6 +896,21 @@ function recompute() {
   };
 
   // 2a. 文节结构托盘（仅焦点文节，单行固定排布、主辞显示原型，颜色与主辞一致）
+  let sentenceScopeTrays: ReturnType<typeof buildSentenceScopeTrays> = [];
+  if (props.options.showClauses && effectiveLogicalSentence) {
+    const sentBunsetsu = effectiveLogicalSentence.bunsetsuGlobalKeys
+      .map((k) => props.corpus.bunsetsuByKey.get(k))
+      .filter((item): item is GlobalBunsetsu => Boolean(item));
+    sentenceScopeTrays = buildSentenceScopeTrays({
+      sentence: effectiveLogicalSentence,
+      bunsetsu: sentBunsetsu,
+      clauses: props.slice.clauses,
+      phrases: props.slice.phrases,
+      modifications: props.slice.modifications,
+      caseRelations: props.slice.caseRelations,
+    });
+  }
+
   if (props.options.showBunsetsu && effectiveFocusBunsetsuKey) {
     const visibleB = props.slice.bunsetsu.filter((b) => effectiveFocusBunsetsuKey === b.globalKey);
     for (const b of visibleB) {
@@ -855,43 +940,29 @@ function recompute() {
   }
 
   // 2b. 从句/范围结构托盘（仅当前焦点所属嵌套结构）
-  if (props.options.showClauses && effectiveLogicalSentence) {
-    const targetSentences = [effectiveLogicalSentence];
+  if (props.options.showClauses && sentenceScopeTrays.length) {
+    const visibleTrays = sentenceScopeTrays.filter((t) =>
+      Boolean(effectiveFocusBunsetsuKey && t.memberKeys.has(effectiveFocusBunsetsuKey)),
+    );
 
-    for (const sentence of targetSentences) {
-      const sentBunsetsu = sentence.bunsetsuGlobalKeys
-        .map((k) => props.corpus.bunsetsuByKey.get(k))
-        .filter((item): item is GlobalBunsetsu => Boolean(item));
-      const scopeTrays = buildSentenceScopeTrays({
-        sentence,
-        bunsetsu: sentBunsetsu,
-        clauses: props.slice.clauses,
-        phrases: props.slice.phrases,
-        modifications: props.slice.modifications,
-        caseRelations: props.slice.caseRelations,
+    for (const tray of visibleTrays) {
+      collectTrayGroup({
+        layer: "scope",
+        keyPrefix: tray.key,
+        ranges: tray.charRanges,
+        shortLabel: tray.shortLabel,
+        fullLabel: tray.fullLabel,
+        color: tray.color,
+        fill: tray.softBg,
+        border: tray.border,
+        dashed: tray.dashed,
+        tooltip: tray.tooltip,
+        logicalLane: tray.lane,
+        isMain: tray.isMain,
+        gapHasEmbeddedClause: tray.gapHasEmbeddedClause,
+        wrappedRole: tray.wrappedClauseKey ? "outer" : tray.wrappedByPhraseKey ? "inner" : undefined,
+        wrappedPairGroupId: tray.wrappedClauseKey ?? tray.wrappedByPhraseKey,
       });
-
-      const visibleTrays = scopeTrays.filter((t) => Boolean(effectiveFocusBunsetsuKey && t.memberKeys.has(effectiveFocusBunsetsuKey)));
-
-      for (const tray of visibleTrays) {
-        collectTrayGroup({
-          layer: "scope",
-          keyPrefix: tray.key,
-          ranges: tray.charRanges,
-          shortLabel: tray.shortLabel,
-          fullLabel: tray.fullLabel,
-          color: tray.color,
-          fill: tray.softBg,
-          border: tray.border,
-          dashed: tray.dashed,
-          tooltip: tray.tooltip,
-          logicalLane: tray.lane,
-          isMain: tray.isMain,
-          gapHasEmbeddedClause: tray.gapHasEmbeddedClause,
-          wrappedRole: tray.wrappedClauseKey ? "outer" : tray.wrappedByPhraseKey ? "inner" : undefined,
-          wrappedPairGroupId: tray.wrappedClauseKey ?? tray.wrappedByPhraseKey,
-        });
-      }
     }
   }
 
@@ -1096,69 +1167,10 @@ function recompute() {
   );
 
   // 3. 上方正交圆角弧线层（锚定文节主辞 + 同目标中心窄带错开，已在上方计算 activeEdges）
-
-  const measuredArcs = activeEdges
-    .map((arc) => {
-      const srcSegs = measure(arc.srcAnchorRange);
-      const tgtSegs = measure(arc.targetRange);
-      if (!srcSegs.length || !tgtSegs.length) return null;
-      const srcSeg = srcSegs[srcSegs.length - 1];
-      const tgtSeg = tgtSegs[0];
-      return { arc, srcSeg, tgtSeg };
-    })
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
-
-  // 为起止端口分配精确横坐标：同节点兼有左右来去连边时分居中心两侧，使相邻弧线不碰撞；
-  // 跨行关系的源端入边与目标端代理短弧同样参与端口错开分配。
-  const portInputs = measuredArcs.flatMap(({ arc, srcSeg, tgtSeg }) => {
-    const crossLine = srcSeg.lineIndex !== tgtSeg.lineIndex;
-    if (!crossLine) {
-      return [
-        {
-          key: arc.key,
-          srcNodeKey: `${srcSeg.lineIndex}:${arc.srcKey}`,
-          tgtNodeKey: `${tgtSeg.lineIndex}:${arc.tgtKey}`,
-          srcCenterX: srcSeg.midX,
-          srcWidth: srcSeg.right - srcSeg.left,
-          tgtCenterX: tgtSeg.midX,
-          tgtWidth: tgtSeg.right - tgtSeg.left,
-        },
-      ];
-    }
-    const prelimProxy = layoutCrossLineProxyArc({
-      x2: tgtSeg.midX,
-      containerWidth: svgWidth.value,
-      srcHeadSurface: arc.srcHeadSurface,
-      fullLabel: arc.label,
-      roleShort: arc.roleShort,
-      baseFontSize: 9.2,
-    });
-    return [
-      {
-        key: `${arc.key}:src`,
-        srcNodeKey: `${srcSeg.lineIndex}:${arc.srcKey}`,
-        tgtNodeKey: `__cross_stub__:${arc.key}`,
-        srcCenterX: srcSeg.midX,
-        srcWidth: srcSeg.right - srcSeg.left,
-        tgtCenterX: srcSeg.midX,
-        tgtWidth: 0,
-      },
-      {
-        key: `${arc.key}:tgt`,
-        srcNodeKey: `__cross_proxy__:${arc.key}`,
-        tgtNodeKey: `${tgtSeg.lineIndex}:${arc.tgtKey}`,
-        srcCenterX: prelimProxy.chipX + prelimProxy.chipW / 2,
-        srcWidth: prelimProxy.chipW,
-        tgtCenterX: tgtSeg.midX,
-        tgtWidth: tgtSeg.right - tgtSeg.left,
-      },
-    ];
-  });
-  const portAnchors = assignArcEndpointAnchors(portInputs, {
-    stepPx: 3.8,
-    maxSpanPx: 11,
-    maxWidthRatio: 0.38,
-  });
+  const RUBY_CLEARANCE = 9;
+  const PLAIN_CLEARANCE = 3.5;
+  const RAIL_GAP = 11;
+  const ARC_STEP = 19;
 
   const lineTopReach = new Map<number, number>();
   const lineBottomReach = new Map<number, number>();
@@ -1185,102 +1197,213 @@ function recompute() {
     }
   }
 
-  const preparedArcs = measuredArcs.map(({ arc, srcSeg, tgtSeg }) => {
-    const crossLine = srcSeg.lineIndex !== tgtSeg.lineIndex;
-    if (!crossLine) {
-      const anchor = portAnchors.get(arc.key);
-      const x1 = anchor?.x1 ?? srcSeg.midX;
-      const x2 = anchor?.x2 ?? tgtSeg.midX;
-      const pillSpec = fitArcPillLabel({
+  const layoutArcGroup = (
+    edges: typeof activeEdges,
+    markers: typeof independentMarkers,
+  ) => {
+    const measuredArcs = edges
+      .map((arc) => {
+        const srcSegs = measure(arc.srcAnchorRange);
+        const tgtSegs = measure(arc.targetRange);
+        if (!srcSegs.length || !tgtSegs.length) return null;
+        const srcSeg = srcSegs[srcSegs.length - 1];
+        const tgtSeg = tgtSegs[0];
+        return { arc, srcSeg, tgtSeg };
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+    // 为起止端口分配精确横坐标：同节点兼有左右来去连边时分居中心两侧，使相邻弧线不碰撞；
+    // 跨行关系的源端入边与目标端代理短弧同样参与端口错开分配。
+    const portInputs = measuredArcs.flatMap(({ arc, srcSeg, tgtSeg }) => {
+      const crossLine = srcSeg.lineIndex !== tgtSeg.lineIndex;
+      if (!crossLine) {
+        return [
+          {
+            key: arc.key,
+            srcNodeKey: `${srcSeg.lineIndex}:${arc.srcKey}`,
+            tgtNodeKey: `${tgtSeg.lineIndex}:${arc.tgtKey}`,
+            srcCenterX: srcSeg.midX,
+            srcWidth: srcSeg.right - srcSeg.left,
+            tgtCenterX: tgtSeg.midX,
+            tgtWidth: tgtSeg.right - tgtSeg.left,
+          },
+        ];
+      }
+      const prelimProxy = layoutCrossLineProxyArc({
+        x2: tgtSeg.midX,
+        containerWidth: svgWidth.value,
+        srcHeadSurface: arc.srcHeadSurface,
         fullLabel: arc.label,
         roleShort: arc.roleShort,
-        spanPx: Math.abs(x2 - x1),
+        baseFontSize: 9.2,
+      });
+      return [
+        {
+          key: `${arc.key}:src`,
+          srcNodeKey: `${srcSeg.lineIndex}:${arc.srcKey}`,
+          tgtNodeKey: `__cross_stub__:${arc.key}`,
+          srcCenterX: srcSeg.midX,
+          srcWidth: srcSeg.right - srcSeg.left,
+          tgtCenterX: srcSeg.midX,
+          tgtWidth: 0,
+        },
+        {
+          key: `${arc.key}:tgt`,
+          srcNodeKey: `__cross_proxy__:${arc.key}`,
+          tgtNodeKey: `${tgtSeg.lineIndex}:${arc.tgtKey}`,
+          srcCenterX: prelimProxy.chipX + prelimProxy.chipW / 2,
+          srcWidth: prelimProxy.chipW,
+          tgtCenterX: tgtSeg.midX,
+          tgtWidth: tgtSeg.right - tgtSeg.left,
+        },
+      ];
+    });
+    const portAnchors = assignArcEndpointAnchors(portInputs, {
+      stepPx: 3.8,
+      maxSpanPx: 11,
+      maxWidthRatio: 0.38,
+    });
+
+    const preparedArcs = measuredArcs.map(({ arc, srcSeg, tgtSeg }) => {
+      const crossLine = srcSeg.lineIndex !== tgtSeg.lineIndex;
+      if (!crossLine) {
+        const anchor = portAnchors.get(arc.key);
+        const x1 = anchor?.x1 ?? srcSeg.midX;
+        const x2 = anchor?.x2 ?? tgtSeg.midX;
+        const pillSpec = fitArcPillLabel({
+          fullLabel: arc.label,
+          roleShort: arc.roleShort,
+          spanPx: Math.abs(x2 - x1),
+          baseFontSize: 9.2,
+        });
+        return {
+          arc,
+          srcSeg,
+          tgtSeg,
+          crossLine: false as const,
+          x1,
+          x2,
+          pillSpec,
+          srcLabelX: (x1 + x2) / 2,
+          proxy: null,
+        };
+      }
+      const x1 = portAnchors.get(`${arc.key}:src`)?.x1 ?? srcSeg.midX;
+      const x2 = portAnchors.get(`${arc.key}:tgt`)?.x2 ?? tgtSeg.midX;
+      const srcPillSpec = fitArcPillLabel({
+        fullLabel: arc.label,
+        roleShort: arc.roleShort,
+        spanPx: Number.POSITIVE_INFINITY,
+        baseFontSize: 9.2,
+      });
+      const srcLabelX = Math.max(
+        srcPillSpec.pillW / 2 + 4,
+        Math.min(Math.max(srcPillSpec.pillW / 2 + 4, svgWidth.value - srcPillSpec.pillW / 2 - 4), x1),
+      );
+      const proxy = layoutCrossLineProxyArc({
+        x2,
+        containerWidth: svgWidth.value,
+        srcHeadSurface: arc.srcHeadSurface,
+        fullLabel: arc.label,
+        roleShort: arc.roleShort,
         baseFontSize: 9.2,
       });
       return {
         arc,
         srcSeg,
         tgtSeg,
-        crossLine: false as const,
+        crossLine: true as const,
         x1,
         x2,
-        pillSpec,
-        srcLabelX: (x1 + x2) / 2,
-        proxy: null,
+        pillSpec: srcPillSpec,
+        srcLabelX,
+        proxy,
       };
-    }
-    const x1 = portAnchors.get(`${arc.key}:src`)?.x1 ?? srcSeg.midX;
-    const x2 = portAnchors.get(`${arc.key}:tgt`)?.x2 ?? tgtSeg.midX;
-    const srcPillSpec = fitArcPillLabel({
-      fullLabel: arc.label,
-      roleShort: arc.roleShort,
-      spanPx: Number.POSITIVE_INFINITY,
-      baseFontSize: 9.2,
     });
-    const srcLabelX = Math.max(
-      srcPillSpec.pillW / 2 + 4,
-      Math.min(Math.max(srcPillSpec.pillW / 2 + 4, svgWidth.value - srcPillSpec.pillW / 2 - 4), x1),
-    );
-    const proxy = layoutCrossLineProxyArc({
-      x2,
-      containerWidth: svgWidth.value,
-      srcHeadSurface: arc.srcHeadSurface,
-      fullLabel: arc.label,
-      roleShort: arc.roleShort,
-      baseFontSize: 9.2,
-    });
-    return {
-      arc,
-      srcSeg,
-      tgtSeg,
-      crossLine: true as const,
-      x1,
-      x2,
-      pillSpec: srcPillSpec,
-      srcLabelX,
-      proxy,
-    };
-  });
 
-  const arcLaneInputs: {
-    key: string;
-    lineIndex: number;
-    x1: number;
-    x2: number;
-    pillW: number;
-    crossLine: boolean;
-  }[] = [];
-  for (const item of preparedArcs) {
-    if (!item.crossLine || !item.proxy) {
+    const arcLaneInputs: {
+      key: string;
+      lineIndex: number;
+      x1: number;
+      x2: number;
+      pillW: number;
+      crossLine: boolean;
+    }[] = [];
+    for (const item of preparedArcs) {
+      if (!item.crossLine || !item.proxy) {
+        arcLaneInputs.push({
+          key: item.arc.key,
+          lineIndex: item.srcSeg.lineIndex,
+          x1: item.x1,
+          x2: item.x2,
+          pillW: item.pillSpec.pillW,
+          crossLine: false,
+        });
+      } else {
+        arcLaneInputs.push(
+          {
+            key: `${item.arc.key}:src`,
+            lineIndex: item.srcSeg.lineIndex,
+            x1: Math.min(item.x1, item.srcLabelX - item.pillSpec.pillW / 2),
+            x2: Math.max(item.x1, item.srcLabelX + item.pillSpec.pillW / 2),
+            pillW: item.pillSpec.pillW,
+            crossLine: true,
+          },
+          {
+            key: `${item.arc.key}:tgt`,
+            lineIndex: item.tgtSeg.lineIndex,
+            x1: item.proxy.occMinX,
+            x2: item.proxy.occMaxX,
+            pillW: item.proxy.pillSpec.pillW,
+            crossLine: true,
+          },
+        );
+      }
+    }
+
+    const measuredIndependent = markers
+      .map((marker) => {
+        const segs = measure(marker.anchorRange);
+        if (!segs.length) return null;
+        const seg = segs[segs.length - 1];
+        const pillSpec = fitArcPillLabel({
+          fullLabel: marker.label,
+          roleShort: marker.label,
+          spanPx: Number.POSITIVE_INFINITY,
+          baseFontSize: 9.2,
+        });
+        const labelX = Math.max(
+          pillSpec.pillW / 2 + 2,
+          Math.min(Math.max(pillSpec.pillW / 2 + 2, svgWidth.value - pillSpec.pillW / 2 - 2), seg.midX),
+        );
+        return { marker, seg, pillSpec, labelX };
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+    for (const { marker, seg, pillSpec, labelX } of measuredIndependent) {
       arcLaneInputs.push({
-        key: item.arc.key,
-        lineIndex: item.srcSeg.lineIndex,
-        x1: item.x1,
-        x2: item.x2,
-        pillW: item.pillSpec.pillW,
+        key: marker.key,
+        lineIndex: seg.lineIndex,
+        x1: Math.min(seg.midX, labelX - pillSpec.pillW / 2),
+        x2: Math.max(seg.midX, labelX + pillSpec.pillW / 2),
+        pillW: pillSpec.pillW,
         crossLine: false,
       });
-    } else {
-      arcLaneInputs.push(
-        {
-          key: `${item.arc.key}:src`,
-          lineIndex: item.srcSeg.lineIndex,
-          x1: Math.min(item.x1, item.srcLabelX - item.pillSpec.pillW / 2),
-          x2: Math.max(item.x1, item.srcLabelX + item.pillSpec.pillW / 2),
-          pillW: item.pillSpec.pillW,
-          crossLine: true,
-        },
-        {
-          key: `${item.arc.key}:tgt`,
-          lineIndex: item.tgtSeg.lineIndex,
-          x1: item.proxy.occMinX,
-          x2: item.proxy.occMaxX,
-          pillW: item.proxy.pillSpec.pillW,
-          crossLine: true,
-        },
-      );
     }
-  }
+
+    const arcLanesByKey = layoutTopArcLanes(arcLaneInputs);
+    const arcLineHasRuby = new Map<number, boolean>();
+    for (const item of preparedArcs) {
+      if (item.srcSeg.hasRuby) arcLineHasRuby.set(item.srcSeg.lineIndex, true);
+      if (item.tgtSeg.hasRuby) arcLineHasRuby.set(item.tgtSeg.lineIndex, true);
+    }
+    for (const item of measuredIndependent) {
+      if (item.seg.hasRuby) arcLineHasRuby.set(item.seg.lineIndex, true);
+    }
+
+    return { preparedArcs, measuredIndependent, arcLanesByKey, arcLineHasRuby };
+  };
+
   const activeIndependentMarkers =
     effectiveShowHighlight && effectiveFocusBunsetsuKey
       ? independentMarkers.filter((m) =>
@@ -1290,49 +1413,12 @@ function recompute() {
         )
       : [];
 
-  const measuredIndependent = activeIndependentMarkers
-    .map((marker) => {
-      const segs = measure(marker.anchorRange);
-      if (!segs.length) return null;
-      const seg = segs[segs.length - 1];
-      const pillSpec = fitArcPillLabel({
-        fullLabel: marker.label,
-        roleShort: marker.label,
-        spanPx: Number.POSITIVE_INFINITY,
-        baseFontSize: 9.2,
-      });
-      const labelX = Math.max(
-        pillSpec.pillW / 2 + 2,
-        Math.min(Math.max(pillSpec.pillW / 2 + 2, svgWidth.value - pillSpec.pillW / 2 - 2), seg.midX),
-      );
-      return { marker, seg, pillSpec, labelX };
-    })
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
-
-  for (const { marker, seg, pillSpec, labelX } of measuredIndependent) {
-    arcLaneInputs.push({
-      key: marker.key,
-      lineIndex: seg.lineIndex,
-      x1: Math.min(seg.midX, labelX - pillSpec.pillW / 2),
-      x2: Math.max(seg.midX, labelX + pillSpec.pillW / 2),
-      pillW: pillSpec.pillW,
-      crossLine: false,
-    });
-  }
-  const arcLanesByKey = layoutTopArcLanes(arcLaneInputs);
-
-  const RUBY_CLEARANCE = 9;
-  const PLAIN_CLEARANCE = 3.5;
-  const RAIL_GAP = 11;
-  const ARC_STEP = 19;
-  const arcLineHasRuby = new Map<number, boolean>();
-  for (const item of preparedArcs) {
-    if (item.srcSeg.hasRuby) arcLineHasRuby.set(item.srcSeg.lineIndex, true);
-    if (item.tgtSeg.hasRuby) arcLineHasRuby.set(item.tgtSeg.lineIndex, true);
-  }
-  for (const item of measuredIndependent) {
-    if (item.seg.hasRuby) arcLineHasRuby.set(item.seg.lineIndex, true);
-  }
+  const {
+    preparedArcs,
+    measuredIndependent,
+    arcLanesByKey,
+    arcLineHasRuby,
+  } = layoutArcGroup(activeEdges, activeIndependentMarkers);
 
   let minTopY = 0;
   let maxBottomY = svgHeight.value;
@@ -1516,39 +1602,265 @@ function recompute() {
     maxBottomY = Math.max(maxBottomY, tray.y + tray.height + extra + 4);
   }
 
-  let minLineHeightPx = 0;
-  if (lineTops.length >= 2) {
-    let maxInterGap = 0;
-    for (let i = 0; i < lineTops.length - 1; i++) {
-      const belowPrev = lineBottomReach.get(i) ?? 0;
-      const aboveNext = Math.max(
-        lineTopReach.get(i + 1) ?? 0,
-        lineHasRuby.get(i + 1) ? RUBY_CLEARANCE : 0,
-      );
-      if (belowPrev > 0 || aboveNext > RUBY_CLEARANCE) {
-        maxInterGap = Math.max(maxInterGap, belowPrev + aboveNext + 10);
+  // 仅针对当前激活句涉及的视觉行动态计算每行所需的上/下净空，其余行保持原排版不变。
+  const hasAnyActiveOption =
+    props.options.highlight === "focus" || props.options.showBunsetsu || props.options.showClauses;
+  const sentenceLineIndices = new Set<number>();
+  if (hasAnyActiveOption && effectiveLogicalSentence) {
+    for (const bKey of effectiveLogicalSentence.bunsetsuGlobalKeys) {
+      const b = props.corpus.bunsetsuByKey.get(bKey);
+      if (!b || !overlaps(b.globalRange, props.paraRange)) continue;
+      for (const seg of measure(b.globalRange)) {
+        sentenceLineIndices.add(seg.lineIndex);
       }
     }
-    if (maxInterGap > 0) {
-      minLineHeightPx = Math.min(280, Math.ceil(glyphHeight + maxInterGap));
+  }
+  for (const tray of nextTrays) {
+    const segs = measure(tray.range);
+    for (const seg of segs) sentenceLineIndices.add(seg.lineIndex);
+  }
+
+  const envTopReach = new Map<number, number>(lineTopReach);
+  const envBottomReach = new Map<number, number>(lineBottomReach);
+
+  if (!isHoverPreview && hasAnyActiveOption && effectiveLogicalSentence) {
+    const sentKeys = effectiveLogicalSentence.bunsetsuGlobalKeys;
+    if (props.options.highlight === "focus") {
+      for (const bKey of sentKeys) {
+        if (bKey === effectiveFocusBunsetsuKey) continue;
+        const bEdges = unifiedEdges.filter(
+          (e) =>
+            (e.srcKey === bKey || e.tgtKey === bKey)
+            && (!sentenceBunsetsuKeys || (sentenceBunsetsuKeys.has(e.srcKey) && sentenceBunsetsuKeys.has(e.tgtKey))),
+        );
+        const bMarkers = independentMarkers.filter((m) => m.bunsetsuKey === bKey);
+        if (!bEdges.length && !bMarkers.length) continue;
+        const layout = layoutArcGroup(bEdges, bMarkers);
+        for (const item of layout.preparedArcs) {
+          if (!item.crossLine) {
+            const lane = layout.arcLanesByKey.get(item.arc.key) ?? 0;
+            const lineTop = lineMinTop.get(item.srcSeg.lineIndex) ?? Math.min(item.srcSeg.top, item.tgtSeg.top);
+            const lineClearance = layout.arcLineHasRuby.get(item.srcSeg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+            const railY = lineTop - lineClearance - RAIL_GAP - lane * ARC_STEP;
+            const reach = Math.min(item.srcSeg.top, item.tgtSeg.top) - (railY - 9);
+            envTopReach.set(item.srcSeg.lineIndex, Math.max(envTopReach.get(item.srcSeg.lineIndex) ?? 0, reach));
+          } else if (item.proxy) {
+            const srcLane = layout.arcLanesByKey.get(`${item.arc.key}:src`) ?? 0;
+            const srcLineTop = lineMinTop.get(item.srcSeg.lineIndex) ?? item.srcSeg.top;
+            const srcClear = layout.arcLineHasRuby.get(item.srcSeg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+            const srcRailY = srcLineTop - srcClear - RAIL_GAP - srcLane * ARC_STEP;
+            envTopReach.set(item.srcSeg.lineIndex, Math.max(envTopReach.get(item.srcSeg.lineIndex) ?? 0, item.srcSeg.top - (srcRailY - 9)));
+
+            const tgtLane = layout.arcLanesByKey.get(`${item.arc.key}:tgt`) ?? 0;
+            const tgtLineTop = lineMinTop.get(item.tgtSeg.lineIndex) ?? item.tgtSeg.top;
+            const tgtClear = layout.arcLineHasRuby.get(item.tgtSeg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+            const tgtRailY = tgtLineTop - tgtClear - RAIL_GAP - tgtLane * ARC_STEP;
+            envTopReach.set(item.tgtSeg.lineIndex, Math.max(envTopReach.get(item.tgtSeg.lineIndex) ?? 0, item.tgtSeg.top - (tgtRailY - 10)));
+          }
+        }
+        for (const item of layout.measuredIndependent) {
+          const lane = layout.arcLanesByKey.get(item.marker.key) ?? 0;
+          const lineTop = lineMinTop.get(item.seg.lineIndex) ?? item.seg.top;
+          const lineClearance = layout.arcLineHasRuby.get(item.seg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+          const railY = lineTop - lineClearance - RAIL_GAP - lane * ARC_STEP;
+          envTopReach.set(item.seg.lineIndex, Math.max(envTopReach.get(item.seg.lineIndex) ?? 0, item.seg.top - (railY - 9)));
+        }
+      }
+    }
+
+    if (props.options.showBunsetsu || props.options.showClauses) {
+      const scopeRectsByKey = new Map<string, UnifiedBottomTrayInput[]>();
+      const scopeExtraByKey = new Map<string, { wrapped: boolean; hasBypass: boolean }>();
+      if (props.options.showClauses && sentenceScopeTrays.length) {
+        for (const tray of sentenceScopeTrays) {
+          const inputs: UnifiedBottomTrayInput[] = [];
+          const wrappedPairGroupId = tray.wrappedClauseKey ?? tray.wrappedByPhraseKey;
+          let hasBypass = false;
+          tray.charRanges.forEach((rawRange, segIdx) => {
+            if (!overlaps(rawRange, props.paraRange)) return;
+            const segRange = trimRangeWhitespace(partNodes, rawRange);
+            if (!segRange) return;
+            const rects = measure(segRange);
+            if (segIdx > 0 && tray.isMain && tray.gapHasEmbeddedClause[segIdx - 1]) {
+              hasBypass = true;
+            }
+            rects.forEach((rect, rIdx) => {
+              inputs.push({
+                id: `${tray.key}:${segIdx}:${rIdx}`,
+                groupId: tray.key,
+                layer: "scope",
+                lineIndex: rect.lineIndex,
+                left: rect.left,
+                right: rect.right,
+                logicalLane: tray.lane,
+                wrappedPairGroupId,
+              });
+            });
+          });
+          scopeRectsByKey.set(tray.key, inputs);
+          scopeExtraByKey.set(tray.key, { wrapped: Boolean(wrappedPairGroupId), hasBypass });
+        }
+      }
+
+      for (const bKey of sentKeys) {
+        const b = props.corpus.bunsetsuByKey.get(bKey);
+        if (!b || !overlaps(b.globalRange, props.paraRange)) continue;
+        const bInputs: UnifiedBottomTrayInput[] = [];
+        if (props.options.showBunsetsu) {
+          const bRects = measure(b.globalRange);
+          bRects.forEach((rect, rIdx) => {
+            bInputs.push({
+              id: `env-nb:${bKey}:${rIdx}`,
+              groupId: `env-nb:${bKey}`,
+              layer: "bunsetsu",
+              lineIndex: rect.lineIndex,
+              left: rect.left,
+              right: rect.right,
+              logicalLane: 0,
+            });
+          });
+        }
+        let hasBypass = false;
+        let hasWrapped = false;
+        if (props.options.showClauses) {
+          for (const tray of sentenceScopeTrays) {
+            if (!tray.memberKeys.has(bKey)) continue;
+            const inputs = scopeRectsByKey.get(tray.key);
+            if (inputs?.length) bInputs.push(...inputs);
+            const ex = scopeExtraByKey.get(tray.key);
+            if (ex?.hasBypass) hasBypass = true;
+            if (ex?.wrapped) hasWrapped = true;
+          }
+        }
+        if (!bInputs.length) continue;
+        const { rowCountByLine: envRows } = layoutUnifiedBottomTrays(bInputs);
+        for (const [idx, rowCount] of envRows.entries()) {
+          if (rowCount > 0) {
+            const reach =
+              TRAY_START_GAP
+              + rowCount * TRAY_STEP
+              + (hasWrapped ? WRAP_TOP_PAD + WRAP_BOTTOM_PAD : 0)
+              + (hasBypass ? BYPASS_DROP + 3 : 0)
+              + 2;
+            envBottomReach.set(idx, Math.max(envBottomReach.get(idx) ?? 0, reach));
+          }
+        }
+      }
     }
   }
 
-  const needTop = minTopY < 0 ? Math.min(140, Math.ceil(-minTopY) + 6) : 0;
-  const needBottom = maxBottomY > svgHeight.value ? Math.min(140, Math.ceil(maxBottomY - svgHeight.value) + 6) : 0;
-  // 瞬态悬停预览不调整段落行距与留白，避免鼠标下文本跳动；仅在锁定焦点变更时上报留白度量
-  if (
+  const lastLineIndex = lineTops.length - 1;
+  const line0Top = lineMinTop.get(0) ?? 0;
+  const line0EnvTop = sentenceLineIndices.has(0) ? (envTopReach.get(0) ?? 0) : 0;
+  const needTopFromEnv = line0EnvTop > line0Top ? Math.min(160, Math.ceil(line0EnvTop - line0Top) + 6) : 0;
+  const needTop = Math.max(minTopY < 0 ? Math.min(160, Math.ceil(-minTopY) + 6) : 0, needTopFromEnv);
+
+  const lastLineEnvBottom =
+    lastLineIndex >= 0 && sentenceLineIndices.has(lastLineIndex)
+      ? (envBottomReach.get(lastLineIndex) ?? 0)
+      : 0;
+  const lastLineBottomY =
+    lastLineIndex >= 0 ? (lineBottomY.get(lastLineIndex) ?? svgHeight.value) : svgHeight.value;
+  const envMaxBottomY = lastLineEnvBottom > 0 ? lastLineBottomY + lastLineEnvBottom + 4 : svgHeight.value;
+  const effectiveMaxBottomY = Math.max(maxBottomY, envMaxBottomY);
+  const needBottom =
+    effectiveMaxBottomY > svgHeight.value
+      ? Math.min(160, Math.ceil(effectiveMaxBottomY - svgHeight.value) + 6)
+      : 0;
+
+  const nextLineStruts: Record<string, LineStrutSpec> = {};
+  if (!isHoverPreview && lineTops.length >= 2 && sentenceLineIndices.size > 0) {
+    const baseLinePx = props.baseLineHeightPx && props.baseLineHeightPx > glyphHeight
+      ? props.baseLineHeightPx
+      : glyphHeight * 1.45;
+    const naturalHalfLeading = Math.max(0, (baseLinePx - glyphHeight) / 2);
+    const descentPx = Math.ceil(glyphHeight * 0.22);
+    const ascentPx = Math.ceil(glyphHeight * 0.82);
+
+    const anchorPartByLine = new Map<number, string>();
+    const fallbackPartByLine = new Map<number, string>();
+    for (const node of partNodes) {
+      const partKey = node.el.dataset.partKey;
+      if (!partKey) continue;
+      const capsuleEl = node.el.closest(".reader-capsule");
+      const capsuleParts = capsuleEl ? capsuleEl.querySelectorAll("[data-part-key]") : null;
+      if (capsuleParts && capsuleParts[capsuleParts.length - 1] !== node.el) continue;
+      const rects = (node.cachedRects ?? Array.from(node.el.getClientRects())).filter(
+        (r) => r.width >= 0.5 && r.height >= 0.5,
+      );
+      if (!rects.length) continue;
+      const lineIndices = rects.map((r) => {
+        const top = r.top - containerRect.top;
+        return lineTops.findIndex((t) => Math.abs(t - top) < 12);
+      });
+      const firstIdx = lineIndices[0];
+      const lastIdx = lineIndices[lineIndices.length - 1];
+      if (lastIdx >= 0 && !fallbackPartByLine.has(lastIdx)) {
+        fallbackPartByLine.set(lastIdx, partKey);
+      }
+      if (firstIdx >= 0 && lineIndices.every((idx) => idx === firstIdx) && !node.hasRuby && !anchorPartByLine.has(firstIdx)) {
+        anchorPartByLine.set(firstIdx, partKey);
+      }
+    }
+
+    for (const lineIdx of sentenceLineIndices) {
+      if (lineIdx < 0 || lineIdx > lastLineIndex) continue;
+      const topReach = lineIdx > 0 ? (envTopReach.get(lineIdx) ?? 0) : 0;
+      const botReach = lineIdx < lastLineIndex ? (envBottomReach.get(lineIdx) ?? 0) : 0;
+      const nextHasRuby = lineIdx < lastLineIndex && Boolean(lineHasRuby.get(lineIdx + 1));
+      const abovePx = topReach > naturalHalfLeading ? Math.ceil(topReach + 4) : 0;
+      const belowPx =
+        botReach > naturalHalfLeading
+          ? Math.ceil(botReach + 4 + (nextHasRuby ? 5 : 0))
+          : 0;
+      if (abovePx <= 0 && belowPx <= 0) continue;
+      const anchorKey = anchorPartByLine.get(lineIdx) ?? fallbackPartByLine.get(lineIdx);
+      if (!anchorKey) continue;
+      // 单向撑开时收敛非撑开侧高度在字框内部，防止第 0 行顶部或末行底部被估算值反推引发二次度量漂移。
+      const effectiveAscent = abovePx > 0 ? ascentPx : Math.max(1, Math.floor(glyphHeight * 0.45));
+      const effectiveDescent = belowPx > 0 ? descentPx : Math.max(1, Math.floor(glyphHeight * 0.12));
+      nextLineStruts[anchorKey] = {
+        heightPx: abovePx + effectiveAscent + effectiveDescent + belowPx,
+        verticalAlignPx: -(belowPx + effectiveDescent),
+      };
+    }
+  }
+
+  // 瞬态悬停预览不调整段落行距与留白，避免鼠标下文本跳动；仅在锁定焦点或配置变更时上报按行度量
+  const metricsChanged =
     !isHoverPreview
     && (
       Math.abs(needTop - lastTopPad) >= 2
       || Math.abs(needBottom - lastBottomPad) >= 2
-      || Math.abs(minLineHeightPx - lastMinLineHeight) >= 2
-    )
-  ) {
+      || lastMinLineHeight !== 0
+      || !lineStrutsEqual(lastLineStruts, nextLineStruts)
+    );
+  if (metricsChanged) {
     lastTopPad = needTop;
     lastBottomPad = needBottom;
-    lastMinLineHeight = minLineHeightPx;
-    emit("metrics", { topPadding: needTop, bottomPadding: needBottom, minLineHeightPx });
+    lastMinLineHeight = 0;
+    lastLineStruts = nextLineStruts;
+    emit("metrics", {
+      topPadding: needTop,
+      bottomPadding: needBottom,
+      minLineHeightPx: 0,
+      lineStruts: Object.keys(nextLineStruts).length ? nextLineStruts : undefined,
+    });
+    // 等待父组件将新 padding 与行撑杆同步写入 DOM 后，在同帧微任务内完成终态重测再提交 SVG，消除旧坐标闪烁帧。
+    if (settlePass < 1) {
+      void nextTick().then(() => {
+        if (overlayDisposed || generation !== recomputeGeneration) return;
+        recompute(settlePass + 1);
+      });
+      return;
+    }
+  }
+
+  // 若当前重算导致原先悬停的弧线不再存在，立即清理滞留的边悬停状态，避免后续新弧线出现虚影或旧框残留
+  if (localHoveredEdgeKey.value && !nextArcs.some((a) => a.edgeKey === localHoveredEdgeKey.value)) {
+    localHoveredEdgeKey.value = null;
+    hoveredArcHighlights.value = [];
+    emit("hoverEdge", null);
   }
 
   roleTints.value = nextRoles;
@@ -1569,11 +1881,15 @@ function scheduleRecompute() {
 watch(
   () => [
     props.container,
+    props.paraRange[0],
+    props.paraRange[1],
+    props.slice,
     props.focus,
     props.options.highlight,
     props.options.showBunsetsu,
     props.options.showClauses,
     props.layoutVersion,
+    props.baseLineHeightPx,
   ],
   () => {
     localHoveredEdgeKey.value = null;
@@ -1585,7 +1901,11 @@ watch(
 
 watch(
   () => props.hoveredHighlightRanges,
-  () => {
+  (next) => {
+    if (next?.length) {
+      localHoveredEdgeKey.value = null;
+      hoveredArcHighlights.value = [];
+    }
     scheduleRecompute();
   },
   { flush: "post" },
@@ -1605,23 +1925,42 @@ watch(
     resizeObserver?.disconnect();
     resizeObserver = null;
     if (el) {
-      resizeObserver = new ResizeObserver(scheduleRecompute);
+      resizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        const rect = entry?.borderBoxSize?.[0];
+        const nextW = rect ? rect.inlineSize : el.getBoundingClientRect().width;
+        const nextH = rect ? rect.blockSize : el.getBoundingClientRect().height;
+        if (
+          Math.abs(nextW - lastMeasuredStageWidth) < 0.5
+          && Math.abs(nextH - lastMeasuredStageHeight) < 0.5
+        ) {
+          return;
+        }
+        scheduleRecompute();
+      });
       resizeObserver.observe(el, { box: "border-box" });
-      scheduleRecompute();
     }
   },
   { immediate: true },
 );
 
 onMounted(() => {
-  scheduleRecompute();
-  void document.fonts?.ready.then(scheduleRecompute);
+  if (document.fonts && document.fonts.status !== "loaded") {
+    void document.fonts.ready.then(() => {
+      if (!overlayDisposed) scheduleRecompute();
+    });
+  }
 });
 onBeforeUnmount(() => {
+  overlayDisposed = true;
   if (rafId !== null) cancelAnimationFrame(rafId);
   resizeObserver?.disconnect();
-  if (props.resetMetricsOnUnmount && (lastTopPad || lastBottomPad || lastMinLineHeight)) {
-    emit("metrics", { topPadding: 0, bottomPadding: 0, minLineHeightPx: 0 });
+  if (props.resetMetricsOnUnmount && (lastTopPad || lastBottomPad || lastMinLineHeight || Object.keys(lastLineStruts).length)) {
+    lastTopPad = 0;
+    lastBottomPad = 0;
+    lastMinLineHeight = 0;
+    lastLineStruts = {};
+    emit("metrics", { topPadding: 0, bottomPadding: 0, minLineHeightPx: 0, lineStruts: undefined });
   }
 });
 </script>
@@ -1769,7 +2108,7 @@ onBeforeUnmount(() => {
           v-if="arc.proxyChip"
           class="l7-arc-proxy-chip"
           @mouseenter="handleArcHover(arc)"
-          @mouseleave="handleArcHover(null)"
+          @mouseleave="handleArcLeave($event)"
           @click.stop="emit('focusRange', arc.srcAnchorRange)"
         >
           <title>跳回出发词「{{ arc.proxyChip.fullSurface }}」｜{{ arc.tooltip }}</title>
@@ -1807,7 +2146,7 @@ onBeforeUnmount(() => {
         <g
           class="l7-arc-pill"
           @mouseenter="handleArcHover(arc)"
-          @mouseleave="handleArcHover(null)"
+          @mouseleave="handleArcLeave($event)"
           @click.stop="emit('focusRange', arc.targetRange)"
         >
           <title>{{ arc.tooltip }}</title>
@@ -1893,6 +2232,22 @@ onBeforeUnmount(() => {
   overflow: visible;
   pointer-events: none;
   font-family: var(--font-ui);
+  animation: l7-overlay-fade-in 140ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes l7-overlay-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .l7-overlay-svg {
+    animation: none;
+  }
 }
 
 .l7-arc {

@@ -247,9 +247,10 @@ export const PHRASE_KIND_META: Record<PhraseKind, LabelMeta> = {
   clausal_modifier: { label: "状语从句修饰", short: "从修", color: "#b45309", softBg: "rgba(180, 83, 9, 0.08)", border: "rgba(180, 83, 9, 0.32)" },
 };
 
-/** 八类基础修饰关系。 */
+/** 九类基础修饰关系（含复合连体格修饰）。 */
 export const MODIFICATION_META: Record<ModificationMethod, LabelMeta> = {
   no_attributive: { label: "の连体修饰", short: "の连体", color: "#7c3aed", softBg: "rgba(124, 58, 237, 0.10)", border: "rgba(124, 58, 237, 0.36)" },
+  case_attributive: { label: "格连体修饰", short: "格连体", color: "#7c3aed", softBg: "rgba(124, 58, 237, 0.10)", border: "rgba(124, 58, 237, 0.36)" },
   adnominal_clause: { label: "连体修饰小句", short: "连体句", color: "#6d28d9", softBg: "rgba(109, 40, 217, 0.10)", border: "rgba(109, 40, 217, 0.36)" },
   copula_attributive: { label: "な/である连体", short: "な连体", color: "#9333ea", softBg: "rgba(147, 51, 234, 0.10)", border: "rgba(147, 51, 234, 0.36)" },
   appositive_toiu: { label: "という同位修饰", short: "同位", color: "#a21caf", softBg: "rgba(162, 28, 175, 0.10)", border: "rgba(162, 28, 175, 0.36)" },
@@ -257,6 +258,15 @@ export const MODIFICATION_META: Record<ModificationMethod, LabelMeta> = {
   adverbial_direct: { label: "副词直接修饰", short: "副修", color: "#059669", softBg: "rgba(5, 150, 105, 0.10)", border: "rgba(5, 150, 105, 0.36)" },
   adjectival_continuative: { label: "形容词/形动连用", short: "连用", color: "#0d9488", softBg: "rgba(13, 148, 136, 0.10)", border: "rgba(13, 148, 136, 0.36)" },
   clausal_adverbial: { label: "状语/接续修饰", short: "状修", color: "#0f766e", softBg: "rgba(15, 118, 110, 0.10)", border: "rgba(15, 118, 110, 0.36)" },
+};
+
+/** 相邻体言并列关系箭头配色。 */
+export const COORDINATION_EDGE_META: LabelMeta = {
+  label: "并列关系",
+  short: "并列",
+  color: "#0284c7",
+  softBg: "rgba(2, 132, 199, 0.10)",
+  border: "rgba(2, 132, 199, 0.36)",
 };
 
 /** 基础格依存论元角色。 */
@@ -292,6 +302,11 @@ export const ADJUSTMENT_LABELS: Record<string, string> = {
   split_verb_compound_formal_noun: "动词+形式名词复合切分",
   merge_split_compound_function: "跨文节复合助词合并",
   merge_auxiliary_verb_chain: "补助用言合并",
+  retarget_adnominal_compound_case: "连体复合助词目标纠偏",
+  reclassify_ku_acl_to_advcl: "形容词连用中止纠偏",
+  reclassify_continuative_acl_to_advcl: "判断连用中止纠偏",
+  promote_ku_continuative_predicate: "形容词连用中止谓语补全",
+  reattach_topic_out_of_acl: "外层话题「は」归位",
   repaired_broken_connective_predicate: "接续悬垂谓语补全",
   promote_trailing_predicate_root: "句末悬垂谓语补全",
   promote_sentence_root: "句根谓语补全",

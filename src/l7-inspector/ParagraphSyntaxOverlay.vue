@@ -73,7 +73,7 @@ interface ArcItem {
   key: string;
   edgeKey: string;
   variant: "same-line" | "cross-src" | "cross-tgt";
-  kind: "case" | "mod" | "dep";
+  kind: "case" | "mod" | "coord" | "dep";
   path: string;
   color: string;
   sourceColor: string;
@@ -434,8 +434,8 @@ function handleArcHover(arc: ArcItem | null) {
     boxes.push({
       key: "arc-hover-src",
       rects: arc.sourceHighlightRects,
-      fill: "rgba(37, 99, 235, 0.13)",
-      stroke: "#2563eb",
+      fill: colorWithAlpha(arc.sourceColor, 0.13),
+      stroke: arc.sourceColor,
       expandX: -0.25,
     });
   }
@@ -530,6 +530,7 @@ function recompute() {
     bunsetsu: props.slice.bunsetsu,
     caseRelations: props.slice.caseRelations,
     modifications: props.slice.modifications,
+    coordinations: props.slice.coordinations,
     bunsetsuByKey: props.corpus.bunsetsuByKey,
     quoteScopes: props.slice.quoteScopes,
     logicalSentences: props.slice.logicalSentences,

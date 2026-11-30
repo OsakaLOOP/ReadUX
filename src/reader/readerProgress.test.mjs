@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readerAnalysisProgress } from "./readerProgress.ts";
+import { readerAnalysisProgress, readerViewportProgressStatus } from "./readerProgress.ts";
 
 test("准备分析占三份，后续按完整单元计算", () => {
   const session = { session_id: "s1", paused: false, progress: { total: 5, basic: 1, complete: 3, failed: 0, pending: 2, analysis: { complete: 3, total: 5 }, cache: { complete: 0, total: 0 } } };
@@ -56,4 +56,51 @@ test("混合批次按固定分析项和四分之一权重的缓存项计算", ()
   assert.equal(progress.percent, 66.6);
   session.paused = true;
   assert.equal(readerAnalysisProgress(session, false).message, "分析已暂停");
+});
+
+test("非阻断进度条区分当前页就绪状态与后台分析、暂停、失败和完成", () => {
+  const session = {
+    session_id: "s1",
+    paused: false,
+    plan: {
+      units: [
+        { id: "u0", anchor: { char_range: [0, 500] } },
+        { id: "u1", anchor: { char_range: [500, 1000] } },
+      ],
+    },
+    units: {
+      u0: { unit_id: "u0", stage: "processing" },
+      u1: { unit_id: "u1", stage: "pending" },
+    },
+    progress: {
+      total: 2,
+      basic: 0,
+      complete: 0,
+      failed: 0,
+      pending: 2,
+      analysis: { complete: 0, total: 2 },
+      cache: { complete: 0, total: 0 },
+    },
+  };
+  const pageBusy = readerViewportProgressStatus(session, false, [0, 400]);
+  assert.equal(pageBusy.active, true);
+  assert.equal(pageBusy.viewportReady, false);
+  assert.equal(pageBusy.label, "当前页分析中");
+
+  session.units.u0.stage = "complete";
+  session.progress.complete = 1;
+  session.progress.pending = 1;
+  session.progress.analysis.complete = 1;
+  const bgBusy = readerViewportProgressStatus(session, false, [0, 400]);
+  assert.equal(bgBusy.active, true);
+  assert.equal(bgBusy.viewportReady, true);
+  assert.equal(bgBusy.label, "后台分析中");
+
+  session.units.u1.stage = "complete";
+  session.progress.complete = 2;
+  session.progress.pending = 0;
+  session.progress.analysis.complete = 2;
+  const done = readerViewportProgressStatus(session, false, [0, 400]);
+  assert.equal(done.active, false);
+  assert.equal(done.phase, "completed");
 });

@@ -29,6 +29,7 @@ const props = defineProps<{
   libraryPath: string;
   coverUrl: (book: LibraryBookSummary) => string | undefined;
   desktop?: boolean;
+  canImport?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -42,13 +43,14 @@ const emit = defineEmits<{
   resetProgress: [book: LibraryBookSummary];
 }>();
 const searchQuery = ref("");
+const canImportBooks = computed(() => props.canImport ?? props.desktop !== false);
 const importActions = computed(() => [
   {
     id: "markdown",
     label: "粘贴 Markdown",
     description: "从纯文本开始阅读",
     icon: FileText,
-    disabled: props.desktop === false || props.importing || Boolean(props.openingBookId),
+    disabled: !canImportBooks.value || props.importing || Boolean(props.openingBookId),
     theme: { color: "#4d79b8", textColor: "#28486f" },
   },
   {
@@ -56,7 +58,7 @@ const importActions = computed(() => [
     label: props.importing ? "正在导入…" : "导入 EPUB",
     description: "保留封面、章节与插图",
     icon: FileUp,
-    disabled: props.desktop === false || props.importing || Boolean(props.openingBookId),
+    disabled: !canImportBooks.value || props.importing || Boolean(props.openingBookId),
     theme: { color: "#b9ce32", textColor: "#52620f" },
   },
 ]);
@@ -551,16 +553,18 @@ watch(shelfTotalPages, (pageCount) => {
             </label>
           </div>
         </div>
-        <div class="book-grid">
-          <SegmentedActionFrame
-            v-if="showImportCard"
-            class="shelf-import-card"
-            :actions="importActions"
-            min-height="328px"
-            aria-label="添加阅读内容"
-            @select="handleImportAction"
-          />
-          <article
+        <div class="shelf-grid-shell" :class="{ 'shelf-grid-shell--with-import': showImportCard }">
+          <div v-if="showImportCard" class="shelf-import-slot">
+            <SegmentedActionFrame
+              class="shelf-import-card"
+              :actions="importActions"
+              min-height="328px"
+              aria-label="添加阅读内容"
+              @select="handleImportAction"
+            />
+          </div>
+          <div class="book-grid">
+            <article
             v-for="book in visibleShelfBooks"
             :key="book.id"
             class="book-card"
@@ -615,6 +619,7 @@ watch(shelfTotalPages, (pageCount) => {
               <MoreHorizontal :size="17" aria-hidden="true" />
             </button>
           </article>
+          </div>
         </div>
         <p v-if="searchQuery && sortedBooks.length === 0" class="no-search-results">没有匹配的书籍</p>
         <nav v-if="shelfTotalPages > 1" class="shelf-pagination" aria-label="书库分页">
@@ -1114,6 +1119,10 @@ h1 {
   background: var(--accent-color);
 }
 
+.shelf-grid-shell {
+  position: relative;
+}
+
 .book-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 176px));
@@ -1129,9 +1138,39 @@ h1 {
   display: flex;
 }
 
+.shelf-import-slot {
+  width: 176px;
+  min-width: 0;
+}
+
 .shelf-import-card {
+  width: 100%;
   min-width: 0;
   min-height: 328px;
+}
+
+@media (min-width: 1440px) {
+  .shelf-import-slot {
+    position: absolute;
+    top: 0;
+    left: calc(-1 * (176px + 18px));
+  }
+}
+
+@media (min-width: 1440px) and (max-width: 1615px) {
+  .library-home {
+    padding-left: 218px;
+    padding-right: 24px;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 1439px) {
+  .shelf-grid-shell--with-import {
+    display: grid;
+    grid-template-columns: 176px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
 }
 
 .shelf-page-size {
@@ -1652,6 +1691,11 @@ h1 {
   .recent-browser__nav {
     width: 48px;
     padding: 0 6px;
+  }
+
+  .shelf-import-slot {
+    width: 100%;
+    margin-bottom: 18px;
   }
 
   .book-grid {

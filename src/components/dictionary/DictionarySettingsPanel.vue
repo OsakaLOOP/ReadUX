@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { ChevronDown, ChevronUp, GripVertical } from "@lucide/vue";
+import { ChevronDown, ChevronUp, GripVertical, Trash2, Upload } from "@lucide/vue";
 import type { DictionarySettings } from "../../types";
 import ReaderSurface from "../reader/ReaderSurface.vue";
+import { isWebWasmMode } from "../../services/runtime";
+import {
+  getMountedDictsSnapshot,
+  subscribeWebDriver,
+  unmountKdict,
+  uploadKdictFile,
+  type WebMountedDict,
+} from "../../services/webWasmDriver";
 import {
   dictionaryShortcutKeyOptions,
   dictionaryShortcutSettings,
@@ -19,12 +27,50 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [];
   reorder: [order: string[]];
+  dictionariesChanged: [];
 }>();
 
 const orderedDictionaries = ref<string[]>([]);
 const draggedDictionary = ref<string | null>(null);
 const dragInsertIndex = ref<number | null>(null);
 let dragPointerId: number | null = null;
+const mountedWebDicts = ref<WebMountedDict[]>(isWebWasmMode ? getMountedDictsSnapshot() : []);
+const webDictUploading = ref(false);
+const webDictError = ref("");
+const webDictFileInput = ref<HTMLInputElement | null>(null);
+const unsubscribeDriver = isWebWasmMode
+  ? subscribeWebDriver(() => {
+      mountedWebDicts.value = getMountedDictsSnapshot();
+    })
+  : null;
+
+async function handleUploadKdict(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  webDictUploading.value = true;
+  webDictError.value = "";
+  try {
+    mountedWebDicts.value = await uploadKdictFile(file);
+    emit("dictionariesChanged");
+  } catch (error) {
+    webDictError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    webDictUploading.value = false;
+  }
+}
+
+async function handleRemoveWebDict(bundleId: string) {
+  webDictError.value = "";
+  try {
+    mountedWebDicts.value = await unmountKdict(bundleId);
+    emit("dictionariesChanged");
+  } catch (error) {
+    webDictError.value = error instanceof Error ? error.message : String(error);
+  }
+}
+
 watch(
   () => props.settings,
   (settings) => {
@@ -118,7 +164,10 @@ function updateShortcut(name: keyof DictionaryShortcutSettings, event: Event) {
   setDictionaryShortcut(name, (event.target as HTMLSelectElement).value);
 }
 
-onBeforeUnmount(resetDrag);
+onBeforeUnmount(() => {
+  resetDrag();
+  unsubscribeDriver?.();
+});
 </script>
 
 <template>
@@ -154,6 +203,48 @@ onBeforeUnmount(resetDrag);
             </div>
           </li>
         </ol>
+        <section v-if="isWebWasmMode" class="web-dict-section" aria-labelledby="web-dict-heading">
+          <div class="section-heading web-dict-header">
+            <div>
+              <h3 id="web-dict-heading">浏览器本地词典 (.kdict)</h3>
+              <p>个人词典保存在当前浏览器 OPFS，不上传服务器；未挂载时使用内置开源回退。</p>
+            </div>
+            <input
+              ref="webDictFileInput"
+              class="sr-only-input"
+              type="file"
+              accept=".kdict"
+              @change="handleUploadKdict"
+            />
+            <button
+              type="button"
+              class="web-dict-upload-btn"
+              :disabled="webDictUploading"
+              @click="webDictFileInput?.click()"
+            >
+              <Upload :size="14" aria-hidden="true" />
+              <span>{{ webDictUploading ? "挂载中…" : "上传 .kdict" }}</span>
+            </button>
+          </div>
+          <p v-if="webDictError" class="web-dict-error">{{ webDictError }}</p>
+          <ul v-if="mountedWebDicts.length" class="web-dict-list">
+            <li v-for="dict in mountedWebDicts" :key="dict.bundle_id">
+              <div class="web-dict-meta">
+                <strong>{{ dict.display_name }}</strong>
+                <span>{{ dict.canonical_count.toLocaleString() }} 词条{{ dict.isFallback ? " · 内置开源回退" : ` · ${dict.fileName}` }}</span>
+              </div>
+              <button
+                v-if="!dict.isFallback"
+                type="button"
+                class="web-dict-remove-btn"
+                title="卸载此词典"
+                @click="handleRemoveWebDict(dict.bundle_id)"
+              >
+                <Trash2 :size="14" aria-hidden="true" />
+              </button>
+            </li>
+          </ul>
+        </section>
         <section class="shortcut-settings" aria-labelledby="dictionary-shortcut-heading">
           <div class="section-heading">
             <h3 id="dictionary-shortcut-heading">悬浮快捷键</h3>
@@ -223,5 +314,17 @@ h3 { color: var(--text-primary); font-size: .9rem; }
 .shortcut-control { display: flex; align-items: center; gap: 7px; }
 .shortcut-control select { min-width: 92px; height: 32px; border: 1px solid var(--border-color); border-radius: 6px; padding: 0 28px 0 9px; background: var(--bg-card); color: var(--text-primary); font: .78rem var(--font-ui); }
 kbd { min-width: 22px; padding: 3px 6px 4px; border: 1px solid color-mix(in srgb, var(--border-color) 88%, var(--text-muted)); border-bottom-width: 2px; border-radius: 5px; background: var(--bg-card); color: var(--text-secondary); font: 700 .68rem/1 var(--font-ui); text-align: center; box-shadow: 0 1px 0 color-mix(in srgb, var(--border-color) 55%, transparent); }
-@media (max-width: 420px) { .shortcut-settings label { align-items: flex-start; flex-direction: column; gap: 6px; } .shortcut-control { width: 100%; } .shortcut-control select { flex: 1; } }
+.web-dict-section { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border-color); }
+.web-dict-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sr-only-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.web-dict-upload-btn { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 32px; padding: 0 12px; border: 1px solid var(--accent-color); border-radius: 8px; background: var(--accent-light); color: var(--accent-color); font: 600 .78rem var(--font-ui); cursor: pointer; white-space: nowrap; }
+.web-dict-upload-btn:disabled { opacity: .6; cursor: progress; }
+.web-dict-error { margin: 0; color: #b42318; font-size: .78rem; }
+.web-dict-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.web-dict-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-card); }
+.web-dict-meta { display: grid; gap: 2px; min-width: 0; }
+.web-dict-meta span { overflow: hidden; color: var(--text-secondary); font-size: .74rem; text-overflow: ellipsis; white-space: nowrap; }
+.web-dict-remove-btn { display: grid; width: 28px; height: 28px; flex-shrink: 0; place-items: center; border: 1px solid var(--border-color); border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.web-dict-remove-btn:hover { border-color: #b42318; color: #b42318; }
+@media (max-width: 420px) { .shortcut-settings label { align-items: flex-start; flex-direction: column; gap: 6px; } .shortcut-control { width: 100%; } .shortcut-control select { flex: 1; } .web-dict-header { flex-direction: column; } }
 </style>

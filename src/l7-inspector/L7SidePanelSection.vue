@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { ChevronDown, ChevronRight, Copy, Check, GitBranch } from "@lucide/vue";
+import { ChevronDown, ChevronRight, Copy, Check } from "@lucide/vue";
+import GraphHubIcon from "../components/common/GraphHubIcon.vue";
 import { classifyIndependentBunsetsu, type CharRange, type L7CorpusIndex, type L7FocusContext } from "./l7Model";
 import {
   ADJUSTMENT_LABELS,
@@ -214,7 +215,7 @@ function posStyle(pos: keyof typeof UD_POS_META) {
           title="展开当前逻辑句的 L7 结构图"
           @click="emit('openSentenceDrawer')"
         >
-          <GitBranch :size="13" aria-hidden="true" />
+          <GraphHubIcon :size="13" aria-hidden="true" />
           <span>当前句结构图</span>
         </button>
         <button

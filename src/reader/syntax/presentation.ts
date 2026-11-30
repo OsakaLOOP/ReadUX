@@ -13,6 +13,7 @@ import {
   CASE_MARKER_KIND_LABELS,
   CASE_ROLE_META,
   CLAUSE_KIND_META,
+  COORDINATION_EDGE_META,
   FIXED_GROUP_LABELS,
   MODIFICATION_META,
   PHRASE_KIND_META,
@@ -288,6 +289,17 @@ function buildBunsetsuActions(
       targetSurface: m.headSurface || undefined,
       targetRange: m.globalHeadAnchorRange,
       highlightRanges: m.fullModifierRanges.length ? m.fullModifierRanges : undefined,
+    });
+  }
+
+  for (const coord of focus.outgoingCoords ?? []) {
+    const tgt = corpus?.bunsetsuByKey.get(coord.rightGlobalKey);
+    actions.push({
+      roleLabel: COORDINATION_EDGE_META.label,
+      marker: coord.marker_surface || undefined,
+      targetSurface: tgt ? tgt.headSurface || tgt.surface : undefined,
+      targetRange: tgt?.globalHeadRange,
+      highlightRanges: b.constituentRanges.length ? b.constituentRanges : undefined,
     });
   }
 

@@ -79,7 +79,7 @@ function toggleClauses() {
         </div>
       </div>
 
-      <p class="syntax-menu__hint">双击正文句子中的任意元素，可在段落下方展开全宽语法结构图。</p>
+      <p class="syntax-menu__hint">双击正文句子中的任意元素，可在句后下方断行展开全宽语法结构图。</p>
     </div>
   </ReaderSurface>
 </template>
