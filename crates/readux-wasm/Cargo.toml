@@ -1,0 +1,21 @@
+[package]
+name = "readux-wasm"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+readux-nlp = { path = "../readux-nlp" }
+readux-core = { path = "../readux-core", default-features = false }
+flate2 = "1"
+rmp-serde = "1.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.129"
+js-sys = "=0.3.106"
+getrandom = { version = "0.2", features = ["js"] }
