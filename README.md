@@ -1,73 +1,150 @@
+<div align="center">
+
 # ReadUX
 
-## **Reading, brought back to where it belongs.**
+### *Reading, brought back to where it belongs.*
 
-A thoughtful redux of the Japanese desktop reader, to make the last one you'll ever need—integrating deep NLP, authoritative dictionaries, and grammar analysis all in one workspace. Load and analyze once, and let your mind flow with zero manual highlighting or lookup latency.
+A redux of the Japanese reader—integrating ahead-of-time multi-layer linguistic analysis, structured dictionary lookup, and syntax visualization in a single workspace.
 
----
+[![English](https://img.shields.io/badge/lang-English-1f6feb.svg)](README.md)
+[![简体中文](https://img.shields.io/badge/lang-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-d97706.svg)](README.zh-CN.md)
+[![CI](https://github.com/OsakaLOOP/ReadUX/actions/workflows/ci.yml/badge.svg)](https://github.com/OsakaLOOP/ReadUX/actions/workflows/ci.yml)
+[![Rust](https://img.shields.io/badge/Rust-Workspace-000000.svg?logo=rust)](Cargo.toml)
+[![Tauri 2](https://img.shields.io/badge/Tauri-2.0-24C8DB.svg?logo=tauri&logoColor=white)](src-tauri/tauri.conf.json)
+[![Vue 3](https://img.shields.io/badge/Vue-3.5-4FC08D.svg?logo=vue.js&logoColor=white)](package.json)
+[![WebAssembly](https://img.shields.io/badge/WebAssembly-readux--wasm-654FF0.svg?logo=webassembly&logoColor=white)](crates/readux-wasm/Cargo.toml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-## Turn Any Book Into Your Own Textbook
-
-The best way to learn Japanese is to read what you actually care about. Yet jumping from textbooks to real novels or essays often feels like hitting a wall—not because you lack motivation, but because raw Japanese text isn't built for learners.
-
-Japanese has no spaces. Words conjugate, kanas fuse into compounds, sometimes stay as okurigana and sometimes are absorbed into kanji. With traditional readers or pop-up tools, you are forced to manually highlight text or guess where an unknown word begins and ends, or even end up inputing it for yourself—how to determine a word when you don't even know it yet?
-
-**ReadUX bridges that gap.** Drop in any EPUB or text you want to read, and ReadUX transforms it into approachable, structured reading material:
-
-- **No Manual Highlighting or Guessing:** Every word, compound expression, and grammar pattern is pre-segmented with high linguistic accuracy. Just click—ReadUX already knows what belongs together with furigana markups considered.
-- **Load Once, Read Effortlessly:** Instead of running laggy lookups on the fly, ReadUX analyzes the entire book or chapter **once** upon import and caches it locally, and when the first page is done it will immediately be set on your screen. When you sit down to read, every definition and grammatical breakdown responds in 0ms.
+</div>
 
 ---
 
-## Core Features
+## Overview
 
-### 1. High-Accuracy NLP: UniDic + GiNZA (Beyond Legacy IPADic)
+Japanese prose lacks whitespace word delimiters and combines agglutinative inflection chains, okurigana alternation, inline furigana (`<ruby>`), and multi-level nested clauses. Conventional pop-up readers rely on manual text selection and evaluate lookups per click.
 
-Most Japanese learning tools still rely on **IPADic**—a dictionary standard from the early 2000s that struggles with modern vocabulary,orthographic variants, and complex inflections. ReadUX takes a much more rigorous approach:
+**ReadUX** moves linguistic analysis and indexing ahead of reading. Upon EPUB or text import, the core engine tokenizes, aligns, inflects, and caches structured linguistic data—combining **UniDic (via Vibrato)**, **GiNZA** Universal Dependencies, a finite-state morphology machine, and multi-dictionary indexes—so interactive lookup and grammatical inspection read directly from cached results without re-running analysis on click.
 
-- **UniDic Morphology (via Vibrato):** Uses the modern **UniDic** standard developed by NINJAL, providing consistent lemma resolution across spelling variations, historical kanji (_kyūjitai_), and intricate verb/adjective conjugations.
-- **GiNZA Syntactic & Dependency Parsing:** Integrates **GiNZA** for true sentence-level comprehension—accurately resolving phrase boundaries (_bunsetsu_), clause structures, and dependency graphs where flat tokenizers fail.
-- **Smart Word Formation & Furigana Alignment:** Reconstructs meaningful lexical units, compound words, and multi-word idioms while cleanly stripping and aligning EPUB ruby annotations so furigana never breaks word segmentation.
+---
 
-### 2. All-in-One Dictionary & Grammar Companion
+## Linguistic Methodology & Grammar Framework
 
-- **Multi-Dictionary Aggregation:** Look up words across authoritative monolingual and bilingual dictionaries (with built-in adapters for _Daijirin_, _Shogakukan_, _Crown_, and `.kdict` bundles) in a single, clean inline view—no constant context switching between apps.
-- **In-Context Grammar Breakdown:** Automatically detects and explains grammar patterns right inside the sentence you are reading, backed by FSM and a curated catalog of rules, usages, and nuances.
-- **Optional LLM Sense Disambiguation:** When a word has multiple subtle meanings, an optional context-aware LLM helper can highlight the exact definition that fits the current sentence. [TODO]
+ReadUX integrates three complementary Japanese grammatical frameworks within a single coordinate-aligned pipeline:
 
-### 3. Continuous Exposure Tracking & Study Loop
+| Framework | Role in ReadUX | Implementation Basis |
+| --- | --- | --- |
+| **School Grammar (*Gakkō Bunpō*)** | Supplies lexical part-of-speech taxonomy, conjugation types (*katsuyōkei*), conjugation forms, and agglutinative attachment conditions (e.g., *onbin* euphonic rules and *bunsetsu* boundaries). | Formalized as a finite-state morphology machine ([`morphology_machine.rs`](crates/readux-nlp/src/morphology_machine.rs)) driven by declarative rules ([`configs/unidic-nlp/morphology/source/`](configs/unidic-nlp/morphology/source/README.md); 157 operators, 95 rule groups, 474 paths). |
+| **Universal Dependencies (UD / GiNZA)** | Resolves cross-bunsetsu dependencies, compound word boundaries, quote scopes, named entities (ENE), and syntactic relations (`nsubj`, `obj`, `obl`, `advcl`, `acl`, `nmod`, `aux`, `cop`, `mark`) beyond local lexical windows. | Integrated via `SourceAlignmentIndex` ([`source_alignment.rs`](crates/readux-nlp/src/source_alignment.rs)) to supply directional syntactic context to the morphology machine and construct the L7 phrase/clause graph ([`phrase/`](crates/readux-nlp/src/phrase/mod.rs)). |
+| **Pedagogical Grammar (*Kyōiku Bunpō*)** | Organizes functional meanings, usage distinctions, learner-facing explanations, and registered constructions (e.g., voice, desire, evidentials, compound particles, and correlative frames). | Mapped from operator `concept` IDs and built-in particle/auxiliary entries ([`configs/grammar/`](configs/grammar), [`resources/grammar/`](crates/readux-core/resources/grammar)), and extended in planned L8/L9 modules to classify coarse UD relations into pedagogical categories. |
 
-- **Passive Familiarity Profiling:** As you read, ReadUX quietly tracks your exposure to vocabulary—helping you see what is brand new and what you have already met dozens of times across different books.
-- **Structured Export & Anki Integration _(Roadmap / TODO)_:** Export analyzed sentences and lexical data to JSON today, with seamless one-click **Anki card generation** and long-term cross-book mastery tracking actively in development.
+**Design Principles**:
+1. **Structural conditions linked to functional explanations**: Inflection chains and syntactic boundaries are resolved from morphological features and UD dependency context, then mapped to concise learner explanations.
+2. **Unified character coordinate mapping**: Original text, `<ruby>`-stripped normalized text, UniDic morphemes, and GiNZA tokens share aligned character spans so text capsules, dictionary targets, and syntax graphs reference identical boundaries.
 
-### 4. BERT Large Inference Service
+---
 
-ReadUX aims to provide a shared BERT large inference service for full-book linguistic analysis. The service will batch and analyze text units, return structured results to the reader, and support concurrent reading sessions while preserving the UniDic alignment and analysis interfaces. [TODO]
+## Core Capabilities & Functional Scope
+
+### 1. Multi-Layer Linguistic Pipeline (`L1–L10`)
+
+- **Lexical Input & Ruby Alignment (`L1–L3`, Implemented)**: Dual-register UniDic tokenization (CWJ written / CSJ spoken via Vibrato), *kyūjitai* normalization, and `<ruby>`-safe coordinate alignment.
+- **Morphology State Machine (`L4–L6`, Implemented)**: Resolution of productive inflection chains, auxiliary verb recursion, colloquial contractions, and concept-linked explanations.
+- **Foundational Syntax & Graph Projection (`L7`, Implemented)**: Syntactic *bunsetsu*, quote scopes, logical sentences, clause hierarchy, closed noun phrases, coordination, and base case roles—projected into the main reader via capsule highlights, focus arcs, and D3/SVG structure diagrams.
+- **Refined Relations & Constructions (`L8–L9`, Planned)**:
+  - **L8**: Sub-classification of coarse UD tags (`obl`, `nmod`, `advcl`, `acl`), ordered particle-stack decomposition (e.g., `とだけは`, `なんかとは`), contextual relation explanations, and rule-based implicit subject (zero-anaphora) inference.
+  - **L9**: Anchor-indexed matching across six construction classes (compound case particles, formal-noun connectives, modal predicates, non-continuous correlative frames, discourse framing, and case collocations) with `ClauseFoldingHint` for clause-tray compaction.
+- **Contextual Disambiguation (`L10`, Planned)**: Context-aware selection for polysemous particles, constructions, dictionary senses, and continuous dialogue speaker tracking.
+
+### 2. Dictionary Lookup & Study Workspace
+
+- **Structured Dictionary Adapters (Implemented)**: Built-in adapters for *Daijirin*, *Shogakukan*, *Crown*, and generic `.kdict` bundles, supported by a memory-resident Layer-1 `ExactExistenceIndex`, multi-granularity targets (whole-word and inner sub-words), and Zstd tiered caching (`cache_v2`).
+- **Interactive Grammar Guide (Implemented)**: Three built-in lessons reusing reader capsules, conjugation trees, and syntax diagrams.
+- **Reader Environment (Implemented & Planned)**:
+  - **Implemented**: Bookshelf management (`library.sqlite`), EPUB and Markdown import, incremental unit scheduling, full-text search, e-ink display mode, virtualized scrolling, and typography controls.
+  - **Planned**: Native `vertical-rl` vertical writing and CSS Multi-Column pagination sharing a common `RichDocumentAST`.
+
+### 3. User State, Assistant, Diagnostics & AST Extensions (`P7–P9` & Roadmap)
+
+- **`P7` User State, Collections & Export (Core Implemented / Expanding)**: Isolated `reader-state.sqlite` persistence for reading offset, word exposure counts, familiarity status, text selections, notes, and JSON export; planned expansion to bi-directional **Anki** synchronization (`AnkiConnect` / `.apkg` export) and cross-device sync.
+- **`P8` Contextual Dictionary Assistant (`L10` / LLM, Planned)**: Optional assistant using query targets and dictionary entries to highlight context-relevant senses and answer single-sentence grammar questions without blocking local lookups.
+- **`P9` Quality Regression & Performance Diagnostics (Scaffolding Present / On Demand)**: Side-by-side output comparison across rule/pipeline revisions (`crates/readux-quality-audit`) and end-to-end latency/memory benchmarking.
+- **Planned AST-Based Reading Features**:
+  - **Syntactic Telescoping**: Collapsing subordinate clauses in place to expose the main clause predicate–argument skeleton.
+  - **First-Ruby Memory & Book Lore Glossary**: Propagating author-supplied `<ruby>` readings from first occurrence across the book and aggregating character/proper-noun cards.
+  - **In-Book Syntactic Concordancer & Chapter `i+1` Briefing**: Lemma + case-frame collocation queries across analyzed books and per-chapter vocabulary/construction previews.
+  - **Transitivity & Compound Verb Matrix**: Pairing intransitive/transitive verbs and displaying schematic meanings for compound-verb second components.
+
+---
+
+## Performance Summary
+
+End-to-end throughput and latency across the three major stages of the pipeline (measured on RTX 3050 Laptop 4 GiB / Colab L4 for GiNZA BERT-large FP16, and release `readux-nlp` across single-book and 10-book cross-genre samples; a typical 100,000-character novel corresponds to ~130 units and ~61,400 GiNZA tokens):
+
+| Pipeline Stage & Metric | Measured Performance |
+| --- | --- |
+| **Analysis unit size** | ~**768 chars / unit** (`DocumentPlan` chunking; ~770–830 chars avg across test books) |
+| **1. GiNZA GPU inference (`ja_ginza_bert_large`, FP16)** | • **Local laptop GPU (RTX 3050 4 GiB, 6-worker overlap)**: **2,019–2,847 tok/s** (~22–30 s per 100k-char book; `~989–1,042 MiB` PyTorch peak VRAM; output matches FP32)<br/>• **Cloud batch GPU (Colab L4)**: **~25,000 tok/s** (~**12–20 ms / unit**, ~2.5 s per 100k-char book) |
+| **2. Rust post-processing (`readux-nlp`: UniDic + L4/L7 + dictionary targets)** | • **Single unit**: **~107–174 ms / unit** (cold median P50) · **~7 ms / unit** (warm dictionary target build)<br/>• **Full book**: **5,432–9,272 chars/s** (~**11–18 s** per 100k-char book) · **~0.2 s** to reopen 10 cached units (`45,111 chars/s`) |
+| **3. In-app interactive lookup (`query_lookup_document`)** | **~8.1 ms** (cold query) · **0.33 ms** (warm cache hit) |
+| **Disk cache (`cache-v2.sqlite`, Zstd)** | **~1.9–2.5 MB per 10 units** (~**25–33 MB** per 100k-char book; 10 books × 10 units = `25.24 MB` total) |
+| **Resident memory footprint** | **~20–28 MB** shared dictionary index & LRU (`ExactExistenceIndex` + `CompactMetaCache`); **~1.0 GiB** GPU VRAM only while local GiNZA FP16 is active |
 
 ---
 
 ## Architecture Overview
 
-ReadUX is built in Rust as a modular workspace:
+ReadUX shares a unified Rust linguistic core across the **desktop application (Tauri 2)** and the **official Web/WASM runtime (`readux-wasm`)**:
 
-- `crates/readux-nlp` — The linguistic pipeline: UniDic/Vibrato tokenization, GiNZA syntactic/dependency integration, bunsetsu & clause graphs, furigana (`ruby`) alignment, kyūjitai handling, and grammar matching.
-- `crates/readux-core` — Core application logic: EPUB import, ahead-of-time analysis engine & local caching (`analysis_cache`), multi-dictionary adapters, learner exposure profiles, and data export.
-- `crates/readux-quality-audit` — Regression and baseline auditing to ensure segmentation and grammar accuracy never degrade across updates. [TODO]
+```mermaid
+flowchart LR
+    UI["Vue 3 + D3/SVG Reader UI"] --> Service["Unified Service Contract (reader.ts / nlp.ts)"]
+    Service -->|Desktop| Tauri["Tauri 2 Host (src-tauri)"]
+    Service -->|Browser| WasmDriver["WebWasmCloudDriver + Worker"]
+
+    Tauri --> Core["readux-core (Sessions, SQLite, Cache v2, .kdict)"]
+    Core --> NLP["readux-nlp (L1–L9 Pure Rust Pipeline)"]
+    Core --> Ginza["GiNZA Python Provider (Optional / Local)"]
+
+    WasmDriver --> Wasm["readux-wasm (readux-nlp + EPUB + .kdict Adapters)"]
+    WasmDriver --> LocalWeb["Browser OPFS & IndexedDB (BYOB / BYOD)"]
+    WasmDriver -.-> Server["Control Plane (server/ — Sync & Batch Queue)"]
+```
+
+### Workspace Layout
+
+| Path | Role |
+| --- | --- |
+| [`crates/readux-nlp`](crates/readux-nlp) | Pure Rust linguistic pipeline: text preparation, UniDic/Vibrato tokenization, GiNZA alignment, L4 morphology FSM, L7 phrase/clause graph, and unification. |
+| [`crates/readux-core`](crates/readux-core) | Core engine: EPUB/Markdown import, `DocumentPlan` & `DocumentSession`, `cache_v2` Zstd cache, `ExactExistenceIndex`, `.kdict` adapters, SQLite library/state, and `readux-nlp` CLI. |
+| [`crates/readux-wasm`](crates/readux-wasm) | WebAssembly (`wasm32-unknown-unknown`) target exposing shared analysis, paragraph `SHA-256`/`SimHash` fingerprinting, and OPFS `.kdict` lookup to Web Workers. |
+| [`crates/readux-quality-audit`](crates/readux-quality-audit) | Regression comparison and benchmarking crate (excluded from default workspace build; scoped under `P9`). |
+| [`src-tauri`](src-tauri) | Tauri 2 desktop host, command registration, `ReaderEngine`, and portable/installer resource bundling. |
+| [`src`](src) | Vue 3 + TypeScript frontend: bookshelf, reader, L7 syntax inspector (`l7-inspector.html`), explanation views, D3 graphs, and grammar guide. |
+| [`server`](server) | Node.js control-plane prototype for auth verification, incremental state sync, and deduplicated batch inference tickets. |
+| [`configs`](configs) | Declarative morphology source rules (`configs/unidic-nlp/morphology/source/`), compiled `morphology.json`, and built-in grammar entries. |
+| [`scripts`](scripts) | Resource setup, morphology/grammar compilers, static library/EdgeOne builders, verification, and packaging scripts. |
+
+### Desktop & Static Web Distribution Model
+
+- **Desktop Full & Lite (`~35 MB` Planned)**: Full mode supports local UniDic and optional local Python/GiNZA execution; planned Desktop Lite omits the local Python/CUDA stack.
+- **Official Static Web (EdgeOne + `readux-wasm`, BYOB + BYOD)**: Users load their own EPUB/TXT files and `.kdict` dictionaries into browser **OPFS** (with open-source dictionary fallback). Layout-stripped paragraph `SHA-256` keys match pre-analyzed annotations without hosting copyrighted book text on CDN, while `SimHash` detects similar pre-analyzed editions.
 
 ---
 
-## Roadmap & TODO
+## Roadmap Status
 
-- [x] Ahead-of-time book/chapter analysis with persistent local caching
-- [x] UniDic + GiNZA linguistic pipeline with furigana-safe alignment
-- [x] Multi-dictionary aggregation (_Daijirin_, _Shogakukan_, _Crown_) & inline grammar catalog
-- [ ] Grammar and expression analysis based on FSM and rule sets(Improvement in progress)
-- [ ] Reading exposure & familiarity scoring engine across the complete library
-- [ ] **Anki Integration:** Direct export of mined words, context sentences, and grammar notes to Anki
-- [ ] **Continuous Learning Dashboard:** Long-term vocabulary/kanji growth evaluation and visualization across your entire library
-- [ ] **BERT Large Inference Service:** Online inference infra for full-book analysis and concurrent reading sessions (Half done)
-- [ ] **LLM Sense Disambiguation:** Context-aware selection of the most relevant dictionary sense, answer to user's questions
-- [ ] **Quality Audit:** Regression and baseline auditing integrated into the application workflow, and available to all
+ReadUX tracks desktop integration milestones (`P0–P10` in [docs/TODO.md](docs/TODO.md)) alongside the four-phase product roadmap ([docs/language_analysis_and_product_roadmap.md](docs/language_analysis_and_product_roadmap.md)):
+
+| Phase / Track | Scope | Status |
+| --- | --- | --- |
+| **`P0–P7` Core Baseline** | Unified protocol, GiNZA provider, alignment, incremental document session, L4 morphology, multi-dictionary matrix, library/EPUB import, reader, and `reader-state.sqlite` | **Implemented** |
+| **L7 & Perf Optimization** | L7 syntactic phrases/clauses integrated into main reader (`src/reader/syntax/`), `cache_v2` Zstd cache, exact micro-index, multi-core session scheduling, and Colab batch pre-analysis | **Implemented** |
+| **Phase 0.5 (Consolidation)** | `readux-wasm` / `server/` test consolidation, corpus-wide L7 boundary cleanup, virtualized row-height resync, and narrow-screen explanation drawer updates | **In Progress** |
+| **Phase 1 (`L8` + Telescoping)** | `case_dep.rs` (refined UD relations, particle stacks, implicit subjects), Syntactic Telescoping, First-Ruby Memory & Lore Glossary | **Planned** |
+| **Phase 2 (`L9` + `.rkpack`)** | `pattern.rs` 4-stage construction matcher, `ClauseFoldingHint`, 150–250 C1–C6 constructions, and signed `.rkpack` bundles | **Planned** |
+| **Phase 3 (Reader + Anki)** | `vertical-rl` vertical reading & CSS Columns pagination, In-Book Concordancer, transitivity/compound verb matrix, `i+1` briefing, and bi-directional Anki sync | **Planned** |
+| **Phase 4 (`P8`, Lite & Cloud)** | Web/WASM manual selection & pre-analyzed shard integration, Desktop Lite, `P8` contextual LLM disambiguation, external OAuth/storage/Colab/GPU streaming integration | **Planned** |
+| **`P9` Quality & Diagnostics** | Dual-side regression comparison runner & UI (`readux-quality-audit`) and end-to-end performance benchmarking | **Deferred / On Demand** |
 
 ---
 
@@ -75,8 +152,8 @@ ReadUX is built in Rust as a modular workspace:
 
 ### Prerequisites
 
-- Rust (stable), Node.js 20+, Python 3.11+, and Tauri 2 platform dependencies (on Windows: MSVC + WebView2).
-- [GitHub CLI (`gh`)](https://cli.github.com/) authenticated with access to this repository (`gh auth login`), required to download prebuilt UniDic Vibrato dictionaries from Release `resources-v1`.
+- **Rust** (`stable`), **Node.js** `20+`, **Python** `3.11+`, and Tauri 2 platform toolchains (Windows: MSVC + WebView2; Linux: `libwebkit2gtk-4.1-dev` etc.).
+- **[GitHub CLI (`gh`)](https://cli.github.com/)** authenticated with access to this repository (`gh auth login`) to fetch prebuilt UniDic Vibrato dictionaries from Release `resources-v1`.
 
 ### Setup & Resource Preparation
 
@@ -91,7 +168,7 @@ npm ci
 # 3. Download prebuilt UniDic CWJ/CSJ Vibrato dictionaries (from release resources-v1)
 npm run setup:dev
 
-# Optional: also create experiments/ginza311 venv with GiNZA (for full-sentence UD/clause analysis)
+# Optional: create experiments/ginza311 venv with GiNZA (for full-sentence UD/clause analysis)
 python -X utf8 scripts/setup_dev_resources.py --with-ginza
 ```
 
@@ -108,13 +185,36 @@ python -X utf8 scripts/setup_dev_resources.py --with-ginza
   cargo run -p readux-core --bin readux-nlp -- inspect cwj "七日は警察署へ向かった。"
   cargo run -p readux-core --bin readux-nlp -- stdio
   ```
+- **`readux-wasm` & Web backend**:
+  ```bash
+  npm run wasm:build
+  npm run test:backend
+  npm run web:dev
+  ```
 - **`tauri-app` (desktop application)**:
   ```bash
-  # Windows (with target/ cache size guard)
+  # Windows (includes target/ cache size guard)
   npm run dev
 
   # Cross-platform Tauri dev
   npm run dev:tauri
   ```
+- **Frontend UI & L7 Inspector**:
+  ```bash
+  npm run test:ui
+  npm run l7:dev
+  ```
 
-Windows 便携包使用 `npm run insider` 构建，产物位于 `packages/ReadUX-insider-portable-win64.zip`；程序本体为 `target/release/ReadUX.exe`。更多细节见 [开发说明](docs/development.md)。
+Windows portable builds are generated via `npm run insider` (`packages/ReadUX-insider-portable-win64.zip`).
+
+---
+
+## Documentation
+
+- [Documentation Index](docs/README.md) — Central map of architecture, module specifications, and handoff status.
+- [Development Guide](docs/development.md) — Environment paths, CLI/stdio protocol, rule compilation, snapshot generation, and release packaging.
+- [Architecture Overview](docs/architecture.md) — Current implementation call paths, state machine, dictionary targets, and data ownership.
+- [Language Analysis & Product Roadmap](docs/language_analysis_and_product_roadmap.md) — `L8–L10` design, AST-powered extensions, `Phase 0.5–4` schedule, and distribution model.
+- [Web & WASM Architecture](docs/web_wasm_architecture.md) — `readux-wasm` crate boundary, OPFS `.kdict` block reader, and `SHA-256`/`SimHash` protocol.
+- [Documentation Update Plan](docs/documentation_update_plan.md) & [TODO Baseline](docs/TODO.md) — Module tracking (`G1–G3`, `L0–L11`, `E1–E3`, `M1–M14`, `P0–P10`).
+- [Third-Party Notices](THIRD_PARTY_NOTICES.md)
