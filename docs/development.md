@@ -35,24 +35,15 @@ npm ci
 | 静态前端开发 | `npm run frontend:dev` | 5173 端口，frontend 模式；浏览器书籍从 `dist/library` 读取，指南使用源码中的内容和快照 |
 | 已构建站点预览 | `npm run preview` | 读取 `dist/`，直接检查生产资源 |
 | NLP 开发 bridge | `npm run acceptance` | 编译活用配置和 debug CLI，启动 1420 端口 Vite；`POST /api/nlp` 转发至 Rust stdio |
-| 桌面开发渠道 | `npm run dev` | 调用 `scripts/run_channel.ps1 -Channel dev`，使用 Tauri 开发资源配置；当前端口配置差异见下文 |
+| 桌面开发渠道 | `npm run dev` | 调用 `scripts/run_channel.ps1 -Channel dev`，启动 5173 端口 Vite 与 Tauri 桌面窗口 |
 | 基础文本检查 | `cargo run -p readux-core --bin readux-nlp -- inspect cwj "七日は警察署へ向かった。"` | 调用基础 Analyze 请求，检查 UniDic 与基础活用结果 |
 | 持续请求 | `cargo run -p readux-core --bin readux-nlp -- stdio` | 逐行 JSON，可调用追加 GiNZA、文档会话、查询及配置请求 |
 
 ### 桌面开发的端口配置
 
-当前 `src-tauri/tauri.conf.json` 的 `beforeDevCommand` 执行 `npm run frontend:dev`，启动 5173；`devUrl` 为 `http://127.0.0.1:1420`。开发渠道覆盖文件只调整打包资源。单独执行渠道命令时，Tauri 等待的地址与前端启动地址不同。
+`src-tauri/tauri.conf.json` 的 `beforeDevCommand` 执行 `npm run frontend:dev`（启动 5173），`devUrl` 同步为 `http://127.0.0.1:5173`。桌面窗口内 `isTauri()` 为真，阅读和分析直接使用 Tauri 原生接口，不占用 `npm run acceptance` 使用的 1420 端口。
 
-沿用 5173 前端进行桌面开发时，可以通过 Tauri 的 JSON 配置覆盖 URL：
-
-```powershell
-$desktopConfig = '{"build":{"devUrl":"http://127.0.0.1:5173"}}'
-node node_modules/@tauri-apps/cli/tauri.js dev --config src-tauri/tauri.dev.conf.json --config $desktopConfig
-```
-
-Tauri CLI 支持按顺序合并多个配置参数；此命令继续使用原有前端启动命令。桌面窗口内 `isTauri()` 为真，阅读和分析使用桌面接口。后续若修正渠道配置，应同步更新本节。
-
-`run_channel.ps1` 还会检查 `target/` 的大小，超过 4 GiB 且无构建进程时清理该构建目录。选择渠道脚本时应了解这一现有行为。
+`run_channel.ps1` 还会检查 `target/` 的大小，超过 8 GiB 且无构建进程时按最后写入时间从旧到新清理最旧的 Cargo profile 缓存，直至降回 8 GiB 以内。选择渠道脚本时应了解这一现有行为。
 
 ### 前端与 bridge 的范围
 

@@ -16,6 +16,7 @@
 | DiamWall HTTP 307 拦截说明 | <https://github.com/sertraline/zlibrary/issues> | `z-library.sk` 等镜像在自动化请求 `/eapi/book/search` 时返回 `HTTP 307` + `Set-Cookie: __diamwall` 反爬拦截，需停止自动请求并交由用户浏览器访问 |
 | Google Colab CLI | <https://github.com/googlecolab/google-colab-cli> | `google-colab-cli`（0.8.0，`colab` 命令）OAuth2/ADC 认证、远程 GPU 会话管理、`exec`/`ssh`/`upload`/`download` 交互规范 |
 | Google Colab CLI (PyPI) | <https://pypi.org/project/google-colab-cli/> | `pip install google-colab-cli==0.8.0` 分发包与依赖元数据 |
+| Lucide Icons (`graph-hub`) | <https://lucide.dev/icons/graph-hub> | `graph-hub` 24×24 描边 SVG 几何路径与圆形节点定义（`@lucide/vue@1.24.0` 尚未收录） |
 
 ### 设计文档标题索引
 
@@ -747,6 +748,44 @@
 | NVIDIA Triton Optimization | <https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/user_guide/optimization.html> | Dynamic Batching、并发模型实例（`instance_group`）与推理吞吐优化流程 |
 | NVIDIA Triton Batcher | <https://docs.nvidia.com/deeplearning/triton-inference-server/user-guide/docs/user_guide/batcher.html> | `max_batch_size`、`preferred_batch_size` 与 `max_queue_delay_microseconds` 调度机制 |
 | Steam Hardware & Software Survey | <https://store.steampowered.com/hwsurvey> | PC 游戏玩家 GPU 厂商占比（NVIDIA ~72%–79%、AMD ~14%–19%、Intel ~3%–8%）与显存容量分布（8 GB / 12 GB / 16 GB+ 主流） |
+
+## 正式静态 Web 部署方案外部核查与文档索引（2026-11-27）
+
+本轮方案整合于 [语言分析与产品总体规划](docs/language_analysis_and_product_roadmap.md) 第 7 章。
+
+| 外部来源 | 链接 | 核查内容 |
+| --- | --- | --- |
+| EDRDG General Dictionary Licence Statement | <https://www.edrdg.org/edrdg/licence.html> | JMdict / EDICT2 / KANJIDIC2 采用 CC BY-SA 4.0 许可，允许商业与分发使用，须保留 EDRDG 署名、许可链接及修改说明 |
+| Creative Commons CC BY-SA 4.0 Deed | <https://creativecommons.org/licenses/by-sa/4.0/> | CC BY-SA 4.0 署名与相同方式共享条款 |
+| MDN Origin Private File System (OPFS) & `FileSystemSyncAccessHandle` | <https://developer.mozilla.org/en-US/docs/Web/API/FileSystemSyncAccessHandle> | OPFS 仅限同源隔离访问，`FileSystemSyncAccessHandle` 仅在专用 Web Worker 中提供同步字节级随机读写与排他锁 |
+
+### 规划文档完整标题索引
+
+- ReadUX 语言分析（L8–L10）设计、核心与外围功能创新及商业化总体规划
+  - 1. 语言分析 L7–L10 职责重划与整体演进（1.1 现状复盘与边界调整、1.2 重划后的 L4 / L7 / L8 / L9 / L10 流水线分工）
+  - 2. L8 重新设计：UD 标签细化、助词组合解析与关系讲解（2.1 核心任务一、2.2 核心任务二）
+  - 3. L9 深度设计：登记语法构式分类、可消费数据、流程与模型（3.1 六大构式分类与具体语料实例、3.2 四阶段匹配模型与数据结构）
+  - 4. 核心与外围创新功能脑暴（4.1 核心阅读与句法交互创新、4.2 外围功能、词典、Anki 与阅读导览创新）
+  - 5. 受众硬件调查、存储机会成本与商业付费矩阵重设计（5.1–5.4）
+  - 6. 現代阅读引擎选型与四阶段开发投入计划（6.1 阅读器引擎重构决策、6.2 四阶段开发路线图）
+  - 7. 正式静态 Web 部署架构方案（合规、WASM 同构与云端协同）
+    - 7.1 合规边界与桌面端同构原则
+    - 7.2 总体部署拓扑：EdgeOne 静态分发主体与极简后端边界
+    - 7.3 用户系统、基础管理、同步与推理工单（Colab 触发与重建闭环）
+    - 7.4 段落级纯文本指纹：SHA-256 精确匹配与 SimHash 相似版本提醒
+    - 7.5 浏览器 WASM 运行时后处理与交互统一
+    - 7.6 用户自备词典上传、特定词典适配器保留与开源词典回退
+
+### 正式 Web 与 WASM 架构文档标题索引
+
+- [ReadUX 正式静态 Web 与 WASM 运行时架构设计](docs/web_wasm_architecture.md)
+  - 1. 模式隔离与系统定位（1.1 原有静态测试站点与正式静态 Web 的独立边界、1.2 总体四方协作架构）
+  - 2. `readux-wasm` 架构拆分与浏览器运行时设计（2.1 Cargo Workspace 分层拆分方案、2.2 核心抽象 Trait 与异构存储适配、2.3 Web Worker 运行时与内存管理、2.4 WASM Worker 对外统一命令集）
+  - 3. 段落级纯文本指纹与预推理资源匹配协议（3.1 标准化口径、3.2 `SHA-256` 精确匹配 vs `SimHash` 相似版本提醒、3.3 EdgeOne 静态冻结分片存储结构）
+  - 4. 手动选区恢复与桌面级交互统一（4.1 现行静态模式限制的根因与解除方案、4.2 全量交互对齐清单）
+  - 5. 浏览器端 OPFS 词典存储、适配器与开源回退（5.1 `.kdict` 零膨胀按块读取架构、5.2 特定词典适配器保留与开源基础词典回退）
+  - 6. 极简后端、外部 OAuth/邮件网关边界与 Colab 工单调度（6.1 外部 OAuth 与邮件网关抽象边界、6.2 后端核心职责与状态流转）
+
 
 
 

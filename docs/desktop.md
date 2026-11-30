@@ -15,7 +15,7 @@ Windows 便携包为 `packages/ReadUX-insider-portable-win64.zip`，解压后运
 
 资源定位入口为 [lib.rs](../src-tauri/src/lib.rs) 与 `ResourcePaths`。debug 使用仓库开发资源；release 使用便携或打包资源及应用数据目录。`READUX_DATA_DIR` 可指定桌面个人数据目录；书库由系统文档目录独立定位。
 
-开发者可按[桌面开发端口说明](development.md#桌面开发的端口配置)启动。当前前端启动端口为 5173，Tauri 配置中的 `devUrl` 为 1420，该节提供 5173 的覆盖命令。
+开发者可直接执行 `npm run dev` 启动桌面开发窗口，前端与 Tauri `devUrl` 均统一在 5173 端口，说明见[开发说明](development.md#桌面开发的端口配置)。
 
 ## 书架与输入
 

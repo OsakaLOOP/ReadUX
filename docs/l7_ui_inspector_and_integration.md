@@ -133,11 +133,15 @@
 | **正文段落层** | 零常驻弧线与托盘；仅在悬停侧栏中的关系胶囊或层级路径时，临时高亮对应前项/目标或小句范围 | 可选开启「主谓宾成分着色」与「焦点正交弧线」（仅针对当前选中词直接关联的 1–4 条关系，并限制单行清晰净空）；支持按句在段下原位展开「逻辑句正交结构卡」 |
 | **阅读器顶部工具栏** | 增加单个紧凑开关按钮「句法」（切换句法辅助态，含菜单可选「成分着色」「焦点弧线」「本句结构图」），不常驻多排调试工具条 | 激活态显示当前辅助子项，关闭即恢复默认阅读行距 |
 
-### 4.3 分阶段实施计划
+### 4.3 分阶段实施计划与进度更新（2026-11-28）
 
-| 阶段 | 目标与范围 | 主要改动模块 | 验收标准 |
+> **进度更新**：
+> - 阶段 A–D 的基础架构抽离与正式主阅读器接入已于 2026-11-26（`5691a75`）落地至 [src/reader/syntax/](file:///d:/PROJ/GIT/kotoclip/src/reader/syntax/model.ts) 与 [ReaderDocumentView.vue](file:///d:/PROJ/GIT/kotoclip/src/components/reader/ReaderDocumentView.vue)（含 `ParagraphSyntaxOverlay.vue`、`SyntaxStructureDiagram.vue`、`ReaderSyntaxPanel.vue`、`ReaderSyntaxMenu.vue`）。
+> - **新增独立前置专项（预计 2.7–4.3 人月 / 1.5–2.0 自然周，见 [总体规划第 8 章](language_analysis_and_product_roadmap.md#8-开发进度盘点工作量测算与后续排期2026-11-28-更新) Phase 0.5）**：在进入 L8（`case_dep.rs`）前，需先完成**整书多本语料 L7.1–L7.4 长尾边界清洗**（构词切分、跨省略号/引号断句、体言止归属、`fixed_group` 噪点与 `UnknownDep` 降噪、联动清理相关活用规则）以及**第 3 节 P1–P2 未完成显示优化**（全书虚拟化动态行高与 `ParagraphSyntaxOverlay` 重测同步、窄屏 `useExplanationSheet` 抽屉适配、键盘导航、侧栏信息去重、B/A 级子词与 `Candidate` 对照视图）。
+
+| 阶段 | 目标与范围 | 主要改动模块 | 验收标准与当前状态 |
 | --- | --- | --- | --- |
-| **阶段 A：公共 L7 投影层抽离** | 将 `l7Model.ts`、`l7Taxonomy.ts` 中的单元级与会话级投影逻辑抽离为 `src/reader/syntax/`，支持按 `DocumentSession` 增量更新已加载单元（替代观察台一次性加载前 10 单元的方式），补充单测 | 新增 `src/reader/syntax/taxonomy.ts`、`src/reader/syntax/projection.ts` 及 `.test.mjs`；`src/l7-inspector/` 改为直接引用公共模块 | `npm run test:ui` 新增 L7 投影与前项展开单测通过；观察台功能无回归 |
-| **阶段 B：侧栏与抽屉接入 L7 标签与关系跳转** | 在 `ReaderDocumentView.vue` 的 `panel` / `sheet` 视图中接入紧凑 L7 身份摘要条与折叠式「句法」分区；悬停关系或小句项时在正文显示临时范围高亮，点击目标跳转并激活对应词条查询 | `ReaderDocumentView.vue`、`TooltipPanel.vue`（或同级插槽）、复用精简版 `ReaderSyntaxSection.vue`、`docs/explanation_layout.md`、`docs/language_analysis/presentation.md` | 宽屏侧栏、窄屏抽屉与悬浮模式均不破坏现有词典/活用/接续定位与高度测量；不阻断拖选合并与查词历史 |
-| **阶段 C：阅读器按需句法着色与聚焦弧线** | 在 `ReaderDocumentView.vue` 顶部工具栏加入「句法」开关；开启后对当前虚拟可见行中的激活逻辑句渲染主谓宾着色与焦点正交弧线，将 `ParagraphSyntaxOverlay` 上报的动态留白同步至 `@tanstack/vue-virtual` 的 `resizeItem` | `ReaderDocumentView.vue`、公共 `ParagraphSyntaxOverlay.vue`、`src/reader/virtualization.ts` | 虚拟列表滚动、窗口缩放、侧栏展开动画及行距切换期间无错位与行高抖动；关闭开关后完全恢复默认阅读排版 |
-| **阶段 D：原位逻辑句结构图与 L8/指南联动** | 支持在阅读器激活段落下方按需展开正交逻辑句结构图；在语法指南（`GrammarGuideExample.vue`）中按需复用该结构图展示复杂句教学例句；衔接后续 L8 格义项与 L9 语法模式高亮 | `ReaderDocumentView.vue`、`GrammarGuideExample.vue`、公共 `SentenceSyntaxDiagram.vue`、`docs/analysis_graphs.md` | 与 L8 `CaseArtifact` 协议对接后，弧线与侧栏可直接展示消歧后的格助词中文义项，无需重构组件结构 |
+| **阶段 A：公共 L7 投影层抽离** | 将 `l7Model.ts`、`l7Taxonomy.ts` 中的单元级与会话级投影逻辑抽离为 `src/reader/syntax/`，支持按 `DocumentSession` 增量更新已加载单元，补充单测 | `src/reader/syntax/taxonomy.ts`、`model.ts`、`presentation.ts`、`store.ts` 及 `store.test.mjs` | **已完成（`5691a75`）**；观察台与主阅读器共用公共层 |
+| **阶段 B：侧栏与抽屉接入 L7 标签与关系跳转** | 在 `ReaderDocumentView.vue` 中接入紧凑 L7 身份摘要条与折叠式「句法」分区，支持悬停高亮与目标跳转 | `ReaderDocumentView.vue`、`ReaderSyntaxPanel.vue` | **基础已完成**；待按第 3 节 P2.3 完成侧栏字段去重及窄屏抽屉适配（Phase 0.5） |
+| **阶段 C：阅读器按需句法着色与聚焦弧线** | 顶部工具栏「句法」菜单接入主谓宾着色与焦点正交弧线，并与 `@tanstack/vue-virtual` 动态行高联动 | `ReaderDocumentView.vue`、`ReaderSyntaxMenu.vue`、`ParagraphSyntaxOverlay.vue`、`src/reader/virtualization.ts` | **基础已接入**；待完成第 3 节 P1.2 全书虚拟滚动重测消除抖动（Phase 0.5） |
+| **阶段 D：原位逻辑句结构图与 L8/指南联动** | 支持在激活段落下方展开正交逻辑句结构图，衔接 L8 格义项与 L9 构式折叠 | `ReaderDocumentView.vue`、`SyntaxStructureDiagram.vue`、`GrammarGuideExample.vue` | **结构图已合入主阅读器**；待衔接 Phase 1（L8）与 Phase 2（L9） |

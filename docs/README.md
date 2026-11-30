@@ -1,6 +1,6 @@
 # 文档索引
 
-更新日期：2026-11-09。总体文档、语言分析 L0–L6、L11 当前投影、E1–E3 和 M1–M5 已按当前实现整理。其余模块及后续事项见[文档更新总计划](documentation_update_plan.md)。
+更新日期：2026-11-28。总体文档、语言分析 L0–L7、L11 当前投影、E1–E3 和 M1–M5 已按当前实现整理；L8–L10、商业化与正式 Web/WASM 总体规划及进度测算见[总体规划与进度测算](language_analysis_and_product_roadmap.md)。其余模块及后续事项见[文档更新总计划](documentation_update_plan.md)。
 
 ## 从这里阅读
 
@@ -9,6 +9,8 @@
 | [开发目标与功能范围](goals.md) | 活用核心成果、当前入口、后续语言分析与应用方向 |
 | [总体架构](architecture.md) | 实际分析链路、规则与词条、说明视图、D3 图、静态资源及数据 |
 | [开发说明](development.md) | 环境、运行、配置与词条维护、快照制作、构建及针对性验证 |
+| [语言分析、创新与商业化总体规划](language_analysis_and_product_roadmap.md) | L8–L10 架构、产品创新、商业矩阵、正式 Web/WASM 与第 8 章进度测算 |
+| [正式静态 Web 与 WASM 架构](web_wasm_architecture.md) | `readux-wasm` 核心拆分、OPFS `.kdict`、段落指纹与控制面设计 |
 | [文档更新总计划与追踪](documentation_update_plan.md) | 交接要求、目标文档名称、内容概要、代码范围、现有资料去向和进度 |
 
 接替 agent 先阅读上述四篇。当前任务是整理现有成果，待设计模块保留已确定方向和问题；research 原文保持现状。详细要求及状态以总计划为准。
