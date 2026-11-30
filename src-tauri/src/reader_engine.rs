@@ -12,7 +12,7 @@ use std::{
 pub struct ReaderEngine {
     pub analysis: Arc<AnalysisService>,
     library: ReaderLibrary,
-    profile: Mutex<ReaderState>,
+    profile: ReaderState,
     active_session: Mutex<Option<String>>,
 }
 
@@ -26,10 +26,8 @@ impl ReaderEngine {
         Ok(Self {
             analysis: Arc::new(AnalysisService::new(paths)),
             library: ReaderLibrary::open(library_root).map_err(|error| error.to_string())?,
-            profile: Mutex::new(
-                ReaderState::open(data_root.join("reader-state.sqlite"))
-                    .map_err(|error| error.to_string())?,
-            ),
+            profile: ReaderState::open(data_root.join("reader-state.sqlite"))
+                .map_err(|error| error.to_string())?,
             active_session: Mutex::new(None),
         })
     }
@@ -148,38 +146,29 @@ impl ReaderEngine {
     }
     pub fn word(&self, base: &str, reading: &str) -> Result<WordState, String> {
         self.profile
-            .lock()
-            .unwrap()
             .word(base, reading)
             .map_err(|error| error.to_string())
     }
     pub fn mark(&self, base: &str, reading: &str, known: bool) -> Result<WordState, String> {
-        let profile = self.profile.lock().unwrap();
-        profile
+        self.profile
             .mark(base, reading, known)
             .map_err(|error| error.to_string())?;
-        profile
+        self.profile
             .word(base, reading)
             .map_err(|error| error.to_string())
     }
     pub fn expose(&self, base: &str, reading: &str) -> Result<(), String> {
         self.profile
-            .lock()
-            .unwrap()
             .expose(base, reading)
             .map_err(|error| error.to_string())
     }
     pub fn selections(&self, book: &str, version: &str) -> Result<Vec<SavedSelection>, String> {
         self.profile
-            .lock()
-            .unwrap()
             .selections(book, version)
             .map_err(|error| error.to_string())
     }
     pub fn save_selection(&self, selection: &SavedSelection) -> Result<(), String> {
         self.profile
-            .lock()
-            .unwrap()
             .save_selection(selection)
             .map_err(|error| error.to_string())
     }
@@ -191,15 +180,11 @@ impl ReaderEngine {
         end: usize,
     ) -> Result<(), String> {
         self.profile
-            .lock()
-            .unwrap()
             .delete_selection(book, version, start, end)
             .map_err(|error| error.to_string())
     }
     pub fn clear_selections(&self, book: &str, version: &str) -> Result<(), String> {
         self.profile
-            .lock()
-            .unwrap()
             .clear_selections(book, version)
             .map_err(|error| error.to_string())
     }

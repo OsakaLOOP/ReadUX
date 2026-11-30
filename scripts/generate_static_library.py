@@ -14,7 +14,7 @@ from generate_grammar_guide_analysis import request
 
 ROOT = Path(__file__).resolve().parents[1]
 PHRASE_CACHE_SCHEMA = "readux.phrase-artifact.v1"
-PHRASE_CACHE_REVISION = 4
+PHRASE_CACHE_REVISION = 5
 
 
 def clean_library(root):

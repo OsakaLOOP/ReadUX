@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("dev", "insider")]
     [string]$Channel
@@ -9,13 +9,49 @@ $workspace = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Push-Location $workspace
 $exitCode = 0
 $target = Join-Path $workspace "target"
-$targetLimitBytes = 4GB
+$targetLimitBytes = 8GB
 
 function Get-DirectoryBytes([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) {
         return [int64]0
     }
     return [int64]((Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum)
+}
+
+function Test-CargoProfileDirectory([string]$Path) {
+    return (Test-Path -LiteralPath (Join-Path $Path ".fingerprint")) -or (Test-Path -LiteralPath (Join-Path $Path ".cargo-lock"))
+}
+
+function Get-ProfileLastWriteUtc([string]$Path) {
+    $latest = (Get-ChildItem -LiteralPath $Path -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum
+    if ($null -ne $latest) {
+        return [datetime]$latest
+    }
+    return (Get-Item -LiteralPath $Path -Force).LastWriteTimeUtc
+}
+
+function Get-TargetProfileDirectories([string]$TargetRoot) {
+    $profiles = @()
+    foreach ($entry in (Get-ChildItem -LiteralPath $TargetRoot -Directory -Force -ErrorAction SilentlyContinue)) {
+        if (Test-CargoProfileDirectory $entry.FullName) {
+            $profiles += [PSCustomObject]@{
+                Name = $entry.Name
+                Path = $entry.FullName
+                LastWriteUtc = Get-ProfileLastWriteUtc $entry.FullName
+            }
+            continue
+        }
+        foreach ($nested in (Get-ChildItem -LiteralPath $entry.FullName -Directory -Force -ErrorAction SilentlyContinue)) {
+            if (Test-CargoProfileDirectory $nested.FullName) {
+                $profiles += [PSCustomObject]@{
+                    Name = (Join-Path $entry.Name $nested.Name)
+                    Path = $nested.FullName
+                    LastWriteUtc = Get-ProfileLastWriteUtc $nested.FullName
+                }
+            }
+        }
+    }
+    return $profiles | Sort-Object LastWriteUtc, Name
 }
 
 function Clear-TargetIfOverLimit {
@@ -25,13 +61,13 @@ function Clear-TargetIfOverLimit {
 
     $targetBytes = Get-DirectoryBytes $target
     if ($targetBytes -le $targetLimitBytes) {
-        Write-Output ("target size {0:N2} GiB; limit 4 GiB." -f ($targetBytes / 1GB))
+        Write-Output ("target size {0:N2} GiB; limit 8 GiB." -f ($targetBytes / 1GB))
         return
     }
 
     $buildProcesses = Get-Process -Name cargo, rustc, tauri-app -ErrorAction SilentlyContinue
     if ($buildProcesses) {
-        throw "target exceeds 4 GiB while a build process is running; cleanup aborted."
+        throw "target exceeds 8 GiB while a build process is running; cleanup aborted."
     }
 
     $workspaceRoot = (Resolve-Path $workspace).Path.TrimEnd("\")
@@ -40,8 +76,29 @@ function Clear-TargetIfOverLimit {
         throw "refusing to clean a target path outside the workspace."
     }
 
-    Remove-Item -LiteralPath $targetPath -Recurse -Force
-    Write-Output ("cleaned target at {0:N2} GiB before {1} build." -f ($targetBytes / 1GB), $Channel)
+    $profiles = @(Get-TargetProfileDirectories $targetPath)
+    if ($profiles.Count -eq 0) {
+        Write-Output ("target exceeds 8 GiB ({0:N2} GiB), but no Cargo profile directories were found to clean." -f ($targetBytes / 1GB))
+        return
+    }
+
+    foreach ($profile in $profiles) {
+        if ($targetBytes -le $targetLimitBytes) {
+            break
+        }
+        $profilePath = (Resolve-Path $profile.Path).Path.TrimEnd("\")
+        if (-not $profilePath.StartsWith($targetPath + "\", [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "refusing to clean a profile path outside target: $profilePath"
+        }
+        $profileBytes = Get-DirectoryBytes $profilePath
+        Remove-Item -LiteralPath $profilePath -Recurse -Force
+        $parentPath = Split-Path -Path $profilePath -Parent
+        if ($parentPath -ne $targetPath -and -not (Get-ChildItem -LiteralPath $parentPath -Force -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+            Remove-Item -LiteralPath $parentPath -Force
+        }
+        $targetBytes = [Math]::Max([int64]0, $targetBytes - $profileBytes)
+        Write-Output ("cleaned oldest profile '{0}' ({1:N2} GiB, last write {2:u}) before {3} build; remaining {4:N2} GiB." -f $profile.Name, ($profileBytes / 1GB), $profile.LastWriteUtc, $Channel, ($targetBytes / 1GB))
+    }
 }
 
 function Stop-PackagedExecutable([string]$ExecutablePath) {
@@ -86,7 +143,7 @@ try {
         Remove-Item Env:VITE_BUILD_CHANNEL -ErrorAction SilentlyContinue
         & npm.cmd run tauri -- dev --config src-tauri/tauri.dev.conf.json
     } else {
-        $env:CARGO_INCREMENTAL = "0"
+        $env:CARGO_INCREMENTAL = "1"
         $env:VITE_BUILD_CHANNEL = "insider"
         Prepare-InstallerResources
         & npm.cmd run tauri -- build --no-bundle

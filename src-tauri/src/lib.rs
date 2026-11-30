@@ -80,13 +80,14 @@ async fn get_grammar_concept(
 async fn subscribe_document_session(
     state: State<'_, AppState>,
     session_id: String,
+    after_revision: Option<u64>,
     on_event: tauri::ipc::Channel<serde_json::Value>,
 ) -> Result<u64, String> {
     let analysis = state.reader.analysis.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let cb: readux_core::analysis::SessionPushCallback =
             Arc::new(move |payload| on_event.send(payload).is_ok());
-        analysis.subscribe_session(&session_id, cb)
+        analysis.subscribe_session(&session_id, after_revision, cb)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -421,6 +422,25 @@ pub fn run() {
                         })
                 };
                 let sources = dictionary_source_dir(&data, &portable, &resources);
+                let mut extra_frozen_stores =
+                    readux_core::analysis::extra_frozen_stores_from_env();
+                for candidate in [
+                    portable.join("frozen-sources.sqlite"),
+                    resources.join("frozen-sources.sqlite"),
+                    resources.join("_up_/data/frozen-sources.sqlite"),
+                ] {
+                    if candidate.is_file() {
+                        extra_frozen_stores.push(candidate);
+                    }
+                }
+                // 当 Release / 便携构建直接从开发工作区内目录启动时，自动挂载工作区 data/frozen-sources.sqlite 为只读叠加来源。
+                for ancestor in portable.ancestors().take(4) {
+                    let workspace_frozen = ancestor.join("data/frozen-sources.sqlite");
+                    if ancestor.join("Cargo.toml").is_file() && workspace_frozen.is_file() {
+                        extra_frozen_stores.push(workspace_frozen);
+                        break;
+                    }
+                }
                 ResourcePaths {
                     cwj: dictionary("cwj"),
                     csj: dictionary("csj"),
@@ -430,14 +450,8 @@ pub fn run() {
                     provider_script: bundled("scripts/nlp_provider.py"),
                     frozen_store: std::env::var_os("READUX_FROZEN_STORE")
                         .map(PathBuf::from)
-                        .unwrap_or_else(|| {
-                            let local = portable.join("frozen-sources.sqlite");
-                            if local.is_file() && !data.join("frozen-sources.sqlite").is_file() {
-                                local
-                            } else {
-                                data.join("frozen-sources.sqlite")
-                            }
-                        }),
+                        .unwrap_or_else(|| data.join("frozen-sources.sqlite")),
+                    extra_frozen_stores,
                     provider_defaults:
                         readux_core::providers::ProviderSettings::portable_with_resource_dir(
                             &portable,

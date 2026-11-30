@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param()
 
 $ErrorActionPreference = "Stop"
@@ -23,7 +23,7 @@ try {
         param($process)
         ($process.Name -eq "readux-nlp.exe" -and $process.ExecutablePath -like "$workspace\target\*") -or
         ($process.Name -eq "tauri-app.exe" -and $process.ExecutablePath -like "$workspace\target\*") -or
-        ($process.Name -eq "node.exe" -and $process.CommandLine -match [regex]::Escape("$workspace\node_modules\.bin") -and $process.CommandLine -match "vite\.js" -and $process.CommandLine -match "--port 1420") -or
+        ($process.Name -eq "node.exe" -and $process.CommandLine -match [regex]::Escape("$workspace\node_modules\.bin") -and $process.CommandLine -match "vite\.js" -and $process.CommandLine -match "--port (1420|5173)") -or
         ($process.Name -eq "node.exe" -and $process.CommandLine -match "npm-cli\.js.*run acceptance")
     }
 
