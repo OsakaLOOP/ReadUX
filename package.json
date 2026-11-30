@@ -8,6 +8,8 @@
   "scripts": {
     "acceptance": "npm run morphology:build && cargo build -p readux-core --bin readux-nlp && vite --host 127.0.0.1 --port 1420",
     "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_channel.ps1 -Channel dev",
+    "dev:tauri": "npm run morphology:build && tauri dev",
+    "setup:dev": "python -X utf8 scripts/setup_dev_resources.py",
     "verify:release-resources": "node scripts/check_release_resources.mjs",
     "morphology:build": "python -X utf8 scripts/build_morphology_config.py",
     "morphology:check": "python -X utf8 scripts/build_morphology_config.py --check",

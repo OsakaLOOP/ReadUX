@@ -6,11 +6,14 @@
 
 开发以仓库根目录为工作目录，文件、配置和进程协议采用 UTF-8。需要 Rust、Node.js/npm、Python 及 Tauri 2 对应的平台工具链；Windows 桌面编译使用 MSVC 和 WebView2。发布 CI 当前使用 Node.js 20、Python 3.11，以及 Windows x64 和 macOS arm64 构建环境。
 
-安装前端依赖：
+安装前端依赖并拉取本地开发资源：
 
 ```powershell
 npm ci
+npm run setup:dev
 ```
+
+`setup:dev` 调用 `scripts/setup_dev_resources.py`，通过已登录的 `gh` 从仓库 Release `resources-v1` 下载 `unidic-vibrato-2512.zip`，解压 `nlp/cwj.dic` 与 `nlp/csj.dic` 至 `experiments/unidic-source/unidic-{cwj,csj}-202512.vibrato.dic`（亦可通过 `--zip` 指定本地压缩包）。若需完整句法/依赖分析（GiNZA），可追加 `--with-ginza` 创建 `experiments/ginza311` 并安装 `ginza==5.2.1`、`ja-ginza==5.2.0` 与 `sudachidict_core==20260723`。
 
 大体积词典、模型和解释器通过本机环境或发行资源准备。开发默认路径由 `ResourcePaths::development` 和 `ProviderSettings::development` 定义：
 
@@ -35,7 +38,7 @@ npm ci
 | 静态前端开发 | `npm run frontend:dev` | 5173 端口，frontend 模式；浏览器书籍从 `dist/library` 读取，指南使用源码中的内容和快照 |
 | 已构建站点预览 | `npm run preview` | 读取 `dist/`，直接检查生产资源 |
 | NLP 开发 bridge | `npm run acceptance` | 编译活用配置和 debug CLI，启动 1420 端口 Vite；`POST /api/nlp` 转发至 Rust stdio |
-| 桌面开发渠道 | `npm run dev` | 调用 `scripts/run_channel.ps1 -Channel dev`，启动 5173 端口 Vite 与 Tauri 桌面窗口 |
+| 桌面开发渠道 | `npm run dev` | Windows 调用 `scripts/run_channel.ps1 -Channel dev`；跨平台可直接使用 `npm run dev:tauri` |
 | 基础文本检查 | `cargo run -p readux-core --bin readux-nlp -- inspect cwj "七日は警察署へ向かった。"` | 调用基础 Analyze 请求，检查 UniDic 与基础活用结果 |
 | 持续请求 | `cargo run -p readux-core --bin readux-nlp -- stdio` | 逐行 JSON，可调用追加 GiNZA、文档会话、查询及配置请求 |
 

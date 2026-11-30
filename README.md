@@ -73,18 +73,48 @@ ReadUX is built in Rust as a modular workspace:
 
 ## Getting Started
 
+### Prerequisites
+
+- Rust (stable), Node.js 20+, Python 3.11+, and Tauri 2 platform dependencies (on Windows: MSVC + WebView2).
+- [GitHub CLI (`gh`)](https://cli.github.com/) authenticated with access to this repository (`gh auth login`), required to download prebuilt UniDic Vibrato dictionaries from Release `resources-v1`.
+
+### Setup & Resource Preparation
+
 ```bash
-# Clone the repository
+# 1. Clone the repository
 git clone https://github.com/OsakaLOOP/ReadUX.git
 cd ReadUX
 
-# Download dependencies too large to put into codebase from providers
+# 2. Install frontend dependencies
+npm ci
 
-# Build in release mode
-cargo build --release
+# 3. Download prebuilt UniDic CWJ/CSJ Vibrato dictionaries (from release resources-v1)
+npm run setup:dev
 
-# Run the test & linguistic quality audit suite
-cargo test --workspace
+# Optional: also create experiments/ginza311 venv with GiNZA (for full-sentence UD/clause analysis)
+python -X utf8 scripts/setup_dev_resources.py --with-ginza
 ```
 
-Windows 便携包使用 `npm run insider` 构建，产物位于 `packages/ReadUX-insider-portable-win64.zip`；程序本体为 `target/release/ReadUX.exe`。依赖准备与运行资源见 [开发与桌面交付](docs/development.md)。
+### Developing & Debugging by Module
+
+- **`readux-nlp` (morphological & syntactic pipeline)**:
+  ```bash
+  npm run morphology:check
+  cargo test -p readux-nlp --lib
+  ```
+- **`readux-core` & `readux-nlp` CLI (analysis engine, dictionary lookup, EPUB, stdio service)**:
+  ```bash
+  cargo test -p readux-core --lib
+  cargo run -p readux-core --bin readux-nlp -- inspect cwj "七日は警察署へ向かった。"
+  cargo run -p readux-core --bin readux-nlp -- stdio
+  ```
+- **`tauri-app` (desktop application)**:
+  ```bash
+  # Windows (with target/ cache size guard)
+  npm run dev
+
+  # Cross-platform Tauri dev
+  npm run dev:tauri
+  ```
+
+Windows 便携包使用 `npm run insider` 构建，产物位于 `packages/ReadUX-insider-portable-win64.zip`；程序本体为 `target/release/ReadUX.exe`。更多细节见 [开发说明](docs/development.md)。
