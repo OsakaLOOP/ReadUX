@@ -190,3 +190,19 @@ test("助词气泡应用布局宽高与 maxHeight 约束且不遮挡下方与上
     {},
   );
 });
+
+test("竖排模式下悬浮气泡定位于锚点较宽一侧且不遮挡竖列", () => {
+  const viewport = { width: 1280, height: 800 };
+  const anchor = { left: 900, right: 936, top: 180, bottom: 320, width: 36, height: 140 };
+  const placed = placeExplanationPanels(
+    anchor,
+    anchor,
+    { width: 320, height: 260 },
+    viewport,
+    { width: 320, height: 240 },
+    "vertical-rl",
+  );
+  assert.ok(placed.whole);
+  assert.ok(placed.component.left + placed.component.width <= anchor.left);
+  assert.ok(placed.whole.left + placed.whole.width <= anchor.left);
+});

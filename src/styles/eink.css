@@ -167,3 +167,17 @@ body.eink-mode .modal-overlay {
 body.eink-mode .paragraph-block {
   opacity: 1 !important;
 }
+
+body.eink-mode .paged-stage__canvas,
+body.eink-mode .paged-anim--slide,
+body.eink-mode .paged-anim--fade {
+  transition: none !important;
+  animation: none !important;
+}
+
+body.eink-mode .paged-header,
+body.eink-mode .reading-progress {
+  backdrop-filter: none !important;
+  background: #ffffff !important;
+  border-color: #000000 !important;
+}

@@ -3,6 +3,9 @@
   --font-ui: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   /* 日文内容字体栈：胶囊文节、输入域、释义预览 */
   --font-ja: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
+  --font-ja-gothic: var(--font-ja);
+  --font-ja-mincho: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif JP", "MS PMincho", serif;
+  --font-ja-maru: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Yu Gothic", sans-serif;
   /* 中文词典正文：避免 Windows 日文区域优先采用日文字形 */
   --font-zh: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
 
@@ -123,4 +126,21 @@ input, select, textarea, button {
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* CSS Custom Highlight API 多色高亮与搜索命中样式 */
+::highlight(readux-hl-yellow) {
+  background-color: rgba(250, 204, 21, 0.28);
+}
+::highlight(readux-hl-green) {
+  background-color: rgba(74, 222, 128, 0.25);
+}
+::highlight(readux-hl-blue) {
+  background-color: rgba(96, 165, 250, 0.25);
+}
+::highlight(readux-hl-pink) {
+  background-color: rgba(244, 114, 182, 0.25);
+}
+::highlight(readux-search-hit) {
+  background-color: rgba(249, 115, 22, 0.34);
 }

@@ -7,7 +7,7 @@ import { BookMarked } from "@lucide/vue";
 import AnalysisProgressPanel from "./components/AnalysisProgressPanel.vue";
 import AppHeader from "./components/common/AppHeader.vue";
 import LibraryHome from "./components/reader/LibraryHome.vue";
-import ReaderDocumentView from "./components/reader/ReaderDocumentView.vue";
+import ReaderHost from "./components/reader/ReaderHost.vue";
 import GrammarGuidePanel from "./components/grammar/GrammarGuidePanel.vue";
 import ReaderOpeningMark from "./components/reader/ReaderOpeningMark.vue";
 import ReaderSurface from "./components/reader/ReaderSurface.vue";
@@ -160,7 +160,7 @@ async function openBook(id: string) {
     if (generation !== openGeneration) return;
     currentBook.value = markRaw(book);
     void loadLibrary(false);
-    const compiled = await compileReaderDocumentAsync(book.markdown);
+    const compiled = await compileReaderDocumentAsync(book.markdown, { richAst: book.richAst, bookId: book.id });
     if (generation !== openGeneration) return;
     cachedAnalysisCharCount = Array.from(compiled.analysisText).length;
     currentDocument.value = markRaw(compiled);
@@ -534,7 +534,7 @@ onBeforeUnmount(() => {
     />
 
     <Transition name="analysis-view" :css="!progressTransitioning">
-    <ReaderDocumentView
+    <ReaderHost
       v-if="view === 'reader' && currentDocument && sessionState && readerVisible"
       :reader-document="currentDocument"
       :session="sessionState"

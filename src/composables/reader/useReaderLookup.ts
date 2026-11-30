@@ -1,11 +1,13 @@
 import { ref, shallowRef } from "vue";
 import { nlpRequest } from "../../services/nlp";
-import type { DictionaryLookup, LookupTarget } from "../../types/nlp";
+import type { DictionaryLookup } from "../../types";
 
 const MAX_LOOKUP_CACHE = 96;
 
 export interface ActiveLookupState {
-  target: LookupTarget;
+  targetId: string;
+  surface: string;
+  range: [number, number];
   unitId: string;
   anchorRect: DOMRect | null;
   selectedForm?: string;
@@ -42,16 +44,18 @@ export function useReaderLookup() {
     sessionId: string;
     generation: number;
     unitId: string;
-    target: LookupTarget;
+    targetId: string;
+    surface: string;
+    range: [number, number];
     anchorRect: DOMRect | null;
     selectedForm?: string;
   }): Promise<DictionaryLookup | null> {
-    const { sessionId, generation, unitId, target, anchorRect, selectedForm } = params;
+    const { sessionId, generation, unitId, targetId, surface, range, anchorRect, selectedForm } = params;
     const seq = ++requestSeq;
-    activeState.value = { target, unitId, anchorRect, selectedForm };
+    activeState.value = { targetId, surface, range, unitId, anchorRect, selectedForm };
     lookupError.value = "";
 
-    const key = cacheKey(sessionId, unitId, target.id, selectedForm);
+    const key = cacheKey(sessionId, unitId, targetId, selectedForm);
     const hit = cache.get(key);
     if (hit) {
       activeLookup.value = hit;
@@ -67,7 +71,7 @@ export function useReaderLookup() {
         session_id: sessionId,
         generation,
         unit_id: unitId,
-        target_id: target.id,
+        target_id: targetId,
         selected_form: selectedForm ?? null,
       }).finally(() => {
         inflight.delete(key);
@@ -92,8 +96,14 @@ export function useReaderLookup() {
     }
   }
 
-  async function searchWord(word: string, selectedForm?: string): Promise<DictionaryLookup | null> {
+  async function searchWord(
+    word: string,
+    anchorRect: DOMRect | null = null,
+    range: [number, number] = [0, 0],
+    selectedForm?: string,
+  ): Promise<DictionaryLookup | null> {
     const seq = ++requestSeq;
+    activeState.value = { targetId: `search:${word}`, surface: word, range, unitId: "", anchorRect, selectedForm };
     lookupLoading.value = true;
     lookupError.value = "";
     try {

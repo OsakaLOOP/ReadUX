@@ -60,7 +60,22 @@ export function isWithinPanelGroupTriangle(
   y: number,
   first: RectSnapshot,
   second: RectSnapshot,
+  writingMode: "horizontal-tb" | "vertical-rl" = "horizontal-tb",
 ) {
+  if (writingMode === "vertical-rl" && first.width !== second.width) {
+    const narrower = first.width < second.width ? first : second;
+    const wider = narrower === first ? second : first;
+    const widthDifference = wider.right - narrower.right;
+    if (widthDifference > 0 && narrower.height > 0 && x >= narrower.right && x <= wider.right) {
+      const innerEdge = narrower.top > wider.top ? narrower.top : narrower.bottom;
+      const outerEdge = narrower.top > wider.top ? narrower.bottom : narrower.top;
+      const height = Math.abs(outerEdge - innerEdge);
+      if (height > 0 && y >= Math.min(innerEdge, outerEdge) && y <= Math.max(innerEdge, outerEdge)) {
+        const progress = Math.abs(y - innerEdge) / height;
+        if (x <= wider.right - widthDifference * progress) return true;
+      }
+    }
+  }
   if (first.height === second.height) return false;
   const shorter = first.height < second.height ? first : second;
   const taller = shorter === first ? second : first;
@@ -125,7 +140,11 @@ export function placeExplanationPanels(
   componentSize: Size,
   viewport: Size,
   wholeSize?: Size,
+  writingMode: "horizontal-tb" | "vertical-rl" = "horizontal-tb",
 ): PopoverPlacement {
+  if (writingMode === "vertical-rl") {
+    return placeExplanationPanelsVertical(anchor, componentAnchor, componentSize, viewport, wholeSize);
+  }
   let component = constrainedSize(componentSize, viewport);
   if (!wholeSize) {
     return {
@@ -182,7 +201,11 @@ export function morphologyPanelWidths(viewportWidth: number, preferredWidth = 44
 
 export function placeMorphologyPanels(
   anchor: RectSnapshot, entrySize: Size | null, connectionSize: Size, dictionarySize: Size, viewport: Size,
+  writingMode: "horizontal-tb" | "vertical-rl" = "horizontal-tb",
 ) {
+  if (writingMode === "vertical-rl") {
+    return placeMorphologyPanelsVertical(anchor, entrySize, connectionSize, dictionarySize, viewport);
+  }
   const widths = morphologyPanelWidths(viewport.width, connectionSize.width);
   const width = widths.morphology;
   const dictionaryWidth = widths.dictionary;
@@ -252,4 +275,124 @@ function placedPanel(left: number, top: number, size: Size, maxHeight: number): 
 
 function clamp(value: number, minimum: number, maximum: number) {
   return Math.min(maximum, Math.max(minimum, value));
+}
+
+
+function placeExplanationPanelsVertical(
+  anchor: RectSnapshot,
+  componentAnchor: RectSnapshot,
+  componentSize: Size,
+  viewport: Size,
+  wholeSize?: Size,
+): PopoverPlacement {
+  const leftSpace = Math.max(0, anchor.left - GAP - MARGIN);
+  const rightSpace = Math.max(0, viewport.width - anchor.right - GAP - MARGIN);
+  const side: "left" | "right" = leftSpace >= rightSpace ? "left" : "right";
+  const sideSpace = side === "left" ? leftSpace : rightSpace;
+  const maxAvailHeight = Math.max(120, viewport.height - MARGIN * 2);
+
+  if (!wholeSize) {
+    const width = Math.min(componentSize.width, Math.max(180, sideSpace));
+    const height = Math.min(MAX_PANEL_HEIGHT, componentSize.height, maxAvailHeight);
+    const left = side === "left"
+      ? Math.max(MARGIN, anchor.left - GAP - width)
+      : Math.min(viewport.width - MARGIN - width, anchor.right + GAP);
+    const top = clamp(
+      componentAnchor.top + componentAnchor.height / 2 - height / 2,
+      MARGIN,
+      Math.max(MARGIN, viewport.height - MARGIN - height),
+    );
+    return {
+      component: placedPanel(left, top, { width, height }, height),
+    };
+  }
+
+  // 选定侧宽度足够并排则水平并排，否则垂直堆叠
+  const canSideBySide = sideSpace >= wholeSize.width + GAP + componentSize.width;
+  if (canSideBySide) {
+    const totalW = wholeSize.width + GAP + componentSize.width;
+    const height = Math.min(MAX_PANEL_HEIGHT, Math.max(wholeSize.height, componentSize.height), maxAvailHeight);
+    const groupLeft = side === "left"
+      ? Math.max(MARGIN, anchor.left - GAP - totalW)
+      : Math.min(viewport.width - MARGIN - totalW, anchor.right + GAP);
+    const top = clamp(
+      anchor.top + anchor.height / 2 - height / 2,
+      MARGIN,
+      Math.max(MARGIN, viewport.height - MARGIN - height),
+    );
+    return {
+      whole: placedPanel(groupLeft, top, { width: wholeSize.width, height: wholeSize.height }, height),
+      component: placedPanel(groupLeft + wholeSize.width + GAP, top, { width: componentSize.width, height: componentSize.height }, height),
+    };
+  }
+
+  const stackWidth = Math.min(Math.max(wholeSize.width, componentSize.width), Math.max(180, sideSpace));
+  const usableH = Math.max(120, maxAvailHeight - GAP);
+  const wholeH = Math.min(wholeSize.height, Math.floor(usableH * 0.48));
+  const compH = Math.min(componentSize.height, Math.max(100, usableH - wholeH));
+  const totalH = wholeH + GAP + compH;
+  const left = side === "left"
+    ? Math.max(MARGIN, anchor.left - GAP - stackWidth)
+    : Math.min(viewport.width - MARGIN - stackWidth, anchor.right + GAP);
+  const top = clamp(
+    anchor.top + anchor.height / 2 - totalH / 2,
+    MARGIN,
+    Math.max(MARGIN, viewport.height - MARGIN - totalH),
+  );
+  return {
+    whole: placedPanel(left, top, { width: stackWidth, height: wholeH }, wholeH),
+    component: placedPanel(left, top + wholeH + GAP, { width: stackWidth, height: compH }, compH),
+  };
+}
+
+function placeMorphologyPanelsVertical(
+  anchor: RectSnapshot,
+  entrySize: Size | null,
+  connectionSize: Size,
+  dictionarySize: Size,
+  viewport: Size,
+) {
+  const leftSpace = Math.max(0, anchor.left - GAP - MARGIN);
+  const rightSpace = Math.max(0, viewport.width - anchor.right - GAP - MARGIN);
+  const primarySide: "left" | "right" = leftSpace >= rightSpace ? "left" : "right";
+  const fx = primarySide === "left" ? leftSpace : rightSpace;
+  const rx = primarySide === "left" ? rightSpace : leftSpace;
+
+  const entryWidth = Math.min(entrySize?.width ?? 340, Math.max(200, fx));
+  const connectionOpposite = Boolean(entrySize) && rx > fx - entryWidth;
+  const connWidth = Math.min(
+    Math.max(260, connectionSize.width),
+    Math.max(200, connectionOpposite ? rx : Math.max(200, fx - entryWidth - GAP)),
+  );
+  const dictWidth = Math.min(360, dictionarySize.width || 320, Math.max(200, fx));
+  const maxAvailH = Math.max(160, viewport.height - MARGIN * 2);
+
+  const entryH = Math.min(entrySize?.height ?? 0, 320, maxAvailH);
+  const dictH = Math.min(dictionarySize.height, MAX_PANEL_HEIGHT, Math.max(120, maxAvailH - (entryH > 0 ? entryH + GAP : 0)));
+  const connH = Math.min(connectionSize.height, 680, maxAvailH);
+
+  const primaryLeft = primarySide === "left"
+    ? Math.max(MARGIN, anchor.left - GAP - Math.max(entryWidth, dictWidth))
+    : Math.min(viewport.width - MARGIN - Math.max(entryWidth, dictWidth), anchor.right + GAP);
+  const entryTop = clamp(anchor.top, MARGIN, Math.max(MARGIN, viewport.height - MARGIN - Math.max(entryH, 120)));
+  const dictTop = clamp(
+    entryH > 0 ? entryTop + entryH + GAP : entryTop,
+    MARGIN,
+    Math.max(MARGIN, viewport.height - MARGIN - dictH),
+  );
+
+  const connLeft = connectionOpposite
+    ? (primarySide === "left"
+        ? Math.min(viewport.width - MARGIN - connWidth, anchor.right + GAP)
+        : Math.max(MARGIN, anchor.left - GAP - connWidth))
+    : (primarySide === "left"
+        ? Math.max(MARGIN, primaryLeft - GAP - connWidth)
+        : Math.min(viewport.width - MARGIN - connWidth, primaryLeft + entryWidth + GAP));
+  const connTop = clamp(anchor.top, MARGIN, Math.max(MARGIN, viewport.height - MARGIN - connH));
+
+  return {
+    entry: placedPanel(primaryLeft, entryTop, { width: entryWidth, height: entryH }, Math.max(entryH, 120)),
+    connection: placedPanel(connLeft, connTop, { width: connWidth, height: connH }, connH),
+    dictionary: placedPanel(primaryLeft, dictTop, { width: dictWidth, height: dictH }, dictH),
+  };
 }
