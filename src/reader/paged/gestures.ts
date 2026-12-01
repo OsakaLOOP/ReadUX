@@ -10,8 +10,8 @@ export interface GestureConfig {
   dragThresholdPx?: number;    // 默认 5
   swipeDistancePx?: number;    // 默认 36
   swipeVelocityPxMs?: number;  // 默认 0.45
-  wheelThreshold?: number;     // 默认 60
-  wheelCooldownMs?: number;    // 默认 220
+  wheelThreshold?: number;     // 默认 50
+  wheelCooldownMs?: number;    // 默认 140
 }
 
 export type PointerTapDecision =
@@ -118,7 +118,7 @@ export class WheelTurnController {
     config: GestureConfig,
   ): -1 | 0 | 1 {
     if (!config.wheelTurnPage) return 0;
-    const cooldown = config.wheelCooldownMs ?? 220;
+    const cooldown = config.wheelCooldownMs ?? 140;
     if (nowMs - this.lastTurnAt < cooldown) {
       return 0;
     }
@@ -131,7 +131,7 @@ export class WheelTurnController {
     }
     this.accum += primary;
 
-    const threshold = config.wheelThreshold ?? 60;
+    const threshold = config.wheelThreshold ?? 50;
     if (Math.abs(this.accum) >= threshold) {
       const delta: -1 | 1 = this.accum > 0 ? 1 : -1;
       this.accum = 0;

@@ -7,7 +7,7 @@ import { BookMarked } from "@lucide/vue";
 import AnalysisProgressPanel from "./components/AnalysisProgressPanel.vue";
 import AppHeader from "./components/common/AppHeader.vue";
 import LibraryHome from "./components/reader/LibraryHome.vue";
-import ReaderHost from "./components/reader/ReaderHost.vue";
+import ReaderHost, { type SelectionDraft } from "./components/reader/ReaderHost.vue";
 import GrammarGuidePanel from "./components/grammar/GrammarGuidePanel.vue";
 import ReaderOpeningMark from "./components/reader/ReaderOpeningMark.vue";
 import ReaderSurface from "./components/reader/ReaderSurface.vue";
@@ -21,6 +21,7 @@ import { staticUrl } from "./services/staticLibrary";
 import { importBookFile } from "./services/webWasmDriver";
 import WebWorkspaceControls from "./components/web/WebWorkspaceControls.vue";
 import type { SavedSelection } from "./types/reader";
+import type { BookTurnDirection } from "./reader/markPlayback";
 import { readerAnalysisProgress, readerViewportProgressStatus } from "./reader/readerProgress";
 import "./styles/main.css";
 
@@ -59,7 +60,12 @@ const readerBarStatus = computed(() => readerViewportProgressStatus(sessionState
 const readerEntered = ref(false);
 const readerVisible = ref(false);
 const grammarGuideOpen = ref(new URLSearchParams(window.location.search).get("view") === "grammar-guide");
-const headerRef = ref<{ playBookAnimation: (open: boolean) => Promise<void> } | null>(null);
+const headerRef = ref<{
+  playBookAnimation: (open: boolean) => Promise<void>;
+  triggerPageTurn: (direction: BookTurnDirection, durationMs?: number) => void;
+  scrubPageTurn: (direction: BookTurnDirection, progress: number) => void;
+  settlePageTurn: (direction: BookTurnDirection, complete: boolean, durationMs?: number) => void;
+} | null>(null);
 const headerReading = computed(() => view.value === "reader");
 const progressTransitioning = ref(false);
 const readerReady = computed(() => {
@@ -242,7 +248,7 @@ async function loadSelections(version: string, bookId = currentBook.value?.id ||
   }
 }
 
-async function saveSelection(draft: { start: number; end: number; surface: string; baseForm: string; reading: string }) {
+async function saveSelection(draft: SelectionDraft) {
   const version = sessionState.value?.text_version;
   if (!version) return;
   const selection: SavedSelection = {
@@ -253,7 +259,10 @@ async function saveSelection(draft: { start: number; end: number; surface: strin
     surface: draft.surface,
     base_form: draft.baseForm,
     reading: draft.reading,
-    note: "",
+    note: draft.note ?? "",
+    color: draft.color,
+    kind: draft.kind,
+    created_at: draft.created_at ?? new Date().toISOString(),
   };
   try {
     await readerRequest("reader_save_selection", { selection });
@@ -284,9 +293,10 @@ async function clearSelections() {
 }
 
 async function updateSelection(selection: SavedSelection, note: string) {
+  const nextSelection: SavedSelection = { ...selection, note };
   try {
-    await readerRequest("reader_save_selection", { selection: { ...selection, note } });
-    selections.value = selections.value.map((item) => item.start === selection.start && item.end === selection.end ? { ...item, note } : item);
+    await readerRequest("reader_save_selection", { selection: nextSelection });
+    selections.value = selections.value.map((item) => item.start === selection.start && item.end === selection.end ? nextSelection : item);
   } catch (error) {
     libraryError.value = error instanceof Error ? error.message : String(error);
   }
@@ -557,6 +567,9 @@ onBeforeUnmount(() => {
       @clear-selections="clearSelections"
       @update-selection="updateSelection"
       @export-selections="exportSelections"
+      @page-turn="(dir, dur) => headerRef?.triggerPageTurn(dir, dur)"
+      @page-turn-scrub="(dir, p) => headerRef?.scrubPageTurn(dir, p)"
+      @page-turn-settle="(dir, ok, dur) => headerRef?.settlePageTurn(dir, ok, dur)"
     />
     </Transition>
 

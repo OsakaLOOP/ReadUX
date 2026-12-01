@@ -2,9 +2,10 @@
 import { ref, watch } from "vue";
 import type { ReaderDocument } from "../../reader/document";
 import type { LibraryBook, LibraryResource } from "../../reader/library";
+import type { BookTurnDirection } from "../../reader/markPlayback";
 import type { ReaderAppearance } from "../../reader/reading";
 import type { DocumentSession } from "../../reader/session";
-import type { SavedSelection } from "../../types/reader";
+import type { HighlightColor, SavedSelection, SelectionKind } from "../../types/reader";
 import ReaderDocumentView from "./ReaderDocumentView.vue";
 import PagedReaderView from "./paged/PagedReaderView.vue";
 
@@ -14,6 +15,10 @@ export interface SelectionDraft {
   surface: string;
   baseForm: string;
   reading: string;
+  note?: string;
+  color?: HighlightColor;
+  kind?: SelectionKind;
+  created_at?: string;
 }
 
 const props = defineProps<{
@@ -41,6 +46,9 @@ const emit = defineEmits<{
   clearSelections: [];
   updateSelection: [selection: SavedSelection, note: string];
   exportSelections: [];
+  pageTurn: [direction: BookTurnDirection, durationMs?: number];
+  pageTurnScrub: [direction: BookTurnDirection, progress: number];
+  pageTurnSettle: [direction: BookTurnDirection, complete: boolean, durationMs?: number];
 }>();
 
 const currentAnchorOffset = ref(props.initialOffset);
@@ -89,6 +97,9 @@ function handleViewportRange(range: [number, number]) {
     @clear-selections="emit('clearSelections')"
     @update-selection="(sel, note) => emit('updateSelection', sel, note)"
     @export-selections="emit('exportSelections')"
+    @page-turn="(dir, dur) => emit('pageTurn', dir, dur)"
+    @page-turn-scrub="(dir, p) => emit('pageTurnScrub', dir, p)"
+    @page-turn-settle="(dir, ok, dur) => emit('pageTurnSettle', dir, ok, dur)"
   />
   <ReaderDocumentView
     v-else
