@@ -1,7 +1,7 @@
 # ReadUX 分页翻页阅读器模块设计文档
 
-更新日期：2026-11-30  
-状态：设计阶段  
+更新日期：2026-12-01  
+状态：已实现（持续验收与优化）  
 技术选型：同源富结构 AST（`RichBookAst`）+ 原生竖排（`writing-mode: vertical-rl`）与 CSS Multi-column 分页  
 关联文档：[M1 书架与导入](library.md)、[M2 阅读器与替换方向](reader.md)、[M3 气泡、侧栏与抽屉](explanation_layout.md)、[L7 句法接入设计](l7_ui_integration_design.md)、[阅读器 Engine](reader_engine.md)、[用户状态与输出](user_state.md)、[正式静态 Web 与 WASM 架构](web_wasm_architecture.md)
 
@@ -82,16 +82,22 @@ flowchart TB
 | `src/reader/ast/fromMarkdown.ts` | 新增 | Markdown / 纯文本到 `RichBookAst` 的转换器，复用 `document.ts` 中的 `preparedCharacterLength` 规则 |
 | `src/reader/paged/axis.ts` | 新增 | 逻辑坐标轴适配函数，处理 `horizontal-tb` 与 `vertical-rl` 下的物理矩形与逻辑坐标换算及翻页方向映射 |
 | `src/reader/paged/paginator.ts` | 新增 | 按章分页测量、页切分点计算、基于 `charOffset` 的二分寻页及全书页数估算缓存 |
+| `src/reader/paged/sectionProjection.ts` | 新增 | 分节单元投影（以 `context_range[0]` 为坐标基并按 `anchor.char_range` 裁剪）、胶囊分层与跨章预取范围计算 |
 | `src/reader/paged/gestures.ts` | 新增 | 指针、触摸、滚轮与点击热区的手势分发状态机 |
 | `src/reader/paged/history.ts` | 新增 | 阅读跳转历史栈（前进与后退） |
 | `src/reader/reading.ts` | 扩展 | 扩展 `ReaderAppearance` 字段定义与参数归一化函数 |
+| `src/reader/markPlayback.ts` | 扩展 | 新增独立于 SMIL 时间轴的 `createBookTurnController`，驱动标题栏徽标书页同向翻页与跟手插值 |
 | `src/composables/reader/useReaderLookup.ts` | 新增（抽离） | 从 `ReaderDocumentView.vue` 抽离词典、活用、接续、L7 焦点及查词缓存逻辑 |
 | `src/composables/reader/useReaderBookmarks.ts` | 新增 | 书签与划线笔记的桌面 SQLite 与 Web `localStorage` 双端存储封装 |
 | `src/components/reader/ReaderHost.vue` | 新增 | 阅读器统一宿主，承接 `App.vue` 现有 Props 与 Emits，负责 `scroll` 与 `paged` 视图切换 |
-| `src/components/reader/paged/PagedReaderView.vue` | 新增 | 分页阅读器主视图，组织分页舞台、页眉页脚、键盘快捷键、手势与叠加层 |
-| `src/components/reader/paged/PagedSectionRenderer.vue` | 新增 | `RichBookAst` 递归渲染组件，输出块级/行内节点、正文胶囊、图片块与书内锚点 |
-| `src/components/reader/paged/PagedSyntaxOverlay.vue` | 新增 | 分页视口级 L7 句法叠加层，复用 `src/reader/syntax/model.ts`，增加按栏裁剪与竖排拓扑映射 |
+| `src/components/reader/paged/PagedReaderView.vue` | 新增 | 分页阅读器主视图，通过 `#reader-header-actions` 复用全局单层标题栏，组织分页舞台、手势、搜索与叠加层 |
+| `src/components/reader/paged/PagedSectionRenderer.vue` | 新增 | 按单元缓存查找投影、CSS Custom Highlight 高亮与 `RichSectionNode` 渲染调度 |
+| `src/components/reader/paged/PagedBlockNode.vue` | 新增 | `RichBookAst` 块级节点递归渲染组件 |
+| `src/components/reader/paged/PagedInlineSegments.vue` | 新增 | `RichInlineNode` 行内语义（着重号、纵中横、链接、作者注音与词典胶囊）渲染组件 |
+| `src/components/reader/paged/PagedSyntaxOverlay.vue` | 新增 | 分页视口级 L7 句法叠加层，复用连续视图四层语义样式，支持按裁剪盒过滤与横/竖排坐标映射 |
 | `src/components/reader/paged/ImageLightbox.vue` | 新增 | 插图放大、缩放与拖拽查看浮层 |
+| `src/components/common/ReadingMark.vue` | 扩展 | 暴露 `triggerPageTurn` / `scrubPageTurn` / `settlePageTurn`，联动翻页方向与触摸拖拽进度 |
+| `src/branding/readux-animated.svg` | 扩展 | 在 `#book-root` 内增加独立翻页活页图层 `#book-turn-leaf-layer` 与投影遮罩 |
 | `src/components/reader/ReaderAppearancePanel.vue` | 扩展 | 增加阅读模式、排版方向、栏数、字体族、字距、页边距、主题、注音策略与翻页动效设置 |
 | `src/components/reader/ReaderNavigationPanel.vue` | 扩展 | 升级为「目录 / 书签 / 划线与笔记」三标签侧栏，目录支持树形折叠与页码标注 |
 | `src/components/reader/ReaderProgressBar.vue` | 扩展 | 支持本章/全书页码显示、可拖动寻页滑块与历史返回按钮 |
@@ -365,12 +371,11 @@ export interface PageSlice {
 
 ## 5. 现有叠加内容与说明系统的接入设计
 
-### 5.1 文档会话调度（`DocumentSession`）
+### 5.1 文档会话调度与坐标归属（`DocumentSession`）
 
-- **范围请求策略**：分页模式替代 `computeCoreViewportRange`，向 `DocumentSession` 请求两部分字符区间：
-  - 高优先级范围：当前页 `currentPage.charRange`；
-  - 预取范围：当前页前后各 2 页的合并字符区间（跨章时延伸至相邻章节起止 2 页）。
-- **分析发布后的布局校验**：单元状态变为 `complete` 并渲染 `<rt>` 注音后，为减少行高或列宽变动，横排与竖排默认行距保留 `2.05` 基准，并将 `rt` 的 `line-height` 设为 `1`。若单元更新后检测到 `stageEl.scrollWidth` 变化超过 `2px`，则执行 4.4 节锚点保持流程重新校准页切分点。
+- **范围请求与帧避让**：分页模式替代 `computeCoreViewportRange`，向 `DocumentSession` 请求当前页及其前后各 2 页的合并字符区间（跨章时延伸至相邻章节起止 2 页）。翻页后的 `request_range` 与 `scrollWidth` 变化校验均延迟至位移过渡启动/完成后执行（`48ms` / `180ms`），避免阻塞翻页动画首帧；`PagedSectionRenderer` 按 `session_id:generation:unit_id:artifact_revision:contextOffset` 缓存已投影单元，使增量单元更新不触发未变更段落的重投影。
+- **坐标基与重叠裁剪**：后端 `update.document`（`morphemes`、`morphology`、`ruby_validations`）与 `update.lookup`（`outer_targets`、`inner_targets`、`grammar_targets`）均以 `planUnit.context_range[0]` 为零点坐标。`collectSectionUnitLookups`、`touchBrush` 及拖选排除范围统一以 `context_range[0]` 对齐全局准备后坐标，并按 `planUnit.anchor.char_range` 裁剪相邻单元的上下文重叠区，确保分析注音边界、查词目标及划线高亮严格与正文一致。
+- **分析发布后的布局校验**：单元状态变为 `complete` 并渲染 `<rt>` 注音后，横排与竖排默认行距保留 `2.05` 基准，并将 `rt` 的 `line-height` 设为 `1`。若单元更新后检测到 `stageEl.scrollWidth` 变化超过 `2px`，则执行 4.4 节锚点保持流程重新校准页切分点。
 
 ### 5.2 正文胶囊与注音（`ReaderCapsule.vue` 与 `capsuleRuns.ts`）
 
@@ -392,27 +397,25 @@ export interface PageSlice {
 
 ### 5.4 L7 句法叠加层（`PagedSyntaxOverlay.vue`）
 
-分页与竖排场景下的 L7 句法叠加层需处理 CSS Columns 跨栏分段与竖排坐标系旋转两个问题：
+分页与竖排场景下的 L7 句法叠加层复用了连续阅读器（`ParagraphSyntaxOverlay.vue`）的菜单入口与四层视觉规范，并针对 CSS Columns 分栏与竖排坐标系做如下适配：
 
-1. **核心计算复用**：`L7SessionIndex`、`resolveL7Focus`、`buildUnifiedSyntaxEdges`、`resolveBunsetsuVisualRole`、`buildSentenceScopeTrays`、`layoutTopArcLanes` 与 `layoutUnifiedBottomTrays` 直接复用 `src/reader/syntax/model.ts`。
-2. **视口级 SVG 叠加容器**：在分页舞台的当前可见页视口层（`.paged-stage__overlay`）放置与当前页同尺寸、同原点的单个 SVG 容器，替代原滚动模式下挂在每个段落内部的 SVG，避免段落跨栏分片导致局部坐标系错位。
-3. **按栏裁剪与跨栏/跨页代理**：
-   - 使用 `document.createRange()` 读取焦点句内各字符区间的 `getClientRects()`，过滤掉位于当前页可视边界之外的矩形；
-   - 按矩形横坐标归属划分栏位（横排双栏分为栏 0 与栏 1；竖排每列独立为一个视觉行）；
-   - 当一条句法边的起点与终点分属不同栏或不同页时，复用现有的 `cross-src` / `cross-tgt` 跨行代理芯片机制，在当前栏端点绘制代理标签，点击代理标签触发翻页并聚焦至目标成分。
-4. **竖排逻辑坐标映射**：
-   - 通过 `axis.ts` 将物理矩形转换为逻辑区间 `(inlineStart, inlineEnd, blockStart, blockEnd)`：
-     - 横排：`inline = X`（左至右），`block = Y`（上至下），句法弧线位于 `blockStart` 侧（行上方），文节/从句托盘位于 `blockEnd` 侧（行下方）；
-     - 竖排：`inline = Y`（上至下），`block = X`（右至左），句法弧线位于 `blockStart` 侧（列右侧、注音外侧），文节/从句托盘位于 `blockEnd` 侧（列左侧）；
-   - 轨道分配算法在逻辑一维区间 `[inlineStart, inlineEnd]` 上执行，输出的轨道深度再经 `axis.ts` 映射回 SVG 物理坐标 `(x, y)` 绘制路径、箭头与托盘；
-   - 弧线关系标签（中文）默认采用水平微胶囊排布并执行碰撞避让，以维持中文可读性；
-   - **不注入 `lineStruts` 撑开元素**：分页模式下不向正文注入会改变页宽网格的动态留白元素，默认利用行距列间空隙绘制 1–2 层轨道；超出空隙层数时使用半透明叠层与悬停置顶高亮，避免切换 L7 开关导致分页重排。
+1. **菜单与核心计算复用**：工具栏沿用 `GraphHubIcon` 与 `ReaderSyntaxMenu.vue`（持久化 `SyntaxDisplayOptions`：`highlight: "off" | "focus"`、`showBunsetsu`、`showClauses`）；图模型计算直接复用 `L7SessionIndex`、`resolveL7Focus`、`buildUnifiedSyntaxEdges`、`resolveBunsetsuVisualRole`、`buildSentenceScopeTrays`、`layoutTopArcLanes` 与 `layoutUnifiedBottomTrays`。
+2. **四层同构绘制**：
+   - `l7-layer-roles`：仅聚焦当前焦点文节及其直接关联成员，绘制柔和主辞底色、强调底边/侧边线、句根红点与附属成分虚线框；
+   - `l7-layer-highlights`：悬停弧线或联动结构图时渲染出发词/标记/目标三段边框高亮；
+   - `l7-layer-trays`：绘制带底色、描边与文字标签的圆角文节托盘与嵌套范围托盘（含 `outer/inner` 包裹区分与分段主句外侧绕行虚线 `buildLogicalBypassPath`）；
+   - `l7-layer-arcs`：绘制正交圆角折线、起点圆点、终点箭头、`rx=4.5` 白底关系胶囊、独立语虚线插入标注及跨行/跨栏/跨页代理芯片（`l7-arc-proxy-chip`），支持悬停置顶与非悬停弧线淡化。
+3. **裁剪盒与视口外边距协同**：测量阶段先以分页裁剪容器 `.paged-stage__clip` 过滤离页文本节点并对跨节点区间执行 Unicode scalar 文本切片，避免相邻页隐藏列渗入；SVG 容器本身覆盖外层 `.paged-stage`，使首行上方弧线与末行下方托盘可自然延展至舞台页边距而不被裁切。
+4. **插入高度与逻辑坐标映射**：
+   - 通过 `axis.ts` 将物理矩形转换为逻辑区间 `(inlineStart, inlineEnd, blockStart, blockEnd)`（横排：`inline = X, block = Y`；竖排：`inline = Y, block = -X`）；
+   - **不注入 `lineStruts` 撑开元素**：根据当前字号与行距估算行/列间可用空隙（`interLineGap`），自适应选择紧凑轨道步距（`RAIL_GAP` 7.5–9px、`ARC_STEP` 14.5–16.5px、托盘厚度 12.5–13.5px），仅在可见 `<rt>` 存在时附加注音净空；多层堆叠弧线适度降低非悬停透明度并在悬停时置顶；
+   - 竖排模式下弧线位于列右（注音外侧），关系标签保持水平胶囊并沿列间避让；托盘位于列左并采用竖排居中标签。
 
 ### 5.5 双击触发的语法结构图（`SyntaxStructureDiagram.vue`）
 
-滚动模式中 `SyntaxStructureDiagram` 原位插入在段落下方，而在分页模式中原位撑开会改变分栏高度并导致当前句跨页移动。因此，分页模式保留「双击正文句子」的触发方式，将 `SyntaxStructureDiagram` 挂载于分页舞台底部的独立覆盖抽屉（`.paged-stage__diagram-dock`，宽度为页面减去右侧解说栏的全宽，默认高度 `clamp(220px, 34vh, 360px)`，支持顶部把手拖拽调整高度）。
+滚动模式中 `SyntaxStructureDiagram` 原位插入在段落下方，而在分页模式中原位撑开会改变分栏高度并导致当前句跨页移动。因此，分页模式保留「双击正文句子」的触发方式，将 `SyntaxStructureDiagram` 挂载于分页舞台底部进度条上方（`bottom: 44px`）的独立覆盖抽屉（`.paged-stage__diagram-dock`，默认高度 `260px`，支持顶部把手拖拽调整高度）。
 
-结构图与正文叠加层、右侧面板保持双向悬停、点击与高亮联动；点击跨页文节时自动翻至目标页；按 `Esc`、点击关闭按钮、切换至另一逻辑句、点击空白处失焦或主动翻页离开该句时自动关闭。
+结构图与正文叠加层、右侧面板保持双向悬停、点击与高亮联动；点击跨页文节时自动翻至目标页；按 `Esc`、点击关闭按钮、切换至另一逻辑句、点击舞台空白处失焦或主动翻页离开该句时自动关闭。
 
 ### 5.6 多色划线与高亮层
 
@@ -476,8 +479,9 @@ export interface ReaderAppearance {
 | 鼠标单击 | 左右边缘热区（各占视口宽 14%，且未命中文本节点） | 翻上一页或下一页；竖排 RTL 下左热区为下一页、右热区为上一页 |
 | 鼠标单击 | 中央空白区（开启沉浸模式时） | 切换顶栏与底栏显隐 |
 | 鼠标拖动 | 起点位于正文且欧氏位移 $\ge 5\text{px}$ | 进入合并查词拖选（普通）或自由选区（按住 `Shift`），拖动期间禁用翻页 |
-| 触摸滑动 | 水平位移 $> 36\text{px}$ 或瞬时速度 $> 0.45\text{px/ms}$ | 执行跟手翻页；长按 $260\text{ms}$ 转入 `useTouchBrush` 刷选模式 |
-| 鼠标滚轮 | 事件目标位于分页舞台且非内部可滚动面板 | 累计 `deltaY` 或 `deltaX` 超过阈值 `60` 且经过 `220ms` 冷却后触发单次翻页 |
+| 触摸滑动 | 水平位移 $> 36\text{px}$ 或瞬时速度 $> 0.45\text{px/ms}$ | 拖动过程中实时更新画布位移与标题栏徽标书页翻角，释放后完成翻页或回弹；长按 $260\text{ms}$ 转入 `useTouchBrush` 刷选模式 |
+| 鼠标滚轮 | 事件目标位于分页舞台且非内部可滚动面板 | 累计 `deltaY` 或 `deltaX` 超过阈值 `50` 且经过 `140ms` 冷却后触发单次翻页 |
+| 边缘翻页按钮 | 点击左右翻页辅助按钮 | 阻断 `pointerdown`/`pointerup` 向舞台冒泡以防与边缘热区重复触发，直接翻页并触发徽标动画 |
 | 鼠标双击 | 正文句子 | 展开底部全宽语法结构图，并清除双击产生的原生文本选区 |
 
 #### 键盘快捷键映射
@@ -502,8 +506,10 @@ export interface ReaderAppearance {
 2. **划线与笔记**：
    - 在 `SavedSelection` 中新增可选字段 `color?: "yellow" | "green" | "blue" | "pink"`、`kind?: "excerpt" | "highlight"`、`created_at?: string`，SQLite 采用幂等 `ALTER TABLE` 迁移以兼容既有记录；
    - `ReaderNavigationPanel.vue` 提供「目录 / 书签 / 笔记」三标签切换，点击条目通过 `jumpToCharOffset(offset)` 跳转并短暂高亮目标范围。
-3. **页眉、页脚与寻页滑块**：
-   - 页眉展示书名或当前章节名、本章页码与书签按钮；
+3. **页眉、页脚与标题栏徽标联动**：
+   - 分页阅读器不渲染独立页眉，与连续阅读器统一复用全局 `AppHeader`，通过 `<Teleport to="#reader-header-actions">` 将目录/笔记、排版、语法显示（`GraphHubIcon`）、全文查找、书签、分析继续/重试及布局切换按钮组置于标题栏右侧，消除重复返回按钮；
+   - 标题栏 `ReadingMark`（`readux-animated.svg`）内置独立于开合 SMIL 时间轴的 `#book-turn-leaf-layer` 翻页图层，由 `createBookTurnController` 驱动与屏幕翻页方向一致（横排 `rtl`/`ltr`、竖排反转）的实时翻页与拖拽跟手动画；
+   - 全文搜索与书签摘录统一基于 `session.plan.prepared.text` 准备后 Unicode scalar 坐标执行，确保跨章翻页高亮与跳转定位准确；
    - `ReaderProgressBar.vue` 展示 `当前章名 · 本章 X/Y 页 · 全书 P/Q 页 (ZZ%) · 预计 HH:MM 完成`，并提供可拖动寻页滑块与「返回原处」按钮，拖动过程实时预览目标章节与页码，释放后执行跳转并将原位置压入历史栈。
 4. **书内链接与脚注浮窗**：
    - 点击 `isFootnoteRef: true` 的 `RichInlineNode(kind="link")` 时，在同书 AST 中解析目标块并以轻量浮窗渲染（内部同样支持胶囊查词）；普通书内链接则压入历史栈并跳转至目标分节与锚点。
