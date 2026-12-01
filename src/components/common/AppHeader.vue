@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ArrowLeft, BadgeInfo, X } from "@lucide/vue";
 import { ref, watch } from "vue";
+import type { BookTurnDirection } from "../../reader/markPlayback";
 import ReadingMark from "./ReadingMark.vue";
 
 const props = withDefaults(
@@ -45,7 +46,15 @@ watch(() => [props.title, props.description], () => {
     brandDescription.value = props.description;
   }
 });
-defineExpose({ playBookAnimation: (open: boolean) => markRef.value?.playBookAnimation(open) ?? Promise.resolve() });
+defineExpose({
+  playBookAnimation: (open: boolean) => markRef.value?.playBookAnimation(open) ?? Promise.resolve(),
+  triggerPageTurn: (direction: BookTurnDirection, durationMs?: number) =>
+    markRef.value?.triggerPageTurn(direction, durationMs),
+  scrubPageTurn: (direction: BookTurnDirection, progress: number) =>
+    markRef.value?.scrubPageTurn(direction, progress),
+  settlePageTurn: (direction: BookTurnDirection, complete: boolean, durationMs?: number) =>
+    markRef.value?.settlePageTurn(direction, complete, durationMs),
+});
 </script>
 
 <template>

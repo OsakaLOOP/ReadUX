@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import source from "../../branding/readux-animated.svg?raw";
-import { createMarkPlayback } from "../../reader/markPlayback";
+import { createBookTurnController, createMarkPlayback, type BookTurnDirection } from "../../reader/markPlayback";
 import { representativeCoverColor } from "../../reader/coverColor";
 import { updateTaskbarIcon } from "../../services/taskbarIcon";
 
@@ -12,6 +12,7 @@ const host = ref<HTMLSpanElement | null>(null);
 const prefix = `reading-mark-${useId()}`;
 let svg: SVGSVGElement | null = null;
 let playback: ReturnType<typeof createMarkPlayback> | null = null;
+let turnController: ReturnType<typeof createBookTurnController> | null = null;
 let coverRevision = 0;
 let presentationRevision = 0;
 const coverColorStorageKey = "readux.cover-representative-colors-v2";
@@ -95,6 +96,21 @@ function playBookAnimation(open: boolean) {
   return playback?.play(open) ?? Promise.resolve();
 }
 
+function triggerPageTurn(direction: BookTurnDirection, durationMs?: number) {
+  if (!props.reading) return;
+  turnController?.trigger(direction, durationMs);
+}
+
+function scrubPageTurn(direction: BookTurnDirection, progress: number) {
+  if (!props.reading) return;
+  turnController?.scrub(direction, progress);
+}
+
+function settlePageTurn(direction: BookTurnDirection, complete: boolean, durationMs?: number) {
+  if (!props.reading) return;
+  turnController?.settle(direction, complete, durationMs);
+}
+
 onMounted(() => {
   const parsed = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
   svg = document.importNode(parsed, true) as unknown as SVGSVGElement;
@@ -111,6 +127,7 @@ onMounted(() => {
   }
   host.value?.replaceChildren(svg);
   playback = createMarkPlayback(svg);
+  turnController = createBookTurnController(svg, prefix);
   void updatePresentation();
   if (props.reading) void playBookAnimation(true);
 });
@@ -120,9 +137,10 @@ onBeforeUnmount(() => {
   ++coverRevision;
   ++presentationRevision;
   playback?.dispose();
+  turnController?.dispose();
   if (props.taskbarIcon) void updateTaskbarIcon(null);
 });
-defineExpose({ playBookAnimation });
+defineExpose({ playBookAnimation, triggerPageTurn, scrubPageTurn, settlePageTurn });
 </script>
 
 <template>
