@@ -5,6 +5,7 @@
  */
 
 import type { DictEntry, DictionaryLookup, DictionarySettings } from "../types";
+import type { RichBookAst } from "../reader/ast/types";
 import type { LibraryBook, LibraryBookSummary, LibraryResource } from "../reader/library";
 import type { DocumentPlan, DocumentUpdate, UnitUpdate } from "../reader/session";
 import type { RegisterPolicy, UnifiedDocument } from "../types/nlp";
@@ -50,6 +51,7 @@ interface StoredWebBook {
   markdown: string;
   chapterTitles: string[];
   warnings: string[];
+  richAst?: RichBookAst;
   resources: Array<{
     href: string;
     mediaType: string;
@@ -288,6 +290,7 @@ function hydrateLibraryBook(stored: StoredWebBook): LibraryBook {
     resources,
     warnings: stored.warnings,
     libraryPath: "opfs://readux/books",
+    richAst: stored.richAst,
   };
 }
 
@@ -646,6 +649,7 @@ export async function importBookFile(file: File): Promise<{
   let markdown: string;
   let chapterTitles: string[];
   let warnings: string[];
+  let richAst: RichBookAst | undefined;
   let resources: StoredWebBook["resources"] = [];
   let analysisText = "";
   let fingerprints: ParagraphFingerprintDto[] = [];
@@ -660,6 +664,7 @@ export async function importBookFile(file: File): Promise<{
         markdown: string;
         chapterTitles: string[];
         warnings: string[];
+        richAst?: RichBookAst;
       };
       analysisText: string;
       fingerprints: ParagraphFingerprintDto[];
@@ -675,6 +680,10 @@ export async function importBookFile(file: File): Promise<{
     markdown = imported.epub.markdown;
     chapterTitles = imported.epub.chapterTitles;
     warnings = imported.epub.warnings;
+    richAst = imported.epub.richAst;
+    if (richAst && !richAst.bookId) {
+      richAst = { ...richAst, bookId: id };
+    }
     analysisText = imported.analysisText;
     fingerprints = imported.fingerprints;
     resources = imported.resources.map((r) => ({
@@ -736,6 +745,7 @@ export async function importBookFile(file: File): Promise<{
     markdown,
     chapterTitles,
     warnings,
+    richAst,
     resources,
     fingerprints,
     advisory,
@@ -901,6 +911,7 @@ export async function webReaderRequest(command: string, payload: Record<string, 
       saveState(state);
       return { saved: true };
     }
+    case "reader_delete_selection":
     case "reader_remove_selection": {
       state.selections = state.selections.filter(
         (s) =>

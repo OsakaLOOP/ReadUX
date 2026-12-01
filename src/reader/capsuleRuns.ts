@@ -32,6 +32,7 @@ export function stemEndingHighlights(
 export interface CapsuleGroupRun<T> {
   key: string;
   reading?: string;
+  rubySource?: "author" | "analysis";
   parts: T[];
 }
 
@@ -56,6 +57,7 @@ export type CapsuleRenderBlock<T> =
       kind: "ruby";
       key: string;
       reading: string;
+      rubySource?: "author" | "analysis";
       slices: CapsuleHighlightSlice<T>[];
     };
 
@@ -117,7 +119,7 @@ export function groupCapsuleRuns<T extends { key: string; text: string; range?: 
  * 构建胶囊渲染块，保持跨高亮边界的单个 ruby run 不被拆分为多个带重复 rt 的元素。
  */
 export function capsuleRenderBlocks<T extends { key: string; text: string; range?: [number, number] }>(
-  runs: { key: string; reading?: string; parts: T[] }[],
+  runs: { key: string; reading?: string; rubySource?: "author" | "analysis"; parts: T[] }[],
   activeRanges: CapsuleActiveRange[] = [],
 ): CapsuleRenderBlock<T>[] {
   const blocks: CapsuleRenderBlock<T>[] = [];
@@ -151,6 +153,7 @@ export function capsuleRenderBlocks<T extends { key: string; text: string; range
         kind: "ruby",
         key: run.key,
         reading: run.reading,
+        rubySource: run.rubySource,
         slices,
       });
       continue;
@@ -174,7 +177,7 @@ export function capsuleRenderBlocks<T extends { key: string; text: string; range
         if (prevRun && prevRun.key === run.key) {
           prevRun.parts.push(...slice.parts);
         } else {
-          prevBlock.runs.push({ key: run.key, reading: run.reading, parts: slice.parts });
+          prevBlock.runs.push({ key: run.key, reading: run.reading, rubySource: run.rubySource, parts: slice.parts });
         }
       } else {
         blocks.push({
@@ -183,7 +186,7 @@ export function capsuleRenderBlocks<T extends { key: string; text: string; range
           active: slice.active,
           activeGroup: slice.activeGroup,
           spanRange: slice.spanRange,
-          runs: [{ key: run.key, reading: run.reading, parts: slice.parts }],
+          runs: [{ key: run.key, reading: run.reading, rubySource: run.rubySource, parts: slice.parts }],
         });
       }
     }

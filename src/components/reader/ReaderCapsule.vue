@@ -10,7 +10,7 @@ const props = defineProps<{
   merged?: boolean;
   writingMode?: "horizontal-tb" | "vertical-rl";
   activeRanges?: CapsuleActiveRange[];
-  runs: { key: string; reading?: string; parts: T[] }[];
+  runs: { key: string; reading?: string; rubySource?: "author" | "analysis"; parts: T[] }[];
 }>();
 const renderBlocks = computed(() =>
   capsuleRenderBlocks(props.runs, props.activeRanges ?? EMPTY_RANGES),
@@ -73,7 +73,7 @@ function highlightStyle(group?: string, spanRange?: [number, number]) {
         <template v-for="run in block.runs" :key="run.key">
           <component :is="run.reading ? 'ruby' : 'span'">
             <span v-for="part in run.parts" :key="part.key"><slot :part="part">{{ part.text }}</slot></span>
-            <rt v-if="run.reading">{{ run.reading }}</rt>
+            <rt v-if="run.reading" :data-ruby-source="run.rubySource || 'analysis'">{{ run.reading }}</rt>
           </component>
         </template>
       </span>
@@ -86,7 +86,7 @@ function highlightStyle(group?: string, spanRange?: [number, number]) {
         >
           <span v-for="part in slice.parts" :key="part.key"><slot :part="part">{{ part.text }}</slot></span>
         </span>
-        <rt>{{ block.reading }}</rt>
+        <rt :data-ruby-source="block.rubySource || 'analysis'">{{ block.reading }}</rt>
       </ruby>
     </template>
   </span>

@@ -1,16 +1,21 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { Trash2 } from "@lucide/vue";
+import { computed, ref, watch } from "vue";
+import { ChevronDown, ChevronRight, Trash2 } from "@lucide/vue";
+import type { RichTocNode } from "../../reader/ast/types";
 import type { ReaderChapter } from "../../reader/document";
 import type { ReaderBookmark, SavedSelection } from "../../types/reader";
 import ReaderSurface from "./ReaderSurface.vue";
 
-defineProps<{
+const props = defineProps<{
   show: boolean;
   chapters: ReaderChapter[];
+  toc?: RichTocNode[];
   currentId?: string;
+  currentOffset?: number;
+  pageNumberForOffset?: (offset: number) => number | undefined;
   bookmarks?: ReaderBookmark[];
   selections?: SavedSelection[];
+  requestedTab?: "toc" | "bookmarks" | "notes";
 }>();
 
 const emit = defineEmits<{
@@ -22,6 +27,92 @@ const emit = defineEmits<{
 }>();
 
 const activeTab = ref<"toc" | "bookmarks" | "notes">("toc");
+const collapsedIds = ref<Set<string>>(new Set());
+
+watch(
+  () => props.requestedTab,
+  (tab) => {
+    if (tab) activeTab.value = tab;
+  },
+);
+
+interface FlatTocItem {
+  id: string;
+  title: string;
+  level: number;
+  charOffset: number;
+  hasChildren: boolean;
+  collapsed: boolean;
+  pageNumber?: number;
+  rawChapter?: ReaderChapter;
+}
+
+const flatTocItems = computed<FlatTocItem[]>(() => {
+  if (props.toc && props.toc.length > 0) {
+    const out: FlatTocItem[] = [];
+    const walk = (nodes: RichTocNode[], depth: number) => {
+      for (const node of nodes) {
+        const hasChildren = node.children.length > 0;
+        const collapsed = collapsedIds.value.has(node.id);
+        out.push({
+          id: node.id,
+          title: node.title,
+          level: Math.max(1, node.level || depth + 1),
+          charOffset: node.charOffset,
+          hasChildren,
+          collapsed,
+          pageNumber: props.pageNumberForOffset?.(node.charOffset),
+        });
+        if (hasChildren && !collapsed) {
+          walk(node.children, depth + 1);
+        }
+      }
+    };
+    walk(props.toc, 0);
+    return out;
+  }
+
+  return props.chapters.map((chapter) => ({
+    id: chapter.id,
+    title: chapter.title,
+    level: chapter.level,
+    charOffset: chapter.charOffset,
+    hasChildren: false,
+    collapsed: false,
+    pageNumber: props.pageNumberForOffset?.(chapter.charOffset),
+    rawChapter: chapter,
+  }));
+});
+
+const activeTocId = computed(() => {
+  if (props.currentOffset === undefined || flatTocItems.value.length === 0) {
+    return props.currentId;
+  }
+  let bestId = props.currentId;
+  let bestOffset = -1;
+  for (const item of flatTocItems.value) {
+    if (item.charOffset <= props.currentOffset && item.charOffset >= bestOffset) {
+      bestOffset = item.charOffset;
+      bestId = item.id;
+    }
+  }
+  return bestId;
+});
+
+function toggleCollapse(id: string) {
+  const next = new Set(collapsedIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  collapsedIds.value = next;
+}
+
+function handleTocClick(item: FlatTocItem) {
+  if (item.rawChapter) {
+    emit("navigate", item.rawChapter);
+  } else {
+    emit("jumpToOffset", item.charOffset);
+  }
+}
 </script>
 
 <template>
@@ -50,18 +141,31 @@ const activeTab = ref<"toc" | "bookmarks" | "notes">("toc");
       >笔记 ({{ selections?.length ?? 0 }})</button>
     </div>
 
-    <nav v-if="activeTab === 'toc'">
-      <button
-        v-for="(chapter, index) in chapters"
-        :key="chapter.id"
-        type="button"
-        :class="{ active: chapter.id === currentId }"
-        :style="{ paddingLeft: `${14 + Math.max(0, chapter.level - 1) * 10}px` }"
-        @click="emit('navigate', chapter)"
+    <nav v-if="activeTab === 'toc'" class="nav-toc">
+      <div
+        v-for="(item, index) in flatTocItems"
+        :key="item.id"
+        class="nav-toc__row"
+        :class="{ active: item.id === activeTocId }"
+        :style="{ paddingLeft: `${8 + Math.max(0, item.level - 1) * 12}px` }"
       >
-        <span>{{ String(index + 1).padStart(2, '0') }}</span>
-        <strong>{{ chapter.title }}</strong>
-      </button>
+        <button
+          v-if="item.hasChildren"
+          type="button"
+          class="nav-toc__toggle"
+          :aria-label="item.collapsed ? '展开子章节' : '折叠子章节'"
+          @click.stop="toggleCollapse(item.id)"
+        >
+          <ChevronRight v-if="item.collapsed" :size="13" />
+          <ChevronDown v-else :size="13" />
+        </button>
+        <span v-else class="nav-toc__spacer"></span>
+        <button type="button" class="nav-toc__btn" @click="handleTocClick(item)">
+          <span class="nav-toc__idx">{{ String(index + 1).padStart(2, '0') }}</span>
+          <strong class="nav-toc__title">{{ item.title }}</strong>
+          <span v-if="item.pageNumber !== undefined" class="nav-toc__page">P.{{ item.pageNumber }}</span>
+        </button>
+      </div>
     </nav>
 
     <div v-else-if="activeTab === 'bookmarks'" class="nav-list">
@@ -127,36 +231,62 @@ nav,
   overflow-y: auto;
 }
 
-nav button {
-  display: grid;
-  width: 100%;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 7px;
-  align-items: baseline;
-  padding-top: 9px;
-  padding-right: 10px;
-  padding-bottom: 9px;
-  border: 0;
+.nav-toc__row {
+  display: flex;
+  align-items: center;
   border-radius: 4px;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  text-align: left;
 }
 
-nav button:hover,
-nav button.active {
+.nav-toc__row:hover,
+.nav-toc__row.active {
   background: var(--accent-light);
   color: var(--accent-color);
 }
 
-nav span {
+.nav-toc__toggle,
+.nav-toc__spacer {
+  width: 20px;
+  height: 24px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.nav-toc__spacer {
+  cursor: default;
+}
+
+.nav-toc__btn {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: baseline;
+  padding: 8px 8px 8px 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.nav-toc__row:not(.active) .nav-toc__btn {
+  color: var(--text-secondary);
+}
+
+.nav-toc__idx,
+.nav-toc__page {
   color: var(--text-muted);
   font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
 }
 
-nav strong {
+.nav-toc__title {
   overflow-wrap: anywhere;
   font-size: 0.8rem;
   font-weight: 500;
