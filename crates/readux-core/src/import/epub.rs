@@ -1,11 +1,14 @@
-use crate::import::rich_ast::{
-    parse_inline_ruby_runs, BookWritingMode, FigureLayout, PageProgression,
-    RenditionLayout, RichAstCursor, RichBlockNode, RichBookAst, RichImageRef, RichInlineNode,
-    RichPublicationMeta, RichSectionNode, RichSectionRole, RichTocNode, RICH_AST_SCHEMA,
+pub use crate::import::common::{ImportedEpub, ImportedEpubResource};
+use crate::import::common::{
+    append_inline_parts, finalize_imported_book, heading_equivalent, image_media_type,
+    is_colophon_title, is_external_reference, is_presentation_image,
+    is_structural_navigation_title, looks_like_chapter_title, normalize_inline_text,
+    normalize_paragraph, normalize_ruby_segment, normalize_spaced_title, parts_text, push_heading,
+    push_paragraph, token_list, CanonicalBlock, DocumentRole, InlinePart, LayoutHints, Metadata,
 };
+use crate::import::rich_ast::{BookWritingMode, PageProgression, RenditionLayout};
 use regex::Regex;
 use roxmltree::{Document, Node};
-use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 #[cfg(not(target_arch = "wasm32"))]
 use std::fs::File;
@@ -18,32 +21,6 @@ use zip::ZipArchive;
 
 const OPS_NAMESPACE: &str = "http://www.idpf.org/2007/ops";
 const XLINK_NAMESPACE: &str = "http://www.w3.org/1999/xlink";
-
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct ImportedEpub {
-    pub source_name: String,
-    pub title: String,
-    pub author: String,
-    pub date: String,
-    pub language: String,
-    pub markdown: String,
-    pub chapter_titles: Vec<String>,
-    pub resources: Vec<ImportedEpubResource>,
-    pub warnings: Vec<String>,
-    pub rich_ast: RichBookAst,
-}
-
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct ImportedEpubResource {
-    pub href: String,
-    pub media_type: String,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-    #[serde(skip_serializing)]
-    pub bytes: Vec<u8>,
-}
 
 #[derive(Debug, Error)]
 pub enum EpubImportError {
@@ -59,14 +36,6 @@ pub enum EpubImportError {
     Xml(#[from] roxmltree::Error),
     #[error("EPUB 文本不是 UTF-8：{0}")]
     Utf8(#[from] std::string::FromUtf8Error),
-}
-
-#[derive(Debug, Clone)]
-struct Metadata {
-    title: String,
-    author: String,
-    date: String,
-    language: String,
 }
 
 #[derive(Debug, Clone)]
@@ -106,17 +75,6 @@ struct NavigationEntry {
     fragment: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DocumentRole {
-    Cover,
-    Illustration,
-    Toc,
-    Notice,
-    TitlePage,
-    Backmatter,
-    Content,
-}
-
 #[derive(Debug, Clone)]
 struct DocumentMetrics {
     text_chars: usize,
@@ -131,21 +89,6 @@ struct SpineDocument {
     xhtml: String,
     role: DocumentRole,
     metrics: DocumentMetrics,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum CanonicalBlock {
-    Heading(String),
-    Paragraph(String),
-    Image { href: String, alt: String },
-}
-
-#[derive(Debug, Clone)]
-enum InlinePart {
-    Text(String),
-    Break,
-    Heading(String),
-    Image { href: String, alt: String },
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -232,43 +175,26 @@ pub fn import_epub_from_reader<R: Read + Seek>(
             section_blocks.push((document.path.clone(), document.role, produced));
         }
     }
-    normalize_blocks(&mut blocks);
-
-    let chapter_titles = blocks
-        .iter()
-        .filter_map(|block| match block {
-            CanonicalBlock::Heading(title) if !is_toc_title(title) => Some(title.clone()),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    let markdown = serialize_markdown(&metadata, &chapter_titles, &blocks);
     let resources = collect_image_resources(
         &mut archive,
         &known_images,
         &referenced_images,
         &mut warnings,
     )?;
-    let rich_ast = build_rich_book_ast(
-        &metadata,
-        &package,
-        &css_hints,
+    let layout = LayoutHints {
+        page_progression: package.page_progression,
+        rendition_layout: package.rendition_layout,
+        writing_mode: css_hints.writing_mode,
+    };
+    Ok(finalize_imported_book(
+        source_name,
+        metadata,
+        layout,
         &section_blocks,
-        &blocks,
-        &resources,
-    );
-
-    Ok(ImportedEpub {
-        source_name: source_name.to_string(),
-        title: metadata.title,
-        author: metadata.author,
-        date: metadata.date,
-        language: metadata.language,
-        markdown,
-        chapter_titles,
+        blocks,
         resources,
         warnings,
-        rich_ast,
-    })
+    ))
 }
 
 fn locate_opf<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Result<String, EpubImportError> {
@@ -352,11 +278,26 @@ fn read_metadata(document: &Document<'_>, fallback_title: &str) -> Metadata {
             .filter(|value| !value.is_empty())
             .map(|value| value.get(..10).unwrap_or(&value).to_string())
     });
+    let description = text("description").and_then(|raw| {
+        // 清理 OPF dc:description 中常见的内联 HTML 标签与多余空白
+        static TAG_RE: OnceLock<Regex> = OnceLock::new();
+        let re = TAG_RE.get_or_init(|| Regex::new(r"<[^>]+>").unwrap());
+        let cleaned = re.replace_all(&raw, " ");
+        let normalized = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+        if normalized.is_empty() {
+            None
+        } else {
+            Some(normalized)
+        }
+    });
+    let publisher = text("publisher");
     Metadata {
         title: normalize_spaced_title(&text("title").unwrap_or_else(|| fallback_title.to_string())),
         author,
         date: date.unwrap_or_else(|| "未知".to_string()),
         language: text("language").unwrap_or_else(|| "ja".to_string()),
+        description,
+        publisher,
     }
 }
 
@@ -1137,101 +1078,6 @@ fn plain_inline_text(node: Node<'_, '_>) -> String {
     node.children().map(plain_inline_text).collect()
 }
 
-fn append_inline_parts(blocks: &mut Vec<CanonicalBlock>, parts: Vec<InlinePart>) {
-    let mut text = String::new();
-    let flush = |blocks: &mut Vec<CanonicalBlock>, text: &mut String| {
-        let paragraph = normalize_paragraph(text);
-        text.clear();
-        if !paragraph.is_empty() {
-            push_paragraph(blocks, paragraph);
-        }
-    };
-    for part in parts {
-        match part {
-            InlinePart::Text(value) => text.push_str(&value),
-            InlinePart::Break => flush(blocks, &mut text),
-            InlinePart::Heading(title) => {
-                flush(blocks, &mut text);
-                push_heading(blocks, title);
-            }
-            InlinePart::Image { href, alt } => {
-                flush(blocks, &mut text);
-                blocks.push(CanonicalBlock::Image { href, alt });
-            }
-        }
-    }
-    flush(blocks, &mut text);
-}
-
-fn push_heading(blocks: &mut Vec<CanonicalBlock>, title: String) {
-    let title = normalize_spaced_title(&normalize_paragraph(&title));
-    if title.is_empty() {
-        return;
-    }
-    if blocks.last().is_some_and(|block| match block {
-        CanonicalBlock::Heading(previous) => heading_equivalent(previous, &title),
-        _ => false,
-    }) {
-        return;
-    }
-    blocks.push(CanonicalBlock::Heading(title));
-}
-
-fn push_paragraph(blocks: &mut Vec<CanonicalBlock>, paragraph: String) {
-    if blocks.last().is_some_and(|block| match block {
-        CanonicalBlock::Heading(title) => heading_equivalent(title, &paragraph),
-        _ => false,
-    }) {
-        return;
-    }
-    blocks.push(CanonicalBlock::Paragraph(paragraph));
-}
-
-fn normalize_blocks(blocks: &mut Vec<CanonicalBlock>) {
-    blocks.dedup_by(|right, left| match (&*left, &*right) {
-        (CanonicalBlock::Heading(a), CanonicalBlock::Heading(b)) => heading_equivalent(a, b),
-        (CanonicalBlock::Image { href: a, .. }, CanonicalBlock::Image { href: b, .. }) => {
-            a.eq_ignore_ascii_case(b)
-        }
-        _ => false,
-    });
-}
-
-fn serialize_markdown(
-    metadata: &Metadata,
-    chapter_titles: &[String],
-    blocks: &[CanonicalBlock],
-) -> String {
-    let mut sections = vec![format!(
-        "---\ntitle: \"{}\"\nauthor: \"{}\"\ndate: \"{}\"\nlanguage: \"{}\"\n---",
-        escape_yaml(&metadata.title),
-        escape_yaml(&metadata.author),
-        escape_yaml(&metadata.date),
-        escape_yaml(&metadata.language)
-    )];
-    if !chapter_titles.is_empty() {
-        let mut toc = vec!["## 目次".to_string()];
-        toc.extend(chapter_titles.iter().map(|title| format!("- [[#{title}]]")));
-        sections.push(toc.join("\n"));
-    }
-    sections.extend(blocks.iter().map(|block| match block {
-        CanonicalBlock::Heading(title) => format!("## {title}"),
-        CanonicalBlock::Paragraph(text) => text.clone(),
-        CanonicalBlock::Image { href, alt } => {
-            let href = if href
-                .chars()
-                .any(|value| value.is_whitespace() || matches!(value, '(' | ')'))
-            {
-                format!("<{href}>")
-            } else {
-                href.clone()
-            };
-            format!("![{}]({href})", escape_markdown_alt(alt))
-        }
-    }));
-    format!("{}\n", sections.join("\n\n"))
-}
-
 fn image_entries<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
 ) -> Result<HashSet<String>, EpubImportError> {
@@ -1295,18 +1141,6 @@ fn collect_image_resources<R: Read + Seek>(
         });
     }
     Ok(resources)
-}
-
-fn image_media_type(path: &str) -> Option<&'static str> {
-    let extension = path.rsplit('.').next()?.to_ascii_lowercase();
-    match extension.as_str() {
-        "jpeg" | "jpg" => Some("image/jpeg"),
-        "png" => Some("image/png"),
-        "gif" => Some("image/gif"),
-        "webp" => Some("image/webp"),
-        "svg" => Some("image/svg+xml"),
-        _ => None,
-    }
 }
 
 fn resolve_reference(base_path: &str, reference: &str) -> (String, Option<String>) {
@@ -1478,17 +1312,6 @@ fn epub_type<'input>(node: Node<'input, 'input>) -> Option<&'input str> {
         .or_else(|| attribute_by_local_name(node, "type"))
 }
 
-fn token_list(value: Option<&str>) -> Vec<String> {
-    value
-        .unwrap_or_default()
-        .split(|character: char| {
-            character.is_whitespace() || matches!(character, '/' | '\\' | '.' | '_' | '-')
-        })
-        .filter(|value| !value.is_empty())
-        .map(|value| value.to_ascii_lowercase())
-        .collect()
-}
-
 fn heading_level(node: Node<'_, '_>) -> Option<usize> {
     match node.tag_name().name() {
         "h1" => Some(1),
@@ -1519,168 +1342,6 @@ fn is_structural_heading(node: Node<'_, '_>) -> bool {
         .iter()
         .any(|value| matches!(value.as_str(), "chapter" | "heading" | "headline" | "title"))
 }
-
-fn normalize_spaced_title(input: &str) -> String {
-    let trimmed = input.trim();
-    let characters = trimmed.chars().collect::<Vec<_>>();
-    let visible = characters
-        .iter()
-        .enumerate()
-        .filter(|(_, character)| !character.is_whitespace())
-        .collect::<Vec<_>>();
-    if visible.len() < 3 {
-        return trimmed.to_string();
-    }
-    let spaced_boundaries = visible
-        .windows(2)
-        .filter(|pair| {
-            characters[pair[0].0 + 1..pair[1].0]
-                .iter()
-                .all(|value| value.is_whitespace())
-        })
-        .filter(|pair| pair[1].0 > pair[0].0 + 1)
-        .count();
-    if spaced_boundaries >= 2 && spaced_boundaries * 2 >= visible.len() - 1 {
-        visible
-            .into_iter()
-            .map(|(_, character)| *character)
-            .collect()
-    } else {
-        trimmed.to_string()
-    }
-}
-
-fn normalize_inline_text(input: &str) -> String {
-    let mut collapsed = String::new();
-    let mut pending_space = false;
-    for character in input.replace('…', "...").chars() {
-        if character.is_ascii_whitespace() {
-            pending_space = !collapsed.is_empty();
-            continue;
-        }
-        if pending_space {
-            let previous = collapsed.chars().next_back();
-            if previous.is_some_and(|value| value.is_ascii_alphanumeric())
-                && character.is_ascii_alphanumeric()
-            {
-                collapsed.push(' ');
-            }
-            pending_space = false;
-        }
-        collapsed.push(character);
-    }
-    collapsed
-}
-
-fn normalize_ruby_segment(input: &str) -> String {
-    normalize_inline_text(input).trim().to_string()
-}
-
-fn normalize_paragraph(input: &str) -> String {
-    normalize_inline_text(input)
-        .trim_matches(|character: char| character.is_ascii_whitespace())
-        .to_string()
-}
-
-fn parts_text(parts: &[InlinePart]) -> String {
-    parts
-        .iter()
-        .filter_map(|part| match part {
-            InlinePart::Text(value) => Some(value.as_str()),
-            _ => None,
-        })
-        .collect()
-}
-
-fn heading_equivalent(left: &str, right: &str) -> bool {
-    normalize_heading_key(left) == normalize_heading_key(right)
-}
-
-fn normalize_heading_key(value: &str) -> String {
-    static RUBY: OnceLock<Regex> = OnceLock::new();
-    static DASH: OnceLock<Regex> = OnceLock::new();
-    let without_ruby = RUBY
-        .get_or_init(|| Regex::new(r"《[^》]+》").unwrap())
-        .replace_all(value, "");
-    let normalized_dashes = DASH
-        .get_or_init(|| Regex::new(r"[-‐‑‒–—―─━]+").unwrap())
-        .replace_all(&without_ruby, "-");
-    normalized_dashes
-        .chars()
-        .filter(|character| !character.is_whitespace())
-        .collect::<String>()
-        .to_lowercase()
-}
-
-fn looks_like_chapter_title(title: &str) -> bool {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN
-        .get_or_init(|| {
-            Regex::new(
-                r"(?i)(序章|終章|間章|外伝|付録|おまけ|あとがき|プロローグ|エピローグ|最終話|第[0-9０-９一二三四五六七八九十百]+[章話部]|^[0-9０-９一二三四五六七八九十百]+章|chapter|prologue|epilogue|afterword)",
-            )
-            .unwrap()
-        })
-        .is_match(title)
-}
-
-fn is_structural_navigation_title(title: &str) -> bool {
-    matches!(
-        normalize_heading_key(title).as_str(),
-        "目次"
-            | "もくじ"
-            | "contents"
-            | "tableofcontents"
-            | "表紙"
-            | "cover"
-            | "扉"
-            | "扉絵"
-            | "titlepage"
-            | "frontispiece"
-            | "本文"
-            | "start"
-            | "beginreading"
-    )
-}
-
-fn is_toc_title(title: &str) -> bool {
-    matches!(
-        normalize_heading_key(title).as_str(),
-        "目次" | "もくじ" | "contents"
-    )
-}
-
-fn is_colophon_title(title: &str) -> bool {
-    matches!(normalize_heading_key(title).as_str(), "奥付" | "colophon")
-}
-
-fn is_presentation_image(classes: &[String]) -> bool {
-    let has = |value: &str| classes.iter().any(|class| class == value);
-    (has("gaiji") && has("line"))
-        || (has("keep") && has("space"))
-        || has("spacer")
-        || has("separator")
-}
-
-fn is_external_reference(reference: &str) -> bool {
-    let lower = reference.trim().to_ascii_lowercase();
-    lower.starts_with("http:")
-        || lower.starts_with("https:")
-        || lower.starts_with("data:")
-        || lower.starts_with("javascript:")
-}
-
-fn escape_yaml(value: &str) -> String {
-    value
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace(['\r', '\n'], " ")
-}
-
-fn escape_markdown_alt(value: &str) -> String {
-    value.replace('\\', "\\\\").replace(']', "\\]")
-}
-
 
 fn scan_package_stylesheets<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
@@ -1740,211 +1401,6 @@ fn scan_package_stylesheets<R: Read + Seek>(
         }
     }
     hints
-}
-
-fn map_document_role(role: DocumentRole) -> RichSectionRole {
-    match role {
-        DocumentRole::Cover => RichSectionRole::Cover,
-        DocumentRole::TitlePage => RichSectionRole::Titlepage,
-        DocumentRole::Toc => RichSectionRole::Toc,
-        DocumentRole::Illustration => RichSectionRole::Illustration,
-        DocumentRole::Backmatter => RichSectionRole::Backmatter,
-        DocumentRole::Content | DocumentRole::Notice => RichSectionRole::Content,
-    }
-}
-
-fn build_rich_book_ast(
-    metadata: &Metadata,
-    package: &PackageDocument,
-    css_hints: &CssStyleHints,
-    section_blocks: &[(String, DocumentRole, Vec<CanonicalBlock>)],
-    deduped_blocks: &[CanonicalBlock],
-    resources: &[ImportedEpubResource],
-) -> RichBookAst {
-    let default_writing_mode = css_hints.writing_mode.unwrap_or_else(|| {
-        if package.page_progression == PageProgression::Rtl {
-            BookWritingMode::VerticalRl
-        } else {
-            BookWritingMode::HorizontalTb
-        }
-    });
-
-    let dim_map: HashMap<String, (Option<u32>, Option<u32>)> = resources
-        .iter()
-        .map(|r| (r.href.to_ascii_lowercase(), (r.width, r.height)))
-        .collect();
-
-    // 将全局去重后的 CanonicalBlock 按原始 spine 分节边界归属回各 RichSectionNode，
-    // 保证 RichBookAst 的文本序列与 serialize_markdown -> compile_analysis_text 100% 逐字符一致。
-    let mut section_cursor = 0usize;
-    let mut block_in_section = 0usize;
-    let mut grouped: Vec<(String, DocumentRole, Vec<CanonicalBlock>)> = section_blocks
-        .iter()
-        .map(|(path, role, _)| (path.clone(), *role, Vec::new()))
-        .collect();
-
-    for block in deduped_blocks {
-        let mut placed = false;
-        while section_cursor < section_blocks.len() {
-            let list = &section_blocks[section_cursor].2;
-            if let Some(pos) = list[block_in_section..].iter().position(|b| b == block) {
-                grouped[section_cursor].2.push(block.clone());
-                block_in_section += pos + 1;
-                placed = true;
-                break;
-            }
-            section_cursor += 1;
-            block_in_section = 0;
-        }
-        if !placed {
-            if let Some(last) = grouped.last_mut() {
-                last.2.push(block.clone());
-            } else {
-                grouped.push(("body".to_string(), DocumentRole::Content, vec![block.clone()]));
-            }
-        }
-    }
-
-    let mut block_seq = 0usize;
-    let mut img_seq = 0usize;
-    let mut sections: Vec<RichSectionNode> = Vec::new();
-    for (sec_idx, (spine_path, role, items)) in grouped.into_iter().enumerate() {
-        if items.is_empty() {
-            continue;
-        }
-        let section_id = format!("section-{}", sec_idx + 1);
-        let mut rich_blocks = Vec::with_capacity(items.len());
-        for item in items {
-            block_seq += 1;
-            let block_id = format!("block-{block_seq}");
-            match item {
-                CanonicalBlock::Heading(title) => {
-                    let inlines = parse_inline_ruby_runs(&title);
-                    rich_blocks.push(RichBlockNode::Heading {
-                        id: block_id,
-                        level: 2,
-                        char_range: [0, 0],
-                        inlines,
-                        style: None,
-                        anchor_ids: None,
-                    });
-                }
-                CanonicalBlock::Paragraph(text) => {
-                    let inlines = parse_inline_ruby_runs(&text);
-                    rich_blocks.push(RichBlockNode::Paragraph {
-                        id: block_id,
-                        char_range: [0, 0],
-                        inlines,
-                        style: None,
-                        anchor_ids: None,
-                    });
-                }
-                CanonicalBlock::Image { href, alt } => {
-                    img_seq += 1;
-                    let (width, height) = dim_map
-                        .get(&href.to_ascii_lowercase())
-                        .copied()
-                        .unwrap_or((None, None));
-                    let layout = if matches!(role, DocumentRole::Cover | DocumentRole::Illustration)
-                    {
-                        FigureLayout::FullPage
-                    } else {
-                        FigureLayout::Single
-                    };
-                    rich_blocks.push(RichBlockNode::Figure {
-                        id: block_id,
-                        char_offset: 0,
-                        layout,
-                        images: vec![RichImageRef {
-                            id: format!("img-{img_seq}"),
-                            src: href,
-                            alt,
-                            width,
-                            height,
-                        }],
-                        caption: None,
-                    });
-                }
-            }
-        }
-        sections.push(RichSectionNode {
-            id: section_id,
-            spine_path: Some(spine_path),
-            role: map_document_role(role),
-            char_range: [0, 0],
-            writing_mode_override: None,
-            blocks: rich_blocks,
-        });
-    }
-
-    let mut cursor = RichAstCursor::new();
-    let _ = cursor.assign_sections(&mut sections);
-    let total_prepared_chars = cursor.offset();
-
-    let mut toc: Vec<RichTocNode> = Vec::new();
-    let mut toc_idx = 0usize;
-    for section in &sections {
-        for block in &section.blocks {
-            if let RichBlockNode::Heading {
-                id,
-                level,
-                char_range,
-                inlines,
-                ..
-            } = block
-            {
-                let title = collect_plain_inline_title(inlines);
-                if title.is_empty() || is_toc_title(&title) {
-                    continue;
-                }
-                toc_idx += 1;
-                toc.push(RichTocNode {
-                    id: format!("toc-{toc_idx}"),
-                    title,
-                    level: *level,
-                    section_id: section.id.clone(),
-                    target_block_id: Some(id.clone()),
-                    char_offset: char_range[0],
-                    children: Vec::new(),
-                });
-            }
-        }
-    }
-
-    RichBookAst {
-        schema: RICH_AST_SCHEMA.to_string(),
-        book_id: None,
-        publication: RichPublicationMeta {
-            title: metadata.title.clone(),
-            author: metadata.author.clone(),
-            language: metadata.language.clone(),
-            page_progression: package.page_progression,
-            default_writing_mode,
-            rendition_layout: package.rendition_layout,
-        },
-        total_prepared_chars,
-        toc,
-        sections,
-    }
-}
-
-fn collect_plain_inline_title(inlines: &[RichInlineNode]) -> String {
-    let mut out = String::new();
-    for node in inlines {
-        match node {
-            RichInlineNode::Text { text, .. } => out.push_str(text),
-            RichInlineNode::Ruby { runs, .. } => {
-                for run in runs {
-                    out.push_str(&run.base);
-                }
-            }
-            RichInlineNode::Mark { children, .. } | RichInlineNode::Link { children, .. } => {
-                out.push_str(&collect_plain_inline_title(children));
-            }
-            RichInlineNode::LineBreak { .. } | RichInlineNode::InlineImage { .. } => {}
-        }
-    }
-    out.trim().to_string()
 }
 
 #[cfg(test)]
