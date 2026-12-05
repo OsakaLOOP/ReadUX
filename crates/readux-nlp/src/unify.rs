@@ -212,6 +212,14 @@ fn assemble(
         &morphology,
         &source_alignment,
     );
+    let construction = crate::construction::analyze(
+        text,
+        &source.tokens,
+        &morphemes,
+        &morphology,
+        &phrase,
+        &source_alignment,
+    );
     let mut formation = crate::formation::collect_formations_with_sources(
         text,
         &morphemes,
@@ -267,6 +275,7 @@ fn assemble(
         projection,
         morphology,
         phrase,
+        construction,
         application: Default::default(),
         structure_diagnostics,
         provider_token_alignments,

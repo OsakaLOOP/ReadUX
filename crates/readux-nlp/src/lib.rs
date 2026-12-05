@@ -5,6 +5,7 @@ pub mod alignment_group;
 pub mod application;
 pub mod bunsetsu;
 pub mod clause;
+pub mod construction;
 pub mod expression;
 pub mod external;
 pub mod formation;

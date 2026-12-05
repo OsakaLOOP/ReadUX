@@ -1,6 +1,6 @@
 # 语言分析总览
 
-更新日期：2026-11-23。本文、L1–L7 及 L11 当前投影根据代码和资源整理，范围见[文档更新总计划](../documentation_update_plan.md)。
+更新日期：2026-12-05。本文、L1–L7 及 L11 当前投影根据代码和资源整理，范围见[文档更新总计划](../documentation_update_plan.md)。
 
 ## 阅读入口
 
@@ -67,7 +67,7 @@ L7 模块（[phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs) 及子模
 | --- | --- | --- |
 | [L7 词组范围、修饰与并列](phrases.md) | **已完成实施**：L7.0 来源对齐重建、L7.1 词元身份判定与接辞构词、L7.2 语法文节、L7.3 范围树与句法小句、L7.4 词组闭合、修饰并列、口语倒装例外处理与基础格关系，及查词与前端联动 | [问题与目标基线](l7_issues_and_goals.md)、[L7 阶段交接](l7_handoff.md)、[GiNZA 观测记录](ginza_dependency_audit_2026-11-21.md) |
 | [L8 格关系与句中成分](case_dependencies.md) | 下一阶段实施：在 L7 基础格依存之上完成同格重复检查、跨从句候选降级及 `particles.json` 格助词义项映射 | 内置助词词条、L7 `PhraseArtifact`（含 `case_relations`、`phrases`、`clauses`）与 ENE 实体标签 |
-| [L9 登记语法模式](grammar_patterns.md) | 规划中：定位并提取登记模式及其具体用法 | 原子条件、捕获、范围、L7/L8 结构条件（`fixed_group`、`CCONJ`、`SyntacticClause`）与知识资源 |
+| [L9 登记语法模式](construction_patterns.md) | **原型引擎、规则工作台与正式呈现/存储设计已定稿（v1.1）**：基于 UD 的 3-Pass 拓扑分层构式提取、面向正式阅读器的精简无重复呈现规范，以及「规则源/词条源分治 + 双产物编译」预制存储格式；历史初稿见 [grammar_patterns.md](grammar_patterns.md) | [construction.rs](../../crates/readux-nlp/src/construction.rs)、[rules.json](../../configs/unidic-nlp/constructions/rules.json) 与 [ginza-dependency-viewer.html](../../experiments/ginza-dependency-viewer.html) |
 | [L10 上下文消歧与用法选择](matching_usage.md) | 规划中：统一三个模块的同形、多用法和组合消歧接口 | L7–L9 统一的 `AnalysisStatus::Candidate` 输出与主选/候选列表 |
 
 L7 已完成交付并形成 [L7 阶段交接](l7_handoff.md)，作为 L8–L9 的前置实现基础。L11 已同步接入 L7 整体词类以过滤非活用构词的异常活用卡片，并保留后续结果的显示要求。文档编号 L0–L11 表示本目录的模块划分，不对应源码中的历史阶段命名（如 `P4`）。
