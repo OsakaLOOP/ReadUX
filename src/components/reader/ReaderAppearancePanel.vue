@@ -8,6 +8,7 @@ import {
   type ReaderColumnMode,
   type ReaderFontFamily,
   type ReaderRubyMode,
+  type ReaderStatusBarMode,
   type ReaderTextAlign,
   type ReaderTheme,
   type ReaderViewMode,
@@ -62,8 +63,8 @@ const THEMES: Array<{ value: ReaderTheme; label: string }> = [
 ];
 
 const RUBY_MODES: Array<{ value: ReaderRubyMode; label: string }> = [
-  { value: "all", label: "全部" },
   { value: "author", label: "仅作者" },
+  { value: "all", label: "自动+作者" },
   { value: "none", label: "隐藏" },
 ];
 
@@ -76,6 +77,12 @@ const ANIMATIONS: Array<{ value: PageTurnAnimation; label: string }> = [
 const TEXT_ALIGNS: Array<{ value: ReaderTextAlign; label: string }> = [
   { value: "justify", label: "两端对齐" },
   { value: "start", label: "左对齐" },
+];
+
+const STATUS_BAR_MODES: Array<{ value: ReaderStatusBarMode; label: string }> = [
+  { value: "full", label: "完整" },
+  { value: "minimal", label: "精简" },
+  { value: "off", label: "隐藏" },
 ];
 </script>
 
@@ -228,6 +235,19 @@ const TEXT_ALIGNS: Array<{ value: ReaderTextAlign; label: string }> = [
           </div>
         </div>
 
+        <div class="setting-group">
+          <span class="setting-label">页脚状态栏</span>
+          <div class="segmented">
+            <button
+              v-for="item in STATUS_BAR_MODES"
+              :key="item.value"
+              type="button"
+              :class="{ active: appearance.statusBarMode === item.value }"
+              @click="patchField('statusBarMode', item.value)"
+            >{{ item.label }}</button>
+          </div>
+        </div>
+
         <div class="toggle-grid">
           <label class="toggle-row">
             <input type="checkbox" :checked="appearance.paragraphIndent" @change="patchField('paragraphIndent', ($event.target as HTMLInputElement).checked)" />
@@ -235,7 +255,7 @@ const TEXT_ALIGNS: Array<{ value: ReaderTextAlign; label: string }> = [
           </label>
           <label class="toggle-row">
             <input type="checkbox" :checked="appearance.tapZoneTurnPage" @change="patchField('tapZoneTurnPage', ($event.target as HTMLInputElement).checked)" />
-            <span>点击边缘翻页</span>
+            <span>触摸边缘翻页</span>
           </label>
           <label class="toggle-row">
             <input type="checkbox" :checked="appearance.wheelTurnPage" @change="patchField('wheelTurnPage', ($event.target as HTMLInputElement).checked)" />
@@ -244,6 +264,14 @@ const TEXT_ALIGNS: Array<{ value: ReaderTextAlign; label: string }> = [
           <label class="toggle-row">
             <input type="checkbox" :checked="appearance.immersiveChrome" @change="patchField('immersiveChrome', ($event.target as HTMLInputElement).checked)" />
             <span>沉浸模式</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" :checked="appearance.showRunningHeader" @change="patchField('showRunningHeader', ($event.target as HTMLInputElement).checked)" />
+            <span>常态页眉</span>
+          </label>
+          <label class="toggle-row">
+            <input type="checkbox" :checked="appearance.showClockInStatusBar" @change="patchField('showClockInStatusBar', ($event.target as HTMLInputElement).checked)" />
+            <span>页脚时间</span>
           </label>
         </div>
       </template>

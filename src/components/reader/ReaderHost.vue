@@ -30,6 +30,8 @@ const props = defineProps<{
   initialOffset: number;
   selections: SavedSelection[];
   retrying: boolean;
+  bookInfoTrigger?: number;
+  chromeHoverTick?: { kind: "enter" | "leave"; seq: number } | null;
 }>();
 
 const emit = defineEmits<{
@@ -49,6 +51,7 @@ const emit = defineEmits<{
   pageTurn: [direction: BookTurnDirection, durationMs?: number];
   pageTurnScrub: [direction: BookTurnDirection, progress: number];
   pageTurnSettle: [direction: BookTurnDirection, complete: boolean, durationMs?: number];
+  chromeStateChange: [state: { overlayMode: boolean; visible: boolean }];
 }>();
 
 const currentAnchorOffset = ref(props.initialOffset);
@@ -84,6 +87,8 @@ function handleViewportRange(range: [number, number]) {
     :initial-offset="currentAnchorOffset"
     :selections="selections"
     :retrying="retrying"
+    :book-info-trigger="bookInfoTrigger"
+    :chrome-hover-tick="chromeHoverTick"
     @back="emit('back')"
     @progress="handleProgress"
     @update-appearance="emit('updateAppearance', $event)"
@@ -100,6 +105,7 @@ function handleViewportRange(range: [number, number]) {
     @page-turn="(dir, dur) => emit('pageTurn', dir, dur)"
     @page-turn-scrub="(dir, p) => emit('pageTurnScrub', dir, p)"
     @page-turn-settle="(dir, ok, dur) => emit('pageTurnSettle', dir, ok, dur)"
+    @chrome-state-change="emit('chromeStateChange', $event)"
   />
   <ReaderDocumentView
     v-else

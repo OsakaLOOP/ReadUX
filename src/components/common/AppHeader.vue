@@ -16,6 +16,9 @@ const props = withDefaults(
     coverKey?: string;
     animateIdentity?: boolean;
     taskbarIcon?: boolean;
+    overlayMode?: boolean;
+    overlayHidden?: boolean;
+    titleClickable?: boolean;
   }>(),
   {
     showBack: false,
@@ -28,10 +31,18 @@ const props = withDefaults(
     coverKey: "",
     animateIdentity: false,
     taskbarIcon: false,
+    overlayMode: false,
+    overlayHidden: false,
+    titleClickable: false,
   },
 );
 
-const emit = defineEmits<{ back: [] }>();
+const emit = defineEmits<{
+  back: [];
+  titleClick: [];
+  chromeEnter: [];
+  chromeLeave: [];
+}>();
 const showAbout = ref(false);
 const wordmarkHref = "/branding/readux-wordmark.svg#readux-wordmark";
 const markRef = ref<InstanceType<typeof ReadingMark> | null>(null);
@@ -65,7 +76,11 @@ defineExpose({
       'app-header--has-title': Boolean(title),
       'app-header--animated': animateIdentity,
       'app-header--back-visible': showBack,
+      'app-header--overlay': overlayMode,
+      'app-header--overlay-hidden': overlayMode && overlayHidden,
     }"
+    @pointerenter="emit('chromeEnter')"
+    @pointerleave="emit('chromeLeave')"
   >
     <div class="app-header__identity">
       <button
@@ -101,7 +116,12 @@ defineExpose({
         <use :href="wordmarkHref" />
       </svg>
       <span v-if="title || description || animateIdentity" class="app-header__divider" aria-hidden="true" />
-      <div class="app-header__copy">
+      <div
+        class="app-header__copy"
+        :class="{ 'app-header__copy--clickable': titleClickable && Boolean(title) }"
+        :title="titleClickable && Boolean(title) ? '查看书籍详情与阅读统计 (I)' : undefined"
+        @click="titleClickable && title ? emit('titleClick') : undefined"
+      >
         <div v-if="title || animateIdentity" class="app-header__page-identity" :aria-hidden="!title">
           <strong>{{ animateIdentity ? bookTitle : title }}</strong>
           <span v-if="animateIdentity ? bookDescription : description">{{ animateIdentity ? bookDescription : description }}</span>
@@ -233,6 +253,29 @@ defineExpose({
   border-bottom: 1px solid var(--border-color);
   background: var(--glass-bg);
   backdrop-filter: var(--glass-filter);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+}
+
+.app-header--overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 55;
+}
+
+.app-header--overlay-hidden {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.app-header__copy--clickable {
+  cursor: pointer;
+}
+
+.app-header__copy--clickable:hover strong {
+  color: var(--accent-color);
 }
 
 .app-header__identity {

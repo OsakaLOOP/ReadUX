@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { capsuleRenderBlocks, groupCapsuleRuns, splitCapsulesAtOffset, stemEndingHighlights } from "./capsuleRuns.ts";
+import { capsuleRenderBlocks, groupCapsuleRuns, resolveCapsuleFocusRanges, splitCapsulesAtOffset, stemEndingHighlights } from "./capsuleRuns.ts";
 import { morphologyHighlightForToken } from "./lookupPresentation.ts";
 import { classifyInflection, inflectionStemAndEnding, volitionalStemAndEnding } from "./japaneseInflectionRanges.ts";
 
@@ -247,4 +247,69 @@ test("在句末偏移切分段落胶囊时保持整句不断裂并拆分跨越�
   assert.deepEqual(after[0].parts[0].range, [3, 4]);
   assert.equal(before[0], capsules[0]);
   assert.equal(after[1], capsules[2]);
+});
+
+test("resolveCapsuleFocusRanges 点击胶囊后半语法片段时保持词干与聚焦切分正确", () => {
+  // 1. 同一屈折拆分 detail（词干蓝 + 活用尾黄）：点击后半不把前半变黄
+  const splitDetail = {
+    id: "core-conj",
+    highlight: {
+      unit: "core",
+      range: [0, 2],
+      segments: [
+        { range: [0, 1], tone: "blue" },
+        { range: [1, 2], tone: "grammar" },
+      ],
+    },
+  };
+  assert.deepEqual(
+    resolveCapsuleFocusRanges({
+      range: [100, 105],
+      partRange: [101, 102],
+      contextOffset: 100,
+      targetDecision: "queryable",
+      targetKey: "u1:t1",
+      detailRole: "grammar",
+      detail: splitDetail,
+    }),
+    [
+      { range: [100, 101], tone: "blue", group: "core" },
+      { range: [101, 102], tone: "grammar", group: "core" },
+    ],
+  );
+
+  // 2. 独立后半辅助算子（例如「でいた」）：点击后半时仅聚焦并黄亮后半区间，不覆盖前半
+  const auxDetail = {
+    id: "occ-te-iru",
+    highlight: {
+      unit: "op-te-iru",
+      range: [2, 5],
+      segments: [{ range: [2, 5], tone: "grammar" }],
+    },
+  };
+  assert.deepEqual(
+    resolveCapsuleFocusRanges({
+      range: [100, 105],
+      partRange: [102, 105],
+      contextOffset: 100,
+      targetDecision: "queryable",
+      targetKey: "u1:t1",
+      detailRole: "grammar",
+      detail: auxDetail,
+    }),
+    [{ range: [102, 105], tone: "grammar", group: "op-te-iru" }],
+  );
+
+  // 3. 复合词内部分别点击前后组分时，聚焦范围精确切换到对应组分
+  assert.deepEqual(
+    resolveCapsuleFocusRanges({
+      range: [100, 103],
+      partRange: [102, 103],
+      contextOffset: 100,
+      targetDecision: "queryable",
+      targetKey: "u1:t2",
+      component: { key: "u1:c2", range: [102, 103], decision: "queryable" },
+    }),
+    [{ range: [102, 103], tone: "blue", group: "u1:c2" }],
+  );
 });

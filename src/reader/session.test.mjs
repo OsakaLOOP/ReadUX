@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { documentControlRequest, openSession, mergeSession, mergeSessionBatch, matchesSessionGeneration } from './session.ts';
+import { documentControlRequest, openSession, mergeSession, mergeSessionBatch, matchesSessionGeneration, planUnitSpan } from './session.ts';
 
 const plan = { id: 'book', text_version: 'text-v1', units: [] };
 const initial = { schema: 'readux.document-update.v1', session_id: 's1', text_version: 'text-v1', generation: 1,
@@ -62,4 +62,31 @@ test('帧内多条增量更新可按序合并为单次状态提交', () => {
   assert.equal(merged?.units.u2.stage, 'complete');
   const gapped = mergeSessionBatch(state, [{ ...u2, base_revision: 5 }]);
   assert.equal(gapped, null);
+});
+
+test('批量合并仅拷贝一次 units 且不修改输入状态', () => {
+  const state = openSession(plan, initial);
+  const before = state.units;
+  const mk = (rev, id) => ({ ...initial, base_revision: rev - 1, revision: rev, snapshot: false,
+    changes: [{ unit_id: id, stage: 'complete', artifact_revision: 1, document: null, lookup: null }] });
+  const merged = mergeSessionBatch(state, [mk(1, 'a'), mk(2, 'b'), mk(3, 'c')]);
+  assert.equal(merged.revision, 3);
+  assert.deepEqual(Object.keys(merged.units).sort(), ['a', 'b', 'c', 'u1']);
+  assert.equal(state.units, before);
+  assert.deepEqual(Object.keys(state.units), ['u1']);
+  // 批内首条为迟到响应时不应误认为已持有 units
+  const late = mergeSessionBatch(merged, [mk(1, 'z'), mk(4, 'd')]);
+  assert.equal(late.revision, 4);
+  assert.equal(merged.units.d, undefined);
+  assert.equal(merged.units.z, undefined);
+});
+
+test('planUnitSpan 返回与区间相交的单元下标范围', () => {
+  const units = [[0, 10], [10, 20], [20, 30], [30, 40]].map((range) => ({ anchor: { char_range: range } }));
+  assert.deepEqual(planUnitSpan(units, 0, 40), [0, 4]);
+  assert.deepEqual(planUnitSpan(units, 10, 20), [1, 2]);
+  assert.deepEqual(planUnitSpan(units, 9, 11), [0, 2]);
+  assert.deepEqual(planUnitSpan(units, 40, 50), [4, 4]);
+  assert.deepEqual(planUnitSpan(units, 5, 5), [0, 1]);
+  assert.deepEqual(planUnitSpan([], 0, 10), [0, 0]);
 });

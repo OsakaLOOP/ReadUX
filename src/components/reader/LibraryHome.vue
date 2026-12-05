@@ -43,6 +43,11 @@ const emit = defineEmits<{
   resetProgress: [book: LibraryBookSummary];
 }>();
 const searchQuery = ref("");
+const isNarrowShelf = ref(typeof window !== "undefined" ? window.matchMedia("(max-width: 720px)").matches : false);
+let narrowShelfMedia: MediaQueryList | null = null;
+function handleNarrowShelfChange(event: MediaQueryListEvent) {
+  isNarrowShelf.value = event.matches;
+}
 const canImportBooks = computed(() => props.canImport ?? props.desktop !== false);
 const importActions = computed(() => [
   {
@@ -55,8 +60,8 @@ const importActions = computed(() => [
   },
   {
     id: "epub",
-    label: props.importing ? "正在导入…" : "导入 EPUB",
-    description: "保留封面、章节与插图",
+    label: props.importing ? "正在导入…" : "导入书籍",
+    description: "EPUB · MOBI · AZW3 · TXT",
     icon: FileUp,
     disabled: !canImportBooks.value || props.importing || Boolean(props.openingBookId),
     theme: { color: "#b9ce32", textColor: "#52620f" },
@@ -375,12 +380,16 @@ function openFromDetails(book: LibraryBookSummary) {
 }
 
 onMounted(() => {
+  narrowShelfMedia = window.matchMedia("(max-width: 720px)");
+  isNarrowShelf.value = narrowShelfMedia.matches;
+  narrowShelfMedia.addEventListener("change", handleNarrowShelfChange);
   document.addEventListener("pointerdown", handleDocumentPointerDown);
   document.addEventListener("keydown", handleDocumentKeydown);
 });
 
 onBeforeUnmount(() => {
   if (rippleTimer !== undefined) window.clearTimeout(rippleTimer);
+  narrowShelfMedia?.removeEventListener("change", handleNarrowShelfChange);
   document.removeEventListener("pointerdown", handleDocumentPointerDown);
   document.removeEventListener("keydown", handleDocumentKeydown);
 });
@@ -558,7 +567,8 @@ watch(shelfTotalPages, (pageCount) => {
             <SegmentedActionFrame
               class="shelf-import-card"
               :actions="importActions"
-              min-height="328px"
+              :layout="isNarrowShelf ? '1x2' : '2x1'"
+              :min-height="isNarrowShelf ? '112px' : '328px'"
               aria-label="添加阅读内容"
               @select="handleImportAction"
             />
@@ -723,7 +733,7 @@ watch(shelfTotalPages, (pageCount) => {
           <div><dt>章节</dt><dd>{{ detailsBook.chapterCount }}</dd></div>
           <div><dt>字数</dt><dd>{{ detailsBook.totalCharacters.toLocaleString('zh-CN') }}</dd></div>
           <div><dt>进度</dt><dd>{{ progressLabel(detailsBook) }}</dd></div>
-          <div><dt>格式</dt><dd>{{ detailsBook.sourceName.split('.').pop()?.toUpperCase() || 'EPUB' }}</dd></div>
+          <div><dt>格式</dt><dd>{{ detailsBook.sourceName.split('.').pop()?.toUpperCase() || '未知' }}</dd></div>
         </dl>
         <div class="book-details__section">
           <span>标签</span>
@@ -1696,6 +1706,10 @@ h1 {
   .shelf-import-slot {
     width: 100%;
     margin-bottom: 18px;
+  }
+
+  .shelf-import-card {
+    min-height: 112px;
   }
 
   .book-grid {

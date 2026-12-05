@@ -986,6 +986,17 @@ function backComponent() {
   componentSearch.value = prev.search;
 }
 
+function hoverConnectionPartRange(localRange: [number, number] | null) {
+  if (!localRange) {
+    hoveredHighlightRanges.value = null;
+    return;
+  }
+  const hit = activeHit.value;
+  if (!hit) return;
+  const offset = hit.selectionDocument ? hit.range[0] : hit.unit.contextOffset;
+  hoveredHighlightRanges.value = [[localRange[0] + offset, localRange[1] + offset]];
+}
+
 function selectConnectionPart(id: string) {
   const localRange = activeDetail.value?.connection?.sentence.find((part) => part.id === id)?.range;
   const hit = activeHit.value;
@@ -1566,11 +1577,11 @@ onBeforeUnmount(() => {
             contained
           >
             <ReaderConnectionTree
-              :key="activeDetail.connection.sentence[0]?.id ?? activeDetail.connection.id"
               :diagram="activeDetail.connection"
               :max-height="Number.POSITIVE_INFINITY"
               scroll-mode="flow"
               @select="selectConnectionPart"
+              @hover-range="hoverConnectionPartRange"
             />
           </ReaderExplanationBubble>
 

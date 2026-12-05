@@ -260,42 +260,122 @@ function isKanji(character: string) {
 }
 
 function isKana(character: string) {
+  // ヶ/ヵ 虽属片假名区块但常作助数词汉字（か/が/け）使用，不作为假名锚点拆词
+  if (character === "ヶ" || character === "ヵ") return false;
   return /[\p{Script=Hiragana}\p{Script=Katakana}ー]/u.test(character);
 }
 
-/** 将整词读音按送假名定位，返回只覆盖汉字的 ruby 范围。 */
+/** 将整词读音按前缀假名与送假名定位剥离，返回仅覆盖汉字部分的 ruby 范围，去除与表层假名重复的部分。 */
 export function kanjiRubySegments(annotation: { base: string; reading: string; char_range: [number, number] }) {
   const surface = Array.from(annotation.base);
   const reading = displayReading(annotation.reading);
+  const readingChars = Array.from(reading);
+  if (!surface.length || !readingChars.length) return [];
+
+  let start = 0;
+  let end = surface.length;
+  let rStart = 0;
+  let rEnd = readingChars.length;
+
+  // 1. 优先剥离首部与读音一致的假名前缀（如「お母さん」中的「お」）
+  while (start < end && isKana(surface[start])) {
+    const kana = displayReading(surface[start]);
+    const kanaChars = Array.from(kana);
+    if (
+      rStart + kanaChars.length <= rEnd
+      && readingChars.slice(rStart, rStart + kanaChars.length).join("") === kana
+    ) {
+      start += 1;
+      rStart += kanaChars.length;
+    } else {
+      break;
+    }
+  }
+
+  // 2. 优先从末尾剥离送假名后缀（避免如「親しい(したしい)」中内层「し」误匹配首音）
+  while (end > start && isKana(surface[end - 1])) {
+    const kana = displayReading(surface[end - 1]);
+    const kanaChars = Array.from(kana);
+    if (
+      rEnd - kanaChars.length >= rStart
+      && readingChars.slice(rEnd - kanaChars.length, rEnd).join("") === kana
+    ) {
+      end -= 1;
+      rEnd -= kanaChars.length;
+    } else {
+      break;
+    }
+  }
+
+  if (start >= end || rStart >= rEnd) return [];
+  const trimmedSurface = surface.slice(start, end);
+  if (!trimmedSurface.some(isKanji)) return [];
+
+  // 若剥离首尾假名后已无内嵌假名，直接返回单一汉字片段
+  if (!trimmedSurface.some(isKana)) {
+    return [{
+      base: trimmedSurface.join(""),
+      reading: readingChars.slice(rStart, rEnd).join(""),
+      char_range: [annotation.char_range[0] + start, annotation.char_range[0] + end] as [number, number],
+    }];
+  }
+
+  // 3. 对剩余混合串按内嵌假名分段锚定；若锚定失败则整体回退至已剥离首尾的片段
+  const subReading = readingChars.slice(rStart, rEnd).join("");
   const segments: { base: string; reading: string; char_range: [number, number] }[] = [];
   let readingOffset = 0;
   let kanjiStart = -1;
-  const addKanji = (end: number, readingEnd: number) => {
+  let alignmentFailed = false;
+
+  const addKanji = (segEnd: number, readingSegEnd: number) => {
     if (kanjiStart < 0) return;
-    const rubyReading = Array.from(reading).slice(readingOffset, readingEnd).join("");
-    if (rubyReading) segments.push({
-      base: surface.slice(kanjiStart, end).join(""), reading: rubyReading,
-      char_range: [annotation.char_range[0] + kanjiStart, annotation.char_range[0] + end],
+    const rubyReading = Array.from(subReading).slice(readingOffset, readingSegEnd).join("");
+    if (!rubyReading) {
+      alignmentFailed = true;
+      return;
+    }
+    segments.push({
+      base: trimmedSurface.slice(kanjiStart, segEnd).join(""),
+      reading: rubyReading,
+      char_range: [
+        annotation.char_range[0] + start + kanjiStart,
+        annotation.char_range[0] + start + segEnd,
+      ],
     });
-    readingOffset = readingEnd;
+    readingOffset = readingSegEnd;
     kanjiStart = -1;
   };
-  for (let index = 0; index < surface.length; index += 1) {
-    const character = surface[index];
+
+  for (let index = 0; index < trimmedSurface.length; index += 1) {
+    const character = trimmedSurface[index];
     if (isKanji(character)) {
       if (kanjiStart < 0) kanjiStart = index;
       continue;
     }
     if (isKana(character)) {
       const anchor = displayReading(character);
-      const anchorOffset = reading.indexOf(anchor, readingOffset);
-      if (kanjiStart >= 0) addKanji(index, anchorOffset < 0 ? readingOffset : anchorOffset);
-      if (anchorOffset >= 0) readingOffset = anchorOffset + Array.from(anchor).length;
+      const anchorOffset = subReading.indexOf(anchor, readingOffset);
+      if (anchorOffset < 0) {
+        alignmentFailed = true;
+        break;
+      }
+      if (kanjiStart >= 0) addKanji(index, anchorOffset);
+      readingOffset = anchorOffset + Array.from(anchor).length;
     } else if (kanjiStart >= 0) {
       addKanji(index, readingOffset);
     }
   }
-  addKanji(surface.length, Array.from(reading).length);
+  if (!alignmentFailed) {
+    addKanji(trimmedSurface.length, Array.from(subReading).length);
+  }
+
+  if (alignmentFailed || segments.length === 0) {
+    return [{
+      base: trimmedSurface.join(""),
+      reading: subReading,
+      char_range: [annotation.char_range[0] + start, annotation.char_range[0] + end] as [number, number],
+    }];
+  }
   return segments;
 }
 
@@ -852,6 +932,26 @@ export function readerMorphologyHits(
     const parentId = (target as { parent_outer_id?: string | null } | undefined)?.parent_outer_id;
     return (parentId ? targetById.get(parentId) : undefined) || target;
   }
+  function defineLazyProp<T extends object, K extends keyof T>(targetObj: T, key: K, compute: () => T[K]) {
+    let computed = false;
+    let value: T[K];
+    Object.defineProperty(targetObj, key, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        if (!computed) {
+          value = compute();
+          computed = true;
+        }
+        return value;
+      },
+      set(next: T[K]) {
+        value = next;
+        computed = true;
+      },
+    });
+  }
+
   const occurrences = (document.morphology?.occurrences ?? []).flatMap((occurrence) => {
     const target = targetForChain(occurrence.chain_id);
     if (!target) return [];
@@ -862,17 +962,34 @@ export function readerMorphologyHits(
       ?? foundOps[foundOps.length - 1];
     if (!chosen) return [];
     const { operator, owner } = chosen;
-    const step = resolveOperatorStep(owner, operator, document, allChains);
-    const connection = morphologyConnectionDiagram(operator, owner, document, occurrence.status);
-    // 惰性按需计算并缓存昂贵的 morphologyEntry 与 connectionTree（仅用户实际悬浮/点击该词时求值）。
+    // 惰性按需计算并缓存昂贵的 step、connection、entry 与 connectionTree（仅用户实际悬浮/点击该词时求值）。
+    let cachedStep: ReturnType<typeof resolveOperatorStep> | undefined;
+    let stepComputed = false;
+    const getStep = () => {
+      if (!stepComputed) {
+        cachedStep = resolveOperatorStep(owner, operator, document, allChains);
+        stepComputed = true;
+      }
+      return cachedStep;
+    };
+    let cachedRawConn: ReturnType<typeof morphologyConnectionDiagram> | undefined;
+    let rawConnComputed = false;
+    const getRawConn = () => {
+      if (!rawConnComputed) {
+        cachedRawConn = morphologyConnectionDiagram(operator, owner, document, occurrence.status);
+        rawConnComputed = true;
+      }
+      return cachedRawConn;
+    };
+    const getVisibleConn = () => {
+      const c = getRawConn();
+      return c && c.sentence.length >= 2 ? c : null;
+    };
     let cachedEntry: MorphologyEntryContent | undefined;
     let entryComputed = false;
     let cachedTree: ReaderMorphologyDetail["connectionTree"] | undefined;
     let treeComputed = false;
     const entityClass = owner.final_state?.entity_class || operator.state_after?.entity_class;
-    const baseTitle = step ? step.conceptTitle : grammaticalConceptTitle(operator);
-    const baseSurface = step ? step.prototypeForm : operatorPrototypeForm(operator, document.morphemes);
-    const baseDesc = step ? step.description : (operator.description || "");
     const baseTags = morphologyTags(operator.kind, operator.state_after?.conjugation_form, operator.evidence);
     const baseCandidates = (occurrence.candidates ?? []).map((value) =>
       (morphologyPresentation.label_aliases as Record<string, string>)[value] || value);
@@ -882,48 +999,43 @@ export function readerMorphologyHits(
       terminalMode: operator.terminal_mode, orderRank: operator.order_rank,
     };
     return (occurrence.hit_ranges ?? []).map((range) => {
-      const detail: ReaderMorphologyDetail = {
+      const detail = {
         id: occurrence.id,
-        connection,
         status: occurrence.status,
-        title: baseTitle,
-        surface: baseSurface,
-        description: baseDesc,
         tags: baseTags,
         candidates: baseCandidates,
         entityClass,
         ruleMetadata: baseRuleMetadata,
-        highlight: morphologyHighlightForToken(connection, range, operator.operator_id),
-      };
-      Object.defineProperty(detail, "entry", {
-        enumerable: true,
-        configurable: true,
-        get() {
-          if (!entryComputed) {
-            cachedEntry = morphologyEntry(operator, document, step?.description, step?.fullTransition);
-            entryComputed = true;
-          }
-          return cachedEntry;
-        },
-        set(v) {
-          cachedEntry = v;
-          entryComputed = true;
-        },
+      } as ReaderMorphologyDetail;
+      defineLazyProp(detail, "connection", getVisibleConn);
+      defineLazyProp(detail, "title", () => {
+        const step = getStep();
+        return step ? step.conceptTitle : grammaticalConceptTitle(operator);
       });
-      Object.defineProperty(detail, "connectionTree", {
-        enumerable: true,
-        configurable: true,
-        get() {
-          if (!treeComputed) {
-            cachedTree = ruleTreeForChain(entityClass, owner);
-            treeComputed = true;
-          }
-          return cachedTree;
-        },
-        set(v) {
-          cachedTree = v;
+      defineLazyProp(detail, "surface", () => {
+        const step = getStep();
+        return step ? step.prototypeForm : operatorPrototypeForm(operator, document.morphemes);
+      });
+      defineLazyProp(detail, "description", () => {
+        const step = getStep();
+        return step ? step.description : (operator.description || "");
+      });
+      defineLazyProp(detail, "highlight", () =>
+        morphologyHighlightForToken(getRawConn(), range, operator.operator_id));
+      defineLazyProp(detail, "entry", () => {
+        if (!entryComputed) {
+          const step = getStep();
+          cachedEntry = morphologyEntry(operator, document, step?.description, step?.fullTransition);
+          entryComputed = true;
+        }
+        return cachedEntry;
+      });
+      defineLazyProp(detail, "connectionTree", () => {
+        if (!treeComputed) {
+          cachedTree = ruleTreeForChain(entityClass, owner);
           treeComputed = true;
-        },
+        }
+        return cachedTree;
       });
       return {
         range,
@@ -940,32 +1052,40 @@ export function readerMorphologyHits(
     const synthetic = syntheticConjugationStep(chain, chainRange[1], document, chain.operators ?? []);
     const firstOperator = (chain.operators ?? [])[0];
     const syntheticRange: [number, number] = [chainRange[0], firstOperator?.char_range ? firstOperator.char_range[0] : chainRange[0]];
-    const syntheticDiagram = synthetic && syntheticRange[0] < syntheticRange[1]
-      ? morphologyStemDiagram(chain, document, syntheticRange) : null;
     const syntheticHits: ReaderMorphologyHit[] = synthetic && syntheticRange[0] < syntheticRange[1]
       ? (() => {
         const syntheticSurface = characters.slice(...syntheticRange).join("");
-        const syntheticDetail: ReaderMorphologyDetail = {
-          id: `${chain.chain_id}:core-conjugation`,
-          connection: syntheticDiagram,
-          highlight: {
-            unit: `${chain.chain_id}:core`,
-            range: syntheticRange,
-            segments: [{ range: syntheticRange, tone: "blue" as const }],
-          },
-          status: chain.status,
-          title: stemConjugationTitle(chain, firstOperator?.state_before, document),
-          surface: syntheticSurface,
-          conjugation: synthetic.label,
-          description: synthetic.description,
-          tags: synthetic.tags,
-          candidates: [],
+        let cachedSynthDiag: ReturnType<typeof morphologyStemDiagram> | undefined;
+        let synthDiagComputed = false;
+        const getSynthDiag = () => {
+          if (!synthDiagComputed) {
+            const raw = morphologyStemDiagram(chain, document, syntheticRange);
+            cachedSynthDiag = raw && raw.sentence.length >= 2 ? raw : null;
+            synthDiagComputed = true;
+          }
+          return cachedSynthDiag;
+        };
+        const makeSyntheticDetail = (tone: "blue" | "grammar"): ReaderMorphologyDetail => {
+          const d = {
+            id: `${chain.chain_id}:core-conjugation`,
+            highlight: {
+              unit: `${chain.chain_id}:core`,
+              range: syntheticRange,
+              segments: [{ range: syntheticRange, tone }],
+            },
+            status: chain.status,
+            title: stemConjugationTitle(chain, firstOperator?.state_before, document),
+            surface: syntheticSurface,
+            conjugation: synthetic.label,
+            description: synthetic.description,
+            tags: synthetic.tags,
+            candidates: [],
+          } as ReaderMorphologyDetail;
+          defineLazyProp(d, "connection", getSynthDiag);
+          return d;
         };
         if (chain.parent_chain_id !== null) {
-          return [{ range: syntheticRange, targetId: target.id, role: "grammar" as const, detail: {
-            ...syntheticDetail,
-            highlight: { unit: `${chain.chain_id}:core`, range: syntheticRange, segments: [{ range: syntheticRange, tone: "grammar" }] },
-          } }];
+          return [{ range: syntheticRange, targetId: target.id, role: "grammar" as const, detail: makeSyntheticDetail("grammar") }];
         }
         const split = classifyInflection(syntheticSurface, syntheticRange, {
           conjugationType: firstOperator?.state_before?.conjugation_type || chain.final_state?.conjugation_type || "",
@@ -974,6 +1094,7 @@ export function readerMorphologyHits(
           dictionaryForm: chain.dictionary_form,
           evidence: [],
         });
+        const syntheticDetail = makeSyntheticDetail("blue");
         return split
           ? splitHitsForDetail(split, syntheticRange, target.id, syntheticDetail)
           : [{ range: syntheticRange, targetId: target.id, role: "stem" as const, detail: syntheticDetail }];
@@ -983,11 +1104,17 @@ export function readerMorphologyHits(
       .flatMap((operator) => {
         const step = resolveOperatorStep(chain, operator, document, document.morphology?.chains ?? []);
         if (step.input === step.output) return [];
-        const diagram = morphologyStemDiagram(chain, document, operator.char_range);
-        const detail: ReaderMorphologyDetail = {
+        let cachedRawDiag: ReturnType<typeof morphologyStemDiagram> | undefined;
+        let rawDiagComputed = false;
+        const getRawDiag = () => {
+          if (!rawDiagComputed) {
+            cachedRawDiag = morphologyStemDiagram(chain, document, operator.char_range);
+            rawDiagComputed = true;
+          }
+          return cachedRawDiag;
+        };
+        const detail = {
           id: operator.operator_id,
-          connection: diagram,
-          highlight: morphologyHighlightForToken(diagram, operator.char_range, operator.operator_id),
           status: chain.status,
           title: stemConjugationTitle(chain, operator.state_after ?? chain.final_state, document),
           surface: step.prototypeForm || characters.slice(operator.char_range[0], operator.char_range[1]).join(""),
@@ -997,7 +1124,13 @@ export function readerMorphologyHits(
           description: step.description,
           tags: morphologyTags(operator.kind, operator.state_after?.conjugation_form, operator.evidence),
           candidates: [],
-        };
+        } as ReaderMorphologyDetail;
+        defineLazyProp(detail, "connection", () => {
+          const d = getRawDiag();
+          return d && d.sentence.length >= 2 ? d : null;
+        });
+        defineLazyProp(detail, "highlight", () =>
+          morphologyHighlightForToken(getRawDiag(), operator.char_range, operator.operator_id));
         if (chain.parent_chain_id !== null) {
           return [{ range: operator.char_range, targetId: target.id, role: "grammar" as const, detail }];
         }
@@ -1100,9 +1233,14 @@ export function readerMorphologyHits(
     }];
   });
   // 接续气泡显示句中实际存在的连接；独立的无活用词沿用词典查询。
+  // 对惰性 getter 仅在 entryVisible === false 时才读取 connection 以决定是否过滤，避免全量急切求值。
   return [...occurrences, ...conjugations].flatMap((hit) => {
-    if (hit.detail.connection && hit.detail.connection.sentence.length < 2) hit.detail.connection = null;
-    return hit.detail.entryVisible === false && !hit.detail.connection ? [] : [hit];
+    if (hit.detail.entryVisible === false) {
+      const conn = hit.detail.connection;
+      if (conn && conn.sentence.length < 2) hit.detail.connection = null;
+      return !hit.detail.connection ? [] : [hit];
+    }
+    return [hit];
   });
 }
 

@@ -25,3 +25,24 @@ export interface ReaderBookmark {
   excerpt: string;
   createdAt: string;
 }
+
+export interface ReadingStatsRecord {
+  date: string;
+  bookId: string;
+  activeSeconds: number;
+  charsRead: number;
+  pagesRead: number;
+  speedChars: number;
+  speedSeconds: number;
+}
+
+export interface ReadingStatsSummary {
+  bookTotalSeconds: number;
+  bookTotalPagesRead: number;
+  todayBookSeconds: number;
+  todayAllBooksSeconds: number;
+  todayPagesRead: number;
+  speedChars: number;
+  speedSeconds: number;
+  calibratedCharsPerMinute: number;
+}

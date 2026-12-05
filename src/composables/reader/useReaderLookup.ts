@@ -11,7 +11,8 @@ import {
 import { mergedLookupTarget } from "../../reader/mergeLookup";
 import { nlpRequest } from "../../services/nlp";
 import { readerRequest } from "../../services/reader";
-import { hasLocalNlpRuntime } from "../../services/runtime";
+import { hasLocalNlpRuntime, isWebWasmMode } from "../../services/runtime";
+import { subscribeWebDriver } from "../../services/webWasmDriver";
 import type { DictionaryLookup, DictionarySettings } from "../../types";
 import type { QueryOutput, RegisterPolicy, UnifiedDocument } from "../../types/nlp";
 
@@ -22,6 +23,9 @@ export interface ActiveLookupState {
   targetId: string;
   surface: string;
   range: [number, number];
+  partRange?: [number, number];
+  detailRange?: [number, number];
+  contextOffset?: number;
   unitId: string;
   anchorRect: DOMRect | null;
   target?: LookupTarget;
@@ -70,6 +74,7 @@ export function useReaderLookup() {
   const componentHistory = ref<LookupHistoryEntry[]>([]);
 
   const wordState = ref<{ known: boolean; exposures: number } | null>(null);
+  const availableDictionaries = ref<string[]>([]);
   const dictionaryOrder = ref<string[]>([]);
 
   const cache = new Map<string, DictionaryLookup>();
@@ -121,12 +126,24 @@ export function useReaderLookup() {
   async function refreshDictionaryOrder() {
     try {
       const settings = await readerRequest<DictionarySettings>("reader_dictionary_settings");
+      if (Array.isArray(settings?.available_dictionaries)) {
+        availableDictionaries.value = settings.available_dictionaries;
+      }
       if (Array.isArray(settings?.dictionary_order)) {
         dictionaryOrder.value = settings.dictionary_order;
       }
     } catch {
       // 忽略词典排序读取失败
     }
+  }
+
+  function setDictionaryOrder(order: string[]) {
+    dictionaryOrder.value = order;
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem("readux.reader.dictionaryOrder", JSON.stringify(order));
+    }
+    if (activeLookup.value) activeLookup.value = orderedLookup(activeLookup.value);
+    if (componentLookup.value) componentLookup.value = orderedLookup(componentLookup.value);
   }
 
   function builtinParticleForTarget(
@@ -275,6 +292,9 @@ export function useReaderLookup() {
     artifactRevision: number;
     target: LookupTarget;
     range: [number, number];
+    partRange?: [number, number];
+    detailRange?: [number, number];
+    contextOffset?: number;
     anchorRect: DOMRect | null;
     document?: UnifiedDocument | null;
     detail?: ReaderMorphologyDetail | null;
@@ -298,6 +318,9 @@ export function useReaderLookup() {
       targetId: params.target.id,
       surface: params.target.surface,
       range: params.range,
+      partRange: params.partRange,
+      detailRange: params.detailRange,
+      contextOffset: params.contextOffset,
       unitId: params.unitId,
       anchorRect: params.anchorRect,
       target: params.target,
@@ -526,13 +549,18 @@ export function useReaderLookup() {
       return;
     }
     if (state.target && sessionCtx) {
+      const comp = componentHit.value;
       void queryTarget({
         ...sessionCtx,
         target: state.target,
         range: state.range,
+        partRange: state.partRange,
+        detailRange: state.detailRange,
+        contextOffset: state.contextOffset,
         anchorRect: state.anchorRect,
         detail: activeDetail.value,
         detailRole: state.detailRole,
+        component: comp ? { target: comp.target, range: comp.range } : null,
         selectedForm: form.display_form,
       });
     }
@@ -687,6 +715,11 @@ export function useReaderLookup() {
   }
 
   void refreshDictionaryOrder();
+  if (isWebWasmMode) {
+    subscribeWebDriver(() => {
+      void refreshDictionaryOrder();
+    });
+  }
 
   return {
     activeState,
@@ -707,6 +740,8 @@ export function useReaderLookup() {
     componentWord,
     componentHistory,
     wordState,
+    availableDictionaries,
+    dictionaryOrder,
     queryTarget,
     querySelection,
     searchWord,
@@ -718,6 +753,7 @@ export function useReaderLookup() {
     backComponent,
     markWord,
     refreshDictionaryOrder,
+    setDictionaryOrder,
     clearLookup,
     clearCache,
   };

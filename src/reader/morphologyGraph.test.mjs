@@ -441,3 +441,65 @@ test("て补助与缩约补助在规则树中保持节点ID唯一、连线完整
   assert.ok(chauLayout.links.some((link) => link.source === "connector:で" && link.target === chau.targetNodeId && !link.matched));
   assert.equal(diagramFor("M-complex-001", "shika_nai").predecessor.id, chau.targetNodeId);
 });
+
+test("接续规则卡片限制最大条件宽、统计命中比且无命中时不留空白前接列", () => {
+  const longCondition = "五段动词未然形（あ段）或サ变动词未然形（せ／さ）或一段动词未然形直接接续并伴随音便变化";
+  const diagram = {
+    target: "ない",
+    predecessor: { id: "pred:1", surface: "読ま" },
+    branches: [{
+      id: "direct",
+      label: "",
+      matched: true,
+      groups: [
+        {
+          id: "verbs",
+          label: "名词 / ナ形容词",
+          paths: [
+            { id: "p1", label: "主要路径", condition: longCondition, matched: true },
+            { id: "p2", label: "次要路径", condition: "其他条件", matched: false },
+          ],
+        },
+      ],
+    }],
+  };
+  const layout = layoutConnectionRules(diagram, null);
+  const group = layout.nodes.find((node) => node.kind === "group");
+  assert.ok(group.width <= 260, `group.width=${group.width}`);
+  assert.ok(group.height > 28 + 39, "长条件折行后应增加列表高度");
+  assert.equal(group.action.matchedCount, 1);
+  assert.equal(group.action.count, 2);
+  assert.ok(group.toggleWidth > 20);
+
+  const unmatchedDiagram = {
+    ...diagram,
+    branches: [{
+      id: "direct",
+      label: "",
+      matched: false,
+      groups: [{ id: "verbs", label: "动词", paths: [{ id: "p2", label: "次要路径", condition: "条件", matched: false }] }],
+    }],
+  };
+  const unmatchedLayout = layoutConnectionRules(unmatchedDiagram, null);
+  assert.equal(unmatchedLayout.nodes.some((node) => node.kind === "predecessor"), false);
+  const firstGroup = unmatchedLayout.nodes.find((node) => node.kind === "group");
+  assert.equal(firstGroup.x, 4);
+});
+
+test("活用链叠放功能标签、对齐同行中轴并将折行标签计入总宽", () => {
+  const layout = layoutSentenceChain([
+    { id: "stem", range: [0, 2], surface: "読ん", caption: "読む", form: "连用形 · 拨音便", breakBefore: false, relation: "", inserted: false, selected: false, unit: "core" },
+    { id: "aux", range: [2, 5], surface: "しまっ", caption: "しまう", label: "完成／遗憾／感慨", form: "连用形 · 促音便", breakBefore: false, relation: "", inserted: false, selected: true, unit: "te_shimau" },
+    { id: "end", range: [5, 7], surface: "いた", caption: "いる", label: "状态持续", form: "连用形", breakBefore: true, relation: "补助接续与极长关系说明标签", inserted: false, selected: false, unit: "te_iru" },
+  ]);
+  const [stem, aux, end] = layout.nodes;
+  assert.equal(stem.height, 44);
+  assert.equal(aux.height, 54);
+  assert.equal(aux.stackedLabel, "完成／遗憾／感慨");
+  assert.deepEqual(aux.range, [2, 5]);
+  assert.equal(stem.y + stem.height / 2, aux.y + aux.height / 2);
+  assert.ok(aux.width < 180, `stacked aux.width=${aux.width}`);
+  const verticalLink = layout.links.find((link) => link.vertical);
+  assert.ok(verticalLink);
+  assert.ok(layout.width >= (aux.x + aux.width / 2 + end.x + end.width / 2) / 2 + 9 + 100);
+});

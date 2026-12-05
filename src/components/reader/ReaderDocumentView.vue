@@ -49,6 +49,7 @@ import {
   X,
 } from "@lucide/vue";
 import GraphHubIcon from "../common/GraphHubIcon.vue";
+import RubyWingIcon from "../common/RubyWingIcon.vue";
 import {
   computed,
   nextTick,
@@ -64,6 +65,7 @@ import TooltipPanel from "../TooltipPanel.vue";
 import DictionarySettingsPanel from "../dictionary/DictionarySettingsPanel.vue";
 import ExportPanel from "../ExportPanel.vue";
 import ReaderAppearancePanel from "./ReaderAppearancePanel.vue";
+import RubyModeMenu from "./RubyModeMenu.vue";
 import ReaderCapsule from "./ReaderCapsule.vue";
 import ReaderMorphologySummary from "./ReaderMorphologySummary.vue";
 import ParticleGrammarPopover from "../grammar/ParticleGrammarPopover.vue";
@@ -132,6 +134,7 @@ import {
 import { computeCoreViewportRange } from "../../reader/viewportRange";
 import {
   dictionaryLookupFromSearch,
+  kanjiRubySegments,
   readerCapsuleRanges,
   readerChains,
   readerMorphologyHits,
@@ -288,6 +291,7 @@ const emit = defineEmits<{
 const scrollElement = ref<HTMLElement | null>(null);
 const showNavigation = ref(false);
 const showAppearance = ref(false);
+const showRubyMenu = ref(false);
 const showSyntaxMenu = ref(false);
 const showExport = ref(false);
 const showDictionarySettings = ref(false);
@@ -1607,14 +1611,38 @@ function partsFor(row: ReaderTextRow, lookups: UnitLookup[]): TextPart[] {
       ] as [number, number],
     })),
   );
+  const rubyMode = props.appearance.rubyMode;
   const rawAnnotations = paragraphAnnotationsMap.value.get(row.key) ?? [];
-  const annotations = rawAnnotations.length
-    ? readerRubyAnnotations(rawAnnotations, validations).filter(
-        (annotation) =>
-          annotation.char_range[0] >= block.charRange[0] &&
-          annotation.char_range[1] <= block.charRange[1],
-      )
-    : [];
+  const authorAnnotations = rubyMode === "none"
+    ? []
+    : rawAnnotations.length
+      ? readerRubyAnnotations(rawAnnotations, validations).filter(
+          (annotation) =>
+            annotation.char_range[0] >= block.charRange[0] &&
+            annotation.char_range[1] <= block.charRange[1],
+        )
+      : [];
+  const annotations = [...authorAnnotations];
+  if (rubyMode === "all") {
+    const KANJI_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff々〇]/;
+    for (const lookup of lookups) {
+      const ctx = lookup.contextOffset;
+      const [uStart, uEnd] = lookup.range;
+      for (const tok of lookup.unit.document?.morphemes ?? []) {
+        if (!tok.reading || tok.reading === tok.surface || !KANJI_RE.test(tok.surface)) continue;
+        const absRange: [number, number] = [tok.char_range[0] + ctx, tok.char_range[1] + ctx];
+        if (absRange[0] < uStart || absRange[1] > uEnd) continue;
+        if (absRange[0] < block.charRange[0] || absRange[1] > block.charRange[1]) continue;
+        if (authorAnnotations.some((a) => a.char_range[0] < absRange[1] && a.char_range[1] > absRange[0])) continue;
+        for (const seg of kanjiRubySegments({ base: tok.surface, reading: tok.reading, char_range: absRange })) {
+          if (!annotations.some((a) => a.char_range[0] < seg.char_range[1] && a.char_range[1] > seg.char_range[0])) {
+            annotations.push(seg);
+          }
+        }
+      }
+    }
+    annotations.sort((a, b) => a.char_range[0] - b.char_range[0]);
+  }
   for (const annotation of annotations) {
     boundaries.add(annotation.char_range[0]);
     boundaries.add(annotation.char_range[1]);
@@ -1671,6 +1699,7 @@ let rowProjectionCache = new Map<
     selection: TargetHit | null;
     highlight: string;
     findKey: string;
+    rubyMode: ReaderAppearance["rubyMode"];
     capsules: TextCapsule[];
   }
 >();
@@ -1678,6 +1707,7 @@ let lastVisibleCapsulesResult = new Map<string, TextCapsule[]>();
 const visibleCapsules = computed(() => {
   const lookups = unitLookups();
   const matches = findMatches.value;
+  const rubyMode = props.appearance.rubyMode;
   const next: typeof rowProjectionCache = new Map();
   const result = new Map<string, TextCapsule[]>();
   for (const { row } of visibleRows.value) {
@@ -1715,6 +1745,7 @@ const visibleCapsules = computed(() => {
       entry.selection !== selection ||
       entry.highlight !== highlight ||
       entry.findKey !== findKey ||
+      entry.rubyMode !== rubyMode ||
       entry.lookups.length !== relevant.length ||
       entry.lookups.some((lookup, index) => lookup !== relevant[index])
     ) {
@@ -1724,6 +1755,7 @@ const visibleCapsules = computed(() => {
         selection,
         highlight,
         findKey,
+        rubyMode,
         capsules: capsulesForParts(partsFor(row, relevant)),
       };
     }
@@ -2398,14 +2430,28 @@ function activeRangesForCapsule(capsule: TextCapsule): CapsuleActiveRange[] {
   return matchedRanges.length ? matchedRanges : EMPTY_ACTIVE_RANGES;
 }
 
+let preserveConnectionScrollUntil = 0;
+
 async function scrollMorphologyToTop() {
-  if (!morphologyLayout.docked.value) return;
+  if (!morphologyLayout.docked.value || performance.now() < preserveConnectionScrollUntil) return;
   await nextTick();
   await nextTick();
+  if (performance.now() < preserveConnectionScrollUntil) return;
   const scroll = sheetElement.value?.querySelector<HTMLElement>("[data-explanation-scroll]");
   const entry = scroll?.querySelector<HTMLElement>(".reader-explanation--docked:not(.reader-explanation--contained)");
   if (!scroll || !entry) return;
   scroll.scrollTop += entry.getBoundingClientRect().top - scroll.getBoundingClientRect().top;
+}
+
+async function anchorDockedConnection(beforeTop: number | null) {
+  if (beforeTop === null || !morphologyLayout.docked.value) return;
+  await nextTick();
+  await nextTick();
+  const scroll = sheetElement.value?.querySelector<HTMLElement>("[data-explanation-scroll]");
+  const conn = document.getElementById("reader-morphology-connection");
+  if (!scroll || !conn) return;
+  const delta = conn.getBoundingClientRect().top - beforeTop;
+  if (Math.abs(delta) >= 1) scroll.scrollTop += delta;
 }
 
 async function keepLookupSourceAboveSheet() {
@@ -2430,6 +2476,17 @@ async function keepLookupSourceAboveSheet() {
   if (offset) scroll.scrollBy({ top: offset, behavior: "auto" });
 }
 
+function hoverConnectionPartRange(localRange: [number, number] | null) {
+  if (!localRange) {
+    hoveredSyntaxRanges.value = null;
+    return;
+  }
+  const hit = activeHit.value;
+  if (!hit) return;
+  const offset = hit.selectionDocument ? hit.range[0] : hit.unit.contextOffset;
+  hoveredSyntaxRanges.value = [[localRange[0] + offset, localRange[1] + offset]];
+}
+
 function selectConnectionPart(id: string) {
   const localRange = activeDetail.value?.connection?.sentence.find((part) => part.id === id)?.range;
   const hit = activeHit.value;
@@ -2437,11 +2494,25 @@ function selectConnectionPart(id: string) {
   const unitId = hit.unit.unit.unit_id;
   const offset = hit.selectionDocument ? hit.range[0] : hit.unit.contextOffset;
   const range: [number, number] = [localRange[0] + offset, localRange[1] + offset];
-  const parts = [...visibleCapsules.value.values()].flat().flatMap((capsule) => capsule.parts).filter((item) =>
-    item.hit?.unit.unit.unit_id === unitId && item.detail && item.range[0] < range[1] && item.range[1] > range[0]);
-  const part = parts.find((item) => item.detailRole === "grammar") ?? parts[0];
-  const source = part && scrollElement.value?.querySelector<HTMLElement>(`[data-part-key="${CSS.escape(part.key)}"]`);
-  if (part?.hit && source) openLookup(part.hit, source, part.range, part.detail);
+  let parts = [...visibleCapsules.value.values()].flat().flatMap((capsule) => capsule.parts).filter((item) =>
+    item.hit?.unit.unit.unit_id === unitId && item.range[0] < range[1] && item.range[1] > range[0]);
+  if (!parts.length) {
+    const targetRow = rows.value.find((row): row is ReaderTextRow =>
+      row.kind === "text" && row.paragraph.charRange[0] < range[1] && row.paragraph.charRange[1] > range[0]);
+    if (targetRow) {
+      parts = partsFor(targetRow, [hit.unit]).filter((item) =>
+        item.hit?.unit.unit.unit_id === unitId && item.range[0] < range[1] && item.range[1] > range[0]);
+    }
+  }
+  const part = parts.find((item) => item.detail && item.range[0] === range[0] && item.range[1] === range[1])
+    ?? parts.find((item) => item.detailRole === "grammar" && item.detail)
+    ?? parts.find((item) => item.detail)
+    ?? parts.find((item) => item.range[0] === range[0] && item.range[1] === range[1])
+    ?? parts[0];
+  const source = part ? scrollElement.value?.querySelector<HTMLElement>(`[data-part-key="${CSS.escape(part.key)}"]`) ?? null : null;
+  if (part?.hit && (source || morphologyLayout.docked.value)) {
+    openLookup(part.hit, source, part.range, part.detail ?? null, { preserveScroll: true, detailRole: part.detailRole });
+  }
 }
 
 function selectionOffset(node: Node, offset: number): number | null {
@@ -2751,10 +2822,10 @@ function componentForHit(
 
 function openLookup(
   hit: TargetHit,
-  source: HTMLElement,
+  source: HTMLElement | null,
   range: [number, number],
   detail: ReaderMorphologyDetail | null,
-  options: { preserveSyntaxFocus?: boolean } = {},
+  options: { preserveSyntaxFocus?: boolean; preserveScroll?: boolean; detailRole?: "stem" | "grammar" } = {},
 ) {
   clearTimeout(closeTimer);
   closeTimer = undefined;
@@ -2762,7 +2833,16 @@ function openLookup(
   quickSearch.value = null;
   ++quickSearchGeneration;
   lookupSource.value = source;
-  if (morphologyLayout.mode.value === "sheet") void keepLookupSourceAboveSheet();
+  const beforeConnTop = options.preserveScroll && morphologyLayout.docked.value
+    ? document.getElementById("reader-morphology-connection")?.getBoundingClientRect().top ?? null
+    : null;
+  if (options.preserveScroll) {
+    preserveConnectionScrollUntil = performance.now() + 400;
+    morphologyLayout.preserveNextScroll?.();
+  } else {
+    preserveConnectionScrollUntil = 0;
+  }
+  if (!options.preserveScroll && morphologyLayout.mode.value === "sheet") void keepLookupSourceAboveSheet();
   morphologyLayout.active.value = true;
   morphologyLayout.contentKey.value = `${hit.key}:${range.join(':')}`;
   activePartRange.value = range;
@@ -2772,14 +2852,17 @@ function openLookup(
   if (mergedHit.value?.key === hit.key) detail ??= activeDetail.value;
   const outer = outerForHit(hit);
   const component = componentForHit(hit, range, detail);
-  activeCapsule = source.closest<HTMLElement>(".reader-capsule") ?? source;
-  positionLookupAt(
-    snapshotRect(source.getBoundingClientRect()),
-    component ? "component" : detail ? "detail" : null,
-  );
+  activeCapsule = source ? (source.closest<HTMLElement>(".reader-capsule") ?? source) : null;
+  if (source) {
+    positionLookupAt(
+      snapshotRect(source.getBoundingClientRect()),
+      component ? "component" : detail ? "detail" : null,
+    );
+  }
   activeDetail.value = detail;
-  activeDetailRole.value = source.dataset.detailRole as "stem" | "grammar" | undefined;
-  if (detail && source.dataset.detailRole === "grammar") void scrollMorphologyToTop();
+  activeDetailRole.value = (source?.dataset.detailRole as "stem" | "grammar" | undefined) ?? options.detailRole;
+  if (options.preserveScroll) void anchorDockedConnection(beforeConnTop);
+  else if (detail && activeDetailRole.value === "grammar") void scrollMorphologyToTop();
   if (activeHit.value?.key !== outer.key || relatedWord.value)
     void queryTarget(outer);
   if (componentHit.value?.key !== component?.key) {
@@ -3025,7 +3108,7 @@ function insideLookupRegion(
         ?.contains(target) ||
       document.getElementById("reader-morphology-detail")?.contains(target) ||
       document.getElementById("reader-morphology-connection")?.contains(target) ||
-      (target instanceof Element && Boolean(target.closest('[data-morphology-layout-shell="reader"]'))),
+      (target instanceof Element && Boolean(target.closest("[data-explanation-flow], .reader-view__sheet-handle, .reader-syntax-panel"))),
     );
   return insideElement;
 }
@@ -3584,9 +3667,10 @@ function dismissLookup(event: PointerEvent) {
   if (event.target instanceof Element && event.target.closest("[data-lookup-key]")) return;
   if (event.target instanceof Element && event.target.closest("[data-syntax-diagram]")) return;
   if (event.target instanceof Element && event.target.closest(".l7-overlay-svg")) return;
-  // 若同段首击撑开留白或移动版心导致双击第二次按下落在段落留白区，保留当前焦点以让双击正常完成
+  // 若同段首击撑开留白或移动版心导致双击第二次按下落在段落留白区，仅在双击手势（detail >= 2）时保留焦点
   if (
-    lastParagraphTap
+    event.detail >= 2
+    && lastParagraphTap
     && performance.now() - lastParagraphTap.time < 650
     && event.target instanceof Element
     && event.target.closest<HTMLElement>("[data-block-id]")?.dataset.blockId === lastParagraphTap.blockId
@@ -3911,6 +3995,15 @@ function toggleEinkMode() {
             @click="showAppearance = true"
           >
             <Type :size="17" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            title="注音显示"
+            aria-label="注音显示"
+            :aria-pressed="appearance.rubyMode === 'all'"
+            @click="showRubyMenu = true"
+          >
+            <RubyWingIcon :size="17" aria-hidden="true" />
           </button>
           <button
             type="button"
@@ -4426,7 +4519,7 @@ function toggleEinkMode() {
       contained v-slot="{ available }"
       @enter="cancelCloseLookup" @leave="scheduleCloseLookup"
     >
-      <ReaderConnectionTree :key="activeDetail.connection.sentence[0]?.id ?? activeDetail.connection.id" :diagram="activeDetail.connection" :max-height="morphologyLayout.docked.value ? Number.POSITIVE_INFINITY : available" :scroll-mode="morphologyLayout.docked.value ? 'flow' : 'split'" @resize="refreshLookupPosition" @select="selectConnectionPart" />
+      <ReaderConnectionTree :diagram="activeDetail.connection" :max-height="morphologyLayout.docked.value ? Number.POSITIVE_INFINITY : available" :scroll-mode="morphologyLayout.docked.value ? 'flow' : 'split'" @resize="refreshLookupPosition" @select="selectConnectionPart" @hover-range="hoverConnectionPartRange" />
     </ReaderExplanationBubble>
     <ReaderSyntaxPanel
       v-if="morphologyLayout.docked.value && activeSyntaxView && !relatedWord"
@@ -4535,6 +4628,12 @@ function toggleEinkMode() {
       :appearance="appearance"
       @close="showAppearance = false"
       @update="emit('updateAppearance', $event)"
+    />
+    <RubyModeMenu
+      :show="showRubyMenu"
+      :ruby-mode="appearance.rubyMode"
+      @close="showRubyMenu = false"
+      @update="emit('updateAppearance', { ...appearance, rubyMode: $event })"
     />
     <ReaderSyntaxMenu
       :show="showSyntaxMenu"
@@ -4676,6 +4775,7 @@ function toggleEinkMode() {
   color: var(--text-secondary);
   cursor: pointer;
 }
+
 .reader-view__actions button:hover,
 .reader-view__actions button[aria-pressed="true"] {
   background: var(--accent-light);

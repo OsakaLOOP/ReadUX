@@ -59,13 +59,40 @@ export function openSession(plan: DocumentPlan, update: DocumentUpdate): Documen
     units: Object.fromEntries(update.changes.map(unit => [unit.unit_id, unit])) };
 }
 
-/** 返回 null 时请求完整快照；迟到响应保持现有对象。 */
-export function mergeSession(state: DocumentSession, update: DocumentUpdate): DocumentSession | null {
+/**
+ * 返回 `units` 中与 `[start, end)` 相交的单元下标区间 `[first, last)`。
+ * 前提：单元按 `anchor.char_range` 升序排列且互不重叠（与后端 `partition_point` 的假设一致）。
+ */
+export function planUnitSpan(
+  units: readonly Pick<AnalysisUnit, 'anchor'>[],
+  start: number,
+  end: number,
+): [number, number] {
+  const partitionPoint = (predicate: (unit: Pick<AnalysisUnit, 'anchor'>) => boolean) => {
+    let lo = 0;
+    let hi = units.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (predicate(units[mid])) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const first = partitionPoint((unit) => unit.anchor.char_range[1] <= start);
+  const last = partitionPoint((unit) => unit.anchor.char_range[0] < end);
+  return [first, Math.max(first, last)];
+}
+
+/**
+ * 合并单条增量。`ownsUnits` 为真时表示 `state.units` 由当前批次新建，可原地写入，避免重复全量拷贝。
+ * 返回 `null` 表示需要完整快照；返回原 `state` 表示迟到或重复响应。
+ */
+function mergeStep(state: DocumentSession, update: DocumentUpdate, ownsUnits: boolean): DocumentSession | null {
   if (update.session_id !== state.session_id || update.text_version !== state.text_version || update.generation < state.generation) return state;
   if (update.revision < state.revision) return state;
   if (!update.snapshot && (update.generation !== state.generation || update.base_revision === null || update.base_revision > state.revision)) return null;
   if (update.revision === state.revision && update.generation === state.generation) return state;
-  const nextUnits: Record<string, UnitUpdate> = update.snapshot ? {} : { ...state.units };
+  const nextUnits: Record<string, UnitUpdate> = update.snapshot ? {} : ownsUnits ? state.units : { ...state.units };
   for (const unit of update.changes) {
     const prev = state.units[unit.unit_id];
     const sameArtifact =
@@ -84,11 +111,17 @@ export function mergeSession(state: DocumentSession, update: DocumentUpdate): Do
     units: nextUnits };
 }
 
-/** 将同一帧内到达的多个有序会话增量合并为单次状态提交，减少 Vue 响应式重算。 */
+/** 返回 null 时请求完整快照；迟到响应保持现有对象。 */
+export function mergeSession(state: DocumentSession, update: DocumentUpdate): DocumentSession | null {
+  return mergeStep(state, update, false);
+}
+
+/** 将同一帧内到达的多个有序会话增量合并为单次状态提交，`units` 在批内仅拷贝一次。 */
 export function mergeSessionBatch(state: DocumentSession, updates: readonly DocumentUpdate[]): DocumentSession | null {
   let current = state;
   for (const update of updates) {
-    const next = mergeSession(current, update);
+    // current !== state 时，current.units 为本批次新建对象，可安全原地写入。
+    const next = mergeStep(current, update, current !== state);
     if (!next) return null;
     current = next;
   }

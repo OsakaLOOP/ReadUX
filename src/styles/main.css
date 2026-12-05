@@ -144,3 +144,6 @@ input, select, textarea, button {
 ::highlight(readux-search-hit) {
   background-color: rgba(249, 115, 22, 0.34);
 }
+::highlight(readux-cross-select) {
+  background-color: rgba(59, 130, 246, 0.24);
+}

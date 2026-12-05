@@ -6,6 +6,8 @@ export type ReaderTheme = "paper" | "sepia" | "dark" | "oled" | "eink";
 export type ReaderRubyMode = "all" | "author" | "none";
 export type PageTurnAnimation = "slide" | "fade" | "none";
 export type ReaderTextAlign = "justify" | "start";
+export type ReaderStatusBarMode = "full" | "minimal" | "off";
+export type ReaderHighlightTone = "yellow" | "green" | "blue" | "pink";
 
 export interface ReaderAppearance {
   // 既有字段
@@ -20,16 +22,20 @@ export interface ReaderAppearance {
   columnMode: ReaderColumnMode;          // 默认 "auto"
   fontFamily: ReaderFontFamily;          // 竖排默认 "mincho"，横排默认 "gothic"
   letterSpacing: number;                 // -0.02 - 0.12 em，默认 0
-  pageMarginX: number;                   // 24 - 120 px，默认 56
-  pageMarginY: number;                   // 24 - 88 px，默认 44
+  pageMarginX: number;                   // 24 - 120 px，默认 36
+  pageMarginY: number;                   // 24 - 88 px，默认 28
   paragraphIndent: boolean;              // 日文首行 1em 缩进，默认 true
   textAlign: ReaderTextAlign;            // 默认 "justify"
   theme: ReaderTheme;                    // 默认 "paper"
-  rubyMode: ReaderRubyMode;              // 默认 "all"
+  rubyMode: ReaderRubyMode;              // 默认 "author"
   pageAnimation: PageTurnAnimation;      // 默认 "slide"
-  tapZoneTurnPage: boolean;              // 点击左右边缘热区翻页，默认 true
+  tapZoneTurnPage: boolean;              // 触摸屏点击左右边缘翻页，默认 true
   wheelTurnPage: boolean;                // 滚轮翻页，默认 true
   immersiveChrome: boolean;              // 沉浸模式，默认 false
+  statusBarMode: ReaderStatusBarMode;    // 页内常态页脚显示档位，默认 "full"
+  showRunningHeader: boolean;            // 页内常态页眉显示开关，默认 true
+  showClockInStatusBar: boolean;         // 常态页脚右侧显示系统时间，默认 true
+  lastHighlightColor: ReaderHighlightTone; // 最近使用高亮颜色，默认 "yellow"
 }
 
 export const DEFAULT_READER_APPEARANCE: ReaderAppearance = {
@@ -42,16 +48,20 @@ export const DEFAULT_READER_APPEARANCE: ReaderAppearance = {
   columnMode: "auto",
   fontFamily: "gothic",
   letterSpacing: 0,
-  pageMarginX: 56,
-  pageMarginY: 44,
+  pageMarginX: 36,
+  pageMarginY: 28,
   paragraphIndent: true,
   textAlign: "justify",
   theme: "paper",
-  rubyMode: "all",
+  rubyMode: "author",
   pageAnimation: "slide",
   tapZoneTurnPage: true,
   wheelTurnPage: true,
   immersiveChrome: false,
+  statusBarMode: "full",
+  showRunningHeader: true,
+  showClockInStatusBar: true,
+  lastHighlightColor: "yellow",
 };
 
 const VIEW_MODES = new Set<ReaderViewMode>(["scroll", "paged"]);
@@ -62,6 +72,8 @@ const THEMES = new Set<ReaderTheme>(["paper", "sepia", "dark", "oled", "eink"]);
 const RUBY_MODES = new Set<ReaderRubyMode>(["all", "author", "none"]);
 const PAGE_ANIMATIONS = new Set<PageTurnAnimation>(["slide", "fade", "none"]);
 const TEXT_ALIGNS = new Set<ReaderTextAlign>(["justify", "start"]);
+const STATUS_BAR_MODES = new Set<ReaderStatusBarMode>(["full", "minimal", "off"]);
+const HIGHLIGHT_TONES = new Set<ReaderHighlightTone>(["yellow", "green", "blue", "pink"]);
 
 export function normalizeAppearance(value: Partial<ReaderAppearance>): ReaderAppearance {
   const theme = pickEnum(value.theme, THEMES, DEFAULT_READER_APPEARANCE.theme);
@@ -94,20 +106,46 @@ export function normalizeAppearance(value: Partial<ReaderAppearance>): ReaderApp
     immersiveChrome: typeof value.immersiveChrome === "boolean"
       ? value.immersiveChrome
       : DEFAULT_READER_APPEARANCE.immersiveChrome,
+    statusBarMode: pickEnum(value.statusBarMode, STATUS_BAR_MODES, DEFAULT_READER_APPEARANCE.statusBarMode),
+    showRunningHeader: typeof value.showRunningHeader === "boolean"
+      ? value.showRunningHeader
+      : DEFAULT_READER_APPEARANCE.showRunningHeader,
+    showClockInStatusBar: typeof value.showClockInStatusBar === "boolean"
+      ? value.showClockInStatusBar
+      : DEFAULT_READER_APPEARANCE.showClockInStatusBar,
+    lastHighlightColor: pickEnum(
+      value.lastHighlightColor,
+      HIGHLIGHT_TONES,
+      DEFAULT_READER_APPEARANCE.lastHighlightColor,
+    ),
   };
 }
 
-export function readingEstimate(current: number, total: number, now = new Date()) {
+const COMPLETION_TIME_FORMATTER = typeof Intl !== "undefined"
+  ? new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" })
+  : null;
+
+export function readingEstimate(
+  current: number,
+  total: number,
+  now = new Date(),
+  charsPerMinute = 400,
+) {
   const boundedTotal = Math.max(0, total);
   const boundedCurrent = Math.min(Math.max(0, current), boundedTotal);
   const remainingCharacters = boundedTotal - boundedCurrent;
-  const remainingMinutes = Math.ceil(remainingCharacters / 400);
+  const safeSpeed = Number.isFinite(charsPerMinute) ? Math.min(1200, Math.max(80, charsPerMinute)) : 400;
+  const remainingMinutes = Math.ceil(remainingCharacters / safeSpeed);
   const completion = new Date(now.getTime() + remainingMinutes * 60_000);
+  const completionLabel = COMPLETION_TIME_FORMATTER
+    ? COMPLETION_TIME_FORMATTER.format(completion)
+    : completion.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   return {
     percent: boundedTotal === 0 ? 0 : boundedCurrent / boundedTotal,
     remainingCharacters,
     remainingMinutes,
-    completionLabel: completion.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    charsPerMinute: Math.round(safeSpeed),
+    completionLabel,
   };
 }
 

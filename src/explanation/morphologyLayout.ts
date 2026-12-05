@@ -26,6 +26,8 @@ export interface MorphologyLayoutState {
   contentKey: Ref<string>;
   mode: ComputedRef<"modal" | "panel" | "sheet">;
   toggle: () => void;
+  preserveNextScroll?: () => void;
+  consumePreserveScroll?: () => boolean;
 }
 
 const morphologyLayoutKey: InjectionKey<MorphologyLayoutState> = Symbol("morphology-layout");
@@ -37,6 +39,7 @@ function createMorphologyLayout(): MorphologyLayoutState {
   const narrowViewport = ref(false);
   const mode = computed(() => morphologyLayoutMode(docked.value, narrowViewport.value));
   let media: MediaQueryList | undefined;
+  let preserveScrollOnce = false;
 
   function updateViewport() {
     narrowViewport.value = media?.matches ?? isNarrowMorphologyViewport(window.innerWidth);
@@ -49,7 +52,19 @@ function createMorphologyLayout(): MorphologyLayoutState {
   });
   onBeforeUnmount(() => media?.removeEventListener("change", updateViewport));
 
-  return { docked, active, contentKey, mode, toggle: () => { docked.value = !docked.value; } };
+  return {
+    docked,
+    active,
+    contentKey,
+    mode,
+    toggle: () => { docked.value = !docked.value; },
+    preserveNextScroll: () => { preserveScrollOnce = true; },
+    consumePreserveScroll: () => {
+      const flag = preserveScrollOnce;
+      preserveScrollOnce = false;
+      return flag;
+    },
+  };
 }
 
 export function provideMorphologyLayout() {
