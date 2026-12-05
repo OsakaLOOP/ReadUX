@@ -168,8 +168,43 @@ const lookupResult = JSON.parse(
   wasm.query_lookup_group(JSON.stringify(analyzed.lookup), readTarget.id, null),
 );
 assert.ok(lookupResult.entries.length >= 1, "应从 OPFS .kdict 返回至少一条释义");
+
+// 3b. 测试 open_plan + analyze_plan_unit 裁剪投影与 Worker 内查词缓存（query_plan_unit_lookup）
+const openedPlan = JSON.parse(wasm.open_plan("parity-doc", sampleSentence, null));
+const slimUnitRaw = wasm.analyze_plan_unit(
+  openedPlan.plan_handle,
+  0,
+  null,
+  null,
+  JSON.stringify(syntheticSource),
+);
+const slimUnit = JSON.parse(slimUnitRaw);
+assert.equal(slimUnit.document.structure_graph.entities.length, 0, "裁剪投影应清理 structure_graph");
+assert.equal(slimUnit.lookup.candidate_targets.length, 0, "裁剪投影应清理 candidate_targets");
+const slimReadTarget = slimUnit.lookup.outer_targets.find((t) => t.surface === "読む");
+assert.ok(slimReadTarget, "裁剪后仍应保留『読む』目标");
+assert.equal(slimReadTarget.matrix_request.lookup_forms.length, 0, "裁剪后应清理 matrix_request.lookup_forms");
+const cachedLookupResult = JSON.parse(
+  wasm.query_plan_unit_lookup(openedPlan.plan_handle, 0, slimReadTarget.id, null, null),
+);
+assert.equal(
+  cachedLookupResult.entries.length,
+  lookupResult.entries.length,
+  "Worker 内缓存查词结果条目数应与完整查询一致",
+);
+wasm.close_plan(openedPlan.plan_handle);
+
+const targetFallbackResult = JSON.parse(
+  wasm.query_target_lookup(JSON.stringify(slimReadTarget), null, null),
+);
+assert.equal(
+  targetFallbackResult.entries.length,
+  lookupResult.entries.length,
+  "缓存单元水合后单目标重建查词结果应与完整查询一致",
+);
+
 console.log(
-  `[WASM Analysis & Dict] 命中词典: ${lookupResult.dictionary_names.join(", ")}; 返回条目数=${lookupResult.entries.length}`,
+  `[WASM Analysis & Dict] 命中词典: ${lookupResult.dictionary_names.join(", ")}; 返回条目数=${lookupResult.entries.length}; 裁剪单单元载荷=${slimUnitRaw.length} B`,
 );
 
 // 4. 性能基准测试

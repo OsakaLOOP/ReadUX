@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from "vue";
-import { Cloud, LogIn, RefreshCw, Send, ShieldCheck, X } from "@lucide/vue";
+import { BookPlus, Cloud, Cpu, RefreshCw, Send, ShieldCheck, X } from "@lucide/vue";
 import ReaderSurface from "../reader/ReaderSurface.vue";
 import {
   exchangeExternalOAuthToken,
@@ -12,15 +12,25 @@ import {
   type InferenceTicketRecord,
 } from "../../services/webBackend";
 import {
+  fetchDevResourcesSummary,
   getBookAdvisory,
+  getWasmStatusSnapshot,
+  importDevEpubBook,
+  loadDevUnidic,
   submitBookMissingToColabQueue,
+  subscribeWebDriver,
   syncWebStateWithBackend,
+  type DevResourcesSummary,
   type SimhashAdvisoryReport,
 } from "../../services/webWasmDriver";
 
 const props = defineProps<{
   activeBookId: string | null;
   activeBookTitle: string | null;
+}>();
+
+const emit = defineEmits<{
+  importedBook: [bookId: string];
 }>();
 
 const user = ref<AuthUserSession | null>(null);
@@ -33,6 +43,12 @@ const busy = ref(false);
 const tickets = ref<InferenceTicketRecord[]>([]);
 const advisory = ref<SimhashAdvisoryReport | null>(null);
 const advisoryDismissed = ref(false);
+const devSummary = ref<DevResourcesSummary | null>(null);
+const wasmStatus = ref(getWasmStatusSnapshot());
+
+subscribeWebDriver(() => {
+  wasmStatus.value = getWasmStatusSnapshot();
+});
 
 async function refreshAccount() {
   user.value = await fetchCurrentUser();
@@ -119,8 +135,41 @@ async function handleSubmitTicket() {
   }
 }
 
+async function handleImportDevEpub(book: DevResourcesSummary["epubs"][number]) {
+  actionError.value = "";
+  syncStatus.value = "";
+  busy.value = true;
+  try {
+    const res = await importDevEpubBook(book.id, `${book.title}.epub`);
+    modalOpen.value = false;
+    emit("importedBook", res.book.id);
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function handleLoadDevUnidic(register: "cwj" | "csj") {
+  actionError.value = "";
+  syncStatus.value = "";
+  busy.value = true;
+  try {
+    await loadDevUnidic(register);
+    wasmStatus.value = getWasmStatusSnapshot();
+    syncStatus.value = `已加载 UniDic ${register.toUpperCase()} 至 WASM`;
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    busy.value = false;
+  }
+}
+
 onMounted(() => {
   void refreshAccount();
+  void fetchDevResourcesSummary().then((res) => {
+    devSummary.value = res;
+  });
 });
 
 watch(
@@ -138,12 +187,12 @@ defineExpose({ refreshAdvisory });
   <div class="web-controls-wrap">
     <button type="button" class="web-pill-btn" @click="modalOpen = true">
       <Cloud v-if="user" :size="15" aria-hidden="true" />
-      <LogIn v-else :size="15" aria-hidden="true" />
-      <span>{{ user ? `${user.tier.toUpperCase()} · ${user.emailMasked}` : "云端账号 / 工单" }}</span>
+      <Cpu v-else :size="15" aria-hidden="true" />
+      <span>{{ user ? `${user.tier.toUpperCase()} · ${user.emailMasked}` : "WASM / 冻结资源" }}</span>
     </button>
 
     <div
-      v-if="advisory && !advisoryDismissed && (advisory.candidateHint || advisory.unmatchedParagraphs.length > 0)"
+      v-if="advisory && !advisoryDismissed && (advisory.candidateHint || (!devSummary?.frozenStoreAvailable && advisory.unmatchedParagraphs.length > 0))"
       class="simhash-banner"
       role="status"
     >
@@ -181,8 +230,53 @@ defineExpose({ refreshAdvisory });
       </div>
     </div>
 
-    <ReaderSurface :show="modalOpen" variant="modal" title="云端账号、同步与 Colab 推理工单" @close="modalOpen = false">
+    <ReaderSurface :show="modalOpen" variant="modal" title="Web WASM 运行时与云端服务" @close="modalOpen = false">
       <div class="web-modal-body">
+        <section v-if="devSummary" class="panel-block">
+          <h4>本地开发资源（WASM 实时分析 + 冻结 GiNZA）</h4>
+          <p class="hint">
+            冻结 GiNZA 数据库：{{ devSummary.frozenStoreAvailable ? "已接入 (data/frozen-sources.sqlite)" : "未检测到" }}
+            · CWJ：{{ wasmStatus.unidic_cwj_loaded ? "已加载" : "按需加载" }}
+            · 已挂载词典：{{ wasmStatus.dicts.map((d) => d.display_name).join(" / ") || "无" }}
+          </p>
+          <div v-if="devSummary.unidic.length" class="oauth-row">
+            <button
+              v-for="u in devSummary.unidic"
+              :key="u.register"
+              type="button"
+              class="secondary-btn"
+              :disabled="busy || (u.register === 'cwj' ? wasmStatus.unidic_cwj_loaded : wasmStatus.unidic_csj_loaded)"
+              @click="void handleLoadDevUnidic(u.register)"
+            >
+              <Cpu :size="14" aria-hidden="true" />
+              <span>
+                {{
+                  (u.register === "cwj" ? wasmStatus.unidic_cwj_loaded : wasmStatus.unidic_csj_loaded)
+                    ? `已加载 UniDic ${u.register.toUpperCase()}`
+                    : `加载 UniDic ${u.register.toUpperCase()} (${Math.round(u.size / 1024 / 1024)} MB)`
+                }}
+              </span>
+            </button>
+          </div>
+          <div v-if="devSummary.epubs.length" class="dev-epub-list">
+            <p class="hint">选择本地原书 EPUB（由 WASM 实时解析并匹配冻结 GiNZA 句法，非加载静态预分析）：</p>
+            <div class="dev-epub-grid">
+              <button
+                v-for="book in devSummary.epubs.slice(0, 8)"
+                :key="book.id"
+                type="button"
+                class="dev-epub-item"
+                :disabled="busy"
+                @click="void handleImportDevEpub(book)"
+              >
+                <BookPlus :size="14" aria-hidden="true" />
+                <span class="dev-epub-title">{{ book.title }}</span>
+                <span class="dev-epub-meta">{{ book.frozenUnits }} 冻结单元</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
         <section class="panel-block">
           <h4>外部 OAuth 网关账号</h4>
           <div v-if="user" class="account-summary">
@@ -278,4 +372,11 @@ h4 { margin: 0; font-size: .9rem; color: var(--text-primary); }
 .ticket-status { padding: 2px 7px; border-radius: 999px; background: var(--bg-secondary); color: var(--accent-color); font-size: .72rem; font-weight: 600; }
 .status-ok { margin: 0; color: var(--accent-color); font-size: .8rem; }
 .status-err { margin: 0; color: var(--novelty-high-text); font-size: .8rem; }
+.dev-epub-list { display: grid; gap: 6px; margin-top: 4px; }
+.dev-epub-grid { display: grid; gap: 6px; max-height: 200px; overflow-y: auto; }
+.dev-epub-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-secondary); color: var(--text-primary); font-size: .79rem; text-align: left; cursor: pointer; }
+.dev-epub-item:hover:not(:disabled) { border-color: var(--accent-color); color: var(--accent-color); }
+.dev-epub-item:disabled { opacity: .55; cursor: progress; }
+.dev-epub-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.dev-epub-meta { flex-shrink: 0; color: var(--text-secondary); font-size: .72rem; }
 </style>
