@@ -4,7 +4,9 @@ import { BookPaginationIndex } from "./paginator.ts";
 import {
   collectSectionUnitLookups,
   computeCrossSectionPrefetchRange,
+  mergeActivatedRanges,
   projectBlockInlines,
+  rangesOverlapSpan,
   splitTextForAutoTcy,
 } from "./sectionProjection.ts";
 
@@ -70,8 +72,8 @@ test("projectBlockInlines 保留作者注音、行内语义标记与分析期词
       capsules: [{ id: "u1:t1", range: [0, 2] }],
       morphology: [],
       kanjiReadings: [
-        { range: [0, 2], reading: "はしっ" },
-        { range: [3, 5], reading: "いっ" },
+        { range: [0, 1], reading: "はし" },
+        { range: [3, 4], reading: "い" },
       ],
     },
   ];
@@ -101,6 +103,8 @@ test("projectBlockInlines 保留作者注音、行内语义标记与分析期词
     ],
     lookups,
     "p1",
+    null,
+    "all",
   );
 
   assert.equal(segments[0].kind, "capsules");
@@ -109,10 +113,37 @@ test("projectBlockInlines 保留作者注音、行内语义标记与分析期词
   assert.equal(allParts[0].reading, "かけっ");
   assert.equal(allParts[0].rubySource, "author");
   assert.equal(allParts[0].hit?.target.id, "t1");
-  // 未标注作者注音的后续汉字保留 analysis 注音
-  const ikuPart = allParts.find((p) => p.text === "行っ");
-  assert.equal(ikuPart?.reading, "いっ");
+  // 未标注作者注音的后续汉字仅保留汉字部分 analysis 注音，去除重复送假名「っ」
+  const ikuPart = allParts.find((p) => p.text === "行");
+  assert.equal(ikuPart?.reading, "い");
   assert.equal(ikuPart?.rubySource, "analysis");
+  const okuriganaPart = allParts.find((p) => p.text === "っ");
+  assert.equal(okuriganaPart?.reading, undefined);
+
+  // 仅作者模式不附加分析注音，隐藏模式不输出任何注音
+  const authorOnlySegs = projectBlockInlines(
+    [
+      { kind: "ruby", runs: [{ base: "走っ", reading: "かけっ", charRange: [0, 2] }], charRange: [0, 2] },
+      { kind: "text", text: "て行った。", charRange: [2, 7] },
+    ],
+    lookups,
+    "p1-auth",
+    null,
+    "author",
+  );
+  const authorOnlyParts = authorOnlySegs[0].kind === "capsules" ? authorOnlySegs[0].capsules.flatMap((c) => c.parts) : [];
+  assert.equal(authorOnlyParts[0].reading, "かけっ");
+  assert.equal(authorOnlyParts.find((p) => p.text === "行")?.reading, undefined);
+
+  const hiddenSegs = projectBlockInlines(
+    [{ kind: "ruby", runs: [{ base: "走っ", reading: "かけっ", charRange: [0, 2] }], charRange: [0, 2] }],
+    lookups,
+    "p1-none",
+    null,
+    "none",
+  );
+  const hiddenParts = hiddenSegs[0].kind === "capsules" ? hiddenSegs[0].capsules.flatMap((c) => c.parts) : [];
+  assert.equal(hiddenParts[0].reading, undefined);
 
   assert.equal(segments[1].kind, "mark");
   assert.deepEqual(segments[1].marks, ["bouten"]);
@@ -251,4 +282,28 @@ test("collectSectionUnitLookups 以 context_range[0] 为坐标基并按 anchor �
   assert.equal(kanjiPart?.hit?.target.id, "t-anchor");
   const prefixPart = parts.find((p) => p.text === "あいう");
   assert.equal(prefixPart?.hit, null);
+});
+
+test("mergeActivatedRanges 单向累积投影窗口并在已覆盖时保持引用稳定", () => {
+  const w1 = mergeActivatedRanges([], [0, 1800]);
+  assert.deepEqual(w1, [[0, 1800]]);
+
+  // 重复或子区间直接返回原引用，避免触发下级 computed 重算
+  const wSame = mergeActivatedRanges(w1, [200, 1400]);
+  assert.equal(wSame, w1);
+
+  // 相邻延伸合并
+  const w2 = mergeActivatedRanges(w1, [1200, 2600]);
+  assert.deepEqual(w2, [[0, 2600]]);
+
+  // 跳跃跳转保留各自区间，不波及中间未访问段落
+  const w3 = mergeActivatedRanges(w2, [6000, 7800]);
+  assert.deepEqual(w3, [
+    [0, 2600],
+    [6000, 7800],
+  ]);
+
+  assert.equal(rangesOverlapSpan(w3, [100, 500]), true);
+  assert.equal(rangesOverlapSpan(w3, [3000, 5000]), false);
+  assert.equal(rangesOverlapSpan(w3, [7000, 8200]), true);
 });

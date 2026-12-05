@@ -786,6 +786,26 @@
   - 5. 浏览器端 OPFS 词典存储、适配器与开源回退（5.1 `.kdict` 零膨胀按块读取架构、5.2 特定词典适配器保留与开源基础词典回退）
   - 6. 极简后端、外部 OAuth/邮件网关边界与 Colab 工单调度（6.1 外部 OAuth 与邮件网关抽象边界、6.2 后端核心职责与状态流转）
 
+## KOReader 分页阅读交互调研外部来源（2026-12-03）
+
+本轮调研用于评估 KOReader 作为通用阅读器在分页模式下的交互设计与状态栏机制，内部基线对照 [分页翻页阅读器模块设计文档](docs/paged_reader_design.md)、[ReaderProgressBar.vue](src/components/reader/ReaderProgressBar.vue) 与 [PagedReaderView.vue](src/components/reader/paged/PagedReaderView.vue)。
+
+| 外部来源 | 链接 | 核查内容 |
+| --- | --- | --- |
+| KOReader User Guide | <https://koreader.rocks/user_guide/> | 官方用户手册：阅读界面工具栏（Top Menu / Bottom Menu）、Status Bar 与 Alt Status Bar、Progress bar 章节刻度与模式、Skim Widget（`-1` / `+1` / `-10` / `+10` / Pin 页）、Book Map、Page Browser、Dogear 折角书签、Two-tap 高亮、Page Overlap、Footnote 弹窗与“Go back to previous location”、Reading Statistics、Hidden flows 排除 |
+| KOReader User Guide 源码 (`en.html`) | <https://github.com/koreader/koreader.github.io/blob/master/user_guide/en.html> | 官方用户手册英文主源文档与章节结构依据 |
+| KOReader 源码仓库 (`koreader/koreader`) | <https://github.com/koreader/koreader> | 阅读器核心模块定位：`frontend/apps/reader/modules/readerfooter.lua`、`frontend/ui/widget/skimtowidget.lua`、`frontend/apps/reader/modules/readerbookmark.lua`、`frontend/apps/reader/modules/readerpagemap.lua`、`frontend/apps/reader/modules/readerrolling.lua` |
+
+### KOReader 官方手册与核心模块内容索引
+
+- KOReader User Guide（核心阅读与分页交互相关主题）
+  - User Interface Overview：File Browser、Reading Screen、Top Menu、Bottom Menu
+  - Status Bar & Progress Bar：Bottom Status Bar、Alt Status Bar、Item Cycling / Locking、Chapter vs Book Progress、Chapter Ticks（ToC 深度控制）、Progress Bar 滑动切章与长按触发 Skim
+  - Moving Through Your Book（Fly Through Tools）：Skim Widget（滑块、章节刻度、书签刻度、`-1`/`+1`/`-10`/`+10` 步进、Pin Reference Page）、Book Map（全书章节区块、已读/未读分布、高亮与书签落点、历史位置标记）、Page Browser（缩略图胶片条/网格浏览、按书签/高亮筛选）
+  - Bookmarks, Highlights & Links：Dogear 折角书签、Two-tap Cross-Page Highlight、Bookmarks Browser 筛选、Footnote 弹窗、Go back to previous location 位置历史栈、Non-linear reading & Hidden flows（排除附录/尾注对进度与剩余页数统计的影响）
+  - Reading Statistics & Layout：当前章/全书阅读时长、自适应速度估算剩余时间、Reading Calendar、Page Overlap（半屏/跨页上下文提示）
+
+
 
 
 

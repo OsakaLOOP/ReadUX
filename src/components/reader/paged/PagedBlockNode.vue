@@ -8,6 +8,8 @@ import {
   type ProjectedInlineSegment,
   type SectionUnitLookup,
 } from "../../../reader/paged/sectionProjection";
+import type { ReaderRubyMode } from "../../../reader/reading";
+import type { LineStrutSpec } from "../../../reader/syntax/options";
 import type { SavedSelection } from "../../../types/reader";
 import PagedInlineSegments from "./PagedInlineSegments.vue";
 
@@ -17,6 +19,7 @@ const props = defineProps<{
   block: RichBlockNode;
   lookups: SectionUnitLookup[];
   writingMode: BookWritingMode;
+  rubyMode: ReaderRubyMode;
   activeRanges?: CapsuleActiveRange[];
   activeLookupKey?: string | null;
   mergedRange?: [number, number] | null;
@@ -24,6 +27,7 @@ const props = defineProps<{
   searchHighlightRange?: [number, number] | null;
   resolveImageUrl: (src: string) => string;
   autoTcy?: boolean;
+  lineStruts?: Record<string, LineStrutSpec>;
 }>();
 
 const emit = defineEmits<{
@@ -38,7 +42,7 @@ const emit = defineEmits<{
 }>();
 
 function projectInlines(inlines: RichInlineNode[], keyPrefix: string): ProjectedInlineSegment[] {
-  return projectBlockInlines(inlines, props.lookups, keyPrefix, props.mergedRange);
+  return projectBlockInlines(inlines, props.lookups, keyPrefix, props.mergedRange, props.rubyMode);
 }
 
 const blockSegments = computed<ProjectedInlineSegment[]>(() => {
@@ -96,6 +100,7 @@ const anchorIdAttr = computed(() => {
       :search-highlight-range="searchHighlightRange"
       :resolve-image-url="resolveImageUrl"
       :auto-tcy="autoTcy"
+      :line-struts="lineStruts"
       @lookup-part="emit('lookupPart', { ...$event, blockRange: block.charRange })"
       @part-enter="emit('partEnter', { ...$event, blockRange: block.charRange })"
       @part-leave="emit('partLeave', $event)"
@@ -125,6 +130,7 @@ const anchorIdAttr = computed(() => {
       :search-highlight-range="searchHighlightRange"
       :resolve-image-url="resolveImageUrl"
       :auto-tcy="autoTcy"
+      :line-struts="lineStruts"
       @lookup-part="emit('lookupPart', { ...$event, blockRange: block.charRange })"
       @part-enter="emit('partEnter', { ...$event, blockRange: block.charRange })"
       @part-leave="emit('partLeave', $event)"
@@ -167,6 +173,7 @@ const anchorIdAttr = computed(() => {
         :search-highlight-range="searchHighlightRange"
         :resolve-image-url="resolveImageUrl"
         :auto-tcy="autoTcy"
+        :line-struts="lineStruts"
         @lookup-part="emit('lookupPart', { ...$event, blockRange: block.caption!.charRange })"
         @part-enter="emit('partEnter', { ...$event, blockRange: block.caption!.charRange })"
         @part-leave="emit('partLeave', $event)"
@@ -217,6 +224,7 @@ const anchorIdAttr = computed(() => {
       :block="child"
       :lookups="lookups"
       :writing-mode="writingMode"
+      :ruby-mode="rubyMode"
       :active-ranges="activeRanges"
       :active-lookup-key="activeLookupKey"
       :merged-range="mergedRange"
@@ -224,6 +232,7 @@ const anchorIdAttr = computed(() => {
       :search-highlight-range="searchHighlightRange"
       :resolve-image-url="resolveImageUrl"
       :auto-tcy="autoTcy"
+      :line-struts="lineStruts"
       @lookup-part="emit('lookupPart', $event)"
       @part-enter="emit('partEnter', $event)"
       @part-leave="emit('partLeave', $event)"
@@ -256,6 +265,7 @@ const anchorIdAttr = computed(() => {
         :block="child"
         :lookups="lookups"
         :writing-mode="writingMode"
+        :ruby-mode="rubyMode"
         :active-ranges="activeRanges"
         :active-lookup-key="activeLookupKey"
         :merged-range="mergedRange"
@@ -263,6 +273,7 @@ const anchorIdAttr = computed(() => {
         :search-highlight-range="searchHighlightRange"
         :resolve-image-url="resolveImageUrl"
         :auto-tcy="autoTcy"
+        :line-struts="lineStruts"
         @lookup-part="emit('lookupPart', $event)"
         @part-enter="emit('partEnter', $event)"
         @part-leave="emit('partLeave', $event)"
@@ -300,6 +311,7 @@ const anchorIdAttr = computed(() => {
             :search-highlight-range="searchHighlightRange"
             :resolve-image-url="resolveImageUrl"
             :auto-tcy="autoTcy"
+            :line-struts="lineStruts"
             @lookup-part="emit('lookupPart', { ...$event, blockRange: cell.charRange })"
             @part-enter="emit('partEnter', { ...$event, blockRange: cell.charRange })"
             @part-leave="emit('partLeave', $event)"

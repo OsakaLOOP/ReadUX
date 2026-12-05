@@ -217,6 +217,70 @@ export function estimateSectionPageCount(sectionChars: number, estimatedCharsPer
   return Math.max(1, Math.ceil(sectionChars / Math.max(80, estimatedCharsPerPage)));
 }
 
+function blockCharRange(block: RichSectionNode["blocks"][number]): [number, number] {
+  return "charRange" in block ? block.charRange : [block.charOffset, block.charOffset];
+}
+
+/**
+ * 将超长分节按块边界拆分为有界布局子分节，避免单章过长导致浏览器同步排版与 DOM 挂载卡死。
+ * 不改变原始 AST 与全局字符坐标；常规篇幅章节保持原样返回。
+ */
+export function splitOversizedSections(
+  sections: RichSectionNode[],
+  options?: { maxChars?: number; maxBlocks?: number },
+): RichSectionNode[] {
+  const maxChars = Math.max(2000, options?.maxChars ?? 10000);
+  const maxBlocks = Math.max(30, options?.maxBlocks ?? 150);
+  const out: RichSectionNode[] = [];
+
+  for (const section of sections) {
+    const totalChars = Math.max(0, section.charRange[1] - section.charRange[0]);
+    if (section.blocks.length <= maxBlocks && totalChars <= maxChars) {
+      out.push(section);
+      continue;
+    }
+
+    let chunkBlocks: RichSectionNode["blocks"] = [];
+    let chunkStart: number | null = null;
+    let chunkEnd = section.charRange[0];
+    let partIdx = 0;
+
+    const flushChunk = () => {
+      if (chunkBlocks.length === 0) return;
+      partIdx += 1;
+      const start = chunkStart ?? chunkEnd;
+      const end = Math.max(start, chunkEnd);
+      out.push({
+        ...section,
+        id: `${section.id}#part-${partIdx}`,
+        charRange: [start, end],
+        blocks: chunkBlocks,
+      });
+      chunkBlocks = [];
+      chunkStart = null;
+    };
+
+    for (const block of section.blocks) {
+      const [bStart, bEnd] = blockCharRange(block);
+      const nextStart = chunkStart === null ? bStart : Math.min(chunkStart, bStart);
+      const nextEnd = Math.max(chunkEnd, bEnd);
+      const wouldExceed =
+        chunkBlocks.length > 0
+        && (chunkBlocks.length >= maxBlocks || nextEnd - nextStart > maxChars);
+      if (wouldExceed) {
+        flushChunk();
+      }
+      if (chunkStart === null) chunkStart = bStart;
+      else chunkStart = Math.min(chunkStart, bStart);
+      chunkEnd = Math.max(chunkEnd, bEnd);
+      chunkBlocks.push(block);
+    }
+    flushChunk();
+  }
+
+  return out;
+}
+
 /**
  * 全书分页缓存与页码估算器。
  */
@@ -225,6 +289,9 @@ export class BookPaginationIndex {
   private maps = new Map<string, SectionPageMap>();
   private layoutSignature = "";
   private estimatedCharsPerPage = 650;
+  private prefixPages: number[] = [];
+  private cachedTotalPages = 1;
+  private countsDirty = true;
 
   constructor(sections: RichSectionNode[], initialCharsPerPage = 650) {
     this.sections = sections;
@@ -234,12 +301,14 @@ export class BookPaginationIndex {
   setSections(sections: RichSectionNode[]) {
     this.sections = sections;
     this.maps.clear();
+    this.countsDirty = true;
   }
 
   invalidateIfSignatureChanged(signature: string): boolean {
     if (this.layoutSignature === signature) return false;
     this.layoutSignature = signature;
     this.maps.clear();
+    this.countsDirty = true;
     return true;
   }
 
@@ -252,6 +321,7 @@ export class BookPaginationIndex {
       layoutSignature,
     });
     this.recomputeCharsPerPageEstimate();
+    this.countsDirty = true;
   }
 
   getSectionMap(sectionId: string): SectionPageMap | undefined {
@@ -267,21 +337,30 @@ export class BookPaginationIndex {
     return estimateSectionPageCount(chars, this.estimatedCharsPerPage);
   }
 
-  getTotalPages(): number {
-    let total = 0;
-    for (let i = 0; i < this.sections.length; i++) {
-      total += this.getSectionPageCount(i);
+  private ensurePrefixCounts() {
+    if (!this.countsDirty) return;
+    const len = this.sections.length;
+    const prefix = new Array<number>(len + 1);
+    prefix[0] = 0;
+    for (let i = 0; i < len; i++) {
+      prefix[i + 1] = prefix[i] + this.getSectionPageCount(i);
     }
-    return Math.max(1, total);
+    this.prefixPages = prefix;
+    this.cachedTotalPages = Math.max(1, prefix[len] ?? 0);
+    this.countsDirty = false;
+  }
+
+  getTotalPages(): number {
+    this.ensurePrefixCounts();
+    return this.cachedTotalPages;
   }
 
   toGlobalPageIndex(sectionIndex: number, pageIndexInSection: number): number {
-    let offset = 0;
+    if (this.sections.length === 0) return 0;
+    this.ensurePrefixCounts();
     const boundedSec = Math.max(0, Math.min(this.sections.length - 1, sectionIndex));
-    for (let i = 0; i < boundedSec; i++) {
-      offset += this.getSectionPageCount(i);
-    }
-    const secCount = this.getSectionPageCount(boundedSec);
+    const offset = this.prefixPages[boundedSec] ?? 0;
+    const secCount = (this.prefixPages[boundedSec + 1] ?? offset + 1) - offset;
     return offset + Math.max(0, Math.min(secCount - 1, pageIndexInSection));
   }
 
@@ -289,26 +368,33 @@ export class BookPaginationIndex {
     if (this.sections.length === 0) {
       return { sectionIndex: 0, pageIndexInSection: 0, estimatedCharOffset: 0 };
     }
-    let remaining = Math.max(0, Math.floor(globalPageIndex));
-    for (let i = 0; i < this.sections.length; i++) {
-      const count = this.getSectionPageCount(i);
-      if (remaining < count || i === this.sections.length - 1) {
-        const pageInSec = Math.min(count - 1, remaining);
-        const section = this.sections[i];
-        const measured = this.maps.get(section.id);
-        const estimatedCharOffset = measured?.pages[pageInSec]
-          ? measured.pages[pageInSec].charRange[0]
-          : section.charRange[0]
-            + Math.floor(((section.charRange[1] - section.charRange[0]) * pageInSec) / Math.max(1, count));
-        return {
-          sectionIndex: i,
-          pageIndexInSection: pageInSec,
-          estimatedCharOffset,
-        };
+    this.ensurePrefixCounts();
+    const total = this.cachedTotalPages;
+    const bounded = Math.max(0, Math.min(total - 1, Math.floor(globalPageIndex)));
+    let lo = 0;
+    let hi = this.sections.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (this.prefixPages[mid + 1] <= bounded) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
       }
-      remaining -= count;
     }
-    return { sectionIndex: 0, pageIndexInSection: 0, estimatedCharOffset: 0 };
+    const secIdx = lo;
+    const section = this.sections[secIdx];
+    const count = Math.max(1, (this.prefixPages[secIdx + 1] ?? 1) - (this.prefixPages[secIdx] ?? 0));
+    const pageInSec = Math.min(count - 1, Math.max(0, bounded - (this.prefixPages[secIdx] ?? 0)));
+    const measured = this.maps.get(section.id);
+    const estimatedCharOffset = measured?.pages[pageInSec]
+      ? measured.pages[pageInSec].charRange[0]
+      : section.charRange[0]
+        + Math.floor(((section.charRange[1] - section.charRange[0]) * pageInSec) / count);
+    return {
+      sectionIndex: secIdx,
+      pageIndexInSection: pageInSec,
+      estimatedCharOffset,
+    };
   }
 
   findSectionIndexByCharOffset(charOffset: number): number {

@@ -31,6 +31,10 @@ export class ReadingHistoryStack {
     return this.backStack[this.backStack.length - 1];
   }
 
+  get lastForwardEntry(): ReadingHistoryEntry | undefined {
+    return this.forwardStack[this.forwardStack.length - 1];
+  }
+
   push(entry: Omit<ReadingHistoryEntry, "timestamp"> & { timestamp?: number }) {
     const normalized: ReadingHistoryEntry = {
       ...entry,

@@ -12,19 +12,24 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
+  Info,
   ListTree,
   LoaderCircle,
+  Maximize2,
+  Minimize2,
   RotateCcw,
   Search,
+  Settings2,
   Trash2,
   Type,
   X,
 } from "@lucide/vue";
 import type { BookWritingMode, RichBlockNode, RichSectionNode } from "../../../reader/ast/types";
 import { resolveRichBookAst } from "../../../reader/ast/fromMarkdown";
-import type { CapsuleActiveRange } from "../../../reader/capsuleRuns";
+import { resolveCapsuleFocusRanges, type CapsuleActiveRange } from "../../../reader/capsuleRuns";
+import { componentForRange } from "../../../reader/capsuleProjection";
 import type { ReaderChapter, ReaderDocument } from "../../../reader/document";
-import { findTextMatches } from "../../../reader/find";
+import { buildSelectionsMarkdown, triggerTextDownload } from "../../../reader/exportNotes";
 import type { LibraryBook, LibraryResource } from "../../../reader/library";
 import type { BookTurnDirection } from "../../../reader/markPlayback";
 import { morphologyLocalTransition } from "../../../reader/morphologyBubble";
@@ -33,15 +38,23 @@ import {
   formatReadingDuration,
   readingEstimate,
   type ReaderAppearance,
+  type ReaderStatusBarMode,
 } from "../../../reader/reading";
 import {
   alignVerticalParagraphGap,
+  mapPhysicalDirectionToPageDelta,
   pageTranslateX,
   quantizeVerticalPageWidth,
   resolveColumnCount,
   resolveEffectiveWritingMode,
   resolvePageProgression,
 } from "../../../reader/paged/axis";
+import {
+  extendCrossPageSelection,
+  startCrossPageSelection,
+  type CrossPageSelectionState,
+} from "../../../reader/paged/crossPageSelection";
+import { resolveFootnoteTarget, type ResolvedFootnoteTarget } from "../../../reader/paged/footnote";
 import {
   classifyPointerMove,
   classifyTap,
@@ -50,15 +63,25 @@ import {
 } from "../../../reader/paged/gestures";
 import { ReadingHistoryStack } from "../../../reader/paged/history";
 import {
+  buildChapterNavPoints,
+  buildScrubberTicks,
+  resolveAdjacentChapter,
+  resolveChapterTitleForOffset,
+} from "../../../reader/paged/navigation";
+import {
   BookPaginationIndex,
   computeHorizontalPages,
   computeVerticalPages,
   findPageIndexByCharOffset,
+  splitOversizedSections,
   type PageSlice,
   type VerticalMeasuredItem,
 } from "../../../reader/paged/paginator";
+import { PagedSlideController } from "../../../reader/paged/slideScheduler";
 import {
+  collectSectionUnitLookups,
   computeCrossSectionPrefetchRange,
+  projectBlockInlines,
   type PagedCapsulePart,
 } from "../../../reader/paged/sectionProjection";
 import { L7SessionIndex } from "../../../reader/syntax/store";
@@ -74,6 +97,7 @@ import {
   hasActiveSyntaxDecoration,
   loadSyntaxDisplayOptions,
   saveSyntaxDisplayOptions,
+  type LineStrutSpec,
   type SyntaxDisplayOptions,
 } from "../../../reader/syntax/options";
 import { buildSyntaxPanelView } from "../../../reader/syntax/presentation";
@@ -87,16 +111,25 @@ import {
 import { useMorphologyLayout } from "../../../explanation/morphologyLayout";
 import { useExplanationSheet } from "../../../composables/useExplanationSheet";
 import { useTouchBrush } from "../../../composables/useTouchBrush";
+import { useImmersiveChrome } from "../../../composables/reader/useImmersiveChrome";
 import { useReaderBookmarks } from "../../../composables/reader/useReaderBookmarks";
+import { useReaderFullscreen } from "../../../composables/reader/useReaderFullscreen";
 import { useReaderLookup } from "../../../composables/reader/useReaderLookup";
-import type { DocumentSession } from "../../../reader/session";
+import { useReaderSearch } from "../../../composables/reader/useReaderSearch";
+import { useReadingStats } from "../../../composables/reader/useReadingStats";
+import { planUnitSpan, type DocumentSession } from "../../../reader/session";
 import type { HighlightColor, SavedSelection } from "../../../types/reader";
+import type { DictionarySettings } from "../../../types";
+import { isWebWasmMode } from "../../../services/runtime";
 import type { SelectionDraft } from "../ReaderHost.vue";
+import DictionarySettingsPanel from "../../dictionary/DictionarySettingsPanel.vue";
 import GraphHubIcon from "../../common/GraphHubIcon.vue";
+import RubyWingIcon from "../../common/RubyWingIcon.vue";
 import TooltipPanel from "../../TooltipPanel.vue";
 import ParticleGrammarPopover from "../../grammar/ParticleGrammarPopover.vue";
 import MorphologyLayoutToggle from "../../explanation/MorphologyLayoutToggle.vue";
 import ReaderAppearancePanel from "../ReaderAppearancePanel.vue";
+import RubyModeMenu from "../RubyModeMenu.vue";
 import ReaderConnectionTree from "../ReaderConnectionTree.vue";
 import ReaderExplanationBubble from "../ReaderExplanationBubble.vue";
 import ReaderMorphologyEntry from "../ReaderMorphologyEntry.vue";
@@ -106,8 +139,16 @@ import ReaderProgressBar from "../ReaderProgressBar.vue";
 import ReaderSyntaxMenu from "../syntax/ReaderSyntaxMenu.vue";
 import ReaderSyntaxPanel from "../syntax/ReaderSyntaxPanel.vue";
 import SyntaxStructureDiagram from "../syntax/SyntaxStructureDiagram.vue";
+import BookInfoModal from "./BookInfoModal.vue";
+import type { ScrubberPreviewInfo } from "./ChapterScrubber.vue";
 import ImageLightbox from "./ImageLightbox.vue";
+import PageJumpPopover from "./PageJumpPopover.vue";
+import PagedFootnotePopover from "./PagedFootnotePopover.vue";
+import PagedRunningFooter from "./PagedRunningFooter.vue";
+import PagedRunningHeader from "./PagedRunningHeader.vue";
+import PagedSearchPanel from "./PagedSearchPanel.vue";
 import PagedSectionRenderer from "./PagedSectionRenderer.vue";
+import PagedSelectionToolbar from "./PagedSelectionToolbar.vue";
 import PagedSyntaxOverlay from "./PagedSyntaxOverlay.vue";
 
 const props = defineProps<{
@@ -119,6 +160,8 @@ const props = defineProps<{
   initialOffset: number;
   selections: SavedSelection[];
   retrying: boolean;
+  bookInfoTrigger?: number;
+  chromeHoverTick?: { kind: "enter" | "leave"; seq: number } | null;
 }>();
 
 const emit = defineEmits<{
@@ -138,6 +181,7 @@ const emit = defineEmits<{
   pageTurn: [direction: BookTurnDirection, durationMs?: number];
   pageTurnScrub: [direction: BookTurnDirection, progress: number];
   pageTurnSettle: [direction: BookTurnDirection, complete: boolean, durationMs?: number];
+  chromeStateChange: [state: { overlayMode: boolean; visible: boolean }];
 }>();
 
 const HIGHLIGHT_COLORS: Array<{ id: HighlightColor; label: string; hex: string }> = [
@@ -151,19 +195,29 @@ const HIGHLIGHT_COLORS: Array<{ id: HighlightColor; label: string; hex: string }
 const richAst = computed(() =>
   resolveRichBookAst(props.readerDocument, props.readerDocument.richAst ?? props.book?.richAst, props.book?.id),
 );
-const sections = computed(() => richAst.value.sections);
-const preparedChars = computed(() => Array.from(props.session.plan.prepared.text));
+const sections = computed(() => splitOversizedSections(richAst.value.sections));
+// 仅追踪 prepared.text 原语字符串引用，避免 props.session 每次增量推送都重新拆分全书字符数组
+const preparedText = computed(() => props.session.plan.prepared.text);
+const preparedChars = computed(() => Array.from(preparedText.value));
 const totalChars = computed(() => Math.max(richAst.value.totalPreparedChars, preparedChars.value.length));
 
 // 2. 分页索引与当前位置
 const paginationIndex = new BookPaginationIndex(sections.value);
-const currentSectionIndex = ref(0);
+const initialSecIdx = Math.max(
+  0,
+  sections.value.findIndex((s) => s.charRange[1] > props.initialOffset),
+);
+const currentSectionIndex = ref(initialSecIdx);
 const currentPageIndex = ref(0);
 const currentPages = ref<PageSlice[]>([
   { pageIndexInSection: 0, offsetPx: 0, widthPx: 760, charRange: [0, 0] },
 ]);
+const initialLayoutReady = ref(false);
 const layoutEpoch = ref(0);
-const skipAnimationOnce = ref(false);
+const syntaxOverlayEpoch = ref(0);
+const settledVisibleCharRange = ref<[number, number] | null>(null);
+const deferSectionProjection = ref(false);
+let projectionSyncTimer: number | null = null;
 
 const currentSection = computed<RichSectionNode>(() =>
   sections.value[currentSectionIndex.value] ?? sections.value[0] ?? {
@@ -187,6 +241,10 @@ const currentPage = computed<PageSlice>(() =>
 const stageViewportRef = ref<HTMLElement | null>(null);
 const stageClipRef = ref<HTMLElement | null>(null);
 const stageCanvasRef = ref<HTMLElement | null>(null);
+const syntaxLensClipRef = ref<HTMLElement | null>(null);
+const syntaxLensFlowRef = ref<HTMLElement | null>(null);
+const lensTranslateX = ref(0);
+const lensTranslateY = ref(0);
 const viewportWidth = ref(1000);
 const viewportHeight = ref(720);
 const swipeDragOffsetPx = ref(0);
@@ -220,8 +278,13 @@ const innerPageWidth = computed(() => {
   return Math.max(240, viewportWidth.value - props.appearance.pageMarginX * 2);
 });
 
+const effectiveMarginY = computed(() => {
+  const needsBand = props.appearance.showRunningHeader || props.appearance.statusBarMode !== "off";
+  return needsBand ? Math.max(28, props.appearance.pageMarginY) : props.appearance.pageMarginY;
+});
+
 const innerPageHeight = computed(() =>
-  Math.max(220, viewportHeight.value - props.appearance.pageMarginY * 2),
+  Math.max(220, viewportHeight.value - effectiveMarginY.value * 2),
 );
 
 const horizontalColWidth = computed(() =>
@@ -230,9 +293,54 @@ const horizontalColWidth = computed(() =>
     : innerPageWidth.value,
 );
 
-const canvasTranslateX = computed(() =>
-  pageTranslateX(currentPage.value.offsetPx, progression.value) + swipeDragOffsetPx.value,
-);
+function effectivePageAnimation() {
+  if (props.appearance.theme === "eink") return "none" as const;
+  return props.appearance.pageAnimation;
+}
+
+function applyCanvasTransform(x: number) {
+  const el = stageCanvasRef.value;
+  if (el) {
+    el.style.transform = `translate3d(${x}px, 0, 0)`;
+  }
+}
+
+const slideController = new PagedSlideController({
+  onRender: applyCanvasTransform,
+  onSettled: () => {
+    if (overlayVisible.value) {
+      syntaxOverlayEpoch.value += 1;
+    }
+  },
+});
+
+function syncCanvasImmediate(resetCadence = false) {
+  const x = pageTranslateX(currentPage.value.offsetPx, progression.value) + swipeDragOffsetPx.value;
+  slideController.setImmediate(x, { resetCadence });
+}
+
+function flushProjectionSync() {
+  if (projectionSyncTimer !== null) {
+    window.clearTimeout(projectionSyncTimer);
+    projectionSyncTimer = null;
+  }
+  deferSectionProjection.value = false;
+  const [pStart, pEnd] = currentPage.value.charRange;
+  const prev = settledVisibleCharRange.value;
+  if (!prev || prev[0] !== pStart || prev[1] !== pEnd) {
+    settledVisibleCharRange.value = [pStart, pEnd];
+  }
+}
+
+function scheduleProjectionSync(delayMs = 110) {
+  if (projectionSyncTimer !== null) {
+    window.clearTimeout(projectionSyncTimer);
+  }
+  projectionSyncTimer = window.setTimeout(() => {
+    projectionSyncTimer = null;
+    flushProjectionSync();
+  }, delayMs);
+}
 
 const effectiveFontFamily = computed(() => {
   const family = props.appearance.fontFamily;
@@ -255,7 +363,7 @@ const stageCssVars = computed<Record<string, string>>(() => {
     "--col-w": `${horizontalColWidth.value}px`,
     "--col-gap": `${COLUMN_GAP}px`,
     "--page-pad-x": `${padX}px`,
-    "--page-pad-y": `${props.appearance.pageMarginY}px`,
+    "--page-pad-y": `${effectiveMarginY.value}px`,
     "--paged-font-size": `${props.appearance.fontSize}px`,
     "--paged-line-height": `${props.appearance.lineHeight}`,
     "--paged-letter-spacing": `${props.appearance.letterSpacing}em`,
@@ -266,18 +374,25 @@ const stageCssVars = computed<Record<string, string>>(() => {
   };
 });
 
-// 4. 界面面板与浮层状态
-const chromeVisible = ref(true);
+// 4. 界面面板、全屏与分层 Chrome 状态
+const fullscreen = useReaderFullscreen();
 const navOpen = ref(false);
 const navRequestedTab = ref<"toc" | "bookmarks" | "notes">("toc");
 const appearanceOpen = ref(false);
-const searchOpen = ref(false);
-const searchQuery = ref("");
-const searchIndex = ref(0);
+const showDictionarySettings = ref(false);
+const bookInfoOpen = ref(false);
+const pageJumpOpen = ref(false);
+const scrubberDragging = ref(false);
+const showRubyMenu = ref(false);
 const lightbox = ref<{ show: boolean; src: string; alt: string }>({ show: false, src: "", alt: "" });
-const footnoteModal = ref<{ show: boolean; text: string; left: number; top: number }>({
+const footnoteModal = ref<{
+  show: boolean;
+  target: ResolvedFootnoteTarget | null;
+  left: number;
+  top: number;
+}>({
   show: false,
-  text: "",
+  target: null,
   left: 0,
   top: 0,
 });
@@ -292,6 +407,62 @@ const diagramSentence = shallowRef<GlobalLogicalSentence | null>(null);
 const activeBunsetsuKey = ref<string | null>(null);
 const hoveredSyntaxEdgeKey = ref<string | null>(null);
 const hoveredSyntaxRanges = shallowRef<CharRange[] | null>(null);
+
+// 顶栏覆盖隐藏模式：沉浸模式或全屏模式下 AppHeader 与底部控制栏同步覆盖隐藏，不触发布局重排
+const chromeOverlayMode = computed(() =>
+  Boolean(props.appearance.immersiveChrome || fullscreen.isFullscreen.value),
+);
+const chromePinned = computed(() =>
+  Boolean(
+    scrubberDragging.value
+    || pageJumpOpen.value
+    || navOpen.value
+    || appearanceOpen.value
+    || bookInfoOpen.value
+    || showRubyMenu.value
+    || showSyntaxMenu.value,
+  ),
+);
+// 底部控制栏始终作为按需覆盖层，在常规模式下不常驻占用版心高度，悬停底边/点击状态栏/按 M 呼出
+const bottomChrome = useImmersiveChrome({
+  overlayMode: computed(() => true),
+  pinned: chromePinned,
+});
+const chromeVisible = bottomChrome.chromeVisible;
+
+const effectiveStatusBarMode = computed<ReaderStatusBarMode>(() => {
+  if (props.appearance.statusBarMode === "off") return "off";
+  if (chromeOverlayMode.value && props.appearance.statusBarMode === "full") {
+    return "minimal";
+  }
+  return props.appearance.statusBarMode;
+});
+
+watch(
+  [chromeOverlayMode, chromeVisible],
+  ([overlayMode, visible]) => {
+    emit("chromeStateChange", { overlayMode, visible });
+  },
+  { immediate: true },
+);
+
+watch(
+  () => props.bookInfoTrigger,
+  (val, prev) => {
+    if (val !== undefined && val !== prev && val > 0) {
+      bookInfoOpen.value = true;
+    }
+  },
+);
+
+watch(
+  () => props.chromeHoverTick,
+  (tick) => {
+    if (!tick) return;
+    if (tick.kind === "enter") bottomChrome.onChromeEnter();
+    else bottomChrome.onChromeLeave();
+  },
+);
 
 function updateSyntaxOptions(next: SyntaxDisplayOptions) {
   syntaxOptions.value = next;
@@ -314,6 +485,19 @@ const {
 } = useExplanationSheet(morphologyLayout);
 
 const lookup = useReaderLookup();
+const dictionarySettings = computed<DictionarySettings>(() => ({
+  available_dictionaries: lookup.availableDictionaries.value,
+  dictionary_order: lookup.dictionaryOrder.value,
+  default_dictionary: lookup.dictionaryOrder.value[0] ?? lookup.availableDictionaries.value[0] ?? null,
+}));
+
+function handleDictionariesChanged() {
+  void lookup.refreshDictionaryOrder();
+  lookup.clearCache();
+  if (isWebWasmMode) {
+    emit("retry");
+  }
+}
 const lookupPlacement = ref({ left: 24, top: 72, width: 380, maxHeight: 420 });
 const componentPlacement = ref({ left: 416, top: 72, width: 340, maxHeight: 420 });
 const detailPlacement = ref({ left: 24, top: 72, width: 340, maxHeight: 300 });
@@ -339,7 +523,17 @@ const pendingSelection = ref<{
   end: number;
   surface: string;
   color: HighlightColor;
+  anchorRect?: { left: number; top: number; right: number; bottom: number } | null;
 } | null>(null);
+
+const crossPageSelection = ref<CrossPageSelectionState | null>(null);
+const crossSelectionRange = computed<[number, number] | null>(() =>
+  crossPageSelection.value ? crossPageSelection.value.resolvedRange : null,
+);
+const crossSelectionCharCount = computed(() => {
+  const r = crossSelectionRange.value;
+  return r ? Math.max(0, r[1] - r[0]) : 0;
+});
 
 const editingHighlight = ref<{
   selection: SavedSelection;
@@ -347,12 +541,14 @@ const editingHighlight = ref<{
   left: number;
   top: number;
 } | null>(null);
+const highlightNoteTextareaRef = ref<HTMLTextAreaElement | null>(null);
 
 // 7. L7 句法索引
 const l7Index = new L7SessionIndex();
 const l7Corpus = shallowRef<L7CorpusIndex | null>(null);
 const activeSyntaxSentence = shallowRef<GlobalLogicalSentence | null>(null);
 const activeSyntaxRange = ref<CharRange | null>(null);
+const activeSyntaxLineStruts = shallowRef<Record<string, LineStrutSpec>>({});
 
 const activeSyntaxFocus = computed<L7FocusContext | null>(() => {
   if (!l7Corpus.value || !activeSyntaxRange.value) return null;
@@ -362,6 +558,55 @@ const activeSyntaxFocus = computed<L7FocusContext | null>(() => {
 const activeSyntaxView = computed(() => {
   if (!l7Corpus.value || !activeSyntaxFocus.value) return null;
   return buildSyntaxPanelView(activeSyntaxFocus.value, [], 0, l7Corpus.value);
+});
+
+const syntaxLensActive = computed(() =>
+  Boolean(
+    l7Corpus.value
+    && (syntaxEnabled.value || diagramOpen.value)
+    && activeSyntaxSentence.value,
+  ),
+);
+
+function blockCharSpan(block: RichBlockNode): [number, number] {
+  return "charRange" in block ? block.charRange : [block.charOffset, block.charOffset];
+}
+
+const syntaxLensSection = computed<RichSectionNode | null>(() => {
+  if (!syntaxLensActive.value) return null;
+  const blocks = currentSection.value.blocks;
+  if (!blocks.length) return null;
+  const [pStart, pEnd] = currentPage.value.charRange;
+  const sent = activeSyntaxSentence.value;
+  const winStart = sent ? Math.min(pStart, sent.globalRange[0]) : pStart;
+  const winEnd = sent ? Math.max(pEnd, sent.globalRange[1]) : pEnd;
+
+  let firstIdx = 0;
+  for (let i = 0; i < blocks.length; i++) {
+    const [, bEnd] = blockCharSpan(blocks[i]);
+    if (bEnd > winStart) {
+      firstIdx = i;
+      break;
+    }
+  }
+  let lastIdx = firstIdx;
+  for (let i = firstIdx; i < blocks.length; i++) {
+    const [bStart] = blockCharSpan(blocks[i]);
+    lastIdx = i;
+    if (bStart >= winEnd) break;
+  }
+  // 额外包含后续 2 个块作为底部缓冲，避免句末撑开或局部顺延后出现空白
+  const endIdx = Math.min(blocks.length - 1, lastIdx + 2);
+  const sliced = blocks.slice(firstIdx, endIdx + 1);
+  if (!sliced.length) return null;
+  const startRange = blockCharSpan(sliced[0])[0];
+  const endRange = blockCharSpan(sliced[sliced.length - 1])[1];
+  return {
+    ...currentSection.value,
+    id: `${currentSection.value.id}:lens`,
+    charRange: [startRange, endRange],
+    blocks: sliced,
+  };
 });
 
 const overlayVisible = computed(() =>
@@ -375,15 +620,29 @@ const overlayVisible = computed(() =>
 const activeCapsuleRanges = computed<CapsuleActiveRange[] | undefined>(() => {
   const state = lookup.activeState.value;
   if (!state) return undefined;
-  return [
-    {
-      range: state.range,
-      tone: state.detailRole === "grammar" ? "grammar" : "blue",
-    },
-  ];
+  const comp = lookup.componentHit.value;
+  return resolveCapsuleFocusRanges({
+    isSelection: state.isSelection,
+    range: state.range,
+    partRange: state.partRange,
+    detailRange: state.detailRange,
+    contextOffset: state.contextOffset,
+    targetDecision: state.target?.decision,
+    targetId: state.targetId,
+    targetKey: state.key,
+    detailRole: state.detailRole,
+    detail: lookup.activeDetail.value,
+    component: comp
+      ? {
+          key: comp.key,
+          range: comp.range,
+          decision: comp.target.decision,
+        }
+      : null,
+  });
 });
 
-// 8. 阅读历史栈与统计
+// 8. 阅读历史栈、章节导航与活跃统计
 const historyStack = new ReadingHistoryStack();
 const historyVersion = ref(0);
 const canReturnHistory = computed(() => {
@@ -394,16 +653,46 @@ const lastHistoryLabel = computed(() => {
   void historyVersion.value;
   return historyStack.lastBackEntry?.label;
 });
-
-const currentChapterTitle = computed(() => {
-  const offset = currentPage.value.charRange[0];
-  let best = "";
-  for (const ch of props.readerDocument.chapters) {
-    if (ch.charOffset <= offset) best = ch.title;
-    else break;
-  }
-  return best || props.book?.title || props.readerDocument.metadata.title || "正文";
+const canForwardHistory = computed(() => {
+  void historyVersion.value;
+  return historyStack.canForward;
 });
+const lastForwardHistoryLabel = computed(() => {
+  void historyVersion.value;
+  return historyStack.lastForwardEntry?.label;
+});
+
+const libraryReadingSecondsRef = computed(() => props.book?.readingSeconds ?? 0);
+const stats = useReadingStats(bookIdRef, libraryReadingSecondsRef);
+
+const bookDisplayTitle = computed(() =>
+  props.book?.title || props.readerDocument.metadata.title || "文本阅读",
+);
+
+const chapterNavPoints = computed(() => {
+  void layoutEpoch.value;
+  return buildChapterNavPoints(
+    richAst.value.toc,
+    props.readerDocument.chapters,
+    sections.value,
+    paginationIndex,
+  );
+});
+
+function chapterTitleForOffset(offset: number): string {
+  return resolveChapterTitleForOffset(chapterNavPoints.value, offset, bookDisplayTitle.value);
+}
+
+const currentChapterTitle = computed(() =>
+  chapterTitleForOffset(currentPage.value.charRange[0]),
+);
+
+const prevChapterTarget = computed(() =>
+  resolveAdjacentChapter(chapterNavPoints.value, currentPage.value.charRange[0], -1),
+);
+const nextChapterTarget = computed(() =>
+  resolveAdjacentChapter(chapterNavPoints.value, currentPage.value.charRange[0], 1),
+);
 
 const currentChapterId = computed(() => {
   const offset = currentPage.value.charRange[0];
@@ -419,13 +708,65 @@ const currentPageBookmarked = computed(() =>
   Boolean(findBookmarkInRange(currentPage.value.charRange)),
 );
 
-const globalPageNumber = computed(() =>
-  paginationIndex.toGlobalPageIndex(currentSectionIndex.value, currentPageIndex.value) + 1,
-);
-const totalBookPages = computed(() => paginationIndex.getTotalPages());
+const globalPageNumber = computed(() => {
+  void layoutEpoch.value;
+  return paginationIndex.toGlobalPageIndex(currentSectionIndex.value, currentPageIndex.value) + 1;
+});
+const totalBookPages = computed(() => {
+  void layoutEpoch.value;
+  return paginationIndex.getTotalPages();
+});
 
-const estimate = computed(() => readingEstimate(currentPage.value.charRange[0], totalChars.value));
+const chapterTicks = computed(() =>
+  buildScrubberTicks(chapterNavPoints.value, totalBookPages.value),
+);
+
+const estimate = computed(() =>
+  readingEstimate(
+    currentPage.value.charRange[0],
+    totalChars.value,
+    new Date(),
+    stats.calibratedCpm.value,
+  ),
+);
 const remainingLabel = computed(() => formatReadingDuration(estimate.value.remainingMinutes));
+
+let cachedBarMeta = {
+  percent: 0,
+  currentChapter: "",
+  remainingLabel: "",
+  completionLabel: "",
+  sectionPage: 1,
+  sectionTotalPages: 1,
+  bookPage: 1,
+  bookTotalPages: 1,
+  canPrevChapter: false,
+  prevChapterTitle: undefined as string | undefined,
+  canNextChapter: false,
+  nextChapterTitle: undefined as string | undefined,
+};
+
+// 底部控制栏处于收起状态时冻结页码与滑块属性，避免长按连续翻页期间驱动隐藏的 range 控件 DOM 更新
+const barMeta = computed(() => {
+  if (!chromeVisible.value) {
+    return cachedBarMeta;
+  }
+  cachedBarMeta = {
+    percent: estimate.value.percent,
+    currentChapter: currentChapterTitle.value,
+    remainingLabel: remainingLabel.value,
+    completionLabel: estimate.value.completionLabel,
+    sectionPage: currentPageIndex.value + 1,
+    sectionTotalPages: currentPages.value.length,
+    bookPage: globalPageNumber.value,
+    bookTotalPages: totalBookPages.value,
+    canPrevChapter: Boolean(prevChapterTarget.value),
+    prevChapterTitle: prevChapterTarget.value?.title,
+    canNextChapter: Boolean(nextChapterTarget.value),
+    nextChapterTitle: nextChapterTarget.value?.title,
+  };
+  return cachedBarMeta;
+});
 
 function pageNumberForOffset(offset: number): number {
   const secIdx = paginationIndex.findSectionIndexByCharOffset(offset);
@@ -435,20 +776,37 @@ function pageNumberForOffset(offset: number): number {
   return paginationIndex.toGlobalPageIndex(secIdx, pageIdx) + 1;
 }
 
-// 9. 全文搜索
-const searchMatches = computed(() => {
-  const q = searchQuery.value.trim();
-  if (!q) return [];
-  return findTextMatches(props.session.plan.prepared.text, q);
+function chapterTitleForPage(pageNumber: number): string {
+  const target = paginationIndex.fromGlobalPageIndex(Math.max(0, pageNumber - 1));
+  return chapterTitleForOffset(target.estimatedCharOffset);
+}
+
+function resolveScrubberPreview(targetPageNumber: number): ScrubberPreviewInfo {
+  const total = Math.max(1, totalBookPages.value);
+  const bounded = Math.max(1, Math.min(total, targetPageNumber));
+  return {
+    pageNumber: bounded,
+    totalPages: total,
+    percent: total <= 1 ? 0 : (bounded - 1) / (total - 1),
+    chapterTitle: chapterTitleForPage(bounded),
+    deltaPages: bounded - globalPageNumber.value,
+  };
+}
+
+// 9. 全文搜索（按书持久状态 + 结果列表）
+const search = useReaderSearch({
+  bookId: bookIdRef,
+  preparedText,
+  preparedChars,
+  resolveChapter: chapterTitleForOffset,
+  pageNumberForOffset,
 });
-const activeSearchHighlight = computed<[number, number] | null>(() => {
-  if (!searchOpen.value || searchMatches.value.length === 0) return null;
-  const hit = searchMatches.value[searchIndex.value % searchMatches.value.length];
-  return hit ? [hit.start, hit.end] : null;
-});
+const activeSearchHighlight = search.activeHighlight;
 
 // 10. 分页测量与锚点保持
 let lastMeasuredScrollWidth = 0;
+let lastMeasuredSectionId = "";
+let sectionSwitchSeq = 0;
 
 function layoutSignature(): string {
   return [
@@ -470,36 +828,119 @@ function layoutSignature(): string {
   ].join("|");
 }
 
-function measureCurrentSection(preserveAnchorOffset?: number) {
+function currentLayoutAnchorOffset(): number {
+  const [pStart, pEnd] = currentPage.value.charRange;
+  const activeStart = lookup.activeState.value?.partRange?.[0] ?? lookup.activeState.value?.range[0];
+  if (activeStart !== undefined && activeStart >= pStart && activeStart < pEnd) {
+    return activeStart;
+  }
+  return pStart;
+}
+
+function emitElementMeasuredRects(
+  el: HTMLElement,
+  isVertical: boolean,
+  onRect: (rect: DOMRect, charStart: number, charEnd: number) => void,
+) {
+  const s = el.dataset.charStart !== undefined ? Number(el.dataset.charStart) : NaN;
+  const e = el.dataset.charEnd !== undefined ? Number(el.dataset.charEnd) : NaN;
+  if (!Number.isFinite(s) || !Number.isFinite(e)) return;
+  const rects = Array.from(el.getClientRects()).filter((r) => r.width > 0 || r.height > 0);
+  if (rects.length === 0) return;
+  // 未按词切分的整块纯文本跨多行跨页时，按行内尺寸比例分配字符区间，确保跨页寻页坐标准确
+  if (rects.length > 1 && e - s > 24) {
+    const weights = rects.map((r) => Math.max(1, isVertical ? r.height : r.width));
+    const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+    const totalChars = e - s;
+    let accWeight = 0;
+    let prevChar = s;
+    for (let i = 0; i < rects.length; i++) {
+      accWeight += weights[i];
+      const nextChar = i === rects.length - 1
+        ? e
+        : Math.max(prevChar, Math.min(e, s + Math.round((totalChars * accWeight) / totalWeight)));
+      onRect(rects[i], prevChar, Math.max(prevChar, nextChar));
+      prevChar = nextChar;
+    }
+    return;
+  }
+  for (const r of rects) {
+    onRect(r, s, e);
+  }
+}
+
+function measureCurrentSection(
+  preserveAnchorOffset?: number,
+  options?: { skipRangeDispatch?: boolean; deferProjection?: boolean },
+) {
   if (isPanelTransitioning.value) return;
   const canvas = stageCanvasRef.value;
   const vp = stageViewportRef.value;
+  const clip = stageClipRef.value;
   if (!canvas || !vp) return;
+  if (clip) {
+    clip.scrollLeft = 0;
+    clip.scrollTop = 0;
+  }
 
   const sig = layoutSignature();
   paginationIndex.invalidateIfSignatureChanged(sig);
 
   const section = currentSection.value;
   const anchor = preserveAnchorOffset ?? currentPage.value.charRange[0];
-  const vpRect = (stageClipRef.value ?? vp).getBoundingClientRect();
   const canvasRect = canvas.getBoundingClientRect();
-  const spans = Array.from(canvas.querySelectorAll<HTMLElement>("[data-char-start][data-char-end], figure"));
+  // 块级粗筛 + 跨页细测：先按顶层文本块/原子块调用一次 getBoundingClientRect()，
+  // 整块落入单页时直接使用块级范围，仅对跨页边界的少数块展开叶子 [data-part-key] 的 getClientRects()。
+  const blockSelector =
+    ".paged-block--heading, .paged-block--paragraph, figcaption.paged-figure__caption, pre.paged-block--pre[data-char-start][data-char-end], figure, li[data-char-start][data-char-end], td[data-char-start][data-char-end], th[data-char-start][data-char-end]";
+  const leafSelector = "[data-part-key][data-char-start][data-char-end]";
+  const blocks = Array.from(canvas.querySelectorAll<HTMLElement>(blockSelector));
 
   let pages: PageSlice[];
   if (writingMode.value === "vertical-rl") {
     const items: VerticalMeasuredItem[] = [];
-    for (const el of spans) {
-      const r = el.getBoundingClientRect();
-      if (r.width <= 0 && r.height <= 0) continue;
-      const charStart = el.dataset.charStart !== undefined ? Number(el.dataset.charStart) : undefined;
-      const charEnd = el.dataset.charEnd !== undefined ? Number(el.dataset.charEnd) : undefined;
-      items.push({
-        left: r.left,
-        right: r.right,
-        charStart: Number.isFinite(charStart) ? charStart : undefined,
-        charEnd: Number.isFinite(charEnd) ? charEnd : undefined,
-        atomic: el.tagName === "FIGURE" || el.tagName.startsWith("H"),
-      });
+    const pageW = Math.max(1, innerPageWidth.value);
+    for (const block of blocks) {
+      const isAtomicBlock = block.tagName === "FIGURE" || block.tagName === "PRE";
+      const bStart = block.dataset.charStart !== undefined ? Number(block.dataset.charStart) : undefined;
+      const bEnd = block.dataset.charEnd !== undefined ? Number(block.dataset.charEnd) : undefined;
+      const bRect = block.getBoundingClientRect();
+      if (bRect.width <= 0 && bRect.height <= 0) continue;
+      if (isAtomicBlock) {
+        items.push({
+          left: bRect.left,
+          right: bRect.right,
+          charStart: Number.isFinite(bStart) ? bStart : undefined,
+          charEnd: Number.isFinite(bEnd) ? bEnd : undefined,
+          atomic: true,
+        });
+        continue;
+      }
+      if (Number.isFinite(bStart) && Number.isFinite(bEnd) && bStart! < bEnd!) {
+        const startPage = Math.floor(Math.max(0, canvasRect.right - bRect.right) / pageW);
+        const endPage = Math.floor(Math.max(0, canvasRect.right - bRect.left - 1) / pageW);
+        if (startPage === endPage) {
+          items.push({
+            left: bRect.left,
+            right: bRect.right,
+            charStart: bStart,
+            charEnd: bEnd,
+            atomic: false,
+          });
+          continue;
+        }
+      }
+      for (const el of Array.from(block.querySelectorAll<HTMLElement>(leafSelector))) {
+        emitElementMeasuredRects(el, true, (r, charStart, charEnd) => {
+          items.push({
+            left: r.left,
+            right: r.right,
+            charStart,
+            charEnd,
+            atomic: false,
+          });
+        });
+      }
     }
     const totalW = Math.max(innerPageWidth.value, canvas.scrollWidth);
     lastMeasuredScrollWidth = totalW;
@@ -507,30 +948,59 @@ function measureCurrentSection(preserveAnchorOffset?: number) {
   } else {
     const scrollW = Math.max(innerPageWidth.value, canvas.scrollWidth);
     lastMeasuredScrollWidth = scrollW;
+    const stride = Math.max(1, innerPageWidth.value + COLUMN_GAP);
     const itemRanges: Array<{ left: number; right: number; charStart: number; charEnd: number }> = [];
-    for (const el of spans) {
-      if (el.dataset.charStart === undefined || el.dataset.charEnd === undefined) continue;
-      const s = Number(el.dataset.charStart);
-      const e = Number(el.dataset.charEnd);
-      if (!Number.isFinite(s) || !Number.isFinite(e)) continue;
-      const r = el.getBoundingClientRect();
-      const unshiftedLeft = r.left - vpRect.left - canvasTranslateX.value;
-      const unshiftedRight = r.right - vpRect.left - canvasTranslateX.value;
-      itemRanges.push({ left: unshiftedLeft, right: unshiftedRight, charStart: s, charEnd: e });
+    for (const block of blocks) {
+      if (block.tagName === "FIGURE") continue;
+      const bStart = block.dataset.charStart !== undefined ? Number(block.dataset.charStart) : NaN;
+      const bEnd = block.dataset.charEnd !== undefined ? Number(block.dataset.charEnd) : NaN;
+      const bRect = block.getBoundingClientRect();
+      if (bRect.width <= 0 && bRect.height <= 0) continue;
+      const unshiftedLeft = bRect.left - canvasRect.left;
+      const unshiftedRight = bRect.right - canvasRect.left;
+      if (Number.isFinite(bStart) && Number.isFinite(bEnd) && bStart < bEnd) {
+        const startPage = Math.floor(Math.max(0, unshiftedLeft + 1) / stride);
+        const endPage = Math.floor(Math.max(0, unshiftedRight - 1) / stride);
+        if (block.tagName === "PRE" || startPage === endPage) {
+          itemRanges.push({ left: unshiftedLeft, right: unshiftedRight, charStart: bStart, charEnd: bEnd });
+          continue;
+        }
+      }
+      for (const el of Array.from(block.querySelectorAll<HTMLElement>(leafSelector))) {
+        emitElementMeasuredRects(el, false, (r, s, e) => {
+          itemRanges.push({
+            left: r.left - canvasRect.left,
+            right: r.right - canvasRect.left,
+            charStart: s,
+            charEnd: e,
+          });
+        });
+      }
     }
     pages = computeHorizontalPages(scrollW, innerPageWidth.value, COLUMN_GAP, section.charRange, itemRanges);
   }
 
   paginationIndex.setMeasuredSection(section.id, pages, sig);
+  lastMeasuredSectionId = section.id;
   currentPages.value = pages;
   const targetIdx = findPageIndexByCharOffset(pages, anchor);
-  skipAnimationOnce.value = true;
   currentPageIndex.value = Math.max(0, Math.min(pages.length - 1, targetIdx));
+  if (!options?.deferProjection) {
+    flushProjectionSync();
+  }
+  syncCanvasImmediate(true);
   layoutEpoch.value += 1;
-  nextTick(() => {
-    skipAnimationOnce.value = false;
-  });
-  dispatchRangeRequest(true);
+  if (overlayVisible.value) {
+    syntaxOverlayEpoch.value += 1;
+  }
+  if (!initialLayoutReady.value) {
+    void nextTick(() => {
+      initialLayoutReady.value = true;
+    });
+  }
+  if (!options?.skipRangeDispatch) {
+    dispatchRangeRequest(true);
+  }
 }
 
 function resolveLogoTurnDirection(delta: -1 | 1): BookTurnDirection {
@@ -541,34 +1011,100 @@ function resolveLogoTurnDirection(delta: -1 | 1): BookTurnDirection {
   return delta > 0 ? "rtl" : "ltr";
 }
 
-function emitLogoPageTurn(delta: -1 | 1) {
-  if (props.appearance.pageAnimation === "none" || props.appearance.theme === "eink") return;
-  emit("pageTurn", resolveLogoTurnDirection(delta), 180);
+function emitLogoPageTurn(delta: -1 | 1, options?: { repeat?: boolean }) {
+  if (options?.repeat || props.appearance.pageAnimation === "none" || props.appearance.theme === "eink") return;
+  emit("pageTurn", resolveLogoTurnDirection(delta), 380);
 }
 
 // 11. 翻页与跳转
-function turnPage(delta: -1 | 1, options?: { skipLogoPulse?: boolean }) {
+function switchToSectionAndMeasure(
+  secIdx: number,
+  resolveAnchor: (section: RichSectionNode) => number,
+  options?: { repeat?: boolean },
+) {
+  const targetSection = sections.value[secIdx];
+  if (!targetSection) return;
+  const seq = ++sectionSwitchSeq;
+  const sig = layoutSignature();
+  paginationIndex.invalidateIfSignatureChanged(sig);
+  const cachedMap = paginationIndex.getSectionMap(targetSection.id);
+
+  // 非全注音模式下，同一布局签名内已测量分节可直接复用页表，避免重复 DOM 测量阻塞跨节翻页
+  if (cachedMap && cachedMap.measured && props.appearance.rubyMode !== "all") {
+    currentSectionIndex.value = secIdx;
+    currentPages.value = cachedMap.pages;
+    const anchor = resolveAnchor(targetSection);
+    currentPageIndex.value = findPageIndexByCharOffset(cachedMap.pages, anchor);
+    lastMeasuredSectionId = targetSection.id;
+    if (options?.repeat) {
+      deferSectionProjection.value = true;
+      scheduleProjectionSync(110);
+    } else {
+      flushProjectionSync();
+    }
+    syncCanvasImmediate(true);
+    onPageChanged({ immediateRange: !options?.repeat, keepProjection: true });
+    return;
+  }
+
+  if (options?.repeat) {
+    deferSectionProjection.value = true;
+  }
+  currentSectionIndex.value = secIdx;
+  // 切节瞬间重置临时页表与页码，避免在 nextTick 重测完成前使用上一章的 offsetPx 与字符区间
+  currentPages.value = [{
+    pageIndexInSection: 0,
+    offsetPx: 0,
+    widthPx: innerPageWidth.value,
+    charRange: targetSection.charRange,
+  }];
+  currentPageIndex.value = 0;
+  syncCanvasImmediate(true);
+  nextTick(() => {
+    if (seq !== sectionSwitchSeq) return;
+    measureCurrentSection(resolveAnchor(targetSection), {
+      skipRangeDispatch: true,
+      deferProjection: Boolean(options?.repeat),
+    });
+    if (options?.repeat) {
+      scheduleProjectionSync(110);
+    }
+    onPageChanged({ immediateRange: !options?.repeat, keepProjection: true });
+  });
+}
+
+function turnPage(
+  delta: -1 | 1,
+  options?: { skipLogoPulse?: boolean; repeat?: boolean; immediate?: boolean },
+) {
+  const prevPageChars = Math.max(0, currentPage.value.charRange[1] - currentPage.value.charRange[0]);
   const nextPage = currentPageIndex.value + delta;
   if (nextPage >= 0 && nextPage < currentPages.value.length) {
+    stats.recordPageTurn(prevPageChars, delta > 0);
     currentPageIndex.value = nextPage;
-    if (!options?.skipLogoPulse) emitLogoPageTurn(delta);
+    const targetX = pageTranslateX(currentPages.value[nextPage].offsetPx, progression.value);
+    slideController.turnTo(targetX, {
+      animation: effectivePageAnimation(),
+      repeat: options?.repeat,
+      immediate: options?.immediate,
+    });
+    if (!options?.skipLogoPulse) emitLogoPageTurn(delta, { repeat: options?.repeat });
     onPageChanged();
     return;
   }
   const nextSection = currentSectionIndex.value + delta;
   if (nextSection < 0 || nextSection >= sections.value.length) return;
-  if (!options?.skipLogoPulse) emitLogoPageTurn(delta);
-  currentSectionIndex.value = nextSection;
-  nextTick(() => {
-    const targetOffset = delta > 0
-      ? sections.value[nextSection].charRange[0]
-      : Math.max(sections.value[nextSection].charRange[0], sections.value[nextSection].charRange[1] - 1);
-    measureCurrentSection(targetOffset);
-    onPageChanged();
-  });
+  stats.recordPageTurn(prevPageChars, delta > 0);
+  if (!options?.skipLogoPulse) emitLogoPageTurn(delta, { repeat: options?.repeat });
+  switchToSectionAndMeasure(nextSection, (section) =>
+    delta > 0
+      ? section.charRange[0]
+      : Math.max(section.charRange[0], section.charRange[1] - 1),
+  { repeat: options?.repeat });
 }
 
 function jumpToCharOffset(offset: number, recordHistory = true, label?: string) {
+  stats.recordJump();
   const prevOffset = currentPage.value.charRange[0];
   const bounded = Math.max(0, Math.min(totalChars.value, Math.floor(offset)));
   if (recordHistory) {
@@ -582,23 +1118,23 @@ function jumpToCharOffset(offset: number, recordHistory = true, label?: string) 
   const secIdx = paginationIndex.findSectionIndexByCharOffset(bounded);
   if (secIdx !== currentSectionIndex.value) {
     emitLogoPageTurn(bounded >= prevOffset ? 1 : -1);
-    currentSectionIndex.value = secIdx;
-    nextTick(() => {
-      measureCurrentSection(bounded);
-      onPageChanged();
-    });
+    switchToSectionAndMeasure(secIdx, () => bounded);
   } else {
     const pageIdx = findPageIndexByCharOffset(currentPages.value, bounded);
     if (pageIdx !== currentPageIndex.value) {
       emitLogoPageTurn(pageIdx > currentPageIndex.value ? 1 : -1);
     }
-    skipAnimationOnce.value = true;
     currentPageIndex.value = pageIdx;
-    nextTick(() => {
-      skipAnimationOnce.value = false;
-    });
-    onPageChanged();
+    syncCanvasImmediate(true);
+    flushProjectionSync();
+    onPageChanged({ immediateRange: true, keepProjection: true });
   }
+}
+
+function goAdjacentChapter(direction: -1 | 1) {
+  const target = direction < 0 ? prevChapterTarget.value : nextChapterTarget.value;
+  if (!target) return;
+  jumpToCharOffset(target.charOffset, true, currentChapterTitle.value);
 }
 
 function seekGlobalPage(globalPageIndex: number) {
@@ -631,6 +1167,18 @@ function handleNavigateChapter(chapter: ReaderChapter) {
   jumpToCharOffset(chapter.charOffset, true, currentChapterTitle.value);
 }
 
+function exportFilteredMarkdown(items: SavedSelection[]) {
+  if (!items.length) return;
+  const md = buildSelectionsMarkdown({
+    bookTitle: bookDisplayTitle.value,
+    author: props.book?.author || props.readerDocument.metadata.author || "",
+    selections: items,
+    resolveChapter: chapterTitleForOffset,
+    pageNumberForOffset,
+  });
+  triggerTextDownload(md, `${bookDisplayTitle.value}-notes.md`, "text/markdown;charset=utf-8");
+}
+
 // 12. DocumentSession 范围请求（当前页 + 跨章前后各 2 页预取）
 let rangeRequestTimer: number | null = null;
 
@@ -654,14 +1202,13 @@ function dispatchRangeRequest(immediate = false) {
   if (immediate) {
     run();
   } else {
-    // 避开翻页平移动画首帧，减少主线程并发 IPC 与单元投影开销
-    rangeRequestTimer = window.setTimeout(run, 48);
+    // 避开连续翻页期，在停顿后统一派发预取请求以减少主线程 IPC 与单元更新竞争
+    rangeRequestTimer = window.setTimeout(run, 140);
   }
 }
 
-// 13. 进度防抖上报（700ms）与卸载/切页同步提交
+// 13. 进度防抖上报（700ms）与卸载/切页同步提交（使用活跃统计剔除挂机空闲时长）
 let progressTimer: number | null = null;
-let sessionStartMs = Date.now();
 let lastReportedOffset = -1;
 
 function flushProgressNow() {
@@ -670,10 +1217,8 @@ function flushProgressNow() {
     progressTimer = null;
   }
   const offset = currentPage.value.charRange[0];
-  const now = Date.now();
-  const seconds = Math.max(0, Math.round((now - sessionStartMs) / 1000));
+  const seconds = stats.flushStatsNow();
   if (offset === lastReportedOffset && seconds === 0) return;
-  sessionStartMs = now;
   lastReportedOffset = offset;
   emit("progress", offset, currentChapterTitle.value || null, seconds);
 }
@@ -683,10 +1228,18 @@ function scheduleProgressReport() {
   progressTimer = window.setTimeout(flushProgressNow, 700);
 }
 
-function onPageChanged() {
-  layoutEpoch.value += 1;
+function onPageChanged(options?: { immediateRange?: boolean; keepProjection?: boolean }) {
+  activeSyntaxLineStruts.value = {};
+  activeSyntaxRange.value = null;
+  activeSyntaxSentence.value = null;
+  activeBunsetsuKey.value = null;
+  hoveredSyntaxEdgeKey.value = null;
+  hoveredSyntaxRanges.value = null;
+  lensTranslateX.value = 0;
+  lensTranslateY.value = 0;
   footnoteModal.value.show = false;
   editingHighlight.value = null;
+  // 处于跨页选区模式时保留 crossPageSelection，仅清空单页临时选区条
   pendingSelection.value = null;
   if (diagramOpen.value && diagramSentence.value) {
     const [sStart, sEnd] = diagramSentence.value.globalRange;
@@ -698,7 +1251,10 @@ function onPageChanged() {
   if (!morphologyLayout.docked.value) {
     closeLookupSession();
   }
-  dispatchRangeRequest();
+  if (!options?.keepProjection) {
+    scheduleProjectionSync(110);
+  }
+  dispatchRangeRequest(Boolean(options?.immediateRange));
   scheduleProgressReport();
 }
 
@@ -794,25 +1350,90 @@ function scheduleCloseLookup(event?: PointerEvent) {
   }, 140);
 }
 
+function clearSyntaxFocusState() {
+  if (activeSyntaxSentence.value || activeSyntaxRange.value || activeBunsetsuKey.value) {
+    activeSyntaxRange.value = null;
+    activeSyntaxSentence.value = null;
+    activeBunsetsuKey.value = null;
+    hoveredSyntaxEdgeKey.value = null;
+    hoveredSyntaxRanges.value = null;
+    activeSyntaxLineStruts.value = {};
+    lensTranslateX.value = 0;
+    lensTranslateY.value = 0;
+    syntaxOverlayEpoch.value += 1;
+  }
+}
+
 function closeLookupSession() {
   cancelCloseLookup();
   lookup.clearLookup();
   morphologyLayout.active.value = false;
+  if (!diagramOpen.value) {
+    clearSyntaxFocusState();
+  }
 }
 
-async function openLookupForPart(part: PagedCapsulePart, element: HTMLElement) {
+async function anchorDockedConnection(beforeTop: number | null) {
+  if (beforeTop === null || !morphologyLayout.docked.value) return;
+  await nextTick();
+  await nextTick();
+  const scroll = sheetElement.value?.querySelector<HTMLElement>("[data-explanation-scroll]");
+  const conn = document.getElementById("paged-morphology-connection");
+  if (!scroll || !conn) return;
+  const delta = conn.getBoundingClientRect().top - beforeTop;
+  if (Math.abs(delta) >= 1) scroll.scrollTop += delta;
+}
+
+function refreshConnectionPlacement() {
+  if (morphologyLayout.docked.value) return;
+  const anchor = lookup.activeState.value?.anchorRect;
+  if (anchor) updateFloatingPlacements(anchor);
+}
+
+function hoverConnectionPartRange(localRange: [number, number] | null) {
+  if (!localRange) {
+    hoveredSyntaxRanges.value = null;
+    return;
+  }
+  const state = lookup.activeState.value;
+  if (!state) return;
+  const offset = state.isSelection ? state.range[0] : (state.contextOffset ?? 0);
+  hoveredSyntaxRanges.value = [[localRange[0] + offset, localRange[1] + offset]];
+}
+
+async function openLookupForPart(part: PagedCapsulePart, element: HTMLElement | null, options: { preserveScroll?: boolean } = {}) {
+  stats.recordInteraction();
+  // 跨页选区激活期间，点击正文片段用于更新选区终点而非触发查词
+  if (crossPageSelection.value) {
+    crossPageSelection.value = extendCrossPageSelection(
+      crossPageSelection.value,
+      part.range[0],
+      part.range[1],
+    );
+    return;
+  }
   if (!part.hit) return;
   cancelCloseLookup();
-  const rect = element.getBoundingClientRect();
+  pendingSelection.value = null;
+  window.getSelection?.()?.removeAllRanges();
+  const rect = element?.getBoundingClientRect() ?? lookup.activeState.value?.anchorRect ?? null;
   const hit = part.hit;
 
-  const child = hit.children
-    .filter((c) => c.decision === "queryable" && c.char_range[0] <= part.range[0] && part.range[1] <= c.char_range[1])
-    .sort((a, b) => (a.char_range[1] - a.char_range[0]) - (b.char_range[1] - b.char_range[0]))[0] ?? null;
+  const beforeConnTop = options.preserveScroll && morphologyLayout.docked.value
+    ? document.getElementById("paged-morphology-connection")?.getBoundingClientRect().top ?? null
+    : null;
+  if (options.preserveScroll) morphologyLayout.preserveNextScroll?.();
+
+  // 已有细粒度活用/接续细节时不再并发挂载组分词典，避免遮蔽或隐藏形态解说气泡
+  const child = !part.detail && hit.target.decision !== "selection"
+    ? componentForRange(hit.children, part.range)
+    : null;
 
   morphologyLayout.active.value = true;
   morphologyLayout.contentKey.value = `${hit.key}:${part.range[0]}:${part.range[1]}`;
-  updateFloatingPlacements(rect);
+  if (!morphologyLayout.docked.value && rect) {
+    updateFloatingPlacements(rect);
+  }
 
   const corpus = syncL7ForCurrentPage();
   const focus = resolveL7Focus(corpus, part.range);
@@ -828,6 +1449,9 @@ async function openLookupForPart(part: PagedCapsulePart, element: HTMLElement) {
     artifactRevision: hit.artifactRevision,
     target: hit.target,
     range: hit.range,
+    partRange: part.range,
+    detailRange: part.detailRange,
+    contextOffset: hit.contextOffset,
     anchorRect: rect,
     document: hit.document,
     detail: part.detail,
@@ -835,8 +1459,71 @@ async function openLookupForPart(part: PagedCapsulePart, element: HTMLElement) {
     component: child ? { target: child, range: child.char_range } : null,
   });
 
-  await nextTick();
-  updateFloatingPlacements(rect);
+  if (options.preserveScroll) void anchorDockedConnection(beforeConnTop);
+
+  if (!morphologyLayout.docked.value && rect) {
+    await nextTick();
+    updateFloatingPlacements(rect);
+  }
+}
+
+/** 递归检索当前分节块内与指定字符区间重叠的胶囊片段，用于接续图节点联动聚焦。 */
+function findProjectedPartsInBlock(
+  block: RichBlockNode,
+  range: [number, number],
+  lookups: ReturnType<typeof collectSectionUnitLookups>,
+): PagedCapsulePart[] {
+  const collectSegments = (segs: ReturnType<typeof projectBlockInlines>): PagedCapsulePart[] => {
+    const out: PagedCapsulePart[] = [];
+    for (const seg of segs) {
+      if (seg.kind === "capsules") {
+        for (const cap of seg.capsules) {
+          for (const part of cap.parts) {
+            if (part.range[0] < range[1] && part.range[1] > range[0]) out.push(part);
+          }
+        }
+      } else if (seg.kind === "mark" || seg.kind === "link") {
+        out.push(...collectSegments(seg.children));
+      }
+    }
+    return out;
+  };
+  if (block.kind === "heading" || block.kind === "paragraph") {
+    return collectSegments(projectBlockInlines(block.inlines, lookups, block.id, mergeRange.value, props.appearance.rubyMode));
+  }
+  if (block.kind === "figure" && block.caption) {
+    return collectSegments(projectBlockInlines(block.caption.inlines, lookups, `${block.id}:cap`, mergeRange.value, props.appearance.rubyMode));
+  }
+  if (block.kind === "blockquote" || block.kind === "aside") {
+    return block.children.flatMap((child) => findProjectedPartsInBlock(child, range, lookups));
+  }
+  if (block.kind === "list") {
+    return block.items.flatMap((item) => item.blocks.flatMap((child) => findProjectedPartsInBlock(child, range, lookups)));
+  }
+  return [];
+}
+
+function selectConnectionPart(id: string) {
+  const localRange = lookup.activeDetail.value?.connection?.sentence.find((part) => part.id === id)?.range;
+  const state = lookup.activeState.value;
+  if (!localRange || !state) return;
+  const offset = state.isSelection ? state.range[0] : (state.contextOffset ?? 0);
+  const absRange: [number, number] = [localRange[0] + offset, localRange[1] + offset];
+  const lookups = collectSectionUnitLookups(props.session, absRange);
+  const candidates = currentSection.value.blocks
+    .filter((block) => {
+      const [bStart, bEnd] = blockCharSpan(block);
+      return bStart < absRange[1] && bEnd > absRange[0];
+    })
+    .flatMap((block) => findProjectedPartsInBlock(block, absRange, lookups))
+    .filter((item) => item.hit && item.hit.unitId === state.unitId);
+  const part = candidates.find((item) => item.detail && item.range[0] === absRange[0] && item.range[1] === absRange[1])
+    ?? candidates.find((item) => item.detailRole === "grammar" && item.detail)
+    ?? candidates.find((item) => item.detail)
+    ?? candidates.find((item) => item.range[0] === absRange[0] && item.range[1] === absRange[1])
+    ?? candidates[0];
+  const source = part ? stageCanvasRef.value?.querySelector<HTMLElement>(`[data-part-key="${CSS.escape(part.key)}"]`) ?? null : null;
+  if (part && (source || morphologyLayout.docked.value)) void openLookupForPart(part, source, { preserveScroll: true });
 }
 
 function handlePartEnter(payload: { part: PagedCapsulePart; element: HTMLElement; event: PointerEvent }) {
@@ -852,14 +1539,141 @@ function handlePartLeave() {
   hoveredSyntaxRanges.value = null;
 }
 
-function handleOverlayFocusRange(range: CharRange) {
+function focusSyntaxRangeInPage(range: CharRange) {
   const corpus = syncL7ForCurrentPage();
   const focus = resolveL7Focus(corpus, range);
   activeSyntaxRange.value = range;
   activeSyntaxSentence.value = focus?.logicalSentence ?? activeSyntaxSentence.value;
   activeBunsetsuKey.value = focus?.bunsetsu?.globalKey ?? null;
+}
+
+function handleOverlayFocusRange(range: CharRange) {
+  focusSyntaxRangeInPage(range);
   if (range[1] <= currentPage.value.charRange[0] || range[0] >= currentPage.value.charRange[1]) {
     jumpToCharOffset(range[0], true, currentChapterTitle.value);
+  }
+}
+
+/**
+ * 在局部单页语法视窗内对齐当前页起始行与焦点句位置：
+ * 不触碰主分栏画布，避免后续全章重排卡顿；若末行句法展开溢出底/左边，则局部顺延平移保证整句完整且前后文连续无空白。
+ */
+function alignSyntaxLens() {
+  const clipEl = syntaxLensClipRef.value;
+  const flowEl = syntaxLensFlowRef.value;
+  const sent = activeSyntaxSentence.value;
+  if (!clipEl || !flowEl || !sent) return;
+  clipEl.scrollLeft = 0;
+  clipEl.scrollTop = 0;
+
+  const clipRect = clipEl.getBoundingClientRect();
+  const flowRect = flowEl.getBoundingClientRect();
+  const parts = Array.from(flowEl.querySelectorAll<HTMLElement>("[data-part-key][data-char-start][data-char-end]"));
+  if (!parts.length) return;
+
+  const [pStart] = currentPage.value.charRange;
+  const [sStart, sEnd] = sent.globalRange;
+  const firstPagePart = parts.find((el) => Number(el.dataset.charEnd) > pStart) ?? parts[0];
+
+  let sentLeft = Infinity;
+  let sentRight = -Infinity;
+  let sentTop = Infinity;
+  let sentBottom = -Infinity;
+  for (const el of parts) {
+    const cs = Number(el.dataset.charStart);
+    const ce = Number(el.dataset.charEnd);
+    if (ce <= sStart || cs >= sEnd) continue;
+    for (const r of Array.from(el.getClientRects())) {
+      if (r.width <= 0 && r.height <= 0) continue;
+      sentLeft = Math.min(sentLeft, r.left - flowRect.left);
+      sentRight = Math.max(sentRight, r.right - flowRect.left);
+      sentTop = Math.min(sentTop, r.top - flowRect.top);
+      sentBottom = Math.max(sentBottom, r.bottom - flowRect.top);
+    }
+  }
+  const hasSentBox = Number.isFinite(sentTop) && Number.isFinite(sentBottom);
+
+  let nextX = lensTranslateX.value;
+  let nextY = lensTranslateY.value;
+
+  if (writingMode.value === "vertical-rl") {
+    const anchorRect = firstPagePart.getClientRects()[0] ?? firstPagePart.getBoundingClientRect();
+    const anchorRightRelRight = Math.max(0, flowRect.right - anchorRect.right);
+    nextX = Math.max(0, anchorRightRelRight - 4);
+    if (hasSentBox) {
+      const sentLeftRelRight = flowRect.width - sentLeft;
+      const sentRightRelRight = flowRect.width - sentRight;
+      if (sentLeftRelRight > nextX + clipRect.width - 10) {
+        nextX += sentLeftRelRight - (nextX + clipRect.width - 14);
+      }
+      if (sentRightRelRight < nextX + 4) {
+        nextX = Math.max(0, sentRightRelRight - 4);
+      }
+    }
+    nextY = 0;
+  } else if (columnCount.value === 2) {
+    const step = horizontalColWidth.value + COLUMN_GAP;
+    const anchorRect = firstPagePart.getClientRects()[0] ?? firstPagePart.getBoundingClientRect();
+    const anchorLeft = Math.max(0, anchorRect.left - flowRect.left);
+    const baseCol = Math.max(0, Math.floor((anchorLeft + 4) / step));
+    nextX = -baseCol * step;
+    if (hasSentBox) {
+      if (sentRight + nextX > clipRect.width + 2) {
+        const extraCols = Math.ceil((sentRight + nextX - clipRect.width) / step);
+        nextX -= extraCols * step;
+      }
+      if (sentLeft + nextX < 0) {
+        nextX = -Math.floor(Math.max(0, sentLeft) / step) * step;
+      }
+    }
+    nextY = 0;
+  } else {
+    const anchorRect = firstPagePart.getClientRects()[0] ?? firstPagePart.getBoundingClientRect();
+    const anchorTop = Math.max(0, anchorRect.top - flowRect.top - 4);
+    nextY = -anchorTop;
+    if (hasSentBox) {
+      let maxTopClear = syntaxEnabled.value ? 26 : 8;
+      let maxBotClear = (syntaxOptions.value.showBunsetsu || syntaxOptions.value.showClauses) ? 28 : 8;
+      const glyphHeight = Math.ceil(props.appearance.fontSize * 1.04);
+      for (const s of Object.values(activeSyntaxLineStruts.value)) {
+        const bot = Math.max(0, -s.verticalAlignPx);
+        const top = Math.max(0, s.heightPx - bot - glyphHeight);
+        maxTopClear = Math.max(maxTopClear, top + 6);
+        maxBotClear = Math.max(maxBotClear, bot + 6);
+      }
+      const topPad = Math.min(Math.round(clipRect.height * 0.28), maxTopClear);
+      const botPad = Math.min(Math.round(clipRect.height * 0.28), maxBotClear);
+      if (sentBottom + nextY > clipRect.height - botPad) {
+        nextY -= (sentBottom + nextY) - (clipRect.height - botPad);
+      }
+      if (sentTop + nextY < topPad) {
+        nextY += topPad - (sentTop + nextY);
+      }
+    }
+    nextX = 0;
+  }
+
+  const roundedX = Math.round(nextX);
+  const roundedY = Math.round(nextY);
+  const changed = roundedX !== lensTranslateX.value || roundedY !== lensTranslateY.value;
+  lensTranslateX.value = roundedX;
+  lensTranslateY.value = roundedY;
+  if (changed) {
+    syntaxOverlayEpoch.value += 1;
+  }
+}
+
+function handleSyntaxLineStruts(struts: Record<string, LineStrutSpec>) {
+  activeSyntaxLineStruts.value = struts;
+  // 绝不在此处调用 measureCurrentSection：仅在单页局部语法视窗内对齐，不触碰后续页分页与页码
+  void nextTick(() => {
+    alignSyntaxLens();
+  });
+}
+
+function handleSyntaxOverlaySettled() {
+  if (syntaxLensActive.value) {
+    alignSyntaxLens();
   }
 }
 
@@ -931,10 +1745,17 @@ const touchBrush = useTouchBrush("[data-touch-brush]", (element, key) => {
 });
 
 function charOffsetAtPoint(x: number, y: number): number | null {
-  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-char-start][data-char-end]");
+  const el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-part-key][data-char-start][data-char-end]");
   if (!el) return null;
   const s = Number(el.dataset.charStart);
   return Number.isFinite(s) ? s : null;
+}
+
+let shiftSelectActive = false;
+function preventCapsuleTextSelection(event: Event) {
+  if (shiftSelectActive) return;
+  const target = event.target instanceof Element ? event.target : event.target instanceof Node ? event.target.parentElement : null;
+  if (target?.closest(".reader-capsule")) event.preventDefault();
 }
 
 function handleHighlightSelect(payload: { selection: SavedSelection; rect: DOMRect }) {
@@ -972,6 +1793,9 @@ function saveHighlightNote() {
 function savePendingHighlight(color: HighlightColor) {
   if (!pendingSelection.value) return;
   const { start, end, surface } = pendingSelection.value;
+  if (props.appearance.lastHighlightColor !== color) {
+    emit("updateAppearance", { ...props.appearance, lastHighlightColor: color });
+  }
   emit("saveSelection", {
     start,
     end,
@@ -985,6 +1809,94 @@ function savePendingHighlight(color: HighlightColor) {
   window.getSelection?.()?.removeAllRanges();
 }
 
+function addNoteForPendingSelection() {
+  if (!pendingSelection.value) return;
+  const { start, end, surface, anchorRect } = pendingSelection.value;
+  const color: HighlightColor = props.appearance.lastHighlightColor || "yellow";
+  const createdAt = new Date().toISOString();
+  emit("saveSelection", {
+    start,
+    end,
+    surface,
+    baseForm: surface,
+    reading: "",
+    note: "",
+    color,
+    kind: "highlight",
+    created_at: createdAt,
+  });
+  const selObj: SavedSelection = {
+    book_id: bookIdRef.value,
+    text_version: textVersionRef.value,
+    start,
+    end,
+    surface,
+    base_form: surface,
+    reading: "",
+    note: "",
+    color,
+    kind: "highlight",
+    created_at: createdAt,
+  };
+  const left = anchorRect
+    ? Math.max(12, Math.min(window.innerWidth - 312, anchorRect.left))
+    : Math.max(12, Math.round((window.innerWidth - 300) / 2));
+  const top = anchorRect
+    ? Math.max(54, Math.min(window.innerHeight - 210, anchorRect.bottom + 8))
+    : Math.max(54, Math.round(window.innerHeight * 0.4));
+  pendingSelection.value = null;
+  window.getSelection?.()?.removeAllRanges();
+  editingHighlight.value = {
+    selection: selObj,
+    noteDraft: "",
+    left,
+    top,
+  };
+  void nextTick(() => {
+    highlightNoteTextareaRef.value?.focus();
+  });
+}
+
+function searchPendingSelectionInBook() {
+  if (!pendingSelection.value) return;
+  const { start, surface } = pendingSelection.value;
+  pendingSelection.value = null;
+  window.getSelection?.()?.removeAllRanges();
+  const hit = search.openExpanded(surface, start);
+  if (hit) jumpToCharOffset(hit.start, true, currentChapterTitle.value);
+}
+
+function startCrossPageFromPending() {
+  if (!pendingSelection.value) return;
+  crossPageSelection.value = startCrossPageSelection(
+    pendingSelection.value.start,
+    pendingSelection.value.end,
+  );
+  pendingSelection.value = null;
+  window.getSelection?.()?.removeAllRanges();
+}
+
+function finishCrossPageSelection() {
+  const state = crossPageSelection.value;
+  if (!state) return;
+  const [start, end] = state.resolvedRange;
+  crossPageSelection.value = null;
+  if (end <= start) return;
+  const surface = preparedChars.value.slice(start, end).join("");
+  if (!surface.trim()) return;
+  pendingSelection.value = {
+    start,
+    end,
+    surface,
+    color: props.appearance.lastHighlightColor || "yellow",
+    anchorRect: null,
+  };
+}
+
+function cancelCrossPageSelection() {
+  crossPageSelection.value = null;
+}
+
 function lookupPendingSelection() {
   if (!pendingSelection.value) return;
   const { start, end, surface } = pendingSelection.value;
@@ -994,7 +1906,9 @@ function lookupPendingSelection() {
   const vpRect = stageViewportRef.value?.getBoundingClientRect() ?? new DOMRect(120, 120, 40, 24);
   morphologyLayout.active.value = true;
   morphologyLayout.contentKey.value = `sel:${start}:${end}`;
-  updateFloatingPlacements(vpRect);
+  if (!morphologyLayout.docked.value) {
+    updateFloatingPlacements(vpRect);
+  }
   void lookup.querySelection({
     surface,
     range: [start, end],
@@ -1004,42 +1918,35 @@ function lookupPendingSelection() {
   });
 }
 
-// 16. 脚注与书内链接
-function findAnchorBlock(sectionId?: string, anchorId?: string): { section: RichSectionNode; block?: RichBlockNode } | null {
-  const sec = sectionId
-    ? sections.value.find((s) => s.id === sectionId)
-    : currentSection.value;
-  if (!sec) return null;
-  if (!anchorId) return { section: sec };
-  const blk = sec.blocks.find((b) => "anchorIds" in b && b.anchorIds?.includes(anchorId));
-  return { section: sec, block: blk };
-}
-
-function extractBlockPlainText(block?: RichBlockNode): string {
-  if (!block || !("inlines" in block)) return "";
-  return block.inlines
-    .map((n) => (n.kind === "text" ? n.text : n.kind === "ruby" ? n.runs.map((r) => r.base).join("") : ""))
-    .join("");
-}
-
+// 16. 脚注与书内链接（递归锚点解析 + 富文本弹窗）
 function handleOpenFootnote(payload: { targetSectionId?: string; targetAnchorId?: string; rect: DOMRect }) {
-  const hit = findAnchorBlock(payload.targetSectionId, payload.targetAnchorId);
-  const text = extractBlockPlainText(hit?.block) || "未找到对应脚注内容";
+  stats.recordInteraction();
+  const resolved = resolveFootnoteTarget(
+    sections.value,
+    currentSectionIndex.value,
+    payload.targetSectionId,
+    payload.targetAnchorId,
+    pageNumberForOffset,
+  );
   footnoteModal.value = {
     show: true,
-    text,
-    left: Math.max(16, Math.min(window.innerWidth - 340, payload.rect.left)),
-    top: Math.max(56, Math.min(window.innerHeight - 160, payload.rect.bottom + 8)),
+    target: resolved,
+    left: Math.max(12, Math.min(window.innerWidth - 392, payload.rect.left)),
+    top: Math.max(54, Math.min(window.innerHeight - 240, payload.rect.bottom + 8)),
   };
 }
 
 function handleNavigateLink(payload: { targetSectionId?: string; targetAnchorId?: string }) {
-  const hit = findAnchorBlock(payload.targetSectionId, payload.targetAnchorId);
-  if (!hit) return;
-  const targetOffset = hit.block && "charRange" in hit.block
-    ? hit.block.charRange[0]
-    : hit.section.charRange[0];
-  jumpToCharOffset(targetOffset, true, currentChapterTitle.value);
+  const resolved = resolveFootnoteTarget(
+    sections.value,
+    currentSectionIndex.value,
+    payload.targetSectionId,
+    payload.targetAnchorId,
+    pageNumberForOffset,
+  );
+  if (!resolved) return;
+  footnoteModal.value.show = false;
+  jumpToCharOffset(resolved.targetCharOffset, true, currentChapterTitle.value);
 }
 
 // 17. 书签切换
@@ -1055,7 +1962,24 @@ async function toggleCurrentBookmark() {
 
 // 18. 手势与滚轮
 const wheelController = new WheelTurnController();
-let pointerStart: { x: number; y: number; time: number; type: "mouse" | "touch" | "pen"; onText: boolean } | null = null;
+let pointerStart: {
+  x: number;
+  y: number;
+  time: number;
+  type: "mouse" | "touch" | "pen";
+  onText: boolean;
+  onInteractive: boolean;
+} | null = null;
+let edgeAutoTurnTimer: number | null = null;
+let edgeAutoTurnSide: "left" | "right" | null = null;
+
+function clearEdgeAutoTurn() {
+  if (edgeAutoTurnTimer !== null) {
+    window.clearTimeout(edgeAutoTurnTimer);
+    edgeAutoTurnTimer = null;
+  }
+  edgeAutoTurnSide = null;
+}
 
 function currentGestureConfig(): GestureConfig {
   return {
@@ -1063,21 +1987,27 @@ function currentGestureConfig(): GestureConfig {
     viewportWidth: viewportWidth.value,
     tapZoneTurnPage: props.appearance.tapZoneTurnPage,
     wheelTurnPage: props.appearance.wheelTurnPage,
-    immersiveChrome: props.appearance.immersiveChrome,
+    immersiveChrome: chromeOverlayMode.value,
   };
 }
 
 function onStagePointerDown(event: PointerEvent) {
+  stats.recordInteraction();
+  if (projectionSyncTimer !== null) {
+    flushProjectionSync();
+  }
   const target = event.target as HTMLElement | null;
-  if (target?.closest(".paged-stage__diagram-dock, .paged-syntax-overlay, .page-edge-nav")) {
+  if (target?.closest(".paged-stage__diagram-dock, .paged-syntax-overlay, .page-edge-nav, .paged-chrome-hotspot, .cross-select-banner")) {
     return;
   }
+  shiftSelectActive = event.shiftKey;
   editingHighlight.value = null;
   if (event.pointerType === "touch") {
     touchBrush.start(event);
   }
   const partEl = target?.closest<HTMLElement>("[data-part-key][data-char-start][data-char-end]");
-  const onText = Boolean(target?.closest("[data-part-key], .paged-inline-link, [data-char-start]"));
+  const onText = Boolean(target?.closest("[data-part-key], .paged-inline-link, .paged-inline-image, .paged-figure__media img"));
+  const onInteractive = Boolean(target?.closest("[data-lookup-key], .paged-inline-link, .paged-inline-image, .paged-figure__media img"));
 
   pointerStart = {
     x: event.clientX,
@@ -1085,7 +2015,13 @@ function onStagePointerDown(event: PointerEvent) {
     time: performance.now(),
     type: (event.pointerType as "mouse" | "touch" | "pen") || "mouse",
     onText,
+    onInteractive,
   };
+
+  // 跨页选区模式下，普通点击由 openLookupForPart / pointerup 更新终点，不新建单页 mergeDraft
+  if (crossPageSelection.value && !event.shiftKey) {
+    return;
+  }
 
   if (event.pointerType === "mouse" && event.button === 0 && partEl) {
     const s = Number(partEl.dataset.charStart);
@@ -1119,6 +2055,7 @@ function onStagePointerMove(event: PointerEvent) {
     if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 6) {
       isSwiping.value = true;
       swipeDragOffsetPx.value = dx * 0.42;
+      syncCanvasImmediate(true);
       const dir: BookTurnDirection = dx < 0 ? "rtl" : "ltr";
       const progress = Math.min(0.95, Math.abs(dx) / Math.max(180, innerPageWidth.value * 0.45));
       if (props.appearance.pageAnimation !== "none" && props.appearance.theme !== "eink") {
@@ -1138,16 +2075,50 @@ function onStagePointerMove(event: PointerEvent) {
   }
   mergeDraft.moved = true;
 
+  // Shift 自由选区拖动至舞台左右边缘持续 550ms 时，自动提升为跨页选区并翻页延续
+  if (mergeDraft.free && stageViewportRef.value) {
+    const vpRect = stageViewportRef.value.getBoundingClientRect();
+    const nearLeft = event.clientX - vpRect.left <= 28;
+    const nearRight = vpRect.right - event.clientX <= 28;
+    const side: "left" | "right" | null = nearLeft ? "left" : nearRight ? "right" : null;
+    if (side) {
+      if (edgeAutoTurnSide !== side) {
+        clearEdgeAutoTurn();
+        edgeAutoTurnSide = side;
+        edgeAutoTurnTimer = window.setTimeout(() => {
+          edgeAutoTurnTimer = null;
+          if (!mergeDraft || !mergeDraft.free) return;
+          if (!crossPageSelection.value) {
+            const cur = mergeRange.value ?? mergeDraft.startRange;
+            crossPageSelection.value = startCrossPageSelection(cur[0], cur[1]);
+          }
+          const delta = mapPhysicalDirectionToPageDelta(side, progression.value);
+          turnPage(delta);
+        }, 550);
+      }
+    } else if (edgeAutoTurnSide !== null) {
+      clearEdgeAutoTurn();
+    }
+  }
+
   const hoverEl = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-part-key][data-char-start][data-char-end]");
   if (!hoverEl) return;
   const hs = Number(hoverEl.dataset.charStart);
   const he = Number(hoverEl.dataset.charEnd);
   if (!Number.isFinite(hs) || !Number.isFinite(he)) return;
 
-  const rawRange: [number, number] = [
-    Math.max(mergeDraft.blockRange[0], Math.min(mergeDraft.startRange[0], hs)),
-    Math.min(mergeDraft.blockRange[1], Math.max(mergeDraft.startRange[1], he)),
-  ];
+  if (crossPageSelection.value && mergeDraft.free) {
+    crossPageSelection.value = extendCrossPageSelection(crossPageSelection.value, hs, he);
+    mergeRange.value = crossPageSelection.value.resolvedRange;
+    return;
+  }
+
+  const rawRange: [number, number] = mergeDraft.free
+    ? [Math.min(mergeDraft.startRange[0], hs), Math.max(mergeDraft.startRange[1], he)]
+    : [
+      Math.max(mergeDraft.blockRange[0], Math.min(mergeDraft.startRange[0], hs)),
+      Math.min(mergeDraft.blockRange[1], Math.max(mergeDraft.startRange[1], he)),
+    ];
   const unitUpdate = mergeDraft.unitId ? props.session.units[mergeDraft.unitId] : undefined;
   const unitPlan = mergeDraft.unitId ? props.session.plan.units.find((u) => u.id === mergeDraft!.unitId) : undefined;
   const excluded = unitUpdate?.document && unitPlan
@@ -1160,17 +2131,20 @@ function onStagePointerMove(event: PointerEvent) {
 }
 
 function onStagePointerCancel() {
+  clearEdgeAutoTurn();
   if (isSwiping.value && pointerStart) {
     const dir: BookTurnDirection = swipeDragOffsetPx.value < 0 ? "rtl" : "ltr";
     emit("pageTurnSettle", dir, false, 140);
   }
   isSwiping.value = false;
   swipeDragOffsetPx.value = 0;
+  syncCanvasImmediate(true);
   pointerStart = null;
   mergeDraft = null;
 }
 
 function onStagePointerUp(event: PointerEvent) {
+  clearEdgeAutoTurn();
   if (mergeDraft && event.pointerId === mergeDraft.pointerId) {
     const draft = mergeDraft;
     mergeDraft = null;
@@ -1178,26 +2152,36 @@ function onStagePointerUp(event: PointerEvent) {
       suppressNextTap = true;
       const finalRange = mergeRange.value;
       mergeRange.value = null;
+      if (crossPageSelection.value && draft.free) {
+        finishCrossPageSelection();
+        pointerStart = null;
+        return;
+      }
       if (finalRange && finalRange[1] > finalRange[0]) {
         const surface = preparedChars.value.slice(finalRange[0], finalRange[1]).join("");
         const rect = draft.startPartEl.getBoundingClientRect();
+        const anchorRect = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
         if (draft.free) {
           pendingSelection.value = {
             start: finalRange[0],
             end: finalRange[1],
             surface,
-            color: "yellow",
+            color: props.appearance.lastHighlightColor || "yellow",
+            anchorRect,
           };
         } else {
           pendingSelection.value = {
             start: finalRange[0],
             end: finalRange[1],
             surface,
-            color: "yellow",
+            color: props.appearance.lastHighlightColor || "yellow",
+            anchorRect,
           };
           morphologyLayout.active.value = true;
           morphologyLayout.contentKey.value = `merge:${finalRange[0]}:${finalRange[1]}`;
-          updateFloatingPlacements(rect);
+          if (!morphologyLayout.docked.value) {
+            updateFloatingPlacements(rect);
+          }
           void lookup.querySelection({
             surface,
             range: finalRange,
@@ -1218,20 +2202,52 @@ function onStagePointerUp(event: PointerEvent) {
     return;
   }
 
-  // 检查是否存在原生选区
+  // 跨页选区模式下，点击无词典命中的普通文本片段也可更新选区终点
+  if (crossPageSelection.value) {
+    const hitEl = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-part-key][data-char-start][data-char-end]");
+    if (hitEl) {
+      const hs = Number(hitEl.dataset.charStart);
+      const he = Number(hitEl.dataset.charEnd);
+      if (Number.isFinite(hs) && Number.isFinite(he)) {
+        crossPageSelection.value = extendCrossPageSelection(crossPageSelection.value, hs, he);
+        pointerStart = null;
+        return;
+      }
+    }
+  }
+
+  const pointerMoved = pointerStart
+    ? Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y)
+    : 0;
+  // 仅在存在实际拖拽位移（>= 5px）或按住 Shift 时捕获原生选区，防止单击微抖误触发大跨度选词
   const nativeSel = window.getSelection?.();
   if (nativeSel && !nativeSel.isCollapsed && nativeSel.toString().trim().length > 0) {
-    const s = charOffsetAtPoint(pointerStart?.x ?? event.clientX, pointerStart?.y ?? event.clientY);
-    const e = charOffsetAtPoint(event.clientX, event.clientY);
-    const txt = nativeSel.toString().trim();
-    if (s !== null && e !== null) {
-      const start = Math.min(s, e);
-      const end = Math.max(start + Array.from(txt).length, Math.max(s, e));
-      pendingSelection.value = { start, end, surface: txt, color: "yellow" };
+    if (pointerMoved >= 5 || shiftSelectActive || event.shiftKey) {
+      const s = charOffsetAtPoint(pointerStart?.x ?? event.clientX, pointerStart?.y ?? event.clientY);
+      const e = charOffsetAtPoint(event.clientX, event.clientY);
+      const txt = nativeSel.toString().trim();
+      if (s !== null && e !== null) {
+        const start = Math.min(s, e);
+        const end = Math.max(start + Array.from(txt).length, Math.max(s, e));
+        const rangeRect = nativeSel.rangeCount > 0 ? nativeSel.getRangeAt(0).getBoundingClientRect() : null;
+        const surfaceFromPrepared = preparedChars.value.slice(start, end).join("") || txt;
+        pendingSelection.value = {
+          start,
+          end,
+          surface: surfaceFromPrepared,
+          color: props.appearance.lastHighlightColor || "yellow",
+          anchorRect: rangeRect
+            ? { left: rangeRect.left, top: rangeRect.top, right: rangeRect.right, bottom: rangeRect.bottom }
+            : null,
+        };
+      }
+      shiftSelectActive = false;
+      pointerStart = null;
+      return;
     }
-    pointerStart = null;
-    return;
+    nativeSel.removeAllRanges();
   }
+  shiftSelectActive = false;
 
   const wasSwiping = isSwiping.value;
   isSwiping.value = false;
@@ -1268,36 +2284,63 @@ function onStagePointerUp(event: PointerEvent) {
   }
   if (wasSwiping) {
     emit("pageTurnSettle", dx < 0 ? "rtl" : "ltr", false, 140);
+    slideController.turnTo(pageTranslateX(currentPage.value.offsetPx, progression.value), {
+      animation: effectivePageAnimation(),
+    });
     return;
   }
   if (moveDecision.kind === "drag-merge" || moveDecision.kind === "shift-select") {
     return;
   }
 
-  const vp = stageViewportRef.value;
-  const vpLeft = vp?.getBoundingClientRect().left ?? 0;
+  const vpRect = stageViewportRef.value?.getBoundingClientRect();
+  const hasDismissibleOverlay = Boolean(
+    pendingSelection.value
+    || pageJumpOpen.value
+    || footnoteModal.value.show
+    || diagramOpen.value
+    || activeSyntaxSentence.value
+    || activeSyntaxRange.value
+    || lookup.activeState.value
+    || morphologyLayout.active.value,
+  );
   const tap = classifyTap(
     {
       clientX: event.clientX,
-      viewportLeft: vpLeft,
-      hitTextOrCapsule: start.onText,
+      viewportLeft: vpRect?.left ?? 0,
+      clientY: event.clientY,
+      viewportTop: vpRect?.top ?? 0,
+      viewportHeight: vpRect?.height ?? viewportHeight.value,
+      chromeVisible: chromeVisible.value,
+      hitTextOrCapsule: hasDismissibleOverlay ? start.onInteractive : start.onText,
+      pointerType: start.type,
+      hasDismissibleOverlay,
     },
     cfg,
   );
   if (tap.kind === "turn") {
     turnPage(tap.delta);
   } else if (tap.kind === "toggle-chrome") {
-    chromeVisible.value = !chromeVisible.value;
+    bottomChrome.toggleChrome();
   } else if (tap.kind === "none") {
     pendingSelection.value = null;
+    pageJumpOpen.value = false;
+    footnoteModal.value.show = false;
     if (diagramOpen.value) diagramOpen.value = false;
-    if (!morphologyLayout.docked.value) closeLookupSession();
+    closeLookupSession();
+    clearSyntaxFocusState();
   }
 }
 
 function onStageWheel(event: WheelEvent) {
   const target = event.target as HTMLElement | null;
-  if (target?.closest(".tooltip-panel, .reader-surface, .paged-stage__diagram-dock, [data-explanation-scroll]")) return;
+  if (
+    target?.closest(
+      ".tooltip-panel, .reader-surface, .paged-stage__diagram-dock, [data-explanation-scroll], .paged-footnote-popover, .paged-search-panel, .paged-search-pill, .page-jump-popover, .reading-progress",
+    )
+  ) {
+    return;
+  }
   const delta = wheelController.handleWheel(event.deltaX, event.deltaY, performance.now(), currentGestureConfig());
   if (delta !== 0) {
     event.preventDefault();
@@ -1307,25 +2350,45 @@ function onStageWheel(event: WheelEvent) {
 
 // 19. 键盘快捷键
 function onKeydown(event: KeyboardEvent) {
+  stats.recordInteraction();
   const target = event.target as HTMLElement | null;
   const isInput = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
 
+  if (event.key === "F11") {
+    event.preventDefault();
+    void fullscreen.toggleFullscreen();
+    return;
+  }
+
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
     event.preventDefault();
-    searchOpen.value = true;
+    search.openExpanded();
+    return;
+  }
+
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g") {
+    event.preventDefault();
+    bottomChrome.showNow();
+    pageJumpOpen.value = true;
     return;
   }
 
   if (event.key === "Escape") {
     if (lightbox.value.show) { lightbox.value.show = false; return; }
+    if (pageJumpOpen.value) { pageJumpOpen.value = false; return; }
     if (footnoteModal.value.show) { footnoteModal.value.show = false; return; }
     if (editingHighlight.value) { editingHighlight.value = null; return; }
+    if (crossPageSelection.value) { crossPageSelection.value = null; return; }
     if (pendingSelection.value) { pendingSelection.value = null; return; }
-    if (searchOpen.value) { searchOpen.value = false; return; }
+    if (search.viewMode.value !== "closed") { search.closeSearch(); return; }
     if (diagramOpen.value) { diagramOpen.value = false; return; }
     if (lookup.activeState.value || morphologyLayout.active.value) { closeLookupSession(); return; }
+    if (bookInfoOpen.value) { bookInfoOpen.value = false; return; }
     if (appearanceOpen.value) { appearanceOpen.value = false; return; }
+    if (showRubyMenu.value) { showRubyMenu.value = false; return; }
+    if (showSyntaxMenu.value) { showSyntaxMenu.value = false; return; }
     if (navOpen.value) { navOpen.value = false; return; }
+    if (fullscreen.isFullscreen.value) { void fullscreen.setFullscreen(false); return; }
     return;
   }
 
@@ -1345,23 +2408,31 @@ function onKeydown(event: KeyboardEvent) {
   const isRtl = progression.value === "rtl";
   if (event.key === "ArrowRight") {
     event.preventDefault();
-    turnPage(isRtl ? -1 : 1);
+    turnPage(isRtl ? -1 : 1, { repeat: event.repeat });
   } else if (event.key === "ArrowLeft") {
     event.preventDefault();
-    turnPage(isRtl ? 1 : -1);
+    turnPage(isRtl ? 1 : -1, { repeat: event.repeat });
   } else if (event.key === "PageDown" || (event.key === " " && !event.shiftKey)) {
     event.preventDefault();
-    turnPage(1);
+    turnPage(1, { repeat: event.repeat });
   } else if (event.key === "PageUp" || (event.key === " " && event.shiftKey)) {
     event.preventDefault();
-    turnPage(-1);
+    turnPage(-1, { repeat: event.repeat });
+  } else if (event.key === "[") {
+    event.preventDefault();
+    goAdjacentChapter(-1);
+  } else if (event.key === "]") {
+    event.preventDefault();
+    goAdjacentChapter(1);
   } else if (event.key === "Home") {
     event.preventDefault();
     if (event.ctrlKey || event.metaKey) jumpToCharOffset(0);
     else if (currentPageIndex.value > 0) {
       currentPageIndex.value = 0;
+      syncCanvasImmediate(true);
+      flushProjectionSync();
       emitLogoPageTurn(-1);
-      onPageChanged();
+      onPageChanged({ immediateRange: true, keepProjection: true });
     }
   } else if (event.key === "End") {
     event.preventDefault();
@@ -1370,8 +2441,10 @@ function onKeydown(event: KeyboardEvent) {
       const last = Math.max(0, currentPages.value.length - 1);
       if (currentPageIndex.value !== last) {
         currentPageIndex.value = last;
+        syncCanvasImmediate(true);
+        flushProjectionSync();
         emitLogoPageTurn(1);
-        onPageChanged();
+        onPageChanged({ immediateRange: true, keepProjection: true });
       }
     }
   } else if (event.key.toLowerCase() === "b") {
@@ -1381,31 +2454,70 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault();
     navRequestedTab.value = "toc";
     navOpen.value = !navOpen.value;
+  } else if (event.key.toLowerCase() === "m") {
+    event.preventDefault();
+    bottomChrome.toggleChrome();
+  } else if (event.key.toLowerCase() === "i") {
+    event.preventDefault();
+    bookInfoOpen.value = !bookInfoOpen.value;
   }
 }
 
 // 20. 生命周期与响应式重排
 let resizeObserver: ResizeObserver | null = null;
 let resizeTimer: number | null = null;
+let pendingResizeAnchor: number | null = null;
+let panelSyncSeq = 0;
 
-function handleDockTransitionEnd(event: TransitionEvent) {
-  if (event.propertyName === "width") {
+/**
+ * 右侧停靠栏切换为单步终态布局同步：
+ * 避免在过渡动画期间逐帧改动舞台宽度与 CSS 分栏变量，确保单次开关仅执行一次重排与分页测量。
+ */
+async function syncPanelLayout(anchor: number) {
+  const seq = ++panelSyncSeq;
+  isPanelTransitioning.value = true;
+  if (resizeTimer !== null) {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = null;
+  }
+  pendingResizeAnchor = null;
+  try {
+    await nextTick();
+    if (seq !== panelSyncSeq) return;
+    const vp = stageViewportRef.value;
+    if (vp) {
+      const rect = vp.getBoundingClientRect();
+      const nextW = Math.max(240, rect.width);
+      const nextH = Math.max(240, rect.height);
+      if (Math.abs(nextW - viewportWidth.value) >= 1 || Math.abs(nextH - viewportHeight.value) >= 1) {
+        viewportWidth.value = nextW;
+        viewportHeight.value = nextH;
+        await nextTick();
+        if (seq !== panelSyncSeq) return;
+      }
+    }
+    if (resizeTimer !== null) {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = null;
+    }
+    pendingResizeAnchor = null;
     isPanelTransitioning.value = false;
-    nextTick(() => measureCurrentSection(lookup.activeState.value?.range[0] ?? currentPage.value.charRange[0]));
+    measureCurrentSection(anchor);
+  } finally {
+    if (seq === panelSyncSeq) {
+      isPanelTransitioning.value = false;
+    }
   }
 }
 
 watch(
-  () => [morphologyLayout.docked.value, morphologyLayout.active.value, morphologyLayout.mode.value],
-  ([docked, active, mode], prev) => {
-    if (prev && mode === "panel" && (prev[0] !== docked || prev[1] !== active)) {
-      isPanelTransitioning.value = true;
-      window.setTimeout(() => {
-        if (isPanelTransitioning.value) {
-          isPanelTransitioning.value = false;
-          measureCurrentSection(lookup.activeState.value?.range[0] ?? currentPage.value.charRange[0]);
-        }
-      }, 260);
+  () => [morphologyLayout.docked.value, morphologyLayout.active.value, morphologyLayout.mode.value] as const,
+  ([, active, mode], prev) => {
+    if (!prev) return;
+    const wasPanelOpen = prev[2] === "panel" && prev[1];
+    const isPanelOpen = mode === "panel" && active;
+    if (wasPanelOpen !== isPanelOpen) {
+      void syncPanelLayout(currentLayoutAnchorOffset());
     }
   },
 );
@@ -1443,38 +2555,97 @@ watch(
     props.appearance.rubyMode,
     props.appearance.paragraphIndent,
     props.appearance.textAlign,
+    props.appearance.statusBarMode,
+    props.appearance.showRunningHeader,
   ],
   () => {
-    const anchor = lookup.activeState.value?.range[0] ?? currentPage.value.charRange[0];
+    const anchor = currentLayoutAnchorOffset();
     nextTick(() => measureCurrentSection(anchor));
   },
 );
 
-// 当分析单元完成并注入注音后，同步 L7 索引；错开翻页动画尾帧，仅当 scrollWidth 变化超过 2px 时执行锚点保持重排
-let scrollWidthCheckTimer: number | null = null;
 watch(
-  () => Object.values(props.session.units).map((u) => `${u.unit_id}:${u.stage}:${u.artifact_revision}`).join(","),
-  () => {
-    if (syntaxEnabled.value || diagramOpen.value || morphologyLayout.active.value) {
-      syncL7ForCurrentPage();
+  syntaxLensActive,
+  (active) => {
+    if (!active) {
+      activeSyntaxLineStruts.value = {};
+      lensTranslateX.value = 0;
+      lensTranslateY.value = 0;
     }
-    if (scrollWidthCheckTimer !== null) window.clearTimeout(scrollWidthCheckTimer);
-    scrollWidthCheckTimer = window.setTimeout(() => {
-      scrollWidthCheckTimer = null;
-      const canvas = stageCanvasRef.value;
-      if (!canvas) return;
-      const newScrollWidth = canvas.scrollWidth;
-      if (Math.abs(newScrollWidth - lastMeasuredScrollWidth) > 2) {
-        measureCurrentSection(currentPage.value.charRange[0]);
-      }
-    }, 180);
   },
 );
 
-function jumpSearchHit(step: number) {
-  if (searchMatches.value.length === 0) return;
-  searchIndex.value = (searchIndex.value + step + searchMatches.value.length) % searchMatches.value.length;
-  const hit = searchMatches.value[searchIndex.value];
+function sessionRangeStamp(start: number, end: number): string {
+  const parts: string[] = [];
+  const units = props.session.plan.units;
+  const [first, last] = planUnitSpan(units, start, end);
+  for (let index = first; index < last; index++) {
+    const unit = units[index];
+    const state = props.session.units[unit.id];
+    if (state) parts.push(`${unit.id}:${state.stage}:${state.artifact_revision}`);
+  }
+  return parts.join(",");
+}
+
+// 仅在当前页邻域单元状态变化且句法/解说处于活跃状态时同步 L7 索引，避免普通翻页和远端完成引发多余句法重算
+watch(
+  () => {
+    if (!syntaxEnabled.value && !diagramOpen.value && !morphologyLayout.active.value) return "";
+    const [pStart, pEnd] = currentPage.value.charRange;
+    return sessionRangeStamp(Math.max(0, pStart - 768), pEnd + 768);
+  },
+  (stamp) => {
+    if (stamp && (syntaxEnabled.value || diagramOpen.value || morphologyLayout.active.value)) {
+      syncL7ForCurrentPage();
+    }
+  },
+);
+
+// 全注音模式下才需监听当前分节的宽度变化（author/none 模式注音不改变字宽或换行）
+let scrollWidthCheckTimer: number | null = null;
+function scheduleScrollWidthCheck(delayMs = 280) {
+  if (scrollWidthCheckTimer !== null) window.clearTimeout(scrollWidthCheckTimer);
+  scrollWidthCheckTimer = window.setTimeout(() => {
+    scrollWidthCheckTimer = null;
+    if (props.appearance.rubyMode !== "all" || syntaxLensActive.value || isPanelTransitioning.value) return;
+    if (slideController.active || projectionSyncTimer !== null) {
+      scheduleScrollWidthCheck(180);
+      return;
+    }
+    const canvas = stageCanvasRef.value;
+    if (!canvas) return;
+    const newScrollWidth = canvas.scrollWidth;
+    if (Math.abs(newScrollWidth - lastMeasuredScrollWidth) > 2) {
+      measureCurrentSection(currentPage.value.charRange[0]);
+    }
+  }, delayMs);
+}
+
+watch(
+  () => {
+    if (props.appearance.rubyMode !== "all") return "";
+    const [sStart, sEnd] = currentSection.value.charRange;
+    return sessionRangeStamp(sStart, sEnd);
+  },
+  (stamp) => {
+    if (!stamp || props.appearance.rubyMode !== "all" || syntaxLensActive.value || isPanelTransitioning.value) return;
+    if (currentSection.value.id !== lastMeasuredSectionId) return;
+    scheduleScrollWidthCheck(280);
+  },
+);
+
+function handleSearchStep(step: -1 | 1) {
+  const hit = search.stepHit(step);
+  if (hit) jumpToCharOffset(hit.start, true, currentChapterTitle.value);
+}
+
+function handleSelectSearchHit(index: number) {
+  const hit = search.selectHit(index);
+  if (hit) jumpToCharOffset(hit.start, true, currentChapterTitle.value);
+}
+
+function handleApplyRecentSearch(q: string) {
+  const hit = search.openExpanded(q);
   if (hit) jumpToCharOffset(hit.start, true, currentChapterTitle.value);
 }
 
@@ -1501,44 +2672,100 @@ function startDiagramResize(event: PointerEvent) {
   window.addEventListener("pointerup", onUp);
 }
 
+function handleDocumentPointerDown(event: PointerEvent) {
+  if (event.button !== 0) return;
+  if (!lookup.activeState.value && !morphologyLayout.active.value && !pendingSelection.value && !editingHighlight.value) {
+    return;
+  }
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  // 阅读舞台内部点击交由 onStagePointerUp 统一区分点击空白与拖拽/翻页手势
+  if (stageViewportRef.value?.contains(target)) return;
+  if (
+    target.closest(".morphology-layout-toggle")
+    || target.closest("[data-explanation-panel]")
+    || target.closest("[data-explanation-flow]")
+    || target.closest(".reader-syntax-panel")
+    || target.closest(".paged-sheet-handle")
+    || target.closest("[data-lookup-key]")
+    || target.closest("[data-part-key]")
+    || target.closest(".paged-footnote-popover")
+    || target.closest(".paged-highlight-popover")
+    || target.closest(".paged-selection-bar")
+    || target.closest(".paged-search-panel")
+    || target.closest(".page-jump-popover")
+    || target.closest(".reader-surface")
+    || target.closest(".reading-progress")
+    || target.closest(".paged-control-bar-shell")
+    || target.closest("button, a, input, textarea, select, [role='button']")
+  ) {
+    return;
+  }
+  pendingSelection.value = null;
+  editingHighlight.value = null;
+  closeLookupSession();
+}
+
 onMounted(() => {
   void loadBookmarks();
+  if (stageViewportRef.value) {
+    const initialRect = stageViewportRef.value.getBoundingClientRect();
+    if (initialRect.width > 0 && initialRect.height > 0) {
+      viewportWidth.value = Math.max(240, initialRect.width);
+      viewportHeight.value = Math.max(240, initialRect.height);
+    }
+  }
   if (stageViewportRef.value && typeof ResizeObserver !== "undefined") {
     resizeObserver = new ResizeObserver((entries) => {
-      const rect = entries[0]?.contentRect;
+      if (isPanelTransitioning.value) return;
+      const rect = stageViewportRef.value?.getBoundingClientRect() ?? entries[0]?.contentRect;
       if (!rect) return;
-      viewportWidth.value = Math.max(240, rect.width);
-      viewportHeight.value = Math.max(240, rect.height);
+      const nextW = Math.max(240, rect.width);
+      const nextH = Math.max(240, rect.height);
+      if (Math.abs(nextW - viewportWidth.value) < 1 && Math.abs(nextH - viewportHeight.value) < 1) {
+        return;
+      }
+      if (pendingResizeAnchor === null) {
+        pendingResizeAnchor = currentLayoutAnchorOffset();
+      }
+      viewportWidth.value = nextW;
+      viewportHeight.value = nextH;
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
-        measureCurrentSection(currentPage.value.charRange[0]);
+        resizeTimer = null;
+        const anchor = pendingResizeAnchor ?? currentLayoutAnchorOffset();
+        pendingResizeAnchor = null;
+        measureCurrentSection(anchor);
       }, 120);
     });
     resizeObserver.observe(stageViewportRef.value);
   }
   window.addEventListener("keydown", onKeydown);
+  document.addEventListener("pointerdown", handleDocumentPointerDown);
   window.addEventListener("beforeunload", handleBeforeUnload);
   document.addEventListener("visibilitychange", handleVisibilityChange);
   nextTick(() => measureCurrentSection(props.initialOffset));
 });
 
 onBeforeUnmount(() => {
+  panelSyncSeq += 1;
+  slideController.dispose();
   flushProgressNow();
   cancelCloseLookup();
+  clearEdgeAutoTurn();
   resizeObserver?.disconnect();
   if (resizeTimer !== null) window.clearTimeout(resizeTimer);
   if (rangeRequestTimer !== null) window.clearTimeout(rangeRequestTimer);
+  if (projectionSyncTimer !== null) window.clearTimeout(projectionSyncTimer);
   if (scrollWidthCheckTimer !== null) window.clearTimeout(scrollWidthCheckTimer);
   window.removeEventListener("keydown", onKeydown);
+  document.removeEventListener("pointerdown", handleDocumentPointerDown);
   window.removeEventListener("beforeunload", handleBeforeUnload);
   document.removeEventListener("visibilitychange", handleVisibilityChange);
 });
 
-const animationClass = computed(() => {
-  if (isSwiping.value || skipAnimationOnce.value || props.appearance.pageAnimation === "none" || props.appearance.theme === "eink") {
-    return "paged-anim--none";
-  }
-  return `paged-anim--${props.appearance.pageAnimation}`;
+watch(progression, () => {
+  syncCanvasImmediate(true);
 });
 
 watch(
@@ -1556,7 +2783,7 @@ watch(
   <div
     class="paged-reader"
     :data-theme="appearance.theme"
-    :class="{ 'is-immersive-hidden': appearance.immersiveChrome && !chromeVisible }"
+    :class="{ 'is-immersive-hidden': chromeOverlayMode && !chromeVisible }"
   >
     <!-- 将功能按钮组传送至全局 AppHeader 右侧，保持单层标题栏 -->
     <Teleport to="#reader-header-actions">
@@ -1579,6 +2806,15 @@ watch(
         </button>
         <button
           type="button"
+          title="注音显示"
+          aria-label="注音显示"
+          :aria-pressed="appearance.rubyMode === 'all'"
+          @click="showRubyMenu = true"
+        >
+          <RubyWingIcon :size="17" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
           title="语法显示"
           aria-label="语法显示"
           :aria-pressed="syntaxEnabled"
@@ -1590,10 +2826,19 @@ watch(
           type="button"
           title="全文查找 (Ctrl+F)"
           aria-label="全文查找"
-          :aria-pressed="searchOpen"
-          @click="searchOpen = !searchOpen"
+          :aria-pressed="search.viewMode.value !== 'closed'"
+          @click="search.viewMode.value === 'closed' ? search.openExpanded() : search.closeSearch()"
         >
           <Search :size="17" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          title="词典设置"
+          aria-label="词典设置"
+          :aria-pressed="showDictionarySettings"
+          @click="showDictionarySettings = true"
+        >
+          <Settings2 :size="17" aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -1603,6 +2848,26 @@ watch(
           @click="void toggleCurrentBookmark()"
         >
           <Bookmark :size="17" :fill="currentPageBookmarked ? 'currentColor' : 'none'" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          title="书籍详情与阅读统计 (I)"
+          aria-label="书籍详情与阅读统计"
+          :aria-pressed="bookInfoOpen"
+          @click="bookInfoOpen = !bookInfoOpen"
+        >
+          <Info :size="17" aria-hidden="true" />
+        </button>
+        <button
+          v-if="fullscreen.supported"
+          type="button"
+          :title="fullscreen.isFullscreen.value ? '退出全屏 (F11)' : '全屏阅读 (F11)'"
+          :aria-label="fullscreen.isFullscreen.value ? '退出全屏' : '全屏阅读'"
+          :aria-pressed="fullscreen.isFullscreen.value"
+          @click="void fullscreen.toggleFullscreen()"
+        >
+          <Minimize2 v-if="fullscreen.isFullscreen.value" :size="17" aria-hidden="true" />
+          <Maximize2 v-else :size="17" aria-hidden="true" />
         </button>
         <button
           v-if="session.paused"
@@ -1631,52 +2896,92 @@ watch(
       </div>
     </Teleport>
 
-    <!-- 全文搜索浮条 -->
-    <div v-if="searchOpen" class="paged-search-bar" role="search">
-      <input
-        v-model="searchQuery"
-        type="search"
-        placeholder="搜索正文..."
-        autofocus
-        @keydown.enter.prevent="jumpSearchHit(1)"
-      />
-      <span v-if="searchQuery.trim()" class="paged-search-bar__count">
-        {{ searchMatches.length ? `${(searchIndex % searchMatches.length) + 1} / ${searchMatches.length}` : "0 结果" }}
-      </span>
-      <button type="button" class="icon-btn" :disabled="!searchMatches.length" @click="jumpSearchHit(-1)">
-        <ChevronLeft :size="16" />
-      </button>
-      <button type="button" class="icon-btn" :disabled="!searchMatches.length" @click="jumpSearchHit(1)">
-        <ChevronRight :size="16" />
-      </button>
-      <button type="button" class="icon-btn" aria-label="关闭搜索" @click="searchOpen = false">
-        <X :size="16" />
-      </button>
-    </div>
-
     <!-- 主工作区：分页舞台 + 可停靠右侧解说栏 -->
     <div class="paged-workspace">
       <div class="paged-workspace__main">
+        <!-- 非全屏遮挡的全文搜索结果面板 / 紧凑胶囊 -->
+        <PagedSearchPanel
+          :view-mode="search.viewMode.value"
+          :query="search.query.value"
+          :case-insensitive="search.caseInsensitive.value"
+          :total-matches="search.matches.value.length"
+          :truncated="search.truncated.value"
+          :active-index="search.activeIndex.value"
+          :previews="search.previews.value"
+          :recent-queries="search.recentQueries.value"
+          :list-scroll-top="search.listScrollTop.value"
+          @update:query="search.query.value = $event"
+          @update:case-insensitive="search.caseInsensitive.value = $event"
+          @update:list-scroll-top="search.listScrollTop.value = $event"
+          @step="handleSearchStep"
+          @select-hit="handleSelectSearchHit"
+          @apply-recent="handleApplyRecentSearch"
+          @clear-recent="search.clearRecentQueries()"
+          @set-view-mode="search.setViewMode($event)"
+          @close="search.closeSearch()"
+        />
+
+        <!-- 跨页选区进行中提示栏 -->
+        <div
+          v-if="crossPageSelection"
+          class="cross-select-banner"
+          role="status"
+          @pointerdown.stop
+        >
+          <span>跨页选区（已选 {{ crossSelectionCharCount }} 字）· 翻页后点击目标文本结束</span>
+          <div class="cross-select-banner__actions">
+            <button type="button" class="is-primary" @click="finishCrossPageSelection">完成</button>
+            <button type="button" @click="cancelCrossPageSelection">取消</button>
+          </div>
+        </div>
+
         <main
           ref="stageViewportRef"
           class="paged-stage"
           :style="stageCssVars"
+          @selectstart="preventCapsuleTextSelection"
           @pointerdown="onStagePointerDown"
           @pointermove="onStagePointerMove"
           @pointerup="onStagePointerUp"
           @pointercancel="onStagePointerCancel"
           @wheel="onStageWheel"
         >
-          <div ref="stageClipRef" class="paged-stage__clip">
+          <!-- 桌面端上下边缘呼出热区：确保满页正文在沉浸/全屏下也可稳定呼出顶/底栏 -->
+          <div
+            v-if="chromeOverlayMode && !chromeVisible"
+            class="paged-chrome-hotspot paged-chrome-hotspot--top"
+            @pointerenter="bottomChrome.onHotspotEnter()"
+            @pointerleave="bottomChrome.onChromeLeave()"
+            @click.stop="bottomChrome.showNow()"
+          />
+          <div
+            v-if="!chromeVisible"
+            class="paged-chrome-hotspot paged-chrome-hotspot--bottom"
+            @pointerenter="bottomChrome.onHotspotEnter()"
+            @pointerleave="bottomChrome.onChromeLeave()"
+            @click.stop="bottomChrome.showNow()"
+          />
+
+          <!-- 页内常态只读页眉 -->
+          <PagedRunningHeader
+            :visible="appearance.showRunningHeader"
+            :book-title="bookDisplayTitle"
+            :chapter-title="currentChapterTitle"
+          />
+
+          <div
+            ref="stageClipRef"
+            class="paged-stage__clip"
+            @scroll="($event.currentTarget as HTMLElement).scrollLeft = 0; ($event.currentTarget as HTMLElement).scrollTop = 0"
+          >
             <div
               ref="stageCanvasRef"
               class="paged-stage__canvas"
               :class="[
                 writingMode === 'vertical-rl' ? 'is-vertical' : 'is-horizontal',
                 columnCount === 2 ? 'is-double-col' : 'is-single-col',
-                animationClass,
+                !initialLayoutReady || (syntaxLensActive && syntaxLensSection) ? 'is-lens-masked' : '',
               ]"
-              :style="{ transform: `translate3d(${canvasTranslateX}px, 0, 0)` }"
             >
               <PagedSectionRenderer
                 :section="currentSection"
@@ -1684,11 +2989,13 @@ watch(
                 :resources="resources"
                 :writing-mode="writingMode"
                 :ruby-mode="appearance.rubyMode"
-                :active-lookup-key="lookup.activeState.value?.key ?? null"
+                :visible-char-range="settledVisibleCharRange"
+                :defer-projection="deferSectionProjection"
                 :active-ranges="activeCapsuleRanges"
                 :merged-range="mergeRange"
                 :selections="selections"
                 :search-highlight-range="activeSearchHighlight"
+                :cross-selection-range="crossSelectionRange"
                 :auto-tcy="writingMode === 'vertical-rl'"
                 @lookup-part="void openLookupForPart($event.part, $event.element)"
                 @part-enter="handlePartEnter"
@@ -1700,12 +3007,54 @@ watch(
                 @select-highlight="handleHighlightSelect"
               />
             </div>
+
+            <!-- 隔离的单页语法展开视窗：仅重排当前页邻域 4~9 块，不触碰后续页分页 -->
+            <div
+              v-if="syntaxLensActive && syntaxLensSection"
+              ref="syntaxLensClipRef"
+              class="paged-syntax-lens"
+              @scroll="($event.currentTarget as HTMLElement).scrollLeft = 0; ($event.currentTarget as HTMLElement).scrollTop = 0"
+            >
+              <div
+                ref="syntaxLensFlowRef"
+                class="paged-syntax-lens__flow"
+                :class="[
+                  writingMode === 'vertical-rl' ? 'is-vertical' : 'is-horizontal',
+                  columnCount === 2 ? 'is-double-col' : 'is-single-col',
+                ]"
+                :style="{ transform: `translate3d(${lensTranslateX}px, ${lensTranslateY}px, 0)` }"
+              >
+                <PagedSectionRenderer
+                  :section="syntaxLensSection"
+                  :session="session"
+                  :resources="resources"
+                  :writing-mode="writingMode"
+                  :ruby-mode="appearance.rubyMode"
+                  :active-ranges="activeCapsuleRanges"
+                  :merged-range="mergeRange"
+                  :selections="selections"
+                  :search-highlight-range="activeSearchHighlight"
+                  :auto-tcy="writingMode === 'vertical-rl'"
+                  :line-struts="activeSyntaxLineStruts"
+                  @lookup-part="void openLookupForPart($event.part, $event.element)"
+                  @part-enter="handlePartEnter"
+                  @part-leave="handlePartLeave"
+                  @dblclick-sentence="handleDblclickSentence"
+                  @open-image="lightbox = { show: true, src: $event.src, alt: $event.alt }"
+                  @open-footnote="handleOpenFootnote"
+                  @navigate-link="handleNavigateLink"
+                  @select-highlight="handleHighlightSelect"
+                />
+              </div>
+            </div>
           </div>
 
           <!-- 视口级 L7 句法叠加层 -->
           <PagedSyntaxOverlay
             :stage-viewport-el="stageViewportRef"
-            :stage-clip-el="stageClipRef"
+            :stage-clip-el="syntaxLensActive ? syntaxLensClipRef : stageClipRef"
+            :is-lens-mode="syntaxLensActive"
+            :scope-range="overlayVisible ? (syntaxLensSection?.charRange ?? currentPage.charRange) : null"
             :writing-mode="writingMode"
             :ruby-mode="appearance.rubyMode"
             :corpus="l7Corpus"
@@ -1713,7 +3062,7 @@ watch(
             :sentence="activeSyntaxSentence"
             :options="syntaxOptions"
             :visible="overlayVisible"
-            :layout-epoch="layoutEpoch"
+            :layout-epoch="layoutEpoch + syntaxOverlayEpoch"
             :font-size="appearance.fontSize"
             :line-height="appearance.lineHeight"
             :hovered-edge-key="hoveredSyntaxEdgeKey"
@@ -1722,6 +3071,8 @@ watch(
             @jump-to-offset="jumpToCharOffset($event, true, currentChapterTitle)"
             @hover-edge="hoveredSyntaxEdgeKey = $event"
             @hover-ranges="hoveredSyntaxRanges = $event"
+            @line-struts="handleSyntaxLineStruts"
+            @settled="handleSyntaxOverlaySettled"
           />
 
           <!-- 左右翻页辅助按钮（阻断 pointer 事件防止触发舞台边缘热区导致双次翻页） -->
@@ -1771,24 +3122,75 @@ watch(
               />
             </div>
           </section>
+          <!-- 页内常态只读页脚（不放滑块，沉浸/全屏自动收敛为精简反馈） -->
+          <PagedRunningFooter
+            :mode="effectiveStatusBarMode"
+            :show-clock="appearance.showClockInStatusBar"
+            :section-page="currentPageIndex + 1"
+            :section-total-pages="currentPages.length"
+            :book-page="globalPageNumber"
+            :book-total-pages="totalBookPages"
+            :percent="estimate.percent"
+            :remaining-label="remainingLabel"
+            @open-jump="bottomChrome.showNow(); pageJumpOpen = true"
+            @reveal-chrome="bottomChrome.toggleChrome()"
+          />
         </main>
 
-        <!-- 底部进度条与寻页滑块 -->
-        <ReaderProgressBar
-          v-show="!appearance.immersiveChrome || chromeVisible"
-          :percent="estimate.percent"
-          :current-chapter="currentChapterTitle"
-          :remaining-label="remainingLabel"
-          :completion-label="estimate.completionLabel"
-          :section-page="currentPageIndex + 1"
-          :section-total-pages="currentPages.length"
-          :book-page="globalPageNumber"
-          :book-total-pages="totalBookPages"
-          :can-return-history="canReturnHistory"
-          :history-label="lastHistoryLabel"
-          @seek-page="seekGlobalPage"
-          @return-history="returnHistory"
+        <!-- 页码 / 百分比直达浮层 -->
+        <PageJumpPopover
+          :show="pageJumpOpen"
+          :current-page="globalPageNumber"
+          :total-pages="totalBookPages"
+          :total-chars="totalChars"
+          :current-percent="estimate.percent"
+          :resolve-chapter-by-page="chapterTitleForPage"
+          :resolve-chapter-by-offset="chapterTitleForOffset"
+          @close="pageJumpOpen = false"
+          @jump-page="seekGlobalPage"
+          @jump-offset="jumpToCharOffset($event, true, currentChapterTitle)"
         />
+
+        <!-- 呼出态底部控制栏（零重排覆盖层） -->
+        <div
+          class="paged-control-bar-shell"
+          :class="{ 'is-visible': chromeVisible }"
+          @pointerenter="bottomChrome.onChromeEnter()"
+          @pointerleave="bottomChrome.onChromeLeave()"
+        >
+          <ReaderProgressBar
+            show-paged-controls
+            :percent="barMeta.percent"
+            :current-chapter="barMeta.currentChapter"
+            :remaining-label="barMeta.remainingLabel"
+            :completion-label="barMeta.completionLabel"
+            :section-page="barMeta.sectionPage"
+            :section-total-pages="barMeta.sectionTotalPages"
+            :book-page="barMeta.bookPage"
+            :book-total-pages="barMeta.bookTotalPages"
+            :can-return-history="canReturnHistory"
+            :history-label="lastHistoryLabel"
+            :can-forward-history="canForwardHistory"
+            :forward-history-label="lastForwardHistoryLabel"
+            :can-prev-chapter="barMeta.canPrevChapter"
+            :prev-chapter-title="barMeta.prevChapterTitle"
+            :can-next-chapter="barMeta.canNextChapter"
+            :next-chapter-title="barMeta.nextChapterTitle"
+            :chapter-ticks="chapterTicks"
+            :resolve-preview="resolveScrubberPreview"
+            :is-fullscreen="fullscreen.isFullscreen.value"
+            :fullscreen-supported="fullscreen.supported"
+            @seek-page="seekGlobalPage"
+            @return-history="returnHistory"
+            @forward-history="forwardHistory"
+            @prev-chapter="goAdjacentChapter(-1)"
+            @next-chapter="goAdjacentChapter(1)"
+            @open-jump="pageJumpOpen = !pageJumpOpen"
+            @open-book-info="bookInfoOpen = true"
+            @toggle-fullscreen="void fullscreen.toggleFullscreen()"
+            @scrubber-dragging-change="scrubberDragging = $event"
+          />
+        </div>
       </div>
 
       <!-- 解说体系（支持悬浮气泡 modal / 固定右侧栏 panel / 底部抽屉 sheet） -->
@@ -1803,7 +3205,6 @@ watch(
         }"
         data-morphology-layout-shell="reader"
         :style="morphologyLayout.mode.value === 'sheet' && morphologyLayout.active.value ? { height: `${sheetHeight}px` } : undefined"
-        @transitionend="handleDockTransitionEnd"
       >
         <button
           v-if="morphologyLayout.active.value && morphologyLayout.mode.value === 'sheet'"
@@ -1818,17 +3219,18 @@ watch(
         >
           <span />
         </button>
-        <div
-          v-show="morphologyLayout.mode.value === 'modal' || morphologyLayout.active.value"
-          class="paged-layout-scroll"
-          data-explanation-scroll
-          :class="{ 'paged-layout-scroll--modal': morphologyLayout.mode.value === 'modal' }"
-        >
+        <Transition name="paged-dock" :css="morphologyLayout.mode.value !== 'modal'">
           <div
-            class="paged-layout-content"
-            data-explanation-flow
-            :class="{ 'paged-layout-content--modal': morphologyLayout.mode.value === 'modal' }"
+            v-show="morphologyLayout.mode.value === 'modal' || morphologyLayout.active.value"
+            class="paged-layout-scroll"
+            data-explanation-scroll
+            :class="{ 'paged-layout-scroll--modal': morphologyLayout.mode.value === 'modal' }"
           >
+            <div
+              class="paged-layout-content"
+              data-explanation-flow
+              :class="{ 'paged-layout-content--modal': morphologyLayout.mode.value === 'modal' }"
+            >
             <TooltipPanel
               :show="Boolean(lookup.activeState.value) && !lookup.activeParticle.value"
               :x="lookupPlacement.left"
@@ -1957,10 +3359,12 @@ watch(
               @leave="scheduleCloseLookup"
             >
               <ReaderConnectionTree
-                :key="lookup.activeDetail.value.connection.sentence[0]?.id ?? lookup.activeDetail.value.connection.id"
                 :diagram="lookup.activeDetail.value.connection"
                 :max-height="morphologyLayout.docked.value ? Number.POSITIVE_INFINITY : available"
                 :scroll-mode="morphologyLayout.docked.value ? 'flow' : 'split'"
+                @resize="refreshConnectionPlacement"
+                @select="selectConnectionPart"
+                @hover-range="hoverConnectionPartRange"
               />
             </ReaderExplanationBubble>
 
@@ -1968,38 +3372,37 @@ watch(
               v-if="morphologyLayout.docked.value && activeSyntaxView && !lookup.relatedWord.value"
               :view="activeSyntaxView"
               :fallback-surface="lookup.activeState.value?.surface"
-              @focus-range="jumpToCharOffset($event[0], false)"
+              @focus-range="focusSyntaxRangeInPage($event)"
               @hover-ranges="hoveredSyntaxRanges = $event"
             />
+            </div>
           </div>
-        </div>
+        </Transition>
       </div>
     </div>
 
-    <!-- 选区保存/划线浮条 -->
-    <div v-if="pendingSelection" class="paged-selection-bar" role="toolbar" aria-label="选区操作">
-      <span>已选 {{ Array.from(pendingSelection.surface).length }} 字</span>
-      <button type="button" @click="lookupPendingSelection()">查词</button>
-      <div class="color-swatches">
-        <button
-          v-for="c in HIGHLIGHT_COLORS"
-          :key="c.id"
-          type="button"
-          class="swatch-btn"
-          :style="{ background: c.hex }"
-          :title="`高亮：${c.label}`"
-          :aria-label="`高亮：${c.label}`"
-          @click="savePendingHighlight(c.id)"
-        />
-      </div>
-      <button type="button" class="paged-selection-bar__cancel" @click="pendingSelection = null">取消</button>
-    </div>
+    <!-- 选区操作工具栏（查词、复制、写笔记、书内搜索、跨页延伸、4 色高亮） -->
+    <PagedSelectionToolbar
+      v-if="pendingSelection"
+      :surface="pendingSelection.surface"
+      :anchor-rect="pendingSelection.anchorRect"
+      :writing-mode="writingMode"
+      :can-extend-cross-page="!crossPageSelection"
+      @lookup="lookupPendingSelection()"
+      @highlight="savePendingHighlight"
+      @add-note="addNoteForPendingSelection()"
+      @search-in-book="searchPendingSelectionInBook()"
+      @extend-cross-page="startCrossPageFromPending()"
+      @cancel="pendingSelection = null"
+    />
 
     <!-- 已有高亮编辑浮条 -->
     <div
       v-if="editingHighlight"
       class="paged-highlight-popover"
       :style="{ left: `${editingHighlight.left}px`, top: `${editingHighlight.top}px` }"
+      @pointerdown.stop
+      @wheel.stop
     >
       <div class="paged-highlight-popover__head">
         <div class="color-swatches">
@@ -2032,6 +3435,7 @@ watch(
         </div>
       </div>
       <textarea
+        ref="highlightNoteTextareaRef"
         v-model="editingHighlight.noteDraft"
         rows="2"
         placeholder="添加笔记..."
@@ -2041,18 +3445,28 @@ watch(
       </div>
     </div>
 
-    <!-- 脚注轻浮窗 -->
-    <div
-      v-if="footnoteModal.show"
-      class="paged-footnote-popover"
-      :style="{ left: `${footnoteModal.left}px`, top: `${footnoteModal.top}px` }"
-    >
-      <div class="paged-footnote-popover__head">
-        <span>脚注</span>
-        <button type="button" class="icon-btn" @click="footnoteModal.show = false"><X :size="14" /></button>
-      </div>
-      <p>{{ footnoteModal.text }}</p>
-    </div>
+    <!-- 富文本脚注浮窗（支持递归尾注块、内部滚动、弹窗内查词与前往原处） -->
+    <PagedFootnotePopover
+      :show="footnoteModal.show"
+      :blocks="footnoteModal.target?.blocks || []"
+      :section-char-range="footnoteModal.target?.section.charRange || [0, 0]"
+      :target-char-offset="footnoteModal.target?.targetCharOffset ?? 0"
+      :page-number="footnoteModal.target?.pageNumber"
+      :left="footnoteModal.left"
+      :top="footnoteModal.top"
+      :session="session"
+      :resources="resources"
+      :ruby-mode="appearance.rubyMode"
+      :active-lookup-key="lookup.activeState.value?.key ?? null"
+      :active-ranges="activeCapsuleRanges"
+      :selections="selections"
+      @close="footnoteModal.show = false"
+      @jump-to-source="footnoteModal.show = false; jumpToCharOffset($event, true, currentChapterTitle)"
+      @lookup-part="void openLookupForPart($event.part, $event.element)"
+      @open-image="lightbox = { show: true, src: $event.src, alt: $event.alt }"
+      @open-footnote="handleOpenFootnote"
+      @navigate-link="handleNavigateLink"
+    />
 
     <!-- 导航侧栏与排版设置面板 -->
     <ReaderNavigationPanel
@@ -2062,6 +3476,7 @@ watch(
       :current-id="currentChapterId"
       :current-offset="currentPage.charRange[0]"
       :page-number-for-offset="pageNumberForOffset"
+      :chapter-title-for-offset="chapterTitleForOffset"
       :bookmarks="bookmarks"
       :selections="selections"
       :requested-tab="navRequestedTab"
@@ -2070,6 +3485,36 @@ watch(
       @jump-to-offset="navOpen = false; jumpToCharOffset($event, true, currentChapterTitle)"
       @remove-bookmark="void removeBookmark($event)"
       @remove-selection="emit('removeSelection', $event)"
+      @update-selection="(sel, note) => emit('updateSelection', sel, note)"
+      @export-json="emit('exportSelections')"
+      @export-markdown="exportFilteredMarkdown"
+    />
+
+    <!-- 书籍详情与阅读统计面板 -->
+    <BookInfoModal
+      :show="bookInfoOpen"
+      :book="book"
+      :fallback-title="readerDocument.metadata.title || '文本阅读'"
+      :fallback-author="readerDocument.metadata.author || ''"
+      :writing-mode="writingMode"
+      :total-chars="totalChars"
+      :chapter-count="chapterNavPoints.length"
+      :current-page="globalPageNumber"
+      :total-pages="totalBookPages"
+      :current-chapter="currentChapterTitle"
+      :percent="estimate.percent"
+      :remaining-label="remainingLabel"
+      :completion-label="estimate.completionLabel"
+      :stats="stats.summary.value"
+      :book-total-seconds="stats.effectiveBookTotalSeconds.value"
+      :session-seconds="stats.sessionSeconds.value"
+      :session-pages="stats.sessionPages.value"
+      :bookmark-count="bookmarks.length"
+      :note-count="selections.length"
+      @close="bookInfoOpen = false"
+      @open-bookmarks="bookInfoOpen = false; navRequestedTab = 'bookmarks'; navOpen = true"
+      @open-notes="bookInfoOpen = false; navRequestedTab = 'notes'; navOpen = true"
+      @reset-speed="void stats.resetSpeedCalibration()"
     />
 
     <ReaderAppearancePanel
@@ -2077,6 +3522,21 @@ watch(
       :appearance="appearance"
       @close="appearanceOpen = false"
       @update="emit('updateAppearance', $event)"
+    />
+
+    <DictionarySettingsPanel
+      :show="showDictionarySettings"
+      :settings="dictionarySettings"
+      @close="showDictionarySettings = false"
+      @reorder="lookup.setDictionaryOrder($event)"
+      @dictionaries-changed="handleDictionariesChanged"
+    />
+
+    <RubyModeMenu
+      :show="showRubyMenu"
+      :ruby-mode="appearance.rubyMode"
+      @close="showRubyMenu = false"
+      @update="emit('updateAppearance', { ...appearance, rubyMode: $event })"
     />
 
     <ReaderSyntaxMenu
@@ -2218,37 +3678,6 @@ watch(
   background: var(--accent-light);
 }
 
-.paged-search-bar {
-  position: absolute;
-  top: 10px;
-  right: 16px;
-  z-index: 40;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--bg-primary);
-  box-shadow: var(--shadow-md);
-}
-
-.paged-search-bar input {
-  width: 190px;
-  padding: 4px 8px;
-  border: 1px solid var(--border-color);
-  border-radius: 5px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: 0.82rem;
-}
-
-.paged-search-bar__count {
-  color: var(--text-muted);
-  font-size: 0.74rem;
-  font-variant-numeric: tabular-nums;
-}
-
 .paged-workspace {
   position: relative;
   display: flex;
@@ -2273,7 +3702,88 @@ watch(
   overflow: hidden;
   direction: ltr;
   padding: var(--page-pad-y) var(--page-pad-x);
-  padding-bottom: calc(var(--page-pad-y) + 38px);
+}
+
+.paged-chrome-hotspot {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 30;
+  background: transparent;
+}
+
+.paged-chrome-hotspot--top {
+  top: 0;
+  height: 18px;
+}
+
+.paged-chrome-hotspot--bottom {
+  bottom: 0;
+  height: 24px;
+}
+
+.paged-control-bar-shell {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 38;
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+}
+
+.paged-control-bar-shell.is-visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.paged-reader[data-theme="eink"] .paged-control-bar-shell {
+  transition: none;
+}
+
+.cross-select-banner {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 44;
+  transform: translateX(-50%);
+  display: inline-flex;
+  max-width: calc(100% - 28px);
+  align-items: center;
+  gap: 10px;
+  padding: 5px 12px;
+  border: 1px solid var(--accent-color);
+  border-radius: 999px;
+  background: var(--bg-primary);
+  box-shadow: var(--shadow-md);
+  color: var(--text-primary);
+  font-size: 0.74rem;
+}
+
+.cross-select-banner__actions {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+}
+
+.cross-select-banner button {
+  padding: 2px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.71rem;
+  cursor: pointer;
+}
+
+.cross-select-banner button.is-primary {
+  border-color: var(--accent-color);
+  background: var(--accent-color);
+  color: #fff;
 }
 
 .paged-stage__clip {
@@ -2282,6 +3792,7 @@ watch(
   height: var(--page-inner-h);
   margin: 0 auto;
   overflow: hidden;
+  contain: layout style;
 }
 
 .paged-stage__canvas {
@@ -2311,16 +3822,48 @@ watch(
   text-orientation: mixed;
 }
 
-.paged-anim--slide {
-  transition: transform 0.17s cubic-bezier(0.2, 0.9, 0.3, 1);
+.paged-stage__canvas.is-lens-masked {
+  visibility: hidden;
+  pointer-events: none;
 }
 
-.paged-anim--fade {
-  transition: transform 0.01s linear, opacity 0.13s ease;
+.paged-syntax-lens {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
 }
 
-.paged-anim--none {
-  transition: none !important;
+.paged-syntax-lens__flow {
+  font-family: var(--paged-font-family);
+  font-size: var(--paged-font-size);
+  line-height: var(--paged-line-height);
+  letter-spacing: var(--paged-letter-spacing);
+  ruby-position: over;
+  will-change: transform;
+}
+
+.paged-syntax-lens__flow.is-horizontal.is-single-col {
+  width: var(--col-w);
+  writing-mode: horizontal-tb;
+}
+
+.paged-syntax-lens__flow.is-horizontal.is-double-col {
+  height: var(--page-inner-h);
+  column-width: var(--col-w);
+  column-gap: var(--col-gap);
+  column-fill: auto;
+  writing-mode: horizontal-tb;
+}
+
+.paged-syntax-lens__flow.is-vertical {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: var(--page-inner-h);
+  width: max-content;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
 }
 
 .page-edge-nav {
@@ -2381,14 +3924,13 @@ watch(
   padding: 4px 12px 10px;
 }
 
-/* 可停靠解说面板（右侧栏 / 底部抽屉） */
+/* 可停靠解说面板（右侧栏 / 底部抽屉）：取消 width 逐帧过渡以消除正文整章逐帧重排，改用合成层位移与淡入 */
 .paged-layout-pane--panel {
   width: 0;
   flex: 0 0 auto;
   overflow: hidden;
   border-left: 0 solid var(--border-color);
   background: var(--bg-primary);
-  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .paged-layout-pane--panel-open {
@@ -2428,14 +3970,48 @@ watch(
 
 .paged-layout-scroll:not(.paged-layout-scroll--modal) {
   height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 12px 14px 28px;
+}
+
+.paged-layout-pane--panel .paged-layout-scroll:not(.paged-layout-scroll--modal) {
+  width: 399px;
+  min-width: 399px;
 }
 
 .paged-layout-content:not(.paged-layout-content--modal) {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.paged-layout-pane--panel .paged-dock-enter-active,
+.paged-layout-pane--sheet .paged-dock-enter-active {
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+  will-change: transform, opacity;
+}
+
+.paged-layout-pane--panel .paged-dock-enter-from {
+  opacity: 0;
+  transform: translateX(20px);
+}
+
+.paged-layout-pane--sheet .paged-dock-enter-from {
+  opacity: 0;
+  transform: translateY(16px);
+}
+
+.paged-reader[data-theme="eink"] .paged-dock-enter-active {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paged-dock-enter-active {
+    transition: none;
+  }
 }
 
 .paged-lookup-context {

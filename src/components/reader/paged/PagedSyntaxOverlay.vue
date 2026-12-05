@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import type { BookWritingMode } from "../../../reader/ast/types";
 import { logicalToPhysicalPoint, rectToLogical, type PhysicalRect } from "../../../reader/paged/axis";
 import {
@@ -18,7 +18,7 @@ import {
   type L7FocusContext,
   type UnifiedBottomTrayInput,
 } from "../../../reader/syntax/model";
-import type { SyntaxDisplayOptions } from "../../../reader/syntax/options";
+import type { LineStrutSpec, SyntaxDisplayOptions } from "../../../reader/syntax/options";
 import { formatPosChinese } from "../../../reader/syntax/taxonomy";
 
 interface LogicalSegment {
@@ -165,6 +165,8 @@ const props = defineProps<{
   lineHeight?: number;
   hoveredEdgeKey?: string | null;
   hoveredRanges?: CharRange[] | null;
+  isLensMode?: boolean;
+  scopeRange?: [number, number] | null;
 }>();
 
 const emit = defineEmits<{
@@ -172,6 +174,8 @@ const emit = defineEmits<{
   jumpToOffset: [offset: number];
   hoverEdge: [edgeKey: string | null];
   hoverRanges: [ranges: CharRange[] | null];
+  lineStruts: [struts: Record<string, LineStrutSpec>];
+  settled: [];
 }>();
 
 const svgWidth = ref(0);
@@ -206,8 +210,27 @@ let cachedSnapshot: {
   lineBlocks: number[];
   unifiedEdges: ReturnType<typeof buildUnifiedSyntaxEdges>["edges"];
 } | null = null;
-let rafId: number | null = null;
+let recomputeScheduled = false;
+let hoveringTray = false;
 let overlayDisposed = false;
+let recomputeGeneration = 0;
+let lastLineStruts: Record<string, LineStrutSpec> = {};
+
+function lineStrutsEqual(
+  a: Record<string, LineStrutSpec>,
+  b: Record<string, LineStrutSpec>,
+): boolean {
+  const keysA = Object.keys(a);
+  const keysB = Object.keys(b);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    const va = a[key];
+    const vb = b[key];
+    if (!va || !vb) return false;
+    if (va.heightPx !== vb.heightPx || va.verticalAlignPx !== vb.verticalAlignPx) return false;
+  }
+  return true;
+}
 
 function overlaps(a: CharRange, b: CharRange): boolean {
   return a[0] < b[1] && b[0] < a[1];
@@ -565,6 +588,36 @@ function handleIndependentHover(ind: IndependentAnnotation | null) {
     : [];
 }
 
+function handleTrayHover(tray: BottomTray | null) {
+  hoveringTray = Boolean(tray);
+  localHoveredEdgeKey.value = null;
+  emit("hoverRanges", tray ? [tray.range] : null);
+  if (!tray || !cachedSnapshot) {
+    hoveredArcHighlights.value = [];
+    return;
+  }
+  const snap = cachedSnapshot;
+  const rects = measureRangeSegments(
+    snap.partNodes,
+    tray.range,
+    snap.vpRect,
+    snap.clipRect,
+    [...snap.lineBlocks],
+    props.writingMode,
+  ).map((s) => s.rect);
+  hoveredArcHighlights.value = rects.length
+    ? [
+        {
+          key: `tray-hover:${tray.key}`,
+          rects,
+          fill: colorWithAlpha(tray.color, 0.13),
+          stroke: "transparent",
+          expand: 0,
+        },
+      ]
+    : [];
+}
+
 function refreshExternalEdgeHighlights() {
   const snap = cachedSnapshot;
   if (!snap || !props.hoveredEdgeKey || localHoveredEdgeKey.value) {
@@ -614,6 +667,7 @@ function refreshExternalEdgeHighlights() {
 }
 
 function clearOverlay() {
+  recomputeGeneration += 1;
   cachedSnapshot = null;
   roleTints.value = [];
   bottomTrays.value = [];
@@ -621,9 +675,14 @@ function clearOverlay() {
   independentAnnotations.value = [];
   hoveredArcHighlights.value = [];
   externalEdgeHighlights.value = [];
+  if (Object.keys(lastLineStruts).length > 0) {
+    lastLineStruts = {};
+    emit("lineStruts", {});
+  }
 }
 
-function recompute() {
+function recompute(settlePass = 0) {
+  const generation = ++recomputeGeneration;
   const vp = props.stageViewportEl;
   const clipEl = props.stageClipEl ?? vp;
   const corpus = props.corpus;
@@ -646,12 +705,14 @@ function recompute() {
   const partNodes: PartNode[] = [];
   const lineBlocks: number[] = [];
 
+  const scope = props.scopeRange;
   for (const el of spans) {
     const start = Number(el.dataset.charStart);
     const end = Number(el.dataset.charEnd);
     if (!Number.isFinite(start) || !Number.isFinite(end)) continue;
+    if (scope && (end < scope[0] - 200 || start > scope[1] + 200)) continue;
     const cachedRects = Array.from(el.getClientRects());
-    const visibleRect = cachedRects.find((r) =>
+    let visibleRect = cachedRects.find((r) =>
       r.width >= 0.5
       && r.height >= 0.5
       && r.right >= clipRect.left + 1
@@ -659,6 +720,9 @@ function recompute() {
       && r.bottom >= clipRect.top + 1
       && r.top <= clipRect.bottom - 1,
     );
+    if (!visibleRect && props.isLensMode) {
+      visibleRect = cachedRects.find((r) => r.width >= 0.5 && r.height >= 0.5);
+    }
     if (!visibleRect) continue;
 
     const rubyEl = el.closest("ruby");
@@ -918,14 +982,13 @@ function recompute() {
     }
   }
 
-  const pitchPx = (props.fontSize ?? 19) * (props.lineHeight ?? 2.05);
-  const interLineGap = Math.max(12, pitchPx - (props.fontSize ?? 19) * 1.15);
-  const compactClearance = interLineGap < 18;
-
-  const TRAY_THICKNESS = wm === "vertical-rl" ? 12.5 : compactClearance ? 12.5 : 13.5;
-  const TRAY_STEP = TRAY_THICKNESS + 2.5;
-  const TRAY_START_GAP = 3.5;
-  const BYPASS_DROP = 4.5;
+  // 采用与连续视图一致的舒适间距常量，配合按行撑杆自动占据高度
+  const TRAY_THICKNESS = 14.5;
+  const TRAY_STEP = 17.5;
+  const TRAY_START_GAP = 4.5;
+  const BYPASS_DROP = 5.5;
+  const WRAP_TOP_PAD = 1.5;
+  const WRAP_BOTTOM_PAD = 1.5;
 
   // 2. 分层结构托盘（文节 + 范围，横排在行下方、竖排在列左侧）
   interface PendingTray extends UnifiedBottomTrayInput {
@@ -1190,6 +1253,7 @@ function recompute() {
     }
   }
 
+  const lineEndReach = new Map<number, number>();
   const lastEndByGroup = new Map<string, { lineIndex: number; endInline: number; span: number; blockPos: number }>();
   for (const item of pendingTrays) {
     const lane = lanesById.get(item.id) ?? 0;
@@ -1281,193 +1345,208 @@ function recompute() {
       });
     }
     lastEndByGroup.set(item.groupId, { lineIndex: item.lineIndex, endInline: boxI + boxSpan, span: boxSpan, blockPos: blockBase });
+    const trayReach = (boxB + boxThick - item.baseBlockEnd) + (bridgePath ? BYPASS_DROP + 3 : 0) + 4;
+    lineEndReach.set(item.lineIndex, Math.max(lineEndReach.get(item.lineIndex) ?? 0, trayReach));
   }
   nextTrays.sort((a, b) => (a.wrappedRole === "outer" ? 0 : 1) - (b.wrappedRole === "outer" ? 0 : 1));
 
   // 3. 上方 / 右侧正交圆角弧线层与跨行/跨页代理芯片
-  const RUBY_CLEARANCE = wm === "vertical-rl" ? 9.5 : 8.5;
-  const PLAIN_CLEARANCE = 3.0;
-  const RAIL_GAP = compactClearance ? 7.5 : 9.0;
-  const ARC_STEP = compactClearance ? 14.5 : 16.5;
-
-  const measuredArcs = activeEdges
-    .map((arc) => {
-      const srcSegs = measure(arc.srcAnchorRange);
-      const tgtSegs = measure(arc.targetRange);
-      if (!srcSegs.length && !tgtSegs.length) return null;
-      return {
-        arc,
-        srcSeg: srcSegs.length ? srcSegs[srcSegs.length - 1] : null,
-        tgtSeg: tgtSegs.length ? tgtSegs[0] : null,
-      };
-    })
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
-
-  const portInputs = measuredArcs.flatMap(({ arc, srcSeg, tgtSeg }) => {
-    const sameLine = Boolean(srcSeg && tgtSeg && srcSeg.lineIndex === tgtSeg.lineIndex);
-    if (sameLine && srcSeg && tgtSeg) {
-      return [
-        {
-          key: arc.key,
-          srcNodeKey: `${srcSeg.lineIndex}:${arc.srcKey}`,
-          tgtNodeKey: `${tgtSeg.lineIndex}:${arc.tgtKey}`,
-          srcCenterX: srcSeg.inlineMid,
-          srcWidth: srcSeg.inlineEnd - srcSeg.inlineStart,
-          tgtCenterX: tgtSeg.inlineMid,
-          tgtWidth: tgtSeg.inlineEnd - tgtSeg.inlineStart,
-        },
-      ];
-    }
-    const list: Parameters<typeof assignArcEndpointAnchors>[0] = [];
-    if (srcSeg) {
-      list.push({
-        key: `${arc.key}:src`,
-        srcNodeKey: `${srcSeg.lineIndex}:${arc.srcKey}`,
-        tgtNodeKey: `__cross_stub__:${arc.key}`,
-        srcCenterX: srcSeg.inlineMid,
-        srcWidth: srcSeg.inlineEnd - srcSeg.inlineStart,
-        tgtCenterX: srcSeg.inlineMid,
-        tgtWidth: 0,
-      });
-    }
-    if (tgtSeg) {
-      const prelim = layoutCrossLineProxyArc({
-        x2: tgtSeg.inlineMid,
-        containerWidth: wm === "vertical-rl" ? svgHeight.value : svgWidth.value,
-        srcHeadSurface: arc.srcHeadSurface,
-        fullLabel: arc.label,
-        roleShort: arc.roleShort,
-        baseFontSize: 8.8,
-      });
-      list.push({
-        key: `${arc.key}:tgt`,
-        srcNodeKey: `__cross_proxy__:${arc.key}`,
-        tgtNodeKey: `${tgtSeg.lineIndex}:${arc.tgtKey}`,
-        srcCenterX: prelim.chipX + prelim.chipW / 2,
-        srcWidth: prelim.chipW,
-        tgtCenterX: tgtSeg.inlineMid,
-        tgtWidth: tgtSeg.inlineEnd - tgtSeg.inlineStart,
-      });
-    }
-    return list;
-  });
-  const portAnchors = assignArcEndpointAnchors(portInputs, { stepPx: 3.6, maxSpanPx: 10, maxWidthRatio: 0.38 });
-
+  const RUBY_CLEARANCE = 14;
+  const PLAIN_CLEARANCE = 4;
+  const RAIL_GAP = 10;
+  const ARC_STEP = 18;
   const inlineAxisLength = wm === "vertical-rl" ? svgHeight.value : svgWidth.value;
   const pillInlineSpan = (spec: { pillW: number; pillH: number }) =>
     (wm === "vertical-rl" ? spec.pillH : spec.pillW);
-  const arcLaneInputs: Parameters<typeof layoutTopArcLanes>[0] = [];
-  const preparedArcs = measuredArcs.map(({ arc, srcSeg, tgtSeg }) => {
-    const sameLine = Boolean(srcSeg && tgtSeg && srcSeg.lineIndex === tgtSeg.lineIndex);
-    if (sameLine && srcSeg && tgtSeg) {
-      const anchor = portAnchors.get(arc.key);
-      const i1 = anchor?.x1 ?? srcSeg.inlineMid;
-      const i2 = anchor?.x2 ?? tgtSeg.inlineMid;
-      const pillSpec = fitArcPillLabel({
-        fullLabel: arc.label,
-        roleShort: arc.roleShort,
-        spanPx: Math.abs(i2 - i1),
-        baseFontSize: 8.8,
-      });
-      arcLaneInputs.push({
-        key: arc.key,
-        lineIndex: srcSeg.lineIndex,
-        x1: i1,
-        x2: i2,
-        pillW: pillInlineSpan(pillSpec),
-        crossLine: false,
-      });
-      return { arc, srcSeg, tgtSeg, sameLine: true as const, i1, i2, pillSpec, srcLabelI: (i1 + i2) / 2, proxy: null };
-    }
 
-    const i1 = srcSeg ? (portAnchors.get(`${arc.key}:src`)?.x1 ?? srcSeg.inlineMid) : 0;
-    const i2 = tgtSeg ? (portAnchors.get(`${arc.key}:tgt`)?.x2 ?? tgtSeg.inlineMid) : 0;
-    const srcPillSpec = fitArcPillLabel({
-      fullLabel: arc.label,
-      roleShort: arc.roleShort,
-      spanPx: Number.POSITIVE_INFINITY,
-      baseFontSize: 8.8,
-    });
-    const srcHalf = pillInlineSpan(srcPillSpec) / 2 + 4;
-    const srcLabelI = srcSeg
-      ? Math.max(srcHalf, Math.min(Math.max(srcHalf, inlineAxisLength - srcHalf), i1))
-      : 0;
-    const proxy = tgtSeg
-      ? layoutCrossLineProxyArc({
-          x2: i2,
+  const layoutArcGroup = (
+    edgesToLayout: typeof activeEdges,
+    markersToLayout: typeof independentMarkers,
+  ) => {
+    const measured = edgesToLayout
+      .map((arc) => {
+        const srcSegs = measure(arc.srcAnchorRange);
+        const tgtSegs = measure(arc.targetRange);
+        if (!srcSegs.length && !tgtSegs.length) return null;
+        return {
+          arc,
+          srcSeg: srcSegs.length ? srcSegs[srcSegs.length - 1] : null,
+          tgtSeg: tgtSegs.length ? tgtSegs[0] : null,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+    const portInputs = measured.flatMap(({ arc, srcSeg, tgtSeg }) => {
+      const sameLine = Boolean(srcSeg && tgtSeg && srcSeg.lineIndex === tgtSeg.lineIndex);
+      if (sameLine && srcSeg && tgtSeg) {
+        return [
+          {
+            key: arc.key,
+            srcNodeKey: `${srcSeg.lineIndex}:${arc.srcKey}`,
+            tgtNodeKey: `${tgtSeg.lineIndex}:${arc.tgtKey}`,
+            srcCenterX: srcSeg.inlineMid,
+            srcWidth: srcSeg.inlineEnd - srcSeg.inlineStart,
+            tgtCenterX: tgtSeg.inlineMid,
+            tgtWidth: tgtSeg.inlineEnd - tgtSeg.inlineStart,
+          },
+        ];
+      }
+      const list: Parameters<typeof assignArcEndpointAnchors>[0] = [];
+      if (srcSeg) {
+        list.push({
+          key: `${arc.key}:src`,
+          srcNodeKey: `${srcSeg.lineIndex}:${arc.srcKey}`,
+          tgtNodeKey: `__cross_stub__:${arc.key}`,
+          srcCenterX: srcSeg.inlineMid,
+          srcWidth: srcSeg.inlineEnd - srcSeg.inlineStart,
+          tgtCenterX: srcSeg.inlineMid,
+          tgtWidth: 0,
+        });
+      }
+      if (tgtSeg) {
+        const prelim = layoutCrossLineProxyArc({
+          x2: tgtSeg.inlineMid,
           containerWidth: inlineAxisLength,
           srcHeadSurface: arc.srcHeadSurface,
           fullLabel: arc.label,
           roleShort: arc.roleShort,
           baseFontSize: 8.8,
-        })
-      : null;
+        });
+        list.push({
+          key: `${arc.key}:tgt`,
+          srcNodeKey: `__cross_proxy__:${arc.key}`,
+          tgtNodeKey: `${tgtSeg.lineIndex}:${arc.tgtKey}`,
+          srcCenterX: prelim.chipX + prelim.chipW / 2,
+          srcWidth: prelim.chipW,
+          tgtCenterX: tgtSeg.inlineMid,
+          tgtWidth: tgtSeg.inlineEnd - tgtSeg.inlineStart,
+        });
+      }
+      return list;
+    });
+    const portAnchors = assignArcEndpointAnchors(portInputs, { stepPx: 3.6, maxSpanPx: 10, maxWidthRatio: 0.38 });
 
-    if (srcSeg) {
-      arcLaneInputs.push({
-        key: `${arc.key}:src`,
-        lineIndex: srcSeg.lineIndex,
-        x1: Math.min(i1, srcLabelI - srcHalf + 4),
-        x2: Math.max(i1, srcLabelI + srcHalf - 4),
-        pillW: pillInlineSpan(srcPillSpec),
-        crossLine: true,
+    const arcLaneInputs: Parameters<typeof layoutTopArcLanes>[0] = [];
+    const preparedArcs = measured.map(({ arc, srcSeg, tgtSeg }) => {
+      const sameLine = Boolean(srcSeg && tgtSeg && srcSeg.lineIndex === tgtSeg.lineIndex);
+      if (sameLine && srcSeg && tgtSeg) {
+        const anchor = portAnchors.get(arc.key);
+        const i1 = anchor?.x1 ?? srcSeg.inlineMid;
+        const i2 = anchor?.x2 ?? tgtSeg.inlineMid;
+        const pillSpec = fitArcPillLabel({
+          fullLabel: arc.label,
+          roleShort: arc.roleShort,
+          spanPx: Math.abs(i2 - i1),
+          baseFontSize: 8.8,
+        });
+        arcLaneInputs.push({
+          key: arc.key,
+          lineIndex: srcSeg.lineIndex,
+          x1: i1,
+          x2: i2,
+          pillW: pillInlineSpan(pillSpec),
+          crossLine: false,
+        });
+        return { arc, srcSeg, tgtSeg, sameLine: true as const, i1, i2, pillSpec, srcLabelI: (i1 + i2) / 2, proxy: null };
+      }
+
+      const i1 = srcSeg ? (portAnchors.get(`${arc.key}:src`)?.x1 ?? srcSeg.inlineMid) : 0;
+      const i2 = tgtSeg ? (portAnchors.get(`${arc.key}:tgt`)?.x2 ?? tgtSeg.inlineMid) : 0;
+      const srcPillSpec = fitArcPillLabel({
+        fullLabel: arc.label,
+        roleShort: arc.roleShort,
+        spanPx: Number.POSITIVE_INFINITY,
+        baseFontSize: 8.8,
       });
+      const srcHalf = pillInlineSpan(srcPillSpec) / 2 + 4;
+      const srcLabelI = srcSeg
+        ? Math.max(srcHalf, Math.min(Math.max(srcHalf, inlineAxisLength - srcHalf), i1))
+        : 0;
+      const proxy = tgtSeg
+        ? layoutCrossLineProxyArc({
+            x2: i2,
+            containerWidth: inlineAxisLength,
+            srcHeadSurface: arc.srcHeadSurface,
+            fullLabel: arc.label,
+            roleShort: arc.roleShort,
+            baseFontSize: 8.8,
+          })
+        : null;
+
+      if (srcSeg) {
+        arcLaneInputs.push({
+          key: `${arc.key}:src`,
+          lineIndex: srcSeg.lineIndex,
+          x1: Math.min(i1, srcLabelI - srcHalf + 4),
+          x2: Math.max(i1, srcLabelI + srcHalf - 4),
+          pillW: pillInlineSpan(srcPillSpec),
+          crossLine: true,
+        });
+      }
+      if (tgtSeg && proxy) {
+        arcLaneInputs.push({
+          key: `${arc.key}:tgt`,
+          lineIndex: tgtSeg.lineIndex,
+          x1: proxy.occMinX,
+          x2: proxy.occMaxX,
+          pillW: pillInlineSpan(proxy.pillSpec),
+          crossLine: true,
+        });
+      }
+      return { arc, srcSeg, tgtSeg, sameLine: false as const, i1, i2, pillSpec: srcPillSpec, srcLabelI, proxy };
+    });
+
+    const measuredIndependent = markersToLayout
+      .map((marker) => {
+        const segs = measure(marker.anchorRange);
+        if (!segs.length) return null;
+        const seg = segs[segs.length - 1];
+        const pillSpec = fitArcPillLabel({
+          fullLabel: marker.label,
+          roleShort: marker.label,
+          spanPx: Number.POSITIVE_INFINITY,
+          baseFontSize: 8.8,
+        });
+        const half = pillInlineSpan(pillSpec) / 2 + 2;
+        const labelI = Math.max(
+          half,
+          Math.min(Math.max(half, inlineAxisLength - half), seg.inlineMid),
+        );
+        arcLaneInputs.push({
+          key: marker.key,
+          lineIndex: seg.lineIndex,
+          x1: Math.min(seg.inlineMid, labelI - half + 2),
+          x2: Math.max(seg.inlineMid, labelI + half - 2),
+          pillW: pillInlineSpan(pillSpec),
+          crossLine: false,
+        });
+        return { marker, seg, pillSpec, labelI };
+      })
+      .filter((item): item is NonNullable<typeof item> => Boolean(item));
+
+    const arcLanesByKey = layoutTopArcLanes(arcLaneInputs);
+    const arcLineHasRuby = new Map<number, boolean>();
+    for (const item of preparedArcs) {
+      if (item.srcSeg?.hasRuby) arcLineHasRuby.set(item.srcSeg.lineIndex, true);
+      if (item.tgtSeg?.hasRuby) arcLineHasRuby.set(item.tgtSeg.lineIndex, true);
     }
-    if (tgtSeg && proxy) {
-      arcLaneInputs.push({
-        key: `${arc.key}:tgt`,
-        lineIndex: tgtSeg.lineIndex,
-        x1: proxy.occMinX,
-        x2: proxy.occMaxX,
-        pillW: pillInlineSpan(proxy.pillSpec),
-        crossLine: true,
-      });
+    for (const item of measuredIndependent) {
+      if (item.seg.hasRuby) arcLineHasRuby.set(item.seg.lineIndex, true);
     }
-    return { arc, srcSeg, tgtSeg, sameLine: false as const, i1, i2, pillSpec: srcPillSpec, srcLabelI, proxy };
-  });
+
+    return { preparedArcs, measuredIndependent, arcLanesByKey, arcLineHasRuby };
+  };
 
   const activeIndependent = effectiveShowHighlight && effectiveFocusBunsetsuKey
     ? independentMarkers.filter((m) =>
         hoveredBunsetsuList.length > 1 ? roleTargetKeys.has(m.bunsetsuKey) : m.bunsetsuKey === effectiveFocusBunsetsuKey,
       )
     : [];
-  const measuredIndependent = activeIndependent
-    .map((marker) => {
-      const segs = measure(marker.anchorRange);
-      if (!segs.length) return null;
-      const seg = segs[segs.length - 1];
-      const pillSpec = fitArcPillLabel({
-        fullLabel: marker.label,
-        roleShort: marker.label,
-        spanPx: Number.POSITIVE_INFINITY,
-        baseFontSize: 8.8,
-      });
-      const half = pillInlineSpan(pillSpec) / 2 + 2;
-      const labelI = Math.max(
-        half,
-        Math.min(Math.max(half, inlineAxisLength - half), seg.inlineMid),
-      );
-      arcLaneInputs.push({
-        key: marker.key,
-        lineIndex: seg.lineIndex,
-        x1: Math.min(seg.inlineMid, labelI - half + 2),
-        x2: Math.max(seg.inlineMid, labelI + half - 2),
-        pillW: pillInlineSpan(pillSpec),
-        crossLine: false,
-      });
-      return { marker, seg, pillSpec, labelI };
-    })
-    .filter((item): item is NonNullable<typeof item> => Boolean(item));
-
-  const arcLanesByKey = layoutTopArcLanes(arcLaneInputs);
-  const arcLineHasRuby = new Map<number, boolean>();
-  for (const item of preparedArcs) {
-    if (item.srcSeg?.hasRuby) arcLineHasRuby.set(item.srcSeg.lineIndex, true);
-    if (item.tgtSeg?.hasRuby) arcLineHasRuby.set(item.tgtSeg.lineIndex, true);
-  }
-  for (const item of measuredIndependent) {
-    if (item.seg.hasRuby) arcLineHasRuby.set(item.seg.lineIndex, true);
-  }
+  const { preparedArcs, measuredIndependent, arcLanesByKey, arcLineHasRuby } = layoutArcGroup(
+    activeEdges,
+    activeIndependent,
+  );
+  const lineStartReach = new Map<number, number>();
 
   const verticalPillBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
   const resolveVerticalLabelPos = (x: number, y: number, w: number, h: number) => {
@@ -1499,6 +1578,9 @@ function recompute() {
       const labelPos = wm === "vertical-rl"
         ? resolveVerticalLabelPos(rawMid.x, rawMid.y, pillSpec.pillW, pillSpec.pillH)
         : { lx: rawMid.x, ly: rawMid.y };
+
+      const reach = Math.min(srcSeg.blockStart, tgtSeg.blockStart) - (railB - 9);
+      lineStartReach.set(srcSeg.lineIndex, Math.max(lineStartReach.get(srcSeg.lineIndex) ?? 0, reach));
 
       nextArcs.push({
         key: arc.key,
@@ -1541,6 +1623,7 @@ function recompute() {
       const b1 = srcSeg.blockStart - (srcSeg.hasRuby ? RUBY_CLEARANCE : PLAIN_CLEARANCE);
       const srcPt = logicalToPhysicalPoint(i1, b1, wm);
       const rawMid = logicalToPhysicalPoint(srcLabelI, srcRailB, wm);
+      lineStartReach.set(srcSeg.lineIndex, Math.max(lineStartReach.get(srcSeg.lineIndex) ?? 0, srcSeg.blockStart - (srcRailB - 9)));
       const labelPos = wm === "vertical-rl"
         ? resolveVerticalLabelPos(rawMid.x, rawMid.y, pillSpec.pillW, pillSpec.pillH)
         : { lx: rawMid.x, ly: rawMid.y };
@@ -1582,6 +1665,7 @@ function recompute() {
       const tgtLineClear = arcLineHasRuby.get(tgtSeg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
       const tgtRailB = tgtLineB - tgtLineClear - RAIL_GAP - tgtLane * ARC_STEP;
       const b2 = tgtSeg.blockStart - (tgtSeg.hasRuby ? RUBY_CLEARANCE : PLAIN_CLEARANCE);
+      lineStartReach.set(tgtSeg.lineIndex, Math.max(lineStartReach.get(tgtSeg.lineIndex) ?? 0, tgtSeg.blockStart - (tgtRailB - 10)));
       const connPt = logicalToPhysicalPoint(proxy.chipConnX, tgtRailB, wm);
       const pillPt = logicalToPhysicalPoint(proxy.pillX, tgtRailB, wm);
       const chipCenterPt = logicalToPhysicalPoint(proxy.chipX + proxy.chipW / 2, tgtRailB, wm);
@@ -1636,6 +1720,7 @@ function recompute() {
     const lineClear = arcLineHasRuby.get(seg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
     const railB = lineB - lineClear - RAIL_GAP - lane * ARC_STEP;
     const b2 = seg.blockStart - (seg.hasRuby ? RUBY_CLEARANCE : PLAIN_CLEARANCE);
+    lineStartReach.set(seg.lineIndex, Math.max(lineStartReach.get(seg.lineIndex) ?? 0, seg.blockStart - (railB - 9)));
     const stemStartB = railB + pillSpec.pillH / 2;
     const pStart = logicalToPhysicalPoint(Math.abs(labelI - seg.inlineMid) < 1.5 ? seg.inlineMid : labelI, stemStartB, wm);
     const pEnd = logicalToPhysicalPoint(seg.inlineMid, b2, wm);
@@ -1666,17 +1751,323 @@ function recompute() {
     emit("hoverEdge", null);
   }
 
+  // 4. 锁定句法焦点或启用常驻显示时，按逻辑句包络为对应视觉行生成撑杆高度，避免压住注音或相邻行碰撞
+  const hasAnyActiveOption =
+    props.options.highlight === "focus" || props.options.showBunsetsu || props.options.showClauses;
+  const nextLineStruts: Record<string, LineStrutSpec> = {};
+
+  if (!isHoverPreview && hasAnyActiveOption && effectiveLogicalSentence) {
+    const sentenceLineIndices = new Set<number>();
+    for (const bKey of effectiveLogicalSentence.bunsetsuGlobalKeys) {
+      const b = corpus.bunsetsuByKey.get(bKey);
+      if (!b || !overlaps(b.globalRange, visibleRange)) continue;
+      for (const seg of measure(b.globalRange)) {
+        sentenceLineIndices.add(seg.lineIndex);
+      }
+    }
+    for (const tray of sentenceScopeTrays) {
+      for (const rawRange of tray.charRanges) {
+        if (!overlaps(rawRange, visibleRange)) continue;
+        for (const seg of measure(rawRange)) {
+          sentenceLineIndices.add(seg.lineIndex);
+        }
+      }
+    }
+
+    // 整句包络按单文节激活时的空行需求取最大值：同一行间空隙仅取单个文节实际同时需要的上下占用之和，避免不同文节上下最大值重复累加
+    const perBunsetsuStartReach = new Map<string, Map<number, number>>();
+    const perBunsetsuEndReach = new Map<string, Map<number, number>>();
+    const sentKeys = effectiveLogicalSentence.bunsetsuGlobalKeys;
+    const ensureReachMap = (store: Map<string, Map<number, number>>, bKey: string) => {
+      let map = store.get(bKey);
+      if (!map) {
+        map = new Map<number, number>();
+        store.set(bKey, map);
+      }
+      return map;
+    };
+
+    if (props.options.highlight === "focus") {
+      for (const bKey of sentKeys) {
+        const bEdges = unifiedEdges.filter(
+          (e) =>
+            (e.srcKey === bKey || e.tgtKey === bKey)
+            && scopeKeys.has(e.srcKey)
+            && scopeKeys.has(e.tgtKey),
+        );
+        const bMarkers = independentMarkers.filter((m) => m.bunsetsuKey === bKey);
+        if (!bEdges.length && !bMarkers.length) continue;
+        const layout = layoutArcGroup(bEdges, bMarkers);
+        const bStartMap = ensureReachMap(perBunsetsuStartReach, bKey);
+        for (const item of layout.preparedArcs) {
+          if (item.sameLine && item.srcSeg && item.tgtSeg) {
+            const lane = layout.arcLanesByKey.get(item.arc.key) ?? 0;
+            const bStart = lineMinBlockStart.get(item.srcSeg.lineIndex) ?? Math.min(item.srcSeg.blockStart, item.tgtSeg.blockStart);
+            const clear = layout.arcLineHasRuby.get(item.srcSeg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+            const railB = bStart - clear - RAIL_GAP - lane * ARC_STEP;
+            const reach = Math.min(item.srcSeg.blockStart, item.tgtSeg.blockStart) - (railB - 9);
+            bStartMap.set(item.srcSeg.lineIndex, Math.max(bStartMap.get(item.srcSeg.lineIndex) ?? 0, reach));
+          } else {
+            if (item.srcSeg) {
+              const srcLane = layout.arcLanesByKey.get(`${item.arc.key}:src`) ?? 0;
+              const srcLineB = lineMinBlockStart.get(item.srcSeg.lineIndex) ?? item.srcSeg.blockStart;
+              const srcClear = layout.arcLineHasRuby.get(item.srcSeg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+              const srcRailB = srcLineB - srcClear - RAIL_GAP - srcLane * ARC_STEP;
+              bStartMap.set(item.srcSeg.lineIndex, Math.max(bStartMap.get(item.srcSeg.lineIndex) ?? 0, item.srcSeg.blockStart - (srcRailB - 9)));
+            }
+            if (item.tgtSeg && item.proxy) {
+              const tgtLane = layout.arcLanesByKey.get(`${item.arc.key}:tgt`) ?? 0;
+              const tgtLineB = lineMinBlockStart.get(item.tgtSeg.lineIndex) ?? item.tgtSeg.blockStart;
+              const tgtClear = layout.arcLineHasRuby.get(item.tgtSeg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+              const tgtRailB = tgtLineB - tgtClear - RAIL_GAP - tgtLane * ARC_STEP;
+              bStartMap.set(item.tgtSeg.lineIndex, Math.max(bStartMap.get(item.tgtSeg.lineIndex) ?? 0, item.tgtSeg.blockStart - (tgtRailB - 10)));
+            }
+          }
+        }
+        for (const item of layout.measuredIndependent) {
+          const lane = layout.arcLanesByKey.get(item.marker.key) ?? 0;
+          const lineB = lineMinBlockStart.get(item.seg.lineIndex) ?? item.seg.blockStart;
+          const clear = layout.arcLineHasRuby.get(item.seg.lineIndex) ? RUBY_CLEARANCE : PLAIN_CLEARANCE;
+          const railB = lineB - clear - RAIL_GAP - lane * ARC_STEP;
+          bStartMap.set(item.seg.lineIndex, Math.max(bStartMap.get(item.seg.lineIndex) ?? 0, item.seg.blockStart - (railB - 9)));
+        }
+      }
+    }
+
+    if (props.options.showBunsetsu || props.options.showClauses) {
+      const scopeInputsByKey = new Map<string, UnifiedBottomTrayInput[]>();
+      const scopeExtraByKey = new Map<string, { wrapped: boolean; hasBypass: boolean }>();
+      if (props.options.showClauses && sentenceScopeTrays.length) {
+        for (const tray of sentenceScopeTrays) {
+          const inputs: UnifiedBottomTrayInput[] = [];
+          const wrappedPairGroupId = tray.wrappedClauseKey ?? tray.wrappedByPhraseKey;
+          let hasBypass = false;
+          tray.charRanges.forEach((rawRange, segIdx) => {
+            if (!overlaps(rawRange, visibleRange)) return;
+            const segRange = trimRangeWhitespace(partNodes, rawRange);
+            if (!segRange) return;
+            const segs = measure(segRange);
+            if (segIdx > 0 && tray.isMain && tray.gapHasEmbeddedClause[segIdx - 1]) {
+              hasBypass = true;
+            }
+            segs.forEach((seg, rIdx) => {
+              inputs.push({
+                id: `${tray.key}:${segIdx}:${rIdx}`,
+                groupId: tray.key,
+                layer: "scope",
+                lineIndex: seg.lineIndex,
+                left: seg.inlineStart,
+                right: seg.inlineEnd,
+                logicalLane: tray.lane,
+                wrappedPairGroupId,
+              });
+            });
+          });
+          scopeInputsByKey.set(tray.key, inputs);
+          scopeExtraByKey.set(tray.key, { wrapped: Boolean(wrappedPairGroupId), hasBypass });
+        }
+      }
+
+      for (const bKey of sentKeys) {
+        const b = corpus.bunsetsuByKey.get(bKey);
+        if (!b || !overlaps(b.globalRange, visibleRange)) continue;
+        const bInputs: UnifiedBottomTrayInput[] = [];
+        if (props.options.showBunsetsu) {
+          measure(b.globalRange).forEach((seg, rIdx) => {
+            bInputs.push({
+              id: `env-nb:${bKey}:${rIdx}`,
+              groupId: `env-nb:${bKey}`,
+              layer: "bunsetsu",
+              lineIndex: seg.lineIndex,
+              left: seg.inlineStart,
+              right: seg.inlineEnd,
+              logicalLane: 0,
+            });
+          });
+        }
+        let hasBypass = false;
+        let hasWrapped = false;
+        if (props.options.showClauses) {
+          for (const tray of sentenceScopeTrays) {
+            if (!tray.memberKeys.has(bKey)) continue;
+            const inputs = scopeInputsByKey.get(tray.key);
+            if (inputs?.length) bInputs.push(...inputs);
+            const ex = scopeExtraByKey.get(tray.key);
+            if (ex?.hasBypass) hasBypass = true;
+            if (ex?.wrapped) hasWrapped = true;
+          }
+        }
+        if (!bInputs.length) continue;
+        const { rowCountByLine: envRows } = layoutUnifiedBottomTrays(bInputs);
+        const bEndMap = ensureReachMap(perBunsetsuEndReach, bKey);
+        for (const [idx, rowCount] of envRows.entries()) {
+          if (rowCount > 0) {
+            const reach =
+              TRAY_START_GAP
+              + (rowCount - 1) * TRAY_STEP
+              + TRAY_THICKNESS
+              + (hasWrapped ? WRAP_TOP_PAD + WRAP_BOTTOM_PAD : 0)
+              + (hasBypass ? BYPASS_DROP + 3 : 0)
+              + 4;
+            bEndMap.set(idx, Math.max(bEndMap.get(idx) ?? 0, reach));
+          }
+        }
+      }
+    }
+
+    if (lineBlocks.length >= 1 && sentenceLineIndices.size > 0) {
+      const glyphSize = props.fontSize ?? 19;
+      const baseLinePx = Math.max(glyphSize * 1.45, glyphSize * (props.lineHeight ?? 2.05));
+      const naturalHalfLeading = Math.max(0, (baseLinePx - glyphSize) / 2);
+      const naturalLineGap = naturalHalfLeading * 2;
+      const descentPx = Math.ceil(glyphSize * 0.22);
+      const ascentPx = Math.ceil(glyphSize * 0.82);
+      const lastLineIndex = lineBlocks.length - 1;
+      const sentStart = effectiveLogicalSentence.globalRange[0];
+      const sentEnd = effectiveLogicalSentence.globalRange[1];
+
+      const abovePxByLine = new Map<number, number>();
+      const belowPxByLine = new Map<number, number>();
+
+      if (sentenceLineIndices.has(0)) {
+        let top0 = 0;
+        for (const bKey of sentKeys) {
+          top0 = Math.max(top0, perBunsetsuStartReach.get(bKey)?.get(0) ?? 0);
+        }
+        if (top0 > naturalHalfLeading) {
+          abovePxByLine.set(0, Math.ceil(top0 + 4));
+        }
+      }
+
+      if (lastLineIndex >= 0 && sentenceLineIndices.has(lastLineIndex)) {
+        let botLast = 0;
+        for (const bKey of sentKeys) {
+          botLast = Math.max(botLast, perBunsetsuEndReach.get(bKey)?.get(lastLineIndex) ?? 0);
+        }
+        if (botLast > naturalHalfLeading) {
+          belowPxByLine.set(lastLineIndex, Math.ceil(botLast + 4));
+        }
+      }
+
+      for (let i = 0; i < lastLineIndex; i++) {
+        if (!sentenceLineIndices.has(i) && !sentenceLineIndices.has(i + 1)) continue;
+        const nextHasRuby = Boolean(lineHasRuby.get(i + 1));
+        let maxGap = 0;
+        let maxNeedBot = 0;
+        let maxNeedTopNext = 0;
+        for (const bKey of sentKeys) {
+          const bBot = perBunsetsuEndReach.get(bKey)?.get(i) ?? 0;
+          const bTopNext = perBunsetsuStartReach.get(bKey)?.get(i + 1) ?? 0;
+          const needBot = bBot > 0 ? Math.ceil(bBot + 4 + (nextHasRuby && bTopNext <= 0 ? 5 : 0)) : 0;
+          const needTopNext = bTopNext > 0 ? Math.ceil(bTopNext + 4) : 0;
+          maxNeedBot = Math.max(maxNeedBot, needBot);
+          maxNeedTopNext = Math.max(maxNeedTopNext, needTopNext);
+          maxGap = Math.max(maxGap, needBot + needTopNext);
+        }
+        if (maxGap > naturalLineGap && maxNeedBot + maxNeedTopNext > 0) {
+          const sumMax = maxNeedBot + maxNeedTopNext;
+          const splitBelow = Math.round((maxGap * maxNeedBot) / sumMax);
+          const splitAbove = maxGap - splitBelow;
+          if (splitBelow > 0) belowPxByLine.set(i, splitBelow);
+          if (splitAbove > 0) abovePxByLine.set(i + 1, splitAbove);
+        }
+      }
+
+      // 按 (分栏桶, 行号) 寻找锚点胶囊，确保双栏模式下左右栏各自独立撑开
+      const anchorBySlot = new Map<string, { lineIdx: number; partKey: string }>();
+      const fallbackBySlot = new Map<string, { lineIdx: number; partKey: string }>();
+      for (const node of partNodes) {
+        if (node.end <= sentStart || node.start >= sentEnd) continue;
+        const partKey = node.el.dataset.partKey;
+        if (!partKey) continue;
+        const capsuleEl = node.el.closest(".reader-capsule");
+        const capsuleParts = capsuleEl ? capsuleEl.querySelectorAll("[data-part-key]") : null;
+        if (capsuleParts && capsuleParts[capsuleParts.length - 1] !== node.el) continue;
+        const rects = (node.cachedRects ?? []).filter(
+          (r) =>
+            r.width >= 0.5
+            && r.height >= 0.5
+            && (props.isLensMode || (
+              r.right >= clipRect.left + 1
+              && r.left <= clipRect.right - 1
+              && r.bottom >= clipRect.top + 1
+              && r.top <= clipRect.bottom - 1
+            )),
+        );
+        if (!rects.length) continue;
+        const lineIndices = rects.map((r) => {
+          const phys: PhysicalRect = {
+            left: Math.max(clipRect.left, r.left) - vpRect.left,
+            right: Math.min(clipRect.right, r.right) - vpRect.left,
+            top: Math.max(clipRect.top, r.top) - vpRect.top,
+            bottom: Math.min(clipRect.bottom, r.bottom) - vpRect.top,
+            width: r.width,
+            height: r.height,
+          };
+          const logical = rectToLogical(phys, wm);
+          const center = (logical.blockStart + logical.blockEnd) / 2;
+          return lineBlocks.findIndex((b) => Math.abs(b - center) < 12);
+        });
+        const firstIdx = lineIndices[0];
+        const lastIdx = lineIndices[lineIndices.length - 1];
+        const lastRect = rects[rects.length - 1];
+        const colBucket = wm === "horizontal-tb" && lastRect.left - clipRect.left > clipRect.width * 0.48 ? 1 : 0;
+        if (lastIdx >= 0) {
+          const slot = `${colBucket}:${lastIdx}`;
+          if (!fallbackBySlot.has(slot)) fallbackBySlot.set(slot, { lineIdx: lastIdx, partKey });
+        }
+        if (firstIdx >= 0 && lineIndices.every((idx) => idx === firstIdx) && !node.hasRuby) {
+          const slot = `${colBucket}:${firstIdx}`;
+          if (!anchorBySlot.has(slot)) anchorBySlot.set(slot, { lineIdx: firstIdx, partKey });
+        }
+      }
+
+      const slots = new Set<string>([...anchorBySlot.keys(), ...fallbackBySlot.keys()]);
+      for (const slot of slots) {
+        const chosen = anchorBySlot.get(slot) ?? fallbackBySlot.get(slot);
+        if (!chosen || !sentenceLineIndices.has(chosen.lineIdx)) continue;
+        const lineIdx = chosen.lineIdx;
+        const abovePx = abovePxByLine.get(lineIdx) ?? 0;
+        const belowPx = belowPxByLine.get(lineIdx) ?? 0;
+        if (abovePx <= 0 && belowPx <= 0) continue;
+        const effectiveAscent = abovePx > 0 ? ascentPx : Math.max(1, Math.floor(glyphSize * 0.45));
+        const effectiveDescent = belowPx > 0 ? descentPx : Math.max(1, Math.floor(glyphSize * 0.12));
+        nextLineStruts[chosen.partKey] = {
+          heightPx: abovePx + effectiveAscent + effectiveDescent + belowPx,
+          verticalAlignPx: -(belowPx + effectiveDescent),
+        };
+      }
+    }
+  }
+
+  const strutsChanged = !isHoverPreview && !lineStrutsEqual(lastLineStruts, nextLineStruts);
+  if (strutsChanged) {
+    lastLineStruts = nextLineStruts;
+    emit("lineStruts", Object.keys(nextLineStruts).length ? nextLineStruts : {});
+    if (settlePass < 1) {
+      void nextTick().then(() => {
+        if (overlayDisposed || generation !== recomputeGeneration) return;
+        recompute(settlePass + 1);
+      });
+      return;
+    }
+  }
+
   roleTints.value = nextRoles;
   bottomTrays.value = nextTrays;
   arcs.value = nextArcs;
   independentAnnotations.value = nextIndependent;
   refreshExternalEdgeHighlights();
+  if (!isHoverPreview) {
+    emit("settled");
+  }
 }
 
 function scheduleRecompute() {
-  if (rafId !== null) cancelAnimationFrame(rafId);
-  rafId = requestAnimationFrame(() => {
-    rafId = null;
+  if (recomputeScheduled) return;
+  recomputeScheduled = true;
+  void nextTick(() => {
+    recomputeScheduled = false;
     if (!overlayDisposed) recompute();
   });
 }
@@ -1706,6 +2097,8 @@ watch(
     props.stageClipEl,
     props.fontSize,
     props.lineHeight,
+    props.isLensMode,
+    props.scopeRange,
   ],
   () => {
     localHoveredEdgeKey.value = null;
@@ -1718,6 +2111,11 @@ watch(
 watch(
   () => props.hoveredRanges,
   (next) => {
+    if (hoveringTray) return;
+    if (!next?.length && hoveredArcHighlights.value.some((hl) => hl.key.startsWith("tray-hover:"))) {
+      hoveredArcHighlights.value = [];
+      return;
+    }
     if (next?.length) {
       localHoveredEdgeKey.value = null;
       hoveredArcHighlights.value = [];
@@ -1736,7 +2134,8 @@ watch(
 onMounted(() => scheduleRecompute());
 onBeforeUnmount(() => {
   overlayDisposed = true;
-  if (rafId !== null) cancelAnimationFrame(rafId);
+  recomputeScheduled = false;
+  hoveringTray = false;
   clearOverlay();
 });
 </script>
@@ -1810,8 +2209,8 @@ onBeforeUnmount(() => {
         v-for="tray in bottomTrays"
         :key="tray.key"
         class="l7-tray"
-        @mouseenter="emit('hoverRanges', [tray.range])"
-        @mouseleave="emit('hoverRanges', null)"
+        @mouseenter="handleTrayHover(tray)"
+        @mouseleave="handleTrayHover(null)"
         @click.stop="emit('focusRange', tray.range)"
       >
         <title>{{ tray.tooltip }}</title>

@@ -10,6 +10,7 @@ import {
   rectToLogical,
   resolveColumnCount,
 } from "./axis.ts";
+import { resolveFootnoteTarget } from "./footnote.ts";
 import { classifyPointerMove, classifyTap, WheelTurnController } from "./gestures.ts";
 import { ReadingHistoryStack } from "./history.ts";
 import {
@@ -17,7 +18,9 @@ import {
   computeHorizontalPages,
   computeVerticalPages,
   findPageIndexByCharOffset,
+  splitOversizedSections,
 } from "./paginator.ts";
+import { PagedSlideController, resolveSlideTurnTiming } from "./slideScheduler.ts";
 
 test("axis 竖排列宽量化、物理位移与逻辑坐标互逆映射", () => {
   const q = quantizeVerticalPageWidth(800, 20, 2.0); // linePitch = 40 -> 20 cols = 800
@@ -98,19 +101,28 @@ test("gestures 正文查词优先、边缘热区 RTL/LTR 映射、拖选与滚�
     immersiveChrome: true,
   };
   assert.deepEqual(
-    classifyTap({ clientX: 50, viewportLeft: 0, hitTextOrCapsule: true }, rtlCfg),
+    classifyTap({ clientX: 50, viewportLeft: 0, hitTextOrCapsule: true, pointerType: "touch" }, rtlCfg),
     { kind: "lookup" },
   );
   assert.deepEqual(
-    classifyTap({ clientX: 50, viewportLeft: 0, hitTextOrCapsule: false }, rtlCfg),
+    classifyTap({ clientX: 50, viewportLeft: 0, hitTextOrCapsule: false, pointerType: "touch" }, rtlCfg),
     { kind: "turn", delta: 1 },
   );
   assert.deepEqual(
-    classifyTap({ clientX: 950, viewportLeft: 0, hitTextOrCapsule: false }, rtlCfg),
+    classifyTap({ clientX: 950, viewportLeft: 0, hitTextOrCapsule: false, pointerType: "touch" }, rtlCfg),
     { kind: "turn", delta: -1 },
   );
+  // 桌面鼠标点击空白边缘不触发热区翻页，存在可关闭浮层时先消费点击
   assert.deepEqual(
-    classifyTap({ clientX: 500, viewportLeft: 0, hitTextOrCapsule: false }, rtlCfg),
+    classifyTap({ clientX: 50, viewportLeft: 0, hitTextOrCapsule: false, pointerType: "mouse" }, { ...rtlCfg, immersiveChrome: false }),
+    { kind: "none" },
+  );
+  assert.deepEqual(
+    classifyTap({ clientX: 50, viewportLeft: 0, hitTextOrCapsule: false, pointerType: "touch", hasDismissibleOverlay: true }, rtlCfg),
+    { kind: "none" },
+  );
+  assert.deepEqual(
+    classifyTap({ clientX: 500, viewportLeft: 0, hitTextOrCapsule: false, pointerType: "touch" }, rtlCfg),
     { kind: "toggle-chrome" },
   );
 
@@ -149,4 +161,159 @@ test("ReadingHistoryStack 支持去重入栈、后退与前进", () => {
 
   const next = history.forward({ charOffset: 500 });
   assert.equal(next?.charOffset, 900);
+});
+
+test("splitOversizedSections 按块边界拆分超长分节并保留原坐标与脚注解析", () => {
+  const normalSec = {
+    id: "sec-normal",
+    role: "content",
+    charRange: [0, 500],
+    blocks: [
+      {
+        kind: "paragraph",
+        id: "b-0",
+        charRange: [0, 500],
+        inlines: [{ kind: "text", text: "x", charRange: [0, 500] }],
+      },
+    ],
+  };
+
+  const largeBlocks = Array.from({ length: 10 }, (_, idx) => {
+    const start = 1000 + idx * 1000;
+    const end = start + 950;
+    return {
+      kind: "paragraph",
+      id: `lb-${idx}`,
+      charRange: [start, end],
+      anchorIds: idx === 7 ? ["fn-target"] : undefined,
+      inlines: [{ kind: "text", text: "a", charRange: [start, end] }],
+    };
+  });
+  const largeSec = {
+    id: "sec-large",
+    role: "content",
+    charRange: [1000, 10950],
+    blocks: largeBlocks,
+  };
+
+  const split = splitOversizedSections([normalSec, largeSec], { maxChars: 3500, maxBlocks: 50 });
+  assert.equal(split[0], normalSec);
+  assert.ok(split.length > 2);
+  assert.equal(split[1].id, "sec-large#part-1");
+  assert.equal(split[1].charRange[0], 1000);
+  assert.equal(split[split.length - 1].charRange[1], 10950);
+
+  const fn = resolveFootnoteTarget(split, 0, "sec-large", "fn-target");
+  assert.ok(fn);
+  assert.equal(fn.targetCharOffset, 8000);
+  assert.equal(fn.blocks[0].id, "lb-7");
+});
+
+test("BookPaginationIndex 测量更新与前缀和缓存保持全书页码查询一致", () => {
+  const index = new BookPaginationIndex([
+    { id: "s1", role: "content", charRange: [0, 1000], blocks: [] },
+    { id: "s2", role: "content", charRange: [1000, 2000], blocks: [] },
+    { id: "s3", role: "content", charRange: [2000, 3000], blocks: [] },
+  ], 500);
+  assert.equal(index.getTotalPages(), 6);
+  assert.equal(index.toGlobalPageIndex(2, 1), 5);
+  assert.deepEqual(index.fromGlobalPageIndex(4), {
+    sectionIndex: 2,
+    pageIndexInSection: 0,
+    estimatedCharOffset: 2000,
+  });
+
+  // 实测 s1 为 3 页，应刷新全局前缀和偏移
+  index.setMeasuredSection("s1", [
+    { pageIndexInSection: 0, offsetPx: 0, widthPx: 500, charRange: [0, 330] },
+    { pageIndexInSection: 1, offsetPx: 500, widthPx: 500, charRange: [330, 660] },
+    { pageIndexInSection: 2, offsetPx: 1000, widthPx: 500, charRange: [660, 1000] },
+  ], "sig-1");
+  assert.equal(index.toGlobalPageIndex(0, 2), 2);
+  assert.equal(index.toGlobalPageIndex(1, 0), 3);
+  assert.equal(index.fromGlobalPageIndex(2).estimatedCharOffset, 660);
+});
+
+test("PagedSlideController 在单次翻页平滑过渡并在连续按键时按触发频率均等收敛", () => {
+  const timingSingle = resolveSlideTurnTiming({
+    nowMs: 1000,
+    lastTurnAtMs: null,
+    smoothedIntervalMs: null,
+    repeat: false,
+    animation: "slide",
+  });
+  assert.equal(timingSingle.continuous, false);
+  assert.equal(timingSingle.durationMs, 140);
+
+  // 连续 33ms 键盘重复触发时，单步收敛时长应严格小于触发间隔以防止累积滞后
+  const timingRepeat = resolveSlideTurnTiming({
+    nowMs: 1033,
+    lastTurnAtMs: 1000,
+    smoothedIntervalMs: null,
+    repeat: true,
+    animation: "slide",
+  });
+  assert.equal(timingRepeat.continuous, true);
+  assert.ok(timingRepeat.durationMs >= 16 && timingRepeat.durationMs < 33);
+
+  let clock = 0;
+  let nextId = 1;
+  const scheduled = new Map();
+  const renders = [];
+  let settledCount = 0;
+
+  const ctrl = new PagedSlideController({
+    now: () => clock,
+    requestFrame: (cb) => {
+      const id = nextId++;
+      scheduled.set(id, cb);
+      return id;
+    },
+    cancelFrame: (id) => {
+      scheduled.delete(id);
+    },
+    onRender: (x) => renders.push(x),
+    onSettled: () => { settledCount += 1; },
+  });
+
+  const stepFrames = (targetMs) => {
+    while (clock < targetMs) {
+      clock = Math.min(targetMs, clock + 16);
+      const callbacks = [...scheduled.values()];
+      scheduled.clear();
+      for (const cb of callbacks) cb(clock);
+    }
+  };
+
+  // 1) 单次连按（repeat: false，间隔 60ms）：首击 140ms 平滑过渡，后续按 60ms 收敛节奏稳步插值到达目标页位
+  for (let page = 1; page <= 4; page++) {
+    ctrl.turnTo(-page * 800, { animation: "slide", repeat: false });
+    stepFrames(clock + 60);
+    if (page === 1) {
+      assert.ok(ctrl.currentX < 0 && ctrl.currentX > -800);
+    } else {
+      assert.equal(ctrl.currentX, -page * 800);
+    }
+  }
+  assert.equal(settledCount, 3);
+  assert.ok(renders.some((x) => x < -800 && x > -1600));
+
+  // 2) 长按 repeat: true 应同步立即提交每页位姿，避免 rAF 在连按间隙被取消导致画布静默
+  const renderCountBeforeRepeat = renders.length;
+  ctrl.turnTo(-4000, { animation: "slide", repeat: true });
+  assert.equal(ctrl.currentX, -4000);
+  assert.equal(renders.length, renderCountBeforeRepeat + 1);
+  assert.equal(ctrl.active, false);
+
+  // 3) 若上一帧 rAF 一帧都未执行即被新调用打断，也应立即直写提交，防止饥饿
+  ctrl.turnTo(-4800, { animation: "slide", repeat: false });
+  assert.equal(ctrl.active, true);
+  ctrl.turnTo(-5600, { animation: "slide", repeat: false });
+  assert.equal(ctrl.currentX, -5600);
+  assert.equal(ctrl.active, false);
+
+  // 4) 非 slide 模式应立即跳转
+  ctrl.turnTo(-6400, { animation: "none" });
+  assert.equal(ctrl.currentX, -6400);
+  assert.equal(ctrl.active, false);
 });

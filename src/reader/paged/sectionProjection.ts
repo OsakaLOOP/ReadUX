@@ -1,12 +1,13 @@
 import type { InlineMark, RichInlineNode, RichSectionNode } from "../ast/types.ts";
 import { capsuleRenderBlocks } from "../capsuleRuns.ts";
 import {
-  displayReading,
+  kanjiRubySegments,
   readerCapsuleRanges,
   readerMorphologyHits,
   type ReaderMorphologyDetail,
 } from "../lookupPresentation.ts";
-import type { DocumentSession, UnitUpdate } from "../session.ts";
+import type { ReaderRubyMode } from "../reading.ts";
+import { planUnitSpan, type DocumentSession, type UnitUpdate } from "../session.ts";
 import type { LookupGroup, LookupTarget } from "../capsuleProjection.ts";
 import type { BookPaginationIndex, PageSlice } from "./paginator.ts";
 
@@ -130,9 +131,10 @@ export function collectSectionUnitLookups(
   const [secStart, secEnd] = sectionRange;
   const result: SectionUnitLookup[] = [];
 
-  for (const planUnit of session.plan.units) {
+  const [firstUnit, lastUnit] = planUnitSpan(session.plan.units, secStart, secEnd);
+  for (let unitIndex = firstUnit; unitIndex < lastUnit; unitIndex++) {
+    const planUnit = session.plan.units[unitIndex];
     const uRange = planUnit.anchor.char_range;
-    if (uRange[1] <= secStart || uRange[0] >= secEnd) continue;
     const update = session.units[planUnit.id];
     if (!update || update.stage !== "complete" || !update.document) continue;
 
@@ -171,10 +173,20 @@ export function collectSectionUnitLookups(
     for (const tok of doc.morphemes ?? []) {
       if (!tok.reading || tok.reading === tok.surface || !KANJI_RE.test(tok.surface)) continue;
       if (tok.char_range[0] < localStart || tok.char_range[1] > localEnd) continue;
-      kanjiReadings.push({
-        range: [tok.char_range[0] + contextOffset, tok.char_range[1] + contextOffset],
-        reading: displayReading(tok.reading),
-      });
+      const absRange: [number, number] = [
+        tok.char_range[0] + contextOffset,
+        tok.char_range[1] + contextOffset,
+      ];
+      for (const seg of kanjiRubySegments({
+        base: tok.surface,
+        reading: tok.reading,
+        char_range: absRange,
+      })) {
+        kanjiReadings.push({
+          range: seg.char_range,
+          reading: seg.reading,
+        });
+      }
     }
 
     const entry: SectionUnitLookup = {
@@ -192,6 +204,81 @@ export function collectSectionUnitLookups(
     result.push(entry);
   }
 
+  return result;
+}
+
+/**
+ * 将新窗口单向并入已激活字符区间集合，保持有序且互不重叠。
+ * 若新窗口已被既有区间完全覆盖，则原样返回原引用，避免不必要的下游重算。
+ */
+export function mergeActivatedRanges(
+  existing: ReadonlyArray<[number, number]>,
+  nextWindow: [number, number],
+): Array<[number, number]> {
+  const [nStart, nEnd] = nextWindow;
+  if (nEnd <= nStart) return existing as Array<[number, number]>;
+  for (const r of existing) {
+    if (r[0] <= nStart && nEnd <= r[1]) {
+      return existing as Array<[number, number]>;
+    }
+  }
+  const merged: Array<[number, number]> = [];
+  let curStart = nStart;
+  let curEnd = nEnd;
+  let inserted = false;
+  for (const [rStart, rEnd] of existing) {
+    if (rEnd < curStart) {
+      merged.push([rStart, rEnd]);
+    } else if (curEnd < rStart) {
+      if (!inserted) {
+        merged.push([curStart, curEnd]);
+        inserted = true;
+      }
+      merged.push([rStart, rEnd]);
+    } else {
+      curStart = Math.min(curStart, rStart);
+      curEnd = Math.max(curEnd, rEnd);
+    }
+  }
+  if (!inserted) {
+    merged.push([curStart, curEnd]);
+  }
+  return merged;
+}
+
+export function rangesOverlapSpan(
+  ranges: ReadonlyArray<[number, number]>,
+  span: [number, number],
+): boolean {
+  const [sStart, sEnd] = span;
+  if (sEnd <= sStart) return false;
+  for (const [rStart, rEnd] of ranges) {
+    if (rEnd <= sStart) continue;
+    if (rStart >= sEnd) break;
+    return true;
+  }
+  return false;
+}
+
+export function collectSectionUnitLookupsForWindows(
+  session: DocumentSession,
+  windows: ReadonlyArray<[number, number]>,
+  unitCache?: Map<string, SectionUnitLookup>,
+): SectionUnitLookup[] {
+  if (windows.length === 0) return [];
+  if (windows.length === 1) {
+    return collectSectionUnitLookups(session, windows[0], unitCache);
+  }
+  const seen = new Set<string>();
+  const result: SectionUnitLookup[] = [];
+  for (const win of windows) {
+    for (const entry of collectSectionUnitLookups(session, win, unitCache)) {
+      if (!seen.has(entry.unitId)) {
+        seen.add(entry.unitId);
+        result.push(entry);
+      }
+    }
+  }
   return result;
 }
 
@@ -270,6 +357,7 @@ function projectTextSpanToParts(
   lookups: SectionUnitLookup[],
   authorRuby?: { reading: string; groupKey: string },
   mergedRange?: [number, number] | null,
+  rubyMode: ReaderRubyMode = "all",
 ): PagedCapsulePart[] {
   const chars = Array.from(text);
   const [startOffset, endOffset] = spanRange;
@@ -302,7 +390,8 @@ function projectTextSpanToParts(
     .flatMap((l) => l.capsules)
     .filter((c) => c.range[0] < endOffset && c.range[1] > startOffset);
 
-  const analysisReadings = authorRuby
+  const effectiveAuthorRuby = rubyMode === "none" ? undefined : authorRuby;
+  const analysisReadings = effectiveAuthorRuby || rubyMode !== "all"
     ? []
     : relevantLookups
         .flatMap((l) => l.kanjiReadings)
@@ -342,7 +431,7 @@ function projectTextSpanToParts(
       ?? hits.find((h) => h.range[0] <= s && e <= h.range[1])
       ?? null;
     const capsule = capsules.find((c) => c.range[0] <= s && e <= c.range[1]);
-    const analysisRuby = authorRuby
+    const analysisRuby = effectiveAuthorRuby
       ? undefined
       : analysisReadings.find((r) => r.range[0] <= s && e <= r.range[1]);
 
@@ -355,10 +444,10 @@ function projectTextSpanToParts(
       detail: detail?.detail ?? null,
       detailRole: detail?.role,
       detailRange: detail?.range,
-      reading: authorRuby?.reading ?? analysisRuby?.reading,
-      rubySource: authorRuby ? "author" : analysisRuby ? "analysis" : undefined,
-      rubyGroupKey: authorRuby
-        ? authorRuby.groupKey
+      reading: effectiveAuthorRuby?.reading ?? analysisRuby?.reading,
+      rubySource: effectiveAuthorRuby ? "author" : analysisRuby ? "analysis" : undefined,
+      rubyGroupKey: effectiveAuthorRuby
+        ? effectiveAuthorRuby.groupKey
         : analysisRuby
           ? `ana:${analysisRuby.range[0]}:${analysisRuby.range[1]}`
           : undefined,
@@ -451,6 +540,7 @@ export function projectBlockInlines(
   lookups: SectionUnitLookup[],
   keyPrefix = "blk",
   mergedRange?: [number, number] | null,
+  rubyMode: ReaderRubyMode = "all",
 ): ProjectedInlineSegment[] {
   const segments: ProjectedInlineSegment[] = [];
   let pendingParts: PagedCapsulePart[] = [];
@@ -470,7 +560,7 @@ export function projectBlockInlines(
     const node = inlines[i];
     if (node.kind === "text") {
       pendingParts.push(
-        ...projectTextSpanToParts(node.text, node.charRange, lookups, undefined, mergedRange),
+        ...projectTextSpanToParts(node.text, node.charRange, lookups, undefined, mergedRange, rubyMode),
       );
       continue;
     }
@@ -487,6 +577,7 @@ export function projectBlockInlines(
               groupKey: `auth:${run.charRange[0]}:${run.charRange[1]}:${rIdx}`,
             },
             mergedRange,
+            rubyMode,
           ),
         );
       }
@@ -500,7 +591,7 @@ export function projectBlockInlines(
         key: `${keyPrefix}:mark:${i}`,
         marks: node.marks,
         charRange: node.charRange,
-        children: projectBlockInlines(node.children, lookups, `${keyPrefix}:m${i}`, mergedRange),
+        children: projectBlockInlines(node.children, lookups, `${keyPrefix}:m${i}`, mergedRange, rubyMode),
       });
     } else if (node.kind === "link") {
       segments.push({
@@ -510,7 +601,7 @@ export function projectBlockInlines(
         targetAnchorId: node.targetAnchorId,
         isFootnoteRef: node.isFootnoteRef,
         charRange: node.charRange,
-        children: projectBlockInlines(node.children, lookups, `${keyPrefix}:l${i}`, mergedRange),
+        children: projectBlockInlines(node.children, lookups, `${keyPrefix}:l${i}`, mergedRange, rubyMode),
       });
     } else if (node.kind === "lineBreak") {
       segments.push({

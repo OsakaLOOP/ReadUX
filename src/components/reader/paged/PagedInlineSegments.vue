@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { inject, watch } from "vue";
 import type { BookWritingMode } from "../../../reader/ast/types";
 import type { CapsuleActiveRange } from "../../../reader/capsuleRuns";
 import {
@@ -7,10 +8,13 @@ import {
   type PagedCapsulePart,
   type ProjectedInlineSegment,
 } from "../../../reader/paged/sectionProjection";
+import type { LineStrutSpec } from "../../../reader/syntax/options";
 import type { SavedSelection } from "../../../types/reader";
 import ReaderCapsule from "../ReaderCapsule.vue";
 
 defineOptions({ name: "PagedInlineSegments" });
+
+const PAGED_PART_REGISTER_SYMBOL = Symbol.for("readux.pagedPartRegister");
 
 const props = defineProps<{
   segments: ProjectedInlineSegment[];
@@ -21,6 +25,7 @@ const props = defineProps<{
   searchHighlightRange?: [number, number] | null;
   resolveImageUrl: (src: string) => string;
   autoTcy?: boolean;
+  lineStruts?: Record<string, LineStrutSpec>;
 }>();
 
 const emit = defineEmits<{
@@ -32,6 +37,21 @@ const emit = defineEmits<{
   navigateLink: [payload: { targetSectionId?: string; targetAnchorId?: string }];
   selectHighlight: [payload: { selection: SavedSelection; rect: DOMRect }];
 }>();
+
+const registerParts = inject<((segments: ProjectedInlineSegment[]) => void) | null>(
+  PAGED_PART_REGISTER_SYMBOL,
+  null,
+);
+
+if (registerParts) {
+  watch(
+    () => props.segments,
+    (segs) => {
+      registerParts(segs);
+    },
+    { immediate: true },
+  );
+}
 
 function capsuleActiveRanges(cap: PagedCapsule): CapsuleActiveRange[] | undefined {
   if (!props.activeRanges?.length) return undefined;
@@ -109,45 +129,104 @@ function textRunsForPart(text: string) {
   }
   return splitTextForAutoTcy(text);
 }
+
+function capsuleStrutStyle(cap: PagedCapsule): { blockSize: string; verticalAlign: string } | undefined {
+  const struts = props.lineStruts;
+  if (!struts) return undefined;
+  const lastKey = cap.parts[cap.parts.length - 1]?.key;
+  const spec = (lastKey ? struts[lastKey] : undefined)
+    ?? cap.parts.map((p) => struts[p.key]).find(Boolean);
+  if (!spec) return undefined;
+  return {
+    blockSize: `${spec.heightPx}px`,
+    verticalAlign: `${spec.verticalAlignPx}px`,
+  };
+}
 </script>
 
 <template>
   <template v-for="seg in segments" :key="seg.key">
     <template v-if="seg.kind === 'capsules'">
-      <ReaderCapsule
-        v-for="cap in seg.capsules"
-        :key="cap.key"
-        :grouped="cap.grouped"
-        :merged="cap.merged"
-        :writing-mode="writingMode"
-        :active-ranges="capsuleActiveRanges(cap)"
-        :runs="cap.runs"
-      >
-        <template #default="{ part }">
-          <span
-            class="paged-part"
-            :class="[
-              part.hit ? 'paged-part--interactive' : '',
-              partHighlightClass(part.range),
-              searchClass(part.range),
-            ]"
-            :data-char-start="part.range[0]"
-            :data-char-end="part.range[1]"
-            :data-part-key="part.key"
-            :data-lookup-key="part.hit?.key"
-            :data-detail-role="part.detailRole"
-            :data-touch-brush="part.hit ? part.key : undefined"
-            @pointerenter="emit('partEnter', { part, element: $event.currentTarget as HTMLElement, event: $event })"
-            @pointerleave="emit('partLeave', $event)"
-            @click="handlePartClick($event, part)"
-          >
-            <template v-for="(chunk, cIdx) in textRunsForPart(part.text)" :key="cIdx">
-              <span v-if="chunk.tcy" class="rich-mark--tcy">{{ chunk.text }}</span>
-              <template v-else>{{ chunk.text }}</template>
-            </template>
-          </span>
-        </template>
-      </ReaderCapsule>
+      <template v-for="cap in seg.capsules" :key="cap.key">
+        <ReaderCapsule
+          v-if="capsuleActiveRanges(cap)"
+          :grouped="cap.grouped"
+          :merged="cap.merged"
+          :writing-mode="writingMode"
+          :active-ranges="capsuleActiveRanges(cap)"
+          :runs="cap.runs"
+        >
+          <template #default="{ part }">
+            <span
+              class="paged-part"
+              :class="[
+                part.hit ? 'paged-part--interactive' : '',
+                partHighlightClass(part.range),
+                searchClass(part.range),
+              ]"
+              :data-char-start="part.range[0]"
+              :data-char-end="part.range[1]"
+              :data-part-key="part.key"
+              :data-lookup-key="part.hit?.key"
+              :data-detail-role="part.detailRole"
+              :data-touch-brush="part.hit ? part.key : undefined"
+              @pointerenter="registerParts ? undefined : emit('partEnter', { part, element: $event.currentTarget as HTMLElement, event: $event })"
+              @pointerleave="registerParts ? undefined : emit('partLeave', $event)"
+              @click="registerParts ? undefined : handlePartClick($event, part)"
+            >
+              <template v-if="!autoTcy || writingMode !== 'vertical-rl'">{{ part.text }}</template>
+              <template v-else v-for="(chunk, cIdx) in textRunsForPart(part.text)" :key="cIdx">
+                <span v-if="chunk.tcy" class="rich-mark--tcy">{{ chunk.text }}</span>
+                <template v-else>{{ chunk.text }}</template>
+              </template>
+            </span>
+          </template>
+        </ReaderCapsule><span
+          v-else
+          class="reader-capsule"
+          :class="{
+            'reader-capsule--group': cap.grouped,
+            'reader-capsule--merged': cap.merged,
+            'reader-capsule--vertical': writingMode === 'vertical-rl',
+          }"
+        >
+          <template v-for="run in cap.runs" :key="run.key">
+            <component :is="run.reading ? 'ruby' : 'span'">
+              <span
+                v-for="part in run.parts"
+                :key="part.key"
+                class="paged-part"
+                :class="[
+                  part.hit ? 'paged-part--interactive' : '',
+                  partHighlightClass(part.range),
+                  searchClass(part.range),
+                ]"
+                :data-char-start="part.range[0]"
+                :data-char-end="part.range[1]"
+                :data-part-key="part.key"
+                :data-lookup-key="part.hit?.key"
+                :data-detail-role="part.detailRole"
+                :data-touch-brush="part.hit ? part.key : undefined"
+                @pointerenter="registerParts ? undefined : emit('partEnter', { part, element: $event.currentTarget as HTMLElement, event: $event })"
+                @pointerleave="registerParts ? undefined : emit('partLeave', $event)"
+                @click="registerParts ? undefined : handlePartClick($event, part)"
+              >
+                <template v-if="!autoTcy || writingMode !== 'vertical-rl'">{{ part.text }}</template>
+                <template v-else v-for="(chunk, cIdx) in textRunsForPart(part.text)" :key="cIdx">
+                  <span v-if="chunk.tcy" class="rich-mark--tcy">{{ chunk.text }}</span>
+                  <template v-else>{{ chunk.text }}</template>
+                </template>
+              </span>
+              <rt v-if="run.reading" :data-ruby-source="run.rubySource || 'analysis'">{{ run.reading }}</rt>
+            </component>
+          </template>
+        </span><span
+          v-if="capsuleStrutStyle(cap)"
+          class="paged-line-strut"
+          aria-hidden="true"
+          :style="capsuleStrutStyle(cap)"
+        />
+      </template>
     </template>
 
     <span
@@ -165,6 +244,7 @@ function textRunsForPart(text: string) {
         :search-highlight-range="searchHighlightRange"
         :resolve-image-url="resolveImageUrl"
         :auto-tcy="autoTcy"
+        :line-struts="lineStruts"
         @lookup-part="emit('lookupPart', $event)"
         @part-enter="emit('partEnter', $event)"
         @part-leave="emit('partLeave', $event)"
@@ -193,6 +273,7 @@ function textRunsForPart(text: string) {
         :search-highlight-range="searchHighlightRange"
         :resolve-image-url="resolveImageUrl"
         :auto-tcy="autoTcy"
+        :line-struts="lineStruts"
         @lookup-part="emit('lookupPart', $event)"
         @part-enter="emit('partEnter', $event)"
         @part-leave="emit('partLeave', $event)"
@@ -217,8 +298,41 @@ function textRunsForPart(text: string) {
 </template>
 
 <style scoped>
+.reader-capsule {
+  display: inline;
+}
+
+.reader-capsule--group {
+  border-radius: var(--radius-sm);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.reader-capsule--group:hover {
+  outline: 1px solid var(--border-color);
+}
+
+.reader-capsule--merged {
+  outline: 1.5px solid var(--accent-color);
+}
+
+rt {
+  user-select: none;
+  line-height: 1;
+}
+
 .paged-part--interactive {
   cursor: pointer;
+}
+
+.paged-line-strut {
+  display: inline-block;
+  inline-size: 0;
+  overflow: hidden;
+  font-size: 0;
+  line-height: 0;
+  pointer-events: none;
+  user-select: none;
 }
 
 .paged-inline-link {
