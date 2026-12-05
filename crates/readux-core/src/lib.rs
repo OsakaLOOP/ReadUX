@@ -31,6 +31,7 @@ pub mod performance;
 #[cfg(feature = "desktop")]
 pub mod providers;
 pub mod reader_markdown;
+pub mod session_projection;
 #[cfg(feature = "desktop")]
 pub mod reader_state;
 #[cfg(feature = "desktop")]

@@ -483,6 +483,35 @@ pub struct LookupTargetTiming {
     pub database_ms: f64,
 }
 
+/// 单遍预构建的查词目标候选集：用于将“词形候选生成”与“词典元数据批量判定”解耦，
+/// 使分析 Worker 可在一次候选提取后按需向词典 Worker 拉取缺失词元数据，零重复计算。
+pub struct PreparedTargetCandidates {
+    chars: Vec<char>,
+    anchor_range: [usize; 2],
+    excluded: Vec<[usize; 2]>,
+    excluded_prefix: Vec<u32>,
+    grammar: Vec<GrammarTarget>,
+    candidates: BTreeMap<[usize; 2], Candidate>,
+    words: HashSet<String>,
+    timing: LookupTargetTiming,
+}
+
+impl PreparedTargetCandidates {
+    pub fn words(&self) -> &HashSet<String> {
+        &self.words
+    }
+
+    pub fn finish(
+        self,
+        dictionary: &impl DictionaryTargetSource,
+        document: &UnifiedDocument,
+        supplied_metadata: &[DictionaryMetadataHint],
+        include_diagnostics: bool,
+    ) -> Result<(LookupTargetGroup, LookupTargetTiming), String> {
+        finish_prepared_candidates(self, dictionary, document, supplied_metadata, include_diagnostics)
+    }
+}
+
 pub fn build(
     dictionary: &impl DictionaryTargetSource,
     document: &UnifiedDocument,
@@ -514,7 +543,21 @@ pub fn build_profiled_with_options(
     supplied_metadata: &[DictionaryMetadataHint],
     include_diagnostics: bool,
 ) -> Result<(LookupTargetGroup, LookupTargetTiming), String> {
-    let mut timing = LookupTargetTiming::default();
+    let prepared = prepare_candidates(document, anchor_range)?;
+    finish_prepared_candidates(
+        prepared,
+        dictionary,
+        document,
+        supplied_metadata,
+        include_diagnostics,
+    )
+}
+
+pub fn prepare_candidates(
+    document: &UnifiedDocument,
+    anchor_range: [usize; 2],
+) -> Result<PreparedTargetCandidates, String> {
+    let timing = LookupTargetTiming::default();
     let chars = document.text.chars().collect::<Vec<_>>();
     if anchor_range[0] >= anchor_range[1] || anchor_range[1] > chars.len() {
         return Err("查词范围超出正文".into());
@@ -1562,12 +1605,51 @@ has_any_hint: false,
             }
         }
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    let database_started = std::time::Instant::now();
     let words = candidates
         .values()
         .flat_map(|candidate| candidate.forms.iter().map(|query| query.form.clone()))
         .collect::<HashSet<_>>();
+
+    Ok(PreparedTargetCandidates {
+        chars,
+        anchor_range,
+        excluded,
+        excluded_prefix,
+        grammar,
+        candidates,
+        words,
+        timing,
+    })
+}
+
+fn finish_prepared_candidates(
+    prepared: PreparedTargetCandidates,
+    dictionary: &impl DictionaryTargetSource,
+    document: &UnifiedDocument,
+    supplied_metadata: &[DictionaryMetadataHint],
+    include_diagnostics: bool,
+) -> Result<(LookupTargetGroup, LookupTargetTiming), String> {
+    let PreparedTargetCandidates {
+        chars,
+        anchor_range,
+        excluded,
+        excluded_prefix,
+        grammar,
+        mut candidates,
+        words,
+        #[allow(unused_mut)]
+        mut timing,
+    } = prepared;
+    let tokens = &document.morphemes;
+    let valid = |range: [usize; 2]| {
+        contains(anchor_range, range)
+            && range[0] <= range[1]
+            && range[1] <= chars.len()
+            && excluded_prefix[range[1]] == excluded_prefix[range[0]]
+    };
+
+    #[cfg(not(target_arch = "wasm32"))]
+    let database_started = std::time::Instant::now();
 
     if supplied_metadata.is_empty() && !include_diagnostics {
         let meta_by_word = dictionary.lookup_target_metadata_batch(&words);

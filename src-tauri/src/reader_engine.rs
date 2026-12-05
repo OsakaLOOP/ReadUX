@@ -1,7 +1,10 @@
 use readux_core::{
     analysis::{AnalysisService, Request, ResourcePaths},
     library::{LibraryBook, LibraryBookSummary, ReaderLibrary},
-    reader_state::{ReaderState, ReaderBookmark, SavedSelection, WordState},
+    reader_state::{
+        ReaderBookmark, ReaderState, ReadingStatsRecord, ReadingStatsSummary, SavedSelection,
+        WordState,
+    },
 };
 use serde_json::Value;
 use std::{
@@ -50,7 +53,7 @@ impl ReaderEngine {
     }
     pub fn import(&self, path: &str) -> Result<LibraryBook, String> {
         self.library
-            .import_epub(path)
+            .import_book(path)
             .map_err(|error| error.to_string())
     }
 
@@ -201,6 +204,26 @@ impl ReaderEngine {
     pub fn remove_bookmark(&self, id: &str) -> Result<bool, String> {
         self.profile
             .remove_bookmark(id)
+            .map_err(|error| error.to_string())
+    }
+    pub fn record_reading_stats(&self, record: &ReadingStatsRecord) -> Result<(), String> {
+        self.profile
+            .record_reading_stats(record)
+            .map_err(|error| error.to_string())
+    }
+    pub fn reading_stats_summary(
+        &self,
+        book_id: &str,
+        today_date: &str,
+        since_date: &str,
+    ) -> Result<ReadingStatsSummary, String> {
+        self.profile
+            .reading_stats_summary(book_id, today_date, since_date)
+            .map_err(|error| error.to_string())
+    }
+    pub fn reset_reading_speed_stats(&self) -> Result<(), String> {
+        self.profile
+            .reset_reading_speed_stats()
             .map_err(|error| error.to_string())
     }
 }

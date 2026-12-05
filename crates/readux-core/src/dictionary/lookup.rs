@@ -492,11 +492,16 @@ impl DictionaryEngine {
 
     /// 将当前高频词元数据缓存持久化至热身快照，用于缓解下次冷启动与热态的性能差距。
     pub fn flush_warm_cache(&self) {
+        self.flush_warm_cache_if_dirty(1);
+    }
+
+    /// 仅当自上次导出后新增词条数不少于 `min_dirty` 时写入快照；会话运行期间周期性调用，避免快照只在引擎析构时落盘。
+    pub fn flush_warm_cache_if_dirty(&self, min_dirty: usize) {
         let exported = self
             .target_meta_cache
             .lock()
             .ok()
-            .and_then(|mut cache| cache.export_warm_snapshot(1));
+            .and_then(|mut cache| cache.export_warm_snapshot(min_dirty));
         if let Some((path, snapshot)) = exported {
             write_warm_snapshot(&path, &snapshot);
         }

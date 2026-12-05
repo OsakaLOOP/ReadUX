@@ -49,6 +49,31 @@ pub struct ReaderBookmark {
     pub created_at: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadingStatsRecord {
+    pub date: String,
+    pub book_id: String,
+    pub active_seconds: u64,
+    pub chars_read: u64,
+    pub pages_read: u64,
+    pub speed_chars: u64,
+    pub speed_seconds: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReadingStatsSummary {
+    pub book_total_seconds: u64,
+    pub book_total_pages_read: u64,
+    pub today_book_seconds: u64,
+    pub today_all_books_seconds: u64,
+    pub today_pages_read: u64,
+    pub speed_chars: u64,
+    pub speed_seconds: u64,
+    pub calibrated_chars_per_minute: u32,
+}
+
 fn ensure_selection_columns(connection: &Connection) -> Result<(), rusqlite::Error> {
     let mut stmt = connection.prepare("PRAGMA table_info(reader_selections)")?;
     let existing: HashSet<String> = stmt
@@ -100,10 +125,21 @@ impl ReaderState {
                 created_at TEXT NOT NULL);
             CREATE INDEX IF NOT EXISTS idx_reader_bookmarks_book
                 ON reader_bookmarks(book_id, text_version, char_offset);
+            CREATE TABLE IF NOT EXISTS reading_daily_stats (
+                date TEXT NOT NULL,
+                book_id TEXT NOT NULL,
+                active_seconds INTEGER NOT NULL DEFAULT 0,
+                chars_read INTEGER NOT NULL DEFAULT 0,
+                pages_read INTEGER NOT NULL DEFAULT 0,
+                speed_chars INTEGER NOT NULL DEFAULT 0,
+                speed_seconds INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (date, book_id));
+            CREATE INDEX IF NOT EXISTS idx_reading_daily_stats_book
+                ON reading_daily_stats(book_id, date DESC);
             COMMIT;",
         )?;
         ensure_selection_columns(&connection)?;
-        connection.execute_batch("PRAGMA user_version = 2;")?;
+        connection.execute_batch("PRAGMA user_version = 3;")?;
         Ok(Self {
             read_pool: SqliteReadPool::new(path.to_path_buf()),
             write_conn: Mutex::new(connection),
@@ -299,6 +335,97 @@ impl ReaderState {
         let deleted = conn.execute("DELETE FROM reader_bookmarks WHERE id = ?1", params![id])?;
         Ok(deleted > 0)
     }
+
+    /// 累加单日书籍阅读统计增量（活跃秒数、有效阅读字数、已读页数与速度校准样本）。
+    pub fn record_reading_stats(&self, record: &ReadingStatsRecord) -> Result<(), rusqlite::Error> {
+        if record.date.trim().is_empty() || record.book_id.trim().is_empty() {
+            return Ok(());
+        }
+        let conn = self.write_conn.lock().unwrap();
+        conn.execute(
+            "INSERT INTO reading_daily_stats (
+                date, book_id, active_seconds, chars_read, pages_read, speed_chars, speed_seconds
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(date, book_id) DO UPDATE SET
+                active_seconds = reading_daily_stats.active_seconds + excluded.active_seconds,
+                chars_read = reading_daily_stats.chars_read + excluded.chars_read,
+                pages_read = reading_daily_stats.pages_read + excluded.pages_read,
+                speed_chars = reading_daily_stats.speed_chars + excluded.speed_chars,
+                speed_seconds = reading_daily_stats.speed_seconds + excluded.speed_seconds",
+            params![
+                record.date,
+                record.book_id,
+                record.active_seconds as i64,
+                record.chars_read as i64,
+                record.pages_read as i64,
+                record.speed_chars as i64,
+                record.speed_seconds as i64,
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// 汇总指定书籍累计时长、今日阅读时长与平滑先验校准速率。
+    pub fn reading_stats_summary(
+        &self,
+        book_id: &str,
+        today_date: &str,
+        since_date: &str,
+    ) -> Result<ReadingStatsSummary, rusqlite::Error> {
+        self.with_read(|conn| {
+            let (book_total_seconds, book_total_pages_read): (i64, i64) = conn.query_row(
+                "SELECT COALESCE(SUM(active_seconds), 0), COALESCE(SUM(pages_read), 0)
+                 FROM reading_daily_stats WHERE book_id = ?1",
+                params![book_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?;
+            let (today_book_seconds, today_pages_read): (i64, i64) = conn.query_row(
+                "SELECT COALESCE(SUM(active_seconds), 0), COALESCE(SUM(pages_read), 0)
+                 FROM reading_daily_stats WHERE book_id = ?1 AND date = ?2",
+                params![book_id, today_date],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?;
+            let today_all_books_seconds: i64 = conn.query_row(
+                "SELECT COALESCE(SUM(active_seconds), 0)
+                 FROM reading_daily_stats WHERE date = ?1",
+                params![today_date],
+                |row| row.get(0),
+            )?;
+            let (speed_chars, speed_seconds): (i64, i64) = conn.query_row(
+                "SELECT COALESCE(SUM(speed_chars), 0), COALESCE(SUM(speed_seconds), 0)
+                 FROM reading_daily_stats WHERE date >= ?1",
+                params![since_date],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )?;
+            let s_chars = speed_chars.max(0) as f64;
+            let s_minutes = speed_seconds.max(0) as f64 / 60.0;
+            // 先验基准 400 字/分，先验权重 5 分钟，钳制区间 [80, 1200]
+            let prior_weight = 5.0;
+            let prior_cpm = 400.0;
+            let raw_cpm = (prior_weight * prior_cpm + s_chars) / (prior_weight + s_minutes);
+            let calibrated = raw_cpm.clamp(80.0, 1200.0).round() as u32;
+            Ok(ReadingStatsSummary {
+                book_total_seconds: book_total_seconds.max(0) as u64,
+                book_total_pages_read: book_total_pages_read.max(0) as u64,
+                today_book_seconds: today_book_seconds.max(0) as u64,
+                today_all_books_seconds: today_all_books_seconds.max(0) as u64,
+                today_pages_read: today_pages_read.max(0) as u64,
+                speed_chars: speed_chars.max(0) as u64,
+                speed_seconds: speed_seconds.max(0) as u64,
+                calibrated_chars_per_minute: calibrated,
+            })
+        })
+    }
+
+    /// 清除阅读速度校准样本（不影响累计活跃时长与已读页数）。
+    pub fn reset_reading_speed_stats(&self) -> Result<(), rusqlite::Error> {
+        let conn = self.write_conn.lock().unwrap();
+        conn.execute(
+            "UPDATE reading_daily_stats SET speed_chars = 0, speed_seconds = 0",
+            [],
+        )?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -331,7 +458,7 @@ mod tests {
                 .unwrap()
                 .query_row("PRAGMA user_version", [], |row| row.get(0))
                 .unwrap();
-            assert_eq!(version, 2);
+            assert_eq!(version, 3);
 
             state.expose("読む", "ヨム").unwrap();
             state.mark("読む", "ヨム", true).unwrap();
@@ -385,6 +512,31 @@ mod tests {
 
         reopened.clear_selections("book-1", "v1").unwrap();
         assert!(reopened.selections("book-1", "v1").unwrap().is_empty());
+
+        reopened
+            .record_reading_stats(&ReadingStatsRecord {
+                date: "2026-12-03".into(),
+                book_id: "book-1".into(),
+                active_seconds: 120,
+                chars_read: 600,
+                pages_read: 3,
+                speed_chars: 600,
+                speed_seconds: 120,
+            })
+            .unwrap();
+        let summary = reopened
+            .reading_stats_summary("book-1", "2026-12-03", "2026-11-03")
+            .unwrap();
+        assert_eq!(summary.book_total_seconds, 120);
+        assert_eq!(summary.today_book_seconds, 120);
+        assert_eq!(summary.book_total_pages_read, 3);
+        assert_eq!(summary.calibrated_chars_per_minute, 371);
+        reopened.reset_reading_speed_stats().unwrap();
+        let after_reset = reopened
+            .reading_stats_summary("book-1", "2026-12-03", "2026-11-03")
+            .unwrap();
+        assert_eq!(after_reset.calibrated_chars_per_minute, 400);
+        assert_eq!(after_reset.book_total_seconds, 120);
 
         drop(reopened);
         std::fs::remove_dir_all(dir).unwrap();

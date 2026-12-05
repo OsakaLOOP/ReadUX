@@ -12,6 +12,8 @@ static POS_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 static HEADER_NOTE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"【[^】]+】〔([^〕]+)〕").unwrap());
+static INLINE_BRACKET_NOTE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"〔([^〕]+)〕").unwrap());
 static FORM_SCOPE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"《([^》]+)》").unwrap());
 static ORTHOGRAPHY_LINE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^「([^」]+)」は(.+)$").unwrap());
@@ -431,8 +433,7 @@ fn header_bracket_note(root: &HtmlElement) -> Option<String> {
         children: paragraph.children[..end].to_vec(),
     };
     let text = common::normalize_visible_text(&prefix.text());
-    Regex::new(r"〔([^〕]+)〕")
-        .expect("valid header note regex")
+    INLINE_BRACKET_NOTE_RE
         .captures(&text)
         .and_then(|captures| captures.get(1))
         .map(|value| common::normalize_visible_text(value.as_str()))

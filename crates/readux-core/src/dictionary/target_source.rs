@@ -221,25 +221,18 @@ pub fn target_meta_from_dict_entry(entry: &DictEntry, is_explicit_alias: bool) -
     }
 }
 
-/// 将底层词条原文经特定词典适配器（大辞林/小学馆/Crown/通用）转换为 `DictEntry`。
+/// 将已解析的词典展示发生项转换为 `DictEntry` 列表，供跨端缓存复用。
 #[allow(clippy::too_many_arguments)]
-pub fn adapt_entry_to_dict_entries(
+pub fn presentations_to_dict_entries(
     dict_name: &str,
     entry_id: i64,
     headword: &str,
-    raw_headword: &str,
     definition: &str,
     structured_reading: Option<&str>,
     match_type: &str,
     content_loaded: bool,
+    presentations: Vec<presentation::DictionaryPresentation>,
 ) -> Vec<DictEntry> {
-    let presentations = presentation::present(
-        dict_name,
-        headword,
-        raw_headword,
-        structured_reading,
-        definition,
-    );
     let source_entry_key = format!("{dict_name}\u{1f}{entry_id}");
     presentations
         .into_iter()
@@ -312,6 +305,37 @@ pub fn adapt_entry_to_dict_entries(
             }
         })
         .collect()
+}
+
+/// 将底层词条原文经特定词典适配器（大辞林/小学馆/Crown/通用）转换为 `DictEntry`。
+#[allow(clippy::too_many_arguments)]
+pub fn adapt_entry_to_dict_entries(
+    dict_name: &str,
+    entry_id: i64,
+    headword: &str,
+    raw_headword: &str,
+    definition: &str,
+    structured_reading: Option<&str>,
+    match_type: &str,
+    content_loaded: bool,
+) -> Vec<DictEntry> {
+    let presentations = presentation::present(
+        dict_name,
+        headword,
+        raw_headword,
+        structured_reading,
+        definition,
+    );
+    presentations_to_dict_entries(
+        dict_name,
+        entry_id,
+        headword,
+        definition,
+        structured_reading,
+        match_type,
+        content_loaded,
+        presentations,
+    )
 }
 
 pub fn rank_entries(

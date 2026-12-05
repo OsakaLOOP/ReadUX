@@ -32,6 +32,8 @@ use std::{
 use crate::dictionary::targets::{IndexedLookupTargetGroup, LookupTargetGroup};
 
 const DICTIONARY_FOREGROUND_POOL_SIZE: usize = 3;
+const WARM_FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
+const WARM_FLUSH_MIN_DIRTY: usize = 512;
 const COMPLETE_UNIT_CACHE_VERSION: &str = "readux.complete-unit.v15-fastkey";
 
 fn dictionary_background_pool_size() -> usize {
@@ -142,6 +144,15 @@ impl DictionaryPool {
             }
         }
     }
+
+    /// 周期性落盘：`try_lock` 避免与首次初始化或检出争用，目标元数据缓存在各分叉间共享，取任一实例即可。
+    fn flush_warm_cache_if_dirty(&self, min_dirty: usize) {
+        if let Ok(state) = self.state.try_lock() {
+            if let Some(dict) = state.foreground.first().or_else(|| state.background.first()) {
+                dict.flush_warm_cache_if_dirty(min_dirty);
+            }
+        }
+    }
 }
 
 pub struct AnalysisEngine {
@@ -167,6 +178,7 @@ pub struct AnalysisEngine {
     pub rules: RuleStore,
     pub cancellation: Arc<AtomicU64>,
     pub performance: PerformanceRecorder,
+    last_warm_flush: Mutex<Instant>,
 }
 
 impl Drop for AnalysisEngine {
@@ -220,7 +232,25 @@ impl AnalysisEngine {
             rules,
             cancellation,
             performance: PerformanceRecorder::default(),
+            last_warm_flush: Mutex::new(Instant::now()),
         }
+    }
+
+    /// 后台单元完成后调用：按间隔与新增词条数阈值在独立线程中落盘高频词元数据快照，
+    /// 使下次冷启动不依赖进程正常析构，且不阻塞分析工作线程。
+    pub fn schedule_warm_cache_flush(self: &Arc<Self>) {
+        let Ok(mut last) = self.last_warm_flush.try_lock() else {
+            return;
+        };
+        if last.elapsed() < WARM_FLUSH_INTERVAL {
+            return;
+        }
+        *last = Instant::now();
+        drop(last);
+        let engine = self.clone();
+        let _ = std::thread::Builder::new()
+            .name("readux-warm-flush".into())
+            .spawn(move || engine.dictionary.flush_warm_cache_if_dirty(WARM_FLUSH_MIN_DIRTY));
     }
 
     /// 进程/应用启动后在低优先级后台并行预热词典池（含 Layer 1 微索引与热身快照）与主 UniDic CWJ，

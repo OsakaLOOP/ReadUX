@@ -4,7 +4,9 @@ mod windows_icons;
 
 use reader_engine::ReaderEngine;
 use readux_core::analysis::{Request, ResourcePaths, Response};
-use readux_core::reader_state::{ReaderBookmark, SavedSelection, WordState};
+use readux_core::reader_state::{
+    ReaderBookmark, ReadingStatsRecord, ReadingStatsSummary, SavedSelection, WordState,
+};
 use std::{path::PathBuf, sync::Arc};
 use tauri::{Manager, State};
 
@@ -401,6 +403,40 @@ async fn reader_clear_selections(
         .map_err(|error| error.to_string())?
 }
 
+#[tauri::command]
+async fn reader_stats_record(
+    state: State<'_, AppState>,
+    record: ReadingStatsRecord,
+) -> Result<(), String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.record_reading_stats(&record))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn reader_stats_summary(
+    state: State<'_, AppState>,
+    book_id: String,
+    today_date: String,
+    since_date: String,
+) -> Result<ReadingStatsSummary, String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        reader.reading_stats_summary(&book_id, &today_date, &since_date)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn reader_stats_reset_speed(state: State<'_, AppState>) -> Result<(), String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.reset_reading_speed_stats())
+        .await
+        .map_err(|error| error.to_string())?
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -542,6 +578,9 @@ pub fn run() {
             reader_bookmarks_list,
             reader_bookmark_add,
             reader_bookmark_remove,
+            reader_stats_record,
+            reader_stats_summary,
+            reader_stats_reset_speed,
             set_reading_taskbar_icon
         ])
         .run(tauri::generate_context!())
