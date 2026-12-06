@@ -1,6 +1,6 @@
 # 开发入口记忆
 
-- **2026-12-06 L9 定位调整与统一句级语法解释规划**：原 L8 职责（格助词细化、助词叠加栈、UD 关系解说）正式并入 L9，L9 升级为覆盖构式/半固定表达、全量有意义 UD 关系与格助词/叠加栈、连续活用整行分组（融入 `morphologyGraph.ts` 分行）及形态—句法接口的统一句级语法解释层，右侧以双态语法组件（简要提示态 / 完整解释态 + 自动滚动）替代旧 `ReaderSyntaxPanel` 并移除句下全宽结构图。架构与 M0–M6 TODO 见 `docs/language_analysis/l9_unified_grammar_design_and_plan.md`，语料审计脚本与首轮报告见 `scripts/audit_l9_corpus_coverage.py` 与 `docs/language_analysis/l9_corpus_audit_2026-12-06.md`。
+- **2026-12-07 L9 v2.0 统一句级语法解释架构落地（M1–M6）**：原 L8 职责正式并入 L9，协议升级至 `readux.construction-artifact.v3`（`ALGORITHM_REVISION = 4`、`readux.construction-entries.v3`），目录规模扩充至 257 条构式规则（G1–G7）、42 条关系规则（R1–R2）、35 条连续活用分组规则（E1）、335 条词条与 69 条回归用例。Rust 侧新增 `construction_relations.rs`（格助词细化、多层助词叠加栈、修饰/从句/并列与子域 D 形态—句法桥接）与 `construction_morphology_groups.rs`（包含而非屏蔽 L4）；前端侧新增双态 `ReaderGrammarPanel.vue` 替代旧 `ReaderSyntaxPanel.vue`，移除句下全宽结构图，接续图支持连续活用同行分组与行/单步联动，正文叠加层支持选择性短标签精化、弧线点击跳转与关闭弧线时的无行距简化装饰，`particleEntries.ts` 优先消费 L9 关系解释。设计、模块分工与状态见 `docs/language_analysis/l9_unified_grammar_design_and_plan.md`。
 
 - **2026-11-28 总体规划与进度追踪**：最终目标、L8–L10 架构、商业化矩阵、正式静态 Web/WASM 方案及剩余排期测算位于 `docs/language_analysis_and_product_roadmap.md`（第 8 章含 9–11 月速率校准、**Phase 0.5 L7 全书清洗与相关显示优化（2.7–4.3 人月 / 1.5–2 周）**及 Phase 1–4 剩余 **19.0–25.1 人月 / 7.5–9.5 周**拆解，合计剩余 **21.7–29.4 人月 / 9.0–11.5 周**）。主阅读器 L7 集成已于 `5691a75` 合入 `src/reader/syntax/` 与 `ReaderDocumentView.vue`；11-27 工作区已落地 `crates/readux-wasm`、`kdict.rs`、`fingerprint.rs`、`src/services/webWasmDriver.ts` 及 `server/` 控制面原型（详见 `docs/web_wasm_architecture.md`）。
 

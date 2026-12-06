@@ -15,7 +15,7 @@ from generate_grammar_guide_analysis import request
 ROOT = Path(__file__).resolve().parents[1]
 PHRASE_CACHE_SCHEMA = "readux.phrase-artifact.v1"
 PHRASE_CACHE_REVISION = 5
-CONSTRUCTION_CACHE_SCHEMA = "readux.construction-artifact.v2"
+CONSTRUCTION_CACHE_SCHEMA = "readux.construction-artifact.v3"
 CONSTRUCTION_MANIFEST_PATH = ROOT / "configs/unidic-nlp/constructions/compiled/manifest.json"
 CONSTRUCTION_CATALOG_REVISION = (
     json.loads(CONSTRUCTION_MANIFEST_PATH.read_text(encoding="utf-8")).get("catalog_revision", "")

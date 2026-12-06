@@ -286,13 +286,19 @@ def audit_cache(db_path: Path, max_units: int = 500) -> dict[str, Any]:
     for _k, payload, _ts in rows:
         try:
             raw = zstd.decompress(payload)
-            if b"readux.construction-artifact.v2" not in raw or b"ginza" not in raw:
+            if (
+                b"readux.construction-artifact.v3" not in raw
+                and b"readux.construction-artifact.v2" not in raw
+            ) or b"ginza" not in raw:
                 continue
             doc = unpack_msgpack(raw, keep_top_keys=keep_keys)
         except Exception:
             continue
         c = doc.get("construction")
-        if not isinstance(c, dict) or c.get("schema") != "readux.construction-artifact.v2":
+        if not isinstance(c, dict) or c.get("schema") not in (
+            "readux.construction-artifact.v3",
+            "readux.construction-artifact.v2",
+        ):
             continue
         text = doc.get("text") or ""
         if text in seen_texts:
