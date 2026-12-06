@@ -9,8 +9,8 @@
 
 use crate::{
     construction::{
-        ClauseRelationKind, ConstructionCategory, ConstructionOccurrence, ParticleStackLayer,
-        RelationExplanation, RelationTargetKind,
+        ConstructionCategory, ConstructionOccurrence, ParticleStackLayer, RelationExplanation,
+        RelationMatchSpec, RelationRuleSpec, RelationTargetKind,
     },
     model::{MorphemeToken, ProviderToken},
     morphology::MorphologyArtifact,
@@ -104,11 +104,22 @@ const SCOPE_NOUN_HINTS: &[&str] = &[
     "世界", "日本", "クラス", "チーム", "家族", "人生", "全部", "合計", "以上", "以下", "以内",
 ];
 
+const MANNER_NI_NOUN_HINTS: &[&str] = &[
+    "後ろ手", "片手", "両手", "素手", "一足飛び", "大股", "小股", "横目", "斜め",
+    "早足", "駆け足", "裸足", "素足", "丸腰", "無言", "無意識", "交互", "順番",
+    "一緒", "別々", "勝手", "無理", "一直線", "一斉", "逆さ", "逆さま", "真っ二つ",
+    "通り", "思い通り", "予定通り", "期待通り",
+];
+
+const WH_HINT_WORDS: &[&str] = &["いくら", "どこ", "だれ", "誰", "なに", "何", "いつ", "どんな"];
+
 // ============================================================================
 // 二、公开入口
 // ============================================================================
 
 /// 为 L7 中的所有有意义句法边生成 L9 子域 B/D `RelationExplanation` 列表。
+///
+/// 匹配与语义分支优先由已编译的 R1/R2 声明式规则清单（`rules`，已按优先级降序排列）驱动。
 pub(crate) fn build_relation_explanations(
     text: &str,
     source_tokens: &[ProviderToken],
@@ -116,8 +127,9 @@ pub(crate) fn build_relation_explanations(
     morphology: &MorphologyArtifact,
     phrase: &PhraseArtifact,
     occurrences: &[ConstructionOccurrence],
+    rules: &[RelationRuleSpec],
 ) -> Vec<RelationExplanation> {
-    let helper = RelContext::new(text, source_tokens, morphemes, morphology, phrase, occurrences);
+    let helper = RelContext::new(text, source_tokens, morphemes, morphology, phrase, occurrences, rules);
     let mut out: Vec<RelationExplanation> = Vec::new();
     let mut covered_bunsetsu_edges: HashSet<(String, String)> = HashSet::new();
 
@@ -184,9 +196,31 @@ struct RelContext<'a> {
     morphology: &'a MorphologyArtifact,
     phrase: &'a PhraseArtifact,
     occurrences: &'a [ConstructionOccurrence],
+    rules: &'a [RelationRuleSpec],
     bunsetsu_by_id: HashMap<&'a str, &'a NormalizedBunsetsu>,
     chain_by_id: HashMap<&'a str, usize>,
     morpheme_to_l4_ops: HashMap<usize, Vec<(String, String)>>, // morpheme_idx -> [(op_id, op_kind)]
+}
+
+struct RelEvalInput<'a> {
+    target_kind: RelationTargetKind,
+    arg_b: &'a NormalizedBunsetsu,
+    head_b: Option<&'a NormalizedBunsetsu>,
+    source_surface: &'a str,
+    target_surface: &'a str,
+    arg_lemma: String,
+    head_lemma: String,
+    arg_entity: Option<&'a str>,
+    head_entity: Option<&'a str>,
+    pred_ops: Vec<&'a str>,
+    arg_ops: Vec<&'a str>,
+    cr_role: Option<BasicArgumentRole>,
+    marker_kind: Option<BasicCaseMarkerKind>,
+    method: Option<ModificationMethod>,
+    eff_marker: String,
+    primary_particle: Option<String>,
+    stack: &'a [ParticleStackLayer],
+    dep_label: Option<&'a str>,
 }
 
 impl<'a> RelContext<'a> {
@@ -197,6 +231,7 @@ impl<'a> RelContext<'a> {
         morphology: &'a MorphologyArtifact,
         phrase: &'a PhraseArtifact,
         occurrences: &'a [ConstructionOccurrence],
+        rules: &'a [RelationRuleSpec],
     ) -> Self {
         let bunsetsu_by_id = phrase
             .bunsetsu
@@ -228,6 +263,7 @@ impl<'a> RelContext<'a> {
             morphology,
             phrase,
             occurrences,
+            rules,
             bunsetsu_by_id,
             chain_by_id,
             morpheme_to_l4_ops,
@@ -351,14 +387,15 @@ impl<'a> RelContext<'a> {
         })
     }
 
-    fn collect_related_l4_ops(&self, morpheme_indices: &[usize], kinds: &[&str]) -> Vec<String> {
+    fn collect_related_l4_ops(&self, morpheme_indices: &[usize], kinds: &[String]) -> Vec<String> {
         let mut ids = Vec::new();
+        if kinds.is_empty() {
+            return ids;
+        }
         for &m in morpheme_indices {
             if let Some(ops) = self.morpheme_to_l4_ops.get(&m) {
                 for (op_id, op_kind) in ops {
-                    if (kinds.is_empty() || kinds.iter().any(|k| k == op_kind))
-                        && !ids.contains(op_id)
-                    {
+                    if kinds.iter().any(|k| k == op_kind) && !ids.contains(op_id) {
                         ids.push(op_id.clone());
                     }
                 }
@@ -408,7 +445,421 @@ impl<'a> RelContext<'a> {
     }
 
     // ========================================================================
-    // 四、格助词与助词叠加栈解释（子域 B1 / B2）
+    // 四、声明式规则评估器
+    // ========================================================================
+
+    fn select_rule(&self, eval: &RelEvalInput<'_>) -> Option<&'a RelationRuleSpec> {
+        self.rules
+            .iter()
+            .find(|rule| rule.target_kind == eval.target_kind && self.rule_matches(&rule.r#match, eval))
+    }
+
+    fn rule_matches(&self, m: &RelationMatchSpec, eval: &RelEvalInput<'_>) -> bool {
+        if let Some(tk) = m.target_kind.as_deref() {
+            let expected = match tk {
+                "case_relation" => Some(RelationTargetKind::CaseRelation),
+                "modification" => Some(RelationTargetKind::Modification),
+                "coordination" => Some(RelationTargetKind::Coordination),
+                "clause_link" => Some(RelationTargetKind::ClauseLink),
+                "bunsetsu_dep" => Some(RelationTargetKind::BunsetsuDep),
+                _ => None,
+            };
+            if expected != Some(eval.target_kind) {
+                return false;
+            }
+        }
+        if let Some(mk) = m.marker_kind.as_deref() {
+            let matches_mk = match mk {
+                "zero_marked" => {
+                    eval.marker_kind == Some(BasicCaseMarkerKind::ZeroMarked)
+                        || eval.eff_marker.is_empty()
+                }
+                "simple_case" => eval.marker_kind == Some(BasicCaseMarkerKind::SimpleCase),
+                "topic_focus" => eval.marker_kind == Some(BasicCaseMarkerKind::TopicFocus),
+                "compound_case" => eval.marker_kind == Some(BasicCaseMarkerKind::CompoundCase),
+                _ => false,
+            };
+            if !matches_mk {
+                return false;
+            }
+        }
+
+        if let Some(min_l) = m.min_layers {
+            if eval.stack.len() < min_l {
+                return false;
+            }
+        }
+
+        if let Some(surf) = m.stack_surface.as_deref() {
+            if eval.eff_marker != surf {
+                return false;
+            }
+        }
+
+        if let Some(pref) = m.stack_prefix.as_deref() {
+            if !eval.eff_marker.starts_with(pref) {
+                return false;
+            }
+        }
+
+        if let Some(suf) = m.stack_suffix.as_deref() {
+            if !eval.eff_marker.ends_with(suf) {
+                return false;
+            }
+        }
+
+        if let Some(pp) = m.primary_particle.as_deref() {
+            if eval.stack.len() >= 2 {
+                return false;
+            }
+            if eval.primary_particle.as_deref() != Some(pp) {
+                return false;
+            }
+        }
+
+        if let Some(method_str) = m.method.as_deref() {
+            let cur_method = eval.method.map(mod_method_name);
+            if cur_method != Some(method_str) {
+                return false;
+            }
+        }
+
+        if !m.markers.is_empty() || !m.l4_op_kinds.is_empty() {
+            let marker_hit = !m.markers.is_empty()
+                && m.markers.iter().any(|pat| {
+                    match m.marker_mode.as_deref().unwrap_or("exact") {
+                        "suffix" => eval.eff_marker.ends_with(pat.as_str()),
+                        "prefix" => eval.eff_marker.starts_with(pat.as_str()),
+                        "contains" => eval.eff_marker.contains(pat.as_str()),
+                        _ => eval.eff_marker == pat.as_str(),
+                    }
+                });
+            let op_hit = !m.l4_op_kinds.is_empty()
+                && eval
+                    .arg_ops
+                    .iter()
+                    .any(|op| m.l4_op_kinds.iter().any(|req| op == req || (req.ends_with('*') && op.contains(req.trim_end_matches('*')))));
+            if !marker_hit && !op_hit {
+                return false;
+            }
+        }
+
+        if !m.dep_labels.is_empty() {
+            let Some(dl) = eval.dep_label else {
+                return false;
+            };
+            if !m.dep_labels.iter().any(|d| d == dl) {
+                return false;
+            }
+        }
+
+        if let Some(cond) = m.condition.as_deref() {
+            if !self.eval_condition(cond, eval) {
+                return false;
+            }
+        }
+
+        true
+    }
+
+    fn eval_condition(&self, expr: &str, eval: &RelEvalInput<'_>) -> bool {
+        let trimmed = expr.trim();
+        if trimmed.is_empty() || trimmed == "default" {
+            return true;
+        }
+        // 支持 `|` 与 `&` 及 `!` 逻辑组合（`|` 优先级低于 `&`）
+        if trimmed.contains('|') {
+            return trimmed.split('|').any(|part| self.eval_condition(part, eval));
+        }
+        if trimmed.contains('&') {
+            return trimmed.split('&').all(|part| self.eval_condition(part, eval));
+        }
+        if let Some(inner) = trimmed.strip_prefix('!') {
+            return !self.eval_atomic_condition(inner.trim(), eval);
+        }
+        self.eval_atomic_condition(trimmed, eval)
+    }
+
+    fn eval_atomic_condition(&self, cond: &str, eval: &RelEvalInput<'_>) -> bool {
+        match cond {
+            "arg_animate" => {
+                eval.arg_entity
+                    .is_some_and(|e| e.starts_with("Person") || e.starts_with("Organization"))
+                    || eval.arg_b.head_identity.ud_pos == UdPos::Pron
+            }
+            "arg_person_entity" => eval.arg_entity.is_some_and(|e| e.starts_with("Person")),
+            "arg_pron" => eval.arg_b.head_identity.ud_pos == UdPos::Pron,
+            "arg_location_entity" => eval.arg_entity.is_some_and(|e| {
+                e.starts_with("City")
+                    || e.starts_with("Province")
+                    || e.starts_with("Country")
+                    || e.starts_with("Facility")
+                    || e.starts_with("Location")
+            }),
+            "arg_org_entity" => eval.arg_entity.is_some_and(|e| e.starts_with("Organization")),
+            "arg_time_entity_or_hint" => {
+                eval.arg_entity
+                    .is_some_and(|e| e.starts_with("Date") || e.starts_with("Time") || e.starts_with("Era"))
+                    || TIME_NOUN_HINTS
+                        .iter()
+                        .any(|h| eval.source_surface.ends_with(h) || eval.arg_lemma == *h)
+                    || eval.arg_b.head_morpheme_indices.iter().any(|&m| {
+                        self.pos_sub2(m) == "副詞可能"
+                            && TIME_NOUN_HINTS.iter().any(|h| self.lemma(m).ends_with(h))
+                    })
+            }
+            "arg_time_location_entity" => {
+                eval.arg_entity.is_some_and(|e| {
+                    e.starts_with("Date")
+                        || e.starts_with("Time")
+                        || e.starts_with("City")
+                        || e.starts_with("Province")
+                        || e.starts_with("Country")
+                        || e.starts_with("Location")
+                }) || TIME_NOUN_HINTS
+                    .iter()
+                    .any(|h| eval.source_surface.ends_with(h))
+            }
+            "arg_verb_continuative" => {
+                eval.arg_b.head_identity.ud_pos == UdPos::Verb
+                    && eval
+                        .arg_b
+                        .head_morpheme_indices
+                        .iter()
+                        .any(|&m| self.cform(m).starts_with("連用形"))
+            }
+            "arg_continuative_form" => eval
+                .arg_b
+                .head_morpheme_indices
+                .iter()
+                .chain(eval.arg_b.attachments.auxiliary_morpheme_indices.iter())
+                .any(|&m| self.cform(m).starts_with("連用形")),
+            "arg_adj" => eval.arg_b.head_identity.ud_pos == UdPos::Adj,
+            "arg_adj_or_keiyoushi_noun" => {
+                eval.arg_b.head_identity.ud_pos == UdPos::Adj
+                    || eval
+                        .arg_b
+                        .head_morpheme_indices
+                        .iter()
+                        .any(|&m| self.pos_sub2(m) == "形状詞可能")
+            }
+            "arg_adverb_manner" => is_manner_ni_argument(
+                self,
+                eval.arg_b,
+                eval.source_surface,
+                &eval.arg_lemma,
+                eval.arg_entity,
+                &eval.head_lemma,
+            ),
+            "arg_clause_like" => eval.arg_b.head_identity.ud_pos.is_inflectable_predicate(),
+            "arg_has_wh" => WH_HINT_WORDS.iter().any(|w| eval.source_surface.contains(w)),
+            "arg_means_tool" => {
+                eval.arg_entity.is_some_and(|e| {
+                    e.starts_with("Product") || e.starts_with("Vehicle") || e.starts_with("Language")
+                }) || MEANS_NOUN_HINTS
+                    .iter()
+                    .any(|h| eval.source_surface.ends_with(h) || eval.arg_lemma == *h)
+            }
+            "arg_cause_reason" => CAUSE_NOUN_HINTS
+                .iter()
+                .any(|h| eval.source_surface.ends_with(h) || eval.arg_lemma == *h),
+            "arg_scope_limit" => {
+                eval.arg_entity.is_some_and(|e| {
+                    e.starts_with("Numex") || e.starts_with("Money") || e.starts_with("Period")
+                }) || SCOPE_NOUN_HINTS
+                    .iter()
+                    .any(|h| eval.source_surface.ends_with(h) || eval.arg_lemma == *h)
+            }
+            "arg_negative" => self.bunsetsu_is_negative(eval.arg_b),
+            "arg_not_verb" => eval.arg_b.head_identity.ud_pos != UdPos::Verb,
+            "mod_has_comma" => eval
+                .arg_b
+                .attachments
+                .punctuation_indices
+                .iter()
+                .any(|&m| matches!(self.morphemes[m].surface.as_str(), "、" | "，")),
+            "role_quote_complement" => eval.cr_role == Some(BasicArgumentRole::QuoteComplement),
+            "pred_passive_or_causative" => {
+                eval.pred_ops.iter().any(|k| {
+                    matches!(
+                        *k,
+                        "passive_potential" | "passive" | "causative" | "causative_passive"
+                    )
+                }) || matches!(eval.head_lemma.as_str(), "もらう" | "いただく")
+            }
+            "pred_state_object_ga" => {
+                STATE_OBJECT_GA_PREDICATES.contains(&eval.head_lemma.as_str())
+                    || eval
+                        .pred_ops
+                        .iter()
+                        .any(|k| matches!(*k, "passive_potential" | "potential" | "desire_tai"))
+            }
+            "pred_wo_departure" => WO_DEPARTURE_PREDICATES.contains(&eval.head_lemma.as_str()),
+            "pred_wo_traversal" => WO_TRAVERSAL_PREDICATES.contains(&eval.head_lemma.as_str()),
+            "pred_motion_purpose" => MOTION_PURPOSE_PREDICATES.contains(&eval.head_lemma.as_str()),
+            "pred_change_result" => CHANGE_RESULT_PREDICATES.contains(&eval.head_lemma.as_str()),
+            "pred_existential_static" => {
+                EXISTENTIAL_STATIC_PREDICATES.contains(&eval.head_lemma.as_str())
+            }
+            "pred_motion_goal" => MOTION_GOAL_PREDICATES.contains(&eval.head_lemma.as_str()),
+            "pred_interpersonal" => {
+                INTERPERSONAL_TARGET_PREDICATES.contains(&eval.head_lemma.as_str())
+            }
+            "pred_utility_noni" => UTILITY_NONI_PREDICATES.contains(&eval.head_lemma.as_str()),
+            "pred_negative" => eval.head_b.is_some_and(|hb| self.bunsetsu_is_negative(hb)),
+            "pred_past" => eval.head_b.is_some_and(|hb| self.bunsetsu_is_past(hb)),
+            "pred_is_predicate" => eval.head_b.is_some_and(|hb| hb.is_predicate),
+            "head_person_entity" => eval.head_entity.is_some_and(|e| e.starts_with("Person")),
+            "head_outer_adnominal_noun" => {
+                OUTER_ADNOMINAL_HEAD_NOUNS.contains(&eval.head_lemma.as_str())
+                    || OUTER_ADNOMINAL_HEAD_NOUNS.contains(&eval.target_surface)
+            }
+            "marker_is_kara" => eval.eff_marker == "から",
+            "marker_is_nara" => eval.eff_marker == "なら",
+            "marker_is_tewa_dewa" => matches!(eval.eff_marker.as_str(), "ては" | "では"),
+            "marker_ends_mo" => eval.eff_marker.ends_with('も'),
+            "stack_inner_kara" => eval
+                .stack
+                .iter()
+                .any(|l| l.role == "case" && l.surface == "から"),
+            "stack_inner_made" => eval
+                .stack
+                .iter()
+                .any(|l| l.role == "case" && l.surface == "まで"),
+            "stack_inner_yori" => eval
+                .stack
+                .iter()
+                .any(|l| l.role == "case" && l.surface == "より"),
+            "stack_inner_he" => eval
+                .stack
+                .iter()
+                .any(|l| l.role == "case" && l.surface == "へ"),
+            "stack_outer_topic" => eval
+                .stack
+                .last()
+                .is_some_and(|l| l.role == "topic_contrast"),
+            "stack_outer_additive" => eval.stack.last().is_some_and(|l| l.role == "additive"),
+            "stack_outer_limitative" => eval.stack.last().is_some_and(|l| l.role == "limitative"),
+            "stack_outer_emphatic" => eval.stack.last().is_some_and(|l| l.role == "emphatic"),
+            _ => false,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn build_explanation_from_rule(
+        &self,
+        rule: &RelationRuleSpec,
+        eval: &RelEvalInput<'_>,
+        id: String,
+        l7_ref_id: String,
+        representative_surface: String,
+        representative_range: [usize; 2],
+        representative_morpheme_indices: Vec<usize>,
+        source_range: [usize; 2],
+        source_morpheme_indices: Vec<usize>,
+        target_range: [usize; 2],
+        target_morpheme_indices: Vec<usize>,
+        include_stack: bool,
+    ) -> RelationExplanation {
+        let particle_stack = if include_stack {
+            eval.stack.to_vec()
+        } else {
+            Vec::new()
+        };
+        let mut short_label = rule.short_label.clone();
+        let mut refined_role_title = rule.refined_role_title.clone();
+        let mut preserves_l7_label = rule.preserves_l7_label;
+        let mut clause_relation_kind = rule.clause_relation_kind;
+        let mut resolved_sense_id = rule.default_sense_id.clone();
+        let mut candidate_sense_ids: Vec<String> = Vec::new();
+        let mut status = AnalysisStatus::Observed;
+        let mut matched_branch_tag: Option<String> = None;
+
+        for branch in &rule.sense_branches {
+            let cond_ok = branch
+                .when
+                .as_deref()
+                .is_none_or(|c| self.eval_condition(c, eval));
+            if cond_ok {
+                if let Some(dyn_lbl) = branch.dynamic_short_label.as_deref() {
+                    if let Some(resolved_lbl) = resolve_dynamic_short_label(dyn_lbl, eval, &rule.short_label) {
+                        short_label = resolved_lbl;
+                    }
+                }
+                if let Some(sl) = &branch.short_label {
+                    short_label = sl.clone();
+                }
+                if let Some(rt) = &branch.refined_role_title {
+                    refined_role_title = rt.clone();
+                }
+                if let Some(pres) = branch.preserves_l7_label {
+                    preserves_l7_label = pres;
+                }
+                if let Some(crk) = branch.clause_relation_kind {
+                    clause_relation_kind = Some(crk);
+                }
+                if branch.sense_id.is_some() {
+                    resolved_sense_id = branch.sense_id.clone();
+                }
+                if !branch.candidate_sense_ids.is_empty() {
+                    candidate_sense_ids = branch.candidate_sense_ids.clone();
+                }
+                if let Some(st) = branch.status {
+                    status = st;
+                } else if !candidate_sense_ids.is_empty() {
+                    status = AnalysisStatus::Candidate;
+                }
+                matched_branch_tag = branch.sense_id.clone().or_else(|| branch.when.clone());
+                break;
+            }
+        }
+
+        let related_l4_operator_ids =
+            self.collect_related_l4_ops(&eval.arg_b.morpheme_indices, &rule.related_l4_ops);
+
+        let mut evidence = vec![format!("rule:{}", rule.id)];
+        if let Some(tag) = matched_branch_tag {
+            evidence.push(format!("branch:{tag}"));
+        }
+        if !particle_stack.is_empty() {
+            let layer_summary = particle_stack
+                .iter()
+                .map(|l| format!("{}({})", l.surface, l.role))
+                .collect::<Vec<_>>()
+                .join("+");
+            evidence.push(format!("particle_stack:{layer_summary}"));
+        }
+
+        RelationExplanation {
+            id,
+            target_kind: rule.target_kind,
+            l7_ref_id,
+            entry_id: rule.entry_id.clone(),
+            short_label,
+            refined_role_title,
+            preserves_l7_label,
+            status,
+            resolved_sense_id,
+            candidate_sense_ids,
+            representative_surface,
+            representative_range,
+            representative_morpheme_indices,
+            source_surface: eval.source_surface.to_string(),
+            source_range,
+            source_morpheme_indices,
+            target_surface: eval.target_surface.to_string(),
+            target_range,
+            target_morpheme_indices,
+            particle_stack,
+            related_l4_operator_ids,
+            related_occurrence_id: None,
+            clause_relation_kind,
+            evidence,
+        }
+    }
+
+    // ========================================================================
+    // 五、格助词与助词叠加栈解释（子域 B1 / B2）
     // ========================================================================
 
     fn explain_case_relation(&self, cr: &BasicCaseRelation) -> Option<RelationExplanation> {
@@ -437,7 +888,6 @@ impl<'a> RelContext<'a> {
         if marker_ms.is_empty() {
             marker_ms = arg_b.attachments.case_morpheme_indices.clone();
         } else {
-            // 补充紧随其后且属于同文节的功能助词（例如 の + に + は / と + だけ + は）
             let max_m = *marker_ms.iter().max().unwrap_or(&0);
             for &m in &arg_b.attachments.case_morpheme_indices {
                 if m > max_m && !marker_ms.contains(&m) {
@@ -448,12 +898,12 @@ impl<'a> RelContext<'a> {
             marker_ms.dedup();
         }
 
-        let rep_range = if !marker_ms.is_empty() {
+        let mut rep_range = if !marker_ms.is_empty() {
             self.range_of_morphemes(&marker_ms)
         } else {
             source_range
         };
-        let rep_surface = if !marker_ms.is_empty() {
+        let mut rep_surface = if !marker_ms.is_empty() {
             self.slice(rep_range)
         } else {
             cr.marker_surface.clone()
@@ -502,94 +952,89 @@ impl<'a> RelContext<'a> {
             }
         }
 
-        // 零标记时间/数量状语
-        if cr.marker_kind == BasicCaseMarkerKind::ZeroMarked || rep_surface.is_empty() {
-            return Some(RelationExplanation {
-                id: format!("rel:{}", cr.id),
-                target_kind: RelationTargetKind::CaseRelation,
-                l7_ref_id: cr.id.clone(),
-                entry_id: "relation.case.zero_temporal".into(),
-                short_label: "时间".into(),
-                refined_role_title: "时间与数量状语".into(),
-                preserves_l7_label: false,
-                status: AnalysisStatus::Observed,
-                resolved_sense_id: Some("zero_temporal_quantity".into()),
-                candidate_sense_ids: Vec::new(),
-                representative_surface: source_surface.clone(),
-                representative_range: source_range,
-                representative_morpheme_indices: source_morpheme_indices.clone(),
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                particle_stack: Vec::new(),
-                related_l4_operator_ids: Vec::new(),
-                related_occurrence_id: None,
-                clause_relation_kind: None,
-                evidence: vec!["zero_marked_adverbial".into()],
-            });
-        }
+        let stack = if cr.marker_kind == BasicCaseMarkerKind::ZeroMarked || rep_surface.is_empty() {
+            rep_surface = source_surface.clone();
+            rep_range = source_range;
+            marker_ms = source_morpheme_indices.clone();
+            Vec::new()
+        } else {
+            self.decompose_particle_stack(&marker_ms)
+        };
 
-        // 助词叠加栈拆解
-        let stack = self.decompose_particle_stack(&marker_ms);
-        if stack.len() >= 2 {
-            return Some(self.build_particle_stack_explanation(
-                cr,
-                arg_b,
-                pred_b,
-                stack,
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-            ));
-        }
+        let eff_marker = if !stack.is_empty() {
+            stack.iter().map(|l| l.surface.as_str()).collect::<String>()
+        } else if cr.marker_kind == BasicCaseMarkerKind::ZeroMarked {
+            String::new()
+        } else {
+            rep_surface.clone()
+        };
+        let primary_particle = if cr.marker_kind == BasicCaseMarkerKind::ZeroMarked {
+            None
+        } else {
+            stack
+                .first()
+                .map(|l| l.surface.clone())
+                .or_else(|| (!rep_surface.is_empty()).then(|| rep_surface.clone()))
+        };
 
-        // 单助词格义项细分
-        let primary = stack
-            .first()
-            .map(|l| l.surface.as_str())
-            .unwrap_or(rep_surface.as_str());
-        let pred_lemma = pred_b.map(|pb| self.bunsetsu_head_lemma(pb)).unwrap_or_default();
+        let head_lemma = pred_b.map(|pb| self.bunsetsu_head_lemma(pb)).unwrap_or_default();
         let pred_ops = pred_b.map(|pb| self.bunsetsu_l4_op_kinds(pb)).unwrap_or_default();
+        let arg_ops = self.bunsetsu_l4_op_kinds(arg_b);
         let arg_entity = cr
             .entity_label
             .as_deref()
             .or_else(|| self.entity_label_for_bunsetsu(arg_b));
         let arg_lemma = self.bunsetsu_head_lemma(arg_b);
 
-        let (entry_id, short_label, role_title, preserves_l7, status, sense, candidates, ev) =
-            classify_single_case(
-                primary,
-                cr.role,
-                &source_surface,
-                &arg_lemma,
-                arg_entity,
-                arg_b,
-                &pred_lemma,
-                &pred_ops,
-                pred_b,
-                self,
-            );
+        let eval = RelEvalInput {
+            target_kind: RelationTargetKind::CaseRelation,
+            arg_b,
+            head_b: pred_b,
+            source_surface: &source_surface,
+            target_surface: &target_surface,
+            arg_lemma,
+            head_lemma,
+            arg_entity,
+            head_entity: pred_b.and_then(|pb| self.entity_label_for_bunsetsu(pb)),
+            pred_ops,
+            arg_ops,
+            cr_role: Some(cr.role),
+            marker_kind: Some(cr.marker_kind),
+            method: None,
+            eff_marker,
+            primary_particle,
+            stack: &stack,
+            dep_label: arg_b.dep_label.as_deref(),
+        };
+
+        if let Some(rule) = self.select_rule(&eval) {
+            return Some(self.build_explanation_from_rule(
+                rule,
+                &eval,
+                format!("rel:{}", cr.id),
+                cr.id.clone(),
+                rep_surface,
+                rep_range,
+                marker_ms,
+                source_range,
+                source_morpheme_indices,
+                target_range,
+                target_morpheme_indices,
+                stack.len() >= 2,
+            ));
+        }
 
         Some(RelationExplanation {
             id: format!("rel:{}", cr.id),
             target_kind: RelationTargetKind::CaseRelation,
             l7_ref_id: cr.id.clone(),
-            entry_id: entry_id.into(),
-            short_label: short_label.into(),
-            refined_role_title: role_title.into(),
-            preserves_l7_label: preserves_l7,
-            status,
-            resolved_sense_id: sense.map(ToOwned::to_owned),
-            candidate_sense_ids: candidates.into_iter().map(ToOwned::to_owned).collect(),
+            entry_id: "relation.mod.general_dep".into(),
+            short_label: "对象".into(),
+            refined_role_title: "格成分关联".into(),
+            preserves_l7_label: false,
+            status: AnalysisStatus::Observed,
+            resolved_sense_id: None,
+            candidate_sense_ids: Vec::new(),
             representative_surface: rep_surface,
             representative_range: rep_range,
             representative_morpheme_indices: marker_ms,
@@ -603,130 +1048,12 @@ impl<'a> RelContext<'a> {
             related_l4_operator_ids: Vec::new(),
             related_occurrence_id: None,
             clause_relation_kind: None,
-            evidence: ev,
+            evidence: vec!["case_fallback".into()],
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn build_particle_stack_explanation(
-        &self,
-        cr: &BasicCaseRelation,
-        arg_b: &NormalizedBunsetsu,
-        pred_b: Option<&NormalizedBunsetsu>,
-        stack: Vec<ParticleStackLayer>,
-        rep_surface: String,
-        rep_range: [usize; 2],
-        marker_ms: Vec<usize>,
-        source_surface: String,
-        source_range: [usize; 2],
-        source_morpheme_indices: Vec<usize>,
-        target_surface: String,
-        target_range: [usize; 2],
-        target_morpheme_indices: Vec<usize>,
-    ) -> RelationExplanation {
-        let joined: String = stack.iter().map(|l| l.surface.as_str()).collect();
-        let (entry_id, short_label, role_title, sense, candidates) = match joined.as_str() {
-            "には" => {
-                let is_clause_like = arg_b.head_identity.ud_pos.is_inflectable_predicate();
-                if is_clause_like {
-                    ("relation.stack.ni_ha", "目的", "目的与前提对比", Some("purpose_condition"), vec!["topic_location_target"])
-                } else {
-                    ("relation.stack.ni_ha", "对比", "格关系与主题对比", Some("topic_location_target"), vec![])
-                }
-            }
-            "では" => ("relation.stack.de_ha", "范围", "场所与范围对比", Some("scope_contrast"), vec![]),
-            "とは" => {
-                if cr.role == BasicArgumentRole::QuoteComplement {
-                    ("relation.stack.to_ha", "引用", "引用与概念主题", Some("quote_topic"), vec![])
-                } else {
-                    ("relation.stack.to_ha", "主题", "共同与定义主题", Some("quote_topic"), vec!["comitative_contrast"])
-                }
-            }
-            "にも" => ("relation.stack.ni_mo", "追加", "格关系与追加提示", None, vec![]),
-            "でも" => {
-                let has_wh = ["いくら", "どこ", "だれ", "誰", "なに", "何", "いつ", "どんな"]
-                    .iter()
-                    .any(|w| source_surface.contains(w));
-                if has_wh {
-                    ("relation.stack.de_mo", "让步", "全面让步条件", Some("extreme_concessive"), vec![])
-                } else {
-                    ("relation.stack.de_mo", "追加", "范围追加与例示", Some("case_plus_additive"), vec!["extreme_concessive", "soft_example"])
-                }
-            }
-            "のは" | "のが" | "のを" | "のに" | "ので" => {
-                let lbl = match joined.as_str() {
-                    "のは" => "主题",
-                    "のが" => "主语",
-                    "のを" => "直宾",
-                    _ => "内容",
-                };
-                ("relation.stack.no_case", lbl, "名词化格关系", None, vec![])
-            }
-            "とか" => ("relation.stack.toka", "列举", "举例列举", None, vec![]),
-            _ => {
-                // 按里层格助词推断主短标，若无则标为「格叠加」
-                let inner_case = stack.iter().find(|l| l.role == "case").map(|l| l.surface.as_str());
-                let outer_role = stack.last().map(|l| l.role.as_str()).unwrap_or("");
-                let lbl = match (inner_case, outer_role) {
-                    (Some("から"), _) => "起点",
-                    (Some("まで"), _) => "终点",
-                    (Some("より"), _) => "基准",
-                    (Some("へ"), _) => "着点",
-                    (Some("と"), "topic_contrast") => "对比",
-                    (Some("に"), _) => "对象",
-                    (Some("で"), _) => "范围",
-                    (_, "topic_contrast") => "对比",
-                    (_, "additive") => "追加",
-                    (_, "limitative") => "限定",
-                    (_, "exemplification") => "列举",
-                    _ => "格叠加",
-                };
-                let _ = pred_b;
-                ("relation.stack.general", lbl, "多层助词组合", None, vec![])
-            }
-        };
-
-        let status = if candidates.is_empty() {
-            AnalysisStatus::Observed
-        } else {
-            AnalysisStatus::Candidate
-        };
-        let layer_summary = stack
-            .iter()
-            .map(|l| format!("{}({})", l.surface, l.role))
-            .collect::<Vec<_>>()
-            .join("+");
-
-        RelationExplanation {
-            id: format!("rel:{}", cr.id),
-            target_kind: RelationTargetKind::CaseRelation,
-            l7_ref_id: cr.id.clone(),
-            entry_id: entry_id.into(),
-            short_label: short_label.into(),
-            refined_role_title: role_title.into(),
-            preserves_l7_label: false,
-            status,
-            resolved_sense_id: sense.map(ToOwned::to_owned),
-            candidate_sense_ids: candidates.into_iter().map(ToOwned::to_owned).collect(),
-            representative_surface: rep_surface,
-            representative_range: rep_range,
-            representative_morpheme_indices: marker_ms,
-            source_surface,
-            source_range,
-            source_morpheme_indices,
-            target_surface,
-            target_range,
-            target_morpheme_indices,
-            particle_stack: stack,
-            related_l4_operator_ids: Vec::new(),
-            related_occurrence_id: None,
-            clause_relation_kind: None,
-            evidence: vec![format!("particle_stack:{layer_summary}")],
-        }
-    }
-
     // ========================================================================
-    // 五、修饰与从句关系解释（子域 B3 & 子域 D）
+    // 六、修饰与从句关系解释（子域 B3 & 子域 D）
     // ========================================================================
 
     fn explain_modification(&self, mr: &ModificationRelation) -> Option<RelationExplanation> {
@@ -741,7 +1068,6 @@ impl<'a> RelContext<'a> {
         let target_surface = self.slice(target_range);
         let target_morpheme_indices = head_b.head_morpheme_indices.clone();
 
-        // 收集修饰文节末尾的连接/格标记语素
         let mut marker_ms: Vec<usize> = Vec::new();
         marker_ms.extend_from_slice(&mod_b.attachments.connective_morpheme_indices);
         if marker_ms.is_empty() {
@@ -806,887 +1132,109 @@ impl<'a> RelContext<'a> {
             });
         }
 
-        let head_lemma = self.bunsetsu_head_lemma(head_b);
-
-        match mr.method {
-            ModificationMethod::ClausalAdverbial => Some(self.explain_clausal_adverbial(
-                mr,
-                mod_b,
-                head_b,
-                &head_lemma,
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-            )),
-            ModificationMethod::AdjectivalContinuative => {
-                let is_change = CHANGE_RESULT_PREDICATES.contains(&head_lemma.as_str());
-                let has_comma = mod_b.attachments.punctuation_indices.iter().any(|&m| {
-                    matches!(self.morphemes[m].surface.as_str(), "、" | "，")
-                });
-                let (short_label, role_title, sense) = if is_change {
-                    ("变化", "状态变化结果", "state_change")
-                } else if has_comma {
-                    ("中顿", "分句连用中顿", "clause_pause")
-                } else {
-                    ("方式", "连用方式修饰", "manner_degree")
-                };
-                let related_l4 = self.collect_related_l4_ops(
-                    &mod_b.morpheme_indices,
-                    &["adverbial_ni", "adverbial_ku", "copula_de", "you_modality", "mitai_modality"],
-                );
-                Some(RelationExplanation {
-                    id: format!("rel:{}", mr.id),
-                    target_kind: RelationTargetKind::Modification,
-                    l7_ref_id: mr.id.clone(),
-                    entry_id: "relation.mod.continuative_mod".into(),
-                    short_label: short_label.into(),
-                    refined_role_title: role_title.into(),
-                    preserves_l7_label: false,
-                    status: AnalysisStatus::Observed,
-                    resolved_sense_id: Some(sense.into()),
-                    candidate_sense_ids: Vec::new(),
-                    representative_surface: rep_surface,
-                    representative_range: rep_range,
-                    representative_morpheme_indices: marker_ms,
-                    source_surface,
-                    source_range,
-                    source_morpheme_indices,
-                    target_surface,
-                    target_range,
-                    target_morpheme_indices,
-                    particle_stack: Vec::new(),
-                    related_l4_operator_ids: related_l4,
-                    related_occurrence_id: None,
-                    clause_relation_kind: Some(ClauseRelationKind::MannerState),
-                    evidence: vec![format!("continuative:{sense}")],
-                })
-            }
-            ModificationMethod::NoAttributive => {
-                let mod_entity = self.entity_label_for_bunsetsu(mod_b);
-                let head_entity = self.entity_label_for_bunsetsu(head_b);
-                let (sense, role_title, status, cands) = if head_b.is_predicate {
-                    ("clause_subject", "连体从句主体", AnalysisStatus::Observed, vec![])
-                } else if mod_entity.is_some_and(|e| {
-                    e.starts_with("Date")
-                        || e.starts_with("Time")
-                        || e.starts_with("City")
-                        || e.starts_with("Province")
-                        || e.starts_with("Country")
-                        || e.starts_with("Location")
-                }) || TIME_NOUN_HINTS.iter().any(|h| source_surface.ends_with(h))
-                {
-                    ("location_time", "方位与时间限定", AnalysisStatus::Observed, vec![])
-                } else if head_entity.is_some_and(|e| e.starts_with("Person"))
-                    && !source_surface.is_empty()
-                {
-                    (
-                        "appositive",
-                        "同位与身份资格",
-                        AnalysisStatus::Candidate,
-                        vec!["attribute_possessive"],
-                    )
-                } else {
-                    ("attribute_possessive", "所属与属性限定", AnalysisStatus::Observed, vec![])
-                };
-                Some(RelationExplanation {
-                    id: format!("rel:{}", mr.id),
-                    target_kind: RelationTargetKind::Modification,
-                    l7_ref_id: mr.id.clone(),
-                    entry_id: "relation.mod.no_attributive".into(),
-                    short_label: "の连体".into(),
-                    refined_role_title: role_title.into(),
-                    preserves_l7_label: true,
-                    status,
-                    resolved_sense_id: Some(sense.into()),
-                    candidate_sense_ids: cands.into_iter().map(ToOwned::to_owned).collect(),
-                    representative_surface: rep_surface,
-                    representative_range: rep_range,
-                    representative_morpheme_indices: marker_ms,
-                    source_surface,
-                    source_range,
-                    source_morpheme_indices,
-                    target_surface,
-                    target_range,
-                    target_morpheme_indices,
-                    particle_stack: Vec::new(),
-                    related_l4_operator_ids: Vec::new(),
-                    related_occurrence_id: None,
-                    clause_relation_kind: None,
-                    evidence: vec![format!("no_attributive:{sense}")],
-                })
-            }
-            ModificationMethod::CaseAttributive => {
-                let stack = self.decompose_particle_stack(&marker_ms);
-                Some(RelationExplanation {
-                    id: format!("rel:{}", mr.id),
-                    target_kind: RelationTargetKind::Modification,
-                    l7_ref_id: mr.id.clone(),
-                    entry_id: "relation.mod.case_attributive".into(),
-                    short_label: "格连体".into(),
-                    refined_role_title: "格成分连体修饰".into(),
-                    preserves_l7_label: true,
-                    status: AnalysisStatus::Observed,
-                    resolved_sense_id: None,
-                    candidate_sense_ids: Vec::new(),
-                    representative_surface: rep_surface,
-                    representative_range: rep_range,
-                    representative_morpheme_indices: marker_ms,
-                    source_surface,
-                    source_range,
-                    source_morpheme_indices,
-                    target_surface,
-                    target_range,
-                    target_morpheme_indices,
-                    particle_stack: stack,
-                    related_l4_operator_ids: Vec::new(),
-                    related_occurrence_id: None,
-                    clause_relation_kind: None,
-                    evidence: vec!["case_attributive".into()],
-                })
-            }
-            ModificationMethod::AdnominalClause => {
-                let is_outer = OUTER_ADNOMINAL_HEAD_NOUNS.contains(&head_lemma.as_str())
-                    || OUTER_ADNOMINAL_HEAD_NOUNS.contains(&target_surface.as_str());
-                let (sense, role_title) = if is_outer {
-                    ("outer_appositive", "外关系同位定语")
-                } else {
-                    ("inner_relative", "内关系定语从句")
-                };
-                Some(RelationExplanation {
-                    id: format!("rel:{}", mr.id),
-                    target_kind: RelationTargetKind::Modification,
-                    l7_ref_id: mr.id.clone(),
-                    entry_id: "relation.mod.adnominal_clause".into(),
-                    short_label: "连体句".into(),
-                    refined_role_title: role_title.into(),
-                    preserves_l7_label: true,
-                    status: AnalysisStatus::Observed,
-                    resolved_sense_id: Some(sense.into()),
-                    candidate_sense_ids: Vec::new(),
-                    representative_surface: self.slice(mod_b.head_morpheme_range),
-                    representative_range: mod_b.head_morpheme_range,
-                    representative_morpheme_indices: mod_b.head_morpheme_indices.clone(),
-                    source_surface,
-                    source_range,
-                    source_morpheme_indices,
-                    target_surface,
-                    target_range,
-                    target_morpheme_indices,
-                    particle_stack: Vec::new(),
-                    related_l4_operator_ids: Vec::new(),
-                    related_occurrence_id: None,
-                    clause_relation_kind: None,
-                    evidence: vec![format!("adnominal_clause:{sense}")],
-                })
-            }
-            ModificationMethod::CopulaAttributive => Some(RelationExplanation {
-                id: format!("rel:{}", mr.id),
-                target_kind: RelationTargetKind::Modification,
-                l7_ref_id: mr.id.clone(),
-                entry_id: "relation.mod.na_attributive".into(),
-                short_label: "な连体".into(),
-                refined_role_title: "ナ形容词连体修饰".into(),
-                preserves_l7_label: true,
-                status: AnalysisStatus::Observed,
-                resolved_sense_id: None,
-                candidate_sense_ids: Vec::new(),
-                representative_surface: rep_surface,
-                representative_range: rep_range,
-                representative_morpheme_indices: marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                particle_stack: Vec::new(),
-                related_l4_operator_ids: self.collect_related_l4_ops(
-                    &mod_b.morpheme_indices,
-                    &["attributive_na"],
-                ),
-                related_occurrence_id: None,
-                clause_relation_kind: None,
-                evidence: vec!["copula_attributive".into()],
-            }),
-            ModificationMethod::Determiner => Some(RelationExplanation {
-                id: format!("rel:{}", mr.id),
-                target_kind: RelationTargetKind::Modification,
-                l7_ref_id: mr.id.clone(),
-                entry_id: "relation.mod.determiner".into(),
-                short_label: "限定".into(),
-                refined_role_title: "指示与限定修饰".into(),
-                preserves_l7_label: true,
-                status: AnalysisStatus::Observed,
-                resolved_sense_id: None,
-                candidate_sense_ids: Vec::new(),
-                representative_surface: source_surface.clone(),
-                representative_range: source_range,
-                representative_morpheme_indices: source_morpheme_indices.clone(),
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                particle_stack: Vec::new(),
-                related_l4_operator_ids: Vec::new(),
-                related_occurrence_id: None,
-                clause_relation_kind: None,
-                evidence: vec!["determiner".into()],
-            }),
-            ModificationMethod::AdverbialDirect => Some(RelationExplanation {
-                id: format!("rel:{}", mr.id),
-                target_kind: RelationTargetKind::Modification,
-                l7_ref_id: mr.id.clone(),
-                entry_id: "relation.mod.adverbial_direct".into(),
-                short_label: "副修".into(),
-                refined_role_title: "副词直接修饰".into(),
-                preserves_l7_label: true,
-                status: AnalysisStatus::Observed,
-                resolved_sense_id: None,
-                candidate_sense_ids: Vec::new(),
-                representative_surface: source_surface.clone(),
-                representative_range: source_range,
-                representative_morpheme_indices: source_morpheme_indices.clone(),
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                particle_stack: Vec::new(),
-                related_l4_operator_ids: Vec::new(),
-                related_occurrence_id: None,
-                clause_relation_kind: None,
-                evidence: vec!["adverbial_direct".into()],
-            }),
-            ModificationMethod::AppositiveToiu => Some(RelationExplanation {
-                id: format!("rel:{}", mr.id),
-                target_kind: RelationTargetKind::Modification,
-                l7_ref_id: mr.id.clone(),
-                entry_id: "construction.toiu_adnominal".into(),
-                short_label: "同位".into(),
-                refined_role_title: "连体同位修饰".into(),
-                preserves_l7_label: true,
-                status: AnalysisStatus::Observed,
-                resolved_sense_id: None,
-                candidate_sense_ids: Vec::new(),
-                representative_surface: rep_surface,
-                representative_range: rep_range,
-                representative_morpheme_indices: marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                particle_stack: Vec::new(),
-                related_l4_operator_ids: Vec::new(),
-                related_occurrence_id: None,
-                clause_relation_kind: None,
-                evidence: vec!["appositive_toiu".into()],
-            }),
-        }
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn explain_clausal_adverbial(
-        &self,
-        mr: &ModificationRelation,
-        mod_b: &NormalizedBunsetsu,
-        head_b: &NormalizedBunsetsu,
-        head_lemma: &str,
-        rep_surface: String,
-        rep_range: [usize; 2],
-        marker_ms: Vec<usize>,
-        source_surface: String,
-        source_range: [usize; 2],
-        source_morpheme_indices: Vec<usize>,
-        target_surface: String,
-        target_range: [usize; 2],
-        target_morpheme_indices: Vec<usize>,
-    ) -> RelationExplanation {
-        let mod_ops = self.bunsetsu_l4_op_kinds(mod_b);
-        let host_is_past = self.bunsetsu_is_past(head_b);
-        let mod_is_adj = mod_b.head_identity.ud_pos == UdPos::Adj;
-        let mod_is_neg = self.bunsetsu_is_negative(mod_b);
-
-        // 优先提取文节末尾有效非标点词面作为判断依据
-        let tail_surface = marker_ms
+        let tail_surface: String = marker_ms
             .iter()
             .map(|&m| self.morphemes[m].surface.as_str())
-            .collect::<String>();
+            .collect();
         let eff_marker = if !tail_surface.is_empty() {
-            tail_surface.as_str()
+            tail_surface
         } else {
-            rep_surface.as_str()
+            rep_surface.clone()
         };
 
-        // 1. 否定付带（ないで / ずに）
-        if eff_marker.ends_with("ないで")
-            || eff_marker.ends_with("ずに")
-            || mod_ops.iter().any(|k| matches!(*k, "negative_de" | "negative_zuni"))
-        {
-            let related_l4 = self.collect_related_l4_ops(
-                &mod_b.morpheme_indices,
-                &["negative_de", "negative_zuni"],
-            );
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.negative_manner_clause",
-                "否定付带",
-                "否定付带状态",
-                AnalysisStatus::Observed,
-                None,
-                vec![],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(ClauseRelationKind::MannerState),
-                "clausal:negative_manner",
-            );
-        }
-
-        // 2. 让步条件（ても / でも）
-        if eff_marker.ends_with("ても")
-            || eff_marker.ends_with("でも")
-            || mod_ops.iter().any(|k| matches!(*k, "temo_concessive" | "demo_concessive"))
-        {
-            let related_l4 = self.collect_related_l4_ops(
-                &mod_b.morpheme_indices,
-                &["temo_concessive", "demo_concessive", "te_connection"],
-            );
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.concessive_clause",
-                "让步",
-                "让步条件",
-                AnalysisStatus::Observed,
-                None,
-                vec![],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(ClauseRelationKind::Concessive),
-                "clausal:temo_concessive",
-            );
-        }
-
-        // 3. 逆接落差 / 用途（のに）
-        if eff_marker == "のに" || mod_ops.iter().any(|k| *k == "noni_connection") {
-            let is_utility = UTILITY_NONI_PREDICATES.contains(&head_lemma);
-            let (slabel, rtitle, sense, crk) = if is_utility {
-                ("用途", "用途与基准", "utility_purpose", ClauseRelationKind::Purpose)
-            } else {
-                ("让步", "逆接落差", "concessive_gap", ClauseRelationKind::Concessive)
-            };
-            let related_l4 = self.collect_related_l4_ops(&mod_b.morpheme_indices, &["noni_connection"]);
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.noni_clause",
-                slabel,
-                rtitle,
-                AnalysisStatus::Observed,
-                Some(sense),
-                vec![],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(crk),
-                "clausal:noni",
-            );
-        }
-
-        // 4. 同时伴随 / 逆接让步（ながら / つつ）
-        if eff_marker.contains("ながら")
-            || eff_marker.contains("つつ")
-            || mod_ops
-                .iter()
-                .any(|k| matches!(*k, "nagara_connection" | "tsutsu_connection"))
-        {
-            let is_concessive = eff_marker.ends_with("も")
-                || mod_b.head_identity.ud_pos != UdPos::Verb;
-            let (slabel, rtitle, sense, crk) = if is_concessive {
-                ("让步", "逆接让步", "concessive", ClauseRelationKind::Concessive)
-            } else {
-                ("伴随", "同时伴随", "simultaneous", ClauseRelationKind::ProportionalConcomitant)
-            };
-            let related_l4 = self.collect_related_l4_ops(
-                &mod_b.morpheme_indices,
-                &["nagara_connection", "tsutsu_connection"],
-            );
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.nagara_clause",
-                slabel,
-                rtitle,
-                AnalysisStatus::Observed,
-                Some(sense),
-                vec![],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(crk),
-                "clausal:nagara_tsutsu",
-            );
-        }
-
-        // 5. 原因理由（から / ので / んで）
-        if matches!(eff_marker, "から" | "ので" | "んで")
-            || mod_ops
-                .iter()
-                .any(|k| matches!(*k, "kara_connection" | "node_connection"))
-        {
-            let sense = if eff_marker == "から" {
-                "subjective_reason"
-            } else {
-                "objective_cause"
-            };
-            let related_l4 = self.collect_related_l4_ops(
-                &mod_b.morpheme_indices,
-                &["kara_connection", "node_connection"],
-            );
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.causal_clause",
-                "原因",
-                "原因理由",
-                AnalysisStatus::Observed,
-                Some(sense),
-                vec![],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(ClauseRelationKind::Causal),
-                "clausal:causal",
-            );
-        }
-
-        // 6. 转折・对比・铺垫（けど / けれど / けれども / が）
-        if matches!(eff_marker, "けど" | "けれど" | "けれども" | "が")
-            || mod_ops
-                .iter()
-                .any(|k| matches!(*k, "kedo_connection" | "keredomo_connection" | "ga_connection"))
-        {
-            let related_l4 = self.collect_related_l4_ops(
-                &mod_b.morpheme_indices,
-                &["kedo_connection", "keredomo_connection", "ga_connection"],
-            );
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.kedo_ga_clause",
-                "转折",
-                "转折与对比",
-                AnalysisStatus::Candidate,
-                Some("adversative"),
-                vec!["contrast", "background_lead_in"],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(ClauseRelationKind::Concessive),
-                "clausal:kedo_ga",
-            );
-        }
-
-        // 7. 理由列举（し）
-        if eff_marker == "し" || mod_ops.iter().any(|k| *k == "shi_connection") {
-            let related_l4 = self.collect_related_l4_ops(&mod_b.morpheme_indices, &["shi_connection"]);
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.shi_clause",
-                "列举",
-                "理由列举与并列",
-                AnalysisStatus::Candidate,
-                Some("reason_listing"),
-                vec!["parallel_listing"],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(ClauseRelationKind::Causal),
-                "clausal:shi",
-            );
-        }
-
-        // 8. 动作列举（たり / だり）
-        if matches!(eff_marker, "たり" | "だり")
-            || mod_ops.iter().any(|k| k.contains("tari"))
-        {
-            let related_l4 = self.collect_related_l4_ops(&mod_b.morpheme_indices, &["tari_connection", "tari_listing"]);
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.tari_clause",
-                "列举",
-                "代表动作列举",
-                AnalysisStatus::Observed,
-                None,
-                vec![],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(ClauseRelationKind::ContrastParallel),
-                "clausal:tari",
-            );
-        }
-
-        // 9. 条件与既定发现（と / たら / だら）
-        if matches!(eff_marker, "と" | "たら" | "だら")
-            || mod_ops
-                .iter()
-                .any(|k| matches!(*k, "to_condition" | "tara_condition"))
-        {
-            let (slabel, rtitle, sense, crk) = if host_is_past {
-                ("发现", "既定发现", "discovery", ClauseRelationKind::Discovery)
-            } else {
-                ("条件", "条件触发", "conditional", ClauseRelationKind::Conditional)
-            };
-            let related_l4 = self.collect_related_l4_ops(
-                &mod_b.morpheme_indices,
-                &["to_condition", "tara_condition"],
-            );
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.to_tara_clause",
-                slabel,
-                rtitle,
-                AnalysisStatus::Observed,
-                Some(sense),
-                vec![],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(crk),
-                "clausal:to_tara",
-            );
-        }
-
-        // 10. 条件假定（ば / なら / ては / では）
-        if matches!(eff_marker, "ば" | "なら" | "ては" | "では")
-            || mod_ops.iter().any(|k| {
-                matches!(
-                    *k,
-                    "ba_connection" | "nara_condition" | "tewa_condition" | "negative_ba" | "negative_tewa"
-                )
-            })
-        {
-            let sense = match eff_marker {
-                "なら" => "topic_nara",
-                "ては" | "では" => "negative_tewa",
-                _ => "hypothetical_ba",
-            };
-            let related_l4 = self.collect_related_l4_ops(
-                &mod_b.morpheme_indices,
-                &["ba_connection", "nara_condition", "tewa_condition"],
-            );
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.conditional_clause",
-                "条件",
-                "条件假定",
-                AnalysisStatus::Observed,
-                Some(sense),
-                vec![],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(ClauseRelationKind::Conditional),
-                "clausal:conditional",
-            );
-        }
-
-        // 11. て / で 状语从句（子域 D 核心接口：桥接 te_connection 而不屏蔽）
-        if matches!(eff_marker, "て" | "で")
-            || mod_ops
-                .iter()
-                .any(|k| matches!(*k, "te_connection" | "copula_de"))
-        {
-            let (slabel, rtitle, sense, cands, crk) = if mod_is_adj || mod_is_neg {
-                (
-                    "原因",
-                    "て形原因或并列",
-                    "causal",
-                    vec!["parallel", "sequential"],
-                    ClauseRelationKind::Causal,
-                )
-            } else {
-                (
-                    "继起",
-                    "て形继起与方式",
-                    "sequential",
-                    vec!["manner", "causal", "parallel"],
-                    ClauseRelationKind::Temporal,
-                )
-            };
-            let related_l4 = self.collect_related_l4_ops(
-                &mod_b.morpheme_indices,
-                &["te_connection", "copula_de"],
-            );
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.te_clause",
-                slabel,
-                rtitle,
-                AnalysisStatus::Candidate,
-                Some(sense),
-                cands,
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                related_l4,
-                Some(crk),
-                "clausal:te_de",
-            );
-        }
-
-        // 12. 移动目的（V连用 + に + 移动动词）
-        if eff_marker == "に" && MOTION_PURPOSE_PREDICATES.contains(&head_lemma) {
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.ni_purpose_clause",
-                "目的",
-                "移动目的",
-                AnalysisStatus::Observed,
-                None,
-                vec![],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                Vec::new(),
-                Some(ClauseRelationKind::Purpose),
-                "clausal:ni_purpose",
-            );
-        }
-
-        // 13. 口语引述（って）
-        if eff_marker == "って" {
-            return self.make_mod_rel(
-                mr,
-                "relation.mod.tte_quote",
-                "引用",
-                "口语引述标记",
-                AnalysisStatus::Observed,
-                Some("colloquial_quote"),
-                vec!["colloquial_topic"],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                Vec::new(),
-                None,
-                "clausal:tte_quote",
-            );
-        }
-
-        // 14. 准体名词化从句（の / のは / のが / のを / のも）
-        if eff_marker == "の" || eff_marker.starts_with("の") {
-            let stack = self.decompose_particle_stack(&marker_ms);
-            let mut rel = self.make_mod_rel(
-                mr,
-                if stack.len() >= 2 {
-                    "relation.stack.no_case"
-                } else {
-                    "relation.mod.nominalized_no"
-                },
-                "内容",
-                "小句名词化",
-                AnalysisStatus::Observed,
-                None,
-                vec![],
-                rep_surface,
-                rep_range,
-                marker_ms,
-                source_surface,
-                source_range,
-                source_morpheme_indices,
-                target_surface,
-                target_range,
-                target_morpheme_indices,
-                Vec::new(),
-                None,
-                "clausal:nominalized_no",
-            );
-            rel.particle_stack = stack;
-            return rel;
-        }
-
-        // 15. 形容词连用 / 动词连用中止（无显性接续助词）
-        let is_continuative_form = mod_b
-            .head_morpheme_indices
-            .iter()
-            .chain(mod_b.attachments.auxiliary_morpheme_indices.iter())
-            .any(|&m| self.cform(m).starts_with("連用形"));
-        let is_change = CHANGE_RESULT_PREDICATES.contains(&head_lemma);
-        let (slabel, rtitle, sense) = if is_change && mod_is_adj {
-            ("变化", "状态变化结果", "state_change")
-        } else if is_continuative_form {
-            ("中顿", "连用中顿", "clause_pause")
+        let needs_stack = matches!(
+            mr.method,
+            ModificationMethod::CaseAttributive | ModificationMethod::ClausalAdverbial
+        );
+        let stack = if needs_stack && !marker_ms.is_empty() {
+            self.decompose_particle_stack(&marker_ms)
         } else {
-            ("方式", "状语从句修饰", "manner_degree")
+            Vec::new()
         };
-        self.make_mod_rel(
-            mr,
-            "relation.mod.continuative_mod",
-            slabel,
-            rtitle,
-            AnalysisStatus::Observed,
-            Some(sense),
-            vec![],
-            rep_surface,
-            rep_range,
-            marker_ms,
-            source_surface,
-            source_range,
-            source_morpheme_indices,
-            target_surface,
-            target_range,
-            target_morpheme_indices,
-            Vec::new(),
-            Some(ClauseRelationKind::MannerState),
-            "clausal:continuative_fallback",
-        )
-    }
 
-    #[allow(clippy::too_many_arguments)]
-    fn make_mod_rel(
-        &self,
-        mr: &ModificationRelation,
-        entry_id: &str,
-        short_label: &str,
-        refined_role_title: &str,
-        status: AnalysisStatus,
-        resolved_sense_id: Option<&str>,
-        candidate_sense_ids: Vec<&str>,
-        representative_surface: String,
-        representative_range: [usize; 2],
-        representative_morpheme_indices: Vec<usize>,
-        source_surface: String,
-        source_range: [usize; 2],
-        source_morpheme_indices: Vec<usize>,
-        target_surface: String,
-        target_range: [usize; 2],
-        target_morpheme_indices: Vec<usize>,
-        related_l4_operator_ids: Vec<String>,
-        clause_relation_kind: Option<ClauseRelationKind>,
-        ev: &str,
-    ) -> RelationExplanation {
-        RelationExplanation {
+        let (eff_rep_surface, eff_rep_range, eff_rep_ms) = match mr.method {
+            ModificationMethod::AdnominalClause => (
+                self.slice(mod_b.head_morpheme_range),
+                mod_b.head_morpheme_range,
+                mod_b.head_morpheme_indices.clone(),
+            ),
+            ModificationMethod::Determiner | ModificationMethod::AdverbialDirect => (
+                source_surface.clone(),
+                source_range,
+                source_morpheme_indices.clone(),
+            ),
+            _ => (rep_surface, rep_range, marker_ms),
+        };
+
+        let head_lemma = self.bunsetsu_head_lemma(head_b);
+        let arg_lemma = self.bunsetsu_head_lemma(mod_b);
+        let pred_ops = self.bunsetsu_l4_op_kinds(head_b);
+        let arg_ops = self.bunsetsu_l4_op_kinds(mod_b);
+
+        let eval = RelEvalInput {
+            target_kind: RelationTargetKind::Modification,
+            arg_b: mod_b,
+            head_b: Some(head_b),
+            source_surface: &source_surface,
+            target_surface: &target_surface,
+            arg_lemma,
+            head_lemma,
+            arg_entity: self.entity_label_for_bunsetsu(mod_b),
+            head_entity: self.entity_label_for_bunsetsu(head_b),
+            pred_ops,
+            arg_ops,
+            cr_role: None,
+            marker_kind: None,
+            method: Some(mr.method),
+            eff_marker,
+            primary_particle: None,
+            stack: &stack,
+            dep_label: mod_b.dep_label.as_deref(),
+        };
+
+        if let Some(rule) = self.select_rule(&eval) {
+            return Some(self.build_explanation_from_rule(
+                rule,
+                &eval,
+                format!("rel:{}", mr.id),
+                mr.id.clone(),
+                eff_rep_surface,
+                eff_rep_range,
+                eff_rep_ms,
+                source_range,
+                source_morpheme_indices,
+                target_range,
+                target_morpheme_indices,
+                !stack.is_empty(),
+            ));
+        }
+
+        Some(RelationExplanation {
             id: format!("rel:{}", mr.id),
             target_kind: RelationTargetKind::Modification,
             l7_ref_id: mr.id.clone(),
-            entry_id: entry_id.into(),
-            short_label: short_label.into(),
-            refined_role_title: refined_role_title.into(),
-            preserves_l7_label: false,
-            status,
-            resolved_sense_id: resolved_sense_id.map(ToOwned::to_owned),
-            candidate_sense_ids: candidate_sense_ids.into_iter().map(ToOwned::to_owned).collect(),
-            representative_surface,
-            representative_range,
-            representative_morpheme_indices,
+            entry_id: "relation.mod.general_dep".into(),
+            short_label: default_mod_short_label(mr.method).into(),
+            refined_role_title: "一般修饰关联".into(),
+            preserves_l7_label: true,
+            status: AnalysisStatus::Observed,
+            resolved_sense_id: None,
+            candidate_sense_ids: Vec::new(),
+            representative_surface: eff_rep_surface,
+            representative_range: eff_rep_range,
+            representative_morpheme_indices: eff_rep_ms,
             source_surface,
             source_range,
             source_morpheme_indices,
             target_surface,
             target_range,
             target_morpheme_indices,
-            particle_stack: Vec::new(),
-            related_l4_operator_ids,
+            particle_stack: stack,
+            related_l4_operator_ids: Vec::new(),
             related_occurrence_id: None,
-            clause_relation_kind,
-            evidence: vec![ev.into()],
-        }
+            clause_relation_kind: None,
+            evidence: vec!["mod_fallback".into()],
+        })
     }
 
     fn explain_coordination(
@@ -1706,6 +1254,49 @@ impl<'a> RelContext<'a> {
             .clone()
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| self.slice(rep_range));
+        let source_surface = self.slice(left_b.head_morpheme_range);
+        let target_surface = self.slice(right_b.head_morpheme_range);
+
+        let eval = RelEvalInput {
+            target_kind: RelationTargetKind::Coordination,
+            arg_b: left_b,
+            head_b: Some(right_b),
+            source_surface: &source_surface,
+            target_surface: &target_surface,
+            arg_lemma: self.bunsetsu_head_lemma(left_b),
+            head_lemma: self.bunsetsu_head_lemma(right_b),
+            arg_entity: self.entity_label_for_bunsetsu(left_b),
+            head_entity: self.entity_label_for_bunsetsu(right_b),
+            pred_ops: self.bunsetsu_l4_op_kinds(right_b),
+            arg_ops: self.bunsetsu_l4_op_kinds(left_b),
+            cr_role: None,
+            marker_kind: None,
+            method: None,
+            eff_marker: rep_surface.clone(),
+            primary_particle: None,
+            stack: &[],
+            dep_label: left_b.dep_label.as_deref(),
+        };
+
+        if let Some(rule) = self.select_rule(&eval) {
+            let mut rel = self.build_explanation_from_rule(
+                rule,
+                &eval,
+                format!("rel:{}", co.id),
+                co.id.clone(),
+                rep_surface,
+                rep_range,
+                marker_ms,
+                left_b.head_morpheme_range,
+                left_b.head_morpheme_indices.clone(),
+                right_b.head_morpheme_range,
+                right_b.head_morpheme_indices.clone(),
+                false,
+            );
+            rel.status = co.status;
+            return Some(rel);
+        }
+
         Some(RelationExplanation {
             id: format!("rel:{}", co.id),
             target_kind: RelationTargetKind::Coordination,
@@ -1720,10 +1311,10 @@ impl<'a> RelContext<'a> {
             representative_surface: rep_surface,
             representative_range: rep_range,
             representative_morpheme_indices: marker_ms,
-            source_surface: self.slice(left_b.head_morpheme_range),
+            source_surface,
             source_range: left_b.head_morpheme_range,
             source_morpheme_indices: left_b.head_morpheme_indices.clone(),
-            target_surface: self.slice(right_b.head_morpheme_range),
+            target_surface,
             target_range: right_b.head_morpheme_range,
             target_morpheme_indices: right_b.head_morpheme_indices.clone(),
             particle_stack: Vec::new(),
@@ -1782,25 +1373,53 @@ impl<'a> RelContext<'a> {
             });
         }
 
-        // 若文节本身带副词/连体/并列特征，归类至对应关系词条
         let dep = src_b.dep_label.as_deref().unwrap_or("");
-        let (entry_id, short_label, role_title, preserves) = match dep {
-            "advmod" => ("relation.mod.adverbial_direct", "副修", "副词修饰", true),
-            "det" => ("relation.mod.determiner", "限定", "连体限定", true),
-            "conj" => ("relation.mod.coordination", "并列", "成分并列", true),
-            "acl" => ("relation.mod.adnominal_clause", "连体句", "小句定语修饰", true),
-            "nmod" => ("relation.mod.no_attributive", "属性", "名词修饰", false),
-            _ => ("relation.mod.general_dep", "限定", "一般句法关联", false),
+        let eval = RelEvalInput {
+            target_kind: RelationTargetKind::BunsetsuDep,
+            arg_b: src_b,
+            head_b: Some(tgt_b),
+            source_surface: &source_surface,
+            target_surface: &target_surface,
+            arg_lemma: self.bunsetsu_head_lemma(src_b),
+            head_lemma: self.bunsetsu_head_lemma(tgt_b),
+            arg_entity: self.entity_label_for_bunsetsu(src_b),
+            head_entity: self.entity_label_for_bunsetsu(tgt_b),
+            pred_ops: self.bunsetsu_l4_op_kinds(tgt_b),
+            arg_ops: self.bunsetsu_l4_op_kinds(src_b),
+            cr_role: None,
+            marker_kind: None,
+            method: None,
+            eff_marker: dep.to_string(),
+            primary_particle: None,
+            stack: &[],
+            dep_label: Some(dep),
         };
+
+        if let Some(rule) = self.select_rule(&eval) {
+            return Some(self.build_explanation_from_rule(
+                rule,
+                &eval,
+                format!("rel:bdep:{}:{}", src_b.id, tgt_b.id),
+                format!("bdep:{}->{}", src_b.id, tgt_b.id),
+                source_surface.clone(),
+                source_range,
+                src_b.head_morpheme_indices.clone(),
+                source_range,
+                src_b.head_morpheme_indices.clone(),
+                target_range,
+                tgt_b.head_morpheme_indices.clone(),
+                false,
+            ));
+        }
 
         Some(RelationExplanation {
             id: format!("rel:bdep:{}:{}", src_b.id, tgt_b.id),
             target_kind: RelationTargetKind::BunsetsuDep,
             l7_ref_id: format!("bdep:{}->{}", src_b.id, tgt_b.id),
-            entry_id: entry_id.into(),
-            short_label: short_label.into(),
-            refined_role_title: role_title.into(),
-            preserves_l7_label: preserves,
+            entry_id: "relation.mod.general_dep".into(),
+            short_label: "限定".into(),
+            refined_role_title: "一般句法关联".into(),
+            preserves_l7_label: false,
             status: AnalysisStatus::Observed,
             resolved_sense_id: None,
             candidate_sense_ids: Vec::new(),
@@ -1823,537 +1442,120 @@ impl<'a> RelContext<'a> {
 }
 
 // ============================================================================
-// 六、单助词细分类器与助词分层识别
+// 七、辅助判断与助词分层识别
 // ============================================================================
 
-#[allow(clippy::too_many_arguments)]
-fn classify_single_case(
-    primary: &str,
-    role: BasicArgumentRole,
-    arg_surface: &str,
-    arg_lemma: &str,
-    arg_entity: Option<&str>,
-    arg_b: &NormalizedBunsetsu,
-    pred_lemma: &str,
-    pred_ops: &[&str],
-    pred_b: Option<&NormalizedBunsetsu>,
-    ctx: &RelContext<'_>,
-) -> (
-    &'static str,
-    &'static str,
-    &'static str,
-    bool,
-    AnalysisStatus,
-    Option<&'static str>,
-    Vec<&'static str>,
-    Vec<String>,
-) {
-    match primary {
-        "が" => {
-            let is_state_obj = STATE_OBJECT_GA_PREDICATES.contains(&pred_lemma)
-                || pred_ops
-                    .iter()
-                    .any(|k| matches!(*k, "passive_potential" | "potential" | "desire_tai"));
-            if is_state_obj {
-                (
-                    "relation.case.ga",
-                    "主语",
-                    "状态对象",
-                    true,
-                    AnalysisStatus::Observed,
-                    Some("subject_state_object"),
-                    vec![],
-                    vec!["case_ga:state_object_predicate".into()],
-                )
-            } else {
-                (
-                    "relation.case.ga",
-                    "主语",
-                    "动作主体",
-                    true,
-                    AnalysisStatus::Observed,
-                    Some("subject_agent"),
-                    vec![],
-                    vec!["case_ga:agent_subject".into()],
-                )
-            }
-        }
-        "を" => {
-            if WO_DEPARTURE_PREDICATES.contains(&pred_lemma) {
-                (
-                    "relation.case.wo",
-                    "起点",
-                    "离开起点",
-                    false,
-                    AnalysisStatus::Observed,
-                    Some("source_departure"),
-                    vec![],
-                    vec!["case_wo:departure_verb".into()],
-                )
-            } else if WO_TRAVERSAL_PREDICATES.contains(&pred_lemma) {
-                (
-                    "relation.case.wo",
-                    "路径",
-                    "经过路径",
-                    false,
-                    AnalysisStatus::Observed,
-                    Some("route_traverse"),
-                    vec![],
-                    vec!["case_wo:traversal_verb".into()],
-                )
-            } else {
-                (
-                    "relation.case.wo",
-                    "直宾",
-                    "动作对象",
-                    true,
-                    AnalysisStatus::Observed,
-                    Some("direct_object"),
-                    vec![],
-                    vec!["case_wo:direct_object".into()],
-                )
-            }
-        }
-        "に" => classify_case_ni(arg_surface, arg_lemma, arg_entity, arg_b, pred_lemma, pred_ops, pred_b, ctx),
-        "で" => classify_case_de(arg_surface, arg_lemma, arg_entity),
-        "へ" => (
-            "relation.case.he",
-            "着点",
-            "移动方向",
-            false,
-            AnalysisStatus::Observed,
-            Some("goal_destination"),
-            vec![],
-            vec!["case_he:direction".into()],
-        ),
-        "から" => (
-            "relation.case.kara",
-            "起点",
-            "起点与来源",
-            false,
-            AnalysisStatus::Observed,
-            Some("source_origin"),
-            vec![],
-            vec!["case_kara:origin".into()],
-        ),
-        "まで" => (
-            "relation.case.made",
-            "终点",
-            "终点与限度",
-            false,
-            AnalysisStatus::Observed,
-            Some("limit_extent"),
-            vec![],
-            vec!["case_made:extent".into()],
-        ),
-        "より" => (
-            "relation.case.yori",
-            "基准",
-            "比较基准",
-            false,
-            AnalysisStatus::Observed,
-            Some("comparison_base"),
-            vec![],
-            vec!["case_yori:comparison".into()],
-        ),
-        "と" => {
-            if role == BasicArgumentRole::QuoteComplement {
-                (
-                    "relation.case.to",
-                    "引用",
-                    "引用内容",
-                    true,
-                    AnalysisStatus::Observed,
-                    Some("quote_content"),
-                    vec![],
-                    vec!["case_to:quote_complement".into()],
-                )
-            } else if CHANGE_RESULT_PREDICATES.contains(&pred_lemma) {
-                (
-                    "relation.case.to",
-                    "结果",
-                    "变化结果",
-                    false,
-                    AnalysisStatus::Observed,
-                    Some("result_change"),
-                    vec![],
-                    vec!["case_to:result_change".into()],
-                )
-            } else {
-                (
-                    "relation.case.to",
-                    "共同",
-                    "共同对方",
-                    false,
-                    AnalysisStatus::Observed,
-                    Some("comitative"),
-                    vec![],
-                    vec!["case_to:comitative".into()],
-                )
-            }
-        }
-        "は" => {
-            let is_neg = pred_b.is_some_and(|pb| ctx.bunsetsu_is_negative(pb));
-            if is_neg {
-                (
-                    "relation.case.ha",
-                    "主题",
-                    "主题与对比提示",
-                    true,
-                    AnalysisStatus::Candidate,
-                    Some("topic_theme"),
-                    vec!["topic_contrast"],
-                    vec!["case_ha:topic_or_contrast".into()],
-                )
-            } else {
-                (
-                    "relation.case.ha",
-                    "主题",
-                    "主题提示",
-                    true,
-                    AnalysisStatus::Observed,
-                    Some("topic_theme"),
-                    vec![],
-                    vec!["case_ha:topic".into()],
-                )
-            }
-        }
-        "も" => (
-            "relation.case.mo",
-            "追加",
-            "同类追加",
-            false,
-            AnalysisStatus::Observed,
-            Some("focus_additive"),
-            vec![],
-            vec!["case_mo:additive".into()],
-        ),
-        "って" => (
-            "relation.mod.tte_quote",
-            "引用",
-            "口语引述标记",
-            true,
-            AnalysisStatus::Observed,
-            Some("colloquial_quote"),
-            vec!["colloquial_topic"],
-            vec!["case_tte:colloquial_quote".into()],
-        ),
-        "とか" => (
-            "relation.stack.toka",
-            "列举",
-            "举例列举",
-            false,
-            AnalysisStatus::Observed,
-            None,
-            vec![],
-            vec!["case_toka:exemplification".into()],
-        ),
-        _ => (
-            "relation.mod.general_dep",
-            "对象",
-            "格成分关联",
-            false,
-            AnalysisStatus::Observed,
-            None,
-            vec![],
-            vec![format!("case_other:{primary}")],
-        ),
+fn mod_method_name(method: ModificationMethod) -> &'static str {
+    match method {
+        ModificationMethod::NoAttributive => "no_attributive",
+        ModificationMethod::CaseAttributive => "case_attributive",
+        ModificationMethod::AdnominalClause => "adnominal_clause",
+        ModificationMethod::CopulaAttributive => "copula_attributive",
+        ModificationMethod::AppositiveToiu => "appositive_toiu",
+        ModificationMethod::Determiner => "determiner",
+        ModificationMethod::AdverbialDirect => "adverbial_direct",
+        ModificationMethod::AdjectivalContinuative => "adjectival_continuative",
+        ModificationMethod::ClausalAdverbial => "clausal_adverbial",
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn classify_case_ni(
+fn resolve_dynamic_short_label(
+    strategy: &str,
+    eval: &RelEvalInput<'_>,
+    default_label: &str,
+) -> Option<String> {
+    match strategy {
+        "no_case_suffix" => {
+            let lbl = match eval.eff_marker.as_str() {
+                "のは" => "主题",
+                "のが" => "主语",
+                "のを" => "直宾",
+                _ => "内容",
+            };
+            Some(lbl.into())
+        }
+        "stack_role_inferred" => {
+            let inner_case = eval.stack.iter().find(|l| l.role == "case").map(|l| l.surface.as_str());
+            let outer_role = eval.stack.last().map(|l| l.role.as_str()).unwrap_or("");
+            let lbl = match (inner_case, outer_role) {
+                (Some("から"), _) => "起点",
+                (Some("まで"), _) => "终点",
+                (Some("より"), _) => "基准",
+                (Some("へ"), _) => "着点",
+                (Some("と"), "topic_contrast") => "对比",
+                (Some("に"), _) => "对象",
+                (Some("で"), _) => "范围",
+                (_, "topic_contrast") => "对比",
+                (_, "additive") => "追加",
+                (_, "limitative") => "限定",
+                (_, "emphatic") => "强调",
+                (_, "exemplification") => "列举",
+                _ => default_label,
+            };
+            Some(lbl.into())
+        }
+        _ => None,
+    }
+}
+
+fn is_manner_ni_argument(
+    ctx: &RelContext<'_>,
+    arg_b: &NormalizedBunsetsu,
     arg_surface: &str,
     arg_lemma: &str,
     arg_entity: Option<&str>,
-    arg_b: &NormalizedBunsetsu,
     pred_lemma: &str,
-    pred_ops: &[&str],
-    _pred_b: Option<&NormalizedBunsetsu>,
-    ctx: &RelContext<'_>,
-) -> (
-    &'static str,
-    &'static str,
-    &'static str,
-    bool,
-    AnalysisStatus,
-    Option<&'static str>,
-    Vec<&'static str>,
-    Vec<String>,
-) {
-    // 1. 被动/使役施事
-    let is_passive_or_causative = pred_ops
-        .iter()
-        .any(|k| matches!(*k, "passive_potential" | "passive" | "causative" | "causative_passive"))
-        || matches!(pred_lemma, "もらう" | "いただく");
-    if is_passive_or_causative {
-        let is_animate = arg_entity.is_some_and(|e| e.starts_with("Person") || e.starts_with("Organization"))
-            || arg_b.head_identity.ud_pos == UdPos::Pron;
-        if is_animate {
-            return (
-                "relation.case.ni",
-                "施事",
-                "被动与使役参与者",
-                false,
-                AnalysisStatus::Observed,
-                Some("agent_passive"),
-                vec![],
-                vec!["case_ni:passive_causative_agent".into()],
-            );
-        }
-    }
-
-    // 2. 时间点（ENE Date/Time 或时间名词）
-    let is_time = arg_entity.is_some_and(|e| e.starts_with("Date") || e.starts_with("Time") || e.starts_with("Era"))
-        || TIME_NOUN_HINTS.iter().any(|h| arg_surface.ends_with(h) || arg_lemma == *h)
-        || arg_b
-            .head_morpheme_indices
-            .iter()
-            .any(|&m| ctx.pos_sub2(m) == "副詞可能" && TIME_NOUN_HINTS.iter().any(|h| ctx.lemma(m).ends_with(h)));
-    if is_time {
-        return (
-            "relation.case.ni",
-            "时间",
-            "时间点",
-            false,
-            AnalysisStatus::Observed,
-            Some("time_point"),
-            vec![],
-            vec!["case_ni:time_point".into()],
-        );
-    }
-
-    // 3. 移动目的（动词连用形 + に + 移动动词）
-    let is_verb_cont = arg_b.head_identity.ud_pos == UdPos::Verb
-        && arg_b.head_morpheme_indices.iter().any(|&m| ctx.cform(m).starts_with("連用形"));
-    if is_verb_cont && MOTION_PURPOSE_PREDICATES.contains(&pred_lemma) {
-        return (
-            "relation.case.ni",
-            "目的",
-            "移动目的",
-            false,
-            AnalysisStatus::Observed,
-            Some("purpose"),
-            vec![],
-            vec!["case_ni:motion_purpose".into()],
-        );
-    }
-
-    // 4. 变化结果（なる・変わる・する・決める）
-    if CHANGE_RESULT_PREDICATES.contains(&pred_lemma) {
-        return (
-            "relation.case.ni",
-            "变化",
-            "变化结果",
-            false,
-            AnalysisStatus::Observed,
-            Some("result_change"),
-            vec![],
-            vec!["case_ni:result_change".into()],
-        );
-    }
-
-    // 5. 存在场所（いる・ある・住む・立つ・置く等）
-    if EXISTENTIAL_STATIC_PREDICATES.contains(&pred_lemma) {
-        return (
-            "relation.case.ni",
-            "存在处",
-            "存在场所",
-            false,
-            AnalysisStatus::Observed,
-            Some("location_exist"),
-            vec![],
-            vec!["case_ni:existential_location".into()],
-        );
-    }
-
-    // 6. 移动着点（行く・来る・着く・入る・向かう等）
-    if MOTION_GOAL_PREDICATES.contains(&pred_lemma) {
-        return (
-            "relation.case.ni",
-            "着点",
-            "移动着点",
-            false,
-            AnalysisStatus::Observed,
-            Some("goal_destination"),
-            vec![],
-            vec!["case_ni:motion_goal".into()],
-        );
-    }
-
-    // 7. 方式样态（形状词或副词可能名词）
+) -> bool {
     if arg_b.head_identity.ud_pos == UdPos::Adj
         || arg_b
             .head_morpheme_indices
             .iter()
             .any(|&m| ctx.pos_sub2(m) == "形状詞可能")
     {
-        return (
-            "relation.case.ni",
-            "方式",
-            "方式与样态",
-            false,
-            AnalysisStatus::Observed,
-            Some("manner_state"),
-            vec![],
-            vec!["case_ni:manner_state".into()],
-        );
+        return true;
     }
-
-    // 8. 明确人际/授受/言说对象
-    if INTERPERSONAL_TARGET_PREDICATES.contains(&pred_lemma)
-        || arg_entity.is_some_and(|e| e.starts_with("Person"))
-        || arg_b.head_identity.ud_pos == UdPos::Pron
-    {
-        return (
-            "relation.case.ni",
-            "对象",
-            "动作对象",
-            false,
-            AnalysisStatus::Observed,
-            Some("target_recipient"),
-            vec![],
-            vec!["case_ni:target_recipient".into()],
-        );
-    }
-
-    // 9. 明确地点实体 -> 着点/存在处候选
-    if arg_entity.is_some_and(|e| {
-        e.starts_with("City")
-            || e.starts_with("Province")
-            || e.starts_with("Country")
-            || e.starts_with("Facility")
-            || e.starts_with("Location")
-    }) {
-        return (
-            "relation.case.ni",
-            "着点",
-            "场所与着点",
-            false,
-            AnalysisStatus::Candidate,
-            Some("goal_destination"),
-            vec!["location_exist"],
-            vec!["case_ni:location_entity".into()],
-        );
-    }
-
-    // 10. 通用未定多义候选
-    let mut cands = vec!["goal_destination", "location_exist", "manner_state"];
-    if is_passive_or_causative {
-        cands.insert(0, "agent_passive");
-    }
-    (
-        "relation.case.ni",
-        "对象",
-        "动作对象",
-        false,
-        AnalysisStatus::Candidate,
-        Some("target_recipient"),
-        cands,
-        vec!["case_ni:default_candidate".into()],
-    )
-}
-
-fn classify_case_de(
-    arg_surface: &str,
-    arg_lemma: &str,
-    arg_entity: Option<&str>,
-) -> (
-    &'static str,
-    &'static str,
-    &'static str,
-    bool,
-    AnalysisStatus,
-    Option<&'static str>,
-    Vec<&'static str>,
-    Vec<String>,
-) {
-    // 1. 地点实体 -> 动作场所
-    if arg_entity.is_some_and(|e| {
-        e.starts_with("City")
-            || e.starts_with("Province")
-            || e.starts_with("Country")
-            || e.starts_with("Facility")
-            || e.starts_with("Location")
-            || e.starts_with("Organization")
-    }) {
-        return (
-            "relation.case.de",
-            "场所",
-            "动作场所",
-            false,
-            AnalysisStatus::Observed,
-            Some("location_action"),
-            vec![],
-            vec!["case_de:location_entity".into()],
-        );
-    }
-
-    // 2. 手段/工具/交通/语言
-    if arg_entity.is_some_and(|e| {
-        e.starts_with("Product") || e.starts_with("Vehicle") || e.starts_with("Language")
-    }) || MEANS_NOUN_HINTS
-        .iter()
-        .any(|h| arg_surface.ends_with(h) || arg_lemma == *h)
-    {
-        return (
-            "relation.case.de",
-            "手段",
-            "手段与材料",
-            false,
-            AnalysisStatus::Observed,
-            Some("means_tool"),
-            vec![],
-            vec!["case_de:means_tool".into()],
-        );
-    }
-
-    // 3. 原因理由
-    if CAUSE_NOUN_HINTS
-        .iter()
-        .any(|h| arg_surface.ends_with(h) || arg_lemma == *h)
-    {
-        return (
-            "relation.case.de",
-            "原因",
-            "原因理由",
-            false,
-            AnalysisStatus::Observed,
-            Some("cause_reason"),
-            vec![],
-            vec!["case_de:cause_reason".into()],
-        );
-    }
-
-    // 4. 范围基准/数量期限
-    if arg_entity.is_some_and(|e| e.starts_with("Numex") || e.starts_with("Money") || e.starts_with("Period"))
-        || SCOPE_NOUN_HINTS
+    let is_time_like = arg_entity
+        .is_some_and(|e| e.starts_with("Date") || e.starts_with("Time") || e.starts_with("Era"))
+        || TIME_NOUN_HINTS
             .iter()
-            .any(|h| arg_surface.ends_with(h) || arg_lemma == *h)
-    {
-        return (
-            "relation.case.de",
-            "范围",
-            "范围与基准",
-            false,
-            AnalysisStatus::Observed,
-            Some("scope_limit"),
-            vec![],
-            vec!["case_de:scope_limit".into()],
-        );
+            .any(|h| arg_surface.ends_with(h) || arg_lemma == *h);
+    if is_time_like {
+        return false;
     }
-
-    // 5. 一般多义候选（场所 / 手段 / 原因）
-    (
-        "relation.case.de",
-        "场所",
-        "动作场所与手段",
-        false,
-        AnalysisStatus::Candidate,
-        Some("location_action"),
-        vec!["means_tool", "cause_reason", "scope_limit"],
-        vec!["case_de:default_candidate".into()],
-    )
+    if MANNER_NI_NOUN_HINTS
+        .iter()
+        .any(|h| arg_surface.ends_with(h) || arg_lemma == *h)
+    {
+        return true;
+    }
+    if arg_b
+        .head_morpheme_indices
+        .iter()
+        .any(|&m| ctx.pos_sub2(m) == "副詞可能")
+    {
+        return true;
+    }
+    if arg_b.head_morpheme_indices.iter().any(|&m| {
+        ctx.source_tokens
+            .get(m)
+            .and_then(crate::adverb::for_token)
+            .is_some()
+    }) {
+        return true;
+    }
+    if arg_entity.is_some_and(|e| e.starts_with("Animal_Part") || e.starts_with("Body_Part"))
+        && !EXISTENTIAL_STATIC_PREDICATES.contains(&pred_lemma)
+        && !MOTION_GOAL_PREDICATES.contains(&pred_lemma)
+        && !CHANGE_RESULT_PREDICATES.contains(&pred_lemma)
+        && !INTERPERSONAL_TARGET_PREDICATES.contains(&pred_lemma)
+        && !matches!(
+            pred_lemma,
+            "取る" | "入る" | "入れる" | "置く" | "触る" | "触れる" | "乗る" | "載る"
+        )
+    {
+        return true;
+    }
+    false
 }
 
 fn classify_particle_layer(
@@ -2634,11 +1836,23 @@ mod tests {
             diagnostics: vec![],
         };
 
-        let rels = build_relation_explanations(text, &pts, &mts, &morph, &phrase, &[]);
+        let rels = build_relation_explanations(
+            text,
+            &pts,
+            &mts,
+            &morph,
+            &phrase,
+            &[],
+            crate::construction::builtin_relation_rules(),
+        );
         assert_eq!(rels.len(), 3);
 
-        // とだけは -> 3 层助词叠加栈
-        assert_eq!(rels[0].entry_id, "relation.stack.general");
+        // とだけは -> 专属词条 3 层助词叠加栈
+        assert_eq!(rels[0].entry_id, "relation.stack.to_dake_ha");
+        assert_eq!(
+            rels[0].resolved_sense_id.as_deref(),
+            Some("exclusive_comitative_topic")
+        );
         assert_eq!(rels[0].particle_stack.len(), 3);
         assert_eq!(rels[0].particle_stack[0].role, "case");
         assert_eq!(rels[0].particle_stack[1].role, "limitative");
@@ -2773,10 +1987,251 @@ mod tests {
             ..PhraseArtifact::default()
         };
 
-        let rels = build_relation_explanations(text, &pts, &mts, &morph, &phrase, &[]);
+        let rels = build_relation_explanations(
+            text,
+            &pts,
+            &mts,
+            &morph,
+            &phrase,
+            &[],
+            crate::construction::builtin_relation_rules(),
+        );
         assert_eq!(rels.len(), 1);
         assert_eq!(rels[0].entry_id, "relation.mod.te_clause");
         assert_eq!(rels[0].short_label, "继起");
         assert_eq!(rels[0].related_l4_operator_ids, vec!["c0:op1".to_string()]);
+    }
+
+    #[test]
+    fn classifies_manner_ni_and_dedicated_stacks_via_declarative_rules() {
+        let text = "後ろ手に閉めた。金曜までには届く。経験からこそ学ぶ。";
+        let specs = [
+            ("後ろ手", "名詞", "普通名詞", "後ろ手", UdPos::Noun),
+            ("に", "助詞", "格助詞", "に", UdPos::Adp),
+            ("閉めた", "動詞", "一般", "閉める", UdPos::Verb),
+            ("。", "補助記号", "句点", "。", UdPos::Punct),
+            ("金曜", "名詞", "普通名詞", "金曜", UdPos::Noun),
+            ("まで", "助詞", "副助詞", "まで", UdPos::Adp),
+            ("に", "助詞", "格助詞", "に", UdPos::Adp),
+            ("は", "助詞", "係助詞", "は", UdPos::Adp),
+            ("届く", "動詞", "一般", "届く", UdPos::Verb),
+            ("。", "補助記号", "句点", "。", UdPos::Punct),
+            ("経験", "名詞", "普通名詞", "経験", UdPos::Noun),
+            ("から", "助詞", "格助詞", "から", UdPos::Adp),
+            ("こそ", "助詞", "係助詞", "こそ", UdPos::Adp),
+            ("学ぶ", "動詞", "一般", "学ぶ", UdPos::Verb),
+            ("。", "補助記号", "句点", "。", UdPos::Punct),
+        ];
+        let mut pts = Vec::new();
+        let mut mts = Vec::new();
+        let mut tis = Vec::new();
+        let mut c = 0usize;
+        for (i, (surf, p0, p1, lem, ud)) in specs.iter().enumerate() {
+            let (pt, mt) = tok(i, surf, c, p0, p1, lem);
+            tis.push(TokenIdentity {
+                morpheme_index: i,
+                ginza_token_id: None,
+                char_range: mt.char_range,
+                bunsetu_position: None,
+                bunsetu_bi_label: None,
+                norm_form: None,
+                identity: GrammaticalIdentity::observed(*ud, None, vec![]),
+            });
+            c = mt.char_range[1];
+            pts.push(pt);
+            mts.push(mt);
+        }
+
+        let b0 = NormalizedBunsetsu {
+            id: "b0".into(),
+            char_range: [0, 4],
+            morpheme_indices: vec![0, 1],
+            ginza_token_ids: vec![],
+            head_morpheme_range: [0, 3],
+            head_morpheme_indices: vec![0],
+            head_chain_id: None,
+            head_identity: GrammaticalIdentity::observed(UdPos::Noun, None, vec![]),
+            attachments: BunsetsuAttachments {
+                case_morpheme_indices: vec![1],
+                ..Default::default()
+            },
+            is_predicate: false,
+            dep_target_bunsetsu_id: Some("b1".into()),
+            dep_label: Some("obl".into()),
+            adjustments: vec![],
+            status: AnalysisStatus::Observed,
+        };
+        let b1 = NormalizedBunsetsu {
+            id: "b1".into(),
+            char_range: [4, 7],
+            morpheme_indices: vec![2],
+            ginza_token_ids: vec![],
+            head_morpheme_range: [4, 7],
+            head_morpheme_indices: vec![2],
+            head_chain_id: None,
+            head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+            attachments: BunsetsuAttachments::default(),
+            is_predicate: true,
+            dep_target_bunsetsu_id: None,
+            dep_label: Some("root".into()),
+            adjustments: vec![],
+            status: AnalysisStatus::Observed,
+        };
+        let b2 = NormalizedBunsetsu {
+            id: "b2".into(),
+            char_range: [8, 14],
+            morpheme_indices: vec![4, 5, 6, 7],
+            ginza_token_ids: vec![],
+            head_morpheme_range: [8, 10],
+            head_morpheme_indices: vec![4],
+            head_chain_id: None,
+            head_identity: GrammaticalIdentity::observed(UdPos::Noun, None, vec![]),
+            attachments: BunsetsuAttachments {
+                case_morpheme_indices: vec![5, 6, 7],
+                ..Default::default()
+            },
+            is_predicate: false,
+            dep_target_bunsetsu_id: Some("b3".into()),
+            dep_label: Some("obl".into()),
+            adjustments: vec![],
+            status: AnalysisStatus::Observed,
+        };
+        let b3 = NormalizedBunsetsu {
+            id: "b3".into(),
+            char_range: [14, 16],
+            morpheme_indices: vec![8],
+            ginza_token_ids: vec![],
+            head_morpheme_range: [14, 16],
+            head_morpheme_indices: vec![8],
+            head_chain_id: None,
+            head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+            attachments: BunsetsuAttachments::default(),
+            is_predicate: true,
+            dep_target_bunsetsu_id: None,
+            dep_label: Some("root".into()),
+            adjustments: vec![],
+            status: AnalysisStatus::Observed,
+        };
+        let b4 = NormalizedBunsetsu {
+            id: "b4".into(),
+            char_range: [17, 23],
+            morpheme_indices: vec![10, 11, 12],
+            ginza_token_ids: vec![],
+            head_morpheme_range: [17, 19],
+            head_morpheme_indices: vec![10],
+            head_chain_id: None,
+            head_identity: GrammaticalIdentity::observed(UdPos::Noun, None, vec![]),
+            attachments: BunsetsuAttachments {
+                case_morpheme_indices: vec![11, 12],
+                ..Default::default()
+            },
+            is_predicate: false,
+            dep_target_bunsetsu_id: Some("b5".into()),
+            dep_label: Some("obl".into()),
+            adjustments: vec![],
+            status: AnalysisStatus::Observed,
+        };
+        let b5 = NormalizedBunsetsu {
+            id: "b5".into(),
+            char_range: [23, 25],
+            morpheme_indices: vec![13],
+            ginza_token_ids: vec![],
+            head_morpheme_range: [23, 25],
+            head_morpheme_indices: vec![13],
+            head_chain_id: None,
+            head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+            attachments: BunsetsuAttachments::default(),
+            is_predicate: true,
+            dep_target_bunsetsu_id: None,
+            dep_label: Some("root".into()),
+            adjustments: vec![],
+            status: AnalysisStatus::Observed,
+        };
+
+        let phrase = PhraseArtifact {
+            schema: crate::phrase::SCHEMA.into(),
+            token_identities: tis,
+            bunsetsu: vec![b0, b1, b2, b3, b4, b5],
+            case_relations: vec![
+                BasicCaseRelation {
+                    id: "c0".into(),
+                    argument_bunsetsu_id: "b0".into(),
+                    argument_phrase_id: None,
+                    argument_char_range: [0, 3],
+                    marker_kind: BasicCaseMarkerKind::SimpleCase,
+                    marker_surface: "に".into(),
+                    marker_morpheme_indices: vec![1],
+                    role: BasicArgumentRole::Oblique,
+                    predicate_bunsetsu_id: Some("b1".into()),
+                    clause_id: None,
+                    entity_label: Some("Animal_Part".into()),
+                    evidence: vec![],
+                    status: AnalysisStatus::Observed,
+                },
+                BasicCaseRelation {
+                    id: "c1".into(),
+                    argument_bunsetsu_id: "b2".into(),
+                    argument_phrase_id: None,
+                    argument_char_range: [8, 10],
+                    marker_kind: BasicCaseMarkerKind::TopicFocus,
+                    marker_surface: "までには".into(),
+                    marker_morpheme_indices: vec![5, 6, 7],
+                    role: BasicArgumentRole::Oblique,
+                    predicate_bunsetsu_id: Some("b3".into()),
+                    clause_id: None,
+                    entity_label: None,
+                    evidence: vec![],
+                    status: AnalysisStatus::Observed,
+                },
+                BasicCaseRelation {
+                    id: "c2".into(),
+                    argument_bunsetsu_id: "b4".into(),
+                    argument_phrase_id: None,
+                    argument_char_range: [17, 19],
+                    marker_kind: BasicCaseMarkerKind::TopicFocus,
+                    marker_surface: "からこそ".into(),
+                    marker_morpheme_indices: vec![11, 12],
+                    role: BasicArgumentRole::Oblique,
+                    predicate_bunsetsu_id: Some("b5".into()),
+                    clause_id: None,
+                    entity_label: None,
+                    evidence: vec![],
+                    status: AnalysisStatus::Observed,
+                },
+            ],
+            ..PhraseArtifact::default()
+        };
+        let morph = MorphologyArtifact {
+            schema: crate::morphology::SCHEMA.into(),
+            chains: vec![],
+            occurrences: vec![],
+            diagnostics: vec![],
+        };
+
+        let rels = build_relation_explanations(
+            text,
+            &pts,
+            &mts,
+            &morph,
+            &phrase,
+            &[],
+            crate::construction::builtin_relation_rules(),
+        );
+        assert_eq!(rels.len(), 3);
+        assert_eq!(rels[0].entry_id, "relation.case.ni");
+        assert_eq!(rels[0].short_label, "方式");
+        assert_eq!(rels[0].resolved_sense_id.as_deref(), Some("manner_state"));
+
+        assert_eq!(rels[1].entry_id, "relation.stack.made_ni_ha");
+        assert_eq!(
+            rels[1].resolved_sense_id.as_deref(),
+            Some("deadline_topic_contrast")
+        );
+
+        assert_eq!(rels[2].entry_id, "relation.stack.kara_koso");
+        assert_eq!(
+            rels[2].resolved_sense_id.as_deref(),
+            Some("emphatic_reason_origin")
+        );
     }
 }

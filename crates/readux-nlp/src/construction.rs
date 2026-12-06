@@ -461,8 +461,59 @@ impl Default for ConstructionArtifact {
 // 二、声明式 JSON 规则配置 Schema
 // ============================================================================
 
+#[derive(Debug, Clone, Deserialize, Default)]
+pub(crate) struct RelationMatchSpec {
+    #[serde(default)]
+    pub primary_particle: Option<String>,
+    #[serde(default)]
+    pub marker_kind: Option<String>,
+    #[serde(default)]
+    pub stack_surface: Option<String>,
+    #[serde(default)]
+    pub stack_prefix: Option<String>,
+    #[serde(default)]
+    pub stack_suffix: Option<String>,
+    #[serde(default)]
+    pub min_layers: Option<usize>,
+    #[serde(default)]
+    pub method: Option<String>,
+    #[serde(default)]
+    pub markers: Vec<String>,
+    #[serde(default)]
+    pub marker_mode: Option<String>,
+    #[serde(default)]
+    pub l4_op_kinds: Vec<String>,
+    #[serde(default)]
+    pub dep_labels: Vec<String>,
+    #[serde(default)]
+    pub target_kind: Option<String>,
+    #[serde(default)]
+    pub condition: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
-#[allow(dead_code)]
+pub(crate) struct RelationSenseBranchSpec {
+    #[serde(default)]
+    pub sense_id: Option<String>,
+    #[serde(default)]
+    pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub when: Option<String>,
+    #[serde(default)]
+    pub short_label: Option<String>,
+    #[serde(default)]
+    pub dynamic_short_label: Option<String>,
+    #[serde(default)]
+    pub refined_role_title: Option<String>,
+    #[serde(default)]
+    pub preserves_l7_label: Option<bool>,
+    #[serde(default)]
+    pub status: Option<AnalysisStatus>,
+    #[serde(default)]
+    pub clause_relation_kind: Option<ClauseRelationKind>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
 pub(crate) struct RelationRuleSpec {
     pub id: String,
     #[allow(dead_code)]
@@ -480,7 +531,17 @@ pub(crate) struct RelationRuleSpec {
     #[serde(default)]
     pub default_sense_id: Option<String>,
     #[serde(default)]
-    pub r#match: serde_json::Value,
+    pub related_l4_ops: Vec<String>,
+    #[serde(default)]
+    pub sense_branches: Vec<RelationSenseBranchSpec>,
+    #[serde(default)]
+    pub r#match: RelationMatchSpec,
+}
+
+/// 返回内置编译完成的 R1/R2 关系规则清单（已按优先级降序排列）。
+#[cfg(test)]
+pub(crate) fn builtin_relation_rules() -> &'static [RelationRuleSpec] {
+    &catalog().relation_rules
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -782,11 +843,13 @@ fn catalog() -> &'static CompiledCatalog {
 fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
     let parsed: CompiledMatcherFile =
         serde_json::from_str(json_str).map_err(|e| format!("构式规则解析错误：{e}"))?;
+    let mut sorted_relation_rules = parsed.relation_rules;
+    sorted_relation_rules.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| a.id.cmp(&b.id)));
     let mut cat = CompiledCatalog {
         catalog_revision: parsed.catalog_revision,
         max_anchor_lookback: Vec::with_capacity(parsed.rules.len()),
         rules: parsed.rules,
-        relation_rules: parsed.relation_rules,
+        relation_rules: sorted_relation_rules,
         morphology_group_rules: parsed.morphology_group_rules,
         by_fixed_surface: HashMap::new(),
         by_lemma: HashMap::new(),
@@ -1964,6 +2027,7 @@ pub fn analyze(
         morphology,
         phrase,
         &occurrences,
+        &cat.relation_rules,
     );
     let shadowed_l4_set: HashSet<String> = shadowed_set.iter().cloned().collect();
     let morphology_groups = crate::construction_morphology_groups::build_morphology_groups(
@@ -1973,7 +2037,6 @@ pub fn analyze(
         &cat.morphology_group_rules,
         &shadowed_l4_set,
     );
-    let _ = &cat.relation_rules;
     let grammar_index = build_unified_grammar_index(
         &occurrences,
         &relation_explanations,
@@ -2462,7 +2525,20 @@ fn try_match_local_rule(
                 let lem = ctx.primary_lemma(probe);
                 if matches!(
                     lem.as_str(),
-                    "言う" | "いう" | "思う" | "聞く" | "話す" | "考える" | "感じる" | "伝える" | "書く" | "呼ぶ" | "決める"
+                    "言う" | "いう" | "思う" | "聞く" | "話す" | "考える" | "感じる" | "伝える" | "頼む" | "命じる" | "指示" | "書く" | "呼ぶ" | "決める"
+                ) {
+                    return None;
+                }
+            }
+        } else if ex == "exclude_followed_by_perception_verb" {
+            for probe in (end_m + 1)..=(end_m + 2).min(ctx.morphemes.len().saturating_sub(1)) {
+                if ctx.is_punct_or_comma(probe) {
+                    break;
+                }
+                let lem = ctx.primary_lemma(probe);
+                if matches!(
+                    lem.as_str(),
+                    "見える" | "みえる" | "感じる" | "かんじる" | "思える" | "おもえる" | "聞こえる" | "きこえる" | "映る" | "響く"
                 ) {
                     return None;
                 }
@@ -2729,31 +2805,73 @@ fn try_match_local_rule(
     // ---------- 绑定后项槽（consequent：支持 G5 体言修饰与 G2 宿主主句绑定） ----------
     if let Some(cons_spec) = consequent {
         let wants_host_clause = cons_spec.accept.iter().any(|a| a == "host_clause");
-        if wants_host_clause {
+        let wants_speech = cons_spec.accept.iter().any(|a| a == "predicate_speech");
+        let wants_perception = cons_spec.accept.iter().any(|a| a == "predicate_perception");
+        if wants_host_clause || wants_speech || wants_perception {
+            let mut matched_pred_ms: Vec<usize> = Vec::new();
             if let Some(hb_idx) = host_head_b {
                 let hb = &ctx.phrase.bunsetsu[hb_idx];
-                let cons_ms: Vec<usize> = hb
+                matched_pred_ms = hb
                     .morpheme_indices
                     .iter()
                     .copied()
                     .filter(|&m| m > end_m && !ctx.is_punct_or_comma(m))
                     .collect();
-                if !cons_ms.is_empty() {
-                    let cons_range = [
-                        ctx.morphemes[*cons_ms.first().unwrap()].char_range[0],
-                        ctx.morphemes[*cons_ms.last().unwrap()].char_range[1],
-                    ];
-                    slots.push(BoundSlot {
-                        name: "consequent".into(),
-                        role: "host_clause".into(),
-                        surface: ctx.slice(cons_range),
-                        char_range: cons_range,
-                        morpheme_indices: cons_ms,
-                        grammatical_form: Some("主句谓语".into()),
-                    });
-                } else if !cons_spec.optional {
-                    return None;
+            }
+            // 在缺乏独立主句文节或仅需局部接续检验时，兼容探测骨架后紧邻谓语词素
+            if matched_pred_ms.is_empty() && (wants_speech || wants_perception) {
+                for probe in (end_m + 1)..=(end_m + 3).min(ctx.morphemes.len().saturating_sub(1)) {
+                    if ctx.is_punct_or_comma(probe) {
+                        continue;
+                    }
+                    if matches!(ctx.pos_major(probe), "動詞" | "形容詞")
+                        || ctx.ud_pos(probe).is_some_and(|p| matches!(p, UdPos::Verb | UdPos::Adj))
+                    {
+                        matched_pred_ms.push(probe);
+                        break;
+                    }
                 }
+            }
+            let pred_ok = if wants_speech || wants_perception {
+                let matches_pred_class = |m: usize| {
+                    let lem = ctx.primary_lemma(m);
+                    let surf = ctx.morphemes[m].surface.as_str();
+                    let in_speech = matches!(
+                        lem.as_str(),
+                        "言う" | "いう" | "伝える" | "頼む" | "願う" | "命じる" | "指示" | "忠告" | "注意" | "勧める" | "促す" | "祈る" | "話す" | "書く" | "求める"
+                    ) || matches!(surf, "言っ" | "言い" | "伝え" | "頼ん" | "頼み");
+                    let in_perception = matches!(
+                        lem.as_str(),
+                        "見える" | "みえる" | "感じる" | "かんじる" | "思える" | "おもえる" | "聞こえる" | "きこえる" | "映る" | "響く"
+                    );
+                    (wants_speech && in_speech) || (wants_perception && in_perception)
+                };
+                let direct_probe_hit = ((end_m + 1)..=(end_m + 3).min(ctx.morphemes.len().saturating_sub(1)))
+                    .take_while(|&m| !ctx.is_punct_or_comma(m))
+                    .any(matches_pred_class);
+                direct_probe_hit || matched_pred_ms.iter().copied().any(matches_pred_class)
+            } else {
+                true
+            };
+            if !matched_pred_ms.is_empty() && pred_ok {
+                let cons_range = [
+                    ctx.morphemes[*matched_pred_ms.first().unwrap()].char_range[0],
+                    ctx.morphemes[*matched_pred_ms.last().unwrap()].char_range[1],
+                ];
+                slots.push(BoundSlot {
+                    name: "consequent".into(),
+                    role: if wants_speech {
+                        "predicate_speech".into()
+                    } else if wants_perception {
+                        "predicate_perception".into()
+                    } else {
+                        "host_clause".into()
+                    },
+                    surface: ctx.slice(cons_range),
+                    char_range: cons_range,
+                    morpheme_indices: matched_pred_ms,
+                    grammatical_form: Some("主句谓语".into()),
+                });
             } else if !cons_spec.optional {
                 return None;
             }
