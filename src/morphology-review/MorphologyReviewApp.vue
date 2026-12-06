@@ -2,6 +2,7 @@
 import {
   Check,
   CheckCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -15,20 +16,44 @@ import {
   X,
 } from "@lucide/vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import initialQueue from "../../data/validation/morphology_review_queue.json";
+import batch01Queue from "../../data/validation/morphology_review_queue.json";
+import batch02Queue from "../../data/validation/morphology_review_batch_02.json";
+import batch03Queue from "../../data/validation/morphology_review_batch_03.json";
+import batch04Queue from "../../data/validation/morphology_review_batch_04.json";
 import ReaderConnectionTree from "../components/reader/ReaderConnectionTree.vue";
 import ReaderExplanationBubble from "../components/reader/ReaderExplanationBubble.vue";
 import ReaderMorphologyEntry from "../components/reader/ReaderMorphologyEntry.vue";
-import { buildPreviewDetail, buildPreviewDiagram, diffRecord } from "./diffUtils";
+import {
+  buildBatchBeforeConfigExport,
+  buildBatchPendingConfigExport,
+  buildPreviewDetail,
+  buildPreviewDiagram,
+  diffRecord,
+} from "./diffUtils";
 import type { MorphologyReviewItem, MorphologyReviewQueue, ReviewStatus } from "./types";
 
-const STORAGE_KEY = "readux.morphology-review-state.v1";
+type BatchNo = 1 | 2 | 3 | 4;
 
+const BATCH_OPTIONS: { batch: BatchNo; label: string; shortLabel: string; data: MorphologyReviewQueue }[] = [
+  { batch: 1, label: "第 1 批（50）", shortLabel: "第1批", data: batch01Queue as unknown as MorphologyReviewQueue },
+  { batch: 2, label: "第 2 批（50）", shortLabel: "第2批", data: batch02Queue as unknown as MorphologyReviewQueue },
+  { batch: 3, label: "第 3 批（50）", shortLabel: "第3批", data: batch03Queue as unknown as MorphologyReviewQueue },
+  { batch: 4, label: "第 4 批（7）", shortLabel: "第4批", data: batch04Queue as unknown as MorphologyReviewQueue },
+];
+
+const STORAGE_KEY_BASE = "readux.morphology-review-state.v1";
+const getStorageKey = (batch: BatchNo) => (batch === 1 ? STORAGE_KEY_BASE : `${STORAGE_KEY_BASE}.batch-${batch}`);
+
+const activeBatch = ref<BatchNo>(1);
+const initialQueueData = BATCH_OPTIONS[0].data;
+const queueSchema = ref<string>(initialQueueData.schema ?? "readux.morphology-review-queue.v1");
 const items = ref<MorphologyReviewItem[]>(
-  structuredClone((initialQueue as unknown as MorphologyReviewQueue).items),
+  structuredClone(initialQueueData.items),
 );
 const activeId = ref<string>(items.value[0]?.id ?? "");
 const selectedIds = ref<Set<string>>(new Set());
+const exportMenuOpen = ref(false);
+const exportMenuRef = ref<HTMLElement | null>(null);
 
 const searchQuery = ref("");
 const filterGrade = ref<"ALL" | "D" | "C" | "B" | "A">("ALL");
@@ -111,10 +136,10 @@ const afterDetail = computed(() =>
   activeItem.value ? buildPreviewDetail(activeItem.value.id, activeItem.value.after, "after") : null,
 );
 const beforeDiagram = computed(() =>
-  activeItem.value ? buildPreviewDiagram(activeItem.value.id, activeItem.value.before) : null,
+  activeItem.value ? buildPreviewDiagram(activeItem.value.id, activeItem.value.before, "before") : null,
 );
 const afterDiagram = computed(() =>
-  activeItem.value ? buildPreviewDiagram(activeItem.value.id, activeItem.value.after) : null,
+  activeItem.value ? buildPreviewDiagram(activeItem.value.id, activeItem.value.after, "after") : null,
 );
 
 // 结构化字段 Diff
@@ -164,19 +189,20 @@ function toggleSelectOne(id: string) {
   selectedIds.value = next;
 }
 
-function saveToLocalStorage() {
+function saveToLocalStorage(batch: BatchNo = activeBatch.value) {
   const map: Record<string, { status: ReviewStatus; comment: string; reviewed_at: string | null }> = {};
   for (const item of items.value) {
     map[item.id] = { status: item.status, comment: item.comment, reviewed_at: item.reviewed_at };
   }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+  localStorage.setItem(getStorageKey(batch), JSON.stringify(map));
 }
 
 async function persistUpdates(updates: { id: string; status: ReviewStatus; comment: string; reviewed_at: string | null }[]) {
-  saveToLocalStorage();
+  const batch = activeBatch.value;
+  saveToLocalStorage(batch);
   syncState.value = "saving";
   try {
-    const res = await fetch("/__morphology-review/queue", {
+    const res = await fetch(`/__morphology-review/queue?batch=${batch}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ updates }),
@@ -185,6 +211,50 @@ async function persistUpdates(updates: { id: string; status: ReviewStatus; comme
   } catch {
     syncState.value = "local";
   }
+}
+
+async function loadBatch(batch: BatchNo) {
+  activeBatch.value = batch;
+  selectedIds.value = new Set();
+  exportMenuOpen.value = false;
+  const fallback = BATCH_OPTIONS.find((opt) => opt.batch === batch)?.data ?? BATCH_OPTIONS[0].data;
+  try {
+    const res = await fetch(`/__morphology-review/queue?batch=${batch}`);
+    if (res.ok) {
+      const serverData = (await res.json()) as MorphologyReviewQueue;
+      if (Array.isArray(serverData.items) && serverData.items.length) {
+        if (serverData.schema) queueSchema.value = serverData.schema;
+        items.value = serverData.items;
+        activeId.value = items.value[0]?.id ?? "";
+        syncState.value = "saved";
+        return;
+      }
+    }
+  } catch {
+    // 静态模式下回退至静态导入与本地缓存
+  }
+  const cloned = structuredClone(fallback.items);
+  const saved = localStorage.getItem(getStorageKey(batch));
+  if (saved) {
+    try {
+      const map = JSON.parse(saved) as Record<string, { status: ReviewStatus; comment: string; reviewed_at: string | null }>;
+      for (const item of cloned) {
+        if (map[item.id]) {
+          item.status = map[item.id].status;
+          item.comment = map[item.id].comment;
+          item.reviewed_at = map[item.id].reviewed_at;
+        }
+      }
+      syncState.value = "local";
+    } catch {
+      syncState.value = "idle";
+    }
+  } else {
+    syncState.value = "idle";
+  }
+  queueSchema.value = fallback.schema ?? "readux.morphology-review-queue.v1";
+  items.value = cloned;
+  activeId.value = cloned[0]?.id ?? "";
 }
 
 async function applyStatus(targetIds: string[], status: ReviewStatus) {
@@ -264,9 +334,72 @@ async function copyReport() {
   window.setTimeout(() => { copySuccess.value = false; }, 1600);
 }
 
-function exportJson() {
+function downloadJsonFile(filename: string, payload: unknown) {
+  const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportBeforeConfigJson() {
+  const batchTag = String(activeBatch.value).padStart(2, "0");
+  const payload = buildBatchBeforeConfigExport(items.value, queueSchema.value, 0);
+  downloadJsonFile(`morphology_batch_${batchTag}_before.json`, payload);
+  exportMenuOpen.value = false;
+}
+
+function exportPendingConfigJson(scope: "pending" | "all") {
+  const batchTag = String(activeBatch.value).padStart(2, "0");
+  const payload = buildBatchPendingConfigExport(items.value, queueSchema.value, activeBatch.value, scope);
+  const suffix = scope === "pending" ? "pending_after" : "after";
+  downloadJsonFile(`morphology_batch_${batchTag}_${suffix}.json`, payload);
+  exportMenuOpen.value = false;
+}
+
+async function fetchBatchSnapshot(opt: (typeof BATCH_OPTIONS)[number]): Promise<MorphologyReviewItem[]> {
+  if (opt.batch === activeBatch.value) return items.value;
+  try {
+    const res = await fetch(`/__morphology-review/queue?batch=${opt.batch}`);
+    if (res.ok) {
+      const data = (await res.json()) as MorphologyReviewQueue;
+      if (Array.isArray(data.items) && data.items.length) return data.items;
+    }
+  } catch {
+    // 静态模式回退
+  }
+  const cloned = structuredClone(opt.data.items);
+  const saved = localStorage.getItem(getStorageKey(opt.batch));
+  if (saved) {
+    try {
+      const map = JSON.parse(saved) as Record<string, { status: ReviewStatus; comment: string; reviewed_at: string | null }>;
+      for (const it of cloned) {
+        if (map[it.id]) {
+          it.status = map[it.id].status;
+          it.comment = map[it.id].comment;
+          it.reviewed_at = map[it.id].reviewed_at;
+        }
+      }
+    } catch { /* ignore */ }
+  }
+  return cloned;
+}
+
+async function exportAllBatchesPendingJson() {
+  const allBatches = await Promise.all(BATCH_OPTIONS.map((opt) => fetchBatchSnapshot(opt)));
+  const merged = allBatches.flat();
+  const payload = buildBatchPendingConfigExport(merged, queueSchema.value, 0, "pending");
+  downloadJsonFile("morphology_all_pending_after.json", payload);
+  exportMenuOpen.value = false;
+}
+
+function exportDecisionsJson() {
+  const batchTag = String(activeBatch.value).padStart(2, "0");
   const payload = {
     schema: "readux.morphology-review-decisions.v1",
+    batch: activeBatch.value,
     exported_at: new Date().toISOString(),
     summary: counts.value,
     decisions: items.value.map((i) => ({
@@ -276,13 +409,16 @@ function exportJson() {
       reviewed_at: i.reviewed_at,
     })),
   };
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "morphology_review_decisions.json";
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadJsonFile(`morphology_batch_${batchTag}_decisions.json`, payload);
+  exportMenuOpen.value = false;
+}
+
+function handleDocumentClick(e: MouseEvent) {
+  if (!exportMenuOpen.value) return;
+  const target = e.target as Node | null;
+  if (exportMenuRef.value && target && !exportMenuRef.value.contains(target)) {
+    exportMenuOpen.value = false;
+  }
 }
 
 function handleKeydown(e: KeyboardEvent) {
@@ -297,37 +433,13 @@ function handleKeydown(e: KeyboardEvent) {
 
 onMounted(async () => {
   window.addEventListener("keydown", handleKeydown);
-  try {
-    const res = await fetch("/__morphology-review/queue");
-    if (res.ok) {
-      const serverData = (await res.json()) as MorphologyReviewQueue;
-      if (Array.isArray(serverData.items) && serverData.items.length) {
-        items.value = serverData.items;
-        syncState.value = "saved";
-        return;
-      }
-    }
-  } catch {
-    // 静态模式下回退至本地缓存
-  }
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    try {
-      const map = JSON.parse(saved) as Record<string, { status: ReviewStatus; comment: string; reviewed_at: string | null }>;
-      for (const item of items.value) {
-        if (map[item.id]) {
-          item.status = map[item.id].status;
-          item.comment = map[item.id].comment;
-          item.reviewed_at = map[item.id].reviewed_at;
-        }
-      }
-      syncState.value = "local";
-    } catch { /* ignore */ }
-  }
+  document.addEventListener("click", handleDocumentClick);
+  await loadBatch(1);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener("keydown", handleKeydown);
+  document.removeEventListener("click", handleDocumentClick);
   window.clearTimeout(commentTimer);
 });
 
@@ -345,7 +457,18 @@ watch(filteredItems, (list) => {
       <div class="topbar__brand">
         <Sparkles :size="18" />
         <strong>活用规则清洗审批观察台</strong>
-        <span class="topbar__badge">首批抽样 50 条</span>
+        <div class="tab-switch batch-switch" role="tablist" aria-label="规则批次">
+          <button
+            v-for="opt in BATCH_OPTIONS"
+            :key="opt.batch"
+            type="button"
+            :class="{ active: activeBatch === opt.batch }"
+            :title="opt.label"
+            @click="loadBatch(opt.batch)"
+          >
+            {{ opt.shortLabel }} ({{ opt.data.total }})
+          </button>
+        </div>
       </div>
 
       <div class="topbar__stats" aria-label="审批统计">
@@ -367,10 +490,62 @@ watch(filteredItems, (list) => {
           <Copy :size="14" />
           <span>{{ copySuccess ? '已复制' : '复制反馈' }}</span>
         </button>
-        <button type="button" class="btn-outline" @click="exportJson">
-          <Download :size="14" />
-          <span>导出 JSON</span>
-        </button>
+        <div ref="exportMenuRef" class="export-menu">
+          <button
+            type="button"
+            class="btn-outline"
+            :aria-expanded="exportMenuOpen"
+            title="导出待审批新配置、原始配置或审批记录"
+            @click="exportMenuOpen = !exportMenuOpen"
+          >
+            <Download :size="14" />
+            <span>导出</span>
+            <ChevronDown :size="12" />
+          </button>
+          <div v-if="exportMenuOpen" class="export-popover" role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              :disabled="counts.pending === 0"
+              title="仅导出当前批次状态为「待审」条目的修改后配置快照"
+              @click="exportPendingConfigJson('pending')"
+            >
+              待审新配置（{{ counts.pending }}）
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              title="导出当前批次全部条目的修改后配置快照"
+              @click="exportPendingConfigJson('all')"
+            >
+              本批全部新配置（{{ counts.total }}）
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              title="汇总导出第 1～4 批所有状态为「待审」条目的修改后配置"
+              @click="exportAllBatchesPendingJson"
+            >
+              全部批次待审新配置
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              title="导出当前批次清洗前原始配置快照（不含审批内容）"
+              @click="exportBeforeConfigJson"
+            >
+              本批原始配置（{{ counts.total }}）
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              title="导出当前批次审批状态与附注记录"
+              @click="exportDecisionsJson"
+            >
+              本批审批记录
+            </button>
+          </div>
+        </div>
         <span class="sync-tag" :class="`sync-tag--${syncState}`">
           {{ syncState === 'saved' ? '已写入队列文件' : syncState === 'saving' ? '保存中…' : '本地缓存' }}
         </span>
@@ -693,16 +868,17 @@ watch(filteredItems, (list) => {
               <div>
                 <h4>修改前（{{ activeItem.before.paths?.paths.length ?? 0 }} 条）</h4>
                 <div v-for="p in activeItem.before.paths?.paths ?? []" :key="p.id" class="path-pill">
-                  <b>[{{ p.group }}] {{ p.label }}</b>
-                  <span>条件：{{ p.steps.join(' / ') }}</span>
+                  <b>[{{ p.group }}] {{ p.label }}<template v-if="p.branch">（{{ p.branch }}）</template></b>
+                  <span>方式：{{ p.steps.length ? p.steps.join(' / ') : '（无变形）' }}</span>
                   <small>id={{ p.id }} · categories={{ (p.categories ?? []).join(',') || '不限' }} · forms={{ (p.forms ?? []).join(',') || '不限' }}</small>
                 </div>
               </div>
               <div>
                 <h4>修改后（{{ activeItem.after.paths?.paths.length ?? 0 }} 条）</h4>
                 <div v-for="p in activeItem.after.paths?.paths ?? []" :key="p.id" class="path-pill path-pill--after">
-                  <b>[{{ p.group }}] {{ p.label }}</b>
-                  <span>条件：{{ p.steps.join(' / ') }}</span>
+                  <b>[{{ p.group }}] {{ p.label }}<template v-if="p.branch">（{{ p.branch }}）</template></b>
+                  <span>方式：{{ p.steps.length ? p.steps.join(' / ') : '（无变形）' }}</span>
+                  <span v-if="p.examples?.length" class="path-pill__examples" lang="ja">例：{{ p.examples.join(' / ') }}</span>
                   <small>id={{ p.id }} · categories={{ (p.categories ?? []).join(',') || '不限' }} · forms={{ (p.forms ?? []).join(',') || '不限' }}</small>
                 </div>
               </div>
@@ -786,6 +962,36 @@ watch(filteredItems, (list) => {
 .sync-tag { font-size: 11px; color: #64748b; white-space: nowrap; }
 .sync-tag--saved { color: #047857; }
 .sync-tag--local { color: #b45309; }
+
+.batch-switch button { padding: 4px 8px; font-size: 11px; }
+.export-menu { position: relative; }
+.export-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  min-width: 196px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid #d5dbe4;
+  border-radius: 9px;
+  background: #ffffff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.12);
+}
+.export-popover button {
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 10px;
+  background: transparent;
+  color: #1c2438;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.export-popover button:hover:not(:disabled) { background: #eef3fb; color: #2b4c7e; }
+.export-popover button:disabled { color: #94a3b8; cursor: not-allowed; }
 
 .workspace {
   display: grid;
@@ -957,6 +1163,7 @@ watch(filteredItems, (list) => {
   border: 1px solid #e2e8f0; border-radius: 7px; background: #f8fafc; font-size: 12px;
 }
 .path-pill--after { border-color: #bbf7d0; background: #f0fdf4; }
+.path-pill__examples { color: #166534; font-size: 12px; font-family: var(--font-ja); }
 .path-pill small { color: #64748b; font-size: 11px; overflow-wrap: anywhere; }
 
 /* 视图 3：JSON */

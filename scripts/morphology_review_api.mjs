@@ -1,16 +1,29 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
+const BATCH_FILES = {
+  "1": "data/validation/morphology_review_queue.json",
+  "2": "data/validation/morphology_review_batch_02.json",
+  "3": "data/validation/morphology_review_batch_03.json",
+  "4": "data/validation/morphology_review_batch_04.json",
+};
+
 /**
- * Vite 开发服务中间件：支持将审批状态与附注反馈实时写回 data/validation/morphology_review_queue.json，
- * 并在界面加载时读取最新持久化状态。
+ * Vite 开发服务中间件：支持按批次 (?batch=1..4) 读取和写回审阅队列文件，
+ * 并在界面加载与切换批次时提供最新持久化状态。
  */
 export function morphologyReviewApi() {
-  const queuePath = resolve(process.cwd(), "data/validation/morphology_review_queue.json");
+  const resolveQueuePath = (reqUrl = "") => {
+    const url = new URL(reqUrl, "http://localhost");
+    const batchKey = url.searchParams.get("batch") ?? "1";
+    const rel = BATCH_FILES[batchKey] ?? BATCH_FILES["1"];
+    return resolve(process.cwd(), rel);
+  };
   return {
     name: "morphology-review-api",
     configureServer(server) {
       server.middlewares.use("/__morphology-review/queue", async (req, res, next) => {
+        const queuePath = resolveQueuePath(req.url);
         if (req.method === "GET") {
           try {
             const raw = await readFile(queuePath, "utf-8");

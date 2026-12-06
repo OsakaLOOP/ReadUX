@@ -1,16 +1,33 @@
-import type { ConnectionDiagram, ConnectionGroupView } from "../reader/morphologyBubble";
+import { mergeConnectionGroups, type ConnectionDiagram, type ConnectionGroupView } from "../reader/morphologyBubble";
 import type { ReaderMorphologyDetail } from "../reader/lookupPresentation";
-import type { DiffEntry, PathItem, RuleSnapshot } from "./types";
+import type {
+  DiffEntry,
+  MorphologyBatchExport,
+  MorphologyBatchExportItem,
+  MorphologyPendingExport,
+  MorphologyPendingExportItem,
+  MorphologyReviewItem,
+  PathItem,
+  RuleSnapshot,
+} from "./types";
 
 const NORM_GROUPS = new Set([
-  "动词",
+  "动词／助动词",
   "イ形容词",
   "ナ形容词",
-  "名词／代词",
+  "名词",
   "副词",
-  "助动词",
   "文言用言",
 ]);
+
+const GROUP_ORDER = [
+  "动词／助动词",
+  "イ形容词",
+  "ナ形容词",
+  "名词",
+  "副词",
+  "文言用言",
+];
 
 function strVal(value: unknown): string {
   if (value === undefined) return "—";
@@ -107,7 +124,7 @@ export function buildPreviewDetail(
     }
     const nonNorm = [...new Set((snap.paths?.paths ?? []).map((p) => p.group).filter((g) => !NORM_GROUPS.has(g)))];
     if (nonNorm.length) {
-      diagnostics.push(`路径存在非七组分组：${nonNorm.join("、")}`);
+      diagnostics.push(`路径存在非六组分组：${nonNorm.join("、")}`);
     }
     if (kind === "te_form") diagnostics.push("状态机错误风险：auxiliary_missing_connector");
     if (kind === "negative_ba") diagnostics.push("状态机错误风险：verb_cycle_input_category（形容词／形状词）");
@@ -162,10 +179,15 @@ export function buildPreviewDetail(
  * 将快照的 paths 投影为 D3 ReaderConnectionTree 消费的 ConnectionDiagram，
  * 默认展开全部路径以便人工完整对比前接规则树。
  */
-export function buildPreviewDiagram(kind: string, snap: RuleSnapshot): ConnectionDiagram {
+export function buildPreviewDiagram(kind: string, snap: RuleSnapshot, mode: "before" | "after" = "before"): ConnectionDiagram {
   const def = snap.operator.definition;
-  const target = String(def.normalized ?? def.prototype ?? def.title ?? kind);
   const pathBundle = snap.paths;
+  const hasExplicitBranch = Boolean(pathBundle?.paths.some((p) => p.branch === "て" || p.branch === "で"));
+  const target: string | null = hasExplicitBranch && !def.support
+    ? null
+    : def.support
+      ? inferHeadword(snap)
+      : String(def.normalized ?? def.prototype ?? def.title ?? kind);
   if (!pathBundle || !pathBundle.paths.length) {
     return {
       id: `diagram:${kind}`,
@@ -177,45 +199,148 @@ export function buildPreviewDiagram(kind: string, snap: RuleSnapshot): Connectio
     };
   }
 
-  const groupMap = new Map<string, PathItem[]>();
-  for (const p of pathBundle.paths) {
-    const arr = groupMap.get(p.group) ?? [];
-    arr.push(p);
-    groupMap.set(p.group, arr);
-  }
+  const connectorLabel = def.connector
+    ? String(
+        def.connector === "te_connection"
+          ? "て／で"
+          : def.connector === "nominal_change_ni"
+            ? "に"
+            : def.connector === "adverb_to" || def.connector === "volitional_to_connection"
+              ? "と"
+              : def.connector === "enumerative"
+                ? "たり／だり"
+                : def.connector,
+      )
+    : "";
 
-  const groups: ConnectionGroupView[] = [...groupMap.entries()].map(([groupLabel, items]) => ({
-    id: `${kind}:${groupLabel}`,
-    label: groupLabel,
-    paths: items.map((p) => {
-      const extras: string[] = [];
-      if (p.capabilities) extras.push(`资格位:${p.capabilities}`);
-      if (p.connector) extras.push(`经:${p.connector}`);
-      const condText = [...(p.steps ?? []), ...extras].join(" · ");
-      return {
+  const branchEntries: [string, PathItem[]][] = hasExplicitBranch
+    ? (["て", "で"] as const)
+        .map((b) => [b, pathBundle.paths.filter((p) => p.branch === b)] as [string, PathItem[]])
+        .filter(([, list]) => list.length > 0)
+    : [[connectorLabel, pathBundle.paths]];
+
+  const buildGroupsForBranch = (branchLabel: string, branchPaths: PathItem[]): ConnectionGroupView[] => {
+    const groupMap = new Map<string, PathItem[]>();
+    for (const p of branchPaths) {
+      const arr = groupMap.get(p.group) ?? [];
+      arr.push(p);
+      groupMap.set(p.group, arr);
+    }
+    const sortedEntries = [...groupMap.entries()].sort(([a], [b]) => {
+      const ia = GROUP_ORDER.indexOf(a);
+      const ib = GROUP_ORDER.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return 0;
+    });
+    const rawGroups = sortedEntries.map(([groupLabel, items]) => ({
+      id: `${kind}:${branchLabel}:${groupLabel}`,
+      label: groupLabel,
+      paths: items.map((p) => ({
         id: p.id,
         label: p.label,
-        condition: condText || "—",
+        condition: (p.steps ?? []).join(" · "),
         matched: true, // 在审阅观察台默认全部高亮展开展示，无需折叠隐藏
-      };
-    }),
-  }));
-
-  const connectorLabel = def.connector
-    ? String(def.connector === "te_connection" ? "て／で" : def.connector === "nominal_change_ni" ? "に" : def.connector)
-    : "";
+        ...(mode === "after" && p.examples?.length ? { examples: p.examples } : {}),
+      })),
+    }));
+    return mergeConnectionGroups(rawGroups, `${kind}:${branchLabel || "default"}`);
+  };
 
   return {
     id: `diagram:${kind}`,
     target,
     status: "resolved",
     diagnostics: [],
-    branches: [{
-      id: `branch:${pathBundle.rule_id}`,
-      label: connectorLabel,
+    branches: branchEntries.map(([branchLabel, branchPaths]) => ({
+      id: `branch:${pathBundle.rule_id}:${branchLabel || "default"}`,
+      label: branchLabel,
       matched: true,
-      groups,
-    }],
+      groups: buildGroupsForBranch(branchLabel, branchPaths),
+    })),
     sentence: [],
+  };
+}
+
+function deepCloneJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+/**
+ * 构建首批规则清洗前配置的批量导出数据结构（不含审批状态与清洗后快照）。
+ */
+export function buildBatchBeforeConfigExport(
+  items: MorphologyReviewItem[],
+  sourceSchema: string,
+  limit = 50,
+): MorphologyBatchExport {
+  const selected = limit > 0 ? items.slice(0, limit) : items;
+  const exportedItems: MorphologyBatchExportItem[] = selected.map((item) => {
+    const before = item.before;
+    return {
+      id: item.id,
+      order: item.order,
+      category: item.category,
+      file: item.file,
+      score: item.score,
+      grade: item.grade,
+      issues: [...item.issues],
+      operator: deepCloneJson(before.operator),
+      rules: deepCloneJson(before.rules),
+      paths: deepCloneJson(before.paths),
+      explanation: deepCloneJson(before.explanation),
+    };
+  });
+
+  return {
+    schema: "readux.morphology-batch-export.v1",
+    exported_at: new Date().toISOString(),
+    source_schema: sourceSchema,
+    total: exportedItems.length,
+    items: exportedItems,
+  };
+}
+
+/**
+ * 构建待审批或全量清洗后配置（after 快照）的导出数据结构，便于批阅交接或落盘应用。
+ */
+export function buildBatchPendingConfigExport(
+  items: MorphologyReviewItem[],
+  sourceSchema: string,
+  batch: number,
+  scope: "pending" | "all" = "pending",
+): MorphologyPendingExport {
+  const selected = scope === "pending" ? items.filter((item) => item.status === "pending") : items;
+  const exportedItems: MorphologyPendingExportItem[] = selected.map((item) => {
+    const after = item.after;
+    return {
+      id: item.id,
+      order: item.order,
+      category: item.category,
+      file: item.file,
+      status: item.status,
+      score: item.score,
+      expected_score: item.expected_score,
+      grade: item.grade,
+      issues: [...item.issues],
+      comment: item.comment,
+      change_summary: [...(after.change_summary ?? [])],
+      ...(after.deprecated ? { deprecated: true } : {}),
+      operator: deepCloneJson(after.operator),
+      rules: deepCloneJson(after.rules),
+      paths: deepCloneJson(after.paths),
+      explanation: deepCloneJson(after.explanation),
+    };
+  });
+
+  return {
+    schema: "readux.morphology-pending-export.v1",
+    exported_at: new Date().toISOString(),
+    source_schema: sourceSchema,
+    batch,
+    scope,
+    total: exportedItems.length,
+    items: exportedItems,
   };
 }

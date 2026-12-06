@@ -1,0 +1,3240 @@
+{
+  "schema": "readux.morphology-review-queue.v1",
+  "batch": 4,
+  "total": 7,
+  "items": [
+    {
+      "id": "classical_kerashi",
+      "order": 1,
+      "category": "classical",
+      "file": "classical.json",
+      "score": 73,
+      "grade": "C",
+      "expected_score": 97,
+      "issues": [
+        "rule_group为「无变化型」",
+        "input_label为日文",
+        "paths按POS复制且缺input_categories",
+        "缺example_pair"
+      ],
+      "status": "pending",
+      "comment": "",
+      "reviewed_at": null,
+      "before": {
+        "operator": {
+          "definition": {
+            "label": "过去推定／咏叹",
+            "title": "过去推定／咏叹",
+            "concept": "grammar.classical.kerashi",
+            "prototype": "けらし"
+          },
+          "execution": {
+            "stage": "classical",
+            "executor": "classical_conjugation",
+            "rule_group": "无变化型",
+            "input_label": "連用形",
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0,
+            "input_category_mode": "exact",
+            "input_categories": []
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_kerashi"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "けらし",
+              "rule": "classical_kerashi",
+              "class_name": "无变化型",
+              "ctype": [
+                "助動詞-ケラシ"
+              ],
+              "forms": {
+                "終止形": [
+                  "けらし"
+                ],
+                "連体形": [
+                  "けらし",
+                  "けらしき"
+                ],
+                "已然形": [
+                  "けらし"
+                ]
+              },
+              "connection": [
+                "連用形"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "continuative"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞"
+                  ],
+                  "id": "input0"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_kerashi",
+          "label": "过去推定／咏叹",
+          "paths": [
+            {
+              "id": "input0_classical",
+              "group": "文言用言",
+              "label": "连用形",
+              "steps": [
+                "连用形"
+              ],
+              "input": "input0",
+              "categories": [
+                "文語用言"
+              ],
+              "forms": [
+                "continuative"
+              ]
+            },
+            {
+              "id": "input0_verb",
+              "group": "动词",
+              "label": "连用形",
+              "steps": [
+                "连用形"
+              ],
+              "input": "input0",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "continuative"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.kerashi",
+          "title": "けらし（文言过去推定／咏叹）",
+          "function_summary": "文语助动词けらし，表示过去推定／咏叹",
+          "connection": "連用形＋けらし。",
+          "example_pairs": [],
+          "examples": [
+            {
+              "ja": "咲きけらし",
+              "zh": ""
+            }
+          ],
+          "has_example_pair": false,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        }
+      },
+      "after": {
+        "operator": {
+          "definition": {
+            "label": "过去推定／咏叹",
+            "title": "过去推定／咏叹",
+            "concept": "grammar.classical.kerashi",
+            "prototype": "けらし"
+          },
+          "execution": {
+            "executor": "classical_conjugation",
+            "stage": "classical",
+            "rule_group": "文言过去推定",
+            "input_label": "文言用言连用形",
+            "input_category_mode": "judgement_compatible",
+            "input_categories": [
+              "文語用言",
+              "動詞"
+            ],
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_kerashi"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "けらし",
+              "rule": "classical_kerashi",
+              "class_name": "无变化型",
+              "ctype": [
+                "助動詞-ケラシ"
+              ],
+              "forms": {
+                "終止形": [
+                  "けらし"
+                ],
+                "連体形": [
+                  "けらし",
+                  "けらしき"
+                ],
+                "已然形": [
+                  "けらし"
+                ]
+              },
+              "connection": [
+                "連用形"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "continuative"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞"
+                  ],
+                  "id": "input0"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_kerashi",
+          "label": "文言过去推定／咏叹",
+          "paths": [
+            {
+              "id": "input0",
+              "group": "文言用言",
+              "label": "用言连用形",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "文語用言",
+                "動詞"
+              ],
+              "forms": [
+                "continuative"
+              ],
+              "exact_category": true,
+              "examples": [
+                "来る → 来（き）にけらし",
+                "咲く → 咲きけらし"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.kerashi",
+          "title": "けらし（文言过去推定／咏叹）",
+          "function_summary": "由「ける＋らし」融合而成的上代・中古文言助动词，表示带有咏叹语气的过去原因推定（原来……了啊）。",
+          "connection": "用言连用形＋けらし。",
+          "example_pairs": [
+            {
+              "ja": "春過ぎて夏来にけらし。",
+              "zh": "春天已过，夏天看来已然来临了啊。"
+            },
+            {
+              "ja": "夜の間に霜や置きけらし。",
+              "zh": "夜间想必是降下了白霜吧。"
+            }
+          ],
+          "examples": [
+            {
+              "ja": "春過ぎて夏来にけらし。",
+              "zh": "春天已过，夏天看来已然来临了啊。"
+            },
+            {
+              "ja": "夜の間に霜や置きけらし。",
+              "zh": "夜间想必是降下了白霜吧。"
+            }
+          ],
+          "has_example_pair": true,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        },
+        "change_summary": [
+          "将 execution.rule_group 规范为「文言过去推定」、input_label 改为「文言用言连用形」，补齐 input_categories",
+          "合并为「文言用言」单条路径并置 steps: []，补充 2 条双语 example_pair"
+        ],
+        "expected_score": 97,
+        "deprecated": false
+      }
+    },
+    {
+      "id": "classical_muzu",
+      "order": 2,
+      "category": "classical",
+      "file": "classical.json",
+      "score": 73,
+      "grade": "C",
+      "expected_score": 97,
+      "issues": [
+        "rule_group为「サ変型」",
+        "input_label为日文",
+        "paths按POS复制且缺input_categories",
+        "缺example_pair"
+      ],
+      "status": "pending",
+      "comment": "",
+      "reviewed_at": null,
+      "before": {
+        "operator": {
+          "definition": {
+            "label": "推量／意志",
+            "title": "推量／意志",
+            "concept": "grammar.classical.muzu",
+            "prototype": "むず"
+          },
+          "execution": {
+            "stage": "classical",
+            "executor": "classical_conjugation",
+            "rule_group": "サ変型",
+            "input_label": "未然形",
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0,
+            "input_category_mode": "exact",
+            "input_categories": []
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_muzu"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "むず",
+              "rule": "classical_muzu",
+              "class_name": "サ変型",
+              "ctype": [
+                "助動詞-ムズ"
+              ],
+              "forms": {
+                "終止形": [
+                  "むず"
+                ],
+                "連体形": [
+                  "むずる"
+                ],
+                "已然形": [
+                  "むずれ"
+                ]
+              },
+              "connection": [
+                "未然形"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "irrealis"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞"
+                  ],
+                  "id": "input0"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_muzu",
+          "label": "推量／意志",
+          "paths": [
+            {
+              "id": "input0_classical",
+              "group": "文言用言",
+              "label": "未然形",
+              "steps": [
+                "未然形"
+              ],
+              "input": "input0",
+              "categories": [
+                "文語用言"
+              ],
+              "forms": [
+                "irrealis"
+              ]
+            },
+            {
+              "id": "input0_verb",
+              "group": "动词",
+              "label": "未然形",
+              "steps": [
+                "未然形"
+              ],
+              "input": "input0",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "irrealis"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.muzu",
+          "title": "むず（文言推量／意志）",
+          "function_summary": "文语助动词むず，表示推量／意志",
+          "connection": "未然形＋むず。",
+          "example_pairs": [],
+          "examples": [
+            {
+              "ja": "行かむず",
+              "zh": ""
+            }
+          ],
+          "has_example_pair": false,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        }
+      },
+      "after": {
+        "operator": {
+          "definition": {
+            "label": "推量／意志",
+            "title": "推量／意志",
+            "concept": "grammar.classical.muzu",
+            "prototype": "むず"
+          },
+          "execution": {
+            "executor": "classical_conjugation",
+            "stage": "classical",
+            "rule_group": "文言推量／意志",
+            "input_label": "文言用言未然形",
+            "input_category_mode": "judgement_compatible",
+            "input_categories": [
+              "文語用言",
+              "動詞"
+            ],
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_muzu"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "むず",
+              "rule": "classical_muzu",
+              "class_name": "サ変型",
+              "ctype": [
+                "助動詞-ムズ"
+              ],
+              "forms": {
+                "終止形": [
+                  "むず"
+                ],
+                "連体形": [
+                  "むずる"
+                ],
+                "已然形": [
+                  "むずれ"
+                ]
+              },
+              "connection": [
+                "未然形"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "irrealis"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞"
+                  ],
+                  "id": "input0"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_muzu",
+          "label": "文言推量／意志",
+          "paths": [
+            {
+              "id": "input0",
+              "group": "文言用言",
+              "label": "用言未然形",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "文語用言",
+                "動詞"
+              ],
+              "forms": [
+                "irrealis"
+              ],
+              "exact_category": true,
+              "examples": [
+                "行く → 行かむず",
+                "見る → 見むず"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.muzu",
+          "title": "むず／んず（文言推量／意志）",
+          "function_summary": "由「む＋と＋す」缩约而成的文言助动词，表示较为强烈的推测、打算或当然趋势（常作「んず」）。",
+          "connection": "用言未然形＋むず（んず）。",
+          "example_pairs": [
+            {
+              "ja": "今や嵐の吹かむず。",
+              "zh": "眼看暴风雨就要刮起来了。"
+            },
+            {
+              "ja": "われ一人にても渡らんず。",
+              "zh": "哪怕只剩我一人也要渡过河去。"
+            }
+          ],
+          "examples": [
+            {
+              "ja": "今や嵐の吹かむず。",
+              "zh": "眼看暴风雨就要刮起来了。"
+            },
+            {
+              "ja": "われ一人にても渡らんず。",
+              "zh": "哪怕只剩我一人也要渡过河去。"
+            }
+          ],
+          "has_example_pair": true,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        },
+        "change_summary": [
+          "将 execution.rule_group 规范为「文言推量／意志」、input_label 改为「文言用言未然形」，补齐 input_categories",
+          "合并为「文言用言」单条路径并置 steps: []，补充 2 条双语 example_pair"
+        ],
+        "expected_score": 97,
+        "deprecated": false
+      }
+    },
+    {
+      "id": "classical_nari_hearsay",
+      "order": 3,
+      "category": "classical",
+      "file": "classical.json",
+      "score": 63,
+      "grade": "D",
+      "expected_score": 98,
+      "issues": [
+        "input1误设为continuative（传闻推定なり应接ラ变连体形而非连用形）",
+        "input0未排除ズ/ヌ",
+        "input1按5类POS复制且steps超长溢出",
+        "rule_group为「ナリ活用」"
+      ],
+      "status": "pending",
+      "comment": "",
+      "reviewed_at": null,
+      "before": {
+        "operator": {
+          "definition": {
+            "label": "传闻／推定",
+            "title": "传闻／推定",
+            "concept": "grammar.classical.nari_hearsay",
+            "prototype": "なり"
+          },
+          "execution": {
+            "stage": "classical",
+            "executor": "classical_conjugation",
+            "rule_group": "ナリ活用",
+            "input_label": "终止形或ラ变连用形",
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0,
+            "input_category_mode": "exact",
+            "input_categories": []
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_nari_hearsay"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "なり",
+              "rule": "classical_nari_hearsay",
+              "class_name": "ナリ活用",
+              "ctype": [
+                "助動詞-ナリ"
+              ],
+              "forms": {
+                "連用形": [
+                  "なり"
+                ],
+                "終止形": [
+                  "なり"
+                ],
+                "連体形": [
+                  "なる"
+                ],
+                "已然形": [
+                  "なれ"
+                ]
+              },
+              "connection": [
+                "终止形或ラ变连用形"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "terminal"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "exclude_ctype": [
+                    "文語ラ行変格",
+                    "ラ行変格",
+                    "助動詞-ケリ",
+                    "助動詞-タリ",
+                    "助動詞-リ",
+                    "助動詞-メリ",
+                    "助動詞-ナリ"
+                  ],
+                  "id": "input0"
+                },
+                {
+                  "ctype": [
+                    "文語ラ行変格",
+                    "ラ行変格",
+                    "助動詞-ケリ",
+                    "助動詞-タリ",
+                    "助動詞-リ",
+                    "助動詞-メリ",
+                    "助動詞-ナリ"
+                  ],
+                  "forms": [
+                    "continuative"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "id": "input1"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_nari_hearsay",
+          "label": "传闻／推定",
+          "paths": [
+            {
+              "id": "input0_classical",
+              "group": "文言用言",
+              "label": "终止形 · 排除指定活用型",
+              "steps": [
+                "终止形 · 排除指定活用型"
+              ],
+              "input": "input0",
+              "categories": [
+                "文語用言"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input0_verb",
+              "group": "动词",
+              "label": "终止形 · 排除指定活用型",
+              "steps": [
+                "终止形 · 排除指定活用型"
+              ],
+              "input": "input0",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input0_adjective",
+              "group": "イ形容词",
+              "label": "终止形 · 排除指定活用型",
+              "steps": [
+                "终止形 · 排除指定活用型"
+              ],
+              "input": "input0",
+              "categories": [
+                "形容詞"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input0_na",
+              "group": "ナ形容词",
+              "label": "终止形 · 排除指定活用型",
+              "steps": [
+                "终止形 · 排除指定活用型"
+              ],
+              "input": "input0",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input0_auxiliary",
+              "group": "助动词",
+              "label": "终止形 · 排除指定活用型",
+              "steps": [
+                "终止形 · 排除指定活用型"
+              ],
+              "input": "input0",
+              "categories": [
+                "助動詞"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input1_classical",
+              "group": "文言用言",
+              "label": "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+              "steps": [
+                "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+              ],
+              "input": "input1",
+              "categories": [
+                "文語用言"
+              ],
+              "forms": [
+                "continuative"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input1_verb",
+              "group": "动词",
+              "label": "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+              "steps": [
+                "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+              ],
+              "input": "input1",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "continuative"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input1_adjective",
+              "group": "イ形容词",
+              "label": "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+              "steps": [
+                "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+              ],
+              "input": "input1",
+              "categories": [
+                "形容詞"
+              ],
+              "forms": [
+                "continuative"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input1_na",
+              "group": "ナ形容词",
+              "label": "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+              "steps": [
+                "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+              ],
+              "input": "input1",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "continuative"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input1_auxiliary",
+              "group": "助动词",
+              "label": "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+              "steps": [
+                "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+              ],
+              "input": "input1",
+              "categories": [
+                "助動詞"
+              ],
+              "forms": [
+                "continuative"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.nari_hearsay",
+          "title": "なり（文言传闻／推定）",
+          "function_summary": "文语助动词なり，表示传闻／推定",
+          "connection": "终止形或ラ变连用形＋なり。",
+          "example_pairs": [],
+          "examples": [
+            {
+              "ja": "雨降るなり",
+              "zh": ""
+            }
+          ],
+          "has_example_pair": false,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        }
+      },
+      "after": {
+        "operator": {
+          "definition": {
+            "label": "传闻／推定",
+            "title": "传闻／推定",
+            "concept": "grammar.classical.nari_hearsay",
+            "prototype": "なり"
+          },
+          "execution": {
+            "executor": "classical_conjugation",
+            "stage": "classical",
+            "rule_group": "文言传闻／推定",
+            "input_label": "文言用言终止形或ラ变连体形",
+            "input_category_mode": "judgement_compatible",
+            "input_categories": [
+              "文語用言",
+              "動詞",
+              "形容詞",
+              "形状詞",
+              "助動詞"
+            ],
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_nari_hearsay"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "なり",
+              "rule": "classical_nari_hearsay",
+              "class_name": "ナリ活用",
+              "ctype": [
+                "助動詞-ナリ"
+              ],
+              "forms": {
+                "連用形": [
+                  "なり"
+                ],
+                "終止形": [
+                  "なり"
+                ],
+                "連体形": [
+                  "なる"
+                ],
+                "已然形": [
+                  "なれ"
+                ]
+              },
+              "connection": [
+                "終止形とラ変型の連体形"
+              ],
+              "inputs": [
+                {
+                  "id": "input0",
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "forms": [
+                    "terminal"
+                  ],
+                  "exclude_ctype": [
+                    "文語ラ行変格",
+                    "ラ行変格",
+                    "助動詞-ケリ",
+                    "助動詞-タリ",
+                    "助動詞-リ",
+                    "助動詞-メリ",
+                    "助動詞-ナリ",
+                    "助動詞-ズ",
+                    "文語助動詞-ズ"
+                  ]
+                },
+                {
+                  "id": "input1",
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "forms": [
+                    "attributive"
+                  ],
+                  "ctype": [
+                    "文語ラ行変格",
+                    "ラ行変格",
+                    "助動詞-ケリ",
+                    "助動詞-タリ",
+                    "助動詞-リ",
+                    "助動詞-メリ",
+                    "助動詞-ナリ"
+                  ]
+                },
+                {
+                  "id": "input2",
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "forms": [
+                    "attributive"
+                  ],
+                  "ctype": [
+                    "助動詞-ズ",
+                    "助動詞-ヌ",
+                    "文語助動詞-ズ",
+                    "文語助動詞-ヌ"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_nari_hearsay",
+          "label": "文言传闻／推定",
+          "paths": [
+            {
+              "id": "input0",
+              "group": "文言用言",
+              "label": "一般动词・形容词终止形",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ",
+                "助動詞-ズ",
+                "文語助動詞-ズ"
+              ],
+              "exclude_previous_operators": [
+                "negative_zuni"
+              ],
+              "exact_category": true,
+              "examples": [
+                "行く → 行くなり（伝聞）",
+                "美し → 美しなり（伝聞）"
+              ]
+            },
+            {
+              "id": "input1",
+              "group": "文言用言",
+              "label": "ラ变及ラ变型助动词连体形",
+              "steps": [],
+              "input": "input1",
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ],
+              "exact_category": true,
+              "examples": [
+                "あり → あるなり（伝聞）",
+                "けり → けるなり（伝聞）"
+              ]
+            },
+            {
+              "id": "input2",
+              "group": "文言用言",
+              "label": "文言助动词：ず",
+              "steps": [
+                "变ざる"
+              ],
+              "input": "input2",
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "ctypes": [
+                "助動詞-ズ",
+                "助動詞-ヌ",
+                "文語助動詞-ズ",
+                "文語助動詞-ヌ"
+              ],
+              "previous_operators": [
+                "negative_zuni"
+              ],
+              "exact_category": true,
+              "examples": [
+                "ず → ざるなり（伝聞）"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.nari_hearsay",
+          "title": "なり（文言传闻／推定）",
+          "function_summary": "文言助动词，接在终止形（ラ变接连体形）后表示据听觉或他人之言作出的推定与传闻（区别于接体言・连体形的断定「なり」）。",
+          "connection": "一般用言终止形、ラ变连体形或「ず」连体形（ざる）＋なり。",
+          "example_pairs": [
+            {
+              "ja": "秋の野に人待つ虫の声すなり。",
+              "zh": "听见秋野里传来鸣虫似在待人的叫声。（推定）"
+            },
+            {
+              "ja": "遠くより鐘の音すなり。",
+              "zh": "听见远处传来钟声。（推定）"
+            }
+          ],
+          "examples": [
+            {
+              "ja": "秋の野に人待つ虫の声すなり。",
+              "zh": "听见秋野里传来鸣虫似在待人的叫声。（推定）"
+            },
+            {
+              "ja": "遠くより鐘の音すなり。",
+              "zh": "听见远处传来钟声。（推定）"
+            }
+          ],
+          "has_example_pair": true,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        },
+        "change_summary": [
+          "修复接续错误：将 classical_aux.inputs[1] 的 forms 从错误的「continuative」修正为「attributive」（ラ变连体形），input0 仅排除「ズ」以保留完了「ぬ」终止形接续，并通过 previous_operators: [\"negative_zuni\"] 区分否定「ず」",
+          "将 execution.rule_group 规范为「文言传闻／推定」、input_label 改为「文言用言终止形或ラ变连体形」，补齐 input_categories",
+          "合并为「文言用言」3 条路径消除超长 cType 溢出，补充 2 条双语 example_pair"
+        ],
+        "expected_score": 98,
+        "deprecated": false
+      }
+    },
+    {
+      "id": "classical_tari_copula",
+      "order": 4,
+      "category": "classical",
+      "file": "classical.json",
+      "score": 71,
+      "grade": "C",
+      "expected_score": 97,
+      "issues": [
+        "rule_group为「タリ活用」",
+        "paths含非六组「名词」与内部用语「タリ活用可能词干」",
+        "input_categories为空",
+        "缺example_pair"
+      ],
+      "status": "pending",
+      "comment": "",
+      "reviewed_at": null,
+      "before": {
+        "operator": {
+          "definition": {
+            "label": "断定",
+            "title": "断定",
+            "concept": "grammar.classical.tari_copula",
+            "prototype": "たり"
+          },
+          "execution": {
+            "stage": "classical",
+            "executor": "classical_conjugation",
+            "rule_group": "タリ活用",
+            "input_label": "体言",
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0,
+            "input_category_mode": "exact",
+            "input_categories": []
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_tari_copula"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "たり",
+              "rule": "classical_tari_copula",
+              "class_name": "タリ活用",
+              "ctype": [
+                "助動詞-タリ"
+              ],
+              "forms": {
+                "未然形": [
+                  "たら"
+                ],
+                "連用形": [
+                  "たり",
+                  "と"
+                ],
+                "終止形": [
+                  "たり"
+                ],
+                "連体形": [
+                  "たる"
+                ],
+                "已然形": [
+                  "たれ"
+                ],
+                "命令形": [
+                  "たれ"
+                ]
+              },
+              "connection": [
+                "体言"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "stem"
+                  ],
+                  "categories": [
+                    "名詞",
+                    "形状詞",
+                    "代名詞",
+                    "副詞"
+                  ],
+                  "id": "input0"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_tari_copula",
+          "label": "断定",
+          "paths": [
+            {
+              "id": "input0_adverb",
+              "input": "input0",
+              "group": "副词",
+              "label": "タリ活用可能词干",
+              "steps": [
+                "タリ活用可能词干"
+              ],
+              "categories": [
+                "副詞"
+              ],
+              "capabilities": 16,
+              "forms": [
+                "stem"
+              ]
+            },
+            {
+              "id": "input0_noun",
+              "group": "名词",
+              "label": "词干",
+              "steps": [
+                "词干"
+              ],
+              "input": "input0",
+              "categories": [
+                "名詞",
+                "代名詞"
+              ],
+              "forms": [
+                "stem"
+              ]
+            },
+            {
+              "id": "input0_na",
+              "group": "ナ形容词",
+              "label": "词干",
+              "steps": [
+                "词干"
+              ],
+              "input": "input0",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "stem"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.tari_copula",
+          "title": "たり（文言断定）",
+          "function_summary": "文语助动词たり，表示断定",
+          "connection": "体言＋たり。",
+          "example_pairs": [],
+          "examples": [
+            {
+              "ja": "堂々たる姿",
+              "zh": ""
+            }
+          ],
+          "has_example_pair": false,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        }
+      },
+      "after": {
+        "operator": {
+          "definition": {
+            "label": "断定",
+            "title": "断定",
+            "concept": "grammar.classical.tari_copula",
+            "prototype": "たり"
+          },
+          "execution": {
+            "executor": "classical_conjugation",
+            "stage": "classical",
+            "rule_group": "文言断定",
+            "input_label": "体言或タリ型副词词干",
+            "input_category_mode": "judgement_compatible",
+            "input_categories": [
+              "名詞",
+              "代名詞",
+              "形状詞",
+              "副詞"
+            ],
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_tari_copula"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "たり",
+              "rule": "classical_tari_copula",
+              "class_name": "タリ活用",
+              "ctype": [
+                "助動詞-タリ"
+              ],
+              "forms": {
+                "未然形": [
+                  "たら"
+                ],
+                "連用形": [
+                  "たり",
+                  "と"
+                ],
+                "終止形": [
+                  "たり"
+                ],
+                "連体形": [
+                  "たる"
+                ],
+                "已然形": [
+                  "たれ"
+                ],
+                "命令形": [
+                  "たれ"
+                ]
+              },
+              "connection": [
+                "体言"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "stem"
+                  ],
+                  "categories": [
+                    "名詞",
+                    "形状詞",
+                    "代名詞",
+                    "副詞"
+                  ],
+                  "id": "input0"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_tari_copula",
+          "label": "文言断定",
+          "paths": [
+            {
+              "id": "input0_na",
+              "group": "ナ形容词",
+              "label": "词干",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "stem"
+              ],
+              "exact_category": true,
+              "examples": [
+                "堂々 → 堂々たり",
+                "悠然 → 悠然たり"
+              ]
+            },
+            {
+              "id": "input0_noun",
+              "group": "名词",
+              "label": "词干",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "名詞",
+                "代名詞"
+              ],
+              "forms": [
+                "stem"
+              ],
+              "exact_category": true,
+              "examples": [
+                "君子 → 君子たり",
+                "師 → 師たり"
+              ]
+            },
+            {
+              "id": "input0_adverb",
+              "group": "副词",
+              "label": "タリ型副词词干",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "副詞"
+              ],
+              "forms": [
+                "stem"
+              ],
+              "capabilities": 16,
+              "exact_category": true,
+              "examples": [
+                "青々 → 青々たり",
+                "赤々 → 赤々たり"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.tari_copula",
+          "title": "たり（文言断定）",
+          "function_summary": "由「と＋あり」融合而成的文言断定助动词，接在体言或汉语音词词干后（现代书面语保留「たる」「として」修饰格式，如「堂々たる」「指導者たる者」）。",
+          "connection": "体言或タリ型词干＋たり（连体形たる、连用形と）。",
+          "example_pairs": [
+            {
+              "ja": "指導者たる者は常に冷静であるべきだ。",
+              "zh": "身居领导者地位的人应当时刻保持冷静。"
+            },
+            {
+              "ja": "堂々たる態度で会場に入った。",
+              "zh": "以堂堂正正的姿态步入会场。"
+            }
+          ],
+          "examples": [
+            {
+              "ja": "指導者たる者は常に冷静であるべきだ。",
+              "zh": "身居领导者地位的人应当时刻保持冷静。"
+            },
+            {
+              "ja": "堂々たる態度で会場に入った。",
+              "zh": "以堂堂正正的姿态步入会场。"
+            }
+          ],
+          "has_example_pair": true,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        },
+        "change_summary": [
+          "将 execution.rule_group 规范为「文言断定」、input_label 改为「体言或タリ型副词词干」，补齐 input_categories（含名詞・代名詞・形状詞・副詞）",
+          "按六组规范清洗 3 条路径（体言入「ナ形容词」「名词」，副词改写为「タリ型副词词干」），置 steps: []",
+          "补充 2 条包含「たる」「として／と」用法的双语 example_pair"
+        ],
+        "expected_score": 97,
+        "deprecated": false
+      }
+    },
+    {
+      "id": "classical_yaunari",
+      "order": 5,
+      "category": "classical",
+      "file": "classical.json",
+      "score": 73,
+      "grade": "C",
+      "expected_score": 97,
+      "issues": [
+        "rule_group为「ナリ活用」",
+        "paths含非六组「名词」",
+        "input_categories为空",
+        "缺example_pair"
+      ],
+      "status": "pending",
+      "comment": "",
+      "reviewed_at": null,
+      "before": {
+        "operator": {
+          "definition": {
+            "label": "比况／例示",
+            "title": "比况／例示",
+            "concept": "grammar.classical.yaunari",
+            "prototype": "やうなり"
+          },
+          "execution": {
+            "stage": "classical",
+            "executor": "classical_conjugation",
+            "rule_group": "文言比况／例示",
+            "input_label": "体言＋の或用言连体形",
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0,
+            "input_category_mode": "judgement_compatible",
+            "input_categories": [
+              "名詞",
+              "代名詞",
+              "動詞",
+              "形容詞",
+              "形状詞",
+              "助動詞",
+              "文語用言"
+            ]
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_yaunari"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [
+            {
+              "kind": "classical_yaunari",
+              "head": 2,
+              "tokens": [
+                {
+                  "equals": {
+                    "surface": [
+                      "の"
+                    ],
+                    "pos": [
+                      "助詞"
+                    ],
+                    "sub": [
+                      "格助詞",
+                      "連体化"
+                    ]
+                  }
+                },
+                {
+                  "equals": {
+                    "pos": [
+                      "形状詞"
+                    ],
+                    "sub": [
+                      "助動詞語幹"
+                    ],
+                    "lemma": [
+                      "様"
+                    ],
+                    "surface": [
+                      "やう",
+                      "よう"
+                    ]
+                  }
+                },
+                {
+                  "equals": {
+                    "pos": [
+                      "助動詞"
+                    ],
+                    "ctype": [
+                      "文語助動詞-ナリ-断定",
+                      "助動詞-ナリ"
+                    ]
+                  }
+                }
+              ],
+              "forms": [
+                "stem",
+                "attributive"
+              ],
+              "categories": [
+                "名詞",
+                "代名詞",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞",
+                "文語用言"
+              ]
+            },
+            {
+              "kind": "classical_yaunari",
+              "head": 1,
+              "tokens": [
+                {
+                  "equals": {
+                    "pos": [
+                      "形状詞"
+                    ],
+                    "sub": [
+                      "助動詞語幹"
+                    ],
+                    "lemma": [
+                      "様"
+                    ],
+                    "surface": [
+                      "やう",
+                      "よう"
+                    ]
+                  }
+                },
+                {
+                  "equals": {
+                    "pos": [
+                      "助動詞"
+                    ],
+                    "ctype": [
+                      "文語助動詞-ナリ-断定",
+                      "助動詞-ナリ"
+                    ]
+                  }
+                }
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ]
+            }
+          ],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "やうなり",
+              "aliases": [
+                "ようなり"
+              ],
+              "rule": "classical_yaunari",
+              "class_name": "ナリ活用",
+              "ctype": [
+                "助動詞-ヤウナリ",
+                "助動詞-ヨウナリ"
+              ],
+              "forms": {
+                "未然形": [
+                  "やうなら",
+                  "ようなら"
+                ],
+                "連用形": [
+                  "やうなり",
+                  "やうに",
+                  "ようなり",
+                  "ように"
+                ],
+                "終止形": [
+                  "やうなり",
+                  "ようなり"
+                ],
+                "連体形": [
+                  "やうなる",
+                  "ようなる"
+                ],
+                "已然形": [
+                  "やうなれ",
+                  "ようなれ"
+                ],
+                "命令形": [
+                  "やうなれ",
+                  "ようなれ"
+                ]
+              },
+              "connection": [
+                "体言（＋の）或连体形"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "stem"
+                  ],
+                  "categories": [
+                    "名詞",
+                    "形状詞",
+                    "代名詞"
+                  ],
+                  "id": "input0"
+                },
+                {
+                  "forms": [
+                    "attributive"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "id": "input1"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_yaunari",
+          "label": "文言比况／例示",
+          "paths": [
+            {
+              "id": "input0_na",
+              "group": "ナ形容词",
+              "label": "词干（＋の）",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "stem"
+              ]
+            },
+            {
+              "id": "input0_noun",
+              "group": "名词",
+              "label": "词干＋の",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "名詞",
+                "代名詞"
+              ],
+              "forms": [
+                "stem"
+              ]
+            },
+            {
+              "id": "input1",
+              "group": "文言用言",
+              "label": "用言连体形",
+              "steps": [],
+              "input": "input1",
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ],
+              "forms": [
+                "attributive"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.yaunari",
+          "title": "やうなり（文言比况／例示）",
+          "function_summary": "文语助动词やうなり，表示比况／例示",
+          "connection": "体言＋やうなり。",
+          "example_pairs": [],
+          "examples": [
+            {
+              "ja": "夢やうなり",
+              "zh": ""
+            }
+          ],
+          "has_example_pair": false,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        }
+      },
+      "after": {
+        "operator": {
+          "definition": {
+            "label": "比况／例示",
+            "title": "比况／例示",
+            "concept": "grammar.classical.yaunari",
+            "prototype": "やうなり"
+          },
+          "execution": {
+            "executor": "classical_conjugation",
+            "stage": "classical",
+            "rule_group": "文言比况／例示",
+            "input_label": "体言＋の或用言连体形",
+            "input_category_mode": "judgement_compatible",
+            "input_categories": [
+              "名詞",
+              "代名詞",
+              "動詞",
+              "形容詞",
+              "形状詞",
+              "助動詞",
+              "文語用言"
+            ],
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_yaunari"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [
+            {
+              "kind": "classical_yaunari",
+              "head": 2,
+              "tokens": [
+                {
+                  "equals": {
+                    "surface": [
+                      "の"
+                    ],
+                    "pos": [
+                      "助詞"
+                    ],
+                    "sub": [
+                      "格助詞",
+                      "連体化"
+                    ]
+                  }
+                },
+                {
+                  "equals": {
+                    "pos": [
+                      "形状詞"
+                    ],
+                    "sub": [
+                      "助動詞語幹"
+                    ],
+                    "lemma": [
+                      "様"
+                    ],
+                    "surface": [
+                      "やう",
+                      "よう"
+                    ]
+                  }
+                },
+                {
+                  "equals": {
+                    "pos": [
+                      "助動詞"
+                    ],
+                    "ctype": [
+                      "文語助動詞-ナリ-断定",
+                      "助動詞-ナリ"
+                    ]
+                  }
+                }
+              ],
+              "forms": [
+                "stem",
+                "attributive"
+              ],
+              "categories": [
+                "名詞",
+                "代名詞",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞",
+                "文語用言"
+              ]
+            },
+            {
+              "kind": "classical_yaunari",
+              "head": 1,
+              "tokens": [
+                {
+                  "equals": {
+                    "pos": [
+                      "形状詞"
+                    ],
+                    "sub": [
+                      "助動詞語幹"
+                    ],
+                    "lemma": [
+                      "様"
+                    ],
+                    "surface": [
+                      "やう",
+                      "よう"
+                    ]
+                  }
+                },
+                {
+                  "equals": {
+                    "pos": [
+                      "助動詞"
+                    ],
+                    "ctype": [
+                      "文語助動詞-ナリ-断定",
+                      "助動詞-ナリ"
+                    ]
+                  }
+                }
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ]
+            }
+          ],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "やうなり",
+              "aliases": [
+                "ようなり"
+              ],
+              "rule": "classical_yaunari",
+              "class_name": "ナリ活用",
+              "ctype": [
+                "助動詞-ヤウナリ",
+                "助動詞-ヨウナリ"
+              ],
+              "forms": {
+                "未然形": [
+                  "やうなら",
+                  "ようなら"
+                ],
+                "連用形": [
+                  "やうなり",
+                  "やうに",
+                  "ようなり",
+                  "ように"
+                ],
+                "終止形": [
+                  "やうなり",
+                  "ようなり"
+                ],
+                "連体形": [
+                  "やうなる",
+                  "ようなる"
+                ],
+                "已然形": [
+                  "やうなれ",
+                  "ようなれ"
+                ],
+                "命令形": [
+                  "やうなれ",
+                  "ようなれ"
+                ]
+              },
+              "connection": [
+                "体言（＋の）或连体形"
+              ],
+              "inputs": [
+                {
+                  "id": "input0",
+                  "categories": [
+                    "名詞",
+                    "形状詞",
+                    "代名詞"
+                  ],
+                  "forms": [
+                    "stem"
+                  ]
+                },
+                {
+                  "id": "input1",
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "forms": [
+                    "attributive"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_yaunari",
+          "label": "文言比况／例示",
+          "paths": [
+            {
+              "id": "input0_na",
+              "group": "ナ形容词",
+              "label": "词干（＋の）",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "stem"
+              ],
+              "exact_category": true,
+              "examples": [
+                "あはれ → あはれのやうなり"
+              ]
+            },
+            {
+              "id": "input0_noun",
+              "group": "名词",
+              "label": "词干＋の",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "名詞",
+                "代名詞"
+              ],
+              "forms": [
+                "stem"
+              ],
+              "exact_category": true,
+              "examples": [
+                "花 → 花のやうなり",
+                "雪 → 雪のやうなり"
+              ]
+            },
+            {
+              "id": "input1",
+              "group": "文言用言",
+              "label": "用言连体形",
+              "steps": [],
+              "input": "input1",
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "exact_category": true,
+              "examples": [
+                "咲く → 咲くやうなり",
+                "流る → 流るるやうなり"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.yaunari",
+          "title": "やうなり（文言比况／例示）",
+          "function_summary": "由「やう（様）＋断定なり」构成，接在体言＋の或用言连体形后表示比况、例示或委婉断定（现代语「ようだ」的前身）。",
+          "connection": "体言＋の或用言连体形＋やうなり。",
+          "example_pairs": [
+            {
+              "ja": "過ぎし日は夢のやうなり。",
+              "zh": "逝去的往日犹如一场梦。"
+            },
+            {
+              "ja": "花の咲くやうなり。",
+              "zh": "宛如花开一般。"
+            }
+          ],
+          "examples": [
+            {
+              "ja": "過ぎし日は夢のやうなり。",
+              "zh": "逝去的往日犹如一场梦。"
+            },
+            {
+              "ja": "花の咲くやうなり。",
+              "zh": "宛如花开一般。"
+            }
+          ],
+          "has_example_pair": true,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        },
+        "change_summary": [
+          "将 execution.rule_group 规范为「文言比况／例示」、input_label 改为「体言＋の或用言连体形」，补齐 input_categories",
+          "新增「の＋やう＋なり」与「やう＋なり」序列规则并补全用言连体形入口，按六组规范清洗 3 条路径",
+          "补充 2 条覆盖「体言＋の＋やうなり」与「连体形＋やうなり」的双语 example_pair"
+        ],
+        "expected_score": 97,
+        "deprecated": false
+      }
+    },
+    {
+      "id": "classical_gotokunari",
+      "order": 6,
+      "category": "classical",
+      "file": "classical.json",
+      "score": 72,
+      "grade": "C",
+      "expected_score": 97,
+      "issues": [
+        "rule_group为「ナリ活用」",
+        "paths含非六组「名词」且input1按5类POS重复复制",
+        "input_categories为空",
+        "缺example_pair"
+      ],
+      "status": "pending",
+      "comment": "",
+      "reviewed_at": null,
+      "before": {
+        "operator": {
+          "definition": {
+            "label": "比况",
+            "title": "比况",
+            "concept": "grammar.classical.gotokunari",
+            "prototype": "ごとくなり"
+          },
+          "execution": {
+            "stage": "classical",
+            "executor": "classical_conjugation",
+            "rule_group": "ナリ活用",
+            "input_label": "連体形と体言",
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0,
+            "input_category_mode": "exact",
+            "input_categories": []
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_gotokunari"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "ごとくなり",
+              "rule": "classical_gotokunari",
+              "class_name": "ナリ活用",
+              "ctype": [
+                "助動詞-ゴトクナリ"
+              ],
+              "forms": {
+                "未然形": [
+                  "ごとくなら"
+                ],
+                "連用形": [
+                  "ごとくなり",
+                  "ごとくに"
+                ],
+                "終止形": [
+                  "ごとくなり"
+                ],
+                "連体形": [
+                  "ごとくなる"
+                ],
+                "已然形": [
+                  "ごとくなれ"
+                ],
+                "命令形": [
+                  "ごとくなれ"
+                ]
+              },
+              "connection": [
+                "連体形と体言"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "stem"
+                  ],
+                  "categories": [
+                    "名詞",
+                    "形状詞",
+                    "代名詞"
+                  ],
+                  "id": "input0"
+                },
+                {
+                  "forms": [
+                    "attributive"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "id": "input1"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_gotokunari",
+          "label": "比况",
+          "paths": [
+            {
+              "id": "input0_noun",
+              "group": "名词",
+              "label": "词干",
+              "steps": [
+                "词干"
+              ],
+              "input": "input0",
+              "categories": [
+                "名詞",
+                "代名詞"
+              ],
+              "forms": [
+                "stem"
+              ]
+            },
+            {
+              "id": "input0_na",
+              "group": "ナ形容词",
+              "label": "词干",
+              "steps": [
+                "词干"
+              ],
+              "input": "input0",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "stem"
+              ]
+            },
+            {
+              "id": "input1_classical",
+              "group": "文言用言",
+              "label": "连体形",
+              "steps": [
+                "连体形"
+              ],
+              "input": "input1",
+              "categories": [
+                "文語用言"
+              ],
+              "forms": [
+                "attributive"
+              ]
+            },
+            {
+              "id": "input1_verb",
+              "group": "动词",
+              "label": "连体形",
+              "steps": [
+                "连体形"
+              ],
+              "input": "input1",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "attributive"
+              ]
+            },
+            {
+              "id": "input1_adjective",
+              "group": "イ形容词",
+              "label": "连体形",
+              "steps": [
+                "连体形"
+              ],
+              "input": "input1",
+              "categories": [
+                "形容詞"
+              ],
+              "forms": [
+                "attributive"
+              ]
+            },
+            {
+              "id": "input1_na",
+              "group": "ナ形容词",
+              "label": "连体形",
+              "steps": [
+                "连体形"
+              ],
+              "input": "input1",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "attributive"
+              ]
+            },
+            {
+              "id": "input1_auxiliary",
+              "group": "助动词",
+              "label": "连体形",
+              "steps": [
+                "连体形"
+              ],
+              "input": "input1",
+              "categories": [
+                "助動詞"
+              ],
+              "forms": [
+                "attributive"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.gotokunari",
+          "title": "ごとくなり（文言比况）",
+          "function_summary": "文语助动词ごとくなり，表示比况",
+          "connection": "連体形と体言＋ごとくなり。",
+          "example_pairs": [],
+          "examples": [
+            {
+              "ja": "夢ごとくなり",
+              "zh": ""
+            }
+          ],
+          "has_example_pair": false,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        }
+      },
+      "after": {
+        "operator": {
+          "definition": {
+            "label": "比况",
+            "title": "比况",
+            "concept": "grammar.classical.gotokunari",
+            "prototype": "ごとくなり"
+          },
+          "execution": {
+            "executor": "classical_conjugation",
+            "stage": "classical",
+            "rule_group": "文言比况",
+            "input_label": "体言（＋の）或用言连体形",
+            "input_category_mode": "judgement_compatible",
+            "input_categories": [
+              "名詞",
+              "代名詞",
+              "形状詞",
+              "動詞",
+              "形容詞",
+              "助動詞",
+              "文語用言"
+            ],
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_gotokunari"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "ごとくなり",
+              "rule": "classical_gotokunari",
+              "class_name": "ナリ活用",
+              "ctype": [
+                "助動詞-ゴトクナリ"
+              ],
+              "forms": {
+                "未然形": [
+                  "ごとくなら"
+                ],
+                "連用形": [
+                  "ごとくなり",
+                  "ごとくに"
+                ],
+                "終止形": [
+                  "ごとくなり"
+                ],
+                "連体形": [
+                  "ごとくなる"
+                ],
+                "已然形": [
+                  "ごとくなれ"
+                ],
+                "命令形": [
+                  "ごとくなれ"
+                ]
+              },
+              "connection": [
+                "連体形と体言"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "stem"
+                  ],
+                  "categories": [
+                    "名詞",
+                    "形状詞",
+                    "代名詞"
+                  ],
+                  "id": "input0"
+                },
+                {
+                  "forms": [
+                    "attributive"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "id": "input1"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_gotokunari",
+          "label": "文言比况",
+          "paths": [
+            {
+              "id": "input0_na",
+              "group": "ナ形容词",
+              "label": "词干（＋の）",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "stem"
+              ],
+              "exact_category": true,
+              "examples": [
+                "あはれ → あはれのごとくなり"
+              ]
+            },
+            {
+              "id": "input0_noun",
+              "group": "名词",
+              "label": "词干（＋の）",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "名詞",
+                "代名詞"
+              ],
+              "forms": [
+                "stem"
+              ],
+              "exact_category": true,
+              "examples": [
+                "花 → 花のごとくなり",
+                "雪 → 雪のごとくなり"
+              ]
+            },
+            {
+              "id": "input1",
+              "group": "文言用言",
+              "label": "用言连体形",
+              "steps": [],
+              "input": "input1",
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "exact_category": true,
+              "examples": [
+                "行く → 行くがごとくなり",
+                "流る → 流るるごとくなり"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.gotokunari",
+          "title": "ごとくなり（文言比况）",
+          "function_summary": "「ごとし」与断定「なり」结合的文言比况表达，主要用于汉文训读体，表示“如同……一样”。",
+          "connection": "体言（＋の）或用言连体形＋ごとくなり。",
+          "example_pairs": [
+            {
+              "ja": "歳月は流るるごとくなり。",
+              "zh": "岁月宛如流水般逝去。"
+            },
+            {
+              "ja": "事の次第は右に記すごとくなり。",
+              "zh": "事情的经过如右所述。"
+            }
+          ],
+          "examples": [
+            {
+              "ja": "歳月は流るるごとくなり。",
+              "zh": "岁月宛如流水般逝去。"
+            },
+            {
+              "ja": "事の次第は右に記すごとくなり。",
+              "zh": "事情的经过如右所述。"
+            }
+          ],
+          "has_example_pair": true,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        },
+        "change_summary": [
+          "将 execution.rule_group 规范为「文言比况」、input_label 改为「体言（＋の）或用言连体形」，补齐 input_categories",
+          "清洗体言入「ナ形容词」「名词」（兼容「体言＋の＋ごとくなり」），并将 5 条重复用言路径合并为「文言用言」单条路径，补充 2 条双语 example_pair"
+        ],
+        "expected_score": 97,
+        "deprecated": false
+      }
+    },
+    {
+      "id": "classical_beranari",
+      "order": 7,
+      "category": "classical",
+      "file": "classical.json",
+      "score": 66,
+      "grade": "C",
+      "expected_score": 98,
+      "issues": [
+        "input0未排除ズ/ヌ",
+        "input1按5类POS复制且steps超长cType溢出UI",
+        "rule_group为「ナリ活用」",
+        "input_label为日文"
+      ],
+      "status": "pending",
+      "comment": "",
+      "reviewed_at": null,
+      "before": {
+        "operator": {
+          "definition": {
+            "label": "推量",
+            "title": "推量",
+            "concept": "grammar.classical.beranari",
+            "prototype": "べらなり"
+          },
+          "execution": {
+            "stage": "classical",
+            "executor": "classical_conjugation",
+            "rule_group": "ナリ活用",
+            "input_label": "終止形とラ変型の連体形",
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0,
+            "input_category_mode": "exact",
+            "input_categories": []
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_beranari"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "べらなり",
+              "rule": "classical_beranari",
+              "class_name": "ナリ活用",
+              "ctype": [
+                "助動詞-ベラナリ"
+              ],
+              "forms": {
+                "連用形": [
+                  "べらに"
+                ],
+                "終止形": [
+                  "べらなり"
+                ],
+                "連体形": [
+                  "べらなる"
+                ],
+                "已然形": [
+                  "べらなれ"
+                ]
+              },
+              "connection": [
+                "終止形とラ変型の連体形"
+              ],
+              "inputs": [
+                {
+                  "forms": [
+                    "terminal"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "exclude_ctype": [
+                    "文語ラ行変格",
+                    "ラ行変格",
+                    "助動詞-ケリ",
+                    "助動詞-タリ",
+                    "助動詞-リ",
+                    "助動詞-メリ",
+                    "助動詞-ナリ"
+                  ],
+                  "id": "input0"
+                },
+                {
+                  "ctype": [
+                    "文語ラ行変格",
+                    "ラ行変格",
+                    "助動詞-ケリ",
+                    "助動詞-タリ",
+                    "助動詞-リ",
+                    "助動詞-メリ",
+                    "助動詞-ナリ"
+                  ],
+                  "forms": [
+                    "attributive"
+                  ],
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "id": "input1"
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_beranari",
+          "label": "推量",
+          "paths": [
+            {
+              "id": "input0_classical",
+              "group": "文言用言",
+              "label": "终止形 · 排除指定活用型",
+              "steps": [
+                "终止形 · 排除指定活用型"
+              ],
+              "input": "input0",
+              "categories": [
+                "文語用言"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input0_verb",
+              "group": "动词",
+              "label": "终止形 · 排除指定活用型",
+              "steps": [
+                "终止形 · 排除指定活用型"
+              ],
+              "input": "input0",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input0_adjective",
+              "group": "イ形容词",
+              "label": "终止形 · 排除指定活用型",
+              "steps": [
+                "终止形 · 排除指定活用型"
+              ],
+              "input": "input0",
+              "categories": [
+                "形容詞"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input0_na",
+              "group": "ナ形容词",
+              "label": "终止形 · 排除指定活用型",
+              "steps": [
+                "终止形 · 排除指定活用型"
+              ],
+              "input": "input0",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input0_auxiliary",
+              "group": "助动词",
+              "label": "终止形 · 排除指定活用型",
+              "steps": [
+                "终止形 · 排除指定活用型"
+              ],
+              "input": "input0",
+              "categories": [
+                "助動詞"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input1_classical",
+              "group": "文言用言",
+              "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+              "steps": [
+                "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+              ],
+              "input": "input1",
+              "categories": [
+                "文語用言"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input1_verb",
+              "group": "动词",
+              "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+              "steps": [
+                "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+              ],
+              "input": "input1",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input1_adjective",
+              "group": "イ形容词",
+              "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+              "steps": [
+                "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+              ],
+              "input": "input1",
+              "categories": [
+                "形容詞"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input1_na",
+              "group": "ナ形容词",
+              "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+              "steps": [
+                "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+              ],
+              "input": "input1",
+              "categories": [
+                "形状詞"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            },
+            {
+              "id": "input1_auxiliary",
+              "group": "助动词",
+              "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+              "steps": [
+                "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+              ],
+              "input": "input1",
+              "categories": [
+                "助動詞"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.beranari",
+          "title": "べらなり（文言推量）",
+          "function_summary": "文语助动词べらなり，表示推量",
+          "connection": "終止形とラ変型の連体形＋べらなり。",
+          "example_pairs": [],
+          "examples": [
+            {
+              "ja": "行くべらなり",
+              "zh": ""
+            }
+          ],
+          "has_example_pair": false,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        }
+      },
+      "after": {
+        "operator": {
+          "definition": {
+            "label": "推量",
+            "title": "推量",
+            "concept": "grammar.classical.beranari",
+            "prototype": "べらなり"
+          },
+          "execution": {
+            "executor": "classical_conjugation",
+            "stage": "classical",
+            "rule_group": "文言推量",
+            "input_label": "文言用言终止形或ラ变连体形",
+            "input_category_mode": "judgement_compatible",
+            "input_categories": [
+              "文語用言",
+              "動詞",
+              "形容詞",
+              "形状詞",
+              "助動詞"
+            ],
+            "output_category": "文語用言",
+            "terminal_mode": "pause_or_continue",
+            "order_rank": 0
+          },
+          "connection_type": "direct",
+          "connection_rule": "classical_beranari"
+        },
+        "rules": {
+          "features": [],
+          "connections": [],
+          "sequences": [],
+          "predicates": [],
+          "classical_aux": [
+            {
+              "lemma": "べらなり",
+              "rule": "classical_beranari",
+              "class_name": "ナリ活用",
+              "ctype": [
+                "助動詞-ベラナリ"
+              ],
+              "forms": {
+                "連用形": [
+                  "べらに"
+                ],
+                "終止形": [
+                  "べらなり"
+                ],
+                "連体形": [
+                  "べらなる"
+                ],
+                "已然形": [
+                  "べらなれ"
+                ]
+              },
+              "connection": [
+                "終止形とラ変型の連体形"
+              ],
+              "inputs": [
+                {
+                  "id": "input0",
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "forms": [
+                    "terminal"
+                  ],
+                  "exclude_ctype": [
+                    "文語ラ行変格",
+                    "ラ行変格",
+                    "助動詞-ケリ",
+                    "助動詞-タリ",
+                    "助動詞-リ",
+                    "助動詞-メリ",
+                    "助動詞-ナリ",
+                    "助動詞-ズ",
+                    "文語助動詞-ズ"
+                  ]
+                },
+                {
+                  "id": "input1",
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "forms": [
+                    "attributive"
+                  ],
+                  "ctype": [
+                    "文語ラ行変格",
+                    "ラ行変格",
+                    "助動詞-ケリ",
+                    "助動詞-タリ",
+                    "助動詞-リ",
+                    "助動詞-メリ",
+                    "助動詞-ナリ"
+                  ]
+                },
+                {
+                  "id": "input2",
+                  "categories": [
+                    "文語用言",
+                    "動詞",
+                    "形容詞",
+                    "形状詞",
+                    "助動詞"
+                  ],
+                  "forms": [
+                    "attributive"
+                  ],
+                  "ctype": [
+                    "助動詞-ズ",
+                    "助動詞-ヌ",
+                    "文語助動詞-ズ",
+                    "文語助動詞-ヌ"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "paths": {
+          "source": "classical",
+          "rule_id": "classical_beranari",
+          "label": "文言推量",
+          "paths": [
+            {
+              "id": "input0",
+              "group": "文言用言",
+              "label": "一般动词・形容词终止形",
+              "steps": [],
+              "input": "input0",
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ],
+              "forms": [
+                "terminal"
+              ],
+              "exclude_ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ",
+                "助動詞-ズ",
+                "文語助動詞-ズ"
+              ],
+              "exclude_previous_operators": [
+                "negative_zuni"
+              ],
+              "exact_category": true,
+              "examples": [
+                "行く → 行くべらなり",
+                "美し → 美しべらなり"
+              ]
+            },
+            {
+              "id": "input1",
+              "group": "文言用言",
+              "label": "ラ变及ラ变型助动词连体形",
+              "steps": [],
+              "input": "input1",
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "ctypes": [
+                "文語ラ行変格",
+                "ラ行変格",
+                "助動詞-ケリ",
+                "助動詞-タリ",
+                "助動詞-リ",
+                "助動詞-メリ",
+                "助動詞-ナリ"
+              ],
+              "exact_category": true,
+              "examples": [
+                "あり → あるべらなり",
+                "けり → けるべらなり"
+              ]
+            },
+            {
+              "id": "input2",
+              "group": "文言用言",
+              "label": "文言助动词：ず",
+              "steps": [
+                "变ざる"
+              ],
+              "input": "input2",
+              "categories": [
+                "文語用言",
+                "動詞",
+                "形容詞",
+                "形状詞",
+                "助動詞"
+              ],
+              "forms": [
+                "attributive"
+              ],
+              "ctypes": [
+                "助動詞-ズ",
+                "助動詞-ヌ",
+                "文語助動詞-ズ",
+                "文語助動詞-ヌ"
+              ],
+              "previous_operators": [
+                "negative_zuni"
+              ],
+              "exact_category": true,
+              "examples": [
+                "ず → ざるべらなり"
+              ]
+            }
+          ]
+        },
+        "explanation": {
+          "concept_id": "grammar.classical.beranari",
+          "title": "べらなり（文言推量）",
+          "function_summary": "平安前期（如《古今和歌集》一带）使用的文言推量助动词，多从「べし」派生，表示理当或大概将会如此。",
+          "connection": "一般用言终止形、ラ变连体形或「ず」连体形（ざる）＋べらなり。",
+          "example_pairs": [
+            {
+              "ja": "梅の花咲きての後は散るべらなり。",
+              "zh": "梅花既已盛开，此后大概要凋零了吧。"
+            },
+            {
+              "ja": "秋の野に宿るべらなる旅人かな。",
+              "zh": "这旅人怕是要宿在这秋原之上了吧。"
+            }
+          ],
+          "examples": [
+            {
+              "ja": "梅の花咲きての後は散るべらなり。",
+              "zh": "梅花既已盛开，此后大概要凋零了吧。"
+            },
+            {
+              "ja": "秋の野に宿るべらなる旅人かな。",
+              "zh": "这旅人怕是要宿在这秋原之上了吧。"
+            }
+          ],
+          "has_example_pair": true,
+          "builtin_fallback_used": false,
+          "builtin_meaning": ""
+        },
+        "change_summary": [
+          "将 execution.rule_group 规范为「文言推量」、input_label 改为「文言用言终止形或ラ变连体形」，补齐 input_categories",
+          "在 inputs[0] 仅排除「ズ」以保留完了「ぬ」终止形接续，并通过 previous_operators: [\"negative_zuni\"] 区分否定「ず」，按 3 条「文言用言」路径合并消除长串 cType 溢出",
+          "补充 2 条双语 example_pair"
+        ],
+        "expected_score": 98,
+        "deprecated": false
+      }
+    }
+  ]
+}

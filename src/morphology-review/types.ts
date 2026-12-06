@@ -5,6 +5,7 @@ export interface PathItem {
   group: string;
   label: string;
   steps: string[];
+  branch?: string;
   categories?: string[];
   forms?: string[];
   ctypes?: string[];
@@ -21,6 +22,7 @@ export interface PathItem {
   predecessors?: Record<string, unknown>[];
   evidence?: string[];
   input?: string;
+  examples?: string[];
 }
 
 export interface PathBundle {
@@ -92,4 +94,55 @@ export interface DiffEntry {
   beforeVal: string;
   afterVal: string;
   kind: "same" | "added" | "removed" | "changed";
+}
+
+export interface MorphologyBatchExportItem {
+  id: string;
+  order: number;
+  category: string;
+  file: string;
+  score: number;
+  grade: "A" | "B" | "C" | "D";
+  issues: string[];
+  operator: RuleSnapshot["operator"];
+  rules: RuleSnapshot["rules"];
+  paths: RuleSnapshot["paths"];
+  explanation: RuleSnapshot["explanation"];
+}
+
+export interface MorphologyBatchExport {
+  schema: "readux.morphology-batch-export.v1";
+  exported_at: string;
+  source_schema: string;
+  total: number;
+  items: MorphologyBatchExportItem[];
+}
+
+export interface MorphologyPendingExportItem {
+  id: string;
+  order: number;
+  category: string;
+  file: string;
+  status: ReviewStatus;
+  score: number;
+  expected_score: number;
+  grade: "A" | "B" | "C" | "D";
+  issues: string[];
+  comment: string;
+  change_summary: string[];
+  deprecated?: boolean;
+  operator: RuleSnapshot["operator"];
+  rules: RuleSnapshot["rules"];
+  paths: RuleSnapshot["paths"];
+  explanation: RuleSnapshot["explanation"];
+}
+
+export interface MorphologyPendingExport {
+  schema: "readux.morphology-pending-export.v1";
+  exported_at: string;
+  source_schema: string;
+  batch: number;
+  scope: "pending" | "all";
+  total: number;
+  items: MorphologyPendingExportItem[];
 }
