@@ -18,8 +18,8 @@ use std::{
     sync::OnceLock,
 };
 
-pub const SCHEMA: &str = "readux.construction-artifact.v2";
-pub const ALGORITHM_REVISION: u32 = 3;
+pub const SCHEMA: &str = "readux.construction-artifact.v3";
+pub const ALGORITHM_REVISION: u32 = 4;
 
 pub const CATALOG_SOURCE: &str =
     include_str!("../../../configs/unidic-nlp/constructions/compiled/construction_matcher.json");
@@ -287,16 +287,151 @@ pub struct ConstructionOccurrence {
     pub evidence: Vec<String>,
 }
 
-/// 构式识别层完整产物（挂载于 `UnifiedDocument.construction`）。
+/// 关系解释所绑定的 L7 句法目标类型（子域 B）。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum RelationTargetKind {
+    CaseRelation,
+    Modification,
+    Coordination,
+    ClauseLink,
+    BunsetsuDep,
+}
+
+/// 助词叠加栈单层解析项（区分格关系、名词化、提示对比、限定、强调、句末语气等层次）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ParticleStackLayer {
+    pub surface: String,
+    pub lemma: String,
+    pub role: String,
+    pub role_label: String,
+    #[serde(default)]
+    pub entry_id: Option<String>,
+    pub char_range: [usize; 2],
+    #[serde(default)]
+    pub morpheme_indices: Vec<usize>,
+}
+
+/// 子域 B：句法关系与格助词/叠加栈解释对象（直接绑定 L7 边 ID）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RelationExplanation {
+    pub id: String,
+    pub target_kind: RelationTargetKind,
+    pub l7_ref_id: String,
+    pub entry_id: String,
+    /// 图上精化或保留短标签（2–4 字）
+    pub short_label: String,
+    /// 面板展示的角色说明名
+    pub refined_role_title: String,
+    /// 为 true 表示原 L7 短标签已自洽，仅挂载下钻词条
+    #[serde(default)]
+    pub preserves_l7_label: bool,
+    pub status: AnalysisStatus,
+    #[serde(default)]
+    pub resolved_sense_id: Option<String>,
+    #[serde(default)]
+    pub candidate_sense_ids: Vec<String>,
+    pub representative_surface: String,
+    pub representative_range: [usize; 2],
+    #[serde(default)]
+    pub representative_morpheme_indices: Vec<usize>,
+    pub source_surface: String,
+    pub source_range: [usize; 2],
+    #[serde(default)]
+    pub source_morpheme_indices: Vec<usize>,
+    pub target_surface: String,
+    pub target_range: [usize; 2],
+    #[serde(default)]
+    pub target_morpheme_indices: Vec<usize>,
+    #[serde(default)]
+    pub particle_stack: Vec<ParticleStackLayer>,
+    /// 子域 D：关联的 L4 算子 ID 列表（仅作形态—句法桥接，不屏蔽 L4）
+    #[serde(default)]
+    pub related_l4_operator_ids: Vec<String>,
+    /// 若该边由某条子域 A 构式主导，记录其 occurrence ID
+    #[serde(default)]
+    pub related_occurrence_id: Option<String>,
+    #[serde(default)]
+    pub clause_relation_kind: Option<ClauseRelationKind>,
+    #[serde(default)]
+    pub evidence: Vec<String>,
+}
+
+/// 子域 C：连续活用整行分组与整体解释对象（包含而非替代 L4 算子）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MorphologyGroupExplanation {
+    pub id: String,
+    pub rule_id: String,
+    pub chain_id: String,
+    /// 显式包含的 L4 算子 ID 列表（绝不写入 shadowed_l4_operator_ids）
+    pub encloses_operator_ids: Vec<String>,
+    pub char_range: [usize; 2],
+    #[serde(default)]
+    pub morpheme_indices: Vec<usize>,
+    pub surface: String,
+    pub entry_id: String,
+    pub group_kind: String,
+    /// 接续图行头/行标短名
+    pub row_label: String,
+    pub status: AnalysisStatus,
+    #[serde(default)]
+    pub resolved_sense_id: Option<String>,
+    #[serde(default)]
+    pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub evidence: Vec<String>,
+}
+
+/// 统一词元级语法索引目标类别。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum GrammarRefKind {
+    Construction,
+    Relation,
+    MorphologyGroup,
+}
+
+/// 统一词元级三角色命中分级（默认优先级：Representative > MorphologyGroup > Composition）。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum GrammarHitRole {
+    Representative,
+    MorphologyGroup,
+    Composition,
+}
+
+/// 词元级多角色反查索引项（贯通构式、关系与连续活用三类对象）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MorphemeGrammarRef {
+    pub target_kind: GrammarRefKind,
+    pub target_id: String,
+    pub entry_id: String,
+    pub hit_role: GrammarHitRole,
+    pub short_label: String,
+}
+
+/// 构式与句级语法解释层完整产物（挂载于 `UnifiedDocument.construction`）。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ConstructionArtifact {
     pub schema: String,
+    /// 子域 A：固定构式与半固定表达（G1-G7）
     #[serde(default)]
     pub occurrences: Vec<ConstructionOccurrence>,
+    /// 子域 B：有意义句法关系与格助词/叠加栈解释
+    #[serde(default)]
+    pub relation_explanations: Vec<RelationExplanation>,
+    /// 子域 C：连续活用整行分组与整体解释（绑定 L4 chain_id 与 operator_ids，包含而非替代）
+    #[serde(default)]
+    pub morphology_groups: Vec<MorphologyGroupExplanation>,
+    /// 向后兼容保留的复句关系摘要
     #[serde(default)]
     pub clause_relations: Vec<ClauseRelationRef>,
+    /// 向后兼容保留的构式词元索引
     #[serde(default)]
     pub morpheme_index: BTreeMap<usize, Vec<MorphemeConstructionRef>>,
+    /// 统一词元级多角色反查索引（区分 Representative / MorphologyGroup / Composition）
+    #[serde(default)]
+    pub grammar_index: BTreeMap<usize, Vec<MorphemeGrammarRef>>,
     #[serde(default)]
     pub category_index: BTreeMap<String, Vec<String>>,
     #[serde(default)]
@@ -310,8 +445,11 @@ impl Default for ConstructionArtifact {
         Self {
             schema: SCHEMA.into(),
             occurrences: Vec::new(),
+            relation_explanations: Vec::new(),
+            morphology_groups: Vec::new(),
             clause_relations: Vec::new(),
             morpheme_index: BTreeMap::new(),
+            grammar_index: BTreeMap::new(),
             category_index: BTreeMap::new(),
             shadowed_l4_operator_ids: Vec::new(),
             diagnostics: Vec::new(),
@@ -324,11 +462,72 @@ impl Default for ConstructionArtifact {
 // ============================================================================
 
 #[derive(Debug, Clone, Deserialize)]
+#[allow(dead_code)]
+pub(crate) struct RelationRuleSpec {
+    pub id: String,
+    #[allow(dead_code)]
+    pub category: String,
+    pub entry_id: String,
+    pub target_kind: RelationTargetKind,
+    pub short_label: String,
+    pub refined_role_title: String,
+    #[serde(default)]
+    pub preserves_l7_label: bool,
+    #[serde(default = "default_priority")]
+    pub priority: i32,
+    #[serde(default)]
+    pub clause_relation_kind: Option<ClauseRelationKind>,
+    #[serde(default)]
+    pub default_sense_id: Option<String>,
+    #[serde(default)]
+    pub r#match: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct MorphologyGroupStepSpec {
+    #[serde(default)]
+    pub kinds: Vec<String>,
+    #[serde(default)]
+    pub concept_ids: Vec<String>,
+    #[serde(default)]
+    pub surfaces: Vec<String>,
+    #[serde(default)]
+    pub normalized_forms: Vec<String>,
+    #[serde(default)]
+    pub optional: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct MorphologyGroupRuleSpec {
+    pub id: String,
+    pub entry_id: String,
+    pub group_kind: String,
+    pub row_label: String,
+    #[serde(default = "default_priority")]
+    pub priority: i32,
+    #[serde(default = "default_min_matched_ops")]
+    pub min_matched_ops: usize,
+    #[serde(default)]
+    pub require_chain_pos: Vec<String>,
+    #[serde(default)]
+    pub default_sense_id: Option<String>,
+    pub sequence: Vec<MorphologyGroupStepSpec>,
+}
+
+fn default_min_matched_ops() -> usize {
+    1
+}
+
+#[derive(Debug, Clone, Deserialize)]
 struct CompiledMatcherFile {
     #[allow(dead_code)]
     schema: String,
     catalog_revision: String,
     rules: Vec<ConstructionRuleSpec>,
+    #[serde(default)]
+    relation_rules: Vec<RelationRuleSpec>,
+    #[serde(default)]
+    morphology_group_rules: Vec<MorphologyGroupRuleSpec>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -561,6 +760,8 @@ struct ExternalSlotSpec {
 struct CompiledCatalog {
     catalog_revision: String,
     rules: Vec<ConstructionRuleSpec>,
+    relation_rules: Vec<RelationRuleSpec>,
+    morphology_group_rules: Vec<MorphologyGroupRuleSpec>,
     max_anchor_lookback: Vec<usize>,
     by_fixed_surface: HashMap<String, Vec<usize>>,
     by_lemma: HashMap<String, Vec<usize>>,
@@ -585,6 +786,8 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
         catalog_revision: parsed.catalog_revision,
         max_anchor_lookback: Vec::with_capacity(parsed.rules.len()),
         rules: parsed.rules,
+        relation_rules: parsed.relation_rules,
+        morphology_group_rules: parsed.morphology_group_rules,
         by_fixed_surface: HashMap::new(),
         by_lemma: HashMap::new(),
         by_surface: HashMap::new(),
@@ -1752,18 +1955,146 @@ pub fn analyze(
         }
     }
 
-    // ---------------- 构建统一复句逻辑关系层 ----------------
+    // ---------------- 构建统一复句逻辑关系层与子域 B/C 产物 ----------------
     let clause_relations = build_clause_relations(&ctx, &occurrences);
+    let relation_explanations = crate::construction_relations::build_relation_explanations(
+        text,
+        source_tokens,
+        morphemes,
+        morphology,
+        phrase,
+        &occurrences,
+    );
+    let shadowed_l4_set: HashSet<String> = shadowed_set.iter().cloned().collect();
+    let morphology_groups = crate::construction_morphology_groups::build_morphology_groups(
+        text,
+        morphemes,
+        morphology,
+        &cat.morphology_group_rules,
+        &shadowed_l4_set,
+    );
+    let _ = &cat.relation_rules;
+    let grammar_index = build_unified_grammar_index(
+        &occurrences,
+        &relation_explanations,
+        &morphology_groups,
+    );
 
     ConstructionArtifact {
         schema: SCHEMA.into(),
         occurrences,
+        relation_explanations,
+        morphology_groups,
         clause_relations,
         morpheme_index,
+        grammar_index,
         category_index,
         shadowed_l4_operator_ids: shadowed_set.into_iter().collect(),
         diagnostics,
     }
+}
+
+/// 汇总构式、句法关系与连续活用三类对象，按「代表 > 活用 > 组成」构建统一词元索引。
+fn build_unified_grammar_index(
+    occurrences: &[ConstructionOccurrence],
+    relation_explanations: &[RelationExplanation],
+    morphology_groups: &[MorphologyGroupExplanation],
+) -> BTreeMap<usize, Vec<MorphemeGrammarRef>> {
+    let mut index: BTreeMap<usize, Vec<MorphemeGrammarRef>> = BTreeMap::new();
+
+    for occ in occurrences {
+        if occ.superseded_by_occurrence_id.is_some() {
+            continue;
+        }
+        let short_label = occ
+            .refined_role
+            .clone()
+            .unwrap_or_else(|| occ.category.zh_label().into());
+        let mut rep_ms: HashSet<usize> = HashSet::new();
+        for c in &occ.constituents {
+            for &m in &c.morpheme_indices {
+                rep_ms.insert(m);
+            }
+        }
+        if let Some(ti) = &occ.tail_inflection {
+            for &m in &ti.morpheme_indices {
+                rep_ms.insert(m);
+            }
+        }
+        let mut comp_ms: HashSet<usize> = HashSet::new();
+        for s in &occ.slots {
+            if s.role == "argument" || s.role == "consequent" {
+                for &m in &s.morpheme_indices {
+                    if !rep_ms.contains(&m) {
+                        comp_ms.insert(m);
+                    }
+                }
+            }
+        }
+        for m in rep_ms {
+            index.entry(m).or_default().push(MorphemeGrammarRef {
+                target_kind: GrammarRefKind::Construction,
+                target_id: occ.id.clone(),
+                entry_id: occ.entry_id.clone(),
+                hit_role: GrammarHitRole::Representative,
+                short_label: short_label.clone(),
+            });
+        }
+        for m in comp_ms {
+            index.entry(m).or_default().push(MorphemeGrammarRef {
+                target_kind: GrammarRefKind::Construction,
+                target_id: occ.id.clone(),
+                entry_id: occ.entry_id.clone(),
+                hit_role: GrammarHitRole::Composition,
+                short_label: short_label.clone(),
+            });
+        }
+    }
+
+    for rel in relation_explanations {
+        let mut rep_ms: HashSet<usize> = rel.representative_morpheme_indices.iter().copied().collect();
+        for &m in &rep_ms {
+            index.entry(m).or_default().push(MorphemeGrammarRef {
+                target_kind: GrammarRefKind::Relation,
+                target_id: rel.id.clone(),
+                entry_id: rel.entry_id.clone(),
+                hit_role: GrammarHitRole::Representative,
+                short_label: rel.short_label.clone(),
+            });
+        }
+        for &m in rel
+            .source_morpheme_indices
+            .iter()
+            .chain(rel.target_morpheme_indices.iter())
+        {
+            if rep_ms.insert(m) {
+                index.entry(m).or_default().push(MorphemeGrammarRef {
+                    target_kind: GrammarRefKind::Relation,
+                    target_id: rel.id.clone(),
+                    entry_id: rel.entry_id.clone(),
+                    hit_role: GrammarHitRole::Composition,
+                    short_label: rel.short_label.clone(),
+                });
+            }
+        }
+    }
+
+    for mg in morphology_groups {
+        for &m in &mg.morpheme_indices {
+            index.entry(m).or_default().push(MorphemeGrammarRef {
+                target_kind: GrammarRefKind::MorphologyGroup,
+                target_id: mg.id.clone(),
+                entry_id: mg.entry_id.clone(),
+                hit_role: GrammarHitRole::MorphologyGroup,
+                short_label: mg.row_label.clone(),
+            });
+        }
+    }
+
+    for refs in index.values_mut() {
+        refs.sort_by(|a, b| a.hit_role.cmp(&b.hit_role).then_with(|| a.target_id.cmp(&b.target_id)));
+    }
+    index
 }
 
 // ============================================================================

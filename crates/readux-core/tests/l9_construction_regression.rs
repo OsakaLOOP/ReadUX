@@ -165,3 +165,53 @@ fn l9_clause_relations_cover_constructions_and_l4_connectives() {
     assert!(kinds.contains(&ClauseRelationKind::Causal), "应包含因果理由：{kinds:?}");
     assert!(kinds.contains(&ClauseRelationKind::Concessive), "应包含逆接让步：{kinds:?}");
 }
+
+#[test]
+fn l9_v3_unified_relations_morphology_groups_and_grammar_index() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    let doc = analyze(
+        &service,
+        "昨日は静かな日だった。雨が降っていたし、外には出なかった。",
+    );
+    assert_eq!(doc.construction.schema, readux_nlp::construction::SCHEMA);
+
+    // 1. 子域 C：连续活用整行分组应识别「だった」「ていた」「なかった」且绝不屏蔽 L4 算子
+    let mg_rules: HashSet<&str> = doc
+        .construction
+        .morphology_groups
+        .iter()
+        .map(|g| g.rule_id.as_str())
+        .collect();
+    assert!(
+        mg_rules.contains("e1.copula_past") || mg_rules.contains("e1.te_ita") || mg_rules.contains("e1.negative_past"),
+        "应识别高频连续活用组合：{mg_rules:?}"
+    );
+    let shadowed: HashSet<&str> = doc
+        .construction
+        .shadowed_l4_operator_ids
+        .iter()
+        .map(|s| s.as_str())
+        .collect();
+    for mg in &doc.construction.morphology_groups {
+        assert!(!mg.encloses_operator_ids.is_empty());
+        for op_id in &mg.encloses_operator_ids {
+            assert!(
+                !shadowed.contains(op_id.as_str()),
+                "连续活用分组 {} 不得屏蔽内部 L4 算子 {op_id}",
+                mg.rule_id
+            );
+        }
+    }
+
+    // 2. 子域 B & 统一索引：应产出句法关系解释并写入 grammar_index
+    assert!(
+        !doc.construction.relation_explanations.is_empty(),
+        "应为句中有效句法边产出 RelationExplanation"
+    );
+    assert!(
+        !doc.construction.grammar_index.is_empty(),
+        "应构建统一词元级三角色 grammar_index"
+    );
+}
