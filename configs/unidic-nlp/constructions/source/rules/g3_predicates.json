@@ -5804,7 +5804,8 @@
           "expand": "clause"
         },
         "exclusions": [
-          "exclude_followed_by_particle:と"
+          "exclude_followed_by_particle:と",
+          "exclude_trailing_surfaces:ば"
         ],
         "tail_inflection_slot": "v_omou",
         "shadow_l4_inside": false,
@@ -6560,6 +6561,132 @@
             "when": "default"
           }
         ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.kamo_da",
+      "entry_id": "construction.kamo_da",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": ["かも", "も"]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "口语推测尾缀",
+            "alternatives": [
+              [
+                {"surfaces": ["か"]},
+                {"surfaces": ["も"]},
+                {"surfaces": ["だ", "です"]}
+              ],
+              [
+                {"surfaces": ["か"]},
+                {"surfaces": ["も"]},
+                {"surfaces": ["だっ", "でし"]},
+                {"surfaces": ["た"]}
+              ],
+              [
+                {"surfaces": ["か"]},
+                {"surfaces": ["も"]}
+              ],
+              [
+                {"surfaces": ["かも"]},
+                {"surfaces": ["だ", "です"]}
+              ],
+              [
+                {"surfaces": ["かも"]}
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "clause_plain",
+            "verb_dict",
+            "verb_negative",
+            "verb_past",
+            "adj_i",
+            "nominal",
+            "predicate_any"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "exclusions": [
+          "exclude_trailing_surfaces:しれ,しら,知れ,知ら,わか,分か,分ら",
+          "exclude_if_followed_by_noun",
+          "exclude_followed_by_case_wo_ga",
+          "exclude_followed_by_particle:は,を,が,に,で,と,へ,から,まで",
+          "exclude_antecedent_lemmas:誰,だれ,何,なに,どこ,いつ,どれ,どちら"
+        ],
+        "shadow_l4_inside": true,
+        "clause_folding": false,
+        "refined_role": "口语弱推测"
+      },
+      "branch_rules": {
+        "connections": [{"branch_id": "plain", "when": "default"}],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.omoidoori_ni_naru",
+      "entry_id": "construction.omoidoori_ni_naru",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": ["通り", "思い通り"]
+        },
+        "skeleton": [
+          {
+            "name": "phrase",
+            "role": "core",
+            "label": "称心期待",
+            "alternatives": [
+              [
+                {"surfaces": ["思い"]},
+                {"surfaces": ["通り"]},
+                {"surfaces": ["に"]}
+              ],
+              [
+                {"surfaces": ["思い通り", "おもいどおり"]},
+                {"surfaces": ["に"]}
+              ]
+            ]
+          },
+          {
+            "name": "pred",
+            "role": "auxiliary_verb",
+            "label": "实现演变",
+            "alternatives": [
+              [{"lemmas": ["なる", "成る", "いく", "行く", "進む", "する"]}]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": ["clause", "nominal_no", "nominal", "predicate_any"],
+          "dep_class": "any_connected",
+          "optional": true
+        },
+        "tail_inflection_slot": "pred",
+        "shadow_l4_inside": false,
+        "clause_folding": false,
+        "refined_role": "如愿发展"
+      },
+      "branch_rules": {
+        "connections": [{"branch_id": "plain", "when": "default"}],
         "senses": []
       },
       "dev_notes": []

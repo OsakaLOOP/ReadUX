@@ -1204,6 +1204,39 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kedo",
+      "canonical_form": "けど／けれど／けれども",
+      "function_title": "句首逆接转折",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "置于句首，承接前句话题并引出相反情况、缓和异议或补充说明。",
+        "contextual_template": "承接前文内容，以相对缓和的转折语气引出后续转折或补充。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ けど／けれど／けれども"
+        }
+      ],
+      "usage_notes": [
+        "句中衔接两小句时多归入从句转折接续；句首单独使用时承担跨句话语衔接功能。"
+      ],
+      "contrast_notes": [
+        "「けれど／けれども」比「けど」略正式；「だけど」带前置断定意味。"
+      ],
+      "examples": [
+        {
+          "ja": "努力はした。けれど、思うような結果は出なかった。",
+          "zh": "努力过了。但是，没能取得预想的结果。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

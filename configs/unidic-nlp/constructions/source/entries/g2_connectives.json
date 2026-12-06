@@ -2394,6 +2394,103 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ka_to_omoeba",
+      "canonical_form": "〜かと思えば",
+      "function_title": "反差交替与瞬间转变",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示前项现象刚刚出现或尚存印象，紧接着就出现了出乎意料或截然相反的后项情况。",
+        "contextual_template": "方才还是「{antecedent}」，转眼却已转向与之反差明显的后项变化。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形・普通形／形容词 ／名词＋だ ＋ かと思えば"
+        }
+      ],
+      "usage_notes": [
+        "多用于描绘天气骤变、情绪起伏或事物两极交替的对比。"
+      ],
+      "contrast_notes": [
+        "「かと思うと／かと思ったら」侧重前后动作时间紧接；「かと思えば」更侧重前后两面的鲜明对照。"
+      ],
+      "examples": [
+        {
+          "ja": "さっきまで晴れたかと思えば、急に雨が降り出した。",
+          "zh": "刚才还觉得放晴了，转眼就突然下起雨来。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.you_ni_directive",
+      "canonical_form": "〜ように言う／伝える／頼む",
+      "function_title": "间接转述嘱托与要求",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton} ＋ {consequent}",
+      "summary": {
+        "generic": "搭配「言う・伝える・頼む・注意する・指示する」等言说或要求动词，将希望对方实行或不实行的具体内容作为间接引语转述。",
+        "contextual_template": "围绕「{antecedent}」的内容，通过「{consequent}」发出劝告、嘱托或指示。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／ない形 ＋ ように ＋ 言う／伝える／頼む"
+        }
+      ],
+      "usage_notes": [
+        "相当于把直接祈使句、禁止句或请求句转为间接转述分句。"
+      ],
+      "contrast_notes": [
+        "当后项不是言说指令动词而表达行动目标时，归属表目的的「ように」。"
+      ],
+      "examples": [
+        {
+          "ja": "明日は早く来るように言った。",
+          "zh": "交代了明天早点来。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.you_ni_appearance",
+      "canonical_form": "〜ように見える／感じる／思える",
+      "function_title": "比况样态与主观感受",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton} ＋ {consequent}",
+      "summary": {
+        "generic": "搭配「見える・感じる・思える・聞こえる」等感知判断动词，表示说话人依据外观或印象感到事物呈现某种样态或仿佛如此。",
+        "contextual_template": "借助比况形式「{antecedent}」，向「{consequent}」传达直观印象或样态感受。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "名词＋の／用言普通形 ＋ ように ＋ 見える／感じる／思える"
+        }
+      ],
+      "usage_notes": [
+        "保留客观或主观比喻印象，不表示动作目的。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "遠くの山が夢のように見える。",
+          "zh": "远处的山峦宛如梦境般显现。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

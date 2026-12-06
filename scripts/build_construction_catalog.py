@@ -584,10 +584,31 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         if crk is not None and crk not in clause_relation_kinds:
             errors.append(f"{where}.clause_relation_kind 无效：{crk}")
         default_sense = rrule.get("default_sense_id")
-        if default_sense:
-            sense_ids = {s["id"] for s in all_entries[eid].get("senses", [])}
-            if default_sense not in sense_ids:
-                errors.append(f"{where}.default_sense_id 在词条 {eid} 中不存在：{default_sense}")
+        sense_ids = {s["id"] for s in all_entries[eid].get("senses", [])}
+        if default_sense and default_sense not in sense_ids:
+            errors.append(f"{where}.default_sense_id 在词条 {eid} 中不存在：{default_sense}")
+        for b_idx, branch in enumerate(rrule.get("sense_branches", [])):
+            b_where = f"{where}.sense_branches[{b_idx}]"
+            b_sense = branch.get("sense_id")
+            if b_sense and b_sense not in sense_ids:
+                errors.append(f"{b_where}.sense_id 在词条 {eid} 中不存在：{b_sense}")
+            for cand in branch.get("candidate_sense_ids", []):
+                if cand not in sense_ids:
+                    errors.append(f"{b_where}.candidate_sense_ids 在词条 {eid} 中不存在：{cand}")
+            b_slabel = branch.get("short_label")
+            if b_slabel:
+                check_user_text_purity(b_slabel, f"{b_where}.short_label", errors)
+                if b_slabel not in all_valid_short_labels:
+                    errors.append(f"{b_where}.short_label 未登记在 schema_registry.short_labels：{b_slabel}")
+            b_rtitle = branch.get("refined_role_title")
+            if b_rtitle:
+                check_user_text_purity(b_rtitle, f"{b_where}.refined_role_title", errors)
+            b_crk = branch.get("clause_relation_kind")
+            if b_crk is not None and b_crk not in clause_relation_kinds:
+                errors.append(f"{b_where}.clause_relation_kind 无效：{b_crk}")
+            b_status = branch.get("status")
+            if b_status is not None and b_status not in {"observed", "candidate"}:
+                errors.append(f"{b_where}.status 无效：{b_status}")
 
     # 7. 校验连续活用分组规则（E1）
     for mrule in all_morphology_group_rules:
@@ -667,6 +688,8 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
                 "priority": rrule.get("priority", 100),
                 "clause_relation_kind": rrule.get("clause_relation_kind"),
                 "default_sense_id": rrule.get("default_sense_id"),
+                "related_l4_ops": rrule.get("related_l4_ops", []),
+                "sense_branches": rrule.get("sense_branches", []),
                 "match": rrule.get("match", {}),
             }
         )

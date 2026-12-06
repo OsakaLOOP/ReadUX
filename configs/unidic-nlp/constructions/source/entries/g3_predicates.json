@@ -2141,6 +2141,74 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kamo_da",
+      "canonical_form": "〜かも／〜かもだ",
+      "function_title": "口语委婉推测",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "「かもしれない」的口语省略形式，亦可后缀断定助动词「だ／です」，表示“也许是那样／说不定”。",
+        "contextual_template": "对前项「{antecedent}」作出留有余地的可能性推测。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "名词・用言普通形 ＋ かも（だ／です）"
+        }
+      ],
+      "usage_notes": [
+        "常见于日常对话与内心独白，省略后半截使语气更轻松随和。"
+      ],
+      "contrast_notes": [
+        "「かもしれない」用于完整或正式表达；「かも（だ）」偏口语与轻快对话。"
+      ],
+      "examples": [
+        {
+          "ja": "明日は雨が降るかも。",
+          "zh": "明天说不定会下雨。"
+        },
+        {
+          "ja": "確かにそうかもだ。",
+          "zh": "确实也许是那样呢。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.omoidoori_ni_naru",
+      "canonical_form": "〜思い通りになる／いく",
+      "function_title": "如愿发展与遂意结果",
+      "category_label_override": "惯用谓语",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "表示事情按照说话人预先设想或期望的方式进展、实现；常搭配否定形表事与愿违。",
+        "contextual_template": "说明事态发展是否符合预期设想。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "事物 ＋ が／は ＋ 思い通りに ＋ なる／いく／いかない"
+        }
+      ],
+      "usage_notes": [
+        "可与「すべて」「なかなか」「全く」等副词共现，否定形「思い通りにいかない」尤为高频。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "人生はなかなか思い通りにならない。",
+          "zh": "人生往往不能尽如人意。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

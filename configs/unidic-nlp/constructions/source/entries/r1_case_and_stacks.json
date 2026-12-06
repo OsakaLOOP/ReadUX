@@ -660,7 +660,20 @@
         "generic": "在格助词「に」标示的场所、对象或时间上叠加「も」，表示同类追加或极端举例。",
         "contextual_template": "在「{source}」的「に」格关系上叠加追加提示「も」，说明同样「{target}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "case_plus_additive",
+          "title": "对象与场所追加",
+          "generic": "表示“对……也”或“在……也”，将对象、场所或时间范围并入同类事实。",
+          "contextual_template": "在「{source}」的「に」格关系上叠加追加提示「も」，表示同样「{target}」。"
+        },
+        {
+          "id": "extreme_concessive",
+          "title": "极端举例强调",
+          "generic": "搭配数量词或极端事例表示“连……也”或“甚至在……也”。",
+          "contextual_template": "凸显「{source}」的极端范围或程度，依然「{target}」。"
+        }
+      ],
       "connections": [
         { "id": "nom_nimo", "text": "名词 ＋ に ＋ も" }
       ],
@@ -730,7 +743,32 @@
         "generic": "由准体助词「の」将前置小句转化为名词性成分，再由外层格助词或提示助词标示其在主句中的句法角色。",
         "contextual_template": "将小句「{source}」通过「の」名词化后，再以「{marker}」纳入谓语「{target}」的格结构。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "nominalized_topic",
+          "title": "名词化主题",
+          "generic": "通过「のは」将前置小句提升为全句谈论或对比的主题。",
+          "contextual_template": "将小句「{source}」名词化并确立为主题，由「{target}」加以说明。"
+        },
+        {
+          "id": "nominalized_subject",
+          "title": "名词化主语",
+          "generic": "通过「のが」将前置小句作为状态、感知或能力谓语的主语对象。",
+          "contextual_template": "将小句「{source}」名词化作为「{target}」的主语或感知对象。"
+        },
+        {
+          "id": "nominalized_object",
+          "title": "名词化宾语",
+          "generic": "通过「のを」将前置小句作为他动词直接作用或感知的对象。",
+          "contextual_template": "将小句「{source}」名词化作为动作「{target}」的直接宾语。"
+        },
+        {
+          "id": "nominalized_oblique",
+          "title": "名词化对象成分",
+          "generic": "通过「のに／ので／のも」等将名词化小句纳入格或提示框架。",
+          "contextual_template": "将小句「{source}」名词化并以「{marker}」连接「{target}」。"
+        }
+      ],
       "connections": [
         { "id": "clause_no_case", "text": "小句连体形 ＋ の ＋ は／が／を／に" }
       ],
@@ -757,7 +795,20 @@
         "generic": "用于不完全列举若干代表项，或以不确定的口吻缓和提及某事物或传闻内容。",
         "contextual_template": "以「{source}」作为举例项或模糊引述内容，关联后项「{target}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "exemplification_listing",
+          "title": "举例列举",
+          "generic": "举出一个或若干代表性例子，暗示尚有同类其他情况。",
+          "contextual_template": "以「{source}」为例展开同类列举，关联后项「{target}」。"
+        },
+        {
+          "id": "hedged_quote",
+          "title": "模糊引述",
+          "generic": "在口语中以不确定或留有余地的语气提及听说或猜测的内容。",
+          "contextual_template": "以缓和举述方式提及「{source}」，对接「{target}」。"
+        }
+      ],
       "connections": [
         { "id": "nom_toka", "text": "名词／小句 ＋ とか（＋ 格助词／提示助词）" }
       ],
@@ -773,6 +824,341 @@
       "review_status": "reviewed"
     },
     {
+      "id": "relation.stack.to_dake_ha",
+      "canonical_form": "〜とだけは",
+      "function_title": "排他共同主题",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在共同或引用对象「と」外层叠加排他限定「だけ」与对比话题「は」，凸显“唯独与该对象”。",
+        "contextual_template": "在「{source}」上逐层叠加限定与对比提示，凸显唯独针对此项「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "exclusive_comitative_topic",
+          "title": "排他对象对比",
+          "generic": "把交互对象缩窄到唯一一项，并与后文否定或特殊态度构成对比。",
+          "contextual_template": "排他地限定唯独「{source}」这一对象，引出「{target}」。"
+        }
+      ],
+      "connections": [
+        { "id": "nom_todakeha", "text": "名词／人称代词 ＋ と ＋ だけ ＋ は" }
+      ],
+      "usage_notes": [
+        "分层结构为：共同格「と」＋ 范围限定「だけ」＋ 对比话题「は」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        { "ja": "彼とだけは話したくない。", "zh": "唯独不想和他说话。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "relation.stack.nanka_to_ha",
+      "canonical_form": "〜なんかとは",
+      "function_title": "轻视示例对比主题",
+      "category_label_override": "助词叠加",
+      "register": "口语",
+      "jlpt": "N2",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "先以口语例示助词「なんか」带有轻视或自谦地举出对象，再依次叠加「と」与对比提示「は」。",
+        "contextual_template": "以带评价色彩的「なんかとは」提示「{source}」，引出对立或对比的后项「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "evaluative_contrast_topic",
+          "title": "贬抑与意外对比",
+          "generic": "在共同对方或比况引用上附加排斥、轻视或出乎意料的口语语气。",
+          "contextual_template": "将「{source}」作为贬抑或对比对象提出，接续「{target}」。"
+        }
+      ],
+      "connections": [
+        { "id": "nom_nankatoha", "text": "名词／代词 ＋ なんか ＋ と ＋ は" }
+      ],
+      "usage_notes": [
+        "多见于口语对话，表示“像……这样的人或事物可（不）……”。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        { "ja": "あんな人なんかとは二度と付き合わない。", "zh": "像那样的人我再也不想交往。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "relation.stack.made_ni_ha",
+      "canonical_form": "〜までには",
+      "function_title": "期限终点与主题对比",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在期限终点「まで＋に」基础上叠加对比提示「は」，表示“最晚到该时点前应当／能完成”。",
+        "contextual_template": "以「{source}」作为截止期限并加以对比强调，在此前达成「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "deadline_topic_contrast",
+          "title": "最迟期限对比",
+          "generic": "标示动作完成的最后期限，常含有“虽然之前未必完成，但最迟到这一步必须达成”的意味。",
+          "contextual_template": "限定最迟在「{source}」之前必须或能够实现「{target}」。"
+        }
+      ],
+      "connections": [
+        { "id": "time_madeniha", "text": "时间名词／事件 ＋ まで ＋ に ＋ は" }
+      ],
+      "usage_notes": [
+        "分层顺序为：终点「まで」＋ 时点「に」＋ 对比「は」。"
+      ],
+      "contrast_notes": [
+        "「までに」客观指出截止时间；「までには」增加底线缓冲或对比语气。"
+      ],
+      "examples": [
+        { "ja": "金曜日までには提出してください。", "zh": "请务必在周五之前提交。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "relation.stack.kara_koso",
+      "canonical_form": "〜からこそ",
+      "function_title": "强调原因起点",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在起点或原因「から」之后叠加强调助词「こそ」，凸显“正因为如此才……”。",
+        "contextual_template": "借助「からこそ」凸显「{source}」是引发「{target}」的决定性起点或原因。"
+      },
+      "senses": [
+        {
+          "id": "emphatic_reason_origin",
+          "title": "正因为才",
+          "generic": "排他地强调某一因素或出发点正是产生后项结果的关键理由。",
+          "contextual_template": "正因为源于「{source}」，才会切实引出「{target}」。"
+        }
+      ],
+      "connections": [
+        { "id": "clause_nom_karakoso", "text": "名词／小句普通形 ＋ から ＋ こそ" }
+      ],
+      "usage_notes": [
+        "「こそ」既可强化因果，也可强化事物发端的起点身份。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        { "ja": "失敗した経験があるからこそ、今がある。", "zh": "正因为有失败的经验，才有现在的自己。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "relation.stack.dake_de",
+      "canonical_form": "〜だけで／〜だけでは／〜だけでも",
+      "function_title": "范围限定与条件叠加",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "先以限定助词「だけ」收窄对象或手段范围，再叠加格助词「で」及对比・追加助词，表示“仅凭……就／只靠……还不够／哪怕仅仅……也”。",
+        "contextual_template": "将手段或范围限定在「{source}」以内，据此引出「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "limitation_sufficiency",
+          "title": "仅凭此即可",
+          "generic": "表示只需要这一有限手段或条件就已足够引发后项。",
+          "contextual_template": "仅凭「{source}」便足以达成「{target}」。"
+        },
+        {
+          "id": "limitative_contrast",
+          "title": "限定对比与最低限度",
+          "generic": "「だけでは」常接否定表示“光靠……还不够”；「だけでも」表示哪怕仅此一项也很有价值。",
+          "contextual_template": "就「{source}」这单一限定范围作出不足判断或最低肯定，连接「{target}」。"
+        }
+      ],
+      "connections": [
+        { "id": "nom_dakede", "text": "名词／动词连体形 ＋ だけ ＋ で（＋ は／も）" }
+      ],
+      "usage_notes": [
+        "「だけでは〜ない」常表条件不充分；「だけでも」常表退一步的最低期望。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        { "ja": "聞くだけで分かる。", "zh": "光听就能懂。" },
+        { "ja": "言葉だけでは伝わらない。", "zh": "光靠语言无法传达。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "relation.stack.made_mo",
+      "canonical_form": "〜までも",
+      "function_title": "极端终点与追加",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在终点限度「まで」后叠加「も」，表示程度波及至极少见或意料之外的对象。",
+        "contextual_template": "将涉及范围延伸至极端的「{source}」，说明其依然或也已「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "extreme_limit_additive",
+          "title": "甚至连……也",
+          "generic": "强调连处于极限范围或最不至于出现的一端也被包含在内。",
+          "contextual_template": "波及至「{source}」这样的极端程度，同样「{target}」。"
+        }
+      ],
+      "connections": [
+        { "id": "nom_mademo", "text": "名词／动词基本形 ＋ まで ＋ も" }
+      ],
+      "usage_notes": [
+        "搭配否定谓语「〜までもない」时惯用化为“用不着……”。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        { "ja": "細かいところまでも丁寧に仕上げた。", "zh": "连细微之处也精雕细琢地完成了。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "relation.stack.yori_mo",
+      "canonical_form": "〜よりも",
+      "function_title": "凸显比较基准",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在比较基准格助词「より」后叠加「も」，加强对照参照标准与另一方的差异度。",
+        "contextual_template": "以「{source}」为对照基准并叠加凸显，说明相较之下更倾向或更呈现「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "emphatic_comparison",
+          "title": "强化比较",
+          "generic": "比单纯用「より」更能衬托出后项相对于基准项的突出程度或排他倾向。",
+          "contextual_template": "比起「{source}」而言，更加凸显「{target}」。"
+        }
+      ],
+      "connections": [
+        { "id": "nom_yorimo", "text": "名词／小句 ＋ より ＋ も" }
+      ],
+      "usage_notes": [
+        "在表示取舍或“与其……不如……”时极为常见。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        { "ja": "何よりも健康が大切だ。", "zh": "健康比什么都重要。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "relation.stack.kara_ha",
+      "canonical_form": "〜からは／〜からも",
+      "function_title": "起点与提示叠加",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在起点与依据「から」基础上叠加「は」或「も」，将视角起点或依据来源提升为对比话题或同类补充。",
+        "contextual_template": "从「{source}」这一起点或视角出发加以提示，导出「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "origin_topic",
+          "title": "视角与起点对比",
+          "generic": "「からは」多标示观察角度、发出方或时点起点，并与他处对比。",
+          "contextual_template": "从「{source}」这一起点或角度来看，呈现「{target}」。"
+        },
+        {
+          "id": "origin_additive",
+          "title": "来源与依据追加",
+          "generic": "「からも」标示同样来自另一处或另一依据的补充来源。",
+          "contextual_template": "从「{source}」这一来源方面也同样产生「{target}」。"
+        }
+      ],
+      "connections": [
+        { "id": "nom_karaha", "text": "名词／场所／时间 ＋ から ＋ は／も" }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        { "ja": "この結果からは重要な傾向が読み取れる。", "zh": "从这一结果中可以读出重要趋势。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "relation.stack.ni_shika",
+      "canonical_form": "〜にしか",
+      "function_title": "排他对象限定",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在格助词「に」后叠加排他限定「しか」并呼应否定谓语，表示“仅向此人・仅在此处・仅此而已”。",
+        "contextual_template": "将「{source}」设为唯一指向的对象或场所，配合否定谓语限定仅此才能「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "exclusive_target_limit",
+          "title": "唯一对象或场所限定",
+          "generic": "强调除了前项对象或场所之外一律不成立。",
+          "contextual_template": "排他性地仅限对「{source}」才成立「{target}」。"
+        }
+      ],
+      "connections": [
+        { "id": "nom_nishika", "text": "名词 ＋ に ＋ しか ＋ 否定谓语" }
+      ],
+      "usage_notes": [
+        "句末必须与否定形式呼应，构成肯定性唯一限定。"
+      ],
+      "contrast_notes": [
+        "「にだけ」语气客观且后接肯定否定皆可；「にしか」强制配否定并带有排除余项的强调。"
+      ],
+      "examples": [
+        { "ja": "この鍵は本人にしか渡せない。", "zh": "这把钥匙只能交给本人。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "relation.stack.ka_mo",
+      "canonical_form": "〜かも（格与不定追加）",
+      "function_title": "不定示例与追加",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "由疑问助词「か」与追加助词「も」叠加于名词或疑问词之后，标示不确定范围中的成员或全称涵盖。",
+        "contextual_template": "对不确定范围「{source}」加以提示并连接至「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "indeterminate_additive",
+          "title": "不定涵盖",
+          "generic": "承接疑问词或择一成分，提示其存在可能或同类涵盖关系。",
+          "contextual_template": "涵盖不确定的「{source}」，关联后续「{target}」。"
+        }
+      ],
+      "connections": [
+        { "id": "indet_kamo", "text": "疑问词／名词 ＋ か ＋ も" }
+      ],
+      "usage_notes": [
+        "作句尾推测「〜かもしれない／〜かも」时属于复合谓语推测表达。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        { "ja": "誰かも同じことを言っていた。", "zh": "好像也有人说过同样的话。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
       "id": "relation.stack.general",
       "canonical_form": "助词叠加组合",
       "function_title": "多层助词组合关系",
@@ -784,7 +1170,32 @@
         "generic": "多个功能助词按「名词化／限定／格助词／提示助词／句末语气」的语序依次叠加，共同决定该成分在句中的格角色与焦点语气。",
         "contextual_template": "「{source}」通过多层叠加助词「{marker}」与「{target}」建立复合语法关系。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "inner_case_focus",
+          "title": "里层格加焦点提示",
+          "generic": "由里层格助词确立起点、终点、基准等格身份，外层提示助词叠加对比或追加焦点。",
+          "contextual_template": "在「{source}」的基础格关系上叠加焦点提示，连接「{target}」。"
+        },
+        {
+          "id": "limitative_topic",
+          "title": "范围限定提示",
+          "generic": "由限定助词约束程度或范围边界，再叠加提示或语气成分。",
+          "contextual_template": "对「{source}」作范围限定并附加提示语气，关联「{target}」。"
+        },
+        {
+          "id": "emphatic_stack",
+          "title": "强调凸显叠加",
+          "generic": "外层包含「こそ／さえ／すら」等强调助词，凸显该成分的排他或极端性。",
+          "contextual_template": "在「{source}」上叠加高力度强调提示，对接「{target}」。"
+        },
+        {
+          "id": "composite_stack",
+          "title": "复合层次组合",
+          "generic": "多层助词由内向外逐级组合，共同标示成分的句法关系与话语焦点。",
+          "contextual_template": "通过多层助词「{marker}」组合标示「{source}」对「{target}」的作用。"
+        }
+      ],
       "connections": [
         { "id": "stack_general", "text": "成分 ＋ 里层助词 ＋ 外层助词" }
       ],

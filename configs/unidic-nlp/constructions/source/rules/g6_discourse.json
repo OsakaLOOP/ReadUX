@@ -2558,6 +2558,39 @@
         "senses": []
       },
       "dev_notes": []
+    },
+    {
+      "id": "g6.kedo",
+      "entry_id": "construction.kedo",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": ["けど", "けれど", "けれども"]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [{"surfaces": ["けど"]}],
+              [{"surfaces": ["けれど"]}],
+              [{"surfaces": ["けれども"]}]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": ["require_clause_initial"],
+        "refined_role": "逆接转折"
+      },
+      "branch_rules": {
+        "connections": [{"branch_id": "init", "when": "default"}],
+        "senses": []
+      },
+      "dev_notes": []
     }
   ]
 }

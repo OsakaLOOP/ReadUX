@@ -814,6 +814,87 @@
         "g7.ki_ni_naru"
       ],
       "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.ka_to_omoeba",
+      "text": "さっきまで晴れたかと思えば、急に雨が降り出した。",
+      "expect_rules": [
+        "g2.ka_to_omoeba"
+      ],
+      "forbid_rules": [
+        "g3.ka_to_omou"
+      ]
+    },
+    {
+      "id": "reg.m4.kamo_da_positive",
+      "text": "明日は雨が降るかもだ。確かにそうかも。",
+      "expect_rules": [
+        "g3.kamo_da"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.kamo_da_negative_shiranai",
+      "text": "そうかもしれない。誰かも知らない。",
+      "expect_rules": [],
+      "forbid_rules": [
+        "g3.kamo_da"
+      ]
+    },
+    {
+      "id": "reg.m4.omoidoori_ni_naru",
+      "text": "計画はすべて思い通りになった。",
+      "expect_rules": [
+        "g3.omoidoori_ni_naru"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.discourse_kedo_initial",
+      "text": "努力はした。けれど、思うような結果は出なかった。",
+      "expect_rules": [
+        "g6.kedo"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.discourse_kedo_not_mid",
+      "text": "安いけれど、品質はいい。",
+      "expect_rules": [],
+      "forbid_rules": [
+        "g6.kedo"
+      ]
+    },
+    {
+      "id": "reg.m4.you_ni_directive_vs_purpose",
+      "text": "明日は早く来るように言った。",
+      "expect_rules": [
+        "g2.you_ni_directive"
+      ],
+      "forbid_rules": [
+        "g2.you_ni_purpose"
+      ]
+    },
+    {
+      "id": "reg.m4.you_ni_appearance_vs_purpose",
+      "text": "遠くの山が夢のように見える。",
+      "expect_rules": [
+        "g2.you_ni_appearance"
+      ],
+      "forbid_rules": [
+        "g2.you_ni_purpose"
+      ]
+    },
+    {
+      "id": "reg.m4.you_ni_purpose_keep",
+      "text": "忘れないようにメモを取った。",
+      "expect_rules": [
+        "g2.you_ni_purpose"
+      ],
+      "forbid_rules": [
+        "g2.you_ni_directive",
+        "g2.you_ni_appearance"
+      ]
     }
   ]
 }

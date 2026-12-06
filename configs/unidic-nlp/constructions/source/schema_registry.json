@@ -125,6 +125,7 @@
       "主语",
       "直宾",
       "限定",
+      "强调",
       "格叠加"
     ],
     "refined_adnominal": [
@@ -285,6 +286,7 @@
     "predicate_negative",
     "predicate_past",
     "predicate_speech",
+    "predicate_perception",
     "predicate_evaluative"
   ],
   "exclusions": [
@@ -303,7 +305,8 @@
     "exclude_antecedent_volitional",
     "exclude_if_followed_by_noun",
     "exclude_followed_by_case_wo_ga",
-    "exclude_followed_by_speech_verb"
+    "exclude_followed_by_speech_verb",
+    "exclude_followed_by_perception_verb"
   ],
   "reusable_slots": {
     "optional_quote_bridge": {

@@ -499,6 +499,21 @@
         { "kinds": ["copula", "copula_past", "politeness_desu"] }
       ],
       "status": "reviewed"
+    },
+    {
+      "id": "e1.verb_tense_kedo",
+      "entry_id": "mgroup.verb_tense_kedo",
+      "group_kind": "copula_connective",
+      "row_label": "活用转折",
+      "priority": 115,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["te_iru", "contracted_te_iru"], "optional": true },
+        { "kinds": ["negative", "polite_negative"], "optional": true },
+        { "kinds": ["past", "polite_past", "politeness_masu"], "optional": true },
+        { "kinds": ["kedo_connection", "keredomo_connection"] }
+      ],
+      "status": "reviewed"
     }
   ]
 }

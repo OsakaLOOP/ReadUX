@@ -914,6 +914,31 @@
         { "ja": "彼はもう到着しているはずだ。", "zh": "他应该已经到了。" }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "mgroup.verb_tense_kedo",
+      "canonical_form": "〜た／〜ない＋けど・けれど",
+      "function_title": "用言时态与转折接续",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "动词或形容词经历体貌、否定、敬体或过去等活用后，叠加转折接续助词「けど／けれど／けれども」，形成带时态与对比铺垫的分句结尾。",
+        "contextual_template": "以「{group}」组合时态・极性与转折接续，从「{stem}」平滑过渡到后项分句。"
+      },
+      "senses": [],
+      "connections": [
+        { "id": "v_tense_kedo", "text": "用言た形／ない形／ます形 ＋ けど／けれど／けれども" }
+      ],
+      "usage_notes": [
+        "合并连续活用与转折接续尾缀，避免逐层拆解造成冗余。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        { "ja": "昨日はたくさん勉強したけど、まだ不安だ。", "zh": "昨天学习了很多，但还是有些不安。" }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }
