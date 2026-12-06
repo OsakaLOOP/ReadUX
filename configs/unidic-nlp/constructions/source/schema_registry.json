@@ -1,5 +1,5 @@
 {
-  "schema": "readux.construction-registry.v2",
+  "schema": "readux.construction-registry.v3",
   "categories": {
     "compound_postposition": {
       "code": "G1",
@@ -43,6 +43,157 @@
       "default_pass": "pass2_cross_bunsetsu",
       "file_stem": "g7_collocations"
     }
+  },
+  "relation_categories": {
+    "case_and_stack": {
+      "code": "R1",
+      "user_label": "格助词与叠加",
+      "file_stem": "r1_case_and_stacks"
+    },
+    "clause_and_mod": {
+      "code": "R2",
+      "user_label": "句法关系",
+      "file_stem": "r2_clause_and_mod"
+    }
+  },
+  "morphology_group_categories": {
+    "morphology_group": {
+      "code": "E1",
+      "user_label": "连续活用",
+      "file_stem": "e1_morphology_groups"
+    }
+  },
+  "short_labels": {
+    "preserved_l7": [
+      "句根",
+      "主语",
+      "主题",
+      "直宾",
+      "の连体",
+      "な连体",
+      "连体句",
+      "同位",
+      "限定",
+      "并列",
+      "引用",
+      "副修",
+      "感叹",
+      "插入"
+    ],
+    "refined_clause": [
+      "继起",
+      "方式",
+      "原因",
+      "条件",
+      "让步",
+      "转折",
+      "伴随",
+      "目的",
+      "发现",
+      "中顿",
+      "列举",
+      "铺垫",
+      "并列",
+      "否定付带",
+      "用途",
+      "结果",
+      "内容",
+      "变化"
+    ],
+    "refined_case": [
+      "场所",
+      "存在处",
+      "手段",
+      "时间",
+      "着点",
+      "对象",
+      "施事",
+      "起点",
+      "终点",
+      "基准",
+      "共同",
+      "结果",
+      "变化",
+      "方式",
+      "原因",
+      "范围",
+      "路径",
+      "引用",
+      "主题",
+      "对比",
+      "追加",
+      "主语",
+      "直宾",
+      "限定",
+      "格叠加"
+    ],
+    "refined_adnominal": [
+      "属性",
+      "所属",
+      "同位",
+      "主体",
+      "对象",
+      "方位",
+      "内关系",
+      "外关系",
+      "内容",
+      "格连体"
+    ]
+  },
+  "case_subtypes": {
+    "subject_agent": "动作主体",
+    "subject_state_object": "状态对象",
+    "topic_theme": "主题提示",
+    "topic_contrast": "对比提示",
+    "focus_additive": "同类追加",
+    "focus_limit": "范围限定",
+    "direct_object": "动作对象",
+    "route_traverse": "经过路径",
+    "source_departure": "离开起点",
+    "location_exist": "存在场所",
+    "location_action": "动作场所",
+    "goal_destination": "移动着点",
+    "target_recipient": "动作对象",
+    "time_point": "时间点",
+    "time_span": "时间范围",
+    "agent_passive": "被动施事",
+    "result_change": "变化结果",
+    "manner_state": "方式样态",
+    "means_tool": "手段工具",
+    "cause_reason": "原因理由",
+    "scope_limit": "范围基准",
+    "source_origin": "起点来源",
+    "limit_extent": "终点限度",
+    "comparison_base": "比较基准",
+    "comitative": "共同对方",
+    "quote_content": "引用内容",
+    "particle_stack": "助词叠加",
+    "zero_temporal_quantity": "时间数量"
+  },
+  "particle_layer_roles": {
+    "case": "格关系",
+    "nominalizer": "名词化",
+    "topic_contrast": "主题与对比",
+    "additive": "同类追加",
+    "limitative": "范围限定",
+    "emphatic": "强调凸显",
+    "exemplification": "举例列举",
+    "conjunctive": "分句接续",
+    "sentence_final": "句末语气",
+    "quotative": "引述标记"
+  },
+  "morphology_group_kinds": {
+    "explanatory": "解释说明",
+    "copula_tense": "断定时态",
+    "copula_negation": "否定判断",
+    "aspect_tense": "体貌时态",
+    "voice_compound": "语态复合",
+    "obligation": "义务必然",
+    "modality_hedging": "推量语气",
+    "copula_connective": "断定接续",
+    "conditional_compound": "条件假定",
+    "desire_tense": "愿望时态",
+    "evaluative_auxiliary": "评价样态"
   },
   "registers": [
     "通用",

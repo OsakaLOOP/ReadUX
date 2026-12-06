@@ -530,12 +530,13 @@
       "kind": "positive",
       "group": "formal_nouns",
       "title": "こと族：ことになる／ことにする／ことがある／ことはない",
-      "text": "毎日走ることにしている。来月転勤することになった。富士山に登ったことがある。心配することはない。",
+      "text": "毎日走ることにしている。今夜は早く寝ることにした。来月転勤することになった。富士山に登ったことがある。心配することはない。",
       "expect_rules": [
         "g3.koto_ni_suru",
         "g3.koto_ni_naru",
         "g3.koto_ga_aru",
-        "g3.koto_wa_nai"
+        "g3.koto_wa_nai",
+        "g3.koto_ni_shiteiru"
       ],
       "forbid_rules": []
     },
@@ -732,6 +733,87 @@
         "g3.tte_hearsay",
         "g5.tte_adnominal"
       ]
+    },
+    {
+      "id": "reg.m4.ki_ga_suru",
+      "text": "どこかで会ったような気がする。",
+      "expect_rules": [
+        "g3.ki_ga_suru"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.mo_ii_tokoro_da",
+      "text": "そんな言い訳は非常識もいいところだ。",
+      "expect_rules": [
+        "g3.mo_ii_tokoro_da"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.ka_to_omou",
+      "text": "あまりの暑さに倒れるかと思った。",
+      "expect_rules": [
+        "g3.ka_to_omou"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.wake_nai_colloquial",
+      "text": "そんな簡単な問題が解けないわけない。",
+      "expect_rules": [
+        "g3.wake_ga_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.koto_aru_colloquial",
+      "text": "こういう映画を見たことある。",
+      "expect_rules": [
+        "g3.koto_ga_aru"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.tokoro_da_tai",
+      "text": "本当はすぐ出かけたいところだ。",
+      "expect_rules": [
+        "g3.tokoro_da"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.you_ni_suru_dict",
+      "text": "毎日少しでも運動するようにしている。",
+      "expect_rules": [
+        "g3.you_ni_suru"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.discourse_initial",
+      "text": "雨は降っていた。しかし、予定どおり出発した。だから、早めに到着できた。",
+      "expect_rules": [
+        "g6.shikashi",
+        "g6.dakara"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m4.discourse_dakedo_not_mid",
+      "text": "安いけど、品質はいい。",
+      "expect_rules": [],
+      "forbid_rules": [
+        "g6.dakedo"
+      ]
+    },
+    {
+      "id": "reg.m4.ki_ni_naru",
+      "text": "明日の天気がとても気になる。",
+      "expect_rules": [
+        "g7.ki_ni_naru"
+      ],
+      "forbid_rules": []
     }
   ]
 }

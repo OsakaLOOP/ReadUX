@@ -1764,6 +1764,383 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ki_ga_suru",
+      "canonical_form": "〜気がする",
+      "function_title": "直觉与感觉推测",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示并非基于确凿证据，而是凭直觉或内心隐约感觉某种情况似乎成立。",
+        "contextual_template": "凭直觉或内心感觉似乎「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "动词・イ形容词普通形／ナ形容词＋な／名词＋の ＋ 気がする"
+        }
+      ],
+      "usage_notes": [
+        "常与「ような」「みたいな」连用构成「〜ような気がする」，表达含蓄推测。"
+      ],
+      "contrast_notes": [
+        "「気がする」侧重内心直觉；「感じがする」更侧重感官印象或氛围体验。"
+      ],
+      "examples": [
+        {
+          "ja": "どこかで会ったような気がする。",
+          "zh": "总觉得在哪里见过。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kanji_ga_suru",
+      "canonical_form": "〜感じがする",
+      "function_title": "直观感受与印象",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示通过感官接触或整体氛围产生了某种直观印象与感受。",
+        "contextual_template": "对「{antecedent}」产生了直观的感受或印象。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "动词・イ形容词普通形／ナ形容词＋な／名词＋の ＋ 感じがする"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "今日は少し肌寒い感じがする。",
+          "zh": "今天感觉稍微有点凉。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.omoi_ga_suru",
+      "canonical_form": "〜思いがする",
+      "function_title": "切身心情与感受",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示内心涌起某种具体而真切的情绪、感想或体会。",
+        "contextual_template": "内心产生了如同「{antecedent}」般的真切感受。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "连体修饰句／形容词连体形 ＋ 思いがする"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "胸が締めつけられるような思いがした。",
+          "zh": "内心涌起一阵揪心的感受。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.mo_ii_tokoro_da",
+      "canonical_form": "〜もいいところだ",
+      "function_title": "程度极甚评价",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "强调某种消极或极端的性质已达到无以复加的程度，带有强烈的批判、惊叹或自嘲语气。",
+        "contextual_template": "强烈评价「{antecedent}」已达到极点，简直无以复加。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom",
+          "text": "名词／ナ形容词词干 ＋ もいいところだ"
+        }
+      ],
+      "usage_notes": [
+        "多接具有鲜明评价色彩的名词或形容动词词干，如「非常識」「いい加減」「素人」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "そんな言い訳は非常識もいいところだ。",
+          "zh": "那种借口简直荒谬透顶。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tokoro_ga_aru",
+      "canonical_form": "〜ところがある",
+      "function_title": "具有某方面倾向",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示人或事物在性格、表现或结构上带有某一方面的特点或倾向，语气较委婉客观。",
+        "contextual_template": "指出对象在某一方面具有「{antecedent}」的特点或倾向。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "动词・イ形容词普通形／ナ形容词＋な ＋ ところがある"
+        }
+      ],
+      "usage_notes": [
+        "相比直接断言，采用「ところがある」表示“有这样的一面”，留有余地。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼には少し頑固なところがある。",
+          "zh": "他身上有几分固执的一面。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ka_to_omou",
+      "canonical_form": "〜かと思う",
+      "function_title": "疑虑与夸张错觉",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示隐约揣测某种可能性；过去形「かと思った」常用于事后形容当时差点以为发生极端情况的惊险感或错觉。",
+        "contextual_template": "揣测是否会「{antecedent}」，或形容当时几乎误以为如此。"
+      },
+      "senses": [
+        {
+          "id": "tentative_thought",
+          "title": "委婉揣测",
+          "generic": "以不确定口吻提出个人推测或想法。",
+          "contextual_template": "委婉推测或许会「{antecedent}」。"
+        },
+        {
+          "id": "almost_thought",
+          "title": "险些以为",
+          "generic": "以「かと思った」形容惊险、强烈冲击下的瞬间错觉。",
+          "contextual_template": "形容当时强烈地以为差点就要「{antecedent}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "动词・形容词普通形／名词 ＋ かと思う／かと思った"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "「かと思うと」为从句接续构式表“刚一……紧接着……”；本条为句末独立谓语表达揣测或瞬间错觉。"
+      ],
+      "examples": [
+        {
+          "ja": "あまりの暑さに倒れるかと思った。",
+          "zh": "热得我差点以为要晕倒了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ka_no_you_da",
+      "canonical_form": "〜かのようだ",
+      "function_title": "虚拟比况",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "明知事实并非如此，却形象地比喻“仿佛就像……一样”，常与副词「まるで」呼应。",
+        "contextual_template": "将实际情况虚拟比喻为仿佛「{antecedent}」一般。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "普通形（名词可接である）＋ かのようだ／かのように／かのような"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "比单纯的「ようだ」更强调反事实的修辞比喻色彩。"
+      ],
+      "examples": [
+        {
+          "ja": "何事もなかったかのように振る舞った。",
+          "zh": "表现得仿佛什么都没发生过一样。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.koto_ni_shiteiru",
+      "canonical_form": "〜ことにしている",
+      "function_title": "个人习惯与自我规定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示出于个人意志长期坚持的日常习惯、处事原则或自我约定。",
+        "contextual_template": "将「{antecedent}」作为个人长期坚持的习惯或原则。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_dict",
+          "text": "动词基本形／ない形 ＋ ことにしている"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "「ことにしている」强调主动养成的个人习惯；「ことになっている」强调客观既定的规则或安排。"
+      ],
+      "examples": [
+        {
+          "ja": "毎朝三十分歩くことにしている。",
+          "zh": "我坚持每天早上步行三十分钟。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.koto_ni_natteiru",
+      "canonical_form": "〜ことになっている",
+      "function_title": "既定规则与安排",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示由制度、约定、日程或社会常识预先确定下来的规则与既定安排。",
+        "contextual_template": "说明按照既定规则或安排应当「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_dict",
+          "text": "动词基本形／ない形 ＋ ことになっている"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この部屋では飲食は禁止されることになっている。",
+          "zh": "规定这个房间内禁止饮食。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ki_wa_nai",
+      "canonical_form": "〜気はない",
+      "function_title": "毫无意愿",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "明确表示主体完全没有做某事的打算或意愿。",
+        "contextual_template": "表明完全没有「{antecedent}」的打算或意愿。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_dict",
+          "text": "动词基本形 ＋ 気はない／気がない／気もない"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "言い訳をする気はない。",
+          "zh": "我没有找借口的打算。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sei_da",
+      "canonical_form": "〜せいだ",
+      "function_title": "消极归因断定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "将不理想的结果归咎于前项因素，用于结句作消极原因断定；否定形「せいではない」表示并非归咎于此。",
+        "contextual_template": "将不良结果归因于「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "名词＋の／用言连体形 ＋ せいだ／せいではない"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "「せいだ」用于消极归咎；「おかげだ」用于积极感恩归因。"
+      ],
+      "examples": [
+        {
+          "ja": "遅刻したのは寝坊したせいだ。",
+          "zh": "迟到是因为睡过头了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.okage_da",
+      "canonical_form": "〜おかげだ",
+      "function_title": "积极归因断定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "将良好结果的达成归功于前项帮助、条件或努力，带有感谢与正面肯定意味。",
+        "contextual_template": "将良好结果归功于「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "名词＋の／用言连体形 ＋ おかげだ"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "合格できたのは先生のおかげだ。",
+          "zh": "能够合格多亏了老师。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

@@ -769,6 +769,441 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.dakedo",
+      "canonical_form": "だけど／だけれど",
+      "function_title": "口语逆接转折",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "置于句首或分句开头，引出与前文相反、受限或补充修正的内容。",
+        "contextual_template": "承接前文转折，引出后文的相反情况、制约或补充。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ だけど／だけれど"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "だけど、まだ諦めるわけにはいかない。",
+          "zh": "不过，还不能就此放弃。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.demo",
+      "canonical_form": "でも",
+      "function_title": "日常逆接转折",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "置于句首，承接前文并引出相反情况、异议或转折观点。",
+        "contextual_template": "承接前文转折，引出与之对立或修正的后项内容。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ でも"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "明日は雨かもしれない。でも、予定どおり出発する。",
+          "zh": "明天可能会下雨。不过，还是按计划出发。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.shikashi",
+      "canonical_form": "しかし／だが",
+      "function_title": "书面逆接转折",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "用于书面语或正式表达句首，明确转折前文陈述，引出相反事实或新观点。",
+        "contextual_template": "明确转折前文，引出对立或制约性的后文陈述。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ しかし／だが"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "計画は順調に進んだ。しかし、思わぬ課題が残っていた。",
+          "zh": "计划顺利推进了。然而，意想不到的课题仍然存在。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.dakara",
+      "canonical_form": "だから／だからこそ",
+      "function_title": "顺接结论与推论",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文的原因或前提，顺势引出自然结论、决定或强调性的结果。",
+        "contextual_template": "承接前文理由，顺势引出结论或主张。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ だから／ですから／だからこそ"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "時間が足りない。だから、優先順位を決める必要がある。",
+          "zh": "时间不够。因此，有必要确定优先级。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sorede",
+      "canonical_form": "それで",
+      "function_title": "顺接承上",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文所述原因或事件，引出随后自然发生的结果，或在对话中催促对方继续下文。",
+        "contextual_template": "承接前文事件，自然引出后续结果或发展。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ それで"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "電車が遅れた。それで、会議に間に合わなかった。",
+          "zh": "电车晚点了。因此，没能赶上会议。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.soreni",
+      "canonical_form": "それに",
+      "function_title": "同向累加补充",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在前文理由或情况的基础上，从同一方向补充追加另一项事实或论据。",
+        "contextual_template": "在前文基础上进一步追加同向理由或事实。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ それに"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この店は味がいい。それに、駅から近くて便利だ。",
+          "zh": "这家店味道好。而且离车站近很方便。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.datte",
+      "canonical_form": "だって",
+      "function_title": "口语辩解与反驳理由",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在口语中置于句首，为自己的行为或立场提出辩解、申辩或反驳性的理由。",
+        "contextual_template": "在口语中提出辩解或申辩性的理由。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ だって"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "だって、誰も教えてくれなかったんだもの。",
+          "zh": "可是，谁也没有告诉我呀。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tada",
+      "canonical_form": "ただ",
+      "function_title": "局部限定与附加条件",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "整体肯定前文内容后，在句首引出一条需要补充说明的例外、注意点或局部限制。",
+        "contextual_template": "在肯定前文的前提下，补充说明局部限制或例外条件。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ ただ"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "提案自体は賛成だ。ただ、予算の面で調整が必要だ。",
+          "zh": "提案本身我赞成。只是在预算方面需要调整。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.soshite",
+      "canonical_form": "そして",
+      "function_title": "顺承与并列递进",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "按时间顺序连接后续动作，或在叙述中自然承接并列、递进的下一项事实。",
+        "contextual_template": "顺承前文展开后续动作或递进陈述。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ そして"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "準備を整えた。そして、いよいよ出発の日を迎えた。",
+          "zh": "做好了准备。然后，终于迎来了出发的日子。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.mata",
+      "canonical_form": "また",
+      "function_title": "并列追加",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在前文陈述之外另起一项同等重要的补充信息，广泛用于说明文与日常叙述。",
+        "contextual_template": "另起并列信息，对前文作补充说明。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ また／又"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "当日は資料を配布する。また、質疑応答の時間も設ける。",
+          "zh": "当天将发放资料。此外，还将安排提问环节。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sarani",
+      "canonical_form": "さらに",
+      "function_title": "程度递进追加",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "表示在前文已有状态或成果之上，进一步加深程度或叠加更强的新情况。",
+        "contextual_template": "在前文基础上进一步递进叠加。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ さらに／更に"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "風が強まった。さらに、雨まで降り出した。",
+          "zh": "风势加强了。而且连雨也下起来了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.suruto",
+      "canonical_form": "すると",
+      "function_title": "紧接展开与触发结果",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文动作，引出紧随其后自然发生或意外显现的新情况。",
+        "contextual_template": "承接前文动作，引出紧接发生的新变化或发现。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ すると"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "扉をそっと開けた。すると、中から懐かしい声が聞こえた。",
+          "zh": "轻轻推开门。随即，里面传来了熟悉的声音。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.dattara",
+      "canonical_form": "だったら／それなら",
+      "function_title": "承前假设推论",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接对方的话语或前文既定条件，提出“既然如此那就……”的建议或推论。",
+        "contextual_template": "承接前文条件，推出相应的决定或建议。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ だったら／それなら"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "今日は忙しいのか。だったら、週末に改めて話そう。",
+          "zh": "今天很忙吗？那样的话，周末再重新谈吧。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.jaa",
+      "canonical_form": "じゃあ／では",
+      "function_title": "话题转换与顺势结语",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文结论自然转向行动提议、告别或下一议题。",
+        "contextual_template": "承接前文顺势转向下一议题或行动决定。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ じゃあ／じゃ／では"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "準備はできたね。じゃあ、そろそろ始めよう。",
+          "zh": "准备好了吧。那么，差不多开始吧。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.nanoni",
+      "canonical_form": "なのに／それなのに",
+      "function_title": "意外逆接落差",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "置于句首，承接前文既成事实并引出与常理预期大相径庭的结果，带有强烈意外或不满。",
+        "contextual_template": "承接前文事实，引出令人意外或反差强烈的后文。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ なのに／それなのに"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "あれほど丁寧に説明した。なのに、まだ誤解が残っている。",
+          "zh": "明明那样细致地说明了。然而，误解依然存在。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

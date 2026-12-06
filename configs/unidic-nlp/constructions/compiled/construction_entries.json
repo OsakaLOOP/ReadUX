@@ -1,6 +1,6 @@
 {
-  "schema": "readux.construction-entries.v2",
-  "catalog_revision": "d2dc22a6a412194f",
+  "schema": "readux.construction-entries.v3",
+  "catalog_revision": "fe1b0e5b54c4c989",
   "category_labels": {
     "compound_postposition": "复合格助词",
     "clausal_connective": "从句接续",
@@ -8,7 +8,10 @@
     "correlative_frame": "呼应框架",
     "adnominal_quotation": "连体同位",
     "discourse_connective": "话语接续",
-    "idiomatic_collocation": "惯用搭配"
+    "idiomatic_collocation": "惯用搭配",
+    "case_and_stack": "格助词与叠加",
+    "clause_and_mod": "句法关系",
+    "morphology_group": "连续活用"
   },
   "variant_labels": {
     "adnominal": "连体形",
@@ -52,6 +55,138 @@
     "proportional_concomitant": "伴随比例",
     "manner_state": "方式付带",
     "cleft_explanation": "分裂解释"
+  },
+  "short_labels": {
+    "preserved_l7": [
+      "句根",
+      "主语",
+      "主题",
+      "直宾",
+      "の连体",
+      "な连体",
+      "连体句",
+      "同位",
+      "限定",
+      "并列",
+      "引用",
+      "副修",
+      "感叹",
+      "插入"
+    ],
+    "refined_clause": [
+      "继起",
+      "方式",
+      "原因",
+      "条件",
+      "让步",
+      "转折",
+      "伴随",
+      "目的",
+      "发现",
+      "中顿",
+      "列举",
+      "铺垫",
+      "并列",
+      "否定付带",
+      "用途",
+      "结果",
+      "内容",
+      "变化"
+    ],
+    "refined_case": [
+      "场所",
+      "存在处",
+      "手段",
+      "时间",
+      "着点",
+      "对象",
+      "施事",
+      "起点",
+      "终点",
+      "基准",
+      "共同",
+      "结果",
+      "变化",
+      "方式",
+      "原因",
+      "范围",
+      "路径",
+      "引用",
+      "主题",
+      "对比",
+      "追加",
+      "主语",
+      "直宾",
+      "限定",
+      "格叠加"
+    ],
+    "refined_adnominal": [
+      "属性",
+      "所属",
+      "同位",
+      "主体",
+      "对象",
+      "方位",
+      "内关系",
+      "外关系",
+      "内容",
+      "格连体"
+    ]
+  },
+  "case_subtypes": {
+    "subject_agent": "动作主体",
+    "subject_state_object": "状态对象",
+    "topic_theme": "主题提示",
+    "topic_contrast": "对比提示",
+    "focus_additive": "同类追加",
+    "focus_limit": "范围限定",
+    "direct_object": "动作对象",
+    "route_traverse": "经过路径",
+    "source_departure": "离开起点",
+    "location_exist": "存在场所",
+    "location_action": "动作场所",
+    "goal_destination": "移动着点",
+    "target_recipient": "动作对象",
+    "time_point": "时间点",
+    "time_span": "时间范围",
+    "agent_passive": "被动施事",
+    "result_change": "变化结果",
+    "manner_state": "方式样态",
+    "means_tool": "手段工具",
+    "cause_reason": "原因理由",
+    "scope_limit": "范围基准",
+    "source_origin": "起点来源",
+    "limit_extent": "终点限度",
+    "comparison_base": "比较基准",
+    "comitative": "共同对方",
+    "quote_content": "引用内容",
+    "particle_stack": "助词叠加",
+    "zero_temporal_quantity": "时间数量"
+  },
+  "particle_layer_roles": {
+    "case": "格关系",
+    "nominalizer": "名词化",
+    "topic_contrast": "主题与对比",
+    "additive": "同类追加",
+    "limitative": "范围限定",
+    "emphatic": "强调凸显",
+    "exemplification": "举例列举",
+    "conjunctive": "分句接续",
+    "sentence_final": "句末语气",
+    "quotative": "引述标记"
+  },
+  "morphology_group_kinds": {
+    "explanatory": "解释说明",
+    "copula_tense": "断定时态",
+    "copula_negation": "否定判断",
+    "aspect_tense": "体貌时态",
+    "voice_compound": "语态复合",
+    "obligation": "义务必然",
+    "modality_hedging": "推量语气",
+    "copula_connective": "断定接续",
+    "conditional_compound": "条件假定",
+    "desire_tense": "愿望时态",
+    "evaluative_auxiliary": "评价样态"
   },
   "entries": {
     "construction.ni_tsuite": {
@@ -5359,6 +5494,371 @@
         }
       ]
     },
+    "construction.ki_ga_suru": {
+      "id": "construction.ki_ga_suru",
+      "canonical_form": "〜気がする",
+      "function_title": "直觉与感觉推测",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示并非基于确凿证据，而是凭直觉或内心隐约感觉某种情况似乎成立。",
+        "contextual_template": "凭直觉或内心感觉似乎「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "动词・イ形容词普通形／ナ形容词＋な／名词＋の ＋ 気がする"
+        }
+      ],
+      "usage_notes": [
+        "常与「ような」「みたいな」连用构成「〜ような気がする」，表达含蓄推测。"
+      ],
+      "contrast_notes": [
+        "「気がする」侧重内心直觉；「感じがする」更侧重感官印象或氛围体验。"
+      ],
+      "examples": [
+        {
+          "ja": "どこかで会ったような気がする。",
+          "zh": "总觉得在哪里见过。"
+        }
+      ]
+    },
+    "construction.kanji_ga_suru": {
+      "id": "construction.kanji_ga_suru",
+      "canonical_form": "〜感じがする",
+      "function_title": "直观感受与印象",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示通过感官接触或整体氛围产生了某种直观印象与感受。",
+        "contextual_template": "对「{antecedent}」产生了直观的感受或印象。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "动词・イ形容词普通形／ナ形容词＋な／名词＋の ＋ 感じがする"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "今日は少し肌寒い感じがする。",
+          "zh": "今天感觉稍微有点凉。"
+        }
+      ]
+    },
+    "construction.omoi_ga_suru": {
+      "id": "construction.omoi_ga_suru",
+      "canonical_form": "〜思いがする",
+      "function_title": "切身心情与感受",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示内心涌起某种具体而真切的情绪、感想或体会。",
+        "contextual_template": "内心产生了如同「{antecedent}」般的真切感受。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "连体修饰句／形容词连体形 ＋ 思いがする"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "胸が締めつけられるような思いがした。",
+          "zh": "内心涌起一阵揪心的感受。"
+        }
+      ]
+    },
+    "construction.mo_ii_tokoro_da": {
+      "id": "construction.mo_ii_tokoro_da",
+      "canonical_form": "〜もいいところだ",
+      "function_title": "程度极甚评价",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "强调某种消极或极端的性质已达到无以复加的程度，带有强烈的批判、惊叹或自嘲语气。",
+        "contextual_template": "强烈评价「{antecedent}」已达到极点，简直无以复加。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom",
+          "text": "名词／ナ形容词词干 ＋ もいいところだ"
+        }
+      ],
+      "usage_notes": [
+        "多接具有鲜明评价色彩的名词或形容动词词干，如「非常識」「いい加減」「素人」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "そんな言い訳は非常識もいいところだ。",
+          "zh": "那种借口简直荒谬透顶。"
+        }
+      ]
+    },
+    "construction.tokoro_ga_aru": {
+      "id": "construction.tokoro_ga_aru",
+      "canonical_form": "〜ところがある",
+      "function_title": "具有某方面倾向",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示人或事物在性格、表现或结构上带有某一方面的特点或倾向，语气较委婉客观。",
+        "contextual_template": "指出对象在某一方面具有「{antecedent}」的特点或倾向。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "动词・イ形容词普通形／ナ形容词＋な ＋ ところがある"
+        }
+      ],
+      "usage_notes": [
+        "相比直接断言，采用「ところがある」表示“有这样的一面”，留有余地。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼には少し頑固なところがある。",
+          "zh": "他身上有几分固执的一面。"
+        }
+      ]
+    },
+    "construction.ka_to_omou": {
+      "id": "construction.ka_to_omou",
+      "canonical_form": "〜かと思う",
+      "function_title": "疑虑与夸张错觉",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示隐约揣测某种可能性；过去形「かと思った」常用于事后形容当时差点以为发生极端情况的惊险感或错觉。",
+        "contextual_template": "揣测是否会「{antecedent}」，或形容当时几乎误以为如此。"
+      },
+      "senses": [
+        {
+          "id": "tentative_thought",
+          "title": "委婉揣测",
+          "generic": "以不确定口吻提出个人推测或想法。",
+          "contextual_template": "委婉推测或许会「{antecedent}」。"
+        },
+        {
+          "id": "almost_thought",
+          "title": "险些以为",
+          "generic": "以「かと思った」形容惊险、强烈冲击下的瞬间错觉。",
+          "contextual_template": "形容当时强烈地以为差点就要「{antecedent}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "动词・形容词普通形／名词 ＋ かと思う／かと思った"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "「かと思うと」为从句接续构式表“刚一……紧接着……”；本条为句末独立谓语表达揣测或瞬间错觉。"
+      ],
+      "examples": [
+        {
+          "ja": "あまりの暑さに倒れるかと思った。",
+          "zh": "热得我差点以为要晕倒了。"
+        }
+      ]
+    },
+    "construction.ka_no_you_da": {
+      "id": "construction.ka_no_you_da",
+      "canonical_form": "〜かのようだ",
+      "function_title": "虚拟比况",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "明知事实并非如此，却形象地比喻“仿佛就像……一样”，常与副词「まるで」呼应。",
+        "contextual_template": "将实际情况虚拟比喻为仿佛「{antecedent}」一般。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "普通形（名词可接である）＋ かのようだ／かのように／かのような"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "比单纯的「ようだ」更强调反事实的修辞比喻色彩。"
+      ],
+      "examples": [
+        {
+          "ja": "何事もなかったかのように振る舞った。",
+          "zh": "表现得仿佛什么都没发生过一样。"
+        }
+      ]
+    },
+    "construction.koto_ni_shiteiru": {
+      "id": "construction.koto_ni_shiteiru",
+      "canonical_form": "〜ことにしている",
+      "function_title": "个人习惯与自我规定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示出于个人意志长期坚持的日常习惯、处事原则或自我约定。",
+        "contextual_template": "将「{antecedent}」作为个人长期坚持的习惯或原则。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_dict",
+          "text": "动词基本形／ない形 ＋ ことにしている"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "「ことにしている」强调主动养成的个人习惯；「ことになっている」强调客观既定的规则或安排。"
+      ],
+      "examples": [
+        {
+          "ja": "毎朝三十分歩くことにしている。",
+          "zh": "我坚持每天早上步行三十分钟。"
+        }
+      ]
+    },
+    "construction.koto_ni_natteiru": {
+      "id": "construction.koto_ni_natteiru",
+      "canonical_form": "〜ことになっている",
+      "function_title": "既定规则与安排",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示由制度、约定、日程或社会常识预先确定下来的规则与既定安排。",
+        "contextual_template": "说明按照既定规则或安排应当「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_dict",
+          "text": "动词基本形／ない形 ＋ ことになっている"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この部屋では飲食は禁止されることになっている。",
+          "zh": "规定这个房间内禁止饮食。"
+        }
+      ]
+    },
+    "construction.ki_wa_nai": {
+      "id": "construction.ki_wa_nai",
+      "canonical_form": "〜気はない",
+      "function_title": "毫无意愿",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "明确表示主体完全没有做某事的打算或意愿。",
+        "contextual_template": "表明完全没有「{antecedent}」的打算或意愿。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_dict",
+          "text": "动词基本形 ＋ 気はない／気がない／気もない"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "言い訳をする気はない。",
+          "zh": "我没有找借口的打算。"
+        }
+      ]
+    },
+    "construction.sei_da": {
+      "id": "construction.sei_da",
+      "canonical_form": "〜せいだ",
+      "function_title": "消极归因断定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "将不理想的结果归咎于前项因素，用于结句作消极原因断定；否定形「せいではない」表示并非归咎于此。",
+        "contextual_template": "将不良结果归因于「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "名词＋の／用言连体形 ＋ せいだ／せいではない"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "「せいだ」用于消极归咎；「おかげだ」用于积极感恩归因。"
+      ],
+      "examples": [
+        {
+          "ja": "遅刻したのは寝坊したせいだ。",
+          "zh": "迟到是因为睡过头了。"
+        }
+      ]
+    },
+    "construction.okage_da": {
+      "id": "construction.okage_da",
+      "canonical_form": "〜おかげだ",
+      "function_title": "积极归因断定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "将良好结果的达成归功于前项帮助、条件或努力，带有感谢与正面肯定意味。",
+        "contextual_template": "将良好结果归功于「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "名词＋の／用言连体形 ＋ おかげだ"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "合格できたのは先生のおかげだ。",
+          "zh": "能够合格多亏了老师。"
+        }
+      ]
+    },
     "construction.kanarazushimo_towa_kagiranai": {
       "id": "construction.kanarazushimo_towa_kagiranai",
       "canonical_form": "必ず（しも）〜とは限らない／〜わけではない",
@@ -7262,6 +7762,426 @@
         }
       ]
     },
+    "construction.dakedo": {
+      "id": "construction.dakedo",
+      "canonical_form": "だけど／だけれど",
+      "function_title": "口语逆接转折",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "置于句首或分句开头，引出与前文相反、受限或补充修正的内容。",
+        "contextual_template": "承接前文转折，引出后文的相反情况、制约或补充。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ だけど／だけれど"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "だけど、まだ諦めるわけにはいかない。",
+          "zh": "不过，还不能就此放弃。"
+        }
+      ]
+    },
+    "construction.demo": {
+      "id": "construction.demo",
+      "canonical_form": "でも",
+      "function_title": "日常逆接转折",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "置于句首，承接前文并引出相反情况、异议或转折观点。",
+        "contextual_template": "承接前文转折，引出与之对立或修正的后项内容。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ でも"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "明日は雨かもしれない。でも、予定どおり出発する。",
+          "zh": "明天可能会下雨。不过，还是按计划出发。"
+        }
+      ]
+    },
+    "construction.shikashi": {
+      "id": "construction.shikashi",
+      "canonical_form": "しかし／だが",
+      "function_title": "书面逆接转折",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "用于书面语或正式表达句首，明确转折前文陈述，引出相反事实或新观点。",
+        "contextual_template": "明确转折前文，引出对立或制约性的后文陈述。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ しかし／だが"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "計画は順調に進んだ。しかし、思わぬ課題が残っていた。",
+          "zh": "计划顺利推进了。然而，意想不到的课题仍然存在。"
+        }
+      ]
+    },
+    "construction.dakara": {
+      "id": "construction.dakara",
+      "canonical_form": "だから／だからこそ",
+      "function_title": "顺接结论与推论",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文的原因或前提，顺势引出自然结论、决定或强调性的结果。",
+        "contextual_template": "承接前文理由，顺势引出结论或主张。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ だから／ですから／だからこそ"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "時間が足りない。だから、優先順位を決める必要がある。",
+          "zh": "时间不够。因此，有必要确定优先级。"
+        }
+      ]
+    },
+    "construction.sorede": {
+      "id": "construction.sorede",
+      "canonical_form": "それで",
+      "function_title": "顺接承上",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文所述原因或事件，引出随后自然发生的结果，或在对话中催促对方继续下文。",
+        "contextual_template": "承接前文事件，自然引出后续结果或发展。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ それで"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "電車が遅れた。それで、会議に間に合わなかった。",
+          "zh": "电车晚点了。因此，没能赶上会议。"
+        }
+      ]
+    },
+    "construction.soreni": {
+      "id": "construction.soreni",
+      "canonical_form": "それに",
+      "function_title": "同向累加补充",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在前文理由或情况的基础上，从同一方向补充追加另一项事实或论据。",
+        "contextual_template": "在前文基础上进一步追加同向理由或事实。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ それに"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この店は味がいい。それに、駅から近くて便利だ。",
+          "zh": "这家店味道好。而且离车站近很方便。"
+        }
+      ]
+    },
+    "construction.datte": {
+      "id": "construction.datte",
+      "canonical_form": "だって",
+      "function_title": "口语辩解与反驳理由",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在口语中置于句首，为自己的行为或立场提出辩解、申辩或反驳性的理由。",
+        "contextual_template": "在口语中提出辩解或申辩性的理由。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ だって"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "だって、誰も教えてくれなかったんだもの。",
+          "zh": "可是，谁也没有告诉我呀。"
+        }
+      ]
+    },
+    "construction.tada": {
+      "id": "construction.tada",
+      "canonical_form": "ただ",
+      "function_title": "局部限定与附加条件",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "整体肯定前文内容后，在句首引出一条需要补充说明的例外、注意点或局部限制。",
+        "contextual_template": "在肯定前文的前提下，补充说明局部限制或例外条件。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ ただ"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "提案自体は賛成だ。ただ、予算の面で調整が必要だ。",
+          "zh": "提案本身我赞成。只是在预算方面需要调整。"
+        }
+      ]
+    },
+    "construction.soshite": {
+      "id": "construction.soshite",
+      "canonical_form": "そして",
+      "function_title": "顺承与并列递进",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "按时间顺序连接后续动作，或在叙述中自然承接并列、递进的下一项事实。",
+        "contextual_template": "顺承前文展开后续动作或递进陈述。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ そして"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "準備を整えた。そして、いよいよ出発の日を迎えた。",
+          "zh": "做好了准备。然后，终于迎来了出发的日子。"
+        }
+      ]
+    },
+    "construction.mata": {
+      "id": "construction.mata",
+      "canonical_form": "また",
+      "function_title": "并列追加",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在前文陈述之外另起一项同等重要的补充信息，广泛用于说明文与日常叙述。",
+        "contextual_template": "另起并列信息，对前文作补充说明。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ また／又"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "当日は資料を配布する。また、質疑応答の時間も設ける。",
+          "zh": "当天将发放资料。此外，还将安排提问环节。"
+        }
+      ]
+    },
+    "construction.sarani": {
+      "id": "construction.sarani",
+      "canonical_form": "さらに",
+      "function_title": "程度递进追加",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "表示在前文已有状态或成果之上，进一步加深程度或叠加更强的新情况。",
+        "contextual_template": "在前文基础上进一步递进叠加。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ さらに／更に"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "風が強まった。さらに、雨まで降り出した。",
+          "zh": "风势加强了。而且连雨也下起来了。"
+        }
+      ]
+    },
+    "construction.suruto": {
+      "id": "construction.suruto",
+      "canonical_form": "すると",
+      "function_title": "紧接展开与触发结果",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文动作，引出紧随其后自然发生或意外显现的新情况。",
+        "contextual_template": "承接前文动作，引出紧接发生的新变化或发现。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ すると"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "扉をそっと開けた。すると、中から懐かしい声が聞こえた。",
+          "zh": "轻轻推开门。随即，里面传来了熟悉的声音。"
+        }
+      ]
+    },
+    "construction.dattara": {
+      "id": "construction.dattara",
+      "canonical_form": "だったら／それなら",
+      "function_title": "承前假设推论",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接对方的话语或前文既定条件，提出“既然如此那就……”的建议或推论。",
+        "contextual_template": "承接前文条件，推出相应的决定或建议。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ だったら／それなら"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "今日は忙しいのか。だったら、週末に改めて話そう。",
+          "zh": "今天很忙吗？那样的话，周末再重新谈吧。"
+        }
+      ]
+    },
+    "construction.jaa": {
+      "id": "construction.jaa",
+      "canonical_form": "じゃあ／では",
+      "function_title": "话题转换与顺势结语",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文结论自然转向行动提议、告别或下一议题。",
+        "contextual_template": "承接前文顺势转向下一议题或行动决定。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ じゃあ／じゃ／では"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "準備はできたね。じゃあ、そろそろ始めよう。",
+          "zh": "准备好了吧。那么，差不多开始吧。"
+        }
+      ]
+    },
+    "construction.nanoni": {
+      "id": "construction.nanoni",
+      "canonical_form": "なのに／それなのに",
+      "function_title": "意外逆接落差",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "置于句首，承接前文既成事实并引出与常理预期大相径庭的结果，带有强烈意外或不满。",
+        "contextual_template": "承接前文事实，引出令人意外或反差强烈的后文。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ なのに／それなのに"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "あれほど丁寧に説明した。なのに、まだ誤解が残っている。",
+          "zh": "明明那样细致地说明了。然而，误解依然存在。"
+        }
+      ]
+    },
     "construction.kurabemono_ni_naranai": {
       "id": "construction.kurabemono_ni_naranai",
       "canonical_form": "比べ物にならない",
@@ -7629,6 +8549,3033 @@
         {
           "ja": "彼は周囲の騒ぎに目もくれず作業を続けた。",
           "zh": "他丝毫不理会周围的喧闹，继续手头的工作。"
+        }
+      ]
+    },
+    "construction.ki_ni_naru": {
+      "id": "construction.ki_ni_naru",
+      "canonical_form": "気になる",
+      "function_title": "在意与挂念",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{arg} ＋ {pred}",
+      "summary": {
+        "generic": "表示某事物自然引起注意、好奇或隐约牵挂在心头。",
+        "contextual_template": "通过固定搭配「{arg}＋{pred}」表示不由自主地感到在意、好奇或挂念。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "对象＋が／は ＋ 気になる"
+        }
+      ],
+      "usage_notes": [
+        "「気になる」表示自然而然感到在意；「気にする」表示主观刻意去介意。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "結果がとても気になっている。",
+          "zh": "非常在意结果。"
+        }
+      ]
+    },
+    "relation.case.ga": {
+      "id": "relation.case.ga",
+      "canonical_form": "〜が",
+      "function_title": "主体与状态对象",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示动作、状态或存在的主体，或在好恶、能力、感知及可能态谓语前标示对象。",
+        "contextual_template": "以「{source}」作谓语「{target}」的主体或状态对象。"
+      },
+      "senses": [
+        {
+          "id": "subject_agent",
+          "title": "动作或存在主体",
+          "generic": "标示动作的发出者、状态的持有者或存在的事物。",
+          "contextual_template": "标示「{source}」为「{target}」的动作、状态或存在主体。"
+        },
+        {
+          "id": "subject_state_object",
+          "title": "状态对象",
+          "generic": "搭配好恶、能力、感知、愿望或可能态谓语时，标示情感或能力所指向的对象。",
+          "contextual_template": "「{target}」属状态、能力或感知类谓语，标示「{source}」为其对象。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_ga",
+          "text": "名词／名词性短语 ＋ が"
+        }
+      ],
+      "usage_notes": [
+        "用于引入新信息、回答疑问词，或在从句中标示主语。",
+        "搭配可能态动词、「好き・分かる・できる・欲しい・見える・聞こえる」等谓语时，通常标示对象而非施事。"
+      ],
+      "contrast_notes": [
+        "「が」侧重指明具体主体或引入新信息；「は」侧重提出已知话题或凸显对比。"
+      ],
+      "examples": [
+        {
+          "ja": "雨が降り始めた。",
+          "zh": "开始下雨了。"
+        },
+        {
+          "ja": "日本語が分かる。",
+          "zh": "懂日语。"
+        }
+      ]
+    },
+    "relation.case.wo": {
+      "id": "relation.case.wo",
+      "canonical_form": "〜を",
+      "function_title": "动作对象与移动路径",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示他动词直接作用的宾语，或搭配移动自动词标示经过路径与离开起点。",
+        "contextual_template": "以「{source}」作谓语「{target}」的直接作用对象或移动空间。"
+      },
+      "senses": [
+        {
+          "id": "direct_object",
+          "title": "动作对象",
+          "generic": "标示他动词直接作用或影响的对象。",
+          "contextual_template": "标示「{source}」为动作「{target}」直接作用的对象。"
+        },
+        {
+          "id": "route_traverse",
+          "title": "经过路径",
+          "generic": "搭配「歩く・渡る・通る・飛ぶ」等移动动词，标示经过的空间或路线。",
+          "contextual_template": "标示「{source}」为移动动作「{target}」经过的路径或空间。"
+        },
+        {
+          "id": "source_departure",
+          "title": "离开起点",
+          "generic": "搭配「出る・離れる・降りる・卒業する」等动词，标示离开的场所或所属。",
+          "contextual_template": "标示「{source}」为动作「{target}」离开的起点。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_wo",
+          "text": "名词／名词性短语 ＋ を"
+        }
+      ],
+      "usage_notes": [
+        "多数情况下连接他动词构成动宾关系。",
+        "搭配移动类自动词时，语义由动词本身决定为经过路径或离开起点。"
+      ],
+      "contrast_notes": [
+        "表经过路径时「を」强调整体穿越或行进；「で」仅标示动作发生的场所范围。"
+      ],
+      "examples": [
+        {
+          "ja": "本を読む。",
+          "zh": "读书。"
+        },
+        {
+          "ja": "公園を歩く。",
+          "zh": "在公园里步行。"
+        }
+      ]
+    },
+    "relation.case.ni": {
+      "id": "relation.case.ni",
+      "canonical_form": "〜に",
+      "function_title": "着点・场所・时间与对象",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示存在场所、时间点、移动着点、动作对象、变化结果、被动施事或方式样态。",
+        "contextual_template": "以「{source}」通过「に」与谓语「{target}」构成格关系。"
+      },
+      "senses": [
+        {
+          "id": "location_exist",
+          "title": "存在场所",
+          "generic": "搭配存在或静态位置动词，标示人或事物所在的位置。",
+          "contextual_template": "标示「{source}」为「{target}」所处的存在或静态位置。"
+        },
+        {
+          "id": "time_point",
+          "title": "时间点",
+          "generic": "标示动作或事件发生的具体时间点。",
+          "contextual_template": "标示「{source}」为事件「{target}」发生的时间点。"
+        },
+        {
+          "id": "goal_destination",
+          "title": "移动着点",
+          "generic": "搭配移动或到达类动词，标示进入、到达或附着的终点。",
+          "contextual_template": "标示「{source}」为移动动作「{target}」到达或进入的着点。"
+        },
+        {
+          "id": "target_recipient",
+          "title": "动作对象",
+          "generic": "标示授受、言说、心理或人际动作所指向的对象。",
+          "contextual_template": "标示「{source}」为「{target}」指向的接收者或对象。"
+        },
+        {
+          "id": "agent_passive",
+          "title": "被动与使役参与者",
+          "generic": "在被动句或使役句中标示动作的执行者或受使役者。",
+          "contextual_template": "标示「{source}」在「{target}」中承担被动施事或受使役者角色。"
+        },
+        {
+          "id": "result_change",
+          "title": "变化结果",
+          "generic": "搭配「なる・変わる・する・決める」等谓语，标示变化或选择后的结果状态。",
+          "contextual_template": "标示「{source}」为「{target}」所达成的结果或归宿。"
+        },
+        {
+          "id": "purpose",
+          "title": "移动目的",
+          "generic": "连接动作名词或动词连用形与移动动词，标示前往的目的。",
+          "contextual_template": "标示「{source}」为移动动作「{target}」的目的。"
+        },
+        {
+          "id": "manner_state",
+          "title": "方式与样态",
+          "generic": "标示动作进行时的姿态、状态或副词性方式。",
+          "contextual_template": "标示以「{source}」的方式或状态进行「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_ni",
+          "text": "名词／时间词／场所词 ＋ に"
+        },
+        {
+          "id": "v_cont_ni",
+          "text": "动词连用形 ＋ に ＋ 移动动词"
+        }
+      ],
+      "usage_notes": [
+        "「に」的具体格义项取决于前项名词类别与后项谓语的语义格框。",
+        "「今日」「昨日」「毎日」等相对时间名词通常不加「に」直接作状语。"
+      ],
+      "contrast_notes": [
+        "表场所时，「に」用于存在与静态附着，「で」用于动态动作发生的场所。",
+        "表移动时，「に」侧重最终到达着点，「へ」侧重移动朝向。"
+      ],
+      "examples": [
+        {
+          "ja": "部屋に猫がいる。",
+          "zh": "房间里有猫。"
+        },
+        {
+          "ja": "七時に駅に着く。",
+          "zh": "七点到达车站。"
+        }
+      ]
+    },
+    "relation.case.de": {
+      "id": "relation.case.de",
+      "canonical_form": "〜で",
+      "function_title": "动作场所・手段与原因",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示动态动作发生的场所、使用的手段材料、引发事件的原因或限定的范围基准。",
+        "contextual_template": "以「{source}」通过「で」为谓语「{target}」提供场所、手段、原因或范围条件。"
+      },
+      "senses": [
+        {
+          "id": "location_action",
+          "title": "动作场所",
+          "generic": "标示动作、活动或事件发生的地点。",
+          "contextual_template": "标示「{source}」为动作「{target}」发生的场所。"
+        },
+        {
+          "id": "means_tool",
+          "title": "手段与材料",
+          "generic": "标示实现动作的工具、交通方式、语言、方法或原料。",
+          "contextual_template": "标示以「{source}」作为手段、工具或媒介进行「{target}」。"
+        },
+        {
+          "id": "cause_reason",
+          "title": "原因理由",
+          "generic": "标示导致自然结果、状态变化或事件发生的原因。",
+          "contextual_template": "标示「{source}」是引发「{target}」的原因。"
+        },
+        {
+          "id": "scope_limit",
+          "title": "范围与基准",
+          "generic": "标示数量、人数、时限或比较范围的界限与集体单位。",
+          "contextual_template": "以「{source}」限定「{target}」的范围、数量或期限基准。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_de",
+          "text": "名词／数量短语 ＋ で"
+        }
+      ],
+      "usage_notes": [
+        "事件、会议、演出等举办场合虽搭配「ある」，仍用「で」标示发生场所。",
+        "表原因时后项多为非意志性的结果或状态，一般不接命令或劝诱。"
+      ],
+      "contrast_notes": [
+        "「で」标示动作进行的舞台；「に」标示事物的存在点或动作的着点。"
+      ],
+      "examples": [
+        {
+          "ja": "図書館で勉強する。",
+          "zh": "在图书馆学习。"
+        },
+        {
+          "ja": "電車で会社へ行く。",
+          "zh": "乘电车去公司。"
+        }
+      ]
+    },
+    "relation.case.he": {
+      "id": "relation.case.he",
+      "canonical_form": "〜へ",
+      "function_title": "移动方向",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示移动、视线或行为所朝向的方向与目的地。",
+        "contextual_template": "标示「{target}」朝向「{source}」的方向移动或指向。"
+      },
+      "senses": [
+        {
+          "id": "goal_destination",
+          "title": "方向与目的地",
+          "generic": "标示动作朝向的方向或大致目的地。",
+          "contextual_template": "标示「{source}」为「{target}」朝向的方向或目的地。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_he",
+          "text": "地点／方向名词 ＋ へ"
+        }
+      ],
+      "usage_notes": [
+        "后接「の」构成「〜への＋名词」可直接修饰体言，如「未来への希望」。"
+      ],
+      "contrast_notes": [
+        "与「に」相比，「へ」强调移动的朝向而非最终附着结果。"
+      ],
+      "examples": [
+        {
+          "ja": "京都へ向かう。",
+          "zh": "前往京都。"
+        }
+      ]
+    },
+    "relation.case.kara": {
+      "id": "relation.case.kara",
+      "canonical_form": "〜から",
+      "function_title": "起点与来源",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示时间、空间的起点，事物的出处、原料、动作的发出方或判断依据。",
+        "contextual_template": "标示「{source}」为「{target}」的起点、来源或依据。"
+      },
+      "senses": [
+        {
+          "id": "source_origin",
+          "title": "起点与来源",
+          "generic": "标示空间出发点、时间起始点或传递行为的发出方。",
+          "contextual_template": "标示「{source}」为「{target}」的起始点或来源。"
+        },
+        {
+          "id": "cause_reason",
+          "title": "出处与原因",
+          "generic": "标示引发后续状态或推断的根源与依据。",
+          "contextual_template": "标示由「{source}」出发引出「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_kara",
+          "text": "名词 ＋ から"
+        }
+      ],
+      "usage_notes": [
+        "常与「まで」呼应构成「〜から〜まで」，标示连续的时间或空间区间。"
+      ],
+      "contrast_notes": [
+        "体言后接「から」表起点或来源；小句谓语后接「から」表因果理由。"
+      ],
+      "examples": [
+        {
+          "ja": "九時から会議が始まる。",
+          "zh": "会议从九点开始。"
+        }
+      ]
+    },
+    "relation.case.made": {
+      "id": "relation.case.made",
+      "canonical_form": "〜まで",
+      "function_title": "终点与限度",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示动作持续到达的时间终点、空间范围终点或程度极限。",
+        "contextual_template": "标示「{target}」延续或波及至「{source}」为止。"
+      },
+      "senses": [
+        {
+          "id": "limit_extent",
+          "title": "终点与范围限度",
+          "generic": "标示时间、空间或数量上的到达界限。",
+          "contextual_template": "标示「{source}」为「{target}」到达或持续的终点。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_made",
+          "text": "名词／小句基本形 ＋ まで"
+        }
+      ],
+      "usage_notes": [
+        "持续性动作或状态一直延续到某时点用「まで」；瞬间动作在某期限前完成用「までに」。"
+      ],
+      "contrast_notes": [
+        "「まで」强调持续至终点；「までに」强调在截止时点之前完成。"
+      ],
+      "examples": [
+        {
+          "ja": "夕方まで図書館にいる。",
+          "zh": "在图书馆待到傍晚。"
+        }
+      ]
+    },
+    "relation.case.yori": {
+      "id": "relation.case.yori",
+      "canonical_form": "〜より",
+      "function_title": "比较基准",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示比较的参照基准；在书面语中亦可标示时间或空间的起点。",
+        "contextual_template": "以「{source}」作为比较参照基准来衡量「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "comparison_base",
+          "title": "比较基准",
+          "generic": "引出作为对比标准的参照项。",
+          "contextual_template": "将「{source}」设为比较基准，说明相对其而言「{target}」。"
+        },
+        {
+          "id": "source_origin",
+          "title": "书面起点",
+          "generic": "在正式通知或书面语中替代「から」标示时间、地点或发件人起点。",
+          "contextual_template": "在书面语中标示「{source}」为「{target}」的起点。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_yori",
+          "text": "名词／小句 ＋ より"
+        }
+      ],
+      "usage_notes": [
+        "常与「ほうが」呼应构成比较句「AよりBのほうが〜」。"
+      ],
+      "contrast_notes": [
+        "表比较时「より」标示参照标准；「ほど」多用于否定比较表示程度不及。"
+      ],
+      "examples": [
+        {
+          "ja": "昨日より今日は涼しい。",
+          "zh": "今天比昨天凉快。"
+        }
+      ]
+    },
+    "relation.case.to": {
+      "id": "relation.case.to",
+      "canonical_form": "〜と",
+      "function_title": "共同对方・引用与结果",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示共同动作的对方、相互动作的对象、引述思考的内容或变化的结果。",
+        "contextual_template": "以「{source}」通过「と」作为谓语「{target}」的共同对方、引用内容或结果。"
+      },
+      "senses": [
+        {
+          "id": "comitative",
+          "title": "共同与相互对象",
+          "generic": "标示一起行动的伙伴或进行对话、比较、相会等双向动作的对方。",
+          "contextual_template": "标示「{source}」为与「{target}」共同或相互作用的对象。"
+        },
+        {
+          "id": "quote_content",
+          "title": "引用与思考内容",
+          "generic": "搭配言说、思考、命名或感知类谓语，标示所引述或认知的具体内容。",
+          "contextual_template": "标示「{source}」为「{target}」所引述、思考或认定的内容。"
+        },
+        {
+          "id": "result_change",
+          "title": "变化结果",
+          "generic": "搭配「なる・する」等变化谓语，较书面地标示变化后的新身份或结果。",
+          "contextual_template": "标示「{source}」为「{target}」所形成的最终结果或状态。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_to",
+          "text": "名词 ＋ と"
+        },
+        {
+          "id": "clause_to",
+          "text": "引用句／小句 ＋ と ＋ 言说・思考谓语"
+        }
+      ],
+      "usage_notes": [
+        "引用口语对话或内心想法时，口语中常由「って」替代「と」。"
+      ],
+      "contrast_notes": [
+        "变化结果用法中「となる」比「になる」更偏书面与正式。"
+      ],
+      "examples": [
+        {
+          "ja": "友達と映画を見る。",
+          "zh": "和朋友看电影。"
+        },
+        {
+          "ja": "明日行くと伝えた。",
+          "zh": "转告说明天去。"
+        }
+      ]
+    },
+    "relation.case.ha": {
+      "id": "relation.case.ha",
+      "canonical_form": "〜は",
+      "function_title": "主题与对比提示",
+      "category_label_override": "提示助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "提出句子所要谈论的主题，或将某成分与其他未明说的对象形成对比。",
+        "contextual_template": "将「{source}」确立为话题或对比焦点，由「{target}」展开陈述。"
+      },
+      "senses": [
+        {
+          "id": "topic_theme",
+          "title": "主题提示",
+          "generic": "确立全句叙述的话题框架，后文围绕该话题进行说明或评价。",
+          "contextual_template": "以「{source}」作为陈述主题，后文说明其「{target}」。"
+        },
+        {
+          "id": "topic_contrast",
+          "title": "对比凸显",
+          "generic": "将当前成分与其他潜在项区分对比，常用于否定句或并列分句中。",
+          "contextual_template": "凸显「{source}」与其他项的对比，强调在此项上「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_ha",
+          "text": "名词／短语／格成分 ＋ は"
+        }
+      ],
+      "usage_notes": [
+        "「は」覆盖主格「が」与宾格「を」时省略原格助词；与其他格助词连用时叠置其后，构成「には・では・とは・からは」。"
+      ],
+      "contrast_notes": [
+        "「は」着眼于已知主题与句子陈述框架；「が」着眼于指明新信息或局部小句主语。"
+      ],
+      "examples": [
+        {
+          "ja": "私は毎朝散歩する。",
+          "zh": "我每天早上散步。"
+        },
+        {
+          "ja": "今日は行かない。",
+          "zh": "今天不去。"
+        }
+      ]
+    },
+    "relation.case.mo": {
+      "id": "relation.case.mo",
+      "canonical_form": "〜も",
+      "function_title": "同类追加与全面强调",
+      "category_label_override": "提示助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示当前对象与前文或语境中的同类事项具有相同性质；搭配数量词或疑问词时表示程度强调或全面涵盖。",
+        "contextual_template": "将「{source}」纳入与同类事项并列的范围，说明其同样「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "focus_additive",
+          "title": "同类追加",
+          "generic": "表示“也、同样”，补充与既有事项一致的新对象。",
+          "contextual_template": "表示「{source}」也同样「{target}」。"
+        },
+        {
+          "id": "focus_limit",
+          "title": "程度或全面强调",
+          "generic": "接于数量词后强调数量之多，或接于疑问词后构成全面肯定或否定。",
+          "contextual_template": "借助「も」对「{source}」的数量程度或全称范围加以强调。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_mo",
+          "text": "名词／短语／格成分 ＋ も"
+        }
+      ],
+      "usage_notes": [
+        "与「は」相同，「も」替代主格「が」和宾格「を」，叠置于其他格助词之后形成「にも・でも・とも」。"
+      ],
+      "contrast_notes": [
+        "「は」侧重区分排他，「も」侧重同类纳入与叠加。"
+      ],
+      "examples": [
+        {
+          "ja": "彼も参加する。",
+          "zh": "他也参加。"
+        }
+      ]
+    },
+    "relation.case.zero_temporal": {
+      "id": "relation.case.zero_temporal",
+      "canonical_form": "无标记时间・数量状语",
+      "function_title": "时间与数量限定",
+      "category_label_override": "格关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} → {target}",
+      "summary": {
+        "generic": "相对时间名词、频度词或数量短语不带格助词，直接充当谓语的状语限定成分。",
+        "contextual_template": "「{source}」不带显性助词，直接限定「{target}」的时间、频度或数量。"
+      },
+      "senses": [
+        {
+          "id": "zero_temporal_quantity",
+          "title": "时间与数量状语",
+          "generic": "直接说明动作发生的时间框架、持续长度或数量规模。",
+          "contextual_template": "以「{source}」直接限定谓语「{target}」的时间或数量范围。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "zero_adv",
+          "text": "相对时间词／数量词 ＋ 谓语"
+        }
+      ],
+      "usage_notes": [
+        "「今日・明日・昨日・毎日・少し・三時間」等词习惯直接修饰谓语，无需添加「に」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "昨日、三時間勉強した。",
+          "zh": "昨天学习了三个小时。"
+        }
+      ]
+    },
+    "relation.stack.ni_ha": {
+      "id": "relation.stack.ni_ha",
+      "canonical_form": "〜には",
+      "function_title": "格关系与主题对比叠加",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在格助词「に」标示的场所、对象、时间或条件基础上，叠加提示助词「は」确立话题或凸显对比。",
+        "contextual_template": "在「{source}」的「に」格关系上叠加主题或对比提示「は」，引出后项「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "topic_location_target",
+          "title": "场所・对象的主题化",
+          "generic": "将存在场所、拥有者或作用对象提升为话题，并与他处或他人形成对比。",
+          "contextual_template": "将「{source}」作为存在场所或作用对象提出，说明其「{target}」。"
+        },
+        {
+          "id": "purpose_condition",
+          "title": "目的与前提条件",
+          "generic": "前接动词或动作名词时，提示为达成该目标所需的条件或评价。",
+          "contextual_template": "以达成「{source}」为目的前提，说明需要「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_niha",
+          "text": "名词 ＋ に ＋ は"
+        },
+        {
+          "id": "v_niha",
+          "text": "动词基本形 ＋ の ＋ に ＋ は"
+        }
+      ],
+      "usage_notes": [
+        "分层结构为：里层「に」确定句法格关系，外层「は」附加话题化或对比语气。"
+      ],
+      "contrast_notes": [
+        "相比单纯的「に」，「には」常暗示“至于这一处／这一对象而言”的对比意味。"
+      ],
+      "examples": [
+        {
+          "ja": "私にはそれが難しい。",
+          "zh": "对我来说那件事很难。"
+        }
+      ]
+    },
+    "relation.stack.de_ha": {
+      "id": "relation.stack.de_ha",
+      "canonical_form": "〜では",
+      "function_title": "场所・条件与对比叠加",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在格助词「で」标示的场所、范围、手段或前提基础上，叠加「は」进行话题化或对比限定。",
+        "contextual_template": "在「{source}」限定的场所、手段或条件范围内，叠加对比提示引出「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "scope_contrast",
+          "title": "范围与场所对比",
+          "generic": "将某一场所、领域或条件设为讨论范围，并与外部情况对比。",
+          "contextual_template": "限定在「{source}」这一范围或条件下，说明「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_deha",
+          "text": "名词 ＋ で ＋ は"
+        }
+      ],
+      "usage_notes": [
+        "口语中常约音为「じゃ」；在否定句前常强调凭前项条件尚不足以达成后项。"
+      ],
+      "contrast_notes": [
+        "「では」保留了「で」的场所、手段或范围格义，再由「は」限定话题。"
+      ],
+      "examples": [
+        {
+          "ja": "この方法では解決できない。",
+          "zh": "用这种方法无法解决。"
+        }
+      ]
+    },
+    "relation.stack.to_ha": {
+      "id": "relation.stack.to_ha",
+      "canonical_form": "〜とは",
+      "function_title": "引用与定义主题叠加",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "格助词「と」与提示助词「は」叠加，用于将共同对象、引用内容或待解释的概念提升为对比话题。",
+        "contextual_template": "通过「とは」将「{source}」作为共同对方、引述内容或讨论概念提出，对接「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "quote_topic",
+          "title": "引用与概念主题",
+          "generic": "将引述内容或词语概念提升为主题，多用于解释、否定或感叹。",
+          "contextual_template": "以「{source}」作为引述或界定的主题，展开「{target}」。"
+        },
+        {
+          "id": "comitative_contrast",
+          "title": "共同对象对比",
+          "generic": "在共同或相互对象上叠加对比提示。",
+          "contextual_template": "凸显与「{source}」之间的对比关系，说明「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_toha",
+          "text": "名词／小句 ＋ と ＋ は"
+        }
+      ],
+      "usage_notes": [
+        "前接名词作定义话题时，句末常呼应「〜のことだ／〜を意味する」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼とは意見が合わない。",
+          "zh": "和他意见不合。"
+        }
+      ]
+    },
+    "relation.stack.ni_mo": {
+      "id": "relation.stack.ni_mo",
+      "canonical_form": "〜にも",
+      "function_title": "格关系与追加叠加",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在格助词「に」标示的场所、对象或时间上叠加「も」，表示同类追加或极端举例。",
+        "contextual_template": "在「{source}」的「に」格关系上叠加追加提示「も」，说明同样「{target}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom_nimo",
+          "text": "名词 ＋ に ＋ も"
+        }
+      ],
+      "usage_notes": [
+        "既可表示“在某处／对某人也同样”，也可接于极端事例后表示“连……也”。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "君にも責任がある。",
+          "zh": "你也有责任。"
+        }
+      ]
+    },
+    "relation.stack.de_mo": {
+      "id": "relation.stack.de_mo",
+      "canonical_form": "〜でも",
+      "function_title": "例示・极端让步与范围追加",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "可表示在「で」格基础上叠加追加提示「も」，亦可作副助词表示轻度举荐、极端让步或搭配疑问词表全面涵盖。",
+        "contextual_template": "通过「でも」以「{source}」作范围追加、轻度例示或极端条件，连接「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "case_plus_additive",
+          "title": "场所・手段追加",
+          "generic": "在动作场所或手段「で」上叠加「も」，表示“在……也”“用……也”。",
+          "contextual_template": "表示在「{source}」这一场所或手段上也同样「{target}」。"
+        },
+        {
+          "id": "extreme_concessive",
+          "title": "极端让步与全称",
+          "generic": "举出极端事例表示“即便……也”，或搭配疑问词表示“无论……都”。",
+          "contextual_template": "即便在「{source}」的条件下，依然「{target}」。"
+        },
+        {
+          "id": "soft_example",
+          "title": "缓和例示",
+          "generic": "在提议或邀请中举出一项作为参考，缓和语气。",
+          "contextual_template": "以「{source}」作为参考示例，提出「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_demo",
+          "text": "名词／疑问词 ＋ で ＋ も"
+        }
+      ],
+      "usage_notes": [
+        "搭配「いくら・どこ・だれ・なに」等疑问词时构成全面肯定或让步含义。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "お茶でも飲みませんか。",
+          "zh": "要不要喝点茶之类的？"
+        },
+        {
+          "ja": "子供でも分かる。",
+          "zh": "连孩子都懂。"
+        }
+      ]
+    },
+    "relation.stack.no_case": {
+      "id": "relation.stack.no_case",
+      "canonical_form": "〜のは／〜のが／〜のを",
+      "function_title": "名词化与格关系叠加",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "由准体助词「の」将前置小句转化为名词性成分，再由外层格助词或提示助词标示其在主句中的句法角色。",
+        "contextual_template": "将小句「{source}」通过「の」名词化后，再以「{marker}」纳入谓语「{target}」的格结构。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause_no_case",
+          "text": "小句连体形 ＋ の ＋ は／が／を／に"
+        }
+      ],
+      "usage_notes": [
+        "里层「の」完成小句向名词性短语的转换，外层助词决定其作主语、主题、宾语或对象。"
+      ],
+      "contrast_notes": [
+        "表达具体感知、即时行为或聚焦分裂句时多用「の」；陈述抽象概念或固定规则时多用「こと」。"
+      ],
+      "examples": [
+        {
+          "ja": "絵を描くのが好きだ。",
+          "zh": "喜欢画画。"
+        }
+      ]
+    },
+    "relation.stack.toka": {
+      "id": "relation.stack.toka",
+      "canonical_form": "〜とか",
+      "function_title": "举例列举与缓和引述",
+      "category_label_override": "助词叠加",
+      "register": "口语",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "用于不完全列举若干代表项，或以不确定的口吻缓和提及某事物或传闻内容。",
+        "contextual_template": "以「{source}」作为举例项或模糊引述内容，关联后项「{target}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom_toka",
+          "text": "名词／小句 ＋ とか（＋ 格助词／提示助词）"
+        }
+      ],
+      "usage_notes": [
+        "可单次出现表“……之类的”，亦可重复并列构成「AとかBとか」。"
+      ],
+      "contrast_notes": [
+        "与「や〜など」相比，「とか」更口语化且可直接连接小句。"
+      ],
+      "examples": [
+        {
+          "ja": "映画を見るとか、本を読むとかしている。",
+          "zh": "看看电影、读读书之类的。"
+        }
+      ]
+    },
+    "relation.stack.general": {
+      "id": "relation.stack.general",
+      "canonical_form": "助词叠加组合",
+      "function_title": "多层助词组合关系",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "多个功能助词按「名词化／限定／格助词／提示助词／句末语气」的语序依次叠加，共同决定该成分在句中的格角色与焦点语气。",
+        "contextual_template": "「{source}」通过多层叠加助词「{marker}」与「{target}」建立复合语法关系。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "stack_general",
+          "text": "成分 ＋ 里层助词 ＋ 外层助词"
+        }
+      ],
+      "usage_notes": [
+        "日语助词叠加遵循由内向外的层次顺序：里层确定范围或基本格关系，外层叠加对比、追加、强调或语气。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "金曜日までには提出してください。",
+          "zh": "请务必在周五之前提交。"
+        },
+        {
+          "ja": "彼とだけは話したくない。",
+          "zh": "唯独不想和他说话。"
+        }
+      ]
+    },
+    "relation.mod.te_clause": {
+      "id": "relation.mod.te_clause",
+      "canonical_form": "〜て／〜で",
+      "function_title": "て形分句连接",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "连接前后两个谓语或小句，按语境表达时间继起、方式手段、自然原因或并列状态。",
+        "contextual_template": "前项「{source}」以「{marker}」连接后项「{target}」，表达继起、方式、原因或并列关系。"
+      },
+      "senses": [
+        {
+          "id": "sequential",
+          "title": "时间继起",
+          "generic": "表示先完成前项动作，再依次进行后项动作。",
+          "contextual_template": "先进行「{source}」，随后继起展开「{target}」。"
+        },
+        {
+          "id": "causal",
+          "title": "自然原因",
+          "generic": "前项为状态、情感或非意志事件，自然引出后项结果或心理反应。",
+          "contextual_template": "由于「{source}」，自然引发后项「{target}」。"
+        },
+        {
+          "id": "manner",
+          "title": "方式与付带状态",
+          "generic": "表示在保持前项姿态、状态或手段的情况下进行后项动作。",
+          "contextual_template": "以「{source}」的方式或伴随状态进行「{target}」。"
+        },
+        {
+          "id": "parallel",
+          "title": "并列中顿",
+          "generic": "并列陈述两个属性、特征或同时存在的状态。",
+          "contextual_template": "并列陈述「{source}」与「{target}」两项特征或情况。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "v_te",
+          "text": "动词て形 ＋ 后项小句"
+        },
+        {
+          "id": "adj_te",
+          "text": "イ形容词くて／ナ形容词・名词で ＋ 后项小句"
+        }
+      ],
+      "usage_notes": [
+        "「て／で」本身属于低约束万能连接标记，具体逻辑关系依赖前后谓语的意志性与时体特征判断。",
+        "表达原因时后项多为情感、状态或非意志结果，通常不接强烈命令。"
+      ],
+      "contrast_notes": [
+        "「て」表原因较温和自然；「から／ので」明确陈述因果逻辑。"
+      ],
+      "examples": [
+        {
+          "ja": "手を洗ってご飯を食べる。",
+          "zh": "洗手后吃饭。"
+        },
+        {
+          "ja": "ニュースを聞いて驚いた。",
+          "zh": "听到消息很吃惊。"
+        }
+      ]
+    },
+    "relation.mod.shi_clause": {
+      "id": "relation.mod.shi_clause",
+      "canonical_form": "〜し",
+      "function_title": "理由列举与并列",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "列举多个事实、属性或支撑后项结论的理由之一，暗示此外尚有其他因素。",
+        "contextual_template": "将「{source}」作为并列情况或支撑「{target}」的理由之一列举出来。"
+      },
+      "senses": [
+        {
+          "id": "reason_listing",
+          "title": "理由列举",
+          "generic": "提出一个或多个支撑后项判断、行动的理由，语气比「から」更委婉留白。",
+          "contextual_template": "列举「{source}」作为「{target}」的理由之一。"
+        },
+        {
+          "id": "parallel_listing",
+          "title": "特征并列",
+          "generic": "从同一评价方向并列举出事物的多项特点。",
+          "contextual_template": "并列陈述「{source}」与「{target}」两方面特征。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "plain_shi",
+          "text": "普通形／敬体形 ＋ し"
+        }
+      ],
+      "usage_notes": [
+        "单独置于句末时可省略结论，委婉暗示原因或留下余韵。"
+      ],
+      "contrast_notes": [
+        "「し」侧重举出多项理由之一；「から／ので」聚焦单一明确因果。"
+      ],
+      "examples": [
+        {
+          "ja": "天気もいいし、散歩に行こう。",
+          "zh": "天气也不错，去散步吧。"
+        }
+      ]
+    },
+    "relation.mod.tari_clause": {
+      "id": "relation.mod.tari_clause",
+      "canonical_form": "〜たり／〜だり",
+      "function_title": "代表动作列举",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "从多个动作或状态中举出代表项，表示反复交替或不完全列举。",
+        "contextual_template": "举出「{source}」作为代表性动作或状态，连接后项「{target}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "ta_ri",
+          "text": "动词・形容词・名词た形 ＋ り（＋ する）"
+        }
+      ],
+      "usage_notes": [
+        "标准形式为「〜たり〜たりする」，口语中也可仅出现单次「〜たりする」表缓和举例。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "休日は音楽を聴いたり本を読んだりする。",
+          "zh": "休息日听听音乐、读读书。"
+        }
+      ]
+    },
+    "relation.mod.kedo_ga_clause": {
+      "id": "relation.mod.kedo_ga_clause",
+      "canonical_form": "〜けど／〜が",
+      "function_title": "转折・对比与铺垫",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "连接前后分句，表示逆接转折、两项对比，或引出话题背景作为铺垫。",
+        "contextual_template": "以「{source}」通过「{marker}」与「{target}」构成转折、对比或话题铺垫。"
+      },
+      "senses": [
+        {
+          "id": "adversative",
+          "title": "逆接转折",
+          "generic": "后项事实与前项自然预期相反，构成转折关系。",
+          "contextual_template": "虽然「{source}」，但后项反而「{target}」。"
+        },
+        {
+          "id": "contrast",
+          "title": "并行对比",
+          "generic": "将前后两种情况并置对照，突出差异。",
+          "contextual_template": "将「{source}」与「{target}」并置对比。"
+        },
+        {
+          "id": "background_lead_in",
+          "title": "前提铺垫",
+          "generic": "先交代背景情况或引入话题，自然过渡到后项的请求、询问或正文。",
+          "contextual_template": "先以「{source}」作背景铺垫，顺势引出「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "plain_kedo",
+          "text": "普通形／敬体形 ＋ けど／けれど／けれども／が"
+        }
+      ],
+      "usage_notes": [
+        "书面语多用「が／けれども」，口语多用「けど／けれど」。",
+        "停留在句末不接后句时，用于委婉收尾或给对方留出回应空间。"
+      ],
+      "contrast_notes": [
+        "「けど／が」转折语气较平缓且可作铺垫；「のに」带有明显的意外、不满或落差情绪。"
+      ],
+      "examples": [
+        {
+          "ja": "安いけれど、品質はとてもいい。",
+          "zh": "虽然便宜，但质量很好。"
+        },
+        {
+          "ja": "ちょっと聞きたいことがあるんだけど、今いい？",
+          "zh": "有点事想问一下，现在方便吗？"
+        }
+      ]
+    },
+    "relation.mod.noni_clause": {
+      "id": "relation.mod.noni_clause",
+      "canonical_form": "〜のに",
+      "function_title": "逆接落差与用途基准",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "表示后项结果与前项既成事实相悖并带有意外或遗憾；搭配用途评价谓语时表示实现前项所需的用途或条件。",
+        "contextual_template": "以「{source}」通过「のに」连接「{target}」，构成逆接落差或用途评价。"
+      },
+      "senses": [
+        {
+          "id": "concessive_gap",
+          "title": "逆接落差",
+          "generic": "前项本应导致某种预期，结果却相反，带有意外、惋惜或不满语气。",
+          "contextual_template": "明明「{source}」，结果却「{target}」。"
+        },
+        {
+          "id": "utility_purpose",
+          "title": "用途与基准",
+          "generic": "搭配「使う・必要だ・便利だ・かかる」等谓语，标示用于达成前项目的。",
+          "contextual_template": "说明为了实现「{source}」，需要或适合「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "attr_noni",
+          "text": "动词・イ形容词普通形／ナ形容词・名词＋な ＋ のに"
+        }
+      ],
+      "usage_notes": [
+        "表逆接落差时，后项通常为既成事实或状态，不接命令、劝诱或意志决定。"
+      ],
+      "contrast_notes": [
+        "「のに」前提为既成事实且含主观落差；「ても」前提多为假定让步。"
+      ],
+      "examples": [
+        {
+          "ja": "約束したのに、彼は来なかった。",
+          "zh": "明明约好了，他却没来。"
+        },
+        {
+          "ja": "この道具は木を切るのに使う。",
+          "zh": "这个工具用来锯木头。"
+        }
+      ]
+    },
+    "relation.mod.nagara_clause": {
+      "id": "relation.mod.nagara_clause",
+      "canonical_form": "〜ながら／〜つつ",
+      "function_title": "同时伴随与逆接让步",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "表示同一主体同时进行两项动作；前接状态谓语、体言或后缀「も」时表示逆接让步。",
+        "contextual_template": "以「{source}」通过「{marker}」与「{target}」构成同时伴随或逆接让步。"
+      },
+      "senses": [
+        {
+          "id": "simultaneous",
+          "title": "同时伴随",
+          "generic": "同一主语一边进行前项次要动作，一边进行后项主要动作。",
+          "contextual_template": "一边「{source}」，一边进行主要动作「{target}」。"
+        },
+        {
+          "id": "concessive",
+          "title": "逆接让步",
+          "generic": "尽管处于前项状态或认识，仍发生与之相反的后项情况。",
+          "contextual_template": "尽管「{source}」，却仍然「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "v_nagara",
+          "text": "动词连用形 ＋ ながら／つつ（も）"
+        },
+        {
+          "id": "state_nagara",
+          "text": "形容词・名词 ＋ ながら（も）"
+        }
+      ],
+      "usage_notes": [
+        "「つつ」比「ながら」更偏书面语；后接「も」时几乎均表示逆接让步。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "音楽を聴きながら歩く。",
+          "zh": "一边听音乐一边走。"
+        },
+        {
+          "ja": "悪いと知りながら黙っていた。",
+          "zh": "明知不对却保持了沉默。"
+        }
+      ]
+    },
+    "relation.mod.causal_clause": {
+      "id": "relation.mod.causal_clause",
+      "canonical_form": "〜から／〜ので",
+      "function_title": "原因理由",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示导致后项结果、判断或行为的原因与理由。",
+        "contextual_template": "因为「{source}」，所以引出后项「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "subjective_reason",
+          "title": "主观理由与依据",
+          "generic": "「から」多用于表达说话人的主观理由、判断依据，后项可自由接劝诱、命令或推量。",
+          "contextual_template": "以「{source}」为直接理由，提出「{target}」。"
+        },
+        {
+          "id": "objective_cause",
+          "title": "客观因果说明",
+          "generic": "「ので」侧重客观既成因果，语气较委婉礼貌。",
+          "contextual_template": "基于客观情况「{source}」，自然产生结果「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "plain_kara",
+          "text": "普通形／敬体形 ＋ から"
+        },
+        {
+          "id": "attr_node",
+          "text": "动词・イ形容词普通形／ナ形容词・名词＋な ＋ ので"
+        }
+      ],
+      "usage_notes": [
+        "口语中「ので」常简化为「んで」。"
+      ],
+      "contrast_notes": [
+        "「から」主观主张较强，可配命令劝诱；「ので」客观柔和，常用于礼貌说明。"
+      ],
+      "examples": [
+        {
+          "ja": "雨が降っているから、傘を持っていこう。",
+          "zh": "因为在下雨，带把伞吧。"
+        },
+        {
+          "ja": "体調が悪いので、早めに帰ります。",
+          "zh": "因为身体不舒服，我先回去了。"
+        }
+      ]
+    },
+    "relation.mod.to_tara_clause": {
+      "id": "relation.mod.to_tara_clause",
+      "canonical_form": "〜と／〜たら",
+      "function_title": "条件假定与既定发现",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在非过去语境中标示成立条件或必然结果；搭配过去主句时标示完成前项动作后意外发现或紧接发生后项。",
+        "contextual_template": "「{source}」通过「{marker}」触发后项「{target}」，构成条件或既定发现关系。"
+      },
+      "senses": [
+        {
+          "id": "conditional",
+          "title": "条件触发",
+          "generic": "前项条件成立或实现后，随即产生后项结果或采取后项行动。",
+          "contextual_template": "如果或一旦「{source}」，便会「{target}」。"
+        },
+        {
+          "id": "discovery",
+          "title": "既定发现",
+          "generic": "在过去叙述中，表示做完前项动作后注意到或遭遇了后项新情况。",
+          "contextual_template": "做了「{source}」之后，随即发现或遇到了「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "v_to",
+          "text": "动词・形容词基本形／ない形 ＋ と"
+        },
+        {
+          "id": "v_tara",
+          "text": "用言・名词た形 ＋ ら"
+        }
+      ],
+      "usage_notes": [
+        "「と」表条件时侧重恒常必然结果，后项一般不接意志、请求或命令；「たら」后项限制极少。"
+      ],
+      "contrast_notes": [
+        "「と」强调客观必然或紧接触发；「たら」兼顾一次性假设与动作完成后的顺承。"
+      ],
+      "examples": [
+        {
+          "ja": "春になると花が咲く。",
+          "zh": "一到春天花就开。"
+        },
+        {
+          "ja": "窓を開けたら、雪が降っていた。",
+          "zh": "打开窗户一看，正在下雪。"
+        }
+      ]
+    },
+    "relation.mod.conditional_clause": {
+      "id": "relation.mod.conditional_clause",
+      "canonical_form": "〜ば／〜なら／〜ては",
+      "function_title": "条件假定",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "设定后项成立所依赖的充分条件、话题前提或导致消极结果的假定条件。",
+        "contextual_template": "以「{source}」作为假定或话题前提条件，推出「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "hypothetical_ba",
+          "title": "一般假定条件",
+          "generic": "「ば」聚焦只要满足前项条件即可导出后项结论。",
+          "contextual_template": "只要「{source}」，就会「{target}」。"
+        },
+        {
+          "id": "topic_nara",
+          "title": "话题前提条件",
+          "generic": "「なら」承接对方话题或假定前提，提出针对性建议或判断。",
+          "contextual_template": "倘若是「{source}」的情况，则「{target}」。"
+        },
+        {
+          "id": "negative_tewa",
+          "title": "消极结果条件",
+          "generic": "「ては」假设前项发生，后项多接不理想的结果或禁止评价。",
+          "contextual_template": "如果「{source}」，便会出现「{target}」的后果。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "cond_ba",
+          "text": "动词・形容词假定形 ＋ ば"
+        },
+        {
+          "id": "cond_nara",
+          "text": "名词・用言普通形 ＋ なら"
+        },
+        {
+          "id": "cond_tewa",
+          "text": "用言て形 ＋ は"
+        }
+      ],
+      "usage_notes": [
+        "「ば」在表示一般条件时，若前后主语一致且前项为动作动词，后项通常不直接接意志决定。"
+      ],
+      "contrast_notes": [
+        "「ば」侧重条件充分性；「なら」侧重承接前提话题；「たら」侧重前项实现后的先后顺承。"
+      ],
+      "examples": [
+        {
+          "ja": "練習すれば上手になる。",
+          "zh": "只要练习就会变熟练。"
+        },
+        {
+          "ja": "京都へ行くなら、秋がいい。",
+          "zh": "要是去京都的话，秋天最好。"
+        }
+      ]
+    },
+    "relation.mod.concessive_clause": {
+      "id": "relation.mod.concessive_clause",
+      "canonical_form": "〜ても／〜でも",
+      "function_title": "让步条件",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "表示即使前项条件成立或情况出现，后项结果依然不受影响而照常成立。",
+        "contextual_template": "即使「{source}」，依然「{target}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "te_mo",
+          "text": "动词て形／イ形容词くて／ナ形容词・名词で ＋ も"
+        }
+      ],
+      "usage_notes": [
+        "常与「いくら・どんなに・たとえ」等副词呼应，强化无论程度多高都不改变结果。"
+      ],
+      "contrast_notes": [
+        "「ても」可用于假定或未实现条件；「のに」仅用于既成事实的反差。"
+      ],
+      "examples": [
+        {
+          "ja": "雨が降っても試合は行う。",
+          "zh": "即使下雨，比赛也照常举行。"
+        }
+      ]
+    },
+    "relation.mod.negative_manner_clause": {
+      "id": "relation.mod.negative_manner_clause",
+      "canonical_form": "〜ないで／〜ずに",
+      "function_title": "否定付带状态",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "表示在不进行前项动作的状态下进行后项动作，或以否定前项替代后项。",
+        "contextual_template": "在没有「{source}」的状态下，直接进行「{target}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "naide_zuni",
+          "text": "动词ない形 ＋ で／动词未然形 ＋ ずに"
+        }
+      ],
+      "usage_notes": [
+        "「ずに」是「ないで」的书面对应形式，「する」变为「せずに」。"
+      ],
+      "contrast_notes": [
+        "「ないで／ずに」表未做某事的付带方式；「なくて」多表否定原因或并列。"
+      ],
+      "examples": [
+        {
+          "ja": "傘を持たずに出かけた。",
+          "zh": "没带伞就出门了。"
+        }
+      ]
+    },
+    "relation.mod.ni_purpose_clause": {
+      "id": "relation.mod.ni_purpose_clause",
+      "canonical_form": "〜に（移动目的）",
+      "function_title": "移动目的",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "连接动词连用形或动作性名词与「行く・来る・帰る・出かける」等移动动词，标示移动的目的。",
+        "contextual_template": "以「{source}」作为移动动作「{target}」的目的。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_cont_ni_go",
+          "text": "动词连用形／动作名词 ＋ に ＋ 移动动词"
+        }
+      ],
+      "usage_notes": [
+        "前项若为「する」复合动词，通常省略「し」直接以动作名词接「に」，如「買い物に行く」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "友達と遊びに行く。",
+          "zh": "去和朋友玩。"
+        }
+      ]
+    },
+    "relation.mod.continuative_mod": {
+      "id": "relation.mod.continuative_mod",
+      "canonical_form": "用言连用修饰与中顿",
+      "function_title": "连用方式・状态变化与中顿",
+      "category_label_override": "修饰关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} → {target}",
+      "summary": {
+        "generic": "形容词「く」形、形容动词「に」形或动词连用形修饰后项谓语，表达动作方式、程度、状态变化结果或分句中顿。",
+        "contextual_template": "「{source}」以连用形式与「{target}」结合，表方式修饰、状态变化或分句中顿。"
+      },
+      "senses": [
+        {
+          "id": "manner_degree",
+          "title": "方式与程度修饰",
+          "generic": "以副词性方式或程度限定后项动作或状态。",
+          "contextual_template": "以「{source}」的方式或程度修饰「{target}」。"
+        },
+        {
+          "id": "state_change",
+          "title": "状态变化结果",
+          "generic": "搭配「なる・する」等变化谓语，标示变化后的新状态。",
+          "contextual_template": "标示「{target}」变化为「{source}」的状态。"
+        },
+        {
+          "id": "clause_pause",
+          "title": "分句连用中顿",
+          "generic": "在分句末尾用连用形作停顿，相当于较书面的「て」形并列或顺承连接。",
+          "contextual_template": "以连用中顿停接「{source}」，顺承展开后项「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "i_adj_ku",
+          "text": "イ形容词词干 ＋ く ＋ 谓语"
+        },
+        {
+          "id": "na_adj_ni",
+          "text": "ナ形容词词干 ＋ に ＋ 谓语"
+        },
+        {
+          "id": "v_cont_pause",
+          "text": "动词连用形（、）＋ 后项分句"
+        }
+      ],
+      "usage_notes": [
+        "动词连用中止多见于书面叙述、报道与正式文章，功能上对应口语「て」形中顿。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "部屋が暖かくなってきた。",
+          "zh": "房间渐渐暖和起来了。"
+        },
+        {
+          "ja": "静かに扉を閉めた。",
+          "zh": "轻轻地关上了门。"
+        }
+      ]
+    },
+    "relation.mod.no_attributive": {
+      "id": "relation.mod.no_attributive",
+      "canonical_form": "〜の〜",
+      "function_title": "名词连体修饰",
+      "category_label_override": "修饰关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "连接前项体言与后项体言，按两项语义表达所属、属性限定、同位资格、方位时间或动作论元；在定语从句中亦可标记主体。",
+        "contextual_template": "以「{source}」通过「の」连体限定后项「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "attribute_possessive",
+          "title": "所属与属性限定",
+          "generic": "说明后项名词的归属、来源、类别或特征属性。",
+          "contextual_template": "以「{source}」限定「{target}」的所属或属性特征。"
+        },
+        {
+          "id": "appositive",
+          "title": "同位与身份资格",
+          "generic": "前后两项指代同一实体，前项说明后项的职业、关系或具体身份。",
+          "contextual_template": "「{source}」与「{target}」同位，说明其身份或资格。"
+        },
+        {
+          "id": "location_time",
+          "title": "方位与时间限定",
+          "generic": "前项为时间、地点或方位词，限定后项的时空范围。",
+          "contextual_template": "以时空或方位「{source}」限定「{target}」。"
+        },
+        {
+          "id": "clause_subject",
+          "title": "连体从句主体",
+          "generic": "在连体修饰从句中替代「が」标示小句主语。",
+          "contextual_template": "在连体修饰句中标示「{source}」为「{target}」的主体。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "n_no_n",
+          "text": "名词 ＋ の ＋ 名词"
+        }
+      ],
+      "usage_notes": [
+        "「の」在现代日语中是覆盖面最广的连体连接词，具体语义由前后名词的概念关系决定。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "友人の田中さんが来た。",
+          "zh": "朋友田中先生来了。"
+        },
+        {
+          "ja": "雨の降る日は家で過ごす。",
+          "zh": "下雨的日子待在家里。"
+        }
+      ]
+    },
+    "relation.mod.case_attributive": {
+      "id": "relation.mod.case_attributive",
+      "canonical_form": "格助词＋の",
+      "function_title": "格成分连体修饰",
+      "category_label_override": "修饰关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在格助词「から・まで・で・と・へ・より」后加「の」，使带格关系的成分得以直接修饰后续名词。",
+        "contextual_template": "保留「{source}」的格关系并以「{marker}」连体修饰「{target}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "case_no_n",
+          "text": "名词 ＋ からの／での／との／への／までの ＋ 名词"
+        }
+      ],
+      "usage_notes": [
+        "格助词「が・を・に」通常不直接加「の」连体，需改用「の」或相应动词连体形。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "友人からの手紙を読んだ。",
+          "zh": "读了来自朋友的信。"
+        }
+      ]
+    },
+    "relation.mod.adnominal_clause": {
+      "id": "relation.mod.adnominal_clause",
+      "canonical_form": "连体修饰句",
+      "function_title": "小句定语修饰",
+      "category_label_override": "修饰关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} → {target}",
+      "summary": {
+        "generic": "以完整小句的连体形前置修饰中心名词，可分为「内关系」（被修饰名词在从句中充当论元）与「外关系」（从句说明被修饰名词的具体内容、感知来源或因果）。",
+        "contextual_template": "以小句「{source}」作定语修饰中心名词「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "inner_relative",
+          "title": "内关系定语",
+          "generic": "中心名词还原回定语从句中充当主语、宾语或场所等格成分。",
+          "contextual_template": "「{target}」作为从句「{source}」的内部论元，受该小句限定。"
+        },
+        {
+          "id": "outer_appositive",
+          "title": "外关系同位内容",
+          "generic": "中心名词为事实、话语、声音、气味、感觉、理由或形式名词，从句说明其具体内容或附带特征。",
+          "contextual_template": "小句「{source}」直接说明名词「{target}」的具体内容或来源。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "clause_n",
+          "text": "小句连体形 ＋ 中心名词"
+        }
+      ],
+      "usage_notes": [
+        "日语定语从句始终位于被修饰名词之前，无需关系代词。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "昨日買った本を読む。",
+          "zh": "读昨天买的书。"
+        },
+        {
+          "ja": "魚を焼く匂いがする。",
+          "zh": "闻到烤鱼的香味。"
+        }
+      ]
+    },
+    "relation.mod.na_attributive": {
+      "id": "relation.mod.na_attributive",
+      "canonical_form": "〜な〜",
+      "function_title": "ナ形容词连体修饰",
+      "category_label_override": "修饰关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "ナ形容词（形状词）借由连体词尾「な」修饰后项名词，说明性质或状态。",
+        "contextual_template": "以「{source}」通过连体形「な」修饰名词「{target}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "na_n",
+          "text": "ナ形容词词干 ＋ な ＋ 名词"
+        }
+      ],
+      "usage_notes": [
+        "部分ナ形容词在正式书面语中也可搭配「たる／なる」连体。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "静かな公園を歩く。",
+          "zh": "在安静的公园里散步。"
+        }
+      ]
+    },
+    "relation.mod.determiner": {
+      "id": "relation.mod.determiner",
+      "canonical_form": "连体限定",
+      "function_title": "指示与限定修饰",
+      "category_label_override": "修饰关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} → {target}",
+      "summary": {
+        "generic": "连体词直接前置限定名词的指示范围、数量或类别，不发生词尾活用。",
+        "contextual_template": "以连体词「{source}」直接限定名词「{target}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "det_n",
+          "text": "连体词（この・その・ある・大きな等）＋ 名词"
+        }
+      ],
+      "usage_notes": [
+        "连体词只能作定语修饰体言，不能独立作主语或谓语。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この本はとても面白い。",
+          "zh": "这本书非常有趣。"
+        }
+      ]
+    },
+    "relation.mod.adverbial_direct": {
+      "id": "relation.mod.adverbial_direct",
+      "canonical_form": "副词修饰",
+      "function_title": "副词直接修饰",
+      "category_label_override": "修饰关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} → {target}",
+      "summary": {
+        "generic": "副词直接修饰后项用言或全句，限定动作的情态、程度、频度或说话人语气态度。",
+        "contextual_template": "以副词「{source}」修饰「{target}」，限定程度、情态或语气。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "adv_pred",
+          "text": "副词 ＋ 动词／形容词／全句"
+        }
+      ],
+      "usage_notes": [
+        "部分陈述副词（如「決して」「もし」「まるで」）需要与句末特定呼应形式搭配。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "ゆっくり歩いてください。",
+          "zh": "请慢慢走。"
+        }
+      ]
+    },
+    "relation.mod.coordination": {
+      "id": "relation.mod.coordination",
+      "canonical_form": "并列连接",
+      "function_title": "成分并列",
+      "category_label_override": "并列关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} ＋ {target}",
+      "summary": {
+        "generic": "将两个或多个同级名词、词组或分句并列连接，共同充当同一句法成分。",
+        "contextual_template": "将「{source}」与「{target}」并列连接为同级成分。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "coord_n",
+          "text": "成分 ＋ と／や／か／・／、＋ 同级成分"
+        }
+      ],
+      "usage_notes": [
+        "「と」表完全列举；「や」「とか」表部分代表列举；「か」表选择并列。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "りんごとみかんを買った。",
+          "zh": "买了苹果和橘子。"
+        }
+      ]
+    },
+    "relation.mod.tte_quote": {
+      "id": "relation.mod.tte_quote",
+      "canonical_form": "〜って（口语引述）",
+      "function_title": "口语引述与话题标记",
+      "category_label_override": "从句关系",
+      "register": "口语",
+      "jlpt": "N3",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在口语中替代「と」「という」或「とは」，标示引述内容、传闻信息或轻松提出的话题。",
+        "contextual_template": "在口语中通过「って」将「{source}」作为引述内容或话题连接至「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "colloquial_quote",
+          "title": "口语引用内容",
+          "generic": "替代「と」连接所听闻、思考或转述的语句。",
+          "contextual_template": "口语中标示「{source}」为「{target}」的引述或认知内容。"
+        },
+        {
+          "id": "colloquial_topic",
+          "title": "口语话题提示",
+          "generic": "替代「とは／は」轻松提出双方熟知或刚提到的讨论对象。",
+          "contextual_template": "在口语中将「{source}」提出为话题，说明其「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "clause_tte",
+          "text": "普通形／引用语／名词 ＋ って"
+        }
+      ],
+      "usage_notes": [
+        "多用于日常口语与对话，正式书面语应改用「と」「という」或「とは」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "明日雨が降るって聞いた。",
+          "zh": "听说明天会下雨。"
+        }
+      ]
+    },
+    "relation.mod.nominalized_no": {
+      "id": "relation.mod.nominalized_no",
+      "canonical_form": "〜の（准体名词化）",
+      "function_title": "小句名词化",
+      "category_label_override": "从句关系",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "将前置小句转化为名词性短语，使其能够整体充当主语、宾语或格成分。",
+        "contextual_template": "通过准体助词「の」将「{source}」名词化，整体作为「{target}」的论元。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause_no",
+          "text": "小句连体形 ＋ の（＋ 格助词／提示助词）"
+        }
+      ],
+      "usage_notes": [
+        "除指代事件或行为外，也可在语境明确时代指具体的人或物（如「赤いの」）。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "一人で歩くのは楽しい。",
+          "zh": "一个人散步很开心。"
+        }
+      ]
+    },
+    "relation.mod.general_dep": {
+      "id": "relation.mod.general_dep",
+      "canonical_form": "句法关联",
+      "function_title": "一般句法依存",
+      "category_label_override": "句法关系",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} → {target}",
+      "summary": {
+        "generic": "标示前项成分在句法结构上依附并修饰、补充或衔接后项中心成分。",
+        "contextual_template": "「{source}」在句法结构上关联并作用于「{target}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "dep_general",
+          "text": "前项成分 → 中心成分"
+        }
+      ],
+      "usage_notes": [
+        "当存在更具体的固定构式或格关系时，可优先对照对应的具体语法说明。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "詳細について改めて確認する。",
+          "zh": "就详细情况再次确认。"
+        }
+      ]
+    },
+    "mgroup.explanatory_nda": {
+      "id": "mgroup.explanatory_nda",
+      "canonical_form": "〜んだ／〜のだ",
+      "function_title": "解释说明与背景强调",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "由名词化「の／ん」与断定助动词「だ／です」结合，用于解释原因背景、确认既成事实或表达说话人的强调与决心。",
+        "contextual_template": "以「{stem}」接「{group}」作为整体解释说明或背景强调表达。"
+      },
+      "senses": [
+        {
+          "id": "explanation_context",
+          "title": "解释说明与确认",
+          "generic": "结合眼前状况或前文语境，说明背后理由、原因或对事实加以确认。",
+          "contextual_template": "结合上下文对「{stem}」作解释说明或事实确认。"
+        },
+        {
+          "id": "emphasis_resolve",
+          "title": "强调与决心",
+          "generic": "强化语气，表达说话人的主张、叮嘱或主观决心。",
+          "contextual_template": "强化「{stem}」的语气，表达强调或主观决心。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "plain_nda",
+          "text": "动词・イ形容词普通形／ナ形容词・名词＋な ＋ んだ／のだ／んです／のです"
+        }
+      ],
+      "usage_notes": [
+        "口语多用「んだ／んです」，书面多用「のだ／のです」；单步结构为先名词化再断定，语义上常作为整体使用。"
+      ],
+      "contrast_notes": [
+        "不加「のだ／んだ」时仅作客观陈述；加上后即与上下文建立解释、确认或强调关联。"
+      ],
+      "examples": [
+        {
+          "ja": "頭が痛いので、今日は早く帰るんです。",
+          "zh": "因为头疼，今天要早点回去。"
+        }
+      ]
+    },
+    "mgroup.explanatory_ndatta": {
+      "id": "mgroup.explanatory_ndatta",
+      "canonical_form": "〜んだった／〜のだった",
+      "function_title": "过去事实回溯与顿悟",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "在解释说明结构「のだ／んだ」上叠加过去断定「だった」，用于回溯过去背景、表达恍然大悟或惋惜回忆。",
+        "contextual_template": "以「{group}」对「{stem}」作过去背景说明或恍然回想。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain_ndatta",
+          "text": "普通形（ナ形容词・名词加な）＋ んだった／のだった"
+        }
+      ],
+      "usage_notes": [
+        "在叙事文中常用于总结性收束；在口语中常用于突然想起某事（如「そうだった、今日締切だったんだ」）。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "実はそのとき、彼もそこにいたのだった。",
+          "zh": "其实当时他也在那里。"
+        }
+      ]
+    },
+    "mgroup.explanatory_ndakara": {
+      "id": "mgroup.explanatory_ndakara",
+      "canonical_form": "〜んだから／〜のだから",
+      "function_title": "既定前提与理所当然",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "将双方已知的既定事实作为强前提理由，引出理应采取的态度、判断或要求。",
+        "contextual_template": "以「{stem}」为既定前提，借「{group}」引出后续理所当然的判断或要求。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain_ndakara",
+          "text": "普通形（ナ形容词・名词加な）＋ んだから／のだから"
+        }
+      ],
+      "usage_notes": [
+        "相比单纯的「から」，强调“既然本来就是如此”，带有劝导、提醒或责备色彩。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "もう大人なんだから、自分で決めなさい。",
+          "zh": "既然已经是大人了，自己决定吧。"
+        }
+      ]
+    },
+    "mgroup.explanatory_ndakedo": {
+      "id": "mgroup.explanatory_ndakedo",
+      "canonical_form": "〜んだけど／〜のだけど",
+      "function_title": "背景铺垫与委婉转折",
+      "category_label_override": "连续活用",
+      "register": "口语",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "先通过「んだ／んです」交代背景情况，再以「けど」自然过渡到请求、询问、转折或委婉收尾。",
+        "contextual_template": "通过「{group}」先交代「{stem}」的背景，再引出后项或委婉留白。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "plain_ndakedo",
+          "text": "普通形（ナ形容词・名词加な）＋ んだけど／んですけど"
+        }
+      ],
+      "usage_notes": [
+        "口语中极高频用于开启话题、寻求帮助或提出不同意见，能有效柔和直接提问的生硬感。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "少し相談があるんですけど、今お時間ありますか。",
+          "zh": "有点事想商量一下，您现在有时间吗？"
+        }
+      ]
+    },
+    "mgroup.past_explanatory": {
+      "id": "mgroup.past_explanatory",
+      "canonical_form": "〜たんだ／〜たの",
+      "function_title": "过去既成事实说明",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "将过去已完成的动作或事件名词化并作解释说明，用于交代前因、回应追问或回溯经过。",
+        "contextual_template": "说明「{stem}」这一过去既成事实作为当前语境的解释。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "ta_nda",
+          "text": "动词・形容词た形 ＋ んだ／のだ／の"
+        }
+      ],
+      "usage_notes": [
+        "句末省略「だ」仅留「たの」时多用于口语柔和叙述或疑问。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "昨日遅くまで起きていたんだ。",
+          "zh": "昨天熬夜到很晚呢。"
+        }
+      ]
+    },
+    "mgroup.copula_past": {
+      "id": "mgroup.copula_past",
+      "canonical_form": "〜だった／〜でした",
+      "function_title": "过去断定与回忆确认",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "标示名词或ナ形容词谓语的过去状态与既定判断；口语中亦常用于想起既往事实时的确认。",
+        "contextual_template": "以「{group}」对「{stem}」作过去断定或回忆确认。"
+      },
+      "senses": [
+        {
+          "id": "past_judgment",
+          "title": "过去状态断定",
+          "generic": "陈述过去曾经成立的身份、性质或状态。",
+          "contextual_template": "断定过去曾为「{stem}」。"
+        },
+        {
+          "id": "recall_confirm",
+          "title": "回忆与确认",
+          "generic": "在对话中回忆或再次确认原本已知的安排与事实。",
+          "contextual_template": "回忆并确认「{stem}」这一事实。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_datta",
+          "text": "名词／ナ形容词词干 ＋ だった／でした"
+        }
+      ],
+      "usage_notes": [
+        "「だった」为简体过去断定，「でした」为对应敬体。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "昨日はとても静かな日だった。",
+          "zh": "昨天是非常安静的一天。"
+        }
+      ]
+    },
+    "mgroup.copula_negative": {
+      "id": "mgroup.copula_negative",
+      "canonical_form": "〜じゃない／〜ではない",
+      "function_title": "否定判断",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "对名词或ナ形容词谓语所陈述的身份、属性或状态作出否定判断。",
+        "contextual_template": "以「{group}」否定「{stem}」所指的身份或状态。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom_janai",
+          "text": "名词／ナ形容词词干 ＋ じゃない／ではない"
+        }
+      ],
+      "usage_notes": [
+        "「ではない」偏书面与正式，「じゃない」为日常口语约音形式；升调置句末时可表反问确认。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "それは偶然ではない。",
+          "zh": "那并非偶然。"
+        }
+      ]
+    },
+    "mgroup.copula_negative_past": {
+      "id": "mgroup.copula_negative_past",
+      "canonical_form": "〜じゃなかった／〜ではなかった",
+      "function_title": "过去否定判断",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "对过去某一时刻的身份、性质或判断结果作出否定，亦用于反驳此前的误解。",
+        "contextual_template": "以「{group}」说明过去并非「{stem}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom_janakatta",
+          "text": "名词／ナ形容词词干 ＋ じゃなかった／ではなかった"
+        }
+      ],
+      "usage_notes": [
+        "整组由断定「で（は）／じゃ」＋否定「ない」＋过去「た」连续构成。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "決して無理ではなかった。",
+          "zh": "绝非不可能。"
+        }
+      ]
+    },
+    "mgroup.copula_kara": {
+      "id": "mgroup.copula_kara",
+      "canonical_form": "〜だから／〜ですから",
+      "function_title": "断定原因",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "以名词或ナ形容词的断定命题作为直接理由，引出后项结果或主张。",
+        "contextual_template": "以「{stem}」的断定事实为理由，通过「{group}」引出后项。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom_dakara",
+          "text": "名词／ナ形容词词干 ＋ だから／ですから"
+        }
+      ],
+      "usage_notes": [
+        "若前项自带「ん／の」，则构成强调既定前提的「んだから／のだから」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "今日は休日だから、道が混んでいる。",
+          "zh": "因为今天是休息日，路上很堵。"
+        }
+      ]
+    },
+    "mgroup.copula_kedo": {
+      "id": "mgroup.copula_kedo",
+      "canonical_form": "〜だけど／〜ですけど",
+      "function_title": "断定转折与话题铺垫",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "在名词或ナ形容词断定后接转折铺垫标记「けど」，连接对比分句或缓和引出后续话题。",
+        "contextual_template": "先断定「{stem}」，再以「{group}」转折、对比或铺垫后文。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom_dakedo",
+          "text": "名词／ナ形容词词干 ＋ だけど／ですけど／だけれど"
+        }
+      ],
+      "usage_notes": [
+        "口语中常用于保留余地或柔和承接，未必构成强对立转折。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "便利だけど、少し値段が高い。",
+          "zh": "虽然方便，但价格稍贵。"
+        }
+      ]
+    },
+    "mgroup.copula_past_kedo": {
+      "id": "mgroup.copula_past_kedo",
+      "canonical_form": "〜だったけど／〜でしたけど",
+      "function_title": "过去断定转折与铺垫",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "在过去断定「だった／でした」后连接「けど」，说明过去情况并自然转入后续对比或展开。",
+        "contextual_template": "先交代过去曾是「{stem}」，再通过「{group}」转入后项。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom_dattakedo",
+          "text": "名词／ナ形容词词干 ＋ だったけど／でしたけど"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "最初は大変だったけど、だんだん慣れた。",
+          "zh": "起初很辛苦，但渐渐习惯了。"
+        }
+      ]
+    },
+    "mgroup.copula_nanode": {
+      "id": "mgroup.copula_nanode",
+      "canonical_form": "〜なので／〜なんで",
+      "function_title": "客观原因连接",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "名词或ナ形容词经连体「な」接客观原因助词「ので」，委婉自然地说明因果。",
+        "contextual_template": "以「{stem}」作为客观状态原因，经「{group}」引出后项结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom_nanode",
+          "text": "名词／ナ形容词词干 ＋ なので／なんで"
+        }
+      ],
+      "usage_notes": [
+        "「なんで」为口语缩约形式，多见于日常会话。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "静かな場所なので、集中しやすい。",
+          "zh": "因为是安静的地方，容易集中注意力。"
+        }
+      ]
+    },
+    "mgroup.copula_nanoni": {
+      "id": "mgroup.copula_nanoni",
+      "canonical_form": "〜なのに",
+      "function_title": "既定状态逆接落差",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "名词或ナ形容词经「な」接「のに」，表达既成身份或状态与后项结果之间的意外反差。",
+        "contextual_template": "明明是「{stem}」，却产生与预期相悖的后项情况。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom_nanoni",
+          "text": "名词／ナ形容词词干 ＋ なのに"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "まだ春なのに、真夏のように暑い。",
+          "zh": "明明还是春天，却热得像盛夏一样。"
+        }
+      ]
+    },
+    "mgroup.causative_passive_teiru": {
+      "id": "mgroup.causative_passive_teiru",
+      "canonical_form": "〜させられている",
+      "function_title": "使役被动持续状态",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "使役态、被动态与持续体「ている」叠加，表示主体正持续处于被迫执行某动作的状态之中。",
+        "contextual_template": "表示主体正持续处于被迫「{stem}」的状态。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_saserareteiru",
+          "text": "动词未然形 ＋ させられている／させられてる"
+        }
+      ],
+      "usage_notes": [
+        "整组依次叠加「使役（させ）＋被动（られ）＋持续（ている）」，常带有身不由己或负担感。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "毎日遅くまで残業させられている。",
+          "zh": "每天都被迫加班到很晚。"
+        }
+      ]
+    },
+    "mgroup.causative_passive": {
+      "id": "mgroup.causative_passive",
+      "canonical_form": "〜させられる",
+      "function_title": "使役被动（被迫）",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "使役与被动组合构成“被迫做某事”的语态，表达非自愿、受外部压力或客观情势驱使而行动。",
+        "contextual_template": "表示在外部促使或压力下被迫「{stem}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_saserareru",
+          "text": "动词未然形 ＋ させられる（五段动词可缩约为される）"
+        }
+      ],
+      "usage_notes": [
+        "除被动勉强外，搭配「考えさせられる」「感動させられる」等心理动词时表示不由自主地产生某种感受。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "その話を聞いて深く考えさせられた。",
+          "zh": "听了那番话，不禁陷入了深思。"
+        }
+      ]
+    },
+    "mgroup.causative_te": {
+      "id": "mgroup.causative_te",
+      "canonical_form": "〜させて",
+      "function_title": "使役请求与许可连接",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "使役态接「て」形，用于请求允许自己做某事（搭配「ください／もらう／いただく」）或顺承陈述令他人行动。",
+        "contextual_template": "以「{group}」连接「{stem}」，表达请求许可或使他人行动后的顺承。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_sasete",
+          "text": "动词未然形 ＋ させて／せて"
+        }
+      ],
+      "usage_notes": [
+        "搭配「いただく」构成的「〜させていただく」为正式场合常用的谦让许可表达。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "少し考えさせてください。",
+          "zh": "请让我稍微考虑一下。"
+        }
+      ]
+    },
+    "mgroup.passive_teiru": {
+      "id": "mgroup.passive_teiru",
+      "canonical_form": "〜られている／〜られていた",
+      "function_title": "被动持续与既有状态",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "被动态与持续体「ている／ていた」结合，表示某事物长期处于被实施、被公认或被维持的状态。",
+        "contextual_template": "表示处于「{stem}」的被动持续或既有结果状态。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_rareteiru",
+          "text": "动词未然形 ＋ られている／られていた"
+        }
+      ],
+      "usage_notes": [
+        "广泛用于说明制度规定、客观事实、历史背景与普遍认知（如「知られている」「使われている」）。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この建物は百年以上前に建てられていた。",
+          "zh": "这座建筑在一百多年前就已建成。"
+        }
+      ]
+    },
+    "mgroup.passive_past_te": {
+      "id": "mgroup.passive_past_te",
+      "canonical_form": "〜られた／〜られて",
+      "function_title": "被动过去与被动连接",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "在被动（或可能・尊敬）语态上叠加过去时态或「て」形连接，陈述已发生的受动事件或衔接后续动作。",
+        "contextual_template": "以「{group}」标示「{stem}」的被动（或可能）过去及顺承连接。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_rareta",
+          "text": "动词未然形 ＋ られた／られて"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "先生に褒められて嬉しかった。",
+          "zh": "受到老师表扬很开心。"
+        }
+      ]
+    },
+    "mgroup.te_ita": {
+      "id": "mgroup.te_ita",
+      "canonical_form": "〜ていた／〜てた",
+      "function_title": "过去持续与状态存续",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "持续体「ている」的过去形式，表示过去某时点动作正在进行、习惯重复或变化后的状态持续存续。",
+        "contextual_template": "表示过去某时点「{stem}」正处于进行中或结果状态存续。"
+      },
+      "senses": [
+        {
+          "id": "past_progressive",
+          "title": "过去进行中",
+          "generic": "标示过去某一时刻动作正在持续展开。",
+          "contextual_template": "表示当时正在进行「{stem}」。"
+        },
+        {
+          "id": "past_result_state",
+          "title": "过去结果存续",
+          "generic": "搭配瞬间变化动词时，标示变化完成后的状态在当时持续存在。",
+          "contextual_template": "表示当时保持着「{stem}」完成后的状态。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "v_teita",
+          "text": "动词て形 ＋ いた／た"
+        }
+      ],
+      "usage_notes": [
+        "口语中常省略「い」缩约为「〜てた／〜でた」。"
+      ],
+      "contrast_notes": [
+        "「〜た」仅交代过去发生或完成了动作；「〜ていた」强调动作在过去时段内持续或状态存续。"
+      ],
+      "examples": [
+        {
+          "ja": "そのとき外では雨が降っていた。",
+          "zh": "那时外面正下着雨。"
+        }
+      ]
+    },
+    "mgroup.te_inai": {
+      "id": "mgroup.te_inai",
+      "canonical_form": "〜ていない／〜てない",
+      "function_title": "尚未完成与状态否定",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "对持续动作或既成结果状态加以否定，常表示“目前尚未做”或“并未处于该状态”。",
+        "contextual_template": "表示当前未处于「{stem}」的状态，或尚未完成该动作。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_teinai",
+          "text": "动词て形 ＋ いない／ない（过去：いなかった）"
+        }
+      ],
+      "usage_notes": [
+        "搭配「まだ」时明确表示“截至目前尚未实现”。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "まだ返事が届いていない。",
+          "zh": "回复还没有送到。"
+        }
+      ]
+    },
+    "mgroup.te_iru": {
+      "id": "mgroup.te_iru",
+      "canonical_form": "〜ている／〜てる",
+      "function_title": "动作进行与状态存续",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "「て」形连接补助动词「いる」，表示动作正在进行、结果状态持续、习惯反复或经验记录。",
+        "contextual_template": "以「{group}」标示「{stem}」的进行、状态存续或反复习惯。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_teiru",
+          "text": "动词て形 ＋ いる／る"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "窓が開いている。",
+          "zh": "窗户开着。"
+        }
+      ]
+    },
+    "mgroup.te_shimatta": {
+      "id": "mgroup.te_shimatta",
+      "canonical_form": "〜てしまった／〜ちゃった",
+      "function_title": "彻底完成与遗憾既成",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "「てしまう」的过去完成形式，表示动作全部彻底完成，或发生了非本意、令人遗憾懊悔的既成事实。",
+        "contextual_template": "表示「{stem}」已经彻底完成，或无可挽回地发生了。"
+      },
+      "senses": [
+        {
+          "id": "regret_unintended",
+          "title": "遗憾与非本意发生",
+          "generic": "表达不希望发生的事情已经发生，带有懊悔、无奈或吃惊语气。",
+          "contextual_template": "带有无奈或遗憾地说明不小心或最终「{stem}」。"
+        },
+        {
+          "id": "complete_finish",
+          "title": "彻底完成",
+          "generic": "强调将某件事从头到尾全部做完。",
+          "contextual_template": "强调已经把「{stem}」彻底完成。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "v_teshimatta",
+          "text": "动词て形 ＋ しまった（口语：ちゃった／じゃった）"
+        }
+      ],
+      "usage_notes": [
+        "口语中「てしまった」常缩约为「ちゃった」，「でしまった」缩约为「じゃった」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "大切な鍵を忘れてしまった。",
+          "zh": "把重要的钥匙给忘了。"
+        }
+      ]
+    },
+    "mgroup.te_kuru_tense": {
+      "id": "mgroup.te_kuru_tense",
+      "canonical_form": "〜てくる／〜てきた",
+      "function_title": "渐进趋向与延续至今",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "表示变化逐渐显现、动作从过去持续至今，或空间上由远及近朝向说话人方向移动。",
+        "contextual_template": "标示「{stem}」逐渐呈现、延续至今或朝向当前位置发展。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_tekuru",
+          "text": "动词て形 ＋ くる／きた"
+        }
+      ],
+      "usage_notes": [
+        "「〜てきた」常用于描述新变化的出现（如「雨が降ってきた」）或长期持续至今的历程。"
+      ],
+      "contrast_notes": [
+        "「〜てくる」面向现在或说话人一方；「〜ていく」面向未来或远离说话人一方。"
+      ],
+      "examples": [
+        {
+          "ja": "だんだん暖かくなってきた。",
+          "zh": "渐渐暖和起来了。"
+        }
+      ]
+    },
+    "mgroup.te_iku_tense": {
+      "id": "mgroup.te_iku_tense",
+      "canonical_form": "〜ていく／〜ていった",
+      "function_title": "持续推进与远去变化",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "表示状态或变化从此向后持续发展、逐渐消退，或空间上由近及远移动。",
+        "contextual_template": "标示「{stem}」向后持续展开、逐步演变或逐渐远去。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_teiku",
+          "text": "动词て形 ＋ いく／いった（口语：てく／てった）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "これからも努力を続けていく。",
+          "zh": "今后也会继续努力下去。"
+        }
+      ]
+    },
+    "mgroup.te_oku_tense": {
+      "id": "mgroup.te_oku_tense",
+      "canonical_form": "〜ておく／〜ておいた",
+      "function_title": "预先准备与保持原状",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "表示为了后续需要而提前完成某动作，或有意维持当前既定状态不变。",
+        "contextual_template": "表示预先完成「{stem}」以作准备，或暂且保持该状态。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_teoku",
+          "text": "动词て形 ＋ おく／おいた（口语：とく／といた）"
+        }
+      ],
+      "usage_notes": [
+        "口语中常缩约为「とく／どく」（如「買っておいた → 買っといた」）。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "会議の前に資料を読んでおいた。",
+          "zh": "开会前提前把资料读完了。"
+        }
+      ]
+    },
+    "mgroup.te_miru_tense": {
+      "id": "mgroup.te_miru_tense",
+      "canonical_form": "〜てみる／〜てみた",
+      "function_title": "尝试体验",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "表示试着做某动作以观察结果或亲身体验。",
+        "contextual_template": "表示尝试进行「{stem}」以观察结果或体会效果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_temiru",
+          "text": "动词て形 ＋ みる／みた"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "新しい店に入ってみた。",
+          "zh": "试着走进了那家新店。"
+        }
+      ]
+    },
+    "mgroup.te_aru_tense": {
+      "id": "mgroup.te_aru_tense",
+      "canonical_form": "〜てある／〜てあった",
+      "function_title": "有意动作的结果存续",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "接在他动词后，标示某人出于某种目的完成该动作后，其结果状态依然保持着。",
+        "contextual_template": "标示「{stem}」经人有意实施后，其结果状态一直留存。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_tearu",
+          "text": "他动词て形 ＋ ある／あった"
+        }
+      ],
+      "usage_notes": [
+        "原他动词的宾语在句中常改用「が」或「は」标记。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "机の上にメモが置いてあった。",
+          "zh": "桌子上放着一张便条。"
+        }
+      ]
+    },
+    "mgroup.negative_past": {
+      "id": "mgroup.negative_past",
+      "canonical_form": "〜なかった／〜ませんでした",
+      "function_title": "过去否定",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "在否定极性上叠加过去时态，表示过去未曾发生某动作或未曾处于某状态。",
+        "contextual_template": "否定「{stem}」在过去的发生或成立。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_nakatta",
+          "text": "用言否定形 ＋ なかった／ませんでした"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "昨日は一度も外に出なかった。",
+          "zh": "昨天一次也没出门。"
+        }
+      ]
+    },
+    "mgroup.desire_compound": {
+      "id": "mgroup.desire_compound",
+      "canonical_form": "〜たかった／〜たくない",
+      "function_title": "愿望否定与过去愿望",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "在愿望助动词「たい」上叠加否定或过去时态，表达不愿做某事或曾经希望做某事。",
+        "contextual_template": "表达对「{stem}」的否定愿望或过去愿望。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_takunai",
+          "text": "动词连用形 ＋ たかった／たくない／たくなかった"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "本当はもっと話したかった。",
+          "zh": "其实原本还想多聊一会儿。"
+        }
+      ]
+    },
+    "mgroup.obligation_nakereba": {
+      "id": "mgroup.obligation_nakereba",
+      "canonical_form": "〜なければならない／〜なきゃ",
+      "function_title": "义务与必要性",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "由双重否定条件构成“如果不做就不行”，表达客观必要、规则义务或不得不为之的约束。",
+        "contextual_template": "表示必须或不得不进行「{stem}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_nakereba",
+          "text": "动词ない形去い ＋ なければならない／なければいけない／なきゃ"
+        }
+      ],
+      "usage_notes": [
+        "口语中常省略后半截，直接以「〜なきゃ／〜ないと」收尾表必须做某事。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "明日までに報告書を提出しなければならない。",
+          "zh": "必须在明天之前提交报告。"
+        }
+      ]
+    },
+    "mgroup.you_modality_form": {
+      "id": "mgroup.you_modality_form",
+      "canonical_form": "〜ような／〜ように／〜ようだ",
+      "function_title": "比况・样态与委婉推量",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "比况助动词「ようだ」及其连体「ような」、连用「ように」形态，表达比喻相似、例示或基于感官线索的主观推量。",
+        "contextual_template": "以「{group}」将「{stem}」作比况样态修饰或委婉推量判断。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "you_forms",
+          "text": "普通形／名词＋の ＋ ような・ように・ようだ・ようだった"
+        }
+      ],
+      "usage_notes": [
+        "修饰名词用「ような」，修饰谓语或表目标方式用「ように」，结句用「ようだ／ようです」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "夢のような景色が広がっていた。",
+          "zh": "眼前展开了如梦一般的景色。"
+        }
+      ]
+    },
+    "mgroup.mitai_modality_form": {
+      "id": "mgroup.mitai_modality_form",
+      "canonical_form": "〜みたいな／〜みたいに／〜みたいだ",
+      "function_title": "口语比况与外观推测",
+      "category_label_override": "连续活用",
+      "register": "口语",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "对应「ようだ」的口语表达，用于形象比喻、举例相似或基于外观印象的推测。",
+        "contextual_template": "在口语中以「{group}」标示如同「{stem}」般的比况或外观推测。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "mitai_forms",
+          "text": "名词・用言普通形 ＋ みたいな・みたいに・みたいだ"
+        }
+      ],
+      "usage_notes": [
+        "接名词时不加「の」，直接接「みたいだ／みたいな／みたいに」。"
+      ],
+      "contrast_notes": [
+        "功能与「ようだ」基本对应，但「みたいだ」偏日常口语且接续名词不加「の」。"
+      ],
+      "examples": [
+        {
+          "ja": "まるで映画のワンシーンみたいだった。",
+          "zh": "简直像电影里的一个场景。"
+        }
+      ]
+    },
+    "mgroup.sou_modality_form": {
+      "id": "mgroup.sou_modality_form",
+      "canonical_form": "〜そうな／〜そうに／〜そうだ",
+      "function_title": "外观样态与传闻",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "接词干或动词连用形时表示直观样态或即将发生之势；接普通形时表示听闻转述。",
+        "contextual_template": "以「{group}」标示「{stem}」呈现的外观样态或传闻判断。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "sou_forms",
+          "text": "动词连用形／形容词词干 ＋ そうな・そうに・そうだ"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "楽しそうに笑っている。",
+          "zh": "正开心地笑着。"
+        }
+      ]
+    },
+    "mgroup.conditional_ba": {
+      "id": "mgroup.conditional_ba",
+      "canonical_form": "〜れば／〜ければ",
+      "function_title": "假定条件整体",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "用言假定形与接续助词「ば」结合，构成表达充分条件或一般规律的假定条件整体。",
+        "contextual_template": "以「{stem}」的假定形组合「{group}」设定成立条件。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "cond_ba_form",
+          "text": "动词・イ形容词假定形 ＋ ば"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "時間があれば参加したい。",
+          "zh": "如果有时间的话想参加。"
+        }
+      ]
+    },
+    "mgroup.hazu_modality": {
+      "id": "mgroup.hazu_modality",
+      "canonical_form": "〜はずだ／〜はずだった",
+      "function_title": "当然推测与预期落差",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "基于客观依据推断“按理应当如此”；过去形「はずだった」多用于表达原本预期成立但现实并未实现。",
+        "contextual_template": "依据情理推断「{stem}」理应成立（或原本应当成立）。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "hazu_forms",
+          "text": "普通形（ナ形容词加な／名词加の）＋ はずだ／はずだった"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼はもう到着しているはずだ。",
+          "zh": "他应该已经到了。"
         }
       ]
     }

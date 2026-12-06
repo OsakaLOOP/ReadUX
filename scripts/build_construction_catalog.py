@@ -1,4 +1,4 @@
-"""将 configs/unidic-nlp/constructions/source/ 编译为正式双运行产物与清单，并执行文案红线校验。
+"""将 configs/unidic-nlp/constructions/source/ 编译为正式双运行产物与清单，并执行文案规范校验。
 
 用法：
   python -X utf8 scripts/build_construction_catalog.py          # 校验并生成 compiled/ 产物
@@ -18,22 +18,31 @@ CONSTRUCTIONS_DIR = ROOT / "configs" / "unidic-nlp" / "constructions"
 SOURCE_DIR = CONSTRUCTIONS_DIR / "source"
 COMPILED_DIR = CONSTRUCTIONS_DIR / "compiled"
 
-REGISTRY_SCHEMA = "readux.construction-registry.v2"
+REGISTRY_SCHEMA = "readux.construction-registry.v3"
 RULES_SOURCE_SCHEMA = "readux.construction-rules-source.v2"
+RELATION_RULES_SOURCE_SCHEMA = "readux.relation-rules-source.v1"
+MORPHOLOGY_GROUP_RULES_SOURCE_SCHEMA = "readux.morphology-group-rules-source.v1"
 ENTRIES_SOURCE_SCHEMA = "readux.construction-entries-source.v2"
 REGRESSION_SCHEMA = "readux.construction-regression.v1"
 
-COMPILED_MATCHER_SCHEMA = "readux.construction-matcher.v2"
-COMPILED_ENTRIES_SCHEMA = "readux.construction-entries.v2"
-COMPILED_MANIFEST_SCHEMA = "readux.construction-manifest.v2"
+COMPILED_MATCHER_SCHEMA = "readux.construction-matcher.v3"
+COMPILED_ENTRIES_SCHEMA = "readux.construction-entries.v3"
+COMPILED_MANIFEST_SCHEMA = "readux.construction-manifest.v3"
 
 VALID_PASSES = {"pass1_local_core", "pass2_cross_bunsetsu", "pass3_correlative_frame"}
 VALID_RULE_STATUSES = {"draft", "reviewed", "deprecated"}
 VALID_ENTRY_STATUSES = {"draft", "reviewed"}
+VALID_RELATION_TARGET_KINDS = {
+    "case_relation",
+    "modification",
+    "coordination",
+    "clause_link",
+    "bunsetsu_dep",
+}
 
 # 面向用户文案的内部术语黑名单（阻断编译）
 INTERNAL_TERM_RE = re.compile(
-    r"(GiNZA|UniDic|\bUD\b|\bL[4789]\b|Pass\s*[123]|\bG[1-7]\b|"
+    r"(GiNZA|UniDic|\bUD\b|\bL[4789]\b|Pass\s*[123]|\bG[1-7]\b|\bR[12]\b|\bE1\b|"
     r"\bobj\b|\bobl\b|\bacl\b|\badvcl\b|\bfixed\b|\badvmod\b|\bNUM\b|"
     r"same_lemma|QuoteScope|DepClass|\bobserved\b|\bcandidate\b|"
     r"\bskeleton\b|\bantecedent\b|\bconsequent\b)",
@@ -126,6 +135,129 @@ def declared_slots_for_rule(rule: dict) -> set[str]:
     return set()
 
 
+def validate_entry(
+    entry: dict,
+    file_name: str,
+    registers: set[str],
+    all_entries: dict[str, dict],
+    errors: list[str],
+) -> str | None:
+    eid = entry.get("id", "")
+    if not eid:
+        errors.append(f"{file_name} 存在空 entry.id")
+        return None
+    if eid in all_entries:
+        errors.append(f"重复的 entry.id：{eid}")
+        return None
+    where = f"entry[{eid}]"
+    canonical = entry.get("canonical_form", "")
+    fn_title = entry.get("function_title", "")
+    if not canonical:
+        errors.append(f"{where}.canonical_form 不能为空")
+    if not fn_title:
+        errors.append(f"{where}.function_title 不能为空")
+    check_user_text_purity(fn_title, f"{where}.function_title", errors)
+    if KANA_PAREN_RE.search(fn_title):
+        errors.append(f"{where}.function_title 禁止在括号中重复日语构式形：{fn_title}")
+    core_ja = re.sub(r"[〜／（）()・\s]", "", canonical)
+    if len(core_ja) >= 2 and core_ja in fn_title:
+        errors.append(f"{where}.function_title 重复包含了 canonical_form 核心词面：{fn_title}")
+
+    override = entry.get("category_label_override")
+    if override is not None:
+        check_user_text_purity(override, f"{where}.category_label_override", errors)
+
+    reg = entry.get("register", "")
+    if reg not in registers:
+        errors.append(f"{where}.register 值无效：{reg}（允许：{sorted(registers)}）")
+
+    if entry.get("review_status") not in VALID_ENTRY_STATUSES:
+        errors.append(f"{where}.review_status 无效：{entry.get('review_status')}")
+
+    comp = entry.get("composition_pattern", "")
+    if "[" in comp or "]" in comp:
+        errors.append(f"{where}.composition_pattern 禁止使用方括号 [...]：{comp}")
+    if "+" in comp:
+        errors.append(f"{where}.composition_pattern 应使用全角 ＋ 而非半角 +：{comp}")
+    check_user_text_purity(comp, f"{where}.composition_pattern", errors, allow_placeholders=True)
+
+    summary = entry.get("summary") or {}
+    for skey in ("generic", "contextual_template"):
+        stext = summary.get(skey, "")
+        if not stext:
+            errors.append(f"{where}.summary.{skey} 不能为空")
+        for forbidden_ph in ("{variant_note}", "{tail_note}", "{semantic_branch_desc}"):
+            if forbidden_ph in stext:
+                errors.append(f"{where}.summary.{skey} 禁止残留 {forbidden_ph}")
+        check_user_text_purity(
+            stext,
+            f"{where}.summary.{skey}",
+            errors,
+            allow_placeholders=(skey == "contextual_template"),
+        )
+
+    sense_ids: set[str] = set()
+    for idx, sense in enumerate(entry.get("senses", [])):
+        sid = sense.get("id", "")
+        if not sid or sid in sense_ids:
+            errors.append(f"{where}.senses[{idx}] id 缺失或重复：{sid}")
+        sense_ids.add(sid)
+        check_user_text_purity(sense.get("title", ""), f"{where}.senses[{sid}].title", errors)
+        check_user_text_purity(sense.get("generic", ""), f"{where}.senses[{sid}].generic", errors)
+        ctpl = sense.get("contextual_template", "")
+        for forbidden_ph in ("{variant_note}", "{tail_note}", "{semantic_branch_desc}"):
+            if forbidden_ph in ctpl:
+                errors.append(f"{where}.senses[{sid}].contextual_template 禁止残留 {forbidden_ph}")
+        check_user_text_purity(
+            ctpl, f"{where}.senses[{sid}].contextual_template", errors, allow_placeholders=True
+        )
+
+    conn_ids: set[str] = set()
+    for idx, conn in enumerate(entry.get("connections", [])):
+        cid = conn.get("id", "")
+        ctext = conn.get("text", "")
+        if not cid or cid in conn_ids:
+            errors.append(f"{where}.connections[{idx}] id 缺失或重复：{cid}")
+        conn_ids.add(cid)
+        if "+" in ctext:
+            errors.append(f"{where}.connections[{cid}].text 应使用全角 ＋ 而非半角 +：{ctext}")
+        if "condition" in conn or "when" in conn:
+            errors.append(f"{where}.connections[{cid}] 不得包含机器判定条件字段")
+        check_user_text_purity(ctext, f"{where}.connections[{cid}].text", errors)
+
+    for idx, note in enumerate(entry.get("usage_notes", [])):
+        check_user_text_purity(note, f"{where}.usage_notes[{idx}]", errors)
+    for idx, note in enumerate(entry.get("contrast_notes", [])):
+        check_user_text_purity(note, f"{where}.contrast_notes[{idx}]", errors)
+    for idx, ex in enumerate(entry.get("examples", [])):
+        if not ex.get("ja") or not ex.get("zh"):
+            errors.append(f"{where}.examples[{idx}] 缺少 ja 或 zh")
+
+    all_entries[eid] = entry
+    return eid
+
+
+def validate_entry_placeholders(
+    entry: dict,
+    allowed_slots: set[str],
+    context_label: str,
+    errors: list[str],
+) -> None:
+    eid = entry["id"]
+    templates = [
+        ("composition_pattern", entry.get("composition_pattern", "")),
+        ("summary.contextual_template", (entry.get("summary") or {}).get("contextual_template", "")),
+    ]
+    for s in entry.get("senses", []):
+        templates.append((f"senses[{s['id']}].contextual_template", s.get("contextual_template", "")))
+    for field_name, tpl in templates:
+        for ph in PLACEHOLDER_RE.findall(tpl):
+            if ph not in allowed_slots:
+                errors.append(
+                    f"{context_label} -> entry[{eid}].{field_name} 使用了未声明的占位符 {{{ph}}}（允许：{sorted(allowed_slots)}）"
+                )
+
+
 def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
     errors: list[str] = []
 
@@ -135,6 +267,12 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         errors.append(f"schema_registry.json 的 schema 应为 {REGISTRY_SCHEMA}")
 
     categories: dict[str, dict] = registry.get("categories", {})
+    relation_categories: dict[str, dict] = registry.get("relation_categories", {})
+    morphology_group_categories: dict[str, dict] = registry.get("morphology_group_categories", {})
+    short_labels: dict[str, list[str]] = registry.get("short_labels", {})
+    case_subtypes: dict[str, str] = registry.get("case_subtypes", {})
+    particle_layer_roles: dict[str, str] = registry.get("particle_layer_roles", {})
+    morphology_group_kinds: dict[str, str] = registry.get("morphology_group_kinds", {})
     registers: set[str] = set(registry.get("registers", []))
     variant_labels: dict[str, str] = registry.get("variant_labels", {})
     clause_relation_kinds: dict[str, str] = registry.get("clause_relation_kinds", {})
@@ -144,16 +282,36 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
     allowed_exclusions: list[str] = list(registry.get("exclusions", []))
     reusable_slots: dict[str, dict] = registry.get("reusable_slots", {})
 
-    for cat_key, meta in categories.items():
-        check_user_text_purity(meta.get("user_label", ""), f"schema_registry.categories.{cat_key}.user_label", errors)
+    all_valid_short_labels: set[str] = set()
+    for bucket, labels in short_labels.items():
+        for lbl in labels:
+            check_user_text_purity(lbl, f"schema_registry.short_labels.{bucket}", errors)
+            all_valid_short_labels.add(lbl)
+
+    for cat_map_name, cat_map in (
+        ("categories", categories),
+        ("relation_categories", relation_categories),
+        ("morphology_group_categories", morphology_group_categories),
+    ):
+        for cat_key, meta in cat_map.items():
+            check_user_text_purity(
+                meta.get("user_label", ""), f"schema_registry.{cat_map_name}.{cat_key}.user_label", errors
+            )
+
     for vid, vlabel in variant_labels.items():
         check_user_text_purity(vlabel, f"schema_registry.variant_labels.{vid}", errors)
         if KANA_PAREN_RE.search(vlabel):
             errors.append(f"schema_registry.variant_labels.{vid} 禁止括号拼接日语形：{vlabel}")
     for crk, cr_label in clause_relation_kinds.items():
         check_user_text_purity(cr_label, f"schema_registry.clause_relation_kinds.{crk}", errors)
+    for k, lbl in case_subtypes.items():
+        check_user_text_purity(lbl, f"schema_registry.case_subtypes.{k}", errors)
+    for k, lbl in particle_layer_roles.items():
+        check_user_text_purity(lbl, f"schema_registry.particle_layer_roles.{k}", errors)
+    for k, lbl in morphology_group_kinds.items():
+        check_user_text_purity(lbl, f"schema_registry.morphology_group_kinds.{k}", errors)
 
-    # 2. 按 schema_registry 声明的顺序加载 entries 与 rules
+    # 2. 按 schema_registry 加载 G1-G7 entries 与 rules
     all_entries: dict[str, dict] = {}
     entries_by_category: dict[str, int] = {}
     all_rules: list[dict] = []
@@ -174,93 +332,8 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
 
         entries_by_category[cat_key] = 0
         for entry in ed.get("entries", []):
-            eid = entry.get("id", "")
-            if not eid:
-                errors.append(f"{entry_file.name} 存在空 entry.id")
-                continue
-            if eid in all_entries:
-                errors.append(f"重复的 entry.id：{eid}")
-                continue
-            where = f"entry[{eid}]"
-            canonical = entry.get("canonical_form", "")
-            fn_title = entry.get("function_title", "")
-            if not canonical:
-                errors.append(f"{where}.canonical_form 不能为空")
-            if not fn_title:
-                errors.append(f"{where}.function_title 不能为空")
-            check_user_text_purity(fn_title, f"{where}.function_title", errors)
-            if KANA_PAREN_RE.search(fn_title):
-                errors.append(f"{where}.function_title 禁止在括号中重复日语构式形：{fn_title}")
-            # 检查 function_title 是否直接包含 canonical_form 核心词面
-            core_ja = re.sub(r"[〜／（）()・\s]", "", canonical)
-            if len(core_ja) >= 2 and core_ja in fn_title:
-                errors.append(f"{where}.function_title 重复包含了 canonical_form 核心词面：{fn_title}")
-
-            override = entry.get("category_label_override")
-            if override is not None:
-                check_user_text_purity(override, f"{where}.category_label_override", errors)
-
-            reg = entry.get("register", "")
-            if reg not in registers:
-                errors.append(f"{where}.register 值无效：{reg}（允许：{sorted(registers)}）")
-
-            if entry.get("review_status") not in VALID_ENTRY_STATUSES:
-                errors.append(f"{where}.review_status 无效：{entry.get('review_status')}")
-
-            comp = entry.get("composition_pattern", "")
-            if "[" in comp or "]" in comp:
-                errors.append(f"{where}.composition_pattern 禁止使用方括号 [...]：{comp}")
-            if "+" in comp:
-                errors.append(f"{where}.composition_pattern 应使用全角 ＋ 而非半角 +：{comp}")
-            check_user_text_purity(comp, f"{where}.composition_pattern", errors, allow_placeholders=True)
-
-            summary = entry.get("summary") or {}
-            for skey in ("generic", "contextual_template"):
-                stext = summary.get(skey, "")
-                if not stext:
-                    errors.append(f"{where}.summary.{skey} 不能为空")
-                for forbidden_ph in ("{variant_note}", "{tail_note}", "{semantic_branch_desc}"):
-                    if forbidden_ph in stext:
-                        errors.append(f"{where}.summary.{skey} 禁止残留 {forbidden_ph}")
-                check_user_text_purity(stext, f"{where}.summary.{skey}", errors, allow_placeholders=(skey == "contextual_template"))
-
-            sense_ids: set[str] = set()
-            for idx, sense in enumerate(entry.get("senses", [])):
-                sid = sense.get("id", "")
-                if not sid or sid in sense_ids:
-                    errors.append(f"{where}.senses[{idx}] id 缺失或重复：{sid}")
-                sense_ids.add(sid)
-                check_user_text_purity(sense.get("title", ""), f"{where}.senses[{sid}].title", errors)
-                check_user_text_purity(sense.get("generic", ""), f"{where}.senses[{sid}].generic", errors)
-                ctpl = sense.get("contextual_template", "")
-                for forbidden_ph in ("{variant_note}", "{tail_note}", "{semantic_branch_desc}"):
-                    if forbidden_ph in ctpl:
-                        errors.append(f"{where}.senses[{sid}].contextual_template 禁止残留 {forbidden_ph}")
-                check_user_text_purity(ctpl, f"{where}.senses[{sid}].contextual_template", errors, allow_placeholders=True)
-
-            conn_ids: set[str] = set()
-            for idx, conn in enumerate(entry.get("connections", [])):
-                cid = conn.get("id", "")
-                ctext = conn.get("text", "")
-                if not cid or cid in conn_ids:
-                    errors.append(f"{where}.connections[{idx}] id 缺失或重复：{cid}")
-                conn_ids.add(cid)
-                if "+" in ctext:
-                    errors.append(f"{where}.connections[{cid}].text 应使用全角 ＋ 而非半角 +：{ctext}")
-                if "condition" in conn or "when" in conn:
-                    errors.append(f"{where}.connections[{cid}] 不得包含机器判定条件字段")
-                check_user_text_purity(ctext, f"{where}.connections[{cid}].text", errors)
-
-            for idx, note in enumerate(entry.get("usage_notes", [])):
-                check_user_text_purity(note, f"{where}.usage_notes[{idx}]", errors)
-            for idx, note in enumerate(entry.get("contrast_notes", [])):
-                check_user_text_purity(note, f"{where}.contrast_notes[{idx}]", errors)
-            for idx, ex in enumerate(entry.get("examples", [])):
-                if not ex.get("ja") or not ex.get("zh"):
-                    errors.append(f"{where}.examples[{idx}] 缺少 ja 或 zh")
-
-            all_entries[eid] = entry
-            entries_by_category[cat_key] += 1
+            if validate_entry(entry, entry_file.name, registers, all_entries, errors):
+                entries_by_category[cat_key] += 1
 
         rd = read_json(rule_file)
         if rd.get("schema") != RULES_SOURCE_SCHEMA:
@@ -283,7 +356,87 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             p = rule.get("pass", "")
             rules_by_pass[p] = rules_by_pass.get(p, 0) + 1
 
-    # 3. 二阶段跨规则与跨词条引用完整性校验
+    # 3. 加载子域 B（R1/R2）关系规则与词条
+    all_relation_rules: list[dict] = []
+    relation_rule_ids: set[str] = set()
+    for cat_key, meta in relation_categories.items():
+        stem = meta["file_stem"]
+        entry_file = SOURCE_DIR / "entries" / f"{stem}.json"
+        rule_file = SOURCE_DIR / "rules" / f"{stem}.json"
+
+        ed = read_json(entry_file)
+        if ed.get("schema") != ENTRIES_SOURCE_SCHEMA:
+            errors.append(f"{entry_file.name} 的 schema 应为 {ENTRIES_SOURCE_SCHEMA}")
+        if ed.get("category") != cat_key:
+            errors.append(f"{entry_file.name} 的 category ({ed.get('category')}) 与注册项 {cat_key} 不符")
+
+        entries_by_category[cat_key] = 0
+        for entry in ed.get("entries", []):
+            eid = validate_entry(entry, entry_file.name, registers, all_entries, errors)
+            if eid:
+                entries_by_category[cat_key] += 1
+                validate_entry_placeholders(
+                    entry,
+                    {"source", "marker", "target", "stack"},
+                    f"relation_entry[{cat_key}]",
+                    errors,
+                )
+
+        rd = read_json(rule_file)
+        if rd.get("schema") != RELATION_RULES_SOURCE_SCHEMA:
+            errors.append(f"{rule_file.name} 的 schema 应为 {RELATION_RULES_SOURCE_SCHEMA}")
+        if rd.get("category") != cat_key:
+            errors.append(f"{rule_file.name} 的 category ({rd.get('category')}) 与注册项 {cat_key} 不符")
+
+        for rule in rd.get("rules", []):
+            rid = rule.get("id", "")
+            if not rid or rid in relation_rule_ids:
+                errors.append(f"{rule_file.name} 存在空或重复的 relation rule.id：{rid}")
+                continue
+            relation_rule_ids.add(rid)
+            all_relation_rules.append({"category": cat_key, **rule})
+
+    # 4. 加载子域 C（E1）连续活用规则与词条
+    all_morphology_group_rules: list[dict] = []
+    morph_rule_ids: set[str] = set()
+    for cat_key, meta in morphology_group_categories.items():
+        stem = meta["file_stem"]
+        entry_file = SOURCE_DIR / "entries" / f"{stem}.json"
+        rule_file = SOURCE_DIR / "rules" / f"{stem}.json"
+
+        ed = read_json(entry_file)
+        if ed.get("schema") != ENTRIES_SOURCE_SCHEMA:
+            errors.append(f"{entry_file.name} 的 schema 应为 {ENTRIES_SOURCE_SCHEMA}")
+        if ed.get("category") != cat_key:
+            errors.append(f"{entry_file.name} 的 category ({ed.get('category')}) 与注册项 {cat_key} 不符")
+
+        entries_by_category[cat_key] = 0
+        for entry in ed.get("entries", []):
+            eid = validate_entry(entry, entry_file.name, registers, all_entries, errors)
+            if eid:
+                entries_by_category[cat_key] += 1
+                validate_entry_placeholders(
+                    entry,
+                    {"stem", "group"},
+                    f"morphology_group_entry[{cat_key}]",
+                    errors,
+                )
+
+        rd = read_json(rule_file)
+        if rd.get("schema") != MORPHOLOGY_GROUP_RULES_SOURCE_SCHEMA:
+            errors.append(f"{rule_file.name} 的 schema 应为 {MORPHOLOGY_GROUP_RULES_SOURCE_SCHEMA}")
+        if rd.get("category") != cat_key:
+            errors.append(f"{rule_file.name} 的 category ({rd.get('category')}) 与注册项 {cat_key} 不符")
+
+        for rule in rd.get("rules", []):
+            rid = rule.get("id", "")
+            if not rid or rid in morph_rule_ids:
+                errors.append(f"{rule_file.name} 存在空或重复的 morphology_group rule.id：{rid}")
+                continue
+            morph_rule_ids.add(rid)
+            all_morphology_group_rules.append({"category": cat_key, **rule})
+
+    # 5. 二阶段跨规则与跨词条引用完整性校验（G1-G7）
     for rule in all_rules:
         rid = rule["id"]
         where = f"rule[{rid}]"
@@ -389,7 +542,6 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         else:
             errors.append(f"{where}.matcher.kind 无效：{kind}")
 
-        # 校验 branch_rules 与 entry.connections / entry.senses 对应关系
         branch_rules = rule.get("branch_rules") or {}
         entry_conn_ids = {c["id"] for c in entry.get("connections", [])}
         entry_sense_ids = {s["id"] for s in entry.get("senses", [])}
@@ -407,24 +559,68 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             if bid not in entry_sense_ids:
                 errors.append(f"{where}.branch_rules.senses 引用不存在的语义分支：{bid}")
 
-        # 校验 entry 模板占位符均由规则槽位声明
         declared = declared_slots_for_rule(rule)
-        templates = [
-            ("composition_pattern", entry.get("composition_pattern", "")),
-            ("summary.contextual_template", (entry.get("summary") or {}).get("contextual_template", "")),
-        ]
-        for s in entry.get("senses", []):
-            templates.append((f"senses[{s['id']}].contextual_template", s.get("contextual_template", "")))
-        for field_name, tpl in templates:
-            for ph in PLACEHOLDER_RE.findall(tpl):
-                if ph not in declared:
-                    errors.append(f"{where} -> entry[{eid}].{field_name} 使用了规则未声明的占位符 {{{ph}}}（已声明：{sorted(declared)}）")
+        validate_entry_placeholders(entry, declared, where, errors)
 
-    # 4. 校验回归用例库 regression/cases.json
+    # 6. 校验关系规则（R1/R2）
+    for rrule in all_relation_rules:
+        rid = rrule["id"]
+        where = f"relation_rule[{rid}]"
+        eid = rrule.get("entry_id", "")
+        if eid not in all_entries:
+            errors.append(f"{where}.entry_id 引用不存在：{eid}")
+            continue
+        if rrule.get("status") not in VALID_RULE_STATUSES:
+            errors.append(f"{where}.status 无效：{rrule.get('status')}")
+        if rrule.get("target_kind") not in VALID_RELATION_TARGET_KINDS:
+            errors.append(f"{where}.target_kind 无效：{rrule.get('target_kind')}")
+        slabel = rrule.get("short_label", "")
+        check_user_text_purity(slabel, f"{where}.short_label", errors)
+        if slabel and slabel not in all_valid_short_labels:
+            errors.append(f"{where}.short_label 未登记在 schema_registry.short_labels：{slabel}")
+        rtitle = rrule.get("refined_role_title", "")
+        check_user_text_purity(rtitle, f"{where}.refined_role_title", errors)
+        crk = rrule.get("clause_relation_kind")
+        if crk is not None and crk not in clause_relation_kinds:
+            errors.append(f"{where}.clause_relation_kind 无效：{crk}")
+        default_sense = rrule.get("default_sense_id")
+        if default_sense:
+            sense_ids = {s["id"] for s in all_entries[eid].get("senses", [])}
+            if default_sense not in sense_ids:
+                errors.append(f"{where}.default_sense_id 在词条 {eid} 中不存在：{default_sense}")
+
+    # 7. 校验连续活用分组规则（E1）
+    for mrule in all_morphology_group_rules:
+        rid = mrule["id"]
+        where = f"morphology_group_rule[{rid}]"
+        eid = mrule.get("entry_id", "")
+        if eid not in all_entries:
+            errors.append(f"{where}.entry_id 引用不存在：{eid}")
+            continue
+        if mrule.get("status") not in VALID_RULE_STATUSES:
+            errors.append(f"{where}.status 无效：{mrule.get('status')}")
+        gk = mrule.get("group_kind", "")
+        if gk not in morphology_group_kinds:
+            errors.append(f"{where}.group_kind 无效：{gk}")
+        rlabel = mrule.get("row_label", "")
+        if not rlabel:
+            errors.append(f"{where}.row_label 不能为空")
+        check_user_text_purity(rlabel, f"{where}.row_label", errors)
+        seq = mrule.get("sequence", [])
+        if not isinstance(seq, list) or len(seq) == 0:
+            errors.append(f"{where}.sequence 必须为非空数组")
+        default_sense = mrule.get("default_sense_id")
+        if default_sense:
+            sense_ids = {s["id"] for s in all_entries[eid].get("senses", [])}
+            if default_sense not in sense_ids:
+                errors.append(f"{where}.default_sense_id 在词条 {eid} 中不存在：{default_sense}")
+
+    # 8. 校验回归用例库 regression/cases.json
     regression = read_json(SOURCE_DIR / "regression" / "cases.json")
     if regression.get("schema") != REGRESSION_SCHEMA:
         errors.append(f"regression/cases.json 的 schema 应为 {REGRESSION_SCHEMA}")
     case_ids: set[str] = set()
+    all_known_rule_ids = rule_ids | relation_rule_ids | morph_rule_ids
     for idx, case in enumerate(regression.get("cases", [])):
         cid = case.get("id", "")
         if not cid or cid in case_ids:
@@ -432,13 +628,13 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         case_ids.add(cid)
         for ref_field in ("expect_rules", "forbid_rules"):
             for ref_id in case.get(ref_field, []):
-                if ref_id not in rule_ids:
+                if ref_id not in all_known_rule_ids:
                     errors.append(f"regression.cases[{cid}].{ref_field} 引用不存在的规则：{ref_id}")
 
     if errors:
         return {}, {}, {}, errors
 
-    # 5. 构建双运行编译产物与内容摘要哈希
+    # 9. 构建运行编译产物与内容摘要哈希
     compiled_rules = []
     for rule in all_rules:
         if rule.get("status") == "deprecated":
@@ -455,9 +651,46 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             }
         )
 
+    compiled_relation_rules = []
+    for rrule in all_relation_rules:
+        if rrule.get("status") == "deprecated":
+            continue
+        compiled_relation_rules.append(
+            {
+                "id": rrule["id"],
+                "category": rrule["category"],
+                "entry_id": rrule["entry_id"],
+                "target_kind": rrule["target_kind"],
+                "short_label": rrule["short_label"],
+                "refined_role_title": rrule["refined_role_title"],
+                "preserves_l7_label": bool(rrule.get("preserves_l7_label", False)),
+                "priority": rrule.get("priority", 100),
+                "clause_relation_kind": rrule.get("clause_relation_kind"),
+                "default_sense_id": rrule.get("default_sense_id"),
+                "match": rrule.get("match", {}),
+            }
+        )
+
+    compiled_morphology_group_rules = []
+    for mrule in all_morphology_group_rules:
+        if mrule.get("status") == "deprecated":
+            continue
+        compiled_morphology_group_rules.append(
+            {
+                "id": mrule["id"],
+                "entry_id": mrule["entry_id"],
+                "group_kind": mrule["group_kind"],
+                "row_label": mrule["row_label"],
+                "priority": mrule.get("priority", 100),
+                "min_matched_ops": mrule.get("min_matched_ops", 1),
+                "require_chain_pos": mrule.get("require_chain_pos", []),
+                "default_sense_id": mrule.get("default_sense_id"),
+                "sequence": mrule["sequence"],
+            }
+        )
+
     compiled_entries_map: dict[str, dict] = {}
     for eid, entry in all_entries.items():
-        # 剔除开发期无用字段，仅保留前端运行态词条字段
         compiled_entries_map[eid] = {
             "id": entry["id"],
             "canonical_form": entry["canonical_form"],
@@ -474,11 +707,19 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             "examples": entry.get("examples", []),
         }
 
-    category_labels = {k: v["user_label"] for k, v in categories.items()}
+    category_labels = {
+        **{k: v["user_label"] for k, v in categories.items()},
+        **{k: v["user_label"] for k, v in relation_categories.items()},
+        **{k: v["user_label"] for k, v in morphology_group_categories.items()},
+    }
 
-    # 基于规范化规则与词条载荷计算确定性内容修订号（16 位 hex）
     matcher_core_bytes = json.dumps(
-        {"rules": compiled_rules, "variant_labels": variant_labels},
+        {
+            "rules": compiled_rules,
+            "relation_rules": compiled_relation_rules,
+            "morphology_group_rules": compiled_morphology_group_rules,
+            "variant_labels": variant_labels,
+        },
         ensure_ascii=False,
         separators=(",", ":"),
         sort_keys=True,
@@ -489,6 +730,10 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             "category_labels": category_labels,
             "variant_labels": variant_labels,
             "clause_relation_labels": clause_relation_kinds,
+            "short_labels": short_labels,
+            "case_subtypes": case_subtypes,
+            "particle_layer_roles": particle_layer_roles,
+            "morphology_group_kinds": morphology_group_kinds,
         },
         ensure_ascii=False,
         separators=(",", ":"),
@@ -503,6 +748,8 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         "schema": COMPILED_MATCHER_SCHEMA,
         "catalog_revision": catalog_revision,
         "rules": compiled_rules,
+        "relation_rules": compiled_relation_rules,
+        "morphology_group_rules": compiled_morphology_group_rules,
     }
 
     compiled_entries = {
@@ -511,6 +758,10 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         "category_labels": category_labels,
         "variant_labels": variant_labels,
         "clause_relation_labels": clause_relation_kinds,
+        "short_labels": short_labels,
+        "case_subtypes": case_subtypes,
+        "particle_layer_roles": particle_layer_roles,
+        "morphology_group_kinds": morphology_group_kinds,
         "entries": compiled_entries_map,
     }
 
@@ -523,10 +774,13 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         "entries_sha256": entries_sha256,
         "counts": {
             "rules": len(compiled_rules),
+            "relation_rules": len(compiled_relation_rules),
+            "morphology_group_rules": len(compiled_morphology_group_rules),
             "entries": len(compiled_entries_map),
             "regression_cases": len(regression.get("cases", [])),
             "by_category": rules_by_category,
             "by_pass": rules_by_pass,
+            "entries_by_category": entries_by_category,
         },
     }
 
@@ -568,7 +822,9 @@ def main() -> int:
                 print(f"  - {m}", file=sys.stderr)
             return 1
         print(
-            f"构式目录校验通过：{manifest['counts']['rules']} 条规则，"
+            f"构式目录校验通过：{manifest['counts']['rules']} 条构式规则，"
+            f"{manifest['counts']['relation_rules']} 条关系规则，"
+            f"{manifest['counts']['morphology_group_rules']} 条连续活用规则，"
             f"{manifest['counts']['entries']} 条词条，"
             f"{manifest['counts']['regression_cases']} 条回归用例，"
             f"revision={manifest['catalog_revision']}"
@@ -579,7 +835,9 @@ def main() -> int:
     for path, content in outputs.items():
         path.write_text(content, encoding="utf-8")
     print(
-        f"构式目录编译完成：{manifest['counts']['rules']} 条规则，"
+        f"构式目录编译完成：{manifest['counts']['rules']} 条构式规则，"
+        f"{manifest['counts']['relation_rules']} 条关系规则，"
+        f"{manifest['counts']['morphology_group_rules']} 条连续活用规则，"
         f"{manifest['counts']['entries']} 条词条，"
         f"{manifest['counts']['regression_cases']} 条回归用例，"
         f"revision={manifest['catalog_revision']}"

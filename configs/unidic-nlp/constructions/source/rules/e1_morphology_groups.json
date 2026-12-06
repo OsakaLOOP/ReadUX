@@ -1,0 +1,504 @@
+{
+  "schema": "readux.morphology-group-rules-source.v1",
+  "category": "morphology_group",
+  "rules": [
+    {
+      "id": "e1.explanatory_ndakara",
+      "entry_id": "mgroup.explanatory_ndakara",
+      "group_kind": "explanatory",
+      "row_label": "既定前提",
+      "priority": 140,
+      "min_matched_ops": 3,
+      "sequence": [
+        { "kinds": ["attributive_na"], "optional": true },
+        { "kinds": ["nominalization"] },
+        { "kinds": ["copula", "politeness_desu"] },
+        { "kinds": ["kara_connection"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.explanatory_ndakedo",
+      "entry_id": "mgroup.explanatory_ndakedo",
+      "group_kind": "explanatory",
+      "row_label": "背景铺垫",
+      "priority": 140,
+      "min_matched_ops": 3,
+      "sequence": [
+        { "kinds": ["attributive_na"], "optional": true },
+        { "kinds": ["nominalization"] },
+        { "kinds": ["copula", "politeness_desu"] },
+        { "kinds": ["kedo_connection", "keredomo_connection"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.explanatory_ndatta",
+      "entry_id": "mgroup.explanatory_ndatta",
+      "group_kind": "explanatory",
+      "row_label": "过去回溯",
+      "priority": 135,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["attributive_na"], "optional": true },
+        { "kinds": ["nominalization"] },
+        { "kinds": ["copula_past"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.explanatory_nda",
+      "entry_id": "mgroup.explanatory_nda",
+      "group_kind": "explanatory",
+      "row_label": "解释说明",
+      "priority": 125,
+      "min_matched_ops": 2,
+      "default_sense_id": "explanation_context",
+      "sequence": [
+        { "kinds": ["attributive_na"], "optional": true },
+        { "kinds": ["nominalization"] },
+        { "kinds": ["copula", "politeness_desu"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.past_explanatory",
+      "entry_id": "mgroup.past_explanatory",
+      "group_kind": "explanatory",
+      "row_label": "过去说明",
+      "priority": 115,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["past"] },
+        { "kinds": ["nominalization"] },
+        { "kinds": ["copula", "politeness_desu"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.copula_negative_past",
+      "entry_id": "mgroup.copula_negative_past",
+      "group_kind": "copula_negation",
+      "row_label": "过去否定判断",
+      "priority": 140,
+      "min_matched_ops": 3,
+      "sequence": [
+        { "kinds": ["copula", "copula_de"] },
+        { "kinds": ["insertion"], "optional": true },
+        { "kinds": ["negative"] },
+        { "kinds": ["past"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.copula_negative",
+      "entry_id": "mgroup.copula_negative",
+      "group_kind": "copula_negation",
+      "row_label": "否定判断",
+      "priority": 130,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["copula", "copula_de"] },
+        { "kinds": ["insertion"], "optional": true },
+        { "kinds": ["negative"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.copula_past_kedo",
+      "entry_id": "mgroup.copula_past_kedo",
+      "group_kind": "copula_connective",
+      "row_label": "过去断定转折",
+      "priority": 135,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["copula_past"] },
+        { "kinds": ["kedo_connection", "keredomo_connection"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.copula_kara",
+      "entry_id": "mgroup.copula_kara",
+      "group_kind": "copula_connective",
+      "row_label": "断定原因",
+      "priority": 125,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["copula", "politeness_desu"] },
+        { "kinds": ["kara_connection"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.copula_kedo",
+      "entry_id": "mgroup.copula_kedo",
+      "group_kind": "copula_connective",
+      "row_label": "断定转折",
+      "priority": 125,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["copula", "politeness_desu"] },
+        { "kinds": ["kedo_connection", "keredomo_connection"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.copula_nanode",
+      "entry_id": "mgroup.copula_nanode",
+      "group_kind": "copula_connective",
+      "row_label": "客观原因",
+      "priority": 125,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["attributive_na", "copula"] },
+        { "kinds": ["node_connection"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.copula_nanoni",
+      "entry_id": "mgroup.copula_nanoni",
+      "group_kind": "copula_connective",
+      "row_label": "逆接落差",
+      "priority": 125,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["attributive_na", "copula"] },
+        { "kinds": ["noni_connection"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.copula_past",
+      "entry_id": "mgroup.copula_past",
+      "group_kind": "copula_tense",
+      "row_label": "过去断定",
+      "priority": 100,
+      "min_matched_ops": 1,
+      "default_sense_id": "past_judgment",
+      "sequence": [
+        { "kinds": ["copula_past"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.causative_passive_teiru",
+      "entry_id": "mgroup.causative_passive_teiru",
+      "group_kind": "voice_compound",
+      "row_label": "使役被动持续",
+      "priority": 150,
+      "min_matched_ops": 3,
+      "sequence": [
+        { "kinds": ["causative"] },
+        { "kinds": ["passive_potential"] },
+        { "kinds": ["te_connection"], "optional": true },
+        { "kinds": ["te_iru", "contracted_te_iru"] },
+        { "kinds": ["past"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.causative_passive",
+      "entry_id": "mgroup.causative_passive",
+      "group_kind": "voice_compound",
+      "row_label": "使役被动",
+      "priority": 140,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["causative"] },
+        { "kinds": ["passive_potential"] },
+        { "kinds": ["past", "te_connection"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.causative_te",
+      "entry_id": "mgroup.causative_te",
+      "group_kind": "voice_compound",
+      "row_label": "使役连接",
+      "priority": 120,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["causative"] },
+        { "kinds": ["te_connection"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.passive_teiru",
+      "entry_id": "mgroup.passive_teiru",
+      "group_kind": "voice_compound",
+      "row_label": "被动持续",
+      "priority": 135,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["passive_potential"] },
+        { "kinds": ["te_connection"], "optional": true },
+        { "kinds": ["te_iru", "contracted_te_iru"] },
+        { "kinds": ["past"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.passive_past_te",
+      "entry_id": "mgroup.passive_past_te",
+      "group_kind": "voice_compound",
+      "row_label": "被动过去・连接",
+      "priority": 115,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["passive_potential"] },
+        { "kinds": ["past", "te_connection"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.te_ita",
+      "entry_id": "mgroup.te_ita",
+      "group_kind": "aspect_tense",
+      "row_label": "过去持续",
+      "priority": 130,
+      "min_matched_ops": 2,
+      "default_sense_id": "past_progressive",
+      "sequence": [
+        { "kinds": ["te_connection"], "optional": true },
+        { "kinds": ["te_iru", "contracted_te_iru"] },
+        { "kinds": ["past"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.te_inai",
+      "entry_id": "mgroup.te_inai",
+      "group_kind": "aspect_tense",
+      "row_label": "持续否定",
+      "priority": 130,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["te_connection"], "optional": true },
+        { "kinds": ["te_iru", "contracted_te_iru"] },
+        { "kinds": ["negative", "polite_negative"] },
+        { "kinds": ["past"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.te_iru",
+      "entry_id": "mgroup.te_iru",
+      "group_kind": "aspect_tense",
+      "row_label": "持续存续",
+      "priority": 110,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["te_connection"] },
+        { "kinds": ["te_iru"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.te_shimatta",
+      "entry_id": "mgroup.te_shimatta",
+      "group_kind": "aspect_tense",
+      "row_label": "彻底完成・遗憾",
+      "priority": 130,
+      "min_matched_ops": 2,
+      "default_sense_id": "regret_unintended",
+      "sequence": [
+        { "kinds": ["te_connection"], "optional": true },
+        { "kinds": ["te_shimau", "contracted_te_shimau"] },
+        { "kinds": ["past"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.te_kuru_tense",
+      "entry_id": "mgroup.te_kuru_tense",
+      "group_kind": "aspect_tense",
+      "row_label": "渐进趋向",
+      "priority": 125,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["te_connection"], "optional": true },
+        { "kinds": ["te_kuru"] },
+        { "kinds": ["past"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.te_iku_tense",
+      "entry_id": "mgroup.te_iku_tense",
+      "group_kind": "aspect_tense",
+      "row_label": "持续推进",
+      "priority": 125,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["te_connection"], "optional": true },
+        { "kinds": ["te_iku", "contracted_te_iku", "te_yuku"] },
+        { "kinds": ["past"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.te_oku_tense",
+      "entry_id": "mgroup.te_oku_tense",
+      "group_kind": "aspect_tense",
+      "row_label": "预先准备",
+      "priority": 125,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["te_connection"], "optional": true },
+        { "kinds": ["te_oku", "contracted_te_oku"] },
+        { "kinds": ["past"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.te_miru_tense",
+      "entry_id": "mgroup.te_miru_tense",
+      "group_kind": "aspect_tense",
+      "row_label": "尝试体验",
+      "priority": 125,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["te_connection"], "optional": true },
+        { "kinds": ["te_miru"] },
+        { "kinds": ["past"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.te_aru_tense",
+      "entry_id": "mgroup.te_aru_tense",
+      "group_kind": "aspect_tense",
+      "row_label": "结果存续",
+      "priority": 125,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["te_connection"], "optional": true },
+        { "kinds": ["te_aru"] },
+        { "kinds": ["past"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.negative_past",
+      "entry_id": "mgroup.negative_past",
+      "group_kind": "copula_negation",
+      "row_label": "过去否定",
+      "priority": 115,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["negative", "polite_negative"] },
+        { "kinds": ["past"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.desire_compound",
+      "entry_id": "mgroup.desire_compound",
+      "group_kind": "desire_tense",
+      "row_label": "愿望变形",
+      "priority": 120,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["desire"] },
+        { "kinds": ["negative"], "optional": true },
+        { "kinds": ["past"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.obligation_nakereba",
+      "entry_id": "mgroup.obligation_nakereba",
+      "group_kind": "obligation",
+      "row_label": "必须义务",
+      "priority": 135,
+      "min_matched_ops": 1,
+      "sequence": [
+        {
+          "kinds": [
+            "obligation",
+            "necessity_negative_ba_naru",
+            "necessity_negative_ba_ikeru",
+            "necessity_negative_ba_dame",
+            "necessity_negative_tewa_naru",
+            "necessity_negative_tewa_ikeru",
+            "necessity_negative_tewa_dame",
+            "necessity_negative_to_naru",
+            "necessity_negative_to_ikeru",
+            "necessity_negative_to_dame"
+          ]
+        },
+        { "kinds": ["negative", "polite_negative"], "optional": true },
+        { "kinds": ["past"], "optional": true }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.you_modality_form",
+      "entry_id": "mgroup.you_modality_form",
+      "group_kind": "evaluative_auxiliary",
+      "row_label": "比况样态",
+      "priority": 120,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["you_modality"] },
+        { "kinds": ["attributive_na", "adverbial_ni", "copula", "copula_past", "politeness_desu"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.mitai_modality_form",
+      "entry_id": "mgroup.mitai_modality_form",
+      "group_kind": "evaluative_auxiliary",
+      "row_label": "口语比况",
+      "priority": 120,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["mitai_modality"] },
+        { "kinds": ["attributive_na", "adverbial_ni", "copula", "copula_past", "politeness_desu"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.sou_modality_form",
+      "entry_id": "mgroup.sou_modality_form",
+      "group_kind": "evaluative_auxiliary",
+      "row_label": "样态外观",
+      "priority": 120,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["sou_modality"] },
+        { "kinds": ["attributive_na", "adverbial_ni", "copula", "copula_past", "politeness_desu"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.conditional_ba",
+      "entry_id": "mgroup.conditional_ba",
+      "group_kind": "conditional_compound",
+      "row_label": "假定条件",
+      "priority": 115,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["conditional"] },
+        { "kinds": ["ba_connection"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.hazu_modality",
+      "entry_id": "mgroup.hazu_modality",
+      "group_kind": "modality_hedging",
+      "row_label": "当然推测",
+      "priority": 120,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["hazu_modality"] },
+        { "kinds": ["copula", "copula_past", "politeness_desu"] }
+      ],
+      "status": "reviewed"
+    }
+  ]
+}

@@ -1618,6 +1618,946 @@
         "senses": []
       },
       "dev_notes": []
+    },
+    {
+      "id": "g6.dakedo",
+      "entry_id": "construction.dakedo",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "だけど",
+            "だけれど",
+            "だけれども"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だけど"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "けど"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だけれど"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "けれど"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だけれども"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "逆接转折"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.demo",
+      "entry_id": "construction.demo",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "でも",
+            "で"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "でも"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "も"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "逆接转折"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.shikashi",
+      "entry_id": "construction.shikashi",
+      "pass": "pass1_local_core",
+      "priority": 105,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "しかし",
+            "だが",
+            "だ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "しかし"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だが"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial",
+          "exclude_trailing_surfaces:ながら"
+        ],
+        "refined_role": "逆接转折"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.dakara",
+      "entry_id": "construction.dakara",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "だから",
+            "ですから",
+            "だからこそ",
+            "だ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だからこそ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だから"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "こそ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だから"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "から"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ですから"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "顺接结论"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.sorede",
+      "entry_id": "construction.sorede",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "それで",
+            "それ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "それで"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "それ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "顺接结果"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.soreni",
+      "entry_id": "construction.soreni",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "それに",
+            "それ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "それに"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "それ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "累加补充"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.datte",
+      "entry_id": "construction.datte",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "だって",
+            "だ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だって"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "って"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "辩解理由"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.tada",
+      "entry_id": "construction.tada",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "ただ",
+            "只"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ただ",
+                    "只"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "补充限定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.soshite",
+      "entry_id": "construction.soshite",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "そして"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "そして"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "顺承递进"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.mata",
+      "entry_id": "construction.mata",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "また",
+            "又"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "また",
+                    "又"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "并列追加"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.sarani",
+      "entry_id": "construction.sarani",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "さらに",
+            "更に"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "さらに",
+                    "更に"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "递进追加"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.suruto",
+      "entry_id": "construction.suruto",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "すると"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "すると"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "紧接展开"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.dattara",
+      "entry_id": "construction.dattara",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "だったら",
+            "それなら",
+            "だっ",
+            "それ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だったら"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だっ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "たら"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "それなら"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "それ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "なら"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "承前假设"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.jaa",
+      "entry_id": "construction.jaa",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "じゃあ",
+            "じゃ",
+            "では"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "じゃあ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "じゃ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "では"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "顺势转换"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.nanoni",
+      "entry_id": "construction.nanoni",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "なのに",
+            "それなのに",
+            "な",
+            "それ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "それなのに"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なのに"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "な"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "のに"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "な"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "の"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": false,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "意外逆接"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
     }
   ]
 }

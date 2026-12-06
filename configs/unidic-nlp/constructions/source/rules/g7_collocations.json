@@ -477,6 +477,42 @@
         "senses": []
       },
       "dev_notes": []
+    },
+    {
+      "id": "g7.ki_ni_naru",
+      "entry_id": "construction.ki_ni_naru",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 120,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "気",
+          "き"
+        ],
+        "allowed_particles": [
+          "に",
+          "にも",
+          "には"
+        ],
+        "pred_lemmas": [
+          "なる",
+          "成る"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "惯用搭配"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
     }
   ]
 }

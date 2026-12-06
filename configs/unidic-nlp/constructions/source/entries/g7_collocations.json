@@ -384,6 +384,37 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ki_ni_naru",
+      "canonical_form": "気になる",
+      "function_title": "在意与挂念",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{arg} ＋ {pred}",
+      "summary": {
+        "generic": "表示某事物自然引起注意、好奇或隐约牵挂在心头。",
+        "contextual_template": "通过固定搭配「{arg}＋{pred}」表示不由自主地感到在意、好奇或挂念。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "对象＋が／は ＋ 気になる"
+        }
+      ],
+      "usage_notes": [
+        "「気になる」表示自然而然感到在意；「気にする」表示主观刻意去介意。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "結果がとても気になっている。",
+          "zh": "非常在意结果。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }
