@@ -7,24 +7,26 @@
       "prototype": "ば"
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
+      "stage": "boundary",
+      "rule_group": "条件接续",
+      "input_label": "用言假定形或体言＋なら",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
+        "名詞",
+        "代名詞",
         "助動詞",
         "文語用言"
-      ]
+      ],
+      "output_category": "用言",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
-    "connection_rule": "ba"
+    "connection_rule": "ba_connection"
   },
   "causative": {
     "definition": {
@@ -81,32 +83,32 @@
       ]
     },
     "execution": {
-      "stage": "voice",
       "executor": "verb_cycle",
+      "stage": "voice",
       "rule_group": "使役",
-      "input_label": "动词",
-      "output_category": "動詞",
-      "terminal_mode": "continue",
-      "order_rank": 10,
+      "input_label": "动词未然形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞"
+      ],
       "exclude_input_ctypes": [
         "助動詞-マス",
         "助動詞-タ",
         "助動詞-デス",
         "助動詞-ダ"
       ],
-      "input_category_mode": "exact",
-      "input_categories": [
-        "動詞"
-      ]
+      "output_category": "動詞",
+      "terminal_mode": "continue",
+      "order_rank": 10
     },
     "connection_type": "direct",
-    "connection_rule": "irrealis"
+    "connection_rule": "causative"
   },
   "concessive_connection": {
     "definition": {
       "label": "逆接",
       "title": "逆接",
-      "concept": "grammar.connective.keredomo",
+      "concept": "grammar.classical.do",
       "prototype": "ど",
       "display_forms": [
         "ど",
@@ -126,24 +128,24 @@
       ]
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
+      "stage": "boundary",
+      "rule_group": "文言逆接",
+      "input_label": "文言用言已然形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
+        "文語用言",
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
-    "connection_rule": "ba"
+    "connection_rule": "concessive"
   },
   "conditional": {
     "definition": {
@@ -153,13 +155,10 @@
       "prototype": ""
     },
     "execution": {
-      "stage": "voice",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 10,
+      "stage": "voice",
+      "rule_group": "假定条件",
+      "input_label": "用言假定形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
@@ -167,7 +166,11 @@
         "形状詞",
         "助動詞",
         "文語用言"
-      ]
+      ],
+      "output_category": "用言",
+      "output_form": "conditional",
+      "terminal_mode": "continue",
+      "order_rank": 10
     },
     "connection_type": "inflection",
     "connection_rule": "conditional"
@@ -180,51 +183,26 @@
       "prototype": "だろうか"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "推量疑问",
+      "input_label": "体言词干或普通形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "動詞",
-        "形容詞",
+        "名詞",
+        "代名詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "副詞",
+        "形容詞",
+        "動詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "sequence",
     "connection_rule": "judgement_modality"
-  },
-  "de_form": {
-    "definition": {
-      "label": "て形接续",
-      "title": "て形接续",
-      "concept": "morphology.form.de",
-      "prototype": "で"
-    },
-    "execution": {
-      "stage": "te_support",
-      "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 30,
-      "input_category_mode": "judgement_compatible",
-      "input_categories": [
-        "動詞",
-        "形容詞",
-        "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
-    },
-    "connection_type": "direct",
-    "connection_rule": "te"
   },
   "degree": {
     "definition": {
@@ -246,10 +224,11 @@
       ]
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
+      "stage": "boundary",
+      "rule_group": "程度与约量",
+      "input_label": "体言词干或用言普通形",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "名詞",
         "代名詞",
@@ -259,10 +238,9 @@
         "助動詞"
       ],
       "output_category": "名詞",
-      "terminal_mode": "continue",
-      "order_rank": 80,
       "output_form": "stem",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
     "connection_rule": "degree"
@@ -275,51 +253,69 @@
       "prototype": "たがる"
     },
     "execution": {
-      "stage": "desire",
       "executor": "verb_cycle",
-      "rule_group": "动词活用",
-      "input_label": "動詞",
-      "output_category": "動詞",
-      "terminal_mode": "continue",
-      "order_rank": 40,
+      "stage": "desire",
+      "rule_group": "愿望表现",
+      "input_label": "动词／助动词连用形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
       "exclude_input_ctypes": [
         "助動詞-マス",
         "助動詞-タ",
         "助動詞-デス",
         "助動詞-ダ"
       ],
-      "input_category_mode": "exact",
-      "input_categories": [
-        "動詞"
-      ]
+      "output_category": "動詞",
+      "terminal_mode": "continue",
+      "order_rank": 40
     },
     "connection_type": "direct",
-    "connection_rule": "continuative"
+    "connection_rule": "desire_outward"
   },
   "enumerative": {
     "definition": {
       "label": "列举",
       "title": "列举",
       "concept": "grammar.connective.tari",
-      "prototype": "たり"
+      "prototype": "たり",
+      "display_forms": [
+        "たり",
+        "だり"
+      ],
+      "variants": [
+        {
+          "token": {
+            "equals": {
+              "surface": [
+                "だり"
+              ]
+            }
+          },
+          "form": "だり"
+        }
+      ]
     },
     "execution": {
-      "stage": "te_support",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 30,
-      "preserve_state": true,
+      "stage": "te_support",
+      "rule_group": "列举",
+      "input_label": "用言连用形或体言＋だっ",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "preserve_state": true,
+      "terminal_mode": "continue",
+      "order_rank": 30
     },
     "connection_type": "direct",
     "connection_rule": "enumerative"
@@ -332,25 +328,26 @@
       "prototype": "が"
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
-      "output_form": "other",
+      "stage": "boundary",
+      "rule_group": "逆接与铺垫",
+      "input_label": "体言＋だ或用言普通形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "output_form": "other",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
-    "connection_rule": "terminal_connections"
+    "connection_rule": "ga_connection"
   },
   "imperative": {
     "definition": {
@@ -360,17 +357,21 @@
       "prototype": ""
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "动词活用",
-      "input_label": "動詞",
+      "stage": "modality",
+      "rule_group": "命令",
+      "input_label": "动词／助动词命令形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞",
+        "文語用言"
+      ],
       "output_category": "動詞",
       "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
-      "input_category_mode": "exact",
-      "input_categories": [
-        "動詞"
-      ]
+      "order_rank": 70
     },
     "connection_type": "inflection",
     "connection_rule": "imperative"
@@ -383,25 +384,26 @@
       "prototype": "から"
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
-      "output_form": "other",
+      "stage": "boundary",
+      "rule_group": "原因与理由",
+      "input_label": "体言＋だ或用言普通形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "output_form": "other",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
-    "connection_rule": "terminal_connections"
+    "connection_rule": "kara_connection"
   },
   "kedo_connection": {
     "definition": {
@@ -412,25 +414,26 @@
       "normalized": "けれど"
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
-      "output_form": "other",
+      "stage": "boundary",
+      "rule_group": "逆接与铺垫",
+      "input_label": "体言＋だ或用言普通形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "output_form": "other",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
-    "connection_rule": "terminal_connections"
+    "connection_rule": "kedo_connection"
   },
   "keredomo_connection": {
     "definition": {
@@ -440,25 +443,26 @@
       "prototype": "けれども"
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
-      "output_form": "other",
+      "stage": "boundary",
+      "rule_group": "逆接与铺垫",
+      "input_label": "体言＋だ或用言普通形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "output_form": "other",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "sequence",
-    "connection_rule": "terminal_connections"
+    "connection_rule": "keredomo_connection"
   },
   "nagara_connection": {
     "definition": {
@@ -468,24 +472,21 @@
       "prototype": "ながら"
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
-      "input_category_mode": "judgement_compatible",
+      "stage": "boundary",
+      "rule_group": "伴随／转折",
+      "input_label": "动词连用形",
+      "input_category_mode": "exact",
       "input_categories": [
         "動詞",
-        "形容詞",
-        "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
-    "connection_rule": "continuative"
+    "connection_rule": "nagara"
   },
   "necessity_negative_ba_dame": {
     "definition": {
@@ -495,21 +496,22 @@
       "prototype": "なければだめ"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "义务",
+      "input_label": "用言否定条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "necessity_negative_ba_dame"
@@ -522,21 +524,22 @@
       "prototype": "なければいけない"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "义务",
+      "input_label": "用言否定条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "necessity_negative_ba_ikeru"
@@ -549,21 +552,22 @@
       "prototype": "なければならない"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "义务",
+      "input_label": "用言否定条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "necessity_negative_ba_naru"
@@ -576,21 +580,22 @@
       "prototype": "なくてはだめ"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "义务",
+      "input_label": "用言否定条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "necessity_negative_tewa_dame"
@@ -603,21 +608,22 @@
       "prototype": "なくてはいけない"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "义务",
+      "input_label": "用言否定条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "necessity_negative_tewa_ikeru"
@@ -630,21 +636,22 @@
       "prototype": "なくてはならない"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "义务",
+      "input_label": "用言否定条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "necessity_negative_tewa_naru"
@@ -657,21 +664,22 @@
       "prototype": "ないとだめ"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "义务",
+      "input_label": "用言否定条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "necessity_negative_to_dame"
@@ -684,21 +692,22 @@
       "prototype": "ないといけない"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "义务",
+      "input_label": "用言否定条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "necessity_negative_to_ikeru"
@@ -711,21 +720,22 @@
       "prototype": "ないとならない"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "义务",
+      "input_label": "用言否定条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "necessity_negative_to_naru"
@@ -767,25 +777,35 @@
     "definition": {
       "label": "否定条件",
       "title": "否定条件",
-      "concept": "morphology.mood.conditional",
+      "concept": "grammar.conditional.nakereba",
       "prototype": "なければ"
     },
     "execution": {
-      "stage": "polarity_politeness",
       "executor": "verb_cycle",
-      "rule_group": "动词活用",
-      "input_label": "動詞",
-      "output_category": "動詞",
-      "terminal_mode": "continue",
-      "order_rank": 50,
-      "output_form": "conditional",
-      "input_category_mode": "exact",
+      "stage": "polarity_politeness",
+      "rule_group": "否定条件",
+      "input_label": "用言未然／连用或体言＋で",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "動詞"
-      ]
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "exclude_input_ctypes": [
+        "助動詞-マス",
+        "助動詞-タ",
+        "助動詞-デス"
+      ],
+      "output_category": "動詞",
+      "output_form": "conditional",
+      "terminal_mode": "continue",
+      "order_rank": 50
     },
     "connection_type": "sequence",
-    "connection_rule": "negative_conditions"
+    "connection_rule": "negative_ba"
   },
   "negative_de": {
     "definition": {
@@ -795,69 +815,80 @@
       "prototype": "ないで"
     },
     "execution": {
-      "stage": "polarity_politeness",
       "executor": "verb_cycle",
-      "rule_group": "动词活用",
-      "input_label": "動詞",
-      "output_category": "動詞",
-      "terminal_mode": "continue",
-      "order_rank": 50,
-      "output_form": "other",
+      "stage": "polarity_politeness",
+      "rule_group": "否定接续",
+      "input_label": "动词／助动词未然形",
       "input_category_mode": "exact",
       "input_categories": [
-        "動詞"
-      ]
+        "動詞",
+        "助動詞"
+      ],
+      "output_category": "動詞",
+      "output_form": "other",
+      "terminal_mode": "continue",
+      "order_rank": 50
     },
     "connection_type": "sequence",
-    "connection_rule": "negative_conditions"
+    "connection_rule": "negative_de"
   },
   "negative_tewa": {
     "definition": {
       "label": "否定条件",
       "title": "否定条件",
-      "concept": "morphology.mood.conditional",
+      "concept": "grammar.conditional.nakutewa",
       "prototype": "なくては"
     },
     "execution": {
-      "stage": "polarity_politeness",
       "executor": "verb_cycle",
-      "rule_group": "动词活用",
-      "input_label": "動詞",
-      "output_category": "動詞",
-      "terminal_mode": "continue",
-      "order_rank": 50,
-      "output_form": "conditional",
-      "input_category_mode": "exact",
+      "stage": "polarity_politeness",
+      "rule_group": "否定条件",
+      "input_label": "用言未然／连用或体言＋で",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "動詞"
-      ]
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "動詞",
+      "output_form": "conditional",
+      "terminal_mode": "continue",
+      "order_rank": 50
     },
     "connection_type": "sequence",
-    "connection_rule": "negative_conditions"
+    "connection_rule": "negative_tewa"
   },
   "negative_to": {
     "definition": {
       "label": "否定条件",
       "title": "否定条件",
-      "concept": "morphology.mood.conditional",
+      "concept": "grammar.conditional.naito",
       "prototype": "ないと"
     },
     "execution": {
-      "stage": "polarity_politeness",
       "executor": "verb_cycle",
-      "rule_group": "动词活用",
-      "input_label": "動詞",
-      "output_category": "動詞",
-      "terminal_mode": "continue",
-      "order_rank": 50,
-      "output_form": "conditional",
-      "input_category_mode": "exact",
+      "stage": "polarity_politeness",
+      "rule_group": "否定条件",
+      "input_label": "用言未然／连用或体言＋で",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "動詞"
-      ]
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "動詞",
+      "output_form": "conditional",
+      "terminal_mode": "continue",
+      "order_rank": 50
     },
     "connection_type": "sequence",
-    "connection_rule": "negative_conditions"
+    "connection_rule": "negative_to"
   },
   "negative_volitional": {
     "definition": {
@@ -867,17 +898,18 @@
       "prototype": "まい"
     },
     "execution": {
-      "stage": "polarity_politeness",
       "executor": "verb_cycle",
-      "rule_group": "动词活用",
-      "input_label": "動詞",
-      "output_category": "動詞",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 50,
+      "stage": "polarity_politeness",
+      "rule_group": "否定推量／意志",
+      "input_label": "动词／助动词未然或终止形",
       "input_category_mode": "exact",
       "input_categories": [
-        "動詞"
-      ]
+        "動詞",
+        "助動詞"
+      ],
+      "output_category": "動詞",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 50
     },
     "connection_type": "direct",
     "connection_rule": "negative_volitional"
@@ -890,25 +922,26 @@
       "prototype": "ので"
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
-      "output_form": "other",
+      "stage": "boundary",
+      "rule_group": "原因与理由",
+      "input_label": "用言连体形或体言＋な",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "output_form": "other",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "sequence",
-    "connection_rule": "attributive_connections"
+    "connection_rule": "node"
   },
   "nominal_change_ni": {
     "definition": {
@@ -918,24 +951,25 @@
       "prototype": "に"
     },
     "execution": {
-      "stage": "te_support",
       "executor": "verb_cycle",
-      "rule_group": "变化接续",
-      "input_label": "名词性成分",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 0,
+      "stage": "te_support",
+      "rule_group": "变化过渡",
+      "input_label": "体言或副词词干",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "名詞",
         "代名詞",
-        "形状詞"
+        "形状詞",
+        "副詞"
       ],
       "input_forms": [
         "stem"
       ],
+      "output_category": "用言",
       "output_form": "other",
       "preserve_state": true,
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "continue",
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "nominal_change"
@@ -948,29 +982,30 @@
       "prototype": "のに",
       "candidates": [
         "逆接",
-        "用途・评价"
+        "用途与评价"
       ]
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
-      "output_form": "other",
+      "stage": "boundary",
+      "rule_group": "逆接与评价",
+      "input_label": "用言连体形或体言＋な",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "output_form": "other",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "sequence",
-    "connection_rule": "attributive_connections"
+    "connection_rule": "noni"
   },
   "passive_potential": {
     "definition": {
@@ -1005,31 +1040,31 @@
         }
       ],
       "candidates": [
-        "受身",
+        "被动",
         "可能",
         "尊敬",
-        "自発"
+        "自发"
       ]
     },
     "execution": {
-      "stage": "voice",
       "executor": "verb_cycle",
+      "stage": "voice",
       "rule_group": "被动／可能等",
       "input_label": "动词／助动词未然形",
-      "output_category": "動詞",
-      "terminal_mode": "continue",
-      "order_rank": 20,
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
       "exclude_input_ctypes": [
         "助動詞-マス",
         "助動詞-タ",
         "助動詞-デス",
         "助動詞-ダ"
       ],
-      "input_category_mode": "exact",
-      "input_categories": [
-        "動詞",
-        "助動詞"
-      ]
+      "output_category": "動詞",
+      "terminal_mode": "continue",
+      "order_rank": 20
     },
     "connection_type": "direct",
     "connection_rule": "passive_potential"
@@ -1042,13 +1077,10 @@
       "prototype": "た"
     },
     "execution": {
-      "stage": "tense",
       "executor": "verb_cycle+i_adjective_conversion",
+      "stage": "tense",
       "rule_group": "过去与完成",
       "input_label": "用言连用形或体言＋だっ／でし",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 60,
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
@@ -1056,9 +1088,11 @@
         "形状詞",
         "名詞",
         "代名詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 60
     },
     "connection_type": "direct",
     "connection_rule": "past"
@@ -1067,30 +1101,31 @@
     "definition": {
       "label": "敬体否定",
       "title": "敬体否定",
-      "concept": "morphology.polarity.negative",
+      "concept": "morphology.polarity.polite_negative",
       "prototype": "ません"
     },
     "execution": {
-      "stage": "polarity_politeness",
       "executor": "verb_cycle",
-      "rule_group": "动词活用",
-      "input_label": "動詞",
-      "output_category": "動詞",
-      "terminal_mode": "continue",
-      "order_rank": 50,
+      "stage": "polarity_politeness",
+      "rule_group": "敬体否定",
+      "input_label": "动词／助动词连用形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
       "exclude_input_ctypes": [
         "助動詞-マス",
         "助動詞-タ",
         "助動詞-デス",
         "助動詞-ダ"
       ],
-      "input_category_mode": "exact",
-      "input_categories": [
-        "動詞"
-      ]
+      "output_category": "動詞",
+      "terminal_mode": "continue",
+      "order_rank": 50
     },
     "connection_type": "sequence",
-    "connection_rule": "continuative"
+    "connection_rule": "polite_negative"
   },
   "politeness_masu": {
     "definition": {
@@ -1100,26 +1135,27 @@
       "prototype": "ます"
     },
     "execution": {
-      "stage": "polarity_politeness",
       "executor": "verb_cycle",
+      "stage": "polarity_politeness",
       "rule_group": "礼貌",
-      "input_label": "動詞",
-      "output_category": "動詞",
-      "terminal_mode": "continue",
-      "order_rank": 51,
+      "input_label": "动词／助动词连用形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
       "exclude_input_ctypes": [
         "助動詞-マス",
         "助動詞-タ",
         "助動詞-デス",
         "助動詞-ダ"
       ],
-      "input_category_mode": "exact",
-      "input_categories": [
-        "動詞"
-      ]
+      "output_category": "動詞",
+      "terminal_mode": "continue",
+      "order_rank": 51
     },
     "connection_type": "direct",
-    "connection_rule": "continuative"
+    "connection_rule": "politeness_masu"
   },
   "prohibition_tewa_condition_dame": {
     "definition": {
@@ -1127,6 +1163,10 @@
       "title": "禁止",
       "concept": "grammar.prohibition.tewa_dame",
       "prototype": "てはだめ",
+      "display_forms": [
+        "てはだめ",
+        "ではだめ"
+      ],
       "variants": [
         {
           "token": {
@@ -1142,21 +1182,22 @@
       ]
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "禁止",
+      "input_label": "用言ては条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "prohibition_tewa_condition_dame"
@@ -1167,6 +1208,10 @@
       "title": "禁止",
       "concept": "grammar.prohibition.tewa_ikenai",
       "prototype": "てはいけない",
+      "display_forms": [
+        "てはいけない",
+        "ではいけない"
+      ],
       "variants": [
         {
           "token": {
@@ -1182,21 +1227,22 @@
       ]
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "禁止",
+      "input_label": "用言ては条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "prohibition_tewa_condition_ikeru"
@@ -1207,6 +1253,10 @@
       "title": "禁止",
       "concept": "grammar.prohibition.tewa_naranai",
       "prototype": "てはならない",
+      "display_forms": [
+        "てはならない",
+        "ではならない"
+      ],
       "variants": [
         {
           "token": {
@@ -1222,21 +1272,22 @@
       ]
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "禁止",
+      "input_label": "用言ては条件前缀",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "predicate",
     "connection_rule": "prohibition_tewa_condition_naru"
@@ -1249,21 +1300,18 @@
       "prototype": "な"
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
-      "input_category_mode": "judgement_compatible",
+      "stage": "modality",
+      "rule_group": "禁止",
+      "input_label": "动词／助动词终止形",
+      "input_category_mode": "exact",
       "input_categories": [
         "動詞",
-        "形容詞",
-        "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "direct",
     "connection_rule": "prohibitive"
@@ -1272,7 +1320,7 @@
     "definition": {
       "label": "条件接续",
       "title": "条件接续",
-      "concept": "morphology.mood.conditional",
+      "concept": "grammar.conditional.tara",
       "prototype": "たら",
       "variants": [
         {
@@ -1288,21 +1336,22 @@
       ]
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
+      "stage": "boundary",
+      "rule_group": "条件接续",
+      "input_label": "用言连用形或体言＋だっ／でし",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
     "connection_rule": "tara"
@@ -1311,8 +1360,12 @@
     "definition": {
       "label": "ては条件",
       "title": "ては条件",
-      "concept": "morphology.mood.conditional",
+      "concept": "grammar.conditional.tewa",
       "prototype": "ては",
+      "display_forms": [
+        "ては",
+        "では"
+      ],
       "variants": [
         {
           "token": {
@@ -1328,22 +1381,23 @@
       ]
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
-      "output_form": "conditional",
+      "stage": "boundary",
+      "rule_group": "条件接续",
+      "input_label": "用言连用形或体言＋で",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "output_form": "conditional",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "sequence",
     "connection_rule": "tewa"
@@ -1352,29 +1406,30 @@
     "definition": {
       "label": "条件接续",
       "title": "条件接续",
-      "concept": "morphology.mood.conditional",
+      "concept": "grammar.conditional.to",
       "prototype": "と"
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
-      "output_form": "conditional",
+      "stage": "boundary",
+      "rule_group": "条件接续",
+      "input_label": "体言＋だ或用言终止形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "output_form": "conditional",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
-    "connection_rule": "terminal_connections"
+    "connection_rule": "to_condition"
   },
   "tsutsu_connection": {
     "definition": {
@@ -1384,24 +1439,21 @@
       "prototype": "つつ"
     },
     "execution": {
-      "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "用言",
-      "terminal_mode": "continue",
-      "order_rank": 80,
-      "input_category_mode": "judgement_compatible",
+      "stage": "boundary",
+      "rule_group": "伴随／转折",
+      "input_label": "动词连用形",
+      "input_category_mode": "exact",
       "input_categories": [
         "動詞",
-        "形容詞",
-        "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
-    "connection_rule": "continuative"
+    "connection_rule": "tsutsu"
   },
   "volitional": {
     "definition": {
@@ -1437,21 +1489,20 @@
       ]
     },
     "execution": {
-      "stage": "modality",
       "executor": "verb_cycle",
+      "stage": "modality",
       "rule_group": "意向",
       "input_label": "用言意向／未然形",
-      "output_category": "用言",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
-        "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "助動詞"
+      ],
+      "output_category": "用言",
+      "output_form": "volitional",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "inflection",
     "connection_rule": "volitional"

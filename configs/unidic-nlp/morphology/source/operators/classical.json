@@ -1,21 +1,21 @@
 {
   "classical_adjective": {
     "definition": {
-      "label": "文言活用",
-      "title": "文言活用",
+      "label": "文言用言活用",
+      "title": "文言用言活用",
       "concept": "grammar.classical.adjective",
       "prototype": ""
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "文言形容词活用",
-      "input_label": "已成立链",
+      "stage": "classical",
+      "rule_group": "文言用言活用",
+      "input_label": "文言用言词干或词尾",
+      "input_category_mode": "any",
+      "input_categories": [],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "any",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "inflection",
     "connection_rule": "classical_adjective"
@@ -28,15 +28,21 @@
       "prototype": "べらなり"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "ナリ活用",
-      "input_label": "終止形とラ変型の連体形",
+      "stage": "classical",
+      "rule_group": "文言推量",
+      "input_label": "文言用言终止形或ラ变连体形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_beranari"
@@ -76,15 +82,18 @@
       "prototype": "ぬ"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "ナ変型",
-      "input_label": "連用形",
+      "stage": "classical",
+      "rule_group": "文言完了／自然成立",
+      "input_label": "文言用言连用形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_classical_nu"
@@ -97,15 +106,23 @@
       "prototype": "ごとくなり"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "ナリ活用",
-      "input_label": "連体形と体言",
+      "stage": "classical",
+      "rule_group": "文言比况",
+      "input_label": "体言（＋の）或用言连体形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "名詞",
+        "代名詞",
+        "形状詞",
+        "動詞",
+        "形容詞",
+        "助動詞",
+        "文語用言"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_gotokunari"
@@ -116,6 +133,10 @@
       "title": "比况",
       "concept": "grammar.classical.gotoshi",
       "prototype": "ごとし",
+      "display_forms": [
+        "ごとし",
+        "ごとき"
+      ],
       "variants": [
         {
           "token": {
@@ -130,21 +151,23 @@
       ]
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
+      "stage": "classical",
       "rule_group": "文言比况",
-      "input_label": "用言",
-      "output_category": "文語用言",
-      "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
+      "input_label": "体言＋の或用言连体形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
+        "名詞",
+        "代名詞",
         "動詞",
         "形容詞",
         "形状詞",
         "助動詞",
         "文語用言"
-      ]
+      ],
+      "output_category": "文語用言",
+      "terminal_mode": "pause_or_continue",
+      "order_rank": 0
     },
     "connection_type": "sequence",
     "connection_rule": "classical_gotoshi"
@@ -157,15 +180,18 @@
       "prototype": "じ"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "特殊型",
-      "input_label": "未然形",
+      "stage": "classical",
+      "rule_group": "文言否定推量／意志",
+      "input_label": "文言用言未然形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_ji"
@@ -178,15 +204,18 @@
       "prototype": "けむ"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "四段型",
-      "input_label": "連用形",
+      "stage": "classical",
+      "rule_group": "文言过去推量",
+      "input_label": "文言用言连用形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_kemu"
@@ -199,15 +228,18 @@
       "prototype": "けらし"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "无变化型",
-      "input_label": "連用形",
+      "stage": "classical",
+      "rule_group": "文言过去推定",
+      "input_label": "文言用言连用形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_kerashi"
@@ -220,15 +252,18 @@
       "prototype": "けり"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "ラ変型",
-      "input_label": "連用形",
+      "stage": "classical",
+      "rule_group": "文言过去／咏叹",
+      "input_label": "文言用言连用形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_keri"
@@ -241,15 +276,18 @@
       "prototype": "き"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "特殊型",
-      "input_label": "連用形",
+      "stage": "classical",
+      "rule_group": "文言过去",
+      "input_label": "文言用言连用形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_ki"
@@ -262,15 +300,18 @@
       "prototype": "まほし"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "シク活用",
-      "input_label": "未然形",
+      "stage": "classical",
+      "rule_group": "文言愿望",
+      "input_label": "文言用言未然形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_mahoshi"
@@ -310,15 +351,18 @@
       "prototype": "まし"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "特殊型",
-      "input_label": "未然形",
+      "stage": "classical",
+      "rule_group": "文言反实／愿望",
+      "input_label": "文言用言未然形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_mashi"
@@ -331,15 +375,21 @@
       "prototype": "めり"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "ラ変型",
-      "input_label": "終止形とラ変型の連体形",
+      "stage": "classical",
+      "rule_group": "文言推定／婉曲",
+      "input_label": "文言用言终止形或ラ变连体形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_meri"
@@ -352,15 +402,18 @@
       "prototype": "む"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "四段型",
-      "input_label": "未然形",
+      "stage": "classical",
+      "rule_group": "文言推量／意志",
+      "input_label": "文言用言未然形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_mu"
@@ -373,15 +426,18 @@
       "prototype": "むず"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "サ変型",
-      "input_label": "未然形",
+      "stage": "classical",
+      "rule_group": "文言推量／意志",
+      "input_label": "文言用言未然形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_muzu"
@@ -394,15 +450,23 @@
       "prototype": "なり"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "ナリ活用",
-      "input_label": "体言或连体形",
+      "stage": "classical",
+      "rule_group": "文言断定／存在",
+      "input_label": "体言词干或用言连体形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "名詞",
+        "代名詞",
+        "形状詞",
+        "動詞",
+        "形容詞",
+        "助動詞",
+        "文語用言"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_nari_copula"
@@ -415,15 +479,21 @@
       "prototype": "なり"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "ナリ活用",
-      "input_label": "终止形或ラ变连用形",
+      "stage": "classical",
+      "rule_group": "文言传闻／推定",
+      "input_label": "文言用言终止形或ラ变连体形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_nari_hearsay"
@@ -436,15 +506,21 @@
       "prototype": "らむ"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "四段型",
-      "input_label": "終止形とラ変型の連体形",
+      "stage": "classical",
+      "rule_group": "文言现在推量",
+      "input_label": "文言用言终止形或ラ变连体形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_ramu"
@@ -457,15 +533,18 @@
       "prototype": "らる"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "下二段型",
-      "input_label": "四段・ナ変・ラ変以外の未然形",
+      "stage": "classical",
+      "rule_group": "文言被动／可能等",
+      "input_label": "四段・ナ变・ラ变以外未然形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_raru"
@@ -478,15 +557,21 @@
       "prototype": "らし"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "无变化型",
-      "input_label": "終止形とラ変型の連体形",
+      "stage": "classical",
+      "rule_group": "文言客观推定",
+      "input_label": "文言用言终止形或ラ变连体形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_rashi"
@@ -499,15 +584,18 @@
       "prototype": "り"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "ラ変型",
-      "input_label": "サ変の未然形と四段の已然形",
+      "stage": "classical",
+      "rule_group": "文言完了／存续",
+      "input_label": "サ变未然形或四段已然形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_ri"
@@ -520,15 +608,18 @@
       "prototype": "る"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "下二段型",
-      "input_label": "四段・ナ変・ラ変の未然形",
+      "stage": "classical",
+      "rule_group": "文言被动／可能等",
+      "input_label": "四段／ナ变／ラ变未然形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_ru"
@@ -541,15 +632,18 @@
       "prototype": "さす"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "下二段型",
-      "input_label": "四段・ナ変・ラ変以外の未然形",
+      "stage": "classical",
+      "rule_group": "文言使役／尊敬",
+      "input_label": "四段・ナ变・ラ变以外未然形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_sasu"
@@ -562,15 +656,18 @@
       "prototype": "しむ"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "下二段型",
-      "input_label": "未然形",
+      "stage": "classical",
+      "rule_group": "文言使役／尊敬",
+      "input_label": "文言用言未然形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_shimu"
@@ -607,15 +704,20 @@
       "prototype": "たり"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "タリ活用",
-      "input_label": "体言",
+      "stage": "classical",
+      "rule_group": "文言断定",
+      "input_label": "体言或タリ型副词词干",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "名詞",
+        "代名詞",
+        "形状詞",
+        "副詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_tari_copula"
@@ -653,15 +755,18 @@
       "prototype": "たし"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "ク活用",
-      "input_label": "連用形",
+      "stage": "classical",
+      "rule_group": "文言愿望",
+      "input_label": "文言用言连用形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_tashi"
@@ -674,15 +779,18 @@
       "prototype": "つ"
     },
     "execution": {
-      "stage": "classical",
       "executor": "classical_conjugation",
-      "rule_group": "下二段型",
-      "input_label": "連用形",
+      "stage": "classical",
+      "rule_group": "文言完了／强意",
+      "input_label": "文言用言连用形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
       "output_category": "文語用言",
       "terminal_mode": "pause_or_continue",
-      "order_rank": 0,
-      "input_category_mode": "exact",
-      "input_categories": []
+      "order_rank": 0
     },
     "connection_type": "direct",
     "connection_rule": "classical_tsu"

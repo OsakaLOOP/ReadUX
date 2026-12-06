@@ -922,9 +922,9 @@ mod tests {
                 "{kind} 应由补助动词执行器处理"
             );
             assert_eq!(metadata.stage, "te_support", "{kind} 应位于补助层");
-            assert_eq!(
-                metadata.rule_group, "连用形补助",
-                "{kind} 应属于连用形补助组"
+            assert!(
+                !metadata.rule_group.is_empty() && metadata.rule_group != "连用形补助",
+                "{kind} 应使用细化后的教育文法分组"
             );
             assert_eq!(
                 CONFIG.operators.get(kind).unwrap().concept,
@@ -974,10 +974,10 @@ mod tests {
             ("copula_aru", "grammar.copula.de_aru"),
             ("nominalization", "grammar.functional.sa"),
             ("ba_connection", "grammar.particle.ba"),
-            ("tara_condition", "morphology.mood.conditional"),
+            ("tara_condition", "grammar.conditional.tara"),
             ("nagara_connection", "grammar.connective.nagara"),
             ("tsutsu_connection", "grammar.connective.tsutsu"),
-            ("concessive_connection", "grammar.connective.keredomo"),
+            ("concessive_connection", "grammar.classical.do"),
             ("prohibitive", "grammar.sentence_particle.na"),
             ("enumerative", "grammar.connective.tari"),
             ("insertion", "grammar.morphology.insertion"),

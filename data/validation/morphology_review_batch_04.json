@@ -17,9 +17,9 @@
         "paths按POS复制且缺input_categories",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:53.494Z",
       "before": {
         "operator": {
           "definition": {
@@ -284,9 +284,9 @@
         "paths按POS复制且缺input_categories",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:54.046Z",
       "before": {
         "operator": {
           "definition": {
@@ -549,9 +549,9 @@
         "input1按5类POS复制且steps超长溢出",
         "rule_group为「ナリ活用」"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:54.492Z",
       "before": {
         "operator": {
           "definition": {
@@ -1204,9 +1204,9 @@
         "input_categories为空",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:54.970Z",
       "before": {
         "operator": {
           "definition": {
@@ -1550,9 +1550,9 @@
         "input_categories为空",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:55.486Z",
       "before": {
         "operator": {
           "definition": {
@@ -2165,9 +2165,9 @@
         "input_categories为空",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:56.080Z",
       "before": {
         "operator": {
           "definition": {

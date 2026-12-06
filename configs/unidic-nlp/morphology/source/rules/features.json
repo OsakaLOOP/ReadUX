@@ -487,7 +487,7 @@
     }
   },
   {
-    "kind": "te_form",
+    "kind": "te_connection",
     "token": {
       "equals": {
         "pos": [
@@ -497,22 +497,7 @@
           "接続助詞"
         ],
         "surface": [
-          "て"
-        ]
-      }
-    }
-  },
-  {
-    "kind": "de_form",
-    "token": {
-      "equals": {
-        "pos": [
-          "助詞"
-        ],
-        "sub": [
-          "接続助詞"
-        ],
-        "surface": [
+          "て",
           "で"
         ]
       }

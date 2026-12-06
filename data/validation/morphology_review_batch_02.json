@@ -8536,9 +8536,9 @@
         "input_label为日文「動詞」",
         "共用通用假定形concept"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:51:39.781Z",
       "before": {
         "operator": {
           "definition": {
@@ -9131,9 +9131,9 @@
         "input_label为「用言」与exe范围不符（实际仅接动词终止形）",
         "concept混杂感叹终助词且缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:51:41.171Z",
       "before": {
         "operator": {
           "definition": {
@@ -9388,9 +9388,9 @@
         "paths含非六组「判断」「助动词」且steps混入「たり／だり」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:51:42.159Z",
       "before": {
         "operator": {
           "definition": {
@@ -10155,9 +10155,9 @@
         "paths含非六组「名词」且缺exact_category外的六组合并",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:51:43.312Z",
       "before": {
         "operator": {
           "definition": {
@@ -10667,9 +10667,9 @@
         "共用continuative含多余词类",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:51:44.560Z",
       "before": {
         "operator": {
           "definition": {
@@ -10933,9 +10933,9 @@
         "input_label为日文「動詞」",
         "共用continuative且缺助動詞入参（如使役・被动＋ます）"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:51:45.832Z",
       "before": {
         "operator": {
           "definition": {
@@ -11168,9 +11168,9 @@
         "paths label/steps混入「＋と（后接する）」与目标词",
         "concept混杂且缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:51:53.624Z",
       "before": {
         "operator": {
           "definition": {
@@ -11447,9 +11447,9 @@
         "paths含非六组「名词」",
         "缺副词路径（いろいろになる）"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:51:55.816Z",
       "before": {
         "operator": {
           "definition": {
@@ -11795,9 +11795,9 @@
         "input_label为「用言」与te路径含名詞/副詞矛盾",
         "title写「て形接续」易与te_connection混淆"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:00.945Z",
       "before": {
         "operator": {
           "definition": {
@@ -12296,9 +12296,9 @@
         "paths含副词「Capabilities」黑话与冗余文案",
         "concept复用通用连用形且缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:03.872Z",
       "before": {
         "operator": {
           "definition": {
@@ -12717,9 +12717,9 @@
         "exe含形容詞但路径缺イ形容词",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:07.454Z",
       "before": {
         "operator": {
           "definition": {
@@ -13037,9 +13037,9 @@
         "input_label为「用言」与实际体言判断不符",
         "exe漏代名詞与副詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:13.342Z",
       "before": {
         "operator": {
           "definition": {
@@ -13700,9 +13700,9 @@
         "exe漏名詞/代名詞/副詞",
         "paths含「判断词干／已成立谓语」等内部用语"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:14.879Z",
       "before": {
         "operator": {
           "definition": {
@@ -14239,9 +14239,9 @@
         "exe漏名詞/代名詞/副詞",
         "共用judgement_modality且paths含非规范用语"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:15.808Z",
       "before": {
         "operator": {
           "definition": {
@@ -14754,9 +14754,9 @@
         "input_label为「用言」",
         "exe漏名詞/代名詞/副詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:16.546Z",
       "before": {
         "operator": {
           "definition": {
@@ -15206,9 +15206,9 @@
         "paths含「未然／连用同形」且重复steps",
         "summary含冗长活用归属"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:30.379Z",
       "before": {
         "operator": {
           "definition": {
@@ -15635,9 +15635,9 @@
         "paths含非六组「名词」且steps重复label",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:48.590Z",
       "before": {
         "operator": {
           "definition": {
@@ -16133,9 +16133,9 @@
         "rule_group为「形容词转换」未体现难易",
         "共用continuative含无关词类"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:53.070Z",
       "before": {
         "operator": {
           "definition": {
@@ -16423,9 +16423,9 @@
         "input_label为「连体修饰」偏抽象",
         "paths含非六组「名词」及内部术语「连续词尾成员」"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:54.530Z",
       "before": {
         "operator": {
           "definition": {
@@ -17305,9 +17305,9 @@
         "exe与paths漏代名詞",
         "共用rashii概念缺少典型性例句"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:56.093Z",
       "before": {
         "operator": {
           "definition": {
@@ -17581,9 +17581,9 @@
         "input_label偏简",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:57.571Z",
       "before": {
         "operator": {
           "definition": {
@@ -18301,9 +18301,9 @@
         "paths含非六组「助动词」与重复「连用形：く」",
         "exe漏助動詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:52:58.867Z",
       "before": {
         "operator": {
           "definition": {
@@ -18664,9 +18664,9 @@
         "predicate继承未清洗的negative_conditions",
         "exe缺名詞/代名詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:00.387Z",
       "before": {
         "operator": {
           "definition": {
@@ -19149,9 +19149,9 @@
         "predicate继承未清洗的negative_conditions",
         "exe缺名詞/代名詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:01.252Z",
       "before": {
         "operator": {
           "definition": {
@@ -19642,9 +19642,9 @@
         "predicate继承未清洗的negative_conditions",
         "exe缺名詞/代名詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:03.330Z",
       "before": {
         "operator": {
           "definition": {
@@ -20127,9 +20127,9 @@
         "predicate继承未清洗的negative_conditions",
         "exe缺名詞/代名詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:06.042Z",
       "before": {
         "operator": {
           "definition": {
@@ -20620,9 +20620,9 @@
         "predicate继承未清洗的negative_conditions",
         "exe缺名詞/代名詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:07.358Z",
       "before": {
         "operator": {
           "definition": {
@@ -21113,9 +21113,9 @@
         "predicate继承未清洗的negative_conditions",
         "exe缺名詞/代名詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:09.187Z",
       "before": {
         "operator": {
           "definition": {
@@ -21598,9 +21598,9 @@
         "predicate继承未清洗的negative_conditions",
         "exe缺名詞/代名詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:10.084Z",
       "before": {
         "operator": {
           "definition": {
@@ -22091,9 +22091,9 @@
         "predicate继承未清洗的negative_conditions",
         "exe缺名詞/代名詞"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:10.836Z",
       "before": {
         "operator": {
           "definition": {
@@ -22584,9 +22584,9 @@
         "predicate继承未清洗的tewa路径",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:11.551Z",
       "before": {
         "operator": {
           "definition": {
@@ -23423,9 +23423,9 @@
         "predicate继承未清洗的tewa路径",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:12.090Z",
       "before": {
         "operator": {
           "definition": {
@@ -24270,9 +24270,9 @@
         "predicate继承未清洗的tewa路径",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:13.693Z",
       "before": {
         "operator": {
           "definition": {

@@ -37,11 +37,11 @@
         "spoken"
       ],
       "explanation": {
-      "compact_summary": "连接名词表示所属或属性，也可把前项名词化；句末可带说明或疑问语气",
-      "function_summary": "根据前接成分和句末位置，表示所属、名词化或句末语气",
+        "compact_summary": "连接名词表示所属或属性，也可把前项名词化；句末可带说明或疑问语气",
+        "function_summary": "根据前接成分和句末位置，表示所属、名词化或句末语气",
         "connection": "连体用法接名词性成分；名词化接用言连体形；句末用法位于句尾。",
         "formation": "前接成分＋の",
-      "usage_notes": [],
+        "usage_notes": [],
         "semantic_constraints": [
           "名词化の必须让前接内容整体进入名词位置。"
         ],
@@ -247,7 +247,7 @@
     {
       "concept_id": "grammar.copula.de_aru",
       "kind": "construction",
-      "canonical_label": "〜である",
+      "canonical_label": "である（书面断定）",
       "aliases": [
         "书面判断である"
       ],
@@ -266,7 +266,7 @@
       ],
       "explanation": {
         "compact_summary": "书面判断表达，由判断助动词だ的连用形で与可活用的ある构成",
-        "connection": "体言、形容动词语干等＋である。",
+        "connection": "名词或ナ形容词词干＋である。",
         "formation": "で（だ・连用形）＋ある（助动词）",
         "usage_notes": [
           "ある可继续活用为あった、あれば等；这是 realization 内活用，不是 redirect。"
@@ -275,8 +275,8 @@
           "通常比だ／です更书面、正式。"
         ],
         "examples": [
-          "祈祷士である",
-          "嘘であった"
+          "これは極めて重要な問題である。",
+          "彼女は優秀な研究者であり、良き教師でもある。"
         ],
         "counter_examples": [
           "本に書いてある中的ある是补助动词。"
@@ -286,8 +286,20 @@
             "kind": "paragraph",
             "label": "构成",
             "text": "本句的 {{actual_form}} 由判断连用形与可活用的ある组成。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "これは極めて重要な問題である。",
+            "text": "这是一个极其重要的问题。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "彼女は優秀な研究者であり、良き教師でもある。",
+            "text": "她既是优秀的研究者，也是好老师。"
           }
-        ]
+        ],
+        "title": "である（书面断定）",
+        "function_summary": "书面语或正式演讲中使用的判断表达，由判断连用「で」与「ある」构成（否定常作「ではない／ではあるまい」）。"
       },
       "senses": [
         {
@@ -697,7 +709,7 @@
     {
       "concept_id": "grammar.sentence_particle.na",
       "kind": "particle",
-      "canonical_label": "な（终助词）",
+      "canonical_label": "な（禁止）",
       "semantic_domains": [
         "discourse",
         "modality"
@@ -713,19 +725,32 @@
       ],
       "explanation": {
         "compact_summary": "表达感叹、确认、独语或禁止",
-        "connection": "位于句末；禁止用法常接动词基本形。",
+        "connection": "动词（含被动／使役助动词）终止形＋な。",
         "formation": "句末＋な",
         "usage_notes": [
           "修饰名词的な属于连体连接，不是终助词。"
         ],
         "examples": [
-          "もんだな",
-          "喰うな"
+          "危ないから、ここに触るな。",
+          "つまらないことで諦めるな。"
         ],
         "counter_examples": [
           "静かな部屋中的な不是终助词。"
         ],
-        "body_blocks": []
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "危ないから、ここに触るな。",
+            "text": "很危险，别碰这里。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "つまらないことで諦めるな。",
+            "text": "别因为无聊的小事就放弃。"
+          }
+        ],
+        "title": "な（禁止）",
+        "function_summary": "接在动词终止形后表示直接禁止对方做某事，语气较强硬，多见于口语提醒、命令或警示语。"
       },
       "senses": [
         {
@@ -941,7 +966,7 @@
     {
       "concept_id": "grammar.formal.koto",
       "kind": "formal_noun",
-      "canonical_label": "〜こと",
+      "canonical_label": "こと（内容名词化）",
       "semantic_domains": [
         "nominalization",
         "content",
@@ -955,14 +980,14 @@
       "jlpt_level": 5,
       "explanation": {
         "compact_summary": "把命题、动作或状态作为内容、事实或事件来指称",
-        "connection": "接在用言连体形、名词＋の等后。",
+        "connection": "用言连体形或ナ形容词词干＋な＋こと。",
         "formation": "连体修饰＋こと",
         "usage_notes": [
           "后续助词、判断或固定构式会进一步限定功能。"
         ],
         "examples": [
-          "思い当たることは多い",
-          "引き連れていたことか"
+          "毎日運動することが大切だ。",
+          "部屋が静かなことが気に入っている。"
         ],
         "counter_examples": [
           "词汇名词琴不属于本项。"
@@ -972,8 +997,20 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 把前接内容包装为可判断、提问或指称的内容单位。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "毎日運動することが大切だ。",
+            "text": "每天运动是很重要的。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "部屋が静かなことが気に入っている。",
+            "text": "很喜欢房间很安静这一点。"
           }
-        ]
+        ],
+        "title": "こと（内容名词化）",
+        "function_summary": "形式名词「こと」接在用言连体形后，将动作、状态或命题转化为名词性成分，用以指称抽象内容、事实或事件。"
       },
       "senses": [
         {
@@ -1109,7 +1146,7 @@
     {
       "concept_id": "grammar.formal.mama",
       "kind": "formal_noun",
-      "canonical_label": "〜まま",
+      "canonical_label": "まま（状态保持）",
       "semantic_domains": [
         "state",
         "continuity"
@@ -1120,16 +1157,15 @@
       "jlpt_level": 4,
       "explanation": {
         "compact_summary": "表示保持前项状态不变，或在该状态下发生后项",
-        "function_summary": "表示前项所述状态保持不变，或在该状态持续的背景下发生后项动作、维持后续状态。",
-        "connection": "名词＋の／ナ形容词＋な／用言连体形（含た形、ない形、基本形等）＋まま；也可用于「动词连体形＋がまま」。",
+        "function_summary": "表示前项所述状态保持不变，或在该状态持续的背景下发生后项动作（多用「〜まま（で）」或「〜たまま」）。",
+        "connection": "动词た形／用言连体形、ナ形容词＋な、名词＋の＋まま。",
         "formation": "连体修饰＋まま（ままだ／ままで／ままに／ままの）",
         "semantic_constraints": [
           "前项状态在相关时间范围内被视为未改变。"
         ],
         "examples": [
-          "窓を開けたまま出かけてしまった。",
-          "子どものままの心を持っている。",
-          "静かなままでいてほしい。"
+          "靴を履いたまま部屋に入った。",
+          "窓を開けたまま寝てしまった。"
         ],
         "counter_examples": [
           "称呼语ママ不属于本项。",
@@ -1143,18 +1179,19 @@
           },
           {
             "kind": "example_pair",
-            "label": "窓を開けたまま出かけてしまった。",
-            "text": "开着窗户就出门了。"
+            "label": "靴を履いたまま部屋に入った。",
+            "text": "穿着鞋就进了房间。"
           },
           {
             "kind": "example_pair",
-            "label": "静かなままでいてほしい。",
-            "text": "希望能一直保持安静。"
+            "label": "窓を開けたまま寝てしまった。",
+            "text": "开着窗户睡着了。"
           }
         ],
         "usage_notes": [
           "「たまま」常表示动作完成后结果状态一直持续；「ないまま」表示未发生该动作的状态持续至今；「のまま」「なまま」表示事物或性质维持原状。"
-        ]
+        ],
+        "title": "まま（状态保持）"
       },
       "senses": [
         {

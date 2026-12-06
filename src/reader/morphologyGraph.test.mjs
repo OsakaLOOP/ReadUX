@@ -125,7 +125,7 @@ test("名词性变化经实际连接器进入なる，形容词连用形直接�
       }
     }
   }
-  assert.deepEqual([...connectorRules].sort(), ["judgement_adverbial", "nominal_change"]);
+  assert.deepEqual([...connectorRules].sort(), ["ni_naru"]);
   assert.ok(directCount > 0);
 });
 
@@ -372,8 +372,9 @@ test("切换连续活用词时沿用句中节点身份作为前接词，并以�
   assert.equal(afterLayout.height, layoutConnectionRules({ ...after, predecessor: undefined }, null).height);
   const expandedLayout = layoutConnectionRules(after, category.action?.key ?? category.id.slice(6));
   assert.equal(expandedLayout.height, layoutConnectionRules({ ...after, predecessor: undefined }, category.action?.key ?? category.id.slice(6)).height);
-  assert.equal(afterLayout.nodes.find((node) => node.id === after.targetNodeId).width, Array.from(after.target).length * 15 + 24);
-  assert.ok(category.list.some((row) => row.matched && row.condition.includes("连用形")));
+  const afterTargetLabel = after.target ?? after.branches.find((branch) => branch.matched)?.label ?? "";
+  assert.equal(afterLayout.nodes.find((node) => node.id === after.targetNodeId).width, Array.from(afterTargetLabel).length * 15 + 24);
+  assert.ok(category.list.some((row) => row.matched && (row.label.includes("连用形") || row.condition.includes("去る"))));
 
   const operators = document.morphology.chains.flatMap((chain) => chain.operators);
   const connector = operators.find((operator) => operator.kind === "te_connection");

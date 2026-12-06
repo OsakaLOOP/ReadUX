@@ -1,8 +1,15 @@
 {
   "bundle_id": "morphology-connections-20261028",
   "audit_status": "reviewed",
-  "source_refs": ["readux-editorial:connection-entry-completion-20261028"],
-  "provenance": {"origin": "ai", "author": "Codex", "date": "2026-10-28", "version": "1"},
+  "source_refs": [
+    "readux-editorial:connection-entry-completion-20261028"
+  ],
+  "provenance": {
+    "origin": "ai",
+    "author": "Codex",
+    "date": "2026-10-28",
+    "version": "1"
+  },
   "review_status": "ai_checked",
   "items": [
     {
@@ -11,47 +18,87 @@
       "canonical_label": "だろう（推量）",
       "explanation": {
         "compact_summary": "以简体表达推量或征求确认",
-        "function_summary": "根据现有认识推测某事成立，也可用于征求确认；后接か时构成带有推量的疑问。",
-        "connection": "名词／ナ形容词词干或用言终止形＋だろう；后接终助词か形成だろうか。",
+        "function_summary": "以简体语气根据现有认识推测某事成立，或用于征求对方确认；后接「か」时构成委婉推量疑问。",
+        "connection": "名词／ナ形容词词干或用言普通形＋だろう。",
         "formation": "来る＋だろう＋か",
-        "examples": ["明日は晴れるだろう。", "彼は来るだろうか。"],
+        "examples": [
+          "明日はおそらく晴れるだろう。",
+          "彼もその知らせを聞いただろう。"
+        ],
         "counter_examples": [],
         "body_blocks": [
-          {"kind": "example_pair", "label": "明日は晴れるだろう。", "text": "明天大概会放晴。"},
-          {"kind": "example_pair", "label": "彼は来るだろうか。", "text": "他会来吗？"}
-        ]
+          {
+            "kind": "example_pair",
+            "label": "明日はおそらく晴れるだろう。",
+            "text": "明天大概会放晴吧。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "彼もその知らせを聞いただろう。",
+            "text": "他大概也听到那个消息了吧。"
+          }
+        ],
+        "title": "だろう（推量）"
       }
     },
     {
       "concept_id": "grammar.modality.deshou",
       "kind": "auxiliary",
-      "canonical_label": "でしょう（敬体推量）",
+      "canonical_label": "でしょう（礼貌推量）",
       "explanation": {
         "compact_summary": "以敬体表达推量或征求确认",
-        "function_summary": "礼貌地推测某事成立，或请对方确认有关判断。",
-        "connection": "名词／ナ形容词词干或用言终止形＋でしょう。",
+        "function_summary": "以礼貌语体对事态作出推测判断，或用升调向对方委婉征求确认。",
+        "connection": "名词／ナ形容词词干或用言普通形＋でしょう。",
         "formation": "晴れる＋でしょう",
-        "examples": ["明日は晴れるでしょう。"],
+        "examples": [
+          "午後は暖かくなるでしょう。",
+          "この料理はおいしいでしょう。"
+        ],
         "counter_examples": [],
         "body_blocks": [
-          {"kind": "example_pair", "label": "明日は晴れるでしょう。", "text": "明天大概会放晴。"}
-        ]
+          {
+            "kind": "example_pair",
+            "label": "午後は暖かくなるでしょう。",
+            "text": "下午大概会变暖和吧。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "この料理はおいしいでしょう。",
+            "text": "这道菜应该很好吃吧？"
+          }
+        ],
+        "title": "でしょう（礼貌推量）"
       }
     },
     {
       "concept_id": "grammar.connective.ga",
       "kind": "connective",
-      "canonical_label": "が（逆接）",
+      "canonical_label": "が（逆接／铺垫）",
       "explanation": {
         "compact_summary": "连接转折关系，或引出后续内容",
-        "function_summary": "说明前后内容的转折，也可用前项引出话题或为后续表达作铺垫。",
-        "connection": "谓语终止形＋接续助词が。",
+        "function_summary": "连接两个分句，表示前后内容的转折、对比，也常用于引出话题或委婉铺垫后续请求。",
+        "connection": "用言终止形或体言＋だ＋が。",
         "formation": "高い＋が＋便利だ",
-        "examples": ["この本は高いが、便利だ。"],
-        "counter_examples": ["雨が降る。（が标记主语）"],
+        "examples": [
+          "値段は高いが、品質はいい。",
+          "すみませんが、駅への道を教えてください。"
+        ],
+        "counter_examples": [
+          "雨が降る。（が标记主语）"
+        ],
         "body_blocks": [
-          {"kind": "example_pair", "label": "この本は高いが、便利だ。", "text": "这本书虽然贵，但很实用。"}
-        ]
+          {
+            "kind": "example_pair",
+            "label": "値段は高いが、品質はいい。",
+            "text": "价格虽然贵，但质量很好。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "すみませんが、駅への道を教えてください。",
+            "text": "打扰一下，请问去车站怎么走？"
+          }
+        ],
+        "title": "が（逆接／铺垫）"
       }
     },
     {
@@ -60,14 +107,29 @@
       "canonical_label": "から（原因）",
       "explanation": {
         "compact_summary": "以前项说明后项成立的原因或理由",
-        "function_summary": "将前项的事实或判断作为后项行动、结论或请求的理由。",
-        "connection": "谓语终止形＋接续助词から；名词和ナ形容词通过だ／です等判断词尾连接。",
+        "function_summary": "将前项的事实或主观判断作为后项行动、结论或请求的理由，口语与主观说明中常用。",
+        "connection": "用言终止形或体言＋だ＋から。",
         "formation": "寒い＋から＋窓を閉める",
-        "examples": ["寒いから、窓を閉める。"],
-        "counter_examples": ["駅から歩く。（から表示起点）"],
+        "examples": [
+          "雨が降っているから、傘を持っていこう。",
+          "明日は試験だから、早く寝ます。"
+        ],
+        "counter_examples": [
+          "駅から歩く。（から表示起点）"
+        ],
         "body_blocks": [
-          {"kind": "example_pair", "label": "寒いから、窓を閉める。", "text": "因为冷，所以关上窗户。"}
-        ]
+          {
+            "kind": "example_pair",
+            "label": "雨が降っているから、傘を持っていこう。",
+            "text": "因为在下雨，带把伞去吧。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "明日は試験だから、早く寝ます。",
+            "text": "因为明天考试，我要早点睡。"
+          }
+        ],
+        "title": "から（原因）"
       }
     },
     {
@@ -79,10 +141,18 @@
         "function_summary": "将性质、程度或分句转化为名词性成分。「さ」将形容词性质的抽象程度名词化；「の」（口语常作「ん」）将具体的动作、状态或事实指代为名词。",
         "connection": "用言连体形＋の／ん；ナ形容词／名词词干＋な＋の／ん。",
         "formation": "読む＋の＋が",
-        "examples": ["朝早く起きるのはなかなか大変だ。"],
-        "counter_examples": ["私の本。（の表示领属）"],
+        "examples": [
+          "朝早く起きるのはなかなか大変だ。"
+        ],
+        "counter_examples": [
+          "私の本。（の表示领属）"
+        ],
         "body_blocks": [
-          {"kind": "example_pair", "label": "朝早く起きるのはなかなか大変だ。", "text": "早上早起相当不容易。"}
+          {
+            "kind": "example_pair",
+            "label": "朝早く起きるのはなかなか大変だ。",
+            "text": "早上早起相当不容易。"
+          }
         ]
       }
     },
@@ -92,14 +162,27 @@
       "canonical_label": "まい（否定推量／否定意志）",
       "explanation": {
         "compact_summary": "表示否定推量或否定意志",
-        "function_summary": "表示某事不会发生的推量，或决意不进行某项动作。",
-        "connection": "动词终止形＋まい；一段动词及する等可采用相应未然形／连用形，敬体形式可用ます＋まい。",
+        "function_summary": "表示说话人推测某事大概不会发生，或表达决意不再做某事（多用于书面或较郑重语气）。",
+        "connection": "五段动词终止形；一段・变格动词未然形或终止形＋まい（「する」可作「しまい／するまい」）。",
         "formation": "行く＋まい／見＋まい",
-        "examples": ["彼はもう来るまい。"],
+        "examples": [
+          "二度と同じ過ちは繰り返すまい。",
+          "彼もそこまで無理は言うまい。"
+        ],
         "counter_examples": [],
         "body_blocks": [
-          {"kind": "example_pair", "label": "彼はもう来るまい。", "text": "他大概不会再来了。"}
-        ]
+          {
+            "kind": "example_pair",
+            "label": "二度と同じ過ちは繰り返すまい。",
+            "text": "决不再犯同样的错误。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "彼もそこまで無理は言うまい。",
+            "text": "他大概也不会说那么勉强的话吧。"
+          }
+        ],
+        "title": "まい（否定推量／否定意志）"
       }
     }
   ]

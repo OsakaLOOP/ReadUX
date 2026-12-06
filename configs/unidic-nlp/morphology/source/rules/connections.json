@@ -90,11 +90,40 @@
         "categories": [
           "動詞",
           "形容詞",
+          "形状詞",
           "助動詞"
         ],
         "forms": [
           "terminal",
           "attributive"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "名詞"
+            ],
+            "lemma": [
+              "事",
+              "こと"
+            ],
+            "base": [
+              "こと",
+              "事"
+            ]
+          }
+        },
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "operators": [
+          "copula_past"
         ]
       }
     ]
@@ -140,6 +169,10 @@
     ]
   },
   {
+    "action": "attach",
+    "kinds": [
+      "negative"
+    ],
     "when": [
       {
         "next": {
@@ -158,7 +191,9 @@
           "continuative"
         ],
         "categories": [
-          "形状詞"
+          "形状詞",
+          "名詞",
+          "代名詞"
         ],
         "operators": [
           "copula_de"
@@ -198,10 +233,6 @@
           "copula"
         ]
       }
-    ],
-    "action": "attach",
-    "kinds": [
-      "negative"
     ]
   },
   {
@@ -278,9 +309,7 @@
       {
         "categories": [
           "動詞",
-          "形容詞",
-          "助動詞",
-          "形状詞"
+          "助動詞"
         ],
         "next": {
           "equals": {
@@ -295,7 +324,31 @@
           }
         },
         "forms": [
-          "continuative",
+          "continuative"
+        ]
+      },
+      {
+        "categories": [
+          "動詞",
+          "形容詞",
+          "助動詞",
+          "形状詞",
+          "名詞",
+          "代名詞"
+        ],
+        "next": {
+          "equals": {
+            "base": [
+              "そう",
+              "そうだ"
+            ],
+            "pos": [
+              "助動詞",
+              "形状詞"
+            ]
+          }
+        },
+        "forms": [
           "terminal",
           "attributive"
         ]
@@ -305,7 +358,9 @@
           "動詞",
           "形容詞",
           "助動詞",
-          "形状詞"
+          "形状詞",
+          "名詞",
+          "代名詞"
         ],
         "next": {
           "equals": {
@@ -322,7 +377,6 @@
           }
         },
         "forms": [
-          "continuative",
           "terminal",
           "attributive"
         ]
@@ -381,7 +435,8 @@
     "when": [
       {
         "categories": [
-          "動詞"
+          "動詞",
+          "助動詞"
         ],
         "next": {
           "equals": {
@@ -528,7 +583,8 @@
       },
       {
         "categories": [
-          "動詞"
+          "動詞",
+          "助動詞"
         ],
         "next": {
           "equals": {
@@ -634,7 +690,8 @@
           "形容詞",
           "形状詞",
           "助動詞",
-          "名詞"
+          "名詞",
+          "代名詞"
         ],
         "next": {
           "equals": {
@@ -664,7 +721,8 @@
     "when": [
       {
         "categories": [
-          "名詞"
+          "名詞",
+          "代名詞"
         ],
         "next": {
           "equals": {
@@ -706,6 +764,7 @@
         "categories": [
           "動詞",
           "形容詞",
+          "形状詞",
           "助動詞"
         ]
       }
@@ -778,6 +837,7 @@
           "名詞",
           "代名詞",
           "形状詞",
+          "副詞",
           "動詞",
           "形容詞",
           "助動詞"
@@ -1133,37 +1193,6 @@
           "形容詞",
           "形状詞",
           "助動詞"
-        ]
-      },
-      {
-        "next": {
-          "equals": {
-            "pos": [
-              "助詞"
-            ],
-            "sub": [
-              "準体助詞"
-            ],
-            "lemma": [
-              "の"
-            ],
-            "surface": [
-              "の",
-              "ん"
-            ]
-          }
-        },
-        "forms": [
-          "terminal",
-          "attributive"
-        ],
-        "categories": [
-          "名詞",
-          "代名詞"
-        ],
-        "operators": [
-          "copula_past",
-          "attributive_na"
         ]
       }
     ],
@@ -2333,7 +2362,8 @@
           "attributive"
         ],
         "categories": [
-          "動詞"
+          "動詞",
+          "助動詞"
         ]
       }
     ],

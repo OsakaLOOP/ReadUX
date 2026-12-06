@@ -177,19 +177,19 @@
     "text": "本を読んだ。",
     "kind": "past",
     "rule": "past",
-    "path": "verb_de"
+    "path": "godan_de"
   },
   {
     "text": "本を書いた。",
     "kind": "past",
     "rule": "past",
-    "path": "verb_te"
+    "path": "godan_te"
   },
   {
     "text": "食べた。",
     "kind": "past",
     "rule": "past",
-    "path": "verb_te"
+    "path": "ichidan"
   },
   {
     "text": "高かった。",

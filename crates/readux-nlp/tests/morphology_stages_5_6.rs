@@ -437,11 +437,16 @@ fn every_declared_classical_auxiliary_form_executes_through_ordinary_operators()
                         let op = chain
                             .operators
                             .iter()
-                            .find(|op| op.kind == entry.rule)
+                            .find(|op| {
+                                op.kind == entry.rule
+                                    || (entry.rule == "classical_nari_hearsay"
+                                        && *input_form == ConnectionForm::Attributive
+                                        && op.kind == "classical_nari_copula")
+                            })
                             .unwrap_or_else(|| {
                                 panic!("{} {suffix}: {:?}", entry.rule, chain.operators)
                             });
-                        assert_eq!(op.concept_id, CONFIG.operators[&entry.rule].concept);
+                        assert_eq!(op.concept_id, CONFIG.operators[&op.kind].concept);
                         assert_eq!(op.executor, "classical_conjugation");
                         assert_eq!(op.source_morpheme_range, [1, 2]);
                         assert_eq!(op.state_before.form, *input_form);

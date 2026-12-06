@@ -78,15 +78,15 @@
     "language": "zh-CN",
     "title": "命令形",
     "compact_summary": "形成命令或固定请求形式",
-    "function_summary": "形成命令或固定请求形式",
-    "connection": "由用言本身直接变形。",
+    "function_summary": "表示直接命令、要求或督促对方执行动作，多用于口语强制语气、标语或固定指令。",
+    "connection": "五段动词词尾变エ段；一段动词去「る」加「ろ／よ」；「来る」作「こい」，「する」作「しろ／せよ」。",
     "formation": "用言命令形",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "読め",
-      "ください"
+      "早く起きろ。",
+      "約束を守れ。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -94,17 +94,28 @@
     ],
     "authoring_status": "verified",
     "content_version": 1,
-    "body_blocks": []
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "早く起きろ。",
+        "text": "快点起床。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "約束を守れ。",
+        "text": "遵守约定。"
+      }
+    ]
   },
   {
     "explanation_id": "explanation.morphology.form.adjectival_attributive",
     "concept_id": "morphology.form.adjectival_attributive",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "连体形（な）",
+    "title": "连体修饰（な）",
     "compact_summary": "以「な」连接形容动词词干与后续名词",
-    "function_summary": "以「な」连接形容动词词干与后续名词",
-    "connection": "形容动词词干＋な＋名词",
+    "function_summary": "将ナ形容词词干连接至后续名词作定语；接在名词或「だけ」后接「の／ん」时，承担判断连体名词化连接。",
+    "connection": "ナ形容词词干＋な＋名词；名词／「だけ」＋な＋の／ん。",
     "formation": "词干＋助动词「だ」的体言接续形「な」",
     "usage_notes": [
       "该「な」属于形容动词本体的活用范围，不作为独立功能语素投影。"
@@ -112,8 +123,8 @@
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "静かな部屋",
-      "応用的なコード"
+      "静かな部屋で本を読む。",
+      "彼は学生なのだ。"
     ],
     "counter_examples": [
       "行くな"
@@ -123,17 +134,28 @@
     ],
     "authoring_status": "verified",
     "content_version": 1,
-    "body_blocks": []
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "静かな部屋で本を読む。",
+        "text": "在安静的房间里读书。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "彼は学生なのだ。",
+        "text": "他是学生。"
+      }
+    ]
   },
   {
     "explanation_id": "explanation.morphology.form.te",
     "concept_id": "morphology.form.te",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "て形",
+    "title": "て形接续",
     "compact_summary": "连接前后动作的先后、并列或因果关系，也是衔接补助用言的基础形态。",
-    "function_summary": "连接前后动作的先后、并列或因果关系，也是衔接补助用言的基础形态。受前项音便或判断助动词影响时读作浊音「で」。",
-    "connection": "用言连用形、体言或副词词干＋て／で。",
+    "function_summary": "连接前后动作的先后、并列或因果关系，也是衔接补助用言的基础形态；有时作「で」。",
+    "connection": "用言连用形或体言＋て／で。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
@@ -208,8 +230,8 @@
     "language": "zh-CN",
     "title": "过去",
     "compact_summary": "表示过去发生的动作、已经成立的状态或动作的完了。",
-    "function_summary": "表示过去发生的动作、已经成立的状态或动作的完了；在名词前作定语时兼表状态持续（如「開いたドア」）。有时作「だ」；可通过た接续，进一步构成条件「たら」与列举「たり」。",
-    "connection": "用言连用形、助动词连用形或体言判断结构＋た／だ。",
+    "function_summary": "表示过去发生的动作、已成立的状态或动作完了；在名词前作定语时兼表状态持续（如「開いたドア」），有时作「だ」。可通过た接续，进一步构成条件「たら」与列举「たり」。",
+    "connection": "用言连用形或体言＋だっ／でし＋た／だ。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
@@ -244,7 +266,7 @@
     "language": "zh-CN",
     "title": "否定",
     "compact_summary": "否定前项动作或状态；自身按イ形容词活用。",
-    "function_summary": "否定前项动作或状态；自身按イ形容词活用（过去式为「なかった」，中止形式为「なくて」或「ないで」）。口语中判断否定「ではない」常约音为「じゃない」。",
+    "function_summary": "否定前项动作或状态（过去式为「なかった」，中止形为「なくて」或「ないで」）。口语中判断否定「ではない」常作「じゃない」。",
     "connection": "动词／助动词未然形、イ形容词连用形或体言＋で＋ない。",
     "formation": "",
     "usage_notes": [],
@@ -280,14 +302,14 @@
     "language": "zh-CN",
     "title": "使役",
     "compact_summary": "表示使某人进行某项动作，或允许其进行该动作。",
-    "function_summary": "表示使某人进行某项动作，或允许其进行该动作。",
-    "connection": "动词未然形＋せる／させる。",
+    "function_summary": "表示命令、促使或容许他人执行某项动作；书面语中亦可用「しめる」。",
+    "connection": "五段／サ变动词未然形＋せる；一段／カ变动词未然形＋させる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "子供に本を読ませた。",
+      "先生は子供に本を読ませた。",
       "好きなだけ遊ばせた。"
     ],
     "counter_examples": [],
@@ -300,8 +322,8 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "子供に本を読ませた。",
-        "text": "让孩子读了书。"
+        "label": "先生は子供に本を読ませた。",
+        "text": "老师让孩子读了书。"
       },
       {
         "kind": "example_pair",
@@ -318,7 +340,7 @@
     "language": "zh-CN",
     "title": "被动／可能等",
     "compact_summary": "表示动作的被动、可能、尊敬或自发，整体按下一段动词活用。",
-    "function_summary": "表示动作的被动、可能、尊敬或自发，整体按下一段动词活用。现代日语中五段动词表示可能时通常改用可能动词（如「読める」），较少使用「読まれる」。",
+    "function_summary": "表示动作的被动、可能、尊敬或自发。现代日语中五段动词表可能时通常改用可能动词（如「読める」），较少用「読まれる」。",
     "connection": "动词／助动词未然形＋れる／られる。",
     "formation": "",
     "usage_notes": [],
@@ -354,16 +376,17 @@
     "concept_id": "morphology.politeness.masu",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "ます体",
+    "title": "ます（敬体）",
     "compact_summary": "礼貌陈述形式",
-    "function_summary": "以礼貌的语气陈述动作或状态，可进一步表示过去、否定或推量。",
-    "connection": "",
+    "function_summary": "接在动词连用形后，以礼貌语体陈述动作或状态（过去为「ました」，否定为「ません」，意向为「ましょう」）。",
+    "connection": "动词或使役／被动助动词连用形＋ます。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "毎朝、本を読みます。"
+      "毎朝七時に起きます。",
+      "先生に勧められました。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -374,8 +397,13 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "毎朝、本を読みます。",
-        "text": "每天早晨读书。"
+        "label": "毎朝七時に起きます。",
+        "text": "每天早上七点起床。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "先生に勧められました。",
+        "text": "得到了老师的推荐。"
       }
     ]
   },
@@ -384,16 +412,17 @@
     "concept_id": "morphology.modality.desire",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "〜たい",
+    "title": "たい（愿望）",
     "compact_summary": "表示愿望",
-    "function_summary": "表示说话人或询问对象想进行某项动作的愿望。「たい」本身按イ形容词活用。",
-    "connection": "",
+    "function_summary": "表达说话人自身（或在疑问句中第二人称）想要做某事的愿望。",
+    "connection": "动词（及使役／被动助动词）连用形＋たい。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "熱いお茶を飲みたい。"
+      "熱いお茶を飲みたい。",
+      "今年の夏は北海道へ行ってみたい。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -406,6 +435,11 @@
         "kind": "example_pair",
         "label": "熱いお茶を飲みたい。",
         "text": "想喝热茶。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "今年の夏は北海道へ行ってみたい。",
+        "text": "今年夏天想去北海道看看。"
       }
     ]
   },
@@ -416,8 +450,8 @@
     "language": "zh-CN",
     "title": "意向形",
     "compact_summary": "接在动词后表示说话人的意志、打算，或向对方提议共同行动。",
-    "function_summary": "接在动词后表示说话人的意志、打算，或向对方提议共同行动；接在形容词或断定助动词后仅用于书面或老派语气的推测，不表达意志。",
-    "connection": "五段意向形或一段／变格未然形＋う／よう；形容词及断定助动词接推量形式。",
+    "function_summary": "接在动词后表示说话人的意志、打算，或向对方提议共同行动；接在形容词后仅用于书面或老派语气的推测（现代判断推量见「だろう／でしょう」）。",
+    "connection": "动词五段オ段／一段・变格未然形、ます形「ましょ」或形容词「かろ」＋う／よう。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
@@ -454,15 +488,15 @@
     "language": "zh-CN",
     "title": "假定形",
     "compact_summary": "设定后项成立的条件；具体关系由ば、たら、なら、と等接续形式及语境确定。",
-    "function_summary": "设定后项成立的条件；具体关系由ば、たら、なら、と等接续形式及语境确定。",
-    "connection": "用言的假定形、过去条件形、判断条件形或终止形连接相应条件成分。",
+    "function_summary": "构成表示假定条件的基础词形，通常与「ば」配合表示前件成立时后件随之成立。",
+    "connection": "动词词尾变エ段或加「れ」；イ形容词词尾「い」变「けれ」。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
       "読めば分かる。",
-      "時間があったら行く。"
+      "安ければ買う。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -479,8 +513,8 @@
       },
       {
         "kind": "example_pair",
-        "label": "時間があったら行く。",
-        "text": "有时间就去。"
+        "label": "安ければ買う。",
+        "text": "便宜就买。"
       }
     ],
     "review_status": "ai_checked"
@@ -798,10 +832,10 @@
     "concept_id": "grammar.particle.ba",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "ば",
+    "title": "ば（条件接续）",
     "compact_summary": "表示前项条件成立时，后项随之成立或可以成立。",
-    "function_summary": "表示前项条件成立时，后项随之成立或可以成立。",
-    "connection": "用言假定形＋ば；文言已然形的用法由相应规则说明。",
+    "function_summary": "表示前项条件成立时，后项必然或通常随之成立；也可表示恒常条件或既定事实的契机。",
+    "connection": "用言假定形＋ば；名词／ナ形容词多以「なら（ば）」构成条件。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
@@ -940,17 +974,17 @@
     "concept_id": "grammar.auxiliary.da",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "だ",
+    "title": "だ（断定）",
     "compact_summary": "判断助动词",
-    "function_summary": "表示身份或性质的判断；だ为终止形式，で为连用形式，だった／でした表示过去判断。",
-    "connection": "名词或ナ形容词词干＋だ／で／だった等判断词尾。",
+    "function_summary": "表示身份或性质的肯定判断；连用中止为「で」，过去为「だった／でした」，否定「ではない」口语中常作「じゃない」。",
+    "connection": "名词／ナ形容词词干＋だ（口语否定可作「普通形＋じゃない」）。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
       "彼は学生で、妹は先生だ。",
-      "去年は学生だった。"
+      "この通りは夜になるととても静かだ。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -967,8 +1001,8 @@
       },
       {
         "kind": "example_pair",
-        "label": "去年は学生だった。",
-        "text": "去年还是学生。"
+        "label": "この通りは夜になるととても静かだ。",
+        "text": "这条街一到晚上就很安静。"
       }
     ],
     "review_status": "ai_checked"
@@ -1242,17 +1276,17 @@
     "concept_id": "grammar.functional.naru",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "なる（功能）",
+    "title": "になる（变化）",
     "compact_summary": "表示主体的身份、性质或状态发生变化；前项说明变化后的结果。",
-    "function_summary": "表示主体的身份、性质或状态发生变化；前项说明变化后的结果。",
-    "connection": "名词／ナ形容词＋に＋なる；イ形容词／否定成分的く形＋なる。",
+    "function_summary": "表示主体的身份、性质或状态自然或客观地转变为新结果（イ形容词接「くなる」）。",
+    "connection": "名词／ナ形容词／部分副词词干＋に＋なる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "彼は医者になった。",
-      "部屋が暖かくなった。"
+      "兄は来年医者になる予定だ。",
+      "夜になって、あたりが静かになった。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -1264,13 +1298,13 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "彼は医者になった。",
-        "text": "他成了医生。"
+        "label": "兄は来年医者になる予定だ。",
+        "text": "哥哥计划明年成为医生。"
       },
       {
         "kind": "example_pair",
-        "label": "部屋が暖かくなった。",
-        "text": "房间暖和起来了。"
+        "label": "夜になって、あたりが静かになった。",
+        "text": "到了晚上，周围变得安静了。"
       }
     ],
     "review_status": "ai_checked"
@@ -1280,10 +1314,10 @@
     "concept_id": "grammar.auxiliary.iru",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "いる（补助用法）",
+    "title": "进行／状态持续",
     "compact_summary": "表示动作正在进行、习惯性反复进行，或动作结束后留下的持续状态。",
-    "function_summary": "表示动作正在进行、习惯性反复进行，或动作结束后留下的持续状态；自身按下一段动词活用。口语中常省略「い」作「てる」「でる」。",
-    "connection": "动词／助动词て形或で形、ナ形容词／名词词干＋で＋いる。",
+    "function_summary": "表示动作正在进行、习惯性反复进行，或动作结束后的持续状态；口语中常省去「い」作「てる」「でる」。",
+    "connection": "动词／助动词て形或体言＋で＋いる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
@@ -1316,17 +1350,17 @@
     "concept_id": "grammar.auxiliary.aru",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "ある（补助用法）",
+    "title": "てある（结果存续）",
     "compact_summary": "表示有意进行某项动作后留下的结果状态。",
-    "function_summary": "表示有意进行某项动作后留下的结果状态。",
-    "connection": "动词て形＋ある。",
+    "function_summary": "多接在他动词て形后，表示某动作已由人为预先完成，其结果状态目前正持续存在。",
+    "connection": "动词／助动词て形＋ある。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
       "窓が開けてある。",
-      "予定が書いてある。"
+      "壁に今週の予定が書いてある。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -1339,12 +1373,12 @@
       {
         "kind": "example_pair",
         "label": "窓が開けてある。",
-        "text": "窗户已经打开了。"
+        "text": "窗户开着（已提前打开）。"
       },
       {
         "kind": "example_pair",
-        "label": "予定が書いてある。",
-        "text": "日程已经写好了。"
+        "label": "壁に今週の予定が書いてある。",
+        "text": "墙上写着本周的日程。"
       }
     ],
     "review_status": "ai_checked"
@@ -1354,17 +1388,17 @@
     "concept_id": "grammar.auxiliary.oku",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "おく（补助用法）",
+    "title": "ておく（缩约形：とく／どく）",
     "compact_summary": "表示为后续事项预先进行某项动作，或维持动作形成的状态。",
-    "function_summary": "表示为后续事项预先进行某项动作，或维持动作形成的状态。",
-    "connection": "动词て形＋おく；缩约形式とく／どく保留相同的连接关系。",
+    "function_summary": "「ておく」的口语缩约形式，表示为后续事项提前准备或维持状态（口语常作「とく」「どく」）。",
+    "connection": "动词／助动词连用形＋とく／どく。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "明日の資料を読んでおく。",
-      "窓を開けておく。"
+      "会議の前に資料を配っとくね。",
+      "飲み物は冷蔵庫で冷やしといたよ。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -1376,13 +1410,13 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "明日の資料を読んでおく。",
-        "text": "预先阅读明天要用的资料。"
+        "label": "会議の前に資料を配っとくね。",
+        "text": "开会前我先把资料发一下。"
       },
       {
         "kind": "example_pair",
-        "label": "窓を開けておく。",
-        "text": "让窗户保持开着。"
+        "label": "飲み物は冷蔵庫で冷やしといたよ。",
+        "text": "饮料我已经提前放冰箱冰好啦。"
       }
     ],
     "review_status": "ai_checked"
@@ -1392,17 +1426,17 @@
     "concept_id": "grammar.auxiliary.miru",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "みる（补助用法）",
+    "title": "てみる（尝试）",
     "compact_summary": "表示尝试进行某项动作，以了解结果或体验。",
-    "function_summary": "表示尝试进行某项动作，以了解结果或体验。",
-    "connection": "动词て形＋みる。",
+    "function_summary": "表示试着进行某项动作，以观察结果或亲身体验感受。",
+    "connection": "动词／助动词て形＋みる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "一度使ってみる。",
-      "先生に聞いてみた。"
+      "新しい方法を一度試してみる。",
+      "分からない点を先輩に聞いてみた。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -1414,13 +1448,13 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "一度使ってみる。",
-        "text": "试着用一次。"
+        "label": "新しい方法を一度試してみる。",
+        "text": "试着用一次新方法看看。"
       },
       {
         "kind": "example_pair",
-        "label": "先生に聞いてみた。",
-        "text": "试着问了老师。"
+        "label": "分からない点を先輩に聞いてみた。",
+        "text": "试着向学长请教了不懂的地方。"
       }
     ],
     "review_status": "ai_checked"
@@ -1430,16 +1464,16 @@
     "concept_id": "grammar.auxiliary.shimau",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "しまう（补助用法）",
+    "title": "完成／遗憾／感慨",
     "compact_summary": "表示动作彻底完成，或对结果带有遗憾、意外、无奈的语气。",
-    "function_summary": "表示动作彻底完成，或对结果带有遗憾、意外、无奈的语气；自身按五段动词活用。口语中常约音为「ちゃう」「じゃう」。",
-    "connection": "动词／助动词て形或で形＋しまう（约音为ちゃう／じゃう）。",
+    "function_summary": "表示动作彻底完成，或带有遗憾、意外、无奈的语气；口语中常作「ちゃう」「じゃう」。",
+    "connection": "动词／助动词连用形＋てしまう（口语常作「ちゃう／じゃう」）。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "大切な手紙をうっかり捨ててしまった。",
+      "大切な鍵をうっかり忘れちゃった。",
       "宿題はもう全部やっちゃった。"
     ],
     "counter_examples": [],
@@ -1451,8 +1485,8 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "大切な手紙をうっかり捨ててしまった。",
-        "text": "不小心把重要的信扔掉了。"
+        "label": "大切な鍵をうっかり忘れちゃった。",
+        "text": "一不小心把重要的钥匙给忘了。"
       },
       {
         "kind": "example_pair",
@@ -1466,17 +1500,17 @@
     "concept_id": "grammar.auxiliary.iku",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "いく（补助用法）",
+    "title": "ていく（缩约形：てく／でく）",
     "compact_summary": "表示动作或变化从当前向以后持续发展，或从说话人的位置离去。",
-    "function_summary": "表示动作或变化从当前向以后持续发展，或从说话人的位置离去。",
-    "connection": "动词て形＋いく。",
+    "function_summary": "「ていく」的口语缩约形式，表示动作或变化从当前延续发展，或从说话人位置逐渐远离（口语常省去「い」作「てく」「でく」）。",
+    "connection": "动词／助动词连用形＋てく／でく。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "これからも勉強していく。",
-      "鳥が飛んでいった。"
+      "これからも少しずつ日本語を覚えてくつもりだ。",
+      "駅に向かって走ってく後ろ姿が見えた。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -1488,13 +1522,13 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "これからも勉強していく。",
-        "text": "今后会继续学习。"
+        "label": "これからも少しずつ日本語を覚えてくつもりだ。",
+        "text": "今后也打算一点一点记日语单词。"
       },
       {
         "kind": "example_pair",
-        "label": "鳥が飛んでいった。",
-        "text": "鸟飞走了。"
+        "label": "駅に向かって走ってく後ろ姿が見えた。",
+        "text": "看到了他朝车站跑去的背影。"
       }
     ],
     "review_status": "ai_checked"
@@ -1504,17 +1538,17 @@
     "concept_id": "grammar.auxiliary.kuru",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "くる（补助用法）",
+    "title": "てくる（趋近／开始显现）",
     "compact_summary": "表示动作或变化向当前或说话人的位置发展，也可表示某种变化开始出现。",
-    "function_summary": "表示动作或变化向当前或说话人的位置发展，也可表示某种变化开始出现。",
-    "connection": "动词て形＋くる。",
+    "function_summary": "表示移动动作向说话人靠近，或变化从过去持续到现在、某种状态开始显现。",
+    "connection": "动词／助动词て形或否定て形＋くる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "雨が降ってきた。",
-      "友達が走ってきた。"
+      "空が暗くなって、急に雨が降ってきた。",
+      "友達が駅の方から走ってきた。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -1526,13 +1560,13 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "雨が降ってきた。",
-        "text": "开始下雨了。"
+        "label": "空が暗くなって、急に雨が降ってきた。",
+        "text": "天阴下来，突然下起雨来了。"
       },
       {
         "kind": "example_pair",
-        "label": "友達が走ってきた。",
-        "text": "朋友跑过来了。"
+        "label": "友達が駅の方から走ってきた。",
+        "text": "朋友从车站那边跑过来了。"
       }
     ],
     "review_status": "ai_checked"
@@ -1542,17 +1576,17 @@
     "concept_id": "grammar.auxiliary.yaru",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "やる（补助用法）",
+    "title": "てやる（给予／处置）",
     "compact_summary": "表示为关系亲近、地位较低的人或动物等进行某项动作，带有相应的语体色彩。",
-    "function_summary": "表示为关系亲近、地位较低的人或动物等进行某项动作，带有相应的语体色彩。",
-    "connection": "动词て形＋やる。",
+    "function_summary": "表示为关系亲近者、晚辈或动植物做某事，口语中有时也带有“痛快做给别人看”的粗犷语气。",
+    "connection": "动词／助动词て形或否定て形＋やる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "子犬に餌を分けてやった。",
-      "弟の宿題を見てやった。"
+      "庭の花に水をやっておいた。",
+      "弟の宿題を少し見てやった。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -1564,13 +1598,13 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "子犬に餌を分けてやった。",
-        "text": "分了一些食物给小狗。"
+        "label": "庭の花に水をやっておいた。",
+        "text": "提前给院子里的花浇了水。"
       },
       {
         "kind": "example_pair",
-        "label": "弟の宿題を見てやった。",
-        "text": "给弟弟看了作业。"
+        "label": "弟の宿題を少し見てやった。",
+        "text": "帮弟弟稍微看了下作业。"
       }
     ],
     "review_status": "ai_checked"
@@ -1580,10 +1614,10 @@
     "concept_id": "grammar.auxiliary.ageru",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "あげる（补助用法）",
+    "title": "てあげる（给予）",
     "compact_summary": "从行为者的角度表示为他人进行某项动作。",
-    "function_summary": "从行为者的角度表示为他人进行某项动作。",
-    "connection": "动词て形＋あげる。",
+    "function_summary": "表示从说话人或行为主体的角度为他人执行某项动作（对长辈或上级的委婉说法作「てさしあげる」）。",
+    "connection": "动词／助动词て形或否定て形＋あげる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
@@ -1618,10 +1652,10 @@
     "concept_id": "grammar.auxiliary.kureru",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "くれる（补助用法）",
+    "title": "受惠（てくれる）",
     "compact_summary": "表示他人为说话人或说话人一方进行某项动作。",
-    "function_summary": "表示他人为说话人或说话人一方进行某项动作。",
-    "connection": "动词て形＋くれる。",
+    "function_summary": "作补助动词，表示他人为说话人或己方执行某项动作（敬语作「てくださる」）。",
+    "connection": "动词て形或否定て形＋くれる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
@@ -1656,17 +1690,17 @@
     "concept_id": "grammar.auxiliary.kudasaru",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "くださる（补助用法）",
+    "title": "てくださる（尊敬受惠）",
     "compact_summary": "表示值得尊敬的人为说话人或说话人一方进行某项动作。",
-    "function_summary": "表示值得尊敬的人为说话人或说话人一方进行某项动作。",
-    "connection": "动词て形＋くださる。",
+    "function_summary": "以尊敬语气表示尊长为说话人或己方进行某项动作。",
+    "connection": "动词／助动词て形或否定て形＋くださる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "先生が説明してくださった。",
-      "先生が本を貸してくださった。"
+      "先生が丁寧に説明してくださった。",
+      "忙しいところ、わざわざ来てくださってありがとうございます。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -1678,13 +1712,13 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "先生が説明してくださった。",
-        "text": "老师为我作了说明。"
+        "label": "先生が丁寧に説明してくださった。",
+        "text": "老师耐心地为我作了说明。"
       },
       {
         "kind": "example_pair",
-        "label": "先生が本を貸してくださった。",
-        "text": "老师借给了我一本书。"
+        "label": "忙しいところ、わざわざ来てくださってありがとうございます。",
+        "text": "感谢您在百忙之中特意赶来。"
       }
     ],
     "review_status": "ai_checked"
@@ -1694,17 +1728,17 @@
     "concept_id": "grammar.auxiliary.morau",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "もらう（补助用法）",
+    "title": "てもらう（受惠／请求）",
     "compact_summary": "从接受者的角度表示接受他人进行的行为，或请他人为自己做某事。",
-    "function_summary": "从接受者的角度表示接受他人进行的行为，或请他人为自己做某事。",
-    "connection": "动词て形＋もらう。",
+    "function_summary": "从接受者的立场表示接受或委托他人为己方做某事；前接使役て形表示征得对方同意自己做某事。",
+    "connection": "动词／助动词て形或否定／使役て形＋もらう。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "友達に手伝ってもらった。",
-      "先生に説明してもらった。"
+      "友達に引っ越しを手伝ってもらった。",
+      "詳しいことは先生に説明してもらおう。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -1716,13 +1750,13 @@
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "友達に手伝ってもらった。",
-        "text": "请朋友帮了忙。"
+        "label": "友達に引っ越しを手伝ってもらった。",
+        "text": "请朋友帮忙搬了家。"
       },
       {
         "kind": "example_pair",
-        "label": "先生に説明してもらった。",
-        "text": "请老师作了说明。"
+        "label": "詳しいことは先生に説明してもらおう。",
+        "text": "详细情况请老师说明一下吧。"
       }
     ],
     "review_status": "ai_checked"
@@ -1880,22 +1914,38 @@
     "concept_id": "grammar.modality.volitional_to_suru",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "〜ようとする",
+    "title": "意向形＋と（尝试／即将）",
     "compact_summary": "表示尝试或即将发生",
-    "function_summary": "意志主体尝试进行前项动作，或某个动作、变化即将发生；进行中的尝试可用「ようとしている」。",
-    "connection": "动词意向形＋格助词と＋する；する按自身活用继续连接ている、否定或过去等形式。",
+    "function_summary": "将动词意向形作为引语或动向起点，后接「する」构成「ようとする」表示尝试或即将发生。",
+    "connection": "动词意向形＋と（后接「する」）。",
     "formation": "作る→作ろう＋と＋して＋いる",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
-    "examples": ["場所を作ろうとしている。", "日が沈もうとしている。"],
-    "counter_examples": ["作ろうと思う。（引用后的动词为思う）"],
+    "examples": [
+      "家を出ようとしたとき、雨が降り出した。",
+      "彼は自分の力で解決しようとしている。"
+    ],
+    "counter_examples": [
+      "作ろうと思う。（引用后的动词为思う）"
+    ],
     "source_refs": [
       "readux-editorial:2026-07-16"
     ],
     "authoring_status": "verified",
     "content_version": 2,
-    "body_blocks": []
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "家を出ようとしたとき、雨が降り出した。",
+        "text": "正要出门时，下起雨来了。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "彼は自分の力で解決しようとしている。",
+        "text": "他正试图靠自己的力量解决。"
+      }
+    ]
   },
   {
     "explanation_id": "explanation.grammar.formal.tsumori_da",
@@ -1946,16 +1996,17 @@
     "concept_id": "grammar.auxiliary.yuku",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "ゆく（补助用法）",
+    "title": "てゆく（趋远／持续）",
     "compact_summary": "表示动作远离或状态继续发展",
-    "function_summary": "表示动作远离或状态继续发展",
-    "connection": "动词て形＋ゆく。",
+    "function_summary": "「ていく」的偏书面或韵律感用字，表示变化向未来延续或逐渐远离眼前。",
+    "connection": "动词／助动词て形＋ゆく。",
     "formation": "て形＋ゆく",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "季節は移り変わってゆく。"
+      "季節は静かに移り変わってゆく。",
+      "人は経験を積みながら成長してゆく。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -1963,7 +2014,18 @@
     ],
     "authoring_status": "verified",
     "content_version": 1,
-    "body_blocks": [],
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "季節は静かに移り変わってゆく。",
+        "text": "季节静静地流转更替下去。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "人は経験を積みながら成長してゆく。",
+        "text": "人在积累经验的过程中不断成长。"
+      }
+    ],
     "review_status": "trusted"
   }
 ]

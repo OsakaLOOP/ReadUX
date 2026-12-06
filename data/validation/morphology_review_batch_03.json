@@ -17,9 +17,9 @@
         "共用continuative未拆分",
         "缺第二条双语例句"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:18.688Z",
       "before": {
         "operator": {
           "definition": {
@@ -389,9 +389,9 @@
         "共用continuative未拆分",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:20.379Z",
       "before": {
         "operator": {
           "definition": {
@@ -756,9 +756,9 @@
         "共用continuative未拆分",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:22.979Z",
       "before": {
         "operator": {
           "definition": {
@@ -1115,9 +1115,9 @@
         "共用continuative未拆分",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:24.905Z",
       "before": {
         "operator": {
           "definition": {
@@ -1474,9 +1474,9 @@
         "共用continuative未拆分",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:27.798Z",
       "before": {
         "operator": {
           "definition": {
@@ -1833,9 +1833,9 @@
         "共用continuative未拆分",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:28.997Z",
       "before": {
         "operator": {
           "definition": {
@@ -2192,9 +2192,9 @@
         "共用continuative未拆分",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:31.045Z",
       "before": {
         "operator": {
           "definition": {
@@ -2551,9 +2551,9 @@
         "共用continuative未拆分",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:37.094Z",
       "before": {
         "operator": {
           "definition": {
@@ -2908,9 +2908,9 @@
         "共用continuative未拆分",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:41.440Z",
       "before": {
         "operator": {
           "definition": {
@@ -3267,9 +3267,9 @@
         "共用continuative未拆分",
         "缺第二条双语例句"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:49.510Z",
       "before": {
         "operator": {
           "definition": {
@@ -3634,9 +3634,9 @@
         "规则组label为三义超长拼接",
         "缺助動詞入参"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:56.270Z",
       "before": {
         "operator": {
           "definition": {
@@ -4275,9 +4275,9 @@
         "共用contracted_te含形容词/名词冗余路径",
         "summary含「自身按下一段动词活用」套话"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:57.838Z",
       "before": {
         "operator": {
           "definition": {
@@ -4916,9 +4916,9 @@
         "共用contracted_te含形容词/名词冗余路径",
         "缺助動詞入参"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:53:59.084Z",
       "before": {
         "operator": {
           "definition": {
@@ -5557,9 +5557,9 @@
         "直接继承te全部12条路径含形容词/名词/副词",
         "缺形容詞/助動詞覆盖否定て形"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:05.774Z",
       "before": {
         "operator": {
           "definition": {
@@ -6416,9 +6416,9 @@
         "直接继承te全集含形容词/名词/副词",
         "缺助動詞入参"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:07.263Z",
       "before": {
         "operator": {
           "definition": {
@@ -7216,9 +7216,9 @@
         "直接继承te全集",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:12.040Z",
       "before": {
         "operator": {
           "definition": {
@@ -7755,9 +7755,9 @@
         "缺形容詞/助動詞覆盖否定て形",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:14.429Z",
       "before": {
         "operator": {
           "definition": {
@@ -8599,9 +8599,9 @@
         "直接继承te全集含形容词/名词/副词",
         "缺助動詞入参"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:15.856Z",
       "before": {
         "operator": {
           "definition": {
@@ -9397,9 +9397,9 @@
         "function_summary/connection混杂使役许可说明或活用套话",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:17.633Z",
       "before": {
         "operator": {
           "definition": {
@@ -10249,9 +10249,9 @@
         "connection含「按五段动词继续活用」冗余",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:18.592Z",
       "before": {
         "operator": {
           "definition": {
@@ -11037,9 +11037,9 @@
         "直接继承te全集",
         "缺形容詞/助動詞覆盖否定て形"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:19.455Z",
       "before": {
         "operator": {
           "definition": {
@@ -11897,9 +11897,9 @@
         "直接继承te全集",
         "缺形容詞/助動詞入参"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:20.300Z",
       "before": {
         "operator": {
           "definition": {
@@ -12535,9 +12535,9 @@
         "直接继承te全集",
         "缺助動詞入参"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:21.169Z",
       "before": {
         "operator": {
           "definition": {
@@ -13333,9 +13333,9 @@
         "缺助動詞入参",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:21.821Z",
       "before": {
         "operator": {
           "definition": {
@@ -14115,9 +14115,9 @@
         "直接继承te全集",
         "缺形容詞/助動詞覆盖否定与使役て形"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:22.479Z",
       "before": {
         "operator": {
           "definition": {
@@ -14976,9 +14976,9 @@
         "缺copula_de协同且直接继承te全集含名词/副词",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:27.332Z",
       "before": {
         "operator": {
           "definition": {
@@ -15850,9 +15850,9 @@
         "直接继承te全集含形容词/名词/副词",
         "缺助動詞入参"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:28.404Z",
       "before": {
         "operator": {
           "definition": {
@@ -16647,9 +16647,9 @@
         "summary含「自身按五段动词活用」套话",
         "缺助動詞入参"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:29.058Z",
       "before": {
         "operator": {
           "definition": {
@@ -17445,9 +17445,9 @@
         "input_label为「用言」但实仅动词",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:29.514Z",
       "before": {
         "operator": {
           "definition": {
@@ -18301,9 +18301,9 @@
         "直接继承te全集",
         "缺形容詞/助動詞覆盖否定て形"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:30.448Z",
       "before": {
         "operator": {
           "definition": {
@@ -19161,9 +19161,9 @@
         "缺助動詞入参",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:30.981Z",
       "before": {
         "operator": {
           "definition": {
@@ -19944,9 +19944,9 @@
         "input_label为「用言」",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:33.045Z",
       "before": {
         "operator": {
           "definition": {
@@ -20439,9 +20439,9 @@
         "input_label为「用言」",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:33.593Z",
       "before": {
         "operator": {
           "definition": {
@@ -20944,9 +20944,9 @@
         "缺助動詞入参",
         "connection含活用套话且缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:34.265Z",
       "before": {
         "operator": {
           "definition": {
@@ -21206,9 +21206,9 @@
         "input_label为日文「動詞」且漏形容詞/助動詞/文語用言",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:38.240Z",
       "before": {
         "operator": {
           "definition": {
@@ -21814,9 +21814,9 @@
         "paths按POS拆成2条且steps重复长串cType",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:39.229Z",
       "before": {
         "operator": {
           "definition": {
@@ -22117,9 +22117,9 @@
         "input_label为日文",
         "paths.label含「受身」且steps冗余"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:40.023Z",
       "before": {
         "operator": {
           "definition": {
@@ -22445,9 +22445,9 @@
         "paths按POS复制且缺input_categories",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:42.047Z",
       "before": {
         "operator": {
           "definition": {
@@ -22729,9 +22729,9 @@
         "input_label为日文",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:42.889Z",
       "before": {
         "operator": {
           "definition": {
@@ -23033,9 +23033,9 @@
         "paths按POS复制且缺input_categories",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:43.777Z",
       "before": {
         "operator": {
           "definition": {
@@ -23316,9 +23316,9 @@
         "input_categories为空",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:44.390Z",
       "before": {
         "operator": {
           "definition": {
@@ -23592,9 +23592,9 @@
         "rule_group为「四段型」",
         "input_label为日文"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:44.913Z",
       "before": {
         "operator": {
           "definition": {
@@ -24251,9 +24251,9 @@
         "paths按POS复制且缺input_categories",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:45.366Z",
       "before": {
         "operator": {
           "definition": {
@@ -24532,9 +24532,9 @@
         "paths按POS复制且缺input_categories",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:45.824Z",
       "before": {
         "operator": {
           "definition": {
@@ -24805,9 +24805,9 @@
         "paths按POS复制且缺input_categories",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:46.353Z",
       "before": {
         "operator": {
           "definition": {
@@ -25070,9 +25070,9 @@
         "rule_group为「ク活用」",
         "input_label为日文"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:46.881Z",
       "before": {
         "operator": {
           "definition": {
@@ -25688,9 +25688,9 @@
         "paths按POS复制且缺input_categories",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:47.460Z",
       "before": {
         "operator": {
           "definition": {
@@ -25971,9 +25971,9 @@
         "paths按POS复制且缺input_categories",
         "缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:48.022Z",
       "before": {
         "operator": {
           "definition": {
@@ -26254,9 +26254,9 @@
         "rule_group为「ラ変型」",
         "input_label为日文"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:48.948Z",
       "before": {
         "operator": {
           "definition": {
@@ -26909,9 +26909,9 @@
         "rule_group为「无变化型」",
         "input_label为日文"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:54:50.147Z",
       "before": {
         "operator": {
           "definition": {

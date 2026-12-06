@@ -14,19 +14,25 @@
     {
       "concept_id": "grammar.adjective.yasui",
       "kind": "construction",
-      "canonical_label": "〜やすい（容易）",
-      "semantic_domains": ["evaluation", "ease"],
-      "function_tags": ["easy_to_do"],
+      "canonical_label": "やすい（容易）",
+      "semantic_domains": [
+        "evaluation",
+        "ease"
+      ],
+      "function_tags": [
+        "easy_to_do"
+      ],
       "jlpt_level": 4,
-      "register": ["modern_standard"],
+      "register": [
+        "modern_standard"
+      ],
       "explanation": {
         "compact_summary": "接在动词连用形后，表示动作容易实现或容易发生",
-        "connection": "动词连用形＋やすい；整体按イ形容词活用，过去为やすかった，否定为やすくない。",
+        "connection": "动词连用形＋やすい。",
         "formation": "动词连用形＋やすい／やすくない／やすかった／やすくて",
         "examples": [
-          "この本は読みやすい。",
-          "壊れやすい部品だ。",
-          "読みやすかった。"
+          "この本は説明が丁寧で読みやすい。",
+          "ガラスのコップは壊れやすい。"
         ],
         "counter_examples": [
           "やすい作为独立形容词词汇且前项不是动词连用形"
@@ -34,31 +40,73 @@
         "body_blocks": [
           {
             "kind": "example_pair",
-            "label": "この本は読みやすい。",
-            "text": "这本书容易读。"
+            "label": "この本は説明が丁寧で読みやすい。",
+            "text": "这本书解说细致，很容易读。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "ガラスのコップは壊れやすい。",
+            "text": "玻璃杯很容易碎。"
           }
         ],
-        "function_summary": "表示动作容易进行或某种变化容易发生，整体按イ形容词活用。"
+        "function_summary": "表示前项动作易于实施或具有易于发生某种变化的倾向。",
+        "title": "やすい（容易）"
       },
       "senses": [
-        {"sense_id": "grammar.adjective.yasui.ease", "label": "动作容易", "function_summary": "表示某动作容易进行或某变化容易发生", "semantic_features": {"function": "easy_to_do"}}
+        {
+          "sense_id": "grammar.adjective.yasui.ease",
+          "label": "动作容易",
+          "function_summary": "表示某动作容易进行或某变化容易发生",
+          "semantic_features": {
+            "function": "easy_to_do"
+          }
+        }
       ],
       "realizations": [
         {
           "realization_id": "realization.grammar.adjective.yasui.ease",
           "rule_id": "grammar.adjective.yasui.ease",
-          "possible_sense_ids": ["grammar.adjective.yasui.ease"],
+          "possible_sense_ids": [
+            "grammar.adjective.yasui.ease"
+          ],
           "connection_signature": "动词连用形＋やすい",
-          "examples": ["この本は読みやすい。", "読みやすかった。"],
-          "counter_examples": ["やすい的独立词汇用法"],
+          "examples": [
+            "この本は読みやすい。",
+            "読みやすかった。"
+          ],
+          "counter_examples": [
+            "やすい的独立词汇用法"
+          ],
           "rule": {
             "kind": "grammar_construction",
             "priority": 82,
             "atoms": [
-              {"pos_major": ["動詞"], "conjugation_forms": ["連用形", "連用タ接続"], "capture": "predicate"},
-              {"base_forms": ["やすい", "易い"], "pos_major": ["接尾辞", "形容詞"], "capture": "adjective"}
+              {
+                "pos_major": [
+                  "動詞"
+                ],
+                "conjugation_forms": [
+                  "連用形",
+                  "連用タ接続"
+                ],
+                "capture": "predicate"
+              },
+              {
+                "base_forms": [
+                  "やすい",
+                  "易い"
+                ],
+                "pos_major": [
+                  "接尾辞",
+                  "形容詞"
+                ],
+                "capture": "adjective"
+              }
             ],
-            "captures": ["predicate", "adjective"],
+            "captures": [
+              "predicate",
+              "adjective"
+            ],
             "show_badge": true
           }
         }
@@ -67,19 +115,25 @@
     {
       "concept_id": "grammar.adjective.nikui",
       "kind": "construction",
-      "canonical_label": "〜にくい／〜づらい（困难）",
-      "semantic_domains": ["evaluation", "difficulty"],
-      "function_tags": ["difficult_to_do"],
+      "canonical_label": "にくい（困难）",
+      "semantic_domains": [
+        "evaluation",
+        "difficulty"
+      ],
+      "function_tags": [
+        "difficult_to_do"
+      ],
       "jlpt_level": 4,
-      "register": ["modern_standard"],
+      "register": [
+        "modern_standard"
+      ],
       "explanation": {
         "compact_summary": "接在动词连用形后，表示动作难以实现；づらい常带主观负担色彩",
-        "connection": "动词连用形＋にくい／づらい；整体按イ形容词活用，过去为にくかった／づらかった，否定为にくくない／づらくない。",
+        "connection": "动词连用形＋にくい。",
         "formation": "动词连用形＋にくい／づらい及其イ形容词活用",
         "examples": [
-          "この字は読みにくい。",
-          "言いづらいことがある。",
-          "説明しにくかった。"
+          "この靴は滑りにくい。",
+          "字が小さくて読みにくい。"
         ],
         "counter_examples": [
           "にくい或づらい作为独立形容词词汇且前项不是动词连用形"
@@ -87,31 +141,75 @@
         "body_blocks": [
           {
             "kind": "example_pair",
-            "label": "この字は読みにくい。",
-            "text": "这个字难以辨认。"
+            "label": "この靴は滑りにくい。",
+            "text": "这双鞋不容易滑。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "字が小さくて読みにくい。",
+            "text": "字太小了，很难读。"
           }
         ],
-        "function_summary": "表示动作难以进行或实现。「づらい」常带有主观负担的含义。"
+        "function_summary": "表示客观上动作难以实施或某种变化不容易发生（偏重物理或客观难度，区别于带心理负担的「づらい」）。",
+        "title": "にくい（困难）"
       },
       "senses": [
-        {"sense_id": "grammar.adjective.nikui.difficulty", "label": "动作困难", "function_summary": "表示某动作难以进行或难以达成", "semantic_features": {"function": "difficult_to_do"}}
+        {
+          "sense_id": "grammar.adjective.nikui.difficulty",
+          "label": "动作困难",
+          "function_summary": "表示某动作难以进行或难以达成",
+          "semantic_features": {
+            "function": "difficult_to_do"
+          }
+        }
       ],
       "realizations": [
         {
           "realization_id": "realization.grammar.adjective.nikui.difficulty",
           "rule_id": "grammar.adjective.nikui.difficulty",
-          "possible_sense_ids": ["grammar.adjective.nikui.difficulty"],
+          "possible_sense_ids": [
+            "grammar.adjective.nikui.difficulty"
+          ],
           "connection_signature": "动词连用形＋にくい／づらい",
-          "examples": ["この字は読みにくい。", "言いづらいことがある。"],
-          "counter_examples": ["にくい／づらい的独立词汇用法"],
+          "examples": [
+            "この字は読みにくい。",
+            "言いづらいことがある。"
+          ],
+          "counter_examples": [
+            "にくい／づらい的独立词汇用法"
+          ],
           "rule": {
             "kind": "grammar_construction",
             "priority": 82,
             "atoms": [
-              {"pos_major": ["動詞"], "conjugation_forms": ["連用形", "連用タ接続"], "capture": "predicate"},
-              {"base_forms": ["にくい", "難い", "づらい", "辛い"], "pos_major": ["接尾辞", "形容詞"], "capture": "adjective"}
+              {
+                "pos_major": [
+                  "動詞"
+                ],
+                "conjugation_forms": [
+                  "連用形",
+                  "連用タ接続"
+                ],
+                "capture": "predicate"
+              },
+              {
+                "base_forms": [
+                  "にくい",
+                  "難い",
+                  "づらい",
+                  "辛い"
+                ],
+                "pos_major": [
+                  "接尾辞",
+                  "形容詞"
+                ],
+                "capture": "adjective"
+              }
             ],
-            "captures": ["predicate", "adjective"],
+            "captures": [
+              "predicate",
+              "adjective"
+            ],
             "show_badge": true
           }
         }

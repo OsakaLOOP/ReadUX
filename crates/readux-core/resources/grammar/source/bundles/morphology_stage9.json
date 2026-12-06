@@ -12,36 +12,73 @@
     {
       "concept_id": "grammar.modality.tagaru",
       "kind": "construction",
-      "canonical_label": "〜たがる",
-      "semantic_domains": ["modality", "desire"],
-      "function_tags": ["outward_desire"],
+      "canonical_label": "たがる（愿望表现）",
+      "semantic_domains": [
+        "modality",
+        "desire"
+      ],
+      "function_tags": [
+        "outward_desire"
+      ],
       "jlpt_level": 3,
-      "register": ["modern_standard"],
+      "register": [
+        "modern_standard"
+      ],
       "explanation": {
         "compact_summary": "表示从外部观察到主体表现出愿望或倾向",
-        "function_summary": "与第一人称自述的たい区分，描述第三人称或非意志主体的愿望表现",
-        "connection": "动词连用形或たい形词干＋たがる；たがる本身继续按动词活用。",
+        "function_summary": "描述第三人称从神情或言行中流露出的愿望（区别于第一人称自述的「たい」）；常用作「〜たがっている」。",
+        "connection": "动词连用形＋たがる。",
         "formation": "行き＋たがる→行きたがる",
-        "examples": ["子供が外へ行きたがる。"],
-        "counter_examples": ["私は映画を見たい。"],
-        "body_blocks": []
+        "examples": [
+          "弟はそのゲームをやりたがっている。",
+          "犬が外に出たがる。"
+        ],
+        "counter_examples": [
+          "私は映画を見たい。"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "弟はそのゲームをやりたがっている。",
+            "text": "弟弟很想玩那个游戏。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "犬が外に出たがる。",
+            "text": "小狗老想跑到外面去。"
+          }
+        ],
+        "title": "たがる（愿望表现）"
       }
     },
     {
       "concept_id": "grammar.functional.sa",
       "kind": "nominalization",
-      "canonical_label": "さ（名词化）",
-      "semantic_domains": ["nominalization", "degree"],
-      "function_tags": ["nominalizer", "property"],
+      "canonical_label": "名词化",
+      "semantic_domains": [
+        "nominalization",
+        "degree"
+      ],
+      "function_tags": [
+        "nominalizer",
+        "property"
+      ],
       "jlpt_level": 4,
-      "register": ["modern_standard"],
+      "register": [
+        "modern_standard"
+      ],
       "explanation": {
         "compact_summary": "将性质、程度或分句转化为名词性成分。",
         "function_summary": "将性质、程度或分句转化为名词性成分。「さ」将形容词性质的抽象程度名词化；「の」（口语常作「ん」）将具体的动作、状态或事实指代为名词。",
-        "connection": "形容词／ナ形容词词干＋さ；用言连体形、ナ形容词／名词＋な＋の／ん。",
+        "connection": "形容词／ナ形容词词干＋さ；用言连体形或体言＋な＋の／ん。",
         "formation": "高い→高さ／起きる＋の",
-        "examples": ["富士山の高さに驚いた。", "朝早く起きるのはなかなか大変だ。"],
-        "counter_examples": ["静かな部屋（连体修饰，不是名词化）。"],
+        "examples": [
+          "富士山の高さに驚いた。",
+          "朝早く起きるのはなかなか大変だ。"
+        ],
+        "counter_examples": [
+          "静かな部屋（连体修饰，不是名词化）。"
+        ],
         "body_blocks": [
           {
             "kind": "example_pair",
@@ -53,24 +90,33 @@
             "label": "朝早く起きるのはなかなか大変だ。",
             "text": "早上早起相当不容易。"
           }
-        ]
+        ],
+        "title": "名词化"
       }
     },
     {
       "concept_id": "grammar.connective.nagara",
       "kind": "connective",
       "canonical_label": "ながら（伴随）",
-      "semantic_domains": ["connection", "simultaneity"],
-      "function_tags": ["simultaneous"],
+      "semantic_domains": [
+        "connection",
+        "simultaneity"
+      ],
+      "function_tags": [
+        "simultaneous"
+      ],
       "jlpt_level": 4,
-      "register": ["modern_standard"],
+      "register": [
+        "modern_standard"
+      ],
       "explanation": {
         "compact_summary": "表示两个动作同时进行",
-        "function_summary": "表示两个动作同时进行，前项作为伴随背景，后项为主要叙述。",
-        "connection": "动词连用形＋ながら。",
+        "function_summary": "表示同一主体同时进行两项动作，前项为伴随背景；接在状态或认知动词后也可表示逆接「虽然……却……」。",
+        "connection": "动词／助动词连用形＋ながら。",
         "formation": "歩き＋ながら話す",
         "examples": [
-          "歩きながら話す。"
+          "音楽を聞きながら、本を読む。",
+          "真実を知っていながら、何も言わなかった。"
         ],
         "counter_examples": [
           "知りながらも黙った（让步构式）。"
@@ -78,27 +124,43 @@
         "body_blocks": [
           {
             "kind": "example_pair",
-            "label": "歩きながら話す。",
-            "text": "边走边说。"
+            "label": "音楽を聞きながら、本を読む。",
+            "text": "一边听音乐，一边看书。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "真実を知っていながら、何も言わなかった。",
+            "text": "明明知道真相，却什么也没说。"
           }
-        ]
+        ],
+        "title": "ながら（伴随）"
       }
     },
     {
       "concept_id": "grammar.connective.tsutsu",
       "kind": "connective",
-      "canonical_label": "つつ",
-      "semantic_domains": ["connection", "aspect"],
-      "function_tags": ["simultaneous", "continuative"],
+      "canonical_label": "つつ（伴随／持续）",
+      "semantic_domains": [
+        "connection",
+        "aspect"
+      ],
+      "function_tags": [
+        "simultaneous",
+        "continuative"
+      ],
       "jlpt_level": 3,
-      "register": ["modern_standard", "formal"],
+      "register": [
+        "modern_standard",
+        "formal"
+      ],
       "explanation": {
         "compact_summary": "表示同时进行或持续进行",
-        "function_summary": "用于书面或正式表达，表示两个动作同时进行或某种状态持续。",
+        "function_summary": "用于书面或正式表达，表示两个动作同时进行，也可表示逆接「虽然……却……」（后接「ある／いる」表示动作持续进行）。",
         "connection": "动词连用形＋つつ。",
         "formation": "考え＋つつ進む",
         "examples": [
-          "考えつつ進む。"
+          "将来のことを考えつつ、今できることに取り組む。",
+          "体に悪いと知りつつ、夜更かしをしてしまう。"
         ],
         "counter_examples": [
           "考えるつつ進む（前项不是连用形）。"
@@ -106,27 +168,46 @@
         "body_blocks": [
           {
             "kind": "example_pair",
-            "label": "考えつつ進む。",
-            "text": "一边思考一边前进。"
+            "label": "将来のことを考えつつ、今できることに取り組む。",
+            "text": "一边思考将来，一边着手眼下能做的事。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "体に悪いと知りつつ、夜更かしをしてしまう。",
+            "text": "明知对身体不好，还是会熬夜。"
           }
-        ]
+        ],
+        "title": "つつ（伴随／持续）"
       }
     },
     {
       "concept_id": "grammar.connective.keredomo",
       "kind": "connective",
       "canonical_label": "ど／ども（逆接）",
-      "semantic_domains": ["connection", "concession"],
-      "function_tags": ["concessive"],
+      "semantic_domains": [
+        "connection",
+        "concession"
+      ],
+      "function_tags": [
+        "concessive"
+      ],
       "jlpt_level": 3,
-      "register": ["modern_standard", "classical"],
+      "register": [
+        "modern_standard",
+        "classical"
+      ],
       "explanation": {
         "compact_summary": "连接前后相反或受限的内容",
         "function_summary": "表示让步、转折或对比，现代语使用けれども，文言链可见ど／ども",
         "connection": "用言已然形或条件形＋ど／ども。",
         "formation": "雨なれど出かける",
-        "examples": ["雨だけど行く。", "知らねど進む。"],
-        "counter_examples": ["が作主格助詞时不属于逆接连接。"],
+        "examples": [
+          "雨だけど行く。",
+          "知らねど進む。"
+        ],
+        "counter_examples": [
+          "が作主格助詞时不属于逆接连接。"
+        ],
         "body_blocks": []
       }
     },
@@ -134,144 +215,342 @@
       "concept_id": "grammar.connective.tari",
       "kind": "connective",
       "canonical_label": "たり（列举）",
-      "semantic_domains": ["connection", "enumeration"],
-      "function_tags": ["enumerative"],
+      "semantic_domains": [
+        "connection",
+        "enumeration"
+      ],
+      "function_tags": [
+        "enumerative"
+      ],
       "jlpt_level": 4,
-      "register": ["modern_standard"],
+      "register": [
+        "modern_standard"
+      ],
       "explanation": {
         "compact_summary": "列举多个动作或状态作为代表",
-        "function_summary": "列举的项目不要求穷尽，后项可接する或其他叙述",
-        "connection": "动词连用形＋たり；浊音化形式为だり。",
+        "function_summary": "从多项动作或状态中举出代表性例子（有时作「だり」），常以「〜たり〜たりする」或单用接「する」构成谓语。",
+        "connection": "用言连用形或体言＋だっ＋たり／だり。",
         "formation": "読んだり聞いたりする",
-        "examples": ["本を読んだり音楽を聞いたりする。"],
-        "counter_examples": ["読んだり不能直接解释为过去时停机。"],
-        "body_blocks": []
+        "examples": [
+          "休日は本を読んだり、散歩したりする。",
+          "天気は暑かったり寒かったりだ。"
+        ],
+        "counter_examples": [
+          "読んだり不能直接解释为过去时停机。"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "休日は本を読んだり、散歩したりする。",
+            "text": "休息日看看书、散散步。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "天気は暑かったり寒かったりだ。",
+            "text": "天气时冷时热。"
+          }
+        ],
+        "title": "たり（列举）"
       }
     },
     {
       "concept_id": "grammar.morphology.insertion",
       "kind": "morphology",
-      "canonical_label": "活用链插入成分",
-      "semantic_domains": ["morphology", "discourse"],
-      "function_tags": ["insertion", "scope_extension"],
+      "canonical_label": "插入成分（提示／限定助词）",
+      "semantic_domains": [
+        "morphology",
+        "discourse"
+      ],
+      "function_tags": [
+        "insertion",
+        "scope_extension"
+      ],
       "jlpt_level": null,
-      "register": ["modern_standard"],
+      "register": [
+        "modern_standard"
+      ],
       "explanation": {
         "compact_summary": "在已成立活用链中扩展命中范围并保持前项状态",
-        "function_summary": "描述だけ、は等声明的插入语对活用链范围的影响；具体词项仍按自身词条解释",
-        "connection": "仅允许配置白名单和声明位置的插入成分进入。",
+        "function_summary": "在保持原有前后语法关系的前提下，在中间位置插入系助词或副助词（如「は」「も」「だけ」），表达对比、追加、强调或限定。",
+        "connection": "仅允许插入于て形补助间、谓语末尾、体言词干后与连用形焦点四处语法位置。",
         "formation": "谓语链＋插入成分",
-        "examples": ["読んではいけない。", "読むだけだ。"],
-        "counter_examples": ["未声明的格助词不能作为活用链插入成分。"],
-        "body_blocks": []
+        "examples": [
+          "そんなことを言ってはいけない。",
+          "名前だけは覚えている。"
+        ],
+        "counter_examples": [
+          "未声明的格助词不能作为活用链插入成分。"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "そんなことを言ってはいけない。",
+            "text": "不能说那样的话。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "名前だけは覚えている。",
+            "text": "至少名字还记得。"
+          }
+        ],
+        "title": "插入成分（提示／限定助词）"
       }
     },
     {
       "concept_id": "grammar.connective.toka",
       "kind": "connective",
       "canonical_label": "とか（举例）",
-      "semantic_domains": ["connection", "exemplification"],
-      "function_tags": ["exemplification"],
+      "semantic_domains": [
+        "connection",
+        "exemplification"
+      ],
+      "function_tags": [
+        "exemplification"
+      ],
       "jlpt_level": 4,
-      "register": ["modern_standard", "spoken"],
+      "register": [
+        "modern_standard",
+        "spoken"
+      ],
       "explanation": {
         "compact_summary": "列举一个或多个例子",
-        "function_summary": "表示所举内容只是代表性例子，也可带有不完全列举的语气",
-        "connection": "名词、普通形或短句＋とか。",
+        "function_summary": "举出一两项作为代表性事例，暗示还有其他同类选项；也可用于句尾或句中转述传闻。",
+        "connection": "名词词干／用言普通形／たり形＋とか。",
         "formation": "読む＋とか書く＋とか",
-        "examples": ["読むとか書くとかする。"],
-        "counter_examples": ["引用助词と的单独用法不属于举例构式。"],
-        "body_blocks": []
+        "examples": [
+          "休日は映画を見るとか買い物に行くとかして過ごす。",
+          "コーヒーとかお茶とか、好きなものを飲んでください。"
+        ],
+        "counter_examples": [
+          "引用助词と的单独用法不属于举例构式。"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "休日は映画を見るとか買い物に行くとかして過ごす。",
+            "text": "休息日一般看看电影或者去购物什么的。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "コーヒーとかお茶とか、好きなものを飲んでください。",
+            "text": "咖啡或者茶之类的，请挑喜欢的喝。"
+          }
+        ],
+        "title": "とか（举例）"
       }
     },
     {
       "concept_id": "grammar.connective.node",
       "kind": "connective",
       "canonical_label": "ので（原因）",
-      "semantic_domains": ["connection", "cause"],
-      "function_tags": ["causal"],
+      "semantic_domains": [
+        "connection",
+        "cause"
+      ],
+      "function_tags": [
+        "causal"
+      ],
       "jlpt_level": 4,
-      "register": ["modern_standard"],
+      "register": [
+        "modern_standard"
+      ],
       "explanation": {
         "compact_summary": "说明原因或理由",
-        "function_summary": "以前项原因连接后项结果，语气通常比から更客观",
-        "connection": "普通形＋ので；形状词和名词使用な＋ので。",
+        "function_summary": "以前项客观原因自然引出后项结果，语气通常比「から」更委婉客观；口语中常作「んで」。",
+        "connection": "用言普通形（连体形）或名词／ナ形容词＋な＋ので。",
         "formation": "静か＋な＋ので帰る",
-        "examples": ["静かなので帰る。"],
-        "counter_examples": ["ので不能在所有位置替代名词の。"],
-        "body_blocks": []
+        "examples": [
+          "電車が遅れたので、会議に間に合わなかった。",
+          "今日は日曜日なので、道が空いている。"
+        ],
+        "counter_examples": [
+          "ので不能在所有位置替代名词の。"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "電車が遅れたので、会議に間に合わなかった。",
+            "text": "因为电车晚点了，没赶上会议。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "今日は日曜日なので、道が空いている。",
+            "text": "因为今天是周日，路上很空。"
+          }
+        ],
+        "title": "ので（原因）"
       }
     },
     {
       "concept_id": "grammar.connective.naide",
       "kind": "connective",
-      "canonical_label": "ないで",
-      "semantic_domains": ["connection", "polarity"],
-      "function_tags": ["negative_connection"],
+      "canonical_label": "ないで（否定接续）",
+      "semantic_domains": [
+        "connection",
+        "polarity"
+      ],
+      "function_tags": [
+        "negative_connection"
+      ],
       "jlpt_level": 4,
-      "register": ["modern_standard"],
+      "register": [
+        "modern_standard"
+      ],
       "explanation": {
         "compact_summary": "表示不进行前项动作而进行后项动作",
-        "function_summary": "连接否定动作与后项，常表达替代、并行或省略前项动作",
-        "connection": "动词未然形＋ない＋で。",
+        "function_summary": "表示在未执行前项动作的状态下进行后项，或舍弃前项而选择后项（「〜ないでください」表示请求不要做某事）。",
+        "connection": "动词／助动词未然形＋ないで。",
         "formation": "食べないで寝る",
-        "examples": ["朝食を食べないで出かけた。"],
-        "counter_examples": ["ないで与地点助词で连续出现时需要按语素边界判断。"],
-        "body_blocks": []
+        "examples": [
+          "辞書を見ないで読んでみてください。",
+          "どこへも行かないで、家にいた。"
+        ],
+        "counter_examples": [
+          "ないで与地点助词で连续出现时需要按语素边界判断。"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "辞書を見ないで読んでみてください。",
+            "text": "请试着不查词典读一下。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "どこへも行かないで、家にいた。",
+            "text": "哪里也没去，待在家里。"
+          }
+        ],
+        "title": "ないで（否定接续）"
       }
     },
     {
       "concept_id": "grammar.prohibition.tewa_naranai",
       "kind": "construction",
-      "canonical_label": "てはならない",
-      "semantic_domains": ["modality", "prohibition"],
-      "function_tags": ["prohibitive", "formal"],
+      "canonical_label": "てはならない（禁止）",
+      "semantic_domains": [
+        "modality",
+        "prohibition"
+      ],
+      "function_tags": [
+        "prohibitive",
+        "formal"
+      ],
       "jlpt_level": 3,
-      "register": ["modern_standard", "formal"],
+      "register": [
+        "modern_standard",
+        "formal"
+      ],
       "explanation": {
         "compact_summary": "以正式语气表示禁止",
-        "function_summary": "规定某动作或状态不得发生",
-        "connection": "动词て形＋は＋ならない；で形后使用ではならない。",
+        "function_summary": "基于原则、法律或道德规范规定某动作或状态绝不允许发生，语气较「てはいけない」更为庄重书面。",
+        "connection": "ては条件前缀＋ならない。",
         "formation": "して＋は＋ならない",
-        "examples": ["ここに入ってはならない。"],
-        "counter_examples": ["ならない的普通否定用法不自动构成禁止。"],
-        "body_blocks": []
+        "examples": [
+          "秘密を他人に漏らしてはならない。",
+          "この歴史を忘れてはならない。"
+        ],
+        "counter_examples": [
+          "ならない的普通否定用法不自动构成禁止。"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "秘密を他人に漏らしてはならない。",
+            "text": "决不能向他人泄露秘密。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "この歴史を忘れてはならない。",
+            "text": "绝不能忘记这段历史。"
+          }
+        ],
+        "title": "てはならない（禁止）"
       }
     },
     {
       "concept_id": "grammar.prohibition.tewa_ikenai",
       "kind": "construction",
-      "canonical_label": "てはいけない",
-      "semantic_domains": ["modality", "prohibition"],
-      "function_tags": ["prohibitive"],
+      "canonical_label": "てはいけない（禁止）",
+      "semantic_domains": [
+        "modality",
+        "prohibition"
+      ],
+      "function_tags": [
+        "prohibitive"
+      ],
       "jlpt_level": 4,
-      "register": ["modern_standard"],
+      "register": [
+        "modern_standard"
+      ],
       "explanation": {
         "compact_summary": "表示不允许或禁止",
-        "function_summary": "用于规则、许可和日常提醒中的禁止表达",
-        "connection": "动词て形＋は＋いけない；で形后使用ではいけない。",
+        "function_summary": "用于规则、许可说明或日常提醒，表示不允许某动作或状态发生（口语常作「ちゃいけない」）。",
+        "connection": "ては条件前缀＋いけない。",
         "formation": "触って＋は＋いけない",
-        "examples": ["ここに触ってはいけない。"],
-        "counter_examples": ["いけない的独立感叹用法不构成禁止。"],
-        "body_blocks": []
+        "examples": [
+          "美術館の中では写真を撮ってはいけない。",
+          "約束の時間に遅れてはいけません。"
+        ],
+        "counter_examples": [
+          "いけない的独立感叹用法不构成禁止。"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "美術館の中では写真を撮ってはいけない。",
+            "text": "美术馆内禁止拍照。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "約束の時間に遅れてはいけません。",
+            "text": "不能在约定的时间迟到。"
+          }
+        ],
+        "title": "てはいけない（禁止）"
       }
     },
     {
       "concept_id": "grammar.prohibition.tewa_dame",
       "kind": "construction",
-      "canonical_label": "てはだめ",
-      "semantic_domains": ["modality", "prohibition"],
-      "function_tags": ["prohibitive", "spoken"],
+      "canonical_label": "てはだめ（禁止）",
+      "semantic_domains": [
+        "modality",
+        "prohibition"
+      ],
+      "function_tags": [
+        "prohibitive",
+        "spoken"
+      ],
       "jlpt_level": 4,
-      "register": ["modern_standard", "spoken"],
+      "register": [
+        "modern_standard",
+        "spoken"
+      ],
       "explanation": {
         "compact_summary": "以口语表达不允许或禁止",
-        "function_summary": "与てはいけない意义接近，语气更口语化",
-        "connection": "动词て形＋は＋だめ；で形后使用ではだめ。",
+        "function_summary": "表示不允许或不可以做某事，语气比「てはいけない」更偏向口语劝阻或提醒。",
+        "connection": "ては条件前缀＋だめ（口语常作「ちゃだめ」）。",
         "formation": "ここに置いて＋は＋だめ",
-        "examples": ["ここに置いてはだめだ。"],
-        "counter_examples": ["だめ的独立评价用法不构成禁止。"],
-        "body_blocks": []
+        "examples": [
+          "ここにゴミを捨ててはだめだよ。",
+          "そんなに遅くまで起きていてはだめだ。"
+        ],
+        "counter_examples": [
+          "だめ的独立评价用法不构成禁止。"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "ここにゴミを捨ててはだめだよ。",
+            "text": "可不能把垃圾扔在这里啊。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "そんなに遅くまで起きていてはだめだ。",
+            "text": "熬夜到那么晚可不行。"
+          }
+        ],
+        "title": "てはだめ（禁止）"
       }
     }
   ]

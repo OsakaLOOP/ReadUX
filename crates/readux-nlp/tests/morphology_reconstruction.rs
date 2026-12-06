@@ -2130,7 +2130,7 @@ fn negative_de_connects_to_te_iru_kuru_and_kureru() {
     for (aux_surface, aux_ctype, aux_lemma, expected_kind, expected_rule, expected_path) in [
         ("いる", "上一段-ア行", "居る", "te_iru", "te_iru", Some("negative_de")),
         ("くる", "カ行変格", "来る", "te_kuru", "te_kuru", Some("negative_de")),
-        ("くれる", "下一段-ラ行", "呉れる", "te_kureru", "negative_conditions", Some("verb")),
+        ("くれる", "下一段-ラ行", "呉れる", "te_kureru", "te_kureru", Some("negative_de")),
     ] {
         let aux = Part {
             surface: aux_surface,

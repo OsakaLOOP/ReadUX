@@ -7,26 +7,27 @@
       "prototype": "たい"
     },
     "execution": {
-      "stage": "desire",
       "executor": "i_adjective_conversion",
-      "rule_group": "主观愿望",
-      "input_label": "動詞",
-      "output_category": "形容詞",
-      "terminal_mode": "continue",
-      "order_rank": 40,
+      "stage": "desire",
+      "rule_group": "愿望",
+      "input_label": "动词／助动词连用形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
       "exclude_input_ctypes": [
         "助動詞-マス",
         "助動詞-タ",
         "助動詞-デス",
         "助動詞-ダ"
       ],
-      "input_category_mode": "exact",
-      "input_categories": [
-        "動詞"
-      ]
+      "output_category": "形容詞",
+      "terminal_mode": "continue",
+      "order_rank": 40
     },
     "connection_type": "direct",
-    "connection_rule": "continuative"
+    "connection_rule": "desire"
   },
   "difficulty": {
     "definition": {
@@ -34,6 +35,10 @@
       "title": "困难",
       "concept": "grammar.adjective.nikui",
       "prototype": "にくい",
+      "display_forms": [
+        "にくい",
+        "づらい"
+      ],
       "variants": [
         {
           "token": {
@@ -58,26 +63,27 @@
       ]
     },
     "execution": {
-      "stage": "desire",
       "executor": "i_adjective_conversion",
-      "rule_group": "形容词转换",
-      "input_label": "動詞",
-      "output_category": "形容詞",
-      "terminal_mode": "continue",
-      "order_rank": 40,
+      "stage": "desire",
+      "rule_group": "难易",
+      "input_label": "动词／助动词连用形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
       "exclude_input_ctypes": [
         "助動詞-マス",
         "助動詞-タ",
         "助動詞-デス",
         "助動詞-ダ"
       ],
-      "input_category_mode": "exact",
-      "input_categories": [
-        "動詞"
-      ]
+      "output_category": "形容詞",
+      "terminal_mode": "continue",
+      "order_rank": 40
     },
     "connection_type": "direct",
-    "connection_rule": "continuative"
+    "connection_rule": "difficulty"
   },
   "ease": {
     "definition": {
@@ -87,26 +93,27 @@
       "prototype": "やすい"
     },
     "execution": {
-      "stage": "desire",
       "executor": "i_adjective_conversion",
-      "rule_group": "形容词转换",
-      "input_label": "動詞",
-      "output_category": "形容詞",
-      "terminal_mode": "continue",
-      "order_rank": 40,
+      "stage": "desire",
+      "rule_group": "难易",
+      "input_label": "动词／助动词连用形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
       "exclude_input_ctypes": [
         "助動詞-マス",
         "助動詞-タ",
         "助動詞-デス",
         "助動詞-ダ"
       ],
-      "input_category_mode": "exact",
-      "input_categories": [
-        "動詞"
-      ]
+      "output_category": "形容詞",
+      "terminal_mode": "continue",
+      "order_rank": 40
     },
     "connection_type": "direct",
-    "connection_rule": "continuative"
+    "connection_rule": "ease"
   },
   "kamoshirenai": {
     "definition": {
@@ -116,21 +123,22 @@
       "prototype": "かもしれない"
     },
     "execution": {
-      "stage": "modality",
       "executor": "i_adjective_conversion",
-      "rule_group": "兼容接续",
-      "input_label": "用言",
-      "output_category": "形容詞",
-      "terminal_mode": "continue",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "可能性",
+      "input_label": "体言词干或用言普通形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
+        "名詞",
+        "代名詞",
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "助動詞"
+      ],
+      "output_category": "形容詞",
+      "terminal_mode": "continue",
+      "order_rank": 70
     },
     "connection_type": "sequence",
     "connection_rule": "kamoshirenai"
@@ -143,12 +151,17 @@
       "prototype": "こと"
     },
     "execution": {
-      "stage": "conversion",
       "executor": "nominalization",
-      "rule_group": "形式名词",
+      "stage": "conversion",
+      "rule_group": "内容名词化",
+      "input_label": "用言连体形或体言＋な",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
+        "形状詞",
+        "名詞",
+        "代名詞",
         "助動詞"
       ],
       "input_forms": [
@@ -156,11 +169,9 @@
         "attributive"
       ],
       "output_category": "名詞",
-      "terminal_mode": "continue",
-      "order_rank": 45,
       "output_form": "stem",
-      "input_label": "",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "continue",
+      "order_rank": 45
     },
     "connection_type": "direct",
     "connection_rule": "koto"
@@ -173,10 +184,10 @@
       "prototype": "まま"
     },
     "execution": {
-      "stage": "conversion",
       "executor": "nominalization",
-      "rule_group": "形式名词",
-      "input_label": "连体修饰",
+      "stage": "conversion",
+      "rule_group": "状态保持",
+      "input_label": "用言连体形或体言＋の",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
@@ -206,6 +217,10 @@
       "title": "名词化",
       "concept": "grammar.functional.sa",
       "prototype": "さ",
+      "display_forms": [
+        "さ",
+        "の"
+      ],
       "variants": [
         {
           "token": {
@@ -221,13 +236,10 @@
       ]
     },
     "execution": {
-      "stage": "conversion",
       "executor": "nominalization",
+      "stage": "conversion",
       "rule_group": "名词化",
       "input_label": "用言连体形或形容词词干",
-      "output_category": "名詞",
-      "terminal_mode": "continue",
-      "order_rank": 45,
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
@@ -237,7 +249,10 @@
         "代名詞",
         "助動詞",
         "文語用言"
-      ]
+      ],
+      "output_category": "名詞",
+      "terminal_mode": "continue",
+      "order_rank": 45
     },
     "connection_type": "direct",
     "connection_rule": "nominalization"
@@ -246,24 +261,25 @@
     "definition": {
       "label": "典型性",
       "title": "典型性",
-      "concept": "grammar.modality.rashii",
+      "concept": "grammar.suffix.rashii_characteristic",
       "prototype": "らしい"
     },
     "execution": {
-      "stage": "desire",
       "executor": "i_adjective_conversion",
+      "stage": "desire",
       "rule_group": "典型性",
-      "input_label": "名詞",
-      "output_category": "形容詞",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 40,
+      "input_label": "名词词干",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "名詞"
+        "名詞",
+        "代名詞"
       ],
       "input_forms": [
         "stem"
       ],
-      "input_category_mode": "judgement_compatible"
+      "output_category": "形容詞",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 40
     },
     "connection_type": "direct",
     "connection_rule": "rashii_characteristic"
@@ -276,16 +292,16 @@
       "prototype": "しかない"
     },
     "execution": {
-      "stage": "conversion",
       "executor": "i_adjective_conversion",
+      "stage": "conversion",
       "rule_group": "限定与选择",
+      "input_label": "动词普通形或名词",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
-        "形容詞",
         "助動詞",
         "名詞",
-        "代名詞",
-        "形状詞"
+        "代名詞"
       ],
       "input_forms": [
         "stem",
@@ -294,9 +310,7 @@
       ],
       "output_category": "形容詞",
       "terminal_mode": "continue",
-      "order_rank": 50,
-      "input_label": "",
-      "input_category_mode": "judgement_compatible"
+      "order_rank": 50
     },
     "connection_type": "sequence",
     "connection_rule": "shika_nai"

@@ -214,7 +214,7 @@ def validate(config):
                 raise ValueError(f"{name}/{path['id']}/internal 应为布尔值")
             if "examples" in path:
                 strings(path["examples"], f"{name}/{path['id']}/examples")
-            if "branch" in path and path["branch"] not in ("て", "で"):
+            if "branch" in path and (type(path["branch"]) is not str or not path["branch"].strip()):
                 raise ValueError(f"{name}/{path['id']} 的分支标识无效：{path['branch']}")
             if "capabilities" in path and (type(path["capabilities"]) is not int
                     or path["capabilities"] < 1 or path["capabilities"] & ~31

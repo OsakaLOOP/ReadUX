@@ -1,126 +1,62 @@
 {
   "classical_beranari": {
-    "label": "推量",
+    "label": "文言推量",
     "auxiliary": "classical_beranari",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
+        "label": "一般动词・形容词终止形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input0_adjective",
-        "group": "イ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input0_auxiliary",
-        "group": "助动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "行く → 行くべらなり",
+          "美し → 美しべらなり"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input1",
         "group": "文言用言",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
+        "label": "ラ变及ラ变型助动词连体形",
+        "steps": [],
         "input": "input1",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input1_adjective",
-        "group": "イ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input1_na",
-        "group": "ナ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input1_auxiliary",
-        "group": "助动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "あり → あるべらなり",
+          "けり → けるべらなり"
+        ]
+      },
+      {
+        "id": "input2",
+        "group": "文言用言",
+        "label": "文言助动词：ず",
+        "steps": [
+          "变ざる"
+        ],
+        "input": "input2",
+        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
+          "助動詞"
+        ],
+        "examples": [
+          "見ず → 見ざるべらなり",
+          "知らず → 知らざるべらなり"
         ]
       }
     ]
@@ -141,6 +77,10 @@
           "形容詞",
           "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "行く → 行くべし",
+          "美し → 美しべし"
         ]
       },
       {
@@ -155,6 +95,10 @@
           "形容詞",
           "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "あり → あるべし",
+          "けり → けるべし"
         ]
       },
       {
@@ -171,404 +115,300 @@
           "形容詞",
           "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "見ず → 見ざるべし",
+          "知らず → 知らざるべし"
         ]
       }
     ]
   },
   "classical_classical_nu": {
-    "label": "完了／自然成立",
+    "label": "文言完了／自然成立",
     "auxiliary": "classical_classical_nu",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "连用形／未然形",
-        "steps": [
-          "连用形／未然形"
-        ],
+        "label": "用言连用形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "连用形／未然形",
-        "steps": [
-          "连用形／未然形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "散る → 散りぬ",
+          "咲く → 咲きぬ"
         ]
       }
     ]
   },
   "classical_gotokunari": {
-    "label": "比况",
+    "label": "文言比况",
     "auxiliary": "classical_gotokunari",
     "paths": [
       {
+        "id": "input0_na",
+        "group": "ナ形容词",
+        "label": "词干（＋の）",
+        "steps": [],
+        "input": "input0",
+        "categories": [
+          "形状詞"
+        ],
+        "examples": [
+          "当然 → 当然のごとくなり",
+          "同様 → 同様のごとくなり"
+        ]
+      },
+      {
         "id": "input0_noun",
         "group": "名词",
-        "label": "词干",
-        "steps": [
-          "词干"
-        ],
+        "label": "词干（＋の）",
+        "steps": [],
         "input": "input0",
         "categories": [
           "名詞",
           "代名詞"
-        ]
-      },
-      {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "词干",
-        "steps": [
-          "词干"
         ],
-        "input": "input0",
-        "categories": [
-          "形状詞"
+        "examples": [
+          "花 → 花のごとくなり",
+          "雪 → 雪のごとくなり"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input1",
         "group": "文言用言",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
+        "label": "用言连体形",
+        "steps": [],
         "input": "input1",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input1_adjective",
-        "group": "イ形容词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input1_na",
-        "group": "ナ形容词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input1_auxiliary",
-        "group": "助动词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "行く → 行くがごとくなり",
+          "流る → 流るるごとくなり"
         ]
       }
     ]
   },
   "classical_gotoshi": {
-    "label": "如同／仿佛",
+    "label": "文言比况",
     "auxiliary": "classical_gotoshi",
     "paths": [
       {
+        "id": "input0_na",
+        "group": "ナ形容词",
+        "label": "词干＋の",
+        "steps": [],
+        "input": "input0",
+        "categories": [
+          "形状詞"
+        ],
+        "examples": [
+          "当然 → 当然のごとし",
+          "同様 → 同様のごとし"
+        ]
+      },
+      {
         "id": "input0_noun",
         "group": "名词",
-        "label": "词干",
-        "steps": [
-          "词干"
-        ],
+        "label": "词干＋の",
+        "steps": [],
         "input": "input0",
         "categories": [
           "名詞",
           "代名詞"
-        ]
-      },
-      {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "词干",
-        "steps": [
-          "词干"
         ],
-        "input": "input0",
-        "categories": [
-          "形状詞"
+        "examples": [
+          "雪 → 雪のごとし",
+          "花 → 花のごとし"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input1",
         "group": "文言用言",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
+        "label": "用言连体形",
+        "steps": [],
         "input": "input1",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input1_adjective",
-        "group": "イ形容词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input1_na",
-        "group": "ナ形容词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input1_auxiliary",
-        "group": "助动词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "行く → 行くがごとし",
+          "流る → 流るるごとし"
         ]
       }
     ]
   },
   "classical_ji": {
-    "label": "否定推量／否定意志",
+    "label": "文言否定推量／意志",
     "auxiliary": "classical_ji",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
+        "label": "用言未然形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "行く → 行かじ",
+          "見る → 見じ"
         ]
       }
     ]
   },
   "classical_kemu": {
-    "label": "过去推量／传闻",
+    "label": "文言过去推量／传闻",
     "auxiliary": "classical_kemu",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
+        "label": "用言连用形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "咲く → 咲きけむ",
+          "見る → 見けむ"
         ]
       }
     ]
   },
   "classical_kerashi": {
-    "label": "过去推定／咏叹",
+    "label": "文言过去推定／咏叹",
     "auxiliary": "classical_kerashi",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
+        "label": "用言连用形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "来る → 来（き）にけらし",
+          "咲く → 咲きけらし"
         ]
       }
     ]
   },
   "classical_keri": {
-    "label": "过去／咏叹",
+    "label": "文言过去／咏叹",
     "auxiliary": "classical_keri",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "连用形／终止形",
-        "steps": [
-          "连用形／终止形"
-        ],
+        "label": "用言连用形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
+          "文語用言",
+          "動詞"
+        ],
+        "examples": [
+          "咲く → 咲きけり",
+          "見る → 見けり"
         ]
       },
       {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "连用形／终止形",
-        "steps": [
-          "连用形／终止形"
-        ],
-        "input": "input0",
+        "id": "input1",
+        "group": "文言用言",
+        "label": "用言连用形",
+        "steps": [],
+        "input": "input1",
         "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "咲く → 咲きけり",
+          "見る → 見けり"
         ]
       }
     ]
   },
   "classical_ki": {
-    "label": "过去",
+    "label": "文言过去",
     "auxiliary": "classical_ki",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "连用形／终止形",
-        "steps": [
-          "连用形／终止形"
-        ],
+        "label": "用言连用形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
+          "文語用言",
+          "動詞"
+        ],
+        "examples": [
+          "見る → 見き",
+          "咲く → 咲きし"
         ]
       },
       {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "连用形／终止形",
-        "steps": [
-          "连用形／终止形"
-        ],
-        "input": "input0",
+        "id": "input1",
+        "group": "文言用言",
+        "label": "カ变／サ变／ラ变特殊形",
+        "steps": [],
+        "input": "input1",
         "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "来る → 来（こ）し",
+          "す → せし",
+          "あり → ありき"
         ]
       }
     ]
   },
   "classical_mahoshi": {
-    "label": "愿望",
+    "label": "文言愿望",
     "auxiliary": "classical_mahoshi",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
+        "label": "用言未然形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "行く → 行かまほし",
+          "見る → 見まほし"
         ]
       }
     ]
   },
   "classical_maji": {
-    "label": "否定推量／禁止",
+    "label": "文言否定推量／禁止",
     "auxiliary": "classical_maji",
     "paths": [
       {
@@ -583,6 +423,10 @@
           "形容詞",
           "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "行く → 行くまじ",
+          "美し → 美しまじ"
         ]
       },
       {
@@ -597,6 +441,10 @@
           "形容詞",
           "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "あり → あるまじ",
+          "けり → けるまじ"
         ]
       },
       {
@@ -613,882 +461,522 @@
           "形容詞",
           "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "見ず → 見ざるまじ",
+          "知らず → 知らざるまじ"
         ]
       },
       {
         "id": "input3",
         "group": "文言用言",
-        "label": "一段／カ变连用形（兼容）",
+        "label": "一段／カ变连用形",
         "steps": [],
         "input": "input3",
         "categories": [
           "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "見る → 見まじ",
+          "来る → 来（こ）まじ"
         ]
       }
     ]
   },
   "classical_mashi": {
-    "label": "反实／愿望",
+    "label": "文言反实／愿望",
     "auxiliary": "classical_mashi",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
+        "label": "用言未然形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "咲く → 咲かまし",
+          "見る → 見まし"
         ]
       }
     ]
   },
   "classical_meri": {
-    "label": "推定／婉曲",
+    "label": "文言推定／婉曲",
     "auxiliary": "classical_meri",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
+        "label": "一般动词・形容词终止形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input0_adjective",
-        "group": "イ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input0_auxiliary",
-        "group": "助动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "行く → 行くめり",
+          "美し → 美しめり"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input1",
         "group": "文言用言",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
+        "label": "ラ变及ラ变型助动词连体形",
+        "steps": [],
         "input": "input1",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input1_adjective",
-        "group": "イ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input1_na",
-        "group": "ナ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input1_auxiliary",
-        "group": "助动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "あり → あるめり",
+          "けり → けるめり"
+        ]
+      },
+      {
+        "id": "input2",
+        "group": "文言用言",
+        "label": "文言助动词：ず",
+        "steps": [
+          "变ざる"
+        ],
+        "input": "input2",
+        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
+          "助動詞"
+        ],
+        "examples": [
+          "見ず → 見ざるめり",
+          "知らず → 知らざるめり"
         ]
       }
     ]
   },
   "classical_mu": {
-    "label": "推量／意志／婉曲",
+    "label": "文言推量／意志",
     "auxiliary": "classical_mu",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
+        "label": "用言未然形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "行く → 行かむ",
+          "見る → 見む"
         ]
       }
     ]
   },
   "classical_muzu": {
-    "label": "推量／意志",
+    "label": "文言推量／意志",
     "auxiliary": "classical_muzu",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
+        "label": "用言未然形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "行く → 行かむず",
+          "見る → 見むず"
         ]
       }
     ]
   },
   "classical_nari_copula": {
-    "label": "断定／存在",
+    "label": "文言断定／存在",
     "auxiliary": "classical_nari_copula",
     "paths": [
-      {
-        "id": "input0_noun",
-        "group": "名词",
-        "label": "词干",
-        "steps": [
-          "词干"
-        ],
-        "input": "input0",
-        "categories": [
-          "名詞",
-          "代名詞"
-        ]
-      },
       {
         "id": "input0_na",
         "group": "ナ形容词",
         "label": "词干",
-        "steps": [
-          "词干"
-        ],
+        "steps": [],
         "input": "input0",
         "categories": [
           "形状詞"
+        ],
+        "examples": [
+          "静か → 静かなり",
+          "あはれ → あはれなり"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input0_noun",
+        "group": "名词",
+        "label": "词干",
+        "steps": [],
+        "input": "input0",
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "examples": [
+          "山 → 山なり",
+          "春 → 春なり"
+        ]
+      },
+      {
+        "id": "input1",
         "group": "文言用言",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
+        "label": "用言连体形",
+        "steps": [],
         "input": "input1",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input1_adjective",
-        "group": "イ形容词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input1_na",
-        "group": "ナ形容词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input1_auxiliary",
-        "group": "助动词",
-        "label": "连体形",
-        "steps": [
-          "连体形"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "見ゆ → 見ゆるなり",
+          "美し → 美しきなり"
         ]
       }
     ]
   },
   "classical_nari_hearsay": {
-    "label": "传闻／推定",
+    "label": "文言传闻／推定",
     "auxiliary": "classical_nari_hearsay",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
+        "label": "一般动词・形容词终止形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input0_adjective",
-        "group": "イ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input0_auxiliary",
-        "group": "助动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "行く → 行くなり",
+          "美し → 美しなり"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input1",
         "group": "文言用言",
-        "label": "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
+        "label": "ラ变及ラ变型助动词连体形",
+        "steps": [],
         "input": "input1",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input1_adjective",
-        "group": "イ形容词",
-        "label": "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input1_na",
-        "group": "ナ形容词",
-        "label": "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input1_auxiliary",
-        "group": "助动词",
-        "label": "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连用形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "あり → あるなり",
+          "けり → けるなり"
+        ]
+      },
+      {
+        "id": "input2",
+        "group": "文言用言",
+        "label": "文言助动词：ず",
+        "steps": [
+          "变ざる"
+        ],
+        "input": "input2",
+        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
+          "助動詞"
+        ],
+        "examples": [
+          "見ず → 見ざるなり",
+          "知らず → 知らざるなり"
         ]
       }
     ]
   },
   "classical_ramu": {
-    "label": "现在推量／传闻",
+    "label": "文言现在推量／传闻",
     "auxiliary": "classical_ramu",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
+        "label": "一般动词・形容词终止形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input0_adjective",
-        "group": "イ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input0_auxiliary",
-        "group": "助动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "行く → 行くらむ",
+          "美し → 美しらむ"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input1",
         "group": "文言用言",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
+        "label": "ラ变及ラ变型助动词连体形",
+        "steps": [],
         "input": "input1",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input1_adjective",
-        "group": "イ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input1_na",
-        "group": "ナ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input1_auxiliary",
-        "group": "助动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "あり → あるらむ",
+          "けり → けるらむ"
+        ]
+      },
+      {
+        "id": "input2",
+        "group": "文言用言",
+        "label": "文言助动词：ず",
+        "steps": [
+          "变ざる"
+        ],
+        "input": "input2",
+        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
+          "助動詞"
+        ],
+        "examples": [
+          "見ず → 見ざるらむ",
+          "知らず → 知らざるらむ"
         ]
       }
     ]
   },
   "classical_raru": {
-    "label": "受身／自发／可能／尊敬",
+    "label": "文言被动／可能等",
     "auxiliary": "classical_raru",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形／连用形 · 排除指定活用型",
-        "steps": [
-          "未然形／连用形 · 排除指定活用型"
-        ],
+        "label": "一段・二段・カ变・サ变未然形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形／连用形 · 排除指定活用型",
-        "steps": [
-          "未然形／连用形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "見る → 見らる",
+          "受く → 受けらる",
+          "来る → 来（こ）らる"
         ]
       }
     ]
   },
   "classical_rashi": {
-    "label": "推定",
+    "label": "文言推定",
     "auxiliary": "classical_rashi",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
+        "label": "一般动词・形容词终止形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input0_adjective",
-        "group": "イ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input0_auxiliary",
-        "group": "助动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "行く → 行くらし",
+          "美し → 美しらし"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input1",
         "group": "文言用言",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
+        "label": "ラ变及ラ变型助动词连体形",
+        "steps": [],
         "input": "input1",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input1_adjective",
-        "group": "イ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input1_na",
-        "group": "ナ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input1_auxiliary",
-        "group": "助动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "あり → あるらし",
+          "けり → けるらし"
+        ]
+      },
+      {
+        "id": "input2",
+        "group": "文言用言",
+        "label": "文言助动词：ず",
+        "steps": [
+          "变ざる"
+        ],
+        "input": "input2",
+        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
+          "助動詞"
+        ],
+        "examples": [
+          "見ず → 見ざるらし",
+          "知らず → 知らざるらし"
         ]
       }
     ]
   },
   "classical_ri": {
-    "label": "存续／完了",
+    "label": "文言完了／存续",
     "auxiliary": "classical_ri",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形 · 文語サ行変格／サ行変格",
+        "label": "サ变未然形",
         "steps": [
-          "未然形 · 文語サ行変格／サ行変格"
+          "变せ"
         ],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形 · 文語サ行変格／サ行変格",
-        "steps": [
-          "未然形 · 文語サ行変格／サ行変格"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "す → せり"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input1",
         "group": "文言用言",
-        "label": "已然形 · 文語四段／四段",
+        "label": "四段已然形",
         "steps": [
-          "已然形 · 文語四段／四段"
+          "词尾变エ段"
         ],
         "input": "input1",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "已然形 · 文語四段／四段",
-        "steps": [
-          "已然形 · 文語四段／四段"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "咲く → 咲けり",
+          "読む → 読めり"
         ]
       }
     ]
   },
   "classical_ru": {
-    "label": "受身／自发／可能／尊敬",
+    "label": "文言被动／可能等",
     "auxiliary": "classical_ru",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格",
-        "steps": [
-          "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格"
-        ],
+        "label": "四段・ナ变・ラ变未然形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格",
-        "steps": [
-          "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "書く → 書かる",
+          "死ぬ → 死なる",
+          "あり → あらる"
         ]
       }
     ]
   },
   "classical_sasu": {
-    "label": "使役／尊敬",
+    "label": "文言使役／尊敬",
     "auxiliary": "classical_sasu",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形 · 排除指定活用型",
-        "steps": [
-          "未然形 · 排除指定活用型"
-        ],
+        "label": "一段・二段・カ变・サ变未然形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形 · 排除指定活用型",
-        "steps": [
-          "未然形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "見る → 見さす",
+          "受く → 受けさす",
+          "来る → 来（こ）さす"
         ]
       }
     ]
   },
   "classical_shimu": {
-    "label": "使役／尊敬",
+    "label": "文言使役／尊敬",
     "auxiliary": "classical_shimu",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
+        "label": "用言未然形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形",
-        "steps": [
-          "未然形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "行く → 行かしむ",
+          "見る → 見しむ",
+          "す → せしむ"
         ]
       }
     ]
   },
   "classical_su": {
-    "label": "使役／尊敬",
+    "label": "文言使役／尊敬",
     "auxiliary": "classical_su",
     "paths": [
       {
@@ -1500,50 +988,61 @@
         "categories": [
           "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "書く → 書かす",
+          "死ぬ → 死なす",
+          "あり → あらす"
         ]
       }
     ]
   },
   "classical_tari_copula": {
-    "label": "断定",
+    "label": "文言断定",
     "auxiliary": "classical_tari_copula",
     "paths": [
       {
-        "id": "input0_adverb",
+        "id": "input0_na",
+        "group": "ナ形容词",
+        "label": "词干",
+        "steps": [],
         "input": "input0",
-        "group": "副词",
-        "label": "タリ活用可能词干",
-        "steps": [
-          "タリ活用可能词干"
-        ],
         "categories": [
-          "副詞"
+          "形状詞"
         ],
-        "capabilities": 16
+        "examples": [
+          "堂々 → 堂々たり",
+          "悠然 → 悠然たり"
+        ]
       },
       {
         "id": "input0_noun",
         "group": "名词",
         "label": "词干",
-        "steps": [
-          "词干"
-        ],
+        "steps": [],
         "input": "input0",
         "categories": [
           "名詞",
           "代名詞"
+        ],
+        "examples": [
+          "君子 → 君子たり",
+          "師 → 師たり"
         ]
       },
       {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "词干",
-        "steps": [
-          "词干"
-        ],
+        "id": "input0_adverb",
+        "group": "副词",
+        "label": "タリ型副词词干",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "形状詞"
+          "副詞"
+        ],
+        "capabilities": 16,
+        "examples": [
+          "青々 → 青々たり",
+          "赤々 → 赤々たり"
         ]
       }
     ]
@@ -1562,66 +1061,52 @@
           "文語用言",
           "動詞",
           "助動詞"
+        ],
+        "examples": [
+          "咲く → 咲きたり",
+          "見る → 見たり"
         ]
       }
     ]
   },
   "classical_tashi": {
-    "label": "愿望",
+    "label": "文言愿望",
     "auxiliary": "classical_tashi",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
+        "label": "用言连用形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "聞く → 聞きたし",
+          "見る → 見たし"
         ]
       }
     ]
   },
   "classical_tsu": {
-    "label": "完了／强意",
+    "label": "文言完了／强意",
     "auxiliary": "classical_tsu",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
+        "label": "用言连用形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
+        ],
+        "examples": [
+          "見る → 見つ",
+          "書く → 書きつ"
         ]
       }
     ]
@@ -1638,6 +1123,10 @@
         "input": "input0",
         "categories": [
           "形状詞"
+        ],
+        "examples": [
+          "当然 → 当然のやうなり",
+          "同様 → 同様のやうなり"
         ]
       },
       {
@@ -1649,6 +1138,10 @@
         "categories": [
           "名詞",
           "代名詞"
+        ],
+        "examples": [
+          "花 → 花のやうなり",
+          "雪 → 雪のやうなり"
         ]
       },
       {
@@ -1663,6 +1156,10 @@
           "形容詞",
           "形状詞",
           "助動詞"
+        ],
+        "examples": [
+          "咲く → 咲くやうなり",
+          "流る → 流るるやうなり"
         ]
       }
     ]

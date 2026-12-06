@@ -1804,7 +1804,7 @@
     {
       "concept_id": "grammar.restriction.shika_nai",
       "kind": "construction",
-      "canonical_label": "〜しかない／ほかない",
+      "canonical_label": "しかない（唯一选择）",
       "aliases": [],
       "semantic_domains": [
         "restriction",
@@ -2051,7 +2051,7 @@
     {
       "concept_id": "grammar.modality.you",
       "kind": "construction",
-      "canonical_label": "ようだ（推量／比喻）",
+      "canonical_label": "比况／推量",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -2079,7 +2079,7 @@
     {
       "concept_id": "grammar.modality.mitai",
       "kind": "construction",
-      "canonical_label": "みたいだ（推量／比喻）",
+      "canonical_label": "みたいだ（比况／推量）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -2108,7 +2108,7 @@
     {
       "concept_id": "grammar.modality.rashii",
       "kind": "construction",
-      "canonical_label": "らしい（推量／典型）",
+      "canonical_label": "らしい（推量）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -2136,7 +2136,7 @@
     {
       "concept_id": "grammar.obligation.beki",
       "kind": "construction",
-      "canonical_label": "べきだ（应当）",
+      "canonical_label": "べきだ（当为）",
       "aliases": [],
       "semantic_domains": [
         "obligation",
@@ -2163,7 +2163,7 @@
     {
       "concept_id": "grammar.expectation.hazu",
       "kind": "construction",
-      "canonical_label": "はずだ（应当／预期）",
+      "canonical_label": "はず（预期）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -2191,7 +2191,7 @@
     {
       "concept_id": "grammar.adjective.yasui",
       "kind": "construction",
-      "canonical_label": "〜やすい（容易）",
+      "canonical_label": "やすい（容易）",
       "aliases": [],
       "semantic_domains": [
         "evaluation",
@@ -2218,7 +2218,7 @@
     {
       "concept_id": "grammar.adjective.nikui",
       "kind": "construction",
-      "canonical_label": "〜にくい／〜づらい（困难）",
+      "canonical_label": "にくい（困难）",
       "aliases": [],
       "semantic_domains": [
         "evaluation",
@@ -2245,7 +2245,7 @@
     {
       "concept_id": "grammar.auxiliary.sugiru",
       "kind": "construction",
-      "canonical_label": "〜すぎる（过度）",
+      "canonical_label": "すぎる（过度）",
       "aliases": [],
       "semantic_domains": [
         "aspect",
@@ -2272,7 +2272,7 @@
     {
       "concept_id": "grammar.auxiliary.hajimeru",
       "kind": "construction",
-      "canonical_label": "〜始める（开始）",
+      "canonical_label": "始める（动作开始）",
       "aliases": [],
       "semantic_domains": [
         "aspect"
@@ -2298,7 +2298,7 @@
     {
       "concept_id": "grammar.auxiliary.tsuzukeru",
       "kind": "construction",
-      "canonical_label": "〜続ける／〜通す（持续）",
+      "canonical_label": "続ける／通す（动作持续）",
       "aliases": [],
       "semantic_domains": [
         "aspect"
@@ -2324,7 +2324,7 @@
     {
       "concept_id": "grammar.auxiliary.owaru",
       "kind": "construction",
-      "canonical_label": "〜終わる／〜終える（完成）",
+      "canonical_label": "終わる／終える（动作结束）",
       "aliases": [],
       "semantic_domains": [
         "aspect"
@@ -2350,7 +2350,7 @@
     {
       "concept_id": "grammar.auxiliary.makuru",
       "kind": "construction",
-      "canonical_label": "〜まくる（反复）",
+      "canonical_label": "まくる（接连／反复）",
       "aliases": [],
       "semantic_domains": [
         "aspect"
@@ -2377,7 +2377,7 @@
     {
       "concept_id": "grammar.auxiliary.dasu",
       "kind": "construction",
-      "canonical_label": "〜出す（突然开始）",
+      "canonical_label": "出す（突然开始）",
       "aliases": [],
       "semantic_domains": [
         "aspect"
@@ -2403,7 +2403,7 @@
     {
       "concept_id": "grammar.auxiliary.naosu",
       "kind": "construction",
-      "canonical_label": "〜直す（重新）",
+      "canonical_label": "直す（重新／改正）",
       "aliases": [],
       "semantic_domains": [
         "aspect"
@@ -2429,7 +2429,7 @@
     {
       "concept_id": "grammar.auxiliary.kakeru",
       "kind": "construction",
-      "canonical_label": "〜かける（未完）",
+      "canonical_label": "かける（动作未完／正要）",
       "aliases": [],
       "semantic_domains": [
         "aspect"
@@ -2455,7 +2455,7 @@
     {
       "concept_id": "grammar.auxiliary.kiru",
       "kind": "construction",
-      "canonical_label": "〜切る／〜抜く／〜尽くす（彻底）",
+      "canonical_label": "切る／抜く／尽くす（彻底完成）",
       "aliases": [],
       "semantic_domains": [
         "aspect"
@@ -2481,7 +2481,7 @@
     {
       "concept_id": "grammar.auxiliary.kaneru",
       "kind": "construction",
-      "canonical_label": "〜かねる（难以）",
+      "canonical_label": "かねる（难以／不便）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -2509,7 +2509,7 @@
     {
       "concept_id": "grammar.auxiliary.sokonau",
       "kind": "construction",
-      "canonical_label": "〜損なう（失败）",
+      "canonical_label": "損なう（做错／未能）",
       "aliases": [],
       "semantic_domains": [
         "aspect",
@@ -2537,7 +2537,7 @@
     {
       "concept_id": "grammar.auxiliary.sobireru",
       "kind": "construction",
-      "canonical_label": "〜そびれる（错过）",
+      "canonical_label": "そびれる（错失机会）",
       "aliases": [],
       "semantic_domains": [
         "aspect",
@@ -2564,7 +2564,7 @@
     {
       "concept_id": "grammar.classical.zu",
       "kind": "construction",
-      "canonical_label": "ず（文言否定）",
+      "canonical_label": "ず／ずに（文言否定）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -2592,7 +2592,7 @@
     {
       "concept_id": "grammar.classical.gotoshi",
       "kind": "construction",
-      "canonical_label": "ごとし／ごとき（文言比况）",
+      "canonical_label": "ごとし（文言比况）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -2649,7 +2649,7 @@
     {
       "concept_id": "grammar.auxiliary.hoshii",
       "kind": "construction",
-      "canonical_label": "ほしい（て形补助）",
+      "canonical_label": "てほしい（希望他人）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -2676,7 +2676,7 @@
     {
       "concept_id": "grammar.auxiliary.goran",
       "kind": "construction",
-      "canonical_label": "ごらん（て形补助）",
+      "canonical_label": "てごらん（建议尝试）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -2704,7 +2704,7 @@
     {
       "concept_id": "grammar.auxiliary.miseru",
       "kind": "construction",
-      "canonical_label": "みせる（て形补助）",
+      "canonical_label": "てみせる（决心／做给人看）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -2731,7 +2731,7 @@
     {
       "concept_id": "grammar.auxiliary.tamaranai",
       "kind": "construction",
-      "canonical_label": "たまらない（て形补助）",
+      "canonical_label": "强烈感受（てたまらない）",
       "aliases": [],
       "semantic_domains": [
         "evaluation",
@@ -2758,7 +2758,7 @@
     {
       "concept_id": "grammar.auxiliary.naranai",
       "kind": "construction",
-      "canonical_label": "ならない（て形补助）",
+      "canonical_label": "てならない（不禁／非常）",
       "aliases": [],
       "semantic_domains": [
         "evaluation",
@@ -2785,7 +2785,7 @@
     {
       "concept_id": "grammar.auxiliary.yamanai",
       "kind": "construction",
-      "canonical_label": "やまない（て形补助）",
+      "canonical_label": "てやまない（始终怀抱／无比）",
       "aliases": [],
       "semantic_domains": [
         "emotion",
@@ -2849,7 +2849,7 @@
     {
       "concept_id": "grammar.copula.de_aru",
       "kind": "construction",
-      "canonical_label": "〜である",
+      "canonical_label": "である（书面断定）",
       "aliases": [
         "书面判断である"
       ],
@@ -2969,7 +2969,7 @@
     {
       "concept_id": "grammar.sentence_particle.na",
       "kind": "particle",
-      "canonical_label": "な（终助词）",
+      "canonical_label": "な（禁止）",
       "aliases": [],
       "semantic_domains": [
         "discourse",
@@ -3052,7 +3052,7 @@
     {
       "concept_id": "grammar.formal.koto",
       "kind": "formal_noun",
-      "canonical_label": "〜こと",
+      "canonical_label": "こと（内容名词化）",
       "aliases": [],
       "semantic_domains": [
         "nominalization",
@@ -3112,7 +3112,7 @@
     {
       "concept_id": "grammar.formal.mama",
       "kind": "formal_noun",
-      "canonical_label": "〜まま",
+      "canonical_label": "まま（状态保持）",
       "aliases": [],
       "semantic_domains": [
         "state",
@@ -3258,7 +3258,7 @@
     {
       "concept_id": "grammar.connective.kedo",
       "kind": "particle",
-      "canonical_label": "〜けど",
+      "canonical_label": "けど（逆接／铺垫）",
       "aliases": [],
       "semantic_domains": [
         "connection",
@@ -3517,7 +3517,7 @@
     {
       "concept_id": "grammar.modality.kamo",
       "kind": "particle",
-      "canonical_label": "かも（しれない）",
+      "canonical_label": "かもしれない（可能性）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -3599,7 +3599,7 @@
     {
       "concept_id": "grammar.connective.noni",
       "kind": "particle",
-      "canonical_label": "〜のに",
+      "canonical_label": "のに",
       "aliases": [],
       "semantic_domains": [
         "connection",
@@ -3627,7 +3627,7 @@
     {
       "concept_id": "grammar.particle.kurai",
       "kind": "particle",
-      "canonical_label": "くらい／ぐらい",
+      "canonical_label": "くらい／ぐらい（程度／约量）",
       "aliases": [],
       "semantic_domains": [
         "degree",
@@ -3859,7 +3859,7 @@
     {
       "concept_id": "grammar.adverb.suru",
       "kind": "construction",
-      "canonical_label": "副词＋する",
+      "canonical_label": "副词＋する（动词化）",
       "aliases": [],
       "semantic_domains": [],
       "function_tags": [],
@@ -3880,7 +3880,7 @@
     {
       "concept_id": "grammar.adverb.to",
       "kind": "construction",
-      "canonical_label": "状态修饰と",
+      "canonical_label": "副词＋と（状态修饰）",
       "aliases": [],
       "semantic_domains": [],
       "function_tags": [],
@@ -3901,7 +3901,7 @@
     {
       "concept_id": "grammar.adverb.to_suru",
       "kind": "construction",
-      "canonical_label": "状态词干＋とする",
+      "canonical_label": "副词＋とする（状态述语化）",
       "aliases": [],
       "semantic_domains": [],
       "function_tags": [],
@@ -4174,7 +4174,7 @@
     {
       "concept_id": "grammar.classical.meri",
       "kind": "construction",
-      "canonical_label": "めり（文言推定／婉曲）",
+      "canonical_label": "めり（文言视觉推定／婉曲）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4230,7 +4230,7 @@
     {
       "concept_id": "grammar.classical.rashi",
       "kind": "construction",
-      "canonical_label": "らし（文言推定）",
+      "canonical_label": "らし（文言客观推定）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4258,7 +4258,7 @@
     {
       "concept_id": "grammar.classical.ramu",
       "kind": "construction",
-      "canonical_label": "らむ（文言现在推量／传闻）",
+      "canonical_label": "らむ／らん（文言现在推量）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4286,7 +4286,7 @@
     {
       "concept_id": "grammar.classical.kemu",
       "kind": "construction",
-      "canonical_label": "けむ（文言过去推量／传闻）",
+      "canonical_label": "けむ／けん（文言过去推量）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4314,7 +4314,7 @@
     {
       "concept_id": "grammar.classical.mashi",
       "kind": "construction",
-      "canonical_label": "まし（文言反实／愿望）",
+      "canonical_label": "まし（文言反实虚拟／犹豫）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4342,7 +4342,7 @@
     {
       "concept_id": "grammar.classical.muzu",
       "kind": "construction",
-      "canonical_label": "むず（文言推量／意志）",
+      "canonical_label": "むず／んず（文言推量／意志）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4398,7 +4398,7 @@
     {
       "concept_id": "grammar.classical.ri",
       "kind": "construction",
-      "canonical_label": "り（文言存续／完了）",
+      "canonical_label": "り（文言完了／存续）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4454,7 +4454,7 @@
     {
       "concept_id": "grammar.classical.tari_perfect",
       "kind": "construction",
-      "canonical_label": "たり（文言存续／完了）",
+      "canonical_label": "たり（文言完了／存续）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4650,7 +4650,7 @@
     {
       "concept_id": "grammar.classical.su",
       "kind": "construction",
-      "canonical_label": "す（文言使役）",
+      "canonical_label": "す（文言使役／尊敬）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4678,7 +4678,7 @@
     {
       "concept_id": "grammar.classical.raru",
       "kind": "construction",
-      "canonical_label": "らる（文言受身／自发／可能／尊敬）",
+      "canonical_label": "らる（文言被动／可能等）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4706,7 +4706,7 @@
     {
       "concept_id": "grammar.classical.ru",
       "kind": "construction",
-      "canonical_label": "る（文言受身／自发／可能／尊敬）",
+      "canonical_label": "る（文言被动／可能等）",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4734,7 +4734,7 @@
     {
       "concept_id": "grammar.classical.adjective",
       "kind": "construction",
-      "canonical_label": "文言形容词活用",
+      "canonical_label": "文言用言活用",
       "aliases": [],
       "semantic_domains": [
         "classical",
@@ -4783,7 +4783,7 @@
     {
       "concept_id": "grammar.modality.deshou",
       "kind": "auxiliary",
-      "canonical_label": "でしょう（敬体推量）",
+      "canonical_label": "でしょう（礼貌推量）",
       "aliases": [],
       "semantic_domains": [],
       "function_tags": [],
@@ -4804,7 +4804,7 @@
     {
       "concept_id": "grammar.connective.ga",
       "kind": "connective",
-      "canonical_label": "が（逆接）",
+      "canonical_label": "が（逆接／铺垫）",
       "aliases": [],
       "semantic_domains": [],
       "function_tags": [],
@@ -4888,7 +4888,7 @@
     {
       "concept_id": "grammar.suffix.ge",
       "kind": "suffix",
-      "canonical_label": "〜げ（神情／样态）",
+      "canonical_label": "げ（神情／样态）",
       "aliases": [
         "げ",
         "〜げに",
@@ -4925,7 +4925,7 @@
     {
       "concept_id": "grammar.modality.tage",
       "kind": "construction",
-      "canonical_label": "〜たげ（愿望神情）",
+      "canonical_label": "たげ（愿望神情）",
       "aliases": [
         "たげ",
         "〜たげに",
@@ -4964,7 +4964,7 @@
     {
       "concept_id": "grammar.permission.te_ii",
       "kind": "construction",
-      "canonical_label": "ていい／てよい",
+      "canonical_label": "许可／认可（ていい）",
       "aliases": [],
       "semantic_domains": [],
       "function_tags": [],
@@ -5404,7 +5404,7 @@
     {
       "concept_id": "grammar.modality.tagaru",
       "kind": "construction",
-      "canonical_label": "〜たがる",
+      "canonical_label": "たがる（愿望表现）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -5431,7 +5431,7 @@
     {
       "concept_id": "grammar.functional.sa",
       "kind": "nominalization",
-      "canonical_label": "さ（名词化）",
+      "canonical_label": "名词化",
       "aliases": [],
       "semantic_domains": [
         "nominalization",
@@ -5486,7 +5486,7 @@
     {
       "concept_id": "grammar.connective.tsutsu",
       "kind": "connective",
-      "canonical_label": "つつ",
+      "canonical_label": "つつ（伴随／持续）",
       "aliases": [],
       "semantic_domains": [
         "connection",
@@ -5570,7 +5570,7 @@
     {
       "concept_id": "grammar.morphology.insertion",
       "kind": "morphology",
-      "canonical_label": "活用链插入成分",
+      "canonical_label": "插入成分（提示／限定助词）",
       "aliases": [],
       "semantic_domains": [
         "morphology",
@@ -5653,7 +5653,7 @@
     {
       "concept_id": "grammar.connective.naide",
       "kind": "connective",
-      "canonical_label": "ないで",
+      "canonical_label": "ないで（否定接续）",
       "aliases": [],
       "semantic_domains": [
         "connection",
@@ -5680,7 +5680,7 @@
     {
       "concept_id": "grammar.prohibition.tewa_naranai",
       "kind": "construction",
-      "canonical_label": "てはならない",
+      "canonical_label": "てはならない（禁止）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -5709,7 +5709,7 @@
     {
       "concept_id": "grammar.prohibition.tewa_ikenai",
       "kind": "construction",
-      "canonical_label": "てはいけない",
+      "canonical_label": "てはいけない（禁止）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -5736,7 +5736,7 @@
     {
       "concept_id": "grammar.prohibition.tewa_dame",
       "kind": "construction",
-      "canonical_label": "てはだめ",
+      "canonical_label": "てはだめ（禁止）",
       "aliases": [],
       "semantic_domains": [
         "modality",
@@ -5765,7 +5765,7 @@
     {
       "concept_id": "grammar.auxiliary.itadaku",
       "kind": "auxiliary",
-      "canonical_label": "ていただく",
+      "canonical_label": "ていただく（自谦受惠）",
       "aliases": [
         "て頂く",
         "て戴く"
@@ -5789,7 +5789,7 @@
     {
       "concept_id": "grammar.auxiliary.kakaru",
       "kind": "auxiliary",
-      "canonical_label": "てかかる",
+      "canonical_label": "てかかる（态度应对）",
       "aliases": [
         "て掛かる"
       ],

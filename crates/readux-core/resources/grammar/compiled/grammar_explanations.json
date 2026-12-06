@@ -102,15 +102,15 @@
       "language": "zh-CN",
       "title": "命令形",
       "compact_summary": "形成命令或固定请求形式",
-      "function_summary": "形成命令或固定请求形式",
-      "connection": "由用言本身直接变形。",
+      "function_summary": "表示直接命令、要求或督促对方执行动作，多用于口语强制语气、标语或固定指令。",
+      "connection": "五段动词词尾变エ段；一段动词去「る」加「ろ／よ」；「来る」作「こい」，「する」作「しろ／せよ」。",
       "formation": "用言命令形",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "読め",
-        "ください"
+        "早く起きろ。",
+        "約束を守れ。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -118,7 +118,18 @@
       ],
       "authoring_status": "verified",
       "content_version": 1,
-      "body_blocks": [],
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "早く起きろ。",
+          "text": "快点起床。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "約束を守れ。",
+          "text": "遵守约定。"
+        }
+      ],
       "provenance": {
         "origin": "ai",
         "author": "Codex",
@@ -132,10 +143,10 @@
       "concept_id": "morphology.form.adjectival_attributive",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "连体形（な）",
+      "title": "连体修饰（な）",
       "compact_summary": "以「な」连接形容动词词干与后续名词",
-      "function_summary": "以「な」连接形容动词词干与后续名词",
-      "connection": "形容动词词干＋な＋名词",
+      "function_summary": "将ナ形容词词干连接至后续名词作定语；接在名词或「だけ」后接「の／ん」时，承担判断连体名词化连接。",
+      "connection": "ナ形容词词干＋な＋名词；名词／「だけ」＋な＋の／ん。",
       "formation": "词干＋助动词「だ」的体言接续形「な」",
       "usage_notes": [
         "该「な」属于形容动词本体的活用范围，不作为独立功能语素投影。"
@@ -143,8 +154,8 @@
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "静かな部屋",
-        "応用的なコード"
+        "静かな部屋で本を読む。",
+        "彼は学生なのだ。"
       ],
       "counter_examples": [
         "行くな"
@@ -154,7 +165,18 @@
       ],
       "authoring_status": "verified",
       "content_version": 1,
-      "body_blocks": [],
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "静かな部屋で本を読む。",
+          "text": "在安静的房间里读书。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼は学生なのだ。",
+          "text": "他是学生。"
+        }
+      ],
       "provenance": {
         "origin": "ai",
         "author": "Codex",
@@ -168,10 +190,10 @@
       "concept_id": "morphology.form.te",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "て形",
+      "title": "て形接续",
       "compact_summary": "连接前后动作的先后、并列或因果关系，也是衔接补助用言的基础形态。",
-      "function_summary": "连接前后动作的先后、并列或因果关系，也是衔接补助用言的基础形态。受前项音便或判断助动词影响时读作浊音「で」。",
-      "connection": "用言连用形、体言或副词词干＋て／で。",
+      "function_summary": "连接前后动作的先后、并列或因果关系，也是衔接补助用言的基础形态；有时作「で」。",
+      "connection": "用言连用形或体言＋て／で。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -258,8 +280,8 @@
       "language": "zh-CN",
       "title": "过去",
       "compact_summary": "表示过去发生的动作、已经成立的状态或动作的完了。",
-      "function_summary": "表示过去发生的动作、已经成立的状态或动作的完了；在名词前作定语时兼表状态持续（如「開いたドア」）。有时作「だ」；可通过た接续，进一步构成条件「たら」与列举「たり」。",
-      "connection": "用言连用形、助动词连用形或体言判断结构＋た／だ。",
+      "function_summary": "表示过去发生的动作、已成立的状态或动作完了；在名词前作定语时兼表状态持续（如「開いたドア」），有时作「だ」。可通过た接续，进一步构成条件「たら」与列举「たり」。",
+      "connection": "用言连用形或体言＋だっ／でし＋た／だ。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -301,7 +323,7 @@
       "language": "zh-CN",
       "title": "否定",
       "compact_summary": "否定前项动作或状态；自身按イ形容词活用。",
-      "function_summary": "否定前项动作或状态；自身按イ形容词活用（过去式为「なかった」，中止形式为「なくて」或「ないで」）。口语中判断否定「ではない」常约音为「じゃない」。",
+      "function_summary": "否定前项动作或状态（过去式为「なかった」，中止形为「なくて」或「ないで」）。口语中判断否定「ではない」常作「じゃない」。",
       "connection": "动词／助动词未然形、イ形容词连用形或体言＋で＋ない。",
       "formation": "",
       "usage_notes": [],
@@ -344,14 +366,14 @@
       "language": "zh-CN",
       "title": "使役",
       "compact_summary": "表示使某人进行某项动作，或允许其进行该动作。",
-      "function_summary": "表示使某人进行某项动作，或允许其进行该动作。",
-      "connection": "动词未然形＋せる／させる。",
+      "function_summary": "表示命令、促使或容许他人执行某项动作；书面语中亦可用「しめる」。",
+      "connection": "五段／サ变动词未然形＋せる；一段／カ变动词未然形＋させる。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "子供に本を読ませた。",
+        "先生は子供に本を読ませた。",
         "好きなだけ遊ばせた。"
       ],
       "counter_examples": [],
@@ -364,8 +386,8 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "子供に本を読ませた。",
-          "text": "让孩子读了书。"
+          "label": "先生は子供に本を読ませた。",
+          "text": "老师让孩子读了书。"
         },
         {
           "kind": "example_pair",
@@ -388,7 +410,7 @@
       "language": "zh-CN",
       "title": "被动／可能等",
       "compact_summary": "表示动作的被动、可能、尊敬或自发，整体按下一段动词活用。",
-      "function_summary": "表示动作的被动、可能、尊敬或自发，整体按下一段动词活用。现代日语中五段动词表示可能时通常改用可能动词（如「読める」），较少使用「読まれる」。",
+      "function_summary": "表示动作的被动、可能、尊敬或自发。现代日语中五段动词表可能时通常改用可能动词（如「読める」），较少用「読まれる」。",
       "connection": "动词／助动词未然形＋れる／られる。",
       "formation": "",
       "usage_notes": [],
@@ -430,16 +452,17 @@
       "concept_id": "morphology.politeness.masu",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ます体",
+      "title": "ます（敬体）",
       "compact_summary": "礼貌陈述形式",
-      "function_summary": "以礼貌的语气陈述动作或状态，可进一步表示过去、否定或推量。",
-      "connection": "",
+      "function_summary": "接在动词连用形后，以礼貌语体陈述动作或状态（过去为「ました」，否定为「ません」，意向为「ましょう」）。",
+      "connection": "动词或使役／被动助动词连用形＋ます。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "毎朝、本を読みます。"
+        "毎朝七時に起きます。",
+        "先生に勧められました。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -450,8 +473,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "毎朝、本を読みます。",
-          "text": "每天早晨读书。"
+          "label": "毎朝七時に起きます。",
+          "text": "每天早上七点起床。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "先生に勧められました。",
+          "text": "得到了老师的推荐。"
         }
       ],
       "provenance": {
@@ -467,16 +495,17 @@
       "concept_id": "morphology.modality.desire",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜たい",
+      "title": "たい（愿望）",
       "compact_summary": "表示愿望",
-      "function_summary": "表示说话人或询问对象想进行某项动作的愿望。「たい」本身按イ形容词活用。",
-      "connection": "",
+      "function_summary": "表达说话人自身（或在疑问句中第二人称）想要做某事的愿望。",
+      "connection": "动词（及使役／被动助动词）连用形＋たい。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "熱いお茶を飲みたい。"
+        "熱いお茶を飲みたい。",
+        "今年の夏は北海道へ行ってみたい。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -489,6 +518,11 @@
           "kind": "example_pair",
           "label": "熱いお茶を飲みたい。",
           "text": "想喝热茶。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "今年の夏は北海道へ行ってみたい。",
+          "text": "今年夏天想去北海道看看。"
         }
       ],
       "provenance": {
@@ -506,8 +540,8 @@
       "language": "zh-CN",
       "title": "意向形",
       "compact_summary": "接在动词后表示说话人的意志、打算，或向对方提议共同行动。",
-      "function_summary": "接在动词后表示说话人的意志、打算，或向对方提议共同行动；接在形容词或断定助动词后仅用于书面或老派语气的推测，不表达意志。",
-      "connection": "五段意向形或一段／变格未然形＋う／よう；形容词及断定助动词接推量形式。",
+      "function_summary": "接在动词后表示说话人的意志、打算，或向对方提议共同行动；接在形容词后仅用于书面或老派语气的推测（现代判断推量见「だろう／でしょう」）。",
+      "connection": "动词五段オ段／一段・变格未然形、ます形「ましょ」或形容词「かろ」＋う／よう。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -550,15 +584,15 @@
       "language": "zh-CN",
       "title": "假定形",
       "compact_summary": "设定后项成立的条件；具体关系由ば、たら、なら、と等接续形式及语境确定。",
-      "function_summary": "设定后项成立的条件；具体关系由ば、たら、なら、と等接续形式及语境确定。",
-      "connection": "用言的假定形、过去条件形、判断条件形或终止形连接相应条件成分。",
+      "function_summary": "构成表示假定条件的基础词形，通常与「ば」配合表示前件成立时后件随之成立。",
+      "connection": "动词词尾变エ段或加「れ」；イ形容词词尾「い」变「けれ」。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
         "読めば分かる。",
-        "時間があったら行く。"
+        "安ければ買う。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -575,8 +609,8 @@
         },
         {
           "kind": "example_pair",
-          "label": "時間があったら行く。",
-          "text": "有时间就去。"
+          "label": "安ければ買う。",
+          "text": "便宜就买。"
         }
       ],
       "review_status": "ai_checked",
@@ -998,10 +1032,10 @@
       "concept_id": "grammar.particle.ba",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ば",
+      "title": "ば（条件接续）",
       "compact_summary": "表示前项条件成立时，后项随之成立或可以成立。",
-      "function_summary": "表示前项条件成立时，后项随之成立或可以成立。",
-      "connection": "用言假定形＋ば；文言已然形的用法由相应规则说明。",
+      "function_summary": "表示前项条件成立时，后项必然或通常随之成立；也可表示恒常条件或既定事实的契机。",
+      "connection": "用言假定形＋ば；名词／ナ形容词多以「なら（ば）」构成条件。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -1173,17 +1207,17 @@
       "concept_id": "grammar.auxiliary.da",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "だ",
+      "title": "だ（断定）",
       "compact_summary": "判断助动词",
-      "function_summary": "表示身份或性质的判断；だ为终止形式，で为连用形式，だった／でした表示过去判断。",
-      "connection": "名词或ナ形容词词干＋だ／で／だった等判断词尾。",
+      "function_summary": "表示身份或性质的肯定判断；连用中止为「で」，过去为「だった／でした」，否定「ではない」口语中常作「じゃない」。",
+      "connection": "名词／ナ形容词词干＋だ（口语否定可作「普通形＋じゃない」）。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
         "彼は学生で、妹は先生だ。",
-        "去年は学生だった。"
+        "この通りは夜になるととても静かだ。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -1200,8 +1234,8 @@
         },
         {
           "kind": "example_pair",
-          "label": "去年は学生だった。",
-          "text": "去年还是学生。"
+          "label": "この通りは夜になるととても静かだ。",
+          "text": "这条街一到晚上就很安静。"
         }
       ],
       "review_status": "ai_checked",
@@ -1565,17 +1599,17 @@
       "concept_id": "grammar.functional.naru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "なる（功能）",
+      "title": "になる（变化）",
       "compact_summary": "表示主体的身份、性质或状态发生变化；前项说明变化后的结果。",
-      "function_summary": "表示主体的身份、性质或状态发生变化；前项说明变化后的结果。",
-      "connection": "名词／ナ形容词＋に＋なる；イ形容词／否定成分的く形＋なる。",
+      "function_summary": "表示主体的身份、性质或状态自然或客观地转变为新结果（イ形容词接「くなる」）。",
+      "connection": "名词／ナ形容词／部分副词词干＋に＋なる。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "彼は医者になった。",
-        "部屋が暖かくなった。"
+        "兄は来年医者になる予定だ。",
+        "夜になって、あたりが静かになった。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -1587,13 +1621,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "彼は医者になった。",
-          "text": "他成了医生。"
+          "label": "兄は来年医者になる予定だ。",
+          "text": "哥哥计划明年成为医生。"
         },
         {
           "kind": "example_pair",
-          "label": "部屋が暖かくなった。",
-          "text": "房间暖和起来了。"
+          "label": "夜になって、あたりが静かになった。",
+          "text": "到了晚上，周围变得安静了。"
         }
       ],
       "review_status": "ai_checked",
@@ -1609,10 +1643,10 @@
       "concept_id": "grammar.auxiliary.iru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "いる（补助用法）",
+      "title": "进行／状态持续",
       "compact_summary": "表示动作正在进行、习惯性反复进行，或动作结束后留下的持续状态。",
-      "function_summary": "表示动作正在进行、习惯性反复进行，或动作结束后留下的持续状态；自身按下一段动词活用。口语中常省略「い」作「てる」「でる」。",
-      "connection": "动词／助动词て形或で形、ナ形容词／名词词干＋で＋いる。",
+      "function_summary": "表示动作正在进行、习惯性反复进行，或动作结束后的持续状态；口语中常省去「い」作「てる」「でる」。",
+      "connection": "动词／助动词て形或体言＋で＋いる。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -1652,17 +1686,17 @@
       "concept_id": "grammar.auxiliary.aru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ある（补助用法）",
+      "title": "てある（结果存续）",
       "compact_summary": "表示有意进行某项动作后留下的结果状态。",
-      "function_summary": "表示有意进行某项动作后留下的结果状态。",
-      "connection": "动词て形＋ある。",
+      "function_summary": "多接在他动词て形后，表示某动作已由人为预先完成，其结果状态目前正持续存在。",
+      "connection": "动词／助动词て形＋ある。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
         "窓が開けてある。",
-        "予定が書いてある。"
+        "壁に今週の予定が書いてある。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -1675,12 +1709,12 @@
         {
           "kind": "example_pair",
           "label": "窓が開けてある。",
-          "text": "窗户已经打开了。"
+          "text": "窗户开着（已提前打开）。"
         },
         {
           "kind": "example_pair",
-          "label": "予定が書いてある。",
-          "text": "日程已经写好了。"
+          "label": "壁に今週の予定が書いてある。",
+          "text": "墙上写着本周的日程。"
         }
       ],
       "review_status": "ai_checked",
@@ -1696,17 +1730,17 @@
       "concept_id": "grammar.auxiliary.oku",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "おく（补助用法）",
+      "title": "ておく（缩约形：とく／どく）",
       "compact_summary": "表示为后续事项预先进行某项动作，或维持动作形成的状态。",
-      "function_summary": "表示为后续事项预先进行某项动作，或维持动作形成的状态。",
-      "connection": "动词て形＋おく；缩约形式とく／どく保留相同的连接关系。",
+      "function_summary": "「ておく」的口语缩约形式，表示为后续事项提前准备或维持状态（口语常作「とく」「どく」）。",
+      "connection": "动词／助动词连用形＋とく／どく。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "明日の資料を読んでおく。",
-        "窓を開けておく。"
+        "会議の前に資料を配っとくね。",
+        "飲み物は冷蔵庫で冷やしといたよ。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -1718,13 +1752,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "明日の資料を読んでおく。",
-          "text": "预先阅读明天要用的资料。"
+          "label": "会議の前に資料を配っとくね。",
+          "text": "开会前我先把资料发一下。"
         },
         {
           "kind": "example_pair",
-          "label": "窓を開けておく。",
-          "text": "让窗户保持开着。"
+          "label": "飲み物は冷蔵庫で冷やしといたよ。",
+          "text": "饮料我已经提前放冰箱冰好啦。"
         }
       ],
       "review_status": "ai_checked",
@@ -1740,17 +1774,17 @@
       "concept_id": "grammar.auxiliary.miru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "みる（补助用法）",
+      "title": "てみる（尝试）",
       "compact_summary": "表示尝试进行某项动作，以了解结果或体验。",
-      "function_summary": "表示尝试进行某项动作，以了解结果或体验。",
-      "connection": "动词て形＋みる。",
+      "function_summary": "表示试着进行某项动作，以观察结果或亲身体验感受。",
+      "connection": "动词／助动词て形＋みる。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "一度使ってみる。",
-        "先生に聞いてみた。"
+        "新しい方法を一度試してみる。",
+        "分からない点を先輩に聞いてみた。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -1762,13 +1796,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "一度使ってみる。",
-          "text": "试着用一次。"
+          "label": "新しい方法を一度試してみる。",
+          "text": "试着用一次新方法看看。"
         },
         {
           "kind": "example_pair",
-          "label": "先生に聞いてみた。",
-          "text": "试着问了老师。"
+          "label": "分からない点を先輩に聞いてみた。",
+          "text": "试着向学长请教了不懂的地方。"
         }
       ],
       "review_status": "ai_checked",
@@ -1784,16 +1818,16 @@
       "concept_id": "grammar.auxiliary.shimau",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "しまう（补助用法）",
+      "title": "完成／遗憾／感慨",
       "compact_summary": "表示动作彻底完成，或对结果带有遗憾、意外、无奈的语气。",
-      "function_summary": "表示动作彻底完成，或对结果带有遗憾、意外、无奈的语气；自身按五段动词活用。口语中常约音为「ちゃう」「じゃう」。",
-      "connection": "动词／助动词て形或で形＋しまう（约音为ちゃう／じゃう）。",
+      "function_summary": "表示动作彻底完成，或带有遗憾、意外、无奈的语气；口语中常作「ちゃう」「じゃう」。",
+      "connection": "动词／助动词连用形＋てしまう（口语常作「ちゃう／じゃう」）。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "大切な手紙をうっかり捨ててしまった。",
+        "大切な鍵をうっかり忘れちゃった。",
         "宿題はもう全部やっちゃった。"
       ],
       "counter_examples": [],
@@ -1805,8 +1839,8 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "大切な手紙をうっかり捨ててしまった。",
-          "text": "不小心把重要的信扔掉了。"
+          "label": "大切な鍵をうっかり忘れちゃった。",
+          "text": "一不小心把重要的钥匙给忘了。"
         },
         {
           "kind": "example_pair",
@@ -1827,17 +1861,17 @@
       "concept_id": "grammar.auxiliary.iku",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "いく（补助用法）",
+      "title": "ていく（缩约形：てく／でく）",
       "compact_summary": "表示动作或变化从当前向以后持续发展，或从说话人的位置离去。",
-      "function_summary": "表示动作或变化从当前向以后持续发展，或从说话人的位置离去。",
-      "connection": "动词て形＋いく。",
+      "function_summary": "「ていく」的口语缩约形式，表示动作或变化从当前延续发展，或从说话人位置逐渐远离（口语常省去「い」作「てく」「でく」）。",
+      "connection": "动词／助动词连用形＋てく／でく。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "これからも勉強していく。",
-        "鳥が飛んでいった。"
+        "これからも少しずつ日本語を覚えてくつもりだ。",
+        "駅に向かって走ってく後ろ姿が見えた。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -1849,13 +1883,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "これからも勉強していく。",
-          "text": "今后会继续学习。"
+          "label": "これからも少しずつ日本語を覚えてくつもりだ。",
+          "text": "今后也打算一点一点记日语单词。"
         },
         {
           "kind": "example_pair",
-          "label": "鳥が飛んでいった。",
-          "text": "鸟飞走了。"
+          "label": "駅に向かって走ってく後ろ姿が見えた。",
+          "text": "看到了他朝车站跑去的背影。"
         }
       ],
       "review_status": "ai_checked",
@@ -1871,17 +1905,17 @@
       "concept_id": "grammar.auxiliary.kuru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "くる（补助用法）",
+      "title": "てくる（趋近／开始显现）",
       "compact_summary": "表示动作或变化向当前或说话人的位置发展，也可表示某种变化开始出现。",
-      "function_summary": "表示动作或变化向当前或说话人的位置发展，也可表示某种变化开始出现。",
-      "connection": "动词て形＋くる。",
+      "function_summary": "表示移动动作向说话人靠近，或变化从过去持续到现在、某种状态开始显现。",
+      "connection": "动词／助动词て形或否定て形＋くる。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "雨が降ってきた。",
-        "友達が走ってきた。"
+        "空が暗くなって、急に雨が降ってきた。",
+        "友達が駅の方から走ってきた。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -1893,13 +1927,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "雨が降ってきた。",
-          "text": "开始下雨了。"
+          "label": "空が暗くなって、急に雨が降ってきた。",
+          "text": "天阴下来，突然下起雨来了。"
         },
         {
           "kind": "example_pair",
-          "label": "友達が走ってきた。",
-          "text": "朋友跑过来了。"
+          "label": "友達が駅の方から走ってきた。",
+          "text": "朋友从车站那边跑过来了。"
         }
       ],
       "review_status": "ai_checked",
@@ -1915,17 +1949,17 @@
       "concept_id": "grammar.auxiliary.yaru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "やる（补助用法）",
+      "title": "てやる（给予／处置）",
       "compact_summary": "表示为关系亲近、地位较低的人或动物等进行某项动作，带有相应的语体色彩。",
-      "function_summary": "表示为关系亲近、地位较低的人或动物等进行某项动作，带有相应的语体色彩。",
-      "connection": "动词て形＋やる。",
+      "function_summary": "表示为关系亲近者、晚辈或动植物做某事，口语中有时也带有“痛快做给别人看”的粗犷语气。",
+      "connection": "动词／助动词て形或否定て形＋やる。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "子犬に餌を分けてやった。",
-        "弟の宿題を見てやった。"
+        "庭の花に水をやっておいた。",
+        "弟の宿題を少し見てやった。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -1937,13 +1971,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "子犬に餌を分けてやった。",
-          "text": "分了一些食物给小狗。"
+          "label": "庭の花に水をやっておいた。",
+          "text": "提前给院子里的花浇了水。"
         },
         {
           "kind": "example_pair",
-          "label": "弟の宿題を見てやった。",
-          "text": "给弟弟看了作业。"
+          "label": "弟の宿題を少し見てやった。",
+          "text": "帮弟弟稍微看了下作业。"
         }
       ],
       "review_status": "ai_checked",
@@ -1959,10 +1993,10 @@
       "concept_id": "grammar.auxiliary.ageru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "あげる（补助用法）",
+      "title": "てあげる（给予）",
       "compact_summary": "从行为者的角度表示为他人进行某项动作。",
-      "function_summary": "从行为者的角度表示为他人进行某项动作。",
-      "connection": "动词て形＋あげる。",
+      "function_summary": "表示从说话人或行为主体的角度为他人执行某项动作（对长辈或上级的委婉说法作「てさしあげる」）。",
+      "connection": "动词／助动词て形或否定て形＋あげる。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -2003,10 +2037,10 @@
       "concept_id": "grammar.auxiliary.kureru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "くれる（补助用法）",
+      "title": "受惠（てくれる）",
       "compact_summary": "表示他人为说话人或说话人一方进行某项动作。",
-      "function_summary": "表示他人为说话人或说话人一方进行某项动作。",
-      "connection": "动词て形＋くれる。",
+      "function_summary": "作补助动词，表示他人为说话人或己方执行某项动作（敬语作「てくださる」）。",
+      "connection": "动词て形或否定て形＋くれる。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -2047,17 +2081,17 @@
       "concept_id": "grammar.auxiliary.kudasaru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "くださる（补助用法）",
+      "title": "てくださる（尊敬受惠）",
       "compact_summary": "表示值得尊敬的人为说话人或说话人一方进行某项动作。",
-      "function_summary": "表示值得尊敬的人为说话人或说话人一方进行某项动作。",
-      "connection": "动词て形＋くださる。",
+      "function_summary": "以尊敬语气表示尊长为说话人或己方进行某项动作。",
+      "connection": "动词／助动词て形或否定て形＋くださる。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "先生が説明してくださった。",
-        "先生が本を貸してくださった。"
+        "先生が丁寧に説明してくださった。",
+        "忙しいところ、わざわざ来てくださってありがとうございます。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -2069,13 +2103,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "先生が説明してくださった。",
-          "text": "老师为我作了说明。"
+          "label": "先生が丁寧に説明してくださった。",
+          "text": "老师耐心地为我作了说明。"
         },
         {
           "kind": "example_pair",
-          "label": "先生が本を貸してくださった。",
-          "text": "老师借给了我一本书。"
+          "label": "忙しいところ、わざわざ来てくださってありがとうございます。",
+          "text": "感谢您在百忙之中特意赶来。"
         }
       ],
       "review_status": "ai_checked",
@@ -2091,17 +2125,17 @@
       "concept_id": "grammar.auxiliary.morau",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "もらう（补助用法）",
+      "title": "てもらう（受惠／请求）",
       "compact_summary": "从接受者的角度表示接受他人进行的行为，或请他人为自己做某事。",
-      "function_summary": "从接受者的角度表示接受他人进行的行为，或请他人为自己做某事。",
-      "connection": "动词て形＋もらう。",
+      "function_summary": "从接受者的立场表示接受或委托他人为己方做某事；前接使役て形表示征得对方同意自己做某事。",
+      "connection": "动词／助动词て形或否定／使役て形＋もらう。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "友達に手伝ってもらった。",
-        "先生に説明してもらった。"
+        "友達に引っ越しを手伝ってもらった。",
+        "詳しいことは先生に説明してもらおう。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -2113,13 +2147,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "友達に手伝ってもらった。",
-          "text": "请朋友帮了忙。"
+          "label": "友達に引っ越しを手伝ってもらった。",
+          "text": "请朋友帮忙搬了家。"
         },
         {
           "kind": "example_pair",
-          "label": "先生に説明してもらった。",
-          "text": "请老师作了说明。"
+          "label": "詳しいことは先生に説明してもらおう。",
+          "text": "详细情况请老师说明一下吧。"
         }
       ],
       "review_status": "ai_checked",
@@ -2324,17 +2358,17 @@
       "concept_id": "grammar.modality.volitional_to_suru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜ようとする",
+      "title": "意向形＋と（尝试／即将）",
       "compact_summary": "表示尝试或即将发生",
-      "function_summary": "意志主体尝试进行前项动作，或某个动作、变化即将发生；进行中的尝试可用「ようとしている」。",
-      "connection": "动词意向形＋格助词と＋する；する按自身活用继续连接ている、否定或过去等形式。",
+      "function_summary": "将动词意向形作为引语或动向起点，后接「する」构成「ようとする」表示尝试或即将发生。",
+      "connection": "动词意向形＋と（后接「する」）。",
       "formation": "作る→作ろう＋と＋して＋いる",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "場所を作ろうとしている。",
-        "日が沈もうとしている。"
+        "家を出ようとしたとき、雨が降り出した。",
+        "彼は自分の力で解決しようとしている。"
       ],
       "counter_examples": [
         "作ろうと思う。（引用后的动词为思う）"
@@ -2344,7 +2378,18 @@
       ],
       "authoring_status": "verified",
       "content_version": 2,
-      "body_blocks": [],
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "家を出ようとしたとき、雨が降り出した。",
+          "text": "正要出门时，下起雨来了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼は自分の力で解決しようとしている。",
+          "text": "他正试图靠自己的力量解决。"
+        }
+      ],
       "provenance": {
         "origin": "ai",
         "author": "Codex",
@@ -2416,16 +2461,17 @@
       "concept_id": "grammar.auxiliary.yuku",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ゆく（补助用法）",
+      "title": "てゆく（趋远／持续）",
       "compact_summary": "表示动作远离或状态继续发展",
-      "function_summary": "表示动作远离或状态继续发展",
-      "connection": "动词て形＋ゆく。",
+      "function_summary": "「ていく」的偏书面或韵律感用字，表示变化向未来延续或逐渐远离眼前。",
+      "connection": "动词／助动词て形＋ゆく。",
       "formation": "て形＋ゆく",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "季節は移り変わってゆく。"
+        "季節は静かに移り変わってゆく。",
+        "人は経験を積みながら成長してゆく。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -2433,7 +2479,18 @@
       ],
       "authoring_status": "verified",
       "content_version": 1,
-      "body_blocks": [],
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "季節は静かに移り変わってゆく。",
+          "text": "季节静静地流转更替下去。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "人は経験を積みながら成長してゆく。",
+          "text": "人在积累经验的过程中不断成长。"
+        }
+      ],
       "review_status": "trusted",
       "provenance": {
         "origin": "ai",
@@ -2447,18 +2504,17 @@
       "concept_id": "grammar.restriction.shika_nai",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜しかない／ほかない",
+      "title": "しかない（唯一选择）",
       "compact_summary": "表示除此之外没有其他选择，或只能如此",
-      "function_summary": "表示除此之外没有其他选择，或只能如此",
-      "connection": "名词／动词普通形＋しかない；ほか＋ない。",
+      "function_summary": "表示除前项以外别无他法或没有其他选择。",
+      "connection": "动词普通形（连体形）或名词＋しかない。",
       "formation": "前项＋しか／ほか＋ない",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "意味合いしかない",
-        "これしかない",
-        "ほかない"
+        "自分でやってみるしかない。",
+        "今はこれしかない。"
       ],
       "counter_examples": [
         "しか单独作限定助词而后项不与否定呼应"
@@ -2476,7 +2532,18 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "自分でやってみるしかない。",
+          "text": "只能自己试着做做看了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "今はこれしかない。",
+          "text": "现在只有这个了。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.necessity.zaru_wo_enai",
@@ -2723,16 +2790,15 @@
       "language": "zh-CN",
       "title": "そうだ（样态／传闻）",
       "compact_summary": "根据外观或已知信息作出样态判断，也可表示传闻",
-      "function_summary": "根据外观或已知信息作出样态判断，也可表示传闻",
-      "connection": "动词连用形、イ形容词词干＋そうだ；传闻用法接普通形＋そうだ。",
+      "function_summary": "作「样态」时根据直接观察推测外观或即将发生的趋势（「ない／よい」作「なさそうだ／よさそうだ」）；作「传闻」时转述听闻信息，不随句法变形。",
+      "connection": "样态接动词连用形或形容词词干；传闻接用言普通形或体言＋だ。",
       "formation": "前项＋そうだ／そうな／そうで／そうだった",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "雨が降りそうだ。",
-        "彼は元気そうだ。",
-        "明日は雨だそうだ。"
+        "今にも雨が降りそうだ。",
+        "天気予報によると、明日は雨だそうだ。"
       ],
       "counter_examples": [
         "そうだ作为独立应答词而没有前项判断结构"
@@ -2760,6 +2826,16 @@
           "kind": "definition_list",
           "label": "传闻",
           "text": "转述从他处获得的信息。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "今にも雨が降りそうだ。",
+          "text": "眼看就要下雨了。（样态）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "天気予報によると、明日は雨だそうだ。",
+          "text": "据天气预报说，明天有雨。（传闻）"
         }
       ]
     },
@@ -2768,10 +2844,10 @@
       "concept_id": "grammar.modality.you",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ようだ（推量／比喻）",
+      "title": "比况／推量",
       "compact_summary": "根据直接观察到的迹象作出推测判断，也可表示比喻或举例。",
-      "function_summary": "根据直接观察到的迹象作出推测判断，也可表示比喻或举例；自身按ナ形容词活用（修饰名词用「ような」，修饰用言用「ように」）。",
-      "connection": "动词／イ形容词终止形或连体形、ナ形容词词干＋な、名词＋の＋ようだ。",
+      "function_summary": "根据直接观察到的迹象作出推测判断，也可表示比喻或举例（定语用「ような」，状语用「ように」）。",
+      "connection": "用言普通形或体言＋の／ナ形容词＋な＋ようだ。",
       "formation": "前项＋ようだ／ような／ように／ようで／ようだった",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -2814,17 +2890,17 @@
       "concept_id": "grammar.modality.mitai",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "みたいだ（推量／比喻）",
+      "title": "みたいだ（比况／推量）",
       "compact_summary": "口语中根据迹象推量或作比喻",
-      "function_summary": "口语中根据迹象推量或作比喻",
-      "connection": "普通形或名词＋みたいだ；连体用みたいな，连用用みたいに。",
+      "function_summary": "「ようだ」的口语表达，用于根据外观迹象作出推测判断，或表示比喻、举例（定语用「みたいな」，状语用「みたいに」）。",
+      "connection": "名词／ナ形容词词干或用言普通形＋みたいだ。",
       "formation": "前项＋みたいだ／みたいな／みたいに／みたいで",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "子どもみたいだ。",
-        "雨が降るみたいだ。"
+        "外は雨が降っているみたいだ。",
+        "まるで夢みたいな話ですね。"
       ],
       "counter_examples": [
         "みたい作为独立动词词汇而没有判断功能"
@@ -2842,24 +2918,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "外は雨が降っているみたいだ。",
+          "text": "外面好像在下雨。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "まるで夢みたいな話ですね。",
+          "text": "简直像做梦一样的故事呢。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.modality.rashii",
       "concept_id": "grammar.modality.rashii",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "らしい（推量／典型）",
+      "title": "らしい（推量）",
       "compact_summary": "根据信息作出推量，也可表示具有某种典型特征",
-      "function_summary": "根据信息作出推量，也可表示具有某种典型特征",
-      "connection": "普通形或名词＋らしい；连体和终止形式相同，连用可用らしく。",
+      "function_summary": "根据传闻或客观依据作出推量判断；接名词后也可表示具有典型特征（连用修饰用「らしく」）。",
+      "connection": "用言普通形或名词／ナ形容词词干＋らしい。",
       "formation": "前项＋らしい／らしく／らしさ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "彼は来ないらしい。",
-        "春らしい天気だ。"
+        "明日は雪が降るらしい。",
+        "彼はその計画に参加しないらしい。"
       ],
       "counter_examples": [
         "らしい作为词尾表示典型性而没有命题推量时需保留独立 sense"
@@ -2877,24 +2964,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "明日は雪が降るらしい。",
+          "text": "看样子／听说明天会下雪。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼はその計画に参加しないらしい。",
+          "text": "他好像不参加那个计划。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.obligation.beki",
       "concept_id": "grammar.obligation.beki",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "べきだ（应当）",
+      "title": "べきだ（当为）",
       "compact_summary": "表示说话人认为应当采取某种行动或符合某种规范",
-      "function_summary": "表示说话人认为应当采取某种行动或符合某种规范",
-      "connection": "动词终止形＋べきだ；する可用すべきだ，也可见するべきだ。",
+      "function_summary": "表示从道义、规范或合理性出发认为应当采取某种行动或符合某种状态；作定语用「べき」，サ变动词「する」常作「すべきだ」（亦可见「するべきだ」）。",
+      "connection": "动词／助动词终止形（连体形）＋べきだ。",
       "formation": "动词终止形＋べきだ／べきだった／べきで／べきな",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "約束は守るべきだ。",
-        "もっと早く相談すべきだった。"
+        "一度交わした約束は守るべきだ。",
+        "もっと早く専門家に相談すべきだった。"
       ],
       "counter_examples": [
         "べき作为文言助动词时按文言活用类处理"
@@ -2912,24 +3010,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "一度交わした約束は守るべきだ。",
+          "text": "一旦许下的承诺就应当遵守。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "もっと早く専門家に相談すべきだった。",
+          "text": "本应该更早向专家咨询的。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.expectation.hazu",
       "concept_id": "grammar.expectation.hazu",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "はずだ（应当／预期）",
+      "title": "はず（预期）",
       "compact_summary": "根据依据作出应当如此的预期判断",
-      "function_summary": "根据依据作出应当如此的预期判断",
-      "connection": "普通形＋はずだ；ナ形容词词干＋なはずだ，名词＋のはずだ。",
+      "function_summary": "根据既有前提或常理推断某事按理应当如此（常作「はずだ／はずがない」）。",
+      "connection": "用言连体形、ナ形容词词干＋な或名词＋の＋はず。",
       "formation": "前项＋はずだ／はずだった／はずで／はずの",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "彼は来るはずだ。",
-        "静かなはずだ。"
+        "彼はもうすぐ到着するはずだ。",
+        "この道はいつも静かなはずだ。"
       ],
       "counter_examples": [
         "はず作为名词表示箭或容器等本义时不触发判断结构"
@@ -2947,25 +3056,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "彼はもうすぐ到着するはずだ。",
+          "text": "他按理说很快就要到了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "この道はいつも静かなはずだ。",
+          "text": "这条路平时应该是安静的。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.adjective.yasui",
       "concept_id": "grammar.adjective.yasui",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜やすい（容易）",
+      "title": "やすい（容易）",
       "compact_summary": "接在动词连用形后，表示动作容易实现或容易发生",
-      "function_summary": "表示动作容易进行或某种变化容易发生，整体按イ形容词活用。",
-      "connection": "动词连用形＋やすい；整体按イ形容词活用，过去为やすかった，否定为やすくない。",
+      "function_summary": "表示前项动作易于实施或具有易于发生某种变化的倾向。",
+      "connection": "动词连用形＋やすい。",
       "formation": "动词连用形＋やすい／やすくない／やすかった／やすくて",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "この本は読みやすい。",
-        "壊れやすい部品だ。",
-        "読みやすかった。"
+        "この本は説明が丁寧で読みやすい。",
+        "ガラスのコップは壊れやすい。"
       ],
       "counter_examples": [
         "やすい作为独立形容词词汇且前项不是动词连用形"
@@ -2986,8 +3105,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "この本は読みやすい。",
-          "text": "这本书容易读。"
+          "label": "この本は説明が丁寧で読みやすい。",
+          "text": "这本书解说细致，很容易读。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "ガラスのコップは壊れやすい。",
+          "text": "玻璃杯很容易碎。"
         }
       ]
     },
@@ -2996,18 +3120,17 @@
       "concept_id": "grammar.adjective.nikui",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜にくい／〜づらい（困难）",
+      "title": "にくい（困难）",
       "compact_summary": "接在动词连用形后，表示动作难以实现；づらい常带主观负担色彩",
-      "function_summary": "表示动作难以进行或实现。「づらい」常带有主观负担的含义。",
-      "connection": "动词连用形＋にくい／づらい；整体按イ形容词活用，过去为にくかった／づらかった，否定为にくくない／づらくない。",
+      "function_summary": "表示客观上动作难以实施或某种变化不容易发生（偏重物理或客观难度，区别于带心理负担的「づらい」）。",
+      "connection": "动词连用形＋にくい。",
       "formation": "动词连用形＋にくい／づらい及其イ形容词活用",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "この字は読みにくい。",
-        "言いづらいことがある。",
-        "説明しにくかった。"
+        "この靴は滑りにくい。",
+        "字が小さくて読みにくい。"
       ],
       "counter_examples": [
         "にくい或づらい作为独立形容词词汇且前项不是动词连用形"
@@ -3028,8 +3151,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "この字は読みにくい。",
-          "text": "这个字难以辨认。"
+          "label": "この靴は滑りにくい。",
+          "text": "这双鞋不容易滑。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "字が小さくて読みにくい。",
+          "text": "字太小了，很难读。"
         }
       ]
     },
@@ -3038,18 +3166,17 @@
       "concept_id": "grammar.auxiliary.sugiru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜すぎる（过度）",
+      "title": "すぎる（过度）",
       "compact_summary": "接在动词连用形或形容词词干后表示程度过度",
-      "function_summary": "表示动作或性质超过适当的程度。",
-      "connection": "动词连用形／イ形容词词干／ナ形容词词干＋すぎる；整体仍可继续活用。",
+      "function_summary": "表示动作数量、频率或性质程度超出适当限度；「ない／よい」常作「なさすぎる／よさすぎる」。",
+      "connection": "动词连用形或形容词・ナ形容词词干＋すぎる。",
       "formation": "読みすぎる／高すぎる／静かすぎる",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "昨日は食べすぎた。",
-        "本を読みすぎた。",
-        "高すぎて買えない。"
+        "昨日は夜遅くまで働きすぎた。",
+        "この部屋は少し広すぎるかもしれない。"
       ],
       "counter_examples": [
         "すぎる作为经过地点的独立动词"
@@ -3070,8 +3197,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "昨日は食べすぎた。",
-          "text": "昨天吃得太多了。"
+          "label": "昨日は夜遅くまで働きすぎた。",
+          "text": "昨天工作到深夜，工作得太多了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "この部屋は少し広すぎるかもしれない。",
+          "text": "这个房间可能稍微太大了点。"
         }
       ]
     },
@@ -3080,16 +3212,17 @@
       "concept_id": "grammar.auxiliary.hajimeru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜始める（开始）",
+      "title": "始める（动作开始）",
       "compact_summary": "接在动词连用形后表示动作开始",
-      "function_summary": "表示前项动作开始发生。",
-      "connection": "动词连用形＋始める；补助动词自身可继续活用。",
+      "function_summary": "构成复合动词，表示前项动作或变化开始发生（偏重渐进或有意识启动）。",
+      "connection": "动词或使役／被动助动词连用形＋始める。",
       "formation": "読み始める／降り始めた",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "雨が降り始めた。"
+        "急に雨が降り始めた。",
+        "先月から日本語を勉強し始めた。"
       ],
       "counter_examples": [
         "始める作为独立动词表示开始某事"
@@ -3110,8 +3243,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "雨が降り始めた。",
-          "text": "开始下雨了。"
+          "label": "急に雨が降り始めた。",
+          "text": "突然下起雨来了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "先月から日本語を勉強し始めた。",
+          "text": "从上个月开始学日语了。"
         }
       ]
     },
@@ -3120,17 +3258,17 @@
       "concept_id": "grammar.auxiliary.tsuzukeru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜続ける／〜通す（持续）",
+      "title": "続ける／通す（动作持续）",
       "compact_summary": "接在动词连用形后表示持续进行或贯彻到底",
-      "function_summary": "接在动词连用形后表示持续进行或贯彻到底",
-      "connection": "动词连用形＋続ける／通す。",
+      "function_summary": "构成复合动词，表示动作或状态不间断地持续进行，或克服阻碍贯彻到底。",
+      "connection": "动词或使役／被动助动词连用形＋続ける／通す。",
       "formation": "読み続ける／やり通す",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "最後まで読み続けた。",
-        "一人でやり通した。"
+        "雨の中をずっと歩き続けた。",
+        "彼女は自分の主張を最後まで押し通した。"
       ],
       "counter_examples": [
         "通す作为通过或传递的独立动词"
@@ -3148,23 +3286,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "雨の中をずっと歩き続けた。",
+          "text": "在雨中一直不停地走着。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼女は自分の主張を最後まで押し通した。",
+          "text": "她把自己的主张贯彻到了最后。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.owaru",
       "concept_id": "grammar.auxiliary.owaru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜終わる／〜終える（完成）",
+      "title": "終わる／終える（动作结束）",
       "compact_summary": "接在动词连用形后表示动作完成或做完",
-      "function_summary": "表示前项动作已经完成。",
-      "connection": "动词连用形＋終わる／終える。",
+      "function_summary": "构成复合动词，表示前项动作有始有终地全部做完。",
+      "connection": "动词或使役／被动助动词连用形＋終わる／終える。",
       "formation": "読み終わる／書き終えた",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "本を読み終わった。"
+        "宿題を全部やり終わってから出かけた。",
+        "原稿を書き終えることができた。"
       ],
       "counter_examples": [
         "終わる作为独立谓词而没有前项动作"
@@ -3185,8 +3335,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "本を読み終わった。",
-          "text": "读完了书。"
+          "label": "宿題を全部やり終わってから出かけた。",
+          "text": "把作业全部做完之后才出的门。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "原稿を書き終えることができた。",
+          "text": "终于把稿件写完了。"
         }
       ]
     },
@@ -3195,16 +3350,17 @@
       "concept_id": "grammar.auxiliary.makuru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜まくる（反复）",
+      "title": "まくる（接连／反复）",
       "compact_summary": "接在动词连用形后表示反复、大量或不间断地进行",
-      "function_summary": "接在动词连用形后表示反复、大量或不间断地进行",
-      "connection": "动词连用形＋まくる。",
+      "function_summary": "构成复合动词，带有口语夸张色彩，表示接连不断、毫无节制或大量反复地做某事。",
+      "connection": "动词或使役／被动助动词连用形＋まくる。",
       "formation": "読みまくる／食べまくった",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "一日中遊びまくった。"
+        "試験が終わってから、友達と遊びまくった。",
+        "セールで気に入った服を買いまくった。"
       ],
       "counter_examples": [
         "まくる作为独立动词表示卷起"
@@ -3222,23 +3378,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "試験が終わってから、友達と遊びまくった。",
+          "text": "考试一结束，就和朋友痛快地玩了个够。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "セールで気に入った服を買いまくった。",
+          "text": "趁着打折把喜欢的衣服买了一大堆。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.dasu",
       "concept_id": "grammar.auxiliary.dasu",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜出す（突然开始）",
+      "title": "出す（突然开始）",
       "compact_summary": "接在动词连用形后表示突然开始某动作",
-      "function_summary": "接在动词连用形后表示突然开始某动作",
-      "connection": "动词连用形＋出す。",
+      "function_summary": "构成复合动词，表示动作或自然现象突然、意外地发生或启动。",
+      "connection": "动词或使役／被动助动词连用形＋出す。",
       "formation": "泣き出す／降り出した",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "子どもが泣き出した。"
+        "さっきまで晴れていたのに、急に雨が降り出した。",
+        "子どもが突然大声で笑い出した。"
       ],
       "counter_examples": [
         "出す作为拿出或提交的独立动词"
@@ -3256,23 +3424,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "さっきまで晴れていたのに、急に雨が降り出した。",
+          "text": "刚才还晴着，突然下起雨来了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "子どもが突然大声で笑い出した。",
+          "text": "孩子突然大笑起来。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.naosu",
       "concept_id": "grammar.auxiliary.naosu",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜直す（重新）",
+      "title": "直す（重新／改正）",
       "compact_summary": "接在动词连用形后表示重新进行或改正",
-      "function_summary": "接在动词连用形后表示重新进行或改正",
-      "connection": "动词连用形＋直す。",
+      "function_summary": "构成复合动词，表示重新执行前项动作以加以改正或再试一次。",
+      "connection": "动词或使役／被动助动词连用形＋直す。",
       "formation": "書き直す／やり直した",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "文章を書き直した。"
+        "間違えたところをもう一度書き直した。",
+        "計画を最初から考え直す必要がある。"
       ],
       "counter_examples": [
         "直す作为修理或治愈的独立动词"
@@ -3290,23 +3470,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "間違えたところをもう一度書き直した。",
+          "text": "把写错的地方重新改写了一遍。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "計画を最初から考え直す必要がある。",
+          "text": "有必要从头重新考虑计划。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.kakeru",
       "concept_id": "grammar.auxiliary.kakeru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜かける（未完）",
+      "title": "かける（动作未完／正要）",
       "compact_summary": "接在动词连用形后表示动作开始但尚未完成",
-      "function_summary": "接在动词连用形后表示动作开始但尚未完成",
-      "connection": "动词连用形＋かける。",
+      "function_summary": "构成复合动词，表示动作刚开始但半途中断，或正处于即将发生的临界阶段。",
+      "connection": "动词或使役／被动助动词连用形＋かける。",
       "formation": "読みかける／読みかけの本",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "読みかけの本を閉じた。"
+        "読みかけの小説を机の上に置いた。",
+        "何か言いかけて、そのまま黙ってしまった。"
       ],
       "counter_examples": [
         "かける作为悬挂或乘坐的独立动词"
@@ -3324,24 +3516,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "読みかけの小説を机の上に置いた。",
+          "text": "把读了一半的小说放在了桌子上。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "何か言いかけて、そのまま黙ってしまった。",
+          "text": "话刚要出口，又咽了回去沉默不语。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.kiru",
       "concept_id": "grammar.auxiliary.kiru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜切る／〜抜く／〜尽くす（彻底）",
+      "title": "切る／抜く／尽くす（彻底完成）",
       "compact_summary": "接在动词连用形后表示彻底完成、做到最后或耗尽",
-      "function_summary": "表示动作进行到底或彻底完成。",
-      "connection": "动词连用形＋切る／抜く／尽くす。",
+      "function_summary": "构成复合动词，表示动作进行到底、彻底完成或耗尽精力。",
+      "connection": "动词或使役／被动助动词连用形＋切る／抜く／尽くす。",
       "formation": "使い切る／やり抜く／食べ尽くす",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "最後まで読みきった。",
-        "最後までやり抜いた。"
+        "長い小説を一晩で読み切った。",
+        "彼は苦しい練習を最後までやり抜いた。"
       ],
       "counter_examples": [
         "切る作为切断的独立动词"
@@ -3362,8 +3565,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "最後まで読みきった。",
-          "text": "一直读到了最后。"
+          "label": "長い小説を一晩で読み切った。",
+          "text": "一个晚上把长篇小说彻底读完了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼は苦しい練習を最後までやり抜いた。",
+          "text": "他把艰苦的训练坚持到了最后。"
         }
       ]
     },
@@ -3372,16 +3580,17 @@
       "concept_id": "grammar.auxiliary.kaneru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜かねる（难以）",
+      "title": "かねる（难以／不便）",
       "compact_summary": "接在动词连用形后表示难以接受、难以实行或不便答应",
-      "function_summary": "接在动词连用形后表示难以接受、难以实行或不便答应",
-      "connection": "动词连用形＋かねる。",
+      "function_summary": "接在动词连用形后，表示从礼节、立场或条件来看难以做到、不便答应；「かねない」则表示有可能出现坏结果。",
+      "connection": "动词或使役／被动助动词连用形＋かねる。",
       "formation": "賛成しかねる／お答えしかねます",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "その提案には賛成しかねる。"
+        "そのご要望にはお応えしかねます。",
+        "一人だけの判断では決めかねている。"
       ],
       "counter_examples": [
         "かねる作为独立词汇或名词构式"
@@ -3399,23 +3608,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "そのご要望にはお応えしかねます。",
+          "text": "抱歉，您的这项要求我们实在难以满足。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "一人だけの判断では決めかねている。",
+          "text": "仅凭个人判断实在难以决定。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.sokonau",
       "concept_id": "grammar.auxiliary.sokonau",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜損なう（失败）",
+      "title": "損なう（做错／未能）",
       "compact_summary": "接在动词连用形后表示做错、失败或未能完成",
-      "function_summary": "接在动词连用形后表示做错、失败或未能完成",
-      "connection": "动词连用形＋損なう。",
+      "function_summary": "构成复合动词，表示做事失误、损伤状态或未能顺利完成预期动作。",
+      "connection": "动词或使役／被动助动词连用形＋損なう。",
       "formation": "やり損なう／言い損なった",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "大事なことを言い損なった。"
+        "緊張して大事なことを言い損なった。",
+        "終電に乗り損なった。"
       ],
       "counter_examples": [
         "損なう作为损害的独立动词"
@@ -3433,23 +3654,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "緊張して大事なことを言い損なった。",
+          "text": "一时紧张，结果没能说出重要的话。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "終電に乗り損なった。",
+          "text": "没赶上末班电车。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.sobireru",
       "concept_id": "grammar.auxiliary.sobireru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜そびれる（错过）",
+      "title": "そびれる（错失机会）",
       "compact_summary": "接在动词连用形后表示错过做某事的机会",
-      "function_summary": "接在动词连用形后表示错过做某事的机会",
-      "connection": "动词连用形＋そびれる。",
+      "function_summary": "构成复合动词，表示本想做某事却因顾虑、忙碌等原因错过了时机而未能实行。",
+      "connection": "动词或使役／被动助动词连用形＋そびれる。",
       "formation": "聞きそびれる／言いそびれた",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "聞きそびれてしまった。"
+        "忙しくて昼ご飯を食べそびれてしまった。",
+        "ずっと謝ろうと思いながら言いそびれていた。"
       ],
       "counter_examples": [
         "そびれる的独立词汇用法"
@@ -3467,23 +3700,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "忙しくて昼ご飯を食べそびれてしまった。",
+          "text": "因为太忙，结果错过了吃午饭。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "ずっと謝ろうと思いながら言いそびれていた。",
+          "text": "一直想着要道歉，却始终没能找到机会开口。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.classical.zu",
       "concept_id": "grammar.classical.zu",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ず（文言否定）",
+      "title": "ず／ずに（文言否定）",
       "compact_summary": "文言否定助动词，连体形ぬ、连用接续ず；ずに表示不做前项动作",
-      "function_summary": "文言否定助动词，连体形ぬ、连用接续ず；ずに表示不做前项动作",
-      "connection": "动词未然形＋ず；连用接续可用ずに，文言活用与现代ない分开。",
+      "function_summary": "文言否定助动词（ず／ぬ／ね；辅活用ざら／ざり／ざる），接在未然形后表示否定；「ずに」作副词性修饰，表示“不做……而……”。",
+      "connection": "用言未然形＋ず／ぬ／ずに。",
       "formation": "行かず／行かずに",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "何も言わずに帰った。"
+        "傘を持たずに家を出た。",
+        "言はぬが花。"
       ],
       "counter_examples": [
         "现代口语ないで不进入文言活用表"
@@ -3501,24 +3746,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "傘を持たずに家を出た。",
+          "text": "没带伞就出了门。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "言はぬが花。",
+          "text": "不说反倒好（尽在不言中）。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.classical.gotoshi",
       "concept_id": "grammar.classical.gotoshi",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ごとし／ごとき（文言比况）",
+      "title": "ごとし（文言比况）",
       "compact_summary": "文言比况表达，终止形ごとし、连体形ごとき；与现代ようだ保持独立身份",
-      "function_summary": "文言比况表达，终止形ごとし、连体形ごとき；与现代ようだ保持独立身份",
-      "connection": "体言或连体形＋の＋ごとし；连体修饰用ごとき。",
+      "function_summary": "文言比况助动词（ごとく／ごとし／ごとき），用于书面语中表示比喻或举例。",
+      "connection": "体言＋の或用言连体形（＋の）＋ごとし。",
       "formation": "夢のごとし／風のごとき",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "夢のごとし。",
-        "風のごとき速さ。"
+        "光陰矢のごとし。",
+        "雪のごとき白き肌。"
       ],
       "counter_examples": [
         "ようだ作为现代ナ形容词判断结构"
@@ -3536,7 +3792,18 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "光陰矢のごとし。",
+          "text": "光阴似箭。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "雪のごとき白き肌。",
+          "text": "如雪般洁白的肌肤。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.classical.beshi",
@@ -3545,7 +3812,7 @@
       "language": "zh-CN",
       "title": "べし（文言推量／当然）",
       "compact_summary": "文言助动词，按ク活用变化，表示推量、当然、意志、命令或可能。",
-      "function_summary": "文言助动词，按ク活用变化，表示推量、当然、意志、命令或可能。现代日语书面语中主要保留终止形「べし」、连体形「べき」和连用形「べく」。",
+      "function_summary": "文言助动词，表示推量、当然、意志、命令或可能；现代书面语中主要保留「べし」「べき」「べく」。",
       "connection": "一般动词／形容词终止形、ラ变及ラ变型助动词连体形、文言助动词「ず」连体形（ざる）＋べし。",
       "formation": "行くべし／あるべきこと",
       "usage_notes": [],
@@ -3589,16 +3856,17 @@
       "concept_id": "grammar.auxiliary.hoshii",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ほしい（て形补助）",
+      "title": "てほしい（希望他人）",
       "compact_summary": "表示说话人希望他者实施前项动作",
-      "function_summary": "表示说话人希望他者实施前项动作",
-      "connection": "动词て形＋ほしい。",
+      "function_summary": "表示说话人希望对方或第三方实施（或不实施）某项动作。",
+      "connection": "动词／助动词て形或否定て形＋ほしい。",
       "formation": "待ってほしい",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "もう少し待ってほしい。"
+        "結論を急がずに、もう少し待ってほしい。",
+        "そんな危ないことはしないでほしい。"
       ],
       "counter_examples": [
         "ほしい作为独立イ形容词表示希望拥有某物"
@@ -3616,23 +3884,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "結論を急がずに、もう少し待ってほしい。",
+          "text": "希望你别急着下结论，再稍等一会儿。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "そんな危ないことはしないでほしい。",
+          "text": "希望你不要做那么危险的事。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.goran",
       "concept_id": "grammar.auxiliary.goran",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ごらん（て形补助）",
+      "title": "てごらん（建议尝试）",
       "compact_summary": "构成亲近或上对下的建议语气",
-      "function_summary": "构成亲近或上对下的建议语气",
-      "connection": "动词て形＋ごらん。",
+      "function_summary": "表示带着亲切或上对下提醒的语气劝导对方试着做某事（敬体常用「てごらんなさい」）。",
+      "connection": "动词／助动词て形＋ごらん。",
       "formation": "考えてごらん",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "自分で考えてごらん。"
+        "まずは自分の力で考えてごらん。",
+        "分からなかったら、もう一度読んでごらんなさい。"
       ],
       "counter_examples": [
         "ごらん作为御覧的独立词汇"
@@ -3650,23 +3930,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "まずは自分の力で考えてごらん。",
+          "text": "先试着用自己的脑筋想一想看。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "分からなかったら、もう一度読んでごらんなさい。",
+          "text": "要是不懂的话，再读一遍看看吧。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.miseru",
       "concept_id": "grammar.auxiliary.miseru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "みせる（て形补助）",
+      "title": "てみせる（决心／做给人看）",
       "compact_summary": "表示决心完成前项动作并让他人看到结果",
-      "function_summary": "表示决心完成前项动作并让他人看到结果",
-      "connection": "动词て形＋みせる。",
+      "function_summary": "表示说话人下定决心一定要把某事做成，或将动作结果实际展示给他人看。",
+      "connection": "动词／助动词て形＋みせる。",
       "formation": "成功してみせる",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "必ず成功してみせる。"
+        "今度こそ自分の力で成功してみせる。",
+        "先生が正しい発音をやってみせてくれた。"
       ],
       "counter_examples": [
         "見せる作为展示的独立动词"
@@ -3684,23 +3976,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "今度こそ自分の力で成功してみせる。",
+          "text": "这次一定要靠自己的实力成功给人看。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "先生が正しい発音をやってみせてくれた。",
+          "text": "老师示范着发了一遍正确的读音给我们看。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.tamaranai",
       "concept_id": "grammar.auxiliary.tamaranai",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "たまらない（て形补助）",
+      "title": "强烈感受（てたまらない）",
       "compact_summary": "表示感受或欲望强烈得难以抑制",
-      "function_summary": "表示感受或欲望强烈得难以抑制",
-      "connection": "动词、イ形容词て形＋たまらない；ナ形容词词干＋でたまらない。",
+      "function_summary": "表示某种情感、感觉或愿望强烈到难以忍受。",
+      "connection": "动词／イ形容词／「たい」て形或ナ形容词＋で＋たまらない。",
       "formation": "会いたくてたまらない",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "早く会いたくてたまらない。"
+        "家族に会いたくてたまらない。",
+        "暑い日が続き、冷たい水が飲みたくてたまらなかった。"
       ],
       "counter_examples": [
         "たまらない作为独立形容词表示无法忍受"
@@ -3718,23 +4022,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "家族に会いたくてたまらない。",
+          "text": "想见家人想得不得了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "暑い日が続き、冷たい水が飲みたくてたまらなかった。",
+          "text": "接连大热天，当时非常想喝冷水。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.naranai",
       "concept_id": "grammar.auxiliary.naranai",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ならない（て形补助）",
+      "title": "てならない（不禁／非常）",
       "compact_summary": "表示某种感受或想法自然涌现、难以抑制",
-      "function_summary": "表示某种感受或想法自然涌现、难以抑制",
-      "connection": "动词、イ形容词て形＋ならない；ナ形容词词干＋でならない。",
+      "function_summary": "接在表示情感、感觉或心理活动的用言后，表示某种感受自然涌现、难以抑制。",
+      "connection": "动词／イ形容词て形或名词・ナ形容词词干＋で＋ならない。",
       "formation": "心配でならない",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "将来が心配でならない。"
+        "遠くに住む家族のことが心配でならない。",
+        "長い間会っていない友人に会いたくてならない。"
       ],
       "counter_examples": [
         "ならない作为义务或禁止结构的后项"
@@ -3752,23 +4068,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "遠くに住む家族のことが心配でならない。",
+          "text": "非常担心住在远方的家人。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "長い間会っていない友人に会いたくてならない。",
+          "text": "非常想见好久没见的朋友。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.yamanai",
       "concept_id": "grammar.auxiliary.yamanai",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "やまない（て形补助）",
+      "title": "てやまない（始终怀抱／无比）",
       "compact_summary": "表示持续怀有强烈的感情、愿望或信念",
-      "function_summary": "表示持续怀有强烈的感情、愿望或信念",
-      "connection": "动词连用形＋てやまない。",
+      "function_summary": "书面惯用补助表达，接在心理或愿望类动词后，表示内心持续怀有强烈的期待、信念或敬意。",
+      "connection": "动词／助动词て形＋やまない。",
       "formation": "願ってやまない",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "平和を願ってやまない。"
+        "世界の平和を願ってやまない。",
+        "先輩のさらなる活躍を期待してやみません。"
       ],
       "counter_examples": [
         "山ない的非构式词汇解释"
@@ -3786,7 +4114,18 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "世界の平和を願ってやまない。",
+          "text": "由衷祈愿世界和平。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "先輩のさらなる活躍を期待してやみません。",
+          "text": "衷心期待前辈今后更加活跃。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.functional.no",
@@ -3833,10 +4172,10 @@
       "concept_id": "grammar.copula.de_aru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜である",
+      "title": "である（书面断定）",
       "compact_summary": "书面判断表达，由判断助动词だ的连用形で与可活用的ある构成",
-      "function_summary": "书面判断表达，由判断助动词だ的连用形で与可活用的ある构成",
-      "connection": "体言、形容动词语干等＋である。",
+      "function_summary": "书面语或正式演讲中使用的判断表达，由判断连用「で」与「ある」构成（否定常作「ではない／ではあるまい」）。",
+      "connection": "名词或ナ形容词词干＋である。",
       "formation": "で（だ・连用形）＋ある（助动词）",
       "usage_notes": [
         "ある可继续活用为あった、あれば等；这是 realization 内活用，不是 redirect。"
@@ -3846,8 +4185,8 @@
         "通常比だ／です更书面、正式。"
       ],
       "examples": [
-        "祈祷士である",
-        "嘘であった"
+        "これは極めて重要な問題である。",
+        "彼女は優秀な研究者であり、良き教師でもある。"
       ],
       "counter_examples": [
         "本に書いてある中的ある是补助动词。"
@@ -3870,6 +4209,16 @@
           "kind": "paragraph",
           "label": "构成",
           "text": "本句的 {{actual_form}} 由判断连用形与可活用的ある组成。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "これは極めて重要な問題である。",
+          "text": "这是一个极其重要的问题。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼女は優秀な研究者であり、良き教師でもある。",
+          "text": "她既是优秀的研究者，也是好老师。"
         }
       ]
     },
@@ -4001,10 +4350,10 @@
       "concept_id": "grammar.sentence_particle.na",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "な（终助词）",
+      "title": "な（禁止）",
       "compact_summary": "表达感叹、确认、独语或禁止",
-      "function_summary": "表达感叹、确认、独语或禁止",
-      "connection": "位于句末；禁止用法常接动词基本形。",
+      "function_summary": "接在动词终止形后表示直接禁止对方做某事，语气较强硬，多见于口语提醒、命令或警示语。",
+      "connection": "动词（含被动／使役助动词）终止形＋な。",
       "formation": "句末＋な",
       "usage_notes": [
         "修饰名词的な属于连体连接，不是终助词。"
@@ -4012,8 +4361,8 @@
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "もんだな",
-        "喰うな"
+        "危ないから、ここに触るな。",
+        "つまらないことで諦めるな。"
       ],
       "counter_examples": [
         "静かな部屋中的な不是终助词。"
@@ -4031,7 +4380,18 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "危ないから、ここに触るな。",
+          "text": "很危险，别碰这里。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "つまらないことで諦めるな。",
+          "text": "别因为无聊的小事就放弃。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.sentence_particle.ne",
@@ -4126,10 +4486,10 @@
       "concept_id": "grammar.formal.koto",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜こと",
+      "title": "こと（内容名词化）",
       "compact_summary": "把命题、动作或状态作为内容、事实或事件来指称",
-      "function_summary": "把命题、动作或状态作为内容、事实或事件来指称",
-      "connection": "接在用言连体形、名词＋の等后。",
+      "function_summary": "形式名词「こと」接在用言连体形后，将动作、状态或命题转化为名词性成分，用以指称抽象内容、事实或事件。",
+      "connection": "用言连体形或ナ形容词词干＋な＋こと。",
       "formation": "连体修饰＋こと",
       "usage_notes": [
         "后续助词、判断或固定构式会进一步限定功能。"
@@ -4137,8 +4497,8 @@
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "思い当たることは多い",
-        "引き連れていたことか"
+        "毎日運動することが大切だ。",
+        "部屋が静かなことが気に入っている。"
       ],
       "counter_examples": [
         "词汇名词琴不属于本项。"
@@ -4161,6 +4521,16 @@
           "kind": "paragraph",
           "label": "作用",
           "text": "{{actual_form}} 把前接内容包装为可判断、提问或指称的内容单位。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "毎日運動することが大切だ。",
+          "text": "每天运动是很重要的。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "部屋が静かなことが気に入っている。",
+          "text": "很喜欢房间很安静这一点。"
         }
       ]
     },
@@ -4212,10 +4582,10 @@
       "concept_id": "grammar.formal.mama",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜まま",
+      "title": "まま（状态保持）",
       "compact_summary": "表示保持前项状态不变，或在该状态下发生后项",
-      "function_summary": "表示前项所述状态保持不变，或在该状态持续的背景下发生后项动作、维持后续状态。",
-      "connection": "名词＋の／ナ形容词＋な／用言连体形（含た形、ない形、基本形等）＋まま；也可用于「动词连体形＋がまま」。",
+      "function_summary": "表示前项所述状态保持不变，或在该状态持续的背景下发生后项动作（多用「〜まま（で）」或「〜たまま」）。",
+      "connection": "动词た形／用言连体形、ナ形容词＋な、名词＋の＋まま。",
       "formation": "连体修饰＋まま（ままだ／ままで／ままに／ままの）",
       "usage_notes": [
         "「たまま」常表示动作完成后结果状态一直持续；「ないまま」表示未发生该动作的状态持续至今；「のまま」「なまま」表示事物或性质维持原状。"
@@ -4225,9 +4595,8 @@
       ],
       "pragmatic_notes": [],
       "examples": [
-        "窓を開けたまま出かけてしまった。",
-        "子どものままの心を持っている。",
-        "静かなままでいてほしい。"
+        "靴を履いたまま部屋に入った。",
+        "窓を開けたまま寝てしまった。"
       ],
       "counter_examples": [
         "称呼语ママ不属于本项。",
@@ -4254,13 +4623,13 @@
         },
         {
           "kind": "example_pair",
-          "label": "窓を開けたまま出かけてしまった。",
-          "text": "开着窗户就出门了。"
+          "label": "靴を履いたまま部屋に入った。",
+          "text": "穿着鞋就进了房间。"
         },
         {
           "kind": "example_pair",
-          "label": "静かなままでいてほしい。",
-          "text": "希望能一直保持安静。"
+          "label": "窓を開けたまま寝てしまった。",
+          "text": "开着窗户睡着了。"
         }
       ]
     },
@@ -4437,10 +4806,10 @@
       "concept_id": "grammar.connective.kedo",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜けど",
+      "title": "けど（逆接／铺垫）",
       "compact_summary": "连接分句，表达转折、铺垫、保留或柔化",
-      "function_summary": "连接分句，表达转折、铺垫、保留或柔化",
-      "connection": "分句＋けど（＋后件）。",
+      "function_summary": "「けれど／けれども」的口语简略形式，连接分句表示转折、铺垫、保留或委婉收尾。",
+      "connection": "用言终止形或体言＋だ＋けど。",
       "formation": "前件＋けど＋后件",
       "usage_notes": [
         "后件可省略以等待回应或柔化陈述。"
@@ -4448,7 +4817,8 @@
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "思わなかったけど"
+        "行きたかったけど、時間がなかった。",
+        "ちょっと聞きたいことがあるんだけど。"
       ],
       "counter_examples": [
         "词汇内部同音部分不属于本项。"
@@ -4471,6 +4841,16 @@
           "kind": "paragraph",
           "label": "作用",
           "text": "{{actual_form}} 可引出转折，也可把前件作为铺垫。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "行きたかったけど、時間がなかった。",
+          "text": "本来想去，但没有时间。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "ちょっと聞きたいことがあるんだけど。",
+          "text": "我有点事想问一下。"
         }
       ]
     },
@@ -4797,10 +5177,10 @@
       "concept_id": "grammar.modality.kamo",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "かも（しれない）",
+      "title": "かもしれない（可能性）",
       "compact_summary": "表示说话人认为某命题存在可能性",
-      "function_summary": "表示说话人认为某命题存在可能性",
-      "connection": "分句＋かも（しれない）。",
+      "function_summary": "表示说话人认为某事存在成立的可能性，语气较不确定；口语中常简略作「かも」。",
+      "connection": "用言普通形或名词／ナ形容词词干＋かもしれない。",
       "formation": "前项＋かも",
       "usage_notes": [
         "本项先识别 IPADIC 合并输出かも；后续しれない可由更长构式补充。"
@@ -4808,8 +5188,8 @@
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "かもな",
-        "保存されているかもしれない"
+        "明日は雨が降るかもしれない。",
+        "あの人は先生かもしれない。"
       ],
       "counter_examples": [
         "鸭もいる不属于本项。"
@@ -4832,6 +5212,16 @@
           "kind": "paragraph",
           "label": "作用",
           "text": "{{actual_form}} 表示对命题真实性的可能判断。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "明日は雨が降るかもしれない。",
+          "text": "明天可能会下雨。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "あの人は先生かもしれない。",
+          "text": "那个人可能是老师。"
         }
       ]
     },
@@ -4920,16 +5310,17 @@
       "concept_id": "grammar.connective.noni",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜のに",
+      "title": "のに",
       "compact_summary": "表示前件成立但后件与预期相反，并常附加遗憾、不满等态度",
-      "function_summary": "表示前件成立但后件与预期相反，并常附加遗憾、不满等态度",
-      "connection": "分句＋のに。",
+      "function_summary": "表示前件已经成立但后件结果与预期相反（常含遗憾或不满），也可接在动词连体形后表示动作的用途或评价基准。",
+      "connection": "用言普通形（连体形）＋のに；名词／ナ形容词词干＋な＋のに。",
       "formation": "前件＋のに＋后件",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "あるのに、その足は細い"
+        "約束したのに、彼は来なかった。",
+        "この道具は細かい作業をするのに便利だ。"
       ],
       "counter_examples": [
         "学习に使う中的の＋に需按分离结构处理。"
@@ -4952,6 +5343,16 @@
           "kind": "paragraph",
           "label": "作用",
           "text": "{{actual_form}} 引出与前件预期相反的结果。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "約束したのに、彼は来なかった。",
+          "text": "明明约好了，他却没有来。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "この道具は細かい作業をするのに便利だ。",
+          "text": "这个工具用来做精细活很方便。"
         }
       ]
     },
@@ -4960,16 +5361,17 @@
       "concept_id": "grammar.particle.kurai",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "くらい／ぐらい",
+      "title": "くらい／ぐらい（程度／约量）",
       "compact_summary": "表示大致数量、程度范围或说话人设定的最低标准",
-      "function_summary": "表示大致数量、程度范围或说话人设定的最低标准",
-      "connection": "数量、名词或分句＋くらい。",
+      "function_summary": "表示大致的数量、程度范围，或举出最低限度作为基准（「くらい」有时作「ぐらい」）。",
+      "connection": "数量词・名词词干／用言普通形＋くらい（ぐらい）。",
       "formation": "前项＋くらい",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "涙くらい許してくれる"
+        "ここから駅まで十分くらいかかる。",
+        "名前を書くくらいは誰でもできる。"
       ],
       "counter_examples": [
         "暗い部屋不属于本项。"
@@ -4992,6 +5394,16 @@
           "kind": "paragraph",
           "label": "作用",
           "text": "{{actual_form}} 给出近似、程度或最低标准。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "ここから駅まで十分くらいかかる。",
+          "text": "从这里到车站大概要花十分钟。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "名前を書くくらいは誰でもできる。",
+          "text": "至少写个名字是谁都能做到的。"
         }
       ]
     },
@@ -5283,17 +5695,17 @@
       "concept_id": "grammar.adverb.suru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "副词＋する",
+      "title": "副词＋する（动词化）",
       "compact_summary": "サ变可能副词后接する，形成表示状态或性质的谓语。",
-      "function_summary": "具备サ变资格的副词词干直接接する；后续采用する的活用，可以继续否定、礼貌、过去和补助接续。",
-      "connection": "サ变可能副词词干＋する及其活用形。",
+      "function_summary": "部分情态副词或拟声拟态词与「する」结合，构成表达状态或动作的动词性谓语。",
+      "connection": "具备相应接续资格的副词词干＋する。",
       "formation": "ふわふわ＋し＋て＋いる",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
         "毛布がふわふわしている。",
-        "理由がはっきりした。"
+        "原因がはっきりした。"
       ],
       "counter_examples": [
         "すぐする。（する是独立动词）",
@@ -5311,24 +5723,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "毛布がふわふわしている。",
+          "text": "毛毯软绵绵的。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "原因がはっきりした。",
+          "text": "原因明确了。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.adverb.to",
       "concept_id": "grammar.adverb.to",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "状态修饰と",
+      "title": "副词＋と（状态修饰）",
       "compact_summary": "具备相应资格的状态词干通过と修饰后项。",
-      "function_summary": "と标记动作或事物呈现的状态。后接普通动词时保留后项词界，后接する时可形成状态谓语。",
-      "connection": "トス可能词干＋格助词と。",
+      "function_summary": "部分情态副词或タリ活用词干后接「と」，描写动作方式或呈现状态；后接「する」时构成状态谓语。",
+      "connection": "状态副词词干或タリ活用词干＋と。",
       "formation": "堂々＋と＋歩く",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "堂々と歩く。",
-        "はっきりと話す。"
+        "自分の意見を堂々と述べた。",
+        "遠くの山がくっきりと見える。"
       ],
       "counter_examples": [
         "友人と歩く。（共同参与者）",
@@ -5346,24 +5769,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "自分の意見を堂々と述べた。",
+          "text": "大方坦率地阐述了自己的意见。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "遠くの山がくっきりと見える。",
+          "text": "远处的山清晰可见。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.adverb.to_suru",
       "concept_id": "grammar.adverb.to_suru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "状态词干＋とする",
+      "title": "副词＋とする（状态述语化）",
       "compact_summary": "状态词干经由と接する，形成状态谓语或连体修饰。",
-      "function_summary": "词干须具备トス资格，と承接する及其活用。「とした＋名词」可说明事物的状态或性质。",
-      "connection": "トス可能词干＋と＋する及其活用形。",
+      "function_summary": "由「副词＋と」连接「する」构成动词性谓语，常以「〜とした」修饰名词，描写事物的状态或性质。",
+      "connection": "状态副词词干或タリ活用词干＋と＋する。",
       "formation": "堂々＋と＋し＋た＋態度",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "堂々としている。",
-        "毅然とした態度を示した。"
+        "堂々とした態度で話す。",
+        "窓からの眺めが広々としている。"
       ],
       "counter_examples": [
         "行こうとする。（意向形接续）",
@@ -5381,7 +5815,18 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "堂々とした態度で話す。",
+          "text": "以从容大方的态度讲话。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "窓からの眺めが広々としている。",
+          "text": "从窗外望去的视野十分开阔。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.classical.yaunari",
@@ -5390,14 +5835,15 @@
       "language": "zh-CN",
       "title": "やうなり（文言比况／例示）",
       "compact_summary": "文语助动词やうなり，表示比况／例示",
-      "function_summary": "文语助动词やうなり，表示比况／例示",
-      "connection": "体言＋やうなり。",
+      "function_summary": "由「やう（様）＋断定なり」构成，接在体言＋の或用言连体形后表示比况、例示或委婉断定（现代语「ようだ」的前身）。",
+      "connection": "体言＋の或用言连体形＋やうなり。",
       "formation": "ナリ活用：未然形：やうなら、ようなら；連用形：やうなり、やうに、ようなり、ように；終止形：やうなり、ようなり；連体形：やうなる、ようなる；已然形：やうなれ、ようなれ；命令形：やうなれ、ようなれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "夢やうなり"
+        "過ぎし日は夢のやうなり。",
+        "花の咲くやうなり。"
       ],
       "counter_examples": [
         "现代ようだ"
@@ -5420,6 +5866,16 @@
           "kind": "comparison_table",
           "text": "未然形：やうなら、ようなら；連用形：やうなり、やうに、ようなり、ように；終止形：やうなり、ようなり；連体形：やうなる、ようなる；已然形：やうなれ、ようなれ；命令形：やうなれ、ようなれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "過ぎし日は夢のやうなり。",
+          "text": "逝去的往日犹如一场梦。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "花の咲くやうなり。",
+          "text": "宛如花开一般。"
         }
       ]
     },
@@ -5430,14 +5886,15 @@
       "language": "zh-CN",
       "title": "ごとくなり（文言比况）",
       "compact_summary": "文语助动词ごとくなり，表示比况",
-      "function_summary": "文语助动词ごとくなり，表示比况",
-      "connection": "連体形と体言＋ごとくなり。",
+      "function_summary": "「ごとし」与断定「なり」结合的文言比况表达，主要用于汉文训读体，表示“如同……一样”。",
+      "connection": "体言（＋の）或用言连体形＋ごとくなり。",
       "formation": "ナリ活用：未然形：ごとくなら；連用形：ごとくなり、ごとくに；終止形：ごとくなり；連体形：ごとくなる；已然形：ごとくなれ；命令形：ごとくなれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "夢ごとくなり"
+        "歳月は流るるごとくなり。",
+        "事の次第は右に記すごとくなり。"
       ],
       "counter_examples": [
         "现代ようだ"
@@ -5460,6 +5917,16 @@
           "kind": "comparison_table",
           "text": "未然形：ごとくなら；連用形：ごとくなり、ごとくに；終止形：ごとくなり；連体形：ごとくなる；已然形：ごとくなれ；命令形：ごとくなれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "歳月は流るるごとくなり。",
+          "text": "岁月宛如流水般逝去。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "事の次第は右に記すごとくなり。",
+          "text": "事情的经过如右所述。"
         }
       ]
     },
@@ -5470,14 +5937,15 @@
       "language": "zh-CN",
       "title": "なり（文言传闻／推定）",
       "compact_summary": "文语助动词なり，表示传闻／推定",
-      "function_summary": "文语助动词なり，表示传闻／推定",
-      "connection": "终止形或ラ变连用形＋なり。",
+      "function_summary": "文言助动词，接在终止形（ラ变接连体形）后表示据听觉或他人之言作出的推定与传闻（区别于接体言・连体形的断定「なり」）。",
+      "connection": "一般用言终止形、ラ变连体形或「ず」连体形（ざる）＋なり。",
       "formation": "ナリ活用：連用形：なり；終止形：なり；連体形：なる；已然形：なれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "雨降るなり"
+        "秋の野に人待つ虫の声すなり。",
+        "遠くより鐘の音すなり。"
       ],
       "counter_examples": [
         "体言＋なり为断定"
@@ -5500,6 +5968,16 @@
           "kind": "comparison_table",
           "text": "連用形：なり；終止形：なり；連体形：なる；已然形：なれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "秋の野に人待つ虫の声すなり。",
+          "text": "听见秋野里传来鸣虫似在待人的叫声。（推定）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "遠くより鐘の音すなり。",
+          "text": "听见远处传来钟声。（推定）"
         }
       ]
     },
@@ -5510,14 +5988,15 @@
       "language": "zh-CN",
       "title": "なり（文言断定／存在）",
       "compact_summary": "文语助动词なり，表示断定／存在",
-      "function_summary": "文语助动词なり，表示断定／存在",
-      "connection": "体言或连体形＋なり。",
+      "function_summary": "文言断定助动词，表示断定或存在（区别于接终止形的传闻・推定「なり」）。",
+      "connection": "体言词干或用言连体形＋なり。",
       "formation": "ナリ活用：未然形：なら；連用形：なり、に；終止形：なり；連体形：なる；已然形：なれ；命令形：なれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "夢なり"
+        "春はあけぼのなり。",
+        "都にあるなり。"
       ],
       "counter_examples": [
         "终止形＋なり为传闻"
@@ -5540,6 +6019,16 @@
           "kind": "comparison_table",
           "text": "未然形：なら；連用形：なり、に；終止形：なり；連体形：なる；已然形：なれ；命令形：なれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "春はあけぼのなり。",
+          "text": "春以黎明为最美。（断定）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "都にあるなり。",
+          "text": "乃在京城之中。（存在／断定）"
         }
       ]
     },
@@ -5550,14 +6039,15 @@
       "language": "zh-CN",
       "title": "まほし（文言愿望）",
       "compact_summary": "文语助动词まほし，表示愿望",
-      "function_summary": "文语助动词まほし，表示愿望",
-      "connection": "未然形＋まほし。",
+      "function_summary": "平安时期常用的文言愿望助动词，接在未然形后，表示说话人自己的希望、愿望（想要……）。",
+      "connection": "用言未然形＋まほし。",
       "formation": "シク活用：未然形：まほしく、まほしから；連用形：まほしく、まほしかり；終止形：まほし；連体形：まほしき、まほしかる；已然形：まほしけれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "見まほし"
+        "都の桜を今一度見まほし。",
+        "語らまほしきこと多かり。"
       ],
       "counter_examples": [
         "连用形＋まほし"
@@ -5580,6 +6070,16 @@
           "kind": "comparison_table",
           "text": "未然形：まほしく、まほしから；連用形：まほしく、まほしかり；終止形：まほし；連体形：まほしき、まほしかる；已然形：まほしけれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "都の桜を今一度見まほし。",
+          "text": "真想再看一次京城的樱花。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "語らまほしきこと多かり。",
+          "text": "想倾诉的话语实在太多。"
         }
       ]
     },
@@ -5590,14 +6090,15 @@
       "language": "zh-CN",
       "title": "たし（文言愿望）",
       "compact_summary": "文语助动词たし，表示愿望",
-      "function_summary": "文语助动词たし，表示愿望",
-      "connection": "連用形＋たし。",
+      "function_summary": "镰仓以后常用的文言愿望助动词（现代日语愿望助动词「たい」的前身），接在连用形后表示愿望。",
+      "connection": "用言连用形＋たし。",
       "formation": "ク活用：未然形：たく、たから；連用形：たく、たかり；終止形：たし；連体形：たき、たかる；已然形：たけれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "見たし"
+        "故郷の母を早く見たし。",
+        "書き留めたきことあり。"
       ],
       "counter_examples": [
         "未然形＋たし"
@@ -5620,6 +6121,16 @@
           "kind": "comparison_table",
           "text": "未然形：たく、たから；連用形：たく、たかり；終止形：たし；連体形：たき、たかる；已然形：たけれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "故郷の母を早く見たし。",
+          "text": "好想早日见到故乡的母亲。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "書き留めたきことあり。",
+          "text": "有想要记下来的事情。"
         }
       ]
     },
@@ -5630,14 +6141,15 @@
       "language": "zh-CN",
       "title": "まじ（文言否定推量／禁止）",
       "compact_summary": "文语助动词まじ，表示否定推量／禁止",
-      "function_summary": "文语助动词まじ，表示否定推量／禁止",
-      "connection": "終止形とラ変型の連体形＋まじ。",
+      "function_summary": "文言否定助动词（与「べし」相对应），表示否定推量、不可、禁止或不应该（现代语残留为「あるまじき」等书面固定搭配）。",
+      "connection": "一般用言终止形、ラ变连体形或「ず」连体形（ざる）＋まじ。",
       "formation": "ク活用：未然形：まじく、まじから；連用形：まじく、まじかり；終止形：まじ；連体形：まじき、まじかる；已然形：まじけれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "行くまじ"
+        "決して油断すまじきこと。",
+        "人間としてあるまじき行為だ。"
       ],
       "counter_examples": [
         "未然形＋まじ"
@@ -5660,6 +6172,16 @@
           "kind": "comparison_table",
           "text": "未然形：まじく、まじから；連用形：まじく、まじかり；終止形：まじ；連体形：まじき、まじかる；已然形：まじけれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "決して油断すまじきこと。",
+          "text": "绝不可掉以轻心。（禁止）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "人間としてあるまじき行為だ。",
+          "text": "这是为人所不齿的行为。（不当）"
         }
       ]
     },
@@ -5670,14 +6192,15 @@
       "language": "zh-CN",
       "title": "じ（文言否定推量／否定意志）",
       "compact_summary": "文语助动词じ，表示否定推量／否定意志",
-      "function_summary": "文语助动词じ，表示否定推量／否定意志",
-      "connection": "未然形＋じ。",
+      "function_summary": "文言否定助动词（与「む」的否定相对应），表示否定推量（大概不会）或否定意志（决不）。",
+      "connection": "用言未然形＋じ。",
       "formation": "特殊型：終止形：じ；連体形：じ；已然形：じ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "行かじ"
+        "二度とその過ちを繰り返さじ。",
+        "明日は雨も降らじ。"
       ],
       "counter_examples": [
         "终止形＋じ"
@@ -5700,6 +6223,16 @@
           "kind": "comparison_table",
           "text": "終止形：じ；連体形：じ；已然形：じ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "二度とその過ちを繰り返さじ。",
+          "text": "决不再重蹈那个覆辙。（否定意志）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "明日は雨も降らじ。",
+          "text": "明天大概也不会下雨吧。（否定推量）"
         }
       ]
     },
@@ -5710,14 +6243,15 @@
       "language": "zh-CN",
       "title": "べらなり（文言推量）",
       "compact_summary": "文语助动词べらなり，表示推量",
-      "function_summary": "文语助动词べらなり，表示推量",
-      "connection": "終止形とラ変型の連体形＋べらなり。",
+      "function_summary": "平安前期（如《古今和歌集》一带）使用的文言推量助动词，多从「べし」派生，表示理当或大概将会如此。",
+      "connection": "一般用言终止形、ラ变连体形或「ず」连体形（ざる）＋べらなり。",
       "formation": "ナリ活用：連用形：べらに；終止形：べらなり；連体形：べらなる；已然形：べらなれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "行くべらなり"
+        "梅の花咲きての後は散るべらなり。",
+        "秋の野に宿るべらなる旅人かな。"
       ],
       "counter_examples": [
         "现代べきだ"
@@ -5740,6 +6274,16 @@
           "kind": "comparison_table",
           "text": "連用形：べらに；終止形：べらなり；連体形：べらなる；已然形：べらなれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "梅の花咲きての後は散るべらなり。",
+          "text": "梅花既已盛开，此后大概要凋零了吧。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "秋の野に宿るべらなる旅人かな。",
+          "text": "这旅人怕是要宿在这秋原之上了吧。"
         }
       ]
     },
@@ -5748,16 +6292,17 @@
       "concept_id": "grammar.classical.meri",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "めり（文言推定／婉曲）",
+      "title": "めり（文言视觉推定／婉曲）",
       "compact_summary": "文语助动词めり，表示推定／婉曲",
-      "function_summary": "文语助动词めり，表示推定／婉曲",
-      "connection": "終止形とラ変型の連体形＋めり。",
+      "function_summary": "文言助动词，主要根据视觉观察到的情形作出“似乎、好像”的委婉推定，或用于缓和断定语气。",
+      "connection": "一般用言终止形、ラ变连体形或「ず」连体形（ざる）＋めり。",
       "formation": "ラ変型：連用形：めり；終止形：めり；連体形：める；已然形：めれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "咲くめり"
+        "庭の桜もやうやく咲くめり。",
+        "人々みな帰りぬめる。"
       ],
       "counter_examples": [
         "未然形＋めり"
@@ -5780,6 +6325,16 @@
           "kind": "comparison_table",
           "text": "連用形：めり；終止形：めり；連体形：める；已然形：めれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "庭の桜もやうやく咲くめり。",
+          "text": "庭院里的樱花似乎也渐渐开放了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "人々みな帰りぬめる。",
+          "text": "众人看来都已回去了。"
         }
       ]
     },
@@ -5790,14 +6345,15 @@
       "language": "zh-CN",
       "title": "けらし（文言过去推定／咏叹）",
       "compact_summary": "文语助动词けらし，表示过去推定／咏叹",
-      "function_summary": "文语助动词けらし，表示过去推定／咏叹",
-      "connection": "連用形＋けらし。",
+      "function_summary": "由「ける＋らし」融合而成的上代・中古文言助动词，表示带有咏叹语气的过去原因推定（原来……了啊）。",
+      "connection": "用言连用形＋けらし。",
       "formation": "无变化型：終止形：けらし；連体形：けらし、けらしき；已然形：けらし",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "咲きけらし"
+        "春過ぎて夏来にけらし。",
+        "夜の間に霜や置きけらし。"
       ],
       "counter_examples": [
         "现代过去推量たらしい"
@@ -5820,6 +6376,16 @@
           "kind": "comparison_table",
           "text": "終止形：けらし；連体形：けらし、けらしき；已然形：けらし",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "春過ぎて夏来にけらし。",
+          "text": "春天已过，夏天看来已然来临了啊。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "夜の間に霜や置きけらし。",
+          "text": "夜间想必是降下了白霜吧。"
         }
       ]
     },
@@ -5828,16 +6394,17 @@
       "concept_id": "grammar.classical.rashi",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "らし（文言推定）",
+      "title": "らし（文言客观推定）",
       "compact_summary": "文语助动词らし，表示推定",
-      "function_summary": "文语助动词らし，表示推定",
-      "connection": "終止形とラ変型の連体形＋らし。",
+      "function_summary": "文言助动词，基于客观迹象、传闻或自然现象推知“想来大概确实如此”（上代・中古常用）。",
+      "connection": "一般用言终止形、ラ变连体形或「ず」连体形（ざる）＋らし。",
       "formation": "无变化型：終止形：らし；連体形：らし、らしき；已然形：らし",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "春来るらし"
+        "深山には霰降るらし。",
+        "この川の水面を見るに、上流に雨降りたるらし。"
       ],
       "counter_examples": [
         "现代推量らしい"
@@ -5860,6 +6427,16 @@
           "kind": "comparison_table",
           "text": "終止形：らし；連体形：らし、らしき；已然形：らし",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "深山には霰降るらし。",
+          "text": "深山之中大概正下着霰雪吧。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "この川の水面を見るに、上流に雨降りたるらし。",
+          "text": "看这河水水面，上游似乎下过雨了。"
         }
       ]
     },
@@ -5868,16 +6445,17 @@
       "concept_id": "grammar.classical.ramu",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "らむ（文言现在推量／传闻）",
+      "title": "らむ／らん（文言现在推量）",
       "compact_summary": "文语助动词らむ，表示现在推量／传闻",
-      "function_summary": "文语助动词らむ，表示现在推量／传闻",
-      "connection": "終止形とラ変型の連体形＋らむ。",
+      "function_summary": "文言助动词，表示对眼前未直接目击之事的现在推量、原因推量、传闻或婉曲；有时作「らん」。",
+      "connection": "一般用言终止形、ラ变连体形或「ず」连体形（ざる）＋らむ（らん）。",
       "formation": "四段型：終止形：らむ、らん；連体形：らむ、らん；已然形：らめ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "行くらむ"
+        "都では今頃、桜が咲くらむ。",
+        "などて君の来ぬらん。"
       ],
       "counter_examples": [
         "未然形＋らむ"
@@ -5900,6 +6478,16 @@
           "kind": "comparison_table",
           "text": "終止形：らむ、らん；連体形：らむ、らん；已然形：らめ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "都では今頃、桜が咲くらむ。",
+          "text": "京城如今大概正开着樱花吧。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "などて君の来ぬらん。",
+          "text": "不知为何您没来呢。"
         }
       ]
     },
@@ -5908,16 +6496,17 @@
       "concept_id": "grammar.classical.kemu",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "けむ（文言过去推量／传闻）",
+      "title": "けむ／けん（文言过去推量）",
       "compact_summary": "文语助动词けむ，表示过去推量／传闻",
-      "function_summary": "文语助动词けむ，表示过去推量／传闻",
-      "connection": "連用形＋けむ。",
+      "function_summary": "文言助动词，表示对过去事情的推量、原因推测、传闻或婉曲指代；有时作「けん」。",
+      "connection": "用言连用形＋けむ（けん）。",
       "formation": "四段型：終止形：けむ、けん；連体形：けむ、けん；已然形：けめ；未然形：けま",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "見けむ"
+        "昔の人もかくや見けむ。",
+        "いかなる理由ありて去りけん。"
       ],
       "counter_examples": [
         "未然形＋けむ"
@@ -5940,6 +6529,16 @@
           "kind": "comparison_table",
           "text": "終止形：けむ、けん；連体形：けむ、けん；已然形：けめ；未然形：けま",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "昔の人もかくや見けむ。",
+          "text": "古人当年大概也是这样看的吧。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "いかなる理由ありて去りけん。",
+          "text": "不知是因何缘故才离去的呢。"
         }
       ]
     },
@@ -5948,16 +6547,17 @@
       "concept_id": "grammar.classical.mashi",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "まし（文言反实／愿望）",
+      "title": "まし（文言反实虚拟／犹豫）",
       "compact_summary": "文语助动词まし，表示反实／愿望",
-      "function_summary": "文语助动词まし，表示反实／愿望",
-      "connection": "未然形＋まし。",
+      "function_summary": "文言助动词（ましか／ませ／まし），表示与事实相反的虚拟推量（常与「〜ましかば〜まし」呼应）、未实现的愿望或举棋不定的犹豫。",
+      "connection": "用言未然形＋まし。",
       "formation": "特殊型：未然形：ましか、ませ；終止形：まし；連体形：まし；已然形：ましか",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "見まし"
+        "世の中に絶えて桜のなかりせば春の心はのどけからまし。",
+        "行かましや、とどまらましや。"
       ],
       "counter_examples": [
         "连用形＋まし"
@@ -5980,6 +6580,16 @@
           "kind": "comparison_table",
           "text": "未然形：ましか、ませ；終止形：まし；連体形：まし；已然形：ましか",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "世の中に絶えて桜のなかりせば春の心はのどけからまし。",
+          "text": "倘若世间本无樱花，春天的心境想必安闲许多吧。（反实）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "行かましや、とどまらましや。",
+          "text": "究竟去好呢，还是留下来好呢。（犹豫）"
         }
       ]
     },
@@ -5988,16 +6598,17 @@
       "concept_id": "grammar.classical.muzu",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "むず（文言推量／意志）",
+      "title": "むず／んず（文言推量／意志）",
       "compact_summary": "文语助动词むず，表示推量／意志",
-      "function_summary": "文语助动词むず，表示推量／意志",
-      "connection": "未然形＋むず。",
+      "function_summary": "由「む＋と＋す」缩约而成的文言助动词，表示较为强烈的推测、打算或当然趋势（常作「んず」）。",
+      "connection": "用言未然形＋むず（んず）。",
       "formation": "サ変型：終止形：むず；連体形：むずる；已然形：むずれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "行かむず"
+        "今や嵐の吹かむず。",
+        "われ一人にても渡らんず。"
       ],
       "counter_examples": [
         "终止形＋むず"
@@ -6020,6 +6631,16 @@
           "kind": "comparison_table",
           "text": "終止形：むず；連体形：むずる；已然形：むずれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "今や嵐の吹かむず。",
+          "text": "眼看暴风雨就要刮起来了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "われ一人にても渡らんず。",
+          "text": "哪怕只剩我一人也要渡过河去。"
         }
       ]
     },
@@ -6030,14 +6651,15 @@
       "language": "zh-CN",
       "title": "む（文言推量／意志／婉曲）",
       "compact_summary": "文语助动词む，表示推量／意志／婉曲",
-      "function_summary": "文语助动词む，表示推量／意志／婉曲",
-      "connection": "未然形＋む。",
+      "function_summary": "文言助动词（む／め），表示推量、意志、劝诱、假定或婉曲；有时作「ん」。",
+      "connection": "用言未然形＋む（ん）。",
       "formation": "四段型：終止形：む、ん；連体形：む、ん；已然形：め；未然形：ま",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "行かむ"
+        "いざ、都へ行かむ。",
+        "明日は雨降らむ。"
       ],
       "counter_examples": [
         "连用形＋む"
@@ -6060,6 +6682,16 @@
           "kind": "comparison_table",
           "text": "終止形：む、ん；連体形：む、ん；已然形：め；未然形：ま",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "いざ、都へ行かむ。",
+          "text": "来吧，前往京城吧。（意志）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "明日は雨降らむ。",
+          "text": "明天大概要下雨吧。（推量）"
         }
       ]
     },
@@ -6068,16 +6700,17 @@
       "concept_id": "grammar.classical.ri",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "り（文言存续／完了）",
+      "title": "り（文言完了／存续）",
       "compact_summary": "文语助动词り，表示存续／完了",
-      "function_summary": "文语助动词り，表示存续／完了",
-      "connection": "サ変の未然形と四段の已然形＋り。",
+      "function_summary": "文言助动词，表示动作已经完成或结果持续存在。",
+      "connection": "サ变动词未然形（せ）或四段动词已然形（エ段）＋り。",
       "formation": "ラ変型：未然形：ら；連用形：り；終止形：り；連体形：る；已然形：れ；命令形：れ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "咲けり"
+        "桜の花咲けり。",
+        "人多く集まれり。"
       ],
       "counter_examples": [
         "四段未然形＋り"
@@ -6100,6 +6733,16 @@
           "kind": "comparison_table",
           "text": "未然形：ら；連用形：り；終止形：り；連体形：る；已然形：れ；命令形：れ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "桜の花咲けり。",
+          "text": "樱花盛开着。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "人多く集まれり。",
+          "text": "众人已经聚集于此。"
         }
       ]
     },
@@ -6110,14 +6753,15 @@
       "language": "zh-CN",
       "title": "たり（文言断定）",
       "compact_summary": "文语助动词たり，表示断定",
-      "function_summary": "文语助动词たり，表示断定",
-      "connection": "体言＋たり。",
+      "function_summary": "由「と＋あり」融合而成的文言断定助动词，接在体言或汉语音词词干后（现代书面语保留「たる」「として」修饰格式，如「堂々たる」「指導者たる者」）。",
+      "connection": "体言或タリ型词干＋たり（连体形たる、连用形と）。",
       "formation": "タリ活用：未然形：たら；連用形：たり、と；終止形：たり；連体形：たる；已然形：たれ；命令形：たれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "堂々たる姿"
+        "指導者たる者は常に冷静であるべきだ。",
+        "堂々たる態度で会場に入った。"
       ],
       "counter_examples": [
         "连用形＋たり为存续"
@@ -6140,6 +6784,16 @@
           "kind": "comparison_table",
           "text": "未然形：たら；連用形：たり、と；終止形：たり；連体形：たる；已然形：たれ；命令形：たれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "指導者たる者は常に冷静であるべきだ。",
+          "text": "身居领导者地位的人应当时刻保持冷静。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "堂々たる態度で会場に入った。",
+          "text": "以堂堂正正的姿态步入会场。"
         }
       ]
     },
@@ -6148,16 +6802,17 @@
       "concept_id": "grammar.classical.tari_perfect",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "たり（文言存续／完了）",
+      "title": "たり（文言完了／存续）",
       "compact_summary": "文语助动词たり，表示存续／完了",
-      "function_summary": "文语助动词たり，表示存续／完了",
+      "function_summary": "由「てあり」音变而来的文言助动词，接在用言连用形后表示动作完成或动作结果状态的存续（区别于接体言的断定「たり」）。",
       "connection": "用言连用形＋たり。",
       "formation": "ラ変型：未然形：たら；連用形：たり；終止形：たり；連体形：たる；已然形：たれ；命令形：たれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "花咲きたり"
+        "庭の桜美しく咲きたり。",
+        "約束の書状は既に届きたり。"
       ],
       "counter_examples": [
         "体言＋たり为断定"
@@ -6180,6 +6835,16 @@
           "kind": "comparison_table",
           "text": "未然形：たら；連用形：たり；終止形：たり；連体形：たる；已然形：たれ；命令形：たれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "庭の桜美しく咲きたり。",
+          "text": "庭院的樱花正开得绚丽。（存续）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "約束の書状は既に届きたり。",
+          "text": "约定好的书信已经送达。（完了）"
         }
       ]
     },
@@ -6190,14 +6855,15 @@
       "language": "zh-CN",
       "title": "ぬ（文言完了／自然成立）",
       "compact_summary": "文语助动词ぬ，表示完了／自然成立",
-      "function_summary": "文语助动词ぬ，表示完了／自然成立",
-      "connection": "連用形＋ぬ。",
+      "function_summary": "文言助动词，表示动作完成、变化自然成立或确信（区别于接未然形的否定「ず」连体形「ぬ」）。",
+      "connection": "用言连用形＋ぬ。",
       "formation": "ナ変型：未然形：な；連用形：に；終止形：ぬ；連体形：ぬる；已然形：ぬれ；命令形：ね",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "花散りぬ"
+        "春過ぎて夏来にけり。",
+        "花はみな散りぬ。"
       ],
       "counter_examples": [
         "否定ぬ接未然形"
@@ -6220,6 +6886,16 @@
           "kind": "comparison_table",
           "text": "未然形：な；連用形：に；終止形：ぬ；連体形：ぬる；已然形：ぬれ；命令形：ね",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "春過ぎて夏来にけり。",
+          "text": "春去夏已至。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "花はみな散りぬ。",
+          "text": "花儿全都凋零了。"
         }
       ]
     },
@@ -6230,14 +6906,15 @@
       "language": "zh-CN",
       "title": "つ（文言完了／强意）",
       "compact_summary": "文语助动词つ，表示完了／强意",
-      "function_summary": "文语助动词つ，表示完了／强意",
-      "connection": "連用形＋つ。",
+      "function_summary": "文言完了助动词（て／つ／つる／つれ／てよ），多接他动词后表示有意识动作的完结，或在推量助动词前加强确信；与「ぬ」并用时表示“一会儿……一会儿……”。",
+      "connection": "用言连用形＋つ。",
       "formation": "下二段型：未然形：て；連用形：て；終止形：つ；連体形：つる；已然形：つれ；命令形：てよ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "書きつ"
+        "手紙を書き終へて送りつ。",
+        "浮きつ沈みつ波に揺らる。"
       ],
       "counter_examples": [
         "未然形＋つ"
@@ -6260,6 +6937,16 @@
           "kind": "comparison_table",
           "text": "未然形：て；連用形：て；終止形：つ；連体形：つる；已然形：つれ；命令形：てよ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "手紙を書き終へて送りつ。",
+          "text": "写完信便寄了出去。（完了）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "浮きつ沈みつ波に揺らる。",
+          "text": "时沉时浮，随波晃荡。（列举并行）"
         }
       ]
     },
@@ -6270,14 +6957,15 @@
       "language": "zh-CN",
       "title": "けり（文言过去／咏叹）",
       "compact_summary": "文语助动词けり，表示过去／咏叹",
-      "function_summary": "文语助动词けり，表示过去／咏叹",
-      "connection": "連用形＋けり。",
+      "function_summary": "文言助动词，主要表示间接听闻的过去传闻（与亲历过去「き」相对），或表示恍然察觉后的咏叹语气。",
+      "connection": "用言连用形＋けり。",
       "formation": "ラ変型：未然形：けら；終止形：けり；連体形：ける；已然形：けれ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "花咲きけり"
+        "今は昔、竹取の翁といふものありけり。",
+        "庭の桜もはや散りにけり。"
       ],
       "counter_examples": [
         "未然形＋けり"
@@ -6300,6 +6988,16 @@
           "kind": "comparison_table",
           "text": "未然形：けら；終止形：けり；連体形：ける；已然形：けれ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "今は昔、竹取の翁といふものありけり。",
+          "text": "相传古时有一位被称为竹取翁的老者。（过去传闻）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "庭の桜もはや散りにけり。",
+          "text": "没想到庭院里的樱花竟然已经凋谢了。（咏叹）"
         }
       ]
     },
@@ -6310,14 +7008,15 @@
       "language": "zh-CN",
       "title": "き（文言过去）",
       "compact_summary": "文语助动词き，表示过去",
-      "function_summary": "文语助动词き，表示过去",
-      "connection": "連用形＋き。",
+      "function_summary": "文言过去助动词（き／し／しか），主要表示亲身经历的过去事实；接カ变・サ变动词时有「来し／せし」等特殊搭配（仅接用言连用形及上述特定变格搭配）。",
+      "connection": "用言连用形＋き。",
       "formation": "特殊型：未然形：せ；終止形：き；連体形：し；已然形：しか",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "ありし日"
+        "昔、その山を見き。",
+        "若かりし日々を思ふ。"
       ],
       "counter_examples": [
         "终止形＋き"
@@ -6340,6 +7039,16 @@
           "kind": "comparison_table",
           "text": "未然形：せ；終止形：き；連体形：し；已然形：しか",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "昔、その山を見き。",
+          "text": "从前曾见过那座山。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "若かりし日々を思ふ。",
+          "text": "追忆年轻时的岁月。"
         }
       ]
     },
@@ -6350,14 +7059,15 @@
       "language": "zh-CN",
       "title": "しむ（文言使役／尊敬）",
       "compact_summary": "文语助动词しむ，表示使役／尊敬",
-      "function_summary": "文语助动词しむ，表示使役／尊敬",
-      "connection": "未然形＋しむ。",
+      "function_summary": "文言使役助动词，与「す／さす」相比常用于汉文训读体或庄重文章，与「給ふ」连用时表示最高尊敬。",
+      "connection": "用言未然形＋しむ。",
       "formation": "下二段型：未然形：しめ；連用形：しめ；終止形：しむ；連体形：しむる；已然形：しむれ；命令形：しめよ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "行かしむ"
+        "部下をして調査せしむ。",
+        "法皇、御幸あらしめ給ふ。"
       ],
       "counter_examples": [
         "终止形＋しむ"
@@ -6380,6 +7090,16 @@
           "kind": "comparison_table",
           "text": "未然形：しめ；連用形：しめ；終止形：しむ；連体形：しむる；已然形：しむれ；命令形：しめよ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "部下をして調査せしむ。",
+          "text": "令部下展开调查。（使役）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "法皇、御幸あらしめ給ふ。",
+          "text": "法皇陛下移驾出行。（尊敬）"
         }
       ]
     },
@@ -6390,14 +7110,15 @@
       "language": "zh-CN",
       "title": "さす（文言使役／尊敬）",
       "compact_summary": "文语助动词さす，表示使役／尊敬",
-      "function_summary": "文语助动词さす，表示使役／尊敬",
-      "connection": "四段・ナ変・ラ変以外の未然形＋さす。",
+      "function_summary": "文言助动词，表示使役或最高尊敬（常与「給ふ」连用）。",
+      "connection": "一段・二段・カ变・サ变动词未然形＋さす。",
       "formation": "下二段型：未然形：させ；連用形：させ；終止形：さす；連体形：さする；已然形：さすれ；命令形：させよ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "受けさす"
+        "使者に文を見せさす。",
+        "帝、歌を詠ませ給ふ。"
       ],
       "counter_examples": [
         "四段未然形＋さす"
@@ -6420,6 +7141,16 @@
           "kind": "comparison_table",
           "text": "未然形：させ；連用形：させ；終止形：さす；連体形：さする；已然形：さすれ；命令形：させよ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "使者に文を見せさす。",
+          "text": "让使者看信件。（使役）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "帝、歌を詠ませ給ふ。",
+          "text": "天皇陛下吟咏和歌。（尊敬）"
         }
       ]
     },
@@ -6428,16 +7159,17 @@
       "concept_id": "grammar.classical.su",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "す（文言使役）",
+      "title": "す（文言使役／尊敬）",
       "compact_summary": "文语助动词す，表示使役",
-      "function_summary": "文语助动词す，表示使役",
-      "connection": "四段・ナ変・ラ変の未然形＋す。",
+      "function_summary": "文言助动词，表示使役或最高尊敬（常与「給ふ」连用，构成二重敬语）。",
+      "connection": "四段・ナ变・ラ变动词未然形＋す。",
       "formation": "下二段型：未然形：せ；連用形：せ；終止形：す；連体形：する；已然形：すれ；命令形：せよ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "行かす"
+        "使者を都に遣はす。",
+        "大臣、書を読ませ給ふ。"
       ],
       "counter_examples": [
         "四段终止形＋す"
@@ -6460,6 +7192,16 @@
           "kind": "comparison_table",
           "text": "未然形：せ；連用形：せ；終止形：す；連体形：する；已然形：すれ；命令形：せよ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "使者を都に遣はす。",
+          "text": "派遣使者前往京城。（使役）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "大臣、書を読ませ給ふ。",
+          "text": "大臣阁下诵读书卷。（尊敬）"
         }
       ]
     },
@@ -6468,16 +7210,17 @@
       "concept_id": "grammar.classical.raru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "らる（文言受身／自发／可能／尊敬）",
+      "title": "らる（文言被动／可能等）",
       "compact_summary": "文语助动词らる，表示受身／自发／可能／尊敬",
-      "function_summary": "文语助动词らる，表示受身／自发／可能／尊敬",
-      "connection": "四段・ナ変・ラ変以外の未然形＋らる。",
+      "function_summary": "文言助动词，接在四段・ナ变・ラ变以外动词未然形后，表示被动、自发、可能或尊敬。",
+      "connection": "一段・二段・カ变・サ变动词未然形＋らる。",
       "formation": "下二段型：未然形：られ；連用形：られ；終止形：らる；連体形：らるる；已然形：らるれ；命令形：られよ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "受けらる"
+        "先生に褒めらる。",
+        "この文字は小さくして見られず。"
       ],
       "counter_examples": [
         "四段未然形＋らる"
@@ -6500,6 +7243,16 @@
           "kind": "comparison_table",
           "text": "未然形：られ；連用形：られ；終止形：らる；連体形：らるる；已然形：らるれ；命令形：られよ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "先生に褒めらる。",
+          "text": "受到老师的表扬。（被动）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "この文字は小さくして見られず。",
+          "text": "这字太小而看不清。（可能）"
         }
       ]
     },
@@ -6508,16 +7261,17 @@
       "concept_id": "grammar.classical.ru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "る（文言受身／自发／可能／尊敬）",
+      "title": "る（文言被动／可能等）",
       "compact_summary": "文语助动词る，表示受身／自发／可能／尊敬",
-      "function_summary": "文语助动词る，表示受身／自发／可能／尊敬",
-      "connection": "四段・ナ変・ラ変の未然形＋る。",
+      "function_summary": "文言助动词，表示被动、自发、可能或尊敬。",
+      "connection": "四段・ナ变・ラ变动词未然形＋る。",
       "formation": "下二段型：未然形：れ；連用形：れ；終止形：る；連体形：るる；已然形：るれ；命令形：れよ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "書かる"
+        "人に笑はる。",
+        "故郷の母が思はる。"
       ],
       "counter_examples": [
         "未然形之外的四段词形"
@@ -6540,6 +7294,16 @@
           "kind": "comparison_table",
           "text": "未然形：れ；連用形：れ；終止形：る；連体形：るる；已然形：るれ；命令形：れよ",
           "label": "活用表"
+        },
+        {
+          "kind": "example_pair",
+          "label": "人に笑はる。",
+          "text": "被人嘲笑。（被动）"
+        },
+        {
+          "kind": "example_pair",
+          "label": "故郷の母が思はる。",
+          "text": "不禁想起故乡的母亲。（自发）"
         }
       ]
     },
@@ -6548,17 +7312,17 @@
       "concept_id": "grammar.classical.adjective",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "文言形容词活用",
+      "title": "文言用言活用",
       "compact_summary": "ク、シク、ナリ、タリ活用按活用型和词干生成文言词形",
-      "function_summary": "ク、シク、ナリ、タリ活用按活用型和词干生成文言词形",
-      "connection": "词干与活用词尾组成用言；后接助动词按实际未然形、连用形或终止形等状态判断。",
+      "function_summary": "文言形容词（ク活用・シク活用）与文言形容动词（ナリ活用・タリ活用）按未然、连用、终止、连体、已然、命令六形变化；后续助动词依据实际活用形接续。",
+      "connection": "由文言用言词干与对应活用词尾构成。",
       "formation": "よし／美し／静かなり／堂々たり",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "美しき花。",
-        "堂々たる姿。"
+        "美しき花を眺む。",
+        "堂々たる態度で語る。"
       ],
       "counter_examples": [
         "现代形容词美しい采用现代活用表"
@@ -6576,7 +7340,18 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "美しき花を眺む。",
+          "text": "眺望美丽的花朵。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "堂々たる態度で語る。",
+          "text": "以堂堂正正的态度讲述。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.modality.darou",
@@ -6585,15 +7360,15 @@
       "language": "zh-CN",
       "title": "だろう（推量）",
       "compact_summary": "以简体表达推量或征求确认",
-      "function_summary": "根据现有认识推测某事成立，也可用于征求确认；后接か时构成带有推量的疑问。",
-      "connection": "名词／ナ形容词词干或用言终止形＋だろう；后接终助词か形成だろうか。",
+      "function_summary": "以简体语气根据现有认识推测某事成立，或用于征求对方确认；后接「か」时构成委婉推量疑问。",
+      "connection": "名词／ナ形容词词干或用言普通形＋だろう。",
       "formation": "来る＋だろう＋か",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "明日は晴れるだろう。",
-        "彼は来るだろうか。"
+        "明日はおそらく晴れるだろう。",
+        "彼もその知らせを聞いただろう。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -6611,13 +7386,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "明日は晴れるだろう。",
-          "text": "明天大概会放晴。"
+          "label": "明日はおそらく晴れるだろう。",
+          "text": "明天大概会放晴吧。"
         },
         {
           "kind": "example_pair",
-          "label": "彼は来るだろうか。",
-          "text": "他会来吗？"
+          "label": "彼もその知らせを聞いただろう。",
+          "text": "他大概也听到那个消息了吧。"
         }
       ]
     },
@@ -6626,16 +7401,17 @@
       "concept_id": "grammar.modality.deshou",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "でしょう（敬体推量）",
+      "title": "でしょう（礼貌推量）",
       "compact_summary": "以敬体表达推量或征求确认",
-      "function_summary": "礼貌地推测某事成立，或请对方确认有关判断。",
-      "connection": "名词／ナ形容词词干或用言终止形＋でしょう。",
+      "function_summary": "以礼貌语体对事态作出推测判断，或用升调向对方委婉征求确认。",
+      "connection": "名词／ナ形容词词干或用言普通形＋でしょう。",
       "formation": "晴れる＋でしょう",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "明日は晴れるでしょう。"
+        "午後は暖かくなるでしょう。",
+        "この料理はおいしいでしょう。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -6653,8 +7429,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "明日は晴れるでしょう。",
-          "text": "明天大概会放晴。"
+          "label": "午後は暖かくなるでしょう。",
+          "text": "下午大概会变暖和吧。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "この料理はおいしいでしょう。",
+          "text": "这道菜应该很好吃吧？"
         }
       ]
     },
@@ -6663,16 +7444,17 @@
       "concept_id": "grammar.connective.ga",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "が（逆接）",
+      "title": "が（逆接／铺垫）",
       "compact_summary": "连接转折关系，或引出后续内容",
-      "function_summary": "说明前后内容的转折，也可用前项引出话题或为后续表达作铺垫。",
-      "connection": "谓语终止形＋接续助词が。",
+      "function_summary": "连接两个分句，表示前后内容的转折、对比，也常用于引出话题或委婉铺垫后续请求。",
+      "connection": "用言终止形或体言＋だ＋が。",
       "formation": "高い＋が＋便利だ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "この本は高いが、便利だ。"
+        "値段は高いが、品質はいい。",
+        "すみませんが、駅への道を教えてください。"
       ],
       "counter_examples": [
         "雨が降る。（が标记主语）"
@@ -6692,8 +7474,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "この本は高いが、便利だ。",
-          "text": "这本书虽然贵，但很实用。"
+          "label": "値段は高いが、品質はいい。",
+          "text": "价格虽然贵，但质量很好。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "すみませんが、駅への道を教えてください。",
+          "text": "打扰一下，请问去车站怎么走？"
         }
       ]
     },
@@ -6704,14 +7491,15 @@
       "language": "zh-CN",
       "title": "から（原因）",
       "compact_summary": "以前项说明后项成立的原因或理由",
-      "function_summary": "将前项的事实或判断作为后项行动、结论或请求的理由。",
-      "connection": "谓语终止形＋接续助词から；名词和ナ形容词通过だ／です等判断词尾连接。",
+      "function_summary": "将前项的事实或主观判断作为后项行动、结论或请求的理由，口语与主观说明中常用。",
+      "connection": "用言终止形或体言＋だ＋から。",
       "formation": "寒い＋から＋窓を閉める",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "寒いから、窓を閉める。"
+        "雨が降っているから、傘を持っていこう。",
+        "明日は試験だから、早く寝ます。"
       ],
       "counter_examples": [
         "駅から歩く。（から表示起点）"
@@ -6731,8 +7519,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "寒いから、窓を閉める。",
-          "text": "因为冷，所以关上窗户。"
+          "label": "雨が降っているから、傘を持っていこう。",
+          "text": "因为在下雨，带把伞去吧。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "明日は試験だから、早く寝ます。",
+          "text": "因为明天考试，我要早点睡。"
         }
       ]
     },
@@ -6782,14 +7575,15 @@
       "language": "zh-CN",
       "title": "まい（否定推量／否定意志）",
       "compact_summary": "表示否定推量或否定意志",
-      "function_summary": "表示某事不会发生的推量，或决意不进行某项动作。",
-      "connection": "动词终止形＋まい；一段动词及する等可采用相应未然形／连用形，敬体形式可用ます＋まい。",
+      "function_summary": "表示说话人推测某事大概不会发生，或表达决意不再做某事（多用于书面或较郑重语气）。",
+      "connection": "五段动词终止形；一段・变格动词未然形或终止形＋まい（「する」可作「しまい／するまい」）。",
       "formation": "行く＋まい／見＋まい",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "彼はもう来るまい。"
+        "二度と同じ過ちは繰り返すまい。",
+        "彼もそこまで無理は言うまい。"
       ],
       "counter_examples": [],
       "source_refs": [
@@ -6807,8 +7601,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "彼はもう来るまい。",
-          "text": "他大概不会再来了。"
+          "label": "二度と同じ過ちは繰り返すまい。",
+          "text": "决不再犯同样的错误。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼もそこまで無理は言うまい。",
+          "text": "他大概也不会说那么勉强的话吧。"
         }
       ]
     },
@@ -6817,10 +7616,10 @@
       "concept_id": "grammar.suffix.ge",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜げ（神情／样态）",
+      "title": "げ（神情／样态）",
       "compact_summary": "接在形容词词干等后面，表示从神情或外观上显露出某种样子",
-      "function_summary": "接在イ形容词词干、愿望助动词「たい」词干、形容动词词干、名词化「なさ」或部分动词连用形后，构成ナ形容词词干，表示在神态、气氛或外在表现上显露出某种样子或倾向。",
-      "connection": "イ形容词词干／ナ形容词词干／「たい」词干「た」／「なさ」／部分动词连用形＋げ；后续按ナ形容词接「だ／な／に／で」。",
+      "function_summary": "接在形容词・ナ形容词词干、部分名词或动词连用形后构成ナ形容词词干，表示外观、神态或举止流露出的某种倾向。",
+      "connection": "形容词／ナ形容词词干、情态名词、「なさ／よさ」或部分动词连用形＋げ。",
       "formation": "悲し＋げ→悲しげだ／悲しげな／悲しげに；言いた＋げ→言いたげな",
       "usage_notes": [
         "多用于描写人物的表情、态度或外在气氛，偏书面或叙述语体。",
@@ -6858,7 +7657,7 @@
         {
           "kind": "example_pair",
           "label": "何か言いたげな顔をしてこちらを見た。",
-          "text": "露出一副想说什么似的神情朝这边看过来。"
+          "text": "露出一副欲言又止的神情朝这边看过来。"
         }
       ]
     },
@@ -6867,10 +7666,10 @@
       "concept_id": "grammar.modality.tage",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜たげ（愿望神情）",
+      "title": "たげ（愿望神情）",
       "compact_summary": "由愿望助动词「たい」词干接「げ」构成，表示显得想做某事的神情",
-      "function_summary": "由愿望助动词「たい」的词干「た」接接尾辞「げ」构成，作为ナ形容词词干使用，表示从说话人以外对象的神情或举止中看出其想要实施某动作的样子。",
-      "connection": "动词连用形＋たげ；后续按ナ形容词接「に／な／だ／だった／で」。",
+      "function_summary": "由愿望「たい」词干接「げ」构成，从外在神情或举止上看出他人想要做某事的样子（多用作「〜たげな＋名词」）。",
+      "connection": "动词连用形＋たげ。",
       "formation": "言い＋た＋げ→言いたげに／言いたげな／言いたげだ",
       "usage_notes": [
         "「〜たがる」侧重于通过明显言行表现出来的愿望（按五段动词活用）；「〜たげ」则侧重于从眼神、表情或气氛中流露出的愿望神态（按ナ形容词活用，常用「〜たげに」「〜たげな」）。",
@@ -6881,8 +7680,8 @@
       ],
       "pragmatic_notes": [],
       "examples": [
-        "彼は何か言いたげにこちらを見つめた。",
-        "子どもたちは早く帰りたげだった。"
+        "何か言いたげな顔をしている。",
+        "子供たちは早く帰りたげだった。"
       ],
       "counter_examples": [
         "私は水が飲みたい。（说话人直接愿望用「たい」）"
@@ -6902,13 +7701,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "彼は何か言いたげにこちらを見つめた。",
-          "text": "他一副欲言又止的样子盯着这边。"
+          "label": "何か言いたげな顔をしている。",
+          "text": "露出一副欲言又止的表情。"
         },
         {
           "kind": "example_pair",
-          "label": "子どもたちは早く帰りたげだった。",
-          "text": "孩子们看起来都一副想早点回家的样子。"
+          "label": "子供たちは早く帰りたげだった。",
+          "text": "孩子们看起来很想早点回去。"
         }
       ]
     },
@@ -6917,17 +7716,17 @@
       "concept_id": "grammar.permission.te_ii",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ていい／てよい",
+      "title": "许可／认可（ていい）",
       "compact_summary": "表示前项行为或状态可以接受；否定て形后表示没有必要进行该行为",
-      "function_summary": "肯定形式可表示许可或认可；「なくていい」表示不必，后项可继续过去、否定或解释语气。",
-      "connection": "用言て形＋いい／よい；动词否定连用形＋て＋いい形成「なくていい」。",
+      "function_summary": "表示许可、容许或认可；否定接续「なくていい」表示不必、无需（书面可用「よい」）。",
+      "connection": "用言て形／体言＋で＋いい（书面可作「よい」）。",
       "formation": "考えなくて＋いい＋ん＋だ＋から",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "ここに座っていい。",
-        "考えなくていいんだから。"
+        "ここに座ってもいいですか。",
+        "明日は早く来なくていい。"
       ],
       "counter_examples": [
         "いい本を読んだ。（いい直接修饰名词）"
@@ -6944,7 +7743,18 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "ここに座ってもいいですか。",
+          "text": "可以坐在这里吗？"
+        },
+        {
+          "kind": "example_pair",
+          "label": "明日は早く来なくていい。",
+          "text": "明天不必这么早来。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.morphology.polarity.polite_negative",
@@ -7040,7 +7850,7 @@
       "title": "だった／でした（断定过去）",
       "compact_summary": "断定助动词「だ／です」的过去形式，用于过去身份、性质或状态判断。",
       "function_summary": "断定助动词「だ／です」的过去形式，分别用于简体和敬体的过去身份、性质或状态判断（「ません＋でした」构成敬体过去否定）。",
-      "connection": "名词／ナ形容词词干＋だった／でした（敬体也可接イ形容词终止形及「ません」后）。",
+      "connection": "名词／ナ形容词词干＋だった／でした（敬体「でした」也可接「ません」「ない」后）。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -7470,7 +8280,7 @@
       "title": "たりできる（列举能力／许可）",
       "compact_summary": "接在列举助词「たり／だり」后，表示能够或允许做列举出的动作。",
       "function_summary": "接在列举助词「たり／だり」后，表示能够做列举出来的若干动作，或允许这样去做。",
-      "connection": "用言连用形或体言＋だっ／でし＋たり／だり＋できる。",
+      "connection": "用言连用形或体言＋だっ＋たり／だり＋できる。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -7513,7 +8323,7 @@
       "title": "たりする（列举收结）",
       "compact_summary": "用「する」收结「たり／だり」列举的若干动作或状态。",
       "function_summary": "用「する」收结「たり／だり」列举的若干动作或状态（有时也仅单举一项表示举例试为或委婉提及）。",
-      "connection": "用言连用形或体言＋だっ／でし＋たり／だり＋する。",
+      "connection": "用言连用形或体言＋だっ＋たり／だり＋する。",
       "formation": "",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -7553,16 +8363,17 @@
       "concept_id": "grammar.modality.tagaru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "〜たがる",
+      "title": "たがる（愿望表现）",
       "compact_summary": "表示从外部观察到主体表现出愿望或倾向",
-      "function_summary": "与第一人称自述的たい区分，描述第三人称或非意志主体的愿望表现",
-      "connection": "动词连用形或たい形词干＋たがる；たがる本身继续按动词活用。",
+      "function_summary": "描述第三人称从神情或言行中流露出的愿望（区别于第一人称自述的「たい」）；常用作「〜たがっている」。",
+      "connection": "动词连用形＋たがる。",
       "formation": "行き＋たがる→行きたがる",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "子供が外へ行きたがる。"
+        "弟はそのゲームをやりたがっている。",
+        "犬が外に出たがる。"
       ],
       "counter_examples": [
         "私は映画を見たい。"
@@ -7580,17 +8391,28 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "弟はそのゲームをやりたがっている。",
+          "text": "弟弟很想玩那个游戏。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "犬が外に出たがる。",
+          "text": "小狗老想跑到外面去。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.functional.sa",
       "concept_id": "grammar.functional.sa",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "さ（名词化）",
+      "title": "名词化",
       "compact_summary": "将性质、程度或分句转化为名词性成分。",
       "function_summary": "将性质、程度或分句转化为名词性成分。「さ」将形容词性质的抽象程度名词化；「の」（口语常作「ん」）将具体的动作、状态或事实指代为名词。",
-      "connection": "形容词／ナ形容词词干＋さ；用言连体形、ナ形容词／名词＋な＋の／ん。",
+      "connection": "形容词／ナ形容词词干＋さ；用言连体形或体言＋な＋の／ん。",
       "formation": "高い→高さ／起きる＋の",
       "usage_notes": [],
       "semantic_constraints": [],
@@ -7635,14 +8457,15 @@
       "language": "zh-CN",
       "title": "ながら（伴随）",
       "compact_summary": "表示两个动作同时进行",
-      "function_summary": "表示两个动作同时进行，前项作为伴随背景，后项为主要叙述。",
-      "connection": "动词连用形＋ながら。",
+      "function_summary": "表示同一主体同时进行两项动作，前项为伴随背景；接在状态或认知动词后也可表示逆接「虽然……却……」。",
+      "connection": "动词／助动词连用形＋ながら。",
       "formation": "歩き＋ながら話す",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "歩きながら話す。"
+        "音楽を聞きながら、本を読む。",
+        "真実を知っていながら、何も言わなかった。"
       ],
       "counter_examples": [
         "知りながらも黙った（让步构式）。"
@@ -7663,8 +8486,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "歩きながら話す。",
-          "text": "边走边说。"
+          "label": "音楽を聞きながら、本を読む。",
+          "text": "一边听音乐，一边看书。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "真実を知っていながら、何も言わなかった。",
+          "text": "明明知道真相，却什么也没说。"
         }
       ]
     },
@@ -7673,16 +8501,17 @@
       "concept_id": "grammar.connective.tsutsu",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "つつ",
+      "title": "つつ（伴随／持续）",
       "compact_summary": "表示同时进行或持续进行",
-      "function_summary": "用于书面或正式表达，表示两个动作同时进行或某种状态持续。",
+      "function_summary": "用于书面或正式表达，表示两个动作同时进行，也可表示逆接「虽然……却……」（后接「ある／いる」表示动作持续进行）。",
       "connection": "动词连用形＋つつ。",
       "formation": "考え＋つつ進む",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "考えつつ進む。"
+        "将来のことを考えつつ、今できることに取り組む。",
+        "体に悪いと知りつつ、夜更かしをしてしまう。"
       ],
       "counter_examples": [
         "考えるつつ進む（前项不是连用形）。"
@@ -7703,8 +8532,13 @@
       "body_blocks": [
         {
           "kind": "example_pair",
-          "label": "考えつつ進む。",
-          "text": "一边思考一边前进。"
+          "label": "将来のことを考えつつ、今できることに取り組む。",
+          "text": "一边思考将来，一边着手眼下能做的事。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "体に悪いと知りつつ、夜更かしをしてしまう。",
+          "text": "明知对身体不好，还是会熬夜。"
         }
       ]
     },
@@ -7750,14 +8584,15 @@
       "language": "zh-CN",
       "title": "たり（列举）",
       "compact_summary": "列举多个动作或状态作为代表",
-      "function_summary": "列举的项目不要求穷尽，后项可接する或其他叙述",
-      "connection": "动词连用形＋たり；浊音化形式为だり。",
+      "function_summary": "从多项动作或状态中举出代表性例子（有时作「だり」），常以「〜たり〜たりする」或单用接「する」构成谓语。",
+      "connection": "用言连用形或体言＋だっ＋たり／だり。",
       "formation": "読んだり聞いたりする",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "本を読んだり音楽を聞いたりする。"
+        "休日は本を読んだり、散歩したりする。",
+        "天気は暑かったり寒かったりだ。"
       ],
       "counter_examples": [
         "読んだり不能直接解释为过去时停机。"
@@ -7775,24 +8610,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "休日は本を読んだり、散歩したりする。",
+          "text": "休息日看看书、散散步。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "天気は暑かったり寒かったりだ。",
+          "text": "天气时冷时热。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.morphology.insertion",
       "concept_id": "grammar.morphology.insertion",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "活用链插入成分",
+      "title": "插入成分（提示／限定助词）",
       "compact_summary": "在已成立活用链中扩展命中范围并保持前项状态",
-      "function_summary": "描述だけ、は等声明的插入语对活用链范围的影响；具体词项仍按自身词条解释",
-      "connection": "仅允许配置白名单和声明位置的插入成分进入。",
+      "function_summary": "在保持原有前后语法关系的前提下，在中间位置插入系助词或副助词（如「は」「も」「だけ」），表达对比、追加、强调或限定。",
+      "connection": "仅允许插入于て形补助间、谓语末尾、体言词干后与连用形焦点四处语法位置。",
       "formation": "谓语链＋插入成分",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "読んではいけない。",
-        "読むだけだ。"
+        "そんなことを言ってはいけない。",
+        "名前だけは覚えている。"
       ],
       "counter_examples": [
         "未声明的格助词不能作为活用链插入成分。"
@@ -7810,7 +8656,18 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "そんなことを言ってはいけない。",
+          "text": "不能说那样的话。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "名前だけは覚えている。",
+          "text": "至少名字还记得。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.connective.toka",
@@ -7819,14 +8676,15 @@
       "language": "zh-CN",
       "title": "とか（举例）",
       "compact_summary": "列举一个或多个例子",
-      "function_summary": "表示所举内容只是代表性例子，也可带有不完全列举的语气",
-      "connection": "名词、普通形或短句＋とか。",
+      "function_summary": "举出一两项作为代表性事例，暗示还有其他同类选项；也可用于句尾或句中转述传闻。",
+      "connection": "名词词干／用言普通形／たり形＋とか。",
       "formation": "読む＋とか書く＋とか",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "読むとか書くとかする。"
+        "休日は映画を見るとか買い物に行くとかして過ごす。",
+        "コーヒーとかお茶とか、好きなものを飲んでください。"
       ],
       "counter_examples": [
         "引用助词と的单独用法不属于举例构式。"
@@ -7844,7 +8702,18 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "休日は映画を見るとか買い物に行くとかして過ごす。",
+          "text": "休息日一般看看电影或者去购物什么的。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "コーヒーとかお茶とか、好きなものを飲んでください。",
+          "text": "咖啡或者茶之类的，请挑喜欢的喝。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.connective.node",
@@ -7853,14 +8722,15 @@
       "language": "zh-CN",
       "title": "ので（原因）",
       "compact_summary": "说明原因或理由",
-      "function_summary": "以前项原因连接后项结果，语气通常比から更客观",
-      "connection": "普通形＋ので；形状词和名词使用な＋ので。",
+      "function_summary": "以前项客观原因自然引出后项结果，语气通常比「から」更委婉客观；口语中常作「んで」。",
+      "connection": "用言普通形（连体形）或名词／ナ形容词＋な＋ので。",
       "formation": "静か＋な＋ので帰る",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "静かなので帰る。"
+        "電車が遅れたので、会議に間に合わなかった。",
+        "今日は日曜日なので、道が空いている。"
       ],
       "counter_examples": [
         "ので不能在所有位置替代名词の。"
@@ -7878,23 +8748,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "電車が遅れたので、会議に間に合わなかった。",
+          "text": "因为电车晚点了，没赶上会议。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "今日は日曜日なので、道が空いている。",
+          "text": "因为今天是周日，路上很空。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.connective.naide",
       "concept_id": "grammar.connective.naide",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ないで",
+      "title": "ないで（否定接续）",
       "compact_summary": "表示不进行前项动作而进行后项动作",
-      "function_summary": "连接否定动作与后项，常表达替代、并行或省略前项动作",
-      "connection": "动词未然形＋ない＋で。",
+      "function_summary": "表示在未执行前项动作的状态下进行后项，或舍弃前项而选择后项（「〜ないでください」表示请求不要做某事）。",
+      "connection": "动词／助动词未然形＋ないで。",
       "formation": "食べないで寝る",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "朝食を食べないで出かけた。"
+        "辞書を見ないで読んでみてください。",
+        "どこへも行かないで、家にいた。"
       ],
       "counter_examples": [
         "ないで与地点助词で连续出现时需要按语素边界判断。"
@@ -7912,23 +8794,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "辞書を見ないで読んでみてください。",
+          "text": "请试着不查词典读一下。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "どこへも行かないで、家にいた。",
+          "text": "哪里也没去，待在家里。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.prohibition.tewa_naranai",
       "concept_id": "grammar.prohibition.tewa_naranai",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "てはならない",
+      "title": "てはならない（禁止）",
       "compact_summary": "以正式语气表示禁止",
-      "function_summary": "规定某动作或状态不得发生",
-      "connection": "动词て形＋は＋ならない；で形后使用ではならない。",
+      "function_summary": "基于原则、法律或道德规范规定某动作或状态绝不允许发生，语气较「てはいけない」更为庄重书面。",
+      "connection": "ては条件前缀＋ならない。",
       "formation": "して＋は＋ならない",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "ここに入ってはならない。"
+        "秘密を他人に漏らしてはならない。",
+        "この歴史を忘れてはならない。"
       ],
       "counter_examples": [
         "ならない的普通否定用法不自动构成禁止。"
@@ -7946,23 +8840,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "秘密を他人に漏らしてはならない。",
+          "text": "决不能向他人泄露秘密。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "この歴史を忘れてはならない。",
+          "text": "绝不能忘记这段历史。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.prohibition.tewa_ikenai",
       "concept_id": "grammar.prohibition.tewa_ikenai",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "てはいけない",
+      "title": "てはいけない（禁止）",
       "compact_summary": "表示不允许或禁止",
-      "function_summary": "用于规则、许可和日常提醒中的禁止表达",
-      "connection": "动词て形＋は＋いけない；で形后使用ではいけない。",
+      "function_summary": "用于规则、许可说明或日常提醒，表示不允许某动作或状态发生（口语常作「ちゃいけない」）。",
+      "connection": "ては条件前缀＋いけない。",
       "formation": "触って＋は＋いけない",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "ここに触ってはいけない。"
+        "美術館の中では写真を撮ってはいけない。",
+        "約束の時間に遅れてはいけません。"
       ],
       "counter_examples": [
         "いけない的独立感叹用法不构成禁止。"
@@ -7980,23 +8886,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "美術館の中では写真を撮ってはいけない。",
+          "text": "美术馆内禁止拍照。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "約束の時間に遅れてはいけません。",
+          "text": "不能在约定的时间迟到。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.prohibition.tewa_dame",
       "concept_id": "grammar.prohibition.tewa_dame",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "てはだめ",
+      "title": "てはだめ（禁止）",
       "compact_summary": "以口语表达不允许或禁止",
-      "function_summary": "与てはいけない意义接近，语气更口语化",
-      "connection": "动词て形＋は＋だめ；で形后使用ではだめ。",
+      "function_summary": "表示不允许或不可以做某事，语气比「てはいけない」更偏向口语劝阻或提醒。",
+      "connection": "ては条件前缀＋だめ（口语常作「ちゃだめ」）。",
       "formation": "ここに置いて＋は＋だめ",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "ここに置いてはだめだ。"
+        "ここにゴミを捨ててはだめだよ。",
+        "そんなに遅くまで起きていてはだめだ。"
       ],
       "counter_examples": [
         "だめ的独立评价用法不构成禁止。"
@@ -8014,24 +8932,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "ここにゴミを捨ててはだめだよ。",
+          "text": "可不能把垃圾扔在这里啊。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "そんなに遅くまで起きていてはだめだ。",
+          "text": "熬夜到那么晚可不行。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.itadaku",
       "concept_id": "grammar.auxiliary.itadaku",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "ていただく",
+      "title": "ていただく（自谦受惠）",
       "compact_summary": "以自谦方式表示接受对方的行为或帮助",
-      "function_summary": "表示对方的行为给自己或己方带来益处；使役形后可表示承蒙许可进行某事。",
-      "connection": "动词て形＋いただく；いただく按五段动词继续活用。",
+      "function_summary": "以自谦语气表示承蒙对方或尊长为己方做某事；前接使役て形时表示请求或获准自己做某事。",
+      "connection": "动词／助动词て形或否定／使役て形＋いただく。",
       "formation": "教えて＋いただいて＋おります",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "先生に教えていただいた。",
-        "教えていただいております。"
+        "先生に発表の原稿を直していただいた。",
+        "体調が悪いので、今日は早退させていただきます。"
       ],
       "counter_examples": [
         "本をいただいた。（いただく的独立动词用法）"
@@ -8048,24 +8977,35 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "先生に発表の原稿を直していただいた。",
+          "text": "请老师帮我修改了演讲稿。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "体調が悪いので、今日は早退させていただきます。",
+          "text": "因为身体不适，今天请允许我早退。"
+        }
+      ]
     },
     {
       "explanation_id": "explanation.grammar.auxiliary.kakaru",
       "concept_id": "grammar.auxiliary.kakaru",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "てかかる",
+      "title": "てかかる（态度应对）",
       "compact_summary": "表示以前项所示的态度应对某事或对待对方",
-      "function_summary": "前项说明贯穿应对过程的态度。「舐めてかかる」表示带着轻视态度对待对方。",
-      "connection": "动词て形＋かかる；かかる按五段动词继续活用。",
+      "function_summary": "前项动词说明行动时所秉持的心态或方式，后接「かかる」表示以该态度投入应对。",
+      "connection": "动词／助动词て形＋かかる。",
       "formation": "舐めて＋かかって＋いた＋だろう",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "相手を舐めてかかっていただろう。",
-        "最初から疑ってかかる。"
+        "相手を甘く見てかかると失敗する。",
+        "最初は誰でも疑ってかかるものだ。"
       ],
       "counter_examples": [
         "時間がかかる。（所需时间的独立动词用法）"
@@ -8082,7 +9022,18 @@
         "version": "1"
       },
       "review_status": "ai_checked",
-      "body_blocks": []
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "相手を甘く見てかかると失敗する。",
+          "text": "小看对手而掉以轻心的话就会失败。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "最初は誰でも疑ってかかるものだ。",
+          "text": "起初谁都会抱着怀疑的态度去对待。"
+        }
+      ]
     }
   ]
 }

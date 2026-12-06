@@ -3,29 +3,30 @@
     "definition": {
       "label": "连用修饰",
       "title": "连用修饰",
-      "concept": "morphology.form.continuative",
+      "concept": "grammar.form.adverbial_ni",
       "prototype": "に",
       "display_suffix": "に"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "判断与推量",
-      "input_label": "用言",
-      "output_category": "保持前项",
-      "terminal_mode": "continue",
-      "order_rank": 80,
+      "stage": "modality",
+      "rule_group": "连用修饰",
+      "input_label": "ナ形容词或情态词干",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "形状詞",
         "名詞",
-        "代名詞"
+        "代名詞",
+        "副詞"
       ],
       "input_forms": [
         "stem",
         "terminal"
       ],
+      "output_category": "保持前项",
       "output_form": "continuative",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
     "connection_rule": "judgement_adverbial"
@@ -39,16 +40,16 @@
       "display_suffix": "な"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "判断与推量",
-      "input_label": "用言",
-      "output_category": "保持前项",
-      "terminal_mode": "continue",
-      "order_rank": 80,
+      "stage": "modality",
+      "rule_group": "连体修饰",
+      "input_label": "体言词干或限定成分",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "形状詞",
         "名詞",
+        "代名詞",
+        "副詞",
         "動詞",
         "形容詞",
         "助動詞"
@@ -58,8 +59,10 @@
         "terminal",
         "attributive"
       ],
+      "output_category": "保持前项",
       "output_form": "attributive",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
     "connection_rule": "judgement_attributive"
@@ -73,16 +76,16 @@
       "display_suffix": "だ"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "判断与推量",
-      "input_label": "用言",
-      "output_category": "保持前项",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 80,
+      "stage": "modality",
+      "rule_group": "断定",
+      "input_label": "体言词干或普通形",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "名詞",
+        "代名詞",
         "形状詞",
+        "副詞",
         "形容詞",
         "動詞",
         "助動詞"
@@ -92,8 +95,10 @@
         "terminal",
         "attributive"
       ],
+      "output_category": "保持前项",
       "output_form": "terminal",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 80
     },
     "connection_type": "direct",
     "connection_rule": "judgement"
@@ -106,23 +111,22 @@
       "prototype": "である"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "判断与推量",
-      "input_label": "体言／判断词干",
-      "output_category": "動詞",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 80,
+      "stage": "modality",
+      "rule_group": "书面断定",
+      "input_label": "体言词干＋で",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "名詞",
         "代名詞",
-        "形状詞",
-        "形容詞"
+        "形状詞"
       ],
       "input_forms": [
         "continuative"
       ],
-      "input_category_mode": "judgement_compatible"
+      "output_category": "動詞",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 80
     },
     "connection_type": "connector",
     "connection_rule": "judgement_aru"
@@ -135,34 +139,35 @@
       "prototype": "で"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "断定连用",
-      "input_label": "用言",
-      "output_category": "保持前项",
-      "terminal_mode": "continue",
-      "order_rank": 80,
+      "stage": "modality",
+      "rule_group": "判断连用",
+      "input_label": "体言或判断词干",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "名詞",
+        "代名詞",
         "形状詞",
-        "形容詞"
+        "副詞"
       ],
       "input_forms": [
         "stem",
         "terminal",
         "attributive"
       ],
+      "output_category": "保持前项",
       "output_form": "continuative",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "continue",
+      "order_rank": 80
     },
     "connection_type": "direct",
-    "connection_rule": "te"
+    "connection_rule": "copula_de"
   },
   "copula_past": {
     "definition": {
       "label": "断定过去",
       "title": "断定过去",
-      "concept": "grammar.auxiliary.da",
+      "concept": "grammar.auxiliary.datta",
       "prototype": "だった",
       "display_forms": [
         "だった",
@@ -183,19 +188,19 @@
       ]
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
+      "stage": "modality",
       "rule_group": "断定过去",
-      "input_label": "体言／判断词干",
-      "output_category": "保持前项",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 80,
+      "input_label": "体言词干或用言终止形",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "名詞",
         "代名詞",
         "形状詞",
+        "副詞",
         "形容詞",
-        "動詞"
+        "動詞",
+        "助動詞"
       ],
       "input_forms": [
         "stem",
@@ -203,7 +208,9 @@
         "attributive",
         "continuative"
       ],
-      "input_category_mode": "judgement_compatible"
+      "output_category": "保持前项",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 80
     },
     "connection_type": "sequence",
     "connection_rule": "judgement_past"
@@ -216,21 +223,23 @@
       "prototype": "だろう"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "判断与推量",
-      "input_label": "用言",
-      "output_category": "保持前项",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "推量判断",
+      "input_label": "体言词干或普通形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "動詞",
-        "形容詞",
+        "名詞",
+        "代名詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "副詞",
+        "形容詞",
+        "動詞",
+        "助動詞"
+      ],
+      "output_category": "保持前项",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "direct",
     "connection_rule": "judgement_modality"
@@ -243,13 +252,14 @@
       "prototype": "たげ"
     },
     "execution": {
-      "stage": "desire",
       "executor": "na_adjective_judgement",
-      "rule_group": "愿望表现",
-      "input_label": "动词连用形",
+      "stage": "desire",
+      "rule_group": "神情与愿望",
+      "input_label": "动词／助动词连用形",
       "input_category_mode": "exact",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "助動詞"
       ],
       "exclude_input_ctypes": [
         "助動詞-マス",
@@ -273,10 +283,10 @@
       "prototype": "げ"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "样态判断",
-      "input_label": "形容词／形状词词干等",
+      "stage": "modality",
+      "rule_group": "神情与样态",
+      "input_label": "词干或动词连用形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
         "形容詞",
@@ -305,24 +315,26 @@
       "prototype": "でしょう"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "判断与推量",
-      "input_label": "用言",
-      "output_category": "保持前项",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "推量判断",
+      "input_label": "体言词干或普通形",
       "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "動詞",
-        "形容詞",
+        "名詞",
+        "代名詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
-      ]
+        "副詞",
+        "形容詞",
+        "動詞",
+        "助動詞"
+      ],
+      "output_category": "保持前项",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "direct",
-    "connection_rule": "polite_judgement"
+    "connection_rule": "deshou"
   },
   "hazu_modality": {
     "definition": {
@@ -332,18 +344,17 @@
       "prototype": "はず"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "判断与推量",
-      "input_label": "用言",
-      "output_category": "名詞",
-      "terminal_mode": "continue",
-      "order_rank": 70,
+      "stage": "modality",
+      "rule_group": "预期判断",
+      "input_label": "用言连体形或体言＋の",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "形状詞",
         "名詞",
+        "代名詞",
         "助動詞"
       ],
       "input_forms": [
@@ -351,8 +362,10 @@
         "terminal",
         "attributive"
       ],
+      "output_category": "名詞",
       "output_form": "stem",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "continue",
+      "order_rank": 70
     },
     "connection_type": "sequence",
     "connection_rule": "hazu"
@@ -365,17 +378,16 @@
       "prototype": "みたいだ"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
+      "stage": "modality",
       "rule_group": "比况判断",
-      "input_label": "用言",
-      "output_category": "形状詞",
-      "terminal_mode": "continue",
-      "order_rank": 74,
+      "input_label": "体言词干或普通形",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "名詞",
+        "代名詞",
         "形状詞",
         "助動詞"
       ],
@@ -384,8 +396,10 @@
         "attributive",
         "stem"
       ],
+      "output_category": "形状詞",
       "output_form": "stem",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "continue",
+      "order_rank": 74
     },
     "connection_type": "direct",
     "connection_rule": "mitai"
@@ -394,27 +408,28 @@
     "definition": {
       "label": "条件接续",
       "title": "条件接续",
-      "concept": "morphology.mood.conditional",
+      "concept": "grammar.conditional.nara",
       "prototype": "なら"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "判断与推量",
-      "input_label": "用言",
+      "stage": "modality",
+      "rule_group": "条件接续",
+      "input_label": "体言词干或普通形",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "名詞",
         "代名詞",
         "形状詞",
+        "副詞",
         "形容詞",
         "動詞",
         "助動詞"
       ],
       "output_category": "保持前项",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 70,
       "output_form": "conditional",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
     },
     "connection_type": "sequence",
     "connection_rule": "nara"
@@ -427,23 +442,24 @@
       "prototype": "べきだ"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
+      "stage": "modality",
       "rule_group": "当为判断",
-      "input_label": "用言",
-      "output_category": "形状詞",
-      "terminal_mode": "continue",
-      "order_rank": 75,
+      "input_label": "动词／助动词终止・连体形",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
+        "助動詞",
         "文語用言"
       ],
       "input_forms": [
         "terminal",
         "attributive"
       ],
+      "output_category": "形状詞",
       "output_form": "stem",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "continue",
+      "order_rank": 75
     },
     "connection_type": "direct",
     "connection_rule": "obligation"
@@ -456,30 +472,29 @@
       "prototype": "です"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
+      "stage": "modality",
       "rule_group": "敬体判断",
-      "input_label": "体言／判断词干",
-      "output_category": "保持前项",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 80,
+      "input_label": "体言词干或形容词普通形",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "名詞",
         "代名詞",
         "形状詞",
-        "形容詞",
-        "動詞"
+        "副詞",
+        "形容詞"
       ],
       "input_forms": [
         "stem",
         "terminal",
-        "attributive",
-        "continuative"
+        "attributive"
       ],
-      "input_category_mode": "judgement_compatible"
+      "output_category": "保持前项",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 80
     },
     "connection_type": "direct",
-    "connection_rule": "polite_judgement"
+    "connection_rule": "politeness_desu"
   },
   "rashii_modality": {
     "definition": {
@@ -489,17 +504,16 @@
       "prototype": "らしい"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
+      "stage": "modality",
       "rule_group": "推量判断",
-      "input_label": "用言",
-      "output_category": "形容詞",
-      "terminal_mode": "sentence_or_pause",
-      "order_rank": 71,
+      "input_label": "体言词干或用言普通形",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
         "名詞",
+        "代名詞",
         "形状詞",
         "助動詞"
       ],
@@ -508,7 +522,9 @@
         "attributive",
         "stem"
       ],
-      "input_category_mode": "judgement_compatible"
+      "output_category": "形容詞",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 71
     },
     "connection_type": "direct",
     "connection_rule": "rashii"
@@ -521,18 +537,17 @@
       "prototype": "そうだ"
     },
     "execution": {
-      "stage": "modality",
       "executor": "na_adjective_judgement",
-      "rule_group": "样态判断",
-      "input_label": "用言",
-      "output_category": "形状詞",
-      "terminal_mode": "continue",
-      "order_rank": 72,
+      "stage": "modality",
+      "rule_group": "样态与传闻",
+      "input_label": "连用形・词干或普通形",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
         "動詞",
         "形容詞",
-        "名詞",
         "形状詞",
+        "名詞",
+        "代名詞",
         "助動詞"
       ],
       "input_forms": [
@@ -541,8 +556,10 @@
         "attributive",
         "stem"
       ],
+      "output_category": "形状詞",
       "output_form": "stem",
-      "input_category_mode": "judgement_compatible"
+      "terminal_mode": "continue",
+      "order_rank": 72
     },
     "connection_type": "direct",
     "connection_rule": "sou"

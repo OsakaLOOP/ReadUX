@@ -1,37 +1,80 @@
 {
   "bundle_id": "morphology-support-20261027",
   "audit_status": "reviewed",
-  "source_refs": ["readux-editorial:user-examples-20261027"],
-  "review": {"method": "核对真实 UniDic 分词、补助归属与递归活用"},
+  "source_refs": [
+    "readux-editorial:user-examples-20261027"
+  ],
+  "review": {
+    "method": "核对真实 UniDic 分词、补助归属与递归活用"
+  },
   "items": [
     {
       "concept_id": "grammar.auxiliary.itadaku",
       "kind": "auxiliary",
-      "canonical_label": "ていただく",
-      "aliases": ["て頂く", "て戴く"],
+      "canonical_label": "ていただく（自谦受惠）",
+      "aliases": [
+        "て頂く",
+        "て戴く"
+      ],
       "explanation": {
         "compact_summary": "以自谦方式表示接受对方的行为或帮助",
-        "function_summary": "表示对方的行为给自己或己方带来益处；使役形后可表示承蒙许可进行某事。",
-        "connection": "动词て形＋いただく；いただく按五段动词继续活用。",
+        "function_summary": "以自谦语气表示承蒙对方或尊长为己方做某事；前接使役て形时表示请求或获准自己做某事。",
+        "connection": "动词／助动词て形或否定／使役て形＋いただく。",
         "formation": "教えて＋いただいて＋おります",
-        "examples": ["先生に教えていただいた。", "教えていただいております。"],
-        "counter_examples": ["本をいただいた。（いただく的独立动词用法）"],
-        "body_blocks": []
+        "examples": [
+          "先生に発表の原稿を直していただいた。",
+          "体調が悪いので、今日は早退させていただきます。"
+        ],
+        "counter_examples": [
+          "本をいただいた。（いただく的独立动词用法）"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "先生に発表の原稿を直していただいた。",
+            "text": "请老师帮我修改了演讲稿。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "体調が悪いので、今日は早退させていただきます。",
+            "text": "因为身体不适，今天请允许我早退。"
+          }
+        ],
+        "title": "ていただく（自谦受惠）"
       }
     },
     {
       "concept_id": "grammar.auxiliary.kakaru",
       "kind": "auxiliary",
-      "canonical_label": "てかかる",
-      "aliases": ["て掛かる"],
+      "canonical_label": "てかかる（态度应对）",
+      "aliases": [
+        "て掛かる"
+      ],
       "explanation": {
         "compact_summary": "表示以前项所示的态度应对某事或对待对方",
-        "function_summary": "前项说明贯穿应对过程的态度。「舐めてかかる」表示带着轻视态度对待对方。",
-        "connection": "动词て形＋かかる；かかる按五段动词继续活用。",
+        "function_summary": "前项动词说明行动时所秉持的心态或方式，后接「かかる」表示以该态度投入应对。",
+        "connection": "动词／助动词て形＋かかる。",
         "formation": "舐めて＋かかって＋いた＋だろう",
-        "examples": ["相手を舐めてかかっていただろう。", "最初から疑ってかかる。"],
-        "counter_examples": ["時間がかかる。（所需时间的独立动词用法）"],
-        "body_blocks": []
+        "examples": [
+          "相手を甘く見てかかると失敗する。",
+          "最初は誰でも疑ってかかるものだ。"
+        ],
+        "counter_examples": [
+          "時間がかかる。（所需时间的独立动词用法）"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "相手を甘く見てかかると失敗する。",
+            "text": "小看对手而掉以轻心的话就会失败。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "最初は誰でも疑ってかかるものだ。",
+            "text": "起初谁都会抱着怀疑的态度去对待。"
+          }
+        ],
+        "title": "てかかる（态度应对）"
       }
     }
   ]

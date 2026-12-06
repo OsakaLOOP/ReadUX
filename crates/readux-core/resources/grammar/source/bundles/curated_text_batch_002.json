@@ -525,7 +525,7 @@
     {
       "concept_id": "grammar.connective.kedo",
       "kind": "particle",
-      "canonical_label": "〜けど",
+      "canonical_label": "けど（逆接／铺垫）",
       "semantic_domains": [
         "connection",
         "contrast",
@@ -542,13 +542,14 @@
       ],
       "explanation": {
         "compact_summary": "连接分句，表达转折、铺垫、保留或柔化",
-        "connection": "分句＋けど（＋后件）。",
+        "connection": "用言终止形或体言＋だ＋けど。",
         "formation": "前件＋けど＋后件",
         "usage_notes": [
           "后件可省略以等待回应或柔化陈述。"
         ],
         "examples": [
-          "思わなかったけど"
+          "行きたかったけど、時間がなかった。",
+          "ちょっと聞きたいことがあるんだけど。"
         ],
         "counter_examples": [
           "词汇内部同音部分不属于本项。"
@@ -558,8 +559,20 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 可引出转折，也可把前件作为铺垫。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "行きたかったけど、時間がなかった。",
+            "text": "本来想去，但没有时间。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "ちょっと聞きたいことがあるんだけど。",
+            "text": "我有点事想问一下。"
           }
-        ]
+        ],
+        "title": "けど（逆接／铺垫）",
+        "function_summary": "「けれど／けれども」的口语简略形式，连接分句表示转折、铺垫、保留或委婉收尾。"
       },
       "senses": [
         {
@@ -1256,7 +1269,7 @@
     {
       "concept_id": "grammar.modality.kamo",
       "kind": "particle",
-      "canonical_label": "かも（しれない）",
+      "canonical_label": "かもしれない（可能性）",
       "semantic_domains": [
         "modality",
         "epistemic"
@@ -1267,14 +1280,14 @@
       "jlpt_level": 4,
       "explanation": {
         "compact_summary": "表示说话人认为某命题存在可能性",
-        "connection": "分句＋かも（しれない）。",
+        "connection": "用言普通形或名词／ナ形容词词干＋かもしれない。",
         "formation": "前项＋かも",
         "usage_notes": [
           "本项先识别 IPADIC 合并输出かも；后续しれない可由更长构式补充。"
         ],
         "examples": [
-          "かもな",
-          "保存されているかもしれない"
+          "明日は雨が降るかもしれない。",
+          "あの人は先生かもしれない。"
         ],
         "counter_examples": [
           "鸭もいる不属于本项。"
@@ -1284,8 +1297,20 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 表示对命题真实性的可能判断。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "明日は雨が降るかもしれない。",
+            "text": "明天可能会下雨。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "あの人は先生かもしれない。",
+            "text": "那个人可能是老师。"
           }
-        ]
+        ],
+        "title": "かもしれない（可能性）",
+        "function_summary": "表示说话人认为某事存在成立的可能性，语气较不确定；口语中常简略作「かも」。"
       },
       "senses": [
         {
@@ -1484,7 +1509,7 @@
     {
       "concept_id": "grammar.connective.noni",
       "kind": "particle",
-      "canonical_label": "〜のに",
+      "canonical_label": "のに",
       "semantic_domains": [
         "connection",
         "concession"
@@ -1496,10 +1521,11 @@
       "jlpt_level": 4,
       "explanation": {
         "compact_summary": "表示前件成立但后件与预期相反，并常附加遗憾、不满等态度",
-        "connection": "分句＋のに。",
+        "connection": "用言普通形（连体形）＋のに；名词／ナ形容词词干＋な＋のに。",
         "formation": "前件＋のに＋后件",
         "examples": [
-          "あるのに、その足は細い"
+          "約束したのに、彼は来なかった。",
+          "この道具は細かい作業をするのに便利だ。"
         ],
         "counter_examples": [
           "学习に使う中的の＋に需按分离结构处理。"
@@ -1509,9 +1535,21 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 引出与前件预期相反的结果。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "約束したのに、彼は来なかった。",
+            "text": "明明约好了，他却没有来。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "この道具は細かい作業をするのに便利だ。",
+            "text": "这个工具用来做精细活很方便。"
           }
         ],
-        "usage_notes": []
+        "usage_notes": [],
+        "title": "のに",
+        "function_summary": "表示前件已经成立但后件结果与预期相反（常含遗憾或不满），也可接在动词连体形后表示动作的用途或评价基准。"
       },
       "senses": [
         {
@@ -1559,7 +1597,7 @@
     {
       "concept_id": "grammar.particle.kurai",
       "kind": "particle",
-      "canonical_label": "くらい／ぐらい",
+      "canonical_label": "くらい／ぐらい（程度／约量）",
       "semantic_domains": [
         "degree",
         "approximation"
@@ -1572,10 +1610,11 @@
       "jlpt_level": 4,
       "explanation": {
         "compact_summary": "表示大致数量、程度范围或说话人设定的最低标准",
-        "connection": "数量、名词或分句＋くらい。",
+        "connection": "数量词・名词词干／用言普通形＋くらい（ぐらい）。",
         "formation": "前项＋くらい",
         "examples": [
-          "涙くらい許してくれる"
+          "ここから駅まで十分くらいかかる。",
+          "名前を書くくらいは誰でもできる。"
         ],
         "counter_examples": [
           "暗い部屋不属于本项。"
@@ -1585,9 +1624,21 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 给出近似、程度或最低标准。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "ここから駅まで十分くらいかかる。",
+            "text": "从这里到车站大概要花十分钟。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "名前を書くくらいは誰でもできる。",
+            "text": "至少写个名字是谁都能做到的。"
           }
         ],
-        "usage_notes": []
+        "usage_notes": [],
+        "title": "くらい／ぐらい（程度／约量）",
+        "function_summary": "表示大致的数量、程度范围，或举出最低限度作为基准（「くらい」有时作「ぐらい」）。"
       },
       "senses": [
         {
