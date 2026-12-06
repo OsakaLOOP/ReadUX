@@ -1,0 +1,5167 @@
+{
+  "schema": "readux.construction-rules-source.v2",
+  "category": "functional_predicate",
+  "rules": [
+    {
+      "id": "g3.wake_dewa_nai",
+      "entry_id": "construction.wake_dewa_nai",
+      "pass": "pass1_local_core",
+      "priority": 120,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "わけ",
+            "訳"
+          ]
+        },
+        "skeleton": [
+          {
+            "$ref": "optional_quote_bridge"
+          },
+          {
+            "name": "fn_wake",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "わけ",
+                    "訳"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_focus",
+            "role": "variant_marker",
+            "label": "判断与提示槽",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "softened"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "じゃ"
+                  ],
+                  "variant_id": "colloquial_contraction"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "あり"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ],
+                  "variant_id": "literary"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定谓语",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "adj_na_attributive",
+            "nominal_no"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "shadow_l4_inside": true,
+        "clause_folding": true,
+        "refined_role": "部分否定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "clause"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.wake_niwa_ikanai",
+      "entry_id": "construction.wake_niwa_ikanai",
+      "pass": "pass1_local_core",
+      "priority": 120,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "わけ",
+            "訳"
+          ]
+        },
+        "skeleton": [
+          {
+            "$ref": "optional_quote_bridge"
+          },
+          {
+            "name": "fn_wake",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "わけ",
+                    "訳"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_focus",
+            "role": "variant_marker",
+            "label": "提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_iku",
+            "role": "core",
+            "label": "功能动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "いく",
+                    "行く"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定词尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "adj_na_attributive",
+            "nominal_no"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "shadow_l4_inside": true,
+        "clause_folding": true,
+        "refined_role": "情理不可"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "verb_plain",
+            "when": "clause"
+          },
+          {
+            "branch_id": "verb_neg",
+            "when": "antecedent_negative"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.wake_ga_nai",
+      "entry_id": "construction.wake_ga_nai",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "わけ",
+            "訳"
+          ]
+        },
+        "skeleton": [
+          {
+            "$ref": "optional_quote_bridge"
+          },
+          {
+            "name": "fn_wake",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "わけ",
+                    "訳"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ga",
+            "role": "particle",
+            "label": "格/提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ],
+                  "variant_id": "emphatic"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "total_negation"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定谓语",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "adj_na_attributive",
+            "nominal_no"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "shadow_l4_inside": true,
+        "clause_folding": true,
+        "refined_role": "断然否定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "clause"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.towa_kagiranai",
+      "entry_id": "construction.towa_kagiranai",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "限る",
+            "かぎる"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "引用助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ha",
+            "role": "variant_marker",
+            "label": "对比提示",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "softened"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_kagiru",
+            "role": "core",
+            "label": "功能动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "限る",
+                    "かぎる"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定词尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "shadow_l4_inside": true,
+        "clause_folding": true,
+        "refined_role": "未必限定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "clause"
+          },
+          {
+            "branch_id": "nom",
+            "when": "nominal"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [
+        "与前文「必ず／必ずしも」同域共现时在 Pass 3 升级为 g4.kanarazushimo_towa_kagiranai。"
+      ]
+    },
+    {
+      "id": "g3.ni_hoka_naranai",
+      "entry_id": "construction.ni_hoka_naranai",
+      "pass": "pass1_local_core",
+      "priority": 120,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "fixed_surfaces": [
+            "にほかならない",
+            "に他ならない"
+          ],
+          "lemmas": [
+            "ほか",
+            "他",
+            "外"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格/判断助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "noun_hoka",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ほか",
+                    "他",
+                    "外"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_naru",
+            "role": "core",
+            "label": "功能动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "なら"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定词尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "nominal",
+            "clause"
+          ],
+          "dep_class": "any_connected",
+          "expand": "phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "shadow_l4_inside": true,
+        "clause_folding": true,
+        "refined_role": "排他断定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "nominal"
+          },
+          {
+            "branch_id": "clause",
+            "when": "clause"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.zaru_wo_enai",
+      "entry_id": "construction.zaru_wo_enai",
+      "pass": "pass1_local_core",
+      "priority": 120,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "fixed_surfaces": [
+            "ざるを得なく",
+            "ざるを得ない"
+          ],
+          "surfaces": [
+            "ざる"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "aux_zaru",
+            "role": "auxiliary",
+            "label": "文言否定连体",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ざる"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_wo",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "を"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_eru",
+            "role": "core",
+            "label": "功能动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "得",
+                    "え"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定词尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "verb_irrealis",
+            "clause"
+          ],
+          "dep_class": "any_connected",
+          "expand": "head_chain"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "shadow_l4_inside": true,
+        "clause_folding": true,
+        "refined_role": "迫不得已"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "irrealis",
+            "when": "verb_irrealis"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.koto_ga_dekiru",
+      "entry_id": "construction.koto_ga_dekiru",
+      "pass": "pass1_local_core",
+      "priority": 110,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "fixed_surfaces": [
+            "ことができ",
+            "ことができる"
+          ],
+          "lemmas": [
+            "こと",
+            "事"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_koto",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "こと",
+                    "事"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ga",
+            "role": "variant_marker",
+            "label": "格/提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ],
+                  "variant_id": "topic_contrast"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_dekiru",
+            "role": "core",
+            "label": "可能动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "できる",
+                    "出来る"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "verb_dekiru",
+        "shadow_l4_inside": true,
+        "clause_folding": true,
+        "refined_role": "客观可能"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "verb_dict",
+            "when": "clause"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.kanenai",
+      "entry_id": "construction.kanenai",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "かねる",
+            "兼ねる"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "aux_kane",
+            "role": "core",
+            "label": "补助动词未然",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "かね",
+                    "兼ね"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定词尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "verb_continuative"
+          ],
+          "dep_class": "any_connected",
+          "expand": "head_chain"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "shadow_l4_inside": true,
+        "refined_role": "负面可能"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "verb_cont",
+            "when": "verb_continuative"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.you_to_suru",
+      "entry_id": "construction.you_to_suru",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "l4_operators": [
+            "volitional"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "引用助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_suru",
+            "role": "core",
+            "label": "功能动词",
+            "allow_gap_tokens": 2,
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "する",
+                    "為る"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "verb_volitional"
+          ],
+          "dep_class": "any_connected",
+          "expand": "head_chain"
+        },
+        "tail_inflection_slot": "verb_suru",
+        "clause_folding": true,
+        "refined_role": "尝试即将"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "vol",
+            "when": "verb_volitional"
+          }
+        ],
+        "senses": [
+          {
+            "branch_id": "imminent",
+            "when": "antecedent_non_volitional"
+          },
+          {
+            "branch_id": "attempt",
+            "when": "default"
+          }
+        ]
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.you_ni_suru",
+      "entry_id": "construction.you_ni_suru",
+      "pass": "pass1_local_core",
+      "priority": 110,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "よう",
+            "様"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_you",
+            "role": "formal_noun",
+            "label": "样态词干",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "よう",
+                    "様"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "连用词尾",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_suru",
+            "role": "core",
+            "label": "功能动词",
+            "allow_gap_tokens": 1,
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "する",
+                    "為る"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "verb_suru",
+        "shadow_l4_inside": true,
+        "clause_folding": true,
+        "refined_role": "努力促成"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "verb_dict",
+            "when": "clause"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [
+        "clause_folding=true 用于在 L7 句法图中折叠两层从句。"
+      ]
+    },
+    {
+      "id": "g3.osore_ga_aru",
+      "entry_id": "construction.osore_ga_aru",
+      "pass": "pass1_local_core",
+      "priority": 110,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "恐れ",
+            "おそれ",
+            "虞"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_osore",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "恐れ",
+                    "おそれ",
+                    "虞"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ga",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_aru",
+            "role": "core",
+            "label": "存在动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ある",
+                    "有る"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "verb_aru",
+        "clause_folding": true,
+        "refined_role": "风险预警"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "clause"
+          },
+          {
+            "branch_id": "nom",
+            "when": "nominal"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.o_ni_naru",
+      "entry_id": "construction.o_ni_naru",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "お"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pref_o",
+            "role": "prefix",
+            "label": "敬语接头辞",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "お"
+                  ],
+                  "pos_major": [
+                    "接頭辞"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_stem",
+            "role": "core",
+            "label": "动词连用形核心",
+            "alternatives": [
+              [
+                {
+                  "pos_major": [
+                    "動詞",
+                    "名詞"
+                  ],
+                  "not_surfaces": [
+                    "こと",
+                    "もの",
+                    "ため",
+                    "わけ"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_naru",
+            "role": "auxiliary",
+            "label": "尊他补助动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "なる",
+                    "成る"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "tail_inflection_slot": "verb_naru",
+        "shadow_l4_inside": true,
+        "refined_role": "尊他敬语"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "v_cont",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.o_go_kudasai",
+      "entry_id": "construction.o_go_kudasai",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "くださる",
+            "下さる",
+            "ください",
+            "下さい"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pref_honor",
+            "role": "prefix",
+            "label": "敬语接头辞",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "お",
+                    "ご",
+                    "御"
+                  ],
+                  "pos_major": [
+                    "接頭辞"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "core_act",
+            "role": "core",
+            "label": "动词连用/サ变名词",
+            "alternatives": [
+              [
+                {
+                  "pos_major": [
+                    "動詞",
+                    "名詞"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_kudasaru",
+            "role": "auxiliary",
+            "label": "尊敬请求动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "くださる",
+                    "下さる",
+                    "ください",
+                    "下さい"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "tail_inflection_slot": "verb_kudasaru",
+        "shadow_l4_inside": true,
+        "refined_role": "尊敬请求"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "o_v",
+            "when": "default"
+          },
+          {
+            "branch_id": "go_n",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.o_go_suru",
+      "entry_id": "construction.o_go_suru",
+      "pass": "pass1_local_core",
+      "priority": 110,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "お",
+            "ご"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pref_honor",
+            "role": "prefix",
+            "label": "敬语接头辞",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "お",
+                    "ご",
+                    "御"
+                  ],
+                  "pos_major": [
+                    "接頭辞"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "core_act",
+            "role": "core",
+            "label": "动词连用/サ变名词",
+            "alternatives": [
+              [
+                {
+                  "pos_major": [
+                    "動詞",
+                    "名詞"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_suru",
+            "role": "auxiliary",
+            "label": "自谦补助动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "いたす",
+                    "致す"
+                  ],
+                  "variant_id": "humble_formal"
+                }
+              ],
+              [
+                {
+                  "lemmas": [
+                    "する",
+                    "為る"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "tail_inflection_slot": "verb_suru",
+        "shadow_l4_inside": true,
+        "refined_role": "自谦敬语"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "o_v",
+            "when": "default"
+          },
+          {
+            "branch_id": "go_n",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.wake_da",
+      "entry_id": "construction.wake_da",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "わけ",
+            "訳"
+          ]
+        },
+        "skeleton": [
+          {
+            "$ref": "optional_quote_bridge"
+          },
+          {
+            "name": "fn_wake",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "わけ",
+                    "訳"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_tail",
+            "role": "auxiliary",
+            "label": "判断系词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "です"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だっ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "past_form"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "でし"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ある"
+                  ],
+                  "variant_id": "literary"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "な"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "の"
+                  ],
+                  "variant_id": "emphatic"
+                },
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "な"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "colloquial"
+                },
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "な"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "colloquial"
+                },
+                {
+                  "surfaces": [
+                    "です"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ],
+                  "variant_id": "te_form"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "cop_tail",
+        "exclusions": [
+          "exclude_trailing_surfaces:は,も,が,に,ない"
+        ],
+        "clause_folding": true,
+        "refined_role": "推论归结",
+        "clause_relation_kind": "result"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "quote",
+            "when": "variant:quotative_toiu"
+          },
+          {
+            "branch_id": "quote",
+            "when": "variant:colloquial_tteiu"
+          },
+          {
+            "branch_id": "quote",
+            "when": "variant:colloquial_tte"
+          },
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.koto_da",
+      "entry_id": "construction.koto_da",
+      "pass": "pass1_local_core",
+      "priority": 113,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "こと",
+            "事"
+          ]
+        },
+        "skeleton": [
+          {
+            "$ref": "optional_quote_bridge"
+          },
+          {
+            "name": "fn_koto",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "こと",
+                    "事"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_tail",
+            "role": "auxiliary",
+            "label": "判断系词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "です"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だっ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "past_form"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "でし"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ある"
+                  ],
+                  "variant_id": "literary"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "cop_tail",
+        "exclusions": [
+          "exclude_preceded_by_surfaces:の"
+        ],
+        "clause_folding": true,
+        "refined_role": "传闻归结"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "quote",
+            "when": "variant:quotative_toiu"
+          },
+          {
+            "branch_id": "quote",
+            "when": "variant:colloquial_tteiu"
+          },
+          {
+            "branch_id": "quote",
+            "when": "variant:colloquial_tte"
+          },
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": [
+          {
+            "branch_id": "quote_summary",
+            "when": "variant:quotative_toiu"
+          },
+          {
+            "branch_id": "quote_summary",
+            "when": "variant:colloquial_tteiu"
+          },
+          {
+            "branch_id": "quote_summary",
+            "when": "variant:colloquial_tte"
+          },
+          {
+            "branch_id": "advice",
+            "when": "verb_dict"
+          },
+          {
+            "branch_id": "advice",
+            "when": "verb_negative"
+          },
+          {
+            "branch_id": "quote_summary",
+            "when": "default"
+          }
+        ]
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.koto_ni_naru",
+      "entry_id": "construction.koto_ni_naru",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "こと",
+            "事"
+          ]
+        },
+        "skeleton": [
+          {
+            "$ref": "optional_quote_bridge"
+          },
+          {
+            "name": "fn_koto",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "こと",
+                    "事"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_naru",
+            "role": "core",
+            "label": "变化动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "なる",
+                    "成る"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "v_naru",
+        "clause_folding": true,
+        "refined_role": "客观决定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "quote",
+            "when": "variant:quotative_toiu"
+          },
+          {
+            "branch_id": "quote",
+            "when": "variant:colloquial_tteiu"
+          },
+          {
+            "branch_id": "quote",
+            "when": "variant:colloquial_tte"
+          },
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.koto_ni_suru",
+      "entry_id": "construction.koto_ni_suru",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "こと",
+            "事"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_koto",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "こと",
+                    "事"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_suru",
+            "role": "core",
+            "label": "意志动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "する",
+                    "為る"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict",
+            "verb_negative",
+            "clause"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "v_suru",
+        "clause_folding": true,
+        "refined_role": "主观决定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.koto_ga_aru",
+      "entry_id": "construction.koto_ga_aru",
+      "pass": "pass1_local_core",
+      "priority": 120,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "こと",
+            "事"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_koto",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "こと",
+                    "事"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ga",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ],
+                  "variant_id": "topic_contrast"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_aru",
+            "role": "core",
+            "label": "存在动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ある",
+                    "有る",
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_past",
+            "verb_dict",
+            "verb_negative"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "v_aru",
+        "clause_folding": true,
+        "refined_role": "经历偶发"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "past",
+            "when": "verb_past"
+          },
+          {
+            "branch_id": "dict",
+            "when": "default"
+          }
+        ],
+        "senses": [
+          {
+            "branch_id": "experience",
+            "when": "antecedent_past"
+          },
+          {
+            "branch_id": "occasionally",
+            "when": "default"
+          }
+        ]
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.koto_wa_nai",
+      "entry_id": "construction.koto_wa_nai",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "こと",
+            "事"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_koto",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "こと",
+                    "事"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_wa",
+            "role": "particle",
+            "label": "提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "adj_nai",
+            "role": "core",
+            "label": "否定形容词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict",
+            "clause"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "adj_nai",
+        "clause_folding": true,
+        "refined_role": "无需不必"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "dict",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.mono_da",
+      "entry_id": "construction.mono_da",
+      "pass": "pass1_local_core",
+      "priority": 113,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "もの",
+            "物"
+          ]
+        },
+        "skeleton": [
+          {
+            "$ref": "optional_quote_bridge"
+          },
+          {
+            "name": "fn_mono",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "もの",
+                    "物"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "もん"
+                  ],
+                  "variant_id": "colloquial"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_tail",
+            "role": "auxiliary",
+            "label": "判断系词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "です"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だっ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "past_form"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ある"
+                  ],
+                  "variant_id": "literary"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "cop_tail",
+        "exclusions": [
+          "exclude_trailing_surfaces:から,で,の"
+        ],
+        "clause_folding": true,
+        "refined_role": "情理感叹"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "quote",
+            "when": "variant:quotative_toiu"
+          },
+          {
+            "branch_id": "past",
+            "when": "verb_past"
+          },
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": [
+          {
+            "branch_id": "reminiscence",
+            "when": "antecedent_past"
+          },
+          {
+            "branch_id": "essence_norm",
+            "when": "default"
+          }
+        ]
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.mono_dewa_nai",
+      "entry_id": "construction.mono_dewa_nai",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "もの",
+            "物"
+          ]
+        },
+        "skeleton": [
+          {
+            "$ref": "optional_quote_bridge"
+          },
+          {
+            "name": "fn_mono",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "もの",
+                    "物"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "もん"
+                  ],
+                  "variant_id": "colloquial"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_wa",
+            "role": "variant_marker",
+            "label": "判断提示",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "じゃ"
+                  ],
+                  "variant_id": "colloquial_contraction"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "softened"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "情理不宜"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "quote",
+            "when": "variant:quotative_toiu"
+          },
+          {
+            "branch_id": "dict",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.tokoro_da",
+      "entry_id": "construction.tokoro_da",
+      "pass": "pass1_local_core",
+      "priority": 118,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "ところ",
+            "所"
+          ]
+        },
+        "skeleton": [
+          {
+            "$ref": "optional_quote_bridge"
+          },
+          {
+            "name": "fn_tokoro",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ところ",
+                    "所"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_tail",
+            "role": "auxiliary",
+            "label": "判断系词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "です"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だっ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "past_form"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "でし"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "polite"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_te_iru",
+            "verb_past",
+            "verb_dict"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "cop_tail",
+        "clause_folding": true,
+        "refined_role": "动作阶段"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "te_iru",
+            "when": "verb_te_iru"
+          },
+          {
+            "branch_id": "past",
+            "when": "verb_past"
+          },
+          {
+            "branch_id": "dict",
+            "when": "default"
+          }
+        ],
+        "senses": [
+          {
+            "branch_id": "in_progress",
+            "when": "antecedent_te_iru"
+          },
+          {
+            "branch_id": "just_finished",
+            "when": "antecedent_past"
+          },
+          {
+            "branch_id": "about_to",
+            "when": "antecedent_dict"
+          },
+          {
+            "branch_id": "about_to",
+            "when": "default"
+          }
+        ]
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.ta_bakari_da",
+      "entry_id": "construction.ta_bakari_da",
+      "pass": "pass1_local_core",
+      "priority": 118,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "ばかり"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_bakari",
+            "role": "core",
+            "label": "副助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ばかり"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_tail",
+            "role": "auxiliary",
+            "label": "判断系词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "です"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だっ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "past_form"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "の"
+                  ],
+                  "variant_id": "adnominal"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "な"
+                  ],
+                  "variant_id": "adnominal"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_past",
+            "clause_past"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "cop_tail",
+        "clause_folding": true,
+        "refined_role": "刚完时点"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "past",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.te_bakari_iru",
+      "entry_id": "construction.te_bakari_iru",
+      "pass": "pass1_local_core",
+      "priority": 120,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "ばかり",
+            "ばっかり"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_bakari",
+            "role": "core",
+            "label": "副助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ばかり"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ばっかり"
+                  ],
+                  "variant_id": "colloquial"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_iru",
+            "role": "core",
+            "label": "持续动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "いる",
+                    "居る"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_te"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "v_iru",
+        "clause_folding": true,
+        "refined_role": "反复偏执"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "te",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.bakari_da",
+      "entry_id": "construction.bakari_da",
+      "pass": "pass1_local_core",
+      "priority": 112,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "ばかり"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_bakari",
+            "role": "core",
+            "label": "副助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ばかり"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_tail",
+            "role": "auxiliary",
+            "label": "判断系词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "です"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ある"
+                  ],
+                  "variant_id": "literary"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "cop_tail",
+        "clause_folding": true,
+        "refined_role": "持续恶化"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "dict",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.tono_koto_da",
+      "entry_id": "construction.tono_koto_da",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "こと",
+            "事"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_tono",
+            "role": "quote_bridge",
+            "label": "转述连接",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "の"
+                  ],
+                  "variant_id": "quotative_tono"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "fn_koto",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "こと",
+                    "事"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_tail",
+            "role": "auxiliary",
+            "label": "判断系词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "です"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だっ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "past_form"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "でし"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "polite"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "cop_tail",
+        "clause_folding": true,
+        "refined_role": "正式传闻"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.tte_hearsay",
+      "entry_id": "construction.tte_hearsay",
+      "pass": "pass1_local_core",
+      "priority": 105,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "って"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_tte",
+            "role": "core",
+            "label": "口语传闻尾",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "って"
+                  ],
+                  "variant_id": "colloquial_tte"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "predicate_any"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "exclusions": [
+          "require_sentence_final",
+          "exclude_followed_by_speech_verb"
+        ],
+        "refined_role": "口语传闻"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.to_iwareteiru",
+      "entry_id": "construction.to_iwareteiru",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "言う",
+            "いう"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "引用助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_iware",
+            "role": "core",
+            "label": "受身引述",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "言わ",
+                    "いわ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "れ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "いる",
+                    "居る",
+                    "い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "言わ",
+                    "いわ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "れ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "おり",
+                    "おる"
+                  ],
+                  "variant_id": "literary"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "v_iware",
+        "clause_folding": true,
+        "refined_role": "普遍认知"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.to_sareteiru",
+      "entry_id": "construction.to_sareteiru",
+      "pass": "pass1_local_core",
+      "priority": 118,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "する",
+            "為る"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "引用助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_sare",
+            "role": "core",
+            "label": "受身认定",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "さ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "れ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "いる",
+                    "居る",
+                    "い",
+                    "おり"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "さ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "れる",
+                    "れ"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "v_sare",
+        "clause_folding": true,
+        "refined_role": "权威认定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.to_kangaerareru",
+      "entry_id": "construction.to_kangaerareru",
+      "pass": "pass1_local_core",
+      "priority": 120,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "考える",
+            "みる",
+            "見る"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "引用助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_think",
+            "role": "core",
+            "label": "认知受身",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "考え",
+                    "かんがえ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "られる",
+                    "られ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "み",
+                    "見"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "られる",
+                    "られ"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "v_think",
+        "clause_folding": true,
+        "refined_role": "客观推断"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.to_mo_ieru",
+      "entry_id": "construction.to_mo_ieru",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "言える",
+            "いえる",
+            "言う",
+            "いう"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "引用助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "opt_mo",
+            "role": "optional_particle",
+            "label": "追加助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ],
+            "optional": true
+          },
+          {
+            "name": "v_ieru",
+            "role": "core",
+            "label": "评价核心",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "言える",
+                    "いえる"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "いっ",
+                    "言っ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "も"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "いい",
+                    "良い",
+                    "よい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "いっ",
+                    "言っ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "も"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "過言"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "v_ieru",
+        "clause_folding": true,
+        "refined_role": "概括评价"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.ni_chigainai",
+      "entry_id": "construction.ni_chigainai",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "違い",
+            "ちがい"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "core",
+            "role": "core",
+            "label": "确信核心",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "違い",
+                    "ちがい"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "确信推量"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.ni_kimatteiru",
+      "entry_id": "construction.ni_kimatteiru",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "決まる",
+            "きまる"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_kimaru",
+            "role": "core",
+            "label": "断定核心",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "決まっ",
+                    "きまっ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "いる",
+                    "い",
+                    "居る"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "決まっ",
+                    "きまっ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "てる"
+                  ],
+                  "variant_id": "colloquial_contraction"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "v_kimaru",
+        "clause_folding": true,
+        "refined_role": "必然断定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.ni_suginai",
+      "entry_id": "construction.ni_suginai",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "すぎる",
+            "過ぎる"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_sugi",
+            "role": "core",
+            "label": "限定核心",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "すぎ",
+                    "過ぎ"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "限定低估"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.you_ni_naru",
+      "entry_id": "construction.you_ni_naru",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "よう",
+            "様"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_you",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "よう",
+                    "様"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_naru",
+            "role": "core",
+            "label": "变化动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "なる",
+                    "成る"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict",
+            "verb_negative",
+            "clause"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "v_naru",
+        "clause_folding": true,
+        "refined_role": "状态转变"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.ta_hou_ga_ii",
+      "entry_id": "construction.ta_hou_ga_ii",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "ほう",
+            "方"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_hou",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ほう",
+                    "方"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ga",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "adj_ii",
+            "role": "core",
+            "label": "评价形容词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "いい",
+                    "良い",
+                    "よい"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_past",
+            "verb_negative",
+            "clause_past",
+            "clause_negative"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "adj_ii",
+        "clause_folding": true,
+        "refined_role": "行为建议"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "past",
+            "when": "verb_past"
+          },
+          {
+            "branch_id": "neg",
+            "when": "verb_negative"
+          },
+          {
+            "branch_id": "past",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.te_shikata_ga_nai",
+      "entry_id": "construction.te_shikata_ga_nai",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "仕方",
+            "しかた",
+            "しょう"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "无法核心",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "しかた",
+                    "仕方"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "しょう"
+                  ],
+                  "variant_id": "colloquial"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ga",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ],
+            "optional": true
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_te"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "极度感受"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "te",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.zu_ni_irarenai",
+      "entry_id": "construction.zu_ni_irarenai",
+      "pass": "pass1_local_core",
+      "priority": 124,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "いる",
+            "居る"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "neg_bridge",
+            "role": "particle",
+            "label": "否定接续",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ず"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ず"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ない"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_ira",
+            "role": "core",
+            "label": "可能否定",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "い",
+                    "居"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "られ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ない",
+                    "なかっ",
+                    "ません",
+                    "ず"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_irrealis",
+            "clause"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "v_ira",
+        "clause_folding": true,
+        "refined_role": "难以克制"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "irr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.tewa_irarenai",
+      "entry_id": "construction.tewa_irarenai",
+      "pass": "pass1_local_core",
+      "priority": 124,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "いる",
+            "居る"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_tewa",
+            "role": "particle",
+            "label": "ては提示",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "て",
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ちゃ",
+                    "じゃ"
+                  ],
+                  "variant_id": "colloquial_contraction"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_ira",
+            "role": "core",
+            "label": "可能否定",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "い",
+                    "居"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "られ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ない",
+                    "なかっ",
+                    "ません"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_continuative",
+            "clause"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "v_ira",
+        "clause_folding": true,
+        "refined_role": "不可坐视"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.dokoro_dewa_nai",
+      "entry_id": "construction.dokoro_dewa_nai",
+      "pass": "pass1_local_core",
+      "priority": 124,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "どころ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_dokoro",
+            "role": "core",
+            "label": "反差副助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "どころ"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_wa",
+            "role": "variant_marker",
+            "label": "判断提示",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "じゃ"
+                  ],
+                  "variant_id": "colloquial_contraction"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict",
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "无暇顾及"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.nai_koto_mo_nai",
+      "entry_id": "construction.nai_koto_mo_nai",
+      "pass": "pass1_local_core",
+      "priority": 128,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "こと",
+            "事",
+            "わけ",
+            "訳"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_core",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "こと",
+                    "事"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "わけ",
+                    "訳"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_mid",
+            "role": "variant_marker",
+            "label": "提示组合",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "も"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_negative",
+            "clause_negative"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "委婉肯定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "neg",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.made_mo_nai",
+      "entry_id": "construction.made_mo_nai",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "まで"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_made",
+            "role": "particle",
+            "label": "程度副助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "まで"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_mo",
+            "role": "particle",
+            "label": "追加助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なく",
+                    "無く"
+                  ],
+                  "variant_id": "literary_continuative"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict",
+            "clause"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "不必特意"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "dict",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.mono_ka",
+      "entry_id": "construction.mono_ka",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "もの",
+            "物",
+            "もん"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_mono",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "もの",
+                    "物"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "もん"
+                  ],
+                  "variant_id": "colloquial"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ka",
+            "role": "core",
+            "label": "反问终助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "か"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "exclusions": [
+          "require_sentence_final"
+        ],
+        "clause_folding": true,
+        "refined_role": "反语否定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.kkonai",
+      "entry_id": "construction.kkonai",
+      "pass": "pass1_local_core",
+      "priority": 124,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "っこ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "suf_kko",
+            "role": "core",
+            "label": "口语否定接尾",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "っこ"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_continuative",
+            "clause"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "绝无可能"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "cont",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.zu_ni_sumu",
+      "entry_id": "construction.zu_ni_sumu",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "すむ",
+            "済む"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "neg_bridge",
+            "role": "particle",
+            "label": "否定接续",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ず"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ない"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_sumu",
+            "role": "core",
+            "label": "了结动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "すむ",
+                    "済む"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_irrealis",
+            "clause"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "v_sumu",
+        "clause_folding": true,
+        "refined_role": "免于实施"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "irr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.tsumori_da",
+      "entry_id": "construction.tsumori_da",
+      "pass": "pass1_local_core",
+      "priority": 118,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "つもり",
+            "積もり"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_tsumori",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "つもり",
+                    "積もり"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_tail",
+            "role": "auxiliary",
+            "label": "判断系词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "です"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だっ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "past_form"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "でし"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ],
+                  "variant_id": "polite"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ],
+                  "variant_id": "te_form"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict",
+            "verb_negative",
+            "verb_past",
+            "clause",
+            "nominal_no"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "cop_tail",
+        "clause_folding": true,
+        "refined_role": "意图打算"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "past",
+            "when": "verb_past"
+          },
+          {
+            "branch_id": "dict",
+            "when": "default"
+          }
+        ],
+        "senses": [
+          {
+            "branch_id": "believe_self",
+            "when": "antecedent_past"
+          },
+          {
+            "branch_id": "intention",
+            "when": "default"
+          }
+        ]
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.o_go_itadaku",
+      "entry_id": "construction.o_go_itadaku",
+      "pass": "pass1_local_core",
+      "priority": 126,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "いただく",
+            "頂く"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "prefix",
+            "role": "prefix",
+            "label": "美化接头辞",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "お",
+                    "ご",
+                    "御"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "core_act",
+            "role": "core",
+            "label": "动作核心",
+            "alternatives": [
+              [
+                {
+                  "pos_major": [
+                    "動詞",
+                    "名詞"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_itadaku",
+            "role": "auxiliary",
+            "label": "自谦受惠动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "いただく",
+                    "頂く"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "tail_inflection_slot": "v_itadaku",
+        "refined_role": "框式谦让敬语"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "frame",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.sasete_itadaku",
+      "entry_id": "construction.sasete_itadaku",
+      "pass": "pass1_local_core",
+      "priority": 128,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "いただく",
+            "頂く"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "caus_te",
+            "role": "core",
+            "label": "使役连用",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "さ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "せ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "せ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "させ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_itadaku",
+            "role": "auxiliary",
+            "label": "自谦受惠动词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "いただく",
+                    "頂く"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal",
+            "verb_irrealis",
+            "clause"
+          ],
+          "dep_class": "any_connected",
+          "expand": "head_chain"
+        },
+        "tail_inflection_slot": "v_itadaku",
+        "clause_folding": true,
+        "refined_role": "谦让请示敬语"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    }
+  ]
+}

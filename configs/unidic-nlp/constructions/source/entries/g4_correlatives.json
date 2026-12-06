@@ -1,0 +1,946 @@
+{
+  "schema": "readux.construction-entries-source.v2",
+  "category": "correlative_frame",
+  "entries": [
+    {
+      "id": "construction.kanarazushimo_towa_kagiranai",
+      "canonical_form": "必ず（しも）〜とは限らない／〜わけではない",
+      "function_title": "部分否定呼应",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{head} … {mid} … {tail}",
+      "summary": {
+        "generic": "副词与句末否定表达远距呼应，否定绝对成立并提示存在例外。",
+        "contextual_template": "以「{head}」配合「{tail}」，否定「{mid}」的绝对成立，提示存在例外。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "必ず（しも）＋ 小句普通形 ＋ とは限らない／わけではない"
+        }
+      ],
+      "usage_notes": [
+        "「必ずしも」通常须与否定句末呼应，单独搭配肯定句末不成立。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "高価な道具を使えば、必ずしも良い結果が出るとは限らない。",
+          "zh": "使用昂贵的工具，未必就能得到好结果。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kesshite_nai",
+      "canonical_form": "決して〜ない",
+      "function_title": "全面否定呼应",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "副词「決して」与否定谓语远距呼应，表达坚决而无例外的否定。",
+        "contextual_template": "「{head}」与否定谓语「{tail}」远距呼应，表达坚决而无例外的否定。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "決して ＋ … ＋ 否定谓语（ない／ません／わけではない）"
+        }
+      ],
+      "usage_notes": [
+        "多用于表明强烈决心、原则立场或断然排除某种可能，必须呼应否定谓语。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼は決して嘘をつくわけではない。",
+          "zh": "他绝不是要撒谎。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ikkou_ni_nai",
+      "canonical_form": "一向（に）〜ない",
+      "function_title": "程度否定呼应",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "副词「一向（に）」与否定谓语呼应，强调完全没有丝毫变化或在意。",
+        "contextual_template": "「{head}」与否定谓语「{tail}」呼应，强调完全没有丝毫变化或在意。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "一向（に）＋ … ＋ 否定谓语"
+        }
+      ],
+      "usage_notes": [
+        "专用于否定呼应，不能搭配肯定谓语。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼はそんなことには一向頓着しない。",
+          "zh": "他对那种事丝毫不在意。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.shika_nai",
+      "canonical_form": "〜しか〜ない",
+      "function_title": "限定否定呼应",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "副助词「しか」与否定谓语呼应，表示除此之外别无其他，隐含不足之感。",
+        "contextual_template": "「{head}」与否定谓语「{tail}」呼应，表示仅此而已、除此之外别无其他。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "体言／数量 ＋ しか ＋ … ＋ 否定谓语"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "「だけ」可接肯定，偏客观限定；「しか〜ない」必须呼应否定，带有主观上觉得“少、有限”的评价色彩。"
+      ],
+      "examples": [
+        {
+          "ja": "会議には三人しか出席しなかった。",
+          "zh": "会议只有三个人出席。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.donna_youto",
+      "canonical_form": "どんな（に）〜(よ)うと／〜ても",
+      "function_title": "疑问全称让步",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "疑问词与从句让步尾呼应，表示无论程度或内容如何，主句结论均不受影响。",
+        "contextual_template": "疑问词「{head}」与让步尾「{tail}」呼应，表示无论情况如何，主句结论均不受影响。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "vol_to",
+          "text": "疑问词 ＋ … ＋ 动词意向形 ＋ と（书面全面让步）"
+        },
+        {
+          "id": "temo",
+          "text": "疑问词 ＋ … ＋ て形 ＋ も（通用全面让步）"
+        }
+      ],
+      "usage_notes": [
+        "书面语中常用「意向形＋と（いようと／しようと）」表达较「ても」更强的无条件让步。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "どんな思索にふけっていようと、彼はそんなことには一向頓着しない。",
+          "zh": "无论沉浸在何种思索中，他对那种事都丝毫不在意。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.dakedenaku_mo",
+      "canonical_form": "〜だけでなく〜も",
+      "function_title": "递进并列呼应",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "前项「だけでなく」与后项提示助词「も」呼应，形成双项递进累加关系。",
+        "contextual_template": "前项「{head}」与后项「{tail}」呼应，构成双项递进累加关系。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "前项 ＋ だけでなく ＋ 后项 ＋ も"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この店はおいしいだけでなく、値段も安い。",
+          "zh": "这家店不仅好吃，价格也便宜。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.niseyo_niseyo",
+      "canonical_form": "〜にせよ〜にせよ",
+      "function_title": "选择让步并列",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{head} ＋ {tail}",
+      "summary": {
+        "generic": "并列列举两个对立或备选方案，表明无论取哪一侧，后项结论均同样成立。",
+        "contextual_template": "并列列举「{head}」与「{tail}」两项，表明无论取哪一侧结论均成立。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "pair",
+          "text": "A ＋ にせよ（にしろ）＋ B ＋ にせよ（にしろ）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "A案を選ぶにせよB案にするにせよ、今週末までには結論を出さなければならない。",
+          "zh": "无论选择A方案还是采用B方案，本周末前都必须得出结论。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kara_ni_kakete",
+      "canonical_form": "〜から〜にかけて",
+      "function_title": "时空连续区间",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "划定从起点延伸至大致终点的一段连续时间或空间区间。",
+        "contextual_template": "以「{head}」为起点、「{tail}」为大致终点，划定一段连续覆盖的时空区间。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "range",
+          "text": "起点名词 ＋ から ＋ 终点名词 ＋ にかけて"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "「〜から〜まで」强调精确起止边界；「〜から〜にかけて」表示覆盖整个模糊过渡区间，常用于天气、灾害或季节变化。"
+      ],
+      "examples": [
+        {
+          "ja": "21日昼前から夕方や夜のはじめにかけて、線状降水帯が発生する恐れがある。",
+          "zh": "从21日中午前到傍晚乃至夜初一带，有可能形成线状降水带。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kara_eto",
+      "canonical_form": "〜から〜へと",
+      "function_title": "动态推移框架",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N3",
+      "composition_pattern": "{head} → {tail}",
+      "summary": {
+        "generic": "呈现由起点向终点连续过渡或演变的动态轨迹。",
+        "contextual_template": "呈现由起点「{head}」向终点「{tail}」连续过渡或演变的动态轨迹。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "trans",
+          "text": "起点名词 ＋ から ＋ 终点名词 ＋ へと ＋ 变化／移动动词"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "季節が秋から冬へと移り変わるにつれて、冷え込みが厳しくなってきた。",
+          "zh": "随着季节从秋向冬推移，寒意也越来越重。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ba_hodo_same_lemma",
+      "canonical_form": "〜ば〜ほど",
+      "function_title": "正比递进重复",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{head} ＋ {tail}",
+      "summary": {
+        "generic": "同一用言重复呼应，表示程度越深入，后项变化越显著。",
+        "contextual_template": "「{head}」与「{tail}」重复呼应，表示该动作或程度越深入，后项变化越显著。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "dup_v",
+          "text": "动词ば形 ＋ 同动词辞书形 ＋ ほど"
+        },
+        {
+          "id": "dup_a",
+          "text": "イ形容词ければ ＋ 同形容词辞书形 ＋ ほど"
+        }
+      ],
+      "usage_notes": [
+        "前后使用同一动词或形容词，构成“越……越……”的正比递进关系。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この小説は読めば読むほど面白くなる。",
+          "zh": "这本小说越读越有趣。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.niwa_ga_same_lemma",
+      "canonical_form": "〜には〜が／〜ことは〜が",
+      "function_title": "重复先认后转",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{head} ＋ {tail}",
+      "summary": {
+        "generic": "重复同一用言，先姑且承认该事实存在，随后转入保留或消极转折。",
+        "contextual_template": "通过重复「{head}」与「{tail}」，先姑且承认事实存在，随后转入保留或转折。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "dup_niwa",
+          "text": "动词辞书形 ＋ には ＋ 同动词た形 ＋ が"
+        },
+        {
+          "id": "dup_kotowa",
+          "text": "用言连体形 ＋ ことは ＋ 同用言 ＋ が"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "会場へ行くには行ったが、人が多すぎて入れなかった。",
+          "zh": "会场去倒是去了，但人太多没能进去。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kara_to_itte_wake_dewa_nai",
+      "canonical_form": "〜からといって〜わけではない",
+      "function_title": "否定前提推论",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "前后呼应，指出不能仅仅凭借前项理由就顺理成章得出后项必然结论。",
+        "contextual_template": "指出不能因为「{head}」就断定必然「{tail}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "普通形＋からといって … （という）わけではない／とは限らない"
+        }
+      ],
+      "usage_notes": [
+        "完整整合前置驳斥理由与句末部分否定谓语。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "高価だからといって、必ずしも長持ちするわけではない。",
+          "zh": "不能因为价格高，就认为一定耐用。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_ittemo_wake_dewa_nai",
+      "canonical_form": "〜といっても〜わけではない",
+      "function_title": "限定让步否定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "先在名义上承认前项，再通过句末部分否定限定其并非达到全面或极端程度。",
+        "contextual_template": "虽说「{head}」，但并不意味着「{tail}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "普通形＋といっても／とはいえ … わけではない"
+        }
+      ],
+      "usage_notes": [
+        "常用于避免绝对化表述，使论述留有分寸。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "忙しいといっても、休む時間が全くないわけではない。",
+          "zh": "虽说很忙，但也不是完全没有休息时间。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.nowa_kara_da",
+      "canonical_form": "〜のは〜からだ／せいだ／おかげだ",
+      "function_title": "因果分裂强调",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "将结果置于主题槽「〜のは」，而在句末集中凸显真正的原因归属。",
+        "contextual_template": "聚焦说明「{head}」的根本原因在于「{tail}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "小句＋のは … 理由＋からだ／せいだ／おかげだ／ためだ"
+        }
+      ],
+      "usage_notes": [
+        "属于日语典型的原因聚焦分裂句，句末必须以判断系词收束。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼が成功したのは、毎日地道に努力したからだ。",
+          "zh": "他之所以成功，是因为每天脚踏实地努力。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.towa_no_koto_da",
+      "canonical_form": "〜とは〜のことだ／というものだ",
+      "function_title": "概念定义框架",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "通过「〜とは」引出待界定概念，并在句末给出明确定义或本质阐释。",
+        "contextual_template": "界定「{head}」的本质含义为「{tail}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "名词＋とは … のことだ／ということだ／というものだ"
+        }
+      ],
+      "usage_notes": [
+        "广泛用于词条释义、论文界定术语及演讲阐发观点。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "自立とは、自分で判断して責任を取ることだ。",
+          "zh": "所谓自立，就是自己作出判断并承担责任。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.nai_koto_niwa_nai",
+      "canonical_form": "〜ないことには〜ない",
+      "function_title": "必要条件否定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "强调如果不先满足前项必要条件，后项结果就绝不会实现。",
+        "contextual_template": "只要不满足「{head}」，后续便无法实现（{tail}）。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "动词ない形＋ことには … 否定谓语"
+        }
+      ],
+      "usage_notes": [
+        "前项与后项须同时为否定形态，突出前项是不可或缺的前提。"
+      ],
+      "contrast_notes": [
+        "「なければ〜ない」偏通用逻辑条件；「ないことには〜ない」语气更强且常带焦急提醒。"
+      ],
+      "examples": [
+        {
+          "ja": "実際にやってみないことには、結果はわからない。",
+          "zh": "不实际试一试的话，结果是不会明白的。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.te_kara_de_naito_nai",
+      "canonical_form": "〜てからでないと〜ない",
+      "function_title": "先决顺序否定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "强调必须先完成前项动作，否则后项行为无法开展或不被允许。",
+        "contextual_template": "不先完成「{head}」，就无法进入后续（{tail}）。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "动词て形＋からでないと／からでなければ … 否定谓语"
+        }
+      ],
+      "usage_notes": [
+        "聚焦前后步骤的严格先后次序。"
+      ],
+      "contrast_notes": [
+        "「ないことには」泛指必要条件；「てからでないと」明确强调时间与流程先后。"
+      ],
+      "examples": [
+        {
+          "ja": "本人と確認してからでないと、手続きを進められない。",
+          "zh": "不先与本人确认的话，手续就无法推进。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sae_ba",
+      "canonical_form": "〜さえ〜ば",
+      "function_title": "唯一充分条件",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "强调只要满足这一项核心条件，其余一切都不成问题。",
+        "contextual_template": "只要具备「{head}」这一条件（{tail}），其余便水到渠成。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "名词／动词连用形＋さえ … ば／たら／なら"
+        }
+      ],
+      "usage_notes": [
+        "「さえ」可接于体言之后，也可插入「V连用形＋さえすれば」中。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "健康さえあれば、何でも挑戦できる。",
+          "zh": "只要拥有健康，什么都可以挑战。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.moshi_conditional",
+      "canonical_form": "もし（も）〜ば／たら／なら",
+      "function_title": "假设条件呼应",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "以句首假设副词预告下文将出现假定条件分句，强化设想语气。",
+        "contextual_template": "通过「{head}」与条件形「{tail}」前后呼应，标示假设情境。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "もし／万一／仮に … ば／たら／なら"
+        }
+      ],
+      "usage_notes": [
+        "「万一」专门用于发生概率极低的突发不利假设；「仮に」偏理性推演假设。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "もし雨が降ったら、遠足は中止にします。",
+          "zh": "如果下雨的话，郊游就取消。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tatoe_concessive",
+      "canonical_form": "たとえ〜ても／としても",
+      "function_title": "极端让步呼应",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "以「たとえ」预告极端假设让步，强调无论条件多严苛结论都不动摇。",
+        "contextual_template": "即便极端假设「{head} … {tail}」，后续立场仍不改变。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "たとえ … ても／としても／ようと"
+        }
+      ],
+      "usage_notes": [
+        "常用于表达坚定决心或颠扑不破的普遍判断。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "たとえ困難があっても、最後まで諦めない。",
+          "zh": "哪怕遇到困难，也绝不放弃到底。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.marude_youda",
+      "canonical_form": "まるで／あたかも〜ようだ／みたいだ",
+      "function_title": "比况呼应",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "通过比况副词与比喻尾呼应，生动描绘某事物简直宛如另一事物一般。",
+        "contextual_template": "通过「{head} … {tail}」前后呼应，构成生动的比喻描绘。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "まるで／あたかも … ようだ／みたいだ／かのようだ"
+        }
+      ],
+      "usage_notes": [
+        "「あたかも〜かのようだ」为书面郑重比况。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "その景色はまるで絵画のように美しかった。",
+          "zh": "那番景色宛如画作一般优美。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tabun_conjecture",
+      "canonical_form": "たぶん／おそらく／きっと〜だろう／はずだ",
+      "function_title": "推量呼应",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "以推量副词标示确信度，并与句末推量或预期表达形成呼应。",
+        "contextual_template": "通过「{head}」与推量尾「{tail}」呼应，呈现推测的确信程度。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "たぶん／おそらく／きっと … だろう／でしょう／はずだ／かもしれない"
+        }
+      ],
+      "usage_notes": [
+        "确信度大致由高到低为「きっと ＞ おそらく ＞ たぶん」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "おそらく明日は晴れるだろう。",
+          "zh": "明天大概会放晴吧。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.polarity_adv_nai",
+      "canonical_form": "少しも／めったに／とうてい〜ない",
+      "function_title": "程度否定呼应",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "专与否定谓语呼应的陈述副词框架，分别表达丝毫不、极少、根本无法或远谈不上。",
+        "contextual_template": "副词「{head}」与否定谓语「{tail}」呼应，强化否定程度。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "少しも／ちっとも／めったに／とうてい／ろくに／さっぱり … 否定谓语"
+        }
+      ],
+      "usage_notes": [
+        "此类副词在现代日语中原则上需与否定表达成对出现。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この地域では滅多に雪が降らない。",
+          "zh": "这一带极少下雪。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.yori_hou_ga",
+      "canonical_form": "〜より〜ほうが",
+      "function_title": "两者比较框架",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "对比两个对象，明确指出后者在某一性质、程度或评价上胜过前者。",
+        "contextual_template": "将「{head}」与「{tail}」加以比较，凸显后者更为显著。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "比较基准＋より … 胜出项＋ほうが"
+        }
+      ],
+      "usage_notes": [
+        "两项语序亦可互换为「BのほうがAより〜」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "バスより電車のほうが時間が正確だ。",
+          "zh": "比起公交车，电车的时间更准确。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.hodo_nai",
+      "canonical_form": "〜ほど〜ない",
+      "function_title": "最高比较否定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "以「ほど」设立最高参照基准并搭配否定谓语，表示后者不及前者或前者居最。",
+        "contextual_template": "以「{head}」为比较基准，指出后续未达到该程度（{tail}）。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "参照项＋ほど … 否定谓语"
+        }
+      ],
+      "usage_notes": [
+        "前接疑问词（如「これほど〜はない」）时表最高级断言。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "今年の夏は去年ほど暑くない。",
+          "zh": "今年夏天没有去年那么热。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kurai_nara_mashi",
+      "canonical_form": "〜くらいなら〜ほうがましだ",
+      "function_title": "宁可比较选择",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "在两个均不理想的选择中，表示与其忍受前项，宁可退而选择相对好受一点的后项。",
+        "contextual_template": "与其「{head}」，宁可选择相对可接受的「{tail}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "动词辞书形＋くらいなら … ほうがましだ"
+        }
+      ],
+      "usage_notes": [
+        "隐含两者皆非上策，但前项尤其难以接受。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "あきらめるくらいなら、失敗しても挑戦したほうがましだ。",
+          "zh": "与其放弃，哪怕失败也宁可去挑战一下。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.bakarika_mo",
+      "canonical_form": "〜ばかりか〜も",
+      "function_title": "递进呼应框架",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "前后呼应，表示不仅具备前项特征，更进一步延展至令人瞩目的后项。",
+        "contextual_template": "不仅「{head}」，连「{tail}」亦复如此。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "〜ばかりか／のみならず … も／まで／さえ"
+        }
+      ],
+      "usage_notes": [
+        "在句中出现对应追加助词时自动整合为完整递进呼应。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼は英語ばかりか、フランス語も流暢に話す。",
+          "zh": "他不仅会英语，连法语也说得很流利。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.shi_shi",
+      "canonical_form": "〜し〜し",
+      "function_title": "多重理由并列",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "并列列举多个同向原因、优点或特征，为后续结论铺垫充分依据。",
+        "contextual_template": "并列举出「{head}」与「{tail}」等多项同向理由或特征。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "普通形＋し … 普通形＋し"
+        }
+      ],
+      "usage_notes": [
+        "所列各项通常情感倾向一致，且暗示除此之外还有其他同类因素。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この部屋は日当たりもいいし、駅からも近いし、とても快適だ。",
+          "zh": "这间房既采光好又离车站近，非常舒适。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.mo_ba_mo",
+      "canonical_form": "〜も〜ば〜も",
+      "function_title": "双方并举框架",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "以「ば」连接两个并存的方面，强调正反或多种情形同时具备。",
+        "contextual_template": "以「{head}」与「{tail}」前后并举，说明两方面兼而有之。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "Aも〜ば … Bも〜"
+        }
+      ],
+      "usage_notes": [
+        "此处「ば」不表假定条件，而作并列列举使用。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "人生には楽しいこともあれば、辛いこともある。",
+          "zh": "人生中既有开心的事，也有艰辛的事。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.nowa_koto_da",
+      "canonical_form": "〜のは〜ことだ",
+      "function_title": "焦点分裂强调",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{head} … {tail}",
+      "summary": {
+        "generic": "将已知背景置于「〜のは」主题槽，并在句末以「〜ことだ」集中突出核心要点。",
+        "contextual_template": "将「{head}」的焦点集中归结为「{tail}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "corr",
+          "text": "小句＋のは … 要点＋ことだ"
+        }
+      ],
+      "usage_notes": [
+        "用于明确点出最重要、最核心的目标、问题或条件。"
+      ],
+      "contrast_notes": [
+        "「〜のは〜からだ」聚焦原因；「〜のは〜ことだ」聚焦核心内容或要点。"
+      ],
+      "examples": [
+        {
+          "ja": "今もっとも必要なのは、冷静に状況を把握することだ。",
+          "zh": "眼下最需要的，是冷静把握局势。"
+        }
+      ],
+      "review_status": "reviewed"
+    }
+  ]
+}

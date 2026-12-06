@@ -1,0 +1,183 @@
+{
+  "schema": "readux.construction-registry.v2",
+  "categories": {
+    "compound_postposition": {
+      "code": "G1",
+      "user_label": "复合格助词",
+      "default_pass": "pass1_local_core",
+      "file_stem": "g1_postpositions"
+    },
+    "clausal_connective": {
+      "code": "G2",
+      "user_label": "从句接续",
+      "default_pass": "pass2_cross_bunsetsu",
+      "file_stem": "g2_connectives"
+    },
+    "functional_predicate": {
+      "code": "G3",
+      "user_label": "复合谓语",
+      "default_pass": "pass1_local_core",
+      "file_stem": "g3_predicates"
+    },
+    "correlative_frame": {
+      "code": "G4",
+      "user_label": "呼应框架",
+      "default_pass": "pass3_correlative_frame",
+      "file_stem": "g4_correlatives"
+    },
+    "adnominal_quotation": {
+      "code": "G5",
+      "user_label": "连体同位",
+      "default_pass": "pass1_local_core",
+      "file_stem": "g5_adnominal"
+    },
+    "discourse_connective": {
+      "code": "G6",
+      "user_label": "话语接续",
+      "default_pass": "pass1_local_core",
+      "file_stem": "g6_discourse"
+    },
+    "idiomatic_collocation": {
+      "code": "G7",
+      "user_label": "惯用搭配",
+      "default_pass": "pass2_cross_bunsetsu",
+      "file_stem": "g7_collocations"
+    }
+  },
+  "registers": [
+    "通用",
+    "书面",
+    "口语",
+    "敬语",
+    "正式"
+  ],
+  "variant_labels": {
+    "adnominal": "连体形",
+    "topic_contrast": "对比提示",
+    "additive": "追加提示",
+    "emphatic": "强调提示",
+    "colloquial": "口语形式",
+    "colloquial_contraction": "口语缩约",
+    "literary": "书面形式",
+    "literary_continuative": "书面连用",
+    "conditional": "条件形",
+    "te_form": "て形连接",
+    "full_form": "完整形式",
+    "polite": "敬体",
+    "polite_negative": "敬体否定",
+    "humble_formal": "郑重自谦",
+    "softened": "缓和语气",
+    "total_negation": "全面否定",
+    "particle_ni": "に格连用",
+    "quotative_toiu": "引述形式",
+    "colloquial_tteiu": "口语引述",
+    "colloquial_tte": "口语缩略",
+    "quotative_tono": "转述形式",
+    "omitted_particle": "口语省助词",
+    "concessive_mo": "让步强调",
+    "negative_form": "否定形",
+    "past_form": "过去形",
+    "plain_form": "简体",
+    "continuous_form": "持续形"
+  },
+  "clause_relation_kinds": {
+    "causal": "因果理由",
+    "conditional": "条件假定",
+    "concessive": "逆接让步",
+    "temporal": "时间继起",
+    "discovery": "既定发现",
+    "purpose": "目的用途",
+    "result": "结果归结",
+    "contrast_parallel": "对比并列",
+    "additive_progressive": "递进反差",
+    "proportional_concomitant": "伴随比例",
+    "manner_state": "方式付带",
+    "cleft_explanation": "分裂解释"
+  },
+  "dep_classes": [
+    "any_connected",
+    "case_or_fixed",
+    "adnominal_or_compound",
+    "nominal_modifier",
+    "argument_to_predicate",
+    "clause_initial",
+    "clause_to_host"
+  ],
+  "antecedent_kinds": [
+    "nominal",
+    "nominal_no",
+    "clause",
+    "clause_past",
+    "clause_plain",
+    "clause_negative",
+    "predicate_any",
+    "quoted_span",
+    "verb_dict",
+    "verb_past",
+    "verb_negative",
+    "verb_te",
+    "verb_te_iru",
+    "verb_volitional",
+    "verb_irrealis",
+    "verb_continuative",
+    "verb_conditional_ba",
+    "verb_tara",
+    "adj_i",
+    "adj_na_attributive",
+    "copula_dearu",
+    "sahen_nominal_no"
+  ],
+  "consequent_kinds": [
+    "nominal",
+    "host_clause",
+    "predicate_any",
+    "predicate_negative",
+    "predicate_past",
+    "predicate_speech",
+    "predicate_evaluative"
+  ],
+  "exclusions": [
+    "exclude_skeleton_verb_with_obj",
+    "exclude_antecedent_pos:",
+    "exclude_antecedent_lemmas:",
+    "exclude_trailing_surfaces:",
+    "exclude_preceded_by_surfaces:",
+    "exclude_followed_by_particle:",
+    "require_clause_initial",
+    "require_non_clause_initial",
+    "require_sentence_final",
+    "require_host_clause_negative",
+    "require_host_clause_past",
+    "exclude_preceded_by_case_ni",
+    "exclude_antecedent_volitional",
+    "exclude_if_followed_by_noun",
+    "exclude_followed_by_case_wo_ga",
+    "exclude_followed_by_speech_verb"
+  ],
+  "reusable_slots": {
+    "optional_quote_bridge": {
+      "name": "quote_bridge",
+      "role": "quote_bridge",
+      "label": "引述连接",
+      "optional": true,
+      "alternatives": [
+        [
+          { "surfaces": ["と"] },
+          { "surfaces": ["いう", "言う"], "variant_id": "quotative_toiu" }
+        ],
+        [
+          { "surfaces": ["っ"] },
+          { "surfaces": ["て"] },
+          { "surfaces": ["いう", "言う"], "variant_id": "colloquial_tteiu" }
+        ],
+        [
+          { "surfaces": ["って"] },
+          { "surfaces": ["いう", "言う"], "variant_id": "colloquial_tteiu" }
+        ],
+        [
+          { "surfaces": ["って"], "variant_id": "colloquial_tte" }
+        ]
+      ]
+    }
+  }
+}

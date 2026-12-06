@@ -1,4 +1,6 @@
-# L9 · 基于 UD 的固定语法构式与搭配识别、正式呈现与存储管理设计（v1.1）
+# L9 · 基于 UD 的固定语法构式、引述表达与复句关系识别、正式呈现与存储管理设计（v1.2）
+
+> **2026-12-06 定位调整说明**：本文记录已落地的 L9 v1.2（229 条 G1–G7 构式、3-Pass 管线与复句标签基线）。L9 合并原 L8 职责升级为“统一句级语法解释层”（全量 UD 关系与格助词/叠加栈、连续活用整行分组、多形态 UI 融合与替代旧 `ReaderSyntaxPanel`）的总体设计与 M0–M6 实施计划，已转至 [l9_unified_grammar_design_and_plan.md](l9_unified_grammar_design_and_plan.md)。
 
 更新日期：2026-12-05。本文承接已完成的 [L4 活用状态机](morphology.md)、[L5 活用规则配置](morphology_configuration.md)、[L6 词条与解说资源](entries.md)、[L7 词元身份、构词、文节、小句与词组](phrases.md) 及 [L7 主阅读器界面重构设计](../l7_ui_integration_design.md)，定义面向 UD（GiNZA）与 UniDic 多层结构的固定语法构式及搭配识别体系，覆盖**语法范畴、匹配器与 3-Pass 管线、正式阅读器呈现规范、预制 JSON 存储与编译管理格式、内部规则维护工作台**及**迁移实施路径**。
 
@@ -55,11 +57,24 @@ L7 已建立规范语法文节、引号域、逻辑句、句法小句、闭合�
 
 | 语法板块 | 归属层 | 说明 |
 | :--- | :---: | :--- |
-| 用言活用、语态、体貌、常规补助动词链、复合动词 | **L4** | 具强马尔科夫性与递归性，保留在 L4；本模块在 G3/G7 尾部复用 L4 活用步骤。 |
-| 复合格助词、从句接续、复合谓语与框式敬语、非连续呼应/重复框架、连体同位、话语接续、格框架惯用搭配 | **L9（本模块）** | 覆盖现代日语教育语法（N5–N1）具显性词汇或形态锚点的固定构式。 |
-| 单格助词语义细分（`に/で/を/が/の`）与自由助词叠加栈（`とだけは`、`までには`） | **L8** | 无固定多词骨架，属单助词格框分类与组合栈拆解。 |
-| 零指代、跨句指示词照应、跨句号远距呼应、无标连用中止语义、口语言いさし、纯语境反语 | **L10** | 超出句内局部图边界或缺乏显性词汇锚点。 |
-| 无句法槽位的纯名词四字熟语/惯用名词（如 `一石二鳥`） | **词典 / L7.1** | 直接由词典与构词层处理，无需句法槽位匹配。 |
+| 用言活用、语态、体貌、常规补助动词链、复合动词、`かもしれない`/`べき`/`はず`/`なければならない`/`ていい`/`てたまらない` | **L4** | 具强马尔科夫性与递归性，保留在 L4；L9 不重复立条，在 G3/G7 尾部复用 L4 活用步骤，并在 Pass 3 消费 L4 极性/时态/条件/推量算子。 |
+| 基础直接/间接引语补语（`S/「…」と/って + 言う/思う`） | **L7.4 / L8** | 由 L7.4 `QuoteComplement` 与 `QuoteScope` 覆盖基础格框；构式化引述表达（连体同位、引述谓语、引述接续、口语句末传闻、定义框架、引述话语接续）归 L9。 |
+| 复合格助词、从句接续、引述桥与形式名词复合谓语、框式敬语、非连续呼应/比较/分裂/对称并列框架、连体同位、话语接续、格框架惯用搭配、书面文言残存构式 | **L9（本模块）** | 覆盖现代日语教育语法（N5–N1）具显性词汇或形态锚点的固定构式，并在统一复句关系层对 L4 基础接续助词（`と`/`たら`/`ながら`/`のに` 等）作形式化语义细化。 |
+| 单格助词语义细分（`に/で/を/が/の`）、自由助词叠加栈（`とだけは`、`までには`、`なんかとは`）与双主结构（`AはBがC`） | **L8** | 无固定多词骨架，属单助词格框分类、组合栈拆解与主题—主语判定。 |
+| 零指代、跨句指示词照应、跨句号远距呼应、无标连用中止语义、口语言いさし隐含后项、纯语境反语 | **L10** | 超出句内局部图边界或缺乏显性词汇锚点；L9 对局部未消歧多义项保留 `Candidate` 候选供 L10 消费。 |
+| 无句法槽位的纯名词四字熟语/惯用名词（如 `一石二鳥`）或单语素词汇（如 UniDic 单动词 `間に合う`） | **词典 / L7.1** | 直接由词典与构词层处理，无需句法槽位匹配。 |
+
+### 2.3 引语与引用（`と` / `って` / `という` / 引号域）及 `というわけ` 族分层覆盖
+
+1. **成对引号域前接（`quoted_span`）**：当骨架紧接闭引号 `」`/`』` 时，若规则 `antecedent.accept` 包含 `quoted_span`，引擎直接绑定对应最外层闭合 `QuoteScope` 全区间作为 `antecedent`（如 `「明日出発する」という連絡`、`「準備は整った」とのことだ`），绕过普通标点截断与内外引号域隔离。
+2. **可选引述桥宏（`reusable_slots.optional_quote_bridge`）与一体化吸收**：在 `わけ` / `こと` / `もの` / `ところ` 等形式名词谓语骨架首位声明 `{"$ref": "optional_quote_bridge"}`（编译期展开为 `という` / `っていう` / `って` 变体路径），并按骨架最大词元跨度动态计算锚点前溯窗口（最多 10 词元）。在 `失敗したというわけではない` 中，`g3.wake_dewa_nai` 直接覆盖 `[という][わけ][では][ない]` 并写入 `variant_ids: ["quotative_toiu"]`，在 Pass 1 冲突消解中自然胜出并消除 `g5.toiu_adnominal` 碎片双命中。
+3. **引述全场景分工**：连体同位（`という` / `っていう` / `って` / `といった` / `との` / `なんて` / `なる`）归 `G5`；引述形式名词谓语（`〜（という）わけだ／わけではない／ことだ／ことになる／ものだ`、`とのことだ`）、被动一般化引述（`と言われている／とされている／と考えられる／と言える`）与口语句末传闻（`〜って`）归 `G3`；引述型从句接续（`といっても／とはいえ／としたら／となると／とあって／とあれば／というのに／というより／ということで／と言わんばかりに`）归 `G2`；定义话题与定义框架（`〜とは` / `〜ってのは` → `〜とは〜のことだ`）由 `G1` 经 Pass 3 升级为 `G4`；句首引述话语接续（`というわけで／ということは／というのは／というか／っていうか／だとしたら／となると／だからといって`）归 `G6`。
+
+### 2.4 统一 12 类复句逻辑关系层（`ClauseRelationRef`）
+
+在 `ConstructionArtifact.clause_relations` 中统一输出 12 类复句逻辑关系（`causal` 因果理由、`conditional` 条件假定、`concessive` 逆接让步、`temporal` 时间继起、`discovery` 既定发现、`purpose` 目的用途、`result` 结果归结、`contrast_parallel` 对比并列、`additive_progressive` 递进反差、`proportional_concomitant` 伴随比例、`manner_state` 方式付带、`cleft_explanation` 分裂解释）：
+- **来源 1（L9 构式直出）**：全部未覆盖的 `G2` 从句接续与 `G4` 跨分句呼应框架通过规则声明的 `clause_relation_kind` 与 `refined_role` 生成复句关系项；
+- **来源 2（L4 基础接续助词形式化细化）**：对未被 L9 覆盖的 L7 状语小句，基于确定性形式判据细化基础接续助词（`と`/`たら` + 过去主句 → `既定发现`，否则 `条件接续`；`ながら`/`つつ` 前接体言/形容词或后缀 `も` → `逆接让步`，否则 `同时伴随`；`のに` + 用途评价主句 → `用途基准`，否则 `逆接落差`；`から`/`ので` → `原因理由`；`ば`/`なら`/`ては`/否定条件 → `条件接续`；`ても`/`でも` → `让步条件`；`し` → `理由并列`；`が`/`けど` → `Candidate(逆接转折 / 对比并列)`；`ないで`/`ずに` → `否定付带`）。前端 `syntax/model.ts` 直接消费 `clause_relations` 精化 L7 句法图从句连线标签。
 
 ---
 
@@ -81,14 +96,16 @@ L7 已建立规范语法文节、引号域、逻辑句、句法小句、闭合�
 
 ### 3.2 三类规则匹配拓扑
 1. **`local_skeleton`（用于 Pass 1 与 Pass 2 的 G1 / G2 / G3 / G5 / G6）**
-   - **骨架槽位序列（`skeleton`）**：声明 `name`、`role`（`prefix`/`core`/`formal_noun`/`particle`/`auxiliary`/`optional_particle`/`variant_marker`）、`optional`、`allow_gap_tokens` 及内联变体路径 `alternatives`（如 `わけではない` 一次兼容 `では`/`でも`/`じゃ`/`で`）。骨架内部仅要求按序局部连通且不跨硬边界，不限制内部单向 UD 方向。
-   - **外部引数槽绑定（`antecedent` / `consequent`）**：声明学校语法允许前接类型集合 `accept`（如 `[nominal, clause]`）、容错 `dep_class` 与范围展开策略 `expand`（`phrase`/`clause`/`clause_or_phrase`/`head_chain`/`head`）。
-   - **尾部 L4 活用复用与阴影屏蔽**：通过 `tail_inflection_slot` 提取 1 层外延 L4 活用步骤；通过 `shadow_l4_inside` 屏蔽骨架内部误拆的 L4 伪活用算子；通过 `clause_folding` 产出 L7 从句折叠提示。
-   - **负向排除约束（`exclusions`）**：支持 `exclude_skeleton_verb_with_obj`、`exclude_antecedent_pos:<UPOS>`、`exclude_trailing_surfaces:<s1,s2>`、`require_clause_initial`、`exclude_preceded_by_case_ni`、`exclude_antecedent_volitional`、`exclude_if_followed_by_noun`、`exclude_followed_by_case_wo_ga`。
+   - **骨架槽位序列（`skeleton`）**：声明 `name`、`role`（`prefix`/`quote_bridge`/`core`/`formal_noun`/`particle`/`auxiliary`/`optional_particle`/`variant_marker`）、`optional`、`allow_gap_tokens` 及内联变体路径 `alternatives`（并支持通过 `"$ref"` 引用 `schema_registry.reusable_slots` 编译期展开）。锚点前溯窗口按骨架最大词元数动态计算（3–10 词元），骨架内部仅要求按序局部连通且不跨硬边界，不限制内部单向 UD 方向。
+   - **外部引数槽绑定（`antecedent` / `consequent`）**：`antecedent` 支持 22 类精细学校语法前接条件（含 `quoted_span` 引号域、`verb_dict`/`verb_te`/`verb_te_iru`/`verb_past`/`verb_negative`/`verb_continuative`/`verb_irrealis`/`verb_volitional`/`verb_conditional_ba`/`verb_tara`、`adj_i`/`adj_na_attributive`/`nominal_no`/`copula_dearu` 等）及声明式连体桥跳过（`の`/`な`/`である`/`だ`）；`consequent` 支持 `nominal`（G5 体言修饰）与 `host_clause`（G2 宿主主句谓语绑定）。
+   - **尾部 L4 活用复用与阴影屏蔽**：通过 `tail_inflection_slot` 沿同文节与同 L4 链收集外延活用与终助词（完整涵盖断定、推量、样态传闻、接续助词、受身使役与补助动词）；通过 `shadow_l4_inside` 屏蔽骨架内部误拆的 L4 伪活用算子；通过 `clause_folding` 产出 L7 从句折叠提示。
+   - **负向排除约束（`exclusions`）**：支持 `exclude_skeleton_verb_with_obj`、`exclude_antecedent_pos:<UPOS>`、`exclude_antecedent_lemmas:<csv>`、`exclude_trailing_surfaces:<csv>`、`exclude_preceded_by_surfaces:<csv>`、`exclude_followed_by_particle:<csv>`、`require_clause_initial`、`require_non_clause_initial`、`require_sentence_final`、`require_host_clause_negative`、`require_host_clause_past`、`exclude_preceded_by_case_ni`、`exclude_antecedent_volitional`、`exclude_if_followed_by_noun`、`exclude_followed_by_case_wo_ga`、`exclude_followed_by_speech_verb`。
 2. **`collocation`（用于 Pass 2 的 G7 格框架惯用搭配）**
-   - 声明 `arg_lemmas`、`allowed_particles`（含原格助词及焦点替换助词 `は/も/だけ/さえ`）、`pred_lemmas`、`predicate_polarity`（`any`/`negative`/`positive`）及 `dep_class`。自动跳过已被 Pass 1 G1 吸收的论元文节，允许论元与谓语之间任意插入修饰成分。
+   - 声明 `arg_lemmas`、`allowed_particles`（含原格助词及焦点替换助词 `は/も/だけ/さえ`）、`pred_lemmas`、`predicate_polarity`（`any`/`negative`/`positive`）及 `dep_class`。自动跳过已被 Pass 1 G1 吸收的论元文节，允许论元与谓语之间任意插入修饰成分；在无 GiNZA 的纯 UniDic 模式下支持同文节内部及同逻辑句 4 文节有界窗口回退。
 3. **`correlative`（用于 Pass 3 的 G4 非连续呼应与对称框架）**
-   - 强制限定在同一 `QuoteScope` 及 `max_clause_hops <= 2` 内，支持 `advmod_to_tail`、`focus_particle_to_predicate`、`wh_to_concessive_tail`、`construction_to_sibling_particle`、`paired_constructions`、`particle_to_construction`、`particle_pair_in_clause`、`reduplicative_same_lemma`（含 `require_same_lemma`）八种子模式，并可通过 `supersedes_head`/`supersedes_tail`/`supersedes_both`/`supersedes_tail_rule_ids` 声明对 Pass 1/2 构式的升级覆盖。
+   - 强制限定在同一 `QuoteScope` 与同一 `LogicalSentence` 内，除兼容既有 8 种专用模式（`advmod_to_tail`、`focus_particle_to_predicate`、`wh_to_concessive_tail`、`construction_to_sibling_particle`、`paired_constructions`、`particle_to_construction`、`particle_pair_in_clause`、`reduplicative_same_lemma`）外，新增通用双端点模式 **`bi_anchor`**：
+     - `head` / `tail` 对称支持 `construction`、`l4_operator`、`lemma`、`particle`、`sequence`、`predicate_feature` 六类端点锚定及极性/时态过滤；
+     - `relation.clause_topology` 支持有向小句拓扑校验（`same_clause`、`dep_to_parent_clause`、`sibling_clauses`、`advmod_chain`、`any_in_hops`），统一覆盖跨分句前提否定（`からといって〜わけではない`）、因果与焦点分裂句（`〜のは〜からだ／ことだ`）、概念定义句（`〜とは〜のことだ`）、必要/先决否定条件（`〜ないことには〜ない`、`〜てからでないと〜ない`）、比较取舍（`〜より〜ほうが`、`〜ほど〜ない`、`〜くらいなら〜ほうがましだ`）、陈述副词呼应（`もし〜たら`、`たとえ〜ても`、`まるで〜ようだ`、`たぶん〜だろう`、极性否定副词群）及对称并列（`〜し〜し`、`〜も〜ば〜も`、`〜ばかりか〜も`）。
 
 ---
 
@@ -188,11 +205,12 @@ flowchart TD
 3. **一句本句释义**：单义或已判定分支的一句话中文解说（未消歧仅附「候选」微标）。
 接续表、用法、近义辨析与例句在固定栏/抽屉展开查看，不塞入悬浮气泡。
 
-#### (3) 正文高亮与 L7 全宽「语法结构图」协同
-- **正文高亮**：不改变现有词典胶囊切分。焦点激活构式时，本体区间使用统一柔和强调底色与下划线（非连续呼应框架同步高亮两端），直接关联的引数区间使用浅虚线底边轻标；悬停侧栏「句中构成」芯片时同步聚焦正文对应片段。
-- **双击全宽「语法结构图」（`SyntaxStructureDiagram.vue`）**：
-  - 消费 `clause_folding_hint` 合并功能谓语造成的机械双层从句（如 `導入しようとしていた` 与外层从句合并）；
-  - 节点与弧线的语义角色标签优先采用 L9 纯净中文 `refined_role`（如 `主题对象`、`立场评价`、`因果归因`、`例外排除`），替代粗糙的通用格/从句标签。
+#### (3) 正文高亮、内部箭头取代与 L7 全宽「语法结构图」协同
+- **正文范围高亮（不增设构式下方托盘）**：不改变现有词典胶囊切分，也**不在正文叠加层或结构图下方新增额外的构式托盘层**；构式仅通过范围高亮与查词/解释面板体现。焦点激活构式时，本体区间使用柔和强调底色与下划线（非连续呼应框架同步高亮两端），直接关联的引数区间使用浅虚线底边轻标；悬停侧栏「句中构成」芯片时同步聚焦正文对应片段。
+- **直接取代覆盖骨架的内部关系箭头**：UD 在构式骨架内部（如 `わけ→には→いかない`、`こと→が→できた`、`を→もと→に`、`に→ほか→ならない`）产出的碎片化依存箭头缺乏可读语法意义，因此在正文叠加层与双击全宽「语法结构图」的统一句法边构建中：
+  1. **屏蔽骨架内部边**：源文节与目标文节均落于同一构式骨架（含尾部外延活用）内部的 UD 关系箭头一律移除，不再绘制无意义的碎片箭头；
+  2. **保留并精化骨架与内容/外层之间的边**：前接内容/引数指向构式骨架的边、以及构式整体指向外层主辞/谓语的边予以保留，并优先采用 L9 纯净中文 `refined_role`（如 `主题对象`、`评价立场`、`消极原因`、`例外排除`）替代粗糙的通用格/从句标签；若原骨架内存在多条重复出边，仅保留主干一条。
+- **从句折叠**：双击全宽「语法结构图」（`SyntaxStructureDiagram.vue`）与范围托盘消费 `clause_folding_hint`，合并功能谓语造成的机械双层从句（如 `導入しようとしていた` 与外层从句合并）。
 
 ---
 
@@ -470,13 +488,17 @@ configs/unidic-nlp/constructions/
 
 ---
 
-## 8. 当前落地状态与正式接入路线
+## 8. 当前落地状态与后续扩展方向
 
-### 8.1 已完成基线
-1. **原型引擎与初始规则集**：[construction.rs](../../crates/readux-nlp/src/construction.rs) + [rules.json](../../configs/unidic-nlp/constructions/rules.json)（60 条规则，覆盖 7 大类），已接入 `UnifiedDocument.construction` 并通过单元测试。
-2. **独立检查器与规则管理界面**：[build_ginza_dependency_viewer.py](../../scripts/build_ginza_dependency_viewer.py) 生成 [ginza-dependency-viewer.html](../../experiments/ginza-dependency-viewer.html)（35 句基准/扩充/反例样本，74 项构式命中，7/7 类别覆盖，4 句反例 0 误报，内置规则查看/整理/编辑工作台）。
+### 8.1 已完成正式接入与全域扩充基线（v1.2）
+1. **正式分治源目录、全域规则扩充与红线校验**：[configs/unidic-nlp/constructions/source/](../../configs/unidic-nlp/constructions/source/schema_registry.json) 已从 60 条基线扩充至 **229 条审定规则、229 条纯学习者词条与 59 条回归用例**（`G1` 复合格助词 37 条、`G2` 从句接续 69 条、`G3` 复合谓语与框式敬语 49 条、`G4` 呼应/比较/分裂/并列框架 30 条、`G5` 连体同位 7 条、`G6` 话语接续 24 条、`G7` 惯用搭配 13 条）；[build_construction_catalog.py](../../scripts/build_construction_catalog.py) 支持 `reusable_slots` 编译期展开、`clause_relation_kinds` / `consequent_kinds` / `bi_anchor` 校验与文案红线阻断校验。
+2. **Rust 引擎原语升级（`ALGORITHM_REVISION = 3`）与统一复句关系层**：[construction.rs](../../crates/readux-nlp/src/construction.rs) 实现 `quoted_span` 成对引号域前接、动态锚点前溯窗口、`optional_quote_bridge` 引述桥一体化吸收（`というわけだ／というわけではない／ってわけだ／ということだ` 消除与 `G5` 割裂）、22 类精细 `antecedent_kinds` 与连体桥跳过（支持 `ところだ` 三体貌与 `ことがある` 经历/偶发精准分义）、完备化尾部 L4 外延活用、Pass 3 通用双端点 `bi_anchor` 匹配器、无 GiNZA 有界回退，以及贯通 L9 `G2`/`G4` 与 L4 基础接续助词的 12 类 `ClauseRelationRef` 输出；新增真实 UniDic 端到端回归测试 [l9_construction_regression.rs](../../crates/readux-core/tests/l9_construction_regression.rs)。
+3. **前端投影、L4/L7 跨层协同与双阅读器集成**：
+   - [src/reader/construction/](../../src/reader/construction/index.ts) 与 [src/types/nlp.ts](../../src/types/nlp.ts) 接入 `ClauseRelationKind`、`projectUnitClauseRelations` 与 `getClauseRelationLabel`，完成全局坐标投影、情形 A（本体/尾活用命中、呼应框架自动升级）与情形 B（引数紧凑入口）解析；
+   - [lookupPresentation.ts](../../src/reader/lookupPresentation.ts) 消费 `shadowed_l4_operator_ids` 过滤构式内部伪活用算子，同时保留尾部外延 L4 活用；
+   - [syntax/model.ts](../../src/reader/syntax/model.ts)、[syntax/presentation.ts](../../src/reader/syntax/presentation.ts)、[ParagraphSyntaxOverlay.vue](../../src/components/reader/syntax/ParagraphSyntaxOverlay.vue)、[PagedSyntaxOverlay.vue](../../src/components/reader/paged/PagedSyntaxOverlay.vue) 与 [SyntaxStructureDiagram.vue](../../src/components/reader/syntax/SyntaxStructureDiagram.vue) 统一消费 `constructions` 与 `clauseRelations`，在正文叠加层与双击全宽「语法结构图」中移除构式骨架内部碎片 UD 箭头、按 `refined_role` 与 L4 复句细化结果精化外部及从句连线标签，并按 `clause_folding_hint` 折叠机械双层从句。
 
-### 8.2 后续正式接入步骤
-1. **配置拆源与文案清洗**：按第 6 节将 `rules.json` 迁移为 `source/{schema_registry.json, rules/, entries/, regression/}`，实现 `scripts/build_construction_catalog.py` 编译器与用户文案红线校验，清洗现有 60 条规则的标题重复、摘要拼接与内部术语泄露。
-2. **引擎协议轻量化与缓存版本接入**：切换 `construction.rs` 嵌入 `compiled/construction_matcher.json`，收敛 `ConstructionOccurrence` 为轻量实例结构，并将 `construction::SCHEMA` 与 `manifest.json` 修订号接入 `AnalysisEngine::complete_cache_digest()`。
-3. **主阅读器投影与组件集成**：新增 `src/reader/construction/` 投影模块（按 `entry_id` 关联 `compiled/construction_entries.json`），在 `ReaderDocumentView.vue`、`ReaderExplanationBubble.vue`、`ReaderSyntaxPanel.vue` 与 `SyntaxStructureDiagram.vue` 中按第 5 节规范完成「构式」分区、悬浮气泡、引数入口、正文联动高亮与从句折叠集成。
+### 8.2 后续演进方向
+1. **多体裁长语料精度迭代**：结合带 GiNZA 的真实小说、新闻、社论与学术书库语料持续抽检 229 条规则与 12 类复句细化的长尾误报/漏报，并补齐书面文言残存长尾构式（如 `〜んがために`、`〜にあたらない`、`〜にたえない`、`〜を禁じ得ない`）。
+2. **规则工作台直连分拆源**：将独立维护工作台（`construction_rules_workbench.js`）演进为直接读写 `source/` 分拆文件（含 `$ref` 槽位宏与 `bi_anchor` 表单），并联动 `build_construction_catalog.py` 实时反馈红线校验与回归通过率。
+3. **L8 / L10 上下游衔接**：与 L8 单格助词语义细分/助词叠加栈及 L10 语境消歧层对接 `Candidate` 候选列表与复句语义标签。

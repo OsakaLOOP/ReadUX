@@ -15,6 +15,13 @@ from generate_grammar_guide_analysis import request
 ROOT = Path(__file__).resolve().parents[1]
 PHRASE_CACHE_SCHEMA = "readux.phrase-artifact.v1"
 PHRASE_CACHE_REVISION = 5
+CONSTRUCTION_CACHE_SCHEMA = "readux.construction-artifact.v2"
+CONSTRUCTION_MANIFEST_PATH = ROOT / "configs/unidic-nlp/constructions/compiled/manifest.json"
+CONSTRUCTION_CATALOG_REVISION = (
+    json.loads(CONSTRUCTION_MANIFEST_PATH.read_text(encoding="utf-8")).get("catalog_revision", "")
+    if CONSTRUCTION_MANIFEST_PATH.is_file()
+    else ""
+)
 
 
 def clean_library(root):
@@ -184,10 +191,13 @@ def main():
                 cached_payload = json.loads(cached_unit[0])
                 cached_doc = cached_payload.get("document", {})
                 cached_phrase = cached_doc.get("phrase") or {}
+                cached_construction = cached_doc.get("construction") or {}
                 if (
                     "source" in cached_doc
                     and cached_phrase.get("schema") == PHRASE_CACHE_SCHEMA
                     and cached_payload.get("phrase_revision") == PHRASE_CACHE_REVISION
+                    and cached_construction.get("schema") == CONSTRUCTION_CACHE_SCHEMA
+                    and cached_payload.get("construction_catalog_revision") == CONSTRUCTION_CATALOG_REVISION
                 ):
                     continue
                 cache.execute("DELETE FROM units WHERE id=?", (uid,))
@@ -228,8 +238,13 @@ def main():
                     snapshots[form["form_id"]] = compact
                 cache.execute("INSERT INTO queries VALUES (?,?,?)", (signature, qid, encode(snapshots)))
                 queries[target["id"]] = qid
-            document_keys = ("schema", "id", "text", "characters", "morphemes", "morphology", "formation", "phrase", "grammar", "expression", "author_ruby", "routing", "ruby_validations")
+            document_keys = ("schema", "id", "text", "characters", "morphemes", "morphology", "formation", "phrase", "construction", "grammar", "expression", "author_ruby", "routing", "ruby_validations")
             document = {key: unit["document"][key] for key in document_keys if key in unit["document"]}
+            if isinstance(document.get("construction"), dict):
+                document["construction"] = {
+                    **document["construction"],
+                    "diagnostics": [],
+                }
             document["source"] = {"tokens": [
                 {"index": token["index"], "fields": [field for field in token["fields"] if field["name"] in ("cType", "cForm")]}
                 for token in unit["document"]["source"]["tokens"]]}
@@ -244,6 +259,7 @@ def main():
                 "queries": queries,
                 "timing": None,
                 "phrase_revision": PHRASE_CACHE_REVISION,
+                "construction_catalog_revision": CONSTRUCTION_CATALOG_REVISION,
             }
             cache.execute("INSERT OR REPLACE INTO units VALUES (?,?)", (uid, encode(saved_unit)))
             cache.commit()

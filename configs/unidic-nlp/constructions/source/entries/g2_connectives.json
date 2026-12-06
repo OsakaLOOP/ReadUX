@@ -1,0 +1,2399 @@
+{
+  "schema": "readux.construction-entries-source.v2",
+  "category": "clausal_connective",
+  "entries": [
+    {
+      "id": "construction.monono",
+      "canonical_form": "〜ものの",
+      "function_title": "书面让步",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "承认前项事实成立，但后项引出与预期不符的结果或转折。",
+        "contextual_template": "承认前项事实「{antecedent}」成立，但后项引出与预期不符的结果或转折。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词／形容词普通形（ナ形な・名词である）＋ ものの"
+        }
+      ],
+      "usage_notes": [
+        "后项多为客观现状或未如预期的发展，一般不接命令、劝诱或意志表达。"
+      ],
+      "contrast_notes": [
+        "相比「のに」，「ものの」偏书面客观叙述，不带说话人强烈的责备或不满情绪。"
+      ],
+      "examples": [
+        {
+          "ja": "中止に追い込まれたものの、チームは諦めなかった。",
+          "zh": "虽然被迫中止，但团队没有放弃。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.warini",
+      "canonical_form": "〜わりに（は）",
+      "function_title": "预期落差",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "对照前项基准，表示后项结果出乎一般预料。",
+        "contextual_template": "对照前项基准「{antecedent}」，后项结果出乎一般预料。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "用言连体形 ＋ わりに（は）"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ わりに（は）"
+        }
+      ],
+      "usage_notes": [
+        "表达实际情况与前项条件所推演的通常比例／预期之间存在反差。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "準備期間が短かったわりに発表はうまくいった。",
+          "zh": "相对于准备时间很短而言，发表却很顺利。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.dokoroka",
+      "canonical_form": "〜どころか",
+      "function_title": "强烈反差",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "强烈否定前项预期，引出截然相反或程度更甚的事实。",
+        "contextual_template": "强烈否定前项预期「{antecedent}」，后项引出截然相反或程度更甚的事实。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "用言普通形 ＋ どころか"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ どころか"
+        }
+      ],
+      "usage_notes": [
+        "用于对比实际状况与前项之间的极大落差，语气较强。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "計画は順調に進むどころか、中止に追い込まれた。",
+          "zh": "计划非但没有顺利推进，反而被迫中止了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.dakedenaku",
+      "canonical_form": "〜だけでなく",
+      "function_title": "递进追加",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示事实不局限于前项，后项继续补充其他同样成立的情况。",
+        "contextual_template": "表示事实不局限于「{antecedent}」，后项继续补充其他同样成立的情况。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "用言普通形 ＋ だけでなく"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ だけでなく"
+        }
+      ],
+      "usage_notes": [
+        "后项常搭配提示助词「も」，构成「不仅……而且也……」的递进表达。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この店はおいしいだけでなく、値段も安い。",
+          "zh": "这家店不仅好吃，价格也便宜。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ueni",
+      "canonical_form": "〜うえに",
+      "function_title": "同向叠加",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "在前项基础之上，进一步叠加同一评价方向的特征或事件。",
+        "contextual_template": "在「{antecedent}」的基础上，进一步叠加同一评价方向的特征或事件。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "用言连体形（ナ形な・名词の）＋ うえに"
+        }
+      ],
+      "usage_notes": [
+        "前后项通常在积极或消极评价方向上保持一致（好上加好或雪上加霜）。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "値段も安いうえに店員の対応も丁寧だ。",
+          "zh": "价格便宜，而且店员服务也很周到。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.niseyo",
+      "canonical_form": "〜にせよ／〜にしろ",
+      "function_title": "假定让步",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "即使假定前项成立，后项结论依然不变。",
+        "contextual_template": "即使假定「{antecedent}」成立，后项结论依然不变。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "用言普通形 ＋ にせよ／にしろ"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ にせよ／にしろ"
+        }
+      ],
+      "usage_notes": [
+        "单用表让步假定；成对连用「〜にせよ〜にせよ」表示无论取哪一侧结论都不变。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "A案を選ぶにせよB案にするにせよ、結論を出さなければならない。",
+          "zh": "无论选择A方案还是采用B方案，都必须得出结论。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_tsurete",
+      "canonical_form": "〜につれて",
+      "function_title": "伴随变化",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "随着前项的推移或单向变化，后项也相应同步变化。",
+        "contextual_template": "随着「{antecedent}」的推移或单向变化，后项也相应同步变化。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "变化动词辞书形 ＋ につれて"
+        },
+        {
+          "id": "nom",
+          "text": "变化性名词 ＋ につれて"
+        }
+      ],
+      "usage_notes": [
+        "前后项均为自然发生的单向渐进变化，一般不用于意志命令或一次性瞬间事件。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "季節が秋から冬へと移り変わるにつれて、冷え込みが厳しくなってきた。",
+          "zh": "随着季节从秋入冬，早晚的寒意也越来越重。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.seide",
+      "canonical_form": "〜せいで",
+      "function_title": "消极归因",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "将后项不良结果归因于前项原因。",
+        "contextual_template": "将后项不良结果归因于「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "用言连体形 ＋ せいで"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ せいで"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "「せいで」用于消极负面结果（常带抱怨或归咎）；「おかげで」用于积极感谢；「ため」偏中性客观。"
+      ],
+      "examples": [
+        {
+          "ja": "昨日はよく眠れなかったせいで頭が重い。",
+          "zh": "因为昨晚没睡好，头昏沉沉的。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ta_uede",
+      "canonical_form": "〜た上で／〜の上で",
+      "function_title": "前提继起",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "在完成前项准备步骤的基础上，再进行后续动作。",
+        "contextual_template": "在完成「{antecedent}」这一准备步骤的基础上，再进行后续动作。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_past",
+          "text": "动词た形 ＋ 上で"
+        },
+        {
+          "id": "n_sahen",
+          "text": "动作性（サ变）名词 ＋ の ＋ 上で"
+        }
+      ],
+      "usage_notes": [
+        "前接动词た形或动作性名词＋「の」，表示先完成前一步骤再推进后续行动。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "資料を十分に検討した上で、安全基準を再確認した。",
+          "zh": "在充分研读资料的基础上，重新确认了安全标准。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.yasakini",
+      "canonical_form": "〜矢先に",
+      "function_title": "突发节点",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "恰好在某一行动或状态的节骨眼上，突发打断计划的意外状况。",
+        "contextual_template": "恰好在「{antecedent}」的节骨眼上，突发打断计划的意外状况。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词（ようとしている・ている・た・辞书形）＋ 矢先に"
+        }
+      ],
+      "usage_notes": [
+        "常承接「〜(よ)うとしていた」「〜ている」，后项多为出人意料的负面或阻断性事件。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "自動翻訳システムを導入しようとしていた矢先に、予期せぬ障害が発生した。",
+          "zh": "正当准备引入自动翻译系统的节骨眼上，发生了意外故障。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tame",
+      "canonical_form": "〜ため（に）",
+      "function_title": "原因与目的",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "标示引发后项结果的客观原因，或后项意志行为所指向的目的。",
+        "contextual_template": "以「{antecedent}」作为引发后项的原因或行动目的。"
+      },
+      "senses": [
+        {
+          "id": "cause",
+          "title": "客观原因",
+          "generic": "标示引发后项结果的客观原因或理由。",
+          "contextual_template": "以「{antecedent}」作为引发后项结果的客观原因或理由。"
+        },
+        {
+          "id": "purpose",
+          "title": "行为目的",
+          "generic": "标示后项意志行为所要达成的目标或受益对象。",
+          "contextual_template": "以「{antecedent}」作为后项行为所要达成的目的或受益对象。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "用言连体形 ＋ ため（に）"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ ため（に）"
+        }
+      ],
+      "usage_notes": [
+        "前接过去形（た）、否定形或状态／事件名词时通常表客观原因；前接意志动词辞书形时表目的。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "予算不足のため中止に追い込まれた。",
+          "zh": "因预算不足被迫中止。"
+        },
+        {
+          "ja": "予期せぬ障害が発生してしまったため、公開日を延期せざるを得なくなった。",
+          "zh": "由于发生了意外故障，不得不推迟公开日。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ijou",
+      "canonical_form": "〜以上（は）",
+      "function_title": "既成前提",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "既然既成前提已确定，后项理应承担相应义务、决心或推论。",
+        "contextual_template": "既然既成前提「{antecedent}」已确定，后项便理应承担相应义务、决心或推论。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词／形容词普通形・名词である ＋ 以上（は）"
+        }
+      ],
+      "usage_notes": [
+        "后项多伴随义务、决心、推论或应当如此的判断语气。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "引き受けた以上、途中で投げ出すわけにはいかない。",
+          "zh": "既然承接了下来，就不能半途而废。"
+        },
+        {
+          "ja": "予算や人員が限られている以上、まず優先順位を明確にしなければならない。",
+          "zh": "既然预算和人员有限，就必须先明确优先级。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ta_kekka",
+      "canonical_form": "〜た結果",
+      "function_title": "过程结果",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "经过前项持续努力或过程，最终导出后项结果。",
+        "contextual_template": "经过「{antecedent}」这一过程，最终导出后项结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_past",
+          "text": "动词た形 ＋ 結果"
+        },
+        {
+          "id": "n_sahen",
+          "text": "动作名词 ＋ の ＋ 結果"
+        }
+      ],
+      "usage_notes": [
+        "用于叙述经历一段时间或多次尝试后最终得出的客观结果。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "全員が最後まで諦めずに取り組んだ結果、ついに大きな成果を上げることができた。",
+          "zh": "全员坚持到底不放弃努力的结果，终于取得了重大成果。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.hodo",
+      "canonical_form": "〜ほど",
+      "function_title": "程度比喻",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以前项情境作为标尺，形容后项性质或状态的极高程度。",
+        "contextual_template": "以「{antecedent}」作为标尺，形容后项性质或状态的极高程度。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "用言连体形 ＋ ほど"
+        }
+      ],
+      "usage_notes": [
+        "用于以具体情境或极限事例形象化地说明程度之深。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "わたしなんかとは比べ物にならないほど貴重な彼女の時間。",
+          "zh": "珍贵到完全不是我这种人能相提并论的程度的时间。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.nai_kagiri",
+      "canonical_form": "〜ない限り",
+      "function_title": "否定条件",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "只要不出现前项的反面情况，后项状态就会一直维持。",
+        "contextual_template": "只要不打破「{antecedent}」这一前提条件，后项状态就会一直维持。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "neg_clause",
+          "text": "用言否定连体形（ない）＋ 限り（は）"
+        }
+      ],
+      "usage_notes": [
+        "前接否定形表示唯一能打破后项规则的例外条件。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "特別な事情がない限り、全員が参加する。",
+          "zh": "除非有特殊情况，否则全员参加。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_ittemo",
+      "canonical_form": "〜といっても",
+      "function_title": "虽说限定让步",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "承认前项说法在名义上成立，但补充说明实际程度或情形远不及听者预期。",
+        "contextual_template": "虽说「{antecedent}」，但实际情况并不如字面那样典型或显著。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ といっても"
+        }
+      ],
+      "usage_notes": [
+        "常与「〜わけではない」「ほどではない」「ほんの〜」等限定表述呼应。"
+      ],
+      "contrast_notes": [
+        "「〜ても」表一般让步条件；「〜といっても」专门用于修正前项字面印象。"
+      ],
+      "examples": [
+        {
+          "ja": "料理ができるといっても、卵焼きを作る程度だ。",
+          "zh": "虽说会做菜，也不过是会煎鸡蛋的程度。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.towa_ie",
+      "canonical_form": "〜とはいえ",
+      "function_title": "书面虽说让步",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以书面语承认前项事实，但紧接着提出与之相对的限制或现实状况。",
+        "contextual_template": "虽说「{antecedent}」，但仍存在后续所示的制约或反差。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ とはいえ"
+        }
+      ],
+      "usage_notes": [
+        "多用于评论、报道或正式论述。"
+      ],
+      "contrast_notes": [
+        "比「といっても」更偏书面，且前项多为客观既成事实。"
+      ],
+      "examples": [
+        {
+          "ja": "春になったとはいえ、朝晩はまだ冷え込む。",
+          "zh": "虽说已经到了春天，早晚依然很冷。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_shitara",
+      "canonical_form": "〜としたら／〜とすれば／〜とすると",
+      "function_title": "假定前提",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "将前项设定为假设前提，以此展开后续的推论、判断或设问。",
+        "contextual_template": "假定「{antecedent}」成立，进而推导出后续判断或提问。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ としたら／とすれば／とすると"
+        }
+      ],
+      "usage_notes": [
+        "「としたら」偏口语设想；「とすれば／とすると」偏逻辑推演。"
+      ],
+      "contrast_notes": [
+        "「ば／たら」直接标示条件；「としたら」突出人为设定前提再展开推论。"
+      ],
+      "examples": [
+        {
+          "ja": "もしやり直せるとしたら、何を選びますか。",
+          "zh": "如果假设能够重来，你会选择什么？"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_naruto",
+      "canonical_form": "〜となると／〜となれば",
+      "function_title": "情境切换条件",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示一旦进入某种特殊状况或面临该话题时，态度、难度或结果就会随之改变。",
+        "contextual_template": "一旦到了「{antecedent}」这种境地或情形，后续便会显现不同态势。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ となると／となれば"
+        }
+      ],
+      "usage_notes": [
+        "后项常表达与平时不同的严肃对待、难度提升或必然推论。"
+      ],
+      "contrast_notes": [
+        "「とすると」用于纯粹假设推论；「となると」强调局势转入新阶段后的现实变化。"
+      ],
+      "examples": [
+        {
+          "ja": "実際に移住するとなると、準備すべきことが多い。",
+          "zh": "真到了要移居这一步，需要准备的事情有很多。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_atte",
+      "canonical_form": "〜とあって",
+      "function_title": "特殊缘由",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示正因为存在某种少见、盛大或特殊的背景事由，自然引发了后续现象。",
+        "contextual_template": "正因具备「{antecedent}」这一特殊背景，从而引发了后续盛况或结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ とあって"
+        }
+      ],
+      "usage_notes": [
+        "前项多为难得一遇的活动、名声或特殊状况，语气带新闻报道或客观叙述感。"
+      ],
+      "contrast_notes": [
+        "「ので」为一般客观原因；「とあって」突出前项属于特殊背景。"
+      ],
+      "examples": [
+        {
+          "ja": "十年ぶりの来日公演とあって、チケットは即完売した。",
+          "zh": "正因是时隔十年的访日演出，门票瞬间售罄。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_areba",
+      "canonical_form": "〜とあれば",
+      "function_title": "特殊条件",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示只要是为了前项这一重要目的或处于该条件下，便不惜采取后续行动。",
+        "contextual_template": "只要面对「{antecedent}」这一重要条件，便愿意实施后续举措。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ とあれば"
+        }
+      ],
+      "usage_notes": [
+        "后项多表达强烈的意志、竭尽全力或不惜代价的态度。"
+      ],
+      "contrast_notes": [
+        "「なら」为常规承接条件；「とあれば」强调条件的特殊性与主体的强烈意愿。"
+      ],
+      "examples": [
+        {
+          "ja": "子どもの将来のためとあれば、どんな苦労もいとわない。",
+          "zh": "只要是为了孩子的将来，再多辛苦也在所不辞。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.toiu_noni",
+      "canonical_form": "〜というのに",
+      "function_title": "强烈逆接落差",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "强调在明明处于前项状况的前提下，却出现了令人意外或不满的相反结果。",
+        "contextual_template": "明明「{antecedent}」，却依然出现了与预期背道而驰的后续结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ というのに"
+        }
+      ],
+      "usage_notes": [
+        "比单纯的「のに」更具强调与感叹色彩，常带焦急、惋惜或责备语气。"
+      ],
+      "contrast_notes": [
+        "「のに」为常规违背预期逆接；「というのに」通过引述化进一步强化反差感。"
+      ],
+      "examples": [
+        {
+          "ja": "もうすぐ締切だというのに、まだ半分も終わっていない。",
+          "zh": "明明马上就要截止了，却连一半都还没完成。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.toiu_yori",
+      "canonical_form": "〜というより（は）",
+      "function_title": "修正比较",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示比起用前项来描述，用后项来概括其实更为贴切。",
+        "contextual_template": "与其说是「{antecedent}」，不如说后续表述更为准确。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ というより（は）"
+        }
+      ],
+      "usage_notes": [
+        "常与后文的「むしろ」呼应，用于微调措辞或性质判断。"
+      ],
+      "contrast_notes": [
+        "「より」比较两者程度高低；「というより」比较两种措辞或定性的贴切度。"
+      ],
+      "examples": [
+        {
+          "ja": "彼は教師というより、研究者に近い。",
+          "zh": "与其说他是教师，不如说更接近研究者。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.toiu_koto_de",
+      "canonical_form": "〜ということで",
+      "function_title": "综合缘由归结",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "将前项作为商定理由、既定结论或名目，引出后续决定或结果。",
+        "contextual_template": "以「{antecedent}」这一情况或决定为由，进而采取后续处理。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ ということで"
+        }
+      ],
+      "usage_notes": [
+        "常见于通知、会议总结或委婉说明决定依据。"
+      ],
+      "contrast_notes": [
+        "「ので」直接陈述因果；「ということで」强调经过商议、传闻或综合归结后的理由。"
+      ],
+      "examples": [
+        {
+          "ja": "人手不足ということで、日程を延期することになった。",
+          "zh": "因人手不足这一缘由，决定推迟日程。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_iwan_bakari",
+      "canonical_form": "〜と言わんばかりに",
+      "function_title": "宛若言表",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "描写人虽未开口明言，但神态或举止仿佛正要说出前项那番话。",
+        "contextual_template": "神情举止仿佛要说出「{antecedent}」一般。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／引号引语 ＋ と言わんばかりに"
+        }
+      ],
+      "usage_notes": [
+        "用于刻画非语言神态、目光或肢体动作所传达的潜台词。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "もう帰れと言わんばかりに時計ばかり見ている。",
+          "zh": "他不停看表，仿佛在催人快点回去。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.okagede",
+      "canonical_form": "〜おかげで",
+      "function_title": "积极归因",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "将良好的结果归功于前项人物、条件或事件，带感谢与积极评价。",
+        "contextual_template": "多亏「{antecedent}」，才促成了后续的积极结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ おかげで"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ おかげで"
+        }
+      ],
+      "usage_notes": [
+        "用于消极结果时则构成反讽语气；句末可作「〜おかげだ」。"
+      ],
+      "contrast_notes": [
+        "「おかげで」多用于积极结果；「せいで」用于消极责怪归因。"
+      ],
+      "examples": [
+        {
+          "ja": "皆様のご協力のおかげで無事に終了しました。",
+          "zh": "多亏大家的协助，活动顺利结束了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.amari",
+      "canonical_form": "〜あまり（に）",
+      "function_title": "过度致果",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示情绪、状态或程度过于强烈，以致引发超出常规的后续行为或结果。",
+        "contextual_template": "由于「{antecedent}」程度过甚，进而导致了后续异乎寻常的结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／た形 ＋ あまり（に）"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ あまり（に）"
+        }
+      ],
+      "usage_notes": [
+        "前项多为「緊張・喜び・驚き・怒り・忙しさ・心配」等情绪或高强度状态。"
+      ],
+      "contrast_notes": [
+        "「せいで」侧重消极责任；「あまり」突出情感或程度越界引发的失控感。"
+      ],
+      "examples": [
+        {
+          "ja": "緊張のあまり、用意した原稿を忘れてしまった。",
+          "zh": "由于过度紧张，把准备好的讲稿给忘了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.bakari_ni",
+      "canonical_form": "〜ばかりに",
+      "function_title": "单因致憾",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "强调仅仅因为前项这一个原因，便导致了令人遗憾的消极结果。",
+        "contextual_template": "仅仅因为「{antecedent}」这一缘故，便招致了后续遗憾结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ ばかりに"
+        }
+      ],
+      "usage_notes": [
+        "后项多带悔恨、惋惜或不如意的结果，常与「〜てしまった」搭配。"
+      ],
+      "contrast_notes": [
+        "「せいで」泛指负面原因；「ばかりに」强烈突出“仅仅因为这一点”的懊悔感。"
+      ],
+      "examples": [
+        {
+          "ja": "一言余計なことを言ったばかりに誤解された。",
+          "zh": "只因多说了一句话就遭到了误解。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.dake_ni",
+      "canonical_form": "〜だけに",
+      "function_title": "相称因果",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示正因为前项具备某种显著特征或程度，理所当然会出现与之相称的后续结果。",
+        "contextual_template": "正因为「{antecedent}」，更凸显出与之相称的后续结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ だけに"
+        }
+      ],
+      "usage_notes": [
+        "既可用于正面赞叹，也可用于“正因期待高所以失望更大”的语境。"
+      ],
+      "contrast_notes": [
+        "「だけあって」多用于高度称赞；「だけに」正反评价均可适用。"
+      ],
+      "examples": [
+        {
+          "ja": "人気店だけに、平日の昼でも行列ができている。",
+          "zh": "正因为是人气名店，连工作日中午都排起了长队。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.dake_atte",
+      "canonical_form": "〜だけあって",
+      "function_title": "不负预期",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "对前项的身份、资历或付出给予高度肯定，说明后续表现果然名副其实。",
+        "contextual_template": "不愧是「{antecedent}」，后续表现果然与之相称。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ だけあって"
+        }
+      ],
+      "usage_notes": [
+        "多用于积极正面的评价与钦佩。"
+      ],
+      "contrast_notes": [
+        "「だけに」正反皆宜；「だけあって」几乎专用于称赞名副其实。"
+      ],
+      "examples": [
+        {
+          "ja": "十年修行しただけあって、腕前は確かだ。",
+          "zh": "不愧修行了十年，手艺确实过硬。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.mono_dakara",
+      "canonical_form": "〜ものだから",
+      "function_title": "辩解缘由",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以略带辩解、撒娇或申诉的语气说明不得已的个人原因。",
+        "contextual_template": "因为「{antecedent}」这一不得已的缘由，才出现了后续情况。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ ものだから／もんだから"
+        }
+      ],
+      "usage_notes": [
+        "后项多为已发生的客观结果或歉意，通常不接命令、禁止或意志劝诱。"
+      ],
+      "contrast_notes": [
+        "「ので」客观冷静；「ものだから」带有请求谅解的主观辩白色彩。"
+      ],
+      "examples": [
+        {
+          "ja": "急な仕事が入ったものだから、連絡が遅れてしまいました。",
+          "zh": "因为临时来了工作，所以联系晚了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kara_niwa",
+      "canonical_form": "〜からには",
+      "function_title": "既定决心前提",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示既然已经进入前项这种既成状态，就应当或决心采取相应的后续行动。",
+        "contextual_template": "既然已经「{antecedent}」，就应当贯彻后续的决心或义务。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ からには"
+        }
+      ],
+      "usage_notes": [
+        "后项多为意志、义务、劝告或必然推论（如「〜つもりだ／〜なければならない」）。"
+      ],
+      "contrast_notes": [
+        "与「以上（は）」高度相近，「からには」口语与书面皆常用，决心语气略强。"
+      ],
+      "examples": [
+        {
+          "ja": "引き受けたからには、最後まで責任を持ってやり遂げる。",
+          "zh": "既然接手了，就要负责到底完成任务。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.yueni",
+      "canonical_form": "〜ゆえ（に）",
+      "function_title": "书面因果",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以庄重古雅的书面语标示原因或理由。",
+        "contextual_template": "正因「{antecedent}」这一缘故，从而导致后续结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ ゆえ（に）"
+        },
+        {
+          "id": "nom",
+          "text": "名词（＋の） ＋ ゆえ（に）"
+        }
+      ],
+      "usage_notes": [
+        "常见于论文、格言、文学作品及正式演讲。"
+      ],
+      "contrast_notes": [
+        "「ため（に）」为现代通用书面原因；「ゆえ（に）」更显文言与郑重。"
+      ],
+      "examples": [
+        {
+          "ja": "若さゆえの過ちを悔いている。",
+          "zh": "为年少轻狂所致之过感到悔恨。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kuseni",
+      "canonical_form": "〜くせに",
+      "function_title": "责备反差",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "指出某人明明处于前项状况却做出不相称的举动，表达强烈的不满、轻蔑或责备。",
+        "contextual_template": "明明「{antecedent}」，却还做出后续令人不满的举动。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ くせに"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ くせに"
+        }
+      ],
+      "usage_notes": [
+        "前后主语通常为同一人（多为第二、第三人称），不用于客观自然现象。"
+      ],
+      "contrast_notes": [
+        "「のに」可中性表达意外；「くせに」专带责难或鄙夷语气。"
+      ],
+      "examples": [
+        {
+          "ja": "何も知らないくせに、偉そうに口を出すな。",
+          "zh": "明明什么都不懂，别摆出一副了不起的样子插嘴。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_mo_kakawarazu",
+      "canonical_form": "〜にもかかわらず",
+      "function_title": "书面强烈逆接",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以书面语强调尽管存在前项不利或相反条件，依然出现了后续事实。",
+        "contextual_template": "尽管「{antecedent}」，却依然出现了后续反差结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ にもかかわらず"
+        }
+      ],
+      "usage_notes": [
+        "常用于新闻报道、公文与说明文，语气客观郑重。"
+      ],
+      "contrast_notes": [
+        "「にかかわらず」表“不论条件如何”；「にもかかわらず」表“尽管如此却……”。"
+      ],
+      "examples": [
+        {
+          "ja": "大雨が降ったにもかかわらず、予定どおり試合が行われた。",
+          "zh": "尽管下起了大雨，比赛依然按计划举行。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_shitemo",
+      "canonical_form": "〜としても",
+      "function_title": "假定让步",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "即使姑且假定前项成立，后项的结论或判断也依然不会改变。",
+        "contextual_template": "即便假定「{antecedent}」，后续结论也依然成立。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ としても"
+        }
+      ],
+      "usage_notes": [
+        "常与「たとえ」「仮に」呼应使用。"
+      ],
+      "contrast_notes": [
+        "「ても」既可表既定事实也可表假设；「としても」明确标示前项为假设条件。"
+      ],
+      "examples": [
+        {
+          "ja": "仮に失敗したとしても、貴重な経験になる。",
+          "zh": "即便假设失败了，也会成为宝贵的经验。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_shitemo",
+      "canonical_form": "〜にしても",
+      "function_title": "容认让步",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "姑且承认前项事实或假设，但随即指出后项的限制、质疑或不变结论。",
+        "contextual_template": "即便承认「{antecedent}」，后续问题或判断依然存在。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ にしても"
+        }
+      ],
+      "usage_notes": [
+        "成对使用「〜にしても〜にしても」时表无论选哪一方皆同。"
+      ],
+      "contrast_notes": [
+        "「としても」偏纯假设；「にしても」常针对眼前已发生的事实作姑且容认。"
+      ],
+      "examples": [
+        {
+          "ja": "冗談にしても、今の言い方は少しひどい。",
+          "zh": "就算是开玩笑，刚才那种说法也太过分了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_shitewa",
+      "canonical_form": "〜にしては",
+      "function_title": "标准落差",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以从前项身份或条件所推测的一般水准为参照，指出实际表现超出或低于预期。",
+        "contextual_template": "就「{antecedent}」这一标准而言，后续表现与常理预期存在明显落差。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ にしては"
+        }
+      ],
+      "usage_notes": [
+        "常用于评价年龄、经历、季节或价位与实际表现不符的情形。"
+      ],
+      "contrast_notes": [
+        "「わりに」侧重投入与回报比例失衡；「にしては」侧重与特定身份的普遍印象不符。"
+      ],
+      "examples": [
+        {
+          "ja": "初心者にしては、とても上手に弾けている。",
+          "zh": "作为初学者来说，弹得非常出色。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ta_tokoro_de",
+      "canonical_form": "〜たところで",
+      "function_title": "徒劳让步",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示即使尝试实施前项行为，也无济于事或收效甚微。",
+        "contextual_template": "即便尝试「{antecedent}」，也难以产生理想效果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形 ＋ ところで"
+        }
+      ],
+      "usage_notes": [
+        "后项多为否定、反问或表示徒劳、微不足道的消极评价。"
+      ],
+      "contrast_notes": [
+        "「ても」中性表让步；「たところで」预设做了也是徒劳。"
+      ],
+      "examples": [
+        {
+          "ja": "今さら急いだところで、始発には間に合わない。",
+          "zh": "事到如今就算赶时间，也赶不上首班车了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kara_to_itte",
+      "canonical_form": "〜からといって",
+      "function_title": "驳斥前提",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "指出不能仅仅因为前项理由成立，就顺理成章地推导出后项结论。",
+        "contextual_template": "不能仅仅因为「{antecedent}」，就得出后续推论。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ からといって"
+        }
+      ],
+      "usage_notes": [
+        "后项多搭配「わけではない」「とは限らない」「〜てはいけない」等部分否定或禁止谓语。"
+      ],
+      "contrast_notes": [
+        "单用时标示被驳斥的前提，与「わけではない」搭配时构成完整否定前提呼应。"
+      ],
+      "examples": [
+        {
+          "ja": "安いからといって、品質が悪いとは限らない。",
+          "zh": "不能因为便宜就断定质量不好。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.uchi_ni",
+      "canonical_form": "〜うちに",
+      "function_title": "趁时与渐变",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示趁着前项状态尚未改变之前实施动作，或在持续过程中不知不觉发生渐变。",
+        "contextual_template": "在「{antecedent}」这一状态持续期间完成动作或自然发生变化。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形（非过去／ている／ない） ＋ うちに"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ うちに"
+        }
+      ],
+      "usage_notes": [
+        "后项为意志动作时表“趁着……”；为非意志变化时表“在……过程中不知不觉”。"
+      ],
+      "contrast_notes": [
+        "「あいだに」纯表客观时间区间；「うちに」隐含状态会改变或自然演变。"
+      ],
+      "examples": [
+        {
+          "ja": "温かいうちに召し上がってください。",
+          "zh": "请趁热享用。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tabi_ni",
+      "canonical_form": "〜たびに",
+      "function_title": "每逢必现",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示每当出现前项事件或行为时，每次都会随之发生相同的后续现象。",
+        "contextual_template": "每当「{antecedent}」时，总是伴随后续情形。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形 ＋ たびに"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ たびに"
+        }
+      ],
+      "usage_notes": [
+        "不可用于只发生一次的事件，强调规律性重复。"
+      ],
+      "contrast_notes": [
+        "「ときに」可指单次时刻；「たびに」专指每次重复触发。"
+      ],
+      "examples": [
+        {
+          "ja": "この曲を聴くたびに、学生時代を思い出す。",
+          "zh": "每当听到这首曲子，就会想起学生时代。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.aida_ni",
+      "canonical_form": "〜あいだ（に）",
+      "function_title": "期间范围",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "标示某一持续状态的时间段：不带「に」表全程并行，带「に」表期间内某时刻发生。",
+        "contextual_template": "在「{antecedent}」所持续的时间段内发生或持续后续事件。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词ている／状态谓语 ＋ あいだ（に）"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ あいだ（に）"
+        }
+      ],
+      "usage_notes": [
+        "区分「あいだ」（后项全程持续）与「あいだに」（后项在期间内瞬间完成）。"
+      ],
+      "contrast_notes": [
+        "「あいだ（に）」重客观时间长度；「うちに」重趁状态未变或不知不觉演变。"
+      ],
+      "examples": [
+        {
+          "ja": "留守のあいだに荷物が届いていた。",
+          "zh": "不在家期间包裹送到了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ta_totan",
+      "canonical_form": "〜たとたん（に）",
+      "function_title": "瞬间紧接",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示前项瞬间动作刚刚发生的同一刹那，紧接着发生了出乎意料的非意志变化。",
+        "contextual_template": "刚一「{antecedent}」的瞬间，随即发生了后续意外变化。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形 ＋ とたん（に）"
+        }
+      ],
+      "usage_notes": [
+        "后项多为非意志、突发的过去事实，不接意志、命令或请求。"
+      ],
+      "contrast_notes": [
+        "「矢先に」强调正要做某事的节骨眼被打断；「たとたん」强调动作刚完的瞬间紧接变化。"
+      ],
+      "examples": [
+        {
+          "ja": "急に立ち上がったとたんに、めまいがした。",
+          "zh": "刚一猛地站起来，就感到一阵头晕。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.shidai",
+      "canonical_form": "〜次第",
+      "function_title": "随即与取决",
+      "category_label_override": null,
+      "register": "正式",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "接动词连用形表“一……就立即……”；接名词表“取决于……”。",
+        "contextual_template": "依据前项形式，表示「{antecedent}」完成后立即行动，或结果取决于「{antecedent}」。"
+      },
+      "senses": [
+        {
+          "id": "as_soon_as",
+          "title": "随即立即",
+          "generic": "表示前项一完成便立即采取后续行动。",
+          "contextual_template": "表示「{antecedent}」一完成便立即执行后续安排。"
+        },
+        {
+          "id": "depends_on",
+          "title": "取决于",
+          "generic": "表示结果完全取决于前项条件。",
+          "contextual_template": "表示后续结果取决于「{antecedent}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "cont",
+          "text": "动词连用形 ＋ 次第"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ 次第（で／だ）"
+        }
+      ],
+      "usage_notes": [
+        "动词连用形后多接未来意志动作，常用于商务正式通知。"
+      ],
+      "contrast_notes": [
+        "「たとたん」接已然意外；「V连用形＋次第」接未来既定安排。"
+      ],
+      "examples": [
+        {
+          "ja": "準備が整い次第、改めてご連絡いたします。",
+          "zh": "准备一就绪，便立即再次与您联系。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ta_ageku",
+      "canonical_form": "〜たあげく（に）",
+      "function_title": "历经致弊",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示历经漫长纠结、争执或反复折腾之后，最终落得不尽如人意的结果。",
+        "contextual_template": "历经「{antecedent}」的一番周折之后，最终导致后续消极结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形 ＋ あげく（に）"
+        },
+        {
+          "id": "nom",
+          "text": "动作名词 ＋ の ＋ あげく（に）"
+        }
+      ],
+      "usage_notes": [
+        "后项通常为遗憾、失败、放弃或糟糕的结局。"
+      ],
+      "contrast_notes": [
+        "「た結果」中性；「たあげく」明显偏向漫长周折后的负面结局。"
+      ],
+      "examples": [
+        {
+          "ja": "さんざん悩んだあげく、結局断ることにした。",
+          "zh": "苦苦烦恼了一番之后，最终还是决定拒绝了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ta_sue_ni",
+      "canonical_form": "〜た末（に）",
+      "function_title": "历经终果",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示经过长期曲折的过程或深入努力与商讨之后，最终达成某种结局。",
+        "contextual_template": "历经「{antecedent}」这一漫长过程后，最终得出后续结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形 ＋ 末（に）"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ 末（に）"
+        }
+      ],
+      "usage_notes": [
+        "既可用于积极成果，也可用于沉重结局，侧重过程之漫长艰辛。"
+      ],
+      "contrast_notes": [
+        "「たあげく」偏负面徒劳；「た末に」正反结局皆可用且偏书面。"
+      ],
+      "examples": [
+        {
+          "ja": "長い議論の末に、ようやく合意に達した。",
+          "zh": "经过漫长讨论之后，终于达成了共识。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.te_irai",
+      "canonical_form": "〜て以来",
+      "function_title": "持续起点",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "标示自前项事件发生以来一直持续至今的状态或习惯。",
+        "contextual_template": "自从「{antecedent}」以来，一直持续着后续状态。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "te",
+          "text": "动词て形 ＋ 以来"
+        },
+        {
+          "id": "nom",
+          "text": "时间／事件名词 ＋ 以来"
+        }
+      ],
+      "usage_notes": [
+        "后项需为持续性状态，不用于一次性瞬间结束的过去事件。"
+      ],
+      "contrast_notes": [
+        "「てから」可接一次性继起动作；「て以来」强调从该节点延续至今的持续状态。"
+      ],
+      "examples": [
+        {
+          "ja": "卒業して以来、一度も故郷に帰っていない。",
+          "zh": "毕业以来，一次也没有回过故乡。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ka_to_omou_to",
+      "canonical_form": "〜かと思うと／〜かと思ったら",
+      "function_title": "刚即转折",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示刚以为前项刚刚发生，紧接着几乎同时就出现了截然不同的下一幕。",
+        "contextual_template": "刚以为「{antecedent}」，转眼间便出现了后续变化。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形 ＋ かと思うと／かと思ったら"
+        }
+      ],
+      "usage_notes": [
+        "多描写自然天气、他人举止的急速转变，不用于说话人自身可控意志。"
+      ],
+      "contrast_notes": [
+        "「たとたん」侧重同一事件的瞬间诱发；「かと思うと」突出两幕画面接踵而至的意外感。"
+      ],
+      "examples": [
+        {
+          "ja": "さっきまで晴れていたかと思うと、急に雨が降り出した。",
+          "zh": "刚还以为一直晴着，转眼就突然下起雨来。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ga_hayai_ka",
+      "canonical_form": "〜が早いか／〜や否や",
+      "function_title": "瞬间接续",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以书面语描写前项动作刚刚完成的同一瞬间，几乎毫无间隔地发生了后项动作。",
+        "contextual_template": "刚一「{antecedent}」，几乎毫无间隔地便发生了后续动作。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "dict",
+          "text": "动词辞书形 ＋ が早いか／や否や"
+        }
+      ],
+      "usage_notes": [
+        "后项多为过去时态的瞬间动作，不用于意志请求或推量。"
+      ],
+      "contrast_notes": [
+        "「たとたん」偏意外非意志变化；「が早いか／や否や」可用于主体的迅捷反应。"
+      ],
+      "examples": [
+        {
+          "ja": "ベルが鳴るが早いか、生徒たちは教室を飛び出した。",
+          "zh": "铃声刚一响，学生们便冲出了教室。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.soba_kara",
+      "canonical_form": "〜そばから",
+      "function_title": "随做随消",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示刚做完前项动作，随即就出现将其抵消的负面现象，且反复发生。",
+        "contextual_template": "刚一「{antecedent}」，紧接着就出现后续抵消或徒劳情形。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／た形 ＋ そばから"
+        }
+      ],
+      "usage_notes": [
+        "常带无奈与徒劳语气，强调反复循环。"
+      ],
+      "contrast_notes": [
+        "「たびに」中性表每逢必现；「そばから」专表刚做完立刻失效。"
+      ],
+      "examples": [
+        {
+          "ja": "新しい単語を覚えるそばから忘れてしまう。",
+          "zh": "新单词刚背完转眼就忘了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ippou_de",
+      "canonical_form": "〜一方で",
+      "function_title": "并行对比",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "并列对照同一事物的两个不同侧面，或两个对象同时存在的相反态势。",
+        "contextual_template": "在「{antecedent}」的同时，另一方面却呈现后续态势。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ 一方で（は）"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ 一方で（は）"
+        }
+      ],
+      "usage_notes": [
+        "既可对照优缺点，也可并行描述两种同时发生的趋势。"
+      ],
+      "contrast_notes": [
+        "「反面」仅用于同一事物正反两面；「一方で」还可用于对比两个不同主体。"
+      ],
+      "examples": [
+        {
+          "ja": "便利さが増す一方で、新たな課題も生まれている。",
+          "zh": "在便利度提升的同时，新的课题也在不断产生。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.hanmen",
+      "canonical_form": "〜反面",
+      "function_title": "两面对比",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "指出同一事物在具备前项属性的同时，其另一面也伴随着相反性质。",
+        "contextual_template": "「{antecedent}」的同时，反面也伴随着后续相反特征。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ 反面"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ 反面"
+        }
+      ],
+      "usage_notes": [
+        "前后两项属于同一评价对象的利弊或正反两面。"
+      ],
+      "contrast_notes": [
+        "「一方で」可用于不同主体并行；「反面」聚焦同一对象的对立两面。"
+      ],
+      "examples": [
+        {
+          "ja": "都会は便利な反面、生活費が高い。",
+          "zh": "大城市虽然便利，反面生活成本也很高。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.no_ni_taishite",
+      "canonical_form": "〜のに対して",
+      "function_title": "分句对比",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "鲜明对照前后两个分句中不同主体、时间或状况的相反特点。",
+        "contextual_template": "与「{antecedent}」形成鲜明对比，后续呈现相反情形。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ のに対して"
+        }
+      ],
+      "usage_notes": [
+        "用于对比两个分句事实，区别于体言后接的「名詞＋に対して」。"
+      ],
+      "contrast_notes": [
+        "「一方で」可表并行兼顾；「のに対して」专门凸显二者之间的鲜明对立。"
+      ],
+      "examples": [
+        {
+          "ja": "兄が静かなのに対して、弟はとても活発だ。",
+          "zh": "与哥哥文静相对，弟弟非常活泼。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kawari_ni",
+      "canonical_form": "〜代わりに",
+      "function_title": "替代与补偿",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示以另一行为替代前项行为，或作为对前项条件/付出的补偿交换。",
+        "contextual_template": "替代「{antecedent}」，或作为其补偿与交换条件引出后续事项。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ 代わりに"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ 代わりに"
+        }
+      ],
+      "usage_notes": [
+        "兼具“代替去做”与“作为交换／另一方面补偿”两类常见语境。"
+      ],
+      "contrast_notes": [
+        "「に代わって」多表人物角色替代；「代わりに」可接小句表达行为替代与利弊补偿。"
+      ],
+      "examples": [
+        {
+          "ja": "家賃が安い代わりに、駅から少し遠い。",
+          "zh": "房租虽然便宜，但相应地离车站稍远。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.bakari_ka",
+      "canonical_form": "〜ばかりか",
+      "function_title": "不仅递进",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示不仅限于前项程度，甚至进一步延伸至更出乎意料的后项。",
+        "contextual_template": "不仅「{antecedent}」，甚至进一步发展到后续程度。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ ばかりか"
+        }
+      ],
+      "usage_notes": [
+        "常与后文的「〜も」「〜まで」「〜さえ」呼应。"
+      ],
+      "contrast_notes": [
+        "比「だけでなく」语气更强，突出递进的惊讶感。"
+      ],
+      "examples": [
+        {
+          "ja": "漢字が読めるばかりか、毛筆で美しく書くこともできる。",
+          "zh": "不仅认识汉字，甚至还能用毛笔写得非常漂亮。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.nomi_narazu",
+      "canonical_form": "〜のみならず",
+      "function_title": "书面递进",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以庄重书面语表示不仅限于前项，更波及或扩展至后项。",
+        "contextual_template": "不仅「{antecedent}」，而且进一步涵盖后续范围。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ のみならず"
+        }
+      ],
+      "usage_notes": [
+        "常与「〜も」「〜まで」呼应，用于论文、报道及公文。"
+      ],
+      "contrast_notes": [
+        "相当于「だけでなく」的高级书面形式。"
+      ],
+      "examples": [
+        {
+          "ja": "国内のみならず、海外からも高い評価を得ている。",
+          "zh": "不仅在国内，在海外也获得了高度评价。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_tomo_ni",
+      "canonical_form": "〜とともに",
+      "function_title": "伴随共变",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示与前项共同行动、同时具备两种性质，或伴随前项变化而同步演进。",
+        "contextual_template": "伴随「{antecedent}」一同发生、共存或同步演进。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／形容词 ＋ とともに"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ とともに"
+        }
+      ],
+      "usage_notes": [
+        "接变化动词/动作名词时表伴随变化；接人物名词时表“与……一起”。"
+      ],
+      "contrast_notes": [
+        "「につれて」专表单向递变；「とともに」兼具共同、并存与同步变化三义。"
+      ],
+      "examples": [
+        {
+          "ja": "時代が変わるとともに、働き方も多様化している。",
+          "zh": "随着时代变迁，工作方式也在日趋多样化。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_tomonatte",
+      "canonical_form": "〜に伴って／〜に伴い",
+      "function_title": "伴随演进",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示随着某一较大规模的变化、发展或事件推进，相应引发了后续变化。",
+        "contextual_template": "随着「{antecedent}」的推进，相应伴生出后续变化。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形 ＋ に伴って"
+        },
+        {
+          "id": "nom",
+          "text": "变化名词 ＋ に伴って／に伴う"
+        }
+      ],
+      "usage_notes": [
+        "多用于社会、经济、自然或制度层面的较大尺度伴随演进。"
+      ],
+      "contrast_notes": [
+        "「につれて」偏渐进线性变化；「に伴って」更侧重连带引发的新现象。"
+      ],
+      "examples": [
+        {
+          "ja": "人口減少に伴って、地方の交通網が見直されている。",
+          "zh": "伴随着人口减少，地方交通网正在被重新审视。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.mama",
+      "canonical_form": "〜まま（で）",
+      "function_title": "状态保持",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示维持前项既有状态不加改变，并在该状态下进行后续动作或一直持续。",
+        "contextual_template": "保持「{antecedent}」的原有状态不变，进而展开后续情形。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形／ない形 ＋ まま（で）"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ まま（で）"
+        }
+      ],
+      "usage_notes": [
+        "常用于表达保持异常、未恢复或原始状态。"
+      ],
+      "contrast_notes": [
+        "「〜ないで」强调未采取某动作；「〜たまま」强调前项完成后留下的状态持续保持。"
+      ],
+      "examples": [
+        {
+          "ja": "電気をつけたまま眠ってしまった。",
+          "zh": "开着灯就睡着了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kiri",
+      "canonical_form": "〜きり",
+      "function_title": "既止延续",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示自前项动作之后便再无后续进展或再未发生相关行为。",
+        "contextual_template": "自从「{antecedent}」之后，一直维持未再改变的状态。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形 ＋ きり"
+        }
+      ],
+      "usage_notes": [
+        "后项常为否定或表示停滞的状态谓语；接数量名词时表“仅有”。"
+      ],
+      "contrast_notes": [
+        "「たまま」侧重维持具体物理状态；「たきり」侧重该事件成为最后一次、此后毫无下文。"
+      ],
+      "examples": [
+        {
+          "ja": "十年前に会ったきり、一度も連絡を取っていない。",
+          "zh": "十年前见过一面之后，就再也没有联系过。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.toori_ni",
+      "canonical_form": "〜とおり（に）",
+      "function_title": "依照一致",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示与前项所述、所料、所听或既有范例完全一致地进行。",
+        "contextual_template": "完全依照「{antecedent}」所指的方式或预期一致地实施。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／た形 ＋ とおり（に）"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ とおり（に）"
+        }
+      ],
+      "usage_notes": [
+        "名词直接后接时常发生连浊写作「〜どおり（に）」（如「予定どおり」）。"
+      ],
+      "contrast_notes": [
+        "「に沿って」侧重沿循大方向；「とおりに」强调与原型或预期高度吻合。"
+      ],
+      "examples": [
+        {
+          "ja": "説明書のとおりに組み立てれば完成します。",
+          "zh": "按照说明书那样组装就能完成。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tsuide_ni",
+      "canonical_form": "〜ついでに",
+      "function_title": "顺带实施",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示在进行主要行为的间隙或途中，顺便完成另一件次要事项。",
+        "contextual_template": "趁着「{antecedent}」的机会，顺便办理后续事项。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／た形 ＋ ついでに"
+        },
+        {
+          "id": "nom",
+          "text": "动作名词 ＋ の ＋ ついでに"
+        }
+      ],
+      "usage_notes": [
+        "前项为主行为，后项为顺带完成的次要意志行为。"
+      ],
+      "contrast_notes": [
+        "「ながら」强调同一时刻并行做两件事；「ついでに」强调借主行为之便附带完成另一事。"
+      ],
+      "examples": [
+        {
+          "ja": "買い物のついでに、郵便局へ寄ってきた。",
+          "zh": "去买东西时，顺便绕去了邮局。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.koto_naku",
+      "canonical_form": "〜ことなく",
+      "function_title": "毫不伴随",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以书面语表示在不伴随前项动作或干扰的状态下完成后续行为。",
+        "contextual_template": "丝毫没有「{antecedent}」，便完成了后续行为。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "dict",
+          "text": "动词辞书形 ＋ ことなく"
+        }
+      ],
+      "usage_notes": [
+        "多用于正面毅力描写或客观稳健进程的书面叙述。"
+      ],
+      "contrast_notes": [
+        "相当于「〜ないで／〜ずに」的正式书面表达。"
+      ],
+      "examples": [
+        {
+          "ja": "彼は一度も休むことなく研究を続けた。",
+          "zh": "他一次也没有休息，持续开展研究。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.te_hajimete",
+      "canonical_form": "〜て初めて",
+      "function_title": "历经方知",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示只有在经历过前项之后，才第一次真正体会、明白或进入后续状态。",
+        "contextual_template": "直到经历了「{antecedent}」之后，才首次体会到后续情形。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "te",
+          "text": "动词て形 ＋ 初めて"
+        }
+      ],
+      "usage_notes": [
+        "后项常为「わかる・気づく・知る・実感する」等认知领悟类谓语。"
+      ],
+      "contrast_notes": [
+        "「てから」纯表时间先后；「て初めて」突出前项是获得新认知的必要契机。"
+      ],
+      "examples": [
+        {
+          "ja": "病気になって初めて、健康のありがたさがわかった。",
+          "zh": "生了病之后才第一次体会到健康的可贵。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.te_koso",
+      "canonical_form": "〜てこそ",
+      "function_title": "唯一前提强调",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "强烈限定只有达成前项条件，后项的价值、意义或结果才能真正成立。",
+        "contextual_template": "唯有「{antecedent}」，后续价值或结果方能真正实现。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "te",
+          "text": "动词て形 ＋ こそ"
+        }
+      ],
+      "usage_notes": [
+        "多用于阐述价值理念、经验之谈或激励性陈述。"
+      ],
+      "contrast_notes": [
+        "「て初めて」偏既成经历后的初次体会；「てこそ」偏一般性的价值前提强调。"
+      ],
+      "examples": [
+        {
+          "ja": "苦労してこそ、成功の喜びを味わえる。",
+          "zh": "唯有经历过辛苦，才能体会成功的喜悦。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kara_koso",
+      "canonical_form": "〜からこそ",
+      "function_title": "唯一原因强调",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "从众多因素中排他性地突出前项正是引发后项的根本原因。",
+        "contextual_template": "正是因为「{antecedent}」，才会产生后续结果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ からこそ"
+        }
+      ],
+      "usage_notes": [
+        "句末常与「のだ／んだ／のである」呼应。"
+      ],
+      "contrast_notes": [
+        "「から」陈述一般原因；「からこそ」强调“恰恰正是这个原因”。"
+      ],
+      "examples": [
+        {
+          "ja": "相手を信頼しているからこそ、厳しいことも言えるのだ。",
+          "zh": "正是因为信任对方，才能够说出严厉的话。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.you_ni_purpose",
+      "canonical_form": "〜ように",
+      "function_title": "目的与目标",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "接非意志/可能/否定动词表示达成某目标的目的，或用于比况、传话内容与方式。",
+        "contextual_template": "以实现「{antecedent}」为目标（或按其方式）开展后续动作。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／ない形 ＋ ように"
+        }
+      ],
+      "usage_notes": [
+        "排除紧接「する／なる」的复合谓语用法，专注从句目的与方式连接。"
+      ],
+      "contrast_notes": [
+        "「ために」前后主语多一致且前接意志动词；「ように」前接可能、状态或否定动词。"
+      ],
+      "examples": [
+        {
+          "ja": "忘れないようにメモを取った。",
+          "zh": "为了不忘记而记了笔记。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.beku",
+      "canonical_form": "〜べく",
+      "function_title": "书面目的",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以凝练的书面语标示为达成某一目标而实施后续行动。",
+        "contextual_template": "为了实现「{antecedent}」这一目标而采取后续行动。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "dict",
+          "text": "动词辞书形 ＋ べく"
+        }
+      ],
+      "usage_notes": [
+        "前后分句主语一致，多见于报道、评论与公文；「する」前接常作「すべく」。"
+      ],
+      "contrast_notes": [
+        "「ために」通用；「べく」极具书面凝练色彩。"
+      ],
+      "examples": [
+        {
+          "ja": "目標を達成すべく、新たな体制を整えた。",
+          "zh": "为达成目标，整备了新的体制。"
+        }
+      ],
+      "review_status": "reviewed"
+    }
+  ]
+}

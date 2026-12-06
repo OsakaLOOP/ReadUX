@@ -1,0 +1,389 @@
+{
+  "schema": "readux.construction-entries-source.v2",
+  "category": "idiomatic_collocation",
+  "entries": [
+    {
+      "id": "construction.kurabemono_ni_naranai",
+      "canonical_form": "比べ物にならない",
+      "function_title": "无法相提并论",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{arg} ＋ {pred}",
+      "summary": {
+        "generic": "强调两者差距悬殊、完全不在同一层级。",
+        "contextual_template": "强调两者差距悬殊，完全无法与比较对象相提并论。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "（比较基准 ＋ と(は)）＋ 比べ物に ＋ ならない"
+        }
+      ],
+      "usage_notes": [
+        "谓语固定以否定形式使用，表示压倒性差距。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "わたしなんかとは比べ物にならないほど貴重な時間。",
+          "zh": "珍贵到完全不是我这种人能相提并论的程度的时间。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.mimi_wo_katamukeru",
+      "canonical_form": "耳を傾ける",
+      "function_title": "专心倾听",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示专心倾听他人的意见、诉求或声音。",
+        "contextual_template": "表示专心倾听他人的意见、诉求或声音，而非字面动作。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "（对象 ＋ に）＋ 耳を（可插副词／提示助词）＋ 傾ける"
+        }
+      ],
+      "usage_notes": [
+        "中间可插入副词或「は／も／だけ」等提示助词（如「耳だけは静かに傾けた」），整体语义不变。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼は市民の意見に耳だけは静かに傾けた。",
+          "zh": "他至少静静地倾听了市民的意见。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.me_wo_awaseru",
+      "canonical_form": "目を合わせる",
+      "function_title": "目光对视",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示与他人目光接触或对视。",
+        "contextual_template": "表示与他人目光接触或对视。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "（对象 ＋ と）＋ 目を ＋ 合わせる"
+        }
+      ],
+      "usage_notes": [
+        "常以否定形式「目を合わせない」表达回避对视。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼女とだけは決して目を合わせないようにした。",
+          "zh": "唯独设法绝不与她对视。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ki_wo_tsukau",
+      "canonical_form": "気を遣う",
+      "function_title": "费心顾虑",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示顾及对方感受或周围状况而细心留意、颇费心思。",
+        "contextual_template": "固定搭配「{arg} … {pred}」，表示细心顾虑、费心周旋。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "気を遣う（允许中间插入修饰语及焦点助词）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "気を遣わなくても大丈夫ですよ。",
+          "zh": "不必那么客气费心。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ki_ni_suru",
+      "canonical_form": "気にする",
+      "function_title": "在意介怀",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示将某件小事、评价或失误放在心上，难以释怀。",
+        "contextual_template": "固定搭配「{arg} … {pred}」，表示在意、介怀某事。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "気にする（允许中间插入修饰语及焦点助词）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "そんな些細なことは気にしなくていい。",
+          "zh": "那种微不足道的小事不必放在心上。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ki_ni_iru",
+      "canonical_form": "気に入る",
+      "function_title": "称心喜欢",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示某事物或人物合乎心意、令人喜欢。",
+        "contextual_template": "固定搭配「{arg} … {pred}」，表示称心如意、喜爱。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "気に入る（允许中间插入修饰语及焦点助词）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この静かな町がとても気に入った。",
+          "zh": "非常喜欢这座宁静的小镇。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.te_wo_hiku",
+      "canonical_form": "手を引く",
+      "function_title": "退出撒手",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示从某项事务、合作或纠纷中撤出，不再继续介入。",
+        "contextual_template": "固定搭配「{arg} … {pred}」，表示从某事务中退出、不再插手。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "手を引く（允许中间插入修饰语及焦点助词）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "採算が合わないため、その事業から手を引いた。",
+          "zh": "由于入不敷出，退出了那项业务。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kuchi_wo_hiraku",
+      "canonical_form": "口を開く",
+      "function_title": "开口发言",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示打破沉默开始发言、表态或吐露实情。",
+        "contextual_template": "固定搭配「{arg} … {pred}」，表示打破沉默开口发言。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "口を開く（允许中间插入修饰语及焦点助词）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "長い沈黙のあと、ようやく彼が口を開いた。",
+          "zh": "经过长久沉默之后，他终于开了口。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.hara_wo_tateru",
+      "canonical_form": "腹を立てる",
+      "function_title": "发怒生气",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示因不满或受冒犯而动怒发火。",
+        "contextual_template": "固定搭配「{arg} … {pred}」，表示动怒发脾气。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "腹を立てる（允许中间插入修饰语及焦点助词）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "約束を破られて、彼はひどく腹を立てていた。",
+          "zh": "因为约定被违背，他非常生气。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.yaku_ni_tatsu",
+      "canonical_form": "役に立つ",
+      "function_title": "发挥作用",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示某知识、工具或经验具有实用价值，能够派上用场。",
+        "contextual_template": "固定搭配「{arg} … {pred}」，表示发挥实际效用。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "役に立つ（允许中间插入修饰语及焦点助词）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この経験は将来の仕事にきっと役に立つ。",
+          "zh": "这段经历将来在工作中一定能派上用场。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.atama_wo_sageru",
+      "canonical_form": "頭を下げる",
+      "function_title": "低头恳求与致敬",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示恭敬行礼、由衷佩服、诚恳道歉或放低姿态请求他人。",
+        "contextual_template": "固定搭配「{arg} … {pred}」，表示低头行礼、致歉、恳求或钦佩。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "頭を下げる（允许中间插入修饰语及焦点助词）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼女の粘り強い努力には頭が下がる。",
+          "zh": "对她坚持不懈的努力令人钦佩。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ha_ga_tatanai",
+      "canonical_form": "歯が立たない",
+      "function_title": "束手无策",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N1",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示面对过于强大的对手或难题完全无计可施、难以抗衡。",
+        "contextual_template": "固定搭配「{arg} … {pred}」，表示实力悬殊、完全无从下手。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "歯が立たない（允许中间插入修饰语及焦点助词）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "難問すぎて、今の知識では全く歯が立たない。",
+          "zh": "题目太难了，凭目前的知识完全无从下手。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.me_mo_kurezu",
+      "canonical_form": "目もくれない",
+      "function_title": "视若无睹",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N1",
+      "composition_pattern": "{arg} … {pred}",
+      "summary": {
+        "generic": "表示连看都不看一眼，全然不理会周围诱惑或动静。",
+        "contextual_template": "固定搭配「{arg} … {pred}」，表示丝毫不予理睬、视若无睹。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "colloc",
+          "text": "目もくれない（允许中间插入修饰语及焦点助词）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼は周囲の騒ぎに目もくれず作業を続けた。",
+          "zh": "他丝毫不理会周围的喧闹，继续手头的工作。"
+        }
+      ],
+      "review_status": "reviewed"
+    }
+  ]
+}

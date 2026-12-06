@@ -1,0 +1,774 @@
+{
+  "schema": "readux.construction-entries-source.v2",
+  "category": "discourse_connective",
+  "entries": [
+    {
+      "id": "construction.shikashinagara",
+      "canonical_form": "しかしながら",
+      "function_title": "郑重话语逆接",
+      "category_label_override": null,
+      "register": "正式",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "位于句首或分句首，承接前文并引出相反或受限制的正式转折论述。",
+        "contextual_template": "承接前文，引出相反或受限制的正式转折论述。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ／ 分句首独立使用"
+        }
+      ],
+      "usage_notes": [
+        "较「しかし」「だが」更为书面郑重，常见于论文、报告和正式陈述。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "実験は失敗に終わった。しかしながら、そこから貴重なデータが得られた。",
+          "zh": "实验以失败告终。然而，从中获得了宝贵数据。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.shitagatte",
+      "canonical_form": "したがって",
+      "function_title": "逻辑因果推论",
+      "category_label_override": null,
+      "register": "正式",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "位于句首，承接前句原因或前提，自然推导出后续逻辑结论。",
+        "contextual_template": "承接前句原因或前提，推导出后续逻辑结论。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ／ 分句首（无前接「に」格体言）"
+        }
+      ],
+      "usage_notes": [
+        "用于说明、报告或论证文体，以客观语气引出必然结论。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "原料費が大幅に上昇した。したがって価格を改定する。",
+          "zh": "原料费大幅上涨。因此调整价格。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.mottomo",
+      "canonical_form": "もっとも",
+      "function_title": "补充局部限定",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文陈述，补充一个限制条件或例外说明。",
+        "contextual_template": "承接前文陈述，补充限制条件或例外说明。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首或分句首（接続詞，非副词「最も」）"
+        }
+      ],
+      "usage_notes": [
+        "作为接续词置于分句首，意为“不过／话虽如此”，区别于表最高级的副词「最も」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "価格を改定するが、もっとも品質は維持する。",
+          "zh": "虽然会调整价格，不过品质将予以维持。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.toiu_wakede",
+      "canonical_form": "というわけで",
+      "function_title": "综述归结",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接上文所述的各项缘由，引出顺理成章的总结或决定。",
+        "contextual_template": "承接上文缘由，以「{skeleton}」引出自然总结。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ というわけで"
+        }
+      ],
+      "usage_notes": [
+        "常用于口语总结、演讲收束或宣布既定安排。"
+      ],
+      "contrast_notes": [
+        "「したがって」偏严密逻辑推导；「というわけで」语气更为自然亲切。"
+      ],
+      "examples": [
+        {
+          "ja": "準備がすべて整いました。というわけで、これから開会します。",
+          "zh": "准备工作已全部就绪。因此，现在宣布开会。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.toiu_koto_wa",
+      "canonical_form": "ということは",
+      "function_title": "推论承接",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接对方或上文陈述，推演出“这么说来就意味着……”的逻辑结论或追问。",
+        "contextual_template": "承接前文，以「{skeleton}」引出顺势推导出的含义。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ ということは"
+        }
+      ],
+      "usage_notes": [
+        "常与句末「〜わけだ」「〜ということですか」呼应。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "電車が止まっている。ということは、会議に遅れるかもしれない。",
+          "zh": "电车停运了。这么说来，会议可能会迟到。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.toiu_nowa",
+      "canonical_form": "というのは／というのも",
+      "function_title": "追补解释",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "先给出结论，再在后句引出补充说明或背后原因。",
+        "contextual_template": "以「{skeleton}」引出对前句结论的补充原因或阐释。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ というのは／というのも"
+        }
+      ],
+      "usage_notes": [
+        "后句常以「〜からだ」「〜のだ」收尾。"
+      ],
+      "contrast_notes": [
+        "与「なぜなら」同义，但「というのは」口语与书面皆更为常见。"
+      ],
+      "examples": [
+        {
+          "ja": "計画を変更した。というのは、予算が不足したからだ。",
+          "zh": "修改了计划。那是因为预算不足。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.toiu_ka",
+      "canonical_form": "というか／っていうか",
+      "function_title": "话语修正",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在口语中对前文措辞加以微调、换种更贴切的说法，或借机转换切入点。",
+        "contextual_template": "以「{skeleton}」对前文表达进行即时修正或补充。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ というか／っていうか"
+        }
+      ],
+      "usage_notes": [
+        "「っていうか／ってか」多见于随意口语。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "少し肌寒い。というか、もう冬の空気だ。",
+          "zh": "有点微凉。不如说，已经是冬天的气息了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sore_ni_shitemo",
+      "canonical_form": "それにしても",
+      "function_title": "姑且承认转折",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "姑且认可前文所述情况，但紧接着对超出常理的程度表达感叹或疑问。",
+        "contextual_template": "姑且承认前文，以「{skeleton}」引出感叹或质疑。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ それにしても"
+        }
+      ],
+      "usage_notes": [
+        "后句多带惊讶、感叹或略显不满的评价。"
+      ],
+      "contrast_notes": [
+        "「それでも」表无视障碍坚持行动；「それにしても」偏表达主观感叹。"
+      ],
+      "examples": [
+        {
+          "ja": "夏だから暑いのは当然だ。それにしても、今日は異常な暑さだ。",
+          "zh": "夏天热是理所当然的。即便如此，今天也热得太反常了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sore_ni_mo_kakawarazu",
+      "canonical_form": "それにもかかわらず",
+      "function_title": "强烈反差逆接",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前句既成事实，以书面语强调后句出现了与之强烈背离的结果。",
+        "contextual_template": "以「{skeleton}」标示后句与前句事实间的强烈反差。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ それにもかかわらず"
+        }
+      ],
+      "usage_notes": [
+        "多用于评论、报道与正式文章。"
+      ],
+      "contrast_notes": [
+        "比「しかし」更突出与前句条件的违背落差。"
+      ],
+      "examples": [
+        {
+          "ja": "何度も注意を呼びかけた。それにもかかわらず、事故は減らなかった。",
+          "zh": "多次发出警示。尽管如此，事故依然没有减少。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tokoroga",
+      "canonical_form": "ところが",
+      "function_title": "意外转折",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "表示事态发展与前句所抱预期截然相反，引出令人意外的后续事实。",
+        "contextual_template": "以「{skeleton}」引出与前文预期相反的意外事态。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ ところが"
+        }
+      ],
+      "usage_notes": [
+        "后句通常为已发生的客观事实，少用于主观意志或命令。"
+      ],
+      "contrast_notes": [
+        "「しかし」泛指转折；「ところが」专门凸显事与愿违的意外感。"
+      ],
+      "examples": [
+        {
+          "ja": "すぐに終わると思っていた。ところが、思わぬ不具合が見つかった。",
+          "zh": "原以为很快就能结束。不料却发现了意外故障。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tadashi",
+      "canonical_form": "ただし",
+      "function_title": "补充除外条件",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "对前句所述原则或规定补充必不可少的例外情形或附加前提。",
+        "contextual_template": "以「{skeleton}」为前文规定补充例外或附加条件。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ ただし"
+        }
+      ],
+      "usage_notes": [
+        "广泛用于规则条款、通知与技术文档。"
+      ],
+      "contrast_notes": [
+        "「もっとも」常补充合情合理的局部保留；「ただし」常列明刚性例外条款。"
+      ],
+      "examples": [
+        {
+          "ja": "入場は無料です。ただし、事前の予約が必要です。",
+          "zh": "入场免费。不过需要提前预约。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.nao",
+      "canonical_form": "なお",
+      "function_title": "附带补充说明",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在主文说明完毕后，以正式书面语气附带补充值得注意的参考信息。",
+        "contextual_template": "以「{skeleton}」引出附带补充事项。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ なお"
+        }
+      ],
+      "usage_notes": [
+        "常用于通知末尾或说明文段落收束。"
+      ],
+      "contrast_notes": [
+        "「ただし」限定例外前提；「なお」用于附带补充信息。"
+      ],
+      "examples": [
+        {
+          "ja": "会議は午後二時から開催します。なお、資料は当日配布します。",
+          "zh": "会议将于下午两点召开。另，资料将于当日发放。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sono_ue",
+      "canonical_form": "そのうえ",
+      "function_title": "同向递进补充",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在前句已陈述一项性质的基础上，同向累加另一项进一步强化的事实。",
+        "contextual_template": "以「{skeleton}」在前文基础上同向叠加补充。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ そのうえ"
+        }
+      ],
+      "usage_notes": [
+        "前后两句的评价方向保持一致（同为正面或同为负面）。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この辞書は収録語が多い。そのうえ、例文も分かりやすい。",
+          "zh": "这本词典收录词条丰富。而且例句也通俗易懂。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.shikamo",
+      "canonical_form": "しかも",
+      "function_title": "叠加强调",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在承接前句的同时叠加更令人惊讶或分量更重的补充信息。",
+        "contextual_template": "以「{skeleton}」叠加进一步强化前文的信息。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ しかも"
+        }
+      ],
+      "usage_notes": [
+        "口语与书面皆高频，常带强调语气。"
+      ],
+      "contrast_notes": [
+        "与「そのうえ」近义，「しかも」兼可用于逆向出人意料的补充。"
+      ],
+      "examples": [
+        {
+          "ja": "駅から徒歩三分だ。しかも、家賃も手頃である。",
+          "zh": "距车站步行三分钟。而且房租也很实惠。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tsumari",
+      "canonical_form": "つまり／すなわち",
+      "function_title": "换言总结",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "将前文较长的说明用更简洁、核心或等价的话语加以总结换言。",
+        "contextual_template": "以「{skeleton}」对前文内容进行浓缩换言或逻辑归结。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ つまり／すなわち"
+        }
+      ],
+      "usage_notes": [
+        "「すなわち」更偏书面与精确等价定义。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "全員が賛成した。つまり、この案で決定だ。",
+          "zh": "全员都赞成了。也就是说，就按这个方案定了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.yousuru_ni",
+      "canonical_form": "要するに",
+      "function_title": "高度概括",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "剥离繁复细节，直截了当地点明前文最本质的核心结论。",
+        "contextual_template": "以「{skeleton}」提炼前文最根本的结论。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ 要するに"
+        }
+      ],
+      "usage_notes": [
+        "常用于议论总结或直率点破要害。"
+      ],
+      "contrast_notes": [
+        "「つまり」重等价换言；「要するに」重化繁为简、直指本质。"
+      ],
+      "examples": [
+        {
+          "ja": "要するに、準備不足が最大の原因だった。",
+          "zh": "简而言之，准备不足才是最大原因。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.nazenara",
+      "canonical_form": "なぜなら",
+      "function_title": "原因展开引导",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前句提出的观点或结论，明确预告下文将阐述其具体理由。",
+        "contextual_template": "以「{skeleton}」引出对前文观点的原因论证。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ なぜなら"
+        }
+      ],
+      "usage_notes": [
+        "句末通常与「〜からだ／〜のである」呼应。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "今すぐ対策が必要だ。なぜなら、被害が拡大しているからだ。",
+          "zh": "必须立即采取对策。因为损失正在扩大。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tokorode",
+      "canonical_form": "ところで",
+      "function_title": "话题转换",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "在对话或文章中自然结束当前话题，切入另一新话题。",
+        "contextual_template": "以「{skeleton}」将话语自然转向新的话题。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ ところで"
+        }
+      ],
+      "usage_notes": [
+        "仅用于句首；位于动词た形之后则属让步接续「〜たところで」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "ところで、来週の予定はもう決まりましたか。",
+          "zh": "话说回来，下周的日程已经定好了吗？"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.chinamini",
+      "canonical_form": "ちなみに",
+      "function_title": "顺带补充",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "借当前话题顺带补充一条相关联的趣闻、参考信息或背景细节。",
+        "contextual_template": "以「{skeleton}」顺带补充与前文相关的参考信息。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ ちなみに"
+        }
+      ],
+      "usage_notes": [
+        "语气轻松自然，口语与说明文皆常用。"
+      ],
+      "contrast_notes": [
+        "「なお」正式严肃；「ちなみに」偏轻松随性的顺带补充。"
+      ],
+      "examples": [
+        {
+          "ja": "参加費は千円です。ちなみに、学生は半額になります。",
+          "zh": "报名费一千日元。顺便一提，学生半价。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sou_ieba",
+      "canonical_form": "そういえば",
+      "function_title": "联想提起",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "受前文内容触动而突然联想起某件相关之事并随即提起。",
+        "contextual_template": "以「{skeleton}」引出由前文联想到的新话题。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ そういえば"
+        }
+      ],
+      "usage_notes": [
+        "多用于日常对话中自然衔接忽然想起的事情。"
+      ],
+      "contrast_notes": [
+        "「ところで」完全切换话题；「そういえば」由眼前话头触发联想。"
+      ],
+      "examples": [
+        {
+          "ja": "そういえば、昨日頼まれた本をまだ返していなかった。",
+          "zh": "说起来，昨天托我带的书还没还呢。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.da_to_shitara",
+      "canonical_form": "だとしたら／だとすると",
+      "function_title": "承前假定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "将前句所述内容作为已知假设前提，顺势推导出后续结论或疑问。",
+        "contextual_template": "以「{skeleton}」承接前句作为前提展开推演。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ だとしたら／だとすると"
+        }
+      ],
+      "usage_notes": [
+        "常用于推理、讨论或对对方发言作进一步追问。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼がその場にいなかった。だとしたら、誰が鍵を閉めたのだろう。",
+          "zh": "他当时不在场。如果真是那样，会是谁锁的门呢？"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_naruto_discourse",
+      "canonical_form": "となると／となれば",
+      "function_title": "承前推演",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文局势或判断，引出随之而来的必然对策、结论或新问题。",
+        "contextual_template": "以「{skeleton}」承接前句局势引出后续应对。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ となると／となれば"
+        }
+      ],
+      "usage_notes": [
+        "位于句首时独立承担话语承接功能。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "予算が半減した。となると、計画を根本から見直す必要がある。",
+          "zh": "预算减半了。这样一来，就必须从根本上重新审视计划。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.dakara_to_itte",
+      "canonical_form": "だからといって",
+      "function_title": "承前驳斥",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前句理由，但随即指出不可据此顺理成章得出极端或必然结论。",
+        "contextual_template": "以「{skeleton}」承接前句并否定其直接推导。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ だからといって"
+        }
+      ],
+      "usage_notes": [
+        "后句常搭配「〜わけではない」「〜てはいけない」等否定表达。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "失敗は誰にでもある。だからといって、確認を怠っていいわけではない。",
+          "zh": "谁都会犯错。但即便如此，也并不意味着可以疏于确认。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.soredemo",
+      "canonical_form": "それでも",
+      "function_title": "让步坚持",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承认前句存在困难或不利因素，但依然坚持后续的行动或状态。",
+        "contextual_template": "以「{skeleton}」标示尽管存在前句阻碍仍不改后续态势。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ それでも"
+        }
+      ],
+      "usage_notes": [
+        "常用于表达克服阻力、坚持信念的语境。"
+      ],
+      "contrast_notes": [
+        "「しかし」泛指转折；「それでも」着重强调“即便如此依然……”。"
+      ],
+      "examples": [
+        {
+          "ja": "何度も壁にぶつかった。それでも、彼は研究を続けた。",
+          "zh": "屡次碰壁。即便如此，他依然坚持研究。"
+        }
+      ],
+      "review_status": "reviewed"
+    }
+  ]
+}

@@ -1,0 +1,1769 @@
+{
+  "schema": "readux.construction-entries-source.v2",
+  "category": "functional_predicate",
+  "entries": [
+    {
+      "id": "construction.wake_dewa_nai",
+      "canonical_form": "〜わけではない",
+      "function_title": "部分否定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "对前接命题作部分否定或委婉澄清，避免绝对化推论。",
+        "contextual_template": "对「{antecedent}」作部分否定或委婉澄清，避免绝对化推论。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词／イ形普通形・ナ形な・名词の／である ＋ わけではない"
+        }
+      ],
+      "usage_notes": [
+        "口语常用「わけじゃない」，缓和语气或追加说明时用「わけでもない」。",
+        "尾部可继续活用为过去、敬体或接续形式，表达不同时态与语体。"
+      ],
+      "contrast_notes": [
+        "「わけではない」否定推论的必然性（并非如此）；「わけにはいかない」表因情理或义务而不能做；「わけがない」表按常理绝不可能。"
+      ],
+      "examples": [
+        {
+          "ja": "彼は決して嘘をつくわけではないが、全部話したわけでもなかった。",
+          "zh": "他并不是要撒谎，但也并非把一切都说出来了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.wake_niwa_ikanai",
+      "canonical_form": "〜わけにはいかない",
+      "function_title": "情理不可",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "受限于责任、常识、心理或社会情理，不能实施前项动作。",
+        "contextual_template": "受限于责任、常识或社会情理，不能实施「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "verb_plain",
+          "text": "动词辞书形 ＋ わけにはいかない（不能做）"
+        },
+        {
+          "id": "verb_neg",
+          "text": "动词ない形 ＋ わけにはいかない（不得不做）"
+        }
+      ],
+      "usage_notes": [
+        "物理上并非绝对做不到，而是出于道义、职责或处境不允许那样做。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "引き受けた以上、途中で投げ出すわけにはいかない。",
+          "zh": "既然承接了下来，就不能半途而废。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.wake_ga_nai",
+      "canonical_form": "〜わけがない",
+      "function_title": "断然否定",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "依据常识或理由断定前项绝无可能成立。",
+        "contextual_template": "依据常识或理由断定「{antecedent}」绝无可能成立。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "用言连体形・名词の ＋ わけがない"
+        }
+      ],
+      "usage_notes": [
+        "表达说话人基于逻辑或经验的强烈否定判断，口语中也作「わけない」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "そんな簡単な問題が解けないわけがない。",
+          "zh": "那么简单的问题不可能解不出来。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.towa_kagiranai",
+      "canonical_form": "〜とは限らない",
+      "function_title": "未必如此",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "否定绝对性结论，指出前项命题存在例外。",
+        "contextual_template": "否定绝对性结论，指出「{antecedent}」存在例外。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "小句普通形 ＋ とは限らない"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ とは限らない"
+        }
+      ],
+      "usage_notes": [
+        "常与前文副词「必ず／必ずしも」配合使用，构成部分否定。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "必ず成功するとは限らない。",
+          "zh": "未必一定会成功。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_hoka_naranai",
+      "canonical_form": "〜にほかならない",
+      "function_title": "排他断定",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "强调本质、原因或结论别无其他，正是前项所述内容。",
+        "contextual_template": "强调本质、原因或结论别无其他，正是「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom",
+          "text": "名词／形容动词词干 ＋ にほかならない"
+        },
+        {
+          "id": "clause",
+          "text": "小句 ＋ からにほかならない"
+        }
+      ],
+      "usage_notes": [
+        "书面论说文常用断定表达，整体表示强烈肯定而非字面否定。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "早急な対策が必要にほかならない。",
+          "zh": "正需要尽快采取对策。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.zaru_wo_enai",
+      "canonical_form": "〜ざるを得ない",
+      "function_title": "迫不得已",
+      "category_label_override": null,
+      "register": "正式",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "虽非本愿，但因客观局势所迫不得不实施前项动作。",
+        "contextual_template": "虽非本愿，但因客观局势所迫不得不实施「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "irrealis",
+          "text": "动词未然形（サ变「せ」）＋ ざるを得ない"
+        }
+      ],
+      "usage_notes": [
+        "サ变动词接续时使用文言未然形「せ」（如「延期せざるを得ない」）；尾部可接「〜くなった」等状态变化。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "予期せぬ障害が発生してしまったため、公開日を延期せざるを得なくなった。",
+          "zh": "由于发生了意外故障，不得不推迟公开日期。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.koto_ga_dekiru",
+      "canonical_form": "〜ことができる",
+      "function_title": "能力与可能",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示具备实施某一动作的能力或客观条件许可。",
+        "contextual_template": "表示具备实施「{antecedent}」的能力或客观条件许可。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "verb_dict",
+          "text": "动词辞书形 ＋ ことができる"
+        }
+      ],
+      "usage_notes": [
+        "相比动词可能形，形式更正式，可兼容一切动词并可借助「も／は」增加焦点语气。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "ついに大きな成果を上げることができた。",
+          "zh": "终于取得了重大成果。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kanenai",
+      "canonical_form": "〜かねない",
+      "function_title": "负面可能",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "担忧事态继续发展下去，极有可能导致不良后果。",
+        "contextual_template": "担忧事态继续发展下去，极有可能导致「{antecedent}」这一不良后果。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "verb_cont",
+          "text": "动词ます形（连用形）＋ かねない"
+        }
+      ],
+      "usage_notes": [
+        "字面为「かねる（难以做到）」的否定，但语法化后专表对消极后果的担忧。"
+      ],
+      "contrast_notes": [
+        "「〜かねる」（肯定）表委婉拒绝或难以实施；「〜かねない」（否定）表担心坏结果可能发生。"
+      ],
+      "examples": [
+        {
+          "ja": "このまま放置すれば重大な事故につながりかねない。",
+          "zh": "如果放任不管，很有可能导致重大事故。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.you_to_suru",
+      "canonical_form": "〜(よ)うとする",
+      "function_title": "尝试与即将",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "接于动词意向形后，表示主体正试图实施动作，或某变化即将发生。",
+        "contextual_template": "表示正试图实施「{antecedent}」或该变化即将发生。"
+      },
+      "senses": [
+        {
+          "id": "imminent",
+          "title": "即将发生",
+          "generic": "用于非意志变化，表示自然或客观变化即将发生的临界瞬间。",
+          "contextual_template": "表示「{antecedent}」这一自然或客观变化即将发生。"
+        },
+        {
+          "id": "attempt",
+          "title": "试图与打算",
+          "generic": "用于意志动作，表示主体尝试实施或正打算着手进行该动作。",
+          "contextual_template": "表示主体正试图实施或打算着手进行「{antecedent}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "vol",
+          "text": "动词意向形（五段おう・一段よう・サ変しよう）＋ とする"
+        }
+      ],
+      "usage_notes": [
+        "前接意志动词时表「试图／打算」，「と」与「する」之间可插入方式副词（如「食べようと必死にする」）。",
+        "前接非意志／自然变化动词并多以「〜(よ)うとしている」出现时，表状态即将发生的瞬间（如「日が沈もうとしている」）。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "最新の自動翻訳システムを導入しようとしていた矢先に障害が発生した。",
+          "zh": "正打算引入最新自动翻译系统的节骨眼上发生了故障。"
+        },
+        {
+          "ja": "太陽が山の向こうに沈もうとしている。",
+          "zh": "太阳正要沉落到山的那一头。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.you_ni_suru",
+      "canonical_form": "〜ようにする",
+      "function_title": "努力促成",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示主体有意识地努力做到或避免某一行为，强调主观努力与习惯维持。",
+        "contextual_template": "表示主体有意识地努力做到或维持「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "verb_dict",
+          "text": "动词辞书形／ない形 ＋ ようにする"
+        }
+      ],
+      "usage_notes": [
+        "常以「〜ようにしている」表示一贯坚持的习惯，或以「〜ようにしてください」作委婉嘱咐。"
+      ],
+      "contrast_notes": [
+        "「〜ようにする」强调主体努力促成；「〜ようになる」强调能力或状态自然发生变化。"
+      ],
+      "examples": [
+        {
+          "ja": "毎日少しでも日本語を読むようにしている。",
+          "zh": "尽量每天都读一点日语。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.osore_ga_aru",
+      "canonical_form": "〜恐れがある",
+      "function_title": "风险预警",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "客观提示存在发生不利或危险事态的风险。",
+        "contextual_template": "客观提示存在发生「{antecedent}」这一不利或危险事态的风险。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形 ＋ 恐れがある"
+        },
+        {
+          "id": "nom",
+          "text": "名词 ＋ の ＋ 恐れがある"
+        }
+      ],
+      "usage_notes": [
+        "多用于气象预报、公告、新闻报道等客观严肃的警示语境。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "線状降水帯が発生する恐れがあると発表していた。",
+          "zh": "发布消息称有可能形成线状降水带。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.o_ni_naru",
+      "canonical_form": "お〜になる",
+      "function_title": "框式尊他敬语",
+      "category_label_override": "敬语框架",
+      "register": "敬语",
+      "jlpt": "N4",
+      "composition_pattern": "お ＋ {verb_stem} ＋ になる",
+      "summary": {
+        "generic": "对动作主体表示尊敬的框式尊他敬语。",
+        "contextual_template": "对动作主体实施「{verb_stem}」表示尊敬。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "v_cont",
+          "text": "お ＋ 动词ます形（连用形）＋ になる"
+        }
+      ],
+      "usage_notes": [
+        "用于抬高动作实施者（对方或第三方尊长）的地位；单音拍动词（見る、寝る等）一般不用此形。"
+      ],
+      "contrast_notes": [
+        "「お〜になる」为尊他语（抬高动作主体）；「お〜する」为自谦语（压低己方动作以敬对方）。"
+      ],
+      "examples": [
+        {
+          "ja": "先生はその論文をすでにお読みになりました。",
+          "zh": "老师已经读过那篇论文了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.o_go_kudasai",
+      "canonical_form": "お／ご〜ください（くださる）",
+      "function_title": "框式尊敬请求",
+      "category_label_override": "敬语框架",
+      "register": "敬语",
+      "jlpt": "N4",
+      "composition_pattern": "{pref_honor} ＋ {core_act} ＋ ください",
+      "summary": {
+        "generic": "以尊敬礼貌的语气请求对方实施某一动作。",
+        "contextual_template": "以尊敬礼貌的语气请对方实施「{core_act}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "o_v",
+          "text": "お ＋ 和语动词连用形 ＋ ください"
+        },
+        {
+          "id": "go_n",
+          "text": "ご ＋ 汉语サ变动词名词 ＋ ください"
+        }
+      ],
+      "usage_notes": [
+        "常见于商务联络、公告与礼貌指引（如「お待ちください」「ご連絡ください」）。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "ご不明な点がございましたら、いつでもご連絡ください。",
+          "zh": "如有任何疑问，请随时联系。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.o_go_suru",
+      "canonical_form": "お／ご〜する（いたす）",
+      "function_title": "框式自谦敬语",
+      "category_label_override": "敬语框架",
+      "register": "敬语",
+      "jlpt": "N4",
+      "composition_pattern": "{pref_honor} ＋ {core_act} ＋ する／いたす",
+      "summary": {
+        "generic": "通过压低己方动作来向动作所及对象表达敬意的自谦语。",
+        "contextual_template": "通过压低己方「{core_act}」这一动作，向所及对象表达敬意。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "o_v",
+          "text": "お ＋ 动词连用形 ＋ する／いたす"
+        },
+        {
+          "id": "go_n",
+          "text": "ご ＋ サ变名词 ＋ する／いたす"
+        }
+      ],
+      "usage_notes": [
+        "用于涉及对方的己方行为（如「ご案内いたします」「お持ちします」）。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "ただいま会場までご案内いたします。",
+          "zh": "现在为您引导至会场。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.wake_da",
+      "canonical_form": "〜（という）わけだ",
+      "function_title": "推论归结与换言",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "承接前文依据自然推导出必然结论、换言解释，或表达恍然大悟“难怪如此”。",
+        "contextual_template": "依据前提推论或换言归结为「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "quote",
+          "text": "普通形／引号引语 ＋ という／って ＋ わけだ"
+        },
+        {
+          "id": "clause",
+          "text": "普通形 ＋ わけだ"
+        }
+      ],
+      "usage_notes": [
+        "带「という／って」时常用于归纳前文意思（“也就是说……”）；不带时也常表“难怪……”。"
+      ],
+      "contrast_notes": [
+        "「というわけだ」侧重逻辑归结与换言；「というわけではない」用于否定这种必然推论。"
+      ],
+      "examples": [
+        {
+          "ja": "つまり、今回は見送るというわけだ。",
+          "zh": "也就是说，这次决定暂缓推进。"
+        },
+        {
+          "ja": "そんなに練習したのなら、上手なわけだ。",
+          "zh": "练了那么多，难怪这么熟练。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.koto_da",
+      "canonical_form": "〜（という）ことだ",
+      "function_title": "传闻归结与忠告",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "带引述桥时表示转述传闻或换言总结（“听说……／也就是说……”）；直接接动词时表示建议忠告。",
+        "contextual_template": "将「{antecedent}」作为转述消息、归纳要点或行为忠告加以陈述。"
+      },
+      "senses": [
+        {
+          "id": "quote_summary",
+          "title": "传闻与换言",
+          "generic": "转述听闻的消息，或将前文内容归纳换言。",
+          "contextual_template": "转述或归纳要点为「{antecedent}」。"
+        },
+        {
+          "id": "advice",
+          "title": "忠告与要诀",
+          "generic": "提示达成目标最关键的行动忠告。",
+          "contextual_template": "提出「{antecedent}」这一关键忠告或要诀。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "quote",
+          "text": "普通形／引号引语 ＋ という／って ＋ ことだ"
+        },
+        {
+          "id": "clause",
+          "text": "动词辞书形／ない形 ＋ ことだ"
+        }
+      ],
+      "usage_notes": [
+        "「〜ということだ」兼具传闻与归纳换言两义；「Vることだ」用于向对方提出中肯忠告。"
+      ],
+      "contrast_notes": [
+        "「というわけだ」强调因果推论；「ということだ」强调信息转述或等价换言。"
+      ],
+      "examples": [
+        {
+          "ja": "天気予報によると、明日は雪になるということだ。",
+          "zh": "据天气预报说，明天会下雪。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.koto_ni_naru",
+      "canonical_form": "〜（という）ことになる",
+      "function_title": "客观决定与推论",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示经由团体决定、既定规则或客观情势推导而形成的决定、制度或逻辑结论。",
+        "contextual_template": "客观决定、既定安排或逻辑推演为「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "quote",
+          "text": "普通形 ＋ という／って ＋ ことになる"
+        },
+        {
+          "id": "clause",
+          "text": "动词辞书形／ない形 ＋ ことになる"
+        }
+      ],
+      "usage_notes": [
+        "持续体「ことになっている」多表既定制度、规定或日程安排。"
+      ],
+      "contrast_notes": [
+        "「ことにする」为主观个人决定；「ことになる」突出客观结果、团体决议或逻辑推论。"
+      ],
+      "examples": [
+        {
+          "ja": "来月から大阪支社へ転勤することになった。",
+          "zh": "决定下个月调往大阪分公司。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.koto_ni_suru",
+      "canonical_form": "〜ことにする",
+      "function_title": "主观决定与习惯",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示主体凭借自身意志作出的决定，或持续践行的个人习惯。",
+        "contextual_template": "主体主动决定实施或坚持「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／ない形 ＋ ことにする"
+        }
+      ],
+      "usage_notes": [
+        "持续体「ことにしている」表示长期坚持的个人习惯或原则。"
+      ],
+      "contrast_notes": [
+        "「ことにする」强调主体意志选择；「ことになる」强调客观决定或自然结果。"
+      ],
+      "examples": [
+        {
+          "ja": "毎日三十分は散歩することにしている。",
+          "zh": "决定并坚持每天至少散步三十分钟。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.koto_ga_aru",
+      "canonical_form": "〜ことがある",
+      "function_title": "经历与偶发",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "接动词た形表示曾有过某种经历；接动词辞书形/ない形表示偶尔会发生某种情况。",
+        "contextual_template": "表示有过「{antecedent}」的经历，或偶尔会出现「{antecedent}」的情形。"
+      },
+      "senses": [
+        {
+          "id": "experience",
+          "title": "过往经历",
+          "generic": "表示曾经有过某种体验或经历。",
+          "contextual_template": "表示曾经有过「{antecedent}」的经历。"
+        },
+        {
+          "id": "occasionally",
+          "title": "偶发情形",
+          "generic": "表示并非总是如此，但有时确实会发生。",
+          "contextual_template": "表示有时会出现「{antecedent}」的情形。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形 ＋ ことがある"
+        },
+        {
+          "id": "dict",
+          "text": "动词辞书形／ない形 ＋ ことがある"
+        }
+      ],
+      "usage_notes": [
+        "前接形态直接决定语义：た形为过往经历，辞书形/ない形为偶发现象。"
+      ],
+      "contrast_notes": [
+        "「〜たことがある」询问或陈述经验；「〜ることがある」说明非恒常但确实会发生的情况。"
+      ],
+      "examples": [
+        {
+          "ja": "富士山に登ったことがある。",
+          "zh": "曾经登过富士山。"
+        },
+        {
+          "ja": "たまに朝ごはんを抜くことがある。",
+          "zh": "偶尔会不吃早饭。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.koto_wa_nai",
+      "canonical_form": "〜ことはない",
+      "function_title": "无需与绝无",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示没有必要特意做某事，或绝不会发生某种情况。",
+        "contextual_template": "没有必要「{antecedent}」（或不会出现该情形）。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "dict",
+          "text": "动词辞书形 ＋ ことはない"
+        }
+      ],
+      "usage_notes": [
+        "用于安慰或劝阻对方不必过度担忧、不必勉强行事。"
+      ],
+      "contrast_notes": [
+        "「までもない」偏书面且强调琐碎不值得；「ことはない」口语书面通用且常带宽慰语气。"
+      ],
+      "examples": [
+        {
+          "ja": "そんなに心配することはないよ。",
+          "zh": "用不着那么担心。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.mono_da",
+      "canonical_form": "〜（という）ものだ",
+      "function_title": "本质感叹与当为",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示事物普遍本质、社会常理当为、由衷感叹，或接た形追忆往昔习惯。",
+        "contextual_template": "表达「{antecedent}」合乎常理本质、令人感叹或系往昔常态。"
+      },
+      "senses": [
+        {
+          "id": "reminiscence",
+          "title": "往昔追忆",
+          "generic": "怀念过去经常发生的习惯或情景。",
+          "contextual_template": "怀念过去常常「{antecedent}」的往事。"
+        },
+        {
+          "id": "essence_norm",
+          "title": "常理与感叹",
+          "generic": "阐述普遍本质、社会常理或由衷感叹。",
+          "contextual_template": "表达「{antecedent}」乃普遍情理或由衷感慨。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "quote",
+          "text": "普通形 ＋ という ＋ ものだ"
+        },
+        {
+          "id": "past",
+          "text": "动词た形 ＋ ものだ"
+        },
+        {
+          "id": "clause",
+          "text": "动词辞书形／形容词 ＋ ものだ"
+        }
+      ],
+      "usage_notes": [
+        "接「た形」多表怀念过去的常有习惯；接「たい」表强烈愿望。"
+      ],
+      "contrast_notes": [
+        "「べきだ」强调明确义务；「ものだ」侧重社会常识、情理自然与深切感慨。"
+      ],
+      "examples": [
+        {
+          "ja": "時間が経つのは本当に早いものだ。",
+          "zh": "时间过得真是快啊。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.mono_dewa_nai",
+      "canonical_form": "〜（という）ものではない",
+      "function_title": "规范劝诫与否定本质",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "从社会常理或事物本质出发，劝诫不应做某事，或否定将其简单等同于前项。",
+        "contextual_template": "从常理或本质而言，不应或并非「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "quote",
+          "text": "普通形 ＋ というものではない"
+        },
+        {
+          "id": "dict",
+          "text": "动词辞书形 ＋ ものではない"
+        }
+      ],
+      "usage_notes": [
+        "接动词辞书形时用于温和而坚定地劝诫不可如此行事。"
+      ],
+      "contrast_notes": [
+        "「てはいけない」为直接禁止；「ものではない」援引普遍常理进行教导劝诫。"
+      ],
+      "examples": [
+        {
+          "ja": "人の陰口を言うものではない。",
+          "zh": "不应该在背后说别人坏话。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tokoro_da",
+      "canonical_form": "〜ところだ",
+      "function_title": "动作时点",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "随前接动词体貌精准标示动作所处的时间阶段：即将开始、正在进行或刚刚结束。",
+        "contextual_template": "标示「{antecedent}」正处于即将开始、正在进行或刚刚完成的时间节点。"
+      },
+      "senses": [
+        {
+          "id": "in_progress",
+          "title": "正在进行",
+          "generic": "表示动作此刻正在进行当中。",
+          "contextual_template": "表示此刻正在进行「{antecedent}」。"
+        },
+        {
+          "id": "just_finished",
+          "title": "刚刚完成",
+          "generic": "表示动作在客观时间上刚刚结束。",
+          "contextual_template": "表示刚刚完成「{antecedent}」。"
+        },
+        {
+          "id": "about_to",
+          "title": "正要开始",
+          "generic": "表示马上就要着手实施该动作。",
+          "contextual_template": "表示马上就要开始「{antecedent}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "dict",
+          "text": "动词辞书形 ＋ ところだ"
+        },
+        {
+          "id": "te_iru",
+          "text": "动词ている形 ＋ ところだ"
+        },
+        {
+          "id": "past",
+          "text": "动词た形 ＋ ところだ"
+        }
+      ],
+      "usage_notes": [
+        "前接「辞书形」表正要做，「ている」表正在做，「た形」表刚刚做完。"
+      ],
+      "contrast_notes": [
+        "「たばかりだ」侧重说话人主观觉得刚过去不久；「たところだ」侧重客观上刚刚结束的瞬间。"
+      ],
+      "examples": [
+        {
+          "ja": "今からちょうど出かけるところだ。",
+          "zh": "现在正准备出门。"
+        },
+        {
+          "ja": "今、報告書を書き終えたところだ。",
+          "zh": "刚刚写完报告。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ta_bakari_da",
+      "canonical_form": "〜たばかりだ",
+      "function_title": "刚完成不久",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示某动作完成距今不久（带有说话人的主观感受）。",
+        "contextual_template": "表示「{antecedent}」刚刚完成不久。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形 ＋ ばかりだ"
+        }
+      ],
+      "usage_notes": [
+        "即便实际已过数月，只要说话人感觉仍属不久前即可使用。"
+      ],
+      "contrast_notes": [
+        "「たところだ」指几分钟内的客观刚完；「たばかりだ」取决于说话人的主观心理时间。"
+      ],
+      "examples": [
+        {
+          "ja": "日本に来たばかりなので、まだ慣れていない。",
+          "zh": "因为刚来日本不久，所以还不习惯。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.te_bakari_iru",
+      "canonical_form": "〜てばかりいる",
+      "function_title": "一味重复",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示反复只做同一种动作，常带有说话人的不满或批评语气。",
+        "contextual_template": "一味反复「{antecedent}」而忽略其他事项。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "te",
+          "text": "动词て形 ＋ ばかりいる"
+        }
+      ],
+      "usage_notes": [
+        "多用于抱怨或批评他人沉迷、偷懒或重复单一行为。"
+      ],
+      "contrast_notes": [
+        "「ている」客观陈述持续；「てばかりいる」凸显排他性重复与不满评价。"
+      ],
+      "examples": [
+        {
+          "ja": "ゲームをしてばかりいないで、少しは勉強しなさい。",
+          "zh": "别光顾着玩游戏，稍微学习一下。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.bakari_da",
+      "canonical_form": "〜ばかりだ",
+      "function_title": "单向加剧",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "接表示变化的动词辞书形，说明某种趋势（多为消极趋势）单向持续加剧。",
+        "contextual_template": "「{antecedent}」的趋势不断单向加剧。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "dict",
+          "text": "变化动词辞书形 ＋ ばかりだ"
+        }
+      ],
+      "usage_notes": [
+        "前项常见「増える・減る・悪くなる・高くなる・広がる」等渐变动词。"
+      ],
+      "contrast_notes": [
+        "「一方だ」更偏书面且强调不可逆转；「ばかりだ」口语书面通用。"
+      ],
+      "examples": [
+        {
+          "ja": "物価は上がるばかりで、生活が苦しくなっている。",
+          "zh": "物价只涨不跌，生活愈发拮据。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tono_koto_da",
+      "canonical_form": "〜とのことだ",
+      "function_title": "正式转述传闻",
+      "category_label_override": null,
+      "register": "正式",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以较为正式的语气转述从某人、机构或书面通知处听闻的消息。",
+        "contextual_template": "正式转述所获消息为「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／引号引语 ＋ とのことだ"
+        }
+      ],
+      "usage_notes": [
+        "常用于商务传话、公告传达或新闻转述。"
+      ],
+      "contrast_notes": [
+        "比「そうだ」「って」更郑重正式，常隐含明确的消息来源。"
+      ],
+      "examples": [
+        {
+          "ja": "先方からは、来週改めて連絡するとのことでした。",
+          "zh": "对方表示下周会再次联系。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tte_hearsay",
+      "canonical_form": "〜って",
+      "function_title": "口语句末传闻",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "在口语句末省略言说动词，轻快地转述听来的消息或他人说过的话。",
+        "contextual_template": "在口语中转述听闻「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／引号引语 ＋ って"
+        }
+      ],
+      "usage_notes": [
+        "仅用于句末或终助词（よ／ね／さ）之前，相当于「と言っていた／そうだ」。"
+      ],
+      "contrast_notes": [
+        "与修饰名词的同位「って」及句首话题「って」区分。"
+      ],
+      "examples": [
+        {
+          "ja": "明日は朝から雨が降るんだって。",
+          "zh": "听说从明天早上开始会下雨。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_iwareteiru",
+      "canonical_form": "〜と言われている",
+      "function_title": "普遍说法",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "客观引述社会上普遍流传的说法、常识或公认看法。",
+        "contextual_template": "表示普遍认为或流传「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／引号引语 ＋ と言われている"
+        }
+      ],
+      "usage_notes": [
+        "常用于客观引入背景知识或社会共识，避免说话人直接武断下结论。"
+      ],
+      "contrast_notes": [
+        "「とされている」偏学界、制度或权威认定；「と言われている」偏一般社会说法。"
+      ],
+      "examples": [
+        {
+          "ja": "この地域は昔から水がおいしいと言われている。",
+          "zh": "据说这一带自古以来水质甘美。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_sareteiru",
+      "canonical_form": "〜とされている／〜とされる",
+      "function_title": "公认认定",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以客观书面语说明某观点、归属或规定被公认、认定或视为如此。",
+        "contextual_template": "被公认或认定为「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ とされている／とされる"
+        }
+      ],
+      "usage_notes": [
+        "常见于学术文献、法律制度说明与新闻报道。"
+      ],
+      "contrast_notes": [
+        "「と言われている」偏口耳相传的说法；「とされている」偏正式评定与权威结论。"
+      ],
+      "examples": [
+        {
+          "ja": "この建物は江戸時代に建てられたとされている。",
+          "zh": "据认定，这座建筑建于江户时代。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_kangaerareru",
+      "canonical_form": "〜と考えられる／〜とみられる",
+      "function_title": "客观推测",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以客观谨慎的书面语气表达基于证据推导出的合理看法或推测。",
+        "contextual_template": "基于客观依据可推断「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ と考えられる／とみられる"
+        }
+      ],
+      "usage_notes": [
+        "论文与新闻中广泛用于呈现非绝对化的客观判断。"
+      ],
+      "contrast_notes": [
+        "「と思う」表个人主观想法；「と考えられる」弱化个人色彩，突出客观推论。"
+      ],
+      "examples": [
+        {
+          "ja": "原因は機材の老朽化にあると考えられる。",
+          "zh": "原因可推断在于设备老化。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.to_mo_ieru",
+      "canonical_form": "〜と言える／〜と言ってもいい",
+      "function_title": "评价断言",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "在综合事实后作出具有概括性或略带缓冲余地的断言评价。",
+        "contextual_template": "可以评价或断言为「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ と言える／と言ってもいい"
+        }
+      ],
+      "usage_notes": [
+        "「と言っても過言ではない」表示“这样说也毫不夸张”，进一步强化断言力度。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "今回の企画は大きな成功だったと言える。",
+          "zh": "可以说这次企划取得了巨大成功。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_chigainai",
+      "canonical_form": "〜に違いない",
+      "function_title": "高度确信",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表达说话人基于直觉或线索对某事抱有极高把握的主观确信。",
+        "contextual_template": "断定必然是「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ に違いない"
+        }
+      ],
+      "usage_notes": [
+        "常与「きっと」「絶対に」呼应，表主观强烈确信。"
+      ],
+      "contrast_notes": [
+        "「はずだ」基于客观逻辑依据；「に違いない」更侧重说话人的强烈主观确信。"
+      ],
+      "examples": [
+        {
+          "ja": "鍵がないのは、机の上に忘れたに違いない。",
+          "zh": "钥匙不见了，一定是忘在桌子上了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_kimatteiru",
+      "canonical_form": "〜に決まっている",
+      "function_title": "主观断定",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以斩钉截铁的口语语气主观断定必然如此、绝无他可能。",
+        "contextual_template": "主观断定必定「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ に決まっている"
+        }
+      ],
+      "usage_notes": [
+        "偏口语，常带有不容置疑或略显武断的感情色彩。"
+      ],
+      "contrast_notes": [
+        "比「に違いない」更偏口语且主观断言语气更强。"
+      ],
+      "examples": [
+        {
+          "ja": "あんなに準備したんだから、合格するに決まっている。",
+          "zh": "准备得那么充分，肯定会合格的。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_suginai",
+      "canonical_form": "〜にすぎない",
+      "function_title": "仅此而已",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "指出某事物的程度、范围或地位仅止于此，并无更高或更深的分量。",
+        "contextual_template": "不过仅仅是「{antecedent}」而已。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形／名词 ＋ にすぎない"
+        }
+      ],
+      "usage_notes": [
+        "常与「単なる」「ただの」「ほんの」呼应使用。"
+      ],
+      "contrast_notes": [
+        "「にほかならない」强调排他性的唯一本质；「にすぎない」强调程度轻微、不过如此。"
+      ],
+      "examples": [
+        {
+          "ja": "それは単なる噂にすぎない。",
+          "zh": "那不过是纯粹的谣言而已。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.you_ni_naru",
+      "canonical_form": "〜ようになる",
+      "function_title": "能力与习惯转变",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示随着时间推移，从原本不能或不习惯的状态转变为能够、开始或养成习惯。",
+        "contextual_template": "逐渐转变为「{antecedent}」的新状态或能力。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／可能形／ない形 ＋ ようになる"
+        }
+      ],
+      "usage_notes": [
+        "多描述能力习得、习惯形成或自然状态的渐进变化。"
+      ],
+      "contrast_notes": [
+        "「ようにする」强调主体刻意努力促成；「ようになる」客观陈述变化已然达成。"
+      ],
+      "examples": [
+        {
+          "ja": "毎日練習して、ようやく泳げるようになった。",
+          "zh": "每天练习，终于学会游泳了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ta_hou_ga_ii",
+      "canonical_form": "〜たほうがいい／〜ないほうがいい",
+      "function_title": "建议劝告",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "向听者提出具体行动建议，说明采取或不采取该做法更为妥当。",
+        "contextual_template": "建议最好「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "past",
+          "text": "动词た形 ＋ ほうがいい"
+        },
+        {
+          "id": "neg",
+          "text": "动词ない形 ＋ ほうがいい"
+        }
+      ],
+      "usage_notes": [
+        "肯定建议通常用「た形」，否定建议用「ない形」。"
+      ],
+      "contrast_notes": [
+        "「べきだ」偏道德规范或强烈义务；「たほうがいい」偏具体处境下的实用建议。"
+      ],
+      "examples": [
+        {
+          "ja": "無理をせず、今日は早く休んだほうがいい。",
+          "zh": "别勉强自己，今天还是早点休息比较好。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.te_shikata_ga_nai",
+      "canonical_form": "〜てしかたがない／〜てしょうがない",
+      "function_title": "情难自禁",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示某种感情、身体感受或愿望极为强烈，到了难以克制的程度。",
+        "contextual_template": "「{antecedent}」的感受强烈得无法抑制。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "te",
+          "text": "动词／形容词て形 ＋ しかたがない／しょうがない"
+        }
+      ],
+      "usage_notes": [
+        "前项多为情感、感觉或愿望类表达（如「嬉しい・眠い・会いたい・気になる」）。"
+      ],
+      "contrast_notes": [
+        "「てたまらない」同样表强烈感受；「てしょうがない」更偏日常口语。"
+      ],
+      "examples": [
+        {
+          "ja": "合格の知らせを聞いて、嬉しくてしかたがない。",
+          "zh": "听到合格的消息，高兴得不得了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.zu_ni_irarenai",
+      "canonical_form": "〜ずに（は）いられない／〜ないではいられない",
+      "function_title": "情不自禁",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示受内在冲动或良知驱使，忍不住非要做某事不可。",
+        "contextual_template": "受内在情理或冲动驱使，忍不住要「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "irr",
+          "text": "动词未然形 ＋ ずに（は）いられない／ないではいられない"
+        }
+      ],
+      "usage_notes": [
+        "区别于义务「なければならない」，此处源于内心自发冲动而非外在规定。"
+      ],
+      "contrast_notes": [
+        "「てはいられない」表“不能继续放任某状态”；「ずにいられない」表“忍不住非做不可”。"
+      ],
+      "examples": [
+        {
+          "ja": "その話を聞いたら、笑わずにはいられなかった。",
+          "zh": "听了那个故事，实在忍不住笑出声来。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tewa_irarenai",
+      "canonical_form": "〜てはいられない",
+      "function_title": "刻不容缓",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示事态紧迫或情势不容许继续维持某种悠闲、停滞或被动的状态。",
+        "contextual_template": "情势紧迫，绝不能继续「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词连用形 ＋ てはいられない"
+        }
+      ],
+      "usage_notes": [
+        "多表达焦急、紧迫感或必须立刻采取行动的决心。"
+      ],
+      "contrast_notes": [
+        "「わけにはいかない」偏社会情理约束；「てはいられない」偏时间与情势的紧迫感。"
+      ],
+      "examples": [
+        {
+          "ja": "締切が近いので、のんびり休んではいられない。",
+          "zh": "截止日期临近，容不得悠闲休息了。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.dokoro_dewa_nai",
+      "canonical_form": "〜どころではない",
+      "function_title": "远非其时",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示当前处境极其紧张、忙碌或严重，根本无暇顾及或远非处于前项那种轻松状态。",
+        "contextual_template": "处境紧迫，根本谈不上或无暇「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／名词 ＋ どころではない"
+        }
+      ],
+      "usage_notes": [
+        "常与原因句连用，说明为何完全顾不上做某事。"
+      ],
+      "contrast_notes": [
+        "「どころか」连接前后分句表强烈反差；「どころではない」作句末谓语表无暇顾及。"
+      ],
+      "examples": [
+        {
+          "ja": "試験直前なので、遊ぶどころではない。",
+          "zh": "临近考试，根本没心思玩耍。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.nai_koto_mo_nai",
+      "canonical_form": "〜ないこともない／〜ないわけでもない",
+      "function_title": "双重否定委婉",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "通过双重否定委婉地表示“也不是完全不能／并非毫无可能”，语气保留余地。",
+        "contextual_template": "委婉肯定并非完全「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "neg",
+          "text": "否定形（ない） ＋ こともない／わけでもない"
+        }
+      ],
+      "usage_notes": [
+        "虽表肯定，但往往隐含消极保留条件或不够充分的前提。"
+      ],
+      "contrast_notes": [
+        "比直接肯定更委婉克制，常接「が」引出附加条件。"
+      ],
+      "examples": [
+        {
+          "ja": "時間があれば、手伝えないこともない。",
+          "zh": "如果有时间的话，也不是不能帮忙。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.made_mo_nai",
+      "canonical_form": "〜までもない",
+      "function_title": "无需特意",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示事情显而易见或程度轻微，完全用不着大费周章去实施前项动作。",
+        "contextual_template": "事理明了或程度轻微，根本无需特意「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "dict",
+          "text": "动词辞书形 ＋ までもない"
+        }
+      ],
+      "usage_notes": [
+        "惯用搭配如「言うまでもない」（不言而喻）、「驚くまでもない」。"
+      ],
+      "contrast_notes": [
+        "「ことはない」偏宽慰劝阻；「までもない」偏理性判断不值得大动干戈。"
+      ],
+      "examples": [
+        {
+          "ja": "わざわざ調べるまでもなく、答えは明らかだ。",
+          "zh": "根本用不着特意查证，答案显而易见。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.mono_ka",
+      "canonical_form": "〜ものか／〜もんか",
+      "function_title": "反语强否定",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以强烈的反问语气彻底否定某事的可能性或宣示绝不再做的决心。",
+        "contextual_template": "以反语语气断然否定「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "普通形 ＋ ものか／もんか"
+        }
+      ],
+      "usage_notes": [
+        "感情色彩浓烈，用于强烈拒绝、发誓不再重犯或断然否认。"
+      ],
+      "contrast_notes": [
+        "「わけがない」偏客观情理否定；「ものか」偏情绪化的反语宣示。"
+      ],
+      "examples": [
+        {
+          "ja": "あんな店へ二度と行くものか。",
+          "zh": "那种店我才不会再去第二次！"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kkonai",
+      "canonical_form": "〜っこない",
+      "function_title": "口语绝无可能",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "在口语中干脆地断言某件事绝对不可能办到或绝无可能发生。",
+        "contextual_template": "在口语中断言绝对不可能「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "cont",
+          "text": "动词连用形 ＋ っこない"
+        }
+      ],
+      "usage_notes": [
+        "用于日常随意口语，表达说话人的强烈否定判断。"
+      ],
+      "contrast_notes": [
+        "相当于「はずがない」「わけがない」的生动口语说法。"
+      ],
+      "examples": [
+        {
+          "ja": "こんな難しい問題、一人ではできっこない。",
+          "zh": "这么难的题，一个人根本不可能做出来。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.zu_ni_sumu",
+      "canonical_form": "〜ずにすむ／〜ないですむ",
+      "function_title": "得以免除",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示结果较为幸运，不用付出原本担心的代价或免去了不必要的麻烦行为。",
+        "contextual_template": "得以免于「{antecedent}」便顺利了结。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "irr",
+          "text": "动词未然形 ＋ ずにすむ／ないですむ"
+        }
+      ],
+      "usage_notes": [
+        "常表达庆幸避免了损失、开销、手术或纠纷。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "早めに修理したので、買い替えずにすんだ。",
+          "zh": "因为及早修理了，所以免去了重新购买。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tsumori_da",
+      "canonical_form": "〜つもりだ",
+      "function_title": "意图打算与自以为",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "接动词辞书形/ない形表示主体打算或计划；接た形/状态形表示“自以为如此”。",
+        "contextual_template": "表示主体打算「{antecedent}」，或自以为「{antecedent}」。"
+      },
+      "senses": [
+        {
+          "id": "believe_self",
+          "title": "自以为",
+          "generic": "表示主观上自以为已达成或处于某状态。",
+          "contextual_template": "表示主体自以为已经「{antecedent}」。"
+        },
+        {
+          "id": "intention",
+          "title": "意图打算",
+          "generic": "表示主体事先抱有的行动打算或计划。",
+          "contextual_template": "表示主体打算实施「{antecedent}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "dict",
+          "text": "动词辞书形／ない形 ＋ つもりだ"
+        },
+        {
+          "id": "past",
+          "text": "动词た形／状态形 ＋ つもりだ"
+        }
+      ],
+      "usage_notes": [
+        "否定打算常用「〜ないつもりだ」或「〜つもりはない」。"
+      ],
+      "contrast_notes": [
+        "「(よ)うと思う」侧重当场萌生的想法；「つもりだ」侧重较为确定的事前打算。"
+      ],
+      "examples": [
+        {
+          "ja": "来年は資格試験を受けるつもりだ。",
+          "zh": "明年打算参加资格考试。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.o_go_itadaku",
+      "canonical_form": "お／ご〜いただく",
+      "function_title": "框式谦让受惠",
+      "category_label_override": "敬语框架",
+      "register": "敬语",
+      "jlpt": "N3",
+      "composition_pattern": "{prefix} ＋ {core_act} ＋ {v_itadaku}",
+      "summary": {
+        "generic": "以谦让敬语表达蒙受尊长或对方实施某一行为的郑重谢意或委婉请求。",
+        "contextual_template": "谦恭表达蒙受对方「{core_act}」之惠。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "frame",
+          "text": "お＋动词连用形＋いただく／ご＋サ变名词＋いただく"
+        }
+      ],
+      "usage_notes": [
+        "常以可能形「いただけますか」用于商务礼貌请求。"
+      ],
+      "contrast_notes": [
+        "「お〜くださる」以对方为主语表尊敬；「お〜いただく」以己方为主语表谦让受惠。"
+      ],
+      "examples": [
+        {
+          "ja": "貴重なお時間をいただき、誠にありがとうございます。",
+          "zh": "蒙您拨冗赐教，万分感谢。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sasete_itadaku",
+      "canonical_form": "〜させていただく",
+      "function_title": "使役谦让请示",
+      "category_label_override": "敬语框架",
+      "register": "敬语",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以“承蒙允许我做某事”的谦逊形式，礼貌地表达己方即将采取的正式行动。",
+        "contextual_template": "谦逊表达承蒙准许由己方实施「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词使役て形 ＋ いただく"
+        }
+      ],
+      "usage_notes": [
+        "广泛用于商务发言、说明、致谢与请假等正式场合。"
+      ],
+      "contrast_notes": [
+        "比「お〜する」更加委婉客气，隐含征得对方许可的姿态。"
+      ],
+      "examples": [
+        {
+          "ja": "これより資料の内容を確認させていただきます。",
+          "zh": "接下来请允许我确认一下资料内容。"
+        }
+      ],
+      "review_status": "reviewed"
+    }
+  ]
+}

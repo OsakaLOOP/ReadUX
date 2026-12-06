@@ -1,0 +1,547 @@
+{
+  "schema": "readux.construction-rules-source.v2",
+  "category": "adnominal_quotation",
+  "rules": [
+    {
+      "id": "g5.toiu_adnominal",
+      "entry_id": "construction.toiu_adnominal",
+      "pass": "pass1_local_core",
+      "priority": 98,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "fixed_surfaces": [
+            "という"
+          ],
+          "lemmas": [
+            "いう",
+            "言う"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "引用助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_iu",
+            "role": "core",
+            "label": "连体同位动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "いう",
+                    "言う"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "consequent": {
+          "accept": [
+            "nominal"
+          ],
+          "dep_class": "nominal_modifier",
+          "expand": "head"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "内容同位"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "clause"
+          },
+          {
+            "branch_id": "nom",
+            "when": "nominal"
+          }
+        ],
+        "senses": [
+          {
+            "branch_id": "content",
+            "when": "antecedent_is_clause"
+          },
+          {
+            "branch_id": "naming",
+            "when": "default"
+          }
+        ]
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g5.toitta_adnominal",
+      "entry_id": "construction.toitta_adnominal",
+      "pass": "pass1_local_core",
+      "priority": 100,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "fixed_surfaces": [
+            "といった"
+          ],
+          "lemmas": [
+            "いう",
+            "言う"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "引用助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "verb_itta",
+            "role": "core",
+            "label": "例示同位成分",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "いっ",
+                    "言っ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "た"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "phrase"
+        },
+        "consequent": {
+          "accept": [
+            "nominal"
+          ],
+          "dep_class": "nominal_modifier",
+          "expand": "head"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "例示同位"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "nominal"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g5.tte_adnominal",
+      "entry_id": "construction.tte_adnominal",
+      "pass": "pass1_local_core",
+      "priority": 95,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "って"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_tte",
+            "role": "core",
+            "label": "口语同位连接",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "って"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "いう",
+                    "言う"
+                  ],
+                  "variant_id": "colloquial_tteiu"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "って"
+                  ],
+                  "variant_id": "colloquial_tte"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "consequent": {
+          "accept": [
+            "nominal"
+          ],
+          "dep_class": "nominal_modifier",
+          "expand": "head"
+        },
+        "refined_role": "口语内容同位"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "clause"
+          },
+          {
+            "branch_id": "clause",
+            "when": "quoted_span"
+          },
+          {
+            "branch_id": "nom",
+            "when": "nominal"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g5.tono_adnominal",
+      "entry_id": "construction.tono_adnominal",
+      "pass": "pass1_local_core",
+      "priority": 102,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "と"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "引用助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_no",
+            "role": "core",
+            "label": "连体助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "の"
+                  ],
+                  "variant_id": "quotative_tono"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "consequent": {
+          "accept": [
+            "nominal"
+          ],
+          "dep_class": "nominal_modifier",
+          "expand": "head"
+        },
+        "refined_role": "转述同位"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g5.nante_adnominal",
+      "entry_id": "construction.nante_adnominal",
+      "pass": "pass1_local_core",
+      "priority": 96,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "なんて"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_nante",
+            "role": "core",
+            "label": "口语例示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "なんて"
+                  ],
+                  "variant_id": "colloquial"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "consequent": {
+          "accept": [
+            "nominal"
+          ],
+          "dep_class": "nominal_modifier",
+          "expand": "head"
+        },
+        "refined_role": "惊讶例示同位"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "clause"
+          },
+          {
+            "branch_id": "nom",
+            "when": "nominal"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g5.naradewa",
+      "entry_id": "construction.naradewa",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "なら"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "独有核心",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "なら"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "の"
+                  ],
+                  "variant_id": "adnominal"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ならでは"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "の"
+                  ],
+                  "variant_id": "adnominal"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "phrase"
+        },
+        "consequent": {
+          "accept": [
+            "nominal"
+          ],
+          "dep_class": "nominal_modifier",
+          "expand": "head"
+        },
+        "refined_role": "独有特质"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g5.naru_adnominal",
+      "entry_id": "construction.naru_adnominal",
+      "pass": "pass1_local_core",
+      "priority": 94,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "なる"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "aux_naru",
+            "role": "core",
+            "label": "文言断定连体",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "なる"
+                  ],
+                  "pos_major": [
+                    "助動詞",
+                    "連体詞"
+                  ],
+                  "variant_id": "literary"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "phrase"
+        },
+        "consequent": {
+          "accept": [
+            "nominal"
+          ],
+          "dep_class": "nominal_modifier",
+          "expand": "head"
+        },
+        "refined_role": "书面称谓"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    }
+  ]
+}

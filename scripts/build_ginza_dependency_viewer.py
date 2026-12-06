@@ -18,14 +18,34 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT = ROOT / "experiments" / "ginza-dependency-viewer.html"
-DEFAULT_RULES_PATH = ROOT / "configs" / "unidic-nlp" / "constructions" / "rules.json"
+DEFAULT_MATCHER_PATH = ROOT / "configs" / "unidic-nlp" / "constructions" / "compiled" / "construction_matcher.json"
+DEFAULT_ENTRIES_PATH = ROOT / "configs" / "unidic-nlp" / "constructions" / "compiled" / "construction_entries.json"
 
 
-def load_rules_catalog(rules_path: Path = DEFAULT_RULES_PATH) -> dict:
-    """读取 L9 构式声明式规则配置（rules.json）。"""
-    if not rules_path.is_file():
-        return {"schema": "readux.construction-rules.v1", "version": "1.0.0", "rules": []}
-    return json.loads(rules_path.read_text(encoding="utf-8"))
+def load_rules_catalog(
+    matcher_path: Path = DEFAULT_MATCHER_PATH,
+    entries_path: Path = DEFAULT_ENTRIES_PATH,
+) -> dict:
+    """从正式编译产物读取 L9 构式匹配规则与词条，组装为工作台兼容视图。"""
+    if not matcher_path.is_file() or not entries_path.is_file():
+        return {"schema": "readux.construction-matcher.v2", "version": "2.0.0", "rules": []}
+    matcher_doc = json.loads(matcher_path.read_text(encoding="utf-8"))
+    entries_doc = json.loads(entries_path.read_text(encoding="utf-8"))
+    entries_map = entries_doc.get("entries", {})
+    merged_rules = []
+    for r in matcher_doc.get("rules", []):
+        entry = entries_map.get(r["entry_id"], {})
+        merged_rules.append({
+            **r,
+            "rule_id": r["id"],
+            "concept_id": r["entry_id"],
+            "entry": entry,
+        })
+    return {
+        "schema": matcher_doc.get("schema", "readux.construction-matcher.v2"),
+        "version": matcher_doc.get("catalog_revision", "2.0.0"),
+        "rules": merged_rules,
+    }
 
 
 def extract_viewer_payload_from_html(html_path: Path) -> dict:
@@ -159,6 +179,70 @@ def run_live_analysis(sentences: list[tuple[str, str, str, str]], exe: Path) -> 
         return results
 
 
+def hydrate_viewer_construction(artifact: dict) -> dict:
+    """将 v2 轻量 ConstructionArtifact 结合 compiled/construction_entries.json 补全为检查器展示字段。"""
+    if not DEFAULT_ENTRIES_PATH.is_file():
+        return artifact
+    entries_doc = json.loads(DEFAULT_ENTRIES_PATH.read_text(encoding="utf-8"))
+    entries_map = entries_doc.get("entries", {})
+    variant_labels = entries_doc.get("variant_labels", {})
+    hydrated_occs = []
+    for occ in artifact.get("occurrences", []):
+        if "contextual" in occ:
+            hydrated_occs.append(occ)
+            continue
+        entry = entries_map.get(occ.get("entry_id", ""), {})
+        vars_map = {"skeleton": occ.get("actual_surface", "")}
+        for s in occ.get("slots", []):
+            vars_map[s["name"]] = s.get("surface", "")
+        def interp(tpl: str) -> str:
+            out = tpl or ""
+            for k, v in vars_map.items():
+                out = out.replace("{" + k + "}", v)
+            return out
+        senses = entry.get("senses", [])
+        resolved_sem = None
+        cand_sems = []
+        if senses and occ.get("resolved_sense_id"):
+            for s in senses:
+                view = {"id": s["id"], "label": s["title"], "description": interp(s.get("contextual_template", s.get("generic", "")))}
+                if s["id"] == occ["resolved_sense_id"]:
+                    resolved_sem = view
+                elif s["id"] in occ.get("candidate_sense_ids", []):
+                    cand_sems.append(view)
+        summary_text = (
+            resolved_sem["description"]
+            if resolved_sem
+            else interp((entry.get("summary") or {}).get("contextual_template", ""))
+        )
+        hydrated_occs.append({
+            **occ,
+            "concept_id": occ.get("entry_id", ""),
+            "canonical_form": entry.get("canonical_form", occ.get("actual_surface", "")),
+            "title": entry.get("function_title", ""),
+            "register": entry.get("register", ""),
+            "jlpt_level": entry.get("jlpt", ""),
+            "variant_tags": [variant_labels.get(v, v) for v in occ.get("variant_ids", [])],
+            "refined_role_label": occ.get("refined_role"),
+            "contextual": {
+                "actual_surface": occ.get("actual_surface", ""),
+                "instantiated_formula": interp(entry.get("composition_pattern", "{skeleton}")),
+                "rendered_summary": summary_text,
+                "matched_connection_branch_id": occ.get("matched_connection_id"),
+                "connection_branches": [
+                    {"id": c["id"], "label": c["text"], "matched": c["id"] == occ.get("matched_connection_id")}
+                    for c in entry.get("connections", [])
+                ],
+                "resolved_semantic_branch": resolved_sem,
+                "candidate_semantic_branches": cand_sems,
+                "usage_notes": entry.get("usage_notes", []),
+                "contrast_notes": entry.get("contrast_notes", []),
+                "examples": entry.get("examples", []),
+            },
+        })
+    return {**artifact, "occurrences": hydrated_occs}
+
+
 def compact_sample(item: dict) -> dict:
     """裁剪单句负载，保留完整 GiNZA、UniDic、L4、L7 摘要与 L9 构式产物。"""
     doc = item["document"]
@@ -272,14 +356,14 @@ def compact_sample(item: dict) -> dict:
         "formation_nodes": formation_nodes,
         "morphology_chains": morph_chains,
         "phrase_summary": phrase_summary,
-        "construction": doc.get("construction", {
-            "schema": "readux.construction-artifact.v1",
+        "construction": hydrate_viewer_construction(doc.get("construction", {
+            "schema": "readux.construction-artifact.v2",
             "occurrences": [],
             "morpheme_index": {},
             "category_index": {},
             "shadowed_l4_operator_ids": [],
             "diagnostics": [],
-        }),
+        })),
         "structure_graph": {
             "schema": sg.get("schema"),
             "selection_version": sg.get("selection_version"),

@@ -9,7 +9,7 @@
 use crate::{
     model::{MorphemeToken, ProviderToken},
     morphology::{ConnectionForm, MorphologyArtifact},
-    phrase::{AnalysisStatus, PhraseArtifact, UdPos},
+    phrase::{AnalysisStatus, ClauseKind, PhraseArtifact, QuoteScope, QuoteScopeKind, UdPos},
     source_alignment::SourceAlignmentIndex,
 };
 use serde::{Deserialize, Serialize};
@@ -18,9 +18,16 @@ use std::{
     sync::OnceLock,
 };
 
-pub const SCHEMA: &str = "readux.construction-artifact.v1";
+pub const SCHEMA: &str = "readux.construction-artifact.v2";
+pub const ALGORITHM_REVISION: u32 = 3;
 
-const DEFAULT_RULES_JSON: &str = include_str!("../../../configs/unidic-nlp/constructions/rules.json");
+pub const CATALOG_SOURCE: &str =
+    include_str!("../../../configs/unidic-nlp/constructions/compiled/construction_matcher.json");
+
+/// 返回内置构式匹配目录的内容摘要修订号（用于缓存失效与状态诊断）。
+pub fn catalog_revision() -> &'static str {
+    &catalog().catalog_revision
+}
 
 // ============================================================================
 // 一、公开协议与内部对象模型
@@ -62,12 +69,12 @@ impl ConstructionCategory {
     pub fn zh_label(self) -> &'static str {
         match self {
             Self::CompoundPostposition => "复合格助词",
-            Self::ClausalConnective => "复合接续与形式名词从句",
-            Self::FunctionalPredicate => "功能谓语与句末情态",
-            Self::CorrelativeFrame => "非连续呼应框架",
-            Self::AdnominalQuotation => "连体同位与引用",
-            Self::DiscourseConnective => "话语逻辑接续",
-            Self::IdiomaticCollocation => "格框架惯用搭配",
+            Self::ClausalConnective => "从句接续",
+            Self::FunctionalPredicate => "复合谓语",
+            Self::CorrelativeFrame => "呼应框架",
+            Self::AdnominalQuotation => "连体同位",
+            Self::DiscourseConnective => "话语接续",
+            Self::IdiomaticCollocation => "惯用搭配",
         }
     }
 }
@@ -109,7 +116,7 @@ pub struct MorphemeConstructionRef {
     pub hit_role: ConstructionHitRole,
 }
 
-/// 构式骨架内部扁平组成元素（非递归，仅用于呈现构成方式）。
+/// 构式骨架内部扁平组成元素（非递归，仅记录本句组成片段）。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ConstituentElement {
     pub slot_name: String,
@@ -120,7 +127,7 @@ pub struct ConstituentElement {
     pub char_range: [usize; 2],
     pub morpheme_indices: Vec<usize>,
     #[serde(default)]
-    pub variant_tag: Option<String>,
+    pub variant_id: Option<String>,
 }
 
 /// 具名槽位绑定结果（区分骨架槽与语境引数槽）。
@@ -154,52 +161,7 @@ pub struct TailInflectionStep {
     pub char_range: [usize; 2],
 }
 
-/// 学校语法接续分支视图项。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct ConnectionBranchView {
-    pub id: String,
-    pub label: String,
-    pub matched: bool,
-}
-
-/// 语义分支视图项。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct SemanticBranchView {
-    pub id: String,
-    pub label: String,
-    pub description: String,
-}
-
-/// 构式双语例句。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct ConstructionExample {
-    pub ja: String,
-    pub zh: String,
-}
-
-/// 面向前端教育语法动态词条的语境实例化投影。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-pub struct ContextualProjection {
-    pub actual_surface: String,
-    pub instantiated_formula: String,
-    pub rendered_summary: String,
-    #[serde(default)]
-    pub matched_connection_branch_id: Option<String>,
-    #[serde(default)]
-    pub connection_branches: Vec<ConnectionBranchView>,
-    #[serde(default)]
-    pub resolved_semantic_branch: Option<SemanticBranchView>,
-    #[serde(default)]
-    pub candidate_semantic_branches: Vec<SemanticBranchView>,
-    #[serde(default)]
-    pub usage_notes: Vec<String>,
-    #[serde(default)]
-    pub contrast_notes: Vec<String>,
-    #[serde(default)]
-    pub examples: Vec<ConstructionExample>,
-}
-
-/// L7 范围托盘从句折叠提示（用于精简 G3 功能谓语产生的机械双层从句）。
+/// L7 范围托盘从句折叠提示（用于合并功能谓语产生的机械双层从句）。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ClauseFoldingHint {
     pub outer_clause_id: Option<String>,
@@ -208,7 +170,7 @@ pub struct ClauseFoldingHint {
     pub label: String,
 }
 
-/// 规则审计与反例拦截诊断项（供检查器观察匹配与排除轨迹）。
+/// 规则审计与反例拦截诊断项（供检查器观察匹配与排除轨迹；会话投影与缓存落盘时剥离）。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ConstructionDiagnostic {
     pub rule_id: String,
@@ -219,29 +181,94 @@ pub struct ConstructionDiagnostic {
     pub reason: String,
 }
 
-/// 单个已识别的固定构式或搭配实例。
+/// 统一 12 类复句逻辑关系（贯通 L4 基础接续助词、L9 G2 从句接续与 G4 跨分句呼应框架）。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ClauseRelationKind {
+    Causal,
+    Conditional,
+    Concessive,
+    Temporal,
+    Discovery,
+    Purpose,
+    Result,
+    ContrastParallel,
+    AdditiveProgressive,
+    ProportionalConcomitant,
+    MannerState,
+    CleftExplanation,
+}
+
+impl ClauseRelationKind {
+    pub fn zh_label(self) -> &'static str {
+        match self {
+            Self::Causal => "因果理由",
+            Self::Conditional => "条件假定",
+            Self::Concessive => "逆接让步",
+            Self::Temporal => "时间继起",
+            Self::Discovery => "既定发现",
+            Self::Purpose => "目的用途",
+            Self::Result => "结果归结",
+            Self::ContrastParallel => "对比并列",
+            Self::AdditiveProgressive => "递进反差",
+            Self::ProportionalConcomitant => "伴随比例",
+            Self::MannerState => "方式付带",
+            Self::CleftExplanation => "分裂解释",
+        }
+    }
+}
+
+/// 统一复句逻辑关系投影项（供 L7 句法图精化从句连线标签及复句分析消费）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ClauseRelationRef {
+    pub id: String,
+    pub source: String, // "construction" | "l4_connective"
+    pub kind: ClauseRelationKind,
+    pub role_label: String,
+    pub status: AnalysisStatus,
+    #[serde(default)]
+    pub candidate_kinds: Vec<ClauseRelationKind>,
+    #[serde(default)]
+    pub sub_clause_id: Option<String>,
+    #[serde(default)]
+    pub host_clause_id: Option<String>,
+    pub marker_surface: String,
+    pub marker_range: [usize; 2],
+    #[serde(default)]
+    pub sub_range: Option<[usize; 2]>,
+    #[serde(default)]
+    pub host_range: Option<[usize; 2]>,
+    #[serde(default)]
+    pub occurrence_id: Option<String>,
+    #[serde(default)]
+    pub evidence: Vec<String>,
+}
+
+/// 单个已识别的固定构式或搭配实例（v2 轻量实例协议：静态词条由前端按 `entry_id` 关联）。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ConstructionOccurrence {
     pub id: String,
     pub rule_id: String,
-    pub concept_id: String,
+    pub entry_id: String,
     pub pass: ExtractionPass,
     pub category: ConstructionCategory,
-    pub canonical_form: String,
-    pub title: String,
-    pub register: String,
-    pub jlpt_level: String,
     pub status: AnalysisStatus,
+    pub actual_surface: String,
     pub skeleton_ranges: Vec<[usize; 2]>,
     pub full_span_range: [usize; 2],
     pub morpheme_indices: Vec<usize>,
     pub constituents: Vec<ConstituentElement>,
     pub slots: Vec<BoundSlot>,
     #[serde(default)]
-    pub variant_tags: Vec<String>,
+    pub variant_ids: Vec<String>,
     #[serde(default)]
     pub tail_inflection: Option<TailInflectionSummary>,
-    pub contextual: ContextualProjection,
+    #[serde(default)]
+    pub matched_connection_id: Option<String>,
+    #[serde(default)]
+    pub resolved_sense_id: Option<String>,
+    #[serde(default)]
+    pub candidate_sense_ids: Vec<String>,
     #[serde(default)]
     pub related_occurrence_ids: Vec<String>,
     #[serde(default)]
@@ -253,7 +280,9 @@ pub struct ConstructionOccurrence {
     #[serde(default)]
     pub clause_folding_hint: Option<ClauseFoldingHint>,
     #[serde(default)]
-    pub refined_role_label: Option<String>,
+    pub refined_role: Option<String>,
+    #[serde(default)]
+    pub clause_relation_kind: Option<ClauseRelationKind>,
     #[serde(default)]
     pub evidence: Vec<String>,
 }
@@ -264,6 +293,8 @@ pub struct ConstructionArtifact {
     pub schema: String,
     #[serde(default)]
     pub occurrences: Vec<ConstructionOccurrence>,
+    #[serde(default)]
+    pub clause_relations: Vec<ClauseRelationRef>,
     #[serde(default)]
     pub morpheme_index: BTreeMap<usize, Vec<MorphemeConstructionRef>>,
     #[serde(default)]
@@ -279,6 +310,7 @@ impl Default for ConstructionArtifact {
         Self {
             schema: SCHEMA.into(),
             occurrences: Vec::new(),
+            clause_relations: Vec::new(),
             morpheme_index: BTreeMap::new(),
             category_index: BTreeMap::new(),
             shadowed_l4_operator_ids: Vec::new(),
@@ -292,24 +324,38 @@ impl Default for ConstructionArtifact {
 // ============================================================================
 
 #[derive(Debug, Clone, Deserialize)]
-struct RulesCatalogFile {
+struct CompiledMatcherFile {
     #[allow(dead_code)]
     schema: String,
-    #[allow(dead_code)]
-    version: String,
+    catalog_revision: String,
     rules: Vec<ConstructionRuleSpec>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 struct ConstructionRuleSpec {
-    rule_id: String,
-    concept_id: String,
+    id: String,
+    entry_id: String,
     pass: ExtractionPass,
     category: ConstructionCategory,
     #[serde(default = "default_priority")]
     priority: i32,
     matcher: MatcherSpec,
-    entry: EntryTemplateSpec,
+    #[serde(default)]
+    branch_rules: BranchRulesSpec,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+struct BranchRulesSpec {
+    #[serde(default)]
+    connections: Vec<BranchConditionSpec>,
+    #[serde(default)]
+    senses: Vec<BranchConditionSpec>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct BranchConditionSpec {
+    branch_id: String,
+    when: String,
 }
 
 fn default_priority() -> i32 {
@@ -336,7 +382,9 @@ enum MatcherSpec {
         #[serde(default)]
         clause_folding: bool,
         #[serde(default)]
-        refined_role_label: Option<String>,
+        refined_role: Option<String>,
+        #[serde(default)]
+        clause_relation_kind: Option<ClauseRelationKind>,
     },
     Collocation {
         arg_lemmas: Vec<String>,
@@ -347,6 +395,10 @@ enum MatcherSpec {
         predicate_polarity: Option<String>,
         #[serde(default)]
         dep_class: Option<String>,
+        #[serde(default)]
+        refined_role: Option<String>,
+        #[serde(default)]
+        clause_relation_kind: Option<ClauseRelationKind>,
     },
     Correlative {
         mode: String,
@@ -386,7 +438,62 @@ enum MatcherSpec {
         supersedes_both: bool,
         #[serde(default)]
         supersedes_tail_rule_ids: Vec<String>,
+        #[serde(default)]
+        head: Option<BiAnchorEndpointSpec>,
+        #[serde(default)]
+        tail: Option<BiAnchorEndpointSpec>,
+        #[serde(default)]
+        relation: Option<BiAnchorRelationSpec>,
+        #[serde(default)]
+        supersedes: Option<String>,
+        #[serde(default)]
+        refined_role: Option<String>,
+        #[serde(default)]
+        clause_relation_kind: Option<ClauseRelationKind>,
     },
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+struct BiAnchorEndpointSpec {
+    anchor_kind: String, // "construction" | "l4_operator" | "lemma" | "particle" | "sequence" | "predicate_feature"
+    #[serde(default)]
+    rule_ids: Vec<String>,
+    #[serde(default)]
+    l4_operators: Vec<String>,
+    #[serde(default)]
+    lemmas: Vec<String>,
+    #[serde(default)]
+    surfaces: Vec<String>,
+    #[serde(default)]
+    particles: Vec<String>,
+    #[serde(default)]
+    sequences: Vec<Vec<String>>,
+    #[serde(default)]
+    polarity: Option<String>, // "any" | "positive" | "negative"
+    #[serde(default)]
+    tense: Option<String>, // "any" | "past" | "nonpast"
+    #[serde(default)]
+    pos_major: Vec<String>,
+    #[serde(default)]
+    expand_bunsetsu: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+struct BiAnchorRelationSpec {
+    #[serde(default)]
+    clause_topology: Option<String>, // "same_clause" | "dep_to_parent_clause" | "sibling_clauses" | "advmod_chain" | "any_in_hops"
+    #[serde(default = "default_max_hops")]
+    max_clause_hops: usize,
+    #[serde(default)]
+    require_same_lemma: bool,
+    #[serde(default = "default_true")]
+    require_head_before_tail: bool,
+    #[serde(default)]
+    max_token_distance: Option<usize>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn default_max_hops() -> usize {
@@ -430,7 +537,7 @@ struct TokenMatcherSpec {
     #[serde(default)]
     not_surfaces: Vec<String>,
     #[serde(default)]
-    variant_tag: Option<String>,
+    variant_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -441,43 +548,10 @@ struct ExternalSlotSpec {
     dep_class: Option<String>,
     #[serde(default)]
     expand: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct EntryTemplateSpec {
-    canonical_form: String,
-    title: String,
     #[serde(default)]
-    register: String,
+    linking_bridges: Vec<String>,
     #[serde(default)]
-    jlpt_level: String,
-    formula_template: String,
-    dynamic_summary_template: String,
-    #[serde(default)]
-    connection_branches: Vec<ConnectionBranchSpec>,
-    #[serde(default)]
-    semantic_branches: Vec<SemanticBranchSpec>,
-    #[serde(default)]
-    usage_notes: Vec<String>,
-    #[serde(default)]
-    contrast_notes: Vec<String>,
-    #[serde(default)]
-    examples: Vec<ConstructionExample>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct ConnectionBranchSpec {
-    id: String,
-    label: String,
-    condition: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-struct SemanticBranchSpec {
-    id: String,
-    label: String,
-    condition: String,
-    desc: String,
+    optional: bool,
 }
 
 // ============================================================================
@@ -485,7 +559,9 @@ struct SemanticBranchSpec {
 // ============================================================================
 
 struct CompiledCatalog {
+    catalog_revision: String,
     rules: Vec<ConstructionRuleSpec>,
+    max_anchor_lookback: Vec<usize>,
     by_fixed_surface: HashMap<String, Vec<usize>>,
     by_lemma: HashMap<String, Vec<usize>>,
     by_surface: HashMap<String, Vec<usize>>,
@@ -497,13 +573,17 @@ struct CompiledCatalog {
 static CATALOG: OnceLock<CompiledCatalog> = OnceLock::new();
 
 fn catalog() -> &'static CompiledCatalog {
-    CATALOG.get_or_init(|| compile_catalog(DEFAULT_RULES_JSON).expect("内置构式规则 JSON 解析失败"))
+    CATALOG.get_or_init(|| {
+        compile_catalog(CATALOG_SOURCE).expect("内置构式编译产物 construction_matcher.json 解析失败")
+    })
 }
 
 fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
-    let parsed: RulesCatalogFile =
+    let parsed: CompiledMatcherFile =
         serde_json::from_str(json_str).map_err(|e| format!("构式规则解析错误：{e}"))?;
     let mut cat = CompiledCatalog {
+        catalog_revision: parsed.catalog_revision,
+        max_anchor_lookback: Vec::with_capacity(parsed.rules.len()),
         rules: parsed.rules,
         by_fixed_surface: HashMap::new(),
         by_lemma: HashMap::new(),
@@ -513,8 +593,17 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
         correlative_rules: Vec::new(),
     };
     for (idx, rule) in cat.rules.iter().enumerate() {
+        let mut lookback = 3usize;
         match &rule.matcher {
-            MatcherSpec::LocalSkeleton { anchors, .. } => {
+            MatcherSpec::LocalSkeleton { anchors, skeleton, .. } => {
+                let skel_max_tokens: usize = skeleton
+                    .iter()
+                    .map(|s| {
+                        let max_alt = s.alternatives.iter().map(|a| a.len()).max().unwrap_or(1);
+                        max_alt + s.allow_gap_tokens
+                    })
+                    .sum();
+                lookback = skel_max_tokens.clamp(3, 10);
                 for s in &anchors.fixed_surfaces {
                     cat.by_fixed_surface.entry(s.clone()).or_default().push(idx);
                 }
@@ -535,6 +624,7 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
                 cat.correlative_rules.push(idx);
             }
         }
+        cat.max_anchor_lookback.push(lookback);
     }
     Ok(cat)
 }
@@ -784,6 +874,196 @@ impl<'a> EvalContext<'a> {
         })
     }
 
+    fn bunsetsu_has_polite(&self, b_idx: usize) -> bool {
+        self.bunsetsu_has_l4_operator(b_idx, "politeness_masu")
+            || self.bunsetsu_has_l4_operator(b_idx, "politeness_desu")
+            || self.bunsetsu_has_l4_operator(b_idx, "polite_negative")
+    }
+
+    fn bunsetsu_has_te_iru(&self, b_idx: usize) -> bool {
+        if self.bunsetsu_has_l4_operator(b_idx, "te_iru")
+            || self.bunsetsu_has_l4_operator(b_idx, "contracted_te_iru")
+        {
+            return true;
+        }
+        let b = &self.phrase.bunsetsu[b_idx];
+        let mut saw_te = false;
+        for &m in &b.morpheme_indices {
+            let s = self.morphemes[m].surface.as_str();
+            if matches!(s, "て" | "で") {
+                saw_te = true;
+            } else if saw_te
+                && (matches!(s, "いる" | "い" | "おる" | "おり" | "てる" | "でる")
+                    || self.primary_lemma(m) == "居る"
+                    || self.primary_lemma(m) == "いる")
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn quote_scope_ending_at(&self, char_end: usize) -> Option<&'a QuoteScope> {
+        self.phrase
+            .quote_scopes
+            .iter()
+            .filter(|qs| matches!(qs.kind, QuoteScopeKind::Quote | QuoteScopeKind::BookQuote))
+            .filter(|qs| qs.char_range[1] == char_end)
+            .max_by_key(|qs| qs.char_range[1].saturating_sub(qs.char_range[0]))
+    }
+
+    fn host_clause_for_morpheme(&self, m_idx: usize) -> Option<usize> {
+        if let Some(c_idx) = self.morpheme_to_clause[m_idx] {
+            if let Some(pid) = self.phrase.clauses[c_idx].parent_clause_id.as_deref() {
+                if let Some(&pc) = self.clause_by_id.get(pid) {
+                    return Some(pc);
+                }
+            }
+        }
+        if let Some(b_idx) = self.morpheme_to_bunsetsu[m_idx] {
+            if let Some(tid) = self.phrase.bunsetsu[b_idx].dep_target_bunsetsu_id.as_deref() {
+                if let Some(&tb) = self.bunsetsu_by_id.get(tid) {
+                    if let Some(&tm) = self.phrase.bunsetsu[tb].morpheme_indices.first() {
+                        if let Some(tc) = self.morpheme_to_clause[tm] {
+                            if self.morpheme_to_clause[m_idx] != Some(tc) {
+                                return Some(tc);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    fn host_head_bunsetsu_for_morpheme(&self, m_idx: usize) -> Option<usize> {
+        if let Some(hc) = self.host_clause_for_morpheme(m_idx) {
+            if let Some(&hb) = self.bunsetsu_by_id.get(&self.phrase.clauses[hc].head_bunsetsu_id) {
+                return Some(hb);
+            }
+        }
+        if let Some(b_idx) = self.morpheme_to_bunsetsu[m_idx] {
+            if let Some(tid) = self.phrase.bunsetsu[b_idx].dep_target_bunsetsu_id.as_deref() {
+                if let Some(&tb) = self.bunsetsu_by_id.get(tid) {
+                    return Some(tb);
+                }
+            }
+        }
+        None
+    }
+
+    /// 校验两个词元在 L7 小句树与文节依存树上的有向拓扑关系。
+    fn check_clause_topology(
+        &self,
+        m_a: usize,
+        m_b: usize,
+        topology: &str,
+        max_hops: usize,
+    ) -> bool {
+        if !self.same_quote_scope(m_a, m_b) || !self.same_logical_sentence(m_a, m_b) {
+            return false;
+        }
+        let ca = self.morpheme_to_clause[m_a];
+        let cb = self.morpheme_to_clause[m_b];
+        // 无 GiNZA 来源时，本地文节缺少跨从句 parent_clause_id 与 dep_target 边，采用同逻辑句有界小句距离回退
+        if !self.alignment.has_ginza {
+            return match topology {
+                "same_clause" => match (ca, cb) {
+                    (Some(a), Some(b)) => a.abs_diff(b) <= 1,
+                    _ => true,
+                },
+                _ => match (ca, cb) {
+                    (Some(a), Some(b)) => a.abs_diff(b) <= max_hops + 3,
+                    _ => true,
+                },
+            };
+        }
+        match topology {
+            "same_clause" => match (ca, cb) {
+                (Some(a), Some(b)) => a == b,
+                _ => true,
+            },
+            "dep_to_parent_clause" => {
+                // 沿小句父链向上最多 max_hops 跳
+                if let (Some(a), Some(b)) = (ca, cb) {
+                    if a == b {
+                        return true;
+                    }
+                    let mut cur = a;
+                    for _ in 0..max_hops {
+                        let Some(pid) = self.phrase.clauses[cur].parent_clause_id.as_deref() else {
+                            break;
+                        };
+                        let Some(&next) = self.clause_by_id.get(pid) else {
+                            break;
+                        };
+                        if next == b {
+                            return true;
+                        }
+                        cur = next;
+                    }
+                }
+                // 回退沿文节依存目标向上查找最多 max_hops + 2 跳
+                if let (Some(ba), Some(bb)) =
+                    (self.morpheme_to_bunsetsu[m_a], self.morpheme_to_bunsetsu[m_b])
+                {
+                    let mut cur = ba;
+                    for _ in 0..=(max_hops + 2) {
+                        if cur == bb {
+                            return true;
+                        }
+                        let Some(tid) = self.phrase.bunsetsu[cur].dep_target_bunsetsu_id.as_deref()
+                        else {
+                            break;
+                        };
+                        let Some(&next) = self.bunsetsu_by_id.get(tid) else {
+                            break;
+                        };
+                        cur = next;
+                    }
+                }
+                false
+            }
+            "sibling_clauses" => match (ca, cb) {
+                (Some(a), Some(b)) => {
+                    if a == b {
+                        return true;
+                    }
+                    let pa = self.phrase.clauses[a].parent_clause_id.as_deref();
+                    let pb = self.phrase.clauses[b].parent_clause_id.as_deref();
+                    if pa.is_some() && pa == pb {
+                        return true;
+                    }
+                    // 也允许一方是另一方的直接子句（GiNZA 常把「し〜し」「も〜ば〜も」标成左从右主）
+                    self.clause_hops(m_a, m_b).is_some_and(|h| h <= max_hops)
+                }
+                _ => self.clause_hops(m_a, m_b).is_some_and(|h| h <= max_hops),
+            },
+            "advmod_chain" => {
+                if let (Some(ba), Some(bb)) =
+                    (self.morpheme_to_bunsetsu[m_a], self.morpheme_to_bunsetsu[m_b])
+                {
+                    let mut cur = ba;
+                    for _ in 0..=(max_hops + 2) {
+                        if cur == bb {
+                            return true;
+                        }
+                        let Some(tid) = self.phrase.bunsetsu[cur].dep_target_bunsetsu_id.as_deref()
+                        else {
+                            break;
+                        };
+                        let Some(&next) = self.bunsetsu_by_id.get(tid) else {
+                            break;
+                        };
+                        cur = next;
+                    }
+                }
+                self.check_clause_topology(m_a, m_b, "dep_to_parent_clause", max_hops)
+            }
+            _ => self.clause_hops(m_a, m_b).is_some_and(|h| h <= max_hops),
+        }
+    }
+
     fn same_quote_scope(&self, m_a: usize, m_b: usize) -> bool {
         self.morpheme_to_quote_scope[m_a] == self.morpheme_to_quote_scope[m_b]
     }
@@ -843,12 +1123,15 @@ impl<'a> EvalContext<'a> {
                 .as_deref()
                 .and_then(|id| self.clause_by_id.get(id).copied())
         });
-        if a_grand == Some(cb) || b_grand == Some(ca) || a_grand == b_parent || b_grand == a_parent
+        if a_grand == Some(cb)
+            || b_grand == Some(ca)
+            || (a_grand.is_some() && a_grand == b_parent)
+            || (b_grand.is_some() && b_grand == a_parent)
         {
             return Some(2);
         }
         if ca.abs_diff(cb) <= 2 {
-            return Some(2);
+            return Some(ca.abs_diff(cb));
         }
         None
     }
@@ -992,44 +1275,29 @@ impl<'a> EvalContext<'a> {
         let mut max_m = skeleton_end_morpheme;
         let mut min_m = usize::MAX;
 
-        // 沿同一文节向右收集紧接在骨架之后的非标点功能活用（如 なかった -> た、ざるを得なくなった -> なっ+た、しようとしていた -> て+い+た）
+        // 沿同一文节或同一 L4 活用链向右收集紧接在骨架之后的非标点功能活用与终助词
         let tail_b = self.morpheme_to_bunsetsu[tail_morpheme_idx];
+        let tail_chains: HashSet<usize> = self.morpheme_to_chains[tail_morpheme_idx]
+            .iter()
+            .copied()
+            .collect();
         let mut scan_end = (skeleton_end_morpheme + 1).min(self.morphemes.len());
         while scan_end < self.morphemes.len() {
             let m = scan_end;
             if self.is_punct_or_comma(m) {
                 break;
             }
-            let same_b = self.morpheme_to_bunsetsu[m] == tail_b;
-            let is_connected_aux = self.morpheme_l4_ops[m].iter().any(|(_, k, _)| {
-                matches!(
-                    k.as_str(),
-                    "past"
-                        | "copula_past"
-                        | "politeness_masu"
-                        | "politeness_desu"
-                        | "polite_negative"
-                        | "negative"
-                        | "te_connection"
-                        | "te_iru"
-                        | "te_shimau"
-                        | "te_oku"
-                        | "te_kuru"
-                        | "te_iku"
-                        | "adjectival_naru"
-                        | "nominal_change_ni"
-                        | "ni_naru"
-                        | "ga_connection"
-                        | "node_connection"
-                        | "kara_connection"
-                        | "kedo_connection"
-                        | "ba_connection"
-                        | "tara_condition"
-                        | "volitional"
-                        | "imperative"
-                )
-            });
-            if same_b || is_connected_aux {
+            let same_b = tail_b.is_some() && self.morpheme_to_bunsetsu[m] == tail_b;
+            let same_chain = !tail_chains.is_empty()
+                && self.morpheme_to_chains[m]
+                    .iter()
+                    .any(|c| tail_chains.contains(c));
+            let has_any_l4 = !self.morpheme_l4_ops[m].is_empty();
+            let is_final_pt = matches!(
+                self.morphemes[m].surface.as_str(),
+                "よ" | "ね" | "ねえ" | "ねぇ" | "さ" | "な" | "わ" | "ぞ" | "ぜ" | "か" | "かな"
+            ) && self.pos_major(m) == "助詞";
+            if same_b || same_chain || (has_any_l4 && self.pos_major(m) != "名詞") || is_final_pt {
                 scan_end += 1;
             } else {
                 break;
@@ -1265,18 +1533,36 @@ fn simplify_l4_label(kind: &str, raw_label: &str) -> String {
         "negative" => "否定".into(),
         "polite_negative" => "敬体否定".into(),
         "politeness_masu" | "politeness_desu" => "敬体".into(),
-        "te_connection" => "て形接续".into(),
-        "te_iru" | "contracted_te_iru" => "进行/持续".into(),
-        "te_shimau" => "完成/遗憾".into(),
-        "te_oku" => "预先处置".into(),
+        "copula" | "copula_aru" => "断定".into(),
+        "copula_de" => "断定连用".into(),
+        "te_connection" | "te_form" | "de_form" => "て形接续".into(),
+        "te_iru" | "contracted_te_iru" => "进行／持续".into(),
+        "te_aru" => "结果存续".into(),
+        "te_shimau" | "contracted_te_shimau" => "完成／遗憾".into(),
+        "te_oku" | "contracted_te_oku" => "预先处置".into(),
         "te_kuru" => "趋近变化".into(),
-        "te_iku" => "持续发展".into(),
-        "adjectival_naru" | "ni_naru" => "状态变化(なる)".into(),
-        "ga_connection" => "逆接/铺垫(が)".into(),
-        "node_connection" => "客观原因(ので)".into(),
-        "kara_connection" => "主观理由(から)".into(),
-        "kedo_connection" => "口语转折(けど)".into(),
-        "ba_connection" => "条件(ば)".into(),
+        "te_iku" | "te_yuku" | "contracted_te_iku" => "持续发展".into(),
+        "te_miru" => "尝试".into(),
+        "te_ageru" | "te_yaru" => "给予".into(),
+        "te_kureru" | "te_morau" | "te_itadaku" | "te_kudasaru" => "受惠".into(),
+        "te_hoshii" => "希望".into(),
+        "te_ii" => "许可".into(),
+        "passive_potential" => "被动／可能".into(),
+        "causative" => "使役".into(),
+        "adjectival_naru" | "ni_naru" => "状态变化".into(),
+        "darou_modality" | "deshou_modality" | "darou_question" => "推量".into(),
+        "kamoshirenai" => "可能性".into(),
+        "sou_modality" => "样态／传闻".into(),
+        "you_modality" | "mitai_modality" => "比况／推量".into(),
+        "rashii_modality" => "推量".into(),
+        "hazu_modality" => "预期".into(),
+        "obligation" => "当为".into(),
+        "ga_connection" => "逆接／铺垫".into(),
+        "node_connection" => "客观原因".into(),
+        "kara_connection" => "主观理由".into(),
+        "kedo_connection" | "keredomo_connection" => "口语转折".into(),
+        "noni_connection" => "逆接／用途".into(),
+        "ba_connection" | "tara_condition" | "nara_condition" | "to_condition" => "条件接续".into(),
         "volitional" => "意向形".into(),
         "imperative" => "命令形".into(),
         _ => raw_label.to_string(),
@@ -1344,19 +1630,26 @@ pub fn analyze(
     p2_raw.extend(p2_collocs);
     let mut p2_resolved = resolve_same_pass_conflicts(p2_raw, &mut diagnostics);
 
-    // 建立 Pass 2 与 Pass 1 的平级关联（如 導入しようとしていた [Pass 1] -> 矢先に [Pass 2]）
+    // 建立 Pass 2 与 Pass 1 的双向平级关联（如 導入しようとしていた [Pass 1] <-> 矢先に [Pass 2]）
+    let mut reverse_p1_links: Vec<(usize, String)> = Vec::new();
     for p2 in &mut p2_resolved {
         for s in &p2.slots {
             if s.role == "argument" {
-                for p1 in &occurrences {
+                for (p1_idx, p1) in occurrences.iter().enumerate() {
                     if p1.full_span_range[0] >= s.char_range[0]
                         && p1.full_span_range[1] <= s.char_range[1]
                         && !p2.related_occurrence_ids.contains(&p1.id)
                     {
                         p2.related_occurrence_ids.push(p1.id.clone());
+                        reverse_p1_links.push((p1_idx, p2.id.clone()));
                     }
                 }
             }
+        }
+    }
+    for (p1_idx, p2_id) in reverse_p1_links {
+        if !occurrences[p1_idx].related_occurrence_ids.contains(&p2_id) {
+            occurrences[p1_idx].related_occurrence_ids.push(p2_id);
         }
     }
     occurrences.extend(p2_resolved);
@@ -1365,16 +1658,29 @@ pub fn analyze(
     let p3_raw = run_correlative_pass(&ctx, cat, &occurrences, &mut diagnostics);
     let p3_resolved = resolve_same_pass_conflicts(p3_raw, &mut diagnostics);
 
-    // 反向标注被 Pass 3 升级覆盖的单端构式
+    // 反向标注被 Pass 3 升级覆盖的单端构式，以及非覆盖态的双向关联构式（如 決して〜ない <-> わけではない）
     let mut superseded_map: HashMap<String, String> = HashMap::new();
+    let mut related_from_p3: HashMap<String, Vec<String>> = HashMap::new();
     for p3 in &p3_resolved {
         for sid in &p3.supersedes_occurrence_ids {
             superseded_map.insert(sid.clone(), p3.id.clone());
+        }
+        for rid in &p3.related_occurrence_ids {
+            if !p3.supersedes_occurrence_ids.contains(rid) {
+                related_from_p3.entry(rid.clone()).or_default().push(p3.id.clone());
+            }
         }
     }
     for occ in &mut occurrences {
         if let Some(by_id) = superseded_map.get(&occ.id) {
             occ.superseded_by_occurrence_id = Some(by_id.clone());
+        }
+        if let Some(p3_ids) = related_from_p3.get(&occ.id) {
+            for pid in p3_ids {
+                if !occ.related_occurrence_ids.contains(pid) {
+                    occ.related_occurrence_ids.push(pid.clone());
+                }
+            }
         }
     }
     occurrences.extend(p3_resolved);
@@ -1446,9 +1752,13 @@ pub fn analyze(
         }
     }
 
+    // ---------------- 构建统一复句逻辑关系层 ----------------
+    let clause_relations = build_clause_relations(&ctx, &occurrences);
+
     ConstructionArtifact {
         schema: SCHEMA.into(),
         occurrences,
+        clause_relations,
         morpheme_index,
         category_index,
         shadowed_l4_operator_ids: shadowed_set.into_iter().collect(),
@@ -1509,8 +1819,9 @@ fn run_local_pass(
             if rule.pass != target_pass {
                 continue;
             }
-            // 在锚点左侧有限窗口（最多前溯 3 词元）尝试骨架起点
-            let start_lo = m_idx.saturating_sub(3);
+            // 按规则骨架最大长度动态计算锚点左侧前溯窗口（兼容引述桥 + 形式名词复合骨架）
+            let lookback = cat.max_anchor_lookback.get(rule_idx).copied().unwrap_or(3);
+            let start_lo = m_idx.saturating_sub(lookback);
             let start_hi = (m_idx + 1).min(ctx.morphemes.len().saturating_sub(1));
             for start_m in start_lo..=start_hi {
                 if !tried.insert((rule_idx, start_m)) {
@@ -1567,7 +1878,7 @@ fn match_skeleton_slots(
 ) -> Option<(Vec<ConstituentElement>, Vec<String>, usize)> {
     let mut cursor = start_m;
     let mut constituents = Vec::new();
-    let mut variant_tags = Vec::new();
+    let mut variant_ids = Vec::new();
 
     for (slot_idx, slot) in slots.iter().enumerate() {
         let max_gap = if slot_idx == 0 { 0 } else { slot.allow_gap_tokens };
@@ -1587,24 +1898,24 @@ fn match_skeleton_slots(
                     continue;
                 }
                 let mut ok = true;
-                let mut vtag: Option<String> = None;
+                let mut vid: Option<String> = None;
                 for (offset, tspec) in alt.iter().enumerate() {
                     if !token_spec_matches(ctx, probe + offset, tspec) {
                         ok = false;
                         break;
                     }
-                    if let Some(vt) = &tspec.variant_tag {
-                        vtag = Some(vt.clone());
+                    if let Some(v) = &tspec.variant_id {
+                        vid = Some(v.clone());
                     }
                 }
                 if ok {
-                    matched_here = Some((probe, probe + alt.len(), vtag));
+                    matched_here = Some((probe, probe + alt.len(), vid));
                     break 'gap_loop;
                 }
             }
         }
 
-        if let Some((s, e, vtag)) = matched_here {
+        if let Some((s, e, vid)) = matched_here {
             let char_range = [
                 ctx.morphemes[s].char_range[0],
                 ctx.morphemes[e - 1].char_range[1],
@@ -1615,9 +1926,9 @@ fn match_skeleton_slots(
                 .map(|&i| ctx.primary_lemma(i))
                 .collect::<Vec<_>>()
                 .join("");
-            if let Some(vt) = &vtag {
-                if !variant_tags.contains(vt) {
-                    variant_tags.push(vt.clone());
+            if let Some(v) = &vid {
+                if !variant_ids.contains(v) {
+                    variant_ids.push(v.clone());
                 }
             }
             constituents.push(ConstituentElement {
@@ -1628,7 +1939,7 @@ fn match_skeleton_slots(
                 lemma,
                 char_range,
                 morpheme_indices: m_indices,
-                variant_tag: vtag,
+                variant_id: vid,
             });
             cursor = e;
         } else if !slot.optional {
@@ -1640,7 +1951,7 @@ fn match_skeleton_slots(
         return None;
     }
     let end_m = *constituents.last()?.morpheme_indices.last()?;
-    Some((constituents, variant_tags, end_m))
+    Some((constituents, variant_ids, end_m))
 }
 
 fn try_match_local_rule(
@@ -1658,14 +1969,16 @@ fn try_match_local_rule(
         exclusions,
         shadow_l4_inside,
         clause_folding,
-        refined_role_label,
+        refined_role,
+        clause_relation_kind,
         ..
     } = &rule.matcher
     else {
         return None;
     };
 
-    let (constituents, variant_tags, end_m) = match_skeleton_slots(ctx, skeleton, start_m)?;
+    let (constituents, variant_ids, end_m) = match_skeleton_slots(ctx, skeleton, start_m)?;
+    let actual_start_m = *constituents.first()?.morpheme_indices.first()?;
     let skel_morphemes: Vec<usize> = constituents
         .iter()
         .flat_map(|c| c.morpheme_indices.iter().copied())
@@ -1675,7 +1988,7 @@ fn try_match_local_rule(
     }
 
     let skel_char_range = [
-        ctx.morphemes[start_m].char_range[0],
+        ctx.morphemes[actual_start_m].char_range[0],
         ctx.morphemes[end_m].char_range[1],
     ];
     let skel_surface = ctx.slice(skel_char_range);
@@ -1683,21 +1996,26 @@ fn try_match_local_rule(
     evidence.push(format!("pass:{}", rule.pass.short_label()));
 
     // 检查是否命中 fixed_group 快速路径
-    if let Some(ti) = ctx.phrase.token_identities.get(start_m) {
+    if let Some(ti) = ctx.phrase.token_identities.get(actual_start_m) {
         if let Some(fg) = &ti.identity.fixed_group {
             evidence.push(format!("fixed_group:{}", fg.surface));
         }
     }
 
+    // 预查宿主主句特征（用于排他条件与多义分支判定）
+    let host_head_b = ctx.host_head_bunsetsu_for_morpheme(end_m);
+    let host_is_negative = host_head_b.is_some_and(|bi| ctx.bunsetsu_has_l4_operator(bi, "negative"));
+    let host_is_past = host_head_b.is_some_and(|bi| ctx.bunsetsu_has_past(bi));
+
     // ---------- 负向排除检查（前置） ----------
     for ex in exclusions {
         if ex == "require_clause_initial" {
-            let is_init = start_m == 0
-                || ctx.is_punct_or_comma(start_m - 1)
-                || ctx.ud_pos(start_m - 1) == Some(UdPos::Cconj);
+            let is_init = actual_start_m == 0
+                || ctx.is_punct_or_comma(actual_start_m - 1)
+                || ctx.ud_pos(actual_start_m - 1) == Some(UdPos::Cconj);
             if !is_init {
                 diagnostics.push(ConstructionDiagnostic {
-                    rule_id: rule.rule_id.clone(),
+                    rule_id: rule.id.clone(),
                     pass: rule.pass,
                     outcome: "excluded".into(),
                     char_range: skel_char_range,
@@ -1707,10 +2025,39 @@ fn try_match_local_rule(
                 return None;
             }
             evidence.push("position:clause_initial".into());
+        } else if ex == "require_non_clause_initial" {
+            let is_init = actual_start_m == 0
+                || ctx.is_punct_or_comma(actual_start_m - 1)
+                || ctx.ud_pos(actual_start_m - 1) == Some(UdPos::Cconj);
+            if is_init {
+                return None;
+            }
+        } else if ex == "require_sentence_final" {
+            let next_m = end_m + 1;
+            let is_final = if next_m >= ctx.morphemes.len() || ctx.is_hard_punct(next_m) {
+                true
+            } else {
+                let is_fp = matches!(
+                    ctx.morphemes[next_m].surface.as_str(),
+                    "よ" | "ね" | "ねえ" | "ねぇ" | "さ" | "な" | "わ" | "ぞ" | "ぜ" | "か" | "かな"
+                ) && ctx.pos_major(next_m) == "助詞";
+                is_fp && (next_m + 1 >= ctx.morphemes.len() || ctx.is_hard_punct(next_m + 1))
+            };
+            if !is_final {
+                return None;
+            }
+        } else if ex == "require_host_clause_negative" {
+            if !host_is_negative {
+                return None;
+            }
+        } else if ex == "require_host_clause_past" {
+            if !host_is_past {
+                return None;
+            }
         } else if ex == "exclude_preceded_by_case_ni" {
-            if start_m > 0 && ctx.morphemes[start_m - 1].surface == "に" {
+            if actual_start_m > 0 && ctx.morphemes[actual_start_m - 1].surface == "に" {
                 diagnostics.push(ConstructionDiagnostic {
-                    rule_id: rule.rule_id.clone(),
+                    rule_id: rule.id.clone(),
                     pass: rule.pass,
                     outcome: "excluded".into(),
                     char_range: skel_char_range,
@@ -1718,6 +2065,13 @@ fn try_match_local_rule(
                     reason: "前接格助词「に」（应属 G1 复合格助词而非 G6 句首接续词）".into(),
                 });
                 return None;
+            }
+        } else if let Some(list_str) = ex.strip_prefix("exclude_preceded_by_surfaces:") {
+            if actual_start_m > 0 {
+                let prev_s = ctx.morphemes[actual_start_m - 1].surface.as_str();
+                if list_str.split(',').any(|x| x == prev_s) {
+                    return None;
+                }
             }
         } else if ex == "exclude_skeleton_verb_with_obj" {
             // 区分「本を手に取る」vs「彼にとっては」：骨架内部动词若存在指向它的独立 obj 宾语则排除
@@ -1733,7 +2087,7 @@ fn try_match_local_rule(
                         });
                         if has_obj {
                             diagnostics.push(ConstructionDiagnostic {
-                                rule_id: rule.rule_id.clone(),
+                                rule_id: rule.id.clone(),
                                 pass: rule.pass,
                                 outcome: "excluded".into(),
                                 char_range: skel_char_range,
@@ -1751,7 +2105,7 @@ fn try_match_local_rule(
                 let next_s = ctx.morphemes[next_m].surface.as_str();
                 if list_str.split(',').any(|x| x == next_s) {
                     diagnostics.push(ConstructionDiagnostic {
-                        rule_id: rule.rule_id.clone(),
+                        rule_id: rule.id.clone(),
                         pass: rule.pass,
                         outcome: "excluded".into(),
                         char_range: skel_char_range,
@@ -1761,13 +2115,34 @@ fn try_match_local_rule(
                     return None;
                 }
             }
+        } else if let Some(list_str) = ex.strip_prefix("exclude_followed_by_particle:") {
+            let next_m = end_m + 1;
+            if next_m < ctx.morphemes.len() && ctx.pos_major(next_m) == "助詞" {
+                let next_s = ctx.morphemes[next_m].surface.as_str();
+                if list_str.split(',').any(|x| x == next_s) {
+                    return None;
+                }
+            }
+        } else if ex == "exclude_followed_by_speech_verb" {
+            for probe in (end_m + 1)..=(end_m + 2).min(ctx.morphemes.len().saturating_sub(1)) {
+                if ctx.is_punct_or_comma(probe) {
+                    break;
+                }
+                let lem = ctx.primary_lemma(probe);
+                if matches!(
+                    lem.as_str(),
+                    "言う" | "いう" | "思う" | "聞く" | "話す" | "考える" | "感じる" | "伝える" | "書く" | "呼ぶ" | "決める"
+                ) {
+                    return None;
+                }
+            }
         } else if ex == "exclude_if_followed_by_noun" {
             let next_m = end_m + 1;
             if next_m < ctx.morphemes.len()
                 && ctx.ud_pos(next_m).is_some_and(|p| p.is_nominal())
             {
                 diagnostics.push(ConstructionDiagnostic {
-                    rule_id: rule.rule_id.clone(),
+                    rule_id: rule.id.clone(),
                     pass: rule.pass,
                     outcome: "excluded".into(),
                     char_range: skel_char_range,
@@ -1782,7 +2157,7 @@ fn try_match_local_rule(
                 && matches!(ctx.morphemes[next_m].surface.as_str(), "を" | "が")
             {
                 diagnostics.push(ConstructionDiagnostic {
-                    rule_id: rule.rule_id.clone(),
+                    rule_id: rule.id.clone(),
                     pass: rule.pass,
                     outcome: "excluded".into(),
                     char_range: skel_char_range,
@@ -1800,211 +2175,323 @@ fn try_match_local_rule(
     let mut antecedent_head_m: Option<usize> = None;
     let mut antecedent_is_negative = false;
     let mut antecedent_is_past = false;
+    let mut antecedent_is_te_iru = false;
     let mut antecedent_is_non_volitional = false;
     let mut full_start = skel_char_range[0];
     let mut full_end = skel_char_range[1];
 
     if let Some(ant_spec) = antecedent {
-        if start_m == 0 {
+        if actual_start_m == 0 {
             return None;
         }
-        // 回退跳过紧邻的格助词「の」（用于「予算不足のため」「準備期間のわりに」等）
-        let mut head_m = start_m - 1;
-        let mut had_linking_no = false;
-        if ctx.morphemes[head_m].surface == "の"
-            && ctx.pos_major(head_m) == "助詞"
-            && head_m > 0
-            && ant_spec
-                .accept
-                .iter()
-                .any(|a| a == "nominal" || a == "sahen_nominal_no")
+        // 优先检测成对引号域前接（「…」という / 「…」って / 「…」というわけだ）
+        let prev_m = actual_start_m - 1;
+        let quote_ant = if matches!(ctx.morphemes[prev_m].surface.as_str(), "」" | "』")
+            && ant_spec.accept.iter().any(|a| a == "quoted_span")
         {
-            had_linking_no = true;
-            head_m -= 1;
-        }
-        if ctx.is_punct_or_comma(head_m) {
-            return None;
-        }
-        if !ctx.same_quote_scope(head_m, start_m) {
-            return None;
-        }
+            ctx.quote_scope_ending_at(ctx.morphemes[prev_m].char_range[1])
+        } else {
+            None
+        };
 
-        // 检查排除前接词性（如 5人以上 -> NUM）
-        for ex in exclusions {
-            if let Some(pos_list) = ex.strip_prefix("exclude_antecedent_pos:") {
-                let ant_b = ctx.morpheme_to_bunsetsu[head_m];
-                let has_excluded = pos_list.split(',').any(|tag| {
-                    let target_pos = UdPos::from_str_tag(tag);
-                    if target_pos.is_some() && ctx.ud_pos(head_m) == target_pos {
-                        return true;
-                    }
-                    // 检查同文节左侧数词（如「5人」的 5 是 NUM、人 是接尾辞/NOUN）
-                    if tag == "NUM" {
-                        if let Some(bi) = ant_b {
-                            let b = &ctx.phrase.bunsetsu[bi];
-                            let has_num = b
-                                .morpheme_indices
-                                .iter()
-                                .any(|&m| m <= head_m && ctx.ud_pos(m) == Some(UdPos::Num));
-                            let is_pred = b.is_predicate;
-                            if has_num && !is_pred {
-                                return true;
+        if let Some(qs) = quote_ant {
+            let ant_range = qs.char_range;
+            let ant_indices: Vec<usize> = (0..ctx.morphemes.len())
+                .filter(|&i| {
+                    ctx.morphemes[i].char_range[0] >= ant_range[0]
+                        && ctx.morphemes[i].char_range[1] <= ant_range[1]
+                })
+                .collect();
+            evidence.push(format!("adjacent_quote_scope:{}", qs.id));
+            evidence.push("antecedent_kind:quoted_span".into());
+            full_start = full_start.min(ant_range[0]);
+            matched_antecedent_kind = Some("quoted_span".into());
+            antecedent_head_m = ant_indices.last().copied();
+            slots.push(BoundSlot {
+                name: "antecedent".into(),
+                role: "argument".into(),
+                surface: ctx.slice(ant_range),
+                char_range: ant_range,
+                morpheme_indices: ant_indices,
+                grammatical_form: Some("引号引语".into()),
+            });
+        } else {
+            // 识别并回退跳过前接连体桥（の / な / である / だ）
+            let mut head_m = prev_m;
+            let mut linking_bridge: Option<&'static str> = None;
+            let allow_no = ant_spec.linking_bridges.is_empty()
+                || ant_spec.linking_bridges.iter().any(|b| b == "no");
+            let allow_na = ant_spec.linking_bridges.iter().any(|b| b == "na")
+                || ant_spec
+                    .accept
+                    .iter()
+                    .any(|a| a == "adj_na_attributive" || a == "clause" || a == "predicate_any");
+            let allow_dearu = ant_spec.linking_bridges.iter().any(|b| b == "dearu")
+                || ant_spec
+                    .accept
+                    .iter()
+                    .any(|a| a == "copula_dearu" || a == "clause" || a == "predicate_any");
+            let allow_da = ant_spec.linking_bridges.iter().any(|b| b == "da");
+
+            if allow_dearu
+                && head_m >= 2
+                && ctx.morphemes[head_m].surface == "ある"
+                && ctx.morphemes[head_m - 1].surface == "で"
+            {
+                linking_bridge = Some("dearu");
+                head_m -= 2;
+            } else if allow_no
+                && ctx.morphemes[head_m].surface == "の"
+                && ctx.pos_major(head_m) == "助詞"
+                && head_m > 0
+                && ant_spec
+                    .accept
+                    .iter()
+                    .any(|a| a == "nominal" || a == "nominal_no" || a == "sahen_nominal_no")
+            {
+                linking_bridge = Some("no");
+                head_m -= 1;
+            } else if allow_na
+                && ctx.morphemes[head_m].surface == "な"
+                && matches!(ctx.pos_major(head_m), "助動詞" | "助詞")
+                && head_m > 0
+                && matches!(ctx.pos_major(head_m - 1), "形状詞" | "名詞" | "代名詞")
+            {
+                linking_bridge = Some("na");
+                head_m -= 1;
+            } else if allow_da
+                && ctx.morphemes[head_m].surface == "だ"
+                && ctx.pos_major(head_m) == "助動詞"
+                && head_m > 0
+            {
+                linking_bridge = Some("da");
+                head_m -= 1;
+            }
+
+            if ctx.is_punct_or_comma(head_m) {
+                return None;
+            }
+            if !ctx.same_quote_scope(head_m, actual_start_m) {
+                return None;
+            }
+
+            // 检查排除前接词性/词元（如 5人以上 -> NUM）
+            for ex in exclusions {
+                if let Some(pos_list) = ex.strip_prefix("exclude_antecedent_pos:") {
+                    let ant_b = ctx.morpheme_to_bunsetsu[head_m];
+                    let has_excluded = pos_list.split(',').any(|tag| {
+                        let target_pos = UdPos::from_str_tag(tag);
+                        if target_pos.is_some() && ctx.ud_pos(head_m) == target_pos {
+                            return true;
+                        }
+                        if tag == "NUM" {
+                            if let Some(bi) = ant_b {
+                                let b = &ctx.phrase.bunsetsu[bi];
+                                let has_num = b
+                                    .morpheme_indices
+                                    .iter()
+                                    .any(|&m| m <= head_m && ctx.ud_pos(m) == Some(UdPos::Num));
+                                let is_pred = b.is_predicate;
+                                if has_num && !is_pred {
+                                    return true;
+                                }
                             }
                         }
-                    }
-                    false
-                });
-                if has_excluded {
-                    diagnostics.push(ConstructionDiagnostic {
-                        rule_id: rule.rule_id.clone(),
-                        pass: rule.pass,
-                        outcome: "excluded".into(),
-                        char_range: skel_char_range,
-                        surface: skel_surface,
-                        reason: format!("前接成分命中排除词性（{ex}），如数量基准非接续构式"),
+                        false
                     });
-                    return None;
-                }
-            } else if ex == "exclude_antecedent_volitional" {
-                if ctx.has_l4_operator(head_m, "volitional")
-                    || ctx.unidic_cform(head_m).starts_with("意志推量形")
-                {
-                    return None;
+                    if has_excluded {
+                        diagnostics.push(ConstructionDiagnostic {
+                            rule_id: rule.id.clone(),
+                            pass: rule.pass,
+                            outcome: "excluded".into(),
+                            char_range: skel_char_range,
+                            surface: skel_surface,
+                            reason: format!("前接成分命中排除词性（{ex}），如数量基准非接续构式"),
+                        });
+                        return None;
+                    }
+                } else if let Some(lem_list) = ex.strip_prefix("exclude_antecedent_lemmas:") {
+                    let cands = ctx.lemma_candidates(head_m);
+                    if lem_list.split(',').any(|l| cands.iter().any(|c| c == l)) {
+                        return None;
+                    }
+                } else if ex == "exclude_antecedent_volitional" {
+                    if ctx.has_l4_operator(head_m, "volitional")
+                        || ctx.unidic_cform(head_m).starts_with("意志推量形")
+                    {
+                        return None;
+                    }
                 }
             }
-        }
 
-        // 检查前接语法类型资格（学校语法条件）
-        let kind_hit = classify_antecedent_kind(ctx, head_m, had_linking_no, &ant_spec.accept);
-        let Some(matched_kind) = kind_hit else {
-            diagnostics.push(ConstructionDiagnostic {
-                rule_id: rule.rule_id.clone(),
-                pass: rule.pass,
-                outcome: "excluded".into(),
-                char_range: skel_char_range,
-                surface: skel_surface,
-                reason: format!(
-                    "前接「{}」不满足学校语法接续条件（允许：{:?}）",
-                    ctx.morphemes[head_m].surface, ant_spec.accept
-                ),
+            // 检查前接语法类型资格（学校语法条件）
+            let kind_hit = classify_antecedent_kind(ctx, head_m, linking_bridge, &ant_spec.accept);
+            let Some(matched_kind) = kind_hit else {
+                diagnostics.push(ConstructionDiagnostic {
+                    rule_id: rule.id.clone(),
+                    pass: rule.pass,
+                    outcome: "excluded".into(),
+                    char_range: skel_char_range,
+                    surface: skel_surface,
+                    reason: format!(
+                        "前接「{}」不满足学校语法接续条件（允许：{:?}）",
+                        ctx.morphemes[head_m].surface, ant_spec.accept
+                    ),
+                });
+                return None;
+            };
+
+            // 检查容错 UD 依存关系类
+            let dep_class = ant_spec.dep_class.as_deref().unwrap_or("any_connected");
+            let ant_check_ms: Vec<usize> = if let Some(bi) = ctx.morpheme_to_bunsetsu[head_m] {
+                ctx.phrase.bunsetsu[bi]
+                    .morpheme_indices
+                    .iter()
+                    .copied()
+                    .filter(|&m| m < actual_start_m)
+                    .collect()
+            } else {
+                vec![head_m]
+            };
+            let Some(dep_ev) = ctx.check_dep_class(&ant_check_ms, &skel_morphemes, dep_class) else {
+                diagnostics.push(ConstructionDiagnostic {
+                    rule_id: rule.id.clone(),
+                    pass: rule.pass,
+                    outcome: "excluded".into(),
+                    char_range: skel_char_range,
+                    surface: skel_surface,
+                    reason: format!("前接与骨架之间缺少容错 UD 关系类 {dep_class}"),
+                });
+                return None;
+            };
+            evidence.push(dep_ev);
+            evidence.push(format!("antecedent_kind:{matched_kind}"));
+
+            let expand = ant_spec.expand.as_deref().unwrap_or("phrase");
+            let (ant_surface, ant_range, ant_indices, ant_form) =
+                ctx.expand_antecedent_slot(head_m, actual_start_m, expand);
+            if let Some(bi) = ctx.morpheme_to_bunsetsu[head_m] {
+                antecedent_is_negative = ctx.bunsetsu_has_l4_operator(bi, "negative");
+                antecedent_is_past = ctx.bunsetsu_has_past(bi);
+                antecedent_is_te_iru = ctx.bunsetsu_has_te_iru(bi);
+            }
+            let ant_lemma = ctx.primary_lemma(head_m);
+            antecedent_is_non_volitional = matches!(
+                ant_lemma.as_str(),
+                "沈む" | "降る" | "終わる" | "始まる" | "消える" | "落ちる" | "枯れる" | "崩れる" | "明ける" | "暮れる" | "死ぬ" | "倒れる" | "咲く" | "生まれる" | "変わる"
+            );
+
+            full_start = full_start.min(ant_range[0]);
+            matched_antecedent_kind = Some(matched_kind);
+            antecedent_head_m = Some(head_m);
+            slots.push(BoundSlot {
+                name: "antecedent".into(),
+                role: "argument".into(),
+                surface: ant_surface,
+                char_range: ant_range,
+                morpheme_indices: ant_indices,
+                grammatical_form: ant_form,
             });
-            return None;
-        };
-
-        // 检查容错 UD 依存关系类
-        let dep_class = ant_spec.dep_class.as_deref().unwrap_or("any_connected");
-        let ant_check_ms: Vec<usize> = if let Some(bi) = ctx.morpheme_to_bunsetsu[head_m] {
-            ctx.phrase.bunsetsu[bi]
-                .morpheme_indices
-                .iter()
-                .copied()
-                .filter(|&m| m < start_m)
-                .collect()
-        } else {
-            vec![head_m]
-        };
-        let Some(dep_ev) = ctx.check_dep_class(&ant_check_ms, &skel_morphemes, dep_class) else {
-            diagnostics.push(ConstructionDiagnostic {
-                rule_id: rule.rule_id.clone(),
-                pass: rule.pass,
-                outcome: "excluded".into(),
-                char_range: skel_char_range,
-                surface: skel_surface,
-                reason: format!("前接与骨架之间缺少容错 UD 关系类 {dep_class}"),
-            });
-            return None;
-        };
-        evidence.push(dep_ev);
-        evidence.push(format!("antecedent_kind:{matched_kind}"));
-
-        let expand = ant_spec.expand.as_deref().unwrap_or("phrase");
-        let (ant_surface, ant_range, ant_indices, ant_form) =
-            ctx.expand_antecedent_slot(head_m, start_m, expand);
-        if let Some(bi) = ctx.morpheme_to_bunsetsu[head_m] {
-            antecedent_is_negative = ctx.bunsetsu_has_l4_operator(bi, "negative");
-            antecedent_is_past = ctx.bunsetsu_has_past(bi);
         }
-        // 非意志/自然变化动词简易词表（用于「〜(よ)うとする」即将发生分支判定）
-        let ant_lemma = ctx.primary_lemma(head_m);
-        antecedent_is_non_volitional = matches!(
-            ant_lemma.as_str(),
-            "沈む" | "降る" | "終わる" | "始まる" | "消える" | "落ちる" | "枯れる" | "崩れる" | "明ける" | "暮れる" | "死ぬ" | "倒れる" | "咲く" | "生まれる" | "変わる"
-        );
-
-        full_start = full_start.min(ant_range[0]);
-        matched_antecedent_kind = Some(matched_kind);
-        antecedent_head_m = Some(head_m);
-        slots.push(BoundSlot {
-            name: "antecedent".into(),
-            role: "argument".into(),
-            surface: ant_surface,
-            char_range: ant_range,
-            morpheme_indices: ant_indices,
-            grammatical_form: ant_form,
-        });
     }
 
-    // ---------- 绑定后项被修饰槽（consequent，主要用于 G5 という/といった） ----------
+    // ---------- 绑定后项槽（consequent：支持 G5 体言修饰与 G2 宿主主句绑定） ----------
     if let Some(cons_spec) = consequent {
-        let next_m = end_m + 1;
-        if next_m >= ctx.morphemes.len() || ctx.is_punct_or_comma(next_m) {
-            return None;
-        }
-        // 允许中间跳过 1 个定语修饰词（如「開発という新しい試み」中「新しい」修饰「試み」）
-        let mut target_m = next_m;
-        if ctx.ud_pos(target_m).is_some_and(|p| matches!(p, UdPos::Adj | UdPos::Det))
-            && target_m + 1 < ctx.morphemes.len()
-            && ctx.ud_pos(target_m + 1).is_some_and(|p| p.is_nominal())
-        {
-            target_m += 1;
-        }
-        // 若直接命中非体言但属于名词化形容词（如「後ろめた + さ」），检查同文节名词化
-        let is_nom = ctx.ud_pos(target_m).is_some_and(|p| p.is_nominal())
-            || ctx.morpheme_to_bunsetsu[target_m].is_some_and(|bi| {
-                ctx.phrase.bunsetsu[bi].head_identity.ud_pos.is_nominal()
-                    || ctx.bunsetsu_has_l4_operator(bi, "nominalization")
-            });
-        if !is_nom {
-            return None;
-        }
-        let cons_range = if let Some(bi) = ctx.morpheme_to_bunsetsu[target_m] {
-            let b = &ctx.phrase.bunsetsu[bi];
-            let ms: Vec<usize> = b
-                .morpheme_indices
-                .iter()
-                .copied()
-                .filter(|&m| m >= next_m && !ctx.is_punct_or_comma(m) && ctx.pos_major(m) != "助詞")
-                .collect();
-            if !ms.is_empty() {
-                [
-                    ctx.morphemes[*ms.first().unwrap()].char_range[0],
-                    ctx.morphemes[*ms.last().unwrap()].char_range[1],
-                ]
-            } else {
-                ctx.morphemes[target_m].char_range
+        let wants_host_clause = cons_spec.accept.iter().any(|a| a == "host_clause");
+        if wants_host_clause {
+            if let Some(hb_idx) = host_head_b {
+                let hb = &ctx.phrase.bunsetsu[hb_idx];
+                let cons_ms: Vec<usize> = hb
+                    .morpheme_indices
+                    .iter()
+                    .copied()
+                    .filter(|&m| m > end_m && !ctx.is_punct_or_comma(m))
+                    .collect();
+                if !cons_ms.is_empty() {
+                    let cons_range = [
+                        ctx.morphemes[*cons_ms.first().unwrap()].char_range[0],
+                        ctx.morphemes[*cons_ms.last().unwrap()].char_range[1],
+                    ];
+                    slots.push(BoundSlot {
+                        name: "consequent".into(),
+                        role: "host_clause".into(),
+                        surface: ctx.slice(cons_range),
+                        char_range: cons_range,
+                        morpheme_indices: cons_ms,
+                        grammatical_form: Some("主句谓语".into()),
+                    });
+                } else if !cons_spec.optional {
+                    return None;
+                }
+            } else if !cons_spec.optional {
+                return None;
             }
         } else {
-            ctx.morphemes[target_m].char_range
-        };
-        let cons_indices: Vec<usize> = (0..ctx.morphemes.len())
-            .filter(|&i| {
-                ctx.morphemes[i].char_range[0] >= cons_range[0]
-                    && ctx.morphemes[i].char_range[1] <= cons_range[1]
-            })
-            .collect();
-        let dep_class = cons_spec.dep_class.as_deref().unwrap_or("nominal_modifier");
-        if let Some(ev) = ctx.check_dep_class(&skel_morphemes, &cons_indices, dep_class) {
-            evidence.push(ev);
+            let next_m = end_m + 1;
+            if next_m >= ctx.morphemes.len() || ctx.is_punct_or_comma(next_m) {
+                if !cons_spec.optional {
+                    return None;
+                }
+            } else {
+                // 允许中间跳过 1 个定语修饰词（如「開発という新しい試み」中「新しい」修饰「試み」）
+                let mut target_m = next_m;
+                if ctx.ud_pos(target_m).is_some_and(|p| matches!(p, UdPos::Adj | UdPos::Det))
+                    && target_m + 1 < ctx.morphemes.len()
+                    && ctx.ud_pos(target_m + 1).is_some_and(|p| p.is_nominal())
+                {
+                    target_m += 1;
+                }
+                let is_nom = ctx.ud_pos(target_m).is_some_and(|p| p.is_nominal())
+                    || ctx.morpheme_to_bunsetsu[target_m].is_some_and(|bi| {
+                        ctx.phrase.bunsetsu[bi].head_identity.ud_pos.is_nominal()
+                            || ctx.bunsetsu_has_l4_operator(bi, "nominalization")
+                    });
+                if !is_nom {
+                    if !cons_spec.optional {
+                        return None;
+                    }
+                } else {
+                    let cons_range = if let Some(bi) = ctx.morpheme_to_bunsetsu[target_m] {
+                        let b = &ctx.phrase.bunsetsu[bi];
+                        let ms: Vec<usize> = b
+                            .morpheme_indices
+                            .iter()
+                            .copied()
+                            .filter(|&m| m >= next_m && !ctx.is_punct_or_comma(m) && ctx.pos_major(m) != "助詞")
+                            .collect();
+                        if !ms.is_empty() {
+                            [
+                                ctx.morphemes[*ms.first().unwrap()].char_range[0],
+                                ctx.morphemes[*ms.last().unwrap()].char_range[1],
+                            ]
+                        } else {
+                            ctx.morphemes[target_m].char_range
+                        }
+                    } else {
+                        ctx.morphemes[target_m].char_range
+                    };
+                    let cons_indices: Vec<usize> = (0..ctx.morphemes.len())
+                        .filter(|&i| {
+                            ctx.morphemes[i].char_range[0] >= cons_range[0]
+                                && ctx.morphemes[i].char_range[1] <= cons_range[1]
+                        })
+                        .collect();
+                    let dep_class = cons_spec.dep_class.as_deref().unwrap_or("nominal_modifier");
+                    if let Some(ev) = ctx.check_dep_class(&skel_morphemes, &cons_indices, dep_class) {
+                        evidence.push(ev);
+                    }
+                    full_end = full_end.max(cons_range[1]);
+                    slots.push(BoundSlot {
+                        name: "consequent".into(),
+                        role: "consequent".into(),
+                        surface: ctx.slice(cons_range),
+                        char_range: cons_range,
+                        morpheme_indices: cons_indices,
+                        grammatical_form: Some("被修饰体言".into()),
+                    });
+                }
+            }
         }
-        full_end = full_end.max(cons_range[1]);
-        slots.push(BoundSlot {
-            name: "consequent".into(),
-            role: "consequent".into(),
-            surface: ctx.slice(cons_range),
-            char_range: cons_range,
-            morpheme_indices: cons_indices,
-            grammatical_form: Some("被修饰体言".into()),
-        });
     }
 
     // 骨架主槽
@@ -2061,7 +2548,7 @@ fn try_match_local_rule(
                 outer_clause_id: outer_c,
                 inner_clause_id: inner_c,
                 folded_range: [full_start, full_end],
-                label: format!("功能谓语合并({})", rule.entry.canonical_form),
+                label: refined_role.clone().unwrap_or_else(|| "复合谓语".into()),
             })
         } else {
             None
@@ -2070,32 +2557,32 @@ fn try_match_local_rule(
         None
     };
 
-    // ---------- 渲染动态教育语法词条 ----------
+    // ---------- 判定接续分支与多义分支（静态词条交由前端按 entry_id 合成） ----------
     let actual_surface = if let Some(ti) = &tail_inflection {
         ctx.slice([skel_char_range[0], ti.char_range[1]])
     } else {
         skel_surface.clone()
     };
 
-    let (contextual, status) = render_contextual_entry(
-        &rule.entry,
-        &actual_surface,
-        &slots,
-        &variant_tags,
-        tail_inflection.as_ref(),
+    let branch_eval = evaluate_branch_rules(
+        &rule.branch_rules,
+        &variant_ids,
         matched_antecedent_kind.as_deref(),
         antecedent_is_negative,
         antecedent_is_past,
+        antecedent_is_te_iru,
         antecedent_is_non_volitional,
+        host_is_past,
+        host_is_negative,
     );
 
-    let occ_id = format!("const:{}:{}:{}", rule.rule_id, skel_char_range[0], skel_char_range[1]);
+    let occ_id = format!("const:{}:{}:{}", rule.id, skel_char_range[0], skel_char_range[1]);
     let mut all_ms: BTreeSet<usize> = skel_morphemes.iter().copied().collect();
     if let Some(ti) = &tail_inflection {
         all_ms.extend(ti.morpheme_indices.iter().copied());
     }
     diagnostics.push(ConstructionDiagnostic {
-        rule_id: rule.rule_id.clone(),
+        rule_id: rule.id.clone(),
         pass: rule.pass,
         outcome: "matched".into(),
         char_range: skel_char_range,
@@ -2107,29 +2594,29 @@ fn try_match_local_rule(
         priority: rule.priority,
         occurrence: ConstructionOccurrence {
             id: occ_id,
-            rule_id: rule.rule_id.clone(),
-            concept_id: rule.concept_id.clone(),
+            rule_id: rule.id.clone(),
+            entry_id: rule.entry_id.clone(),
             pass: rule.pass,
             category: rule.category,
-            canonical_form: rule.entry.canonical_form.clone(),
-            title: rule.entry.title.clone(),
-            register: rule.entry.register.clone(),
-            jlpt_level: rule.entry.jlpt_level.clone(),
-            status,
+            status: branch_eval.status,
+            actual_surface,
             skeleton_ranges: vec![skel_char_range],
             full_span_range: [full_start, full_end],
             morpheme_indices: all_ms.into_iter().collect(),
             constituents,
             slots,
-            variant_tags,
+            variant_ids,
             tail_inflection,
-            contextual,
+            matched_connection_id: branch_eval.matched_connection_id,
+            resolved_sense_id: branch_eval.resolved_sense_id,
+            candidate_sense_ids: branch_eval.candidate_sense_ids,
             related_occurrence_ids: Vec::new(),
             supersedes_occurrence_ids: Vec::new(),
             superseded_by_occurrence_id: None,
             shadowed_l4_operator_ids,
             clause_folding_hint,
-            refined_role_label: refined_role_label.clone(),
+            refined_role: refined_role.clone(),
+            clause_relation_kind: *clause_relation_kind,
             evidence,
         },
     })
@@ -2138,12 +2625,15 @@ fn try_match_local_rule(
 fn classify_antecedent_kind(
     ctx: &EvalContext,
     head_m: usize,
-    had_linking_no: bool,
+    linking_bridge: Option<&str>,
     accept: &[String],
 ) -> Option<String> {
     let ud_pos = ctx.ud_pos(head_m);
     let b_idx = ctx.morpheme_to_bunsetsu[head_m];
     let cform = ctx.unidic_cform(head_m);
+    let had_linking_no = linking_bridge == Some("no");
+    let had_linking_na = linking_bridge == Some("na");
+    let had_linking_dearu = linking_bridge == Some("dearu");
 
     let is_nominal_head = ud_pos.is_some_and(|p| p.is_nominal())
         || b_idx.is_some_and(|bi| ctx.phrase.bunsetsu[bi].head_identity.ud_pos.is_nominal())
@@ -2156,13 +2646,26 @@ fn classify_antecedent_kind(
         || ctx.pos_major(head_m) == "代名詞";
     let is_sahen_noun = ctx.morphemes[head_m].pos[2].as_deref() == Some("サ変可能")
         || ctx.morphemes[head_m].pos[1].as_deref() == Some("サ変可能");
+    let is_adj_i = ctx.pos_major(head_m) == "形容詞"
+        || (ud_pos == Some(UdPos::Adj) && ctx.pos_major(head_m) != "形状詞");
     let is_pred_head = b_idx.is_some_and(|bi| ctx.phrase.bunsetsu[bi].is_predicate)
         || ud_pos.is_some_and(|p| p.is_inflectable_predicate())
         || matches!(ctx.pos_major(head_m), "動詞" | "形容詞" | "助動詞" | "形状詞");
+    let is_te_iru = b_idx.is_some_and(|bi| ctx.bunsetsu_has_te_iru(bi));
+    let is_te = matches!(ctx.morphemes[head_m].surface.as_str(), "て" | "で")
+        && matches!(ctx.pos_major(head_m), "助詞" | "助動詞")
+        || ctx.has_l4_operator(head_m, "te_connection")
+        || ctx.has_l4_operator(head_m, "te_form")
+        || ctx.has_l4_operator(head_m, "de_form");
+    let is_tara = ctx.has_l4_operator(head_m, "tara_condition")
+        || matches!(ctx.morphemes[head_m].surface.as_str(), "たら" | "だら");
+    let is_ba = ctx.has_l4_operator(head_m, "ba_connection")
+        || (ctx.morphemes[head_m].surface == "ば" && ctx.pos_major(head_m) == "助詞");
     let is_past = b_idx.is_some_and(|bi| ctx.bunsetsu_has_past(bi))
         || (matches!(ctx.morphemes[head_m].surface.as_str(), "た" | "だ")
             && ctx.pos_major(head_m) == "助動詞");
     let is_negative = b_idx.is_some_and(|bi| ctx.bunsetsu_has_l4_operator(bi, "negative"));
+    let is_polite = b_idx.is_some_and(|bi| ctx.bunsetsu_has_polite(bi));
     let is_volitional = ctx.has_l4_operator(head_m, "volitional")
         || cform.starts_with("意志推量形")
         || b_idx.is_some_and(|bi| ctx.bunsetsu_has_l4_operator(bi, "volitional"));
@@ -2174,6 +2677,14 @@ fn classify_antecedent_kind(
         || ctx.morpheme_to_chains[head_m].iter().any(|&ci| {
             ctx.morphology.chains[ci].final_state.form == ConnectionForm::Continuative
         });
+    let is_verb_dict = (ctx.pos_major(head_m) == "動詞" || ud_pos == Some(UdPos::Verb))
+        && !is_past
+        && !is_negative
+        && !is_te
+        && !is_te_iru
+        && !is_volitional
+        && !is_irrealis
+        && (cform.starts_with("終止形") || cform.starts_with("連体形") || cform.is_empty());
 
     for acc in accept {
         match acc.as_str() {
@@ -2182,14 +2693,35 @@ fn classify_antecedent_kind(
             "verb_continuative" if is_continuative && is_pred_head => {
                 return Some("verb_continuative".into());
             }
+            "verb_te_iru" if is_te_iru && !is_past => return Some("verb_te_iru".into()),
+            "verb_te" if is_te => return Some("verb_te".into()),
+            "verb_tara" if is_tara => return Some("verb_tara".into()),
+            "verb_conditional_ba" if is_ba => return Some("verb_conditional_ba".into()),
             "verb_past" if is_past && is_pred_head => return Some("verb_past".into()),
+            "verb_negative" if is_negative && is_pred_head => return Some("verb_negative".into()),
+            "verb_dict" if is_verb_dict => return Some("verb_dict".into()),
+            "adj_i" if is_adj_i && !had_linking_no => return Some("adj_i".into()),
+            "adj_na_attributive" if had_linking_na => return Some("adj_na_attributive".into()),
+            "copula_dearu" if had_linking_dearu => return Some("copula_dearu".into()),
             "sahen_nominal_no" if had_linking_no && is_sahen_noun => {
                 return Some("sahen_nominal_no".into());
             }
-            "clause_negative" if is_pred_head && is_negative => {
+            "nominal_no" if had_linking_no && is_nominal_head => return Some("nominal_no".into()),
+            "clause_past" if is_pred_head && is_past && !had_linking_no => {
+                return Some("clause_past".into());
+            }
+            "clause_negative" if is_pred_head && is_negative && !had_linking_no => {
                 return Some("clause_negative".into());
             }
-            "clause" if is_pred_head && !had_linking_no => return Some("clause".into()),
+            "clause_plain" if (is_pred_head || had_linking_na || had_linking_dearu) && !had_linking_no && !is_polite => {
+                return Some("clause_plain".into());
+            }
+            "clause" if (is_pred_head || had_linking_na || had_linking_dearu) && !had_linking_no => {
+                return Some("clause".into());
+            }
+            "predicate_any" if is_pred_head || had_linking_na || had_linking_dearu || linking_bridge == Some("da") => {
+                return Some("predicate_any".into());
+            }
             "nominal" if is_nominal_head => return Some("nominal".into()),
             _ => {}
         }
@@ -2217,6 +2749,8 @@ fn run_collocation_pass(
             pred_lemmas,
             predicate_polarity,
             dep_class,
+            refined_role,
+            clause_relation_kind,
         } = &rule.matcher
         else {
             continue;
@@ -2251,18 +2785,52 @@ fn run_collocation_pass(
                 }
             }
 
-            // 沿 L7 文节依存或 GiNZA UD 边定位目标谓语文节
+            // 沿 L7 文节依存或 GiNZA UD 边定位目标谓语文节；无 GiNZA 时检查同文节内部或向右 4 文节窗口
             let target_b_idx = arg_b
                 .dep_target_bunsetsu_id
                 .as_deref()
-                .and_then(|id| ctx.bunsetsu_by_id.get(id).copied());
+                .and_then(|id| ctx.bunsetsu_by_id.get(id).copied())
+                .or_else(|| {
+                    if ctx.alignment.has_ginza {
+                        return None;
+                    }
+                    // 同文节内部（如「比べ物にならない」在纯 UniDic 模式下合为同一文节）
+                    if arg_b.morpheme_indices.iter().any(|&m| {
+                        m > arg_m && {
+                            let cands = ctx.lemma_candidates(m);
+                            pred_lemmas.iter().any(|pl| cands.iter().any(|c| c == pl))
+                        }
+                    }) {
+                        return Some(arg_b_idx);
+                    }
+                    let hi = (arg_b_idx + 5).min(ctx.phrase.bunsetsu.len());
+                    for cand_bi in (arg_b_idx + 1)..hi {
+                        let cb = &ctx.phrase.bunsetsu[cand_bi];
+                        let Some(&cm) = cb.morpheme_indices.first() else {
+                            continue;
+                        };
+                        if !ctx.same_quote_scope(arg_m, cm) || !ctx.same_logical_sentence(arg_m, cm) {
+                            break;
+                        }
+                        let matched_pred = cb.morpheme_indices.iter().any(|&m| {
+                            let cands = ctx.lemma_candidates(m);
+                            pred_lemmas.iter().any(|pl| cands.iter().any(|c| c == pl))
+                        });
+                        if matched_pred {
+                            return Some(cand_bi);
+                        }
+                    }
+                    None
+                });
             let Some(pred_b_idx) = target_b_idx else {
                 continue;
             };
             let pred_b = &ctx.phrase.bunsetsu[pred_b_idx];
             let pred_match_m = pred_b.morpheme_indices.iter().copied().find(|&m| {
-                let cands = ctx.lemma_candidates(m);
-                pred_lemmas.iter().any(|pl| cands.iter().any(|c| c == pl))
+                (pred_b_idx != arg_b_idx || m > arg_m) && {
+                    let cands = ctx.lemma_candidates(m);
+                    pred_lemmas.iter().any(|pl| cands.iter().any(|c| c == pl))
+                }
             });
             let Some(pred_m) = pred_match_m else {
                 continue;
@@ -2298,7 +2866,7 @@ fn run_collocation_pass(
                 .morpheme_indices
                 .iter()
                 .copied()
-                .filter(|&m| m >= arg_m && !ctx.is_punct_or_comma(m))
+                .filter(|&m| m >= arg_m && (pred_b_idx != arg_b_idx || m < pred_m) && !ctx.is_punct_or_comma(m))
                 .collect();
             let arg_range = [
                 ctx.morphemes[*arg_ms.first().unwrap()].char_range[0],
@@ -2360,7 +2928,7 @@ fn run_collocation_pass(
                     lemma: ctx.primary_lemma(arg_m),
                     char_range: arg_range,
                     morpheme_indices: arg_ms.clone(),
-                    variant_tag: None,
+                    variant_id: None,
                 },
                 ConstituentElement {
                     slot_name: "pred".into(),
@@ -2370,7 +2938,7 @@ fn run_collocation_pass(
                     lemma: ctx.primary_lemma(pred_m),
                     char_range: pred_range,
                     morpheme_indices: pred_ms.clone(),
-                    variant_tag: None,
+                    variant_id: None,
                 },
             ];
             let slots = vec![
@@ -2392,15 +2960,15 @@ fn run_collocation_pass(
                 },
             ];
 
-            let (contextual, status) = render_contextual_entry(
-                &rule.entry,
-                &actual_surface,
-                &slots,
+            let branch_eval = evaluate_branch_rules(
+                &rule.branch_rules,
                 &[],
-                tail_inflection.as_ref(),
                 None,
                 is_neg,
                 ctx.bunsetsu_has_past(pred_b_idx),
+                false,
+                false,
+                false,
                 false,
             );
 
@@ -2417,41 +2985,45 @@ fn run_collocation_pass(
 
             let evidence = vec![format!("pass:{}", rule.pass.short_label()), dep_ev];
             diagnostics.push(ConstructionDiagnostic {
-                rule_id: rule.rule_id.clone(),
+                rule_id: rule.id.clone(),
                 pass: rule.pass,
                 outcome: "matched".into(),
                 char_range: full_span_range,
-                surface: actual_surface,
+                surface: actual_surface.clone(),
                 reason: evidence.join(" | "),
             });
 
             results.push(RawCandidate {
                 priority: rule.priority,
                 occurrence: ConstructionOccurrence {
-                    id: format!("const:{}:{}:{}", rule.rule_id, arg_range[0], pred_range[1]),
-                    rule_id: rule.rule_id.clone(),
-                    concept_id: rule.concept_id.clone(),
+                    id: format!("const:{}:{}:{}", rule.id, arg_range[0], pred_range[1]),
+                    rule_id: rule.id.clone(),
+                    entry_id: rule.entry_id.clone(),
                     pass: rule.pass,
                     category: rule.category,
-                    canonical_form: rule.entry.canonical_form.clone(),
-                    title: rule.entry.title.clone(),
-                    register: rule.entry.register.clone(),
-                    jlpt_level: rule.entry.jlpt_level.clone(),
-                    status,
+                    status: branch_eval.status,
+                    actual_surface,
                     skeleton_ranges,
                     full_span_range,
                     morpheme_indices: all_ms.into_iter().collect(),
                     constituents,
                     slots,
-                    variant_tags: Vec::new(),
+                    variant_ids: Vec::new(),
                     tail_inflection,
-                    contextual,
+                    matched_connection_id: branch_eval.matched_connection_id,
+                    resolved_sense_id: branch_eval.resolved_sense_id,
+                    candidate_sense_ids: branch_eval.candidate_sense_ids,
                     related_occurrence_ids: Vec::new(),
                     supersedes_occurrence_ids: Vec::new(),
                     superseded_by_occurrence_id: None,
                     shadowed_l4_operator_ids: Vec::new(),
                     clause_folding_hint: None,
-                    refined_role_label: Some(format!("惯用搭配({})", rule.entry.canonical_form)),
+                    refined_role: Some(
+                        refined_role
+                            .clone()
+                            .unwrap_or_else(|| "惯用搭配".into()),
+                    ),
+                    clause_relation_kind: *clause_relation_kind,
                     evidence,
                 },
             });
@@ -2493,6 +3065,11 @@ fn run_correlative_pass(
             supersedes_head,
             supersedes_both,
             supersedes_tail_rule_ids,
+            head,
+            tail,
+            relation,
+            supersedes,
+            ..
         } = &rule.matcher
         else {
             continue;
@@ -2625,6 +3202,31 @@ fn run_correlative_pass(
                         .dep_target_bunsetsu_id
                         .as_deref()
                         .and_then(|id| ctx.bunsetsu_by_id.get(id).copied())
+                        .or_else(|| {
+                            if ctx.alignment.has_ginza {
+                                return None;
+                            }
+                            let hi = (arg_b_idx + 5).min(ctx.phrase.bunsetsu.len());
+                            for cand_bi in (arg_b_idx + 1)..hi {
+                                let cb = &ctx.phrase.bunsetsu[cand_bi];
+                                let Some(&cm) = cb.morpheme_indices.first() else {
+                                    continue;
+                                };
+                                if !ctx.same_quote_scope(m_idx, cm)
+                                    || !ctx.same_logical_sentence(m_idx, cm)
+                                {
+                                    break;
+                                }
+                                if cb.is_predicate
+                                    && tail_l4_operators
+                                        .iter()
+                                        .any(|op| ctx.bunsetsu_has_l4_operator(cand_bi, op))
+                                {
+                                    return Some(cand_bi);
+                                }
+                            }
+                            None
+                        })
                     else {
                         continue;
                     };
@@ -2810,25 +3412,37 @@ fn run_correlative_pass(
                 }
             }
             "paired_constructions" => {
-                // 如 にせよ〜にせよ
-                let matched_occs: Vec<&ConstructionOccurrence> = prior_occurrences
+                // 如 にせよ〜にせよ，或异类构式对（当 tail_rule_ids 与 head_rule_ids 不同时）
+                let same_pool = tail_rule_ids.is_empty() || tail_rule_ids == head_rule_ids;
+                let head_occs: Vec<&ConstructionOccurrence> = prior_occurrences
                     .iter()
                     .filter(|o| head_rule_ids.contains(&o.rule_id))
                     .collect();
-                let mut used: HashSet<usize> = HashSet::new();
-                for i in 0..matched_occs.len() {
-                    if used.contains(&i) {
+                let tail_occs: Vec<&ConstructionOccurrence> = if same_pool {
+                    head_occs.clone()
+                } else {
+                    prior_occurrences
+                        .iter()
+                        .filter(|o| tail_rule_ids.contains(&o.rule_id))
+                        .collect()
+                };
+                let mut used_head: HashSet<String> = HashSet::new();
+                let mut used_tail: HashSet<String> = HashSet::new();
+                for a in &head_occs {
+                    if used_head.contains(&a.id) {
                         continue;
                     }
-                    for j in (i + 1)..matched_occs.len() {
-                        if used.contains(&j) {
+                    let Some(&am) = a.morpheme_indices.first() else {
+                        continue;
+                    };
+                    for b in &tail_occs {
+                        if a.id == b.id
+                            || used_tail.contains(&b.id)
+                            || b.skeleton_ranges[0][0] <= a.skeleton_ranges[0][0]
+                        {
                             continue;
                         }
-                        let a = matched_occs[i];
-                        let b = matched_occs[j];
-                        let (Some(&am), Some(&bm)) =
-                            (a.morpheme_indices.first(), b.morpheme_indices.first())
-                        else {
+                        let Some(&bm) = b.morpheme_indices.first() else {
                             continue;
                         };
                         if ctx.clause_hops(am, bm).is_some_and(|h| h <= *max_clause_hops) {
@@ -2836,6 +3450,13 @@ fn run_correlative_pass(
                             if *supersedes_both {
                                 supersedes.push(a.id.clone());
                                 supersedes.push(b.id.clone());
+                            } else {
+                                if *supersedes_head {
+                                    supersedes.push(a.id.clone());
+                                }
+                                if *supersedes_tail {
+                                    supersedes.push(b.id.clone());
+                                }
                             }
                             let cand = build_correlative_candidate(
                                 ctx,
@@ -2854,8 +3475,11 @@ fn run_correlative_pass(
                                 diagnostics,
                             );
                             results.push(cand);
-                            used.insert(i);
-                            used.insert(j);
+                            used_head.insert(a.id.clone());
+                            used_tail.insert(b.id.clone());
+                            if same_pool {
+                                used_head.insert(b.id.clone());
+                            }
                             break;
                         }
                     }
@@ -3105,6 +3729,23 @@ fn run_correlative_pass(
                     }
                 }
             }
+            "bi_anchor" => {
+                if let (Some(h_spec), Some(t_spec)) = (head, tail) {
+                    let rel = relation.clone().unwrap_or_default();
+                    let sup = supersedes.as_deref().unwrap_or("none");
+                    let cands = run_bi_anchor_rule(
+                        ctx,
+                        rule,
+                        prior_occurrences,
+                        h_spec,
+                        t_spec,
+                        &rel,
+                        sup,
+                        diagnostics,
+                    );
+                    results.extend(cands);
+                }
+            }
             _ => {}
         }
     }
@@ -3165,7 +3806,7 @@ fn find_advmod_target_predicate(
     }
     // 回退：在同引号域 max_clause_hops 内查找右侧首个满足条件的谓语文节
     for (bi, b) in ctx.phrase.bunsetsu.iter().enumerate() {
-        if !b.is_predicate || b.char_range[0] <= ctx.morphemes[adv_m].char_range[1] {
+        if !b.is_predicate || b.char_range[0] < ctx.morphemes[adv_m].char_range[1] {
             continue;
         }
         let Some(&bm) = b.head_morpheme_indices.first() else {
@@ -3212,7 +3853,7 @@ fn build_correlative_candidate(
             lemma: head_ms.first().map(|&m| ctx.primary_lemma(m)).unwrap_or_default(),
             char_range: head_range,
             morpheme_indices: head_ms.to_vec(),
-            variant_tag: None,
+            variant_id: None,
         },
         ConstituentElement {
             slot_name: "tail".into(),
@@ -3222,7 +3863,7 @@ fn build_correlative_candidate(
             lemma: tail_ms.first().map(|&m| ctx.primary_lemma(m)).unwrap_or_default(),
             char_range: tail_range,
             morpheme_indices: tail_ms.to_vec(),
-            variant_tag: None,
+            variant_id: None,
         },
     ];
     let mut slots = vec![
@@ -3259,13 +3900,13 @@ fn build_correlative_candidate(
         });
     }
 
-    let (contextual, status) = render_contextual_entry(
-        &rule.entry,
-        &actual_surface,
-        &slots,
+    let branch_eval = evaluate_branch_rules(
+        &rule.branch_rules,
         &[],
         None,
-        None,
+        false,
+        false,
+        false,
         false,
         false,
         false,
@@ -3278,48 +3919,725 @@ fn build_correlative_candidate(
     let all_ms: BTreeSet<usize> = head_ms.iter().chain(tail_ms.iter()).copied().collect();
 
     diagnostics.push(ConstructionDiagnostic {
-        rule_id: rule.rule_id.clone(),
+        rule_id: rule.id.clone(),
         pass: rule.pass,
         outcome: "matched".into(),
         char_range: full_span_range,
-        surface: actual_surface,
+        surface: actual_surface.clone(),
         reason: evidence.join(" | "),
     });
+
+    let (corr_refined_role, corr_cr_kind) = match &rule.matcher {
+        MatcherSpec::Correlative {
+            refined_role,
+            clause_relation_kind,
+            ..
+        } => (
+            refined_role.clone().unwrap_or_else(|| "呼应框架".into()),
+            *clause_relation_kind,
+        ),
+        _ => ("呼应框架".into(), None),
+    };
 
     RawCandidate {
         priority: rule.priority,
         occurrence: ConstructionOccurrence {
-            id: format!("const:{}:{}:{}", rule.rule_id, head_range[0], tail_range[1]),
-            rule_id: rule.rule_id.clone(),
-            concept_id: rule.concept_id.clone(),
+            id: format!("const:{}:{}:{}", rule.id, head_range[0], tail_range[1]),
+            rule_id: rule.id.clone(),
+            entry_id: rule.entry_id.clone(),
             pass: rule.pass,
             category: rule.category,
-            canonical_form: rule.entry.canonical_form.clone(),
-            title: rule.entry.title.clone(),
-            register: rule.entry.register.clone(),
-            jlpt_level: rule.entry.jlpt_level.clone(),
-            status,
+            status: branch_eval.status,
+            actual_surface,
             skeleton_ranges: vec![head_range, tail_range],
             full_span_range,
             morpheme_indices: all_ms.into_iter().collect(),
             constituents,
             slots,
-            variant_tags: Vec::new(),
+            variant_ids: Vec::new(),
             tail_inflection: None,
-            contextual,
+            matched_connection_id: branch_eval.matched_connection_id,
+            resolved_sense_id: branch_eval.resolved_sense_id,
+            candidate_sense_ids: branch_eval.candidate_sense_ids,
             related_occurrence_ids: related_ids,
             supersedes_occurrence_ids: supersedes_ids,
             superseded_by_occurrence_id: None,
             shadowed_l4_operator_ids: Vec::new(),
             clause_folding_hint: None,
-            refined_role_label: Some(format!("呼应框架({})", rule.entry.canonical_form)),
+            refined_role: Some(corr_refined_role),
+            clause_relation_kind: corr_cr_kind,
             evidence,
         },
     }
 }
 
+struct BiAnchorHit {
+    char_range: [usize; 2],
+    morpheme_indices: Vec<usize>,
+    anchor_m: usize,
+    core_lemma: Option<String>,
+    occurrence_id: Option<String>,
+}
+
+fn check_endpoint_polarity_tense(
+    ctx: &EvalContext,
+    anchor_m: usize,
+    spec: &BiAnchorEndpointSpec,
+) -> bool {
+    let b_idx = ctx.morpheme_to_bunsetsu[anchor_m];
+    if let Some(pol) = spec.polarity.as_deref() {
+        let is_neg = b_idx.is_some_and(|bi| ctx.bunsetsu_has_l4_operator(bi, "negative"));
+        match pol {
+            "negative" if !is_neg => return false,
+            "positive" if is_neg => return false,
+            _ => {}
+        }
+    }
+    if let Some(tense) = spec.tense.as_deref() {
+        let is_past = b_idx.is_some_and(|bi| ctx.bunsetsu_has_past(bi));
+        match tense {
+            "past" if !is_past => return false,
+            "nonpast" if is_past => return false,
+            _ => {}
+        }
+    }
+    true
+}
+
+fn expand_endpoint_span(
+    ctx: &EvalContext,
+    raw_ms: Vec<usize>,
+    expand_bunsetsu: bool,
+) -> ([usize; 2], Vec<usize>, Option<String>) {
+    let anchor_m = *raw_ms.first().unwrap_or(&0);
+    let core_lemma = ctx.morpheme_to_bunsetsu[anchor_m]
+        .and_then(|bi| ctx.phrase.bunsetsu[bi].head_morpheme_indices.first().copied())
+        .map(|hm| ctx.primary_lemma(hm))
+        .or_else(|| Some(ctx.primary_lemma(anchor_m)));
+    if expand_bunsetsu {
+        if let Some(bi) = ctx.morpheme_to_bunsetsu[anchor_m] {
+            let ms: Vec<usize> = ctx.phrase.bunsetsu[bi]
+                .morpheme_indices
+                .iter()
+                .copied()
+                .filter(|&m| !ctx.is_punct_or_comma(m))
+                .collect();
+            if !ms.is_empty() {
+                let r = [
+                    ctx.morphemes[*ms.first().unwrap()].char_range[0],
+                    ctx.morphemes[*ms.last().unwrap()].char_range[1],
+                ];
+                return (r, ms, core_lemma);
+            }
+        }
+    }
+    let r = [
+        ctx.morphemes[*raw_ms.first().unwrap()].char_range[0],
+        ctx.morphemes[*raw_ms.last().unwrap()].char_range[1],
+    ];
+    (r, raw_ms, core_lemma)
+}
+
+fn collect_bi_anchor_hits(
+    ctx: &EvalContext,
+    prior_occurrences: &[ConstructionOccurrence],
+    spec: &BiAnchorEndpointSpec,
+) -> Vec<BiAnchorHit> {
+    let mut hits = Vec::new();
+    match spec.anchor_kind.as_str() {
+        "construction" => {
+            for occ in prior_occurrences {
+                if !spec.rule_ids.is_empty() && !spec.rule_ids.contains(&occ.rule_id) {
+                    continue;
+                }
+                let Some(&anchor_m) = occ.morpheme_indices.first() else {
+                    continue;
+                };
+                if !check_endpoint_polarity_tense(ctx, anchor_m, spec) {
+                    continue;
+                }
+                let char_range = occ.skeleton_ranges[0];
+                let core_lemma = ctx.morpheme_to_bunsetsu[anchor_m]
+                    .and_then(|bi| ctx.phrase.bunsetsu[bi].head_morpheme_indices.first().copied())
+                    .map(|hm| ctx.primary_lemma(hm));
+                hits.push(BiAnchorHit {
+                    char_range,
+                    morpheme_indices: occ.morpheme_indices.clone(),
+                    anchor_m,
+                    core_lemma,
+                    occurrence_id: Some(occ.id.clone()),
+                });
+            }
+        }
+        "l4_operator" => {
+            for (bi, b) in ctx.phrase.bunsetsu.iter().enumerate() {
+                let matched_op = spec
+                    .l4_operators
+                    .iter()
+                    .any(|op| ctx.bunsetsu_has_l4_operator(bi, op));
+                if !matched_op {
+                    continue;
+                }
+                let ms: Vec<usize> = b
+                    .morpheme_indices
+                    .iter()
+                    .copied()
+                    .filter(|&m| !ctx.is_punct_or_comma(m))
+                    .collect();
+                if ms.is_empty() {
+                    continue;
+                }
+                let anchor_m = *ms.first().unwrap();
+                if !check_endpoint_polarity_tense(ctx, anchor_m, spec) {
+                    continue;
+                }
+                let r = [
+                    ctx.morphemes[*ms.first().unwrap()].char_range[0],
+                    ctx.morphemes[*ms.last().unwrap()].char_range[1],
+                ];
+                let core_lemma = b
+                    .head_morpheme_indices
+                    .first()
+                    .map(|&hm| ctx.primary_lemma(hm));
+                hits.push(BiAnchorHit {
+                    char_range: r,
+                    morpheme_indices: ms,
+                    anchor_m,
+                    core_lemma,
+                    occurrence_id: None,
+                });
+            }
+        }
+        "lemma" => {
+            for m_idx in 0..ctx.morphemes.len() {
+                if !spec.pos_major.is_empty()
+                    && !spec.pos_major.iter().any(|p| p == ctx.pos_major(m_idx))
+                {
+                    continue;
+                }
+                let cands = ctx.lemma_candidates(m_idx);
+                let ok_lem = !spec.lemmas.is_empty()
+                    && spec.lemmas.iter().any(|l| cands.iter().any(|c| c == l));
+                let ok_surf = !spec.surfaces.is_empty()
+                    && spec.surfaces.iter().any(|s| s == &ctx.morphemes[m_idx].surface);
+                if !ok_lem && !ok_surf {
+                    continue;
+                }
+                if !check_endpoint_polarity_tense(ctx, m_idx, spec) {
+                    continue;
+                }
+                let (r, ms, core_lemma) =
+                    expand_endpoint_span(ctx, vec![m_idx], spec.expand_bunsetsu);
+                hits.push(BiAnchorHit {
+                    char_range: r,
+                    morpheme_indices: ms,
+                    anchor_m: m_idx,
+                    core_lemma,
+                    occurrence_id: None,
+                });
+            }
+        }
+        "particle" => {
+            for m_idx in 0..ctx.morphemes.len() {
+                if ctx.pos_major(m_idx) != "助詞" {
+                    continue;
+                }
+                if !spec
+                    .particles
+                    .iter()
+                    .any(|p| p == &ctx.morphemes[m_idx].surface)
+                {
+                    continue;
+                }
+                if !check_endpoint_polarity_tense(ctx, m_idx, spec) {
+                    continue;
+                }
+                let (r, ms, core_lemma) =
+                    expand_endpoint_span(ctx, vec![m_idx], spec.expand_bunsetsu);
+                hits.push(BiAnchorHit {
+                    char_range: r,
+                    morpheme_indices: ms,
+                    anchor_m: m_idx,
+                    core_lemma,
+                    occurrence_id: None,
+                });
+            }
+        }
+        "sequence" => {
+            for m_idx in 0..ctx.morphemes.len() {
+                for seq in &spec.sequences {
+                    if seq.is_empty() || m_idx + seq.len() > ctx.morphemes.len() {
+                        continue;
+                    }
+                    let matched = seq
+                        .iter()
+                        .enumerate()
+                        .all(|(off, s)| &ctx.morphemes[m_idx + off].surface == s);
+                    if !matched {
+                        continue;
+                    }
+                    if !check_endpoint_polarity_tense(ctx, m_idx, spec) {
+                        continue;
+                    }
+                    let raw_ms: Vec<usize> = (m_idx..m_idx + seq.len()).collect();
+                    let (r, ms, core_lemma) =
+                        expand_endpoint_span(ctx, raw_ms, spec.expand_bunsetsu);
+                    hits.push(BiAnchorHit {
+                        char_range: r,
+                        morpheme_indices: ms,
+                        anchor_m: m_idx,
+                        core_lemma,
+                        occurrence_id: None,
+                    });
+                    break;
+                }
+            }
+        }
+        "predicate_feature" => {
+            for (bi, b) in ctx.phrase.bunsetsu.iter().enumerate() {
+                if !b.is_predicate {
+                    continue;
+                }
+                let ms: Vec<usize> = b
+                    .morpheme_indices
+                    .iter()
+                    .copied()
+                    .filter(|&m| !ctx.is_punct_or_comma(m))
+                    .collect();
+                if ms.is_empty() {
+                    continue;
+                }
+                let anchor_m = *ms.first().unwrap();
+                if !check_endpoint_polarity_tense(ctx, anchor_m, spec) {
+                    continue;
+                }
+                let op_ok = spec.l4_operators.is_empty()
+                    || spec
+                        .l4_operators
+                        .iter()
+                        .any(|op| ctx.bunsetsu_has_l4_operator(bi, op));
+                if !op_ok {
+                    continue;
+                }
+                let r = [
+                    ctx.morphemes[*ms.first().unwrap()].char_range[0],
+                    ctx.morphemes[*ms.last().unwrap()].char_range[1],
+                ];
+                let core_lemma = b
+                    .head_morpheme_indices
+                    .first()
+                    .map(|&hm| ctx.primary_lemma(hm));
+                hits.push(BiAnchorHit {
+                    char_range: r,
+                    morpheme_indices: ms,
+                    anchor_m,
+                    core_lemma,
+                    occurrence_id: None,
+                });
+            }
+        }
+        _ => {}
+    }
+    hits
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_bi_anchor_rule(
+    ctx: &EvalContext,
+    rule: &ConstructionRuleSpec,
+    prior_occurrences: &[ConstructionOccurrence],
+    head_spec: &BiAnchorEndpointSpec,
+    tail_spec: &BiAnchorEndpointSpec,
+    rel: &BiAnchorRelationSpec,
+    supersedes_mode: &str,
+    diagnostics: &mut Vec<ConstructionDiagnostic>,
+) -> Vec<RawCandidate> {
+    let head_hits = collect_bi_anchor_hits(ctx, prior_occurrences, head_spec);
+    if head_hits.is_empty() {
+        return Vec::new();
+    }
+    let tail_hits = collect_bi_anchor_hits(ctx, prior_occurrences, tail_spec);
+    if tail_hits.is_empty() {
+        return Vec::new();
+    }
+
+    let topology = rel.clause_topology.as_deref().unwrap_or("any_in_hops");
+    let mut results = Vec::new();
+    let mut used_head_ranges: HashSet<[usize; 2]> = HashSet::new();
+
+    for h in &head_hits {
+        if used_head_ranges.contains(&h.char_range) {
+            continue;
+        }
+        for t in &tail_hits {
+            if h.char_range == t.char_range {
+                continue;
+            }
+            if rel.require_head_before_tail && t.char_range[0] < h.char_range[1] {
+                continue;
+            }
+            if let Some(max_d) = rel.max_token_distance {
+                if t.anchor_m.saturating_sub(h.anchor_m) > max_d {
+                    continue;
+                }
+            }
+            if !ctx.check_clause_topology(h.anchor_m, t.anchor_m, topology, rel.max_clause_hops) {
+                continue;
+            }
+            if rel.require_same_lemma {
+                match (&h.core_lemma, &t.core_lemma) {
+                    (Some(hl), Some(tl)) if hl == tl && !hl.is_empty() => {}
+                    _ => continue,
+                }
+            }
+
+            let mut related = Vec::new();
+            let mut supersedes = Vec::new();
+            if let Some(hid) = &h.occurrence_id {
+                related.push(hid.clone());
+                if matches!(supersedes_mode, "head" | "both") {
+                    supersedes.push(hid.clone());
+                }
+            }
+            if let Some(tid) = &t.occurrence_id {
+                if !related.contains(tid) {
+                    related.push(tid.clone());
+                }
+                if matches!(supersedes_mode, "tail" | "both") && !supersedes.contains(tid) {
+                    supersedes.push(tid.clone());
+                }
+            }
+            let mid_range = if t.char_range[0] > h.char_range[1] {
+                Some([h.char_range[1], t.char_range[0]])
+            } else {
+                None
+            };
+            let cand = build_correlative_candidate(
+                ctx,
+                rule,
+                h.char_range,
+                &h.morpheme_indices,
+                t.char_range,
+                &t.morpheme_indices,
+                mid_range,
+                related,
+                supersedes,
+                vec![
+                    format!("pass:{}", rule.pass.short_label()),
+                    format!(
+                        "bi_anchor({topology}):{} ... {}",
+                        ctx.slice(h.char_range),
+                        ctx.slice(t.char_range)
+                    ),
+                ],
+                diagnostics,
+            );
+            results.push(cand);
+            used_head_ranges.insert(h.char_range);
+            break;
+        }
+    }
+    results
+}
+
+/// 构建统一复句逻辑关系层（整合 L9 G2/G4 构式与 L4 基础接续助词的形式化多义细化）。
+fn build_clause_relations(
+    ctx: &EvalContext,
+    occurrences: &[ConstructionOccurrence],
+) -> Vec<ClauseRelationRef> {
+    let mut relations = Vec::new();
+    let mut covered_sub_clauses: HashSet<String> = HashSet::new();
+
+    // 1. 收集所有已命中且未被覆盖的带复句逻辑标签的 L9 构式（G2 / G4）
+    for occ in occurrences {
+        if occ.superseded_by_occurrence_id.is_some() {
+            continue;
+        }
+        let Some(kind) = occ.clause_relation_kind else {
+            continue;
+        };
+        let sub_clause_id = occ
+            .morpheme_indices
+            .first()
+            .and_then(|&m| ctx.morpheme_to_clause[m])
+            .map(|ci| ctx.phrase.clauses[ci].id.clone());
+        let host_clause_id = occ
+            .morpheme_indices
+            .last()
+            .and_then(|&m| ctx.host_clause_for_morpheme(m))
+            .map(|ci| ctx.phrase.clauses[ci].id.clone());
+        let host_range = occ
+            .slots
+            .iter()
+            .find(|s| s.role == "host_clause")
+            .map(|s| s.char_range)
+            .or_else(|| {
+                host_clause_id
+                    .as_deref()
+                    .and_then(|cid| ctx.clause_by_id.get(cid).copied())
+                    .and_then(|ci| ctx.bunsetsu_by_id.get(&ctx.phrase.clauses[ci].head_bunsetsu_id).copied())
+                    .map(|bi| ctx.phrase.bunsetsu[bi].char_range)
+            });
+        let sub_range = occ
+            .slots
+            .iter()
+            .find(|s| s.name == "antecedent")
+            .map(|s| s.char_range)
+            .or(Some(occ.full_span_range));
+        if let Some(scid) = &sub_clause_id {
+            covered_sub_clauses.insert(scid.clone());
+        }
+        let marker_range = occ.skeleton_ranges[0];
+        relations.push(ClauseRelationRef {
+            id: format!("crel:const:{}", occ.id),
+            source: "construction".into(),
+            kind,
+            role_label: occ
+                .refined_role
+                .clone()
+                .unwrap_or_else(|| kind.zh_label().into()),
+            status: occ.status,
+            candidate_kinds: Vec::new(),
+            sub_clause_id,
+            host_clause_id,
+            marker_surface: occ.actual_surface.clone(),
+            marker_range,
+            sub_range,
+            host_range,
+            occurrence_id: Some(occ.id.clone()),
+            evidence: vec![format!("construction:{}", occ.rule_id)],
+        });
+    }
+
+    // 2. 对未被 L9 覆盖的 L7 状语小句执行 L4 基础接续助词的形式化复句语义细化
+    for cl in &ctx.phrase.clauses {
+        if cl.kind != ClauseKind::Adverbial || covered_sub_clauses.contains(&cl.id) {
+            continue;
+        }
+        let Some(&head_bi) = ctx.bunsetsu_by_id.get(&cl.head_bunsetsu_id) else {
+            continue;
+        };
+        let hb = &ctx.phrase.bunsetsu[head_bi];
+        let host_clause_id = cl.parent_clause_id.clone();
+        let host_head_b = host_clause_id
+            .as_deref()
+            .and_then(|pid| ctx.clause_by_id.get(pid).copied())
+            .and_then(|pci| ctx.bunsetsu_by_id.get(&ctx.phrase.clauses[pci].head_bunsetsu_id).copied());
+        let host_past = host_head_b.is_some_and(|bi| ctx.bunsetsu_has_past(bi));
+        let host_lemma = host_head_b
+            .and_then(|bi| ctx.phrase.bunsetsu[bi].head_morpheme_indices.first().copied())
+            .map(|m| ctx.primary_lemma(m))
+            .unwrap_or_default();
+
+        // 检测小句主辞末尾的 L4 接续算子或显式接续助词
+        let mut detected: Option<(ClauseRelationKind, &'static str, AnalysisStatus, Vec<ClauseRelationKind>, String, [usize; 2])> = None;
+
+        // 优先检测「ても／でも」让步条件
+        let clean_ms: Vec<usize> = hb
+            .morpheme_indices
+            .iter()
+            .copied()
+            .filter(|&m| !ctx.is_punct_or_comma(m))
+            .collect();
+        if clean_ms.len() >= 2 {
+            let last = clean_ms[clean_ms.len() - 1];
+            let prev = clean_ms[clean_ms.len() - 2];
+            if matches!(ctx.morphemes[prev].surface.as_str(), "て" | "で")
+                && ctx.morphemes[last].surface == "も"
+            {
+                let mr = [ctx.morphemes[prev].char_range[0], ctx.morphemes[last].char_range[1]];
+                detected = Some((
+                    ClauseRelationKind::Concessive,
+                    "让步条件",
+                    AnalysisStatus::Observed,
+                    Vec::new(),
+                    ctx.slice(mr),
+                    mr,
+                ));
+            } else if ctx.morphemes[last].surface == "し" && ctx.pos_major(last) == "助詞" {
+                let mr = ctx.morphemes[last].char_range;
+                detected = Some((
+                    ClauseRelationKind::ContrastParallel,
+                    "理由并列",
+                    AnalysisStatus::Observed,
+                    Vec::new(),
+                    "し".into(),
+                    mr,
+                ));
+            }
+        }
+
+        if detected.is_none() {
+            let find_op = |kinds: &[&str]| -> Option<(String, [usize; 2])> {
+                for &m in hb.morpheme_indices.iter().rev() {
+                    for (op_id, k, _) in &ctx.morpheme_l4_ops[m] {
+                        if kinds.iter().any(|tk| tk == k) {
+                            let (r, s) = ctx
+                                .find_operator_span(op_id)
+                                .unwrap_or((ctx.morphemes[m].char_range, ctx.morphemes[m].surface.clone()));
+                            return Some((s, r));
+                        }
+                    }
+                }
+                None
+            };
+
+            if let Some((s, r)) = find_op(&["to_condition", "tara_condition"]) {
+                if host_past {
+                    detected = Some((
+                        ClauseRelationKind::Discovery,
+                        "既定发现",
+                        AnalysisStatus::Observed,
+                        vec![ClauseRelationKind::Conditional],
+                        s,
+                        r,
+                    ));
+                } else {
+                    detected = Some((
+                        ClauseRelationKind::Conditional,
+                        "条件接续",
+                        AnalysisStatus::Observed,
+                        Vec::new(),
+                        s,
+                        r,
+                    ));
+                }
+            } else if let Some((s, r)) = find_op(&["nagara_connection"]) {
+                let has_mo = clean_ms
+                    .last()
+                    .is_some_and(|&m| ctx.morphemes[m].surface == "も");
+                let is_nom_or_adj = hb.head_identity.ud_pos.is_nominal()
+                    || hb.head_identity.ud_pos == UdPos::Adj;
+                if has_mo || is_nom_or_adj {
+                    detected = Some((
+                        ClauseRelationKind::Concessive,
+                        "逆接让步",
+                        AnalysisStatus::Observed,
+                        Vec::new(),
+                        s,
+                        r,
+                    ));
+                } else {
+                    detected = Some((
+                        ClauseRelationKind::ProportionalConcomitant,
+                        "同时伴随",
+                        AnalysisStatus::Observed,
+                        Vec::new(),
+                        s,
+                        r,
+                    ));
+                }
+            } else if let Some((s, r)) = find_op(&["noni_connection"]) {
+                let is_purpose_host = matches!(
+                    host_lemma.as_str(),
+                    "使う" | "用いる" | "役立つ" | "便利" | "必要" | "十分" | "かかる" | "要る" | "適する" | "向く" | "良い" | "いい"
+                );
+                if is_purpose_host {
+                    detected = Some((
+                        ClauseRelationKind::Purpose,
+                        "用途基准",
+                        AnalysisStatus::Observed,
+                        vec![ClauseRelationKind::Concessive],
+                        s,
+                        r,
+                    ));
+                } else {
+                    detected = Some((
+                        ClauseRelationKind::Concessive,
+                        "逆接落差",
+                        AnalysisStatus::Observed,
+                        Vec::new(),
+                        s,
+                        r,
+                    ));
+                }
+            } else if let Some((s, r)) = find_op(&["kara_connection", "node_connection"]) {
+                detected = Some((
+                    ClauseRelationKind::Causal,
+                    "原因理由",
+                    AnalysisStatus::Observed,
+                    Vec::new(),
+                    s,
+                    r,
+                ));
+            } else if let Some((s, r)) = find_op(&[
+                "ba_connection",
+                "nara_condition",
+                "tewa_condition",
+                "negative_ba",
+                "negative_tewa",
+                "negative_to",
+            ]) {
+                detected = Some((
+                    ClauseRelationKind::Conditional,
+                    "条件接续",
+                    AnalysisStatus::Observed,
+                    Vec::new(),
+                    s,
+                    r,
+                ));
+            } else if let Some((s, r)) =
+                find_op(&["ga_connection", "kedo_connection", "keredomo_connection"])
+            {
+                detected = Some((
+                    ClauseRelationKind::Concessive,
+                    "逆接转折",
+                    AnalysisStatus::Candidate,
+                    vec![ClauseRelationKind::ContrastParallel],
+                    s,
+                    r,
+                ));
+            } else if let Some((s, r)) = find_op(&["negative_de", "negative_zuni"]) {
+                detected = Some((
+                    ClauseRelationKind::MannerState,
+                    "否定付带",
+                    AnalysisStatus::Observed,
+                    Vec::new(),
+                    s,
+                    r,
+                ));
+            } else if let Some((s, r)) = find_op(&["tsutsu_connection"]) {
+                let has_mo = clean_ms
+                    .last()
+                    .is_some_and(|&m| ctx.morphemes[m].surface == "も");
+                let (k, lbl) = if has_mo {
+                    (ClauseRelationKind::Concessive, "逆接让步")
+                } else {
+                    (ClauseRelationKind::ProportionalConcomitant, "伴随持续")
+                };
+                detected = Some((k, lbl, AnalysisStatus::Observed, Vec::new(), s, r));
+            }
+        }
+
+        if let Some((kind, role_label, status, candidate_kinds, marker_surface, marker_range)) =
+            detected
+        {
+            let sub_range = cl.text_ranges.first().copied();
+            let host_range = host_head_b.map(|bi| ctx.phrase.bunsetsu[bi].char_range);
+            relations.push(ClauseRelationRef {
+                id: format!("crel:l4:{}:{}:{}", cl.id, marker_range[0], marker_range[1]),
+                source: "l4_connective".into(),
+                kind,
+                role_label: role_label.into(),
+                status,
+                candidate_kinds,
+                sub_clause_id: Some(cl.id.clone()),
+                host_clause_id,
+                marker_surface,
+                marker_range,
+                sub_range,
+                host_range,
+                occurrence_id: None,
+                evidence: vec![format!("l4_clause_refinement:{role_label}")],
+            });
+        }
+    }
+
+    relations
+}
+
 // ============================================================================
-// 九、冲突消解与动态教育语法词条渲染
+// 九、冲突消解与轻量分支判定
 // ============================================================================
 
 fn resolve_same_pass_conflicts(
@@ -3363,7 +4681,7 @@ fn resolve_same_pass_conflicts(
                 pass: cand.occurrence.pass,
                 outcome: "superseded".into(),
                 char_range: cand.occurrence.skeleton_ranges[0],
-                surface: cand.occurrence.contextual.actual_surface.clone(),
+                surface: cand.occurrence.actual_surface.clone(),
                 reason: "同层骨架区间存在更高优先级构式，已消解".into(),
             });
             continue;
@@ -3373,152 +4691,363 @@ fn resolve_same_pass_conflicts(
     accepted
 }
 
+struct BranchEvaluation {
+    matched_connection_id: Option<String>,
+    resolved_sense_id: Option<String>,
+    candidate_sense_ids: Vec<String>,
+    status: AnalysisStatus,
+}
+
 #[allow(clippy::too_many_arguments)]
-fn render_contextual_entry(
-    entry: &EntryTemplateSpec,
-    actual_surface: &str,
-    slots: &[BoundSlot],
-    variant_tags: &[String],
-    tail_inflection: Option<&TailInflectionSummary>,
+fn evaluate_branch_rules(
+    branch_rules: &BranchRulesSpec,
+    variant_ids: &[String],
     matched_antecedent_kind: Option<&str>,
     antecedent_is_negative: bool,
     antecedent_is_past: bool,
+    antecedent_is_te_iru: bool,
     antecedent_is_non_volitional: bool,
-) -> (ContextualProjection, AnalysisStatus) {
-    // 1. 计算命中的学校语法接续分支
+    host_is_past: bool,
+    host_is_negative: bool,
+) -> BranchEvaluation {
+    // 1. 判定命中的接续分支 ID：变体条件（variant:*）优先级高于通用前接条件
     let mut matched_conn_id: Option<String> = None;
-    let mut conn_views = Vec::new();
-    for cb in &entry.connection_branches {
-        let hit = if let Some(vreq) = cb.condition.strip_prefix("variant:") {
-            variant_tags.iter().any(|v| v == vreq)
-        } else {
-            match cb.condition.as_str() {
-                "default" => matched_conn_id.is_none(),
-                "antecedent_negative" => antecedent_is_negative,
-                other => matched_antecedent_kind == Some(other),
+    for cb in &branch_rules.connections {
+        if let Some(vreq) = cb.when.strip_prefix("variant:") {
+            if variant_ids.iter().any(|v| v == vreq) {
+                matched_conn_id = Some(cb.branch_id.clone());
+                break;
             }
-        };
-        if hit && matched_conn_id.is_none() {
-            matched_conn_id = Some(cb.id.clone());
         }
-        conn_views.push(ConnectionBranchView {
-            id: cb.id.clone(),
-            label: cb.label.clone(),
-            matched: false,
-        });
     }
     if matched_conn_id.is_none() {
-        if let Some(first) = conn_views.first() {
-            matched_conn_id = Some(first.id.clone());
-        }
-    }
-    for cv in &mut conn_views {
-        cv.matched = matched_conn_id.as_deref() == Some(cv.id.as_str());
-    }
-
-    // 2. 计算语义分支（Observed vs Candidate）
-    let mut resolved_sem: Option<SemanticBranchView> = None;
-    let mut cand_sems: Vec<SemanticBranchView> = Vec::new();
-    let mut status = AnalysisStatus::Observed;
-    if !entry.semantic_branches.is_empty() {
-        for sb in &entry.semantic_branches {
-            let cond_hit = match sb.condition.as_str() {
-                "antecedent_is_clause" => matched_antecedent_kind == Some("clause"),
-                "antecedent_past_or_nominal" => {
-                    antecedent_is_past || matched_antecedent_kind == Some("nominal")
-                }
-                "antecedent_non_volitional" => antecedent_is_non_volitional,
-                "default" => resolved_sem.is_none(),
-                _ => false,
+        for cb in &branch_rules.connections {
+            if cb.when.starts_with("variant:") {
+                continue;
+            }
+            let hit = match cb.when.as_str() {
+                "default" => matched_conn_id.is_none(),
+                "antecedent_negative" => antecedent_is_negative,
+                "antecedent_past" => antecedent_is_past,
+                "antecedent_te_iru" => antecedent_is_te_iru,
+                "antecedent_quoted" => matched_antecedent_kind == Some("quoted_span"),
+                other => matched_antecedent_kind == Some(other),
             };
-            let view = SemanticBranchView {
-                id: sb.id.clone(),
-                label: sb.label.clone(),
-                description: sb.desc.clone(),
-            };
-            if cond_hit && resolved_sem.is_none() {
-                resolved_sem = Some(view);
-            } else {
-                cand_sems.push(view);
+            if hit {
+                matched_conn_id = Some(cb.branch_id.clone());
+                break;
             }
         }
-        if resolved_sem.is_none() && !cand_sems.is_empty() {
-            resolved_sem = Some(cand_sems.remove(0));
+    }
+    if matched_conn_id.is_none() {
+        if let Some(first) = branch_rules.connections.first() {
+            matched_conn_id = Some(first.branch_id.clone());
+        }
+    }
+
+    // 2. 判定语义分支 ID（Observed vs Candidate）
+    let mut resolved_sense_id: Option<String> = None;
+    let mut candidate_sense_ids: Vec<String> = Vec::new();
+    let mut status = AnalysisStatus::Observed;
+    if !branch_rules.senses.is_empty() {
+        for sb in &branch_rules.senses {
+            let cond_hit = if let Some(vreq) = sb.when.strip_prefix("variant:") {
+                variant_ids.iter().any(|v| v == vreq)
+            } else {
+                match sb.when.as_str() {
+                    "antecedent_is_clause" => matches!(
+                        matched_antecedent_kind,
+                        Some("clause" | "clause_past" | "clause_plain" | "clause_negative" | "verb_dict" | "verb_past" | "verb_te_iru")
+                    ),
+                    "antecedent_quoted" => matched_antecedent_kind == Some("quoted_span"),
+                    "antecedent_te_iru" => antecedent_is_te_iru || matched_antecedent_kind == Some("verb_te_iru"),
+                    "antecedent_past" => antecedent_is_past || matched_antecedent_kind == Some("verb_past") || matched_antecedent_kind == Some("clause_past"),
+                    "antecedent_dict" => matched_antecedent_kind == Some("verb_dict"),
+                    "antecedent_negative" => antecedent_is_negative || matched_antecedent_kind == Some("verb_negative") || matched_antecedent_kind == Some("clause_negative"),
+                    "antecedent_past_or_nominal" => {
+                        antecedent_is_past
+                            || matches!(matched_antecedent_kind, Some("nominal" | "nominal_no" | "verb_past" | "clause_past"))
+                    }
+                    "antecedent_non_volitional" => antecedent_is_non_volitional,
+                    "host_past" => host_is_past,
+                    "host_negative" => host_is_negative,
+                    "default" => resolved_sense_id.is_none(),
+                    other => matched_antecedent_kind == Some(other),
+                }
+            };
+            if cond_hit && resolved_sense_id.is_none() {
+                resolved_sense_id = Some(sb.branch_id.clone());
+            } else {
+                candidate_sense_ids.push(sb.branch_id.clone());
+            }
+        }
+        if resolved_sense_id.is_none() && !candidate_sense_ids.is_empty() {
+            resolved_sense_id = Some(candidate_sense_ids.remove(0));
             status = AnalysisStatus::Candidate;
         }
     }
 
-    // 3. 占位符动态渲染（actual_surface 覆盖 skeleton 槽位，使公式反映完整尾活用形）
-    let mut vars: HashMap<String, String> = HashMap::new();
-    for s in slots {
-        vars.insert(s.name.clone(), s.surface.clone());
-    }
-    vars.insert("skeleton".into(), actual_surface.to_string());
-    let variant_note = if variant_tags.is_empty() {
-        String::new()
-    } else {
-        format!("当前变体：{}。", variant_tags.join("、"))
-    };
-    let tail_note = if let Some(ti) = tail_inflection {
-        format!("尾部实际活用：{}。", ti.summary_label)
-    } else {
-        String::new()
-    };
-    vars.insert("variant_note".into(), variant_note);
-    vars.insert("tail_note".into(), tail_note);
-    if let Some(sem) = &mut resolved_sem {
-        sem.description = interpolate(&sem.description, &vars);
-        vars.insert("semantic_branch_desc".into(), sem.description.clone());
-    } else {
-        vars.insert("semantic_branch_desc".into(), String::new());
-    }
-
-    let instantiated_formula = interpolate(&entry.formula_template, &vars);
-    let rendered_summary = interpolate(&entry.dynamic_summary_template, &vars);
-
-    (
-        ContextualProjection {
-            actual_surface: actual_surface.to_string(),
-            instantiated_formula,
-            rendered_summary,
-            matched_connection_branch_id: matched_conn_id,
-            connection_branches: conn_views,
-            resolved_semantic_branch: resolved_sem,
-            candidate_semantic_branches: cand_sems,
-            usage_notes: entry.usage_notes.clone(),
-            contrast_notes: entry.contrast_notes.clone(),
-            examples: entry.examples.clone(),
-        },
+    BranchEvaluation {
+        matched_connection_id: matched_conn_id,
+        resolved_sense_id,
+        candidate_sense_ids,
         status,
-    )
-}
-
-fn interpolate(template: &str, vars: &HashMap<String, String>) -> String {
-    let mut out = template.to_string();
-    for (k, v) in vars {
-        let key = format!("{{{k}}}");
-        if out.contains(&key) {
-            out = out.replace(&key, v);
-        }
     }
-    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::{FeatureField, FIELD_LABELS, FIELD_NAMES};
+    use crate::phrase::{
+        BunsetsuAttachments, GrammaticalIdentity, NormalizedBunsetsu, SyntacticClause,
+        TokenIdentity,
+    };
+
+    fn make_token(
+        idx: usize,
+        surface: &str,
+        start: usize,
+        pos1: &str,
+        lemma: &str,
+        cform: &str,
+    ) -> (ProviderToken, MorphemeToken) {
+        let end = start + surface.chars().count();
+        let mut fields: Vec<FeatureField> = (0..29)
+            .map(|i| FeatureField {
+                index: i,
+                name: FIELD_NAMES[i].into(),
+                label: FIELD_LABELS[i].into(),
+                raw: None,
+                value: None,
+            })
+            .collect();
+        fields[0].value = Some(pos1.into());
+        fields[5].value = Some(cform.into());
+        fields[7].value = Some(lemma.into());
+        let pt = ProviderToken {
+            index: idx,
+            surface: surface.into(),
+            char_range: [start, end],
+            byte_range: [0, 0],
+            lexicon_type: "test".into(),
+            left_id: 0,
+            right_id: 0,
+            word_cost: 0,
+            total_cost: 0,
+            raw_feature: String::new(),
+            fields,
+        };
+        let mt = MorphemeToken {
+            id: format!("m{idx}"),
+            source_index: idx,
+            surface: surface.into(),
+            char_range: [start, end],
+            pos: [Some(pos1.into()), None, None, None],
+            lemma: Some(lemma.into()),
+            reading: None,
+            query_forms: Vec::new(),
+        };
+        (pt, mt)
+    }
+
+    fn make_identity(m_idx: usize, range: [usize; 2], ud_pos: UdPos) -> TokenIdentity {
+        TokenIdentity {
+            morpheme_index: m_idx,
+            ginza_token_id: None,
+            char_range: range,
+            bunsetu_position: None,
+            bunsetu_bi_label: None,
+            norm_form: None,
+            identity: GrammaticalIdentity {
+                ud_pos,
+                subkind: None,
+                fixed_group: None,
+                entity_label: None,
+                evidence: Vec::new(),
+                candidate_identities: Vec::new(),
+                status: AnalysisStatus::Observed,
+            },
+        }
+    }
 
     #[test]
-    fn default_rules_catalog_compiles_with_all_seven_categories() {
+    fn compiled_catalog_loads_all_seven_categories_and_revision() {
         let cat = catalog();
-        assert!(cat.rules.len() >= 35, "规则集应覆盖主要构式");
+        assert!(
+            cat.rules.len() >= 220,
+            "正式构式目录应包含完整扩展规则集（当前 {} 条）",
+            cat.rules.len()
+        );
+        assert!(!catalog_revision().is_empty(), "catalog_revision 不能为空");
         let cats: HashSet<ConstructionCategory> = cat.rules.iter().map(|r| r.category).collect();
-        assert!(cats.contains(&ConstructionCategory::CompoundPostposition));
-        assert!(cats.contains(&ConstructionCategory::ClausalConnective));
-        assert!(cats.contains(&ConstructionCategory::FunctionalPredicate));
-        assert!(cats.contains(&ConstructionCategory::CorrelativeFrame));
-        assert!(cats.contains(&ConstructionCategory::AdnominalQuotation));
-        assert!(cats.contains(&ConstructionCategory::DiscourseConnective));
-        assert!(cats.contains(&ConstructionCategory::IdiomaticCollocation));
+        assert_eq!(cats.len(), 7, "应完整覆盖 G1-G7 七大构式类别");
+        for rule in &cat.rules {
+            assert!(
+                rule.entry_id.starts_with("construction."),
+                "规则 {} 的 entry_id 格式无效：{}",
+                rule.id,
+                rule.entry_id
+            );
+            if let MatcherSpec::LocalSkeleton { anchors, .. } = &rule.matcher {
+                let count = anchors.fixed_surfaces.len()
+                    + anchors.lemmas.len()
+                    + anchors.surfaces.len()
+                    + anchors.l4_operators.len();
+                assert!(count > 0, "规则 {} 缺少编译期锚点", rule.id);
+            }
+        }
+    }
+
+    #[test]
+    fn matches_local_skeleton_variant_and_exclusions() {
+        // 正例：「環境問題についての調査」-> g1.ni_tsuite + variant_id = adnominal
+        let text = "環境問題についての調査";
+        let specs = [
+            ("環境問題", "名詞", "環境問題", "", UdPos::Noun),
+            ("に", "助詞", "に", "", UdPos::Adp),
+            ("つい", "動詞", "つく", "連用形", UdPos::Verb),
+            ("て", "助詞", "て", "", UdPos::Sconj),
+            ("の", "助詞", "の", "", UdPos::Adp),
+            ("調査", "名詞", "調査", "", UdPos::Noun),
+        ];
+        let mut pts = Vec::new();
+        let mut mts = Vec::new();
+        let mut tis = Vec::new();
+        let mut cursor = 0usize;
+        for (i, (surf, pos1, lem, cform, ud)) in specs.iter().enumerate() {
+            let (pt, mt) = make_token(i, surf, cursor, pos1, lem, cform);
+            tis.push(make_identity(i, mt.char_range, *ud));
+            cursor = mt.char_range[1];
+            pts.push(pt);
+            mts.push(mt);
+        }
+        let phrase = PhraseArtifact {
+            schema: crate::phrase::SCHEMA.into(),
+            token_identities: tis,
+            bunsetsu: vec![
+                NormalizedBunsetsu {
+                    id: "b0".into(),
+                    char_range: [0, 9],
+                    morpheme_indices: vec![0, 1, 2, 3, 4],
+                    ginza_token_ids: Vec::new(),
+                    head_morpheme_range: [0, 4],
+                    head_morpheme_indices: vec![0],
+                    head_chain_id: None,
+                    head_identity: make_identity(0, [0, 4], UdPos::Noun).identity,
+                    attachments: BunsetsuAttachments::default(),
+                    is_predicate: false,
+                    dep_target_bunsetsu_id: Some("b1".into()),
+                    dep_label: Some("nmod".into()),
+                    adjustments: Vec::new(),
+                    status: AnalysisStatus::Observed,
+                },
+                NormalizedBunsetsu {
+                    id: "b1".into(),
+                    char_range: [9, 11],
+                    morpheme_indices: vec![5],
+                    ginza_token_ids: Vec::new(),
+                    head_morpheme_range: [9, 11],
+                    head_morpheme_indices: vec![5],
+                    head_chain_id: None,
+                    head_identity: make_identity(5, [9, 11], UdPos::Noun).identity,
+                    attachments: BunsetsuAttachments::default(),
+                    is_predicate: false,
+                    dep_target_bunsetsu_id: None,
+                    dep_label: Some("root".into()),
+                    adjustments: Vec::new(),
+                    status: AnalysisStatus::Observed,
+                },
+            ],
+            clauses: vec![SyntacticClause {
+                id: "cl0".into(),
+                kind: crate::phrase::ClauseKind::Main,
+                logical_sentence_id: None,
+                quote_scope_id: None,
+                parent_clause_id: None,
+                head_bunsetsu_id: "b1".into(),
+                member_bunsetsu_ids: vec!["b0".into(), "b1".into()],
+                text_ranges: vec![[0, 11]],
+                connective_surface: None,
+                status: AnalysisStatus::Observed,
+            }],
+            ..PhraseArtifact::default()
+        };
+        let morph = MorphologyArtifact {
+            schema: crate::morphology::SCHEMA.into(),
+            chains: Vec::new(),
+            occurrences: Vec::new(),
+            diagnostics: Vec::new(),
+        };
+        let align = SourceAlignmentIndex::build(&mts, &[]);
+
+        let artifact = analyze(text, &pts, &mts, &morph, &phrase, &align);
+        assert_eq!(artifact.schema, SCHEMA);
+        let hit = artifact
+            .occurrences
+            .iter()
+            .find(|o| o.rule_id == "g1.ni_tsuite")
+            .expect("应命中 g1.ni_tsuite");
+        assert_eq!(hit.entry_id, "construction.ni_tsuite");
+        assert_eq!(hit.variant_ids, vec!["adnominal".to_string()]);
+        assert_eq!(hit.matched_connection_id.as_deref(), Some("nom_no"));
+        assert_eq!(hit.refined_role.as_deref(), Some("主题对象"));
+        assert_eq!(hit.actual_surface, "についての");
+    }
+
+    #[test]
+    fn excludes_numeric_ijou_counter_example() {
+        // 反例：「5人以上」-> g2.ijou 应被 exclude_antecedent_pos:NUM 拦截
+        let text = "5人以上";
+        let specs = [
+            ("5", "名詞", "5", "", UdPos::Num),
+            ("人", "接尾辞", "人", "", UdPos::Noun),
+            ("以上", "名詞", "以上", "", UdPos::Noun),
+        ];
+        let mut pts = Vec::new();
+        let mut mts = Vec::new();
+        let mut tis = Vec::new();
+        let mut cursor = 0usize;
+        for (i, (surf, pos1, lem, cform, ud)) in specs.iter().enumerate() {
+            let (pt, mt) = make_token(i, surf, cursor, pos1, lem, cform);
+            tis.push(make_identity(i, mt.char_range, *ud));
+            cursor = mt.char_range[1];
+            pts.push(pt);
+            mts.push(mt);
+        }
+        let phrase = PhraseArtifact {
+            schema: crate::phrase::SCHEMA.into(),
+            token_identities: tis,
+            bunsetsu: vec![NormalizedBunsetsu {
+                id: "b0".into(),
+                char_range: [0, 4],
+                morpheme_indices: vec![0, 1, 2],
+                ginza_token_ids: Vec::new(),
+                head_morpheme_range: [0, 2],
+                head_morpheme_indices: vec![0, 1],
+                head_chain_id: None,
+                head_identity: make_identity(1, [1, 2], UdPos::Noun).identity,
+                attachments: BunsetsuAttachments::default(),
+                is_predicate: false,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("root".into()),
+                adjustments: Vec::new(),
+                status: AnalysisStatus::Observed,
+            }],
+            ..PhraseArtifact::default()
+        };
+        let morph = MorphologyArtifact {
+            schema: crate::morphology::SCHEMA.into(),
+            chains: Vec::new(),
+            occurrences: Vec::new(),
+            diagnostics: Vec::new(),
+        };
+        let align = SourceAlignmentIndex::build(&mts, &[]);
+
+        let artifact = analyze(text, &pts, &mts, &morph, &phrase, &align);
+        assert!(
+            !artifact.occurrences.iter().any(|o| o.rule_id == "g2.ijou"),
+            "数量基准「5人以上」不得误报 g2.ijou"
+        );
     }
 }

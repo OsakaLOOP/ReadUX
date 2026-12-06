@@ -1,0 +1,482 @@
+{
+  "schema": "readux.construction-rules-source.v2",
+  "category": "idiomatic_collocation",
+  "rules": [
+    {
+      "id": "g7.kurabemono_ni_naranai",
+      "entry_id": "construction.kurabemono_ni_naranai",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 110,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "比べ物",
+          "くらべもの",
+          "比物"
+        ],
+        "allowed_particles": [
+          "に",
+          "にも",
+          "には"
+        ],
+        "pred_lemmas": [
+          "なる",
+          "成る"
+        ],
+        "predicate_polarity": "negative",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "惯用搭配"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.mimi_wo_katamukeru",
+      "entry_id": "construction.mimi_wo_katamukeru",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 110,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "耳",
+          "みみ"
+        ],
+        "allowed_particles": [
+          "を",
+          "は",
+          "も",
+          "だけ",
+          "だけは",
+          "さえ"
+        ],
+        "pred_lemmas": [
+          "傾ける",
+          "かたむける"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "惯用搭配"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.me_wo_awaseru",
+      "entry_id": "construction.me_wo_awaseru",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 105,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "目",
+          "め"
+        ],
+        "allowed_particles": [
+          "を",
+          "は",
+          "も",
+          "だけ",
+          "だけは"
+        ],
+        "pred_lemmas": [
+          "合わせる",
+          "あわせる",
+          "合せる"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "惯用搭配"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.ki_wo_tsukau",
+      "entry_id": "construction.ki_wo_tsukau",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "気",
+          "き"
+        ],
+        "allowed_particles": [
+          "を",
+          "は",
+          "も",
+          "だけ"
+        ],
+        "pred_lemmas": [
+          "遣う",
+          "使う",
+          "つかう"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "费心照料"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.ki_ni_suru",
+      "entry_id": "construction.ki_ni_suru",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "気",
+          "き"
+        ],
+        "allowed_particles": [
+          "に",
+          "には",
+          "にも"
+        ],
+        "pred_lemmas": [
+          "する",
+          "為る"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "在意挂怀"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.ki_ni_iru",
+      "entry_id": "construction.ki_ni_iru",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "気",
+          "き"
+        ],
+        "allowed_particles": [
+          "に",
+          "には",
+          "にも"
+        ],
+        "pred_lemmas": [
+          "入る",
+          "いる"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "称心中意"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.te_wo_hiku",
+      "entry_id": "construction.te_wo_hiku",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "手",
+          "て"
+        ],
+        "allowed_particles": [
+          "を",
+          "は",
+          "も"
+        ],
+        "pred_lemmas": [
+          "引く",
+          "ひく"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "退出脱离"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.kuchi_wo_hiraku",
+      "entry_id": "construction.kuchi_wo_hiraku",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "口",
+          "くち"
+        ],
+        "allowed_particles": [
+          "を",
+          "は",
+          "も"
+        ],
+        "pred_lemmas": [
+          "開く",
+          "ひらく"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "开口表态"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.hara_wo_tateru",
+      "entry_id": "construction.hara_wo_tateru",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "腹",
+          "はら"
+        ],
+        "allowed_particles": [
+          "を",
+          "は",
+          "も"
+        ],
+        "pred_lemmas": [
+          "立てる",
+          "たてる"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "动怒生气"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.yaku_ni_tatsu",
+      "entry_id": "construction.yaku_ni_tatsu",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "役",
+          "やく"
+        ],
+        "allowed_particles": [
+          "に",
+          "には",
+          "にも"
+        ],
+        "pred_lemmas": [
+          "立つ",
+          "たつ"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "派上用场"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.atama_wo_sageru",
+      "entry_id": "construction.atama_wo_sageru",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "頭",
+          "あたま"
+        ],
+        "allowed_particles": [
+          "を",
+          "は",
+          "も"
+        ],
+        "pred_lemmas": [
+          "下げる",
+          "さげる"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "低头致意"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.ha_ga_tatanai",
+      "entry_id": "construction.ha_ga_tatanai",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "歯",
+          "は"
+        ],
+        "allowed_particles": [
+          "が",
+          "は",
+          "も"
+        ],
+        "pred_lemmas": [
+          "立つ",
+          "たつ"
+        ],
+        "predicate_polarity": "negative",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "无力抗衡"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g7.me_mo_kurezu",
+      "entry_id": "construction.me_mo_kurezu",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "目",
+          "め"
+        ],
+        "allowed_particles": [
+          "も",
+          "さえ"
+        ],
+        "pred_lemmas": [
+          "くれる",
+          "呉れる"
+        ],
+        "predicate_polarity": "negative",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "全然不顾"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "colloc",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    }
+  ]
+}

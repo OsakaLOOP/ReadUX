@@ -1,0 +1,737 @@
+{
+  "schema": "readux.construction-regression.v1",
+  "cases": [
+    {
+      "id": "pos.c01",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "复合格助词：にとって／を通じて",
+      "text": "彼にとっては、その経験を通じて視野が広がった。",
+      "expect_rules": [
+        "g1.ni_totte",
+        "g1.wo_tsuujite"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c02",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "复合辞异标归一：について／に対して／をもとに",
+      "text": "環境問題について、市民に対して調査を行い、その結果をもとに報告書をまとめた。",
+      "expect_rules": [
+        "g1.ni_tsuite",
+        "g1.ni_taishite",
+        "g1.wo_moto_ni"
+      ],
+      "forbid_rules": [
+        "g2.ta_kekka"
+      ]
+    },
+    {
+      "id": "pos.c03",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "复合否定对比：を問わず／にかかわらず",
+      "text": "年齢や性別を問わず、経験の有無にかかわらず誰でも応募できる。",
+      "expect_rules": [
+        "g1.wo_towazu",
+        "g1.ni_kakawarazu"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c04",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "递进并列呼应：だけでなく〜も／うえに",
+      "text": "この店はおいしいだけでなく、値段も安いうえに店員の対応も丁寧だ。",
+      "expect_rules": [
+        "g4.dakedenaku_mo",
+        "g2.ueni"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c05",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "对比、因果与让步：どころか／ため／ものの",
+      "text": "計画は順調に進むどころか、予算不足のため中止に追い込まれたものの、チームは諦めなかった。",
+      "expect_rules": [
+        "g2.dokoroka",
+        "g2.tame",
+        "g2.monono"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c06",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "因果落差：せいで／わりに",
+      "text": "昨日はよく眠れなかったせいで頭が重いが、準備期間が短かったわりに発表はうまくいった。",
+      "expect_rules": [
+        "g2.seide",
+        "g2.warini"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c07",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "先决继起与契机：た上で／にあたって",
+      "text": "資料を十分に検討した上で、新製品の発売にあたって安全基準を再確認した。",
+      "expect_rules": [
+        "g2.ta_uede",
+        "g1.ni_atatte"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c08",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "三构式协同：以上／わけにはいかない／必ず〜とは限らない",
+      "text": "引き受けた以上、途中で投げ出すわけにはいかないが、必ず成功するとは限らない。",
+      "expect_rules": [
+        "g2.ijou",
+        "g3.wake_niwa_ikanai",
+        "g4.kanarazushimo_towa_kagiranai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c09",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "负面推量与排他断定：かねない／にほかならない",
+      "text": "このまま放置すれば重大な事故につながりかねないので、早急な対策が必要にほかならない。",
+      "expect_rules": [
+        "g3.kanenai",
+        "g3.ni_hoka_naranai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c10",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "部分否定呼应：必ずしも〜とは限らない",
+      "text": "高価な道具を使えば、必ずしも良い結果が出るとは限らない。",
+      "expect_rules": [
+        "g4.kanarazushimo_towa_kagiranai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c11",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "选择让步并列：にせよ〜にせよ",
+      "text": "A案を選ぶにせよB案にするにせよ、今週末までには結論を出さなければならない。",
+      "expect_rules": [
+        "g4.niseyo_niseyo"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c12",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "例示与同位引用：といった／という",
+      "text": "PythonやRustといった言語を使った開発という新しい試みが始まった。",
+      "expect_rules": [
+        "g5.toitta_adnominal",
+        "g5.toiu_adnominal"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c13",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "话语逆接连词：しかしながら",
+      "text": "実験は失敗に終わった。しかしながら、そこから貴重なデータが得られた。",
+      "expect_rules": [
+        "g6.shikashinagara"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c14",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "话语因果与补充连词：したがって／もっとも",
+      "text": "原料費が大幅に上昇した。したがって価格を改定するが、もっとも品質は維持する。",
+      "expect_rules": [
+        "g6.shitagatte",
+        "g6.mottomo"
+      ],
+      "forbid_rules": [
+        "g1.ni_shitagatte"
+      ]
+    },
+    {
+      "id": "pos.c15",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "推移框架与伴随变化：から〜へと／につれて",
+      "text": "季節が秋から冬へと移り変わるにつれて、朝晩の冷え込みが厳しくなってきた。",
+      "expect_rules": [
+        "g4.kara_eto",
+        "g2.ni_tsurete"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.c16",
+      "kind": "positive",
+      "group": "idiom_logic",
+      "title": "否定条件与例外排除：ない限り／を除いて",
+      "text": "特別な事情がない限り、日曜日の定例会議を除いて全員が参加する。",
+      "expect_rules": [
+        "g2.nai_kagiri",
+        "g1.wo_nozoite"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.s01",
+      "kind": "positive",
+      "group": "complex",
+      "title": "小说·惯用搭配、程度与内容同位",
+      "text": "わたしなんかとは比べ物にならないほど貴重な彼女の時間を専有してしまっているという後ろめたさが、背筋をゾワゾワゾワと這い上がる。",
+      "expect_rules": [
+        "g7.kurabemono_ni_naranai",
+        "g2.hodo",
+        "g5.toiu_adnominal"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.s02",
+      "kind": "neutral",
+      "group": "complex",
+      "title": "小说·逆接与受身缩约",
+      "text": "ラティメリアはきょろきょろと部屋を見渡すが、鏡の裏から覗かれてるとは気づかない。",
+      "expect_rules": [],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.s03",
+      "kind": "positive",
+      "group": "complex",
+      "title": "随笔·二重疑问让步与否定呼应",
+      "text": "超絶哲学者の猫が、軒端で日向ぼこりをしながら、どんな思索にふけっていようと、また新聞記者の雀が、路次裏で見た小さな出来事をどんなに大げさに吹聴していようと、彼はそんなことには一向頓着しない。",
+      "expect_rules": [
+        "g4.donna_youto",
+        "g4.ikkou_ni_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.s04",
+      "kind": "positive",
+      "group": "complex",
+      "title": "新闻·资格、时空区间与风险预警",
+      "text": "気象庁は20日午後4時過ぎ、線状降水帯の半日前予測として、伊豆諸島と静岡県で21日昼前から夕方や夜のはじめにかけて、線状降水帯が発生する恐れがあると発表していた。",
+      "expect_rules": [
+        "g1.toshite",
+        "g4.kara_ni_kakete",
+        "g3.osore_ga_aru"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.s05",
+      "kind": "neutral",
+      "group": "complex",
+      "title": "对话引用·形式名词主语",
+      "text": "神戸市から訪れた会社員の女性は「温かい芋煮を食べたのは初めてだし、サトイモもとろとろでおいしい」と笑顔で話していた。",
+      "expect_rules": [],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.s06",
+      "kind": "neutral",
+      "group": "complex",
+      "title": "日常叙述·判断词与并列",
+      "text": "私の友人である田中さんは、駅前の静かな喫茶店でコーヒーを飲みながら本を読んだり、時々ノートにメモを取ったりするのが毎朝の日課だ。",
+      "expect_rules": [],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.s07",
+      "kind": "positive",
+      "group": "complex",
+      "title": "论说·既成前提与引用补语",
+      "text": "新しい計画を推進することは重要だが、予算や人員が限られている以上、まず優先順位を明確にしなければならないと私は考えている。",
+      "expect_rules": [
+        "g2.ijou"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.s08",
+      "kind": "positive",
+      "group": "complex",
+      "title": "技术说明·ようとする／矢先に／ため／ざるを得ない",
+      "text": "開発チームが最新の自動翻訳システムを導入しようとしていた矢先に、予期せぬ障害が発生してしまったため、公開日を延期せざるを得なくなった。",
+      "expect_rules": [
+        "g3.you_to_suru",
+        "g2.yasakini",
+        "g2.tame",
+        "g3.zaru_wo_enai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.s09",
+      "kind": "positive",
+      "group": "complex",
+      "title": "叙事·た結果／ことができた",
+      "text": "この新しい試みは最初はうまくいかなかったが、しかし全員が最後まで諦めずに取り組んだ結果、ついに大きな成果を上げることができた。",
+      "expect_rules": [
+        "g2.ta_kekka",
+        "g3.koto_ga_dekiru"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.e01",
+      "kind": "positive",
+      "group": "expanded_target",
+      "title": "わけではない变体与尾活用／決して〜ない",
+      "text": "彼は決して嘘をつくわけではないが、全部話したわけでもなかったし、悪意があるわけじゃない。",
+      "expect_rules": [
+        "g3.wake_dewa_nai",
+        "g4.kesshite_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.e02",
+      "kind": "positive",
+      "group": "expanded_target",
+      "title": "〜(よ)うとする双义辨析",
+      "text": "子供が必死に登ろうとしているうちに、太陽が山の向こうに沈もうとしていた。",
+      "expect_rules": [
+        "g3.you_to_suru"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.e03",
+      "kind": "positive",
+      "group": "expanded_target",
+      "title": "框式敬语：お〜になる／ご〜する／ご〜ください",
+      "text": "先生がお読みになった資料を確認し、ただいま会場までご案内いたします。ご不明な点はいつでもご連絡ください。",
+      "expect_rules": [
+        "g3.o_ni_naru",
+        "g3.o_go_suru",
+        "g3.o_go_kudasai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.e04",
+      "kind": "positive",
+      "group": "expanded_target",
+      "title": "同词重复框架：〜ば〜ほど／〜には〜が",
+      "text": "この小説は読めば読むほど面白くなるが、会場へ行くには行ったが人が多すぎた。",
+      "expect_rules": [
+        "g4.ba_hodo_same_lemma",
+        "g4.niwa_ga_same_lemma"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.e05",
+      "kind": "positive",
+      "group": "expanded_target",
+      "title": "限定否定与惯用搭配：しか〜ない／耳を傾ける／目を合わせる",
+      "text": "会議には三人しか出席しなかったが、彼は市民の意見に耳だけは静かに傾け、決して目を合わせないようにしていた。",
+      "expect_rules": [
+        "g4.shika_nai",
+        "g7.mimi_wo_katamukeru",
+        "g3.you_ni_suru",
+        "g4.kesshite_nai",
+        "g7.me_wo_awaseru"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.e06",
+      "kind": "positive",
+      "group": "expanded_target",
+      "title": "同形区分：に従って 与 句首 したがって",
+      "text": "指示に従って行動した。したがって、予定どおりに計画を進めることができた。",
+      "expect_rules": [
+        "g1.ni_shitagatte",
+        "g6.shitagatte",
+        "g3.koto_ga_dekiru"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "neg.n01",
+      "kind": "counter",
+      "group": "counter_example",
+      "title": "反例：字面动词 席についた／本を手に取った",
+      "text": "彼は静かに席についたあと、古い本を手に取った。",
+      "expect_rules": [],
+      "forbid_rules": [
+        "g1.ni_tsuite",
+        "g1.ni_totte"
+      ],
+      "notes": "带直接宾语的实义动词用法，要求零误报。"
+    },
+    {
+      "id": "neg.n02",
+      "kind": "counter",
+      "group": "counter_example",
+      "title": "反例：数量基准 5人以上／空间位置 机の上で",
+      "text": "昨日は5人以上が集まり、大きな机の上で本を読んだ。",
+      "expect_rules": [],
+      "forbid_rules": [
+        "g2.ijou",
+        "g2.ta_uede"
+      ],
+      "notes": "数量基准与空间实名词反例，要求零误报。"
+    },
+    {
+      "id": "neg.n03",
+      "kind": "counter",
+      "group": "counter_example",
+      "title": "反例：程度副词 最も／实词主语 その結果が",
+      "text": "最も重要な点が確認され、その結果が翌日に公表された。",
+      "expect_rules": [],
+      "forbid_rules": [
+        "g6.mottomo",
+        "g2.ta_kekka"
+      ],
+      "notes": "副词最高级与实词主语反例，要求零误报。"
+    },
+    {
+      "id": "neg.n04",
+      "kind": "counter",
+      "group": "counter_example",
+      "title": "反例：句末判断 せいだ／ためだ",
+      "text": "頭が重いのはよく眠れなかったせいだ。中止になったのは予算不足のためだ。",
+      "expect_rules": [],
+      "forbid_rules": [
+        "g2.seide",
+        "g2.tame"
+      ],
+      "notes": "句末判断谓语用法，不误报从句接续。"
+    },
+    {
+      "id": "pos.q01_toiu_wake_dewa_nai",
+      "kind": "positive",
+      "group": "quotation_wake",
+      "title": "引述桥一体化：というわけではない（不拆出という）",
+      "text": "失敗したというわけではないが、まだ改善の余地がある。",
+      "expect_rules": [
+        "g3.wake_dewa_nai"
+      ],
+      "forbid_rules": [
+        "g5.toiu_adnominal"
+      ]
+    },
+    {
+      "id": "pos.q02_toiu_wake_da",
+      "kind": "positive",
+      "group": "quotation_wake",
+      "title": "引述推论归结：というわけだ／ってわけだ",
+      "text": "つまり、今回の企画は見送るというわけだ。彼は来ないってわけだ。",
+      "expect_rules": [
+        "g6.tsumari",
+        "g3.wake_da"
+      ],
+      "forbid_rules": [
+        "g5.toiu_adnominal"
+      ]
+    },
+    {
+      "id": "pos.q03_quoted_span_toiu",
+      "kind": "positive",
+      "group": "quotation_wake",
+      "title": "成对引号域前接：「…」という／「…」とのことだ",
+      "text": "「明日出発する」という連絡があり、「準備は整った」とのことだ。",
+      "expect_rules": [
+        "g5.toiu_adnominal",
+        "g3.tono_koto_da"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.q04_tte_adnominal_hearsay",
+      "kind": "positive",
+      "group": "quotation_wake",
+      "title": "口语同位与句末传闻：って人／っていう話／だって",
+      "text": "田中って人から、明日引っ越すっていう話を聞いた。来週は休みだって。",
+      "expect_rules": [
+        "g5.tte_adnominal",
+        "g3.tte_hearsay"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.q05_passive_quote_pred",
+      "kind": "positive",
+      "group": "quotation_wake",
+      "title": "被动与一般化引述谓语：と言われている／とされている／と考えられる",
+      "text": "この地域は水が清らかだと言われている。原因は気候変化にあると考えられる。",
+      "expect_rules": [
+        "g3.to_iwareteiru",
+        "g3.to_kangaerareru"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.q06_toiu_connectives",
+      "kind": "positive",
+      "group": "quotation_wake",
+      "title": "引述型从句接续：といっても／とはいえ／というより／というのに",
+      "text": "春になったとはいえ、まだ寒いというのに薄着で出かけた。彼は教師というより研究者に近い。",
+      "expect_rules": [
+        "g2.towa_ie",
+        "g2.toiu_noni",
+        "g2.toiu_yori"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.q07_towa_definition",
+      "kind": "positive",
+      "group": "quotation_wake",
+      "title": "概念定义框架：とは〜のことだ",
+      "text": "自立とは、自分で判断して責任を取ることだ。",
+      "expect_rules": [
+        "g4.towa_no_koto_da"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.fn01_tokoro_three_aspects",
+      "kind": "positive",
+      "group": "formal_nouns",
+      "title": "ところだ三体貌：辞书形／ている／た形",
+      "text": "今から出かけるところだ。今報告書を書いているところだ。ちょうど食べ終えたところだ。",
+      "expect_rules": [
+        "g3.tokoro_da"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.fn02_koto_family",
+      "kind": "positive",
+      "group": "formal_nouns",
+      "title": "こと族：ことになる／ことにする／ことがある／ことはない",
+      "text": "毎日走ることにしている。来月転勤することになった。富士山に登ったことがある。心配することはない。",
+      "expect_rules": [
+        "g3.koto_ni_suru",
+        "g3.koto_ni_naru",
+        "g3.koto_ga_aru",
+        "g3.koto_wa_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.fn03_bakari_family",
+      "kind": "positive",
+      "group": "formal_nouns",
+      "title": "ばかり族：たばかりだ／てばかりいる／ばかりに",
+      "text": "日本に来たばかりだ。ゲームをしてばかりいる。一言余計なことを言ったばかりに誤解された。",
+      "expect_rules": [
+        "g3.ta_bakari_da",
+        "g3.te_bakari_iru",
+        "g2.bakari_ni"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.fn04_modality_predicates",
+      "kind": "positive",
+      "group": "formal_nouns",
+      "title": "情态与否定谓语：に違いない／にすぎない／てしかたがない／ずにいられない／どころではない",
+      "text": "彼に違いない。単なる噂にすぎない。嬉しくてしかたがない。笑わずにはいられなかった。遊ぶどころではない。",
+      "expect_rules": [
+        "g3.ni_chigainai",
+        "g3.ni_suginai",
+        "g3.te_shikata_ga_nai",
+        "g3.zu_ni_irarenai",
+        "g3.dokoro_dewa_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.fn05_honorific_ext",
+      "kind": "positive",
+      "group": "formal_nouns",
+      "title": "框式敬语扩展：お〜いただく／させていただく",
+      "text": "お返事いただきありがとうございます。これより資料を確認させていただきます。",
+      "expect_rules": [
+        "g3.o_go_itadaku",
+        "g3.sasete_itadaku"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.cl01_kara_to_itte_wake",
+      "kind": "positive",
+      "group": "clause_relations",
+      "title": "跨分句前提否定呼应：からといって〜わけではない",
+      "text": "安いからといって、品質が悪いわけではない。",
+      "expect_rules": [
+        "g4.kara_to_itte_wake_dewa_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.cl02_cleft_causal",
+      "kind": "positive",
+      "group": "clause_relations",
+      "title": "原因分裂句：のは〜からだ",
+      "text": "彼が成功したのは、毎日努力したからだ。",
+      "expect_rules": [
+        "g4.nowa_kara_da"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.cl03_necessary_cond",
+      "kind": "positive",
+      "group": "clause_relations",
+      "title": "必要与先决否定条件：ないことには〜ない／てからでないと〜ない",
+      "text": "やってみないことにはわからない。本人と確認してからでないと進められない。",
+      "expect_rules": [
+        "g4.nai_koto_niwa_nai",
+        "g4.te_kara_de_naito_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.cl04_comparison_frames",
+      "kind": "positive",
+      "group": "clause_relations",
+      "title": "比较与取舍框架：より〜ほうが／ほど〜ない／くらいなら〜ほうがましだ",
+      "text": "バスより電車のほうが速い。今年は去年ほど暑くない。あきらめるくらいなら挑戦したほうがましだ。",
+      "expect_rules": [
+        "g4.yori_hou_ga",
+        "g4.hodo_nai",
+        "g4.kurai_nara_mashi"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.cl05_adv_correlatives",
+      "kind": "positive",
+      "group": "clause_relations",
+      "title": "陈述副词呼应：もし〜たら／たとえ〜ても／まるで〜ようだ／滅多に〜ない",
+      "text": "もし雨が降ったら中止する。たとえ困難があっても諦めない。まるで絵画のように美しい。滅多に雪が降らない。",
+      "expect_rules": [
+        "g4.moshi_conditional",
+        "g4.tatoe_concessive",
+        "g4.marude_youda",
+        "g4.polarity_adv_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.cl06_temporal_concessive_g2",
+      "kind": "positive",
+      "group": "clause_relations",
+      "title": "高频从句接续：にもかかわらず／たとたん／たあげく／一方で／のに対して",
+      "text": "雨が降ったにもかかわらず出かけた。立ったとたんにめまいがした。悩んだあげく決めた。便利さが増す一方で課題も生まれた。",
+      "expect_rules": [
+        "g2.ni_mo_kakawarazu",
+        "g2.ta_totan",
+        "g2.ta_ageku",
+        "g2.ippou_de"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.cl07_parallel_g4",
+      "kind": "positive",
+      "group": "clause_relations",
+      "title": "并列与递进框架：し〜し／ばかりか〜も／さえ〜ば",
+      "text": "この部屋は広いし駅からも近いし快適だ。英語ばかりかフランス語も話せる。健康さえあれば何でもできる。",
+      "expect_rules": [
+        "g4.shi_shi",
+        "g4.bakarika_mo",
+        "g4.sae_ba"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.g1_postpositions_ext",
+      "kind": "positive",
+      "group": "postpositions",
+      "title": "高频复合格助词扩展：において／によって／に関して／をめぐって／に基づいて／に応じて／をはじめ",
+      "text": "現代社会において調査結果に基づき、計画をめぐって議論した。東京をはじめ各地で実施する。",
+      "expect_rules": [
+        "g1.ni_oite",
+        "g1.ni_motozuite",
+        "g1.wo_megutte",
+        "g1.wo_hajime"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.g6_discourse_ext",
+      "kind": "positive",
+      "group": "discourse",
+      "title": "话语接续扩展：というわけで／ところが／要するに／ちなみに／それにしても",
+      "text": "準備が整った。というわけで開始する。ところが問題が出た。要するに時間が足りない。ちなみに無料だ。",
+      "expect_rules": [
+        "g6.toiu_wakede",
+        "g6.tokoroga",
+        "g6.yousuru_ni",
+        "g6.chinamini"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "pos.g7_collocations_ext",
+      "kind": "positive",
+      "group": "collocations",
+      "title": "惯用搭配扩展：気を遣う／役に立つ／頭を下げる／歯が立たない",
+      "text": "気を遣わなくていい。この経験は役に立つ。深く頭を下げた。難問で歯が立たない。",
+      "expect_rules": [
+        "g7.ki_wo_tsukau",
+        "g7.yaku_ni_tatsu",
+        "g7.atama_wo_sageru",
+        "g7.ha_ga_tatanai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "neg.n10_literal_tokorode_vs_g6",
+      "kind": "counter",
+      "group": "counter",
+      "title": "反例：句首ところで不误报たところで；句中たところで不误报句首ところで",
+      "text": "ところで、今さら急いだところで間に合わない。",
+      "expect_rules": [
+        "g6.tokorode",
+        "g2.ta_tokoro_de"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "neg.n11_literal_tte_speech_not_hearsay",
+      "kind": "counter",
+      "group": "counter",
+      "title": "反例：带言说动词的って聞いた不误报句末传闻",
+      "text": "彼は来ないって聞いた。",
+      "expect_rules": [],
+      "forbid_rules": [
+        "g3.tte_hearsay",
+        "g5.tte_adnominal"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1415 @@
+{
+  "schema": "readux.construction-rules-source.v2",
+  "category": "correlative_frame",
+  "rules": [
+    {
+      "id": "g4.kanarazushimo_towa_kagiranai",
+      "entry_id": "construction.kanarazushimo_towa_kagiranai",
+      "pass": "pass3_correlative_frame",
+      "priority": 140,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "advmod_to_tail",
+        "head_lemmas": [
+          "必ずしも",
+          "必ず",
+          "かならずしも",
+          "かならず"
+        ],
+        "tail_rule_ids": [
+          "g3.towa_kagiranai",
+          "g3.wake_dewa_nai"
+        ],
+        "max_clause_hops": 2,
+        "supersedes_tail": true,
+        "refined_role": "部分否定呼应"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [
+        "Pass 3 消费 Pass 1 的 g3.towa_kagiranai / g3.wake_dewa_nai 并执行 supersedes_tail 覆盖。"
+      ]
+    },
+    {
+      "id": "g4.kesshite_nai",
+      "entry_id": "construction.kesshite_nai",
+      "pass": "pass3_correlative_frame",
+      "priority": 130,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "advmod_to_tail",
+        "head_lemmas": [
+          "決して",
+          "けっして"
+        ],
+        "tail_l4_operators": [
+          "negative"
+        ],
+        "tail_rule_ids": [
+          "g3.wake_dewa_nai",
+          "g3.wake_niwa_ikanai",
+          "g3.wake_ga_nai"
+        ],
+        "max_clause_hops": 1,
+        "supersedes_tail": false,
+        "refined_role": "全面否定呼应"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [
+        "优先沿 advmod 依存目标锁定对应否定谓语，防止在嵌套从句中错配内层否定。"
+      ]
+    },
+    {
+      "id": "g4.ikkou_ni_nai",
+      "entry_id": "construction.ikkou_ni_nai",
+      "pass": "pass3_correlative_frame",
+      "priority": 130,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "advmod_to_tail",
+        "head_lemmas": [
+          "一向",
+          "いっこう",
+          "一向に"
+        ],
+        "tail_l4_operators": [
+          "negative"
+        ],
+        "max_clause_hops": 1,
+        "supersedes_tail": false,
+        "refined_role": "程度否定呼应"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.shika_nai",
+      "entry_id": "construction.shika_nai",
+      "pass": "pass3_correlative_frame",
+      "priority": 130,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "focus_particle_to_predicate",
+        "focus_particles": [
+          "しか"
+        ],
+        "tail_l4_operators": [
+          "negative"
+        ],
+        "max_clause_hops": 1,
+        "supersedes_tail": false,
+        "refined_role": "限定否定呼应"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.donna_youto",
+      "entry_id": "construction.donna_youto",
+      "pass": "pass3_correlative_frame",
+      "priority": 135,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "wh_to_concessive_tail",
+        "head_lemmas": [
+          "どんな",
+          "どんなに",
+          "いくら",
+          "どれほど",
+          "いかほど"
+        ],
+        "tail_forms": [
+          "volitional_to",
+          "temo"
+        ],
+        "max_clause_hops": 1,
+        "supersedes_tail": false,
+        "refined_role": "全称让步呼应",
+        "clause_relation_kind": "concessive"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "vol_to",
+            "when": "default"
+          },
+          {
+            "branch_id": "temo",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.dakedenaku_mo",
+      "entry_id": "construction.dakedenaku_mo",
+      "pass": "pass3_correlative_frame",
+      "priority": 135,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "construction_to_sibling_particle",
+        "head_rule_ids": [
+          "g2.dakedenaku"
+        ],
+        "sibling_particles": [
+          "も"
+        ],
+        "max_clause_hops": 2,
+        "supersedes_head": true,
+        "refined_role": "递进并列呼应",
+        "clause_relation_kind": "additive_progressive"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.niseyo_niseyo",
+      "entry_id": "construction.niseyo_niseyo",
+      "pass": "pass3_correlative_frame",
+      "priority": 140,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "paired_constructions",
+        "head_rule_ids": [
+          "g2.niseyo"
+        ],
+        "tail_rule_ids": [
+          "g2.niseyo"
+        ],
+        "max_clause_hops": 2,
+        "supersedes_both": true,
+        "refined_role": "选择让步呼应",
+        "clause_relation_kind": "concessive"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "pair",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.kara_ni_kakete",
+      "entry_id": "construction.kara_ni_kakete",
+      "pass": "pass3_correlative_frame",
+      "priority": 135,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "particle_to_construction",
+        "head_particles": [
+          "から"
+        ],
+        "tail_rule_ids": [
+          "g1.ni_kakete"
+        ],
+        "max_clause_hops": 1,
+        "supersedes_tail": true,
+        "refined_role": "时空区间框架"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "range",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.kara_eto",
+      "entry_id": "construction.kara_eto",
+      "pass": "pass3_correlative_frame",
+      "priority": 125,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "particle_pair_in_clause",
+        "head_particles": [
+          "から"
+        ],
+        "tail_particles": [
+          "へと"
+        ],
+        "max_clause_hops": 1,
+        "refined_role": "动态推移框架"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "trans",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.ba_hodo_same_lemma",
+      "entry_id": "construction.ba_hodo_same_lemma",
+      "pass": "pass3_correlative_frame",
+      "priority": 140,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "reduplicative_same_lemma",
+        "head_l4_operators": [
+          "ba_connection"
+        ],
+        "tail_following_surfaces": [
+          "ほど",
+          "程"
+        ],
+        "require_same_lemma": true,
+        "max_clause_hops": 2,
+        "supersedes_tail_rule_ids": [
+          "g2.hodo"
+        ],
+        "refined_role": "正比递进框架",
+        "clause_relation_kind": "proportional_concomitant"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "dup_v",
+            "when": "default"
+          },
+          {
+            "branch_id": "dup_a",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [
+        "通过 Pass 3 的 require_same_lemma 约束绑定前后两个同词元用言，并覆盖 g2.hodo。"
+      ]
+    },
+    {
+      "id": "g4.niwa_ga_same_lemma",
+      "entry_id": "construction.niwa_ga_same_lemma",
+      "pass": "pass3_correlative_frame",
+      "priority": 135,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "reduplicative_same_lemma",
+        "head_following_sequences": [
+          [
+            "に",
+            "は"
+          ],
+          [
+            "こと",
+            "は"
+          ]
+        ],
+        "tail_l4_operators": [
+          "ga_connection",
+          "kedo_connection"
+        ],
+        "require_same_lemma": true,
+        "max_clause_hops": 2,
+        "refined_role": "重复让步框架",
+        "clause_relation_kind": "concessive"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "dup_niwa",
+            "when": "default"
+          },
+          {
+            "branch_id": "dup_kotowa",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.kara_to_itte_wake_dewa_nai",
+      "entry_id": "construction.kara_to_itte_wake_dewa_nai",
+      "pass": "pass3_correlative_frame",
+      "priority": 148,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "construction",
+          "rule_ids": [
+            "g2.kara_to_itte"
+          ]
+        },
+        "tail": {
+          "anchor_kind": "construction",
+          "rule_ids": [
+            "g3.wake_dewa_nai",
+            "g3.towa_kagiranai"
+          ]
+        },
+        "relation": {
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "both",
+        "refined_role": "否定前提推论",
+        "clause_relation_kind": "concessive"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.to_ittemo_wake_dewa_nai",
+      "entry_id": "construction.to_ittemo_wake_dewa_nai",
+      "pass": "pass3_correlative_frame",
+      "priority": 146,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "construction",
+          "rule_ids": [
+            "g2.to_ittemo",
+            "g2.towa_ie"
+          ]
+        },
+        "tail": {
+          "anchor_kind": "construction",
+          "rule_ids": [
+            "g3.wake_dewa_nai",
+            "g3.towa_kagiranai"
+          ]
+        },
+        "relation": {
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "both",
+        "refined_role": "限定否定呼应",
+        "clause_relation_kind": "concessive"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.nowa_kara_da",
+      "entry_id": "construction.nowa_kara_da",
+      "pass": "pass3_correlative_frame",
+      "priority": 138,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "の",
+              "は"
+            ]
+          ],
+          "expand_bunsetsu": false
+        },
+        "tail": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "から",
+              "だ"
+            ],
+            [
+              "から",
+              "です"
+            ],
+            [
+              "せい",
+              "だ"
+            ],
+            [
+              "せい",
+              "です"
+            ],
+            [
+              "おかげ",
+              "だ"
+            ],
+            [
+              "おかげ",
+              "です"
+            ],
+            [
+              "ため",
+              "だ"
+            ],
+            [
+              "ため",
+              "です"
+            ]
+          ],
+          "expand_bunsetsu": false
+        },
+        "relation": {
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "因果分裂句",
+        "clause_relation_kind": "cleft_explanation"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.towa_no_koto_da",
+      "entry_id": "construction.towa_no_koto_da",
+      "pass": "pass3_correlative_frame",
+      "priority": 142,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "construction",
+          "rule_ids": [
+            "g1.towa_topic"
+          ]
+        },
+        "tail": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "の",
+              "こと",
+              "だ"
+            ],
+            [
+              "の",
+              "こと",
+              "です"
+            ],
+            [
+              "と",
+              "いう",
+              "こと",
+              "だ"
+            ],
+            [
+              "と",
+              "いう",
+              "もの",
+              "だ"
+            ],
+            [
+              "こと",
+              "だ"
+            ],
+            [
+              "こと",
+              "です"
+            ]
+          ],
+          "expand_bunsetsu": false
+        },
+        "relation": {
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "head",
+        "refined_role": "概念定义",
+        "clause_relation_kind": "cleft_explanation"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.nai_koto_niwa_nai",
+      "entry_id": "construction.nai_koto_niwa_nai",
+      "pass": "pass3_correlative_frame",
+      "priority": 142,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "ない",
+              "こと",
+              "に",
+              "は"
+            ]
+          ],
+          "expand_bunsetsu": false
+        },
+        "tail": {
+          "anchor_kind": "predicate_feature",
+          "polarity": "negative"
+        },
+        "relation": {
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "必要否定条件",
+        "clause_relation_kind": "conditional"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.te_kara_de_naito_nai",
+      "entry_id": "construction.te_kara_de_naito_nai",
+      "pass": "pass3_correlative_frame",
+      "priority": 142,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "て",
+              "から",
+              "で",
+              "ない",
+              "と"
+            ],
+            [
+              "で",
+              "から",
+              "で",
+              "ない",
+              "と"
+            ],
+            [
+              "て",
+              "から",
+              "で",
+              "なけれ",
+              "ば"
+            ],
+            [
+              "で",
+              "から",
+              "で",
+              "なけれ",
+              "ば"
+            ]
+          ],
+          "expand_bunsetsu": false
+        },
+        "tail": {
+          "anchor_kind": "predicate_feature",
+          "polarity": "negative"
+        },
+        "relation": {
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "先决顺序条件",
+        "clause_relation_kind": "conditional"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.sae_ba",
+      "entry_id": "construction.sae_ba",
+      "pass": "pass3_correlative_frame",
+      "priority": 136,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "particle",
+          "particles": [
+            "さえ"
+          ],
+          "expand_bunsetsu": true
+        },
+        "tail": {
+          "anchor_kind": "l4_operator",
+          "l4_operators": [
+            "ba_connection",
+            "tara_condition",
+            "nara_condition"
+          ]
+        },
+        "relation": {
+          "clause_topology": "same_clause",
+          "max_clause_hops": 1,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "唯一充分条件",
+        "clause_relation_kind": "conditional"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.moshi_conditional",
+      "entry_id": "construction.moshi_conditional",
+      "pass": "pass3_correlative_frame",
+      "priority": 132,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "lemma",
+          "lemmas": [
+            "もし",
+            "もしも",
+            "若し",
+            "万一",
+            "仮に"
+          ]
+        },
+        "tail": {
+          "anchor_kind": "l4_operator",
+          "l4_operators": [
+            "ba_connection",
+            "tara_condition",
+            "nara_condition"
+          ]
+        },
+        "relation": {
+          "clause_topology": "same_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "假设条件呼应",
+        "clause_relation_kind": "conditional"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.tatoe_concessive",
+      "entry_id": "construction.tatoe_concessive",
+      "pass": "pass3_correlative_frame",
+      "priority": 136,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "lemma",
+          "lemmas": [
+            "たとえ",
+            "例え",
+            "仮令"
+          ]
+        },
+        "tail": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "て",
+              "も"
+            ],
+            [
+              "で",
+              "も"
+            ],
+            [
+              "と",
+              "し",
+              "て",
+              "も"
+            ],
+            [
+              "よう",
+              "と"
+            ]
+          ],
+          "expand_bunsetsu": true
+        },
+        "relation": {
+          "clause_topology": "same_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "极端让步呼应",
+        "clause_relation_kind": "concessive"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.marude_youda",
+      "entry_id": "construction.marude_youda",
+      "pass": "pass3_correlative_frame",
+      "priority": 135,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "lemma",
+          "lemmas": [
+            "まるで",
+            "宛も",
+            "あたかも"
+          ]
+        },
+        "tail": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "よう",
+              "だ"
+            ],
+            [
+              "よう",
+              "に"
+            ],
+            [
+              "よう",
+              "な"
+            ],
+            [
+              "みたい",
+              "だ"
+            ],
+            [
+              "みたい",
+              "に"
+            ],
+            [
+              "みたい",
+              "な"
+            ],
+            [
+              "か",
+              "の",
+              "よう"
+            ]
+          ],
+          "expand_bunsetsu": true
+        },
+        "relation": {
+          "clause_topology": "same_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "比况呼应",
+        "clause_relation_kind": "manner_state"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.tabun_conjecture",
+      "entry_id": "construction.tabun_conjecture",
+      "pass": "pass3_correlative_frame",
+      "priority": 130,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "lemma",
+          "lemmas": [
+            "たぶん",
+            "多分",
+            "おそらく",
+            "恐らく",
+            "きっと",
+            "さぞ"
+          ]
+        },
+        "tail": {
+          "anchor_kind": "l4_operator",
+          "l4_operators": [
+            "darou_modality",
+            "deshou_modality",
+            "hazu_modality",
+            "kamoshirenai",
+            "rashii_modality"
+          ]
+        },
+        "relation": {
+          "clause_topology": "advmod_chain",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "推量呼应"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.polarity_adv_nai",
+      "entry_id": "construction.polarity_adv_nai",
+      "pass": "pass3_correlative_frame",
+      "priority": 132,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "lemma",
+          "lemmas": [
+            "少しも",
+            "ちっとも",
+            "めったに",
+            "滅多に",
+            "めった",
+            "滅多",
+            "とうてい",
+            "到底",
+            "ろくに",
+            "ろく",
+            "さっぱり",
+            "たいして",
+            "大して"
+          ],
+          "expand_bunsetsu": true
+        },
+        "tail": {
+          "anchor_kind": "predicate_feature",
+          "polarity": "negative"
+        },
+        "relation": {
+          "clause_topology": "advmod_chain",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "极性否定呼应"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.yori_hou_ga",
+      "entry_id": "construction.yori_hou_ga",
+      "pass": "pass3_correlative_frame",
+      "priority": 134,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "particle",
+          "particles": [
+            "より"
+          ],
+          "expand_bunsetsu": true
+        },
+        "tail": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "ほう",
+              "が"
+            ],
+            [
+              "方",
+              "が"
+            ]
+          ],
+          "expand_bunsetsu": true
+        },
+        "relation": {
+          "clause_topology": "same_clause",
+          "max_clause_hops": 1,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "比较选择",
+        "clause_relation_kind": "contrast_parallel"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.hodo_nai",
+      "entry_id": "construction.hodo_nai",
+      "pass": "pass3_correlative_frame",
+      "priority": 134,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "particle",
+          "particles": [
+            "ほど"
+          ],
+          "expand_bunsetsu": true
+        },
+        "tail": {
+          "anchor_kind": "predicate_feature",
+          "polarity": "negative"
+        },
+        "relation": {
+          "clause_topology": "same_clause",
+          "max_clause_hops": 1,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "比较否定",
+        "clause_relation_kind": "contrast_parallel"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.kurai_nara_mashi",
+      "entry_id": "construction.kurai_nara_mashi",
+      "pass": "pass3_correlative_frame",
+      "priority": 142,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "くらい",
+              "なら"
+            ],
+            [
+              "ぐらい",
+              "なら"
+            ]
+          ],
+          "expand_bunsetsu": false
+        },
+        "tail": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "ほう",
+              "が",
+              "まし"
+            ],
+            [
+              "方",
+              "が",
+              "まし"
+            ]
+          ],
+          "expand_bunsetsu": true
+        },
+        "relation": {
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "宁可取舍",
+        "clause_relation_kind": "conditional"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.bakarika_mo",
+      "entry_id": "construction.bakarika_mo",
+      "pass": "pass3_correlative_frame",
+      "priority": 140,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "construction",
+          "rule_ids": [
+            "g2.bakari_ka",
+            "g2.nomi_narazu"
+          ]
+        },
+        "tail": {
+          "anchor_kind": "particle",
+          "particles": [
+            "も",
+            "まで",
+            "さえ"
+          ],
+          "expand_bunsetsu": true
+        },
+        "relation": {
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "head",
+        "refined_role": "递进呼应",
+        "clause_relation_kind": "additive_progressive"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.shi_shi",
+      "entry_id": "construction.shi_shi",
+      "pass": "pass3_correlative_frame",
+      "priority": 132,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "particle",
+          "particles": [
+            "し"
+          ],
+          "expand_bunsetsu": true
+        },
+        "tail": {
+          "anchor_kind": "particle",
+          "particles": [
+            "し"
+          ],
+          "expand_bunsetsu": true
+        },
+        "relation": {
+          "clause_topology": "sibling_clauses",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "理由并列框架",
+        "clause_relation_kind": "contrast_parallel"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.mo_ba_mo",
+      "entry_id": "construction.mo_ba_mo",
+      "pass": "pass3_correlative_frame",
+      "priority": 128,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "l4_operator",
+          "l4_operators": [
+            "ba_connection"
+          ]
+        },
+        "tail": {
+          "anchor_kind": "particle",
+          "particles": [
+            "も"
+          ],
+          "expand_bunsetsu": true
+        },
+        "relation": {
+          "clause_topology": "sibling_clauses",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "并行列举",
+        "clause_relation_kind": "contrast_parallel"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g4.nowa_koto_da",
+      "entry_id": "construction.nowa_koto_da",
+      "pass": "pass3_correlative_frame",
+      "priority": 136,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "correlative",
+        "mode": "bi_anchor",
+        "head": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "の",
+              "は"
+            ]
+          ],
+          "expand_bunsetsu": false
+        },
+        "tail": {
+          "anchor_kind": "sequence",
+          "sequences": [
+            [
+              "こと",
+              "だ"
+            ],
+            [
+              "こと",
+              "です"
+            ],
+            [
+              "事",
+              "だ"
+            ],
+            [
+              "事",
+              "です"
+            ]
+          ],
+          "expand_bunsetsu": false
+        },
+        "relation": {
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
+          "require_same_lemma": false,
+          "require_head_before_tail": true
+        },
+        "supersedes": "none",
+        "refined_role": "焦点分裂句",
+        "clause_relation_kind": "cleft_explanation"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "corr",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    }
+  ]
+}

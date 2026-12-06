@@ -66,8 +66,8 @@ L7 模块（[phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs) 及子模
 | 计划模块 | 当前状态与方向 | 配套基线与可用基础 |
 | --- | --- | --- |
 | [L7 词组范围、修饰与并列](phrases.md) | **已完成实施**：L7.0 来源对齐重建、L7.1 词元身份判定与接辞构词、L7.2 语法文节、L7.3 范围树与句法小句、L7.4 词组闭合、修饰并列、口语倒装例外处理与基础格关系，及查词与前端联动 | [问题与目标基线](l7_issues_and_goals.md)、[L7 阶段交接](l7_handoff.md)、[GiNZA 观测记录](ginza_dependency_audit_2026-11-21.md) |
-| [L8 格关系与句中成分](case_dependencies.md) | 下一阶段实施：在 L7 基础格依存之上完成同格重复检查、跨从句候选降级及 `particles.json` 格助词义项映射 | 内置助词词条、L7 `PhraseArtifact`（含 `case_relations`、`phrases`、`clauses`）与 ENE 实体标签 |
-| [L9 登记语法模式](construction_patterns.md) | **原型引擎、规则工作台与正式呈现/存储设计已定稿（v1.1）**：基于 UD 的 3-Pass 拓扑分层构式提取、面向正式阅读器的精简无重复呈现规范，以及「规则源/词条源分治 + 双产物编译」预制存储格式；历史初稿见 [grammar_patterns.md](grammar_patterns.md) | [construction.rs](../../crates/readux-nlp/src/construction.rs)、[rules.json](../../configs/unidic-nlp/constructions/rules.json) 与 [ginza-dependency-viewer.html](../../experiments/ginza-dependency-viewer.html) |
+| [L8 格关系与句中成分](case_dependencies.md) | **职责已并入 L9（2026-12-06 定位调整）**：格助词语义细分、助词叠加栈与 UD 关系细化不再作为独立 L8 层实现，统一并入 [L9 统一句级语法解释架构与计划](l9_unified_grammar_design_and_plan.md) | 原 L8 设计草案保留参考 |
+| [L9 统一句级语法解释](l9_unified_grammar_design_and_plan.md) | **定位调整与 v2.0 规划已定稿（基线 v1.2 已落地）**：在既有 229 条 G1–G7 构式与复句标签（[construction_patterns.md](construction_patterns.md)）基础上，扩展承接全量有意义 UD 关系与格助词/叠加栈解释、连续活用整行分组（接续图分行融入）、缺失高频半固定表达与口语连接词，并重构右侧语法组件替代旧 `ReaderSyntaxPanel`；语料覆盖率基线见 [2026-12-06 审计报告](l9_corpus_audit_2026-12-06.md) | [construction.rs](../../crates/readux-nlp/src/construction.rs)、[schema_registry.json](../../configs/unidic-nlp/constructions/source/schema_registry.json)、[audit_l9_corpus_coverage.py](../../scripts/audit_l9_corpus_coverage.py) 与 [l9_construction_regression.rs](../../crates/readux-core/tests/l9_construction_regression.rs) |
 | [L10 上下文消歧与用法选择](matching_usage.md) | 规划中：统一三个模块的同形、多用法和组合消歧接口 | L7–L9 统一的 `AnalysisStatus::Candidate` 输出与主选/候选列表 |
 
 L7 已完成交付并形成 [L7 阶段交接](l7_handoff.md)，作为 L8–L9 的前置实现基础。L11 已同步接入 L7 整体词类以过滤非活用构词的异常活用卡片，并保留后续结果的显示要求。文档编号 L0–L11 表示本目录的模块划分，不对应源码中的历史阶段命名（如 `P4`）。

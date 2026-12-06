@@ -1,0 +1,591 @@
+"""将 configs/unidic-nlp/constructions/source/ 编译为正式双运行产物与清单，并执行文案红线校验。
+
+用法：
+  python -X utf8 scripts/build_construction_catalog.py          # 校验并生成 compiled/ 产物
+  python -X utf8 scripts/build_construction_catalog.py --check  # 仅校验源目录与已生成产物是否同步
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+CONSTRUCTIONS_DIR = ROOT / "configs" / "unidic-nlp" / "constructions"
+SOURCE_DIR = CONSTRUCTIONS_DIR / "source"
+COMPILED_DIR = CONSTRUCTIONS_DIR / "compiled"
+
+REGISTRY_SCHEMA = "readux.construction-registry.v2"
+RULES_SOURCE_SCHEMA = "readux.construction-rules-source.v2"
+ENTRIES_SOURCE_SCHEMA = "readux.construction-entries-source.v2"
+REGRESSION_SCHEMA = "readux.construction-regression.v1"
+
+COMPILED_MATCHER_SCHEMA = "readux.construction-matcher.v2"
+COMPILED_ENTRIES_SCHEMA = "readux.construction-entries.v2"
+COMPILED_MANIFEST_SCHEMA = "readux.construction-manifest.v2"
+
+VALID_PASSES = {"pass1_local_core", "pass2_cross_bunsetsu", "pass3_correlative_frame"}
+VALID_RULE_STATUSES = {"draft", "reviewed", "deprecated"}
+VALID_ENTRY_STATUSES = {"draft", "reviewed"}
+
+# 面向用户文案的内部术语黑名单（阻断编译）
+INTERNAL_TERM_RE = re.compile(
+    r"(GiNZA|UniDic|\bUD\b|\bL[4789]\b|Pass\s*[123]|\bG[1-7]\b|"
+    r"\bobj\b|\bobl\b|\bacl\b|\badvcl\b|\bfixed\b|\badvmod\b|\bNUM\b|"
+    r"same_lemma|QuoteScope|DepClass|\bobserved\b|\bcandidate\b|"
+    r"\bskeleton\b|\bantecedent\b|\bconsequent\b)",
+    re.IGNORECASE,
+)
+
+# 英文括号注释，例如 (Skeleton) / (about_to)
+ENGLISH_PAREN_RE = re.compile(r"[（(]\s*[A-Za-z][A-Za-z0-9_\- ]*\s*[）)]")
+
+# 对话体 / 内部规范自白短语
+FORBIDDEN_PHRASES = (
+    "请点击",
+    "点击查看",
+    "本条不归入",
+    "不归入本条",
+    "内部扁平",
+    "非递归",
+    "机械从句",
+    "高亮当前命中",
+)
+
+# 模板占位符提取
+PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)\}")
+
+# 日语假名检测（用于拦截 function_title 夹带括号日语重复形）
+KANA_PAREN_RE = re.compile(r"[（(][^）)]*[\u3040-\u30ff〜][^）)]*[）)]")
+
+
+def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"JSON 对象存在重复键：{key}")
+        result[key] = value
+    return result
+
+
+def read_json(path: Path) -> dict:
+    if not path.is_file():
+        raise FileNotFoundError(f"缺少必要源文件：{path.relative_to(ROOT)}")
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
+
+
+def strip_placeholders(text: str) -> str:
+    return PLACEHOLDER_RE.sub("", text)
+
+
+def check_user_text_purity(text: str, where: str, errors: list[str], *, allow_placeholders: bool = False) -> None:
+    if not isinstance(text, str):
+        errors.append(f"{where} 应为字符串")
+        return
+    inspected = strip_placeholders(text) if allow_placeholders else text
+    m = INTERNAL_TERM_RE.search(inspected)
+    if m:
+        errors.append(f"{where} 泄露内部术语「{m.group(0)}」：{text}")
+    m2 = ENGLISH_PAREN_RE.search(inspected)
+    if m2:
+        errors.append(f"{where} 含有禁止的英文括号注释「{m2.group(0)}」：{text}")
+    for phrase in FORBIDDEN_PHRASES:
+        if phrase in inspected:
+            errors.append(f"{where} 含有禁止的对话体或内部自白「{phrase}」：{text}")
+
+
+def check_exclusion_valid(excl: str, allowed_exclusions: list[str]) -> bool:
+    for spec in allowed_exclusions:
+        if spec.endswith(":"):
+            if excl.startswith(spec) and len(excl) > len(spec):
+                return True
+        elif excl == spec:
+            return True
+    return False
+
+
+def declared_slots_for_rule(rule: dict) -> set[str]:
+    m = rule["matcher"]
+    kind = m["kind"]
+    if kind == "local_skeleton":
+        slots = {"skeleton"}
+        for sk in m.get("skeleton", []):
+            slots.add(sk["name"])
+        if m.get("antecedent"):
+            slots.add("antecedent")
+        if m.get("consequent"):
+            slots.add("consequent")
+        return slots
+    if kind == "collocation":
+        return {"arg", "pred", "skeleton"}
+    if kind == "correlative":
+        return {"head", "mid", "tail", "skeleton"}
+    return set()
+
+
+def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
+    errors: list[str] = []
+
+    # 1. 加载单一词表 schema_registry.json
+    registry = read_json(SOURCE_DIR / "schema_registry.json")
+    if registry.get("schema") != REGISTRY_SCHEMA:
+        errors.append(f"schema_registry.json 的 schema 应为 {REGISTRY_SCHEMA}")
+
+    categories: dict[str, dict] = registry.get("categories", {})
+    registers: set[str] = set(registry.get("registers", []))
+    variant_labels: dict[str, str] = registry.get("variant_labels", {})
+    clause_relation_kinds: dict[str, str] = registry.get("clause_relation_kinds", {})
+    dep_classes: set[str] = set(registry.get("dep_classes", []))
+    antecedent_kinds: set[str] = set(registry.get("antecedent_kinds", []))
+    consequent_kinds: set[str] = set(registry.get("consequent_kinds", [])) | antecedent_kinds
+    allowed_exclusions: list[str] = list(registry.get("exclusions", []))
+    reusable_slots: dict[str, dict] = registry.get("reusable_slots", {})
+
+    for cat_key, meta in categories.items():
+        check_user_text_purity(meta.get("user_label", ""), f"schema_registry.categories.{cat_key}.user_label", errors)
+    for vid, vlabel in variant_labels.items():
+        check_user_text_purity(vlabel, f"schema_registry.variant_labels.{vid}", errors)
+        if KANA_PAREN_RE.search(vlabel):
+            errors.append(f"schema_registry.variant_labels.{vid} 禁止括号拼接日语形：{vlabel}")
+    for crk, cr_label in clause_relation_kinds.items():
+        check_user_text_purity(cr_label, f"schema_registry.clause_relation_kinds.{crk}", errors)
+
+    # 2. 按 schema_registry 声明的顺序加载 entries 与 rules
+    all_entries: dict[str, dict] = {}
+    entries_by_category: dict[str, int] = {}
+    all_rules: list[dict] = []
+    rule_ids: set[str] = set()
+    rules_by_category: dict[str, int] = {}
+    rules_by_pass: dict[str, int] = {}
+
+    for cat_key, meta in categories.items():
+        stem = meta["file_stem"]
+        entry_file = SOURCE_DIR / "entries" / f"{stem}.json"
+        rule_file = SOURCE_DIR / "rules" / f"{stem}.json"
+
+        ed = read_json(entry_file)
+        if ed.get("schema") != ENTRIES_SOURCE_SCHEMA:
+            errors.append(f"{entry_file.name} 的 schema 应为 {ENTRIES_SOURCE_SCHEMA}")
+        if ed.get("category") != cat_key:
+            errors.append(f"{entry_file.name} 的 category ({ed.get('category')}) 与注册项 {cat_key} 不符")
+
+        entries_by_category[cat_key] = 0
+        for entry in ed.get("entries", []):
+            eid = entry.get("id", "")
+            if not eid:
+                errors.append(f"{entry_file.name} 存在空 entry.id")
+                continue
+            if eid in all_entries:
+                errors.append(f"重复的 entry.id：{eid}")
+                continue
+            where = f"entry[{eid}]"
+            canonical = entry.get("canonical_form", "")
+            fn_title = entry.get("function_title", "")
+            if not canonical:
+                errors.append(f"{where}.canonical_form 不能为空")
+            if not fn_title:
+                errors.append(f"{where}.function_title 不能为空")
+            check_user_text_purity(fn_title, f"{where}.function_title", errors)
+            if KANA_PAREN_RE.search(fn_title):
+                errors.append(f"{where}.function_title 禁止在括号中重复日语构式形：{fn_title}")
+            # 检查 function_title 是否直接包含 canonical_form 核心词面
+            core_ja = re.sub(r"[〜／（）()・\s]", "", canonical)
+            if len(core_ja) >= 2 and core_ja in fn_title:
+                errors.append(f"{where}.function_title 重复包含了 canonical_form 核心词面：{fn_title}")
+
+            override = entry.get("category_label_override")
+            if override is not None:
+                check_user_text_purity(override, f"{where}.category_label_override", errors)
+
+            reg = entry.get("register", "")
+            if reg not in registers:
+                errors.append(f"{where}.register 值无效：{reg}（允许：{sorted(registers)}）")
+
+            if entry.get("review_status") not in VALID_ENTRY_STATUSES:
+                errors.append(f"{where}.review_status 无效：{entry.get('review_status')}")
+
+            comp = entry.get("composition_pattern", "")
+            if "[" in comp or "]" in comp:
+                errors.append(f"{where}.composition_pattern 禁止使用方括号 [...]：{comp}")
+            if "+" in comp:
+                errors.append(f"{where}.composition_pattern 应使用全角 ＋ 而非半角 +：{comp}")
+            check_user_text_purity(comp, f"{where}.composition_pattern", errors, allow_placeholders=True)
+
+            summary = entry.get("summary") or {}
+            for skey in ("generic", "contextual_template"):
+                stext = summary.get(skey, "")
+                if not stext:
+                    errors.append(f"{where}.summary.{skey} 不能为空")
+                for forbidden_ph in ("{variant_note}", "{tail_note}", "{semantic_branch_desc}"):
+                    if forbidden_ph in stext:
+                        errors.append(f"{where}.summary.{skey} 禁止残留 {forbidden_ph}")
+                check_user_text_purity(stext, f"{where}.summary.{skey}", errors, allow_placeholders=(skey == "contextual_template"))
+
+            sense_ids: set[str] = set()
+            for idx, sense in enumerate(entry.get("senses", [])):
+                sid = sense.get("id", "")
+                if not sid or sid in sense_ids:
+                    errors.append(f"{where}.senses[{idx}] id 缺失或重复：{sid}")
+                sense_ids.add(sid)
+                check_user_text_purity(sense.get("title", ""), f"{where}.senses[{sid}].title", errors)
+                check_user_text_purity(sense.get("generic", ""), f"{where}.senses[{sid}].generic", errors)
+                ctpl = sense.get("contextual_template", "")
+                for forbidden_ph in ("{variant_note}", "{tail_note}", "{semantic_branch_desc}"):
+                    if forbidden_ph in ctpl:
+                        errors.append(f"{where}.senses[{sid}].contextual_template 禁止残留 {forbidden_ph}")
+                check_user_text_purity(ctpl, f"{where}.senses[{sid}].contextual_template", errors, allow_placeholders=True)
+
+            conn_ids: set[str] = set()
+            for idx, conn in enumerate(entry.get("connections", [])):
+                cid = conn.get("id", "")
+                ctext = conn.get("text", "")
+                if not cid or cid in conn_ids:
+                    errors.append(f"{where}.connections[{idx}] id 缺失或重复：{cid}")
+                conn_ids.add(cid)
+                if "+" in ctext:
+                    errors.append(f"{where}.connections[{cid}].text 应使用全角 ＋ 而非半角 +：{ctext}")
+                if "condition" in conn or "when" in conn:
+                    errors.append(f"{where}.connections[{cid}] 不得包含机器判定条件字段")
+                check_user_text_purity(ctext, f"{where}.connections[{cid}].text", errors)
+
+            for idx, note in enumerate(entry.get("usage_notes", [])):
+                check_user_text_purity(note, f"{where}.usage_notes[{idx}]", errors)
+            for idx, note in enumerate(entry.get("contrast_notes", [])):
+                check_user_text_purity(note, f"{where}.contrast_notes[{idx}]", errors)
+            for idx, ex in enumerate(entry.get("examples", [])):
+                if not ex.get("ja") or not ex.get("zh"):
+                    errors.append(f"{where}.examples[{idx}] 缺少 ja 或 zh")
+
+            all_entries[eid] = entry
+            entries_by_category[cat_key] += 1
+
+        rd = read_json(rule_file)
+        if rd.get("schema") != RULES_SOURCE_SCHEMA:
+            errors.append(f"{rule_file.name} 的 schema 应为 {RULES_SOURCE_SCHEMA}")
+        if rd.get("category") != cat_key:
+            errors.append(f"{rule_file.name} 的 category ({rd.get('category')}) 与注册项 {cat_key} 不符")
+
+        rules_by_category[cat_key] = 0
+        for rule in rd.get("rules", []):
+            rid = rule.get("id", "")
+            if not rid:
+                errors.append(f"{rule_file.name} 存在空 rule.id")
+                continue
+            if rid in rule_ids:
+                errors.append(f"重复的 rule.id：{rid}")
+                continue
+            rule_ids.add(rid)
+            all_rules.append({"category": cat_key, **rule})
+            rules_by_category[cat_key] += 1
+            p = rule.get("pass", "")
+            rules_by_pass[p] = rules_by_pass.get(p, 0) + 1
+
+    # 3. 二阶段跨规则与跨词条引用完整性校验
+    for rule in all_rules:
+        rid = rule["id"]
+        where = f"rule[{rid}]"
+        eid = rule.get("entry_id", "")
+        if eid not in all_entries:
+            errors.append(f"{where}.entry_id 引用不存在：{eid}")
+            continue
+        entry = all_entries[eid]
+
+        if rule.get("pass") not in VALID_PASSES:
+            errors.append(f"{where}.pass 无效：{rule.get('pass')}")
+        if rule.get("status") not in VALID_RULE_STATUSES:
+            errors.append(f"{where}.status 无效：{rule.get('status')}")
+
+        matcher = rule.get("matcher") or {}
+        kind = matcher.get("kind")
+        refined_role = matcher.get("refined_role")
+        if refined_role is not None:
+            check_user_text_purity(refined_role, f"{where}.matcher.refined_role", errors)
+            if KANA_PAREN_RE.search(refined_role):
+                errors.append(f"{where}.matcher.refined_role 禁止括号拼接日语形：{refined_role}")
+
+        cr_kind = matcher.get("clause_relation_kind")
+        if cr_kind is not None and cr_kind not in clause_relation_kinds:
+            errors.append(f"{where}.matcher.clause_relation_kind 无效：{cr_kind}")
+
+        if kind == "local_skeleton":
+            anchors = matcher.get("anchors") or {}
+            anchor_count = (
+                len(anchors.get("fixed_surfaces", []))
+                + len(anchors.get("lemmas", []))
+                + len(anchors.get("surfaces", []))
+                + len(anchors.get("l4_operators", []))
+            )
+            if anchor_count == 0:
+                errors.append(f"{where}.matcher.anchors 必须至少声明一个编译期锚点")
+
+            raw_skeleton = matcher.get("skeleton", [])
+            expanded_skeleton = []
+            for raw_slot in raw_skeleton:
+                if "$ref" in raw_slot:
+                    ref_name = raw_slot["$ref"]
+                    if ref_name not in reusable_slots:
+                        errors.append(f"{where}.skeleton 引用未登记 reusable_slots：{ref_name}")
+                        continue
+                    slot_copy = json.loads(json.dumps(reusable_slots[ref_name]))
+                    for k, v in raw_slot.items():
+                        if k != "$ref":
+                            slot_copy[k] = v
+                    expanded_skeleton.append(slot_copy)
+                else:
+                    expanded_skeleton.append(raw_slot)
+            matcher["skeleton"] = expanded_skeleton
+            skeleton = expanded_skeleton
+            slot_names = {s["name"] for s in skeleton}
+            tail_slot = matcher.get("tail_inflection_slot")
+            if tail_slot and tail_slot not in slot_names:
+                errors.append(f"{where}.matcher.tail_inflection_slot 指向无效槽位：{tail_slot}")
+
+            for slot in skeleton:
+                for alt in slot.get("alternatives", []):
+                    for tok in alt:
+                        vid = tok.get("variant_id")
+                        if vid is not None and vid not in variant_labels:
+                            errors.append(f"{where}.skeleton[{slot['name']}] 引用未登记 variant_id：{vid}")
+
+            for ext_key in ("antecedent", "consequent"):
+                ext = matcher.get(ext_key)
+                if ext:
+                    dc = ext.get("dep_class")
+                    if dc and dc not in dep_classes:
+                        errors.append(f"{where}.{ext_key}.dep_class 无效：{dc}")
+                    valid_acc = antecedent_kinds if ext_key == "antecedent" else consequent_kinds
+                    for acc in ext.get("accept", []):
+                        if acc not in valid_acc:
+                            errors.append(f"{where}.{ext_key}.accept 包含未登记类型：{acc}")
+
+            for excl in matcher.get("exclusions", []):
+                if not check_exclusion_valid(excl, allowed_exclusions):
+                    errors.append(f"{where}.exclusions 包含未登记排除项：{excl}")
+
+        elif kind == "collocation":
+            dc = matcher.get("dep_class")
+            if dc and dc not in dep_classes:
+                errors.append(f"{where}.matcher.dep_class 无效：{dc}")
+            if not matcher.get("arg_lemmas") or not matcher.get("pred_lemmas"):
+                errors.append(f"{where}.matcher 缺少 arg_lemmas 或 pred_lemmas")
+
+        elif kind == "correlative":
+            for ref_field in ("head_rule_ids", "tail_rule_ids", "supersedes_tail_rule_ids"):
+                for ref_id in matcher.get(ref_field, []):
+                    if ref_id not in rule_ids:
+                        errors.append(f"{where}.matcher.{ref_field} 引用不存在的规则：{ref_id}")
+            if matcher.get("mode") == "bi_anchor":
+                for ep_key in ("head", "tail"):
+                    ep = matcher.get(ep_key)
+                    if not isinstance(ep, dict):
+                        errors.append(f"{where}.matcher bi_anchor 缺少 {ep_key} 端点规格")
+                        continue
+                    for ref_id in ep.get("rule_ids", []):
+                        if ref_id not in rule_ids:
+                            errors.append(f"{where}.matcher.{ep_key}.rule_ids 引用不存在的规则：{ref_id}")
+        else:
+            errors.append(f"{where}.matcher.kind 无效：{kind}")
+
+        # 校验 branch_rules 与 entry.connections / entry.senses 对应关系
+        branch_rules = rule.get("branch_rules") or {}
+        entry_conn_ids = {c["id"] for c in entry.get("connections", [])}
+        entry_sense_ids = {s["id"] for s in entry.get("senses", [])}
+        for cb in branch_rules.get("connections", []):
+            bid = cb.get("branch_id", "")
+            when = cb.get("when", "")
+            if bid not in entry_conn_ids:
+                errors.append(f"{where}.branch_rules.connections 引用不存在的接续分支：{bid}")
+            if when.startswith("variant:"):
+                vid = when[len("variant:"):]
+                if vid not in variant_labels:
+                    errors.append(f"{where}.branch_rules.connections[{bid}] 引用未登记 variant_id：{vid}")
+        for sb in branch_rules.get("senses", []):
+            bid = sb.get("branch_id", "")
+            if bid not in entry_sense_ids:
+                errors.append(f"{where}.branch_rules.senses 引用不存在的语义分支：{bid}")
+
+        # 校验 entry 模板占位符均由规则槽位声明
+        declared = declared_slots_for_rule(rule)
+        templates = [
+            ("composition_pattern", entry.get("composition_pattern", "")),
+            ("summary.contextual_template", (entry.get("summary") or {}).get("contextual_template", "")),
+        ]
+        for s in entry.get("senses", []):
+            templates.append((f"senses[{s['id']}].contextual_template", s.get("contextual_template", "")))
+        for field_name, tpl in templates:
+            for ph in PLACEHOLDER_RE.findall(tpl):
+                if ph not in declared:
+                    errors.append(f"{where} -> entry[{eid}].{field_name} 使用了规则未声明的占位符 {{{ph}}}（已声明：{sorted(declared)}）")
+
+    # 4. 校验回归用例库 regression/cases.json
+    regression = read_json(SOURCE_DIR / "regression" / "cases.json")
+    if regression.get("schema") != REGRESSION_SCHEMA:
+        errors.append(f"regression/cases.json 的 schema 应为 {REGRESSION_SCHEMA}")
+    case_ids: set[str] = set()
+    for idx, case in enumerate(regression.get("cases", [])):
+        cid = case.get("id", "")
+        if not cid or cid in case_ids:
+            errors.append(f"regression.cases[{idx}] id 缺失或重复：{cid}")
+        case_ids.add(cid)
+        for ref_field in ("expect_rules", "forbid_rules"):
+            for ref_id in case.get(ref_field, []):
+                if ref_id not in rule_ids:
+                    errors.append(f"regression.cases[{cid}].{ref_field} 引用不存在的规则：{ref_id}")
+
+    if errors:
+        return {}, {}, {}, errors
+
+    # 5. 构建双运行编译产物与内容摘要哈希
+    compiled_rules = []
+    for rule in all_rules:
+        if rule.get("status") == "deprecated":
+            continue
+        compiled_rules.append(
+            {
+                "id": rule["id"],
+                "entry_id": rule["entry_id"],
+                "pass": rule["pass"],
+                "category": rule["category"],
+                "priority": rule.get("priority", 100),
+                "matcher": rule["matcher"],
+                "branch_rules": rule.get("branch_rules", {"connections": [], "senses": []}),
+            }
+        )
+
+    compiled_entries_map: dict[str, dict] = {}
+    for eid, entry in all_entries.items():
+        # 剔除开发期无用字段，仅保留前端运行态词条字段
+        compiled_entries_map[eid] = {
+            "id": entry["id"],
+            "canonical_form": entry["canonical_form"],
+            "function_title": entry["function_title"],
+            "category_label_override": entry.get("category_label_override"),
+            "register": entry["register"],
+            "jlpt": entry.get("jlpt", ""),
+            "composition_pattern": entry["composition_pattern"],
+            "summary": entry["summary"],
+            "senses": entry.get("senses", []),
+            "connections": entry.get("connections", []),
+            "usage_notes": entry.get("usage_notes", []),
+            "contrast_notes": entry.get("contrast_notes", []),
+            "examples": entry.get("examples", []),
+        }
+
+    category_labels = {k: v["user_label"] for k, v in categories.items()}
+
+    # 基于规范化规则与词条载荷计算确定性内容修订号（16 位 hex）
+    matcher_core_bytes = json.dumps(
+        {"rules": compiled_rules, "variant_labels": variant_labels},
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    entries_core_bytes = json.dumps(
+        {
+            "entries": compiled_entries_map,
+            "category_labels": category_labels,
+            "variant_labels": variant_labels,
+            "clause_relation_labels": clause_relation_kinds,
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+
+    matcher_sha256 = hashlib.sha256(matcher_core_bytes).hexdigest()
+    entries_sha256 = hashlib.sha256(entries_core_bytes).hexdigest()
+    catalog_revision = hashlib.sha256(f"{matcher_sha256}:{entries_sha256}".encode("utf-8")).hexdigest()[:16]
+
+    compiled_matcher = {
+        "schema": COMPILED_MATCHER_SCHEMA,
+        "catalog_revision": catalog_revision,
+        "rules": compiled_rules,
+    }
+
+    compiled_entries = {
+        "schema": COMPILED_ENTRIES_SCHEMA,
+        "catalog_revision": catalog_revision,
+        "category_labels": category_labels,
+        "variant_labels": variant_labels,
+        "clause_relation_labels": clause_relation_kinds,
+        "entries": compiled_entries_map,
+    }
+
+    manifest = {
+        "schema": COMPILED_MANIFEST_SCHEMA,
+        "catalog_revision": catalog_revision,
+        "matcher_schema": COMPILED_MATCHER_SCHEMA,
+        "entries_schema": COMPILED_ENTRIES_SCHEMA,
+        "matcher_sha256": matcher_sha256,
+        "entries_sha256": entries_sha256,
+        "counts": {
+            "rules": len(compiled_rules),
+            "entries": len(compiled_entries_map),
+            "regression_cases": len(regression.get("cases", [])),
+            "by_category": rules_by_category,
+            "by_pass": rules_by_pass,
+        },
+    }
+
+    return compiled_matcher, compiled_entries, manifest, []
+
+
+def format_json(obj: dict) -> str:
+    return json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="仅校验源目录与已生成 compiled/ 产物是否一致")
+    args = parser.parse_args()
+
+    matcher, entries, manifest, errors = compile_catalog()
+    if errors:
+        print(f"构式目录校验失败（共 {len(errors)} 项错误）：", file=sys.stderr)
+        for err in errors:
+            print(f"  - {err}", file=sys.stderr)
+        return 1
+
+    outputs = {
+        COMPILED_DIR / "construction_matcher.json": format_json(matcher),
+        COMPILED_DIR / "construction_entries.json": format_json(entries),
+        COMPILED_DIR / "manifest.json": format_json(manifest),
+    }
+
+    if args.check:
+        mismatches = []
+        for path, expected in outputs.items():
+            if not path.is_file():
+                mismatches.append(f"缺少编译产物：{path.relative_to(ROOT)}")
+            elif path.read_text(encoding="utf-8") != expected:
+                mismatches.append(f"编译产物已过期：{path.relative_to(ROOT)}")
+        if mismatches:
+            print("构式编译产物校验失败：", file=sys.stderr)
+            for m in mismatches:
+                print(f"  - {m}", file=sys.stderr)
+            return 1
+        print(
+            f"构式目录校验通过：{manifest['counts']['rules']} 条规则，"
+            f"{manifest['counts']['entries']} 条词条，"
+            f"{manifest['counts']['regression_cases']} 条回归用例，"
+            f"revision={manifest['catalog_revision']}"
+        )
+        return 0
+
+    COMPILED_DIR.mkdir(parents=True, exist_ok=True)
+    for path, content in outputs.items():
+        path.write_text(content, encoding="utf-8")
+    print(
+        f"构式目录编译完成：{manifest['counts']['rules']} 条规则，"
+        f"{manifest['counts']['entries']} 条词条，"
+        f"{manifest['counts']['regression_cases']} 条回归用例，"
+        f"revision={manifest['catalog_revision']}"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

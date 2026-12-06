@@ -88,6 +88,7 @@ pub fn project_session_document(doc: &UnifiedDocument) -> UnifiedDocument {
     slim.structure.bunsetsu.clear();
     slim.structure.sentences.clear();
     slim.structure.clauses.clear();
+    slim.construction.diagnostics.clear();
     for ext in &mut slim.external_sources {
         ext.normalized_text.clear();
         ext.normalization_map.clear();

@@ -34,7 +34,7 @@ use crate::dictionary::targets::{IndexedLookupTargetGroup, LookupTargetGroup};
 const DICTIONARY_FOREGROUND_POOL_SIZE: usize = 3;
 const WARM_FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
 const WARM_FLUSH_MIN_DIRTY: usize = 512;
-const COMPLETE_UNIT_CACHE_VERSION: &str = "readux.complete-unit.v15-fastkey";
+const COMPLETE_UNIT_CACHE_VERSION: &str = "readux.complete-unit.v16-l9";
 
 fn dictionary_background_pool_size() -> usize {
     std::thread::available_parallelism()
@@ -349,6 +349,9 @@ impl AnalysisEngine {
             "schema": readux_nlp::model::SCHEMA,
             "phrase_schema": readux_nlp::phrase::SCHEMA,
             "phrase_revision": readux_nlp::phrase::ALGORITHM_REVISION,
+            "construction_schema": readux_nlp::construction::SCHEMA,
+            "construction_revision": readux_nlp::construction::ALGORITHM_REVISION,
+            "construction_catalog_revision": readux_nlp::construction::catalog_revision(),
             "complete_cache_version": COMPLETE_UNIT_CACHE_VERSION,
             "providers": [
                 {"register":"cwj", "available": self.paths.cwj.is_file(), "loaded": self.cwj_provider.get().is_some()},
@@ -400,6 +403,9 @@ impl AnalysisEngine {
         key_hasher.update_str(readux_nlp::model::SCHEMA);
         key_hasher.update_str(readux_nlp::phrase::SCHEMA);
         key_hasher.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
+        key_hasher.update_str(readux_nlp::construction::SCHEMA);
+        key_hasher.update_u64(readux_nlp::construction::ALGORITHM_REVISION as u64);
+        key_hasher.update_str(readux_nlp::construction::catalog_revision());
         key_hasher.update_str(morphology_config_digest());
         key_hasher.update_str(&prepared.mapping.source_sha256);
         let _ = serde_json::to_writer(&mut key_hasher, &routing);
@@ -668,6 +674,9 @@ impl AnalysisEngine {
         b_hasher.update_str(readux_nlp::model::SCHEMA);
         b_hasher.update_str(readux_nlp::phrase::SCHEMA);
         b_hasher.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
+        b_hasher.update_str(readux_nlp::construction::SCHEMA);
+        b_hasher.update_u64(readux_nlp::construction::ALGORITHM_REVISION as u64);
+        b_hasher.update_str(readux_nlp::construction::catalog_revision());
         b_hasher.update_str(morphology_config_digest());
         b_hasher.update_str(source_sha256);
         b_hasher.update_usize(routing.runs.len());
@@ -1169,6 +1178,7 @@ impl AnalysisEngine {
         let doc = self.cache_v2.get_layer_b(b_key)?;
         if doc.schema != readux_nlp::model::SCHEMA
             || doc.phrase.schema != readux_nlp::phrase::SCHEMA
+            || doc.construction.schema != readux_nlp::construction::SCHEMA
             || doc.text.len() != prepared.text.len()
             || doc.external_sources.is_empty()
         {

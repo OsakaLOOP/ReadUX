@@ -1,0 +1,27 @@
+{
+  "schema": "readux.construction-manifest.v2",
+  "catalog_revision": "d2dc22a6a412194f",
+  "matcher_schema": "readux.construction-matcher.v2",
+  "entries_schema": "readux.construction-entries.v2",
+  "matcher_sha256": "f9dcbb64cb079ed8092c2a62b595e9724c1b6a854d02472a9d723474d6ab87a0",
+  "entries_sha256": "f06c46c5d9d9844993561006b8d91a9bf0bedf6479de1f9fd5d9090992a4dbd2",
+  "counts": {
+    "rules": 229,
+    "entries": 229,
+    "regression_cases": 59,
+    "by_category": {
+      "compound_postposition": 37,
+      "clausal_connective": 69,
+      "functional_predicate": 49,
+      "correlative_frame": 30,
+      "adnominal_quotation": 7,
+      "discourse_connective": 24,
+      "idiomatic_collocation": 13
+    },
+    "by_pass": {
+      "pass1_local_core": 157,
+      "pass2_cross_bunsetsu": 42,
+      "pass3_correlative_frame": 30
+    }
+  }
+}
