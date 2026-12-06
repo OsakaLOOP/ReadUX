@@ -19,8 +19,15 @@ export interface RuleTreeNode {
 }
 export interface ConnectionPathDefinition {
   id: string; group: string; label: string; steps: string[];
+  branch?: string;
   capabilities?: number;
+  examples?: string[];
   connector?: string; connector_paths?: string[];
+  next?: {
+    equals?: Record<string, string[] | undefined>;
+    starts_with?: Record<string, string[] | undefined>;
+    contains?: Record<string, string[] | undefined>;
+  };
 }
 export interface ConnectionRuleDefinition {
   label: string; operators: string[]; paths: ConnectionPathDefinition[];

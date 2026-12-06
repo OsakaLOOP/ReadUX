@@ -1,6 +1,6 @@
 import explanations from "../../crates/readux-core/resources/grammar/compiled/grammar_explanations.json" with { type: "json" };
 import auxiliaries from "../../configs/grammar/auxiliaries.json" with { type: "json" };
-import { configuredPrototype, isIntrinsicFeature, morphologyCategoryLabel, morphologyConnectionRules, morphologyConnectionType, morphologyFormLabel, morphologyPresentation, morphologyPrototype, morphologyRuleForOperator, morphologyTags, morphologyUsage, operatorDefinitions } from "./morphologyConfig.ts";
+import { configuredPrototype, isIntrinsicFeature, morphologyCategoryLabel, morphologyConnectionRules, morphologyConnectionType, morphologyFormLabel, morphologyPresentation, morphologyPrototype, morphologyRuleForOperator, morphologyTags, morphologyUsage, operatorDefinitions, type ConnectionPathDefinition } from "./morphologyConfig.ts";
 import type { MorphologyChain, MorphologyOperator, MorphologyState, UnifiedDocument } from "../types/nlp";
 import { adverbChainAt, adverbStemLabel } from "./adverbCapabilities.ts";
 
@@ -19,8 +19,87 @@ export interface ConnectionPathView {
   condition: string;
   matched: boolean;
   actual?: string;
+  examples?: string[];
 }
 export interface ConnectionGroupView { id: string; label: string; paths: ConnectionPathView[] }
+
+const CONNECTION_GROUP_ORDER = [
+  "动词／助动词",
+  "イ形容词",
+  "ナ形容词",
+  "名词",
+  "副词",
+  "文言用言",
+];
+
+function connectionGroupOrderIndex(label: string): number {
+  const exact = CONNECTION_GROUP_ORDER.indexOf(label);
+  if (exact !== -1) return exact;
+  if (/^(?:动词|動詞)/.test(label)) return 0;
+  if (/い形容|イ形容/.test(label)) return 1;
+  if (/な形容|ナ形容|形状詞|形容動詞/.test(label)) return 2;
+  if (/名词|名詞|体言|代词|代名詞/.test(label)) return 3;
+  if (/副词|副詞/.test(label)) return 4;
+  if (/文言|古典/.test(label)) return 5;
+  return 6;
+}
+
+/** 去重同组等价路径，并将同一分支下路径集合完全一致的词性分组合并为单张卡片。 */
+export function mergeConnectionGroups(groups: ConnectionGroupView[], branchId: string): ConnectionGroupView[] {
+  const dedupedGroups = groups
+    .map((group) => {
+      const seen = new Map<string, ConnectionPathView>();
+      for (const path of group.paths) {
+        const exKey = path.examples?.join("\0") ?? "";
+        const key = `${path.label}\0${path.condition}\0${exKey}`;
+        const existing = seen.get(key);
+        if (!existing) {
+          seen.set(key, { ...path });
+        } else {
+          if (path.matched && !existing.matched) {
+            existing.id = path.id;
+          }
+          existing.matched = existing.matched || path.matched;
+          if (!existing.actual && path.actual) {
+            existing.actual = path.actual;
+          }
+        }
+      }
+      return { ...group, paths: [...seen.values()] };
+    })
+    .sort((a, b) => connectionGroupOrderIndex(a.label) - connectionGroupOrderIndex(b.label));
+
+  const buckets = new Map<string, ConnectionGroupView[]>();
+  for (const group of dedupedGroups) {
+    const signature = group.paths.map((path) => `${path.label}\0${path.condition}\0${path.examples?.join("\0") ?? ""}`).join("\n");
+    const list = buckets.get(signature);
+    if (list) list.push(group);
+    else buckets.set(signature, [group]);
+  }
+
+  return [...buckets.values()].map((bucket) => {
+    if (bucket.length === 1) return bucket[0];
+    const mergedLabel = bucket.map((group) => group.label).join("・");
+    const mergedPaths = bucket[0].paths.map((template, index) => {
+      const candidates = bucket.map((group) => group.paths[index]);
+      const matchedCandidate = candidates.find((item) => item.matched);
+      return {
+        id: matchedCandidate?.id ?? template.id,
+        label: template.label,
+        condition: template.condition,
+        matched: candidates.some((item) => item.matched),
+        actual: candidates.find((item) => item.matched && item.actual)?.actual
+          ?? candidates.find((item) => item.actual)?.actual,
+        ...(template.examples?.length ? { examples: template.examples } : {}),
+      };
+    });
+    return {
+      id: `${branchId}:${mergedLabel}`,
+      label: mergedLabel,
+      paths: mergedPaths,
+    };
+  });
+}
 export interface SentenceChainPart {
   id: string;
   range?: [number, number];
@@ -91,6 +170,20 @@ export function morphologyLocalTransition(description: string, lexical = false) 
   return local.includes("→") ? local.split("→").map((part) => part.trim()).join(" → ") : "";
 }
 
+/** 优先从路径声明与后接表面形识别 て／で 分支，不再依赖 steps 末项文本。 */
+function teBranchForPath(path: ConnectionPathDefinition | undefined): "て" | "で" | "" {
+  if (!path) return "";
+  if (path.branch === "て" || path.branch === "で") return path.branch;
+  const nextSurfaces = [
+    ...(path.next?.equals?.surface ?? []),
+    ...(path.next?.starts_with?.surface ?? []),
+  ];
+  if (nextSurfaces.some((surface) => surface === "で" || surface.startsWith("じゃ"))) return "で";
+  if (nextSurfaces.some((surface) => surface === "て" || surface.startsWith("ちゃ"))) return "て";
+  const tail = path.steps[path.steps.length - 1];
+  return tail === "て" || tail === "で" ? tail : "";
+}
+
 /** 缩约形式保留连接器与补助本体，并沿命中路径恢复清浊形式。 */
 function contractionForm(operator: MorphologyOperator) {
   if (operatorDefinitions[operator.kind]?.support?.group !== "contracted") return "";
@@ -98,7 +191,7 @@ function contractionForm(operator: MorphologyOperator) {
   const path = connection && morphologyConnectionRules[connection.rule as keyof typeof morphologyConnectionRules]?.paths
     .find((path) => connection.matched_paths.includes(path.id));
   const prototype = configuredPrototype(operator.kind);
-  return path?.steps[path.steps.length - 1] === "で" ? prototype.replace(/^て/u, "で") : prototype;
+  return teBranchForPath(path ?? undefined) === "で" ? prototype.replace(/^て/u, "で") : prototype;
 }
 
 export function morphologyEntry(operator: MorphologyOperator, document: UnifiedDocument, transition = "", fullTransition = false): MorphologyEntryContent {
@@ -318,7 +411,9 @@ export function morphologyConnectionDiagram(
     : undefined;
   const connector = connection?.connector_operator_id
     ? document.morphology.chains.flatMap((chain) => chain.operators).find((op) => op.operator_id === connection.connector_operator_id) : operator;
-  const separateTe = connection?.rule === "te" || connection?.rule === "contracted_te";
+  const hasExplicitTeBranch = (rule?.paths ?? []).some((path) => path.branch === "て" || path.branch === "で");
+  const separateTe = hasExplicitTeBranch
+    || ["te", "te_iru", "contracted_te", "contracted_te_shimau"].includes(connection?.rule ?? "");
   const target = separateTe && !operatorDefinitions[operator.kind]?.support ? null : morphologyEntry(operator, document).headword;
   const targetNodeId = targetPart ? sentenceNodeId(targetPart) : undefined;
   const connectorPart = connection?.connector_operator_id && connector
@@ -338,7 +433,7 @@ export function morphologyConnectionDiagram(
   });
   const branches = (separateTe ? ["て", "で"] : [...new Set(inputs.map((input) => input.branch))]).map((label) => {
     const groups: ConnectionGroupView[] = [];
-    const paths = inputs.filter((input) => separateTe ? input.path.steps[input.path.steps.length - 1] === label : input.branch === label);
+    const paths = inputs.filter((input) => separateTe ? teBranchForPath(input.path) === label : input.branch === label);
     for (const { path, id, matched } of paths) {
       let group = groups.find((item) => item.label === path.group);
       if (!group) { group = { id: `${label}:${path.group}`, label: path.group, paths: [] }; groups.push(group); }
@@ -348,13 +443,14 @@ export function morphologyConnectionDiagram(
       group.paths.push({ id, label: path.label.replace(" · 分词恢复", ""), condition: conditions.join(" · "), matched,
         actual: matched ? morphologyTags("", connector?.state_before?.conjugation_form).join(" · ") : undefined });
     }
-    const matched = groups.some((group) => group.paths.some((path) => path.matched));
+    const mergedGroups = mergeConnectionGroups(groups, label || connection?.rule || "default");
+    const matched = mergedGroups.some((group) => group.paths.some((path) => path.matched));
     // 独立连接器复用自身句中节点 ID；缩约形式保留独立连接器 ID 并记录合体后的句中目标供动画衔接。
     const distinctConnectorId = connectorNodeId && connectorNodeId !== targetNodeId && connectorNodeId !== predecessor?.id
       ? connectorNodeId : undefined;
     const nodeId = matched ? (distinctConnectorId ?? (separateTe && !target ? targetNodeId : undefined)) : undefined;
     const mergeId = matched && separateTe && target && !distinctConnectorId ? targetNodeId : undefined;
-    return { id: label || connection?.rule || "", nodeId, mergeId, label, groups, matched };
+    return { id: label || connection?.rule || "", nodeId, mergeId, label, groups: mergedGroups, matched };
   }).filter((branch) => branch.groups.length);
   return { id: operator.operator_id, target,
     targetNodeId,

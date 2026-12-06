@@ -35,7 +35,7 @@ const uid = useId().replace(/:/g, "");
 const markerId = `morphology-arrow-${uid}`;
 const clipPrefix = `morphology-clip-${uid}`;
 
-const overflow = shallowRef({ left: false, right: false, top: false, bottom: false });
+const overflow = shallowRef({ top: false, bottom: false });
 const panning = shallowRef(false);
 const hoveredRow = shallowRef<{ nodeId: string; rowId: string } | null>(null);
 const scaleTransitioning = shallowRef(false);
@@ -58,7 +58,7 @@ function selectedBoundsFor(layout: MorphologyGraphLayout) {
   if (!nodes.length) return null;
   const groups = nodes.filter((node) => node.kind === "group");
   const ranges = (groups.length ? groups : nodes).flatMap((node) => {
-    if (node.kind !== "group") return [{ top: node.y, bottom: node.y + node.height }];
+    if (node.kind !== "group" || node.compact) return [{ top: node.y, bottom: node.y + node.height }];
     // 规则栏居中显示当前命中的条目，展开列表中的其他条目保留手动滚动。
     let top = node.y + 35;
     const rows = (node.list ?? []).flatMap((row) => {
@@ -134,15 +134,11 @@ function updateOverflow() {
   const element = viewport.value;
   if (!element) return;
   const next = {
-    left: element.scrollLeft > 2,
-    right: element.scrollLeft + element.clientWidth < element.scrollWidth - 2,
     top: !props.flow && element.scrollTop > 2,
     bottom: !props.flow && element.scrollTop + element.clientHeight < element.scrollHeight - 2,
   };
   if (
-    next.left !== overflow.value.left
-    || next.right !== overflow.value.right
-    || next.top !== overflow.value.top
+    next.top !== overflow.value.top
     || next.bottom !== overflow.value.bottom
   ) {
     overflow.value = next;
@@ -245,7 +241,7 @@ watch(() => props.fitAll, () => {
   scaleFrame = requestAnimationFrame(animate);
 });
 
-watch([() => props.layout.height, viewportWidth, () => props.flow], () => {
+watch([() => props.layout.width, () => props.layout.height, viewportWidth, () => props.flow], () => {
   if (!frame && !scaleFrame) currentScale.value = targetScale.value;
   emit("resize", props.layout.height * targetScale.value, false);
 });
@@ -258,7 +254,7 @@ watch([viewportWidth, viewportHeight, () => props.flow], async () => {
 
 function textY(node: GraphNode, index: number) {
   const contentHeight = node.lines.reduce((sum, line) => sum + (line.kind === "secondary" ? 15 : 18), 0);
-  const height = node.kind === "group" ? 28 : node.height;
+  const height = node.kind === "group" && !node.compact ? 28 : node.height;
   return (height - contentHeight) / 2 + 13 + node.lines.slice(0, index).reduce((sum, line) => sum + (line.kind === "secondary" ? 15 : 18), 0);
 }
 
@@ -569,8 +565,6 @@ onBeforeUnmount(() => {
   <div
     class="morphology-graph-shell"
     :class="{
-      'is-overflow-left': overflow.left,
-      'is-overflow-right': overflow.right,
       'is-overflow-top': overflow.top,
       'is-overflow-bottom': overflow.bottom,
     }"
@@ -629,6 +623,7 @@ onBeforeUnmount(() => {
             `is-${node.kind}`,
             {
               'is-matched': node.matched,
+              'is-compact': node.compact,
               'is-insertion': node.inserted,
               'is-action': node.action,
               'is-clickable': isNodeClickable(node),
@@ -639,6 +634,8 @@ onBeforeUnmount(() => {
           :opacity="node.opacity"
           :data-node-id="node.id"
           :data-matched="node.matched ? '' : undefined"
+          :data-path-id="node.compactPathId"
+          :data-current-path="node.compact && node.matched ? '' : undefined"
           :data-touch-brush="node.kind === 'sentence' ? node.id : undefined"
           role="group"
           :aria-label="node.lines.map(line => line.text).join('，')"
@@ -647,16 +644,9 @@ onBeforeUnmount(() => {
         >
           <title>{{ node.lines.map(line => line.text).join(' · ') }}</title>
           <rect
-            v-if="node.kind === 'group'"
-            class="morphology-graph__card"
-            :width="node.width"
-            :height="node.height"
-            rx="6"
-          />
-          <rect
             class="morphology-graph__header"
             :width="node.width"
-            :height="node.kind === 'group' ? 28 : node.height"
+            :height="node.kind === 'group' && !node.compact ? 28 : node.height"
             rx="6"
             :role="isNodeClickable(node) ? 'button' : undefined"
             :tabindex="isNodeClickable(node) ? 0 : undefined"
@@ -665,25 +655,6 @@ onBeforeUnmount(() => {
             @click="activateNode(node, $event)"
             @keydown.enter.prevent="activateNode(node, $event)"
             @keydown.space.prevent="activateNode(node, $event)"
-          />
-          <rect
-            v-if="node.matched && (node.kind === 'sentence' || node.kind === 'group')"
-            class="morphology-graph__accent-bar"
-            x="0"
-            y="4"
-            width="3"
-            :height="(node.kind === 'group' ? 28 : node.height) - 8"
-            rx="1.5"
-            aria-hidden="true"
-          />
-          <line
-            v-if="node.kind === 'group' && node.list?.length"
-            class="morphology-graph__divider"
-            x1="1"
-            y1="28"
-            :x2="Math.max(1, node.width - 1)"
-            y2="28"
-            aria-hidden="true"
           />
           <template v-if="node.kind === 'sentence' && node.stackedLabel">
             <text :x="node.width / 2" y="14" text-anchor="middle" class="line-label" lang="zh-CN">{{ node.stackedLabel }}</text>
@@ -738,6 +709,7 @@ onBeforeUnmount(() => {
                 >
                   <div class="morphology-rule-list__heading"><span>{{ row.label }}</span><b v-if="row.actual">{{ row.actual }}</b></div>
                   <div v-if="row.condition" class="morphology-rule-list__condition">{{ row.condition }}</div>
+                  <div v-if="row.examples?.length" class="morphology-rule-list__examples" lang="ja">例：{{ row.examples.join(" / ") }}</div>
                 </div>
               </div>
             </foreignObject>
@@ -745,8 +717,6 @@ onBeforeUnmount(() => {
         </g>
       </svg>
     </div>
-    <span class="morphology-graph__fade morphology-graph__fade--left" aria-hidden="true" />
-    <span class="morphology-graph__fade morphology-graph__fade--right" aria-hidden="true" />
     <span class="morphology-graph__fade morphology-graph__fade--top" aria-hidden="true" />
     <span class="morphology-graph__fade morphology-graph__fade--bottom" aria-hidden="true" />
   </div>
@@ -762,14 +732,9 @@ onBeforeUnmount(() => {
 .morphology-graph--flow { overflow-x: auto; overflow-y: hidden; }
 svg { display: block; margin: 0 auto; overflow: visible; font: 12px/1.4 var(--font-ui); }
 .morphology-graph__fade { position: absolute; pointer-events: none; opacity: 0; transition: opacity 150ms ease; }
-.morphology-graph__fade--left, .morphology-graph__fade--right { top: 0; bottom: 0; width: 16px; }
-.morphology-graph__fade--left { left: 0; background: linear-gradient(to right, var(--bg-primary, #fff), transparent); }
-.morphology-graph__fade--right { right: 0; background: linear-gradient(to left, var(--bg-primary, #fff), transparent); }
 .morphology-graph__fade--top, .morphology-graph__fade--bottom { left: 0; right: 0; height: 14px; }
 .morphology-graph__fade--top { top: 0; background: linear-gradient(to bottom, var(--bg-primary, #fff), transparent); }
 .morphology-graph__fade--bottom { bottom: 0; background: linear-gradient(to top, var(--bg-primary, #fff), transparent); }
-.is-overflow-left > .morphology-graph__fade--left,
-.is-overflow-right > .morphology-graph__fade--right,
 .is-overflow-top > .morphology-graph__fade--top,
 .is-overflow-bottom > .morphology-graph__fade--bottom { opacity: 0.92; }
 .morphology-graph__edge-base { fill: none; stroke: color-mix(in srgb, var(--text-muted) 45%, var(--border-color)); stroke-width: 1.1; transition: stroke 180ms ease, stroke-width 180ms ease; }
@@ -777,18 +742,16 @@ svg { display: block; margin: 0 auto; overflow: visible; font: 12px/1.4 var(--fo
 .morphology-graph__edges .is-fold:not(.is-matched) .morphology-graph__edge-base { stroke: color-mix(in srgb, var(--accent-color) 65%, var(--border-color)); stroke-width: 1.6; }
 .morphology-graph__edges text { fill: var(--text-muted); font-size: 10px; paint-order: stroke; stroke: var(--bg-primary, #fff); stroke-width: 4px; stroke-linejoin: round; transition: fill 180ms ease; }
 .morphology-graph__edges .is-matched text { fill: var(--accent-color); }
-.morphology-graph__card { fill: var(--bg-primary, #fff); stroke: var(--border-color); stroke-width: 1; transition: fill 180ms ease, stroke 180ms ease; }
 .morphology-graph__header { fill: var(--bg-primary, #fff); stroke: var(--border-color); stroke-width: 1; transition: fill 180ms ease, stroke 180ms ease, stroke-width 150ms ease; }
-.morphology-graph__accent-bar { fill: var(--accent-color); pointer-events: none; }
-.morphology-graph__divider { stroke: var(--border-color); stroke-width: 1; pointer-events: none; opacity: 0.75; }
 .morphology-graph__node.is-insertion .morphology-graph__header { stroke-dasharray: 4 3; fill: color-mix(in srgb, var(--bg-primary, #fff) 94%, var(--accent-color)); }
-.morphology-graph__node.is-matched > .morphology-graph__header,
-.morphology-graph__node.is-matched > .morphology-graph__card { stroke: var(--accent-color); }
-.morphology-graph__node.is-matched > .morphology-graph__header { fill: color-mix(in srgb, var(--bg-primary, #fff) 90%, var(--accent-color)); stroke-width: 1.5; }
+.morphology-graph__node.is-matched > .morphology-graph__header { fill: color-mix(in srgb, var(--bg-primary, #fff) 92%, var(--accent-color)); stroke: var(--accent-color); stroke-width: 1.5; }
 .morphology-graph__node.is-linked-hover > .morphology-graph__header { stroke: var(--accent-color); stroke-width: 2; fill: color-mix(in srgb, var(--bg-primary, #fff) 86%, var(--accent-color)); }
 .morphology-graph__node text { pointer-events: none; fill: var(--text-primary); }
 .morphology-graph__node .line-label { fill: var(--text-secondary); font: 500 10.5px var(--font-ui); }
 .morphology-graph__node .line-main { font-weight: 500; font-size: 12px; }
+.morphology-graph__node.is-group.is-compact .line-secondary { fill: var(--text-secondary); font: 500 11px var(--font-ui); }
+.morphology-graph__node.is-group.is-compact .line-main { font: 500 12px var(--font-ui); }
+.morphology-graph__node.is-group.is-compact.is-matched .line-main { fill: var(--accent-color); font-weight: 600; }
 .morphology-graph__node.is-sentence .line-main, .morphology-graph__node.is-connector .line-main, .morphology-graph__node.is-target .line-main, .morphology-graph__node.is-predecessor .line-main { font: 600 15px var(--font-ja); }
 .morphology-graph__node .line-secondary { fill: var(--text-secondary); font-size: 11px; }
 .morphology-graph__node .line-actual { fill: var(--accent-color); font: 500 12px var(--font-ja); }
@@ -807,19 +770,18 @@ svg { display: block; margin: 0 auto; overflow: visible; font: 12px/1.4 var(--fo
 .morphology-graph__current-stem { fill: none; stroke: var(--accent-color); stroke-width: 1.6; }
 .morphology-graph__hover-stem { fill: none; stroke: var(--accent-hover, var(--accent-color)); stroke-width: 1.8; }
 .morphology-rule-list { box-sizing: border-box; font: 12px/18px var(--font-ui); color: var(--text-primary); }
-.morphology-rule-list__row { padding: 3px 4px; border-radius: 4px; transition: background-color 140ms ease; }
-.morphology-rule-list__row.is-hovered { background: color-mix(in srgb, var(--accent-color) 8%, transparent); }
+.morphology-rule-list__row { padding: 3px 0; }
 .morphology-rule-list__heading { display: flex; align-items: baseline; gap: 4px; white-space: nowrap; transition: color 180ms ease; }
 .morphology-rule-list__heading span { min-width: 0; }
 .morphology-rule-list__condition { color: var(--text-secondary); font-size: 11px; line-height: 15px; overflow-wrap: anywhere; }
+.morphology-rule-list__examples { margin-top: 2px; color: var(--text-muted); font: 400 11px/15px var(--font-ja); overflow-wrap: anywhere; }
 .morphology-rule-list__heading b { margin-left: auto; color: var(--accent-color); font: 500 12px/18px var(--font-ui); white-space: nowrap; }
 .morphology-rule-list__row.is-current .morphology-rule-list__heading,
 .morphology-rule-list__row.is-hovered .morphology-rule-list__heading { color: var(--accent-color); }
-:global(body.eink-mode) .morphology-graph__node.is-matched > .morphology-graph__header,
-:global(body.eink-mode) .morphology-graph__node.is-matched > .morphology-graph__card { fill: #ffffff; stroke: #000000; stroke-width: 2; }
+:global(body.eink-mode) .morphology-graph__node.is-matched > .morphology-graph__header { fill: #ffffff; stroke: #000000; stroke-width: 2; }
 :global(body.eink-mode) .morphology-graph__node.is-insertion .morphology-graph__header { fill: #ffffff; }
 :global(body.eink-mode) .morphology-graph__fade { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .morphology-graph__edges .morphology-graph__edge-base, .morphology-graph__edges text, .morphology-graph__card, .morphology-graph__header, .morphology-rule-list__heading, .morphology-rule-list__row, .morphology-graph__fade { transition: none; }
+  .morphology-graph__edges .morphology-graph__edge-base, .morphology-graph__edges text, .morphology-graph__header, .morphology-rule-list__heading, .morphology-graph__fade { transition: none; }
 }
 </style>

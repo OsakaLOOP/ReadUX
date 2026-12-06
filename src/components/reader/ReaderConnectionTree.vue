@@ -14,7 +14,6 @@ const emit = defineEmits<{
 
 const expanded = shallowRef<string | null>(null);
 const fitSentence = shallowRef(false);
-const fitRules = shallowRef(false);
 const linkedHoverKey = shallowRef<string | null>(null);
 const sentenceViewportState = shallowRef({ overflowingX: false, offCenter: false });
 const rulesViewportState = shallowRef({ overflowingX: false, offCenter: false });
@@ -59,7 +58,6 @@ watch(() => props.diagram.id, () => {
 
 watch(() => props.diagram.sentence[0]?.id, () => {
   fitSentence.value = false;
-  fitRules.value = false;
 });
 
 watch(() => sentence.value.nodes.length, (len) => {
@@ -206,9 +204,8 @@ function onRulesHoverKey(key: string | null) {
     <section v-if="rules.nodes.length" aria-label="接续规则">
       <div class="connection-diagrams__head">
         <h3>接续规则 <span v-if="diagram.status === 'candidate'">候选</span></h3>
-        <div v-if="rulesViewportState.overflowingX || fitRules || rulesViewportState.offCenter" class="connection-diagrams__tools">
+        <div v-if="rulesViewportState.offCenter" class="connection-diagrams__tools">
           <button
-            v-if="!fitRules && rulesViewportState.offCenter"
             type="button"
             class="connection-diagrams__tool"
             title="定位当前命中路径"
@@ -217,19 +214,6 @@ function onRulesHoverKey(key: string | null) {
           >
             <Crosshair :size="12" aria-hidden="true" />
           </button>
-          <button
-            v-if="rulesViewportState.overflowingX || fitRules"
-            type="button"
-            class="connection-diagrams__tool"
-            :class="{ 'is-active': fitRules }"
-            :title="fitRules ? '恢复清晰比例' : '全览缩略图'"
-            :aria-label="fitRules ? '恢复清晰比例' : '全览缩略图'"
-            :aria-pressed="fitRules"
-            @click="fitRules = !fitRules"
-          >
-            <Minimize2 v-if="fitRules" :size="12" aria-hidden="true" />
-            <Maximize2 v-else :size="12" aria-hidden="true" />
-          </button>
         </div>
       </div>
       <ReaderMorphologyGraph
@@ -237,7 +221,7 @@ function onRulesHoverKey(key: string | null) {
         :layout="rules"
         :height="viewportHeights.rules"
         :flow="scrollMode === 'flow'"
-        :fit-all="fitRules"
+        :fit-all="true"
         :clickable-ids="clickableRuleIds"
         :linked-hover-key="linkedHoverKey"
         label="接续规则树"

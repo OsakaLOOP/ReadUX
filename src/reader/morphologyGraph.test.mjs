@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { morphologyConnectionDiagram, morphologyEntry, morphologyLocalTransition } from "./morphologyBubble.ts";
+import { mergeConnectionGroups, morphologyConnectionDiagram, morphologyEntry, morphologyLocalTransition } from "./morphologyBubble.ts";
 import { layoutConnectionRules, layoutSentenceChain, morphologyGraphLink } from "./morphologyGraph.ts";
 import { readerMorphologyHits } from "./lookupPresentation.ts";
 
@@ -502,4 +502,62 @@ test("活用链叠放功能标签、对齐同行中轴并将折行标签计入�
   const verticalLink = layout.links.find((link) => link.vertical);
   assert.ok(verticalLink);
   assert.ok(layout.width >= (aux.x + aux.width / 2 + end.x + end.width / 2) / 2 + 9 + 100);
+});
+
+test("同分支同构词性分组与同组等价路径自动合并，且不跨越非同构分组", () => {
+  const merged = mergeConnectionGroups([
+    { id: "noun", label: "名词", paths: [{ id: "n1", label: "词干＋だ", condition: "", matched: false }] },
+    { id: "adj", label: "イ形容词", paths: [{ id: "a1", label: "终止形／连体形", condition: "", matched: false }] },
+    { id: "na", label: "ナ形容词", paths: [{ id: "na1", label: "词干＋だ", condition: "", matched: true, actual: "判断" }] },
+    {
+      id: "verb",
+      label: "动词／助动词",
+      paths: [
+        { id: "v1", label: "终止形／连体形", condition: "", matched: false },
+        { id: "v2", label: "终止形／连体形", condition: "", matched: false },
+      ],
+    },
+    {
+      id: "classical",
+      label: "文言用言",
+      paths: [{ id: "c1", label: "连体形", condition: "", matched: false }],
+    },
+  ], "branch:default");
+
+  assert.deepEqual(merged.map((g) => g.label), ["动词／助动词・イ形容词", "ナ形容词・名词", "文言用言"]);
+  assert.equal(merged[0].paths.length, 1);
+  assert.equal(merged[1].paths.length, 1);
+  assert.equal(merged[1].paths[0].matched, true);
+  assert.equal(merged[1].paths[0].actual, "判断");
+  assert.equal(merged[2].paths[0].label, "连体形");
+});
+
+test("单行无条件且无折叠项的分组采用 44px 紧凑卡片并与前接词中线对齐", () => {
+  const diagram = {
+    target: "と",
+    predecessor: { id: "pred:1", surface: "静か" },
+    branches: [{
+      id: "direct",
+      label: "",
+      matched: true,
+      groups: [
+        { id: "g1", label: "动词／助动词・イ形容词", paths: [{ id: "p1", label: "终止形／连体形", condition: "", matched: true }] },
+        { id: "g2", label: "ナ形容词・名词", paths: [{ id: "p2", label: "词干＋だ", condition: "", matched: true }] },
+      ],
+    }],
+  };
+  const layout = layoutConnectionRules(diagram, null);
+  const groups = layout.nodes.filter((node) => node.kind === "group");
+  assert.equal(groups.length, 2);
+  for (const group of groups) {
+    assert.equal(group.compact, true);
+    assert.equal(group.height, 44);
+    assert.equal(group.list, undefined);
+    assert.deepEqual(group.lines.map((line) => line.kind), ["secondary", "main"]);
+  }
+  const pred = layout.nodes.find((node) => node.kind === "predecessor");
+  assert.equal(pred.y, groups[0].y + (groups[0].height - pred.height) / 2);
+  const link = layout.links.find((item) => item.source === pred.id && item.target === groups[0].id);
+  const pathStr = morphologyGraphLink(link, new Map(layout.nodes.map((node) => [node.id, node])));
+  assert.equal(pathStr, `M${pred.x + pred.width},${pred.y + 14}L${groups[0].x},${groups[0].y + 22}`);
 });

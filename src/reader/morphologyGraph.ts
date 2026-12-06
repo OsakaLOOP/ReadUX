@@ -9,11 +9,13 @@ export interface GraphNode {
   id: string; mergeId?: string; x: number; y: number; width: number; height: number; lines: GraphLine[];
   kind: "group" | "connector" | "target" | "predecessor" | "sentence";
   matched: boolean; inserted?: boolean; opacity: number;
+  compact?: boolean;
+  compactPathId?: string;
   range?: [number, number];
   stackedLabel?: string;
   toggleWidth?: number;
   action?: { key: string; expanded: boolean; count: number; matchedCount: number };
-  list?: { id: string; label: string; condition: string; actual?: string; matched: boolean; height: number }[];
+  list?: { id: string; label: string; condition: string; actual?: string; examples?: string[]; matched: boolean; height: number }[];
 }
 export interface GraphLink {
   id: string; source: string; target: string; vertical?: boolean; matched: boolean;
@@ -22,12 +24,13 @@ export interface GraphLink {
 export interface MorphologyGraphLayout { width: number; height: number; nodes: GraphNode[]; links: GraphLink[] }
 interface RuleNode {
   id: string; mergeId?: string; label: string; kind: GraphNode["kind"]; width: number; height: number;
-  matched: boolean; children?: RuleNode[]; group?: ConnectionGroupView; list?: GraphNode["list"];
+  matched: boolean; compact?: boolean; compactPathId?: string; children?: RuleNode[]; group?: ConnectionGroupView; list?: GraphNode["list"];
   hidden?: boolean; toggleWidth?: number;
 }
 
 const MAX_RULE_CARD_WIDTH = 248;
 const MIN_RULE_CARD_WIDTH = 148;
+const MIN_COMPACT_RULE_CARD_WIDTH = 112;
 
 // 优先用 canvas 实际测量；节点测试环境无 canvas 时回退到按字符宽度的估算。
 let context: CanvasRenderingContext2D | null | undefined;
@@ -79,11 +82,13 @@ function wrap(text: string, width: number, size = 11, font: "ui" | "ja" = "ui"):
   return lines;
 }
 function categoryOrder(label: string) {
-  if (/动词|動詞/.test(label)) return 0;
+  if (/动词／助动词|^动词|^動詞/.test(label)) return 0;
   if (/形容|形状詞|形容動詞/.test(label)) return 1;
   if (/名词|名詞|体言|代词|代名詞/.test(label)) return 2;
-  if (/文言|古典/.test(label)) return 3;
-  return 4;
+  if (/副词|副詞/.test(label)) return 3;
+  if (/助动词|助動詞/.test(label)) return 4;
+  if (/文言|古典/.test(label)) return 5;
+  return 6;
 }
 function adjectiveOrder(label: string) {
   if (/い形容|イ形容/.test(label)) return 0;
@@ -100,17 +105,37 @@ export function layoutConnectionRules(diagram: ConnectionDiagram, expanded: stri
     const badgeText = `${matchedCount}/${group.paths.length}`;
     return Math.ceil(8 + 12 + textWidth(badgeText, 11, "ui") + 8);
   };
-  const groupWidth = Math.ceil(Math.max(MIN_RULE_CARD_WIDTH, ...categories.map((group) => {
+  const formatExamples = (path: { examples?: string[] }) => (path.examples?.length ? `例：${path.examples.join(" / ")}` : "");
+  const hasExamples = categories.some((group) => group.paths.some((path) => Boolean(path.examples?.length)));
+  const maxRuleCardWidth = hasExamples ? 304 : MAX_RULE_CARD_WIDTH;
+  const isCompactGroup = (group: ConnectionGroupView) => {
+    if (group.paths.some((path) => !path.matched) || group.paths.length !== 1) return false;
+    const path = group.paths[0];
+    const condition = path.condition === path.label ? "" : path.condition;
+    return !condition && !path.actual && !path.examples?.length;
+  };
+  const minRuleWidth = categories.every(isCompactGroup) ? MIN_COMPACT_RULE_CARD_WIDTH : MIN_RULE_CARD_WIDTH;
+  const groupWidth = Math.ceil(Math.max(minRuleWidth, ...categories.map((group) => {
+    if (isCompactGroup(group)) {
+      return Math.max(
+        textWidth(group.label, 11, "ui", "500") + 24,
+        textWidth(group.paths[0].label, 12, "ui", "500") + 24,
+      );
+    }
     const toggleW = groupToggleWidth(group);
     const labelW = textWidth(group.label, 12, "ui", "500");
     // 保证左侧折叠计数徽章与标题在最窄情况下也不重叠。
     const headerMin = toggleW ? Math.max(labelW + toggleW + 14, labelW + 24) : labelW + 24;
     return Math.max(
       headerMin,
-      ...group.paths.flatMap((path) => [
-        textWidth(path.label, 12, "ui") + (path.actual ? textWidth(path.actual, 12, "ui", "500") + 10 : 0) + 40,
-        Math.min(MAX_RULE_CARD_WIDTH, textWidth(path.condition, 11, "ui") + 40),
-      ]),
+      ...group.paths.flatMap((path) => {
+        const exampleText = formatExamples(path);
+        return [
+          textWidth(path.label, 12, "ui") + (path.actual ? textWidth(path.actual, 12, "ui", "500") + 10 : 0) + 40,
+          Math.min(maxRuleCardWidth, textWidth(path.condition, 11, "ui") + 40),
+          ...(exampleText ? [Math.min(maxRuleCardWidth, textWidth(exampleText, 11, "ja") + 40)] : []),
+        ];
+      }),
     );
   })));
   const groupNode = (group: ConnectionGroupView): RuleNode => {
@@ -120,12 +145,15 @@ export function layoutConnectionRules(diagram: ConnectionDiagram, expanded: stri
     const list = paths.map((path) => {
       const condition = path.condition === path.label ? "" : path.condition;
       const lineCount = wrap(condition, width - 36, 11, "ui").length;
-      return { ...path, condition, height: 24 + lineCount * 15 };
+      const exampleText = formatExamples(path);
+      const exampleLineCount = wrap(exampleText, width - 36, 11, "ja").length;
+      return { ...path, condition, height: 24 + lineCount * 15 + (exampleLineCount ? exampleLineCount * 15 + 2 : 0) };
     });
-    const height = 28 + (list.length ? 7 + list.reduce((sum, path) => sum + path.height, 0) + 4 : 0);
+    const compact = !toggleWidth && list.length === 1 && !list[0].condition && !list[0].actual && !list[0].examples?.length;
+    const height = compact ? 44 : 28 + (list.length ? 7 + list.reduce((sum, path) => sum + path.height, 0) + 4 : 0);
     const matched = group.paths.some((path) => path.matched);
     return { id: `group:${group.id}`, label: group.label, kind: "group", width, height,
-      matched, group, list, toggleWidth };
+      matched, compact, compactPathId: compact ? list[0].id : undefined, group, list: compact ? undefined : list, toggleWidth };
   };
   const hasConnectors = diagram.branches.some((branch) => branch.label);
   const root: RuleNode = {
@@ -151,7 +179,7 @@ export function layoutConnectionRules(diagram: ConnectionDiagram, expanded: stri
     const first = children[0];
     const last = children[children.length - 1];
     const top = first.x - first.data.height / 2;
-    const bottom = last.x - last.data.height / 2 + (last.data.kind === "group" ? 28 : last.data.height);
+    const bottom = last.x - last.data.height / 2 + (last.data.kind === "group" && !last.data.compact ? 28 : last.data.height);
     node.x = (top + bottom) / 2;
   });
   const depthWidths: number[] = [];
@@ -173,10 +201,14 @@ export function layoutConnectionRules(diagram: ConnectionDiagram, expanded: stri
     if (data.hidden) continue;
     const x = depthX[node.depth] - data.width / 2;
     const y = node.x - data.height / 2 - minY + 4;
-    const lines: GraphLine[] = [{ text: data.label, kind: "main" }];
+    const lines: GraphLine[] = data.compact && data.group
+      ? [{ text: data.label, kind: "secondary" }, { text: data.group.paths[0].label, kind: "main" }]
+      : [{ text: data.label, kind: "main" }];
     const matchedCount = data.group ? data.group.paths.filter((path) => path.matched).length : 0;
     nodes.push({ id: data.id, mergeId: data.mergeId, x, y, width: data.width, height: data.height,
       lines, kind: data.kind, matched: data.matched, opacity: 1,
+      compact: data.compact,
+      compactPathId: data.compactPathId,
       toggleWidth: data.toggleWidth,
       list: data.list,
       action: data.group?.paths.some((path) => !path.matched)
@@ -190,7 +222,8 @@ export function layoutConnectionRules(diagram: ConnectionDiagram, expanded: stri
   const currentGroup = nodes.find((node) => node.kind === "group" && node.matched);
   if (diagram.predecessor && currentGroup) {
     const predecessor = diagram.predecessor;
-    nodes.push({ id: predecessor.id, x: 4, y: currentGroup.y, width: predecessorWidth, height: 28,
+    const predecessorY = currentGroup.compact ? currentGroup.y + (currentGroup.height - 28) / 2 : currentGroup.y;
+    nodes.push({ id: predecessor.id, x: 4, y: predecessorY, width: predecessorWidth, height: 28,
       lines: [{ text: predecessor.surface, kind: "main" }], kind: "predecessor", matched: true, opacity: 1 });
     links.push({ id: `${predecessor.id}:${currentGroup.id}`, source: predecessor.id, target: currentGroup.id, matched: true, arrow: false, opacity: 1 });
   }
@@ -289,8 +322,8 @@ export function morphologyGraphLink(link: GraphLink, nodes: ReadonlyMap<string, 
     return `M${startX},${startY}L${endX - dx / length * gap},${target.y - dy / length * gap}`;
   }
   const forward = target.x > source.x;
-  const start: [number, number] = [forward ? source.x + source.width : source.x, source.y + (source.kind === 'group' ? 14 : source.height / 2)];
-  const end: [number, number] = [forward ? target.x - (link.arrow === false ? 0 : 5) : target.x + target.width + (link.arrow === false ? 0 : 5), target.y + (target.kind === 'group' ? 14 : target.height / 2)];
+  const start: [number, number] = [forward ? source.x + source.width : source.x, source.y + (source.kind === 'group' && !source.compact ? 14 : source.height / 2)];
+  const end: [number, number] = [forward ? target.x - (link.arrow === false ? 0 : 5) : target.x + target.width + (link.arrow === false ? 0 : 5), target.y + (target.kind === 'group' && !target.compact ? 14 : target.height / 2)];
   if (Math.abs(start[1] - end[1]) < 1) return `M${start[0]},${start[1]}L${end[0]},${end[1]}`;
   // 所有路径采用相同的短直线与不对称控制柄，保持重叠处的曲线走向一致。
   const tail = Math.min(14, Math.max(0, Math.abs(end[0] - start[0]) - 4)) / 3;
