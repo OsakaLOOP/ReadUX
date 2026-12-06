@@ -1,5 +1,7 @@
 # 开发入口记忆
 
+- **2026-12-06 L9 定位调整与统一句级语法解释规划**：原 L8 职责（格助词细化、助词叠加栈、UD 关系解说）正式并入 L9，L9 升级为覆盖构式/半固定表达、全量有意义 UD 关系与格助词/叠加栈、连续活用整行分组（融入 `morphologyGraph.ts` 分行）及形态—句法接口的统一句级语法解释层，右侧以双态语法组件（简要提示态 / 完整解释态 + 自动滚动）替代旧 `ReaderSyntaxPanel` 并移除句下全宽结构图。架构与 M0–M6 TODO 见 `docs/language_analysis/l9_unified_grammar_design_and_plan.md`，语料审计脚本与首轮报告见 `scripts/audit_l9_corpus_coverage.py` 与 `docs/language_analysis/l9_corpus_audit_2026-12-06.md`。
+
 - **2026-11-28 总体规划与进度追踪**：最终目标、L8–L10 架构、商业化矩阵、正式静态 Web/WASM 方案及剩余排期测算位于 `docs/language_analysis_and_product_roadmap.md`（第 8 章含 9–11 月速率校准、**Phase 0.5 L7 全书清洗与相关显示优化（2.7–4.3 人月 / 1.5–2 周）**及 Phase 1–4 剩余 **19.0–25.1 人月 / 7.5–9.5 周**拆解，合计剩余 **21.7–29.4 人月 / 9.0–11.5 周**）。主阅读器 L7 集成已于 `5691a75` 合入 `src/reader/syntax/` 与 `ReaderDocumentView.vue`；11-27 工作区已落地 `crates/readux-wasm`、`kdict.rs`、`fingerprint.rs`、`src/services/webWasmDriver.ts` 及 `server/` 控制面原型（详见 `docs/web_wasm_architecture.md`）。
 
 - L7 句法观察台静态入口为 `l7-inspector.html`（`vite.config.ts` 多入口构建输出 `dist/l7-inspector.html`，本地命令 `npm run l7:dev`），源码位于 `src/l7-inspector/`，复用静态书库前 10 单元数据与现有胶囊、词典、活用及 D3 接续组件。观察台已统一句中叠加层与当前句结构图的关系边、中文词性/角色命名、主辞配色（句根柔和红、其余按出向关系着色不被 `is_predicate` 覆盖）、文节托盘同色、统一范围托盘真实嵌套（含连续名词词组外围归并）与分段主句下方绕行虚线；工具条仅保留「文节托盘」「范围托盘」且结构图卡片改为紧凑双行（词性标题在上、日文在下）。实现现状、L7 边界修订、构式语法识别精简从句嵌套思路与正式应用接入计划见 `docs/l7_ui_inspector_and_integration.md`。
