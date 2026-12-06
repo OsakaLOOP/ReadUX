@@ -18,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   toggle: [key: string];
   select: [id: string];
+  selectGroup: [groupId: string];
   hoverRange: [range: [number, number] | null];
   hoverNodeKey: [key: string | null];
   step: [delta: -1 | 1];
@@ -521,6 +522,7 @@ watch(() => props.layout, (next) => {
     current.value = {
       width: width(eased),
       height: height(eased),
+      rowGroups: next.rowGroups,
       links: [
         ...exitingLinks.map((item) => ({ ...item.link, opacity: item.opacity(eased) }) satisfies GraphLink),
         ...linkTweens.map((item) => ({ ...item.link, opacity: item.opacity(eased) }) satisfies GraphLink),
@@ -597,6 +599,27 @@ onBeforeUnmount(() => {
             <rect x="0" y="28" :width="node.width" :height="Math.max(0, node.height - 28)" />
           </clipPath>
         </defs>
+        <g v-if="current.rowGroups?.length" class="morphology-graph__row-groups">
+          <g
+            v-for="group in current.rowGroups"
+            :key="group.id"
+            class="morphology-graph__row-group"
+            :class="{ 'is-matched': group.matched }"
+            @pointerenter="group.range && emit('hoverRange', group.range)"
+            @pointerleave="emit('hoverRange', null)"
+            @click.stop="emit('selectGroup', group.id)"
+          >
+            <title>{{ group.label }} · {{ group.surface }}</title>
+            <rect
+              class="morphology-graph__row-group-bg"
+              :x="group.x"
+              :y="group.y"
+              :width="group.width"
+              :height="group.height"
+              rx="8"
+            />
+          </g>
+        </g>
         <g class="morphology-graph__edges" aria-hidden="true">
           <g
             v-for="link in orderedLinks"
@@ -737,6 +760,10 @@ svg { display: block; margin: 0 auto; overflow: visible; font: 12px/1.4 var(--fo
 .morphology-graph__fade--bottom { bottom: 0; background: linear-gradient(to top, var(--bg-primary, #fff), transparent); }
 .is-overflow-top > .morphology-graph__fade--top,
 .is-overflow-bottom > .morphology-graph__fade--bottom { opacity: 0.92; }
+.morphology-graph__row-group { cursor: pointer; }
+.morphology-graph__row-group-bg { fill: color-mix(in srgb, var(--accent-color) 5%, transparent); stroke: color-mix(in srgb, var(--accent-color) 32%, var(--border-color)); stroke-width: 1; stroke-dasharray: 3 2; transition: fill 150ms ease, stroke 150ms ease; }
+.morphology-graph__row-group.is-matched .morphology-graph__row-group-bg,
+.morphology-graph__row-group:hover .morphology-graph__row-group-bg { fill: color-mix(in srgb, var(--accent-color) 10%, transparent); stroke: var(--accent-color); }
 .morphology-graph__edge-base { fill: none; stroke: color-mix(in srgb, var(--text-muted) 45%, var(--border-color)); stroke-width: 1.1; transition: stroke 180ms ease, stroke-width 180ms ease; }
 .morphology-graph__edges .is-matched .morphology-graph__edge-base { stroke: var(--accent-color); stroke-width: 1.6; }
 .morphology-graph__edges .is-fold:not(.is-matched) .morphology-graph__edge-base { stroke: color-mix(in srgb, var(--accent-color) 65%, var(--border-color)); stroke-width: 1.6; }

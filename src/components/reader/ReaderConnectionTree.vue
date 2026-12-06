@@ -9,11 +9,13 @@ const props = defineProps<{ diagram: ConnectionDiagram; maxHeight: number; scrol
 const emit = defineEmits<{
   resize: [];
   select: [id: string];
+  selectGroup: [groupId: string];
   hoverRange: [range: [number, number] | null];
 }>();
 
 const expanded = shallowRef<string | null>(null);
 const fitSentence = shallowRef(false);
+const selectedGroupId = shallowRef<string | null>(null);
 const linkedHoverKey = shallowRef<string | null>(null);
 const sentenceViewportState = shallowRef({ overflowingX: false, offCenter: false });
 const rulesViewportState = shallowRef({ overflowingX: false, offCenter: false });
@@ -50,11 +52,27 @@ const clickableRuleIds = computed(() => {
 
 const selectableParts = computed(() => props.diagram.sentence.filter((part) => Boolean(part.range)));
 const activeStepIndex = computed(() => selectableParts.value.findIndex((part) => part.selected));
+const rowGroups = computed(() => props.diagram.morphologyGroups ?? []);
+const focusedRowGroup = computed(() => {
+  const list = rowGroups.value;
+  if (!list.length) return null;
+  if (selectedGroupId.value) {
+    const picked = list.find((item) => item.id === selectedGroupId.value);
+    if (picked) return picked;
+  }
+  return list.find((item) => item.active) ?? list[0];
+});
 
 watch(() => props.diagram.id, () => {
   expanded.value = null;
   linkedHoverKey.value = null;
+  selectedGroupId.value = null;
 });
+
+function handleSelectGroup(groupId: string) {
+  selectedGroupId.value = groupId;
+  emit("selectGroup", groupId);
+}
 
 watch(() => props.diagram.sentence[0]?.id, () => {
   fitSentence.value = false;
@@ -195,11 +213,32 @@ function onRulesHoverKey(key: string | null) {
         label="完整活用链"
         @resize="(h, zoomOnly) => resizeGraph('sentence', h, zoomOnly)"
         @select="emit('select', $event)"
+        @select-group="handleSelectGroup"
         @hover-range="emit('hoverRange', $event)"
         @hover-node-key="linkedHoverKey = $event"
         @step="stepChain"
         @viewport-state="sentenceViewportState = $event"
       />
+      <div v-if="rowGroups.length" class="connection-row-groups" aria-label="连续活用整体说明">
+        <div class="connection-row-groups__tabs">
+          <button
+            v-for="group in rowGroups"
+            :key="group.id"
+            type="button"
+            class="connection-row-groups__tab"
+            :class="{ 'is-active': focusedRowGroup?.id === group.id }"
+            @mouseenter="emit('hoverRange', group.range)"
+            @mouseleave="emit('hoverRange', null)"
+            @click="handleSelectGroup(group.id)"
+          >
+            <span class="connection-row-groups__badge">{{ group.rowLabel }}</span>
+            <span class="connection-row-groups__surface" lang="ja">{{ group.surface }}</span>
+          </button>
+        </div>
+        <p v-if="focusedRowGroup?.summaryText" class="connection-row-groups__summary">
+          {{ focusedRowGroup.summaryText }}
+        </p>
+      </div>
     </section>
     <section v-if="rules.nodes.length" aria-label="接续规则">
       <div class="connection-diagrams__head">
@@ -250,6 +289,14 @@ h3 span { color: var(--text-muted); font-weight: 400; }
 .connection-diagrams__tool.is-active { border-color: var(--accent-color); background: var(--accent-light); color: var(--accent-color); }
 .connection-diagrams__tool:disabled { opacity: 0.35; cursor: default; }
 .connection-diagrams__tool:focus-visible { outline: 2px solid var(--accent-color); outline-offset: 1px; }
+.connection-row-groups { display: grid; gap: 5px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border-color); }
+.connection-row-groups__tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.connection-row-groups__tab { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 2px 7px; border: 1px solid var(--border-color); border-radius: 5px; background: var(--bg-subtle, #f7f9fc); color: var(--text-secondary); font: 500 11.5px/1.4 var(--font-ui); cursor: pointer; transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease; }
+.connection-row-groups__tab:hover,
+.connection-row-groups__tab.is-active { border-color: var(--accent-color); background: color-mix(in srgb, var(--accent-color) 8%, #fff); color: var(--accent-color); }
+.connection-row-groups__badge { white-space: nowrap; }
+.connection-row-groups__surface { font-family: var(--font-ja); overflow-wrap: anywhere; }
+.connection-row-groups__summary { margin: 0; color: var(--text-secondary); font: 12px/1.55 var(--font-ui); }
 @media (prefers-reduced-motion: reduce) {
   .connection-diagrams__tool { transition: none; }
 }

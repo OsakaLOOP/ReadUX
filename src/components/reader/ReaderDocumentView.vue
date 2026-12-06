@@ -71,8 +71,7 @@ import ReaderMorphologySummary from "./ReaderMorphologySummary.vue";
 import ParticleGrammarPopover from "../grammar/ParticleGrammarPopover.vue";
 import MorphologyLayoutToggle from "../explanation/MorphologyLayoutToggle.vue";
 import ParagraphSyntaxOverlay from "./syntax/ParagraphSyntaxOverlay.vue";
-import SyntaxStructureDiagram from "./syntax/SyntaxStructureDiagram.vue";
-import ReaderSyntaxPanel from "./syntax/ReaderSyntaxPanel.vue";
+import ReaderGrammarPanel from "./syntax/ReaderGrammarPanel.vue";
 import ReaderSyntaxMenu from "./syntax/ReaderSyntaxMenu.vue";
 import {
   DEFAULT_READER_SYNTAX_OPTIONS,
@@ -95,7 +94,10 @@ import { useExplanationSheet } from "../../composables/useExplanationSheet";
 import { useTouchBrush } from "../../composables/useTouchBrush";
 import ReaderMorphologyEntry from "./ReaderMorphologyEntry.vue";
 import ReaderConstructionEntry from "./ReaderConstructionEntry.vue";
-import { resolveConstructionFocus } from "../../reader/construction";
+import {
+  resolveConstructionFocus,
+  resolveUnifiedGrammarFocus,
+} from "../../reader/construction";
 import { morphologyLocalTransition } from "../../reader/morphologyBubble";
 import ReaderConnectionTree from "./ReaderConnectionTree.vue";
 import { capsulesForParts, componentForRange } from "../../reader/capsuleProjection";
@@ -707,6 +709,26 @@ const activeSyntaxView = computed(() => {
   return buildSyntaxPanelView(focus, explanations, contextOffset, syntaxCorpus.value);
 });
 
+const pinnedGrammarKey = shallowRef<string | null>(null);
+
+const activeGrammarResolution = computed(() => {
+  void syntaxIndexVersion.value;
+  if (!syntaxCorpus.value || relatedWord.value || quickSearch.value) {
+    return { mode: "empty" as const, full: null, briefHints: [], allBriefHints: [], overflowCount: 0, pinned: false };
+  }
+  return resolveUnifiedGrammarFocus({
+    constructions: syntaxCorpus.value.constructions,
+    constructionByKey: syntaxCorpus.value.constructionByKey,
+    relationExplanations: syntaxCorpus.value.relationExplanations,
+    relationByKey: syntaxCorpus.value.relationByKey,
+    morphologyGroups: syntaxCorpus.value.morphologyGroups,
+    morphologyGroupByKey: syntaxCorpus.value.morphologyGroupByKey,
+    focusRange: syntaxFocusRange.value,
+    pinnedKey: pinnedGrammarKey.value,
+    maxBriefHints: 3,
+  });
+});
+
 const activeConstructionFocus = computed(() => {
   void syntaxIndexVersion.value;
   if (!syntaxCorpus.value || !syntaxFocusRange.value || relatedWord.value || quickSearch.value) {
@@ -722,6 +744,14 @@ const activeConstructionFocus = computed(() => {
 const activeConstructionView = computed(() => activeConstructionFocus.value.primary);
 
 const activeConstructionHighlight = computed(() => {
+  const full = activeGrammarResolution.value.mode === "full" ? activeGrammarResolution.value.full : null;
+  if (full) {
+    return {
+      skeletonRanges: full.skeletonRanges,
+      argumentRanges: full.argumentRanges,
+      label: `${full.functionTitle}（${full.canonicalForm}）`,
+    };
+  }
   const view = activeConstructionView.value;
   if (!view) return null;
   return {
@@ -730,8 +760,6 @@ const activeConstructionHighlight = computed(() => {
     label: `${view.functionTitle}（${view.canonicalForm}）`,
   };
 });
-
-const argumentConstructionEntries = computed(() => activeConstructionFocus.value.argumentEntries);
 
 const activeSyntaxHeaderIdentity = computed(() =>
   relatedWord.value ? null : activeSyntaxView.value?.headerIdentity ?? null,
@@ -785,11 +813,6 @@ function rowOverlayParaRange(row: ReaderTextRow): CharRange {
   return row.paragraph.charRange;
 }
 
-const syntaxFallbackSurface = computed(() => {
-  if (activeHit.value || !syntaxFocusRange.value) return "";
-  return preparedCharacters.value.slice(...syntaxFocusRange.value).join("");
-});
-
 const visibleSyntaxSlices = computed(() => {
   void syntaxIndexVersion.value;
   const result = new Map<string, ParagraphL7Slice>();
@@ -821,14 +844,17 @@ function paragraphNeedsSyntaxOverlay(row: ReaderTextRow): boolean {
   ) {
     return true;
   }
-  if (hoveredSyntaxEdgeKey.value && activeDiagram.value?.rowKey === row.key) {
-    return true;
-  }
   if (
     !hasActiveSyntaxDecoration(syntaxOptions.value)
-    && activeDiagram.value?.rowKey !== row.key
   ) {
-    return false;
+    // 关闭弧线与托盘时：若本段含高价值复合语法对象（构式、助词叠加栈、多步连续活用），挂载零行距简化装饰层。
+    const slice = visibleSyntaxSlices.value.get(row.key);
+    if (!slice) return false;
+    return Boolean(
+      slice.constructions?.some((c) => !c.supersededByGlobalKey)
+      || slice.relationExplanations?.some((r) => r.particleStack.length >= 2)
+      || slice.morphologyGroups?.some((g) => g.enclosesOperatorIds.length >= 2),
+    );
   }
   const focus = activeSyntaxFocus.value;
   if (!focus) return false;
@@ -2283,22 +2309,39 @@ function handleParagraphDoubleClick(row: ReaderTextRow, event: MouseEvent) {
       morphologyLayout.contentKey.value = `syntax:${range[0]}:${range[1]}`;
     }
   }
+  // 取消句下全宽内联结构图，改由右侧固定竖栏/抽屉统一承接语法解说并自动滚动定位。
+  scrollGrammarPanelIntoView();
+}
 
-  const prevRowKey = activeDiagram.value?.rowKey;
-  activeDiagram.value = {
-    sentenceKey: focus.logicalSentence.globalKey,
-    rowKey: row.key,
-  };
-  pushLayoutProbe({
-    kind: "diagram",
-    rowKey: row.key,
-    detail: { action: "open", sentenceKey: focus.logicalSentence.globalKey },
+function scrollGrammarPanelIntoView() {
+  void nextTick(() => {
+    requestAnimationFrame(() => {
+      const el = document.getElementById("reader-grammar-panel");
+      if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
   });
-  if (prevRowKey && prevRowKey !== row.key) {
-    delete diagramHeights[prevRowKey];
-    syncRowMeasurement(prevRowKey);
+}
+
+async function selectGrammarEntity(payload: { grammarKey: string; range: CharRange }) {
+  pinnedGrammarKey.value = payload.grammarKey;
+  syntaxFocusRange.value = payload.range;
+  activePartRange.value = payload.range;
+  if (morphologyLayout.docked.value) {
+    morphologyLayout.active.value = true;
+    morphologyLayout.contentKey.value = `grammar:${payload.grammarKey}`;
   }
-  syncRowMeasurement(row.key);
+  await focusSyntaxRange(payload.range, { scrollIntoView: false });
+  pinnedGrammarKey.value = payload.grammarKey;
+  scrollGrammarPanelIntoView();
+}
+
+function selectMorphologyGroup(groupId: string) {
+  const unitId = activeHit.value?.unit.unit.unit_id;
+  const globalKey = unitId ? `${unitId}:${groupId}` : groupId;
+  const mg = syntaxCorpus.value?.morphologyGroupByKey?.get(globalKey)
+    ?? syntaxCorpus.value?.morphologyGroups?.find((item) => item.id === groupId || item.globalKey === globalKey);
+  if (!mg) return;
+  void selectGrammarEntity({ grammarKey: mg.globalKey, range: mg.charRange });
 }
 
 function isRangeInsideActiveSentence(range: CharRange, row: ReaderTextRow): boolean {
@@ -2868,6 +2911,9 @@ function openLookup(
   closeTimer = undefined;
   pendingLookupRequest.value = null;
   quickSearch.value = null;
+  if (!options.preserveSyntaxFocus) {
+    pinnedGrammarKey.value = null;
+  }
   ++quickSearchGeneration;
   lookupSource.value = source;
   const beforeConnTop = options.preserveScroll && morphologyLayout.docked.value
@@ -4203,7 +4249,8 @@ function toggleEinkMode() {
                     :layout-version="syntaxLayoutVersion"
                     :base-line-height-px="appearance.fontSize * (visible.row.heading ? 1.25 : 1) * appearance.lineHeight"
                     :reset-metrics-on-unmount="true"
-                    @focus-range="void focusSyntaxRange($event, { scrollIntoView: false })"
+                    @focus-range="pinnedGrammarKey = null; void focusSyntaxRange($event, { scrollIntoView: false })"
+                    @select-grammar="void selectGrammarEntity($event)"
                     @hover-edge="hoveredSyntaxEdgeKey = $event"
                     @hover-ranges="hoveredSyntaxRanges = $event"
                     @metrics="updateParagraphSyntaxMetrics(visible.row.key, $event)"
@@ -4282,25 +4329,7 @@ function toggleEinkMode() {
               </section>
             </div>
 
-            <!-- 双击正文句子后在句末直接断行并在下方原位插入全宽语法结构图（最大宽度为页面减去右侧面板） -->
-            <div
-              v-if="visible.row.kind === 'text' && syntaxCorpus && activeDiagram?.rowKey === visible.row.key && activeDiagramSentence"
-              class="reader-row__diagram"
-            >
-              <SyntaxStructureDiagram
-                :show="true"
-                :corpus="syntaxCorpus"
-                :sentence="activeDiagramSentence"
-                :active-bunsetsu-key="activeSyntaxFocus?.bunsetsu?.globalKey ?? null"
-                :external-hovered-edge-key="hoveredSyntaxEdgeKey"
-                :external-hovered-ranges="hoveredSyntaxRanges"
-                @close="closeSyntaxDiagram"
-                @focus-range="void focusSyntaxRange($event, { scrollIntoView: false })"
-                @hover-edge="hoveredSyntaxEdgeKey = $event"
-                @hover-ranges="hoveredSyntaxRanges = $event"
-                @resized="syncRowMeasurement(visible.row.key)"
-              />
-            </div>
+            <!-- 已取消正文句下全宽内联结构图，语法解说统一收拢至右侧固定竖栏与底部抽屉 -->
 
             <!-- 若目标句后同段仍有后续语句，于结构图下方断行续排 -->
             <div
@@ -4409,7 +4438,7 @@ function toggleEinkMode() {
       <div class="reader-view__layout-content" data-explanation-flow :class="{ 'reader-view__layout-content--modal': morphologyLayout.mode.value === 'modal' }">
 
     <ReaderExplanationBubble
-      v-if="activeConstructionView && !relatedWord && !quickSearch"
+      v-if="activeConstructionView && !morphologyLayout.docked.value && !relatedWord && !quickSearch"
       id="reader-construction-detail"
       :show="Boolean(activeHit)"
       :x="lookupPosition.x"
@@ -4529,7 +4558,7 @@ function toggleEinkMode() {
       </template>
     </TooltipPanel>
     <ParticleGrammarPopover
-      :show="Boolean(activeParticle) && (morphologyLayout.docked.value || !activeConstructionView || Boolean(relatedWord))"
+      :show="Boolean(activeParticle) && !(morphologyLayout.docked.value && activeGrammarResolution.mode === 'full' && activeGrammarResolution.full?.kind === 'relation') && (morphologyLayout.docked.value || !activeConstructionView || Boolean(relatedWord))"
       :x="lookupPosition.x"
       :y="lookupPosition.y"
       :width="lookupPosition.width"
@@ -4585,35 +4614,16 @@ function toggleEinkMode() {
       contained v-slot="{ available }"
       @enter="cancelCloseLookup" @leave="scheduleCloseLookup"
     >
-      <ReaderConnectionTree :diagram="activeDetail.connection" :max-height="morphologyLayout.docked.value ? Number.POSITIVE_INFINITY : available" :scroll-mode="morphologyLayout.docked.value ? 'flow' : 'split'" @resize="refreshLookupPosition" @select="selectConnectionPart" @hover-range="hoverConnectionPartRange" />
+      <ReaderConnectionTree :diagram="activeDetail.connection" :max-height="morphologyLayout.docked.value ? Number.POSITIVE_INFINITY : available" :scroll-mode="morphologyLayout.docked.value ? 'flow' : 'split'" @resize="refreshLookupPosition" @select="selectConnectionPart" @select-group="selectMorphologyGroup" @hover-range="hoverConnectionPartRange" />
     </ReaderExplanationBubble>
-    <ReaderSyntaxPanel
-      v-if="morphologyLayout.docked.value && activeSyntaxView && !relatedWord"
-      :view="activeSyntaxView"
-      :fallback-surface="syntaxFallbackSurface"
-      @focus-range="void focusSyntaxRange($event, { scrollIntoView: true })"
+    <ReaderGrammarPanel
+      v-if="morphologyLayout.docked.value && activeGrammarResolution.mode !== 'empty' && !relatedWord"
+      :resolution="activeGrammarResolution"
+      @focus-range="pinnedGrammarKey = null; void focusSyntaxRange($event, { scrollIntoView: true })"
       @hover-ranges="hoveredSyntaxRanges = $event"
-    >
-      <template v-if="argumentConstructionEntries.length" #grammar-explanation>
-        <div class="syntax-construction-links">
-          <button
-            v-for="item in argumentConstructionEntries"
-            :key="item.globalKey"
-            type="button"
-            class="syntax-construction-link"
-            @mouseenter="hoveredSyntaxRanges = item.skeletonRanges"
-            @mouseleave="hoveredSyntaxRanges = null"
-            @click="void focusSyntaxRange(item.anchorRange, { scrollIntoView: true })"
-          >
-            <span class="syntax-construction-link__tag">构式</span>
-            <span class="syntax-construction-link__form" lang="ja">{{ item.canonicalForm }}</span>
-            <span class="syntax-construction-link__sep">·</span>
-            <span class="syntax-construction-link__title">{{ item.functionTitle }}</span>
-            <span class="syntax-construction-link__arrow" aria-hidden="true">→</span>
-          </button>
-        </div>
-      </template>
-    </ReaderSyntaxPanel>
+      @select-grammar="void selectGrammarEntity($event)"
+      @clear-pin="pinnedGrammarKey = null"
+    />
       </div>
       </div>
       </Transition>

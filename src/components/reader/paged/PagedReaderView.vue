@@ -134,13 +134,15 @@ import ReaderConnectionTree from "../ReaderConnectionTree.vue";
 import ReaderExplanationBubble from "../ReaderExplanationBubble.vue";
 import ReaderMorphologyEntry from "../ReaderMorphologyEntry.vue";
 import ReaderConstructionEntry from "../ReaderConstructionEntry.vue";
-import { resolveConstructionFocus } from "../../../reader/construction";
+import {
+  resolveConstructionFocus,
+  resolveUnifiedGrammarFocus,
+} from "../../../reader/construction";
 import ReaderMorphologySummary from "../ReaderMorphologySummary.vue";
 import ReaderNavigationPanel from "../ReaderNavigationPanel.vue";
 import ReaderProgressBar from "../ReaderProgressBar.vue";
 import ReaderSyntaxMenu from "../syntax/ReaderSyntaxMenu.vue";
-import ReaderSyntaxPanel from "../syntax/ReaderSyntaxPanel.vue";
-import SyntaxStructureDiagram from "../syntax/SyntaxStructureDiagram.vue";
+import ReaderGrammarPanel from "../syntax/ReaderGrammarPanel.vue";
 import BookInfoModal from "./BookInfoModal.vue";
 import type { ScrubberPreviewInfo } from "./ChapterScrubber.vue";
 import ImageLightbox from "./ImageLightbox.vue";
@@ -404,7 +406,6 @@ const syntaxOptions = ref<SyntaxDisplayOptions>(
 const showSyntaxMenu = ref(false);
 const syntaxEnabled = computed(() => hasActiveSyntaxDecoration(syntaxOptions.value));
 const diagramOpen = ref(false);
-const diagramHeight = ref(260);
 const diagramSentence = shallowRef<GlobalLogicalSentence | null>(null);
 const activeBunsetsuKey = ref<string | null>(null);
 const hoveredSyntaxEdgeKey = ref<string | null>(null);
@@ -562,6 +563,25 @@ const activeSyntaxView = computed(() => {
   return buildSyntaxPanelView(activeSyntaxFocus.value, [], 0, l7Corpus.value);
 });
 
+const pinnedGrammarKey = shallowRef<string | null>(null);
+
+const activeGrammarResolution = computed(() => {
+  if (!l7Corpus.value || lookup.relatedWord.value) {
+    return { mode: "empty" as const, full: null, briefHints: [], allBriefHints: [], overflowCount: 0, pinned: false };
+  }
+  return resolveUnifiedGrammarFocus({
+    constructions: l7Corpus.value.constructions,
+    constructionByKey: l7Corpus.value.constructionByKey,
+    relationExplanations: l7Corpus.value.relationExplanations,
+    relationByKey: l7Corpus.value.relationByKey,
+    morphologyGroups: l7Corpus.value.morphologyGroups,
+    morphologyGroupByKey: l7Corpus.value.morphologyGroupByKey,
+    focusRange: activeSyntaxRange.value,
+    pinnedKey: pinnedGrammarKey.value,
+    maxBriefHints: 3,
+  });
+});
+
 const activeConstructionFocus = computed(() => {
   if (!l7Corpus.value || !activeSyntaxRange.value || lookup.relatedWord.value) {
     return { primary: null, primaryHitRole: null, argumentEntries: [], activeOccurrence: null };
@@ -576,6 +596,14 @@ const activeConstructionFocus = computed(() => {
 const activeConstructionView = computed(() => activeConstructionFocus.value.primary);
 
 const activeConstructionHighlight = computed(() => {
+  const full = activeGrammarResolution.value.mode === "full" ? activeGrammarResolution.value.full : null;
+  if (full) {
+    return {
+      skeletonRanges: full.skeletonRanges,
+      argumentRanges: full.argumentRanges,
+      label: `${full.functionTitle}（${full.canonicalForm}）`,
+    };
+  }
   const view = activeConstructionView.value;
   if (!view) return null;
   return {
@@ -585,7 +613,22 @@ const activeConstructionHighlight = computed(() => {
   };
 });
 
-const argumentConstructionEntries = computed(() => activeConstructionFocus.value.argumentEntries);
+function selectPagedGrammarEntity(payload: { grammarKey: string; range: CharRange }) {
+  pinnedGrammarKey.value = payload.grammarKey;
+  handleOverlayFocusRange(payload.range);
+  void nextTick(() => {
+    requestAnimationFrame(() => {
+      const el = document.getElementById("reader-grammar-panel");
+      if (el) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  });
+}
+
+function selectPagedMorphologyGroup(groupId: string) {
+  const mg = l7Corpus.value?.morphologyGroups?.find((item) => item.id === groupId || item.globalKey === groupId);
+  if (!mg) return;
+  selectPagedGrammarEntity({ grammarKey: mg.globalKey, range: mg.charRange });
+}
 
 const syntaxLensActive = computed(() =>
   Boolean(
@@ -2676,29 +2719,6 @@ function handleApplyRecentSearch(q: string) {
   if (hit) jumpToCharOffset(hit.start, true, currentChapterTitle.value);
 }
 
-// 拖拽调整底部结构图高度
-let resizingDiagram = false;
-let resizeDiagramStartY = 0;
-let resizeDiagramStartH = 260;
-
-function startDiagramResize(event: PointerEvent) {
-  resizingDiagram = true;
-  resizeDiagramStartY = event.clientY;
-  resizeDiagramStartH = diagramHeight.value;
-  const onMove = (ev: PointerEvent) => {
-    if (!resizingDiagram) return;
-    const delta = resizeDiagramStartY - ev.clientY;
-    diagramHeight.value = Math.max(180, Math.min(Math.round(window.innerHeight * 0.55), resizeDiagramStartH + delta));
-  };
-  const onUp = () => {
-    resizingDiagram = false;
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-  };
-  window.addEventListener("pointermove", onMove);
-  window.addEventListener("pointerup", onUp);
-}
-
 function handleDocumentPointerDown(event: PointerEvent) {
   if (event.button !== 0) return;
   if (!lookup.activeState.value && !morphologyLayout.active.value && !pendingSelection.value && !editingHighlight.value) {
@@ -3095,7 +3115,8 @@ watch(
             :hovered-edge-key="hoveredSyntaxEdgeKey"
             :hovered-ranges="hoveredSyntaxRanges"
             :active-construction="activeConstructionHighlight"
-            @focus-range="handleOverlayFocusRange"
+            @focus-range="pinnedGrammarKey = null; handleOverlayFocusRange($event)"
+            @select-grammar="selectPagedGrammarEntity($event)"
             @jump-to-offset="jumpToCharOffset($event, true, currentChapterTitle)"
             @hover-edge="hoveredSyntaxEdgeKey = $event"
             @hover-ranges="hoveredSyntaxRanges = $event"
@@ -3127,29 +3148,7 @@ watch(
             <ChevronRight :size="20" />
           </button>
 
-          <!-- 双击句子展开的底部语法结构图抽屉 -->
-          <section
-            v-if="diagramOpen && diagramSentence && l7Corpus"
-            class="paged-stage__diagram-dock"
-            :style="{ height: `${diagramHeight}px` }"
-            aria-label="句子语法结构图"
-          >
-            <div class="diagram-dock__handle" title="拖拽调整高度" @pointerdown="startDiagramResize"></div>
-            <div class="diagram-dock__body">
-              <SyntaxStructureDiagram
-                :show="diagramOpen"
-                :corpus="l7Corpus"
-                :sentence="diagramSentence"
-                :active-bunsetsu-key="activeBunsetsuKey"
-                :external-hovered-edge-key="hoveredSyntaxEdgeKey"
-                :external-hovered-ranges="hoveredSyntaxRanges"
-                @close="diagramOpen = false"
-                @focus-range="handleOverlayFocusRange"
-                @hover-edge="hoveredSyntaxEdgeKey = $event"
-                @hover-ranges="hoveredSyntaxRanges = $event"
-              />
-            </div>
-          </section>
+          <!-- 已取消全宽结构图抽屉，语法解说统一收拢至右侧栏与底部解释抽屉 -->
           <!-- 页内常态只读页脚（不放滑块，沉浸/全屏自动收敛为精简反馈） -->
           <PagedRunningFooter
             :mode="effectiveStatusBarMode"
@@ -3260,7 +3259,7 @@ watch(
               :class="{ 'paged-layout-content--modal': morphologyLayout.mode.value === 'modal' }"
             >
             <ReaderExplanationBubble
-              v-if="activeConstructionView && !lookup.relatedWord.value"
+              v-if="activeConstructionView && !morphologyLayout.docked.value && !lookup.relatedWord.value"
               id="paged-construction-detail"
               :show="Boolean(lookup.activeState.value)"
               :x="lookupPlacement.left"
@@ -3420,37 +3419,19 @@ watch(
                 :scroll-mode="morphologyLayout.docked.value ? 'flow' : 'split'"
                 @resize="refreshConnectionPlacement"
                 @select="selectConnectionPart"
+                @select-group="selectPagedMorphologyGroup"
                 @hover-range="hoverConnectionPartRange"
               />
             </ReaderExplanationBubble>
 
-            <ReaderSyntaxPanel
-              v-if="morphologyLayout.docked.value && activeSyntaxView && !lookup.relatedWord.value"
-              :view="activeSyntaxView"
-              :fallback-surface="lookup.activeState.value?.surface"
-              @focus-range="focusSyntaxRangeInPage($event)"
+            <ReaderGrammarPanel
+              v-if="morphologyLayout.docked.value && activeGrammarResolution.mode !== 'empty' && !lookup.relatedWord.value"
+              :resolution="activeGrammarResolution"
+              @focus-range="pinnedGrammarKey = null; focusSyntaxRangeInPage($event)"
               @hover-ranges="hoveredSyntaxRanges = $event"
-            >
-              <template v-if="argumentConstructionEntries.length" #grammar-explanation>
-                <div class="syntax-construction-links">
-                  <button
-                    v-for="item in argumentConstructionEntries"
-                    :key="item.globalKey"
-                    type="button"
-                    class="syntax-construction-link"
-                    @mouseenter="hoveredSyntaxRanges = item.skeletonRanges"
-                    @mouseleave="hoveredSyntaxRanges = null"
-                    @click="focusSyntaxRangeInPage(item.anchorRange)"
-                  >
-                    <span class="syntax-construction-link__tag">构式</span>
-                    <span class="syntax-construction-link__form" lang="ja">{{ item.canonicalForm }}</span>
-                    <span class="syntax-construction-link__sep">·</span>
-                    <span class="syntax-construction-link__title">{{ item.functionTitle }}</span>
-                    <span class="syntax-construction-link__arrow" aria-hidden="true">→</span>
-                  </button>
-                </div>
-              </template>
-            </ReaderSyntaxPanel>
+              @select-grammar="selectPagedGrammarEntity($event)"
+              @clear-pin="pinnedGrammarKey = null"
+            />
             </div>
           </div>
         </Transition>

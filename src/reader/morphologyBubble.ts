@@ -3,6 +3,8 @@ import auxiliaries from "../../configs/grammar/auxiliaries.json" with { type: "j
 import { configuredPrototype, isIntrinsicFeature, morphologyCategoryLabel, morphologyConnectionRules, morphologyConnectionType, morphologyFormLabel, morphologyPresentation, morphologyPrototype, morphologyRuleForOperator, morphologyTags, morphologyUsage, operatorDefinitions, type ConnectionPathDefinition } from "./morphologyConfig.ts";
 import type { MorphologyChain, MorphologyOperator, MorphologyState, UnifiedDocument } from "../types/nlp";
 import { adverbChainAt, adverbStemLabel } from "./adverbCapabilities.ts";
+import { getConstructionEntry } from "./construction/config.ts";
+import type { MorphologyGroupExplanation } from "../types/nlp";
 
 export interface MorphologyEntryContent {
   headword: string;
@@ -112,6 +114,24 @@ export interface SentenceChainPart {
   inserted: boolean;
   selected: boolean;
   unit: string;
+  groupId?: string;
+  groupEntryId?: string;
+  groupLabel?: string;
+  groupSurface?: string;
+  groupRange?: [number, number];
+  groupIsStart?: boolean;
+}
+export interface SentenceRowGroupView {
+  id: string;
+  entryId: string;
+  rowLabel: string;
+  surface: string;
+  range: [number, number];
+  operatorIds: string[];
+  functionTitle: string;
+  canonicalForm: string;
+  summaryText: string;
+  active: boolean;
 }
 export interface ConnectionDiagram {
   id: string;
@@ -122,6 +142,7 @@ export interface ConnectionDiagram {
   diagnostics: string[];
   branches: { id: string; nodeId?: string; mergeId?: string; label: string; matched: boolean; groups: ConnectionGroupView[] }[];
   sentence: SentenceChainPart[];
+  morphologyGroups?: SentenceRowGroupView[];
 }
 function sentenceNodeId(part: SentenceChainPart) {
   return part.range ? `sentence:${part.range[0]}:${part.range[1]}` : part.id;
@@ -378,8 +399,84 @@ export function morphologySentenceParts(operator: MorphologyOperator | null, own
     }
     previous = op;
   }
+  // 消费 L9 连续活用整行分组（morphology_groups）：使同一连续活用组合处于同一行，保留全部单步节点。
+  const familyChainIds = new Set(family.map((chain) => chain.chain_id));
+  const chainGroups = (document.construction?.morphology_groups ?? []).filter(
+    (group) => familyChainIds.has(group.chain_id) && group.encloses_operator_ids.length > 0,
+  );
+  if (chainGroups.length) {
+    const opToGroup = new Map<string, MorphologyGroupExplanation>();
+    for (const group of chainGroups) {
+      for (const opId of group.encloses_operator_ids) {
+        opToGroup.set(opId, group);
+      }
+    }
+    const groupPartIndices = new Map<string, number[]>();
+    for (const [index, part] of parts.entries()) {
+      const group = opToGroup.get(part.unit);
+      if (!group) continue;
+      part.groupId = group.id;
+      part.groupEntryId = group.entry_id;
+      part.groupLabel = group.row_label;
+      part.groupSurface = group.surface;
+      part.groupRange = group.char_range;
+      const list = groupPartIndices.get(group.id) ?? [];
+      list.push(index);
+      groupPartIndices.set(group.id, list);
+    }
+    for (const group of chainGroups) {
+      const indices = groupPartIndices.get(group.id);
+      if (!indices || indices.length === 0) continue;
+      const firstIdx = indices[0];
+      const lastIdx = indices[indices.length - 1];
+      parts[firstIdx].groupIsStart = true;
+      // 多节点连续活用组合在首节点处折行（若前项不属同组），并将内部节点维持在同一行。
+      if (indices.length >= 2 && firstIdx > 0 && parts[firstIdx - 1].groupId !== group.id) {
+        parts[firstIdx].breakBefore = true;
+        parts[firstIdx].relation = group.row_label || parts[firstIdx].relation;
+      }
+      for (let i = firstIdx + 1; i <= lastIdx; i++) {
+        if (parts[i].groupId === group.id) {
+          parts[i].breakBefore = false;
+        }
+      }
+    }
+  }
   for (const part of parts) if (!part.breakBefore) part.relation = "";
   return parts;
+}
+
+function buildSentenceRowGroups(
+  owner: MorphologyChain | undefined,
+  document: UnifiedDocument,
+  activeOperatorId?: string | null,
+): SentenceRowGroupView[] {
+  const family = chainFamily(owner, document.morphology?.chains ?? []);
+  const familyChainIds = new Set(family.map((chain) => chain.chain_id));
+  const groups = (document.construction?.morphology_groups ?? []).filter(
+    (group) => familyChainIds.has(group.chain_id) && group.encloses_operator_ids.length > 0,
+  );
+  if (!groups.length) return [];
+  const stemText = owner?.base_lexeme || owner?.dictionary_form || owner?.surface_form || "";
+  return groups.map((group) => {
+    const entry = getConstructionEntry(group.entry_id);
+    const tpl = entry?.summary?.contextual_template || entry?.summary?.generic || "";
+    const summaryText = tpl
+      .replace(/\{stem\}/g, stemText)
+      .replace(/\{group\}/g, group.surface);
+    return {
+      id: group.id,
+      entryId: group.entry_id,
+      rowLabel: group.row_label,
+      surface: group.surface,
+      range: group.char_range,
+      operatorIds: [...group.encloses_operator_ids],
+      functionTitle: entry?.function_title ?? group.row_label,
+      canonicalForm: entry?.canonical_form ?? group.surface,
+      summaryText,
+      active: Boolean(activeOperatorId && group.encloses_operator_ids.includes(activeOperatorId)),
+    };
+  });
 }
 
 /** 词干查询沿用完整父子链，仅高亮其原文范围并显示句中关系。 */
@@ -389,8 +486,10 @@ export function morphologyStemDiagram(owner: MorphologyChain, document: UnifiedD
   for (const part of sentence) {
     part.selected = Boolean(part.range && part.range[0] < range[1] && range[0] < part.range[1]);
   }
+  const morphologyGroups = buildSentenceRowGroups(owner, document, null);
   return { id: `${owner.chain_id}:stem:${range[0]}:${range[1]}`,
-    target: null, status: owner.status, diagnostics: [], branches: [], sentence };
+    target: null, status: owner.status, diagnostics: [], branches: [], sentence,
+    ...(morphologyGroups.length ? { morphologyGroups } : {}) };
 }
 
 export function morphologyConnectionDiagram(
@@ -461,8 +560,10 @@ export function morphologyConnectionDiagram(
     const mergeId = matched && hasBranches && target && !distinctConnectorId ? targetNodeId : undefined;
     return { id: label || connection?.rule || "", nodeId, mergeId, label, groups: mergedGroups, matched };
   }).filter((branch) => branch.groups.length);
+  const morphologyGroups = buildSentenceRowGroups(owner, document, operator.operator_id);
   return { id: operator.operator_id, target,
     targetNodeId,
     predecessor,
-    status, diagnostics: connection?.diagnostics ?? [], branches, sentence };
+    status, diagnostics: connection?.diagnostics ?? [], branches, sentence,
+    ...(morphologyGroups.length ? { morphologyGroups } : {}) };
 }

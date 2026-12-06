@@ -21,7 +21,25 @@ export interface GraphLink {
   id: string; source: string; target: string; vertical?: boolean; matched: boolean;
   label?: string; arrow?: boolean; opacity?: number;
 }
-export interface MorphologyGraphLayout { width: number; height: number; nodes: GraphNode[]; links: GraphLink[] }
+export interface GraphRowGroup {
+  id: string;
+  entryId: string;
+  label: string;
+  surface: string;
+  range?: [number, number];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  matched: boolean;
+}
+export interface MorphologyGraphLayout {
+  width: number;
+  height: number;
+  nodes: GraphNode[];
+  links: GraphLink[];
+  rowGroups?: GraphRowGroup[];
+}
 interface RuleNode {
   id: string; mergeId?: string; label: string; kind: GraphNode["kind"]; width: number; height: number;
   matched: boolean; compact?: boolean; compactPathId?: string; children?: RuleNode[]; group?: ConnectionGroupView; list?: GraphNode["list"];
@@ -291,6 +309,40 @@ export function layoutSentenceChain(parts: SentenceChainPart[]): MorphologyGraph
   const minX = Math.min(0, ...nodes.map((node) => node.x));
   nodes.forEach((node) => { node.x += 4 - minX; });
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
+
+  // 计算连续活用整行分组包围盒（仅对包含同组节点的连续片段生成行级外框）。
+  const groupedNodes = new Map<string, { part: SentenceChainPart; items: GraphNode[] }>();
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (!part.groupId) continue;
+    const entry = groupedNodes.get(part.groupId);
+    if (entry) {
+      entry.items.push(nodes[i]);
+    } else {
+      groupedNodes.set(part.groupId, { part, items: [nodes[i]] });
+    }
+  }
+  const rowGroups: GraphRowGroup[] = [];
+  for (const [gid, { part, items }] of groupedNodes) {
+    if (!items.length) continue;
+    const gx = Math.min(...items.map((n) => n.x)) - 4;
+    const gy = Math.min(...items.map((n) => n.y)) - 4;
+    const gRight = Math.max(...items.map((n) => n.x + n.width)) + 4;
+    const gBottom = Math.max(...items.map((n) => n.y + n.height)) + 4;
+    rowGroups.push({
+      id: gid,
+      entryId: part.groupEntryId ?? "",
+      label: part.groupLabel ?? "",
+      surface: part.groupSurface ?? "",
+      range: part.groupRange,
+      x: Math.max(1, gx),
+      y: Math.max(1, gy),
+      width: gRight - Math.max(1, gx),
+      height: gBottom - Math.max(1, gy),
+      matched: items.some((n) => n.matched),
+    });
+  }
+
   const labelRight = links.map((link) => {
     if (!link.label) return 0;
     const source = nodeById.get(link.source);
@@ -299,11 +351,14 @@ export function layoutSentenceChain(parts: SentenceChainPart[]): MorphologyGraph
     const anchorX = (source.x + source.width / 2 + target.x + target.width / 2) / 2 + 9;
     return anchorX + textWidth(link.label, 10, "ui") + 8;
   });
+  const groupRight = rowGroups.map((g) => g.x + g.width);
+  const groupBottom = rowGroups.map((g) => g.y + g.height);
   return {
-    width: Math.ceil(Math.max(0, ...nodes.map((node) => node.x + node.width), ...labelRight)) + 4,
-    height: Math.ceil(Math.max(0, ...nodes.map((node) => node.y + node.height))) + 4,
+    width: Math.ceil(Math.max(0, ...nodes.map((node) => node.x + node.width), ...labelRight, ...groupRight)) + 4,
+    height: Math.ceil(Math.max(0, ...nodes.map((node) => node.y + node.height), ...groupBottom)) + 4,
     nodes,
     links,
+    ...(rowGroups.length ? { rowGroups } : {}),
   };
 }
 

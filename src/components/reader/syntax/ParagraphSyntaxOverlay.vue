@@ -17,6 +17,10 @@ import {
   type UnifiedBottomTrayInput,
 } from "../../../reader/syntax/model";
 import type { LineStrutSpec, ParagraphSyntaxMetrics, SyntaxDisplayOptions } from "../../../reader/syntax/options";
+import {
+  collectSimplifiedGrammarDecorations,
+  type SimplifiedGrammarDecoration,
+} from "../../../reader/construction/model";
 import { formatPosChinese } from "../../../reader/syntax/taxonomy";
 
 interface LineSegment {
@@ -99,6 +103,19 @@ interface ArcItem {
   markerHighlightRects: LineSegment[];
   targetHighlightRects: LineSegment[];
   tooltip: string;
+  grammarKey?: string;
+}
+
+interface SimplifiedDecorationVisual {
+  key: string;
+  grammarKey: string;
+  category: SimplifiedGrammarDecoration["category"];
+  rects: LineSegment[];
+  anchorRange: CharRange;
+  allRanges: CharRange[];
+  stroke: string;
+  dashed: boolean;
+  tooltip: string;
 }
 
 interface HighlightBox {
@@ -148,6 +165,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   focusRange: [range: CharRange];
+  selectGrammar: [payload: { grammarKey: string; range: CharRange }];
   hoverEdge: [edgeKey: string | null];
   hoverRanges: [ranges: CharRange[] | null];
   metrics: [payload: ParagraphSyntaxMetrics];
@@ -159,6 +177,7 @@ const roleTints = shallowRef<RoleTint[]>([]);
 const bottomTrays = shallowRef<BottomTray[]>([]);
 const arcs = shallowRef<ArcItem[]>([]);
 const independentAnnotations = shallowRef<IndependentAnnotation[]>([]);
+const simplifiedDecorations = shallowRef<SimplifiedDecorationVisual[]>([]);
 const localHoveredEdgeKey = ref<string | null>(null);
 const hoveredArcHighlights = shallowRef<HighlightBox[]>([]);
 const externalEdgeHighlights = shallowRef<HighlightBox[]>([]);
@@ -589,6 +608,7 @@ function recompute(settlePass = 0) {
     bottomTrays.value = [];
     arcs.value = [];
     independentAnnotations.value = [];
+    simplifiedDecorations.value = [];
     return;
   }
 
@@ -680,6 +700,7 @@ function recompute(settlePass = 0) {
     logicalSentences: props.slice.logicalSentences,
     constructions: props.slice.constructions ?? props.corpus.constructions,
     clauseRelations: props.slice.clauseRelations ?? props.corpus.clauseRelations,
+    relationExplanations: props.slice.relationExplanations ?? props.corpus.relationExplanations,
   });
 
   cachedOverlaySnapshot = { partNodes, lineTops, unifiedEdges };
@@ -1507,6 +1528,7 @@ function recompute(settlePass = 0) {
         markerHighlightRects,
         targetHighlightRects,
         tooltip: arc.tooltip,
+        grammarKey: arc.grammarKey,
       });
     } else if (proxy) {
       // 1) 源端（出发词上方）：仅保留实线入边与标签，移除跨行出边
@@ -1546,6 +1568,7 @@ function recompute(settlePass = 0) {
         markerHighlightRects,
         targetHighlightRects,
         tooltip: arc.tooltip,
+        grammarKey: arc.grammarKey,
       });
 
       // 2) 目标端（目标主辞上方）：在目标上方补充靠近的出发词胶囊、关系标签与实线连接
@@ -1595,6 +1618,7 @@ function recompute(settlePass = 0) {
         markerHighlightRects,
         targetHighlightRects,
         tooltip: arc.tooltip,
+        grammarKey: arc.grammarKey,
       });
     }
   }
@@ -1903,6 +1927,48 @@ function recompute(settlePass = 0) {
   bottomTrays.value = nextTrays;
   arcs.value = nextArcs;
   independentAnnotations.value = nextIndependent;
+
+  // 关闭弧线与托盘时：以不扩张任何行距的极细底线提示高信息量跨词构式/叠加栈/连续活用，支持点击定位右侧完整讲解。
+  const nextSimplified: SimplifiedDecorationVisual[] = [];
+  if (
+    props.options.highlight === "off"
+    && !props.options.showBunsetsu
+    && !props.options.showClauses
+    && !isHoverPreview
+  ) {
+    const rawDecs = collectSimplifiedGrammarDecorations({
+      constructions: props.slice.constructions,
+      relationExplanations: props.slice.relationExplanations,
+      morphologyGroups: props.slice.morphologyGroups,
+    });
+    for (const dec of rawDecs) {
+      const rects: LineSegment[] = [];
+      for (const r of dec.ranges) {
+        if (!overlaps(r, props.paraRange)) continue;
+        rects.push(...measure(r));
+      }
+      if (!rects.length) continue;
+      const stroke = dec.category === "correlative"
+        ? "rgba(180, 83, 9, 0.55)"
+        : dec.category === "stack"
+          ? "rgba(15, 118, 110, 0.55)"
+          : dec.category === "morphology_group"
+            ? "rgba(109, 40, 217, 0.45)"
+            : "rgba(37, 99, 235, 0.52)";
+      nextSimplified.push({
+        key: dec.key,
+        grammarKey: dec.grammarKey,
+        category: dec.category,
+        rects,
+        anchorRange: dec.anchorRange,
+        allRanges: dec.ranges,
+        stroke,
+        dashed: dec.category === "correlative" || dec.category === "morphology_group",
+        tooltip: dec.tooltip,
+      });
+    }
+  }
+  simplifiedDecorations.value = nextSimplified;
   refreshExternalEdgeHighlights();
 }
 
@@ -2011,6 +2077,39 @@ onBeforeUnmount(() => {
     :viewBox="`0 0 ${svgWidth} ${svgHeight}`"
     aria-hidden="true"
   >
+    <!-- 0. 关闭弧线与托盘时的无行距简化正文装饰（仅高价值跨词构式/叠加栈/连续活用） -->
+    <g v-if="simplifiedDecorations.length" class="l7-layer-simplified">
+      <g
+        v-for="dec in simplifiedDecorations"
+        :key="dec.key"
+        class="l7-simplified-dec"
+        @mouseenter="emit('hoverRanges', dec.allRanges)"
+        @mouseleave="emit('hoverRanges', null)"
+        @click.stop="emit('selectGrammar', { grammarKey: dec.grammarKey, range: dec.anchorRange })"
+      >
+        <title>{{ dec.tooltip }}</title>
+        <g v-for="(rect, idx) in dec.rects" :key="`${dec.key}:${idx}`">
+          <line
+            :x1="rect.left + 1"
+            :y1="rect.bottom + 0.5"
+            :x2="rect.right - 1"
+            :y2="rect.bottom + 0.5"
+            :stroke="dec.stroke"
+            stroke-width="1.25"
+            :stroke-dasharray="dec.dashed ? '3 2' : undefined"
+            stroke-linecap="round"
+          />
+          <rect
+            :x="rect.left"
+            :y="rect.bottom - 3"
+            :width="Math.max(4, rect.right - rect.left)"
+            height="6"
+            fill="transparent"
+          />
+        </g>
+      </g>
+    </g>
+
     <!-- 1. 主谓宾/成分风格着色层 -->
     <g class="l7-layer-roles">
       <template v-for="item in roleTints" :key="item.key">
@@ -2184,7 +2283,11 @@ onBeforeUnmount(() => {
           class="l7-arc-pill"
           @mouseenter="handleArcHover(arc)"
           @mouseleave="handleArcLeave($event)"
-          @click.stop="emit('focusRange', arc.targetRange)"
+          @click.stop="
+            arc.grammarKey
+              ? emit('selectGrammar', { grammarKey: arc.grammarKey, range: arc.markerRanges[0] ?? arc.srcAnchorRange })
+              : emit('focusRange', arc.targetRange)
+          "
         >
           <title>{{ arc.tooltip }}</title>
           <rect
@@ -2302,7 +2405,8 @@ onBeforeUnmount(() => {
 
 .l7-arc-pill,
 .l7-arc-proxy-chip,
-.l7-tray {
+.l7-tray,
+.l7-simplified-dec {
   pointer-events: auto;
   cursor: pointer;
 }

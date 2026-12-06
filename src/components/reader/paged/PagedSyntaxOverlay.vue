@@ -113,6 +113,7 @@ interface ArcItem {
   markerHighlightRects: PhysicalRect[];
   targetHighlightRects: PhysicalRect[];
   tooltip: string;
+  grammarKey?: string;
 }
 
 interface HighlightBox {
@@ -173,6 +174,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   focusRange: [range: CharRange];
+  selectGrammar: [payload: { grammarKey: string; range: CharRange }];
   jumpToOffset: [offset: number];
   hoverEdge: [edgeKey: string | null];
   hoverRanges: [ranges: CharRange[] | null];
@@ -830,6 +832,7 @@ function recompute(settlePass = 0) {
     logicalSentences: corpus.logicalSentences,
     constructions: corpus.constructions,
     clauseRelations: corpus.clauseRelations,
+    relationExplanations: corpus.relationExplanations,
   });
 
   cachedSnapshot = { partNodes, vpRect, clipRect, lineBlocks, unifiedEdges };
@@ -1647,6 +1650,7 @@ function recompute(settlePass = 0) {
         markerHighlightRects,
         targetHighlightRects,
         tooltip: arc.tooltip,
+        grammarKey: arc.grammarKey,
       });
       continue;
     }
@@ -1692,6 +1696,7 @@ function recompute(settlePass = 0) {
         markerHighlightRects,
         targetHighlightRects,
         tooltip: arc.tooltip,
+        grammarKey: arc.grammarKey,
       });
     }
 
@@ -1746,6 +1751,7 @@ function recompute(settlePass = 0) {
         markerHighlightRects,
         targetHighlightRects,
         tooltip: arc.tooltip,
+        grammarKey: arc.grammarKey,
       });
     }
   }
@@ -2361,7 +2367,11 @@ onBeforeUnmount(() => {
           class="l7-arc-pill"
           @mouseenter="handleArcHover(arc)"
           @mouseleave="handleArcLeave($event)"
-          @click.stop="emit('focusRange', arc.targetRange)"
+          @click.stop="
+            arc.grammarKey
+              ? emit('selectGrammar', { grammarKey: arc.grammarKey, range: arc.markerRanges[0] ?? arc.srcAnchorRange })
+              : emit('focusRange', arc.targetRange)
+          "
         >
           <title>{{ arc.tooltip }}</title>
           <rect
