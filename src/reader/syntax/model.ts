@@ -2992,6 +2992,9 @@ export interface SentenceScopeTray {
   source: "clause" | "phrase";
   kind: ClauseKind | PhraseKind;
   isMain: boolean;
+  headGlobalKey: string;
+  grammarKey?: string;
+  anchorRange?: CharRange;
   shortLabel: string;
   fullLabel: string;
   color: string;
@@ -3046,6 +3049,60 @@ function bunsetsuSpansOverlap(a: [number, number][], b: [number, number][]): boo
  * 2. 剔除与状语从句完全重复的 clausal_modifier，并去重覆盖相同文节段的重复词组；
  * 3. 按真实包含嵌套关系自内向外分配 lane，主句位于被其包围或重叠成分之外/同层，且标出分段间是否夹有从句。
  */
+/**
+ * 解析文节对应的最佳 L9 语法下钻键（用于文节托盘与范围托盘点击直达右侧完整解释）：
+ * 优先级：构式骨架/尾活用 > 句法出边关联词条 > 多步连续活用 > 关联句法关系。
+ */
+export function resolveBunsetsuGrammarKey(params: {
+  bunsetsu: GlobalBunsetsu;
+  primaryEdge?: UnifiedSyntaxEdge;
+  constructions?: GlobalConstructionOccurrence[];
+  relationExplanations?: GlobalRelationExplanation[];
+  morphologyGroups?: GlobalMorphologyGroup[];
+}): string | undefined {
+  const b = params.bunsetsu;
+  const occHits = (params.constructions ?? []).filter(
+    (occ) =>
+      !occ.supersededByGlobalKey
+      && (occ.skeletonRanges.some((sr) => overlaps(sr, b.globalRange))
+        || (occ.tailRange ? overlaps(occ.tailRange, b.globalRange) : false)),
+  );
+  if (occHits.length > 0) {
+    occHits.sort(
+      (a, c) =>
+        (a.category === "correlative_frame" ? 0 : 1) - (c.category === "correlative_frame" ? 0 : 1)
+        || (c.fullSpanRange[1] - c.fullSpanRange[0]) - (a.fullSpanRange[1] - a.fullSpanRange[0]),
+    );
+    return occHits[0].globalKey;
+  }
+
+  if (params.primaryEdge?.grammarKey) {
+    return params.primaryEdge.grammarKey;
+  }
+
+  const mgHits = (params.morphologyGroups ?? []).filter((mg) => overlaps(mg.charRange, b.globalRange));
+  if (mgHits.length > 0) {
+    mgHits.sort(
+      (a, c) =>
+        c.enclosesOperatorIds.length - a.enclosesOperatorIds.length
+        || (c.charRange[1] - c.charRange[0]) - (a.charRange[1] - a.charRange[0]),
+    );
+    return mgHits[0].globalKey;
+  }
+
+  const relHits = (params.relationExplanations ?? []).filter(
+    (rel) =>
+      (rel.representativeRange[1] > rel.representativeRange[0] && overlaps(rel.representativeRange, b.globalRange))
+      || overlaps(rel.sourceRange, b.globalRange),
+  );
+  if (relHits.length > 0) {
+    relHits.sort((a, c) => c.particleStack.length - a.particleStack.length);
+    return relHits[0].relatedOccurrenceGlobalKey ?? relHits[0].globalKey;
+  }
+
+  return undefined;
+}
+
 export function buildSentenceScopeTrays(params: {
   sentence: GlobalLogicalSentence;
   bunsetsu: GlobalBunsetsu[];
@@ -3055,6 +3112,9 @@ export function buildSentenceScopeTrays(params: {
   caseRelations: GlobalCaseRelation[];
   coordinations?: GlobalCoordination[];
   constructions?: GlobalConstructionOccurrence[];
+  relationExplanations?: GlobalRelationExplanation[];
+  morphologyGroups?: GlobalMorphologyGroup[];
+  primaryEdgeBySrc?: Map<string, UnifiedSyntaxEdge>;
 }): SentenceScopeTray[] {
   const orderedBunsetsu = [...params.bunsetsu].sort((a, b) => a.globalRange[0] - b.globalRange[0]);
   if (!orderedBunsetsu.length) return [];
@@ -3119,6 +3179,7 @@ export function buildSentenceScopeTrays(params: {
     source: "clause" | "phrase";
     kind: ClauseKind | PhraseKind;
     isMain: boolean;
+    headGlobalKey: string;
     shortLabel: string;
     fullLabel: string;
     color: string;
@@ -3219,6 +3280,7 @@ export function buildSentenceScopeTrays(params: {
       source: "clause",
       kind: c.kind,
       isMain: c.kind === "main",
+      headGlobalKey: c.headGlobalKey,
       shortLabel: meta.short,
       fullLabel: meta.label,
       color: meta.color,
@@ -3315,6 +3377,7 @@ export function buildSentenceScopeTrays(params: {
       source: "phrase",
       kind: ph.kind,
       isMain: false,
+      headGlobalKey: ph.headGlobalKey,
       shortLabel: meta.short,
       fullLabel: meta.label,
       color: meta.color,
@@ -3422,12 +3485,25 @@ export function buildSentenceScopeTrays(params: {
       );
       gapHasEmbeddedClause.push(hasClause);
     }
+    const headB = bunsetsuByKey.get(item.headGlobalKey);
+    const grammarKey = headB
+      ? resolveBunsetsuGrammarKey({
+          bunsetsu: headB,
+          primaryEdge: params.primaryEdgeBySrc?.get(headB.globalKey),
+          constructions: params.constructions,
+          relationExplanations: params.relationExplanations,
+          morphologyGroups: params.morphologyGroups,
+        })
+      : undefined;
     return {
       key: item.key,
       sentenceKey: params.sentence.globalKey,
       source: item.source,
       kind: item.kind,
       isMain: item.isMain,
+      headGlobalKey: item.headGlobalKey,
+      grammarKey,
+      anchorRange: headB?.globalRange,
       shortLabel: item.shortLabel,
       fullLabel: item.fullLabel,
       color: item.color,

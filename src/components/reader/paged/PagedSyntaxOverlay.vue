@@ -10,6 +10,7 @@ import {
   layoutCrossLineProxyArc,
   layoutTopArcLanes,
   layoutUnifiedBottomTrays,
+  resolveBunsetsuGrammarKey,
   resolveBunsetsuVisualRole,
   type CharRange,
   type GlobalBunsetsu,
@@ -18,6 +19,10 @@ import {
   type L7FocusContext,
   type UnifiedBottomTrayInput,
 } from "../../../reader/syntax/model";
+import {
+  collectSimplifiedGrammarDecorations,
+  type SimplifiedGrammarDecoration,
+} from "../../../reader/construction/model";
 import type { LineStrutSpec, SyntaxDisplayOptions } from "../../../reader/syntax/options";
 import { formatPosChinese } from "../../../reader/syntax/taxonomy";
 
@@ -73,6 +78,29 @@ interface BottomTray {
   tooltip: string;
   bridgePath?: string;
   wrappedRole?: "outer" | "inner";
+  grammarKey?: string;
+  anchorRange?: CharRange;
+}
+
+interface SimplifiedDecorationVisual {
+  key: string;
+  grammarKey: string;
+  category: SimplifiedGrammarDecoration["category"];
+  items: Array<{
+    lineX1: number;
+    lineY1: number;
+    lineX2: number;
+    lineY2: number;
+    hitX: number;
+    hitY: number;
+    hitW: number;
+    hitH: number;
+  }>;
+  anchorRange: CharRange;
+  allRanges: CharRange[];
+  stroke: string;
+  dashed: boolean;
+  tooltip: string;
 }
 
 interface ArcItem {
@@ -188,6 +216,7 @@ const roleTints = shallowRef<RoleTint[]>([]);
 const bottomTrays = shallowRef<BottomTray[]>([]);
 const arcs = shallowRef<ArcItem[]>([]);
 const independentAnnotations = shallowRef<IndependentAnnotation[]>([]);
+const simplifiedDecorations = shallowRef<SimplifiedDecorationVisual[]>([]);
 const localHoveredEdgeKey = ref<string | null>(null);
 const hoveredArcHighlights = shallowRef<HighlightBox[]>([]);
 const externalEdgeHighlights = shallowRef<HighlightBox[]>([]);
@@ -677,6 +706,7 @@ function clearOverlay() {
   bottomTrays.value = [];
   arcs.value = [];
   independentAnnotations.value = [];
+  simplifiedDecorations.value = [];
   hoveredArcHighlights.value = [];
   externalEdgeHighlights.value = [];
   if (Object.keys(lastLineStruts).length > 0) {
@@ -1051,6 +1081,8 @@ function recompute(settlePass = 0) {
     isMain: boolean;
     gapHasEmbeddedClause: boolean[];
     wrappedRole?: "outer" | "inner";
+    grammarKey?: string;
+    anchorRange?: CharRange;
   }
 
   const pendingTrays: PendingTray[] = [];
@@ -1071,6 +1103,8 @@ function recompute(settlePass = 0) {
     gapHasEmbeddedClause?: boolean[];
     wrappedRole?: "outer" | "inner";
     wrappedPairGroupId?: string;
+    grammarKey?: string;
+    anchorRange?: CharRange;
   }) => {
     const insetI = 0.75;
     params.ranges.forEach((rawRange, segIdx) => {
@@ -1112,6 +1146,8 @@ function recompute(settlePass = 0) {
           tooltip: params.tooltip,
           isMain: Boolean(params.isMain),
           gapHasEmbeddedClause: params.gapHasEmbeddedClause ?? [],
+          grammarKey: params.grammarKey,
+          anchorRange: params.anchorRange,
         });
       });
     });
@@ -1127,6 +1163,9 @@ function recompute(settlePass = 0) {
       modifications: scopeMods,
       caseRelations: scopeCases,
       constructions: corpus.constructions,
+      relationExplanations: corpus.relationExplanations,
+      morphologyGroups: corpus.morphologyGroups,
+      primaryEdgeBySrc,
     });
   }
 
@@ -1138,6 +1177,13 @@ function recompute(settlePass = 0) {
         ? `${focusB.headBaseSurface}（原文：${focusB.headSurface}）`
         : focusB.headSurface;
       const posLabel = formatPosChinese(focusB.head_identity.ud_pos, focusB.head_identity.subkind);
+      const bunsetsuGrammarKey = resolveBunsetsuGrammarKey({
+        bunsetsu: focusB,
+        primaryEdge: primaryEdgeBySrc.get(focusB.globalKey),
+        constructions: corpus.constructions,
+        relationExplanations: corpus.relationExplanations,
+        morphologyGroups: corpus.morphologyGroups,
+      });
       collectTrayGroup({
         layer: "bunsetsu",
         keyPrefix: `tray-nb:${focusB.globalKey}`,
@@ -1150,6 +1196,8 @@ function recompute(settlePass = 0) {
         dashed: false,
         tooltip: `文节：${baseTip}${focusB.attachmentSurface ? `｜${focusB.attachmentSurface}` : ""}（${role.roleLabel ? `${role.roleLabel} · ` : ""}${posLabel}）`,
         logicalLane: 0,
+        grammarKey: bunsetsuGrammarKey,
+        anchorRange: focusB.globalRange,
       });
     }
   }
@@ -1175,6 +1223,8 @@ function recompute(settlePass = 0) {
         gapHasEmbeddedClause: tray.gapHasEmbeddedClause,
         wrappedRole: tray.wrappedClauseKey ? "outer" : tray.wrappedByPhraseKey ? "inner" : undefined,
         wrappedPairGroupId: tray.wrappedClauseKey ?? tray.wrappedByPhraseKey,
+        grammarKey: tray.grammarKey,
+        anchorRange: tray.anchorRange,
       });
     }
   }
@@ -1358,6 +1408,8 @@ function recompute(settlePass = 0) {
         tooltip: item.tooltip,
         bridgePath,
         wrappedRole: activeWrapped,
+        grammarKey: item.grammarKey,
+        anchorRange: item.anchorRange,
       });
     } else {
       nextTrays.push({
@@ -1381,6 +1433,8 @@ function recompute(settlePass = 0) {
         tooltip: item.tooltip,
         bridgePath,
         wrappedRole: activeWrapped,
+        grammarKey: item.grammarKey,
+        anchorRange: item.anchorRange,
       });
     }
     lastEndByGroup.set(item.groupId, { lineIndex: item.lineIndex, endInline: boxI + boxSpan, span: boxSpan, blockPos: blockBase });
@@ -2099,6 +2153,71 @@ function recompute(settlePass = 0) {
   bottomTrays.value = nextTrays;
   arcs.value = nextArcs;
   independentAnnotations.value = nextIndependent;
+
+  // 关闭弧线与托盘时：无行距扩张简化正文装饰（仅高信息量复合语法对象，支持横排与竖排）
+  const nextSimplified: SimplifiedDecorationVisual[] = [];
+  if (
+    props.options.highlight === "off"
+    && !props.options.showBunsetsu
+    && !props.options.showClauses
+  ) {
+    const rawDecs = collectSimplifiedGrammarDecorations({
+      constructions: corpus.constructions?.filter((c) => c.skeletonRanges.some((r) => overlaps(r, visibleRange))),
+      relationExplanations: corpus.relationExplanations?.filter((r) => overlaps(r.representativeRange, visibleRange)),
+      morphologyGroups: corpus.morphologyGroups?.filter((g) => overlaps(g.charRange, visibleRange)),
+    });
+    for (const dec of rawDecs) {
+      const segs: LogicalSegment[] = [];
+      for (const r of dec.ranges) {
+        if (!overlaps(r, visibleRange)) continue;
+        segs.push(...measure(r));
+      }
+      if (!segs.length) continue;
+      const stroke = dec.category === "correlative"
+        ? "rgba(180, 83, 9, 0.55)"
+        : dec.category === "stack"
+          ? "rgba(15, 118, 110, 0.55)"
+          : dec.category === "morphology_group"
+            ? "rgba(109, 40, 217, 0.45)"
+            : "rgba(37, 99, 235, 0.52)";
+      const items = segs.map((seg) => {
+        if (wm === "vertical-rl") {
+          return {
+            lineX1: seg.rect.left - 0.5,
+            lineY1: seg.rect.top + 1,
+            lineX2: seg.rect.left - 0.5,
+            lineY2: seg.rect.bottom - 1,
+            hitX: seg.rect.left - 3,
+            hitY: seg.rect.top,
+            hitW: 6,
+            hitH: Math.max(4, seg.rect.height),
+          };
+        }
+        return {
+          lineX1: seg.rect.left + 1,
+          lineY1: seg.rect.bottom + 0.5,
+          lineX2: seg.rect.right - 1,
+          lineY2: seg.rect.bottom + 0.5,
+          hitX: seg.rect.left,
+          hitY: seg.rect.bottom - 3,
+          hitW: Math.max(4, seg.rect.width),
+          hitH: 6,
+        };
+      });
+      nextSimplified.push({
+        key: dec.key,
+        grammarKey: dec.grammarKey,
+        category: dec.category,
+        items,
+        anchorRange: dec.anchorRange,
+        allRanges: dec.ranges,
+        stroke,
+        dashed: dec.category === "correlative" || dec.category === "morphology_group",
+        tooltip: dec.tooltip,
+      });
+    }
+  }
+  simplifiedDecorations.value = nextSimplified;
   refreshExternalEdgeHighlights();
   if (!isHoverPreview) {
     emit("settled");
@@ -2192,6 +2311,39 @@ onBeforeUnmount(() => {
     :viewBox="`0 0 ${svgWidth} ${svgHeight}`"
     aria-hidden="true"
   >
+    <!-- 0. 关闭弧线与托盘时的无行距简化正文装饰（仅高价值跨词构式/叠加栈/连续活用） -->
+    <g v-if="simplifiedDecorations.length" class="l7-layer-simplified">
+      <g
+        v-for="dec in simplifiedDecorations"
+        :key="dec.key"
+        class="l7-simplified-dec"
+        @mouseenter="emit('hoverRanges', dec.allRanges)"
+        @mouseleave="emit('hoverRanges', null)"
+        @click.stop="emit('selectGrammar', { grammarKey: dec.grammarKey, range: dec.anchorRange })"
+      >
+        <title>{{ dec.tooltip }}</title>
+        <g v-for="(box, idx) in dec.items" :key="`${dec.key}:${idx}`">
+          <line
+            :x1="box.lineX1"
+            :y1="box.lineY1"
+            :x2="box.lineX2"
+            :y2="box.lineY2"
+            :stroke="dec.stroke"
+            stroke-width="1.25"
+            :stroke-dasharray="dec.dashed ? '3 2' : undefined"
+            stroke-linecap="round"
+          />
+          <rect
+            :x="box.hitX"
+            :y="box.hitY"
+            :width="box.hitW"
+            :height="box.hitH"
+            fill="transparent"
+          />
+        </g>
+      </g>
+    </g>
+
     <!-- 1. 成分角色柔和着色与底边强调线 -->
     <g class="l7-layer-roles">
       <template v-for="item in roleTints" :key="item.key">
@@ -2254,7 +2406,11 @@ onBeforeUnmount(() => {
         class="l7-tray"
         @mouseenter="handleTrayHover(tray)"
         @mouseleave="handleTrayHover(null)"
-        @click.stop="emit('focusRange', tray.range)"
+        @click.stop="
+          tray.grammarKey
+            ? emit('selectGrammar', { grammarKey: tray.grammarKey, range: tray.anchorRange ?? tray.range })
+            : emit('focusRange', tray.range)
+        "
       >
         <title>{{ tray.tooltip }}</title>
         <path
@@ -2486,7 +2642,8 @@ onBeforeUnmount(() => {
 
 .l7-arc-pill,
 .l7-arc-proxy-chip,
-.l7-tray {
+.l7-tray,
+.l7-simplified-dec {
   pointer-events: auto;
   cursor: pointer;
 }

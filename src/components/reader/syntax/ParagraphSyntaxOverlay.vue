@@ -8,6 +8,7 @@ import {
   layoutCrossLineProxyArc,
   layoutTopArcLanes,
   layoutUnifiedBottomTrays,
+  resolveBunsetsuGrammarKey,
   resolveBunsetsuVisualRole,
   type CharRange,
   type GlobalBunsetsu,
@@ -64,6 +65,8 @@ interface BottomTray {
   tooltip: string;
   bridgePath?: string;
   wrappedRole?: "outer" | "inner";
+  grammarKey?: string;
+  anchorRange?: CharRange;
 }
 
 interface ArcItem {
@@ -883,6 +886,8 @@ function recompute(settlePass = 0) {
     isMain: boolean;
     gapHasEmbeddedClause: boolean[];
     wrappedRole?: "outer" | "inner";
+    grammarKey?: string;
+    anchorRange?: CharRange;
   }
 
   const pendingTrays: PendingTray[] = [];
@@ -905,6 +910,8 @@ function recompute(settlePass = 0) {
     wrappedRole?: "outer" | "inner";
     wrappedPairGroupId?: string;
     insetX?: number;
+    grammarKey?: string;
+    anchorRange?: CharRange;
   }) => {
     const insetX = params.insetX ?? 0.75;
     params.ranges.forEach((rawRange, segIdx) => {
@@ -946,6 +953,8 @@ function recompute(settlePass = 0) {
           tooltip: params.tooltip,
           isMain: Boolean(params.isMain),
           gapHasEmbeddedClause: params.gapHasEmbeddedClause ?? [],
+          grammarKey: params.grammarKey,
+          anchorRange: params.anchorRange,
         });
       });
     });
@@ -965,6 +974,9 @@ function recompute(settlePass = 0) {
       modifications: props.slice.modifications,
       caseRelations: props.slice.caseRelations,
       constructions: props.slice.constructions ?? props.corpus.constructions,
+      relationExplanations: props.slice.relationExplanations ?? props.corpus.relationExplanations,
+      morphologyGroups: props.slice.morphologyGroups ?? props.corpus.morphologyGroups,
+      primaryEdgeBySrc,
     });
   }
 
@@ -980,6 +992,13 @@ function recompute(settlePass = 0) {
         ? `${b.headBaseSurface}（原文：${b.headSurface}）`
         : b.headSurface;
       const posLabel = formatPosChinese(b.head_identity.ud_pos, b.head_identity.subkind);
+      const bunsetsuGrammarKey = resolveBunsetsuGrammarKey({
+        bunsetsu: b,
+        primaryEdge: primaryEdgeBySrc.get(b.globalKey),
+        constructions: props.slice.constructions ?? props.corpus.constructions,
+        relationExplanations: props.slice.relationExplanations ?? props.corpus.relationExplanations,
+        morphologyGroups: props.slice.morphologyGroups ?? props.corpus.morphologyGroups,
+      });
       collectTrayGroup({
         layer: "bunsetsu",
         keyPrefix: `tray-nb:${b.globalKey}`,
@@ -992,6 +1011,8 @@ function recompute(settlePass = 0) {
         dashed: false,
         tooltip: `文节：${baseTip}${b.attachmentSurface ? `｜${b.attachmentSurface}` : ""}（${role.roleLabel ? `${role.roleLabel} · ` : ""}${posLabel}）`,
         logicalLane: 0,
+        grammarKey: bunsetsuGrammarKey,
+        anchorRange: b.globalRange,
       });
     }
   }
@@ -1019,6 +1040,8 @@ function recompute(settlePass = 0) {
         gapHasEmbeddedClause: tray.gapHasEmbeddedClause,
         wrappedRole: tray.wrappedClauseKey ? "outer" : tray.wrappedByPhraseKey ? "inner" : undefined,
         wrappedPairGroupId: tray.wrappedClauseKey ?? tray.wrappedByPhraseKey,
+        grammarKey: tray.grammarKey,
+        anchorRange: tray.anchorRange,
       });
     }
   }
@@ -1214,6 +1237,8 @@ function recompute(settlePass = 0) {
       tooltip: item.tooltip,
       bridgePath,
       wrappedRole: activeWrapped,
+      grammarKey: item.grammarKey,
+      anchorRange: item.anchorRange,
     });
     lastEndByGroup.set(item.groupId, { lineIndex: item.lineIndex, right: boxX + boxW, width: boxW, y });
   }
@@ -1934,7 +1959,6 @@ function recompute(settlePass = 0) {
     props.options.highlight === "off"
     && !props.options.showBunsetsu
     && !props.options.showClauses
-    && !isHoverPreview
   ) {
     const rawDecs = collectSimplifiedGrammarDecorations({
       constructions: props.slice.constructions,
@@ -2173,7 +2197,11 @@ onBeforeUnmount(() => {
         class="l7-tray"
         @mouseenter="emit('hoverRanges', [tray.range])"
         @mouseleave="emit('hoverRanges', null)"
-        @click.stop="emit('focusRange', tray.range)"
+        @click.stop="
+          tray.grammarKey
+            ? emit('selectGrammar', { grammarKey: tray.grammarKey, range: tray.anchorRange ?? tray.range })
+            : emit('focusRange', tray.range)
+        "
       >
         <title>{{ tray.tooltip }}</title>
         <path

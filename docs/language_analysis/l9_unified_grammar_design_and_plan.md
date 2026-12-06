@@ -30,7 +30,7 @@ L9 在 Rust 核心包 `crates/readux-nlp/src/` 中按职责拆分为三个协同
 | 子域 | 覆盖对象 | 规则与词条源 | Rust 实现模块 |
 | :--- | :--- | :--- | :--- |
 | **子域 A · 构式与半固定表达** | 固定多词构式与搭配（G1 复合格助词、G2 从句接续、G3 复合谓语与框式敬语、G4 呼应框架、G5 连体同位、G6 话语接续、G7 惯用搭配） | `source/rules/g1–g7.json`<br/>`source/entries/g1–g7.json` | [construction.rs](../../crates/readux-nlp/src/construction.rs) |
-| **子域 B · 句法关系与格助词/叠加栈** | L7 格关系、修饰关系、并列关系及有效兜底依存边；单格助词语义细分（`が/を/に/で/へ/から/まで/より/と/は/も`、零标记时间数量）；通用多层助词叠加栈解析 | `source/rules/r1_case_and_stacks.json`<br/>`source/rules/r2_clause_and_mod.json`<br/>`source/entries/r1–r2.json` | [construction_relations.rs](../../crates/readux-nlp/src/construction_relations.rs) |
+| **子域 B · 句法关系与格助词/叠加栈** | L7 格关系、修饰关系、并列关系及有效兜底依存边；单格助词语义细分（`が/を/に/で/へ/から/まで/より/と/は/も`、零标记时间数量、`副詞可能`/姿态`名詞＋に`）；通用多层助词叠加栈解析与声明式分支判定 | `source/rules/r1_case_and_stacks.json`<br/>`source/rules/r2_clause_and_mod.json`<br/>`source/entries/r1–r2.json` | [construction_relations.rs](../../crates/readux-nlp/src/construction_relations.rs) |
 | **子域 C · 连续活用整行分组** | L4 `MorphologyChain` 中具备整体语法或语用意义的连续算子序列（解释说明、断定时态与否定、使役被动复合、体貌时态、义务与比况样态等） | `source/rules/e1_morphology_groups.json`<br/>`source/entries/e1_morphology_groups.json` | [construction_morphology_groups.rs](../../crates/readux-nlp/src/construction_morphology_groups.rs) |
 | **子域 D · 形态—句法接口** | L4 已有形态元素但缺少句法角色语义的边界项（`て`/`で` 状语从句、`し` 理由列举、连用修饰与中顿），通过 `related_l4_operator_ids` 与底层 L4 算子双向衔接 | 随子域 B 关系对象一并输出 | [construction_relations.rs](../../crates/readux-nlp/src/construction_relations.rs) |
 
@@ -77,8 +77,8 @@ Rust 协议定义位于 [construction.rs](../../crates/readux-nlp/src/constructi
    - **完整解释态**：双栏词头、可交互「句中构成」芯片、助词叠加栈逐层分解条（2 层及以上时展示）、语境释义与「候选」折叠区、接续、用法、辨析、例句及关联跳转。从正文弧线、短标签、简化正文装饰、提示条或接续图连续活用标签触发时，自动展开右侧栏并平滑滚动至 `#reader-grammar-panel`。
 4. **接续图（L4 × L9 融入）**：[morphologyBubble.ts](../../src/reader/morphologyBubble.ts) 与 [morphologyGraph.ts](../../src/reader/morphologyGraph.ts) 消费 `morphology_groups`，将同一连续活用组合的算子排布在同一行并生成 `rowGroups` 包围框；[ReaderConnectionTree.vue](../../src/components/reader/ReaderConnectionTree.vue) 在句中接续图下方平行呈现行级连续活用标签与整行概要，同时保持行内单节点独立点击拆解。
 5. **正文叠加层与无行距简化装饰**：
-   - 开启焦点弧线/托盘时，[ParagraphSyntaxOverlay.vue](../../src/components/reader/syntax/ParagraphSyntaxOverlay.vue) 与 [PagedSyntaxOverlay.vue](../../src/components/reader/paged/PagedSyntaxOverlay.vue) 消费 L9 `short_label` 精化粗标签并支持点击弧线标签跳转右侧完整语法解释。
-   - 关闭弧线与托盘时，`ParagraphSyntaxOverlay.vue` 仅对高信息量复合对象（构式骨架、呼应框架、2 层及以上助词叠加栈、话语连接词、2 步及以上连续活用）叠加零行距扩张的极细底线装饰（跳过普通单格助词），点击直接打开右侧完整解释。
+   - 开启焦点弧线/托盘时，[ParagraphSyntaxOverlay.vue](../../src/components/reader/syntax/ParagraphSyntaxOverlay.vue) 与 [PagedSyntaxOverlay.vue](../../src/components/reader/paged/PagedSyntaxOverlay.vue) 消费 L9 `short_label` 精化粗标签，并分别为弧线与 `.l7-tray` 托盘挂载 `grammarKey`，点击直接触发右侧完整语法解释。
+   - 关闭弧线与托盘时，滚动端 `ParagraphSyntaxOverlay.vue` 与分页端 `PagedSyntaxOverlay.vue`（按页内简化装饰存在性按需挂载）均仅对高信息量复合对象（构式骨架、呼应框架、2 层及以上助词叠加栈、话语连接词、2 步及以上连续活用）叠加零行距扩张的极细底线装饰（跳过普通单格助词），点击直接打开右侧完整解释并置位 `morphologyLayout.active`。
 6. **旧静态助词表收敛**：[particleEntries.ts](../../src/grammar/particleEntries.ts) 新增 `l9RelationParticleLookup`，在存在 L9 `relation_explanations` 时优先输出结合本句语境与叠加层次的说明，旧 [particles.json](../../configs/grammar/particles.json) 退为无句法分析上下文时的兜底查表；右侧固定竖栏已展示 L9 关系完整解释时不再重复弹出旧静态助词卡片。
 
 ---
@@ -86,9 +86,9 @@ Rust 协议定义位于 [construction.rs](../../crates/readux-nlp/src/constructi
 ## 5. 分阶段实施状态（M0–M6）
 
 ### M0 · 语料覆盖率与盲区统计基线
-- [x] 编写语料覆盖审计脚本 [scripts/audit_l9_corpus_coverage.py](../../scripts/audit_l9_corpus_coverage.py)（现已兼容 v2/v3 缓存协议）。
+- [x] 编写语料覆盖审计脚本 [scripts/audit_l9_corpus_coverage.py](../../scripts/audit_l9_corpus_coverage.py)（全面支持 v3 协议三角色统计、`user_probes` 全子域判定与 `--compare-baseline` 对比）。
 - [x] 完成首轮单书语料统计基线 [l9_corpus_audit_2026-12-06.md](l9_corpus_audit_2026-12-06.md)。
-- [ ] 后续持续项：接入新闻、社论、非虚构/学术与青空文库多体裁缓存样本复跑对比统计。
+- [x] 接入青空文库、学术哲学、科普随笔、演讲评论文与法政文本共计 491 单元完成 v3 多体裁复跑对比统计，产出 [l9_corpus_audit_v3_2026-12-07.md](l9_corpus_audit_v3_2026-12-07.md)（全量边精化率提升至 95.05%）。
 
 ### M1 · 统一数据协议、短标签词表与编译体系扩展
 - [x] 扩展 [schema_registry.json](../../configs/unidic-nlp/constructions/source/schema_registry.json) 至 `v3`，统一定义保留/精化短标签词表、格细类、助词层次角色与连续活用类别。
@@ -96,24 +96,23 @@ Rust 协议定义位于 [construction.rs](../../crates/readux-nlp/src/constructi
 - [x] 扩展 [build_construction_catalog.py](../../scripts/build_construction_catalog.py) 编译并校验 `r1_case_and_stacks`、`r2_clause_and_mod` 与 `e1_morphology_groups`。
 
 ### M2 · UD 关系与格助词/叠加栈解释引擎（原 L8 职责并入 L9）
-- [x] 实现 [construction_relations.rs](../../crates/readux-nlp/src/construction_relations.rs)：覆盖 11 类核心格/提示助词与零标记状语语义细分、通用多层 `ParticleStack` 拆解、全量修饰/从句/并列及兜底依存解释，以及子域 D `related_l4_operator_ids` 桥接。
-- [x] 编写 `r1_case_and_stacks.json` 与 `r2_clause_and_mod.json`（42 条关系规则、43 条通用词条）并补充 Rust 单元测试。
+- [x] 实现声明式关系规则驱动的 [construction_relations.rs](../../crates/readux-nlp/src/construction_relations.rs)：覆盖 11 类核心格/提示助词（含结合 `adverb.rs` 与姿态词特征的 `名詞＋に` 方式状语）、零标记状语语义细分、通用多层 `ParticleStack` 拆解与专属叠加栈词条（`とだけは`、`なんかとは`、`までには`、`からこそ`、`だけで/だけでは/だけでも`、`までも`、`よりも`、`からは/からも`、`にしか`、`かも` 等）、全量修饰/从句/并列及兜底依存解释，以及子域 D `related_l4_operator_ids` 桥接。
+- [x] 编写声明式 `r1_case_and_stacks.json` 与 `r2_clause_and_mod.json`（66 条关系规则、53 条通用词条，含 `sense_branches` 与 `related_l4_ops`）并补充 Rust 单元测试。
 
 ### M3 · 连续活用整行分组引擎与接续图融合
-- [x] 实现声明式算子序列匹配器 [construction_morphology_groups.rs](../../crates/readux-nlp/src/construction_morphology_groups.rs) 与 `e1_morphology_groups.json`（35 条通用连续活用规则与词条，包含而非屏蔽 L4）。
+- [x] 实现声明式算子序列匹配器 [construction_morphology_groups.rs](../../crates/readux-nlp/src/construction_morphology_groups.rs) 与 `e1_morphology_groups.json`（36 条通用连续活用规则与词条，含 `e1.verb_tense_kedo`，包含而非屏蔽 L4）。
 - [x] 改造 [morphologyBubble.ts](../../src/reader/morphologyBubble.ts)、[morphologyGraph.ts](../../src/reader/morphologyGraph.ts)、[ReaderMorphologyGraph.vue](../../src/components/reader/ReaderMorphologyGraph.vue) 与 [ReaderConnectionTree.vue](../../src/components/reader/ReaderConnectionTree.vue)，实现连续活用同行布局、包围框与整行/单步联动。
 
 ### M4 · 高频构式与话语连接补全 + 既有规则修补
-- [x] 修补 `g3.you_ni_suru`、`g3.wake_ga_nai`、`g3.koto_ga_aru`、`g3.koto_wa_nai` 与 `g3.tokoro_da` 前接及口语省略助词容错。
-- [x] 补充 12 条通用半固定谓语（`〜気がする`/`〜感じがする`/`〜思いがする`/`〜もいいところだ`/`〜ところがある`/`〜かと思う`/`〜かのようだ`/`〜ことにしている`/`〜ことになっている`/`〜気はない`/`〜せいだ`/`〜おかげだ`）、15 条双体裁句首话语连接词（`g6`）及 `気になる`（`g7`）。
-- [x] 扩充 `source/regression/cases.json` 至 69 条正反例，全部通过真实 UniDic 端到端回归测试。
+- [x] 修补 `g3.you_ni_suru`、`g3.wake_ga_nai`、`g3.koto_ga_aru`、`g3.koto_wa_nai` 与 `g3.tokoro_da` 前接及口语省略助词容错，并新增 `g2.you_ni_directive` / `g2.you_ni_appearance` 与 `g2.you_ni_purpose` 的竞争分义消歧。
+- [x] 补充高频半固定谓语与从句接续（`〜気がする`/`〜感じがする`/`〜思いがする`/`〜もいいところだ`/`〜ところがある`/`〜かと思う`/`〜かと思えば`/`〜かもだ・かも`/`〜思い通りになる`/`〜かのようだ`/`〜ことにしている`/`〜ことになっている`/`〜気はない`/`〜せいだ`/`〜おかげだ`）、16 条双体裁句首话语连接词（含 `g6.kedo`）及 `気になる`（`g7`），总计 263 条构式规则。
+- [x] 扩充 `source/regression/cases.json` 至 78 条正反例，全部通过真实 UniDic 端到端回归测试。
 
 ### M5 · 新版右侧「语法」组件重构与正文交互接入
 - [x] 移除滚动与分页阅读器中的句下/底部全宽 `SyntaxStructureDiagram` 展开块。
-- [x] 实现双态 [ReaderGrammarPanel.vue](../../src/components/reader/syntax/ReaderGrammarPanel.vue) 替代旧 `ReaderSyntaxPanel.vue`，在右侧竖栏内与词典、活用和平共存，支持「代表 > 活用 > 组成」焦点仲裁、自动展开与平滑滚动定位。
-- [x] 升级 [syntax/model.ts](../../src/reader/syntax/model.ts)、[ParagraphSyntaxOverlay.vue](../../src/components/reader/syntax/ParagraphSyntaxOverlay.vue) 与 [PagedSyntaxOverlay.vue](../../src/components/reader/paged/PagedSyntaxOverlay.vue)，消费精化短标签、支持弧线标签点击跳转，并落地关闭弧线时的无行距简化正文装饰。
+- [x] 实现双态 [ReaderGrammarPanel.vue](../../src/components/reader/syntax/ReaderGrammarPanel.vue) 替代旧 `ReaderSyntaxPanel.vue`，在右侧竖栏内与词典、活用和平共存，支持「代表 > 活用 > 组成」焦点仲裁、自动展开与平滑滚动定位，并在分页端 [PagedReaderView.vue](../../src/components/reader/paged/PagedReaderView.vue) 对齐自动展开、锁定态清除与重复助词弹窗抑制。
+- [x] 升级 [syntax/model.ts](../../src/reader/syntax/model.ts)、[ParagraphSyntaxOverlay.vue](../../src/components/reader/syntax/ParagraphSyntaxOverlay.vue) 与 [PagedSyntaxOverlay.vue](../../src/components/reader/paged/PagedSyntaxOverlay.vue)，消费精化短标签、为弧线与托盘同步绑定 `grammarKey` 点击下钻，并使滚动与分页双端完整对齐无行距简化正文装饰。
 
 ### M6 · 旧静态助词收敛、全量回归验证与文档整理
-- [x] 将 [particleEntries.ts](../../src/grammar/particleEntries.ts) 与阅读器助词展示收敛至优先消费 L9 `RelationExplanation`，旧 `particles.json` 退为无句法上下文兜底。
-- [x] 补齐前端单测（[construction/model.test.mjs](../../src/reader/construction/model.test.mjs)）与 Rust 真实 UniDic 端到端回归测试（[l9_construction_regression.rs](../../crates/readux-core/tests/l9_construction_regression.rs)），并完成全量类型检查与测试验证。
-- [ ] 后续演进：待多体裁语料完成 v3 重新分析入库后，运行 `scripts/audit_l9_corpus_coverage.py` 输出 M6 对比复测报告，并按实际使用反馈继续扩充长尾构式、连续活用与助词叠加细类。
+- [x] 将 [particleEntries.ts](../../src/grammar/particleEntries.ts) 与双端阅读器助词展示收敛至优先消费 L9 `RelationExplanation`（[particles.json](../../configs/grammar/particles.json) 同步补充 `particle:ni:manner` 作为无句法上下文兜底）。
+- [x] 补齐前端单测（[construction/model.test.mjs](../../src/reader/construction/model.test.mjs)、[syntax/store.test.mjs](../../src/reader/syntax/store.test.mjs)、[paged/l9Integration.test.mjs](../../src/reader/paged/l9Integration.test.mjs)）与 Rust 真实 UniDic 端到端回归测试（[l9_construction_regression.rs](../../crates/readux-core/tests/l9_construction_regression.rs)），完成静态书库 `v3` 重建与跨体裁对比复测（见 [l9_corpus_audit_v3_2026-12-07.md](l9_corpus_audit_v3_2026-12-07.md)）。

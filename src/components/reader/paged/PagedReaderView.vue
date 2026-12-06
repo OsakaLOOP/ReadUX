@@ -79,6 +79,11 @@ import {
 } from "../../../reader/paged/paginator";
 import { PagedSlideController } from "../../../reader/paged/slideScheduler";
 import {
+  hasPageSimplifiedDecorations,
+  shouldMountPagedSyntaxOverlay,
+  shouldSuppressPagedParticlePopover,
+} from "../../../reader/paged/syntaxHelpers";
+import {
   collectSectionUnitLookups,
   computeCrossSectionPrefetchRange,
   projectBlockInlines,
@@ -614,8 +619,15 @@ const activeConstructionHighlight = computed(() => {
 });
 
 function selectPagedGrammarEntity(payload: { grammarKey: string; range: CharRange }) {
-  pinnedGrammarKey.value = payload.grammarKey;
+  if (lookup.relatedWord.value) {
+    lookup.relatedWord.value = "";
+  }
+  if (morphologyLayout.docked.value) {
+    morphologyLayout.active.value = true;
+    morphologyLayout.contentKey.value = `grammar:${payload.grammarKey}`;
+  }
   handleOverlayFocusRange(payload.range);
+  pinnedGrammarKey.value = payload.grammarKey;
   void nextTick(() => {
     requestAnimationFrame(() => {
       const el = document.getElementById("reader-grammar-panel");
@@ -679,12 +691,20 @@ const syntaxLensSection = computed<RichSectionNode | null>(() => {
   };
 });
 
+const pageSimplifiedDecorations = computed(() =>
+  hasPageSimplifiedDecorations(l7Corpus.value, currentPage.value.charRange, syntaxEnabled.value),
+);
+
 const overlayVisible = computed(() =>
-  Boolean(
-    l7Corpus.value
-    && (syntaxEnabled.value || diagramOpen.value || hoveredSyntaxRanges.value?.length || activeConstructionHighlight.value)
-    && (activeSyntaxSentence.value || hoveredSyntaxRanges.value?.length || activeConstructionHighlight.value),
-  ),
+  shouldMountPagedSyntaxOverlay({
+    corpus: l7Corpus.value,
+    syntaxEnabled: syntaxEnabled.value,
+    diagramOpen: diagramOpen.value,
+    hasActiveSentence: Boolean(activeSyntaxSentence.value),
+    hasHoveredRanges: Boolean(hoveredSyntaxRanges.value?.length),
+    hasActiveConstruction: Boolean(activeConstructionHighlight.value),
+    hasSimplifiedDecorations: pageSimplifiedDecorations.value,
+  }),
 );
 
 const activeCapsuleRanges = computed<CapsuleActiveRange[] | undefined>(() => {
@@ -1303,6 +1323,7 @@ function onPageChanged(options?: { immediateRange?: boolean; keepProjection?: bo
   activeSyntaxRange.value = null;
   activeSyntaxSentence.value = null;
   activeBunsetsuKey.value = null;
+  pinnedGrammarKey.value = null;
   hoveredSyntaxEdgeKey.value = null;
   hoveredSyntaxRanges.value = null;
   lensTranslateX.value = 0;
@@ -1321,6 +1342,7 @@ function onPageChanged(options?: { immediateRange?: boolean; keepProjection?: bo
   if (!morphologyLayout.docked.value) {
     closeLookupSession();
   }
+  syncL7ForCurrentPage();
   if (!options?.keepProjection) {
     scheduleProjectionSync(110);
   }
@@ -1330,7 +1352,9 @@ function onPageChanged(options?: { immediateRange?: boolean; keepProjection?: bo
 
 // 14. 查词、解说面板定位与 L7 聚焦
 function syncL7ForCurrentPage(): L7CorpusIndex {
-  const corpus = l7Index.syncSession(props.session, [currentPage.value.charRange]);
+  const ranges: CharRange[] = [currentPage.value.charRange];
+  if (activeSyntaxRange.value) ranges.push(activeSyntaxRange.value);
+  const corpus = l7Index.syncSession(props.session, ranges);
   l7Corpus.value = corpus;
   return corpus;
 }
@@ -1421,10 +1445,11 @@ function scheduleCloseLookup(event?: PointerEvent) {
 }
 
 function clearSyntaxFocusState() {
-  if (activeSyntaxSentence.value || activeSyntaxRange.value || activeBunsetsuKey.value) {
+  if (activeSyntaxSentence.value || activeSyntaxRange.value || activeBunsetsuKey.value || pinnedGrammarKey.value) {
     activeSyntaxRange.value = null;
     activeSyntaxSentence.value = null;
     activeBunsetsuKey.value = null;
+    pinnedGrammarKey.value = null;
     hoveredSyntaxEdgeKey.value = null;
     hoveredSyntaxRanges.value = null;
     activeSyntaxLineStruts.value = {};
@@ -1471,7 +1496,11 @@ function hoverConnectionPartRange(localRange: [number, number] | null) {
   hoveredSyntaxRanges.value = [[localRange[0] + offset, localRange[1] + offset]];
 }
 
-async function openLookupForPart(part: PagedCapsulePart, element: HTMLElement | null, options: { preserveScroll?: boolean } = {}) {
+async function openLookupForPart(
+  part: PagedCapsulePart,
+  element: HTMLElement | null,
+  options: { preserveScroll?: boolean; preserveSyntaxFocus?: boolean } = {},
+) {
   stats.recordInteraction();
   // 跨页选区激活期间，点击正文片段用于更新选区终点而非触发查词
   if (crossPageSelection.value) {
@@ -1485,6 +1514,9 @@ async function openLookupForPart(part: PagedCapsulePart, element: HTMLElement | 
   if (!part.hit) return;
   cancelCloseLookup();
   pendingSelection.value = null;
+  if (!options.preserveSyntaxFocus) {
+    pinnedGrammarKey.value = null;
+  }
   window.getSelection?.()?.removeAllRanges();
   const rect = element?.getBoundingClientRect() ?? lookup.activeState.value?.anchorRect ?? null;
   const hit = part.hit;
@@ -1974,6 +2006,7 @@ function lookupPendingSelection() {
     (u) => u.anchor.char_range[0] <= start && start < u.anchor.char_range[1],
   );
   const vpRect = stageViewportRef.value?.getBoundingClientRect() ?? new DOMRect(120, 120, 40, 24);
+  pinnedGrammarKey.value = null;
   morphologyLayout.active.value = true;
   morphologyLayout.contentKey.value = `sel:${start}:${end}`;
   if (!morphologyLayout.docked.value) {
@@ -2247,6 +2280,7 @@ function onStagePointerUp(event: PointerEvent) {
             color: props.appearance.lastHighlightColor || "yellow",
             anchorRect,
           };
+          pinnedGrammarKey.value = null;
           morphologyLayout.active.value = true;
           morphologyLayout.contentKey.value = `merge:${finalRange[0]}:${finalRange[1]}`;
           if (!morphologyLayout.docked.value) {
@@ -2657,18 +2691,19 @@ function sessionRangeStamp(start: number, end: number): string {
   return parts.join(",");
 }
 
-// 仅在当前页邻域单元状态变化且句法/解说处于活跃状态时同步 L7 索引，避免普通翻页和远端完成引发多余句法重算
+// 在当前页邻域单元状态变化或翻页时增量同步 L7/L9 索引（含关闭弧线时的简化正文装饰）
 watch(
   () => {
-    if (!syntaxEnabled.value && !diagramOpen.value && !morphologyLayout.active.value) return "";
     const [pStart, pEnd] = currentPage.value.charRange;
-    return sessionRangeStamp(Math.max(0, pStart - 768), pEnd + 768);
+    if (pEnd <= pStart) return "";
+    return `${pStart}:${pEnd}|${sessionRangeStamp(Math.max(0, pStart - 768), pEnd + 768)}`;
   },
   (stamp) => {
-    if (stamp && (syntaxEnabled.value || diagramOpen.value || morphologyLayout.active.value)) {
+    if (stamp) {
       syncL7ForCurrentPage();
     }
   },
+  { immediate: true },
 );
 
 // 全注音模式下才需监听当前分节的宽度变化（author/none 模式注音不改变字宽或换行）
@@ -3348,7 +3383,7 @@ watch(
             />
 
             <ParticleGrammarPopover
-              :show="Boolean(lookup.activeParticle.value) && (morphologyLayout.docked.value || !activeConstructionView || Boolean(lookup.relatedWord.value))"
+              :show="Boolean(lookup.activeParticle.value) && !shouldSuppressPagedParticlePopover({ docked: morphologyLayout.docked.value, resolution: activeGrammarResolution }) && (morphologyLayout.docked.value || !activeConstructionView || Boolean(lookup.relatedWord.value))"
               :x="lookupPlacement.left"
               :y="lookupPlacement.top"
               :width="lookupPlacement.width"

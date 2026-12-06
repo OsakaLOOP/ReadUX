@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { L7SessionIndex } from "./store.ts";
 import { buildSyntaxHeaderIdentity, buildSyntaxPanelView } from "./presentation.ts";
-import { resolveL7Focus, buildSentenceScopeTrays } from "./model.ts";
+import { resolveL7Focus, buildSentenceScopeTrays, resolveBunsetsuGrammarKey } from "./model.ts";
 import { formatEntityChinese, UD_POS_META, WORD_FORMATION_META } from "./taxonomy.ts";
 import { normalizeSyntaxDisplayOptions } from "./options.ts";
 
@@ -674,4 +674,182 @@ test("状语/接续从句在范围托盘中严格保留小句切边界，不因�
   // 「日本国民は」仅归属首个状语从句 sc0，不再叠出多层重复状语托盘
   const traysContainingSubject = trays.filter((t) => t.memberKeys.has("u0:b0"));
   assert.deepEqual(traysContainingSubject.map((t) => t.key), ["scope-cl:u0:sc0"]);
+});
+
+test("L7SessionIndex 投影 L9 v3 三角色并感知 schema 变更重建缓存", () => {
+  const index = new L7SessionIndex();
+  const v2Session = makeSessionFixture(1, 1);
+  const v2Doc = v2Session.units.u0.document;
+  v2Doc.construction = {
+    schema: "readux.construction-artifact.v2",
+    occurrences: [],
+    clause_relations: [],
+    morpheme_index: {},
+    category_index: {},
+    shadowed_l4_operator_ids: [],
+    diagnostics: [],
+  };
+
+  const c1 = index.syncSession(v2Session);
+  assert.equal(c1.relationExplanations.length, 0);
+  assert.equal(c1.morphologyGroups.length, 0);
+
+  const v3Session = makeSessionFixture(1, 1);
+  v3Session.units.u0.document.construction = {
+    schema: "readux.construction-artifact.v3",
+    occurrences: [],
+    relation_explanations: [
+      {
+        id: "rel:cr0",
+        target_kind: "case_relation",
+        l7_ref_id: "cr0",
+        entry_id: "relation.stack.to_dake_ha",
+        short_label: "对比",
+        refined_role_title: "排他共同主题",
+        preserves_l7_label: false,
+        status: "observed",
+        resolved_sense_id: "exclusive_comitative_topic",
+        candidate_sense_ids: [],
+        representative_surface: "とだけは",
+        representative_range: [4, 8],
+        representative_morpheme_indices: [2, 3, 4],
+        source_surface: "王塚真唯",
+        source_range: [0, 4],
+        source_morpheme_indices: [0, 1],
+        target_surface: "合わせない",
+        target_range: [10, 15],
+        target_morpheme_indices: [7],
+        particle_stack: [
+          {
+            surface: "と",
+            lemma: "と",
+            role: "case",
+            role_label: "格关系",
+            entry_id: "relation.case.to",
+            char_range: [4, 5],
+            morpheme_indices: [2],
+          },
+          {
+            surface: "だけ",
+            lemma: "だけ",
+            role: "limitative",
+            role_label: "范围限定",
+            entry_id: null,
+            char_range: [5, 7],
+            morpheme_indices: [3],
+          },
+          {
+            surface: "は",
+            lemma: "は",
+            role: "topic_contrast",
+            role_label: "主题与对比",
+            entry_id: "relation.case.ha",
+            char_range: [7, 8],
+            morpheme_indices: [4],
+          },
+        ],
+        related_l4_operator_ids: [],
+        related_occurrence_id: null,
+        clause_relation_kind: null,
+        evidence: ["rule:r1.stack.to_dake_ha"],
+      },
+    ],
+    morphology_groups: [
+      {
+        id: "mg0",
+        rule_id: "e1.negative",
+        entry_id: "mgroup.negative",
+        chain_id: "c0",
+        group_kind: "aspect_tense",
+        row_label: "否定形",
+        status: "observed",
+        resolved_sense_id: null,
+        candidate_sense_ids: [],
+        surface: "合わせない",
+        char_range: [10, 15],
+        morpheme_indices: [7, 8],
+        encloses_operator_ids: ["c0:op0"],
+        evidence: [],
+      },
+    ],
+    clause_relations: [],
+    morpheme_index: {},
+    grammar_index: {
+      2: [
+        {
+          target_kind: "relation",
+          target_id: "rel:cr0",
+          entry_id: "relation.stack.to_dake_ha",
+          rule_or_l7_id: "cr0",
+          hit_role: "representative",
+        },
+      ],
+    },
+    category_index: {},
+    shadowed_l4_operator_ids: [],
+    diagnostics: [],
+  };
+
+  const c2 = index.syncSession(v3Session);
+  assert.equal(c2.relationExplanations.length, 1);
+  assert.equal(c2.relationExplanations[0].globalKey, "u0:rel:cr0");
+  assert.equal(c2.morphologyGroups.length, 1);
+  assert.equal(c2.morphologyGroups[0].globalKey, "u0:mg0");
+  assert.equal(c2.relationByKey?.get("u0:rel:cr0")?.entryId, "relation.stack.to_dake_ha");
+  assert.equal(c2.morphologyGroupByKey?.get("u0:mg0")?.ruleId, "e1.negative");
+
+  const b0Key = resolveBunsetsuGrammarKey({
+    bunsetsu: c2.bunsetsu[0],
+    constructions: c2.constructions,
+    relationExplanations: c2.relationExplanations,
+    morphologyGroups: c2.morphologyGroups,
+  });
+  assert.equal(b0Key, "u0:rel:cr0");
+
+  // 托盘接入 grammarKey 绑定（scope-cl:u0:c0 主辞为 b2，命中连续活用 u0:mg0）
+  const trays = buildSentenceScopeTrays({
+    sentence: c2.logicalSentences[0],
+    bunsetsu: c2.bunsetsu,
+    clauses: c2.clauses,
+    phrases: c2.phrases,
+    modifications: c2.modifications,
+    caseRelations: [
+      {
+        id: "cr0",
+        unitId: "u0",
+        unitIndex: 0,
+        globalKey: "u0:cr0",
+        argument_bunsetsu_id: "b0",
+        argumentBunsetsuGlobalKey: "u0:b0",
+        argument_phrase_id: null,
+        argumentPhraseGlobalKey: null,
+        argument_char_range: [0, 4],
+        marker_kind: "topic_focus",
+        marker_surface: "とだけは",
+        marker_morpheme_indices: [2, 3, 4],
+        role: "oblique",
+        predicate_bunsetsu_id: "b2",
+        predicateBunsetsuGlobalKey: "u0:b2",
+        clause_id: "c0",
+        clauseGlobalKey: "u0:c0",
+        entity_label: "Person",
+        evidence: [],
+        status: "observed",
+        globalArgumentRange: [0, 4],
+        globalArgumentAnchorRange: [0, 4],
+        fullArgumentRanges: [[0, 8]],
+        markerRanges: [[4, 8]],
+        globalPredicateRange: [10, 16],
+        argumentSurface: "王塚真唯",
+        fullArgumentSurface: "王塚真唯とだけは",
+        predicateSurface: "合わせない。",
+      },
+    ],
+    relationExplanations: c2.relationExplanations,
+    morphologyGroups: c2.morphologyGroups,
+  });
+  const mainTray = trays.find((t) => t.key === "scope-cl:u0:c0");
+  assert.equal(mainTray?.headGlobalKey, "u0:b2");
+  assert.equal(mainTray?.grammarKey, "u0:mg0");
+  assert.deepEqual(mainTray?.anchorRange, [10, 16]);
 });

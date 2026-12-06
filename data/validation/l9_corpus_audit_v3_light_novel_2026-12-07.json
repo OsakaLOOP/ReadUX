@@ -1,0 +1,3530 @@
+{
+  "schema_counts": {
+    "readux.construction-artifact.v3": 171
+  },
+  "totals": {
+    "units": 171,
+    "chars": 138008,
+    "morphemes": 84676,
+    "logical_sentences": 5803,
+    "bunsetsu": 28579,
+    "modifications": 10018,
+    "case_relations": 10750,
+    "coordinations": 164,
+    "l9_occurrences_active": 1761,
+    "l9_clause_relations": 1250,
+    "l9_relation_explanations": 23276,
+    "l9_morphology_groups": 2447,
+    "l4_chains": 46294
+  },
+  "edge_concise_vs_coarse": {
+    "total_edges_raw": 22642,
+    "concise_edges_raw": 14002,
+    "concise_ratio_pct": 61.84,
+    "coarse_edges_raw": 8640,
+    "coarse_ratio_pct": 38.16,
+    "coarse_still_uncovered_after_l9_v1_2": 7125,
+    "coarse_still_uncovered_ratio_pct": 31.47
+  },
+  "v3_metrics": {
+    "edge_refinement": {
+      "total_edges": 22642,
+      "refined_edges": 21492,
+      "refined_ratio_pct": 94.92,
+      "buckets": {
+        "refined_by_relation_b": 20494,
+        "refined_by_construction_a": 615,
+        "fallback_with_sense": 383,
+        "fallback_general": 1150
+      },
+      "general_dep_fallback_pct": 7.2
+    },
+    "relation_explanations": {
+      "total": 23276,
+      "sense_resolved_pct": 71.93,
+      "preserves_l7_pct": 51.96,
+      "l4_bridged_count": 2645,
+      "subdomain_a_governed_count": 622,
+      "by_target_kind": [
+        [
+          "case_relation",
+          10750
+        ],
+        [
+          "modification",
+          10018
+        ],
+        [
+          "bunsetsu_dep",
+          2344
+        ],
+        [
+          "coordination",
+          164
+        ]
+      ],
+      "by_status": [
+        [
+          "observed",
+          20767
+        ],
+        [
+          "candidate",
+          2509
+        ]
+      ],
+      "top_entries": [
+        [
+          "relation.mod.no_attributive",
+          2308
+        ],
+        [
+          "relation.mod.adverbial_direct",
+          2088
+        ],
+        [
+          "relation.mod.adnominal_clause",
+          1975
+        ],
+        [
+          "relation.case.wo",
+          1810
+        ],
+        [
+          "relation.mod.general_dep",
+          1675
+        ],
+        [
+          "relation.case.ha",
+          1610
+        ],
+        [
+          "relation.case.ni",
+          1599
+        ],
+        [
+          "relation.case.ga",
+          1331
+        ],
+        [
+          "relation.mod.continuative_mod",
+          1208
+        ],
+        [
+          "relation.mod.te_clause",
+          1012
+        ],
+        [
+          "relation.case.zero_temporal",
+          747
+        ],
+        [
+          "relation.case.de",
+          589
+        ],
+        [
+          "relation.case.mo",
+          574
+        ],
+        [
+          "relation.case.to",
+          499
+        ],
+        [
+          "relation.mod.na_attributive",
+          474
+        ],
+        [
+          "relation.mod.determiner",
+          415
+        ],
+        [
+          "relation.stack.general",
+          383
+        ],
+        [
+          "relation.mod.tte_quote",
+          367
+        ],
+        [
+          "relation.mod.to_tara_clause",
+          256
+        ],
+        [
+          "relation.case.kara",
+          207
+        ],
+        [
+          "relation.mod.coordination",
+          164
+        ],
+        [
+          "relation.mod.kedo_ga_clause",
+          133
+        ],
+        [
+          "relation.mod.causal_clause",
+          119
+        ],
+        [
+          "relation.mod.nominalized_no",
+          111
+        ],
+        [
+          "relation.mod.nagara_clause",
+          110
+        ],
+        [
+          "relation.stack.ni_ha",
+          103
+        ],
+        [
+          "relation.stack.de_mo",
+          97
+        ],
+        [
+          "construction.tte_adnominal",
+          81
+        ],
+        [
+          "relation.mod.conditional_clause",
+          75
+        ],
+        [
+          "relation.case.made",
+          68
+        ]
+      ],
+      "top_short_labels": [
+        [
+          "副修",
+          2088
+        ],
+        [
+          "连体句",
+          1975
+        ],
+        [
+          "直宾",
+          1791
+        ],
+        [
+          "主题",
+          1632
+        ],
+        [
+          "の连体",
+          1628
+        ],
+        [
+          "限定",
+          1624
+        ],
+        [
+          "主语",
+          1331
+        ],
+        [
+          "对象",
+          1225
+        ],
+        [
+          "方式",
+          1012
+        ],
+        [
+          "继起",
+          904
+        ],
+        [
+          "时间",
+          852
+        ],
+        [
+          "追加",
+          754
+        ],
+        [
+          "属性",
+          680
+        ],
+        [
+          "引用",
+          671
+        ],
+        [
+          "な连体",
+          474
+        ],
+        [
+          "场所",
+          472
+        ],
+        [
+          "变化",
+          408
+        ],
+        [
+          "中顿",
+          293
+        ],
+        [
+          "原因",
+          242
+        ],
+        [
+          "起点",
+          237
+        ],
+        [
+          "条件",
+          230
+        ],
+        [
+          "格叠加",
+          209
+        ],
+        [
+          "共同",
+          183
+        ],
+        [
+          "并列",
+          164
+        ],
+        [
+          "列举",
+          150
+        ]
+      ]
+    },
+    "particle_stacks": {
+      "total": 1215,
+      "dedicated_count": 832,
+      "dedicated_ratio_pct": 68.48,
+      "general_fallback_count": 383,
+      "general_fallback_ratio_pct": 31.52,
+      "sense_resolved_pct": 98.44,
+      "layer_length_dist": [
+        [
+          2,
+          931
+        ],
+        [
+          3,
+          216
+        ],
+        [
+          4,
+          50
+        ],
+        [
+          5,
+          16
+        ],
+        [
+          6,
+          1
+        ],
+        [
+          8,
+          1
+        ]
+      ],
+      "entries": [
+        [
+          "relation.stack.general",
+          383
+        ],
+        [
+          "relation.mod.te_clause",
+          237
+        ],
+        [
+          "relation.stack.ni_ha",
+          103
+        ],
+        [
+          "relation.stack.de_mo",
+          97
+        ],
+        [
+          "relation.mod.continuative_mod",
+          72
+        ],
+        [
+          "relation.stack.ni_mo",
+          61
+        ],
+        [
+          "relation.stack.toka",
+          43
+        ],
+        [
+          "relation.stack.to_ha",
+          43
+        ],
+        [
+          "relation.stack.de_ha",
+          27
+        ],
+        [
+          "relation.mod.causal_clause",
+          23
+        ],
+        [
+          "relation.stack.yori_mo",
+          17
+        ],
+        [
+          "relation.stack.made_mo",
+          17
+        ],
+        [
+          "relation.mod.case_attributive",
+          17
+        ],
+        [
+          "relation.stack.dake_de",
+          16
+        ],
+        [
+          "relation.mod.kedo_ga_clause",
+          15
+        ],
+        [
+          "relation.stack.kara_ha",
+          14
+        ],
+        [
+          "relation.stack.ka_mo",
+          10
+        ],
+        [
+          "relation.stack.no_case",
+          7
+        ],
+        [
+          "relation.mod.to_tara_clause",
+          3
+        ],
+        [
+          "relation.stack.ni_shika",
+          3
+        ],
+        [
+          "relation.mod.conditional_clause",
+          2
+        ],
+        [
+          "relation.mod.noni_clause",
+          1
+        ],
+        [
+          "relation.mod.negative_manner_clause",
+          1
+        ],
+        [
+          "relation.stack.nanka_to_ha",
+          1
+        ],
+        [
+          "relation.mod.concessive_clause",
+          1
+        ],
+        [
+          "relation.stack.to_dake_ha",
+          1
+        ]
+      ]
+    },
+    "morphology_groups": {
+      "total": 2447,
+      "enclosed_l4_ops_total": 4984,
+      "shadowed_conflicts": 0,
+      "by_kind": [
+        [
+          "aspect_tense",
+          518
+        ],
+        [
+          "explanatory",
+          481
+        ],
+        [
+          "evaluative_auxiliary",
+          431
+        ],
+        [
+          "voice_compound",
+          317
+        ],
+        [
+          "copula_negation",
+          234
+        ],
+        [
+          "copula_connective",
+          225
+        ],
+        [
+          "copula_tense",
+          120
+        ],
+        [
+          "conditional_compound",
+          56
+        ],
+        [
+          "desire_tense",
+          32
+        ],
+        [
+          "obligation",
+          29
+        ],
+        [
+          "modality_hedging",
+          4
+        ]
+      ],
+      "rules": [
+        [
+          "e1.explanatory_nda",
+          314
+        ],
+        [
+          "e1.passive_past_te",
+          282
+        ],
+        [
+          "e1.te_ita",
+          230
+        ],
+        [
+          "e1.mitai_modality_form",
+          193
+        ],
+        [
+          "e1.you_modality_form",
+          155
+        ],
+        [
+          "e1.copula_negative",
+          154
+        ],
+        [
+          "e1.copula_past",
+          120
+        ],
+        [
+          "e1.te_kuru_tense",
+          111
+        ],
+        [
+          "e1.te_shimatta",
+          108
+        ],
+        [
+          "e1.sou_modality_form",
+          83
+        ],
+        [
+          "e1.copula_kara",
+          75
+        ],
+        [
+          "e1.negative_past",
+          67
+        ],
+        [
+          "e1.verb_tense_kedo",
+          61
+        ],
+        [
+          "e1.explanatory_ndakedo",
+          58
+        ],
+        [
+          "e1.explanatory_ndakara",
+          58
+        ],
+        [
+          "e1.conditional_ba",
+          56
+        ],
+        [
+          "e1.te_inai",
+          56
+        ],
+        [
+          "e1.copula_kedo",
+          48
+        ],
+        [
+          "e1.past_explanatory",
+          46
+        ],
+        [
+          "e1.causative_te",
+          34
+        ],
+        [
+          "e1.desire_compound",
+          32
+        ],
+        [
+          "e1.obligation_nakereba",
+          29
+        ],
+        [
+          "e1.copula_nanoni",
+          19
+        ],
+        [
+          "e1.copula_negative_past",
+          13
+        ],
+        [
+          "e1.copula_past_kedo",
+          12
+        ],
+        [
+          "e1.copula_nanode",
+          10
+        ],
+        [
+          "e1.te_iku_tense",
+          7
+        ],
+        [
+          "e1.explanatory_ndatta",
+          5
+        ],
+        [
+          "e1.hazu_modality",
+          4
+        ],
+        [
+          "e1.te_miru_tense",
+          4
+        ],
+        [
+          "e1.te_oku_tense",
+          2
+        ],
+        [
+          "e1.causative_passive",
+          1
+        ]
+      ]
+    },
+    "grammar_index": {
+      "content_morphemes_total": 64348,
+      "content_morphemes_covered": 52364,
+      "coverage_pct": 81.38,
+      "by_role": [
+        [
+          "relation:composition",
+          43483
+        ],
+        [
+          "relation:representative",
+          24443
+        ],
+        [
+          "morphology_group:morphology_group",
+          5260
+        ],
+        [
+          "construction:composition",
+          4808
+        ],
+        [
+          "construction:representative",
+          4336
+        ]
+      ]
+    }
+  },
+  "mod_method_raw": [
+    [
+      "clausal_adverbial",
+      2786
+    ],
+    [
+      "adverbial_direct",
+      2097
+    ],
+    [
+      "adnominal_clause",
+      1833
+    ],
+    [
+      "no_attributive",
+      1634
+    ],
+    [
+      "adjectival_continuative",
+      670
+    ],
+    [
+      "copula_attributive",
+      475
+    ],
+    [
+      "determiner",
+      403
+    ],
+    [
+      "appositive_toiu",
+      90
+    ],
+    [
+      "case_attributive",
+      30
+    ]
+  ],
+  "mod_method_after_l9": [
+    [
+      "adverbial_direct",
+      2032
+    ],
+    [
+      "adnominal_clause",
+      1775
+    ],
+    [
+      "clausal_adverbial",
+      1736
+    ],
+    [
+      "no_attributive",
+      1621
+    ],
+    [
+      "L9复句标签精化:clausal_adverbial",
+      785
+    ],
+    [
+      "adjectival_continuative",
+      616
+    ],
+    [
+      "copula_attributive",
+      472
+    ],
+    [
+      "determiner",
+      403
+    ],
+    [
+      "L9构式精化:clausal_adverbial",
+      265
+    ],
+    [
+      "appositive_toiu",
+      76
+    ],
+    [
+      "L9构式精化:adverbial_direct",
+      62
+    ],
+    [
+      "L9构式精化:adnominal_clause",
+      54
+    ],
+    [
+      "L9构式精化:adjectival_continuative",
+      52
+    ],
+    [
+      "case_attributive",
+      17
+    ],
+    [
+      "L9构式精化:appositive_toiu",
+      14
+    ],
+    [
+      "L9构式精化:case_attributive",
+      13
+    ],
+    [
+      "L9构式精化:no_attributive",
+      13
+    ],
+    [
+      "[L9屏蔽骨架内边]",
+      9
+    ],
+    [
+      "L9构式精化:copula_attributive",
+      3
+    ]
+  ],
+  "case_role_raw": [
+    [
+      "subject",
+      3047
+    ],
+    [
+      "direct_object",
+      1853
+    ],
+    [
+      "topic",
+      1799
+    ],
+    [
+      "oblique",
+      1654
+    ],
+    [
+      "indirect_target",
+      1605
+    ],
+    [
+      "quote_complement",
+      577
+    ],
+    [
+      "compound_oblique",
+      215
+    ]
+  ],
+  "case_role_after_l9": [
+    [
+      "subject",
+      2937
+    ],
+    [
+      "direct_object",
+      1821
+    ],
+    [
+      "topic",
+      1564
+    ],
+    [
+      "oblique",
+      1523
+    ],
+    [
+      "indirect_target",
+      1483
+    ],
+    [
+      "quote_complement",
+      380
+    ],
+    [
+      "L9构式精化:topic",
+      224
+    ],
+    [
+      "L9构式精化:quote_complement",
+      197
+    ],
+    [
+      "L9构式精化:compound_oblique",
+      156
+    ],
+    [
+      "L9构式精化:oblique",
+      124
+    ],
+    [
+      "L9构式精化:indirect_target",
+      115
+    ],
+    [
+      "[L9屏蔽骨架内边]",
+      78
+    ],
+    [
+      "L9构式精化:subject",
+      59
+    ],
+    [
+      "compound_oblique",
+      57
+    ],
+    [
+      "L9构式精化:direct_object",
+      32
+    ]
+  ],
+  "fallback_dep_raw": [
+    [
+      "nmod",
+      599
+    ],
+    [
+      "dep",
+      358
+    ],
+    [
+      "cc",
+      237
+    ],
+    [
+      "obl",
+      167
+    ],
+    [
+      "acl",
+      154
+    ],
+    [
+      "advcl",
+      99
+    ],
+    [
+      "discourse",
+      27
+    ],
+    [
+      "compound",
+      21
+    ],
+    [
+      "nsubj",
+      18
+    ],
+    [
+      "amod",
+      13
+    ],
+    [
+      "det",
+      12
+    ],
+    [
+      "ccomp",
+      4
+    ],
+    [
+      "nummod",
+      1
+    ]
+  ],
+  "advcl_l9_refined_top20": [
+    [
+      "l4_connective:条件接续",
+      192
+    ],
+    [
+      "l4_connective:原因理由",
+      122
+    ],
+    [
+      "l4_connective:逆接转折",
+      117
+    ],
+    [
+      "l4_connective:同时伴随",
+      81
+    ],
+    [
+      "l4_connective:既定发现",
+      79
+    ],
+    [
+      "l4_connective:否定付带",
+      55
+    ],
+    [
+      "l4_connective:让步条件",
+      43
+    ],
+    [
+      "l4_connective:理由并列",
+      35
+    ],
+    [
+      "const:口语话题",
+      30
+    ],
+    [
+      "l4_connective:逆接落差",
+      29
+    ],
+    [
+      "const:口语内容同位",
+      28
+    ],
+    [
+      "const:程度比喻",
+      15
+    ],
+    [
+      "const:假设条件呼应",
+      14
+    ],
+    [
+      "l4_connective:逆接让步",
+      13
+    ],
+    [
+      "const:尝试即将",
+      12
+    ],
+    [
+      "const:原因目的",
+      11
+    ],
+    [
+      "l4_connective:伴随持续",
+      11
+    ],
+    [
+      "const:部分否定",
+      9
+    ],
+    [
+      "const:经历偶发",
+      6
+    ],
+    [
+      "const:努力促成",
+      5
+    ]
+  ],
+  "advcl_uncovered_markers_top30": [
+    {
+      "marker": "て",
+      "count": 621,
+      "examples": [
+        "高じて、 → 作っていたところ、",
+        "模写して → 描いたかの",
+        "照れて → 染めたり、"
+      ]
+    },
+    {
+      "marker": "[无标:形容詞]",
+      "count": 104,
+      "examples": [
+        "恐れ多い → 真似するような",
+        "熱く → なってくる。",
+        "熱く → なってくる。"
+      ]
+    },
+    {
+      "marker": "の",
+      "count": 100,
+      "examples": [
+        "なるのを → 避ける。",
+        "落とされるのも → こわくて",
+        "推察するのは → 難しいけど、"
+      ]
+    },
+    {
+      "marker": "と",
+      "count": 89,
+      "examples": [
+        "引きずり込もうと → する",
+        "親友じゃないと → ムリ！」",
+        "ありえないでしょと → 言い張る"
+      ]
+    },
+    {
+      "marker": "で",
+      "count": 85,
+      "examples": [
+        "好きで、 → 高じて、",
+        "魅力的で → 描かせていただきました！",
+        "プロ並みで、 → つぶやいた。"
+      ]
+    },
+    {
+      "marker": "[无标:動詞]",
+      "count": 82,
+      "examples": [
+        "なれる → わけないじゃん、",
+        "なれる → わけないじゃん、",
+        "なれる → わけないじゃん、"
+      ]
+    },
+    {
+      "marker": "って",
+      "count": 76,
+      "examples": [
+        "いいなって → 思えるかもしれないから。",
+        "いいって → わかってるけどね、",
+        "付き合おうって → いうんだったら、"
+      ]
+    },
+    {
+      "marker": "か",
+      "count": 70,
+      "examples": [
+        "なんだか → なっていただければ",
+        "...付き合うとか、 → 愛してるとかは、",
+        "愛してるとかは、 → わかんないけど。"
+      ]
+    },
+    {
+      "marker": "に",
+      "count": 55,
+      "examples": [
+        "喜ぶに → 決まっている。",
+        "遊びに → 行けていない。",
+        "迎えに → 来てくれたんだからな」"
+      ]
+    },
+    {
+      "marker": "たり",
+      "count": 34,
+      "examples": [
+        "染めたり、 → 努力したり、",
+        "努力したり、 → かわいいですよね（かわいい）。",
+        "飾られたり、 → 置いてあったりする......。"
+      ]
+    },
+    {
+      "marker": "なく",
+      "count": 24,
+      "examples": [
+        "できなく → なってしまうかもしれないし。",
+        "できなく → なってしまうかもしれないし。",
+        "見えなく → なる。"
+      ]
+    },
+    {
+      "marker": "たく",
+      "count": 22,
+      "examples": [
+        "嫌われたく → なくて、",
+        "死にたく → なったけどな!?」",
+        "嫌われたく → なくて、"
+      ]
+    },
+    {
+      "marker": "ている",
+      "count": 20,
+      "examples": [
+        "意識されていると → 自覚してからは、",
+        "ホッとしている → わたしが",
+        "わきまえているって → いうか、"
+      ]
+    },
+    {
+      "marker": "んだ",
+      "count": 16,
+      "examples": [
+        "いいんだ、 → 子。",
+        "いいんだ、 → れな子。",
+        "運命じゃなかったんだ』って → 気づく"
+      ]
+    },
+    {
+      "marker": "なんて",
+      "count": 16,
+      "examples": [
+        "なるなんて、 → 笑っちゃう。",
+        "いないなんて、 → 珍しい。",
+        "喋るなんて → 思わなかった。"
+      ]
+    },
+    {
+      "marker": "なきゃ",
+      "count": 13,
+      "examples": [
+        "言わなきゃ → いけない",
+        "言わなきゃ → いけなかった。",
+        "行かなきゃ → いけないんだって。"
+      ]
+    },
+    {
+      "marker": "よ",
+      "count": 12,
+      "examples": [
+        "いいよ、 → 立つよ。",
+        "「......わかるわよ、 → あるって」",
+        "「知ってるよ...... → 書いてましたもんね......！」"
+      ]
+    },
+    {
+      "marker": "れ",
+      "count": 12,
+      "examples": [
+        "聞き返され、 → 熱く",
+        "勘違いされ、 → ケンカして。",
+        "弄ばれ、 → しちゃった"
+      ]
+    },
+    {
+      "marker": "だ",
+      "count": 12,
+      "examples": [
+        "「なんだ、 → つれないな」",
+        "「大丈夫だ、 → する......",
+        "やだ、 → 似合いすぎ......。"
+      ]
+    },
+    {
+      "marker": "[无标:形状詞]",
+      "count": 11,
+      "examples": [
+        "「誤解ないよう → 言いますと、",
+        "「大丈夫、 → 大丈夫。",
+        "大丈夫、 → 許してあげるね。"
+      ]
+    },
+    {
+      "marker": "ていて",
+      "count": 9,
+      "examples": [
+        "残っていなくて → よかった。",
+        "違っていて、 → した。",
+        "据わっていて、 → 見え隠れする。"
+      ]
+    },
+    {
+      "marker": "た",
+      "count": 9,
+      "examples": [
+        "わかった、 → 着替えるから、",
+        "来た → 遊びに",
+        "来た → 遊びに"
+      ]
+    },
+    {
+      "marker": "な",
+      "count": 9,
+      "examples": [
+        "するな......。 → 隠れていてくれ。",
+        "かわいいな、 → ほんわかしていると。",
+        "危ないな、 → 思った。"
+      ]
+    },
+    {
+      "marker": "ているの",
+      "count": 8,
+      "examples": [
+        "言っているのは → わかるから、",
+        "思っているのか...... → 聞きたい......。",
+        "立っているのは → 間違いなく、"
+      ]
+    },
+    {
+      "marker": "てて",
+      "count": 8,
+      "examples": [
+        "やってきて、 → 喋ったわ」",
+        "やってきて、 → 微笑みかけてくる。",
+        "戻ってきて → 促してくる。"
+      ]
+    },
+    {
+      "marker": "は",
+      "count": 7,
+      "examples": [
+        "悪くは → ないか？」",
+        "女だとは → 思わなかった』",
+        "決意したまでは → よかったのに、"
+      ]
+    },
+    {
+      "marker": "ぐらい",
+      "count": 7,
+      "examples": [
+        "なっちゃうぐらい → かわいかったんだけど。",
+        "なっちゃうぐらい → かわいかったんだけど。",
+        "聞かないぐらい → 自分勝手なら、"
+      ]
+    },
+    {
+      "marker": "なら",
+      "count": 5,
+      "examples": [
+        "お望みなら、 → なれるけれど」",
+        "誰かなら → 言うさ。",
+        "それなら、 → ちょうだいよ！"
+      ]
+    },
+    {
+      "marker": "たって",
+      "count": 5,
+      "examples": [
+        "『なんてったって、 → 大好きだもんね！』と",
+        "失敗したって、 → 受け入れるって",
+        "いなくたって → やれるんだぞって"
+      ]
+    },
+    {
+      "marker": "てい",
+      "count": 5,
+      "examples": [
+        "立っていたって → いうのに、",
+        "思い上がっていた、 → 言ってたわ。",
+        "感じていたく → なるんだよ」"
+      ]
+    }
+  ],
+  "adj_cont_markers_top15": [
+    {
+      "marker": "形状詞:に",
+      "count": 207,
+      "examples": [
+        "どんなに → 楽しい",
+        "あらわに → されて、",
+        "意外に → 思って"
+      ]
+    },
+    {
+      "marker": "名詞:に",
+      "count": 184,
+      "examples": [
+        "徹底的に → 落とす",
+        "本格的に → 商業参戦したのは",
+        "前いっぱいに → 広がる。"
+      ]
+    },
+    {
+      "marker": "形容詞:连用",
+      "count": 118,
+      "examples": [
+        "楽しく → 描かせていただきました！",
+        "深く → 考えず、",
+        "快く → 引き受けてくださった"
+      ]
+    },
+    {
+      "marker": "動詞:に",
+      "count": 43,
+      "examples": [
+        "包み込むように → して",
+        "耐えられるように → なった。",
+        "歯向かうみたいに、 → 熱く"
+      ]
+    },
+    {
+      "marker": "名詞:连用",
+      "count": 18,
+      "examples": [
+        "容赦なく → 外してくる。",
+        "そつなく → した。",
+        "間違いなく → 成功したと"
+      ]
+    },
+    {
+      "marker": "形状詞:连用",
+      "count": 18,
+      "examples": [
+        "そんなにも → 優しくて、",
+        "あまりにも → 冷たくて、",
+        "こんなにも → 軽い。"
+      ]
+    },
+    {
+      "marker": "形容詞:に",
+      "count": 18,
+      "examples": [
+        "儚げに → 揺れる。",
+        "気まずそうに → 逸らしていた。",
+        "楽しそうに → していたり。"
+      ]
+    },
+    {
+      "marker": "接頭辞:に",
+      "count": 7,
+      "examples": [
+        "お城みたいに → ばか",
+        "真唯みたいに → 助けたり、",
+        "真唯みたいに → 見せたかったけど、"
+      ]
+    },
+    {
+      "marker": "接尾辞:に",
+      "count": 1,
+      "examples": [
+        "風に → 言ってんの!?"
+      ]
+    },
+    {
+      "marker": "代名詞:に",
+      "count": 1,
+      "examples": [
+        "いつもみたいに、 → 助けてくれたんだろうなー、"
+      ]
+    },
+    {
+      "marker": "副詞:に",
+      "count": 1,
+      "examples": [
+        "こねこねするみたいに、 → なっていった。"
+      ]
+    }
+  ],
+  "oblique_markers_top20": [
+    [
+      "で",
+      555
+    ],
+    [
+      "から",
+      204
+    ],
+    [
+      "[zero_marked]",
+      199
+    ],
+    [
+      "と",
+      199
+    ],
+    [
+      "か",
+      89
+    ],
+    [
+      "とか",
+      43
+    ],
+    [
+      "の",
+      32
+    ],
+    [
+      "たり",
+      19
+    ],
+    [
+      "じゃ",
+      19
+    ],
+    [
+      "より",
+      16
+    ],
+    [
+      "へと",
+      13
+    ],
+    [
+      "ぐらい",
+      12
+    ],
+    [
+      "ぐらいの",
+      9
+    ],
+    [
+      "かに",
+      8
+    ],
+    [
+      "なんか",
+      7
+    ],
+    [
+      "ばっかり",
+      7
+    ],
+    [
+      "じゃあ",
+      6
+    ],
+    [
+      "や",
+      5
+    ],
+    [
+      "かが",
+      5
+    ],
+    [
+      "かで",
+      4
+    ]
+  ],
+  "indirect_target_markers_top15": [
+    [
+      "に",
+      1477
+    ],
+    [
+      "へ",
+      6
+    ]
+  ],
+  "compound_oblique_uncovered_top15": [
+    [
+      "かもしれない",
+      13
+    ],
+    [
+      "という",
+      10
+    ],
+    [
+      "と",
+      9
+    ],
+    [
+      "も",
+      5
+    ],
+    [
+      "にとっ",
+      2
+    ],
+    [
+      "いう",
+      2
+    ],
+    [
+      "として",
+      2
+    ],
+    [
+      "いうか",
+      2
+    ],
+    [
+      "はいえ",
+      2
+    ],
+    [
+      "といった",
+      1
+    ],
+    [
+      "ばかりかもしれない",
+      1
+    ],
+    [
+      "に対し",
+      1
+    ],
+    [
+      "ん",
+      1
+    ],
+    [
+      "いっても",
+      1
+    ],
+    [
+      "と思うと",
+      1
+    ]
+  ],
+  "single_particle_top25": [
+    [
+      "の",
+      2068
+    ],
+    [
+      "て",
+      2056
+    ],
+    [
+      "を",
+      1796
+    ],
+    [
+      "に",
+      1631
+    ],
+    [
+      "は",
+      1468
+    ],
+    [
+      "が",
+      1327
+    ],
+    [
+      "と",
+      963
+    ],
+    [
+      "で",
+      760
+    ],
+    [
+      "も",
+      468
+    ],
+    [
+      "から",
+      361
+    ],
+    [
+      "ん",
+      356
+    ],
+    [
+      "か",
+      337
+    ],
+    [
+      "って",
+      218
+    ],
+    [
+      "けど",
+      155
+    ],
+    [
+      "よ",
+      125
+    ],
+    [
+      "な",
+      110
+    ],
+    [
+      "ながら",
+      105
+    ],
+    [
+      "し",
+      98
+    ],
+    [
+      "ね",
+      91
+    ],
+    [
+      "ば",
+      75
+    ],
+    [
+      "たり",
+      72
+    ],
+    [
+      "だけ",
+      67
+    ],
+    [
+      "まで",
+      66
+    ],
+    [
+      "なんて",
+      66
+    ],
+    [
+      "じゃん",
+      53
+    ]
+  ],
+  "uncovered_func_tokens_top25": [
+    [
+      "助詞:ん",
+      356
+    ],
+    [
+      "助詞:って",
+      218
+    ],
+    [
+      "助詞:けど",
+      155
+    ],
+    [
+      "助詞:な",
+      110
+    ],
+    [
+      "助詞:ながら",
+      105
+    ],
+    [
+      "助詞:し",
+      98
+    ],
+    [
+      "助詞:ば",
+      75
+    ],
+    [
+      "助詞:たり",
+      72
+    ],
+    [
+      "助詞:なんて",
+      66
+    ],
+    [
+      "助詞:じゃん",
+      53
+    ],
+    [
+      "助詞:さ",
+      27
+    ],
+    [
+      "助詞:ぐらい",
+      26
+    ],
+    [
+      "助詞:や",
+      24
+    ],
+    [
+      "助詞:ほど",
+      24
+    ],
+    [
+      "助詞:より",
+      21
+    ],
+    [
+      "助詞:ぞ",
+      20
+    ],
+    [
+      "助詞:じゃ",
+      20
+    ],
+    [
+      "助詞:けれど",
+      19
+    ],
+    [
+      "助詞:しか",
+      19
+    ],
+    [
+      "助詞:こそ",
+      19
+    ],
+    [
+      "助詞:なあ",
+      18
+    ],
+    [
+      "助詞:わ",
+      15
+    ],
+    [
+      "助詞:つつ",
+      15
+    ],
+    [
+      "助詞:だり",
+      9
+    ],
+    [
+      "助詞:すら",
+      9
+    ]
+  ],
+  "particle_stack_uncovered_top30": [
+    {
+      "stack": "とか",
+      "count": 105,
+      "examples": [
+        "勇気とか、",
+        "心とか、"
+      ]
+    },
+    {
+      "stack": "でも",
+      "count": 97,
+      "examples": [
+        "少しでも",
+        "いくらでも"
+      ]
+    },
+    {
+      "stack": "には",
+      "count": 96,
+      "examples": [
+        "れな子には",
+        "わたしには"
+      ]
+    },
+    {
+      "stack": "のは",
+      "count": 87,
+      "examples": [
+        "商業参戦したのは",
+        "いうのは、"
+      ]
+    },
+    {
+      "stack": "ても",
+      "count": 55,
+      "examples": [
+        "目的であっても、",
+        "考えても"
+      ]
+    },
+    {
+      "stack": "にも",
+      "count": 49,
+      "examples": [
+        "「どちらにも",
+        "君にも、"
+      ]
+    },
+    {
+      "stack": "のに",
+      "count": 45,
+      "examples": [
+        "「親友なのに",
+        "いるのに、"
+      ]
+    },
+    {
+      "stack": "よね",
+      "count": 40,
+      "examples": [
+        "かわいいですよね（かわいい）。",
+        "いいよね」"
+      ]
+    },
+    {
+      "stack": "では",
+      "count": 37,
+      "examples": [
+        "れな子程度では",
+        "一件では"
+      ]
+    },
+    {
+      "stack": "のか",
+      "count": 36,
+      "examples": [
+        "あるのか......？",
+        "言うのか」"
+      ]
+    },
+    {
+      "stack": "からね",
+      "count": 25,
+      "examples": [
+        "七月からね！」",
+        "あるようだからね。"
+      ]
+    },
+    {
+      "stack": "のが",
+      "count": 23,
+      "examples": [
+        "描くのが",
+        "体現したのが、"
+      ]
+    },
+    {
+      "stack": "かな",
+      "count": 23,
+      "examples": [
+        "までかな！」",
+        "どうかな！」"
+      ]
+    },
+    {
+      "stack": "かも",
+      "count": 22,
+      "examples": [
+        "進めるかもしれないから。",
+        "思えるかもしれないから。"
+      ]
+    },
+    {
+      "stack": "てから",
+      "count": 20,
+      "examples": [
+        "あってから、",
+        "なってから"
+      ]
+    },
+    {
+      "stack": "だけの",
+      "count": 18,
+      "examples": [
+        "取り繕うだけの",
+        "触れ合うだけの、"
+      ]
+    },
+    {
+      "stack": "までも",
+      "count": 17,
+      "examples": [
+        "いつまでも",
+        "いつまでも"
+      ]
+    },
+    {
+      "stack": "よりも",
+      "count": 16,
+      "examples": [
+        "なによりも、",
+        "なによりも、"
+      ]
+    },
+    {
+      "stack": "からな",
+      "count": 16,
+      "examples": [
+        "ないからな。",
+        "せいだからな！"
+      ]
+    },
+    {
+      "stack": "のも",
+      "count": 15,
+      "examples": [
+        "落とされるのも",
+        "なれたのも、"
+      ]
+    },
+    {
+      "stack": "へと",
+      "count": 13,
+      "examples": [
+        "水中へと",
+        "水中へと"
+      ]
+    },
+    {
+      "stack": "だけで",
+      "count": 13,
+      "examples": [
+        "それだけで",
+        "キスされただけで"
+      ]
+    },
+    {
+      "stack": "ながらも",
+      "count": 12,
+      "examples": [
+        "戸惑いながらも",
+        "うるませながらも、"
+      ]
+    },
+    {
+      "stack": "のかも",
+      "count": 11,
+      "examples": [
+        "できたのかもしれない。",
+        "そうだったのかもしれない。"
+      ]
+    },
+    {
+      "stack": "てね",
+      "count": 11,
+      "examples": [
+        "がんばってね」",
+        "来てね？"
+      ]
+    },
+    {
+      "stack": "からの",
+      "count": 9,
+      "examples": [
+        "同人誌からの",
+        "方向からの"
+      ]
+    },
+    {
+      "stack": "ては",
+      "count": 9,
+      "examples": [
+        "入れてはいるけど、",
+        "限っては、"
+      ]
+    },
+    {
+      "stack": "ぐらいの",
+      "count": 9,
+      "examples": [
+        "それぐらいの",
+        "それぐらいの"
+      ]
+    },
+    {
+      "stack": "かに",
+      "count": 8,
+      "examples": [
+        "どこかに",
+        "「誰かに"
+      ]
+    },
+    {
+      "stack": "のかな",
+      "count": 8,
+      "examples": [
+        "いい......のかな。",
+        "来てないのかな？"
+      ]
+    }
+  ],
+  "discourse_uncovered_top25": [
+    {
+      "surface": "てか",
+      "count": 29,
+      "examples": [
+        "「てか、",
+        "「てか、"
+      ]
+    },
+    {
+      "surface": "だから",
+      "count": 11,
+      "examples": [
+        "だから",
+        "だから"
+      ]
+    },
+    {
+      "surface": "すると",
+      "count": 7,
+      "examples": [
+        "すると、",
+        "すると、"
+      ]
+    },
+    {
+      "surface": "だったら",
+      "count": 7,
+      "examples": [
+        "だったら、",
+        "だったら、"
+      ]
+    },
+    {
+      "surface": "また",
+      "count": 7,
+      "examples": [
+        "また、",
+        "また"
+      ]
+    },
+    {
+      "surface": "て",
+      "count": 6,
+      "examples": [
+        "ていうか",
+        "「ていうか、"
+      ]
+    },
+    {
+      "surface": "あるいは",
+      "count": 5,
+      "examples": [
+        "あるいは、",
+        "あるいは"
+      ]
+    },
+    {
+      "surface": "でも",
+      "count": 4,
+      "examples": [
+        "でも、",
+        "でも、"
+      ]
+    },
+    {
+      "surface": "じゃあ",
+      "count": 4,
+      "examples": [
+        "じゃあ",
+        "じゃあ、"
+      ]
+    },
+    {
+      "surface": "で",
+      "count": 4,
+      "examples": [
+        "『で、",
+        "「で、"
+      ]
+    },
+    {
+      "surface": "さて",
+      "count": 3,
+      "examples": [
+        "「さて......",
+        "「さて......それじゃあ、"
+      ]
+    },
+    {
+      "surface": "それから",
+      "count": 3,
+      "examples": [
+        "「それから",
+        "それから"
+      ]
+    },
+    {
+      "surface": "それとも",
+      "count": 3,
+      "examples": [
+        "それとも、",
+        "それとも"
+      ]
+    },
+    {
+      "surface": "と",
+      "count": 3,
+      "examples": [
+        "と、",
+        "と、"
+      ]
+    },
+    {
+      "surface": "ていう",
+      "count": 3,
+      "examples": [
+        "ていうか真唯の",
+        "ていうか"
+      ]
+    },
+    {
+      "surface": "または",
+      "count": 2,
+      "examples": [
+        "または",
+        "または"
+      ]
+    },
+    {
+      "surface": "および",
+      "count": 2,
+      "examples": [
+        "および",
+        "および"
+      ]
+    },
+    {
+      "surface": "なので",
+      "count": 2,
+      "examples": [
+        "なので、",
+        "「なので、"
+      ]
+    },
+    {
+      "surface": "ようするに",
+      "count": 2,
+      "examples": [
+        "ようするに、",
+        "ようするに"
+      ]
+    },
+    {
+      "surface": "それに",
+      "count": 2,
+      "examples": [
+        "それにしては、",
+        "それに"
+      ]
+    },
+    {
+      "surface": "ていうか",
+      "count": 2,
+      "examples": [
+        "ていうか、",
+        "ていうか、"
+      ]
+    },
+    {
+      "surface": "そんで",
+      "count": 2,
+      "examples": [
+        "そんで",
+        "そんで"
+      ]
+    },
+    {
+      "surface": "もとい",
+      "count": 1,
+      "examples": [
+        "もとい、"
+      ]
+    },
+    {
+      "surface": "かつ",
+      "count": 1,
+      "examples": [
+        "かつ"
+      ]
+    },
+    {
+      "surface": "そうして",
+      "count": 1,
+      "examples": [
+        "そうして、"
+      ]
+    }
+  ],
+  "morph_step_len_dist": [
+    [
+      0,
+      34488
+    ],
+    [
+      1,
+      7774
+    ],
+    [
+      2,
+      2998
+    ],
+    [
+      3,
+      730
+    ],
+    [
+      4,
+      236
+    ],
+    [
+      5,
+      61
+    ],
+    [
+      6,
+      7
+    ]
+  ],
+  "morph_seq_top35": [
+    {
+      "seq": "[子串] nominalization + copula",
+      "count": 343,
+      "examples": [
+        "言うんじゃない",
+        "こわいんだけど"
+      ]
+    },
+    {
+      "seq": "[子串] past + nominalization",
+      "count": 149,
+      "examples": [
+        "落とせなかったの",
+        "できたのかもしれない"
+      ]
+    },
+    {
+      "seq": "te_iru + past",
+      "count": 135,
+      "examples": [
+        "いた",
+        "いた",
+        "いた"
+      ]
+    },
+    {
+      "seq": "passive_potential + te_connection",
+      "count": 123,
+      "examples": [
+        "禁じられて",
+        "されて",
+        "とどけられて"
+      ]
+    },
+    {
+      "seq": "[子串] copula + negative",
+      "count": 119,
+      "examples": [
+        "ムリじゃなかった",
+        "ムリじゃなかった"
+      ]
+    },
+    {
+      "seq": "[子串] attributive_na + nominalization",
+      "count": 116,
+      "examples": [
+        "好きなんです",
+        "フレなんで"
+      ]
+    },
+    {
+      "seq": "passive_potential + past",
+      "count": 114,
+      "examples": [
+        "惚れられた",
+        "塞がれた",
+        "された"
+      ]
+    },
+    {
+      "seq": "te_kuru + past",
+      "count": 92,
+      "examples": [
+        "きた",
+        "きた",
+        "きた"
+      ]
+    },
+    {
+      "seq": "nominalization + copula",
+      "count": 89,
+      "examples": [
+        "するんだ",
+        "続くんだ",
+        "あるんだ"
+      ]
+    },
+    {
+      "seq": "mitai_modality + adverbial_ni",
+      "count": 81,
+      "examples": [
+        "城みたいに",
+        "フロアみたいに",
+        "取引みたいに"
+      ]
+    },
+    {
+      "seq": "copula + kara_connection",
+      "count": 77,
+      "examples": [
+        "ムリだから",
+        "せいだから",
+        "嫌だから"
+      ]
+    },
+    {
+      "seq": "copula + negative",
+      "count": 64,
+      "examples": [
+        "恋人じゃない",
+        "じゃない",
+        "じゃない"
+      ]
+    },
+    {
+      "seq": "[子串] copula + kara_connection",
+      "count": 64,
+      "examples": [
+        "あるようだから",
+        "猫じゃないんだから"
+      ]
+    },
+    {
+      "seq": "ni_naru + te_connection",
+      "count": 62,
+      "examples": [
+        "なって",
+        "なって",
+        "なって"
+      ]
+    },
+    {
+      "seq": "mitai_modality + attributive_na",
+      "count": 61,
+      "examples": [
+        "漫画みたいな",
+        "みたいな",
+        "みたいな"
+      ]
+    },
+    {
+      "seq": "te_shimau + past",
+      "count": 60,
+      "examples": [
+        "しまった",
+        "しまった",
+        "しまった"
+      ]
+    },
+    {
+      "seq": "[子串] copula + kedo_connection",
+      "count": 60,
+      "examples": [
+        "こわいんだけど",
+        "卒業までだけど"
+      ]
+    },
+    {
+      "seq": "[子串] negative + past",
+      "count": 59,
+      "examples": [
+        "ムリじゃなかった",
+        "ムリじゃなかった"
+      ]
+    },
+    {
+      "seq": "you_modality + attributive_na",
+      "count": 58,
+      "examples": [
+        "ような",
+        "真似するような",
+        "クッションのような"
+      ]
+    },
+    {
+      "seq": "[子串] you_modality + attributive_na",
+      "count": 58,
+      "examples": [
+        "受け入れたような",
+        "しまったような"
+      ]
+    },
+    {
+      "seq": "you_modality + adverbial_ni",
+      "count": 53,
+      "examples": [
+        "包み込むように",
+        "たゆたうように",
+        "なれるように"
+      ]
+    },
+    {
+      "seq": "[子串] negative + nominalization",
+      "count": 49,
+      "examples": [
+        "猫じゃないんだから",
+        "やらないんでしょ"
+      ]
+    },
+    {
+      "seq": "[子串] adverb_to + adverb_to_suru",
+      "count": 47,
+      "examples": [
+        "ゾクッとするから",
+        "ぱちぱちとさせて"
+      ]
+    },
+    {
+      "seq": "conditional + ba_connection",
+      "count": 45,
+      "examples": [
+        "いただければ",
+        "すれば",
+        "やれば"
+      ]
+    },
+    {
+      "seq": "copula + kedo_connection",
+      "count": 44,
+      "examples": [
+        "さっそくだけど",
+        "真顔だけど",
+        "わけだけど"
+      ]
+    },
+    {
+      "seq": "attributive_na + nominalization + copula",
+      "count": 43,
+      "examples": [
+        "唯なんだ",
+        "せいなのだ",
+        "距離なのだ"
+      ]
+    },
+    {
+      "seq": "negative + past",
+      "count": 42,
+      "examples": [
+        "いかなかった",
+        "切れなかった",
+        "なかった"
+      ]
+    },
+    {
+      "seq": "[子串] te_iru + nominalization",
+      "count": 42,
+      "examples": [
+        "いるんだ",
+        "いるんだから"
+      ]
+    },
+    {
+      "seq": "[子串] te_iru + past",
+      "count": 41,
+      "examples": [
+        "いたとか",
+        "いたから"
+      ]
+    },
+    {
+      "seq": "[子串] negative + te_connection",
+      "count": 40,
+      "examples": [
+        "嫌われたくなくて",
+        "じゃなくて"
+      ]
+    },
+    {
+      "seq": "adverb_suru + te_connection",
+      "count": 40,
+      "examples": [
+        "ホッとして",
+        "ホッとして",
+        "ホッとして"
+      ]
+    },
+    {
+      "seq": "te_iru + to_condition",
+      "count": 39,
+      "examples": [
+        "いると",
+        "いると",
+        "いると"
+      ]
+    },
+    {
+      "seq": "adjectival_naru + te_connection",
+      "count": 38,
+      "examples": [
+        "なって",
+        "なって",
+        "なって"
+      ]
+    },
+    {
+      "seq": "[子串] passive_potential + past",
+      "count": 38,
+      "examples": [
+        "飲み込まれたみたいな",
+        "飲み込まれたみたいな"
+      ]
+    },
+    {
+      "seq": "causative + te_connection",
+      "count": 37,
+      "examples": [
+        "描かせて",
+        "書かせて",
+        "させて"
+      ]
+    }
+  ],
+  "missing_semi_fixed_top40": [
+    {
+      "pattern": "ようだ",
+      "count": 155,
+      "examples": [
+        "恐れ多い真似するような無礼者、世界",
+        "たい気持ちがあるようだからね。だっ"
+      ]
+    },
+    {
+      "pattern": "かもしれない",
+      "count": 39,
+      "examples": [
+        "とこの先に進めるかもしれないから。  真",
+        "いいなって思えるかもしれないから。  と"
+      ]
+    },
+    {
+      "pattern": "か為る",
+      "count": 25,
+      "examples": [
+        "親友同士はキスとかしないはずだけ",
+        "られたとき、もしかしてほんとに、"
+      ]
+    },
+    {
+      "pattern": "ことを言う",
+      "count": 15,
+      "examples": [
+        "ん。そんな感じのことを言おうとしたんだけ",
+        "!?」  余計なことを言った香穂ちゃん"
+      ]
+    },
+    {
+      "pattern": "ことが好きだ",
+      "count": 10,
+      "examples": [
+        "かわいい女の子のことが好きなんですよ。 ",
+        "に、ただわたしのことが好きなだけなのかな"
+      ]
+    },
+    {
+      "pattern": "はずだ",
+      "count": 10,
+      "examples": [
+        "はキスとかしないはずだけどね...",
+        "ちだけのヒミツのはずなのに。  え"
+      ]
+    },
+    {
+      "pattern": "か言う",
+      "count": 9,
+      "examples": [
+        "趣味、人間観察とか言いだすタイプだ",
+        "......』とか言われる。紫陽花"
+      ]
+    },
+    {
+      "pattern": "こと言う",
+      "count": 9,
+      "examples": [
+        "  いや、そんなこと言っている場合じ",
+        "んだけど、そんなこと言っていられる場"
+      ]
+    },
+    {
+      "pattern": "かだ",
+      "count": 8,
+      "examples": [
+        "かもしれない、とかじゃなかった。 ",
+        "！　これが他の誰かなら私だって『慎"
+      ]
+    },
+    {
+      "pattern": "こと為る",
+      "count": 7,
+      "examples": [
+        "　なんでそういうことするの!?」  ",
+        "　なんでそういうことするの!?」  "
+      ]
+    },
+    {
+      "pattern": "かわからない",
+      "count": 6,
+      "examples": [
+        "るね。なんのことかわからないけど」  指",
+        "から、良し悪しとかわからない......"
+      ]
+    },
+    {
+      "pattern": "ことが有る",
+      "count": 5,
+      "examples": [
+        "顔の裏にいろんなことがあるんだと思う。",
+        "一ヶ月、いろんなことがあったな」  「"
+      ]
+    },
+    {
+      "pattern": "ことを為る",
+      "count": 5,
+      "examples": [
+        "いるのに、なんてことをしちゃったんだ",
+        "ないけど、そんなことをするような子じゃ"
+      ]
+    },
+    {
+      "pattern": "感じだ",
+      "count": 5,
+      "examples": [
+        "る。  またこの感じだ。愛の濁流に",
+        "たそんなに面白い感じだったかしら」 "
+      ]
+    },
+    {
+      "pattern": "ことない",
+      "count": 5,
+      "examples": [
+        "姉さんは、そんなことないよ、とばかり",
+        "なにそれ、そんなことないよー。みんな"
+      ]
+    },
+    {
+      "pattern": "ことを好きだ",
+      "count": 4,
+      "examples": [
+        "類みんなが自分のことを好きだと信じていた",
+        "どんどんわたしのことを好きになっていっち"
+      ]
+    },
+    {
+      "pattern": "かもだ",
+      "count": 4,
+      "examples": [
+        "。  そりゃそうかもだけど、相手が",
+        "  「そりゃそうかもだけど...."
+      ]
+    },
+    {
+      "pattern": "か有る",
+      "count": 3,
+      "examples": [
+        "売した『女同士とかありえないでしょ",
+        "。王塚真唯となにかあった？」  「"
+      ]
+    },
+    {
+      "pattern": "か思う",
+      "count": 3,
+      "examples": [
+        "いいかなってどこか思ってたっていう",
+        "の冒険家だ――とか思っていたら突き"
+      ]
+    },
+    {
+      "pattern": "こと好きだ",
+      "count": 3,
+      "examples": [
+        "ちんもさ、マイのこと好きなんでしょ!?",
+        "し、紫陽花さんのこと好きだから...."
+      ]
+    },
+    {
+      "pattern": "か知らない",
+      "count": 3,
+      "examples": [
+        " 「どこに行ったか知らないけど、あのバ",
+        " 「どこに行ったか知らないけど、あのバ"
+      ]
+    },
+    {
+      "pattern": "こと有る",
+      "count": 3,
+      "examples": [
+        "!?」  そんなことあるの？　お誕生",
+        "ゃんはなにかいいことあった感じ？」 "
+      ]
+    },
+    {
+      "pattern": "ことです",
+      "count": 3,
+      "examples": [
+        "て」  「自分のことでしょ。バカじゃな",
+        "て」  「自分のことでしょ。バカじゃな"
+      ]
+    },
+    {
+      "pattern": "ことを思う",
+      "count": 3,
+      "examples": [
+        "....。そんなことを思っていると、だ",
+        "った。  なんてことを思っていると、真"
+      ]
+    },
+    {
+      "pattern": "かなって思う",
+      "count": 3,
+      "examples": [
+        "みれば、仕方ないかなって思えるような事情だ",
+        "そういう道楽なのかなって思ってて」  「"
+      ]
+    },
+    {
+      "pattern": "ものはたくさん有る",
+      "count": 2,
+      "examples": [
+        "、お互い譲れないものはたくさんあります。だから",
+        "、お互い譲れないものはたくさんあります。"
+      ]
+    },
+    {
+      "pattern": "ことは為る",
+      "count": 2,
+      "examples": [
+        "なのに私のしたいことはさせてくれると",
+        "て、真唯がしたいことはさせてあげたい"
+      ]
+    },
+    {
+      "pattern": "ことは好きだ",
+      "count": 2,
+      "examples": [
+        "と。  「真唯のことは好きだし.....",
+        " 「れなちゃんのことは好きだよ？　もちろ"
+      ]
+    },
+    {
+      "pattern": "思いを為る",
+      "count": 2,
+      "examples": [
+        "。夜な夜なそんな思いをして、よく生き",
+        "こで友達に不安な思いをさせたら、きょ"
+      ]
+    },
+    {
+      "pattern": "せいだ",
+      "count": 2,
+      "examples": [
+        "れもぜんぶ真唯のせいなのだ。  「",
+        " すべては真唯のせいなんだ。わたし"
+      ]
+    },
+    {
+      "pattern": "ところもかわいいって思う",
+      "count": 2,
+      "examples": [
+        "」  「そういうところもかわいいって思えるよ！　あの外",
+        "」  「そういうところもかわいいって思えるよ！　あの外"
+      ]
+    },
+    {
+      "pattern": "かわかんない",
+      "count": 2,
+      "examples": [
+        "て。許してくれるかわかんないけど....",
+        "どうやって奪うのかわかんないけど！  「"
+      ]
+    },
+    {
+      "pattern": "かは知らない",
+      "count": 2,
+      "examples": [
+        "つがどこにいるのかは知らないけど、なにを",
+        "がどう思っているかは知らないけど、友達だ"
+      ]
+    },
+    {
+      "pattern": "か声が為る",
+      "count": 2,
+      "examples": [
+        "よ」  どこからか声がして、屋上を見",
+        "ろ。む、どこからか声がしたぞ。まだ他"
+      ]
+    },
+    {
+      "pattern": "はずなんてない",
+      "count": 2,
+      "examples": [
+        "ら、自分から言うはずなんてない。  恋人に",
+        "ら、自分から言うはずなんてない。  恋人に"
+      ]
+    },
+    {
+      "pattern": "ところは有る",
+      "count": 2,
+      "examples": [
+        " 恋人にも、いいところはあるかもしれない",
+        " 恋人にも、いいところはあるかもしれない"
+      ]
+    },
+    {
+      "pattern": "こと考えるようだ",
+      "count": 2,
+      "examples": [
+        "友達相手にこんなこと考えるような女になったじ",
+        "友達相手にこんなこと考えるような女になったじ"
+      ]
+    },
+    {
+      "pattern": "ことかわからない",
+      "count": 2,
+      "examples": [
+        "あげるね。なんのことかわからないけど」  指",
+        "?」  「なんのことかわからない。私はただ髪"
+      ]
+    },
+    {
+      "pattern": "こと主張為る",
+      "count": 2,
+      "examples": [
+        "なぜこんなこと主張しなきゃいけな",
+        "」  なぜこんなこと主張しなきゃいけな"
+      ]
+    },
+    {
+      "pattern": "ところ有る",
+      "count": 2,
+      "examples": [
+        "、あがってる的なところあるし」  「そ",
+        "うおしまい、ってところある。こわい。 "
+      ]
+    }
+  ],
+  "user_probes": {
+    "気がした/気がする": {
+      "total": 24,
+      "l9_hit": 23,
+      "hit_rate_pct": 95.8,
+      "l9_v3_all_hit": 24,
+      "v3_all_hit_rate_pct": 100.0,
+      "l9_rules": [
+        [
+          "g3.ki_ga_suru",
+          23
+        ]
+      ],
+      "l9_v3_all_entries": [
+        [
+          "A:g3.ki_ga_suru",
+          23
+        ],
+        [
+          "B:relation.case.ga",
+          22
+        ],
+        [
+          "B:relation.mod.adnominal_clause",
+          2
+        ],
+        [
+          "B:relation.case.mo",
+          1
+        ]
+      ],
+      "missed_samples": []
+    },
+    "もいいところだ": {
+      "total": 3,
+      "l9_hit": 3,
+      "hit_rate_pct": 100.0,
+      "l9_v3_all_hit": 3,
+      "v3_all_hit_rate_pct": 100.0,
+      "l9_rules": [
+        [
+          "g3.mo_ii_tokoro_da",
+          3
+        ]
+      ],
+      "l9_v3_all_entries": [
+        [
+          "A:g3.mo_ii_tokoro_da",
+          3
+        ],
+        [
+          "B:relation.case.mo",
+          3
+        ],
+        [
+          "B:relation.mod.adnominal_clause",
+          3
+        ]
+      ],
+      "missed_samples": []
+    },
+    "ようにする/ようにして": {
+      "total": 6,
+      "l9_hit": 6,
+      "hit_rate_pct": 100.0,
+      "l9_v3_all_hit": 6,
+      "v3_all_hit_rate_pct": 100.0,
+      "l9_rules": [
+        [
+          "g3.you_ni_suru",
+          6
+        ],
+        [
+          "g4.kesshite_nai",
+          1
+        ]
+      ],
+      "l9_v3_all_entries": [
+        [
+          "A:g3.you_ni_suru",
+          6
+        ],
+        [
+          "B:relation.mod.te_clause",
+          4
+        ],
+        [
+          "B:relation.mod.continuative_mod",
+          1
+        ],
+        [
+          "B:relation.mod.adnominal_clause",
+          1
+        ],
+        [
+          "A:g4.kesshite_nai",
+          1
+        ]
+      ],
+      "missed_samples": []
+    },
+    "かと思う/かと思った": {
+      "total": 9,
+      "l9_hit": 8,
+      "hit_rate_pct": 88.9,
+      "l9_v3_all_hit": 9,
+      "v3_all_hit_rate_pct": 100.0,
+      "l9_rules": [
+        [
+          "g3.ka_to_omou",
+          8
+        ]
+      ],
+      "l9_v3_all_entries": [
+        [
+          "A:g3.ka_to_omou",
+          8
+        ],
+        [
+          "B:relation.case.to",
+          8
+        ],
+        [
+          "B:relation.mod.adverbial_direct",
+          1
+        ],
+        [
+          "B:relation.mod.adnominal_clause",
+          1
+        ]
+      ],
+      "missed_samples": []
+    },
+    "だけど/だったけど": {
+      "total": 290,
+      "l9_hit": 39,
+      "hit_rate_pct": 13.4,
+      "l9_v3_all_hit": 244,
+      "v3_all_hit_rate_pct": 84.1,
+      "l9_rules": [
+        [
+          "g6.kedo",
+          33
+        ],
+        [
+          "g4.shika_nai",
+          3
+        ],
+        [
+          "g4.tabun_conjecture",
+          2
+        ],
+        [
+          "g3.tokoro_da",
+          1
+        ]
+      ],
+      "l9_v3_all_entries": [
+        [
+          "B:relation.mod.kedo_ga_clause",
+          102
+        ],
+        [
+          "C:e1.explanatory_ndakedo",
+          56
+        ],
+        [
+          "C:e1.verb_tense_kedo",
+          51
+        ],
+        [
+          "C:e1.copula_kedo",
+          46
+        ],
+        [
+          "A:g6.kedo",
+          33
+        ],
+        [
+          "B:construction.kedo",
+          31
+        ]
+      ],
+      "missed_samples": [
+        " 「あんたはそうでしょうけど！」  下着をあらわ",
+        "い」  「う、うん、いいけど......」  距",
+        "度の期間、過ごしたわけだけど」  「それはウソだ",
+        "今になって後悔しても遅いけど！  「さて...."
+      ]
+    },
+    "させられ(ている)": {
+      "total": 1,
+      "l9_hit": 0,
+      "hit_rate_pct": 0.0,
+      "l9_v3_all_hit": 1,
+      "v3_all_hit_rate_pct": 100.0,
+      "l9_rules": [],
+      "l9_v3_all_entries": [
+        [
+          "C:e1.causative_passive",
+          1
+        ]
+      ],
+      "missed_samples": []
+    },
+    "だった": {
+      "total": 240,
+      "l9_hit": 51,
+      "hit_rate_pct": 21.2,
+      "l9_v3_all_hit": 218,
+      "v3_all_hit_rate_pct": 90.8,
+      "l9_rules": [
+        [
+          "g6.dattara",
+          29
+        ],
+        [
+          "g3.tokoro_da",
+          9
+        ],
+        [
+          "g3.mono_da",
+          4
+        ],
+        [
+          "g3.koto_da",
+          3
+        ],
+        [
+          "g3.tsumori_da",
+          3
+        ]
+      ],
+      "l9_v3_all_entries": [
+        [
+          "C:e1.copula_past",
+          114
+        ],
+        [
+          "A:g6.dattara",
+          29
+        ],
+        [
+          "B:construction.dattara",
+          19
+        ],
+        [
+          "B:relation.mod.general_dep",
+          18
+        ],
+        [
+          "C:e1.copula_past_kedo",
+          12
+        ],
+        [
+          "A:g3.tokoro_da",
+          9
+        ]
+      ],
+      "missed_samples": [
+        "！」  真唯は相変わらずだった。というか、わたしに",
+        "そして、君の言う『親友』だったんだな」  「まあ」",
+        " そこに――。  「――だったら謝りに来いよお！」",
+        "、でもそれが望まない行為だったら、やっぱぜったい止"
+      ]
+    },
+    "かと思えば": {
+      "total": 0,
+      "l9_hit": 0,
+      "hit_rate_pct": 0.0,
+      "l9_v3_all_hit": 0,
+      "v3_all_hit_rate_pct": 0.0,
+      "l9_rules": [],
+      "l9_v3_all_entries": [],
+      "missed_samples": []
+    },
+    "かもだ/そうかも": {
+      "total": 13,
+      "l9_hit": 7,
+      "hit_rate_pct": 53.8,
+      "l9_v3_all_hit": 13,
+      "v3_all_hit_rate_pct": 100.0,
+      "l9_rules": [
+        [
+          "g3.kamo_da",
+          7
+        ]
+      ],
+      "l9_v3_all_entries": [
+        [
+          "A:g3.kamo_da",
+          7
+        ],
+        [
+          "B:relation.stack.ka_mo",
+          6
+        ],
+        [
+          "B:relation.case.mo",
+          4
+        ],
+        [
+          "B:relation.stack.general",
+          3
+        ],
+        [
+          "B:relation.mod.general_dep",
+          2
+        ],
+        [
+          "B:relation.mod.adverbial_direct",
+          1
+        ]
+      ],
+      "missed_samples": []
+    },
+    "思い通りになる": {
+      "total": 4,
+      "l9_hit": 4,
+      "hit_rate_pct": 100.0,
+      "l9_v3_all_hit": 4,
+      "v3_all_hit_rate_pct": 100.0,
+      "l9_rules": [
+        [
+          "g3.omoidoori_ni_naru",
+          4
+        ]
+      ],
+      "l9_v3_all_entries": [
+        [
+          "A:g3.omoidoori_ni_naru",
+          4
+        ],
+        [
+          "B:relation.case.ni",
+          4
+        ],
+        [
+          "B:relation.mod.adnominal_clause",
+          2
+        ],
+        [
+          "B:relation.mod.na_attributive",
+          1
+        ]
+      ],
+      "missed_samples": []
+    },
+    "後ろ手に": {
+      "total": 2,
+      "l9_hit": 0,
+      "hit_rate_pct": 0.0,
+      "l9_v3_all_hit": 2,
+      "v3_all_hit_rate_pct": 100.0,
+      "l9_rules": [],
+      "l9_v3_all_entries": [
+        [
+          "B:relation.case.ni",
+          2
+        ]
+      ],
+      "missed_samples": []
+    },
+    "ように言う/見える": {
+      "total": 2,
+      "l9_hit": 1,
+      "hit_rate_pct": 50.0,
+      "l9_v3_all_hit": 2,
+      "v3_all_hit_rate_pct": 100.0,
+      "l9_rules": [
+        [
+          "g2.you_ni_appearance",
+          1
+        ]
+      ],
+      "l9_v3_all_entries": [
+        [
+          "B:relation.mod.continuative_mod",
+          1
+        ],
+        [
+          "C:e1.you_modality_form",
+          1
+        ],
+        [
+          "A:g2.you_ni_appearance",
+          1
+        ]
+      ],
+      "missed_samples": []
+    },
+    "助词叠加栈": {
+      "total": 75,
+      "l9_hit": 13,
+      "hit_rate_pct": 17.3,
+      "l9_v3_all_hit": 75,
+      "v3_all_hit_rate_pct": 100.0,
+      "l9_rules": [
+        [
+          "g6.dakara",
+          5
+        ],
+        [
+          "g2.kara_koso",
+          3
+        ],
+        [
+          "g4.shika_nai",
+          2
+        ],
+        [
+          "g3.made_mo_nai",
+          2
+        ],
+        [
+          "g4.yori_hou_ga",
+          1
+        ]
+      ],
+      "l9_v3_all_entries": [
+        [
+          "B:relation.stack.yori_mo",
+          17
+        ],
+        [
+          "B:relation.stack.made_mo",
+          17
+        ],
+        [
+          "B:relation.stack.dake_de",
+          16
+        ],
+        [
+          "B:relation.mod.continuative_mod",
+          7
+        ],
+        [
+          "B:relation.mod.adverbial_direct",
+          6
+        ],
+        [
+          "A:g6.dakara",
+          5
+        ]
+      ],
+      "missed_samples": []
+    }
+  },
+  "l9_cat_freq": [
+    [
+      "discourse_connective",
+      469
+    ],
+    [
+      "functional_predicate",
+      408
+    ],
+    [
+      "clausal_connective",
+      317
+    ],
+    [
+      "adnominal_quotation",
+      208
+    ],
+    [
+      "compound_postposition",
+      189
+    ],
+    [
+      "correlative_frame",
+      121
+    ],
+    [
+      "idiomatic_collocation",
+      49
+    ]
+  ],
+  "l9_rule_top25": [
+    [
+      "g5.tte_adnominal",
+      138
+    ],
+    [
+      "g1.tte_topic",
+      69
+    ],
+    [
+      "g6.dakara",
+      64
+    ],
+    [
+      "g6.demo",
+      54
+    ],
+    [
+      "g5.toiu_adnominal",
+      48
+    ],
+    [
+      "g2.you_ni_purpose",
+      41
+    ],
+    [
+      "g6.kedo",
+      39
+    ],
+    [
+      "g2.mama",
+      39
+    ],
+    [
+      "g6.shikashi",
+      39
+    ],
+    [
+      "g1.toshite",
+      38
+    ],
+    [
+      "g2.tame",
+      36
+    ],
+    [
+      "g6.mata",
+      36
+    ],
+    [
+      "g6.dattara",
+      34
+    ],
+    [
+      "g3.you_to_suru",
+      31
+    ],
+    [
+      "g6.jaa",
+      30
+    ],
+    [
+      "g3.tte_hearsay",
+      28
+    ],
+    [
+      "g6.datte",
+      27
+    ],
+    [
+      "g1.towa_topic",
+      27
+    ],
+    [
+      "g3.o_go_suru",
+      26
+    ],
+    [
+      "g2.hodo",
+      26
+    ],
+    [
+      "g6.shikamo",
+      24
+    ],
+    [
+      "g3.ki_ga_suru",
+      23
+    ],
+    [
+      "g3.kamo_da",
+      22
+    ],
+    [
+      "g4.moshi_conditional",
+      21
+    ],
+    [
+      "g3.wake_dewa_nai",
+      20
+    ]
+  ],
+  "density": {
+    "avg_l9_constructions_per_sentence": 0.304,
+    "avg_clause_relations_per_sentence": 0.215,
+    "avg_l9_relations_per_sentence": 4.011,
+    "avg_l9_morphology_groups_per_sentence": 0.422,
+    "avg_multi_op_morph_chains_per_sentence": 0.695,
+    "morpheme_overlap_layer_dist": [
+      [
+        0,
+        49018
+      ],
+      [
+        1,
+        14190
+      ],
+      [
+        2,
+        1112
+      ],
+      [
+        3,
+        28
+      ]
+    ],
+    "morpheme_overlap_v3_layer_dist": [
+      [
+        0,
+        17271
+      ],
+      [
+        1,
+        41404
+      ],
+      [
+        2,
+        5362
+      ],
+      [
+        3,
+        311
+      ]
+    ]
+  },
+  "comparison_vs_baseline": {
+    "baseline_path": "data\\validation\\l9_corpus_audit_2026-12-06.json",
+    "baseline_units": 171,
+    "current_units": 171,
+    "baseline_edge_refined_pct_est": 66.19,
+    "v3_edge_refined_pct": 94.92,
+    "delta_refined_pct": 28.73,
+    "v3_relation_explanations": 23276,
+    "v3_morphology_groups": 2447,
+    "v3_grammar_index_coverage_pct": 81.38,
+    "v3_stack_dedicated_pct": 68.48,
+    "probe_comparison": {
+      "気がした/気がする": {
+        "baseline_hit_pct": 0.0,
+        "v3_a_hit_pct": 95.8,
+        "v3_all_hit_pct": 100.0,
+        "total": 24
+      },
+      "もいいところだ": {
+        "baseline_hit_pct": 0.0,
+        "v3_a_hit_pct": 100.0,
+        "v3_all_hit_pct": 100.0,
+        "total": 3
+      },
+      "ようにする/ようにして": {
+        "baseline_hit_pct": 100.0,
+        "v3_a_hit_pct": 100.0,
+        "v3_all_hit_pct": 100.0,
+        "total": 6
+      },
+      "かと思う/かと思った": {
+        "baseline_hit_pct": 0.0,
+        "v3_a_hit_pct": 88.9,
+        "v3_all_hit_pct": 100.0,
+        "total": 9
+      },
+      "だけど/だったけど": {
+        "baseline_hit_pct": 1.7,
+        "v3_a_hit_pct": 13.4,
+        "v3_all_hit_pct": 84.1,
+        "total": 290
+      },
+      "させられ(ている)": {
+        "baseline_hit_pct": 0.0,
+        "v3_a_hit_pct": 0.0,
+        "v3_all_hit_pct": 100.0,
+        "total": 1
+      },
+      "だった": {
+        "baseline_hit_pct": 6.7,
+        "v3_a_hit_pct": 21.2,
+        "v3_all_hit_pct": 90.8,
+        "total": 240
+      },
+      "かと思えば": {
+        "baseline_hit_pct": null,
+        "v3_a_hit_pct": 0.0,
+        "v3_all_hit_pct": 0.0,
+        "total": 0
+      },
+      "かもだ/そうかも": {
+        "baseline_hit_pct": null,
+        "v3_a_hit_pct": 53.8,
+        "v3_all_hit_pct": 100.0,
+        "total": 13
+      },
+      "思い通りになる": {
+        "baseline_hit_pct": null,
+        "v3_a_hit_pct": 100.0,
+        "v3_all_hit_pct": 100.0,
+        "total": 4
+      },
+      "後ろ手に": {
+        "baseline_hit_pct": null,
+        "v3_a_hit_pct": 0.0,
+        "v3_all_hit_pct": 100.0,
+        "total": 2
+      },
+      "ように言う/見える": {
+        "baseline_hit_pct": null,
+        "v3_a_hit_pct": 50.0,
+        "v3_all_hit_pct": 100.0,
+        "total": 2
+      },
+      "助词叠加栈": {
+        "baseline_hit_pct": null,
+        "v3_a_hit_pct": 17.3,
+        "v3_all_hit_pct": 100.0,
+        "total": 75
+      }
+    }
+  }
+}
