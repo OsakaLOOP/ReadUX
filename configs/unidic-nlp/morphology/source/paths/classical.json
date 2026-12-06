@@ -126,126 +126,50 @@
     ]
   },
   "classical_beshi": {
-    "label": "べし",
+    "label": "文言推量／当然",
     "auxiliary": "classical_beshi",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
+        "label": "一般动词・形容词终止形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input0_adjective",
-        "group": "イ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input0_auxiliary",
-        "group": "助动词",
-        "label": "终止形 · 排除指定活用型",
-        "steps": [
-          "终止形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input1",
         "group": "文言用言",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ"
-        ],
+        "label": "ラ变及ラ变型助动词连体形",
+        "steps": [],
         "input": "input1",
         "categories": [
-          "文語用言"
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
+          "助動詞"
         ]
       },
       {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ",
+        "id": "input2",
+        "group": "文言用言",
+        "label": "文言助动词：ず",
         "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ"
+          "变ざる"
         ],
-        "input": "input1",
+        "input": "input2",
         "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input1_adjective",
-        "group": "イ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input1_na",
-        "group": "ナ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input1_auxiliary",
-        "group": "助动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
         ]
       }
@@ -648,123 +572,58 @@
     "auxiliary": "classical_maji",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "终止形／连用形 · 排除指定活用型",
-        "steps": [
-          "终止形／连用形 · 排除指定活用型"
-        ],
+        "label": "一般动词・形容词终止形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "终止形／连用形 · 排除指定活用型",
-        "steps": [
-          "终止形／连用形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input0_adjective",
-        "group": "イ形容词",
-        "label": "终止形／连用形 · 排除指定活用型",
-        "steps": [
-          "终止形／连用形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "终止形／连用形 · 排除指定活用型",
-        "steps": [
-          "终止形／连用形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input0_auxiliary",
-        "group": "助动词",
-        "label": "终止形／连用形 · 排除指定活用型",
-        "steps": [
-          "终止形／连用形 · 排除指定活用型"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
         ]
       },
       {
-        "id": "input1_classical",
+        "id": "input1",
         "group": "文言用言",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
+        "label": "ラ变及ラ变型助动词连体形",
+        "steps": [],
         "input": "input1",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input1_verb",
-        "group": "动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input1_adjective",
-        "group": "イ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input1_na",
-        "group": "ナ形容词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input1_auxiliary",
-        "group": "助动词",
-        "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-        "steps": [
-          "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-        ],
-        "input": "input1",
-        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
           "助動詞"
+        ]
+      },
+      {
+        "id": "input2",
+        "group": "文言用言",
+        "label": "文言助动词：ず",
+        "steps": [
+          "变ざる"
+        ],
+        "input": "input2",
+        "categories": [
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
+          "助動詞"
+        ]
+      },
+      {
+        "id": "input3",
+        "group": "文言用言",
+        "label": "一段／カ变连用形（兼容）",
+        "steps": [],
+        "input": "input3",
+        "categories": [
+          "文語用言",
+          "動詞"
         ]
       }
     ]
@@ -1629,30 +1488,17 @@
     ]
   },
   "classical_su": {
-    "label": "使役",
+    "label": "使役／尊敬",
     "auxiliary": "classical_su",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格",
-        "steps": [
-          "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格"
-        ],
+        "label": "四段・ナ变・ラ变未然形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格",
-        "steps": [
-          "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
           "動詞"
         ]
       }
@@ -1667,8 +1513,12 @@
         "input": "input0",
         "group": "副词",
         "label": "タリ活用可能词干",
-        "steps": ["タリ活用可能词干"],
-        "categories": ["副詞"],
+        "steps": [
+          "タリ活用可能词干"
+        ],
+        "categories": [
+          "副詞"
+        ],
         "capabilities": 16
       },
       {
@@ -1699,66 +1549,18 @@
     ]
   },
   "classical_tari_perfect": {
-    "label": "存续／完了",
+    "label": "文言完了／存续",
     "auxiliary": "classical_tari_perfect",
     "paths": [
       {
-        "id": "input0_classical",
+        "id": "input0",
         "group": "文言用言",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
+        "label": "用言连用形",
+        "steps": [],
         "input": "input0",
         "categories": [
-          "文語用言"
-        ]
-      },
-      {
-        "id": "input0_verb",
-        "group": "动词",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
-        "input": "input0",
-        "categories": [
-          "動詞"
-        ]
-      },
-      {
-        "id": "input0_adjective",
-        "group": "イ形容词",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
-        "input": "input0",
-        "categories": [
-          "形容詞"
-        ]
-      },
-      {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
-        "input": "input0",
-        "categories": [
-          "形状詞"
-        ]
-      },
-      {
-        "id": "input0_auxiliary",
-        "group": "助动词",
-        "label": "连用形",
-        "steps": [
-          "连用形"
-        ],
-        "input": "input0",
-        "categories": [
+          "文語用言",
+          "動詞",
           "助動詞"
         ]
       }
@@ -1825,16 +1627,24 @@
     ]
   },
   "classical_yaunari": {
-    "label": "比况／例示",
+    "label": "文言比况／例示",
     "auxiliary": "classical_yaunari",
     "paths": [
       {
+        "id": "input0_na",
+        "group": "ナ形容词",
+        "label": "词干（＋の）",
+        "steps": [],
+        "input": "input0",
+        "categories": [
+          "形状詞"
+        ]
+      },
+      {
         "id": "input0_noun",
         "group": "名词",
-        "label": "词干",
-        "steps": [
-          "词干"
-        ],
+        "label": "词干＋の",
+        "steps": [],
         "input": "input0",
         "categories": [
           "名詞",
@@ -1842,15 +1652,17 @@
         ]
       },
       {
-        "id": "input0_na",
-        "group": "ナ形容词",
-        "label": "词干",
-        "steps": [
-          "词干"
-        ],
-        "input": "input0",
+        "id": "input1",
+        "group": "文言用言",
+        "label": "用言连体形",
+        "steps": [],
+        "input": "input1",
         "categories": [
-          "形状詞"
+          "文語用言",
+          "動詞",
+          "形容詞",
+          "形状詞",
+          "助動詞"
         ]
       }
     ]

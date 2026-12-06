@@ -75,14 +75,14 @@
       "kind": "nominalization",
       "canonical_label": "の／ん（准体名词化）",
       "explanation": {
-        "compact_summary": "将动作、性质或判断作为名词性内容使用",
-        "function_summary": "将前项表示的内容名词化，以便继续连接助词或判断词尾；口语中可采用ん。",
-        "connection": "用言连体形＋准体助词の／ん；ナ形容词及名词谓语通过连体形な连接。",
+        "compact_summary": "将具体的动作、状态或事实指代为名词性成分。",
+        "function_summary": "将性质、程度或分句转化为名词性成分。「さ」将形容词性质的抽象程度名词化；「の」（口语常作「ん」）将具体的动作、状态或事实指代为名词。",
+        "connection": "用言连体形＋の／ん；ナ形容词／名词词干＋な＋の／ん。",
         "formation": "読む＋の＋が",
-        "examples": ["本を読むのが好きだ。"],
+        "examples": ["朝早く起きるのはなかなか大変だ。"],
         "counter_examples": ["私の本。（の表示领属）"],
         "body_blocks": [
-          {"kind": "example_pair", "label": "本を読むのが好きだ。", "text": "我喜欢读书。"}
+          {"kind": "example_pair", "label": "朝早く起きるのはなかなか大変だ。", "text": "早上早起相当不容易。"}
         ]
       }
     },

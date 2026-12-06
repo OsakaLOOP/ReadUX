@@ -257,7 +257,7 @@
   {
     "concept_id": "morphology.voice.passive_potential",
     "kind": "morphology",
-    "canonical_label": "られる候选",
+    "canonical_label": "被动／可能等",
     "aliases": [],
     "semantic_domains": [
       "voice"

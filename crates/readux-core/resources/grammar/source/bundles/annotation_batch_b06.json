@@ -48,12 +48,16 @@
       "jlpt_level": 3,
       "register": ["modern_standard"],
       "explanation": {
-        "compact_summary": "根据迹象进行推量，也可表示比喻或例示",
-        "connection": "动词普通形、イ形容词、ナ形容词词干＋な、名词＋の＋ようだ；连体用ような，连用用ように。",
+        "compact_summary": "根据直接观察到的迹象作出推测判断，也可表示比喻或举例。",
+        "function_summary": "根据直接观察到的迹象作出推测判断，也可表示比喻或举例；自身按ナ形容词活用（修饰名词用「ような」，修饰用言用「ように」）。",
+        "connection": "动词／イ形容词终止形或连体形、ナ形容词词干＋な、名词＋の＋ようだ。",
         "formation": "前项＋ようだ／ような／ように／ようで／ようだった",
-        "examples": ["誰か来たようだ。", "夢のような話だ。"],
+        "examples": ["玄関の音がしたから、誰か来たようだ。", "まるで夢のような話だ。"],
         "counter_examples": ["ようだ作为独立词汇而没有前项从句修饰"],
-        "body_blocks": []
+        "body_blocks": [
+          {"kind": "example_pair", "label": "玄関の音がしたから、誰か来たようだ。", "text": "玄关响了一声，好像有人来了。"},
+          {"kind": "example_pair", "label": "まるで夢のような話だ。", "text": "简直像做梦一样的事情。"}
+        ]
       },
       "senses": [{"sense_id": "grammar.modality.you.inference", "label": "推量与比喻", "function_summary": "依据迹象进行推量或建立比喻关系", "semantic_features": {"function": "inference"}}],
       "realizations": [{"realization_id": "realization.grammar.modality.you.inference", "rule_id": "grammar.modality.you.inference", "possible_sense_ids": ["grammar.modality.you.inference"], "connection_signature": "普通形／名词＋の／ナ形容词词干＋な＋ようだ", "examples": ["誰か来たようだ。", "静かなようだ。"], "counter_examples": ["ようにする（目的或习惯构式）"], "rule": {"kind": "grammar_construction", "priority": 89, "atoms": [{"pos_major": ["動詞", "形容詞", "名詞", "形状詞"], "capture": "predicate"}, {"base_forms": ["よう"], "pos_major": ["名詞"], "capture": "stem"}, {"base_forms": ["だ", "な", "に", "で"], "pos_major": ["助動詞", "助詞"], "optional": true, "capture": "judgement"}], "captures": ["predicate", "stem", "judgement"], "show_badge": true}}]

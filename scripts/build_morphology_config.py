@@ -206,10 +206,16 @@ def validate(config):
             raise ValueError(f"{name} 的活用型匹配模式无效")
         for path in rule["paths"]:
             fields(path, ("id", "group", "label", "steps"),
-                   ("categories", "forms", "ctypes", "exclude_ctypes", "cform_contains",
+                   ("branch", "categories", "forms", "ctypes", "exclude_ctypes", "cform_contains",
                     "exclude_cform_contains", "previous_operators", "exclude_previous_operators",
                     "exact_category", "evidence", "next", "predecessors", "connector", "connector_paths",
-                    "following", "exclude_following", "capabilities"), f"{name}/{path['id']}")
+                    "following", "exclude_following", "capabilities", "internal", "examples"), f"{name}/{path['id']}")
+            if "internal" in path and type(path["internal"]) is not bool:
+                raise ValueError(f"{name}/{path['id']}/internal 应为布尔值")
+            if "examples" in path:
+                strings(path["examples"], f"{name}/{path['id']}/examples")
+            if "branch" in path and path["branch"] not in ("て", "で"):
+                raise ValueError(f"{name}/{path['id']} 的分支标识无效：{path['branch']}")
             if "capabilities" in path and (type(path["capabilities"]) is not int
                     or path["capabilities"] < 1 or path["capabilities"] & ~31
                     or path["capabilities"] & 1 and path["capabilities"] != 1):
@@ -292,15 +298,16 @@ def compile_config(source=SOURCE):
             raise ValueError(f"{name} 的文言助动词归属无效：{auxiliary}")
         paths = []
         for layout in spec["paths"]:
-            fields(layout, ("id", "input", "categories", "group", "label", "steps"), ("capabilities",), f"{name}/paths")
+            fields(layout, ("id", "input", "categories", "group", "label", "steps"), ("capabilities", "examples"), f"{name}/paths")
             condition = inputs[auxiliary][layout["input"]]
             strings(layout["categories"], f"{name}/{layout['id']}/categories", CATEGORIES)
             if not set(layout["categories"]).issubset(condition["categories"]):
                 raise ValueError(f"{name}/{layout['id']} 的类别不属于所引用输入")
             path = {key: layout[key] for key in ("id", "group", "label", "steps")}
             path.update(categories=layout["categories"], forms=condition["forms"], exact_category=True)
-            if "capabilities" in layout:
-                path["capabilities"] = layout["capabilities"]
+            for optional_key in ("capabilities", "examples"):
+                if optional_key in layout:
+                    path[optional_key] = layout[optional_key]
             for original, target in (("ctype", "ctypes"), ("exclude_ctype", "exclude_ctypes")):
                 if original in condition:
                     path[target] = condition[original]

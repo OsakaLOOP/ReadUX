@@ -20,7 +20,8 @@
           }
         },
         "categories": [
-          "動詞"
+          "動詞",
+          "助動詞"
         ],
         "forms": [
           "volitional"
@@ -52,7 +53,8 @@
           }
         },
         "categories": [
-          "動詞"
+          "動詞",
+          "助動詞"
         ],
         "forms": [
           "other"
@@ -1132,6 +1134,37 @@
           "形状詞",
           "助動詞"
         ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助詞"
+            ],
+            "sub": [
+              "準体助詞"
+            ],
+            "lemma": [
+              "の"
+            ],
+            "surface": [
+              "の",
+              "ん"
+            ]
+          }
+        },
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "operators": [
+          "copula_past",
+          "attributive_na"
+        ]
       }
     ],
     "kinds": [
@@ -1227,7 +1260,8 @@
         "categories": [
           "名詞",
           "代名詞",
-          "形状詞"
+          "形状詞",
+          "副詞"
         ],
         "following": {
           "equals": {
@@ -1553,6 +1587,102 @@
         },
         "forms": [
           "te"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "動詞"
+            ],
+            "base": [
+              "いる",
+              "居る",
+              "おる"
+            ]
+          }
+        },
+        "forms": [
+          "continuative"
+        ],
+        "operators": [
+          "copula_de"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "形容詞"
+            ],
+            "base": [
+              "いい",
+              "よい",
+              "良い"
+            ]
+          }
+        },
+        "forms": [
+          "continuative"
+        ],
+        "operators": [
+          "copula_de"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "動詞"
+            ],
+            "base": [
+              "たまる",
+              "堪る",
+              "なる",
+              "成る"
+            ]
+          }
+        },
+        "forms": [
+          "continuative"
+        ],
+        "operators": [
+          "copula_de"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "動詞",
+              "形容詞"
+            ],
+            "base": [
+              "いる",
+              "居る",
+              "おる",
+              "くる",
+              "来る",
+              "くれる",
+              "下さる",
+              "くださる",
+              "ほしい",
+              "欲しい",
+              "あげる",
+              "上げる",
+              "もらう",
+              "貰う",
+              "いただく",
+              "頂く",
+              "やる"
+            ]
+          }
+        },
+        "forms": [
+          "other"
+        ],
+        "operators": [
+          "negative_de"
         ]
       }
     ],

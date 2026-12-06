@@ -282,9 +282,9 @@
     },
     "classical_su": {
       "concept": "grammar.classical.su",
-      "label": "使役",
+      "label": "使役／尊敬",
       "prototype": "す",
-      "title": "使役"
+      "title": "使役／尊敬"
     },
     "classical_tari_copula": {
       "concept": "grammar.classical.tari_copula",
@@ -861,69 +861,9 @@
     },
     "negative": {
       "concept": "morphology.polarity.negative",
-      "display_forms": [
-        "ない",
-        "ぬ",
-        "ず"
-      ],
       "label": "否定",
       "prototype": "ない",
-      "title": "否定",
-      "variants": [
-        {
-          "form": "ない",
-          "token": {
-            "equals": {
-              "pos": [
-                "助動詞"
-              ],
-              "surface": [
-                "ん"
-              ]
-            }
-          }
-        },
-        {
-          "form": "ぬ",
-          "token": {
-            "equals": {
-              "lemma": [
-                "ぬ"
-              ]
-            }
-          }
-        },
-        {
-          "form": "ぬ",
-          "token": {
-            "equals": {
-              "surface": [
-                "ぬ"
-              ]
-            }
-          }
-        },
-        {
-          "form": "ず",
-          "token": {
-            "equals": {
-              "lemma": [
-                "ず"
-              ]
-            }
-          }
-        },
-        {
-          "form": "ず",
-          "token": {
-            "equals": {
-              "surface": [
-                "ず"
-              ]
-            }
-          }
-        }
-      ]
+      "title": "否定"
     },
     "negative_ba": {
       "concept": "morphology.mood.conditional",
@@ -1245,6 +1185,9 @@
     "te_ageru": {
       "concept": "grammar.auxiliary.ageru",
       "connector": "te_connection",
+      "connector_alternatives": [
+        "negative_de"
+      ],
       "label": "给予",
       "normalized": "てあげる",
       "prototype": "てあげる",
@@ -1326,6 +1269,9 @@
     "te_hoshii": {
       "concept": "grammar.auxiliary.hoshii",
       "connector": "te_connection",
+      "connector_alternatives": [
+        "negative_de"
+      ],
       "label": "希望",
       "prototype": "てほしい",
       "support": {
@@ -1387,6 +1333,10 @@
     "te_iru": {
       "concept": "grammar.auxiliary.iru",
       "connector": "te_connection",
+      "connector_alternatives": [
+        "copula_de",
+        "negative_de"
+      ],
       "label": "进行／状态持续",
       "normalized": "ている",
       "prototype": "ている",
@@ -1404,6 +1354,9 @@
     "te_itadaku": {
       "concept": "grammar.auxiliary.itadaku",
       "connector": "te_connection",
+      "connector_alternatives": [
+        "negative_de"
+      ],
       "label": "受惠（自谦）",
       "prototype": "ていただく",
       "support": {
@@ -1434,6 +1387,9 @@
     "te_kudasaru": {
       "concept": "grammar.auxiliary.kudasaru",
       "connector": "te_connection",
+      "connector_alternatives": [
+        "negative_de"
+      ],
       "label": "受惠（尊敬）",
       "normalized": "てくださる",
       "prototype": "てくださる",
@@ -1449,6 +1405,9 @@
     "te_kureru": {
       "concept": "grammar.auxiliary.kureru",
       "connector": "te_connection",
+      "connector_alternatives": [
+        "negative_de"
+      ],
       "label": "受惠",
       "normalized": "てくれる",
       "prototype": "てくれる",
@@ -1464,6 +1423,9 @@
     "te_kuru": {
       "concept": "grammar.auxiliary.kuru",
       "connector": "te_connection",
+      "connector_alternatives": [
+        "negative_de"
+      ],
       "label": "趋近／逐渐显现",
       "normalized": "てくる",
       "prototype": "てくる",
@@ -1508,6 +1470,9 @@
     "te_morau": {
       "concept": "grammar.auxiliary.morau",
       "connector": "te_connection",
+      "connector_alternatives": [
+        "negative_de"
+      ],
       "label": "受惠／请求",
       "normalized": "てもらう",
       "prototype": "てもらう",
@@ -1595,6 +1560,9 @@
     "te_yaru": {
       "concept": "grammar.auxiliary.yaru",
       "connector": "te_connection",
+      "connector_alternatives": [
+        "negative_de"
+      ],
       "label": "给予",
       "normalized": "てやる",
       "prototype": "てやる",
@@ -1908,10 +1876,10 @@
         "文語用言"
       ],
       "input_category_mode": "judgement_compatible",
-      "input_label": "用言",
+      "input_label": "文言用言终止形或ラ变连体形",
       "order_rank": 0,
       "output_category": "文語用言",
-      "rule_group": "文言助动词",
+      "rule_group": "文言推量／当然",
       "stage": "classical",
       "terminal_mode": "pause_or_continue"
     },
@@ -2022,12 +1990,18 @@
     },
     "classical_maji": {
       "executor": "classical_conjugation",
-      "input_categories": [],
-      "input_category_mode": "exact",
-      "input_label": "終止形とラ変型の連体形",
+      "input_categories": [
+        "文語用言",
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞"
+      ],
+      "input_category_mode": "judgement_compatible",
+      "input_label": "文言用言终止形或ラ变连体形",
       "order_rank": 0,
       "output_category": "文語用言",
-      "rule_group": "ク活用",
+      "rule_group": "文言否定推量／禁止",
       "stage": "classical",
       "terminal_mode": "pause_or_continue"
     },
@@ -2176,12 +2150,15 @@
     },
     "classical_su": {
       "executor": "classical_conjugation",
-      "input_categories": [],
-      "input_category_mode": "exact",
-      "input_label": "四段・ナ変・ラ変の未然形",
+      "input_categories": [
+        "文語用言",
+        "動詞"
+      ],
+      "input_category_mode": "judgement_compatible",
+      "input_label": "四段／ナ变／ラ变未然形",
       "order_rank": 0,
       "output_category": "文語用言",
-      "rule_group": "下二段型",
+      "rule_group": "文言使役／尊敬",
       "stage": "classical",
       "terminal_mode": "pause_or_continue"
     },
@@ -2198,12 +2175,16 @@
     },
     "classical_tari_perfect": {
       "executor": "classical_conjugation",
-      "input_categories": [],
-      "input_category_mode": "exact",
-      "input_label": "用言连用形",
+      "input_categories": [
+        "文語用言",
+        "動詞",
+        "助動詞"
+      ],
+      "input_category_mode": "judgement_compatible",
+      "input_label": "文言用言连用形",
       "order_rank": 0,
       "output_category": "文語用言",
-      "rule_group": "ラ変型・タリ活用",
+      "rule_group": "文言完了／存续",
       "stage": "classical",
       "terminal_mode": "pause_or_continue"
     },
@@ -2231,12 +2212,20 @@
     },
     "classical_yaunari": {
       "executor": "classical_conjugation",
-      "input_categories": [],
-      "input_category_mode": "exact",
-      "input_label": "体言",
+      "input_categories": [
+        "名詞",
+        "代名詞",
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞",
+        "文語用言"
+      ],
+      "input_category_mode": "judgement_compatible",
+      "input_label": "体言＋の或用言连体形",
       "order_rank": 0,
       "output_category": "文語用言",
-      "rule_group": "ナリ活用",
+      "rule_group": "文言比况／例示",
       "stage": "classical",
       "terminal_mode": "pause_or_continue"
     },
@@ -2381,10 +2370,10 @@
         "動詞"
       ],
       "input_category_mode": "exact",
-      "input_label": "动词",
+      "input_label": "动词／助动词连用形",
       "order_rank": 30,
       "output_category": "動詞",
-      "rule_group": "补助动词接续",
+      "rule_group": "完成与遗憾",
       "stage": "te_support",
       "terminal_mode": "continue"
     },
@@ -2425,7 +2414,7 @@
       ],
       "input_label": "体言／判断词干",
       "order_rank": 80,
-      "output_category": "保持前项",
+      "output_category": "動詞",
       "rule_group": "判断与推量",
       "stage": "modality",
       "terminal_mode": "sentence_or_pause"
@@ -3268,11 +3257,12 @@
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
+        "名詞",
+        "代名詞",
+        "助動詞"
       ],
       "input_category_mode": "judgement_compatible",
-      "input_label": "用言",
+      "input_label": "用言或体言＋で",
       "order_rank": 50,
       "output_category": "形容詞",
       "rule_group": "否定",
@@ -3351,10 +3341,13 @@
     "negative_zuni": {
       "executor": "classical_conjugation",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "形容詞",
+        "助動詞",
+        "文語用言"
       ],
-      "input_category_mode": "exact",
-      "input_label": "動詞",
+      "input_category_mode": "judgement_compatible",
+      "input_label": "用言未然形",
       "order_rank": 0,
       "output_category": "文語用言",
       "output_form": "other",
@@ -3425,11 +3418,13 @@
         "動詞",
         "形容詞",
         "形状詞",
+        "名詞",
+        "代名詞",
         "助動詞",
         "文語用言"
       ],
       "input_category_mode": "judgement_compatible",
-      "input_label": "用言",
+      "input_label": "用言连体形或形容词词干",
       "order_rank": 45,
       "output_category": "名詞",
       "rule_group": "名词化",
@@ -3482,13 +3477,14 @@
       ],
       "executor": "verb_cycle",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "助動詞"
       ],
       "input_category_mode": "exact",
-      "input_label": "动词",
+      "input_label": "动词／助动词未然形",
       "order_rank": 20,
       "output_category": "動詞",
-      "rule_group": "受身・可能",
+      "rule_group": "被动／可能等",
       "stage": "voice",
       "terminal_mode": "continue"
     },
@@ -3498,11 +3494,13 @@
         "動詞",
         "形容詞",
         "形状詞",
+        "名詞",
+        "代名詞",
         "助動詞",
         "文語用言"
       ],
       "input_category_mode": "judgement_compatible",
-      "input_label": "用言",
+      "input_label": "用言连用形或体言＋だっ／でし",
       "order_rank": 60,
       "output_category": "用言",
       "rule_group": "过去与完成",
@@ -3822,10 +3820,16 @@
     "te_connection": {
       "executor": "auxiliary_verb",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "名詞",
+        "代名詞",
+        "助動詞",
+        "副詞"
       ],
-      "input_category_mode": "exact",
-      "input_label": "动词",
+      "input_category_mode": "judgement_compatible",
+      "input_label": "用言连用形或体言",
       "order_rank": 30,
       "output_category": "動詞",
       "output_form": "te",
@@ -3851,16 +3855,16 @@
       "executor": "auxiliary_verb",
       "input_categories": [
         "動詞",
-        "形容詞",
-        "形状詞",
-        "助動詞",
-        "文語用言"
+        "助動詞"
       ],
-      "input_category_mode": "judgement_compatible",
-      "input_label": "用言",
-      "order_rank": 30,
+      "input_category_mode": "exact",
+      "input_forms": [
+        "te"
+      ],
+      "input_label": "动词／助动词て形",
+      "order_rank": 31,
       "output_category": "名詞",
-      "rule_group": "补助动词接续",
+      "rule_group": "尝试",
       "stage": "te_support",
       "terminal_mode": "continue"
     },
@@ -3909,12 +3913,20 @@
       "terminal_mode": "continue"
     },
     "te_iru": {
+      "exclude_input_ctypes": [
+        "形容詞"
+      ],
       "executor": "auxiliary_verb",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "名詞",
+        "代名詞",
+        "助動詞"
       ],
-      "input_category_mode": "exact",
-      "input_label": "动词",
+      "input_category_mode": "judgement_compatible",
+      "input_label": "て形或体言＋で",
       "order_rank": 31,
       "output_category": "動詞",
       "rule_group": "持续与状态",
@@ -3976,13 +3988,19 @@
     "te_kuru": {
       "executor": "auxiliary_verb",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "形容詞",
+        "助動詞"
       ],
       "input_category_mode": "exact",
-      "input_label": "动词",
-      "order_rank": 30,
+      "input_forms": [
+        "te",
+        "other"
+      ],
+      "input_label": "动词／助动词て形",
+      "order_rank": 35,
       "output_category": "動詞",
-      "rule_group": "补助动词接续",
+      "rule_group": "趋向与发展",
       "stage": "te_support",
       "terminal_mode": "continue"
     },
@@ -4210,7 +4228,7 @@
         "文語用言"
       ],
       "input_category_mode": "judgement_compatible",
-      "input_label": "用言",
+      "input_label": "用言意向／未然形",
       "order_rank": 70,
       "output_category": "用言",
       "rule_group": "意向",
@@ -4220,33 +4238,35 @@
     "volitional_to_connection": {
       "executor": "verb_cycle",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "助動詞"
       ],
       "input_category_mode": "exact",
       "input_forms": [
         "volitional"
       ],
-      "input_label": "動詞",
+      "input_label": "动词／助动词意向形",
       "order_rank": 70,
       "output_category": "用言",
       "output_form": "other",
-      "rule_group": "意向接续",
+      "rule_group": "意向引用",
       "stage": "boundary",
       "terminal_mode": "continue"
     },
     "volitional_to_suru": {
       "executor": "auxiliary_verb",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "助動詞"
       ],
       "input_category_mode": "exact",
       "input_forms": [
         "other"
       ],
-      "input_label": "動詞",
+      "input_label": "动词／助动词意向形",
       "order_rank": 30,
       "output_category": "動詞",
-      "rule_group": "意向接续",
+      "rule_group": "意向引用",
       "stage": "te_support",
       "terminal_mode": "continue"
     },
@@ -4256,6 +4276,7 @@
         "動詞",
         "形容詞",
         "名詞",
+        "代名詞",
         "形状詞",
         "助動詞"
       ],
@@ -4265,7 +4286,7 @@
         "attributive",
         "stem"
       ],
-      "input_label": "用言",
+      "input_label": "用言普通形或体言＋の",
       "order_rank": 73,
       "output_category": "形状詞",
       "output_form": "stem",
@@ -5165,109 +5186,17 @@
     },
     "classical_beshi": {
       "ctype_mode": "classical_prefix",
-      "label": "べし",
+      "label": "文言推量／当然",
       "operators": [
         "classical_beshi"
       ],
       "paths": [
         {
           "categories": [
-            "文語用言"
-          ],
-          "exact_category": true,
-          "exclude_ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "forms": [
-            "terminal"
-          ],
-          "group": "文言用言",
-          "id": "input0_classical",
-          "label": "终止形 · 排除指定活用型",
-          "steps": [
-            "终止形 · 排除指定活用型"
-          ]
-        },
-        {
-          "categories": [
-            "動詞"
-          ],
-          "exact_category": true,
-          "exclude_ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "forms": [
-            "terminal"
-          ],
-          "group": "动词",
-          "id": "input0_verb",
-          "label": "终止形 · 排除指定活用型",
-          "steps": [
-            "终止形 · 排除指定活用型"
-          ]
-        },
-        {
-          "categories": [
-            "形容詞"
-          ],
-          "exact_category": true,
-          "exclude_ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "forms": [
-            "terminal"
-          ],
-          "group": "イ形容词",
-          "id": "input0_adjective",
-          "label": "终止形 · 排除指定活用型",
-          "steps": [
-            "终止形 · 排除指定活用型"
-          ]
-        },
-        {
-          "categories": [
-            "形状詞"
-          ],
-          "exact_category": true,
-          "exclude_ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "forms": [
-            "terminal"
-          ],
-          "group": "ナ形容词",
-          "id": "input0_na",
-          "label": "终止形 · 排除指定活用型",
-          "steps": [
-            "终止形 · 排除指定活用型"
-          ]
-        },
-        {
-          "categories": [
+            "文語用言",
+            "動詞",
+            "形容詞",
+            "形状詞",
             "助動詞"
           ],
           "exact_category": true,
@@ -5278,21 +5207,27 @@
             "助動詞-タリ",
             "助動詞-リ",
             "助動詞-メリ",
-            "助動詞-ナリ"
+            "助動詞-ナリ",
+            "助動詞-ズ",
+            "助動詞-ヌ",
+            "文語助動詞-ズ",
+            "文語助動詞-ヌ"
           ],
           "forms": [
             "terminal"
           ],
-          "group": "助动词",
-          "id": "input0_auxiliary",
-          "label": "终止形 · 排除指定活用型",
-          "steps": [
-            "终止形 · 排除指定活用型"
-          ]
+          "group": "文言用言",
+          "id": "input0",
+          "label": "一般动词・形容词终止形",
+          "steps": []
         },
         {
           "categories": [
-            "文語用言"
+            "文語用言",
+            "動詞",
+            "形容詞",
+            "形状詞",
+            "助動詞"
           ],
           "ctypes": [
             "文語ラ行変格",
@@ -5301,7 +5236,26 @@
             "助動詞-タリ",
             "助動詞-リ",
             "助動詞-メリ",
-            "助動詞-ナリ",
+            "助動詞-ナリ"
+          ],
+          "exact_category": true,
+          "forms": [
+            "attributive"
+          ],
+          "group": "文言用言",
+          "id": "input1",
+          "label": "ラ变及ラ变型助动词连体形",
+          "steps": []
+        },
+        {
+          "categories": [
+            "文語用言",
+            "動詞",
+            "形容詞",
+            "形状詞",
+            "助動詞"
+          ],
+          "ctypes": [
             "助動詞-ズ",
             "助動詞-ヌ",
             "文語助動詞-ズ",
@@ -5312,122 +5266,10 @@
             "attributive"
           ],
           "group": "文言用言",
-          "id": "input1_classical",
-          "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ",
+          "id": "input2",
+          "label": "文言助动词：ず",
           "steps": [
-            "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ"
-          ]
-        },
-        {
-          "categories": [
-            "動詞"
-          ],
-          "ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ",
-            "助動詞-ズ",
-            "助動詞-ヌ",
-            "文語助動詞-ズ",
-            "文語助動詞-ヌ"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
-          ],
-          "group": "动词",
-          "id": "input1_verb",
-          "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ",
-          "steps": [
-            "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ"
-          ]
-        },
-        {
-          "categories": [
-            "形容詞"
-          ],
-          "ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ",
-            "助動詞-ズ",
-            "助動詞-ヌ",
-            "文語助動詞-ズ",
-            "文語助動詞-ヌ"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
-          ],
-          "group": "イ形容词",
-          "id": "input1_adjective",
-          "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ",
-          "steps": [
-            "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ"
-          ]
-        },
-        {
-          "categories": [
-            "形状詞"
-          ],
-          "ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ",
-            "助動詞-ズ",
-            "助動詞-ヌ",
-            "文語助動詞-ズ",
-            "文語助動詞-ヌ"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
-          ],
-          "group": "ナ形容词",
-          "id": "input1_na",
-          "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ",
-          "steps": [
-            "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ"
-          ]
-        },
-        {
-          "categories": [
-            "助動詞"
-          ],
-          "ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ",
-            "助動詞-ズ",
-            "助動詞-ヌ",
-            "文語助動詞-ズ",
-            "文語助動詞-ヌ"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
-          ],
-          "group": "助动词",
-          "id": "input1_auxiliary",
-          "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ",
-          "steps": [
-            "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ／助動詞-ズ／助動詞-ヌ／文語助動詞-ズ／文語助動詞-ヌ"
+            "变ざる"
           ]
         }
       ],
@@ -5446,8 +5288,7 @@
           ],
           "exact_category": true,
           "forms": [
-            "continuative",
-            "irrealis"
+            "continuative"
           ],
           "group": "文言用言",
           "id": "input0_classical",
@@ -5462,8 +5303,7 @@
           ],
           "exact_category": true,
           "forms": [
-            "continuative",
-            "irrealis"
+            "continuative"
           ],
           "group": "动词",
           "id": "input0_verb",
@@ -5960,106 +5800,10 @@
       "paths": [
         {
           "categories": [
-            "文語用言"
-          ],
-          "exact_category": true,
-          "exclude_ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "forms": [
-            "terminal",
-            "continuative"
-          ],
-          "group": "文言用言",
-          "id": "input0_classical",
-          "label": "终止形／连用形 · 排除指定活用型",
-          "steps": [
-            "终止形／连用形 · 排除指定活用型"
-          ]
-        },
-        {
-          "categories": [
-            "動詞"
-          ],
-          "exact_category": true,
-          "exclude_ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "forms": [
-            "terminal",
-            "continuative"
-          ],
-          "group": "动词",
-          "id": "input0_verb",
-          "label": "终止形／连用形 · 排除指定活用型",
-          "steps": [
-            "终止形／连用形 · 排除指定活用型"
-          ]
-        },
-        {
-          "categories": [
-            "形容詞"
-          ],
-          "exact_category": true,
-          "exclude_ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "forms": [
-            "terminal",
-            "continuative"
-          ],
-          "group": "イ形容词",
-          "id": "input0_adjective",
-          "label": "终止形／连用形 · 排除指定活用型",
-          "steps": [
-            "终止形／连用形 · 排除指定活用型"
-          ]
-        },
-        {
-          "categories": [
-            "形状詞"
-          ],
-          "exact_category": true,
-          "exclude_ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "forms": [
-            "terminal",
-            "continuative"
-          ],
-          "group": "ナ形容词",
-          "id": "input0_na",
-          "label": "终止形／连用形 · 排除指定活用型",
-          "steps": [
-            "终止形／连用形 · 排除指定活用型"
-          ]
-        },
-        {
-          "categories": [
+            "文語用言",
+            "動詞",
+            "形容詞",
+            "形状詞",
             "助動詞"
           ],
           "exact_category": true,
@@ -6070,117 +5814,26 @@
             "助動詞-タリ",
             "助動詞-リ",
             "助動詞-メリ",
-            "助動詞-ナリ"
+            "助動詞-ナリ",
+            "助動詞-ズ",
+            "助動詞-ヌ",
+            "文語助動詞-ズ",
+            "文語助動詞-ヌ"
           ],
           "forms": [
-            "terminal",
-            "continuative"
-          ],
-          "group": "助动词",
-          "id": "input0_auxiliary",
-          "label": "终止形／连用形 · 排除指定活用型",
-          "steps": [
-            "终止形／连用形 · 排除指定活用型"
-          ]
-        },
-        {
-          "categories": [
-            "文語用言"
-          ],
-          "ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
+            "terminal"
           ],
           "group": "文言用言",
-          "id": "input1_classical",
-          "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-          "steps": [
-            "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-          ]
+          "id": "input0",
+          "label": "一般动词・形容词终止形",
+          "steps": []
         },
         {
           "categories": [
-            "動詞"
-          ],
-          "ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
-          ],
-          "group": "动词",
-          "id": "input1_verb",
-          "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-          "steps": [
-            "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-          ]
-        },
-        {
-          "categories": [
-            "形容詞"
-          ],
-          "ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
-          ],
-          "group": "イ形容词",
-          "id": "input1_adjective",
-          "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-          "steps": [
-            "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-          ]
-        },
-        {
-          "categories": [
-            "形状詞"
-          ],
-          "ctypes": [
-            "文語ラ行変格",
-            "ラ行変格",
-            "助動詞-ケリ",
-            "助動詞-タリ",
-            "助動詞-リ",
-            "助動詞-メリ",
-            "助動詞-ナリ"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
-          ],
-          "group": "ナ形容词",
-          "id": "input1_na",
-          "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
-          "steps": [
-            "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
-          ]
-        },
-        {
-          "categories": [
+            "文語用言",
+            "動詞",
+            "形容詞",
+            "形状詞",
             "助動詞"
           ],
           "ctypes": [
@@ -6196,12 +5849,56 @@
           "forms": [
             "attributive"
           ],
-          "group": "助动词",
-          "id": "input1_auxiliary",
-          "label": "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ",
+          "group": "文言用言",
+          "id": "input1",
+          "label": "ラ变及ラ变型助动词连体形",
+          "steps": []
+        },
+        {
+          "categories": [
+            "文語用言",
+            "動詞",
+            "形容詞",
+            "形状詞",
+            "助動詞"
+          ],
+          "ctypes": [
+            "助動詞-ズ",
+            "助動詞-ヌ",
+            "文語助動詞-ズ",
+            "文語助動詞-ヌ"
+          ],
+          "exact_category": true,
+          "forms": [
+            "attributive"
+          ],
+          "group": "文言用言",
+          "id": "input2",
+          "label": "文言助动词：ず",
           "steps": [
-            "连体形 · 文語ラ行変格／ラ行変格／助動詞-ケリ／助動詞-タリ／助動詞-リ／助動詞-メリ／助動詞-ナリ"
+            "变ざる"
           ]
+        },
+        {
+          "categories": [
+            "文語用言",
+            "動詞"
+          ],
+          "ctypes": [
+            "上一段",
+            "下一段",
+            "カ行変格",
+            "文語上一段",
+            "文語下一段"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "文言用言",
+          "id": "input3",
+          "label": "一段／カ变连用形（兼容）",
+          "steps": []
         }
       ],
       "source": "classical_auxiliaries"
@@ -7740,36 +7437,14 @@
     },
     "classical_su": {
       "ctype_mode": "classical_prefix",
-      "label": "使役",
+      "label": "使役／尊敬",
       "operators": [
         "classical_su"
       ],
       "paths": [
         {
           "categories": [
-            "文語用言"
-          ],
-          "ctypes": [
-            "文語四段",
-            "四段",
-            "文語ナ行変格",
-            "ナ行変格",
-            "文語ラ行変格",
-            "ラ行変格"
-          ],
-          "exact_category": true,
-          "forms": [
-            "irrealis"
-          ],
-          "group": "文言用言",
-          "id": "input0_classical",
-          "label": "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格",
-          "steps": [
-            "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格"
-          ]
-        },
-        {
-          "categories": [
+            "文語用言",
             "動詞"
           ],
           "ctypes": [
@@ -7784,12 +7459,10 @@
           "forms": [
             "irrealis"
           ],
-          "group": "动词",
-          "id": "input0_verb",
-          "label": "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格",
-          "steps": [
-            "未然形 · 文語四段／四段／文語ナ行変格／ナ行変格／文語ラ行変格／ラ行変格"
-          ]
+          "group": "文言用言",
+          "id": "input0",
+          "label": "四段・ナ变・ラ变未然形",
+          "steps": []
         }
       ],
       "source": "classical_auxiliaries"
@@ -7853,85 +7526,25 @@
     },
     "classical_tari_perfect": {
       "ctype_mode": "classical_prefix",
-      "label": "存续／完了",
+      "label": "文言完了／存续",
       "operators": [
         "classical_tari_perfect"
       ],
       "paths": [
         {
           "categories": [
-            "文語用言"
-          ],
-          "exact_category": true,
-          "forms": [
-            "continuative"
-          ],
-          "group": "文言用言",
-          "id": "input0_classical",
-          "label": "连用形",
-          "steps": [
-            "连用形"
-          ]
-        },
-        {
-          "categories": [
-            "動詞"
-          ],
-          "exact_category": true,
-          "forms": [
-            "continuative"
-          ],
-          "group": "动词",
-          "id": "input0_verb",
-          "label": "连用形",
-          "steps": [
-            "连用形"
-          ]
-        },
-        {
-          "categories": [
-            "形容詞"
-          ],
-          "exact_category": true,
-          "forms": [
-            "continuative"
-          ],
-          "group": "イ形容词",
-          "id": "input0_adjective",
-          "label": "连用形",
-          "steps": [
-            "连用形"
-          ]
-        },
-        {
-          "categories": [
-            "形状詞"
-          ],
-          "exact_category": true,
-          "forms": [
-            "continuative"
-          ],
-          "group": "ナ形容词",
-          "id": "input0_na",
-          "label": "连用形",
-          "steps": [
-            "连用形"
-          ]
-        },
-        {
-          "categories": [
+            "文語用言",
+            "動詞",
             "助動詞"
           ],
           "exact_category": true,
           "forms": [
             "continuative"
           ],
-          "group": "助动词",
-          "id": "input0_auxiliary",
-          "label": "连用形",
-          "steps": [
-            "连用形"
-          ]
+          "group": "文言用言",
+          "id": "input0",
+          "label": "用言连用形",
+          "steps": []
         }
       ],
       "source": "classical_auxiliaries"
@@ -8018,11 +7631,24 @@
     },
     "classical_yaunari": {
       "ctype_mode": "classical_prefix",
-      "label": "比况／例示",
+      "label": "文言比况／例示",
       "operators": [
         "classical_yaunari"
       ],
       "paths": [
+        {
+          "categories": [
+            "形状詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "stem"
+          ],
+          "group": "ナ形容词",
+          "id": "input0_na",
+          "label": "词干（＋の）",
+          "steps": []
+        },
         {
           "categories": [
             "名詞",
@@ -8034,25 +7660,25 @@
           ],
           "group": "名词",
           "id": "input0_noun",
-          "label": "词干",
-          "steps": [
-            "词干"
-          ]
+          "label": "词干＋の",
+          "steps": []
         },
         {
           "categories": [
-            "形状詞"
+            "文語用言",
+            "動詞",
+            "形容詞",
+            "形状詞",
+            "助動詞"
           ],
           "exact_category": true,
           "forms": [
-            "stem"
+            "attributive"
           ],
-          "group": "ナ形容词",
-          "id": "input0_na",
-          "label": "词干",
-          "steps": [
-            "词干"
-          ]
+          "group": "文言用言",
+          "id": "input1",
+          "label": "用言连体形",
+          "steps": []
         }
       ],
       "source": "classical_auxiliaries"
@@ -8192,8 +7818,7 @@
       "operators": [
         "contracted_te_iku",
         "contracted_te_iru",
-        "contracted_te_oku",
-        "contracted_te_shimau"
+        "contracted_te_oku"
       ],
       "paths": [
         {
@@ -8530,6 +8155,111 @@
             "名词",
             "で"
           ]
+        }
+      ]
+    },
+    "contracted_te_shimau": {
+      "label": "完成／遗憾",
+      "operators": [
+        "contracted_te_shimau"
+      ],
+      "paths": [
+        {
+          "branch": "て",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "exclude_ctypes": [
+            "五段-ガ行",
+            "五段-ナ行",
+            "五段-バ行",
+            "五段-マ行",
+            "助動詞-マス",
+            "助動詞-タイ",
+            "助動詞-ナイ",
+            "助動詞-ダ",
+            "助動詞-デス"
+          ],
+          "exclude_previous_operators": [
+            "causative",
+            "passive_potential"
+          ],
+          "forms": [
+            "continuative"
+          ],
+          "group": "动词／助动词",
+          "id": "te",
+          "label": "て形",
+          "next": {
+            "starts_with": {
+              "surface": [
+                "ちゃ"
+              ]
+            }
+          },
+          "steps": []
+        },
+        {
+          "branch": "で",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "ctypes": [
+            "五段-ガ行",
+            "五段-ナ行",
+            "五段-バ行",
+            "五段-マ行"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "causative",
+            "passive_potential"
+          ],
+          "forms": [
+            "continuative"
+          ],
+          "group": "动词／助动词",
+          "id": "de",
+          "label": "で形",
+          "next": {
+            "starts_with": {
+              "surface": [
+                "じゃ"
+              ]
+            }
+          },
+          "steps": [
+            "拨音便／イ音便"
+          ]
+        },
+        {
+          "branch": "て",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "动词／助动词",
+          "id": "voice",
+          "label": "被动／使役て形",
+          "next": {
+            "starts_with": {
+              "surface": [
+                "ちゃ"
+              ]
+            }
+          },
+          "previous_operators": [
+            "causative",
+            "passive_potential"
+          ],
+          "steps": []
         }
       ]
     },
@@ -9582,8 +9312,7 @@
     "irrealis": {
       "label": "可能、被动等／使役",
       "operators": [
-        "causative",
-        "passive_potential"
+        "causative"
       ],
       "paths": [
         {
@@ -11448,93 +11177,172 @@
       "source": "predicate_links"
     },
     "negative": {
-      "label": "否定ない",
+      "label": "否定",
       "operators": [
         "negative"
       ],
       "paths": [
         {
           "categories": [
-            "動詞",
-            "助動詞"
+            "動詞"
+          ],
+          "ctypes": [
+            "五段"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "passive_potential",
+            "causative"
           ],
           "forms": [
             "irrealis"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "verb",
-          "label": "动词否定",
+          "label": "五段未然形",
           "steps": [
-            "未然形"
+            "词尾变ア段（词尾う→わ）"
+          ]
+        },
+        {
+          "categories": [
+            "動詞"
+          ],
+          "ctypes": [
+            "上一段",
+            "下一段"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "passive_potential",
+            "causative"
+          ],
+          "forms": [
+            "irrealis"
+          ],
+          "group": "动词／助动词",
+          "id": "ichidan",
+          "label": "一段未然形",
+          "steps": [
+            "去る"
+          ]
+        },
+        {
+          "categories": [
+            "動詞"
+          ],
+          "ctypes": [
+            "カ行変格"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "passive_potential",
+            "causative"
+          ],
+          "forms": [
+            "irrealis"
+          ],
+          "group": "动词／助动词",
+          "id": "kuru",
+          "label": "カ变：来る",
+          "steps": [
+            "变こ"
+          ]
+        },
+        {
+          "categories": [
+            "動詞"
+          ],
+          "ctypes": [
+            "サ行変格"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "passive_potential",
+            "causative"
+          ],
+          "forms": [
+            "irrealis"
+          ],
+          "group": "动词／助动词",
+          "id": "suru",
+          "label": "サ变：する",
+          "steps": [
+            "变し"
+          ]
+        },
+        {
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "irrealis"
+          ],
+          "group": "动词／助动词",
+          "id": "auxiliary",
+          "label": "助动词未然形",
+          "previous_operators": [
+            "passive_potential",
+            "causative"
+          ],
+          "steps": [
+            "れる→れ / せる→せ"
           ]
         },
         {
           "categories": [
             "形容詞"
           ],
+          "exact_category": true,
           "forms": [
-            "continuative"
+            "continuative",
+            "terminal"
           ],
           "group": "イ形容词",
           "id": "adjective",
-          "label": "形容词否定",
+          "label": "连用形",
           "steps": [
-            "连用形：く"
+            "词尾い变く"
           ]
         },
         {
           "categories": [
             "形状詞"
           ],
+          "exact_category": true,
           "forms": [
-            "continuative"
+            "continuative",
+            "terminal"
           ],
-          "group": "名词／ナ形容词",
+          "group": "ナ形容词",
           "id": "judgement",
-          "label": "判断否定",
-          "predecessors": [
-            {},
-            {
-              "equals": {
-                "surface": [
-                  "で"
-                ]
-              }
-            }
-          ],
+          "label": "词干＋で",
           "previous_operators": [
-            "copula_de"
-          ],
-          "steps": [
-            "判断连用形",
-            "で"
-          ]
-        },
-        {
-          "forms": [
-            "terminal",
-            "continuative"
-          ],
-          "group": "口语判断否定",
-          "id": "judgement_janai",
-          "label": "口语判断否定：じゃない",
-          "predecessors": [
-            {},
-            {
-              "equals": {
-                "surface": [
-                  "じゃ"
-                ]
-              }
-            }
-          ],
-          "previous_operators": [
+            "copula_de",
             "copula"
           ],
-          "steps": [
-            "口语断定缩约",
-            "じゃ"
-          ]
+          "steps": []
+        },
+        {
+          "categories": [
+            "名詞",
+            "代名詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative",
+            "terminal"
+          ],
+          "group": "名词",
+          "id": "noun",
+          "label": "词干＋で",
+          "previous_operators": [
+            "copula_de",
+            "copula"
+          ],
+          "steps": []
         }
       ]
     },
@@ -11697,20 +11505,18 @@
       "paths": [
         {
           "categories": [
-            "名詞",
-            "代名詞"
+            "動詞",
+            "助動詞",
+            "文語用言"
           ],
           "exact_category": true,
-          "exclude_previous_operators": [
-            "attributive_na"
-          ],
           "forms": [
             "terminal",
             "attributive"
           ],
-          "group": "名词",
-          "id": "no_judgement_noun",
-          "label": "谓语连体形＋の／ん",
+          "group": "动词／助动词",
+          "id": "no_verb",
+          "label": "连体形",
           "next": {
             "equals": {
               "surface": [
@@ -11719,55 +11525,24 @@
               ]
             }
           },
-          "steps": [
-            "谓语连体形"
-          ]
+          "steps": []
         },
         {
           "categories": [
-            "名詞",
-            "代名詞"
+            "形容詞",
+            "助動詞"
           ],
-          "connector": "attributive_na",
-          "connector_paths": [
-            "noun_nominalization"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
-          ],
-          "group": "名词",
-          "id": "no_noun_na",
-          "label": "经连体修饰な",
-          "next": {
-            "equals": {
-              "lemma": [
-                "の"
-              ],
-              "pos": [
-                "助詞"
-              ],
-              "surface": [
-                "の",
-                "ん"
-              ]
-            }
-          },
-          "steps": [
-            "な"
-          ]
-        },
-        {
-          "categories": [
-            "形容詞"
+          "ctypes": [
+            "助動詞-タイ",
+            "助動詞-ナイ"
           ],
           "exact_category": true,
           "forms": [
             "stem"
           ],
-          "group": "イ形容词",
-          "id": "sa_adjective",
-          "label": "词干＋さ",
+          "group": "动词／助动词",
+          "id": "sa_auxiliary",
+          "label": "助动词：たい／ない",
           "next": {
             "equals": {
               "base": [
@@ -11776,8 +11551,56 @@
             }
           },
           "steps": [
-            "词干＋さ"
+            "去い"
           ]
+        },
+        {
+          "categories": [
+            "形容詞"
+          ],
+          "exact_category": true,
+          "exclude_ctypes": [
+            "助動詞-タイ",
+            "助動詞-ナイ"
+          ],
+          "forms": [
+            "stem"
+          ],
+          "group": "イ形容词",
+          "id": "sa_adjective",
+          "label": "词干",
+          "next": {
+            "equals": {
+              "base": [
+                "さ"
+              ]
+            }
+          },
+          "steps": [
+            "去い"
+          ]
+        },
+        {
+          "categories": [
+            "形容詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "terminal",
+            "attributive"
+          ],
+          "group": "イ形容词",
+          "id": "no_adjective",
+          "label": "连体形",
+          "next": {
+            "equals": {
+              "surface": [
+                "の",
+                "ん"
+              ]
+            }
+          },
+          "steps": []
         },
         {
           "categories": [
@@ -11789,7 +11612,7 @@
           ],
           "group": "ナ形容词",
           "id": "sa_na",
-          "label": "词干＋さ",
+          "label": "词干",
           "next": {
             "equals": {
               "base": [
@@ -11797,187 +11620,46 @@
               ]
             }
           },
-          "steps": [
-            "词干＋さ"
-          ]
-        },
-        {
-          "categories": [
-            "助動詞"
-          ],
-          "exact_category": true,
-          "forms": [
-            "stem"
-          ],
-          "group": "助动词",
-          "id": "sa_auxiliary",
-          "label": "词干＋さ",
-          "next": {
-            "equals": {
-              "base": [
-                "さ"
-              ]
-            }
-          },
-          "steps": [
-            "词干＋さ"
-          ]
-        },
-        {
-          "categories": [
-            "動詞"
-          ],
-          "exact_category": true,
-          "exclude_previous_operators": [
-            "attributive_na"
-          ],
-          "forms": [
-            "terminal",
-            "attributive"
-          ],
-          "group": "动词",
-          "id": "no_verb",
-          "label": "连体形＋の／ん",
-          "next": {
-            "equals": {
-              "surface": [
-                "の",
-                "ん"
-              ]
-            }
-          },
-          "steps": [
-            "连体形＋の／ん"
-          ]
-        },
-        {
-          "categories": [
-            "形容詞"
-          ],
-          "exact_category": true,
-          "exclude_previous_operators": [
-            "attributive_na"
-          ],
-          "forms": [
-            "terminal",
-            "attributive"
-          ],
-          "group": "イ形容词",
-          "id": "no_adjective",
-          "label": "连体形＋の／ん",
-          "next": {
-            "equals": {
-              "surface": [
-                "の",
-                "ん"
-              ]
-            }
-          },
-          "steps": [
-            "连体形＋の／ん"
-          ]
+          "steps": []
         },
         {
           "categories": [
             "形状詞"
           ],
           "exact_category": true,
-          "exclude_previous_operators": [
-            "attributive_na"
-          ],
           "forms": [
             "terminal",
-            "attributive"
-          ],
-          "group": "ナ形容词",
-          "id": "no_na",
-          "label": "谓语连体形＋の／ん",
-          "next": {
-            "equals": {
-              "surface": [
-                "の",
-                "ん"
-              ]
-            }
-          },
-          "steps": [
-            "谓语连体形"
-          ]
-        },
-        {
-          "categories": [
-            "形状詞"
-          ],
-          "connector": "attributive_na",
-          "connector_paths": [
-            "na",
-            "adverb",
-            "adverb_context"
-          ],
-          "exact_category": true,
-          "forms": [
             "attributive"
           ],
           "group": "ナ形容词",
           "id": "no_na_attributive",
-          "label": "经连体修饰な",
+          "label": "词干＋な",
           "next": {
             "equals": {
-              "lemma": [
-                "の"
-              ],
-              "pos": [
-                "助詞"
-              ],
               "surface": [
                 "の",
                 "ん"
               ]
             }
           },
-          "steps": [
-            "な"
-          ]
-        },
-        {
-          "categories": [
-            "助動詞"
-          ],
-          "exact_category": true,
-          "exclude_previous_operators": [
+          "previous_operators": [
             "attributive_na"
           ],
-          "forms": [
-            "terminal",
-            "attributive"
-          ],
-          "group": "助动词",
-          "id": "no_auxiliary",
-          "label": "连体形＋の／ん",
-          "next": {
-            "equals": {
-              "surface": [
-                "の",
-                "ん"
-              ]
-            }
-          },
-          "steps": [
-            "连体形＋の／ん"
-          ]
+          "steps": []
         },
         {
           "categories": [
-            "文語用言"
+            "名詞",
+            "代名詞"
           ],
           "exact_category": true,
           "forms": [
             "terminal",
             "attributive"
           ],
-          "group": "文言用言",
-          "id": "no_classical",
-          "label": "连体形＋の／ん",
+          "group": "名词",
+          "id": "no_noun_na",
+          "label": "词干＋な",
           "next": {
             "equals": {
               "surface": [
@@ -11986,44 +11668,10 @@
               ]
             }
           },
-          "steps": [
-            "连体形＋の／ん"
-          ]
-        },
-        {
-          "categories": [
-            "動詞",
-            "形容詞",
-            "助動詞"
+          "previous_operators": [
+            "attributive_na"
           ],
-          "connector": "attributive_na",
-          "connector_paths": [
-            "restriction_nominalization"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
-          ],
-          "group": "用言",
-          "id": "no_restriction_na",
-          "label": "经限定成分与连体修饰な",
-          "next": {
-            "equals": {
-              "lemma": [
-                "の"
-              ],
-              "pos": [
-                "助詞"
-              ],
-              "surface": [
-                "の",
-                "ん"
-              ]
-            }
-          },
-          "steps": [
-            "な"
-          ]
+          "steps": []
         }
       ]
     },
@@ -12083,27 +11731,146 @@
         }
       ]
     },
-    "past": {
-      "label": "过去た／だ",
+    "passive_potential": {
+      "label": "被动／可能等",
       "operators": [
-        "past"
+        "passive_potential"
       ],
       "paths": [
         {
           "categories": [
             "動詞"
           ],
+          "ctypes": [
+            "五段"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "causative"
+          ],
+          "forms": [
+            "irrealis"
+          ],
+          "group": "动词／助动词",
+          "id": "godan",
+          "label": "五段未然形",
+          "steps": [
+            "词尾变ア段"
+          ]
+        },
+        {
+          "categories": [
+            "動詞"
+          ],
+          "ctypes": [
+            "上一段",
+            "下一段"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "causative"
+          ],
+          "forms": [
+            "irrealis"
+          ],
+          "group": "动词／助动词",
+          "id": "ichidan",
+          "label": "一段未然形",
+          "steps": [
+            "去る"
+          ]
+        },
+        {
+          "categories": [
+            "動詞"
+          ],
+          "ctypes": [
+            "カ行変格"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "causative"
+          ],
+          "forms": [
+            "irrealis"
+          ],
+          "group": "动词／助动词",
+          "id": "kuru",
+          "label": "カ变：来る",
+          "steps": [
+            "变こ"
+          ]
+        },
+        {
+          "categories": [
+            "動詞"
+          ],
+          "ctypes": [
+            "サ行変格"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "causative"
+          ],
+          "forms": [
+            "irrealis"
+          ],
+          "group": "动词／助动词",
+          "id": "suru",
+          "label": "サ变：する",
+          "steps": [
+            "变さ"
+          ]
+        },
+        {
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "irrealis"
+          ],
+          "group": "动词／助动词",
+          "id": "causative",
+          "label": "助动词：せる／させる",
+          "previous_operators": [
+            "causative"
+          ],
+          "steps": [
+            "变せ／させ"
+          ]
+        }
+      ]
+    },
+    "past": {
+      "label": "过去／完成",
+      "operators": [
+        "past"
+      ],
+      "paths": [
+        {
+          "categories": [
+            "動詞",
+            "助動詞",
+            "文語用言"
+          ],
+          "exact_category": true,
           "exclude_ctypes": [
             "五段-ガ行",
             "五段-ナ行",
             "五段-バ行",
             "五段-マ行",
-            "助動詞-マス"
+            "助動詞-マス",
+            "助動詞-タイ",
+            "助動詞-ナイ",
+            "助動詞-ダ",
+            "助動詞-デス"
           ],
           "forms": [
             "continuative"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "verb_te",
           "label": "一段／变格／五段清音",
           "next": {
@@ -12116,13 +11883,13 @@
             }
           },
           "steps": [
-            "连用形及音便",
-            "た"
+            "连用形"
           ]
         },
         {
           "categories": [
-            "動詞"
+            "動詞",
+            "助動詞"
           ],
           "ctypes": [
             "五段-ガ行",
@@ -12130,10 +11897,11 @@
             "五段-バ行",
             "五段-マ行"
           ],
+          "exact_category": true,
           "forms": [
             "continuative"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "verb_de",
           "label": "五段浊音",
           "next": {
@@ -12146,73 +11914,93 @@
             }
           },
           "steps": [
-            "连用形・拨音便／イ音便",
-            "だ"
+            "拨音便／イ音便"
+          ]
+        },
+        {
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "ctypes": [
+            "助動詞-マス"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "动词／助动词",
+          "id": "auxiliary",
+          "label": "助动词：ます",
+          "steps": [
+            "变まし"
+          ]
+        },
+        {
+          "categories": [
+            "形容詞",
+            "助動詞"
+          ],
+          "ctypes": [
+            "助動詞-タイ",
+            "助動詞-ナイ"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "动词／助动词",
+          "id": "auxiliary_tai_nai",
+          "label": "助动词：たい／ない",
+          "steps": [
+            "变たかっ／なかっ"
           ]
         },
         {
           "categories": [
             "形容詞"
           ],
+          "exact_category": true,
+          "exclude_ctypes": [
+            "助動詞-タイ",
+            "助動詞-ナイ"
+          ],
           "forms": [
             "continuative"
           ],
           "group": "イ形容词",
           "id": "adjective",
-          "label": "形容词／ない／たい",
+          "label": "连用形",
           "steps": [
-            "连用形：かっ",
-            "た"
-          ]
-        },
-        {
-          "ctypes": [
-            "助動詞-マス"
-          ],
-          "forms": [
-            "continuative"
-          ],
-          "group": "助动词",
-          "id": "auxiliary",
-          "label": "敬体ます",
-          "steps": [
-            "连用形：まし",
-            "た"
-          ]
-        },
-        {
-          "categories": [
-            "助動詞",
-            "文語用言"
-          ],
-          "exclude_ctypes": [
-            "助動詞-マス"
-          ],
-          "forms": [
-            "continuative"
-          ],
-          "group": "助动词",
-          "id": "classical",
-          "label": "文言助动词",
-          "steps": [
-            "连用形",
-            "た"
+            "词尾い变かっ"
           ]
         },
         {
           "categories": [
             "形状詞"
           ],
+          "exact_category": true,
           "forms": [
             "continuative"
           ],
-          "group": "判断",
-          "id": "judgement",
-          "label": "判断结构",
-          "steps": [
-            "连用形：だっ／でし",
-            "た"
-          ]
+          "group": "ナ形容词",
+          "id": "na",
+          "label": "词干＋だっ／でし",
+          "steps": []
+        },
+        {
+          "categories": [
+            "名詞",
+            "代名詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "名词",
+          "id": "noun",
+          "label": "词干＋だっ／でし",
+          "steps": []
         }
       ]
     },
@@ -13872,61 +13660,7 @@
       ],
       "paths": [
         {
-          "capabilities": 4,
-          "categories": [
-            "副詞"
-          ],
-          "exact_category": true,
-          "forms": [
-            "stem"
-          ],
-          "group": "副词",
-          "id": "adverb",
-          "label": "判断连用：で",
-          "next": {
-            "equals": {
-              "ctype": [
-                "助動詞-ダ"
-              ],
-              "surface": [
-                "で"
-              ]
-            }
-          },
-          "steps": [
-            "前接可判断活用的词干",
-            "で"
-          ]
-        },
-        {
-          "capabilities": 1,
-          "categories": [
-            "副詞"
-          ],
-          "exact_category": true,
-          "forms": [
-            "stem"
-          ],
-          "group": "副词",
-          "id": "adverb_context",
-          "label": "无活用副词的判断接续",
-          "next": {
-            "equals": {
-              "ctype": [
-                "助動詞-ダ"
-              ],
-              "surface": [
-                "で"
-              ]
-            }
-          },
-          "steps": [
-            "无活用词干",
-            "句中判断词",
-            "で"
-          ]
-        },
-        {
+          "branch": "て",
           "categories": [
             "動詞"
           ],
@@ -13934,6 +13668,7 @@
             "上一段",
             "下一段"
           ],
+          "exact_category": true,
           "exclude_previous_operators": [
             "causative",
             "passive_potential"
@@ -13941,9 +13676,9 @@
           "forms": [
             "continuative"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "ichidan",
-          "label": "一段动词",
+          "label": "一段连用形",
           "next": {
             "equals": {
               "surface": [
@@ -13952,23 +13687,24 @@
             }
           },
           "steps": [
-            "连用形：去る",
-            "て"
+            "去る"
           ]
         },
         {
+          "branch": "て",
           "categories": [
             "動詞"
           ],
           "ctypes": [
             "カ行変格"
           ],
+          "exact_category": true,
           "forms": [
             "continuative"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "kuru",
-          "label": "カ变动词",
+          "label": "カ变：来る",
           "next": {
             "equals": {
               "surface": [
@@ -13977,23 +13713,24 @@
             }
           },
           "steps": [
-            "连用形：き",
-            "て"
+            "变き"
           ]
         },
         {
+          "branch": "て",
           "categories": [
             "動詞"
           ],
           "ctypes": [
             "サ行変格"
           ],
+          "exact_category": true,
           "forms": [
             "continuative"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "suru",
-          "label": "サ变动词",
+          "label": "サ变：する",
           "next": {
             "equals": {
               "surface": [
@@ -14002,17 +13739,18 @@
             }
           },
           "steps": [
-            "连用形：し",
-            "て"
+            "变し"
           ]
         },
         {
+          "branch": "て",
           "categories": [
             "動詞"
           ],
           "ctypes": [
             "五段"
           ],
+          "exact_category": true,
           "exclude_ctypes": [
             "五段-ガ行",
             "五段-ナ行",
@@ -14022,9 +13760,9 @@
           "forms": [
             "continuative"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "godan_te",
-          "label": "五段动词 · 清音",
+          "label": "五段清音",
           "next": {
             "equals": {
               "surface": [
@@ -14033,11 +13771,11 @@
             }
           },
           "steps": [
-            "连用形・イ音便／促音便",
-            "て"
+            "促音便／イ音便"
           ]
         },
         {
+          "branch": "で",
           "categories": [
             "動詞"
           ],
@@ -14047,12 +13785,13 @@
             "五段-バ行",
             "五段-マ行"
           ],
+          "exact_category": true,
           "forms": [
             "continuative"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "godan_de",
-          "label": "五段动词 · 浊音",
+          "label": "五段浊音",
           "next": {
             "equals": {
               "surface": [
@@ -14061,21 +13800,77 @@
             }
           },
           "steps": [
-            "连用形・拨音便／イ音便",
-            "で"
+            "拨音便／イ音便"
           ]
         },
         {
+          "branch": "て",
           "categories": [
             "動詞",
             "助動詞"
           ],
+          "ctypes": [
+            "助動詞-マス"
+          ],
+          "exact_category": true,
           "forms": [
             "continuative"
           ],
-          "group": "助动词",
+          "group": "动词／助动词",
+          "id": "masu",
+          "label": "助动词：ます",
+          "next": {
+            "equals": {
+              "surface": [
+                "て"
+              ]
+            }
+          },
+          "steps": [
+            "变まし"
+          ]
+        },
+        {
+          "branch": "て",
+          "categories": [
+            "形容詞",
+            "助動詞"
+          ],
+          "ctypes": [
+            "助動詞-タイ",
+            "助動詞-ナイ"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "动词／助动词",
+          "id": "desire_negative",
+          "label": "助动词：たい／ない",
+          "next": {
+            "equals": {
+              "surface": [
+                "て"
+              ]
+            }
+          },
+          "steps": [
+            "变たく／なく"
+          ]
+        },
+        {
+          "branch": "て",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "动词／助动词",
           "id": "voice",
-          "label": "被动／使役",
+          "label": "被动／使役连用形",
           "next": {
             "equals": {
               "surface": [
@@ -14088,36 +13883,15 @@
             "passive_potential"
           ],
           "steps": [
-            "连用形：去る",
-            "て"
+            "去る"
           ]
         },
         {
-          "ctypes": [
-            "助動詞-マス"
-          ],
-          "forms": [
-            "continuative"
-          ],
-          "group": "助动词",
-          "id": "masu",
-          "label": "敬体ます",
-          "next": {
-            "equals": {
-              "surface": [
-                "て"
-              ]
-            }
-          },
-          "steps": [
-            "连用形：まし",
-            "て"
-          ]
-        },
-        {
+          "branch": "て",
           "categories": [
             "形容詞"
           ],
+          "exact_category": true,
           "exclude_ctypes": [
             "助動詞-ナイ",
             "助動詞-タイ"
@@ -14127,7 +13901,7 @@
           ],
           "group": "イ形容词",
           "id": "adjective",
-          "label": "形容词",
+          "label": "连用形",
           "next": {
             "equals": {
               "surface": [
@@ -14136,64 +13910,15 @@
             }
           },
           "steps": [
-            "连用形：词尾变く",
-            "て"
+            "词尾い变く"
           ]
         },
         {
-          "categories": [
-            "形容詞"
-          ],
-          "ctypes": [
-            "助動詞-ナイ"
-          ],
-          "forms": [
-            "continuative"
-          ],
-          "group": "否定",
-          "id": "negative",
-          "label": "否定ない",
-          "next": {
-            "equals": {
-              "surface": [
-                "て"
-              ]
-            }
-          },
-          "steps": [
-            "连用形：なく",
-            "て"
-          ]
-        },
-        {
-          "categories": [
-            "形容詞"
-          ],
-          "ctypes": [
-            "助動詞-タイ"
-          ],
-          "forms": [
-            "continuative"
-          ],
-          "group": "助动词",
-          "id": "desire",
-          "label": "愿望たい",
-          "next": {
-            "equals": {
-              "surface": [
-                "て"
-              ]
-            }
-          },
-          "steps": [
-            "连用形：たく",
-            "て"
-          ]
-        },
-        {
+          "branch": "で",
           "categories": [
             "形状詞"
           ],
+          "exact_category": true,
           "forms": [
             "stem",
             "terminal",
@@ -14201,7 +13926,7 @@
           ],
           "group": "ナ形容词",
           "id": "na",
-          "label": "判断连用",
+          "label": "词干",
           "next": {
             "equals": {
               "surface": [
@@ -14209,22 +13934,21 @@
               ]
             }
           },
-          "steps": [
-            "词干",
-            "で"
-          ]
+          "steps": []
         },
         {
+          "branch": "で",
           "categories": [
             "名詞",
             "代名詞"
           ],
+          "exact_category": true,
           "forms": [
             "stem"
           ],
           "group": "名词",
           "id": "noun",
-          "label": "判断连用",
+          "label": "词干",
           "next": {
             "equals": {
               "surface": [
@@ -14232,10 +13956,352 @@
               ]
             }
           },
+          "steps": []
+        },
+        {
+          "branch": "で",
+          "categories": [
+            "副詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "stem"
+          ],
+          "group": "副词",
+          "id": "adverb",
+          "label": "词干",
+          "next": {
+            "equals": {
+              "ctype": [
+                "助動詞-ダ"
+              ],
+              "surface": [
+                "で"
+              ]
+            }
+          },
+          "steps": []
+        }
+      ]
+    },
+    "te_goran": {
+      "label": "建议尝试",
+      "operators": [
+        "te_goran"
+      ],
+      "paths": [
+        {
+          "branch": "て",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "exclude_ctypes": [
+            "五段-ガ行",
+            "五段-ナ行",
+            "五段-バ行",
+            "五段-マ行",
+            "助動詞-マス",
+            "助動詞-タイ",
+            "助動詞-ナイ"
+          ],
+          "exclude_previous_operators": [
+            "passive_potential",
+            "causative"
+          ],
+          "forms": [
+            "te"
+          ],
+          "group": "动词／助动词",
+          "id": "te",
+          "label": "て形",
+          "steps": []
+        },
+        {
+          "branch": "で",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "ctypes": [
+            "五段-ガ行",
+            "五段-ナ行",
+            "五段-バ行",
+            "五段-マ行"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "passive_potential",
+            "causative"
+          ],
+          "forms": [
+            "te"
+          ],
+          "group": "动词／助动词",
+          "id": "de",
+          "label": "で形",
           "steps": [
-            "名词",
-            "で"
+            "拨音便／イ音便"
           ]
+        },
+        {
+          "branch": "て",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "te"
+          ],
+          "group": "动词／助动词",
+          "id": "voice",
+          "label": "被动／使役て形",
+          "previous_operators": [
+            "passive_potential",
+            "causative"
+          ],
+          "steps": []
+        }
+      ]
+    },
+    "te_iru": {
+      "label": "进行／状态持续",
+      "operators": [
+        "te_iru"
+      ],
+      "paths": [
+        {
+          "branch": "て",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "exclude_ctypes": [
+            "五段-ガ行",
+            "五段-ナ行",
+            "五段-バ行",
+            "五段-マ行",
+            "助動詞-ナイ"
+          ],
+          "exclude_previous_operators": [
+            "negative",
+            "negative_de",
+            "passive_potential",
+            "causative"
+          ],
+          "forms": [
+            "te"
+          ],
+          "group": "动词／助动词",
+          "id": "te",
+          "label": "て形",
+          "steps": []
+        },
+        {
+          "branch": "で",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "ctypes": [
+            "五段-ガ行",
+            "五段-ナ行",
+            "五段-バ行",
+            "五段-マ行"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "negative",
+            "negative_de",
+            "passive_potential",
+            "causative"
+          ],
+          "forms": [
+            "te"
+          ],
+          "group": "动词／助动词",
+          "id": "de",
+          "label": "で形",
+          "steps": [
+            "拨音便／イ音便"
+          ]
+        },
+        {
+          "branch": "て",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "te"
+          ],
+          "group": "动词／助动词",
+          "id": "voice_negative",
+          "label": "被动／使役て形",
+          "previous_operators": [
+            "passive_potential",
+            "causative"
+          ],
+          "steps": []
+        },
+        {
+          "branch": "で",
+          "categories": [
+            "動詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "other"
+          ],
+          "group": "动词／助动词",
+          "id": "negative_de",
+          "label": "否定：ないで",
+          "previous_operators": [
+            "negative_de"
+          ],
+          "steps": []
+        },
+        {
+          "branch": "で",
+          "categories": [
+            "形状詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "ナ形容词",
+          "id": "na",
+          "label": "词干＋で",
+          "previous_operators": [
+            "copula_de"
+          ],
+          "steps": []
+        },
+        {
+          "branch": "で",
+          "categories": [
+            "名詞",
+            "代名詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "名词",
+          "id": "noun",
+          "label": "词干＋で",
+          "previous_operators": [
+            "copula_de"
+          ],
+          "steps": []
+        }
+      ]
+    },
+    "te_kuru": {
+      "label": "趋近／逐渐显现",
+      "operators": [
+        "te_kuru"
+      ],
+      "paths": [
+        {
+          "branch": "て",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "exclude_ctypes": [
+            "五段-ガ行",
+            "五段-ナ行",
+            "五段-バ行",
+            "五段-マ行",
+            "助動詞-マス",
+            "助動詞-タイ",
+            "助動詞-ナイ"
+          ],
+          "exclude_previous_operators": [
+            "negative",
+            "negative_de",
+            "passive_potential",
+            "causative"
+          ],
+          "forms": [
+            "te"
+          ],
+          "group": "动词／助动词",
+          "id": "te",
+          "label": "て形",
+          "steps": []
+        },
+        {
+          "branch": "で",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "ctypes": [
+            "五段-ガ行",
+            "五段-ナ行",
+            "五段-バ行",
+            "五段-マ行"
+          ],
+          "exact_category": true,
+          "exclude_previous_operators": [
+            "negative",
+            "negative_de",
+            "passive_potential",
+            "causative"
+          ],
+          "forms": [
+            "te"
+          ],
+          "group": "动词／助动词",
+          "id": "de",
+          "label": "で形",
+          "steps": [
+            "拨音便／イ音便"
+          ]
+        },
+        {
+          "branch": "て",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "te"
+          ],
+          "group": "动词／助动词",
+          "id": "voice_negative",
+          "label": "被动／使役て形",
+          "previous_operators": [
+            "passive_potential",
+            "causative"
+          ],
+          "steps": []
+        },
+        {
+          "branch": "で",
+          "categories": [
+            "動詞"
+          ],
+          "exact_category": true,
+          "forms": [
+            "other"
+          ],
+          "group": "动词／助动词",
+          "id": "negative_de",
+          "label": "否定：ないで",
+          "previous_operators": [
+            "negative_de"
+          ],
+          "steps": []
         }
       ]
     },
@@ -14689,45 +14755,105 @@
           "categories": [
             "動詞"
           ],
+          "ctypes": [
+            "五段"
+          ],
           "exact_category": true,
           "forms": [
-            "irrealis"
+            "irrealis",
+            "volitional"
           ],
-          "group": "动词",
-          "id": "attached_verb",
-          "label": "未然形＋う／よう",
+          "group": "动词／助动词",
+          "id": "verb",
+          "label": "五段意向形",
           "steps": [
-            "未然形"
+            "词尾变オ段"
           ]
         },
         {
           "categories": [
+            "動詞",
             "助動詞"
           ],
-          "exact_category": true,
-          "forms": [
-            "irrealis"
+          "ctypes": [
+            "上一段",
+            "下一段",
+            "助動詞-レル",
+            "助動詞-ラレル",
+            "助動詞-セル",
+            "助動詞-サセル"
           ],
-          "group": "助动词",
-          "id": "attached_auxiliary",
-          "label": "未然形＋う／よう",
+          "exact_category": true,
+          "exclude_ctypes": [
+            "助動詞-マス"
+          ],
+          "forms": [
+            "irrealis",
+            "volitional"
+          ],
+          "group": "动词／助动词",
+          "id": "ichidan",
+          "label": "一段未然形",
           "steps": [
-            "未然形"
+            "去る"
           ]
         },
         {
           "categories": [
             "動詞"
           ],
+          "ctypes": [
+            "カ行変格"
+          ],
           "exact_category": true,
           "forms": [
+            "irrealis",
             "volitional"
           ],
-          "group": "动词",
-          "id": "verb",
-          "label": "意向形",
+          "group": "动词／助动词",
+          "id": "kuru",
+          "label": "カ变：来る",
           "steps": [
-            "意向形"
+            "变こ"
+          ]
+        },
+        {
+          "categories": [
+            "動詞"
+          ],
+          "ctypes": [
+            "サ行変格"
+          ],
+          "exact_category": true,
+          "forms": [
+            "irrealis",
+            "volitional"
+          ],
+          "group": "动词／助动词",
+          "id": "suru",
+          "label": "サ变：する",
+          "steps": [
+            "变し"
+          ]
+        },
+        {
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "ctypes": [
+            "助動詞-マス"
+          ],
+          "exact_category": true,
+          "forms": [
+            "irrealis",
+            "volitional"
+          ],
+          "group": "动词／助动词",
+          "id": "masu",
+          "label": "助动词：ます",
+          "steps": [
+            "变ましょ"
           ]
         },
         {
@@ -14736,13 +14862,14 @@
           ],
           "exact_category": true,
           "forms": [
+            "irrealis",
             "volitional"
           ],
           "group": "イ形容词",
           "id": "adjective",
-          "label": "意向形",
+          "label": "推量形",
           "steps": [
-            "意向形"
+            "词尾い变かろ"
           ]
         },
         {
@@ -14751,120 +14878,60 @@
           ],
           "exact_category": true,
           "forms": [
+            "stem",
+            "irrealis",
             "volitional"
           ],
           "group": "ナ形容词",
           "id": "na",
-          "label": "意向形",
-          "steps": [
-            "意向形"
-          ]
-        },
-        {
-          "categories": [
-            "助動詞"
-          ],
-          "exact_category": true,
-          "forms": [
-            "volitional"
-          ],
-          "group": "助动词",
-          "id": "auxiliary",
-          "label": "意向形",
-          "steps": [
-            "意向形"
-          ]
-        },
-        {
-          "categories": [
-            "文語用言"
-          ],
-          "exact_category": true,
-          "forms": [
-            "volitional"
-          ],
-          "group": "文言用言",
-          "id": "classical",
-          "label": "意向形",
-          "steps": [
-            "意向形"
-          ]
+          "label": "词干＋だろ／でしょ",
+          "steps": []
         }
       ],
       "scope": "inflection"
     },
     "volitional_to": {
-      "label": "意向接续",
+      "label": "意向引用",
       "operators": [
         "volitional_to_connection"
       ],
       "paths": [
         {
           "categories": [
-            "動詞"
+            "動詞",
+            "助動詞"
           ],
           "exact_category": true,
           "forms": [
             "volitional"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "verb",
-          "label": "意向形＋と（后接する）",
-          "steps": [
-            "意向形＋と（后接する）"
-          ]
+          "label": "意向形",
+          "steps": []
         }
       ]
     },
     "you": {
-      "label": "推量",
+      "label": "比况／推量",
       "operators": [
         "you_modality"
       ],
       "paths": [
         {
           "categories": [
-            "名詞",
-            "代名詞"
-          ],
-          "ctypes": [
-            "助動詞-ダ"
-          ],
-          "exact_category": true,
-          "forms": [
-            "attributive"
-          ],
-          "group": "名词",
-          "id": "judgement_noun",
-          "label": "判断连体形：な",
-          "next": {
-            "equals": {
-              "base": [
-                "よう",
-                "様",
-                "ようだ"
-              ]
-            }
-          },
-          "steps": [
-            "判断连体形：な"
-          ]
-        },
-        {
-          "categories": [
-            "動詞"
+            "動詞",
+            "助動詞"
           ],
           "exact_category": true,
           "forms": [
             "terminal",
             "attributive"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "verb",
           "label": "终止形／连体形",
-          "steps": [
-            "终止形／连体形"
-          ]
+          "steps": []
         },
         {
           "categories": [
@@ -14878,9 +14945,7 @@
           "group": "イ形容词",
           "id": "adjective",
           "label": "终止形／连体形",
-          "steps": [
-            "终止形／连体形"
-          ]
+          "steps": []
         },
         {
           "categories": [
@@ -14893,26 +14958,8 @@
           ],
           "group": "ナ形容词",
           "id": "na",
-          "label": "终止形／连体形",
-          "steps": [
-            "终止形／连体形"
-          ]
-        },
-        {
-          "categories": [
-            "助動詞"
-          ],
-          "exact_category": true,
-          "forms": [
-            "terminal",
-            "attributive"
-          ],
-          "group": "助动词",
-          "id": "auxiliary",
-          "label": "终止形／连体形",
-          "steps": [
-            "终止形／连体形"
-          ]
+          "label": "词干＋な",
+          "steps": []
         },
         {
           "categories": [
@@ -14927,7 +14974,7 @@
           ],
           "group": "名词",
           "id": "noun",
-          "label": "名词＋の（连续词尾成员）",
+          "label": "词干＋の",
           "next": {
             "equals": {
               "surface": [
@@ -14935,9 +14982,7 @@
               ]
             }
           },
-          "steps": [
-            "名词＋の（连续词尾成员）"
-          ]
+          "steps": []
         }
       ]
     },
@@ -14952,37 +14997,31 @@
             "動詞",
             "助動詞"
           ],
+          "exact_category": true,
           "forms": [
-            "irrealis",
-            "continuative"
+            "irrealis"
           ],
-          "group": "动词",
+          "group": "动词／助动词",
           "id": "verb",
-          "label": "动词未然",
-          "steps": [
-            "未然形",
-            "ず",
-            "接续助词に（可选）"
-          ]
+          "label": "未然形",
+          "steps": []
         },
         {
           "categories": [
-            "文語用言"
+            "動詞"
           ],
-          "exclude_ctypes": [
-            "文語形容詞"
+          "ctypes": [
+            "上一段",
+            "下一段"
           ],
+          "exact_category": true,
           "forms": [
-            "irrealis",
             "continuative"
           ],
-          "group": "文言用言",
-          "id": "classical",
-          "label": "文言活用",
-          "steps": [
-            "文言前接形",
-            "ず"
-          ]
+          "group": "动词／助动词",
+          "id": "verb_ichidan_compat",
+          "label": "一段连用形（兼容）",
+          "steps": []
         },
         {
           "categories": [
@@ -14993,19 +15032,18 @@
             "形容詞",
             "文語形容詞"
           ],
+          "exact_category": true,
           "exclude_ctypes": [
             "形容詞-ク復元"
           ],
           "forms": [
             "irrealis"
           ],
-          "group": "形容词",
+          "group": "イ形容词",
           "id": "adjective",
-          "label": "形容词未然",
+          "label": "カリ活用未然形",
           "steps": [
-            "未然形：から",
-            "ず",
-            "接续助词に（可选）"
+            "变から"
           ]
         },
         {
@@ -15015,17 +15053,20 @@
           "ctypes": [
             "形容詞-ク復元"
           ],
+          "exact_category": true,
           "forms": [
             "irrealis"
           ],
-          "group": "形容词",
+          "group": "イ形容词",
           "id": "recovered_adjective",
-          "label": "形容词未然 · 分词恢复",
+          "label": "カリ活用词干还原",
           "predecessors": [
             {
               "equals": {
-                "surface": [
-                  "高"
+                "pos": [
+                  "接尾辞",
+                  "形容詞",
+                  "名詞"
                 ]
               }
             },
@@ -15038,10 +15079,41 @@
             }
           ],
           "steps": [
-            "未然形：から",
-            "ず",
-            "に"
+            "变から"
           ]
+        },
+        {
+          "categories": [
+            "文語用言"
+          ],
+          "exact_category": true,
+          "exclude_ctypes": [
+            "文語形容詞"
+          ],
+          "forms": [
+            "irrealis"
+          ],
+          "group": "文言用言",
+          "id": "classical",
+          "label": "未然形",
+          "steps": []
+        },
+        {
+          "categories": [
+            "文語用言"
+          ],
+          "ctypes": [
+            "文語上一段",
+            "文語下一段"
+          ],
+          "exact_category": true,
+          "forms": [
+            "continuative"
+          ],
+          "group": "文言用言",
+          "id": "classical_ichidan_compat",
+          "label": "文言一段连用形（兼容）",
+          "steps": []
         }
       ]
     }
@@ -15109,11 +15181,11 @@
             "助動詞-ヌ",
             "助動詞-ズ"
           ],
+          "lemma": [
+            "ず"
+          ],
           "pos": [
             "助動詞"
-          ],
-          "surface": [
-            "ず"
           ]
         }
       }
@@ -15960,7 +16032,8 @@
       "when": [
         {
           "categories": [
-            "動詞"
+            "動詞",
+            "助動詞"
           ],
           "following": {
             "equals": {
@@ -15998,7 +16071,8 @@
       "when": [
         {
           "categories": [
-            "動詞"
+            "動詞",
+            "助動詞"
           ],
           "forms": [
             "other"
@@ -17088,6 +17162,37 @@
               ]
             }
           }
+        },
+        {
+          "categories": [
+            "名詞",
+            "代名詞"
+          ],
+          "forms": [
+            "terminal",
+            "attributive"
+          ],
+          "next": {
+            "equals": {
+              "lemma": [
+                "の"
+              ],
+              "pos": [
+                "助詞"
+              ],
+              "sub": [
+                "準体助詞"
+              ],
+              "surface": [
+                "の",
+                "ん"
+              ]
+            }
+          },
+          "operators": [
+            "copula_past",
+            "attributive_na"
+          ]
         }
       ]
     },
@@ -17167,7 +17272,8 @@
           "categories": [
             "名詞",
             "代名詞",
-            "形状詞"
+            "形状詞",
+            "副詞"
           ],
           "following": {
             "equals": {
@@ -17508,6 +17614,102 @@
               ]
             }
           }
+        },
+        {
+          "forms": [
+            "continuative"
+          ],
+          "next": {
+            "equals": {
+              "base": [
+                "いる",
+                "居る",
+                "おる"
+              ],
+              "pos": [
+                "動詞"
+              ]
+            }
+          },
+          "operators": [
+            "copula_de"
+          ]
+        },
+        {
+          "forms": [
+            "continuative"
+          ],
+          "next": {
+            "equals": {
+              "base": [
+                "いい",
+                "よい",
+                "良い"
+              ],
+              "pos": [
+                "形容詞"
+              ]
+            }
+          },
+          "operators": [
+            "copula_de"
+          ]
+        },
+        {
+          "forms": [
+            "continuative"
+          ],
+          "next": {
+            "equals": {
+              "base": [
+                "たまる",
+                "堪る",
+                "なる",
+                "成る"
+              ],
+              "pos": [
+                "動詞"
+              ]
+            }
+          },
+          "operators": [
+            "copula_de"
+          ]
+        },
+        {
+          "forms": [
+            "other"
+          ],
+          "next": {
+            "equals": {
+              "base": [
+                "いる",
+                "居る",
+                "おる",
+                "くる",
+                "来る",
+                "くれる",
+                "下さる",
+                "くださる",
+                "ほしい",
+                "欲しい",
+                "あげる",
+                "上げる",
+                "もらう",
+                "貰う",
+                "いただく",
+                "頂く",
+                "やる"
+              ],
+              "pos": [
+                "動詞",
+                "形容詞"
+              ]
+            }
+          },
+          "operators": [
+            "negative_de"
+          ]
         }
       ]
     },
@@ -18417,6 +18619,111 @@
     {
       "categories": [
         "名詞",
+        "代名詞",
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞",
+        "文語用言"
+      ],
+      "forms": [
+        "stem",
+        "attributive"
+      ],
+      "head": 2,
+      "kind": "classical_yaunari",
+      "tokens": [
+        {
+          "equals": {
+            "pos": [
+              "助詞"
+            ],
+            "sub": [
+              "格助詞",
+              "連体化"
+            ],
+            "surface": [
+              "の"
+            ]
+          }
+        },
+        {
+          "equals": {
+            "lemma": [
+              "様"
+            ],
+            "pos": [
+              "形状詞"
+            ],
+            "sub": [
+              "助動詞語幹"
+            ],
+            "surface": [
+              "やう",
+              "よう"
+            ]
+          }
+        },
+        {
+          "equals": {
+            "ctype": [
+              "文語助動詞-ナリ-断定",
+              "助動詞-ナリ"
+            ],
+            "pos": [
+              "助動詞"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "categories": [
+        "文語用言",
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "助動詞"
+      ],
+      "forms": [
+        "attributive"
+      ],
+      "head": 1,
+      "kind": "classical_yaunari",
+      "tokens": [
+        {
+          "equals": {
+            "lemma": [
+              "様"
+            ],
+            "pos": [
+              "形状詞"
+            ],
+            "sub": [
+              "助動詞語幹"
+            ],
+            "surface": [
+              "やう",
+              "よう"
+            ]
+          }
+        },
+        {
+          "equals": {
+            "ctype": [
+              "文語助動詞-ナリ-断定",
+              "助動詞-ナリ"
+            ],
+            "pos": [
+              "助動詞"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "categories": [
+        "名詞",
         "代名詞"
       ],
       "forms": [
@@ -19293,28 +19600,6 @@
     },
     {
       "forms": [
-        "irrealis"
-      ],
-      "kind": "negative_zuni",
-      "tokens": [
-        {
-          "equals": {
-            "ctype": [
-              "助動詞-ヌ",
-              "助動詞-ズ"
-            ],
-            "pos": [
-              "助動詞"
-            ],
-            "surface": [
-              "ず"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "forms": [
         "continuative"
       ],
       "kind": "tewa_condition",
@@ -19504,6 +19789,192 @@
             ],
             "surface": [
               "ない"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "categories": [
+        "名詞",
+        "形状詞",
+        "代名詞"
+      ],
+      "forms": [
+        "stem",
+        "terminal",
+        "attributive"
+      ],
+      "head": 1,
+      "kind": "tara_condition",
+      "tokens": [
+        {
+          "equals": {
+            "ctype": [
+              "助動詞-ダ"
+            ],
+            "pos": [
+              "助動詞"
+            ],
+            "surface": [
+              "だっ"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "cform": [
+              "仮定形",
+              "已然形",
+              "融合"
+            ]
+          },
+          "equals": {
+            "ctype": [
+              "助動詞-タ"
+            ],
+            "pos": [
+              "助動詞"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "categories": [
+        "名詞",
+        "形状詞",
+        "代名詞"
+      ],
+      "forms": [
+        "stem",
+        "terminal",
+        "attributive"
+      ],
+      "head": 1,
+      "kind": "tara_condition",
+      "tokens": [
+        {
+          "equals": {
+            "ctype": [
+              "助動詞-デス"
+            ],
+            "pos": [
+              "助動詞"
+            ],
+            "surface": [
+              "でし"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "cform": [
+              "仮定形",
+              "已然形",
+              "融合"
+            ]
+          },
+          "equals": {
+            "ctype": [
+              "助動詞-タ"
+            ],
+            "pos": [
+              "助動詞"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "categories": [
+        "名詞",
+        "形状詞",
+        "代名詞"
+      ],
+      "forms": [
+        "stem",
+        "terminal",
+        "attributive"
+      ],
+      "head": 1,
+      "kind": "enumerative",
+      "tokens": [
+        {
+          "equals": {
+            "ctype": [
+              "助動詞-ダ"
+            ],
+            "pos": [
+              "助動詞"
+            ],
+            "surface": [
+              "だっ"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "cform": [
+              "一般"
+            ]
+          },
+          "equals": {
+            "ctype": [
+              "助動詞-タ"
+            ],
+            "pos": [
+              "助動詞"
+            ],
+            "surface": [
+              "たり"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "categories": [
+        "名詞",
+        "形状詞",
+        "代名詞"
+      ],
+      "forms": [
+        "stem",
+        "terminal",
+        "attributive"
+      ],
+      "head": 1,
+      "kind": "enumerative",
+      "tokens": [
+        {
+          "equals": {
+            "ctype": [
+              "助動詞-デス"
+            ],
+            "pos": [
+              "助動詞"
+            ],
+            "surface": [
+              "でし"
+            ]
+          }
+        },
+        {
+          "contains": {
+            "cform": [
+              "一般"
+            ]
+          },
+          "equals": {
+            "ctype": [
+              "助動詞-タ"
+            ],
+            "pos": [
+              "助動詞"
+            ],
+            "surface": [
+              "たり"
             ]
           }
         }
@@ -20378,8 +20849,7 @@
             "動詞"
           ],
           "forms": [
-            "continuative",
-            "irrealis"
+            "continuative"
           ]
         }
       ],
@@ -20389,7 +20859,7 @@
     {
       "class_name": "ラ変型",
       "connection": [
-        "用言连用形"
+        "用言連用形"
       ],
       "ctype": [
         "助動詞-タリ"
@@ -20419,8 +20889,6 @@
           "categories": [
             "文語用言",
             "動詞",
-            "形容詞",
-            "形状詞",
             "助動詞"
           ],
           "forms": [
@@ -20976,7 +21444,11 @@
             "助動詞-タリ",
             "助動詞-リ",
             "助動詞-メリ",
-            "助動詞-ナリ"
+            "助動詞-ナリ",
+            "助動詞-ズ",
+            "助動詞-ヌ",
+            "文語助動詞-ズ",
+            "文語助動詞-ヌ"
           ],
           "forms": [
             "terminal"
@@ -20997,7 +21469,21 @@
             "助動詞-タリ",
             "助動詞-リ",
             "助動詞-メリ",
-            "助動詞-ナリ",
+            "助動詞-ナリ"
+          ],
+          "forms": [
+            "attributive"
+          ]
+        },
+        {
+          "categories": [
+            "文語用言",
+            "動詞",
+            "形容詞",
+            "形状詞",
+            "助動詞"
+          ],
+          "ctype": [
             "助動詞-ズ",
             "助動詞-ヌ",
             "文語助動詞-ズ",
@@ -21106,7 +21592,8 @@
           "な"
         ],
         "終止形": [
-          "ず"
+          "ず",
+          "ぬ"
         ],
         "連体形": [
           "ぬ",
@@ -21121,7 +21608,18 @@
       "inputs": [
         {
           "categories": [
-            "形容詞"
+            "形容詞",
+            "文語用言"
+          ],
+          "forms": [
+            "irrealis"
+          ]
+        },
+        {
+          "categories": [
+            "文語用言",
+            "動詞",
+            "助動詞"
           ],
           "forms": [
             "irrealis"
@@ -21132,8 +21630,13 @@
             "文語用言",
             "動詞"
           ],
+          "ctype": [
+            "上一段",
+            "下一段",
+            "文語上一段",
+            "文語下一段"
+          ],
           "forms": [
-            "irrealis",
             "continuative"
           ]
         }
@@ -21218,11 +21721,14 @@
             "助動詞-タリ",
             "助動詞-リ",
             "助動詞-メリ",
-            "助動詞-ナリ"
+            "助動詞-ナリ",
+            "助動詞-ズ",
+            "助動詞-ヌ",
+            "文語助動詞-ズ",
+            "文語助動詞-ヌ"
           ],
           "forms": [
-            "terminal",
-            "continuative"
+            "terminal"
           ]
         },
         {
@@ -21244,6 +21750,40 @@
           ],
           "forms": [
             "attributive"
+          ]
+        },
+        {
+          "categories": [
+            "文語用言",
+            "動詞",
+            "形容詞",
+            "形状詞",
+            "助動詞"
+          ],
+          "ctype": [
+            "助動詞-ズ",
+            "助動詞-ヌ",
+            "文語助動詞-ズ",
+            "文語助動詞-ヌ"
+          ],
+          "forms": [
+            "attributive"
+          ]
+        },
+        {
+          "categories": [
+            "文語用言",
+            "動詞"
+          ],
+          "ctype": [
+            "上一段",
+            "下一段",
+            "カ行変格",
+            "文語上一段",
+            "文語下一段"
+          ],
+          "forms": [
+            "continuative"
           ]
         }
       ],
@@ -21575,7 +22115,7 @@
       ],
       "class_name": "ナリ活用",
       "connection": [
-        "体言"
+        "体言（＋の）或连体形"
       ],
       "ctype": [
         "助動詞-ヤウナリ",
@@ -21618,6 +22158,18 @@
           ],
           "forms": [
             "stem"
+          ]
+        },
+        {
+          "categories": [
+            "文語用言",
+            "動詞",
+            "形容詞",
+            "形状詞",
+            "助動詞"
+          ],
+          "forms": [
+            "attributive"
           ]
         }
       ],

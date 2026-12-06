@@ -21,6 +21,7 @@ export interface ConnectionPathDefinition {
   id: string; group: string; label: string; steps: string[];
   branch?: string;
   capabilities?: number;
+  internal?: boolean;
   examples?: string[];
   connector?: string; connector_paths?: string[];
   next?: {

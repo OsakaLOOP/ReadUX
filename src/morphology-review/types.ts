@@ -12,6 +12,7 @@ export interface PathItem {
   exclude_ctypes?: string[];
   exact_category?: boolean;
   capabilities?: number;
+  internal?: boolean;
   connector?: string;
   connector_paths?: string[];
   previous_operators?: string[];

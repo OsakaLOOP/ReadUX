@@ -260,7 +260,7 @@
     {
       "concept_id": "morphology.voice.passive_potential",
       "kind": "morphology",
-      "canonical_label": "られる候选",
+      "canonical_label": "被动／可能等",
       "aliases": [],
       "semantic_domains": [
         "voice"
@@ -4983,6 +4983,425 @@
       "enabled": true
     },
     {
+      "concept_id": "morphology.polarity.polite_negative",
+      "kind": "morphology",
+      "canonical_label": "敬体否定",
+      "aliases": [
+        "ません",
+        "ませんでした"
+      ],
+      "semantic_domains": [
+        "morphology",
+        "polarity",
+        "politeness"
+      ],
+      "function_tags": [
+        "negative",
+        "polite"
+      ],
+      "jlpt_level": 5,
+      "register": [
+        "modern_standard",
+        "polite"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.morphology.polarity.polite_negative",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.conditional.nakereba",
+      "kind": "construction",
+      "canonical_label": "なければ（否定条件）",
+      "aliases": [
+        "なければ",
+        "なきゃ"
+      ],
+      "semantic_domains": [
+        "conditional",
+        "polarity"
+      ],
+      "function_tags": [
+        "conditional",
+        "negative"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "modern_standard",
+        "spoken"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.conditional.nakereba",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.auxiliary.datta",
+      "kind": "auxiliary",
+      "canonical_label": "だった／でした（断定过去）",
+      "aliases": [
+        "だった",
+        "でした"
+      ],
+      "semantic_domains": [
+        "copula",
+        "tense"
+      ],
+      "function_tags": [
+        "copula",
+        "past"
+      ],
+      "jlpt_level": 5,
+      "register": [
+        "modern_standard",
+        "polite"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.auxiliary.datta",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.conditional.tara",
+      "kind": "construction",
+      "canonical_label": "たら（条件接续）",
+      "aliases": [
+        "たら",
+        "だら"
+      ],
+      "semantic_domains": [
+        "conditional"
+      ],
+      "function_tags": [
+        "conditional",
+        "temporal"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.conditional.tara",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.conditional.tewa",
+      "kind": "construction",
+      "canonical_label": "ては（条件接续）",
+      "aliases": [
+        "ては",
+        "では",
+        "ちゃ",
+        "じゃ"
+      ],
+      "semantic_domains": [
+        "conditional"
+      ],
+      "function_tags": [
+        "conditional",
+        "topic"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "modern_standard",
+        "spoken"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.conditional.tewa",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.conditional.to",
+      "kind": "construction",
+      "canonical_label": "と（条件接续）",
+      "aliases": [
+        "と"
+      ],
+      "semantic_domains": [
+        "conditional"
+      ],
+      "function_tags": [
+        "conditional",
+        "natural_consequence"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.conditional.to",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.conditional.nara",
+      "kind": "construction",
+      "canonical_label": "なら（条件接续）",
+      "aliases": [
+        "なら",
+        "ならば"
+      ],
+      "semantic_domains": [
+        "conditional"
+      ],
+      "function_tags": [
+        "conditional",
+        "topic"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.conditional.nara",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.classical.do",
+      "kind": "particle",
+      "canonical_label": "ど／ども（文言逆接）",
+      "aliases": [
+        "ど",
+        "ども"
+      ],
+      "semantic_domains": [
+        "classical",
+        "concessive"
+      ],
+      "function_tags": [
+        "concessive",
+        "classical"
+      ],
+      "jlpt_level": null,
+      "register": [
+        "classical"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.classical.do",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.conditional.nakutewa",
+      "kind": "construction",
+      "canonical_label": "なくては（否定条件）",
+      "aliases": [
+        "なくては",
+        "なくちゃ"
+      ],
+      "semantic_domains": [
+        "conditional",
+        "polarity"
+      ],
+      "function_tags": [
+        "conditional",
+        "negative"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "modern_standard",
+        "spoken"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.conditional.nakutewa",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.conditional.naito",
+      "kind": "construction",
+      "canonical_label": "ないと（否定条件）",
+      "aliases": [
+        "ないと"
+      ],
+      "semantic_domains": [
+        "conditional",
+        "polarity"
+      ],
+      "function_tags": [
+        "conditional",
+        "negative"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "modern_standard",
+        "spoken"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.conditional.naito",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.form.adverbial_ni",
+      "kind": "morphology",
+      "canonical_label": "に（连用修饰）",
+      "aliases": [
+        "に"
+      ],
+      "semantic_domains": [
+        "morphology",
+        "modification"
+      ],
+      "function_tags": [
+        "adverbial",
+        "continuative"
+      ],
+      "jlpt_level": 5,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.form.adverbial_ni",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.suffix.rashii_characteristic",
+      "kind": "suffix",
+      "canonical_label": "らしい（典型性）",
+      "aliases": [
+        "らしい"
+      ],
+      "semantic_domains": [
+        "suffix",
+        "evaluation"
+      ],
+      "function_tags": [
+        "characteristic",
+        "typicality"
+      ],
+      "jlpt_level": 3,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.suffix.rashii_characteristic",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.auxiliary.tari_dekiru",
+      "kind": "construction",
+      "canonical_label": "たりできる（列举能力／许可）",
+      "aliases": [
+        "たりできる",
+        "だりできる"
+      ],
+      "semantic_domains": [
+        "enumeration",
+        "modality"
+      ],
+      "function_tags": [
+        "enumerative",
+        "potential"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.auxiliary.tari_dekiru",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.auxiliary.tari_suru",
+      "kind": "construction",
+      "canonical_label": "たりする（列举收结）",
+      "aliases": [
+        "たりする",
+        "だりする"
+      ],
+      "semantic_domains": [
+        "enumeration"
+      ],
+      "function_tags": [
+        "enumerative"
+      ],
+      "jlpt_level": 5,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.auxiliary.tari_suru",
+      "source_refs": [
+        "readux-editorial:morphology-review-20261206"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
       "concept_id": "grammar.modality.tagaru",
       "kind": "construction",
       "canonical_label": "〜たがる",
@@ -9026,6 +9445,230 @@
       "related_sense_ids": [],
       "contrast_sense_ids": [],
       "explanation_id": "explanation.grammar.modality.tage",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "morphology.polarity.polite_negative.default",
+      "concept_id": "morphology.polarity.polite_negative",
+      "label": "敬体否定",
+      "function_summary": "以礼貌语体否定动作或状态",
+      "semantic_features": {
+        "function": "polite_negative"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.morphology.polarity.polite_negative",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.conditional.nakereba.default",
+      "concept_id": "grammar.conditional.nakereba",
+      "label": "否定条件：なければ",
+      "function_summary": "在前项不成立的条件下引发后项",
+      "semantic_features": {
+        "function": "negative_conditional"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.conditional.nakereba",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.auxiliary.datta.default",
+      "concept_id": "grammar.auxiliary.datta",
+      "label": "断定过去",
+      "function_summary": "表示过去的判断或状态",
+      "semantic_features": {
+        "function": "copula_past"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.auxiliary.datta",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.conditional.tara.default",
+      "concept_id": "grammar.conditional.tara",
+      "label": "条件与契机：たら",
+      "function_summary": "表示假定条件或动作完成后的契机",
+      "semantic_features": {
+        "function": "conditional_tara"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.conditional.tara",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.conditional.tewa.default",
+      "concept_id": "grammar.conditional.tewa",
+      "label": "条件提示：ては",
+      "function_summary": "提示前项作为消极条件或反复发生的契机",
+      "semantic_features": {
+        "function": "conditional_tewa"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.conditional.tewa",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.conditional.to.default",
+      "concept_id": "grammar.conditional.to",
+      "label": "自然条件：と",
+      "function_summary": "表示前项触发后项自然或必然出现",
+      "semantic_features": {
+        "function": "conditional_to"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.conditional.to",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.conditional.nara.default",
+      "concept_id": "grammar.conditional.nara",
+      "label": "假设前提：なら",
+      "function_summary": "承接话题或假设前提并提出判断或建议",
+      "semantic_features": {
+        "function": "conditional_nara"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.conditional.nara",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.classical.do.default",
+      "concept_id": "grammar.classical.do",
+      "label": "文言逆接：ど／ども",
+      "function_summary": "表示既定事实下的转折或让步",
+      "semantic_features": {
+        "function": "classical_concessive"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.classical.do",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.conditional.nakutewa.default",
+      "concept_id": "grammar.conditional.nakutewa",
+      "label": "否定条件：なくては",
+      "function_summary": "表示若前项不成立则难以实现后项",
+      "semantic_features": {
+        "function": "negative_tewa"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.conditional.nakutewa",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.conditional.naito.default",
+      "concept_id": "grammar.conditional.naito",
+      "label": "否定条件：ないと",
+      "function_summary": "表示不满足前项条件时将引发后项结果",
+      "semantic_features": {
+        "function": "negative_to"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.conditional.naito",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.form.adverbial_ni.default",
+      "concept_id": "grammar.form.adverbial_ni",
+      "label": "连用修饰：に",
+      "function_summary": "构成副词性连用修饰语",
+      "semantic_features": {
+        "function": "adverbial_ni"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.form.adverbial_ni",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.suffix.rashii_characteristic.default",
+      "concept_id": "grammar.suffix.rashii_characteristic",
+      "label": "典型特征：らしい",
+      "function_summary": "表示充分体现名词所指事物的典型特征",
+      "semantic_features": {
+        "function": "rashii_characteristic"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.suffix.rashii_characteristic",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.auxiliary.tari_dekiru.default",
+      "concept_id": "grammar.auxiliary.tari_dekiru",
+      "label": "列举能力／许可",
+      "function_summary": "表示能够或允许执行列举出的若干动作",
+      "semantic_features": {
+        "function": "tari_dekiru"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.auxiliary.tari_dekiru",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.auxiliary.tari_suru.default",
+      "concept_id": "grammar.auxiliary.tari_suru",
+      "label": "列举收结",
+      "function_summary": "以「する」收结列举出的代表性动作或状态",
+      "semantic_features": {
+        "function": "tari_suru"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.auxiliary.tari_suru",
       "sense_version": 1,
       "audit_status": "reviewed"
     }

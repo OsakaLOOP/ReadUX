@@ -224,7 +224,7 @@
       "stage": "conversion",
       "executor": "nominalization",
       "rule_group": "名词化",
-      "input_label": "用言",
+      "input_label": "用言连体形或形容词词干",
       "output_category": "名詞",
       "terminal_mode": "continue",
       "order_rank": 45,
@@ -233,6 +233,8 @@
         "動詞",
         "形容詞",
         "形状詞",
+        "名詞",
+        "代名詞",
         "助動詞",
         "文語用言"
       ]

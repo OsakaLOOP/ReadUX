@@ -5575,7 +5575,10 @@
               ]
             },
             "connector": "te_connection",
-            "normalized": "てあげる"
+            "normalized": "てあげる",
+            "connector_alternatives": [
+              "negative_de"
+            ]
           },
           "execution": {
             "stage": "te_support",
@@ -5684,6 +5687,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -6102,19 +6110,11 @@
             "input_category_mode": "exact",
             "input_categories": [
               "動詞",
-              "形容詞",
               "助動詞"
             ],
             "input_forms": [
               "te",
               "other"
-            ],
-            "exclude_input_ctypes": [
-              "形容詞-一般",
-              "形容詞-非自立可能",
-              "形容詞-ク復元",
-              "形容詞-ク",
-              "形容詞-シク"
             ],
             "output_category": "動詞",
             "terminal_mode": "continue",
@@ -6214,6 +6214,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -6319,28 +6324,45 @@
             {
               "id": "voice_negative",
               "group": "动词／助动词",
-              "label": "否定／被动／使役て形",
+              "label": "被动／使役て形",
               "steps": [],
               "branch": "て",
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞"
               ],
               "forms": [
-                "te",
-                "other"
+                "te"
               ],
               "previous_operators": [
-                "negative",
-                "negative_de",
                 "passive_potential",
                 "causative"
               ],
               "exact_category": true,
               "examples": [
+                "行かせて → 行かせてあげる",
+                "休ませて → 休ませてあげる"
+              ]
+            },
+            {
+              "id": "negative_de",
+              "group": "动词／助动词",
+              "label": "否定：ないで",
+              "steps": [],
+              "branch": "で",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "other"
+              ],
+              "previous_operators": [
+                "negative_de"
+              ],
+              "exact_category": true,
+              "examples": [
                 "書かないで → 書かないであげる",
-                "見られて → 見られてあげる"
+                "言わないで → 言わないであげる"
               ]
             }
           ]
@@ -6522,6 +6544,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -7041,6 +7068,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -7314,6 +7346,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -7569,6 +7606,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -7730,7 +7772,10 @@
                 "欲しい"
               ]
             },
-            "connector": "te_connection"
+            "connector": "te_connection",
+            "connector_alternatives": [
+              "negative_de"
+            ]
           },
           "execution": {
             "stage": "te_support",
@@ -7839,6 +7884,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -8243,19 +8293,11 @@
             "input_category_mode": "exact",
             "input_categories": [
               "動詞",
-              "形容詞",
               "助動詞"
             ],
             "input_forms": [
               "te",
               "other"
-            ],
-            "exclude_input_ctypes": [
-              "形容詞-一般",
-              "形容詞-非自立可能",
-              "形容詞-ク復元",
-              "形容詞-ク",
-              "形容詞-シク"
             ],
             "output_category": "形容詞",
             "terminal_mode": "continue",
@@ -8355,6 +8397,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -8460,28 +8507,45 @@
             {
               "id": "voice_negative",
               "group": "动词／助动词",
-              "label": "否定／被动／使役て形",
+              "label": "被动／使役て形",
               "steps": [],
               "branch": "て",
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞"
               ],
               "forms": [
-                "te",
-                "other"
+                "te"
               ],
               "previous_operators": [
-                "negative",
-                "negative_de",
                 "passive_potential",
                 "causative"
               ],
               "exact_category": true,
               "examples": [
+                "行かせて → 行かせてほしい",
+                "読ませて → 読ませてほしい"
+              ]
+            },
+            {
+              "id": "negative_de",
+              "group": "动词／助动词",
+              "label": "否定：ないで",
+              "steps": [],
+              "branch": "で",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "other"
+              ],
+              "previous_operators": [
+                "negative_de"
+              ],
+              "exact_category": true,
+              "examples": [
                 "書かないで → 書かないでほしい",
-                "見られて → 見られてほしい"
+                "言わないで → 言わないでほしい"
               ]
             }
           ]
@@ -8662,6 +8726,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -9180,6 +9249,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -9341,7 +9415,10 @@
                 "戴く"
               ]
             },
-            "connector": "te_connection"
+            "connector": "te_connection",
+            "connector_alternatives": [
+              "negative_de"
+            ]
           },
           "execution": {
             "stage": "te_support",
@@ -9450,6 +9527,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -9859,19 +9941,11 @@
             "input_category_mode": "exact",
             "input_categories": [
               "動詞",
-              "形容詞",
               "助動詞"
             ],
             "input_forms": [
               "te",
               "other"
-            ],
-            "exclude_input_ctypes": [
-              "形容詞-一般",
-              "形容詞-非自立可能",
-              "形容詞-ク復元",
-              "形容詞-ク",
-              "形容詞-シク"
             ],
             "output_category": "動詞",
             "terminal_mode": "continue",
@@ -9971,6 +10045,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -10076,28 +10155,45 @@
             {
               "id": "voice_negative",
               "group": "动词／助动词",
-              "label": "否定／被动／使役て形",
+              "label": "被动／使役て形",
               "steps": [],
               "branch": "て",
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞"
               ],
               "forms": [
-                "te",
-                "other"
+                "te"
               ],
               "previous_operators": [
-                "negative",
-                "negative_de",
                 "passive_potential",
                 "causative"
               ],
               "exact_category": true,
               "examples": [
+                "行かせて → 行かせていただく",
+                "休ませて → 休ませていただく"
+              ]
+            },
+            {
+              "id": "negative_de",
+              "group": "动词／助动词",
+              "label": "否定：ないで",
+              "steps": [],
+              "branch": "で",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "other"
+              ],
+              "previous_operators": [
+                "negative_de"
+              ],
+              "exact_category": true,
+              "examples": [
                 "書かないで → 書かないでいただく",
-                "見られて → 見られていただく"
+                "言わないで → 言わないでいただく"
               ]
             }
           ]
@@ -10280,6 +10376,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -10789,6 +10890,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -10949,7 +11055,10 @@
               ]
             },
             "connector": "te_connection",
-            "normalized": "てくださる"
+            "normalized": "てくださる",
+            "connector_alternatives": [
+              "negative_de"
+            ]
           },
           "execution": {
             "stage": "te_support",
@@ -11058,6 +11167,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -11476,19 +11590,11 @@
             "input_category_mode": "exact",
             "input_categories": [
               "動詞",
-              "形容詞",
               "助動詞"
             ],
             "input_forms": [
               "te",
               "other"
-            ],
-            "exclude_input_ctypes": [
-              "形容詞-一般",
-              "形容詞-非自立可能",
-              "形容詞-ク復元",
-              "形容詞-ク",
-              "形容詞-シク"
             ],
             "output_category": "動詞",
             "terminal_mode": "continue",
@@ -11588,6 +11694,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -11693,28 +11804,45 @@
             {
               "id": "voice_negative",
               "group": "动词／助动词",
-              "label": "否定／被动／使役て形",
+              "label": "被动／使役て形",
               "steps": [],
               "branch": "て",
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞"
               ],
               "forms": [
-                "te",
-                "other"
+                "te"
               ],
               "previous_operators": [
-                "negative",
-                "negative_de",
                 "passive_potential",
                 "causative"
               ],
               "exact_category": true,
               "examples": [
+                "行かせて → 行かせてくださる",
+                "休ませて → 休ませてくださる"
+              ]
+            },
+            {
+              "id": "negative_de",
+              "group": "动词／助动词",
+              "label": "否定：ないで",
+              "steps": [],
+              "branch": "で",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "other"
+              ],
+              "previous_operators": [
+                "negative_de"
+              ],
+              "exact_category": true,
+              "examples": [
                 "書かないで → 書かないでくださる",
-                "見られて → 見られてくださる"
+                "言わないで → 言わないでくださる"
               ]
             }
           ]
@@ -11787,7 +11915,10 @@
               ]
             },
             "connector": "te_connection",
-            "normalized": "てくる"
+            "normalized": "てくる",
+            "connector_alternatives": [
+              "negative_de"
+            ]
           },
           "execution": {
             "stage": "te_support",
@@ -11804,7 +11935,8 @@
               "助動詞"
             ],
             "input_forms": [
-              "te"
+              "te",
+              "other"
             ]
           },
           "connection_type": "connector",
@@ -11901,6 +12033,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -11960,6 +12097,7 @@
               ],
               "exclude_previous_operators": [
                 "negative",
+                "negative_de",
                 "passive_potential",
                 "causative"
               ],
@@ -11988,6 +12126,7 @@
               ],
               "exclude_previous_operators": [
                 "negative",
+                "negative_de",
                 "passive_potential",
                 "causative"
               ],
@@ -11996,21 +12135,36 @@
             {
               "id": "voice_negative",
               "group": "动词／助动词",
-              "label": "否定／被动／使役て形",
+              "label": "被动／使役て形",
               "steps": [],
               "branch": "て",
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞"
               ],
               "forms": [
                 "te"
               ],
               "previous_operators": [
-                "negative",
                 "passive_potential",
                 "causative"
+              ],
+              "exact_category": true
+            },
+            {
+              "id": "negative_de",
+              "group": "动词／助动词",
+              "label": "否定：ないで",
+              "steps": [],
+              "branch": "で",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "other"
+              ],
+              "previous_operators": [
+                "negative_de"
               ],
               "exact_category": true
             }
@@ -12061,7 +12215,10 @@
                 "来る"
               ]
             },
-            "connector": "te_connection"
+            "connector": "te_connection",
+            "connector_alternatives": [
+              "negative_de"
+            ]
           },
           "execution": {
             "executor": "auxiliary_verb",
@@ -12071,18 +12228,11 @@
             "input_category_mode": "exact",
             "input_categories": [
               "動詞",
-              "形容詞",
               "助動詞"
             ],
             "input_forms": [
-              "te"
-            ],
-            "exclude_input_ctypes": [
-              "形容詞-一般",
-              "形容詞-非自立可能",
-              "形容詞-ク復元",
-              "形容詞-ク",
-              "形容詞-シク"
+              "te",
+              "other"
             ],
             "output_category": "動詞",
             "terminal_mode": "continue",
@@ -12182,6 +12332,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -12287,28 +12442,45 @@
             {
               "id": "voice_negative",
               "group": "动词／助动词",
-              "label": "否定／被动／使役て形",
+              "label": "被动／使役て形",
               "steps": [],
               "branch": "て",
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞"
               ],
               "forms": [
-                "te",
-                "other"
+                "te"
               ],
               "previous_operators": [
-                "negative",
-                "negative_de",
                 "passive_potential",
                 "causative"
               ],
               "exact_category": true,
               "examples": [
+                "呼ばれて → 呼ばれてくる",
+                "任されて → 任されてくる"
+              ]
+            },
+            {
+              "id": "negative_de",
+              "group": "动词／助动词",
+              "label": "否定：ないで",
+              "steps": [],
+              "branch": "で",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "other"
+              ],
+              "previous_operators": [
+                "negative_de"
+              ],
+              "exact_category": true,
+              "examples": [
                 "書かないで → 書かないでくる",
-                "見られて → 見られてくる"
+                "言わないで → 言わないでくる"
               ]
             }
           ]
@@ -12490,6 +12662,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -13008,6 +13185,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -13277,6 +13459,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -13781,6 +13968,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -13941,7 +14133,10 @@
               ]
             },
             "connector": "te_connection",
-            "normalized": "てもらう"
+            "normalized": "てもらう",
+            "connector_alternatives": [
+              "negative_de"
+            ]
           },
           "execution": {
             "stage": "te_support",
@@ -14050,6 +14245,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -14468,19 +14668,11 @@
             "input_category_mode": "exact",
             "input_categories": [
               "動詞",
-              "形容詞",
               "助動詞"
             ],
             "input_forms": [
               "te",
               "other"
-            ],
-            "exclude_input_ctypes": [
-              "形容詞-一般",
-              "形容詞-非自立可能",
-              "形容詞-ク復元",
-              "形容詞-ク",
-              "形容詞-シク"
             ],
             "output_category": "動詞",
             "terminal_mode": "continue",
@@ -14580,6 +14772,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -14685,28 +14882,45 @@
             {
               "id": "voice_negative",
               "group": "动词／助动词",
-              "label": "否定／被动／使役て形",
+              "label": "被动／使役て形",
               "steps": [],
               "branch": "て",
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞"
               ],
               "forms": [
-                "te",
-                "other"
+                "te"
               ],
               "previous_operators": [
-                "negative",
-                "negative_de",
                 "passive_potential",
                 "causative"
               ],
               "exact_category": true,
               "examples": [
+                "行かせて → 行かせてもらう",
+                "休ませて → 休ませてもらう"
+              ]
+            },
+            {
+              "id": "negative_de",
+              "group": "动词／助动词",
+              "label": "否定：ないで",
+              "steps": [],
+              "branch": "で",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "other"
+              ],
+              "previous_operators": [
+                "negative_de"
+              ],
+              "exact_category": true,
+              "examples": [
                 "書かないで → 書かないでもらう",
-                "見られて → 見られてもらう"
+                "言わないで → 言わないでもらう"
               ]
             }
           ]
@@ -14892,6 +15106,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -15758,6 +15977,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -16276,6 +16500,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -16545,6 +16774,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -17063,6 +17297,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -17336,6 +17575,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -17876,6 +18120,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -18070,7 +18319,10 @@
               ]
             },
             "connector": "te_connection",
-            "normalized": "てやる"
+            "normalized": "てやる",
+            "connector_alternatives": [
+              "negative_de"
+            ]
           },
           "execution": {
             "stage": "te_support",
@@ -18179,6 +18431,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -18597,19 +18854,11 @@
             "input_category_mode": "exact",
             "input_categories": [
               "動詞",
-              "形容詞",
               "助動詞"
             ],
             "input_forms": [
               "te",
               "other"
-            ],
-            "exclude_input_ctypes": [
-              "形容詞-一般",
-              "形容詞-非自立可能",
-              "形容詞-ク復元",
-              "形容詞-ク",
-              "形容詞-シク"
             ],
             "output_category": "動詞",
             "terminal_mode": "continue",
@@ -18709,6 +18958,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -18814,28 +19068,45 @@
             {
               "id": "voice_negative",
               "group": "动词／助动词",
-              "label": "否定／被动／使役て形",
+              "label": "被动／使役て形",
               "steps": [],
               "branch": "て",
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞"
               ],
               "forms": [
-                "te",
-                "other"
+                "te"
               ],
               "previous_operators": [
-                "negative",
-                "negative_de",
                 "passive_potential",
                 "causative"
               ],
               "exact_category": true,
               "examples": [
+                "行かせて → 行かせてやる",
+                "遊ばせて → 遊ばせてやる"
+              ]
+            },
+            {
+              "id": "negative_de",
+              "group": "动词／助动词",
+              "label": "否定：ないで",
+              "steps": [],
+              "branch": "で",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "other"
+              ],
+              "previous_operators": [
+                "negative_de"
+              ],
+              "exact_category": true,
+              "examples": [
                 "書かないで → 書かないでやる",
-                "見られて → 見られてやる"
+                "言わないで → 言わないでやる"
               ]
             }
           ]
@@ -19016,6 +19287,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -19520,6 +19796,11 @@
                         "形容詞"
                       ],
                       "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
                         "くれる",
                         "下さる",
                         "くださる",
@@ -19896,7 +20177,7 @@
             "executor": "auxiliary_verb",
             "stage": "te_support",
             "rule_group": "列举",
-            "input_label": "用言连用形或体言＋だっ／でし",
+            "input_label": "用言连用形或体言＋だっ",
             "input_category_mode": "judgement_compatible",
             "input_categories": [
               "動詞",
@@ -19904,8 +20185,7 @@
               "形状詞",
               "名詞",
               "代名詞",
-              "助動詞",
-              "文語用言"
+              "助動詞"
             ],
             "output_category": "動詞",
             "terminal_mode": "continue",
@@ -19955,8 +20235,7 @@
               ],
               "categories": [
                 "動詞",
-                "助動詞",
-                "文語用言"
+                "助動詞"
               ],
               "forms": [
                 "continuative"
@@ -20020,28 +20299,6 @@
               ]
             },
             {
-              "id": "auxiliary",
-              "group": "动词／助动词",
-              "label": "助动词：ます",
-              "steps": [
-                "变まし"
-              ],
-              "categories": [
-                "動詞",
-                "助動詞"
-              ],
-              "forms": [
-                "continuative"
-              ],
-              "ctypes": [
-                "助動詞-マス"
-              ],
-              "exact_category": true,
-              "examples": [
-                "書きます → 書きましたりできる"
-              ]
-            },
-            {
               "id": "auxiliary_tai_nai",
               "group": "动词／助动词",
               "label": "助动词：たい／ない",
@@ -20091,7 +20348,7 @@
             {
               "id": "na",
               "group": "ナ形容词",
-              "label": "词干＋だっ／でし",
+              "label": "词干＋だっ",
               "steps": [],
               "categories": [
                 "形状詞"
@@ -20105,13 +20362,13 @@
               "exact_category": true,
               "examples": [
                 "静か → 静かだったりできる",
-                "静か → 静かでしたりできる"
+                "元気 → 元気だったりできる"
               ]
             },
             {
               "id": "noun",
               "group": "名词",
-              "label": "词干＋だっ／でし",
+              "label": "词干＋だっ",
               "steps": [],
               "categories": [
                 "名詞",
@@ -20126,7 +20383,7 @@
               "exact_category": true,
               "examples": [
                 "学生 → 学生だったりできる",
-                "雨 → 雨でしたりできる"
+                "雨 → 雨だったりできる"
               ]
             }
           ]
@@ -20135,7 +20392,7 @@
           "concept_id": "grammar.auxiliary.tari_dekiru",
           "title": "たりできる（列举能力／许可）",
           "function_summary": "接在列举助词「たり／だり」后，表示能够做列举出来的若干动作，或允许这样去做。",
-          "connection": "用言连用形或体言＋だっ／でし＋たり／だり＋できる。",
+          "connection": "用言连用形或体言＋だっ＋たり／だり＋できる。",
           "example_pairs": [
             {
               "ja": "このアプリなら、スマホで動画を編集したり共有したりできる。",
@@ -20161,8 +20418,8 @@
           "builtin_meaning": ""
         },
         "change_summary": [
-          "建立独立 concept（grammar.auxiliary.tari_dekiru），将 rule_group 规范为「列举」、input_label 改为「用言连用形或体言＋だっ／でし」，补全「名詞」「代名詞」入参",
-          "随 connector: \"enumerative\" 对齐六组 7 条规范路径，补充 2 条「〜たりできる」双语 example_pair"
+          "建立独立 concept（grammar.auxiliary.tari_dekiru），将 rule_group 规范为「列举」、input_label 改为「用言连用形或体言＋だっ」，补全「名詞」「代名詞」入参并移除「文語用言」",
+          "随 connector: \"enumerative\" 对齐六组 6 条规范路径（剔除「ます」与「でし」），补充 2 条「〜たりできる」双语 example_pair"
         ],
         "expected_score": 97,
         "deprecated": false
@@ -20425,7 +20682,7 @@
             "executor": "auxiliary_verb",
             "stage": "te_support",
             "rule_group": "列举",
-            "input_label": "用言连用形或体言＋だっ／でし",
+            "input_label": "用言连用形或体言＋だっ",
             "input_category_mode": "judgement_compatible",
             "input_categories": [
               "動詞",
@@ -20433,8 +20690,7 @@
               "形状詞",
               "名詞",
               "代名詞",
-              "助動詞",
-              "文語用言"
+              "助動詞"
             ],
             "output_category": "動詞",
             "terminal_mode": "continue",
@@ -20484,8 +20740,7 @@
               ],
               "categories": [
                 "動詞",
-                "助動詞",
-                "文語用言"
+                "助動詞"
               ],
               "forms": [
                 "continuative"
@@ -20549,28 +20804,6 @@
               ]
             },
             {
-              "id": "auxiliary",
-              "group": "动词／助动词",
-              "label": "助动词：ます",
-              "steps": [
-                "变まし"
-              ],
-              "categories": [
-                "動詞",
-                "助動詞"
-              ],
-              "forms": [
-                "continuative"
-              ],
-              "ctypes": [
-                "助動詞-マス"
-              ],
-              "exact_category": true,
-              "examples": [
-                "書きます → 書きましたりする"
-              ]
-            },
-            {
               "id": "auxiliary_tai_nai",
               "group": "动词／助动词",
               "label": "助动词：たい／ない",
@@ -20620,7 +20853,7 @@
             {
               "id": "na",
               "group": "ナ形容词",
-              "label": "词干＋だっ／でし",
+              "label": "词干＋だっ",
               "steps": [],
               "categories": [
                 "形状詞"
@@ -20634,13 +20867,13 @@
               "exact_category": true,
               "examples": [
                 "静か → 静かだったりする",
-                "静か → 静かでしたりする"
+                "元気 → 元気だったりする"
               ]
             },
             {
               "id": "noun",
               "group": "名词",
-              "label": "词干＋だっ／でし",
+              "label": "词干＋だっ",
               "steps": [],
               "categories": [
                 "名詞",
@@ -20655,7 +20888,7 @@
               "exact_category": true,
               "examples": [
                 "学生 → 学生だったりする",
-                "雨 → 雨でしたりする"
+                "雨 → 雨だったりする"
               ]
             }
           ]
@@ -20664,7 +20897,7 @@
           "concept_id": "grammar.auxiliary.tari_suru",
           "title": "たりする（列举收结）",
           "function_summary": "用「する」收结「たり／だり」列举的若干动作或状态（有时也仅单举一项表示举例试为或委婉提及）。",
-          "connection": "用言连用形或体言＋だっ／でし＋たり／だり＋する。",
+          "connection": "用言连用形或体言＋だっ＋たり／だり＋する。",
           "example_pairs": [
             {
               "ja": "日曜日は掃除をしたり買い物に行ったりする。",
@@ -20690,8 +20923,8 @@
           "builtin_meaning": ""
         },
         "change_summary": [
-          "建立独立 concept（grammar.auxiliary.tari_suru），将 rule_group 规范为「列举」、input_label 改为「用言连用形或体言＋だっ／でし」，补全「名詞」「代名詞」入参",
-          "随 connector: \"enumerative\" 对齐六组 7 条规范路径，补充 2 条「〜たりする」双语 example_pair"
+          "建立独立 concept（grammar.auxiliary.tari_suru），将 rule_group 规范为「列举」、input_label 改为「用言连用形或体言＋だっ」，补全「名詞」「代名詞」入参并移除「文語用言」",
+          "随 connector: \"enumerative\" 对齐六组 6 条规范路径（剔除「ます」与「でし」），补充 2 条「〜たりする」双语 example_pair"
         ],
         "expected_score": 97,
         "deprecated": false
@@ -23027,7 +23260,7 @@
               "exact_category": true,
               "examples": [
                 "見る → 見つ",
-                "書く → 書きてつ"
+                "書く → 書きつ"
               ]
             }
           ]
@@ -23960,7 +24193,8 @@
               ],
               "exact_category": true,
               "examples": [
-                "ず → ざるらむ"
+                "見ず → 見ざるらむ",
+                "知らず → 知らざるらむ"
               ]
             }
           ]
@@ -25370,7 +25604,8 @@
               ],
               "exact_category": true,
               "examples": [
-                "ず → ざるまじ"
+                "見ず → 見ざるまじ",
+                "知らず → 知らざるまじ"
               ]
             },
             {
@@ -26616,7 +26851,8 @@
               ],
               "exact_category": true,
               "examples": [
-                "ず → ざるめり"
+                "見ず → 見ざるめり",
+                "知らず → 知らざるめり"
               ]
             }
           ]
@@ -27266,7 +27502,8 @@
               ],
               "exact_category": true,
               "examples": [
-                "ず → ざるらし"
+                "見ず → 見ざるらし",
+                "知らず → 知らざるらし"
               ]
             }
           ]

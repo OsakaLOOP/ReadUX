@@ -36,13 +36,24 @@
       "jlpt_level": 4,
       "register": ["modern_standard"],
       "explanation": {
-        "compact_summary": "把形容词或形状词性质转换为名词",
-        "function_summary": "表示性质、程度或状态的名词化结果",
-        "connection": "形容词或形状词词干＋さ；前项状态被转换为名词。",
-        "formation": "静か＋さ→静かさ",
-        "examples": ["静かさを測る。", "高さが違う。"],
+        "compact_summary": "将性质、程度或分句转化为名词性成分。",
+        "function_summary": "将性质、程度或分句转化为名词性成分。「さ」将形容词性质的抽象程度名词化；「の」（口语常作「ん」）将具体的动作、状态或事实指代为名词。",
+        "connection": "形容词／ナ形容词词干＋さ；用言连体形、ナ形容词／名词＋な＋の／ん。",
+        "formation": "高い→高さ／起きる＋の",
+        "examples": ["富士山の高さに驚いた。", "朝早く起きるのはなかなか大変だ。"],
         "counter_examples": ["静かな部屋（连体修饰，不是名词化）。"],
-        "body_blocks": []
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "富士山の高さに驚いた。",
+            "text": "被富士山的高度震撼了。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "朝早く起きるのはなかなか大変だ。",
+            "text": "早上早起相当不容易。"
+          }
+        ]
       }
     },
     {

@@ -90,6 +90,8 @@ pub struct ConnectionPath {
     pub group: String,
     pub label: String,
     pub steps: Vec<String>,
+    /// て／で连接器分支标记，供展示层替代从 steps 末项推断。
+    pub branch: Option<String>,
     pub categories: Vec<String>,
     pub forms: Vec<ConnectionForm>,
     pub ctypes: Vec<String>,
@@ -110,6 +112,10 @@ pub struct ConnectionPath {
     /// 核对当前词条之后紧邻的语素，用于区分后续接续用途。
     pub following: Option<TokenPattern>,
     pub exclude_following: Option<TokenPattern>,
+    /// 标记为仅用于内部切分／语境兜底的兼容路径，不在学习者接续树中主动展示。
+    pub internal: bool,
+    /// 路径预置例句（内置保留供后续使用，暂不在正式阅读界面展示）。
+    pub examples: Vec<String>,
 }
 
 #[derive(Deserialize)]

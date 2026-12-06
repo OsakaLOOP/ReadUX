@@ -110,7 +110,7 @@
       "executor": "na_adjective_judgement",
       "rule_group": "判断与推量",
       "input_label": "体言／判断词干",
-      "output_category": "保持前项",
+      "output_category": "動詞",
       "terminal_mode": "sentence_or_pause",
       "order_rank": 80,
       "input_categories": [
@@ -558,7 +558,7 @@
       "stage": "modality",
       "executor": "na_adjective_judgement",
       "rule_group": "比况判断",
-      "input_label": "用言",
+      "input_label": "用言普通形或体言＋の",
       "output_category": "形状詞",
       "terminal_mode": "continue",
       "order_rank": 73,
@@ -566,6 +566,7 @@
         "動詞",
         "形容詞",
         "名詞",
+        "代名詞",
         "形状詞",
         "助動詞"
       ],

@@ -237,7 +237,7 @@
     },
     {
       "concept_id": "morphology.voice.passive_potential",
-      "label": "られる候选",
+      "label": "被动／可能等",
       "aliases": [],
       "semantic_domains": [
         "voice"
@@ -4742,6 +4742,383 @@
       "related_concept_ids": [],
       "contrast_concept_ids": [],
       "sense_hints": []
+    },
+    {
+      "concept_id": "morphology.polarity.polite_negative",
+      "label": "敬体否定",
+      "aliases": [
+        "ません",
+        "ませんでした"
+      ],
+      "semantic_domains": [
+        "morphology",
+        "polarity",
+        "politeness"
+      ],
+      "function_tags": [
+        "negative",
+        "polite"
+      ],
+      "jlpt_level": 5,
+      "surface_hints": [],
+      "register": [
+        "modern_standard",
+        "polite"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "敬体否定",
+        "以礼貌语体否定动作或状态"
+      ]
+    },
+    {
+      "concept_id": "grammar.conditional.nakereba",
+      "label": "なければ（否定条件）",
+      "aliases": [
+        "なければ",
+        "なきゃ"
+      ],
+      "semantic_domains": [
+        "conditional",
+        "polarity"
+      ],
+      "function_tags": [
+        "conditional",
+        "negative"
+      ],
+      "jlpt_level": 4,
+      "surface_hints": [],
+      "register": [
+        "modern_standard",
+        "spoken"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "否定条件：なければ",
+        "在前项不成立的条件下引发后项"
+      ]
+    },
+    {
+      "concept_id": "grammar.auxiliary.datta",
+      "label": "だった／でした（断定过去）",
+      "aliases": [
+        "だった",
+        "でした"
+      ],
+      "semantic_domains": [
+        "copula",
+        "tense"
+      ],
+      "function_tags": [
+        "copula",
+        "past"
+      ],
+      "jlpt_level": 5,
+      "surface_hints": [],
+      "register": [
+        "modern_standard",
+        "polite"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "断定过去",
+        "表示过去的判断或状态"
+      ]
+    },
+    {
+      "concept_id": "grammar.conditional.tara",
+      "label": "たら（条件接续）",
+      "aliases": [
+        "たら",
+        "だら"
+      ],
+      "semantic_domains": [
+        "conditional"
+      ],
+      "function_tags": [
+        "conditional",
+        "temporal"
+      ],
+      "jlpt_level": 4,
+      "surface_hints": [],
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "条件与契机：たら",
+        "表示假定条件或动作完成后的契机"
+      ]
+    },
+    {
+      "concept_id": "grammar.conditional.tewa",
+      "label": "ては（条件接续）",
+      "aliases": [
+        "ては",
+        "では",
+        "ちゃ",
+        "じゃ"
+      ],
+      "semantic_domains": [
+        "conditional"
+      ],
+      "function_tags": [
+        "conditional",
+        "topic"
+      ],
+      "jlpt_level": 4,
+      "surface_hints": [],
+      "register": [
+        "modern_standard",
+        "spoken"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "条件提示：ては",
+        "提示前项作为消极条件或反复发生的契机"
+      ]
+    },
+    {
+      "concept_id": "grammar.conditional.to",
+      "label": "と（条件接续）",
+      "aliases": [
+        "と"
+      ],
+      "semantic_domains": [
+        "conditional"
+      ],
+      "function_tags": [
+        "conditional",
+        "natural_consequence"
+      ],
+      "jlpt_level": 4,
+      "surface_hints": [],
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "自然条件：と",
+        "表示前项触发后项自然或必然出现"
+      ]
+    },
+    {
+      "concept_id": "grammar.conditional.nara",
+      "label": "なら（条件接续）",
+      "aliases": [
+        "なら",
+        "ならば"
+      ],
+      "semantic_domains": [
+        "conditional"
+      ],
+      "function_tags": [
+        "conditional",
+        "topic"
+      ],
+      "jlpt_level": 4,
+      "surface_hints": [],
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "假设前提：なら",
+        "承接话题或假设前提并提出判断或建议"
+      ]
+    },
+    {
+      "concept_id": "grammar.classical.do",
+      "label": "ど／ども（文言逆接）",
+      "aliases": [
+        "ど",
+        "ども"
+      ],
+      "semantic_domains": [
+        "classical",
+        "concessive"
+      ],
+      "function_tags": [
+        "concessive",
+        "classical"
+      ],
+      "jlpt_level": null,
+      "surface_hints": [],
+      "register": [
+        "classical"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "文言逆接：ど／ども",
+        "表示既定事实下的转折或让步"
+      ]
+    },
+    {
+      "concept_id": "grammar.conditional.nakutewa",
+      "label": "なくては（否定条件）",
+      "aliases": [
+        "なくては",
+        "なくちゃ"
+      ],
+      "semantic_domains": [
+        "conditional",
+        "polarity"
+      ],
+      "function_tags": [
+        "conditional",
+        "negative"
+      ],
+      "jlpt_level": 4,
+      "surface_hints": [],
+      "register": [
+        "modern_standard",
+        "spoken"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "否定条件：なくては",
+        "表示若前项不成立则难以实现后项"
+      ]
+    },
+    {
+      "concept_id": "grammar.conditional.naito",
+      "label": "ないと（否定条件）",
+      "aliases": [
+        "ないと"
+      ],
+      "semantic_domains": [
+        "conditional",
+        "polarity"
+      ],
+      "function_tags": [
+        "conditional",
+        "negative"
+      ],
+      "jlpt_level": 4,
+      "surface_hints": [],
+      "register": [
+        "modern_standard",
+        "spoken"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "否定条件：ないと",
+        "表示不满足前项条件时将引发后项结果"
+      ]
+    },
+    {
+      "concept_id": "grammar.form.adverbial_ni",
+      "label": "に（连用修饰）",
+      "aliases": [
+        "に"
+      ],
+      "semantic_domains": [
+        "morphology",
+        "modification"
+      ],
+      "function_tags": [
+        "adverbial",
+        "continuative"
+      ],
+      "jlpt_level": 5,
+      "surface_hints": [],
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "连用修饰：に",
+        "构成副词性连用修饰语"
+      ]
+    },
+    {
+      "concept_id": "grammar.suffix.rashii_characteristic",
+      "label": "らしい（典型性）",
+      "aliases": [
+        "らしい"
+      ],
+      "semantic_domains": [
+        "suffix",
+        "evaluation"
+      ],
+      "function_tags": [
+        "characteristic",
+        "typicality"
+      ],
+      "jlpt_level": 3,
+      "surface_hints": [],
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "典型特征：らしい",
+        "表示充分体现名词所指事物的典型特征"
+      ]
+    },
+    {
+      "concept_id": "grammar.auxiliary.tari_dekiru",
+      "label": "たりできる（列举能力／许可）",
+      "aliases": [
+        "たりできる",
+        "だりできる"
+      ],
+      "semantic_domains": [
+        "enumeration",
+        "modality"
+      ],
+      "function_tags": [
+        "enumerative",
+        "potential"
+      ],
+      "jlpt_level": 4,
+      "surface_hints": [],
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "列举能力／许可",
+        "表示能够或允许执行列举出的若干动作"
+      ]
+    },
+    {
+      "concept_id": "grammar.auxiliary.tari_suru",
+      "label": "たりする（列举收结）",
+      "aliases": [
+        "たりする",
+        "だりする"
+      ],
+      "semantic_domains": [
+        "enumeration"
+      ],
+      "function_tags": [
+        "enumerative"
+      ],
+      "jlpt_level": 5,
+      "surface_hints": [],
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "列举收结",
+        "以「する」收结列举出的代表性动作或状态"
+      ]
     },
     {
       "concept_id": "grammar.modality.tagaru",

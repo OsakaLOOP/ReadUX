@@ -3,20 +3,21 @@
 
 def build_batch_02_specs():
     """构建第 2 批 50 条规范化清洗方案。"""
-    # 共用：tewa_condition 12 条规范路径（同时供 prohibition_tewa_condition_* 继承）
-    tewa_paths = [
-        {"id": "ichidan", "group": "动词／助动词", "label": "一段连用形", "steps": ["去る"], "categories": ["動詞"], "forms": ["continuative"], "ctypes": ["上一段", "下一段"], "exclude_previous_operators": ["causative", "passive_potential"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
-        {"id": "kuru", "group": "动词／助动词", "label": "カ变：来る", "steps": ["变き"], "categories": ["動詞"], "forms": ["continuative"], "ctypes": ["カ行変格"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
-        {"id": "suru", "group": "动词／助动词", "label": "サ变：する", "steps": ["变し"], "categories": ["動詞"], "forms": ["continuative"], "ctypes": ["サ行変格"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
-        {"id": "godan_te", "group": "动词／助动词", "label": "五段清音", "steps": ["促音便／イ音便"], "categories": ["動詞"], "forms": ["continuative"], "ctypes": ["五段"], "exclude_ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
-        {"id": "godan_de", "group": "动词／助动词", "label": "五段浊音", "steps": ["拨音便／イ音便"], "categories": ["動詞"], "forms": ["continuative"], "ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行"], "exact_category": True, "next": {"equals": {"surface": ["で", "じゃ"]}}},
-        {"id": "masu", "group": "动词／助动词", "label": "助动词：ます", "steps": ["变まし"], "categories": ["助動詞"], "forms": ["continuative"], "ctypes": ["助動詞-マス"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
-        {"id": "desire_negative", "group": "动词／助动词", "label": "助动词：たい／ない", "steps": ["变たく／なく"], "categories": ["形容詞"], "forms": ["continuative"], "ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
-        {"id": "voice", "group": "动词／助动词", "label": "被动／使役连用形", "steps": ["去る"], "categories": ["動詞", "助動詞"], "forms": ["continuative"], "previous_operators": ["causative", "passive_potential"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
-        {"id": "adjective", "group": "イ形容词", "label": "连用形", "steps": ["词尾い变く"], "categories": ["形容詞"], "forms": ["continuative"], "exclude_ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
-        {"id": "na", "group": "ナ形容词", "label": "词干", "steps": [], "categories": ["形状詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True, "next": {"equals": {"surface": ["で", "じゃ"]}}},
-        {"id": "noun", "group": "名词", "label": "词干", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True, "next": {"equals": {"surface": ["で", "じゃ"]}}},
-    ]
+    # 共用：tewa_condition 9 条规范路径（同时供 prohibition_tewa_condition_* 继承）
+    def make_tewa_paths(branch_te="ては", branch_de="では"):
+        return [
+            {"id": "ichidan", "group": "动词／助动词", "label": "一段连用形", "steps": ["去る"], "branch": branch_te, "categories": ["動詞"], "forms": ["continuative"], "ctypes": ["上一段", "下一段"], "exclude_previous_operators": ["causative", "passive_potential"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
+            {"id": "kuru", "group": "动词／助动词", "label": "カ变：来る", "steps": ["变き"], "branch": branch_te, "categories": ["動詞"], "forms": ["continuative"], "ctypes": ["カ行変格"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
+            {"id": "suru", "group": "动词／助动词", "label": "サ变：する", "steps": ["变し"], "branch": branch_te, "categories": ["動詞"], "forms": ["continuative"], "ctypes": ["サ行変格"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
+            {"id": "godan_te", "group": "动词／助动词", "label": "五段清音", "steps": ["促音便／イ音便"], "branch": branch_te, "categories": ["動詞"], "forms": ["continuative"], "ctypes": ["五段"], "exclude_ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
+            {"id": "godan_de", "group": "动词／助动词", "label": "五段浊音", "steps": ["拨音便／イ音便"], "branch": branch_de, "categories": ["動詞"], "forms": ["continuative"], "ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行"], "exact_category": True, "next": {"equals": {"surface": ["で", "じゃ"]}}},
+            {"id": "voice", "group": "动词／助动词", "label": "被动／使役连用形", "steps": ["去る"], "branch": branch_te, "categories": ["動詞", "助動詞"], "forms": ["continuative"], "previous_operators": ["causative", "passive_potential"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
+            {"id": "adjective", "group": "イ形容词", "label": "连用形", "steps": ["词尾い变く"], "branch": branch_te, "categories": ["形容詞"], "forms": ["continuative"], "exclude_ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True, "next": {"equals": {"surface": ["て", "ちゃ"]}}},
+            {"id": "na", "group": "ナ形容词", "label": "词干", "steps": [], "branch": branch_de, "categories": ["形状詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True, "next": {"equals": {"surface": ["で", "じゃ"]}}},
+            {"id": "noun", "group": "名词", "label": "词干", "steps": [], "branch": branch_de, "categories": ["名詞", "代名詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True, "next": {"equals": {"surface": ["で", "じゃ"]}}},
+        ]
+
+    tewa_paths = make_tewa_paths("ては", "では")
 
     # 共用：negative_tewa / negative_to 9 条规范路径（同时供 necessity_negative_tewa_* / necessity_negative_to_* 继承）
     neg_cond_paths = [
@@ -25,7 +26,7 @@ def build_batch_02_specs():
         {"id": "kuru", "group": "动词／助动词", "label": "カ变：来る", "steps": ["变こ"], "categories": ["動詞"], "forms": ["irrealis"], "ctypes": ["カ行変格"], "exclude_previous_operators": ["passive_potential", "causative"], "exact_category": True},
         {"id": "suru", "group": "动词／助动词", "label": "サ变：する", "steps": ["变し"], "categories": ["動詞"], "forms": ["irrealis", "continuative"], "ctypes": ["サ行変格"], "exclude_previous_operators": ["passive_potential", "causative"], "exact_category": True},
         {"id": "auxiliary", "group": "动词／助动词", "label": "助动词未然形", "steps": ["れる→れ / せる→せ"], "categories": ["動詞", "助動詞"], "forms": ["irrealis"], "previous_operators": ["passive_potential", "causative"], "exact_category": True},
-        {"id": "auxiliary_tai_nai", "group": "动词／助动词", "label": "助动词：たい／ない", "steps": ["词尾い变く"], "categories": ["形容詞"], "forms": ["continuative", "terminal"], "ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
+        {"id": "auxiliary_tai", "group": "动词／助动词", "label": "助动词：たい", "steps": ["词尾い变く"], "categories": ["形容詞"], "forms": ["continuative", "terminal"], "ctypes": ["助動詞-タイ"], "exact_category": True},
         {"id": "adjective", "group": "イ形容词", "label": "连用形", "steps": ["词尾い变く"], "categories": ["形容詞"], "forms": ["continuative", "terminal"], "exclude_ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
         {"id": "judgement", "group": "ナ形容词", "label": "词干＋で", "steps": [], "categories": ["形状詞"], "forms": ["continuative", "terminal"], "previous_operators": ["copula_de", "copula"], "exact_category": True},
         {"id": "noun", "group": "名词", "label": "词干＋で", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["continuative", "terminal"], "previous_operators": ["copula_de", "copula"], "exact_category": True},
@@ -42,24 +43,34 @@ def build_batch_02_specs():
         {"id": "na", "group": "ナ形容词", "label": "词干＋だ", "steps": [], "categories": ["形状詞"], "forms": ["terminal", "attributive"], "previous_operators": ["copula"], "exact_category": True},
         {"id": "na_past", "group": "ナ形容词", "label": "词干＋だった／でした", "steps": [], "categories": ["形状詞"], "forms": ["terminal", "attributive"], "previous_operators": ["copula_past"], "exact_category": True},
         {"id": "na_desu", "group": "ナ形容词", "label": "词干＋です", "steps": [], "categories": ["形状詞"], "forms": ["terminal", "attributive"], "previous_operators": ["politeness_desu"], "exact_category": True},
-        {"id": "na_other", "group": "ナ形容词", "label": "词干＋普通形", "steps": [], "categories": ["形状詞"], "forms": ["terminal", "attributive"], "exclude_previous_operators": ["copula", "copula_past", "politeness_desu"], "exact_category": True},
         {"id": "noun", "group": "名词", "label": "词干＋だ", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["terminal", "attributive"], "previous_operators": ["copula"], "exact_category": True},
         {"id": "noun_past", "group": "名词", "label": "词干＋だった／でした", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["terminal", "attributive"], "previous_operators": ["copula_past"], "exact_category": True},
         {"id": "noun_desu", "group": "名词", "label": "词干＋です", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["terminal", "attributive"], "previous_operators": ["politeness_desu"], "exact_category": True},
-        {"id": "noun_other", "group": "名词", "label": "词干＋普通形", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["terminal", "attributive"], "exclude_previous_operators": ["copula", "copula_past", "politeness_desu"], "exact_category": True},
-        {"id": "classical", "group": "文言用言", "label": "终止形／连体形", "steps": [], "categories": ["文語用言"], "forms": ["terminal", "attributive"], "exact_category": True},
     ]
 
-    # 共用：past/tara/enumerative 7 条规范路径构造器
+    # 共用：past/tara 7 条规范路径构造器
     def make_ta_like_paths(surface_te, surface_de):
+        br_te = surface_te[0]
+        br_de = surface_de[0]
         return [
-            {"id": "verb_te", "group": "动词／助动词", "label": "一段／变格／五段清音", "steps": ["连用形"], "categories": ["動詞", "助動詞", "文語用言"], "forms": ["continuative"], "exclude_ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行", "助動詞-マス", "助動詞-タイ", "助動詞-ナイ", "助動詞-ダ", "助動詞-デス"], "exact_category": True, "next": {"equals": {"surface": surface_te}}},
-            {"id": "verb_de", "group": "动词／助动词", "label": "五段浊音", "steps": ["拨音便／イ音便"], "categories": ["動詞", "助動詞"], "forms": ["continuative"], "ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行"], "exact_category": True, "next": {"equals": {"surface": surface_de}}},
-            {"id": "auxiliary", "group": "动词／助动词", "label": "助动词：ます", "steps": ["变まし"], "categories": ["動詞", "助動詞"], "forms": ["continuative"], "ctypes": ["助動詞-マス"], "exact_category": True},
-            {"id": "auxiliary_tai_nai", "group": "动词／助动词", "label": "助动词：たい／ない", "steps": ["变たかっ／なかっ"], "categories": ["形容詞", "助動詞"], "forms": ["continuative"], "ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
-            {"id": "adjective", "group": "イ形容词", "label": "连用形", "steps": ["词尾い变かっ"], "categories": ["形容詞"], "forms": ["continuative"], "exclude_ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
-            {"id": "na", "group": "ナ形容词", "label": "词干＋だっ／でし", "steps": [], "categories": ["形状詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True},
-            {"id": "noun", "group": "名词", "label": "词干＋だっ／でし", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True},
+            {"id": "verb_te", "group": "动词／助动词", "label": "一段／变格／五段清音", "steps": ["连用形"], "branch": br_te, "categories": ["動詞", "助動詞"], "forms": ["continuative"], "exclude_ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行", "助動詞-マス", "助動詞-タイ", "助動詞-ナイ", "助動詞-ダ", "助動詞-デス"], "exact_category": True, "next": {"equals": {"surface": surface_te}}},
+            {"id": "verb_de", "group": "动词／助动词", "label": "五段浊音", "steps": ["拨音便／イ音便"], "branch": br_de, "categories": ["動詞", "助動詞"], "forms": ["continuative"], "ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行"], "exact_category": True, "next": {"equals": {"surface": surface_de}}},
+            {"id": "auxiliary", "group": "动词／助动词", "label": "助动词：ます", "steps": ["变まし"], "branch": br_te, "categories": ["動詞", "助動詞"], "forms": ["continuative"], "ctypes": ["助動詞-マス"], "exact_category": True},
+            {"id": "auxiliary_tai_nai", "group": "动词／助动词", "label": "助动词：たい／ない", "steps": ["变たかっ／なかっ"], "branch": br_te, "categories": ["形容詞", "助動詞"], "forms": ["continuative"], "ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
+            {"id": "adjective", "group": "イ形容词", "label": "连用形", "steps": ["词尾い变かっ"], "branch": br_te, "categories": ["形容詞"], "forms": ["continuative"], "exclude_ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
+            {"id": "na", "group": "ナ形容词", "label": "词干＋だっ／でし", "steps": [], "branch": br_te, "categories": ["形状詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True},
+            {"id": "noun", "group": "名词", "label": "词干＋だっ／でし", "steps": [], "branch": br_te, "categories": ["名詞", "代名詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True},
+        ]
+
+    # たり列举专用 6 条规范路径（不承接 ます 与 でし）
+    def make_tari_paths():
+        return [
+            {"id": "verb_te", "group": "动词／助动词", "label": "一段／变格／五段清音", "steps": ["连用形"], "branch": "たり", "categories": ["動詞", "助動詞"], "forms": ["continuative"], "exclude_ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行", "助動詞-マス", "助動詞-タイ", "助動詞-ナイ", "助動詞-ダ", "助動詞-デス"], "exact_category": True, "next": {"equals": {"surface": ["たり"]}}},
+            {"id": "verb_de", "group": "动词／助动词", "label": "五段浊音", "steps": ["拨音便／イ音便"], "branch": "だり", "categories": ["動詞", "助動詞"], "forms": ["continuative"], "ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行"], "exact_category": True, "next": {"equals": {"surface": ["だり"]}}},
+            {"id": "auxiliary_tai_nai", "group": "动词／助动词", "label": "助动词：たい／ない", "steps": ["变たかっ／なかっ"], "branch": "たり", "categories": ["形容詞", "助動詞"], "forms": ["continuative"], "ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
+            {"id": "adjective", "group": "イ形容词", "label": "连用形", "steps": ["词尾い变かっ"], "branch": "たり", "categories": ["形容詞"], "forms": ["continuative"], "exclude_ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
+            {"id": "na", "group": "ナ形容词", "label": "词干＋だっ", "steps": [], "branch": "たり", "categories": ["形状詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True},
+            {"id": "noun", "group": "名词", "label": "词干＋だっ", "steps": [], "branch": "たり", "categories": ["名詞", "代名詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True},
         ]
 
     # 共用：判断与推量类（含副词两路）标准路径
@@ -71,7 +82,7 @@ def build_batch_02_specs():
             {"id": "na", "group": "ナ形容词", "label": na_label, "steps": [], "categories": ["形状詞"], "forms": ["stem", "terminal", "attributive"], "exact_category": True},
             {"id": "noun", "group": "名词", "label": noun_label, "steps": [], "categories": ["名詞", "代名詞"], "forms": ["stem", "terminal", "attributive"], "exact_category": True},
             {"id": "adverb", "group": "副词", "label": "情态词干", "steps": [], "categories": ["副詞"], "forms": ["stem"], "capabilities": 4, "exact_category": True},
-            {"id": "adverb_context", "group": "副词", "label": "一般词干", "steps": [], "categories": ["副詞"], "forms": ["stem"], "capabilities": 1, "exact_category": True},
+            {"id": "adverb_context", "group": "副词", "label": "一般词干", "steps": [], "categories": ["副詞"], "forms": ["stem"], "capabilities": 1, "internal": True, "exact_category": True},
         ]
 
     return {
@@ -91,8 +102,8 @@ def build_batch_02_specs():
                 {"id": "kuru", "group": "动词／助动词", "label": "カ变：来る", "steps": ["变こい"], "categories": ["動詞"], "forms": ["imperative"], "ctypes": ["カ行変格"], "exact_category": True},
                 {"id": "suru", "group": "动词／助动词", "label": "サ变：する", "steps": ["变しろ／せよ"], "categories": ["動詞"], "forms": ["imperative"], "ctypes": ["サ行変格"], "exact_category": True},
                 {"id": "auxiliary", "group": "动词／助动词", "label": "助动词命令形", "steps": ["去る"], "categories": ["動詞", "助動詞"], "forms": ["imperative"], "exclude_ctypes": ["五段", "上一段", "下一段", "カ行変格", "サ行変格"], "exact_category": True},
-                {"id": "adjective", "group": "イ形容词", "label": "命令形", "steps": [], "categories": ["形容詞"], "forms": ["imperative"], "exact_category": True},
-                {"id": "na", "group": "ナ形容词", "label": "命令形", "steps": [], "categories": ["形状詞"], "forms": ["imperative"], "exact_category": True},
+                {"id": "adjective", "group": "文言用言", "label": "イ形容词（固定残留）", "steps": [], "categories": ["形容詞"], "forms": ["imperative"], "exact_category": True},
+                {"id": "na", "group": "文言用言", "label": "ナ形容词（固定残留）", "steps": [], "categories": ["形状詞"], "forms": ["imperative"], "exact_category": True},
                 {"id": "classical", "group": "文言用言", "label": "命令形", "steps": [], "categories": ["文語用言"], "forms": ["imperative"], "exact_category": True},
             ],
             "exp": {
@@ -145,7 +156,7 @@ def build_batch_02_specs():
                 "建立独立 concept（grammar.conditional.tara），补充完整释义及 2 条双语 example_pair",
             ],
             "def": {"concept": "grammar.conditional.tara"},
-            "exe": {"rule_group": "条件接续", "input_label": "用言连用形或体言＋だっ／でし", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞", "文語用言"]},
+            "exe": {"rule_group": "条件接续", "input_label": "用言连用形或体言＋だっ／でし", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "rules": {
                 "sequences": [
                     {
@@ -188,10 +199,10 @@ def build_batch_02_specs():
             "issues": ["rule_group为「兼容接续」", "sequences仅限接続助詞导致学生では／静かじゃ失配", "paths含非六组「否定」「助动词」", "steps末尾混入「ては／ちゃ」且缺exact_category", "共用通用假定形concept"],
             "summary": [
                 "修复体言接续断链：在 sequences 中补充 助動詞-ダ 的「で＋は」与口语「じゃ」序列并添加 exclude_following 排除「ない／無い／ある」（避免劫持「ではない／じゃない／ではある」），并在「ナ形容词」「名词」路径对齐 stem／terminal／attributive／continuative",
-                "将 execution.rule_group 规范为「条件接续」、input_label 改为「用言连用形或体言＋で」，input_categories 补全「名詞」「代名詞」",
-                "按六组规范重构 11 条 tewa 路径（合并助动词与否定，剔除 steps 末项「ては／ちゃ」「では／じゃ」，补充 exact_category: true），并建立独立 concept（grammar.conditional.tewa）",
+                "将 execution.rule_group 规范为「条件接续」、input_label 改为「用言连用形或体言＋で」，input_categories 补全「名詞」「代名詞」，并补齐 display_forms",
+                "按六组规范重构 9 条 tewa 路径（剔除不合法的「ます」与「たい／ない」，剔除 steps 末项「ては／ちゃ」「では／じゃ」，补充 exact_category: true），并建立独立 concept（grammar.conditional.tewa）",
             ],
-            "def": {"concept": "grammar.conditional.tewa"},
+            "def": {"concept": "grammar.conditional.tewa", "display_forms": ["ては", "では"]},
             "exe": {"rule_group": "条件接续", "input_label": "用言连用形或体言＋で", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "rules": {
                 "sequences": [
@@ -219,11 +230,11 @@ def build_batch_02_specs():
             "issues": ["rule_group为「兼容接续」", "与逆接・原因共用terminal_connections", "共用通用假定形concept"],
             "summary": [
                 "从共用 terminal_connections 拆出独立 connection_rule: \"to_condition\"，将 rule_group 规范为「条件接续」、input_label 改为「体言＋だ或用言终止形」",
-                "补齐 input_categories 中的「名詞」「代名詞」，按六组规范重构 5 条路径（steps 置 []）",
+                "补齐 input_categories 中的「名詞」「代名詞」，按六组规范重构 9 条路径（剔除兜底 other 与文言，steps 置 []）",
                 "建立独立 concept（grammar.conditional.to），补充完整释义及 2 条双语 example_pair",
             ],
             "def": {"concept": "grammar.conditional.to"},
-            "exe": {"rule_group": "条件接续", "input_label": "体言＋だ或用言终止形", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞", "文語用言"]},
+            "exe": {"rule_group": "条件接续", "input_label": "体言＋だ或用言终止形", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "connection_rule": "to_condition",
             "path_rule_id": "to_condition",
             "path_label": "条件接续",
@@ -304,10 +315,10 @@ def build_batch_02_specs():
             "issues": ["rule_group为「兼容接续」", "共用terminal_connections含非六组「名词」且缺名詞/代名詞入参"],
             "summary": [
                 "从共用 terminal_connections 拆出独立 connection_rule: \"ga_connection\"（与条件と等分离），将 rule_group 规范为「逆接与铺垫」、input_label 改为「体言＋だ或用言普通形」",
-                "补齐 input_categories 中的「名詞」「代名詞」，按六组规范合并「动词／助动词」并置 steps: []",
+                "补齐 input_categories 中的「名詞」「代名詞」，按六组规范重构 9 条路径（剔除兜底 other 与文言，steps 置 []）",
                 "补充 2 条双语 example_pair（覆盖转折与铺垫）",
             ],
-            "exe": {"rule_group": "逆接与铺垫", "input_label": "体言＋だ或用言普通形", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞", "文語用言"]},
+            "exe": {"rule_group": "逆接与铺垫", "input_label": "体言＋だ或用言普通形", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "connection_rule": "ga_connection",
             "path_rule_id": "ga_connection",
             "path_label": "逆接／铺垫",
@@ -328,9 +339,9 @@ def build_batch_02_specs():
             "issues": ["rule_group为「兼容接续」", "共用terminal_connections且缺名詞/代名詞入参"],
             "summary": [
                 "从共用 terminal_connections 拆出独立 connection_rule: \"kara_connection\"，将 rule_group 规范为「原因与理由」、input_label 改为「体言＋だ或用言普通形」",
-                "补齐 input_categories 中的「名詞」「代名詞」，按六组规范重构 5 条路径并补充 2 条双语 example_pair",
+                "补齐 input_categories 中的「名詞」「代名詞」，按六组规范重构 9 条路径（剔除兜底 other 与文言）并补充 2 条双语 example_pair",
             ],
-            "exe": {"rule_group": "原因与理由", "input_label": "体言＋だ或用言普通形", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞", "文語用言"]},
+            "exe": {"rule_group": "原因与理由", "input_label": "体言＋だ或用言普通形", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "connection_rule": "kara_connection",
             "path_rule_id": "kara_connection",
             "path_label": "原因与理由",
@@ -351,9 +362,9 @@ def build_batch_02_specs():
             "issues": ["rule_group为「兼容接续」", "concept缺example_pair", "共用terminal_connections且缺名詞/代名詞入参"],
             "summary": [
                 "从共用 terminal_connections 拆出独立 connection_rule: \"kedo_connection\"，将 rule_group 规范为「逆接与铺垫」、input_label 改为「体言＋だ或用言普通形」",
-                "补齐 input_categories 中的「名詞」「代名詞」，按六组规范重构路径并为 grammar.connective.kedo 补充 2 条双语 example_pair",
+                "补齐 input_categories 中的「名詞」「代名詞」，按六组规范重构 9 条路径（剔除兜底 other 与文言）并为 grammar.connective.kedo 补充 2 条双语 example_pair",
             ],
-            "exe": {"rule_group": "逆接与铺垫", "input_label": "体言＋だ或用言普通形", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞", "文語用言"]},
+            "exe": {"rule_group": "逆接与铺垫", "input_label": "体言＋だ或用言普通形", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "connection_rule": "kedo_connection",
             "path_rule_id": "kedo_connection",
             "path_label": "逆接／铺垫",
@@ -374,9 +385,9 @@ def build_batch_02_specs():
             "issues": ["rule_group为「兼容接续」", "concept缺example_pair", "共用terminal_connections且缺名詞/代名詞入参"],
             "summary": [
                 "从共用 terminal_connections 拆出独立 connection_rule: \"keredomo_connection\"，将 rule_group 规范为「逆接与铺垫」、input_label 改为「体言＋だ或用言普通形」",
-                "补齐 input_categories 中的「名詞」「代名詞」，按六组规范重构路径并为 grammar.connective.keredomo 补充 2 条双语 example_pair",
+                "补齐 input_categories 中的「名詞」「代名詞」，按六组规范重构 9 条路径（剔除兜底 other 与文言）并为 grammar.connective.keredomo 补充 2 条双语 example_pair",
             ],
-            "exe": {"rule_group": "逆接与铺垫", "input_label": "体言＋だ或用言普通形", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞", "文語用言"]},
+            "exe": {"rule_group": "逆接与铺垫", "input_label": "体言＋だ或用言普通形", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "connection_rule": "keredomo_connection",
             "path_rule_id": "keredomo_connection",
             "path_label": "逆接／铺垫",
@@ -400,7 +411,7 @@ def build_batch_02_specs():
                 "将 rule_group 规范为「原因与理由」、input_label 改为「用言连体形或体言＋な」，补齐 input_categories 中的「名詞」「代名詞」",
                 "为 grammar.connective.node 补充完整释义及 2 条双语 example_pair",
             ],
-            "exe": {"rule_group": "原因与理由", "input_label": "用言连体形或体言＋な", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞", "文語用言"]},
+            "exe": {"rule_group": "原因与理由", "input_label": "用言连体形或体言＋な", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "connection_rule": "node",
             "path_rule_id": "node",
             "path_label": "原因（ので）",
@@ -412,7 +423,6 @@ def build_batch_02_specs():
                 {"id": "na_past", "group": "ナ形容词", "label": "词干＋だった／でした", "steps": [], "categories": ["形状詞"], "forms": ["terminal", "attributive"], "previous_operators": ["copula_past"], "exact_category": True},
                 {"id": "noun_na", "group": "名词", "label": "词干＋な", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["attributive"], "previous_operators": ["attributive_na"], "exact_category": True},
                 {"id": "noun_past", "group": "名词", "label": "词干＋だった／でした", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["terminal", "attributive"], "previous_operators": ["copula_past"], "exact_category": True},
-                {"id": "classical", "group": "文言用言", "label": "连体形", "steps": [], "categories": ["文語用言"], "forms": ["terminal", "attributive"], "exact_category": True},
             ],
             "exp": {
                 "title": "ので（原因）",
@@ -622,12 +632,12 @@ def build_batch_02_specs():
             "score": 66, "grade": "C", "category": "verb",
             "issues": ["rule_group为「兼容接续」", "features[0]漏浊音だり且缺display_forms/variants", "paths含非六组「判断」「助动词」且steps混入「たり／だり」", "concept缺example_pair"],
             "summary": [
-                "将 execution.rule_group 规范为「列举」、input_label 改为「用言连用形或体言＋だっ／でし」，input_categories 补全「名詞」「代名詞」",
-                "为 rules.features[0] 补充浊音表记「だり」，补充「だっ／でし＋たり」2-token sequences 序列以支持体言列举，并补齐 definition.display_forms 与 variants 映射",
-                "按《活用规则编写统一规范》§7.3 同构模板重构 7 条规范路径（体言补齐 stem/continuative），剔除 steps 中的目标词「たり／だり」并补充双语 example_pair",
+                "将 execution.rule_group 规范为「列举」、input_label 改为「用言连用形或体言＋だっ」，input_categories 补全「名詞」「代名詞」并移除「文語用言」",
+                "为 rules.features[0] 补充浊音表记「だり」，补充「だっ＋たり」2-token sequences 序列以支持体言列举，并补齐 definition.display_forms 与 variants 映射",
+                "按 たり 类专用 6 路模板重构路径（剔除不合法的「ます」与「でし」，剔除 steps 中的目标词「たり／だり」）并补充双语 example_pair",
             ],
             "def": {"display_forms": ["たり", "だり"], "variants": [{"token": {"equals": {"surface": ["だり"]}}, "form": "だり"}]},
-            "exe": {"rule_group": "列举", "input_label": "用言连用形或体言＋だっ／でし", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞", "文語用言"]},
+            "exe": {"rule_group": "列举", "input_label": "用言连用形或体言＋だっ", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "rules": {
                 "features": [{
                     "kind": "enumerative",
@@ -644,23 +654,13 @@ def build_batch_02_specs():
                             {"equals": {"ctype": ["助動詞-タ"], "pos": ["助動詞"], "surface": ["たり"]}, "contains": {"cform": ["一般"]}},
                         ],
                     },
-                    {
-                        "kind": "enumerative",
-                        "head": 1,
-                        "categories": ["名詞", "形状詞", "代名詞"],
-                        "forms": ["stem", "terminal", "attributive"],
-                        "tokens": [
-                            {"equals": {"pos": ["助動詞"], "surface": ["でし"], "ctype": ["助動詞-デス"]}},
-                            {"equals": {"ctype": ["助動詞-タ"], "pos": ["助動詞"], "surface": ["たり"]}, "contains": {"cform": ["一般"]}},
-                        ],
-                    },
                 ],
             },
-            "paths": make_ta_like_paths(["たり"], ["だり"]),
+            "paths": make_tari_paths(),
             "exp": {
                 "title": "たり（列举）",
                 "function_summary": "从多项动作或状态中举出代表性例子（有时作「だり」），常以「〜たり〜たりする」或单用接「する」构成谓语。",
-                "connection": "用言连用形或体言＋だっ／でし＋たり／だり。",
+                "connection": "用言连用形或体言＋だっ＋たり／だり。",
                 "example_pairs": [
                     {"ja": "休日は本を読んだり、散歩したりする。", "zh": "休息日看看书、散散步。"},
                     {"ja": "天気は暑かったり寒かったりだ。", "zh": "天气时冷时热。"},
@@ -681,7 +681,6 @@ def build_batch_02_specs():
                 {"id": "verb", "group": "动词／助动词", "label": "终止形／连体形", "steps": [], "categories": ["動詞", "助動詞"], "forms": ["terminal", "attributive"], "exact_category": True},
                 {"id": "auxiliary_tai_nai", "group": "动词／助动词", "label": "助动词：たい／ない", "steps": [], "categories": ["形容詞"], "forms": ["terminal", "attributive"], "ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
                 {"id": "adjective", "group": "イ形容词", "label": "终止形／连体形", "steps": [], "categories": ["形容詞"], "forms": ["terminal", "attributive"], "exclude_ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
-                {"id": "na_stem", "group": "ナ形容词", "label": "词干", "steps": [], "categories": ["形状詞"], "forms": ["stem"], "exact_category": True},
                 {"id": "na", "group": "ナ形容词", "label": "词干＋な", "steps": [], "categories": ["形状詞"], "forms": ["terminal", "attributive"], "previous_operators": ["attributive_na"], "exact_category": True},
                 {"id": "na_past", "group": "ナ形容词", "label": "词干＋だった／でした", "steps": [], "categories": ["形状詞"], "forms": ["terminal", "attributive"], "previous_operators": ["copula_past"], "exact_category": True},
                 {"id": "noun", "group": "名词", "label": "词干", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["stem", "terminal", "attributive"], "exclude_previous_operators": ["attributive_na", "copula_past"], "exact_category": True},
@@ -852,7 +851,7 @@ def build_batch_02_specs():
                 {"id": "na", "group": "ナ形容词", "label": "词干", "steps": [], "categories": ["形状詞"], "forms": ["stem"], "exact_category": True},
                 {"id": "noun", "group": "名词", "label": "词干", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["stem"], "exact_category": True},
                 {"id": "adverb", "group": "副词", "label": "情态词干", "steps": [], "categories": ["副詞"], "forms": ["stem"], "capabilities": 4, "exact_category": True},
-                {"id": "adverb_context", "group": "副词", "label": "一般词干", "steps": [], "categories": ["副詞"], "forms": ["stem"], "capabilities": 1, "exact_category": True},
+                {"id": "adverb_context", "group": "副词", "label": "一般词干", "steps": [], "categories": ["副詞"], "forms": ["stem"], "capabilities": 1, "internal": True, "exact_category": True},
             ],
             "exp": {
                 "concept_id": "grammar.form.adverbial_ni",
@@ -894,18 +893,17 @@ def build_batch_02_specs():
             "score": 74, "grade": "C", "category": "judgement",
             "issues": ["共用te规则组含动词/副词冗余路径", "input_label为「用言」与实际体言判断不符", "exe漏代名詞与副詞"],
             "summary": [
-                "从共用 te 拆出独立 connection_rule: \"copula_de\"，仅保留体言及判断词干（ナ形容词／名词／副词／口语形容词），全部标注 branch: \"で\"",
-                "将 execution.rule_group 规范为「判断连用」、input_label 改为「体言或判断词干」，input_categories 补全「代名詞」「副詞」",
+                "从共用 te 拆出独立 connection_rule: \"copula_de\"，仅保留体言及情态副词词干（ナ形容词／名词／情态副词），移除非标准的イ形容词口语中顿并全部标注 branch: \"で\"",
+                "将 execution.rule_group 规范为「判断连用」、input_label 改为「体言或判断词干」，input_categories 补全「代名詞」「副詞」并移除「形容詞」",
             ],
-            "exe": {"rule_group": "判断连用", "input_label": "体言或判断词干", "input_categories": ["名詞", "代名詞", "形状詞", "形容詞", "副詞"]},
+            "exe": {"rule_group": "判断连用", "input_label": "体言或判断词干", "input_categories": ["名詞", "代名詞", "形状詞", "副詞"]},
             "connection_rule": "copula_de",
             "path_rule_id": "copula_de",
             "path_label": "断定连用（で）",
             "paths": [
-                {"id": "adjective", "group": "イ形容词", "label": "连用中止（口语）", "steps": [], "branch": "で", "categories": ["形容詞"], "forms": ["stem", "terminal"], "exact_category": True},
                 {"id": "na", "group": "ナ形容词", "label": "词干", "steps": [], "branch": "で", "categories": ["形状詞"], "forms": ["stem", "terminal", "attributive"], "exact_category": True},
                 {"id": "noun", "group": "名词", "label": "词干", "steps": [], "branch": "で", "categories": ["名詞", "代名詞"], "forms": ["stem"], "exact_category": True},
-                {"id": "adverb", "group": "副词", "label": "词干", "steps": [], "branch": "で", "categories": ["副詞"], "forms": ["stem"], "exact_category": True},
+                {"id": "adverb", "group": "副词", "label": "情态词干", "steps": [], "branch": "で", "categories": ["副詞"], "forms": ["stem"], "capabilities": 4, "exact_category": True},
             ],
             "exp": {
                 "title": "で（断定连用）",
@@ -1087,6 +1085,7 @@ def build_batch_02_specs():
                 "从共用 continuative 拆出独立 connection_rule: \"difficulty\"，将 rule_group 规范为「难易」、input_label 改为「动词／助动词连用形」、input_categories 补充「助動詞」",
                 "按六组规范合并为「动词／助动词」路径，补充 2 条双语 example_pair",
             ],
+            "def": {"display_forms": ["にくい", "づらい"]},
             "exe": {"rule_group": "难易", "input_label": "动词／助动词连用形", "input_categories": ["動詞", "助動詞"]},
             "connection_rule": "difficulty",
             "path_rule_id": "difficulty",
@@ -1390,12 +1389,13 @@ def build_batch_02_specs():
             "score": 68, "grade": "C", "category": "verb",
             "issues": ["rule_group为「兼容接续」", "input_label为「用言」", "predicate继承未清洗的tewa路径", "concept缺example_pair"],
             "summary": [
-                "将 execution.rule_group 规范为「禁止」、input_label 改为「用言ては条件前缀」，input_categories 补全「名詞」「代名詞」",
-                "随 prefix: tewa_condition 清洗后自动继承规范六组 11 条路径",
+                "将 execution.rule_group 规范为「禁止」、input_label 改为「用言ては条件前缀」，input_categories 补全「名詞」「代名詞」，并补齐 display_forms",
+                "随 prefix: tewa_condition 清洗后自动继承规范六组 9 条路径",
                 "为 grammar.prohibition.tewa_dame 补充完整释义及 2 条双语 example_pair",
             ],
+            "def": {"display_forms": ["てはだめ", "ではだめ"]},
             "exe": {"rule_group": "禁止", "input_label": "用言ては条件前缀", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
-            "paths": tewa_paths,
+            "paths": make_tewa_paths("てはだめ", "ではだめ"),
             "exp": {
                 "title": "てはだめ（禁止）",
                 "function_summary": "表示不允许或不可以做某事，语气比「てはいけない」更偏向口语劝阻或提醒。",
@@ -1411,12 +1411,13 @@ def build_batch_02_specs():
             "score": 68, "grade": "C", "category": "verb",
             "issues": ["rule_group为「兼容接续」", "input_label为「用言」", "predicate继承未清洗的tewa路径", "concept缺example_pair"],
             "summary": [
-                "将 execution.rule_group 规范为「禁止」、input_label 改为「用言ては条件前缀」，input_categories 补全「名詞」「代名詞」",
-                "随 prefix: tewa_condition 清洗后自动继承规范六组 11 条路径",
+                "将 execution.rule_group 规范为「禁止」、input_label 改为「用言ては条件前缀」，input_categories 补全「名詞」「代名詞」，并补齐 display_forms",
+                "随 prefix: tewa_condition 清洗后自动继承规范六组 9 条路径",
                 "为 grammar.prohibition.tewa_ikenai 补充完整释义及 2 条双语 example_pair",
             ],
+            "def": {"display_forms": ["てはいけない", "ではいけない"]},
             "exe": {"rule_group": "禁止", "input_label": "用言ては条件前缀", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
-            "paths": tewa_paths,
+            "paths": make_tewa_paths("てはいけない", "ではいけない"),
             "exp": {
                 "title": "てはいけない（禁止）",
                 "function_summary": "用于规则、许可说明或日常提醒，表示不允许某动作或状态发生（口语常作「ちゃいけない」）。",
@@ -1432,12 +1433,13 @@ def build_batch_02_specs():
             "score": 68, "grade": "C", "category": "verb",
             "issues": ["rule_group为「兼容接续」", "input_label为「用言」", "predicate继承未清洗的tewa路径", "concept缺example_pair"],
             "summary": [
-                "将 execution.rule_group 规范为「禁止」、input_label 改为「用言ては条件前缀」，input_categories 补全「名詞」「代名詞」",
-                "随 prefix: tewa_condition 清洗后自动继承规范六组 11 条路径",
+                "将 execution.rule_group 规范为「禁止」、input_label 改为「用言ては条件前缀」，input_categories 补全「名詞」「代名詞」，并补齐 display_forms",
+                "随 prefix: tewa_condition 清洗后自动继承规范六组 9 条路径",
                 "为 grammar.prohibition.tewa_naranai 补充完整释义及 2 条双语 example_pair",
             ],
+            "def": {"display_forms": ["てはならない", "ではならない"]},
             "exe": {"rule_group": "禁止", "input_label": "用言ては条件前缀", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
-            "paths": tewa_paths,
+            "paths": make_tewa_paths("てはならない", "ではならない"),
             "exp": {
                 "title": "てはならない（禁止）",
                 "function_summary": "基于原则、法律或道德规范规定某动作或状态绝不允许发生，语气较「てはいけない」更为庄重书面。",

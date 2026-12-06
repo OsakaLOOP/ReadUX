@@ -259,8 +259,8 @@
     "execution": {
       "stage": "te_support",
       "executor": "auxiliary_verb",
-      "rule_group": "补助动词接续",
-      "input_label": "动词",
+      "rule_group": "完成与遗憾",
+      "input_label": "动词／助动词连用形",
       "output_category": "動詞",
       "terminal_mode": "continue",
       "order_rank": 30,
@@ -276,7 +276,7 @@
       ]
     },
     "connection_type": "connector",
-    "connection_rule": "contracted_te"
+    "connection_rule": "contracted_te_shimau"
   },
   "corrective": {
     "definition": {
@@ -752,7 +752,10 @@
         ]
       },
       "connector": "te_connection",
-      "normalized": "てあげる"
+      "normalized": "てあげる",
+      "connector_alternatives": [
+        "negative_de"
+      ]
     },
     "execution": {
       "stage": "te_support",
@@ -826,15 +829,21 @@
       "stage": "te_support",
       "executor": "auxiliary_verb",
       "rule_group": "て形接续",
-      "input_label": "动词",
+      "input_label": "用言连用形或体言",
       "output_category": "動詞",
       "terminal_mode": "pause_or_continue",
       "order_rank": 30,
       "output_form": "te",
       "preserve_state": true,
-      "input_category_mode": "exact",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "名詞",
+        "代名詞",
+        "助動詞",
+        "副詞"
       ]
     },
     "connection_type": "direct",
@@ -893,22 +902,22 @@
     "execution": {
       "stage": "te_support",
       "executor": "auxiliary_verb",
-      "rule_group": "补助动词接续",
-      "input_label": "用言",
+      "rule_group": "尝试",
+      "input_label": "动词／助动词て形",
       "output_category": "名詞",
       "terminal_mode": "continue",
-      "order_rank": 30,
-      "input_category_mode": "judgement_compatible",
+      "order_rank": 31,
+      "input_category_mode": "exact",
       "input_categories": [
         "動詞",
-        "形容詞",
-        "形状詞",
-        "助動詞",
-        "文語用言"
+        "助動詞"
+      ],
+      "input_forms": [
+        "te"
       ]
     },
     "connection_type": "connector",
-    "connection_rule": null
+    "connection_rule": "te_goran"
   },
   "te_hoshii": {
     "definition": {
@@ -923,7 +932,10 @@
           "欲しい"
         ]
       },
-      "connector": "te_connection"
+      "connector": "te_connection",
+      "connector_alternatives": [
+        "negative_de"
+      ]
     },
     "execution": {
       "stage": "te_support",
@@ -1043,23 +1055,35 @@
         ]
       },
       "connector": "te_connection",
-      "normalized": "ている"
+      "normalized": "ている",
+      "connector_alternatives": [
+        "copula_de",
+        "negative_de"
+      ]
     },
     "execution": {
       "stage": "te_support",
       "executor": "auxiliary_verb",
       "rule_group": "持续与状态",
-      "input_label": "动词",
+      "input_label": "て形或体言＋で",
       "output_category": "動詞",
       "terminal_mode": "continue",
       "order_rank": 31,
-      "input_category_mode": "exact",
+      "input_category_mode": "judgement_compatible",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "形容詞",
+        "形状詞",
+        "名詞",
+        "代名詞",
+        "助動詞"
+      ],
+      "exclude_input_ctypes": [
+        "形容詞"
       ]
     },
     "connection_type": "connector",
-    "connection_rule": null
+    "connection_rule": "te_iru"
   },
   "te_itadaku": {
     "definition": {
@@ -1075,7 +1099,10 @@
           "戴く"
         ]
       },
-      "connector": "te_connection"
+      "connector": "te_connection",
+      "connector_alternatives": [
+        "negative_de"
+      ]
     },
     "execution": {
       "stage": "te_support",
@@ -1139,7 +1166,10 @@
         ]
       },
       "connector": "te_connection",
-      "normalized": "てくださる"
+      "normalized": "てくださる",
+      "connector_alternatives": [
+        "negative_de"
+      ]
     },
     "execution": {
       "stage": "te_support",
@@ -1171,7 +1201,10 @@
         ]
       },
       "connector": "te_connection",
-      "normalized": "てくれる"
+      "normalized": "てくれる",
+      "connector_alternatives": [
+        "negative_de"
+      ]
     },
     "execution": {
       "stage": "te_support",
@@ -1203,23 +1236,32 @@
         ]
       },
       "connector": "te_connection",
-      "normalized": "てくる"
+      "normalized": "てくる",
+      "connector_alternatives": [
+        "negative_de"
+      ]
     },
     "execution": {
       "stage": "te_support",
       "executor": "auxiliary_verb",
-      "rule_group": "补助动词接续",
-      "input_label": "动词",
+      "rule_group": "趋向与发展",
+      "input_label": "动词／助动词て形",
       "output_category": "動詞",
       "terminal_mode": "continue",
-      "order_rank": 30,
+      "order_rank": 35,
       "input_category_mode": "exact",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "形容詞",
+        "助動詞"
+      ],
+      "input_forms": [
+        "te",
+        "other"
       ]
     },
     "connection_type": "connector",
-    "connection_rule": null
+    "connection_rule": "te_kuru"
   },
   "te_miru": {
     "definition": {
@@ -1298,7 +1340,10 @@
         ]
       },
       "connector": "te_connection",
-      "normalized": "てもらう"
+      "normalized": "てもらう",
+      "connector_alternatives": [
+        "negative_de"
+      ]
     },
     "execution": {
       "stage": "te_support",
@@ -1499,7 +1544,10 @@
         ]
       },
       "connector": "te_connection",
-      "normalized": "てやる"
+      "normalized": "てやる",
+      "connector_alternatives": [
+        "negative_de"
+      ]
     },
     "execution": {
       "stage": "te_support",
@@ -1606,8 +1654,8 @@
     "execution": {
       "stage": "te_support",
       "executor": "auxiliary_verb",
-      "rule_group": "意向接续",
-      "input_label": "動詞",
+      "rule_group": "意向引用",
+      "input_label": "动词／助动词意向形",
       "input_forms": [
         "other"
       ],
@@ -1616,7 +1664,8 @@
       "order_rank": 30,
       "input_category_mode": "exact",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "助動詞"
       ]
     },
     "connection_type": "connector",

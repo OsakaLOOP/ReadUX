@@ -140,7 +140,7 @@ export function buildPreviewDetail(
   return {
     id: `preview:${mode}:${kind}`,
     title: usage,
-    surface: prototype || `（${usage}）`,
+    surface: prototype,
     description: summary,
     tags: snap.deprecated ? ["拟合并废弃"] : [],
     candidates,
@@ -182,13 +182,15 @@ export function buildPreviewDetail(
 export function buildPreviewDiagram(kind: string, snap: RuleSnapshot, mode: "before" | "after" = "before"): ConnectionDiagram {
   const def = snap.operator.definition;
   const pathBundle = snap.paths;
-  const hasExplicitBranch = Boolean(pathBundle?.paths.some((p) => p.branch === "て" || p.branch === "で"));
+  const visiblePaths = (pathBundle?.paths ?? []).filter((p) => !(mode === "after" && p.internal));
+  const explicitBranches = [...new Set(visiblePaths.map((p) => p.branch).filter((b): b is string => Boolean(b)))];
+  const hasExplicitBranch = explicitBranches.length > 0;
   const target: string | null = hasExplicitBranch && !def.support
     ? null
     : def.support
       ? inferHeadword(snap)
       : String(def.normalized ?? def.prototype ?? def.title ?? kind);
-  if (!pathBundle || !pathBundle.paths.length) {
+  if (!pathBundle || !visiblePaths.length) {
     return {
       id: `diagram:${kind}`,
       target,
@@ -214,10 +216,10 @@ export function buildPreviewDiagram(kind: string, snap: RuleSnapshot, mode: "bef
     : "";
 
   const branchEntries: [string, PathItem[]][] = hasExplicitBranch
-    ? (["て", "で"] as const)
-        .map((b) => [b, pathBundle.paths.filter((p) => p.branch === b)] as [string, PathItem[]])
+    ? explicitBranches
+        .map((b) => [b, visiblePaths.filter((p) => p.branch === b)] as [string, PathItem[]])
         .filter(([, list]) => list.length > 0)
-    : [[connectorLabel, pathBundle.paths]];
+    : [[connectorLabel, visiblePaths]];
 
   const buildGroupsForBranch = (branchLabel: string, branchPaths: PathItem[]): ConnectionGroupView[] => {
     const groupMap = new Map<string, PathItem[]>();

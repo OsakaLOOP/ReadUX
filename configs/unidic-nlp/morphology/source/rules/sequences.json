@@ -179,6 +179,111 @@
     ]
   },
   {
+    "kind": "classical_yaunari",
+    "head": 2,
+    "tokens": [
+      {
+        "equals": {
+          "surface": [
+            "の"
+          ],
+          "pos": [
+            "助詞"
+          ],
+          "sub": [
+            "格助詞",
+            "連体化"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "pos": [
+            "形状詞"
+          ],
+          "sub": [
+            "助動詞語幹"
+          ],
+          "lemma": [
+            "様"
+          ],
+          "surface": [
+            "やう",
+            "よう"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "pos": [
+            "助動詞"
+          ],
+          "ctype": [
+            "文語助動詞-ナリ-断定",
+            "助動詞-ナリ"
+          ]
+        }
+      }
+    ],
+    "forms": [
+      "stem",
+      "attributive"
+    ],
+    "categories": [
+      "名詞",
+      "代名詞",
+      "動詞",
+      "形容詞",
+      "形状詞",
+      "助動詞",
+      "文語用言"
+    ]
+  },
+  {
+    "kind": "classical_yaunari",
+    "head": 1,
+    "tokens": [
+      {
+        "equals": {
+          "pos": [
+            "形状詞"
+          ],
+          "sub": [
+            "助動詞語幹"
+          ],
+          "lemma": [
+            "様"
+          ],
+          "surface": [
+            "やう",
+            "よう"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "pos": [
+            "助動詞"
+          ],
+          "ctype": [
+            "文語助動詞-ナリ-断定",
+            "助動詞-ナリ"
+          ]
+        }
+      }
+    ],
+    "forms": [
+      "attributive"
+    ],
+    "categories": [
+      "文語用言",
+      "動詞",
+      "形容詞",
+      "形状詞",
+      "助動詞"
+    ]
+  },
+  {
     "categories": [
       "名詞",
       "代名詞"
@@ -1056,28 +1161,6 @@
     ]
   },
   {
-    "kind": "negative_zuni",
-    "tokens": [
-      {
-        "equals": {
-          "pos": [
-            "助動詞"
-          ],
-          "surface": [
-            "ず"
-          ],
-          "ctype": [
-            "助動詞-ヌ",
-            "助動詞-ズ"
-          ]
-        }
-      }
-    ],
-    "forms": [
-      "irrealis"
-    ]
-  },
-  {
     "kind": "tewa_condition",
     "tokens": [
       {
@@ -1271,6 +1354,192 @@
     ],
     "operators": [
       "te_connection"
+    ]
+  },
+  {
+    "kind": "tara_condition",
+    "head": 1,
+    "categories": [
+      "名詞",
+      "形状詞",
+      "代名詞"
+    ],
+    "forms": [
+      "stem",
+      "terminal",
+      "attributive"
+    ],
+    "tokens": [
+      {
+        "equals": {
+          "pos": [
+            "助動詞"
+          ],
+          "surface": [
+            "だっ"
+          ],
+          "ctype": [
+            "助動詞-ダ"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "ctype": [
+            "助動詞-タ"
+          ],
+          "pos": [
+            "助動詞"
+          ]
+        },
+        "contains": {
+          "cform": [
+            "仮定形",
+            "已然形",
+            "融合"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "tara_condition",
+    "head": 1,
+    "categories": [
+      "名詞",
+      "形状詞",
+      "代名詞"
+    ],
+    "forms": [
+      "stem",
+      "terminal",
+      "attributive"
+    ],
+    "tokens": [
+      {
+        "equals": {
+          "pos": [
+            "助動詞"
+          ],
+          "surface": [
+            "でし"
+          ],
+          "ctype": [
+            "助動詞-デス"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "ctype": [
+            "助動詞-タ"
+          ],
+          "pos": [
+            "助動詞"
+          ]
+        },
+        "contains": {
+          "cform": [
+            "仮定形",
+            "已然形",
+            "融合"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "enumerative",
+    "head": 1,
+    "categories": [
+      "名詞",
+      "形状詞",
+      "代名詞"
+    ],
+    "forms": [
+      "stem",
+      "terminal",
+      "attributive"
+    ],
+    "tokens": [
+      {
+        "equals": {
+          "pos": [
+            "助動詞"
+          ],
+          "surface": [
+            "だっ"
+          ],
+          "ctype": [
+            "助動詞-ダ"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "ctype": [
+            "助動詞-タ"
+          ],
+          "pos": [
+            "助動詞"
+          ],
+          "surface": [
+            "たり"
+          ]
+        },
+        "contains": {
+          "cform": [
+            "一般"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "enumerative",
+    "head": 1,
+    "categories": [
+      "名詞",
+      "形状詞",
+      "代名詞"
+    ],
+    "forms": [
+      "stem",
+      "terminal",
+      "attributive"
+    ],
+    "tokens": [
+      {
+        "equals": {
+          "pos": [
+            "助動詞"
+          ],
+          "surface": [
+            "でし"
+          ],
+          "ctype": [
+            "助動詞-デス"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "ctype": [
+            "助動詞-タ"
+          ],
+          "pos": [
+            "助動詞"
+          ],
+          "surface": [
+            "たり"
+          ]
+        },
+        "contains": {
+          "cform": [
+            "一般"
+          ]
+        }
+      }
     ]
   }
 ]

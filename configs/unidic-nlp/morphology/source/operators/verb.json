@@ -735,73 +735,13 @@
       "label": "否定",
       "title": "否定",
       "concept": "morphology.polarity.negative",
-      "prototype": "ない",
-      "display_forms": [
-        "ない",
-        "ぬ",
-        "ず"
-      ],
-      "variants": [
-        {
-          "token": {
-            "equals": {
-              "surface": [
-                "ん"
-              ],
-              "pos": [
-                "助動詞"
-              ]
-            }
-          },
-          "form": "ない"
-        },
-        {
-          "token": {
-            "equals": {
-              "lemma": [
-                "ぬ"
-              ]
-            }
-          },
-          "form": "ぬ"
-        },
-        {
-          "token": {
-            "equals": {
-              "surface": [
-                "ぬ"
-              ]
-            }
-          },
-          "form": "ぬ"
-        },
-        {
-          "token": {
-            "equals": {
-              "lemma": [
-                "ず"
-              ]
-            }
-          },
-          "form": "ず"
-        },
-        {
-          "token": {
-            "equals": {
-              "surface": [
-                "ず"
-              ]
-            }
-          },
-          "form": "ず"
-        }
-      ]
+      "prototype": "ない"
     },
     "execution": {
       "stage": "polarity_politeness",
       "executor": "verb_cycle+i_adjective_conversion",
       "rule_group": "否定",
-      "input_label": "用言",
+      "input_label": "用言或体言＋で",
       "output_category": "形容詞",
       "terminal_mode": "continue",
       "order_rank": 50,
@@ -815,8 +755,9 @@
         "動詞",
         "形容詞",
         "形状詞",
-        "助動詞",
-        "文語用言"
+        "名詞",
+        "代名詞",
+        "助動詞"
       ]
     },
     "connection_type": "direct",
@@ -1073,8 +1014,8 @@
     "execution": {
       "stage": "voice",
       "executor": "verb_cycle",
-      "rule_group": "受身・可能",
-      "input_label": "动词",
+      "rule_group": "被动／可能等",
+      "input_label": "动词／助动词未然形",
       "output_category": "動詞",
       "terminal_mode": "continue",
       "order_rank": 20,
@@ -1086,11 +1027,12 @@
       ],
       "input_category_mode": "exact",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "助動詞"
       ]
     },
     "connection_type": "direct",
-    "connection_rule": "irrealis"
+    "connection_rule": "passive_potential"
   },
   "past": {
     "definition": {
@@ -1103,7 +1045,7 @@
       "stage": "tense",
       "executor": "verb_cycle+i_adjective_conversion",
       "rule_group": "过去与完成",
-      "input_label": "用言",
+      "input_label": "用言连用形或体言＋だっ／でし",
       "output_category": "用言",
       "terminal_mode": "sentence_or_pause",
       "order_rank": 60,
@@ -1112,6 +1054,8 @@
         "動詞",
         "形容詞",
         "形状詞",
+        "名詞",
+        "代名詞",
         "助動詞",
         "文語用言"
       ]
@@ -1496,7 +1440,7 @@
       "stage": "modality",
       "executor": "verb_cycle",
       "rule_group": "意向",
-      "input_label": "用言",
+      "input_label": "用言意向／未然形",
       "output_category": "用言",
       "terminal_mode": "sentence_or_pause",
       "order_rank": 70,
@@ -1522,8 +1466,8 @@
     "execution": {
       "stage": "boundary",
       "executor": "verb_cycle",
-      "rule_group": "意向接续",
-      "input_label": "動詞",
+      "rule_group": "意向引用",
+      "input_label": "动词／助动词意向形",
       "input_forms": [
         "volitional"
       ],
@@ -1533,7 +1477,8 @@
       "output_form": "other",
       "input_category_mode": "exact",
       "input_categories": [
-        "動詞"
+        "動詞",
+        "助動詞"
       ]
     },
     "connection_type": "direct",

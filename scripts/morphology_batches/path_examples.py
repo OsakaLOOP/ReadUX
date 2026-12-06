@@ -9,7 +9,7 @@ def _neg_cond_examples(te_suffix: str, de_suffix: str) -> dict[str, list[str]]:
         "kuru": [f"来る → 来（こ）{te_suffix}"],
         "suru": [f"する → し{te_suffix}"],
         "auxiliary": [f"書かれる → 書かれ{te_suffix}", f"見せる → 見せ{te_suffix}"],
-        "auxiliary_tai_nai": [f"行きたい → 行きたく{te_suffix}", f"来ない → 来なく{te_suffix}"],
+        "auxiliary_tai": [f"行きたい → 行きたく{te_suffix}", f"見たい → 見たく{te_suffix}"],
         "adjective": [f"高い → 高く{te_suffix}", f"良い → よく{te_suffix}"],
         "judgement": [f"静か → 静かで{te_suffix}"],
         "noun": [f"学生 → 学生で{te_suffix}"],
@@ -17,15 +17,13 @@ def _neg_cond_examples(te_suffix: str, de_suffix: str) -> dict[str, list[str]]:
 
 
 def _tewa_like_examples(te_suffix: str, de_suffix: str) -> dict[str, list[str]]:
-    """构造 ては / てはだめ / てはいけない / てはならない 的 11 路标准例句。"""
+    """构造 ては / てはだめ / てはいけない / てはならない 的 9 路标准例句。"""
     return {
         "ichidan": [f"食べる → 食べ{te_suffix}", f"見る → 見{te_suffix}"],
         "kuru": [f"来る → 来{te_suffix}"],
         "suru": [f"する → し{te_suffix}"],
         "godan_te": [f"書く → 書い{te_suffix}", f"待つ → 待っ{te_suffix}"],
         "godan_de": [f"読む → 読ん{de_suffix}", f"泳ぐ → 泳い{de_suffix}"],
-        "masu": [f"書きます → 書きまし{te_suffix}"],
-        "desire_negative": [f"見たい → 見たく{te_suffix}", f"書かない → 書かなく{te_suffix}"],
         "voice": [f"見られる → 見られ{te_suffix}", f"書かせる → 書かせ{te_suffix}"],
         "adjective": [f"高い → 高く{te_suffix}", f"暗い → 暗く{te_suffix}"],
         "na": [f"静か → 静か{de_suffix}"],
@@ -33,28 +31,23 @@ def _tewa_like_examples(te_suffix: str, de_suffix: str) -> dict[str, list[str]]:
     }
 
 
-def _plain_terminal_examples(suffix: str, *, include_classical: bool = True) -> dict[str, list[str]]:
+def _plain_terminal_examples(suffix: str) -> dict[str, list[str]]:
     """构造普通形（终止形／连体形）+ だ/だった/です 接续助词例句。"""
-    data = {
+    return {
         "verb": [f"行く → 行く{suffix}", f"食べた → 食べた{suffix}"],
         "auxiliary_tai_nai": [f"行きたい → 行きたい{suffix}", f"来ない → 来ない{suffix}"],
         "adjective": [f"高い → 高い{suffix}", f"面白かった → 面白かった{suffix}"],
         "na": [f"静かだ → 静かだ{suffix}"],
         "na_past": [f"静かだった → 静かだった{suffix}", f"静かでした → 静かでした{suffix}"],
         "na_desu": [f"静かです → 静かです{suffix}"],
-        "na_other": [f"静かだろう → 静かだろう{suffix}"],
         "noun": [f"雨だ → 雨だ{suffix}"],
         "noun_past": [f"雨だった → 雨だった{suffix}", f"学生でした → 学生でした{suffix}"],
         "noun_desu": [f"雨です → 雨です{suffix}"],
-        "noun_other": [f"雨だろう → 雨だろう{suffix}"],
     }
-    if include_classical:
-        data["classical"] = [f"あり → あり{suffix}", f"なり → なり{suffix}"]
-    return data
 
 
 def _noni_node_examples(suffix: str) -> dict[str, list[str]]:
-    """构造 のに / ので 的 8 路标准例句。"""
+    """构造 のに / ので 的 7 路标准例句。"""
     return {
         "verb": [f"降る → 降る{suffix}", f"来た → 来た{suffix}"],
         "auxiliary_tai_nai": [f"見たい → 見たい{suffix}", f"知らない → 知らない{suffix}"],
@@ -63,12 +56,11 @@ def _noni_node_examples(suffix: str) -> dict[str, list[str]]:
         "na_past": [f"静かだった → 静かだった{suffix}", f"静かでした → 静かでした{suffix}"],
         "noun_na": [f"雨 → 雨な{suffix}", f"学生 → 学生な{suffix}"],
         "noun_past": [f"雨だった → 雨だった{suffix}", f"学生でした → 学生でした{suffix}"],
-        "classical": [f"ある → ある{suffix}", f"美しき → 美しき{suffix}"],
     }
 
 
 def _ta_like_examples(te_sfx: str, de_sfx: str) -> dict[str, list[str]]:
-    """构造 た / たら / たり 类 7 路标准例句。"""
+    """构造 た / たら 类 7 路标准例句。"""
     return {
         "verb_te": [f"食べる → 食べ{te_sfx}", f"書く → 書い{te_sfx}", f"来る → 来{te_sfx}"],
         "verb_de": [f"読む → 読ん{de_sfx}", f"泳ぐ → 泳い{de_sfx}"],
@@ -80,8 +72,20 @@ def _ta_like_examples(te_sfx: str, de_sfx: str) -> dict[str, list[str]]:
     }
 
 
+def _tari_examples(te_sfx: str, de_sfx: str) -> dict[str, list[str]]:
+    """构造 たり / たりできる / たりする 类 6 路标准例句（不含 ます 与 でし）。"""
+    return {
+        "verb_te": [f"食べる → 食べ{te_sfx}", f"書く → 書い{te_sfx}", f"来る → 来{te_sfx}"],
+        "verb_de": [f"読む → 読ん{de_sfx}", f"泳ぐ → 泳い{de_sfx}"],
+        "auxiliary_tai_nai": [f"見たい → 見たかっ{te_sfx}", f"来ない → 来なかっ{te_sfx}"],
+        "adjective": [f"高い → 高かっ{te_sfx}", f"良い → よかっ{te_sfx}"],
+        "na": [f"静か → 静かだっ{te_sfx}", f"元気 → 元気だっ{te_sfx}"],
+        "noun": [f"学生 → 学生だっ{te_sfx}", f"雨 → 雨だっ{te_sfx}"],
+    }
+
+
 def _judgement_examples(suffix: str) -> dict[str, list[str]]:
-    """构造 だ / だった / です / だろう / だろうか / でしょう / なら 的 7 路标准例句。"""
+    """构造 だろう / だろうか / でしょう / なら 的标准例句（adverb_context 为内部容错不展示）。"""
     return {
         "verb": [f"降る → 降る{suffix}", f"来た → 来た{suffix}"],
         "auxiliary_tai_nai": [f"行きたい → 行きたい{suffix}", f"来ない → 来ない{suffix}"],
@@ -89,18 +93,25 @@ def _judgement_examples(suffix: str) -> dict[str, list[str]]:
         "na": [f"静か → 静か{suffix}"],
         "noun": [f"雨 → 雨{suffix}", f"学生 → 学生{suffix}"],
         "adverb": [f"生憎 → 生憎{suffix}", f"色々 → 色々{suffix}"],
-        "adverb_context": [f"少し → 少し{suffix}", f"多分 → 多分{suffix}"],
     }
 
 
-def _te_aux_examples(aux: str, *, include_voice_neg: bool = False, include_adj: bool = False, include_na_noun: bool = False) -> dict[str, list[str]]:
+def _te_aux_examples(
+    aux: str,
+    *,
+    include_voice_neg: bool = False,
+    voice_examples: list[str] | None = None,
+    include_adj: bool = False,
+    include_na_noun: bool = False,
+) -> dict[str, list[str]]:
     """构造 て形补助动词的标准例句。"""
     data = {
         "te": [f"書いて → 書いて{aux}", f"食べて → 食べて{aux}"],
         "de": [f"読んで → 読んで{aux}", f"泳いで → 泳いで{aux}"],
     }
     if include_voice_neg:
-        data["voice_negative"] = [f"書かないで → 書かないで{aux}", f"見られて → 見られて{aux}"]
+        data["voice_negative"] = voice_examples or [f"行かせて → 行かせて{aux}", f"待たせて → 待たせて{aux}"]
+        data["negative_de"] = [f"書かないで → 書かないで{aux}", f"言わないで → 言わないで{aux}"]
     if include_adj:
         data["desire_negative"] = [f"見たくて → 見たくて{aux}", f"食べなくて → 食べなくて{aux}"]
         data["adjective"] = [f"高くて → 高くて{aux}", f"広くて → 広くて{aux}"]
@@ -130,7 +141,7 @@ def _terminal_raben_examples(suffix: str, *, include_ichidan_compat: bool = Fals
     data = {
         "input0": [f"行く → 行く{suffix}", f"美し → 美し{suffix}"],
         "input1": [f"あり → ある{suffix}", f"けり → ける{suffix}"],
-        "input2": [f"ず → ざる{suffix}"],
+        "input2": [f"見ず → 見ざる{suffix}", f"知らず → 知らざる{suffix}"],
     }
     if include_ichidan_compat:
         data["input3"] = [f"見る → 見{suffix}", f"来る → 来（こ）{suffix}"]
@@ -144,7 +155,7 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "ichidan": ["食べる → 食べさせる", "見る → 見させる"],
         "kuru": ["来る → 来（こ）させる"],
         "suru": ["する → させる", "勉強する → 勉強させる"],
-        "suru_continuative": ["する → しさせる（連用形切分）"],
+        "suru_continuative": ["勉強する → 勉強し＋させる（分词边界）"],
     },
     "passive_potential": {
         "godan": ["書く → 書かれる", "読む → 読まれる"],
@@ -166,7 +177,6 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "adjective": ["高い → 高かった", "良い → よかった"],
         "na": ["静か → 静かだった", "静か → 静かでした"],
         "noun": ["学生 → 学生だった", "雨 → 雨でした"],
-        "classical": ["あり → ありた（文言连用）", "けり → けりた"],
     },
     "polite_negative": {
         "verb": ["書く → 書きません", "食べる → 食べません"],
@@ -206,14 +216,22 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "na": ["静か → 静かで"],
         "noun": ["学生 → 学生で", "雨 → 雨で"],
     },
-    "te_iru": _te_aux_examples("いる", include_voice_neg=True, include_na_noun=True),
-    "te_kureru": _te_aux_examples("くれる", include_voice_neg=True),
+    "te_iru": _te_aux_examples(
+        "いる",
+        include_voice_neg=True,
+        voice_examples=["褒められて → 褒められている", "待たせて → 待たせている"],
+        include_na_noun=True,
+    ),
+    "te_kureru": _te_aux_examples(
+        "くれる",
+        include_voice_neg=True,
+        voice_examples=["行かせて → 行かせてくれる", "待たせて → 待たせてくれる"],
+    ),
     "te_ii": _te_aux_examples("いい", include_adj=True, include_na_noun=True),
     "te_tamaranai": {
         "te": ["会って → 会ってたまらない", "食べて → 食べてたまらない"],
         "de": ["飲んで → 飲んでたまらない"],
         "desire": ["会いたい → 会いたくてたまらない"],
-        "voice": ["見られて → 見られてたまらない"],
         "adjective": ["暑い → 暑くてたまらない", "眠い → 眠くてたまらない"],
         "na": ["心配 → 心配でたまらない"],
     },
@@ -239,7 +257,6 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "na": ["静か → 静かだ"],
         "noun": ["学生 → 学生だ", "雨 → 雨だ"],
         "adverb": ["生憎 → 生憎だ", "色々 → 色々だ"],
-        "adverb_context": ["少し → 少しだ", "多分 → 多分だ"],
     },
     "attributive_na": {
         "restriction_nominalization": ["行く → 行くだけなの"],
@@ -249,18 +266,21 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "noun": ["色々 → 色々な人", "同じ → 同じような"],
         "noun_nominalization": ["学生 → 学生なの（です）"],
         "adverb": ["生憎 → 生憎な天気", "別 → 別な話"],
-        "adverb_context": ["本当 → 本当なの"],
     },
     "copula_past": {
         "verb_polite_neg": ["行きません → 行きませんでした"],
-        "auxiliary_tai_nai": ["行きたかった → 行きたいだった（稀）"],
-        "adjective": ["高い → 高いだった（口语）"],
+        "auxiliary_nai": ["来ない → 来ないでした", "行かない → 行かないでした"],
         "na": ["静か → 静かだった", "静か → 静かでした"],
         "noun": ["学生 → 学生だった", "雨 → 雨でした"],
         "adverb": ["生憎 → 生憎だった", "色々 → 色々でした"],
-        "adverb_context": ["少し → 少しだった"],
     },
-    "politeness_desu": _judgement_examples("です"),
+    "politeness_desu": {
+        "auxiliary_tai_nai": ["行きたい → 行きたいです", "来ない → 来ないです"],
+        "adjective": ["高い → 高いです", "寒かった → 寒かったです"],
+        "na": ["静か → 静かです"],
+        "noun": ["雨 → 雨です", "学生 → 学生です"],
+        "adverb": ["生憎 → 生憎です", "色々 → 色々です"],
+    },
     "sou_modality": {
         "appearance_verb": ["降る → 降りそうだ", "落ちる → 落ちそうだ"],
         "appearance_tai": ["泣きたい → 泣きたそうだ"],
@@ -272,10 +292,9 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "appearance_na": ["元気 → 元気そうだ", "暇 → 暇そうだ"],
         "hearsay_na": ["静かだ → 静かだそうだ", "静かだった → 静かだったそうだ"],
         "noun": ["雨だ → 雨だそうだ", "学生だった → 学生だったそうだ"],
-        "hearsay_classical": ["あり → ありそうだ（文言终连）"],
     },
     "ge_appearance": {
-        "verb": ["言いたがる → 言いたがりげ（连用）"],
+        "verb": ["ある → ありげ", "知りたがる → 知りたがりげ"],
         "auxiliary_tai": ["言いたい → 言いたげ"],
         "auxiliary_nai": ["知らぬ → 知らなさげ"],
         "adjective": ["寂しい → 寂しげ", "惜しい → 惜しげ"],
@@ -340,7 +359,7 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "input1": ["見ゆ → 見ゆるなり", "美し → 美しきなり"],
     },
     "classical_gotoshi": {
-        "input0_na": ["あはれ → あはれのごとし", "静か → 静かのごとし"],
+        "input0_na": ["当然 → 当然のごとし", "同様 → 同様のごとし"],
         "input0_noun": ["雪 → 雪のごとし", "花 → 花のごとし"],
         "input1": ["行く → 行くがごとし", "流る → 流るるごとし"],
     },
@@ -365,7 +384,6 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "adjective": ["高い → 高いこと", "良かった → 良かったこと"],
         "na": ["静か → 静かなこと"],
         "na_past": ["静かだった → 静かだったこと"],
-        "noun_na": ["学生 → 学生なこと（稀）"],
         "noun_past": ["学生だった → 学生だったこと"],
     },
     "kamoshirenai": {
@@ -377,8 +395,6 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
     },
     "shika_nai": {
         "verb": ["行く → 行くしかない", "諦める → 諦めるしかない"],
-        "auxiliary_tai_nai": ["行きたい → 行きたいしかない"],
-        "adjective": ["高い → 高いしかない"],
         "noun": ["これ → これしかない", "今日 → 今日しかない"],
     },
     "adverb_suru": {
@@ -419,8 +435,8 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "kuru": ["来る → 来（こ）い"],
         "suru": ["する → しろ／せよ"],
         "auxiliary": ["書かせる → 書かせろ", "食べられる → 食べられろ"],
-        "adjective": ["良い → よかれ（文言残存）"],
-        "na": ["静か → 静かなれ（文言残存）"],
+        "adjective": ["良い → よかれ（固定残留）"],
+        "na": ["静か → 静かなれ（固定残留）"],
         "classical": ["咲く → 咲け", "見る → 見よ"],
     },
     "conditional": {
@@ -466,12 +482,11 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
     "prohibitive": {
         "verb": ["書く → 書くな", "食べる → 食べるな"],
     },
-    "enumerative": _ta_like_examples("たり", "だり"),
+    "enumerative": _tari_examples("たり", "だり"),
     "degree": {
         "verb": ["泣く → 泣くくらい", "死んだ → 死んだくらい"],
         "auxiliary_tai_nai": ["泣きたい → 泣きたいくらい", "見えない → 見えないくらい"],
         "adjective": ["痛い → 痛いくらい", "寒かった → 寒かったくらい"],
-        "na_stem": ["簡単 → 簡単くらい（口语省略）"],
         "na": ["静か → 静かなくらい"],
         "na_past": ["静かだった → 静かだったくらい"],
         "noun": ["一時間 → 一時間くらい", "これ → これくらい"],
@@ -492,14 +507,12 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "na": ["静か → 静かに（歩く）", "丁寧 → 丁寧に（話す）"],
         "noun": ["本当 → 本当に", "自然 → 自然に"],
         "adverb": ["色々 → 色々に", "別 → 別に"],
-        "adverb_context": ["すぐ → すぐに", "まだ → まだに"],
     },
     "copula_aru": {
         "na": ["静か → 静かである", "重要 → 重要である"],
         "noun": ["学生 → 学生である", "事実 → 事実である"],
     },
     "copula_de": {
-        "adjective": ["寒い → 寒いで（口语中顿）", "ない → ないで"],
         "na": ["静か → 静かで"],
         "noun": ["学生 → 学生で", "雨 → 雨で"],
         "adverb": ["生憎 → 生憎で", "色々 → 色々で"],
@@ -527,7 +540,7 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "na": ["自由 → 自由なまま"],
         "na_past": ["静かだった → 静かだったまま"],
         "noun": ["靴 → 靴のまま", "昔 → 昔のまま"],
-        "judgement_noun": ["学生だった → 学生だったまま", "事実 → 事実なまま（口语）"],
+        "judgement_noun": ["学生だった → 学生だったまま"],
         "classical": ["ある → あるまま"],
     },
     "rashii_characteristic": {
@@ -571,26 +584,54 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
     "contracted_te_iku": _contracted_te_examples("てく", "でく"),
     "contracted_te_iru": _contracted_te_examples("てる", "でる"),
     "contracted_te_oku": _contracted_te_examples("とく", "どく"),
-    "te_ageru": _te_aux_examples("あげる", include_voice_neg=True),
+    "te_ageru": _te_aux_examples(
+        "あげる",
+        include_voice_neg=True,
+        voice_examples=["行かせて → 行かせてあげる", "休ませて → 休ませてあげる"],
+    ),
     "te_aru": _te_aux_examples("ある"),
     "te_goran": _te_aux_examples("ごらん"),
-    "te_hoshii": _te_aux_examples("ほしい", include_voice_neg=True),
+    "te_hoshii": _te_aux_examples(
+        "ほしい",
+        include_voice_neg=True,
+        voice_examples=["行かせて → 行かせてほしい", "読ませて → 読ませてほしい"],
+    ),
     "te_iku": _te_aux_examples("いく"),
-    "te_itadaku": _te_aux_examples("いただく", include_voice_neg=True),
+    "te_itadaku": _te_aux_examples(
+        "いただく",
+        include_voice_neg=True,
+        voice_examples=["行かせて → 行かせていただく", "休ませて → 休ませていただく"],
+    ),
     "te_kakaru": _te_aux_examples("かかる"),
-    "te_kudasaru": _te_aux_examples("くださる", include_voice_neg=True),
-    "te_kuru": _te_aux_examples("くる", include_voice_neg=True),
+    "te_kudasaru": _te_aux_examples(
+        "くださる",
+        include_voice_neg=True,
+        voice_examples=["行かせて → 行かせてくださる", "休ませて → 休ませてくださる"],
+    ),
+    "te_kuru": _te_aux_examples(
+        "くる",
+        include_voice_neg=True,
+        voice_examples=["呼ばれて → 呼ばれてくる", "任されて → 任されてくる"],
+    ),
     "te_miru": _te_aux_examples("みる"),
     "te_miseru": _te_aux_examples("みせる"),
-    "te_morau": _te_aux_examples("もらう", include_voice_neg=True),
+    "te_morau": _te_aux_examples(
+        "もらう",
+        include_voice_neg=True,
+        voice_examples=["行かせて → 行かせてもらう", "休ませて → 休ませてもらう"],
+    ),
     "te_naranai": _te_aux_examples("ならない", include_adj=True, include_na_noun=True),
     "te_oku": _te_aux_examples("おく"),
     "te_shimau": _te_aux_examples("しまう"),
     "te_yamanai": _te_aux_examples("やまない"),
-    "te_yaru": _te_aux_examples("やる", include_voice_neg=True),
+    "te_yaru": _te_aux_examples(
+        "やる",
+        include_voice_neg=True,
+        voice_examples=["行かせて → 行かせてやる", "遊ばせて → 遊ばせてやる"],
+    ),
     "te_yuku": _te_aux_examples("ゆく"),
-    "tari_dekiru": _ta_like_examples("たりできる", "だりできる"),
-    "tari_suru": _ta_like_examples("たりする", "だりする"),
+    "tari_dekiru": _tari_examples("たりできる", "だりできる"),
+    "tari_suru": _tari_examples("たりする", "だりする"),
     "volitional_to_suru": {
         "verb": ["書こう → 書こうとする", "食べよう → 食べようとする"],
     },
@@ -616,7 +657,7 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
         "input1": ["咲く → 咲きけり", "見る → 見けり"],
     },
     "classical_tsu": {
-        "input0": ["見る → 見つ", "書く → 書きてつ"],
+        "input0": ["見る → 見つ", "書く → 書きつ"],
     },
     "classical_tari_perfect": {
         "input0": ["咲く → 咲きたり", "見る → 見たり"],
@@ -648,19 +689,19 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
     "classical_muzu": {
         "input0": ["行く → 行かむず", "見る → 見むず"],
     },
-    "classical_nari_hearsay": _terminal_raben_examples("なり（伝聞）"),
+    "classical_nari_hearsay": _terminal_raben_examples("なり"),
     "classical_tari_copula": {
         "input0_na": ["堂々 → 堂々たり", "悠然 → 悠然たり"],
         "input0_noun": ["君子 → 君子たり", "師 → 師たり"],
         "input0_adverb": ["青々 → 青々たり", "赤々 → 赤々たり"],
     },
     "classical_yaunari": {
-        "input0_na": ["あはれ → あはれのやうなり"],
+        "input0_na": ["当然 → 当然のやうなり", "同様 → 同様のやうなり"],
         "input0_noun": ["花 → 花のやうなり", "雪 → 雪のやうなり"],
         "input1": ["咲く → 咲くやうなり", "流る → 流るるやうなり"],
     },
     "classical_gotokunari": {
-        "input0_na": ["あはれ → あはれのごとくなり"],
+        "input0_na": ["当然 → 当然のごとくなり", "同様 → 同様のごとくなり"],
         "input0_noun": ["花 → 花のごとくなり", "雪 → 雪のごとくなり"],
         "input1": ["行く → 行くがごとくなり", "流る → 流るるごとくなり"],
     },
@@ -669,7 +710,7 @@ PATH_EXAMPLES: dict[str, dict[str, list[str]]] = {
 
 
 def attach_after_path_examples(kind: str, after: dict) -> None:
-    """仅向清洗后（after）快照的各接续路径附加临时审阅用 examples。"""
+    """仅向清洗后（after）快照的常规接续路径附加临时审阅用 examples（跳过 internal 内部容错路径）。"""
     pb = after.get("paths")
     if not pb:
         return
@@ -677,6 +718,9 @@ def attach_after_path_examples(kind: str, after: dict) -> None:
     if not mapping:
         raise KeyError(f"缺少算子 {kind!r} 的路径预置例句映射")
     for path in pb.get("paths", []):
+        if path.get("internal"):
+            path.pop("examples", None)
+            continue
         pid = path.get("id")
         examples = mapping.get(pid)
         if not examples:

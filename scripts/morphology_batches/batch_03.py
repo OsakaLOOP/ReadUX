@@ -50,12 +50,23 @@ def build_batch_03_specs():
                 {
                     "id": "voice_negative",
                     "group": "动词／助动词",
-                    "label": "否定／被动／使役て形",
+                    "label": "被动／使役て形",
                     "steps": [],
                     "branch": "て",
-                    "categories": ["動詞", "形容詞", "助動詞"],
-                    "forms": ["te", "other"],
-                    "previous_operators": ["negative", "negative_de", "passive_potential", "causative"],
+                    "categories": ["動詞", "助動詞"],
+                    "forms": ["te"],
+                    "previous_operators": ["passive_potential", "causative"],
+                    "exact_category": True,
+                },
+                {
+                    "id": "negative_de",
+                    "group": "动词／助动词",
+                    "label": "否定：ないで",
+                    "steps": [],
+                    "branch": "で",
+                    "categories": ["動詞"],
+                    "forms": ["other"],
+                    "previous_operators": ["negative_de"],
                     "exact_category": True,
                 },
             ]
@@ -114,15 +125,14 @@ def build_batch_03_specs():
         ]
 
     def make_tari_paths():
-        """たり接续七路径模板（与 enumerative 对齐，不重复目标词）。"""
+        """たり接续 6 路专用模板（不承接 ます 与 でし，与 enumerative 对齐）。"""
         return [
-            {"id": "verb_te", "group": "动词／助动词", "label": "一段／变格／五段清音", "steps": ["连用形"], "categories": ["動詞", "助動詞", "文語用言"], "forms": ["continuative"], "exclude_ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行", "助動詞-マス", "助動詞-タイ", "助動詞-ナイ", "助動詞-ダ", "助動詞-デス"], "exact_category": True, "next": {"equals": {"surface": ["たり"]}}},
+            {"id": "verb_te", "group": "动词／助动词", "label": "一段／变格／五段清音", "steps": ["连用形"], "categories": ["動詞", "助動詞"], "forms": ["continuative"], "exclude_ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行", "助動詞-マス", "助動詞-タイ", "助動詞-ナイ", "助動詞-ダ", "助動詞-デス"], "exact_category": True, "next": {"equals": {"surface": ["たり"]}}},
             {"id": "verb_de", "group": "动词／助动词", "label": "五段浊音", "steps": ["拨音便／イ音便"], "categories": ["動詞", "助動詞"], "forms": ["continuative"], "ctypes": ["五段-ガ行", "五段-ナ行", "五段-バ行", "五段-マ行"], "exact_category": True, "next": {"equals": {"surface": ["だり"]}}},
-            {"id": "auxiliary", "group": "动词／助动词", "label": "助动词：ます", "steps": ["变まし"], "categories": ["動詞", "助動詞"], "forms": ["continuative"], "ctypes": ["助動詞-マス"], "exact_category": True},
             {"id": "auxiliary_tai_nai", "group": "动词／助动词", "label": "助动词：たい／ない", "steps": ["变たかっ／なかっ"], "categories": ["形容詞", "助動詞"], "forms": ["continuative"], "ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
             {"id": "adjective", "group": "イ形容词", "label": "连用形", "steps": ["词尾い变かっ"], "categories": ["形容詞"], "forms": ["continuative"], "exclude_ctypes": ["助動詞-タイ", "助動詞-ナイ"], "exact_category": True},
-            {"id": "na", "group": "ナ形容词", "label": "词干＋だっ／でし", "steps": [], "categories": ["形状詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True},
-            {"id": "noun", "group": "名词", "label": "词干＋だっ／でし", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True},
+            {"id": "na", "group": "ナ形容词", "label": "词干＋だっ", "steps": [], "categories": ["形状詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True},
+            {"id": "noun", "group": "名词", "label": "词干＋だっ", "steps": [], "categories": ["名詞", "代名詞"], "forms": ["stem", "terminal", "attributive", "continuative"], "exact_category": True},
         ]
 
     # 共用：文言终止形 + ラ変连体形 + ず(ざる) 3 条规范输入与路径
@@ -473,7 +483,7 @@ def build_batch_03_specs():
                 "声明 connector_alternatives: [\"negative_de\"] 以支持「ないで」，建立独立裁剪路径 te_ageru，仅保留「动词／助动词」3 条路径并标注 branch: \"て\"/\"で\"",
             ],
             "def": {"connector_alternatives": ["negative_de"]},
-            "exe": {"rule_group": "授受", "input_label": "动词／助动词て形", "input_categories": ["動詞", "形容詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": ["形容詞-一般", "形容詞-非自立可能", "形容詞-ク復元", "形容詞-ク", "形容詞-シク"], "order_rank": 31},
+            "exe": {"rule_group": "授受", "input_label": "动词／助动词て形", "input_categories": ["動詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": None, "order_rank": 31},
             "connection_rule": "te_ageru",
             "paths_bundle": {"source": "explicit", "rule_id": "te_ageru", "label": "给予", "paths": make_te_verb_paths(include_negative=True)},
             "exp": {
@@ -538,7 +548,7 @@ def build_batch_03_specs():
                 "声明 connector_alternatives: [\"negative_de\"] 以支持「ないでほしい」，建立独立裁剪路径 te_hoshii 并标注 branch: \"て\"/\"で\"，补充 2 条含肯／否て形的双语 example_pair",
             ],
             "def": {"connector_alternatives": ["negative_de"]},
-            "exe": {"rule_group": "愿望", "input_label": "动词／助动词て形", "input_categories": ["動詞", "形容詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": ["形容詞-一般", "形容詞-非自立可能", "形容詞-ク復元", "形容詞-ク", "形容詞-シク"], "order_rank": 31},
+            "exe": {"rule_group": "愿望", "input_label": "动词／助动词て形", "input_categories": ["動詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": None, "order_rank": 31},
             "connection_rule": "te_hoshii",
             "paths_bundle": {"source": "explicit", "rule_id": "te_hoshii", "label": "希望", "paths": make_te_verb_paths(include_negative=True)},
             "exp": {
@@ -582,7 +592,7 @@ def build_batch_03_specs():
                 "补充 2 条双语 example_pair",
             ],
             "def": {"connector_alternatives": ["negative_de"]},
-            "exe": {"rule_group": "授受", "input_label": "动词／助动词て形", "input_categories": ["動詞", "形容詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": ["形容詞-一般", "形容詞-非自立可能", "形容詞-ク復元", "形容詞-ク", "形容詞-シク"], "order_rank": 31},
+            "exe": {"rule_group": "授受", "input_label": "动词／助动词て形", "input_categories": ["動詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": None, "order_rank": 31},
             "connection_rule": "te_itadaku",
             "paths_bundle": {"source": "explicit", "rule_id": "te_itadaku", "label": "受惠（自谦）", "paths": make_te_verb_paths(include_negative=True)},
             "exp": {
@@ -625,7 +635,7 @@ def build_batch_03_specs():
                 "声明 connector_alternatives: [\"negative_de\"] 支持「ないで」，建立独立裁剪路径 te_kudasaru 并标注 branch: \"て\"/\"で\"",
             ],
             "def": {"connector_alternatives": ["negative_de"]},
-            "exe": {"rule_group": "授受", "input_label": "动词／助动词て形", "input_categories": ["動詞", "形容詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": ["形容詞-一般", "形容詞-非自立可能", "形容詞-ク復元", "形容詞-ク", "形容詞-シク"], "order_rank": 31},
+            "exe": {"rule_group": "授受", "input_label": "动词／助动词て形", "input_categories": ["動詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": None, "order_rank": 31},
             "connection_rule": "te_kudasaru",
             "paths_bundle": {"source": "explicit", "rule_id": "te_kudasaru", "label": "受惠（尊敬）", "paths": make_te_verb_paths(include_negative=True)},
             "exp": {
@@ -646,7 +656,8 @@ def build_batch_03_specs():
                 "将 execution.rule_group 规范为「趋向与发展」、input_label 改为「动词／助动词て形」、input_categories 补全「形容詞」「助動詞」（覆盖否定て形）",
                 "建立独立裁剪路径 te_kuru 并标注 branch: \"て\"/\"で\"，补全否定／被动／使役て形分支",
             ],
-            "exe": {"rule_group": "趋向与发展", "input_label": "动词／助动词て形", "input_categories": ["動詞", "形容詞", "助動詞"], "input_forms": ["te"], "exclude_input_ctypes": ["形容詞-一般", "形容詞-非自立可能", "形容詞-ク復元", "形容詞-ク", "形容詞-シク"], "order_rank": 35},
+            "def": {"connector_alternatives": ["negative_de"]},
+            "exe": {"rule_group": "趋向与发展", "input_label": "动词／助动词て形", "input_categories": ["動詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": None, "order_rank": 35},
             "connection_rule": "te_kuru",
             "paths_bundle": {"source": "explicit", "rule_id": "te_kuru", "label": "趋近／逐渐显现", "paths": make_te_verb_paths(include_negative=True)},
             "exp": {
@@ -710,7 +721,7 @@ def build_batch_03_specs():
                 "声明 connector_alternatives: [\"negative_de\"] 支持「ないで」，建立独立裁剪路径 te_morau 并标注 branch: \"て\"/\"で\"",
             ],
             "def": {"connector_alternatives": ["negative_de"]},
-            "exe": {"rule_group": "授受", "input_label": "动词／助动词て形", "input_categories": ["動詞", "形容詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": ["形容詞-一般", "形容詞-非自立可能", "形容詞-ク復元", "形容詞-ク", "形容詞-シク"], "order_rank": 31},
+            "exe": {"rule_group": "授受", "input_label": "动词／助动词て形", "input_categories": ["動詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": None, "order_rank": 31},
             "connection_rule": "te_morau",
             "paths_bundle": {"source": "explicit", "rule_id": "te_morau", "label": "受惠／请求", "paths": make_te_verb_paths(include_negative=True)},
             "exp": {
@@ -862,7 +873,7 @@ def build_batch_03_specs():
                 "声明 connector_alternatives: [\"negative_de\"] 支持「ないで」，建立独立裁剪路径 te_yaru 并标注 branch: \"て\"/\"で\"",
             ],
             "def": {"connector_alternatives": ["negative_de"]},
-            "exe": {"rule_group": "授受", "input_label": "动词／助动词て形", "input_categories": ["動詞", "形容詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": ["形容詞-一般", "形容詞-非自立可能", "形容詞-ク復元", "形容詞-ク", "形容詞-シク"], "order_rank": 31},
+            "exe": {"rule_group": "授受", "input_label": "动词／助动词て形", "input_categories": ["動詞", "助動詞"], "input_forms": ["te", "other"], "exclude_input_ctypes": None, "order_rank": 31},
             "connection_rule": "te_yaru",
             "paths_bundle": {"source": "explicit", "rule_id": "te_yaru", "label": "给予", "paths": make_te_verb_paths(include_negative=True)},
             "exp": {
@@ -903,17 +914,17 @@ def build_batch_03_specs():
             "score": 71, "grade": "C", "category": "auxiliary",
             "issues": ["共用grammar.particle.tari未区分「たりできる」", "enumerative原路径含「判断」且缺名词路径", "input_label为「用言」", "缺example_pair"],
             "summary": [
-                "建立独立 concept（grammar.auxiliary.tari_dekiru），将 rule_group 规范为「列举」、input_label 改为「用言连用形或体言＋だっ／でし」，补全「名詞」「代名詞」入参",
-                "随 connector: \"enumerative\" 对齐六组 7 条规范路径，补充 2 条「〜たりできる」双语 example_pair",
+                "建立独立 concept（grammar.auxiliary.tari_dekiru），将 rule_group 规范为「列举」、input_label 改为「用言连用形或体言＋だっ」，补全「名詞」「代名詞」入参并移除「文語用言」",
+                "随 connector: \"enumerative\" 对齐六组 6 条规范路径（剔除「ます」与「でし」），补充 2 条「〜たりできる」双语 example_pair",
             ],
             "def": {"concept": "grammar.auxiliary.tari_dekiru"},
-            "exe": {"rule_group": "列举", "input_label": "用言连用形或体言＋だっ／でし", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞", "文語用言"]},
+            "exe": {"rule_group": "列举", "input_label": "用言连用形或体言＋だっ", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "paths": make_tari_paths(),
             "exp": {
                 "concept_id": "grammar.auxiliary.tari_dekiru",
                 "title": "たりできる（列举能力／许可）",
                 "function_summary": "接在列举助词「たり／だり」后，表示能够做列举出来的若干动作，或允许这样去做。",
-                "connection": "用言连用形或体言＋だっ／でし＋たり／だり＋できる。",
+                "connection": "用言连用形或体言＋だっ＋たり／だり＋できる。",
                 "example_pairs": [
                     {"ja": "このアプリなら、スマホで動画を編集したり共有したりできる。", "zh": "用这款应用的话，可以在手机上剪辑或分享视频。"},
                     {"ja": "図書館では本を借りたり調べ物をしたりできます。", "zh": "在图书馆里可以借书或查资料。"},
@@ -925,17 +936,17 @@ def build_batch_03_specs():
             "score": 71, "grade": "C", "category": "auxiliary",
             "issues": ["共用grammar.particle.tari未区分「たりする」", "enumerative原路径含「判断」且缺名词路径", "input_label为「用言」", "缺example_pair"],
             "summary": [
-                "建立独立 concept（grammar.auxiliary.tari_suru），将 rule_group 规范为「列举」、input_label 改为「用言连用形或体言＋だっ／でし」，补全「名詞」「代名詞」入参",
-                "随 connector: \"enumerative\" 对齐六组 7 条规范路径，补充 2 条「〜たりする」双语 example_pair",
+                "建立独立 concept（grammar.auxiliary.tari_suru），将 rule_group 规范为「列举」、input_label 改为「用言连用形或体言＋だっ」，补全「名詞」「代名詞」入参并移除「文語用言」",
+                "随 connector: \"enumerative\" 对齐六组 6 条规范路径（剔除「ます」与「でし」），补充 2 条「〜たりする」双语 example_pair",
             ],
             "def": {"concept": "grammar.auxiliary.tari_suru"},
-            "exe": {"rule_group": "列举", "input_label": "用言连用形或体言＋だっ／でし", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞", "文語用言"]},
+            "exe": {"rule_group": "列举", "input_label": "用言连用形或体言＋だっ", "input_categories": ["動詞", "形容詞", "形状詞", "名詞", "代名詞", "助動詞"]},
             "paths": make_tari_paths(),
             "exp": {
                 "concept_id": "grammar.auxiliary.tari_suru",
                 "title": "たりする（列举收结）",
                 "function_summary": "用「する」收结「たり／だり」列举的若干动作或状态（有时也仅单举一项表示举例试为或委婉提及）。",
-                "connection": "用言连用形或体言＋だっ／でし＋たり／だり＋する。",
+                "connection": "用言连用形或体言＋だっ＋たり／だり＋する。",
                 "example_pairs": [
                     {"ja": "日曜日は掃除をしたり買い物に行ったりする。", "zh": "星期天会打扫卫生或去买东西之类。"},
                     {"ja": "たまに昔の写真を思い出して見返したりする。", "zh": "偶尔也会想起旧照片翻出来看看。"},

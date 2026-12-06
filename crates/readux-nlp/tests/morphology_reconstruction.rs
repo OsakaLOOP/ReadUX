@@ -2096,3 +2096,68 @@ fn stage_seven_restriction_continues_into_judgement_and_explanatory_nominalizati
     }
     assert!(owner.terminal);
 }
+
+#[test]
+fn negative_de_connects_to_te_iru_kuru_and_kureru() {
+    let nai = Part {
+        surface: "ない",
+        pos: "助動詞",
+        sub: "",
+        ctype: "助動詞-ナイ",
+        cform: "終止形-一般",
+        lemma: "ない",
+        orth_base: "ない",
+    };
+    let de = Part {
+        surface: "で",
+        pos: "助詞",
+        sub: "接続助詞",
+        ctype: "",
+        cform: "",
+        lemma: "て",
+        orth_base: "で",
+    };
+    let kaka = Part {
+        surface: "書か",
+        pos: "動詞",
+        sub: "一般",
+        ctype: "五段-カ行",
+        cform: "未然形-一般",
+        lemma: "書く",
+        orth_base: "書く",
+    };
+
+    for (aux_surface, aux_ctype, aux_lemma, expected_kind, expected_rule, expected_path) in [
+        ("いる", "上一段-ア行", "居る", "te_iru", "te_iru", Some("negative_de")),
+        ("くる", "カ行変格", "来る", "te_kuru", "te_kuru", Some("negative_de")),
+        ("くれる", "下一段-ラ行", "呉れる", "te_kureru", "negative_conditions", Some("verb")),
+    ] {
+        let aux = Part {
+            surface: aux_surface,
+            pos: "動詞",
+            sub: "非自立可能",
+            ctype: aux_ctype,
+            cform: "終止形-一般",
+            lemma: aux_lemma,
+            orth_base: aux_surface,
+        };
+        let artifact = stage_seven_artifact(&[kaka.clone(), nai.clone(), de.clone(), aux], None);
+        assert!(artifact.diagnostics.is_empty(), "{aux_surface}: {:?}", artifact.diagnostics);
+        assert_eq!(artifact.chains.len(), 2, "{aux_surface}: {:?}", artifact.chains);
+        let child = &artifact.chains[1];
+        assert_eq!(child.status, "resolved", "{aux_surface}: {:?}", artifact.diagnostics);
+        assert_eq!(
+            child.parent_chain_id.as_deref(),
+            Some(artifact.chains[0].chain_id.as_str())
+        );
+        let op = child
+            .operators
+            .iter()
+            .find(|op| op.kind == expected_kind)
+            .unwrap_or_else(|| panic!("missing {expected_kind} for {aux_surface}"));
+        let conn = op.connection.as_ref().expect("connection");
+        assert_eq!(conn.rule, expected_rule);
+        assert_eq!(conn.path.as_deref(), expected_path);
+        assert_eq!(conn.context_surface, "書かないで");
+    }
+}

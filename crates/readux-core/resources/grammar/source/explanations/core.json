@@ -131,16 +131,16 @@
     "sense_id": null,
     "language": "zh-CN",
     "title": "て形",
-    "compact_summary": "连接前后动作、性质或状态，也用于连接补助用言。",
-    "function_summary": "连接前后动作、性质或状态，也用于连接补助用言。",
-    "connection": "用言采用相应连用形式，连接て／で；实际形式依据活用型及音便确定。",
+    "compact_summary": "连接前后动作的先后、并列或因果关系，也是衔接补助用言的基础形态。",
+    "function_summary": "连接前后动作的先后、并列或因果关系，也是衔接补助用言的基础形态。受前项音便或判断助动词影响时读作浊音「で」。",
+    "connection": "用言连用形、体言或副词词干＋て／で。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "本を読んでいる。",
-      "窓を開けておく。"
+      "窓を開けて空気を入れ替える。",
+      "この部屋は静かで過ごしやすい。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -148,17 +148,17 @@
       "readux-editorial:connection-entry-completion-20261028"
     ],
     "authoring_status": "reviewed",
-    "content_version": 2,
+    "content_version": 3,
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "本を読んでいる。",
-        "text": "正在读书。"
+        "label": "窓を開けて空気を入れ替える。",
+        "text": "打开窗户换换气。"
       },
       {
         "kind": "example_pair",
-        "label": "窓を開けておく。",
-        "text": "预先打开窗户。"
+        "label": "この部屋は静かで過ごしやすい。",
+        "text": "这个房间很安静，住着很舒服。"
       }
     ],
     "review_status": "ai_checked"
@@ -207,21 +207,35 @@
     "sense_id": null,
     "language": "zh-CN",
     "title": "过去",
-    "compact_summary": "表示过去或完成",
-    "function_summary": "表示过去或完成",
-    "connection": "",
+    "compact_summary": "表示过去发生的动作、已经成立的状态或动作的完了。",
+    "function_summary": "表示过去发生的动作、已经成立的状态或动作的完了；在名词前作定语时兼表状态持续（如「開いたドア」）。有时作「だ」；可通过た接续，进一步构成条件「たら」与列举「たり」。",
+    "connection": "用言连用形、助动词连用形或体言判断结构＋た／だ。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
-    "examples": [],
+    "examples": [
+      "昨日、図書館で本を読んだ。",
+      "会議の準備がようやく終わった。"
+    ],
     "counter_examples": [],
     "source_refs": [
       "readux-editorial:2026-07-16"
     ],
-    "authoring_status": "verified",
-    "content_version": 1,
-    "body_blocks": []
+    "authoring_status": "reviewed",
+    "content_version": 2,
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "昨日、図書館で本を読んだ。",
+        "text": "昨天在图书馆读了书。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "会議の準備がようやく終わった。",
+        "text": "会议的准备终于结束了。"
+      }
+    ]
   },
   {
     "explanation_id": "explanation.morphology.polarity.negative",
@@ -229,21 +243,35 @@
     "sense_id": null,
     "language": "zh-CN",
     "title": "否定",
-    "compact_summary": "否定动作或状态",
-    "function_summary": "否定动作或状态",
-    "connection": "",
+    "compact_summary": "否定前项动作或状态；自身按イ形容词活用。",
+    "function_summary": "否定前项动作或状态；自身按イ形容词活用（过去式为「なかった」，中止形式为「なくて」或「ないで」）。口语中判断否定「ではない」常约音为「じゃない」。",
+    "connection": "动词／助动词未然形、イ形容词连用形或体言＋で＋ない。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
-    "examples": [],
+    "examples": [
+      "今日は出かけない。",
+      "そんなに心配しなくてもいい。"
+    ],
     "counter_examples": [],
     "source_refs": [
       "readux-editorial:2026-07-16"
     ],
-    "authoring_status": "verified",
-    "content_version": 1,
-    "body_blocks": []
+    "authoring_status": "reviewed",
+    "content_version": 2,
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "今日は出かけない。",
+        "text": "今天不出门。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "そんなに心配しなくてもいい。",
+        "text": "不用那么担心。"
+      }
+    ]
   },
   {
     "explanation_id": "explanation.morphology.voice.causative",
@@ -288,10 +316,10 @@
     "concept_id": "morphology.voice.passive_potential",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "られる候选",
-    "compact_summary": "表示动作的被动、可能、尊敬或自发，具体意义由语境确定。",
-    "function_summary": "表示动作的被动、可能、尊敬或自发，具体意义由语境确定。",
-    "connection": "动词未然形＋れる／られる。",
+    "title": "被动／可能等",
+    "compact_summary": "表示动作的被动、可能、尊敬或自发，整体按下一段动词活用。",
+    "function_summary": "表示动作的被动、可能、尊敬或自发，整体按下一段动词活用。现代日语中五段动词表示可能时通常改用可能动词（如「読める」），较少使用「読まれる」。",
+    "connection": "动词／助动词未然形＋れる／られる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
@@ -306,7 +334,7 @@
       "readux-editorial:connection-entry-completion-20261028"
     ],
     "authoring_status": "reviewed",
-    "content_version": 2,
+    "content_version": 3,
     "body_blocks": [
       {
         "kind": "example_pair",
@@ -387,16 +415,16 @@
     "sense_id": null,
     "language": "zh-CN",
     "title": "意向形",
-    "compact_summary": "表示说话人的意志、打算，或向对方提出共同进行某事。",
-    "function_summary": "表示说话人的意志、打算，或向对方提出共同进行某事。",
-    "connection": "动词采用意向形；独立词尾分析时连接未然形＋う／よう。",
+    "compact_summary": "接在动词后表示说话人的意志、打算，或向对方提议共同行动。",
+    "function_summary": "接在动词后表示说话人的意志、打算，或向对方提议共同行动；接在形容词或断定助动词后仅用于书面或老派语气的推测，不表达意志。",
+    "connection": "五段意向形或一段／变格未然形＋う／よう；形容词及断定助动词接推量形式。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "一緒に読もう。",
-      "明日は早く起きよう。"
+      "一緒にこの本を読もう。",
+      "明日はいつもより早く起きよう。"
     ],
     "counter_examples": [],
     "source_refs": [
@@ -404,17 +432,17 @@
       "readux-editorial:connection-entry-completion-20261028"
     ],
     "authoring_status": "reviewed",
-    "content_version": 2,
+    "content_version": 3,
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "一緒に読もう。",
-        "text": "一起读吧。"
+        "label": "一緒にこの本を読もう。",
+        "text": "一起读这本书吧。"
       },
       {
         "kind": "example_pair",
-        "label": "明日は早く起きよう。",
-        "text": "明天早点起床吧。"
+        "label": "明日はいつもより早く起きよう。",
+        "text": "明天比平时早点起床吧。"
       }
     ],
     "review_status": "ai_checked"
@@ -1253,27 +1281,33 @@
     "sense_id": null,
     "language": "zh-CN",
     "title": "いる（补助用法）",
-    "compact_summary": "表示进行或结果状态",
-    "function_summary": "表示动作正在进行、习惯性的活动，或动作结果形成的持续状态。",
-    "connection": "",
+    "compact_summary": "表示动作正在进行、习惯性反复进行，或动作结束后留下的持续状态。",
+    "function_summary": "表示动作正在进行、习惯性反复进行，或动作结束后留下的持续状态；自身按下一段动词活用。口语中常省略「い」作「てる」「でる」。",
+    "connection": "动词／助动词て形或で形、ナ形容词／名词词干＋で＋いる。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "庭で花を育てている。"
+      "庭で季節の花を育てている。",
+      "窓の鍵が閉まっている。"
     ],
     "counter_examples": [],
     "source_refs": [
       "readux-editorial:2026-07-16"
     ],
-    "authoring_status": "verified",
-    "content_version": 1,
+    "authoring_status": "reviewed",
+    "content_version": 2,
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "庭で花を育てている。",
-        "text": "在庭院里种着花。"
+        "label": "庭で季節の花を育てている。",
+        "text": "正在院子里种应季的花。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "窓の鍵が閉まっている。",
+        "text": "窗户的锁正锁着。"
       }
     ]
   },
@@ -1397,27 +1431,33 @@
     "sense_id": null,
     "language": "zh-CN",
     "title": "しまう（补助用法）",
-    "compact_summary": "表示彻底完成或遗憾",
-    "function_summary": "表示动作彻底完成，也可表达对结果的遗憾或意外。",
-    "connection": "",
+    "compact_summary": "表示动作彻底完成，或对结果带有遗憾、意外、无奈的语气。",
+    "function_summary": "表示动作彻底完成，或对结果带有遗憾、意外、无奈的语气；自身按五段动词活用。口语中常约音为「ちゃう」「じゃう」。",
+    "connection": "动词／助动词て形或で形＋しまう（约音为ちゃう／じゃう）。",
     "formation": "",
     "usage_notes": [],
     "semantic_constraints": [],
     "pragmatic_notes": [],
     "examples": [
-      "大切な手紙を捨ててしまった。"
+      "大切な手紙をうっかり捨ててしまった。",
+      "宿題はもう全部やっちゃった。"
     ],
     "counter_examples": [],
     "source_refs": [
       "readux-editorial:2026-07-16"
     ],
-    "authoring_status": "verified",
-    "content_version": 1,
+    "authoring_status": "reviewed",
+    "content_version": 2,
     "body_blocks": [
       {
         "kind": "example_pair",
-        "label": "大切な手紙を捨ててしまった。",
-        "text": "不小心扔掉了重要的信。"
+        "label": "大切な手紙をうっかり捨ててしまった。",
+        "text": "不小心把重要的信扔掉了。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "宿題はもう全部やっちゃった。",
+        "text": "作业已经全都做完了。"
       }
     ]
   },

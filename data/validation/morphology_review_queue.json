@@ -18,7 +18,7 @@
       ],
       "status": "approved",
       "comment": "",
-      "reviewed_at": "2026-12-06T13:45:45.175Z",
+      "reviewed_at": "2026-12-06T14:37:31.084Z",
       "before": {
         "operator": {
           "definition": {
@@ -323,6 +323,7 @@
               "steps": [
                 "词尾变ア段"
               ],
+              "branch": "せる",
               "categories": [
                 "動詞"
               ],
@@ -345,6 +346,7 @@
               "steps": [
                 "去る"
               ],
+              "branch": "させる",
               "categories": [
                 "動詞"
               ],
@@ -368,6 +370,7 @@
               "steps": [
                 "变こ"
               ],
+              "branch": "させる",
               "categories": [
                 "動詞"
               ],
@@ -389,6 +392,7 @@
               "steps": [
                 "变さ"
               ],
+              "branch": "せる",
               "categories": [
                 "動詞"
               ],
@@ -411,6 +415,7 @@
               "steps": [
                 "变し"
               ],
+              "branch": "させる",
               "categories": [
                 "動詞"
               ],
@@ -432,7 +437,7 @@
                 }
               },
               "examples": [
-                "する → しさせる（連用形切分）"
+                "勉強する → 勉強し＋させる（分词边界）"
               ]
             }
           ]
@@ -764,6 +769,7 @@
               "steps": [
                 "词尾变ア段"
               ],
+              "branch": "れる",
               "categories": [
                 "動詞"
               ],
@@ -789,6 +795,7 @@
               "steps": [
                 "去る"
               ],
+              "branch": "られる",
               "categories": [
                 "動詞"
               ],
@@ -815,6 +822,7 @@
               "steps": [
                 "变こ"
               ],
+              "branch": "られる",
               "categories": [
                 "動詞"
               ],
@@ -839,6 +847,7 @@
               "steps": [
                 "变さ"
               ],
+              "branch": "られる",
               "categories": [
                 "動詞"
               ],
@@ -863,6 +872,7 @@
               "steps": [
                 "变せ／させ"
               ],
+              "branch": "られる",
               "categories": [
                 "動詞",
                 "助動詞"
@@ -934,9 +944,9 @@
         "paths含非六组「名词」「口语判断否定」",
         "混入ぬ／ず跨词条展示"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:54:05.299Z",
       "before": {
         "operator": {
           "definition": {
@@ -1540,9 +1550,9 @@
               ]
             },
             {
-              "id": "auxiliary_tai_nai",
+              "id": "auxiliary_tai",
               "group": "动词／助动词",
-              "label": "助动词：たい／ない",
+              "label": "助动词：たい",
               "steps": [
                 "词尾い变く"
               ],
@@ -1554,13 +1564,12 @@
                 "terminal"
               ],
               "ctypes": [
-                "助動詞-タイ",
-                "助動詞-ナイ"
+                "助動詞-タイ"
               ],
               "exact_category": true,
               "examples": [
                 "行きたい → 行きたくない",
-                "来ない → 来なくない"
+                "見たい → 見たくない"
               ]
             },
             {
@@ -1927,8 +1936,7 @@
               "形状詞",
               "名詞",
               "代名詞",
-              "助動詞",
-              "文語用言"
+              "助動詞"
             ],
             "output_category": "用言",
             "terminal_mode": "sentence_or_pause",
@@ -1987,6 +1995,7 @@
               "steps": [
                 "去る"
               ],
+              "branch": "た",
               "categories": [
                 "動詞"
               ],
@@ -2023,6 +2032,7 @@
               "steps": [
                 "变き"
               ],
+              "branch": "た",
               "categories": [
                 "動詞"
               ],
@@ -2053,6 +2063,7 @@
               "steps": [
                 "变し"
               ],
+              "branch": "た",
               "categories": [
                 "動詞"
               ],
@@ -2083,6 +2094,7 @@
               "steps": [
                 "促音便／イ音便"
               ],
+              "branch": "た",
               "categories": [
                 "動詞"
               ],
@@ -2120,6 +2132,7 @@
               "steps": [
                 "拨音便／イ音便"
               ],
+              "branch": "だ",
               "categories": [
                 "動詞"
               ],
@@ -2154,6 +2167,7 @@
               "steps": [
                 "变まし"
               ],
+              "branch": "た",
               "categories": [
                 "動詞",
                 "助動詞"
@@ -2176,6 +2190,7 @@
               "steps": [
                 "变たかっ／なかっ"
               ],
+              "branch": "た",
               "categories": [
                 "形容詞",
                 "助動詞"
@@ -2200,6 +2215,7 @@
               "steps": [
                 "去る"
               ],
+              "branch": "た",
               "categories": [
                 "動詞",
                 "助動詞"
@@ -2224,6 +2240,7 @@
               "steps": [
                 "词尾い变かっ"
               ],
+              "branch": "た",
               "categories": [
                 "形容詞"
               ],
@@ -2245,6 +2262,7 @@
               "group": "ナ形容词",
               "label": "词干＋だっ／でし",
               "steps": [],
+              "branch": "た",
               "categories": [
                 "形状詞"
               ],
@@ -2263,6 +2281,7 @@
               "group": "名词",
               "label": "词干＋だっ／でし",
               "steps": [],
+              "branch": "た",
               "categories": [
                 "名詞",
                 "代名詞"
@@ -2276,42 +2295,13 @@
                 "学生 → 学生だった",
                 "雨 → 雨でした"
               ]
-            },
-            {
-              "id": "classical",
-              "group": "文言用言",
-              "label": "连用形",
-              "steps": [],
-              "categories": [
-                "文語用言",
-                "助動詞"
-              ],
-              "forms": [
-                "continuative"
-              ],
-              "exclude_ctypes": [
-                "助動詞-マス",
-                "助動詞-タイ",
-                "助動詞-ナイ",
-                "助動詞-ダ",
-                "助動詞-デス"
-              ],
-              "exclude_previous_operators": [
-                "causative",
-                "passive_potential"
-              ],
-              "exact_category": true,
-              "examples": [
-                "あり → ありた（文言连用）",
-                "けり → けりた"
-              ]
             }
           ]
         },
         "explanation": {
           "concept_id": "morphology.tense.past",
           "title": "过去",
-          "function_summary": "表示过去发生的动作、已成立的状态或动作完了；在名词前作定语时兼表状态持续（如「開いたドア」），有时作「だ」。条件「たら」与列举「たり」接续相同。",
+          "function_summary": "表示过去发生的动作、已成立的状态或动作完了；在名词前作定语时兼表状态持续（如「開いたドア」），有时作「だ」。可通过た接续，进一步构成条件「たら」与列举「たり」。",
           "connection": "用言连用形或体言＋だっ／でし＋た／だ。",
           "example_pairs": [
             {
@@ -2360,9 +2350,9 @@
         "input_label为日文「動詞」",
         "exe与seq的助动词不一致，且不衔接でした"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:54:07.343Z",
       "before": {
         "operator": {
           "definition": {
@@ -2647,9 +2637,9 @@
         "ナ形容词推量路径与features排除ダ/デス矛盾",
         "未显式设置output_form: volitional"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:54:20.771Z",
       "before": {
         "operator": {
           "definition": {
@@ -2995,6 +2985,7 @@
               "steps": [
                 "词尾变オ段"
               ],
+              "branch": "う",
               "categories": [
                 "動詞"
               ],
@@ -3018,6 +3009,7 @@
               "steps": [
                 "去る"
               ],
+              "branch": "よう",
               "categories": [
                 "動詞",
                 "助動詞"
@@ -3050,6 +3042,7 @@
               "steps": [
                 "变こ"
               ],
+              "branch": "よう",
               "categories": [
                 "動詞"
               ],
@@ -3072,6 +3065,7 @@
               "steps": [
                 "变し"
               ],
+              "branch": "よう",
               "categories": [
                 "動詞"
               ],
@@ -3094,6 +3088,7 @@
               "steps": [
                 "变ましょ"
               ],
+              "branch": "う",
               "categories": [
                 "動詞",
                 "助動詞"
@@ -3117,6 +3112,7 @@
               "steps": [
                 "词尾い变かろ"
               ],
+              "branch": "う",
               "categories": [
                 "形容詞"
               ],
@@ -3183,9 +3179,9 @@
         "与文言ど共用ba组「条件／逆接」",
         "paths含非六组「名词」且exe漏名詞/代名詞显式列出"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:54:32.965Z",
       "before": {
         "operator": {
           "definition": {
@@ -3693,9 +3689,9 @@
         "concept缺example_pair",
         "组内含非六组「名词」"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:54:50.618Z",
       "before": {
         "operator": {
           "definition": {
@@ -3956,8 +3952,7 @@
               "形状詞",
               "名詞",
               "代名詞",
-              "助動詞",
-              "文語用言"
+              "助動詞"
             ],
             "output_category": "用言",
             "output_form": "other",
@@ -4209,24 +4204,6 @@
                 "雨だった → 雨だったのに",
                 "学生でした → 学生でしたのに"
               ]
-            },
-            {
-              "id": "classical",
-              "group": "文言用言",
-              "label": "连体形",
-              "steps": [],
-              "categories": [
-                "文語用言"
-              ],
-              "forms": [
-                "terminal",
-                "attributive"
-              ],
-              "exact_category": true,
-              "examples": [
-                "ある → あるのに",
-                "美しき → 美しきのに"
-              ]
             }
           ]
         },
@@ -4283,9 +4260,9 @@
         "input_label为日文「動詞」",
         "concept共用通用假定形"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:55:14.900Z",
       "before": {
         "operator": {
           "definition": {
@@ -4626,7 +4603,8 @@
                 "動詞"
               ],
               "forms": [
-                "irrealis"
+                "irrealis",
+                "continuative"
               ],
               "ctypes": [
                 "上一段",
@@ -4678,7 +4656,8 @@
                 "動詞"
               ],
               "forms": [
-                "irrealis"
+                "irrealis",
+                "continuative"
               ],
               "ctypes": [
                 "サ行変格"
@@ -4717,9 +4696,9 @@
               ]
             },
             {
-              "id": "auxiliary_tai_nai",
+              "id": "auxiliary_tai",
               "group": "动词／助动词",
-              "label": "助动词：たい／ない",
+              "label": "助动词：たい",
               "steps": [
                 "词尾い变く"
               ],
@@ -4731,13 +4710,12 @@
                 "terminal"
               ],
               "ctypes": [
-                "助動詞-タイ",
-                "助動詞-ナイ"
+                "助動詞-タイ"
               ],
               "exact_category": true,
               "examples": [
                 "行きたい → 行きたくなければ",
-                "来ない → 来なくなければ"
+                "見たい → 見たくなければ"
               ]
             },
             {
@@ -4860,9 +4838,9 @@
         "rule_group为「兼容接续」",
         "predicate直接继承negative_ba的非六组瑕疵路径"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:55:29.584Z",
       "before": {
         "operator": {
           "definition": {
@@ -5118,7 +5096,8 @@
                 "動詞"
               ],
               "forms": [
-                "irrealis"
+                "irrealis",
+                "continuative"
               ],
               "ctypes": [
                 "上一段",
@@ -5170,7 +5149,8 @@
                 "動詞"
               ],
               "forms": [
-                "irrealis"
+                "irrealis",
+                "continuative"
               ],
               "ctypes": [
                 "サ行変格"
@@ -5209,9 +5189,9 @@
               ]
             },
             {
-              "id": "auxiliary_tai_nai",
+              "id": "auxiliary_tai",
               "group": "动词／助动词",
-              "label": "助动词：たい／ない",
+              "label": "助动词：たい",
               "steps": [
                 "词尾い变く"
               ],
@@ -5223,13 +5203,12 @@
                 "terminal"
               ],
               "ctypes": [
-                "助動詞-タイ",
-                "助動詞-ナイ"
+                "助動詞-タイ"
               ],
               "exact_category": true,
               "examples": [
                 "行きたい → 行きたくなければならない",
-                "来ない → 来なくなければならない"
+                "見たい → 見たくなければならない"
               ]
             },
             {
@@ -5351,9 +5330,9 @@
         "paths含非六组「名词」「否定」",
         "steps末尾含「て/で」与branch未分离"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:55:37.997Z",
       "before": {
         "operator": {
           "definition": {
@@ -6323,9 +6302,9 @@
         "与te_connection职责完全重复",
         "无support字段且未进入状态机特判，触发auxiliary_missing_connector必然失效"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:55:42.407Z",
       "before": {
         "operator": {
           "definition": {
@@ -6881,9 +6860,9 @@
         "input_categories仅動詞漏形容词/形状词（如ないでいる/元気でいる）",
         "直接继承te全部14条路径未按需裁剪"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:56:40.551Z",
       "before": {
         "operator": {
           "definition": {
@@ -7363,7 +7342,8 @@
             },
             "connector": "te_connection",
             "connector_alternatives": [
-              "copula_de"
+              "copula_de",
+              "negative_de"
             ]
           },
           "execution": {
@@ -7374,18 +7354,10 @@
             "input_category_mode": "judgement_compatible",
             "input_categories": [
               "動詞",
-              "形容詞",
               "形状詞",
               "名詞",
               "代名詞",
               "助動詞"
-            ],
-            "exclude_input_ctypes": [
-              "形容詞-一般",
-              "形容詞-非自立可能",
-              "形容詞-ク復元",
-              "形容詞-ク",
-              "形容詞-シク"
             ],
             "output_category": "動詞",
             "terminal_mode": "continue",
@@ -7435,6 +7407,41 @@
                   "operators": [
                     "copula_de"
                   ]
+                },
+                {
+                  "next": {
+                    "equals": {
+                      "pos": [
+                        "動詞",
+                        "形容詞"
+                      ],
+                      "base": [
+                        "いる",
+                        "居る",
+                        "おる",
+                        "くる",
+                        "来る",
+                        "くれる",
+                        "下さる",
+                        "くださる",
+                        "ほしい",
+                        "欲しい",
+                        "あげる",
+                        "上げる",
+                        "もらう",
+                        "貰う",
+                        "いただく",
+                        "頂く",
+                        "やる"
+                      ]
+                    }
+                  },
+                  "forms": [
+                    "other"
+                  ],
+                  "operators": [
+                    "negative_de"
+                  ]
                 }
               ],
               "support_group": "te"
@@ -7473,6 +7480,7 @@
               ],
               "exclude_previous_operators": [
                 "negative",
+                "negative_de",
                 "passive_potential",
                 "causative"
               ],
@@ -7505,6 +7513,7 @@
               ],
               "exclude_previous_operators": [
                 "negative",
+                "negative_de",
                 "passive_potential",
                 "causative"
               ],
@@ -7517,26 +7526,45 @@
             {
               "id": "voice_negative",
               "group": "动词／助动词",
-              "label": "否定／被动／使役て形",
+              "label": "被动／使役て形",
               "steps": [],
               "branch": "て",
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞"
               ],
               "forms": [
                 "te"
               ],
               "previous_operators": [
-                "negative",
                 "passive_potential",
                 "causative"
               ],
               "exact_category": true,
               "examples": [
+                "褒められて → 褒められている",
+                "待たせて → 待たせている"
+              ]
+            },
+            {
+              "id": "negative_de",
+              "group": "动词／助动词",
+              "label": "否定：ないで",
+              "steps": [],
+              "branch": "で",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "other"
+              ],
+              "previous_operators": [
+                "negative_de"
+              ],
+              "exact_category": true,
+              "examples": [
                 "書かないで → 書かないでいる",
-                "見られて → 見られている"
+                "言わないで → 言わないでいる"
               ]
             },
             {
@@ -7608,8 +7636,8 @@
           "builtin_meaning": "在「动词て形＋いる」中接续前项，表示动作持续或动作结果形成的状态。此处的「いる」是补助用法，与表示人或动物存在的独立动词相区别。"
         },
         "change_summary": [
-          "建立独立 connection_rule: \"te_iru\"，仅保留动词て／で／否定被动使役て形、ナ形容词＋で、名词＋で共 5 条合法路径（剔除副词与一般イ形容词）",
-          "在 definition 中显式声明 connector_alternatives: [\"copula_de\"]，在 rules/connections.json 放行 copula_de＋いる／居る／おる",
+          "建立独立 connection_rule: \"te_iru\"，仅保留动词て／で／被动使役て形、否定ないで（で分支）、ナ形容词＋で、名词＋で共 6 条合法路径（剔除副词与一般イ形容词）",
+          "在 definition 中显式声明 connector_alternatives: [\"copula_de\", \"negative_de\"]，在 rules/connections.json 放行 copula_de 与 negative_de＋いる／居る／おる",
           "补全 execution.input_categories 并在 paths 中显式声明 branch: \"て\"/\"で\"，按《活用规则编写统一规范》§7.6 完善释义与双语例句"
         ],
         "expected_score": 99,
@@ -7629,9 +7657,9 @@
         "order_rank与te_iru不统一",
         "input_categories仅動詞且直接继承te全集"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:56:51.914Z",
       "before": {
         "operator": {
           "definition": {
@@ -8126,19 +8154,11 @@
             "input_category_mode": "judgement_compatible",
             "input_categories": [
               "動詞",
-              "形容詞",
               "助動詞"
             ],
             "input_forms": [
               "te",
               "other"
-            ],
-            "exclude_input_ctypes": [
-              "形容詞-一般",
-              "形容詞-非自立可能",
-              "形容詞-ク復元",
-              "形容詞-ク",
-              "形容詞-シク"
             ],
             "output_category": "動詞",
             "terminal_mode": "continue",
@@ -8252,28 +8272,45 @@
             {
               "id": "voice_negative",
               "group": "动词／助动词",
-              "label": "否定／被动／使役て形",
+              "label": "被动／使役て形",
               "steps": [],
               "branch": "て",
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞"
               ],
               "forms": [
-                "te",
-                "other"
+                "te"
               ],
               "previous_operators": [
-                "negative",
-                "negative_de",
                 "passive_potential",
                 "causative"
               ],
               "exact_category": true,
               "examples": [
+                "行かせて → 行かせてくれる",
+                "待たせて → 待たせてくれる"
+              ]
+            },
+            {
+              "id": "negative_de",
+              "group": "动词／助动词",
+              "label": "否定：ないで",
+              "steps": [],
+              "branch": "で",
+              "categories": [
+                "動詞"
+              ],
+              "forms": [
+                "other"
+              ],
+              "previous_operators": [
+                "negative_de"
+              ],
+              "exact_category": true,
+              "examples": [
                 "書かないで → 書かないでくれる",
-                "見られて → 見られてくれる"
+                "言わないで → 言わないでくれる"
               ]
             }
           ]
@@ -8330,9 +8367,9 @@
         "concept缺example_pair",
         "直接继承te含副词路径"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:57:43.151Z",
       "before": {
         "operator": {
           "definition": {
@@ -9124,9 +9161,9 @@
         "concept缺example_pair",
         "直接继承te含名词与副词"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:58:12.494Z",
       "before": {
         "operator": {
           "definition": {
@@ -9772,10 +9809,6 @@
                 "助動詞-タイ",
                 "助動詞-ナイ"
               ],
-              "exclude_previous_operators": [
-                "passive_potential",
-                "causative"
-              ],
               "exact_category": true,
               "examples": [
                 "会って → 会ってたまらない",
@@ -9802,10 +9835,6 @@
                 "五段-ナ行",
                 "五段-バ行",
                 "五段-マ行"
-              ],
-              "exclude_previous_operators": [
-                "passive_potential",
-                "causative"
               ],
               "exact_category": true,
               "examples": [
@@ -9834,28 +9863,6 @@
               "exact_category": true,
               "examples": [
                 "会いたい → 会いたくてたまらない"
-              ]
-            },
-            {
-              "id": "voice",
-              "group": "动词／助动词",
-              "label": "被动／使役て形",
-              "steps": [],
-              "branch": "て",
-              "categories": [
-                "動詞",
-                "助動詞"
-              ],
-              "forms": [
-                "te"
-              ],
-              "previous_operators": [
-                "passive_potential",
-                "causative"
-              ],
-              "exact_category": true,
-              "examples": [
-                "見られて → 見られてたまらない"
               ]
             },
             {
@@ -9934,7 +9941,7 @@
         "change_summary": [
           "修复严重序列缺陷：移除 sequences 第二个 token 的 surface: [\"ない\"] 限制，仅保留 pos=助動詞、ctype=助動詞-ナイ，支持「たまらなかった」「たまらなく」",
           "将 execution.rule_group 细化为「程度与感受」、input_label 改为「用言て形或ナ形容词＋で」、order_rank 对齐（31）",
-          "建立独立裁剪路径 te_tamaranai（剔除名词／副词，保留动词・助动词・被动/使役・イ形容词・ナ形容词＋で共 6 条并标注 branch）",
+          "建立独立裁剪路径 te_tamaranai（剔除名词／副词与一般使役被动分支，保留动词・助动词・イ形容词・ナ形容词＋で共 5 条并标注 branch）",
           "为 grammar.auxiliary.tamaranai 补充完整释义及 2 条双语 example_pair"
         ],
         "expected_score": 97,
@@ -9955,9 +9962,9 @@
         "规则组label为三义超长拼接",
         "concept缺connection"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:59:07.148Z",
       "before": {
         "operator": {
           "definition": {
@@ -10587,9 +10594,9 @@
         "input_label为日文「動詞」",
         "共用continuative与非复合动词混排"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:59:13.227Z",
       "before": {
         "operator": {
           "definition": {
@@ -10950,9 +10957,9 @@
         "缺乏ない/よい词干+さ+すぎる说明",
         "助动词たい/ない未归入动词／助动词"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:59:30.427Z",
       "before": {
         "operator": {
           "definition": {
@@ -11446,9 +11453,9 @@
         "nominal_change路径含非六组「名词」",
         "rule_group为「变化接续」"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T13:59:44.140Z",
       "before": {
         "operator": {
           "definition": {
@@ -11854,9 +11861,9 @@
         "paths含非六组「名词」「用言口语断定否定」",
         "steps暴露口语约音「じゃ」"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:03:12.794Z",
       "before": {
         "operator": {
           "definition": {
@@ -12336,6 +12343,7 @@
               "group": "动词／助动词",
               "label": "终止形／连体形",
               "steps": [],
+              "branch": "じゃ",
               "categories": [
                 "動詞",
                 "助動詞"
@@ -12369,6 +12377,7 @@
               "group": "动词／助动词",
               "label": "助动词：たい／ない",
               "steps": [],
+              "branch": "じゃ",
               "categories": [
                 "形容詞"
               ],
@@ -12406,6 +12415,7 @@
               "group": "イ形容词",
               "label": "终止形／连体形",
               "steps": [],
+              "branch": "じゃ",
               "categories": [
                 "形容詞"
               ],
@@ -12442,6 +12452,7 @@
               "group": "ナ形容词",
               "label": "词干",
               "steps": [],
+              "branch": "だ",
               "categories": [
                 "形状詞"
               ],
@@ -12460,6 +12471,7 @@
               "group": "名词",
               "label": "词干",
               "steps": [],
+              "branch": "だ",
               "categories": [
                 "名詞",
                 "代名詞"
@@ -12480,6 +12492,7 @@
               "group": "副词",
               "label": "情态词干",
               "steps": [],
+              "branch": "だ",
               "categories": [
                 "副詞"
               ],
@@ -12498,6 +12511,7 @@
               "group": "副词",
               "label": "一般词干",
               "steps": [],
+              "branch": "だ",
               "categories": [
                 "副詞"
               ],
@@ -12505,11 +12519,8 @@
                 "stem"
               ],
               "capabilities": 1,
-              "exact_category": true,
-              "examples": [
-                "少し → 少しだ",
-                "多分 → 多分だ"
-              ]
+              "internal": true,
+              "exact_category": true
             }
           ]
         },
@@ -12564,9 +12575,9 @@
         "steps含日文繁体「終止形・連体形」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:03:58.543Z",
       "before": {
         "operator": {
           "definition": {
@@ -13154,10 +13165,8 @@
                 "stem"
               ],
               "capabilities": 1,
-              "exact_category": true,
-              "examples": [
-                "本当 → 本当なの"
-              ]
+              "internal": true,
+              "exact_category": true
             }
           ]
         },
@@ -13213,9 +13222,9 @@
         "paths含非六组「名词」且副词带引擎术语",
         "共用だ的concept导致释义与例句未体现过去断定"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:10:18.215Z",
       "before": {
         "operator": {
           "definition": {
@@ -13655,6 +13664,7 @@
               "group": "动词／助动词",
               "label": "助动词：ません",
               "steps": [],
+              "branch": "でした",
               "categories": [
                 "動詞",
                 "助動詞"
@@ -13673,10 +13683,11 @@
               ]
             },
             {
-              "id": "auxiliary_tai_nai",
+              "id": "auxiliary_nai",
               "group": "动词／助动词",
-              "label": "助动词：たい／ない",
+              "label": "助动词：ない",
               "steps": [],
+              "branch": "でした",
               "categories": [
                 "形容詞"
               ],
@@ -13685,12 +13696,19 @@
                 "attributive"
               ],
               "ctypes": [
-                "助動詞-タイ",
                 "助動詞-ナイ"
               ],
+              "next": {
+                "equals": {
+                  "surface": [
+                    "でし"
+                  ]
+                }
+              },
               "exact_category": true,
               "examples": [
-                "行きたかった → 行きたいだった（稀）"
+                "来ない → 来ないでした",
+                "行かない → 行かないでした"
               ]
             },
             {
@@ -13698,6 +13716,7 @@
               "group": "イ形容词",
               "label": "终止形／连体形",
               "steps": [],
+              "branch": "でした",
               "categories": [
                 "形容詞"
               ],
@@ -13709,16 +13728,22 @@
                 "助動詞-タイ",
                 "助動詞-ナイ"
               ],
-              "exact_category": true,
-              "examples": [
-                "高い → 高いだった（口语）"
-              ]
+              "next": {
+                "equals": {
+                  "surface": [
+                    "でし"
+                  ]
+                }
+              },
+              "internal": true,
+              "exact_category": true
             },
             {
               "id": "na",
               "group": "ナ形容词",
               "label": "词干",
               "steps": [],
+              "branch": "だった／でした",
               "categories": [
                 "形状詞"
               ],
@@ -13738,6 +13763,7 @@
               "group": "名词",
               "label": "词干",
               "steps": [],
+              "branch": "だった／でした",
               "categories": [
                 "名詞",
                 "代名詞"
@@ -13758,6 +13784,7 @@
               "group": "副词",
               "label": "情态词干",
               "steps": [],
+              "branch": "だった／でした",
               "categories": [
                 "副詞"
               ],
@@ -13776,6 +13803,7 @@
               "group": "副词",
               "label": "一般词干",
               "steps": [],
+              "branch": "だった／でした",
               "categories": [
                 "副詞"
               ],
@@ -13783,10 +13811,8 @@
                 "stem"
               ],
               "capabilities": 1,
-              "exact_category": true,
-              "examples": [
-                "少し → 少しだった"
-              ]
+              "internal": true,
+              "exact_category": true
             }
           ]
         },
@@ -13794,7 +13820,7 @@
           "concept_id": "grammar.auxiliary.datta",
           "title": "だった／でした（断定过去）",
           "function_summary": "断定助动词「だ／です」的过去形式，分别用于简体和敬体的过去身份、性质或状态判断（「ません＋でした」构成敬体过去否定）。",
-          "connection": "名词／ナ形容词词干＋だった／でした（敬体也可接イ形容词终止形及「ません」后）。",
+          "connection": "名词／ナ形容词词干＋だった／でした（敬体「でした」也可接「ません」「ない」后）。",
           "example_pairs": [
             {
               "ja": "去年までは大学生だった。",
@@ -13842,9 +13868,9 @@
         "paths含助动词但exe未列出",
         "含非六组「名词」"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:10:26.458Z",
       "before": {
         "operator": {
           "definition": {
@@ -14076,16 +14102,14 @@
             "executor": "na_adjective_judgement",
             "stage": "modality",
             "rule_group": "敬体判断",
-            "input_label": "体言词干或用言普通形",
+            "input_label": "体言词干或形容词普通形",
             "input_category_mode": "judgement_compatible",
             "input_categories": [
               "名詞",
               "代名詞",
               "形状詞",
               "副詞",
-              "形容詞",
-              "動詞",
-              "助動詞"
+              "形容詞"
             ],
             "input_forms": [
               "stem",
@@ -14134,25 +14158,6 @@
           "rule_id": "politeness_desu",
           "label": "敬体",
           "paths": [
-            {
-              "id": "verb",
-              "group": "动词／助动词",
-              "label": "终止形／连体形",
-              "steps": [],
-              "categories": [
-                "動詞",
-                "助動詞"
-              ],
-              "forms": [
-                "terminal",
-                "attributive"
-              ],
-              "exact_category": true,
-              "examples": [
-                "降る → 降るです",
-                "来た → 来たです"
-              ]
-            },
             {
               "id": "auxiliary_tai_nai",
               "group": "动词／助动词",
@@ -14265,11 +14270,8 @@
                 "stem"
               ],
               "capabilities": 1,
-              "exact_category": true,
-              "examples": [
-                "少し → 少しです",
-                "多分 → 多分です"
-              ]
+              "internal": true,
+              "exact_category": true
             }
           ]
         },
@@ -14304,8 +14306,8 @@
         },
         "change_summary": [
           "从 polite_judgement 拆出独立 politeness_desu 规则组，不再与推量「でしょう」混用路径",
-          "将 execution.rule_group 规范为「敬体判断」、input_label 改为「体言词干或用言普通形」，input_categories 补全「副詞」「助動詞」并剔除不合法的 continuative",
-          "按六组规范合并「动词／助动词」路径，无变化路径 steps 统一置 []"
+          "将 execution.rule_group 规范为「敬体判断」、input_label 改为「体言词干或形容词普通形」，剔除不合法的动词直连「です」与 continuative",
+          "按六组规范重构 6 条路径（含内部兜底 adverb_context），无变化路径 steps 统一置 []"
         ],
         "expected_score": 97,
         "deprecated": false
@@ -14321,13 +14323,13 @@
       "expected_score": 98,
       "issues": [
         "rule_group只写「样态判断」漏传闻",
-        "connections含形容词continuative且缺文言",
+        "connections含形容词continuative",
         "paths含非六组「名词」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:10:57.962Z",
       "before": {
         "operator": {
           "definition": {
@@ -14736,8 +14738,7 @@
               "形状詞",
               "名詞",
               "代名詞",
-              "助動詞",
-              "文語用言"
+              "助動詞"
             ],
             "input_forms": [
               "continuative",
@@ -14839,8 +14840,7 @@
                     "助動詞",
                     "形状詞",
                     "名詞",
-                    "代名詞",
-                    "文語用言"
+                    "代名詞"
                   ],
                   "next": {
                     "equals": {
@@ -14866,8 +14866,7 @@
                     "助動詞",
                     "形状詞",
                     "名詞",
-                    "代名詞",
-                    "文語用言"
+                    "代名詞"
                   ],
                   "next": {
                     "equals": {
@@ -15154,23 +15153,6 @@
                 "雨だ → 雨だそうだ",
                 "学生だった → 学生だったそうだ"
               ]
-            },
-            {
-              "id": "hearsay_classical",
-              "group": "文言用言",
-              "label": "终止形／连体形（传闻）",
-              "steps": [],
-              "categories": [
-                "文語用言"
-              ],
-              "forms": [
-                "terminal",
-                "attributive"
-              ],
-              "exact_category": true,
-              "examples": [
-                "あり → ありそうだ（文言终连）"
-              ]
             }
           ]
         },
@@ -15204,9 +15186,9 @@
           "builtin_meaning": ""
         },
         "change_summary": [
-          "将 execution.rule_group 规范为「样态与传闻」、input_label 改为「连用形・词干或普通形」，补全「代名詞」「文語用言」",
-          "精细化 connections[7]：样态限定动词／助动词连用形与形容词／形状词词干（移除非法的形容词连用形接续）；传闻允许普通形及文言用言",
-          "按六组规范重构 11 条路径（区分样态与传闻，并将「たい／ない」归入「动词／助动词」）",
+          "将 execution.rule_group 规范为「样态与传闻」、input_label 改为「连用形・词干或普通形」，补全「代名詞」",
+          "精细化 connections[7]：样态限定动词／助动词连用形与形容词／形状词词干（移除非法的形容词连用形接续）；传闻允许现代用言与体言普通形",
+          "按六组规范重构 10 条路径（区分样态与传闻，并将「たい／ない」归入「动词／助动词」）",
           "为 grammar.modality.sou 补充完整释义及分别对应样态与传闻的 2 条双语 example_pair"
         ],
         "expected_score": 98,
@@ -15694,7 +15676,7 @@
             {
               "id": "verb",
               "group": "动词／助动词",
-              "label": "连用形",
+              "label": "连用形（少数固定词）",
               "steps": [],
               "categories": [
                 "動詞",
@@ -15705,7 +15687,8 @@
               ],
               "exact_category": true,
               "examples": [
-                "言いたがる → 言いたがりげ（连用）"
+                "ある → ありげ",
+                "知りたがる → 知りたがりげ"
               ]
             },
             {
@@ -15882,9 +15865,9 @@
         "paths允许名词+な+よう不规范",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:11:02.370Z",
       "before": {
         "operator": {
           "definition": {
@@ -16546,9 +16529,9 @@
         "paths含非六组「名词」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:11:12.708Z",
       "before": {
         "operator": {
           "definition": {
@@ -16967,9 +16950,9 @@
         "steps含内部术语「连续词尾成员」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:15:10.777Z",
       "before": {
         "operator": {
           "definition": {
@@ -17503,9 +17486,9 @@
         "paths含助动词但exe缺助動詞",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:15:28.271Z",
       "before": {
         "operator": {
           "definition": {
@@ -17918,9 +17901,9 @@
         "paths的label/steps全为8形长串且混入「假定形」",
         "按5种POS复制粘贴路径"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:21:41.790Z",
       "before": {
         "operator": {
           "definition": {
@@ -18203,9 +18186,9 @@
         "steps长串重复",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:21:54.670Z",
       "before": {
         "operator": {
           "definition": {
@@ -18528,9 +18511,9 @@
         "steps写成「排除指定活用型」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:21:56.511Z",
       "before": {
         "operator": {
           "definition": {
@@ -18853,9 +18836,9 @@
         "input_label为日文",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:22:00.428Z",
       "before": {
         "operator": {
           "definition": {
@@ -19237,9 +19220,9 @@
         "steps长串重复",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:22:08.783Z",
       "before": {
         "operator": {
           "definition": {
@@ -19633,9 +19616,9 @@
         "input_label为日文",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:22:10.908Z",
       "before": {
         "operator": {
           "definition": {
@@ -19922,9 +19905,9 @@
         "rule_group笼统为「文言助动词」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:22:16.272Z",
       "before": {
         "operator": {
           "definition": {
@@ -20603,7 +20586,8 @@
               ],
               "exact_category": true,
               "examples": [
-                "ず → ざるべし"
+                "見ず → 見ざるべし",
+                "知らず → 知らざるべし"
               ]
             }
           ]
@@ -20660,9 +20644,9 @@
         "input_label偏简为「未然形」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:22:17.629Z",
       "before": {
         "operator": {
           "definition": {
@@ -20940,9 +20924,9 @@
         "paths含非六组「名词」且input1按5种POS复制",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:22:22.151Z",
       "before": {
         "operator": {
           "definition": {
@@ -21378,9 +21362,9 @@
         "paths含非六组「名词」且input1按5种POS复制",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:22:26.248Z",
       "before": {
         "operator": {
           "definition": {
@@ -21863,8 +21847,8 @@
               ],
               "exact_category": true,
               "examples": [
-                "あはれ → あはれのごとし",
-                "静か → 静かのごとし"
+                "当然 → 当然のごとし",
+                "同様 → 同様のごとし"
               ]
             },
             {
@@ -21964,9 +21948,9 @@
         "concept缺connection说明",
         "共用continuative与补助动词混排"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:22:32.893Z",
       "before": {
         "operator": {
           "definition": {
@@ -22201,9 +22185,9 @@
         "rule_group为「形容词转换」未体现难易功能",
         "共用continuative与助动词混排"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:22:54.372Z",
       "before": {
         "operator": {
           "definition": {
@@ -22440,9 +22424,9 @@
         "摘要漏掉「の／ん」",
         "使用connector反向展开旧标签"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:39:17.662Z",
       "before": {
         "operator": {
           "definition": {
@@ -23009,6 +22993,10 @@
             "title": "名词化",
             "concept": "grammar.functional.sa",
             "prototype": "さ",
+            "display_forms": [
+              "さ",
+              "の"
+            ],
             "variants": [
               {
                 "token": {
@@ -23215,6 +23203,7 @@
               "group": "动词／助动词",
               "label": "连体形",
               "steps": [],
+              "branch": "の／ん",
               "categories": [
                 "動詞",
                 "助動詞",
@@ -23243,6 +23232,7 @@
               "group": "动词／助动词",
               "label": "助动词：たい／ない",
               "steps": [],
+              "branch": "の／ん",
               "categories": [
                 "形容詞"
               ],
@@ -23275,6 +23265,7 @@
               "steps": [
                 "去い"
               ],
+              "branch": "さ",
               "categories": [
                 "形容詞",
                 "助動詞"
@@ -23304,6 +23295,7 @@
               "steps": [
                 "去い加さ"
               ],
+              "branch": "さ",
               "categories": [
                 "形容詞",
                 "助動詞"
@@ -23333,6 +23325,7 @@
               "steps": [
                 "去い（よい／ない加さ）"
               ],
+              "branch": "さ",
               "categories": [
                 "形容詞"
               ],
@@ -23361,6 +23354,7 @@
               "group": "イ形容词",
               "label": "连体形",
               "steps": [],
+              "branch": "の／ん",
               "categories": [
                 "形容詞"
               ],
@@ -23391,6 +23385,7 @@
               "group": "ナ形容词",
               "label": "词干",
               "steps": [],
+              "branch": "さ",
               "categories": [
                 "形状詞"
               ],
@@ -23415,6 +23410,7 @@
               "group": "ナ形容词",
               "label": "词干＋な",
               "steps": [],
+              "branch": "の／ん",
               "categories": [
                 "形状詞"
               ],
@@ -23443,6 +23439,7 @@
               "group": "ナ形容词",
               "label": "词干＋だった／でした",
               "steps": [],
+              "branch": "の／ん",
               "categories": [
                 "形状詞"
               ],
@@ -23471,6 +23468,7 @@
               "group": "名词",
               "label": "词干＋な",
               "steps": [],
+              "branch": "の／ん",
               "categories": [
                 "名詞",
                 "代名詞"
@@ -23500,6 +23498,7 @@
               "group": "名词",
               "label": "词干＋だった／でした",
               "steps": [],
+              "branch": "の／ん",
               "categories": [
                 "名詞",
                 "代名詞"
@@ -23578,9 +23577,9 @@
         "缺形状詞(+な)+こと路径与connections",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:39:27.030Z",
       "before": {
         "operator": {
           "definition": {
@@ -23827,8 +23826,7 @@
                     "attributive"
                   ],
                   "operators": [
-                    "copula_past",
-                    "attributive_na"
+                    "copula_past"
                   ]
                 }
               ]
@@ -23946,26 +23944,6 @@
               ]
             },
             {
-              "id": "noun_na",
-              "group": "名词",
-              "label": "词干＋な",
-              "steps": [],
-              "categories": [
-                "名詞",
-                "代名詞"
-              ],
-              "forms": [
-                "attributive"
-              ],
-              "previous_operators": [
-                "attributive_na"
-              ],
-              "exact_category": true,
-              "examples": [
-                "学生 → 学生なこと（稀）"
-              ]
-            },
-            {
               "id": "noun_past",
               "group": "名词",
               "label": "词干＋だった／でした",
@@ -24019,7 +23997,7 @@
         },
         "change_summary": [
           "将 execution.rule_group 规范为「内容名词化」、input_label 补齐为「用言连体形或体言＋な」、input_categories 补全「形状詞」「名詞」「代名詞」",
-          "为 connections[2] 补充「形状詞」及经 copula_past / attributive_na 修饰的「名詞」「代名詞」；按六组规范重构 koto 7 条路径（将「たい／ない」归入「动词／助动词」，补充ナ形容词与名词的「词干＋な」「词干＋だった／でした」）",
+          "为 connections[2] 补充「形状詞」及经 copula_past 修饰的「名詞」「代名詞」；按六组规范重构 koto 6 条路径（将「たい／ない」归入「动词／助动词」，补充ナ形容词「词干＋な」「词干＋だった／でした」及名词「词干＋だった／でした」）",
           "为 grammar.formal.koto 补充完整释义及 2 条双语 example_pair"
         ],
         "expected_score": 97,
@@ -24040,9 +24018,9 @@
         "paths含非六组「名词」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:39:30.361Z",
       "before": {
         "operator": {
           "definition": {
@@ -24527,13 +24505,13 @@
       "expected_score": 96,
       "issues": [
         "input_label为空",
-        "paths允许形状詞直接接しかない偏宽",
+        "paths允许形状詞/形容詞/たいない直接接しかない偏宽",
         "含非六组「名词」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:39:35.345Z",
       "before": {
         "operator": {
           "definition": {
@@ -24747,11 +24725,10 @@
             "executor": "i_adjective_conversion",
             "stage": "conversion",
             "rule_group": "限定与选择",
-            "input_label": "体言词干或用言普通形",
+            "input_label": "动词普通形或名词",
             "input_category_mode": "judgement_compatible",
             "input_categories": [
               "動詞",
-              "形容詞",
               "助動詞",
               "名詞",
               "代名詞"
@@ -24804,7 +24781,6 @@
               ],
               "categories": [
                 "動詞",
-                "形容詞",
                 "助動詞",
                 "名詞",
                 "代名詞"
@@ -24841,48 +24817,6 @@
               "examples": [
                 "行く → 行くしかない",
                 "諦める → 諦めるしかない"
-              ]
-            },
-            {
-              "id": "auxiliary_tai_nai",
-              "group": "动词／助动词",
-              "label": "助动词：たい／ない",
-              "steps": [],
-              "categories": [
-                "形容詞"
-              ],
-              "forms": [
-                "terminal",
-                "attributive"
-              ],
-              "ctypes": [
-                "助動詞-タイ",
-                "助動詞-ナイ"
-              ],
-              "exact_category": true,
-              "examples": [
-                "行きたい → 行きたいしかない"
-              ]
-            },
-            {
-              "id": "adjective",
-              "group": "イ形容词",
-              "label": "终止形／连体形",
-              "steps": [],
-              "categories": [
-                "形容詞"
-              ],
-              "forms": [
-                "terminal",
-                "attributive"
-              ],
-              "exclude_ctypes": [
-                "助動詞-タイ",
-                "助動詞-ナイ"
-              ],
-              "exact_category": true,
-              "examples": [
-                "高い → 高いしかない"
               ]
             },
             {
@@ -24937,8 +24871,8 @@
           "builtin_meaning": ""
         },
         "change_summary": [
-          "补齐 execution.input_label 为「体言词干或用言普通形」，收紧无效的「形状词词干直接接しかない」（从 input_categories 与 sequences 移除「形状詞」）",
-          "按六组规范合并「动词／助动词」路径、归入「名词」，无变形路径 steps 统一置 []",
+          "补齐 execution.input_label 为「动词普通形或名词」，收紧无效的「形状词／イ形容词／たい・ない直接接しかない」（从 input_categories、sequences 与 paths 移除「形状詞」「形容詞」）",
+          "按六组规范保留「动词／助动词」与「名词」2 条合法路径，无变形路径 steps 统一置 []",
           "为 grammar.restriction.shika_nai 补充完整释义及 2 条双语 example_pair"
         ],
         "expected_score": 96,
@@ -24958,9 +24892,9 @@
         "input_label含「サ变可能词干」偏简",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:39:39.323Z",
       "before": {
         "operator": {
           "definition": {
@@ -25168,9 +25102,9 @@
         "input_label含片假名「トス」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:39:41.396Z",
       "before": {
         "operator": {
           "definition": {
@@ -25381,9 +25315,9 @@
         "input_label偏简",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "approved",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:40:11.010Z",
       "before": {
         "operator": {
           "definition": {
@@ -25615,9 +25549,9 @@
         "paths含非六组「名词」",
         "concept缺example_pair"
       ],
-      "status": "pending",
+      "status": "needs_revision",
       "comment": "",
-      "reviewed_at": null,
+      "reviewed_at": "2026-12-06T14:40:40.257Z",
       "before": {
         "operator": {
           "definition": {

@@ -36,7 +36,18 @@
       "function_tags": ["conjecture", "obligation"],
       "jlpt_level": null,
       "register": ["classical", "written"],
-      "explanation": {"compact_summary": "文语助动词べし，表示推量、当然、意志或可能；活用表与现代べきだ分开", "connection": "动词终止形＋べし；连体形べき，连用形べく。", "formation": "行くべし／あるべきこと", "examples": ["明日来るべし。", "守るべきこと。"], "counter_examples": ["べきだ的现代规范判断"], "body_blocks": []},
+      "explanation": {
+        "compact_summary": "文言助动词，按ク活用变化，表示推量、当然、意志、命令或可能。",
+        "function_summary": "文言助动词，按ク活用变化，表示推量、当然、意志、命令或可能。现代日语书面语中主要保留终止形「べし」、连体形「べき」和连用形「べく」。",
+        "connection": "一般动词／形容词终止形、ラ变及ラ变型助动词连体形、文言助动词「ず」连体形（ざる）＋べし。",
+        "formation": "行くべし／あるべきこと",
+        "examples": ["一度した約束は必ず守るべし。", "今のうちに読むべき本がたくさんある。"],
+        "counter_examples": ["べきだ的现代规范判断"],
+        "body_blocks": [
+          {"kind": "example_pair", "label": "一度した約束は必ず守るべし。", "text": "一旦许下的诺言就必须遵守。"},
+          {"kind": "example_pair", "label": "今のうちに読むべき本がたくさんある。", "text": "趁现在有很多应该读的书。"}
+        ]
+      },
       "senses": [{"sense_id": "grammar.classical.beshi.modality", "label": "文言推量与当然", "function_summary": "表示推量、当然或规范要求", "semantic_features": {"function": "classical_modality"}}],
       "realizations": [{"realization_id": "realization.grammar.classical.beshi.modality", "rule_id": "grammar.classical.beshi.modality", "possible_sense_ids": ["grammar.classical.beshi.modality"], "connection_signature": "动词终止形＋べし", "examples": ["行くべし。", "あるべき姿。"], "counter_examples": ["べきだ的现代形式"], "rule": {"kind": "grammar_construction", "priority": 72, "atoms": [{"pos_major": ["動詞"], "conjugation_forms": ["終止形", "基本形"], "capture": "predicate"}, {"base_forms": ["べし", "べき"], "pos_major": ["助動詞"], "capture": "classical"}], "captures": ["predicate", "classical"], "show_badge": true}}]
     }

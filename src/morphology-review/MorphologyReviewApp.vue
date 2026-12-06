@@ -868,7 +868,7 @@ watch(filteredItems, (list) => {
               <div>
                 <h4>修改前（{{ activeItem.before.paths?.paths.length ?? 0 }} 条）</h4>
                 <div v-for="p in activeItem.before.paths?.paths ?? []" :key="p.id" class="path-pill">
-                  <b>[{{ p.group }}] {{ p.label }}<template v-if="p.branch">（{{ p.branch }}）</template></b>
+                  <b>[{{ p.group }}] {{ p.label }}<template v-if="p.branch">（{{ p.branch }}）</template><span v-if="p.internal" class="path-pill__internal">内部容错</span></b>
                   <span>方式：{{ p.steps.length ? p.steps.join(' / ') : '（无变形）' }}</span>
                   <small>id={{ p.id }} · categories={{ (p.categories ?? []).join(',') || '不限' }} · forms={{ (p.forms ?? []).join(',') || '不限' }}</small>
                 </div>
@@ -876,7 +876,7 @@ watch(filteredItems, (list) => {
               <div>
                 <h4>修改后（{{ activeItem.after.paths?.paths.length ?? 0 }} 条）</h4>
                 <div v-for="p in activeItem.after.paths?.paths ?? []" :key="p.id" class="path-pill path-pill--after">
-                  <b>[{{ p.group }}] {{ p.label }}<template v-if="p.branch">（{{ p.branch }}）</template></b>
+                  <b>[{{ p.group }}] {{ p.label }}<template v-if="p.branch">（{{ p.branch }}）</template><span v-if="p.internal" class="path-pill__internal">内部容错</span></b>
                   <span>方式：{{ p.steps.length ? p.steps.join(' / ') : '（无变形）' }}</span>
                   <span v-if="p.examples?.length" class="path-pill__examples" lang="ja">例：{{ p.examples.join(' / ') }}</span>
                   <small>id={{ p.id }} · categories={{ (p.categories ?? []).join(',') || '不限' }} · forms={{ (p.forms ?? []).join(',') || '不限' }}</small>
@@ -1163,6 +1163,7 @@ watch(filteredItems, (list) => {
   border: 1px solid #e2e8f0; border-radius: 7px; background: #f8fafc; font-size: 12px;
 }
 .path-pill--after { border-color: #bbf7d0; background: #f0fdf4; }
+.path-pill__internal { margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 500; }
 .path-pill__examples { color: #166534; font-size: 12px; font-family: var(--font-ja); }
 .path-pill small { color: #64748b; font-size: 11px; overflow-wrap: anywhere; }
 

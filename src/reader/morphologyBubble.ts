@@ -411,19 +411,20 @@ export function morphologyConnectionDiagram(
     : undefined;
   const connector = connection?.connector_operator_id
     ? document.morphology.chains.flatMap((chain) => chain.operators).find((op) => op.operator_id === connection.connector_operator_id) : operator;
-  const hasExplicitTeBranch = (rule?.paths ?? []).some((path) => path.branch === "て" || path.branch === "で");
-  const separateTe = hasExplicitTeBranch
-    || ["te", "te_iru", "contracted_te", "contracted_te_shimau"].includes(connection?.rule ?? "");
-  const target = separateTe && !operatorDefinitions[operator.kind]?.support ? null : morphologyEntry(operator, document).headword;
+  const hasExplicitBranch = (rule?.paths ?? []).some((path) => Boolean(path.branch));
+  const separateTe = ["te", "te_iru", "contracted_te", "contracted_te_shimau"].includes(connection?.rule ?? "");
+  const hasBranches = hasExplicitBranch || separateTe;
+  const target = hasBranches && !operatorDefinitions[operator.kind]?.support ? null : morphologyEntry(operator, document).headword;
   const targetNodeId = targetPart ? sentenceNodeId(targetPart) : undefined;
   const connectorPart = connection?.connector_operator_id && connector
     ? sentence.find((part) => part.unit === connector.operator_id) : undefined;
   const connectorNodeId = connectorPart ? sentenceNodeId(connectorPart) : undefined;
   const connectorLabel = connection?.connector_operator_id && connector
     ? document.morphemes.slice(...connector.source_morpheme_range).map((item) => item.surface).join("") : "";
-  // 路径引用展开为共享前接规则，连接器保留独立节点。
+  // 路径引用展开为共享前接规则，连接器保留独立节点；未命中的内部兜底路径不进入学习者规则树。
   const inputs = (rule?.paths ?? []).flatMap((path) => {
     const matched = connection?.matched_paths.includes(path.id) ?? false;
+    if (path.internal && !matched) return [];
     if (!path.connector) return [{ path, id: path.id, branch: operatorDefinitions[operator.kind]?.connector ? connectorLabel : "", matched }];
     const shared = morphologyRuleForOperator(path.connector);
     return (shared?.paths ?? []).filter((input) => path.connector_paths?.includes(input.id)).map((input) => ({
@@ -431,9 +432,17 @@ export function morphologyConnectionDiagram(
       matched: matched && connector?.kind === path.connector && Boolean(connector?.connection?.matched_paths.includes(input.id)),
     }));
   });
-  const branches = (separateTe ? ["て", "で"] : [...new Set(inputs.map((input) => input.branch))]).map((label) => {
+  const branchForInput = (input: { path: ConnectionPathDefinition; branch: string }) => {
+    if (input.path.branch) return input.path.branch;
+    if (separateTe) return teBranchForPath(input.path);
+    return input.branch;
+  };
+  const branchLabels = separateTe && !hasExplicitBranch
+    ? ["て", "で"]
+    : [...new Set(inputs.map(branchForInput))];
+  const branches = branchLabels.map((label) => {
     const groups: ConnectionGroupView[] = [];
-    const paths = inputs.filter((input) => separateTe ? teBranchForPath(input.path) === label : input.branch === label);
+    const paths = inputs.filter((input) => branchForInput(input) === label);
     for (const { path, id, matched } of paths) {
       let group = groups.find((item) => item.label === path.group);
       if (!group) { group = { id: `${label}:${path.group}`, label: path.group, paths: [] }; groups.push(group); }
@@ -448,8 +457,8 @@ export function morphologyConnectionDiagram(
     // 独立连接器复用自身句中节点 ID；缩约形式保留独立连接器 ID 并记录合体后的句中目标供动画衔接。
     const distinctConnectorId = connectorNodeId && connectorNodeId !== targetNodeId && connectorNodeId !== predecessor?.id
       ? connectorNodeId : undefined;
-    const nodeId = matched ? (distinctConnectorId ?? (separateTe && !target ? targetNodeId : undefined)) : undefined;
-    const mergeId = matched && separateTe && target && !distinctConnectorId ? targetNodeId : undefined;
+    const nodeId = matched ? (distinctConnectorId ?? (hasBranches && !target ? targetNodeId : undefined)) : undefined;
+    const mergeId = matched && hasBranches && target && !distinctConnectorId ? targetNodeId : undefined;
     return { id: label || connection?.rule || "", nodeId, mergeId, label, groups: mergedGroups, matched };
   }).filter((branch) => branch.groups.length);
   return { id: operator.operator_id, target,

@@ -404,7 +404,12 @@ impl AuxiliaryVerbExecutor {
             .find(|operator| operator.executor != "insertion");
         let has_te_connector = previous.final_state.form == ConnectionForm::Te;
         let has_connector = match support_group {
-            Some("te") => has_te_connector,
+            Some("te") => {
+                has_te_connector
+                    || config::definition(kind).is_some_and(|definition| {
+                        connector.is_some_and(|op| definition.connector_alternatives.contains(&op.kind))
+                    })
+            }
             Some("contracted") => {
                 has_te_connector || previous.final_state.form == ConnectionForm::Continuative
             }
@@ -564,6 +569,51 @@ impl ClassicalConjugationExecutor {
                 "classical_lemma:ごとくなり".into(),
             ]);
             return;
+        }
+        // UniDic 常将「やうなり」切分为「やう（形状詞-助動詞語幹）+ なり（文語助動詞-ナリ-断定）」，
+        // 此时以末尾「なり」的活用形作为整体文言活用状态，并核对「classical_yaunari」前接约束。
+        if kind == "classical_yaunari"
+            && (field(token, 4).starts_with("文語助動詞-ナリ")
+                || field(token, 4) == "助動詞-ナリ")
+        {
+            if let Some(entry) = CONFIG
+                .classical_auxiliaries
+                .iter()
+                .find(|entry| entry.rule == "classical_yaunari")
+            {
+                let Some(form_name) = config::classical_form_name(field(token, 5)) else {
+                    atom.status = "candidate".into();
+                    diagnostics.push(format!(
+                        "classical_form_unmapped:{}:{}:{}",
+                        previous.chain_id, kind, index
+                    ));
+                    return;
+                };
+                if !config::classical_accepts(entry, &previous.final_state) {
+                    atom.status = "candidate".into();
+                    diagnostics.push(format!(
+                        "classical_input_state:{}:{}:{}",
+                        previous.chain_id, kind, index
+                    ));
+                }
+                atom.final_state.entity_class = "文言活用类".into();
+                atom.final_state.category = "文語用言".into();
+                atom.final_state.form =
+                    config::classical_connection_form(&atom.final_state.conjugation_form)
+                        .unwrap_or_else(|| atom.final_state.form.clone());
+                atom.evidence.extend([
+                    format!("classical_paradigm:{}:{}", entry.class_name, form_name),
+                    format!("classical_connection:{}", entry.connection.join("／")),
+                    format!(
+                        "classical_input:{}:{}",
+                        previous.final_state.category,
+                        connection_form_name(&previous.final_state.form)
+                    ),
+                    format!("classical_lemma:{}", entry.lemma),
+                    "classical_composition:やう+なり".into(),
+                ]);
+                return;
+            }
         }
         if kind == "classical_adjective" {
             let Some((entry, form_name)) = config::classical_paradigm_match(
@@ -913,6 +963,16 @@ fn transition(
                 .any(|operator| operator.kind == "classical_gotoshi")
         {
             return Transition::Attach(vec!["classical_gotokunari".into()]);
+        }
+        // 独立成链的「やう（様）」后接文言断定「なり」时，合并识别为「classical_yaunari」。
+        if entry.rule == "classical_nari_copula"
+            && lexical_stem
+            && field(anchor, 0) == "形状詞"
+            && field(anchor, 1) == "助動詞語幹"
+            && identity(anchor) == "様"
+            && matches!(anchor.surface.as_str(), "やう" | "よう")
+        {
+            return Transition::Attach(vec!["classical_yaunari".into()]);
         }
         // べき后接现代判断词尾时，作为现代规范判断词干参与同一条链。
         if next.surface == "べき"
@@ -1561,7 +1621,13 @@ pub(crate) fn compose_with_alignment(
             previous.morpheme_indices.len() == 1 && previous.char_range[1] == atom.char_range[0]
                 && previous.morpheme_range[1] == index
                 && field(&source[previous.anchor_morpheme], 0) == "副詞"
-                && matches!(field(current, 4), "助動詞-ダ" | "助動詞-デス")) {
+                && (matches!(field(current, 4), "助動詞-ダ" | "助動詞-デス")
+                    || (field(current, 0) == "助詞"
+                        && field(current, 1) == "格助詞"
+                        && current.surface == "に"
+                        && source.get(index + 1).is_some_and(|following| {
+                            field(following, 0) == "動詞" && matches!(identity(following), "なる" | "成る")
+                        })))) {
             previous.final_state.entity_class = "ナ形容词判断类".into();
             if previous.adverb_capabilities.is_none_or(|flags| !flags.has(Capabilities::NONE)) {
                 previous.adverb_capabilities = Some(Capabilities(
@@ -2022,6 +2088,26 @@ fn identify_connection_paths(
                     .and_then(|operators| operators.iter().rev()
                         .find(|(_, executor, end)| executor != "insertion" && *end <= op.char_range[0])
                         .map(|(kind, _, _)| kind.as_str())));
+            // 补助子链自带连接规则时，允许透过连接器读取前接语态或否定算子。
+            let pre_connector_kind = if !chain.operators[..index].iter().any(|previous| {
+                previous.executor != "insertion" && previous.char_range[1] <= op.char_range[0]
+            }) {
+                chain.parent_chain_id.as_ref().and_then(|parent_id| {
+                    let operators = history.get(parent_id)?;
+                    let mut iter = operators.iter().rev()
+                        .filter(|(_, executor, end)| executor != "insertion" && *end <= op.char_range[0]);
+                    let connector = iter.next()?;
+                    config::definition(&op.kind)
+                        .filter(|def| def.accepts_connector(&connector.0))
+                        .and_then(|_| iter.next().map(|(kind, _, _)| kind.as_str()))
+                })
+            } else {
+                None
+            };
+            let matches_previous = |kind: &str| {
+                previous_kind.is_some_and(|prev| prev == kind)
+                    || pre_connector_kind.is_some_and(|prev| prev == kind)
+            };
             let matched: Vec<_> = rule.paths.iter().filter(|path| {
                 (path.capabilities == 0 || chain.adverb_capabilities
                     .is_some_and(|flags| flags.0 & path.capabilities == path.capabilities))
@@ -2033,10 +2119,9 @@ fn identify_connection_paths(
                     && !path.exclude_ctypes.iter().any(|v| rule.matches_ctype(&state.conjugation_type, v))
                     && (path.cform_contains.is_empty() || path.cform_contains.iter().any(|v| state.conjugation_form.contains(v)))
                     && !path.exclude_cform_contains.iter().any(|v| state.conjugation_form.contains(v))
-                    && (path.previous_operators.is_empty() || previous_kind
-                        .is_some_and(|kind| path.previous_operators.iter().any(|expected| expected == kind)))
-                    && !previous_kind.is_some_and(|kind|
-                        path.exclude_previous_operators.iter().any(|excluded| excluded == kind))
+                    && (path.previous_operators.is_empty()
+                        || path.previous_operators.iter().any(|expected| matches_previous(expected)))
+                    && !path.exclude_previous_operators.iter().any(|excluded| matches_previous(excluded))
                     && path.evidence.iter().all(|evidence| op.evidence.contains(evidence))
                     && path.next.matches(&source[start])
                     && path.connector.as_ref().is_none_or(|kind|
@@ -2107,11 +2192,11 @@ fn identify_connection_paths(
                 parent.operators.iter().rev().find(|p| definition.accepts_connector(&p.kind))?
             };
             let mut connection = connector.connection.clone()?;
-            if path.is_some() {
-                let own = op.connection.as_ref()?;
+            if let Some(own) = op.connection.as_ref().filter(|own| own.rule != connection.rule) {
                 connection.rule = own.rule.clone();
                 connection.path = own.path.clone();
                 connection.matched_paths = own.matched_paths.clone();
+                connection.diagnostics = own.diagnostics.clone();
             }
             connection.connector_operator_id = Some(connector.operator_id.clone());
             connection.dependency_type = if path.is_some() { "connector" } else { config::connection_type(&op.kind) }.into();
