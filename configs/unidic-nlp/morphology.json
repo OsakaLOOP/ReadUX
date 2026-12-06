@@ -26706,6 +26706,90 @@
           }
         }
       ]
+    },
+    {
+      "categories": [
+        "名詞",
+        "形状詞",
+        "代名詞"
+      ],
+      "forms": [
+        "stem",
+        "terminal",
+        "attributive"
+      ],
+      "head": 1,
+      "kind": "enumerative",
+      "tokens": [
+        {
+          "equals": {
+            "ctype": [
+              "助動詞-ダ"
+            ],
+            "pos": [
+              "助動詞"
+            ],
+            "surface": [
+              "だっ"
+            ]
+          }
+        },
+        {
+          "equals": {
+            "pos": [
+              "助詞"
+            ],
+            "sub": [
+              "副助詞"
+            ],
+            "surface": [
+              "たり"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "categories": [
+        "名詞",
+        "形状詞",
+        "代名詞"
+      ],
+      "forms": [
+        "stem",
+        "terminal",
+        "attributive"
+      ],
+      "head": 1,
+      "kind": "enumerative",
+      "tokens": [
+        {
+          "equals": {
+            "ctype": [
+              "助動詞-デス"
+            ],
+            "pos": [
+              "助動詞"
+            ],
+            "surface": [
+              "でし"
+            ]
+          }
+        },
+        {
+          "equals": {
+            "pos": [
+              "助詞"
+            ],
+            "sub": [
+              "副助詞"
+            ],
+            "surface": [
+              "たり"
+            ]
+          }
+        }
+      ]
     }
   ],
   "predicate_links": [

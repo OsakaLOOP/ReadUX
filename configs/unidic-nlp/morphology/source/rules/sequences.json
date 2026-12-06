@@ -1541,5 +1541,89 @@
         }
       }
     ]
+  },
+  {
+    "kind": "enumerative",
+    "head": 1,
+    "categories": [
+      "名詞",
+      "形状詞",
+      "代名詞"
+    ],
+    "forms": [
+      "stem",
+      "terminal",
+      "attributive"
+    ],
+    "tokens": [
+      {
+        "equals": {
+          "pos": [
+            "助動詞"
+          ],
+          "surface": [
+            "だっ"
+          ],
+          "ctype": [
+            "助動詞-ダ"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "pos": [
+            "助詞"
+          ],
+          "sub": [
+            "副助詞"
+          ],
+          "surface": [
+            "たり"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "enumerative",
+    "head": 1,
+    "categories": [
+      "名詞",
+      "形状詞",
+      "代名詞"
+    ],
+    "forms": [
+      "stem",
+      "terminal",
+      "attributive"
+    ],
+    "tokens": [
+      {
+        "equals": {
+          "pos": [
+            "助動詞"
+          ],
+          "surface": [
+            "でし"
+          ],
+          "ctype": [
+            "助動詞-デス"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "pos": [
+            "助詞"
+          ],
+          "sub": [
+            "副助詞"
+          ],
+          "surface": [
+            "たり"
+          ]
+        }
+      }
+    ]
   }
 ]
