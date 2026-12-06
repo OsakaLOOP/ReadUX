@@ -138,6 +138,8 @@ const props = defineProps<{
   hoveredHighlightRanges?: CharRange[] | null;
   /** 来自下方语法结构图的悬停关系边 key，用于跨组件同步高亮。 */
   externalHoveredEdgeKey?: string | null;
+  /** 当前焦点激活的 L9 构式范围（仅做正文轻量范围高亮，不增设底部托盘）。 */
+  activeConstruction?: { skeletonRanges: CharRange[]; argumentRanges: CharRange[]; label?: string } | null;
   options: SyntaxDisplayOptions;
   layoutVersion: number;
   baseLineHeightPx?: number;
@@ -676,6 +678,8 @@ function recompute(settlePass = 0) {
     bunsetsuByKey: props.corpus.bunsetsuByKey,
     quoteScopes: props.slice.quoteScopes,
     logicalSentences: props.slice.logicalSentences,
+    constructions: props.slice.constructions ?? props.corpus.constructions,
+    clauseRelations: props.slice.clauseRelations ?? props.corpus.clauseRelations,
   });
 
   cachedOverlaySnapshot = { partNodes, lineTops, unifiedEdges };
@@ -785,6 +789,37 @@ function recompute(settlePass = 0) {
         });
       }
     }
+  }
+
+  // 1c. L9 焦点构式范围高亮（本体实线柔和底色 + 引数浅虚线底边；不增设底部托盘）
+  if (props.activeConstruction) {
+    const label = props.activeConstruction.label || "构式";
+    props.activeConstruction.skeletonRanges.forEach((r, idx) => {
+      if (!overlaps(r, props.paraRange)) return;
+      const rects = measure(r);
+      if (!rects.length) return;
+      nextRoles.push({
+        key: `const-skel:${idx}:${r[0]}:${r[1]}`,
+        rects,
+        fill: "rgba(37, 99, 235, 0.11)",
+        bottomStroke: "rgba(37, 99, 235, 0.72)",
+        dashedBottom: false,
+        tooltip: label,
+      });
+    });
+    props.activeConstruction.argumentRanges.forEach((r, idx) => {
+      if (!overlaps(r, props.paraRange)) return;
+      const rects = measure(r);
+      if (!rects.length) return;
+      nextRoles.push({
+        key: `const-arg:${idx}:${r[0]}:${r[1]}`,
+        rects,
+        fill: "rgba(37, 99, 235, 0.045)",
+        bottomStroke: "rgba(37, 99, 235, 0.42)",
+        dashedBottom: true,
+        tooltip: `${label} · 关联内容`,
+      });
+    });
   }
 
   // 2. 分层底部托盘（仅 文节托盘 + 统一范围托盘）
@@ -908,6 +943,7 @@ function recompute(settlePass = 0) {
       phrases: props.slice.phrases,
       modifications: props.slice.modifications,
       caseRelations: props.slice.caseRelations,
+      constructions: props.slice.constructions ?? props.corpus.constructions,
     });
   }
 
@@ -1890,6 +1926,7 @@ watch(
     props.options.showClauses,
     props.layoutVersion,
     props.baseLineHeightPx,
+    props.activeConstruction,
   ],
   () => {
     localHoveredEdgeKey.value = null;

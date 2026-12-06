@@ -952,10 +952,13 @@ export function readerMorphologyHits(
     });
   }
 
+  const shadowedOperatorIds = new Set(document.construction?.shadowed_l4_operator_ids ?? []);
+
   const occurrences = (document.morphology?.occurrences ?? []).flatMap((occurrence) => {
     const target = targetForChain(occurrence.chain_id);
     if (!target) return [];
     const foundOps = (occurrence.operator_ids ?? [])
+      .filter((id) => !shadowedOperatorIds.has(id))
       .map((id) => operatorLookup.get(id))
       .filter((item): item is { operator: MorphologyOperator; owner: MorphologyChain } => Boolean(item));
     const chosen = foundOps.find((item) => item.operator.kind === occurrence.kind)
@@ -1100,7 +1103,8 @@ export function readerMorphologyHits(
           : [{ range: syntheticRange, targetId: target.id, role: "stem" as const, detail: syntheticDetail }];
       })()
       : [];
-    const operatorHits = (chain.operators ?? []).filter((operator) => operator.kind === "conjugation" && operator.char_range && operator.char_range[0] < operator.char_range[1])
+    const operatorHits = (chain.operators ?? [])
+      .filter((operator) => !shadowedOperatorIds.has(operator.operator_id) && operator.kind === "conjugation" && operator.char_range && operator.char_range[0] < operator.char_range[1])
       .flatMap((operator) => {
         const step = resolveOperatorStep(chain, operator, document, document.morphology?.chains ?? []);
         if (step.input === step.output) return [];

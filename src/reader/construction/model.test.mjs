@@ -1,0 +1,621 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  CONSTRUCTION_CATALOG_REVISION,
+  CONSTRUCTION_ENTRIES_SCHEMA,
+  buildConstructionPresentationView,
+  getCategoryUserLabel,
+  getClauseRelationLabel,
+  getConstructionEntry,
+  listAllConstructionEntries,
+  projectUnitClauseRelations,
+  projectUnitConstructions,
+  resolveConstructionFocus,
+} from "./index.ts";
+import { readerMorphologyHits } from "../lookupPresentation.ts";
+import {
+  buildSentenceScopeTrays,
+  buildUnifiedSyntaxEdges,
+} from "../syntax/model.ts";
+
+test("正式构式词条包加载完整且满足文案纯净度红线", () => {
+  assert.equal(CONSTRUCTION_ENTRIES_SCHEMA, "readux.construction-entries.v2");
+  assert.ok(CONSTRUCTION_CATALOG_REVISION.length >= 8);
+  const all = listAllConstructionEntries();
+  assert.ok(all.length >= 220, `正式构式词条应包含扩展后全量条目（当前 ${all.length} 条）`);
+
+  const honorific = getConstructionEntry("construction.o_ni_naru");
+  assert.ok(honorific);
+  assert.equal(
+    getCategoryUserLabel("functional_predicate", honorific.category_label_override),
+    "敬语框架",
+  );
+  assert.equal(honorific.register, "敬语");
+
+  const forbidden = /(GiNZA|UniDic|\bUD\b|Pass\s*[123]|\bG[1-7]\b|\bL[4789]\b|same_lemma|\{variant_note\}|\{tail_note\})/i;
+  for (const entry of all) {
+    assert.ok(!/[（(][^）)]*[\u3040-\u30ff〜][^）)]*[）)]/.test(entry.function_title), `${entry.id} 标题不得重复日语形`);
+    assert.ok(!entry.composition_pattern.includes("["), `${entry.id} 构成模板不得含方括号`);
+    assert.ok(!entry.composition_pattern.includes("+"), `${entry.id} 构成模板应使用全角＋`);
+    assert.ok(!forbidden.test(entry.summary.generic), `${entry.id} generic 泄露内部术语`);
+    assert.ok(!forbidden.test(entry.summary.contextual_template), `${entry.id} contextual 泄露内部术语`);
+    for (const note of [...entry.usage_notes, ...entry.contrast_notes]) {
+      assert.ok(!forbidden.test(note), `${entry.id} 说明泄露内部术语：${note}`);
+    }
+  }
+});
+
+test("构式投影区分情形 A 本体命中、呼应框架自动升级与情形 B 引数入口", () => {
+  const projected = projectUnitConstructions("u0", [0, 40], 10, [
+    {
+      id: "const:g1.ni_tsuite:4:9",
+      rule_id: "g1.ni_tsuite",
+      entry_id: "construction.ni_tsuite",
+      pass: "pass1_local_core",
+      category: "compound_postposition",
+      status: "observed",
+      actual_surface: "についての",
+      skeleton_ranges: [[4, 9]],
+      full_span_range: [0, 9],
+      morpheme_indices: [1, 2, 3, 4],
+      constituents: [],
+      slots: [
+        { name: "antecedent", role: "argument", surface: "環境問題", char_range: [0, 4], morpheme_indices: [0] },
+        { name: "skeleton", role: "skeleton", surface: "についての", char_range: [4, 9], morpheme_indices: [1, 2, 3, 4] },
+      ],
+      variant_ids: ["adnominal"],
+      tail_inflection: null,
+      matched_connection_id: "nom_no",
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      related_occurrence_ids: [],
+      supersedes_occurrence_ids: [],
+      superseded_by_occurrence_id: null,
+      shadowed_l4_operator_ids: ["op_fake"],
+      clause_folding_hint: null,
+      refined_role: "主题对象",
+      evidence: [],
+    },
+    {
+      id: "const:g3.towa_kagiranai:20:26",
+      rule_id: "g3.towa_kagiranai",
+      entry_id: "construction.towa_kagiranai",
+      pass: "pass1_local_core",
+      category: "functional_predicate",
+      status: "observed",
+      actual_surface: "とは限らない",
+      skeleton_ranges: [[20, 26]],
+      full_span_range: [15, 26],
+      morpheme_indices: [8, 9, 10],
+      constituents: [],
+      slots: [
+        { name: "antecedent", role: "argument", surface: "成功する", char_range: [15, 20], morpheme_indices: [7] },
+      ],
+      variant_ids: [],
+      tail_inflection: null,
+      matched_connection_id: "clause",
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      related_occurrence_ids: [],
+      supersedes_occurrence_ids: [],
+      superseded_by_occurrence_id: "const:g4.kanarazushimo_towa_kagiranai:10:26",
+      shadowed_l4_operator_ids: [],
+      clause_folding_hint: null,
+      refined_role: "未必限定",
+      evidence: [],
+    },
+    {
+      id: "const:g4.kanarazushimo_towa_kagiranai:10:26",
+      rule_id: "g4.kanarazushimo_towa_kagiranai",
+      entry_id: "construction.kanarazushimo_towa_kagiranai",
+      pass: "pass3_correlative_frame",
+      category: "correlative_frame",
+      status: "observed",
+      actual_surface: "必ずしも … とは限らない",
+      skeleton_ranges: [[10, 14], [20, 26]],
+      full_span_range: [10, 26],
+      morpheme_indices: [5, 8, 9, 10],
+      constituents: [],
+      slots: [
+        { name: "head", role: "skeleton", surface: "必ずしも", char_range: [10, 14], morpheme_indices: [5] },
+        { name: "mid", role: "argument", surface: "成功する", char_range: [15, 20], morpheme_indices: [7] },
+        { name: "tail", role: "skeleton", surface: "とは限らない", char_range: [20, 26], morpheme_indices: [8, 9, 10] },
+      ],
+      variant_ids: [],
+      tail_inflection: null,
+      matched_connection_id: "corr",
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      related_occurrence_ids: ["const:g3.towa_kagiranai:20:26"],
+      supersedes_occurrence_ids: ["const:g3.towa_kagiranai:20:26"],
+      superseded_by_occurrence_id: null,
+      shadowed_l4_operator_ids: [],
+      clause_folding_hint: null,
+      refined_role: "部分否定呼应",
+      evidence: [],
+    },
+  ]);
+
+  const byKey = new Map(projected.all.map((o) => [o.globalKey, o]));
+
+  // 情形 A：点击「についての」本体（全局坐标 [14, 19]）
+  const hitA = resolveConstructionFocus(projected.active, byKey, [14, 17]);
+  assert.ok(hitA.primary);
+  assert.equal(hitA.primaryHitRole, "skeleton");
+  assert.equal(hitA.primary.functionTitle, "主题与对象");
+  assert.equal(hitA.primary.canonicalForm, "〜について");
+  assert.equal(hitA.primary.categoryLabel, "复合格助词");
+  assert.equal(hitA.primary.registerLabel, "");
+  assert.equal(hitA.primary.morphologyLine, "についての · 连体形");
+  assert.equal(hitA.primary.connections.find((c) => c.matched)?.id, "nom_no");
+  assert.deepEqual(
+    hitA.primary.compositionTokens.map((t) => t.text),
+    ["環境問題", "＋", "についての"],
+  );
+
+  // 情形 B：点击「環境問題」引数（全局坐标 [10, 14]）
+  const hitB = resolveConstructionFocus(projected.active, byKey, [10, 14]);
+  assert.equal(hitB.primary, null);
+  assert.equal(hitB.argumentEntries.length, 1);
+  assert.equal(hitB.argumentEntries[0].canonicalForm, "〜について");
+
+  // 自动升级覆盖：点击被覆盖的「とは限らない」（全局坐标 [30, 36]）应呈现完整呼应框架
+  const hitUpgraded = resolveConstructionFocus(projected.active, byKey, [30, 36]);
+  assert.ok(hitUpgraded.primary);
+  assert.equal(hitUpgraded.primary.ruleId, "g4.kanarazushimo_towa_kagiranai");
+  assert.equal(hitUpgraded.primary.skeletonRanges.length, 2);
+});
+
+test("多义分支：已判定单义静默输出正文，Candidate 仅附候选备选", () => {
+  const baseOcc = {
+    globalKey: "u0:c1",
+    unitId: "u0",
+    id: "c1",
+    ruleId: "g3.you_to_suru",
+    entryId: "construction.you_to_suru",
+    pass: "pass1_local_core",
+    category: "functional_predicate",
+    status: "observed",
+    actualSurface: "としていた",
+    skeletonRanges: [[5, 10]],
+    fullSpanRange: [0, 10],
+    tailRange: [7, 10],
+    slots: [
+      { name: "antecedent", role: "argument", surface: "沈もう", char_range: [0, 3], globalRange: [0, 3], morpheme_indices: [0] },
+    ],
+    variantIds: [],
+    tailInflection: {
+      surface: "ていた",
+      char_range: [7, 10],
+      globalRange: [7, 10],
+      morpheme_indices: [3, 4],
+      steps: [],
+      summary_label: "进行 · 过去",
+    },
+    matchedConnectionId: "vol",
+    resolvedSenseId: "imminent",
+    candidateSenseIds: ["attempt"],
+    relatedGlobalKeys: [],
+    supersedesGlobalKeys: [],
+    supersededByGlobalKey: null,
+    shadowedL4OperatorIds: [],
+    clauseFoldingHint: null,
+    refinedRole: "尝试即将",
+  };
+
+  const resolvedView = buildConstructionPresentationView(baseOcc, "skeleton");
+  assert.ok(resolvedView);
+  assert.equal(resolvedView.isAmbiguous, false);
+  assert.equal(resolvedView.candidateSenses.length, 0);
+  assert.match(resolvedView.summaryText, /沈もう/);
+  assert.equal(resolvedView.morphologyLine, "としていた · 进行 · 过去");
+
+  const candView = buildConstructionPresentationView({ ...baseOcc, status: "candidate" }, "skeleton");
+  assert.ok(candView);
+  assert.equal(candView.isAmbiguous, true);
+  assert.equal(candView.candidateSenses.length, 1);
+  assert.equal(candView.candidateSenses[0].id, "attempt");
+});
+
+test("L4 阴影屏蔽：构式内部伪活用算子被过滤，非屏蔽尾活用保留", () => {
+  const doc = {
+    text: "彼にとっては",
+    morphemes: [],
+    source: { tokens: [] },
+    formation: { nodes: [] },
+    phrase: { token_identities: [] },
+    morphology: {
+      schema: "v1",
+      diagnostics: [],
+      chains: [
+        {
+          chain_id: "ch0",
+          anchor_morpheme: 1,
+          anchor_range: [2, 6],
+          morpheme_range: [1, 4],
+          char_range: [2, 6],
+          role: "lexical",
+          base_lexeme: "取る",
+          surface_form: "とっては",
+          dictionary_form: "取る",
+          lemma_form: "取る",
+          lookup_form: "取る",
+          display_form: "取る",
+          parent_chain_id: null,
+          source_ranges: [[2, 6]],
+          operators: [
+            {
+              operator_id: "op_shadowed_tewa",
+              kind: "tewa_connection",
+              source_morpheme_range: [2, 4],
+              char_range: [4, 6],
+              input_state: "",
+              output_state: "",
+              concept_id: "c",
+              confidence: 1,
+              evidence: [],
+              candidates: [],
+              label: "条件",
+              description: "ては",
+              state_before: { category: "動詞", form: "te", conjugation_type: "", conjugation_form: "" },
+              state_after: { category: "動詞", form: "other", conjugation_type: "", conjugation_form: "" },
+              normalized_form: null,
+            },
+            {
+              operator_id: "op_tail_past",
+              kind: "past",
+              source_morpheme_range: [3, 4],
+              char_range: [5, 6],
+              input_state: "",
+              output_state: "",
+              concept_id: "c2",
+              confidence: 1,
+              evidence: [],
+              candidates: [],
+              label: "过去",
+              description: "た",
+              state_before: { category: "動詞", form: "continuative", conjugation_type: "", conjugation_form: "" },
+              state_after: { category: "動詞", form: "terminal", conjugation_type: "", conjugation_form: "" },
+              normalized_form: null,
+            },
+          ],
+          connection_forms: [],
+          evidence: [],
+          morpheme_indices: [1, 2, 3],
+          core_morpheme_indices: [1],
+          final_state: { category: "動詞", form: "other", conjugation_type: "", conjugation_form: "" },
+          query_forms: [],
+          source_evidence: [],
+          status: "observed",
+          terminal: false,
+        },
+      ],
+      occurrences: [
+        {
+          id: "occ_fake",
+          chain_id: "ch0",
+          operator_ids: ["op_shadowed_tewa"],
+          kind: "tewa_connection",
+          char_range: [4, 6],
+          context_range: [2, 6],
+          morpheme_indices: [2, 3],
+          candidates: [],
+          status: "observed",
+          source_evidence: [],
+          hit_ranges: [[4, 6]],
+        },
+        {
+          id: "occ_tail",
+          chain_id: "ch0",
+          operator_ids: ["op_tail_past"],
+          kind: "past",
+          char_range: [5, 6],
+          context_range: [2, 6],
+          morpheme_indices: [3],
+          candidates: [],
+          status: "observed",
+          source_evidence: [],
+          hit_ranges: [[5, 6]],
+        },
+      ],
+    },
+    construction: {
+      schema: "readux.construction-artifact.v2",
+      occurrences: [],
+      morpheme_index: {},
+      category_index: {},
+      shadowed_l4_operator_ids: ["op_shadowed_tewa"],
+    },
+  };
+
+  const targets = [
+    { id: "t0", char_range: [2, 6], lexical_core_ids: ["ch0"], source_formation_ids: [] },
+  ];
+  const hits = readerMorphologyHits(targets, doc);
+  assert.ok(!hits.some((h) => h.detail.id === "occ_fake"), "被 L9 屏蔽的伪活用算子不得出现在 hits 中");
+  assert.ok(hits.some((h) => h.detail.id === "occ_tail"), "非屏蔽的尾部外延活用应保留");
+});
+
+test("L7 协同修订：移除构式骨架内部 UD 箭头、保留并精化外部边、折叠双层从句且不新增构式托盘", () => {
+  // 句子模拟：「投げ出す [0..4]」「わけには [4..8]」「いかない [8..12]」
+  // UD 内部产出 わけには -> いかない（应屏蔽），内容边 投げ出す -> わけには（应保留）
+  const makeBunsetsu = (key, start, end, surface, targetKey, depLabel, isPred = false) => ({
+    globalKey: key,
+    unitId: "u0",
+    unitIndex: 0,
+    id: key,
+    char_range: [start, end],
+    globalRange: [start, end],
+    morpheme_indices: [0],
+    ginza_token_ids: [],
+    head_morpheme_range: [start, end],
+    globalHeadRange: [start, end],
+    head_morpheme_indices: [0],
+    head_chain_id: null,
+    head_identity: {
+      ud_pos: isPred ? "VERB" : "NOUN",
+      subkind: null,
+      fixed_group: null,
+      entity_label: null,
+      evidence: [],
+      candidate_identities: [],
+      status: "observed",
+    },
+    attachments: {
+      case_morpheme_indices: [],
+      connective_morpheme_indices: [],
+      auxiliary_morpheme_indices: [],
+      discourse_conjunction_indices: [],
+      final_particle_indices: [],
+      punctuation_indices: [],
+    },
+    is_predicate: isPred,
+    dep_target_bunsetsu_id: targetKey,
+    targetGlobalKey: targetKey,
+    dep_label: depLabel,
+    adjustments: [],
+    status: "observed",
+    surface,
+    headSurface: surface,
+    headBaseSurface: surface,
+    attachmentSurface: "",
+    globalAttachmentRange: null,
+    constituentRanges: [[start, end]],
+    constituentMarkerRanges: [],
+    constituentSurface: surface,
+  });
+
+  const bContent = makeBunsetsu("u0:b0", 0, 4, "投げ出す", "u0:b1", "acl", true);
+  const bSkel1 = makeBunsetsu("u0:b1", 4, 8, "わけには", "u0:b2", "obl", false);
+  const bSkel2 = makeBunsetsu("u0:b2", 8, 12, "いかない", null, "ROOT", true);
+
+  const sentence = {
+    globalKey: "u0:s0",
+    unitId: "u0",
+    unitIndex: 0,
+    id: "s0",
+    char_range: [0, 12],
+    globalRange: [0, 12],
+    text_ranges: [[0, 12]],
+    globalTextRanges: [[0, 12]],
+    bunsetsu_ids: ["b0", "b1", "b2"],
+    bunsetsuGlobalKeys: ["u0:b0", "u0:b1", "u0:b2"],
+    root_bunsetsu_id: "b2",
+    rootGlobalKey: "u0:b2",
+    reconstructed: false,
+    diagnostics: [],
+    surface: "投げ出すわけにはいかない",
+  };
+
+  const construction = {
+    globalKey: "u0:const:wake",
+    unitId: "u0",
+    id: "const:wake",
+    ruleId: "g3.wake_niwa_ikanai",
+    entryId: "construction.wake_niwa_ikanai",
+    pass: "pass1_local_core",
+    category: "functional_predicate",
+    status: "observed",
+    actualSurface: "わけにはいかない",
+    skeletonRanges: [[4, 12]],
+    fullSpanRange: [0, 12],
+    tailRange: null,
+    slots: [
+      { name: "antecedent", role: "argument", surface: "投げ出す", char_range: [0, 4], globalRange: [0, 4], morpheme_indices: [0] },
+    ],
+    variantIds: [],
+    tailInflection: null,
+    matchedConnectionId: "verb_plain",
+    resolvedSenseId: null,
+    candidateSenseIds: [],
+    relatedGlobalKeys: [],
+    supersedesGlobalKeys: [],
+    supersededByGlobalKey: null,
+    shadowedL4OperatorIds: [],
+    clauseFoldingHint: {
+      outerClauseGlobalKey: "u0:cl_main",
+      innerClauseGlobalKey: "u0:cl_inner",
+      globalFoldedRange: [0, 12],
+      label: "情理不可",
+    },
+    refinedRole: "情理不可",
+  };
+
+  const edgeRes = buildUnifiedSyntaxEdges({
+    bunsetsu: [bContent, bSkel1, bSkel2],
+    caseRelations: [],
+    modifications: [],
+    constructions: [construction],
+  });
+
+  assert.ok(
+    !edgeRes.edges.some((e) => e.srcKey === "u0:b1" && e.tgtKey === "u0:b2"),
+    "构式骨架内部 UD 箭头（わけには -> いかない）必须被直接移除",
+  );
+  assert.ok(
+    edgeRes.edges.some((e) => e.srcKey === "u0:b0" && e.tgtKey === "u0:b1"),
+    "内容与构式骨架之间的连接箭头（投げ出す -> わけには）应当保留",
+  );
+
+  // 测试从句折叠且不新增额外构式托盘
+  const clauses = [
+    {
+      globalKey: "u0:cl_main",
+      unitId: "u0",
+      unitIndex: 0,
+      id: "cl_main",
+      kind: "main",
+      logical_sentence_id: "s0",
+      logicalSentenceGlobalKey: "u0:s0",
+      quote_scope_id: null,
+      quoteScopeGlobalKey: null,
+      parent_clause_id: null,
+      parentGlobalKey: null,
+      head_bunsetsu_id: "b2",
+      headGlobalKey: "u0:b2",
+      member_bunsetsu_ids: ["b1", "b2"],
+      memberGlobalKeys: ["u0:b1", "u0:b2"],
+      text_ranges: [[4, 12]],
+      globalTextRanges: [[4, 12]],
+      globalRange: [4, 12],
+      connective_surface: null,
+      status: "observed",
+      surface: "わけにはいかない",
+    },
+    {
+      globalKey: "u0:cl_inner",
+      unitId: "u0",
+      unitIndex: 0,
+      id: "cl_inner",
+      kind: "adnominal",
+      logical_sentence_id: "s0",
+      logicalSentenceGlobalKey: "u0:s0",
+      quote_scope_id: null,
+      quoteScopeGlobalKey: null,
+      parent_clause_id: "cl_main",
+      parentGlobalKey: "u0:cl_main",
+      head_bunsetsu_id: "b0",
+      headGlobalKey: "u0:b0",
+      member_bunsetsu_ids: ["b0"],
+      memberGlobalKeys: ["u0:b0"],
+      text_ranges: [[0, 4]],
+      globalTextRanges: [[0, 4]],
+      globalRange: [0, 4],
+      connective_surface: null,
+      status: "observed",
+      surface: "投げ出す",
+    },
+  ];
+
+  const trays = buildSentenceScopeTrays({
+    sentence,
+    bunsetsu: [bContent, bSkel1, bSkel2],
+    clauses,
+    phrases: [],
+    modifications: [],
+    caseRelations: [],
+    constructions: [construction],
+  });
+
+  assert.equal(trays.length, 1, "机械双层从句应折叠为单一主句托盘，且不额外叠加构式托盘");
+  assert.equal(trays[0].key, "scope-cl:u0:cl_main");
+  assert.deepEqual(trays[0].charRanges, [[0, 12]]);
+});
+
+test("统一复句关系投影与 L4 接续边精化（既定发现）", () => {
+  assert.equal(getClauseRelationLabel("discovery"), "既定发现");
+  assert.ok(getConstructionEntry("construction.wake_da"), "应包含 construction.wake_da 词条");
+  assert.ok(getConstructionEntry("construction.tte_adnominal"), "应包含 construction.tte_adnominal 词条");
+
+  const rels = projectUnitClauseRelations("u0", [0, 30], 5, [
+    {
+      id: "crel:l4:sc0:3:4",
+      source: "l4_connective",
+      kind: "discovery",
+      role_label: "既定发现",
+      status: "observed",
+      candidate_kinds: ["conditional"],
+      sub_clause_id: "sc0",
+      host_clause_id: "sc1",
+      marker_surface: "と",
+      marker_range: [3, 4],
+      sub_range: [0, 4],
+      host_range: [4, 9],
+      occurrence_id: null,
+    },
+  ]);
+  assert.equal(rels.length, 1);
+  assert.deepEqual(rels[0].markerRange, [8, 9]);
+
+  const bSub = {
+    globalKey: "u0:b0",
+    unitId: "u0",
+    unitIndex: 0,
+    id: "b0",
+    char_range: [0, 4],
+    globalRange: [5, 9],
+    head_morpheme_range: [0, 3],
+    globalHeadRange: [5, 8],
+    morpheme_indices: [0, 1],
+    head_morpheme_indices: [0],
+    ginza_token_ids: [],
+    head_chain_id: null,
+    head_identity: { ud_pos: "VERB", subkind: "main", fixed_group: null, entity_label: null, evidence: [], candidate_identities: [], status: "observed" },
+    attachments: { particles: ["と"], auxiliaries: [], suffixes: [], punctuation: [] },
+    is_predicate: true,
+    dep_target_bunsetsu_id: "b1",
+    depTargetGlobalKey: "u0:b1",
+    dep_label: "advcl",
+    adjustments: [],
+    status: "observed",
+    surface: "開けると",
+    headSurface: "開ける",
+    constituentSurface: "開けると",
+  };
+  const bHost = {
+    ...bSub,
+    globalKey: "u0:b1",
+    id: "b1",
+    char_range: [4, 9],
+    globalRange: [9, 14],
+    head_morpheme_range: [4, 9],
+    globalHeadRange: [9, 14],
+    attachments: { particles: [], auxiliaries: ["た"], suffixes: [], punctuation: [] },
+    dep_target_bunsetsu_id: null,
+    depTargetGlobalKey: null,
+    dep_label: "root",
+    surface: "雨が降った",
+    headSurface: "雨が降った",
+    constituentSurface: "雨が降った",
+  };
+  const mod = {
+    globalKey: "u0:m0",
+    unitId: "u0",
+    unitIndex: 0,
+    id: "m0",
+    modifier_id: "b0",
+    modifierGlobalKey: "u0:b0",
+    head_id: "b1",
+    headGlobalKey: "u0:b1",
+    modifier_range: [0, 4],
+    globalModifierRange: [5, 9],
+    modifier_constituent_ranges: [[0, 4]],
+    globalModifierConstituentRanges: [[5, 9]],
+    head_range: [4, 9],
+    globalHeadRange: [9, 14],
+    method: "clausal_adverbial",
+    marker_surface: "と",
+    evidence: [],
+    status: "observed",
+  };
+
+  const { edges } = buildUnifiedSyntaxEdges({
+    bunsetsu: [bSub, bHost],
+    caseRelations: [],
+    modifications: [mod],
+    clauseRelations: rels,
+  });
+  assert.equal(edges.length, 1);
+  assert.equal(edges[0].roleShort, "既定发现");
+  assert.equal(edges[0].label, "既定发现");
+});

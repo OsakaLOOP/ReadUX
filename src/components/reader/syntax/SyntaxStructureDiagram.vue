@@ -90,6 +90,7 @@ const sentenceScopeTrays = computed(() => {
     phrases: props.corpus.phrases,
     modifications: props.corpus.modifications,
     caseRelations: props.corpus.caseRelations,
+    constructions: props.corpus.constructions,
   });
 });
 
@@ -171,6 +172,8 @@ const layout = computed(() => {
     bunsetsuByKey: props.corpus.bunsetsuByKey,
     quoteScopes: props.corpus.quoteScopes,
     logicalSentences: props.sentence ? [props.sentence] : undefined,
+    constructions: props.corpus.constructions,
+    clauseRelations: props.corpus.clauseRelations,
   });
 
   const gap = 7;

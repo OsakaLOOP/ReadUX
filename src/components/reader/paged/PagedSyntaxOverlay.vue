@@ -165,6 +165,8 @@ const props = defineProps<{
   lineHeight?: number;
   hoveredEdgeKey?: string | null;
   hoveredRanges?: CharRange[] | null;
+  /** 当前焦点激活的 L9 构式范围（仅做正文轻量范围高亮，不增设底部托盘）。 */
+  activeConstruction?: { skeletonRanges: CharRange[]; argumentRanges: CharRange[]; label?: string } | null;
   isLensMode?: boolean;
   scopeRange?: [number, number] | null;
 }>();
@@ -826,6 +828,8 @@ function recompute(settlePass = 0) {
     bunsetsuByKey: corpus.bunsetsuByKey,
     quoteScopes: corpus.quoteScopes,
     logicalSentences: corpus.logicalSentences,
+    constructions: corpus.constructions,
+    clauseRelations: corpus.clauseRelations,
   });
 
   cachedSnapshot = { partNodes, vpRect, clipRect, lineBlocks, unifiedEdges };
@@ -951,6 +955,37 @@ function recompute(settlePass = 0) {
         });
       }
     }
+  }
+
+  // 1c. L9 焦点构式范围高亮（本体实线柔和底色 + 引数浅虚线底边；不增设底部托盘）
+  if (props.activeConstruction) {
+    const label = props.activeConstruction.label || "构式";
+    props.activeConstruction.skeletonRanges.forEach((r, idx) => {
+      if (!overlaps(r, visibleRange)) return;
+      const segs = measure(r);
+      if (!segs.length) return;
+      nextRoles.push({
+        key: `const-skel:${idx}:${r[0]}:${r[1]}`,
+        items: makeRoleItems(segs),
+        fill: "rgba(37, 99, 235, 0.11)",
+        bottomStroke: "rgba(37, 99, 235, 0.72)",
+        dashedBottom: false,
+        tooltip: label,
+      });
+    });
+    props.activeConstruction.argumentRanges.forEach((r, idx) => {
+      if (!overlaps(r, visibleRange)) return;
+      const segs = measure(r);
+      if (!segs.length) return;
+      nextRoles.push({
+        key: `const-arg:${idx}:${r[0]}:${r[1]}`,
+        items: makeRoleItems(segs),
+        fill: "rgba(37, 99, 235, 0.045)",
+        bottomStroke: "rgba(37, 99, 235, 0.42)",
+        dashedBottom: true,
+        tooltip: `${label} · 关联内容`,
+      });
+    });
   }
 
   // 根据当前行距与列间空隙计算紧凑且不碰撞的叠加层插入高度
@@ -1088,6 +1123,7 @@ function recompute(settlePass = 0) {
       phrases: corpus.phrases,
       modifications: scopeMods,
       caseRelations: scopeCases,
+      constructions: corpus.constructions,
     });
   }
 
@@ -2099,6 +2135,7 @@ watch(
     props.lineHeight,
     props.isLensMode,
     props.scopeRange,
+    props.activeConstruction,
   ],
   () => {
     localHoveredEdgeKey.value = null;

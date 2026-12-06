@@ -9,8 +9,8 @@ import {
   type ParagraphL7Slice,
 } from "./model.ts";
 
-/** 前端 L7 单元投影缓存版本号，投影逻辑变动时递增以避免复用旧结构。 */
-export const L7_PROJECTION_VERSION = 2;
+/** 前端 L7/L9 单元投影缓存版本号，投影逻辑变动时递增以避免复用旧结构。 */
+export const L7_PROJECTION_VERSION = 3;
 
 export interface L7SessionIndexOptions {
   /** 是否构建 8 类观察现象索引（主阅读器默认关闭以减少整书遍历开销）。 */
@@ -54,7 +54,8 @@ export class L7SessionIndex {
 
   private unitCacheKey(session: DocumentSession, unit: UnitUpdate): string {
     const phraseSchema = unit.document?.phrase?.schema ?? "none";
-    return `${session.session_id}:${session.generation}:${unit.unit_id}:${unit.artifact_revision}:${phraseSchema}:v${L7_PROJECTION_VERSION}`;
+    const constructionSchema = unit.document?.construction?.schema ?? "none";
+    return `${session.session_id}:${session.generation}:${unit.unit_id}:${unit.artifact_revision}:${phraseSchema}:${constructionSchema}:v${L7_PROJECTION_VERSION}`;
   }
 
   /** 清空全部单元与段落缓存（用于切换书籍或销毁视图）。 */

@@ -133,6 +133,8 @@ import RubyModeMenu from "../RubyModeMenu.vue";
 import ReaderConnectionTree from "../ReaderConnectionTree.vue";
 import ReaderExplanationBubble from "../ReaderExplanationBubble.vue";
 import ReaderMorphologyEntry from "../ReaderMorphologyEntry.vue";
+import ReaderConstructionEntry from "../ReaderConstructionEntry.vue";
+import { resolveConstructionFocus } from "../../../reader/construction";
 import ReaderMorphologySummary from "../ReaderMorphologySummary.vue";
 import ReaderNavigationPanel from "../ReaderNavigationPanel.vue";
 import ReaderProgressBar from "../ReaderProgressBar.vue";
@@ -560,6 +562,31 @@ const activeSyntaxView = computed(() => {
   return buildSyntaxPanelView(activeSyntaxFocus.value, [], 0, l7Corpus.value);
 });
 
+const activeConstructionFocus = computed(() => {
+  if (!l7Corpus.value || !activeSyntaxRange.value || lookup.relatedWord.value) {
+    return { primary: null, primaryHitRole: null, argumentEntries: [], activeOccurrence: null };
+  }
+  return resolveConstructionFocus(
+    l7Corpus.value.constructions,
+    l7Corpus.value.constructionByKey,
+    activeSyntaxRange.value,
+  );
+});
+
+const activeConstructionView = computed(() => activeConstructionFocus.value.primary);
+
+const activeConstructionHighlight = computed(() => {
+  const view = activeConstructionView.value;
+  if (!view) return null;
+  return {
+    skeletonRanges: view.skeletonRanges,
+    argumentRanges: view.argumentRanges,
+    label: `${view.functionTitle}（${view.canonicalForm}）`,
+  };
+});
+
+const argumentConstructionEntries = computed(() => activeConstructionFocus.value.argumentEntries);
+
 const syntaxLensActive = computed(() =>
   Boolean(
     l7Corpus.value
@@ -612,8 +639,8 @@ const syntaxLensSection = computed<RichSectionNode | null>(() => {
 const overlayVisible = computed(() =>
   Boolean(
     l7Corpus.value
-    && (syntaxEnabled.value || diagramOpen.value || hoveredSyntaxRanges.value?.length)
-    && (activeSyntaxSentence.value || hoveredSyntaxRanges.value?.length),
+    && (syntaxEnabled.value || diagramOpen.value || hoveredSyntaxRanges.value?.length || activeConstructionHighlight.value)
+    && (activeSyntaxSentence.value || hoveredSyntaxRanges.value?.length || activeConstructionHighlight.value),
   ),
 );
 
@@ -3067,6 +3094,7 @@ watch(
             :line-height="appearance.lineHeight"
             :hovered-edge-key="hoveredSyntaxEdgeKey"
             :hovered-ranges="hoveredSyntaxRanges"
+            :active-construction="activeConstructionHighlight"
             @focus-range="handleOverlayFocusRange"
             @jump-to-offset="jumpToCharOffset($event, true, currentChapterTitle)"
             @hover-edge="hoveredSyntaxEdgeKey = $event"
@@ -3231,8 +3259,36 @@ watch(
               data-explanation-flow
               :class="{ 'paged-layout-content--modal': morphologyLayout.mode.value === 'modal' }"
             >
+            <ReaderExplanationBubble
+              v-if="activeConstructionView && !lookup.relatedWord.value"
+              id="paged-construction-detail"
+              :show="Boolean(lookup.activeState.value)"
+              :x="lookupPlacement.left"
+              :y="lookupPlacement.top"
+              :width="lookupPlacement.width"
+              :max-height="lookupPlacement.maxHeight"
+              :docked="morphologyLayout.docked.value"
+              section-title="构式"
+              label="构式词条"
+              :title="activeConstructionView.functionTitle"
+              :surface="activeConstructionView.canonicalForm"
+              :identity="activeConstructionView.categoryLabel"
+              :conjugation="activeConstructionView.registerLabel"
+              :transition="activeConstructionView.morphologyLine"
+              @enter="cancelCloseLookup"
+              @leave="scheduleCloseLookup"
+            >
+              <ReaderConstructionEntry
+                :key="activeConstructionView.globalKey"
+                :view="activeConstructionView"
+                :mode="morphologyLayout.docked.value ? 'panel' : 'modal'"
+                @focus-range="focusSyntaxRangeInPage($event)"
+                @hover-ranges="hoveredSyntaxRanges = $event"
+              />
+            </ReaderExplanationBubble>
+
             <TooltipPanel
-              :show="Boolean(lookup.activeState.value) && !lookup.activeParticle.value"
+              :show="Boolean(lookup.activeState.value) && !lookup.activeParticle.value && (morphologyLayout.docked.value || !activeConstructionView || Boolean(lookup.relatedWord.value))"
               :x="lookupPlacement.left"
               :y="lookupPlacement.top"
               :width="lookupPlacement.width"
@@ -3293,7 +3349,7 @@ watch(
             />
 
             <ParticleGrammarPopover
-              :show="Boolean(lookup.activeParticle.value)"
+              :show="Boolean(lookup.activeParticle.value) && (morphologyLayout.docked.value || !activeConstructionView || Boolean(lookup.relatedWord.value))"
               :x="lookupPlacement.left"
               :y="lookupPlacement.top"
               :width="lookupPlacement.width"
@@ -3374,7 +3430,27 @@ watch(
               :fallback-surface="lookup.activeState.value?.surface"
               @focus-range="focusSyntaxRangeInPage($event)"
               @hover-ranges="hoveredSyntaxRanges = $event"
-            />
+            >
+              <template v-if="argumentConstructionEntries.length" #grammar-explanation>
+                <div class="syntax-construction-links">
+                  <button
+                    v-for="item in argumentConstructionEntries"
+                    :key="item.globalKey"
+                    type="button"
+                    class="syntax-construction-link"
+                    @mouseenter="hoveredSyntaxRanges = item.skeletonRanges"
+                    @mouseleave="hoveredSyntaxRanges = null"
+                    @click="focusSyntaxRangeInPage(item.anchorRange)"
+                  >
+                    <span class="syntax-construction-link__tag">构式</span>
+                    <span class="syntax-construction-link__form" lang="ja">{{ item.canonicalForm }}</span>
+                    <span class="syntax-construction-link__sep">·</span>
+                    <span class="syntax-construction-link__title">{{ item.functionTitle }}</span>
+                    <span class="syntax-construction-link__arrow" aria-hidden="true">→</span>
+                  </button>
+                </div>
+              </template>
+            </ReaderSyntaxPanel>
             </div>
           </div>
         </Transition>
@@ -4151,5 +4227,58 @@ watch(
 
 .paged-footnote-popover p {
   margin: 0;
+}
+
+.syntax-construction-links {
+  display: grid;
+  gap: 6px;
+}
+
+.syntax-construction-link {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-subtle, #f7f9fc);
+  color: var(--text-primary);
+  font: 12.5px/1.45 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+
+.syntax-construction-link:hover {
+  border-color: var(--accent-color);
+  background: color-mix(in srgb, var(--accent-color) 7%, #fff);
+}
+
+.syntax-construction-link__tag {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.syntax-construction-link__form {
+  color: var(--accent-color);
+  font-family: var(--font-ja);
+  font-weight: 600;
+}
+
+.syntax-construction-link__sep {
+  color: var(--text-muted);
+}
+
+.syntax-construction-link__title {
+  color: var(--text-secondary);
+}
+
+.syntax-construction-link__arrow {
+  margin-left: auto;
+  color: var(--accent-color);
 }
 </style>

@@ -71,6 +71,7 @@ export interface UnifiedDocument {
   projection: { schema: string; targets: ProjectionTarget[] };
   morphology: MorphologyArtifact;
   phrase?: PhraseArtifact;
+  construction?: ConstructionArtifact;
   application: ApplicationArtifact;
   external_sources: SourceArtifact[];
   structure_graph: StructureGraph;
@@ -268,6 +269,133 @@ export interface PhraseArtifact {
   modifications: ModificationRelation[];
   case_relations: BasicCaseRelation[];
   coordinations?: CoordinationLink[];
+}
+export type ConstructionCategory =
+  | 'compound_postposition'
+  | 'clausal_connective'
+  | 'functional_predicate'
+  | 'correlative_frame'
+  | 'adnominal_quotation'
+  | 'discourse_connective'
+  | 'idiomatic_collocation';
+export type ExtractionPass = 'pass1_local_core' | 'pass2_cross_bunsetsu' | 'pass3_correlative_frame';
+export type ConstructionHitRole = 'skeleton' | 'tail_inflection' | 'argument';
+export interface MorphemeConstructionRef {
+  occurrence_id: string;
+  rule_id: string;
+  category: ConstructionCategory;
+  hit_role: ConstructionHitRole;
+}
+export interface ConstituentElement {
+  slot_name: string;
+  role: string;
+  label: string;
+  surface: string;
+  lemma: string;
+  char_range: [number, number];
+  morpheme_indices: number[];
+  variant_id?: string | null;
+}
+export interface BoundSlot {
+  name: string;
+  role: string;
+  surface: string;
+  char_range: [number, number];
+  morpheme_indices: number[];
+  grammatical_form?: string | null;
+}
+export interface TailInflectionStep {
+  operator_id: string;
+  kind: string;
+  label: string;
+  surface: string;
+  char_range: [number, number];
+}
+export interface TailInflectionSummary {
+  surface: string;
+  char_range: [number, number];
+  morpheme_indices: number[];
+  steps: TailInflectionStep[];
+  summary_label: string;
+}
+export interface ClauseFoldingHint {
+  outer_clause_id: string | null;
+  inner_clause_id: string | null;
+  folded_range: [number, number];
+  label: string;
+}
+export interface ConstructionDiagnostic {
+  rule_id: string;
+  pass: ExtractionPass;
+  outcome: string;
+  char_range: [number, number];
+  surface: string;
+  reason: string;
+}
+export type ClauseRelationKind =
+  | "causal"
+  | "conditional"
+  | "concessive"
+  | "temporal"
+  | "discovery"
+  | "purpose"
+  | "result"
+  | "contrast_parallel"
+  | "additive_progressive"
+  | "proportional_concomitant"
+  | "manner_state"
+  | "cleft_explanation";
+export interface ClauseRelationRef {
+  id: string;
+  source: string;
+  kind: ClauseRelationKind;
+  role_label: string;
+  status: AnalysisStatus;
+  candidate_kinds?: ClauseRelationKind[];
+  sub_clause_id?: string | null;
+  host_clause_id?: string | null;
+  marker_surface: string;
+  marker_range: [number, number];
+  sub_range?: [number, number] | null;
+  host_range?: [number, number] | null;
+  occurrence_id?: string | null;
+  evidence?: string[];
+}
+export interface ConstructionOccurrence {
+  id: string;
+  rule_id: string;
+  entry_id: string;
+  pass: ExtractionPass;
+  category: ConstructionCategory;
+  status: AnalysisStatus;
+  actual_surface: string;
+  skeleton_ranges: [number, number][];
+  full_span_range: [number, number];
+  morpheme_indices: number[];
+  constituents: ConstituentElement[];
+  slots: BoundSlot[];
+  variant_ids: string[];
+  tail_inflection?: TailInflectionSummary | null;
+  matched_connection_id?: string | null;
+  resolved_sense_id?: string | null;
+  candidate_sense_ids: string[];
+  related_occurrence_ids: string[];
+  supersedes_occurrence_ids: string[];
+  superseded_by_occurrence_id?: string | null;
+  shadowed_l4_operator_ids: string[];
+  clause_folding_hint?: ClauseFoldingHint | null;
+  refined_role?: string | null;
+  clause_relation_kind?: ClauseRelationKind | null;
+  evidence: string[];
+}
+export interface ConstructionArtifact {
+  schema: string;
+  occurrences: ConstructionOccurrence[];
+  clause_relations?: ClauseRelationRef[];
+  morpheme_index: Record<number, MorphemeConstructionRef[]>;
+  category_index: Record<string, string[]>;
+  shadowed_l4_operator_ids: string[];
+  diagnostics?: ConstructionDiagnostic[];
 }
 export interface DictionaryBinding { dictionary: string; entry_key: string; occurrence_id: string; headword: string; reading: string; }
 export interface LexicalDecision {

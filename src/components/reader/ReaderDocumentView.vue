@@ -94,6 +94,8 @@ import { useMorphologyLayout } from "../../explanation/morphologyLayout";
 import { useExplanationSheet } from "../../composables/useExplanationSheet";
 import { useTouchBrush } from "../../composables/useTouchBrush";
 import ReaderMorphologyEntry from "./ReaderMorphologyEntry.vue";
+import ReaderConstructionEntry from "./ReaderConstructionEntry.vue";
+import { resolveConstructionFocus } from "../../reader/construction";
 import { morphologyLocalTransition } from "../../reader/morphologyBubble";
 import ReaderConnectionTree from "./ReaderConnectionTree.vue";
 import { capsulesForParts, componentForRange } from "../../reader/capsuleProjection";
@@ -705,6 +707,32 @@ const activeSyntaxView = computed(() => {
   return buildSyntaxPanelView(focus, explanations, contextOffset, syntaxCorpus.value);
 });
 
+const activeConstructionFocus = computed(() => {
+  void syntaxIndexVersion.value;
+  if (!syntaxCorpus.value || !syntaxFocusRange.value || relatedWord.value || quickSearch.value) {
+    return { primary: null, primaryHitRole: null, argumentEntries: [], activeOccurrence: null };
+  }
+  return resolveConstructionFocus(
+    syntaxCorpus.value.constructions,
+    syntaxCorpus.value.constructionByKey,
+    syntaxFocusRange.value,
+  );
+});
+
+const activeConstructionView = computed(() => activeConstructionFocus.value.primary);
+
+const activeConstructionHighlight = computed(() => {
+  const view = activeConstructionView.value;
+  if (!view) return null;
+  return {
+    skeletonRanges: view.skeletonRanges,
+    argumentRanges: view.argumentRanges,
+    label: `${view.functionTitle}（${view.canonicalForm}）`,
+  };
+});
+
+const argumentConstructionEntries = computed(() => activeConstructionFocus.value.argumentEntries);
+
 const activeSyntaxHeaderIdentity = computed(() =>
   relatedWord.value ? null : activeSyntaxView.value?.headerIdentity ?? null,
 );
@@ -777,6 +805,15 @@ const visibleSyntaxSlices = computed(() => {
 function paragraphNeedsSyntaxOverlay(row: ReaderTextRow): boolean {
   if (!syntaxCorpus.value) return false;
   const paraRange = row.paragraph.charRange;
+  if (
+    activeConstructionHighlight.value
+    && (
+      activeConstructionHighlight.value.skeletonRanges.some((r) => r[0] < paraRange[1] && r[1] > paraRange[0])
+      || activeConstructionHighlight.value.argumentRanges.some((r) => r[0] < paraRange[1] && r[1] > paraRange[0])
+    )
+  ) {
+    return true;
+  }
   if (
     hoveredSyntaxRanges.value?.some(
       (r) => r[0] < paraRange[1] && r[1] > paraRange[0],
@@ -4161,6 +4198,7 @@ function toggleEinkMode() {
                     :focus="activeSyntaxFocus"
                     :hovered-highlight-ranges="hoveredSyntaxRanges"
                     :external-hovered-edge-key="hoveredSyntaxEdgeKey"
+                    :active-construction="activeConstructionHighlight"
                     :options="syntaxOptions"
                     :layout-version="syntaxLayoutVersion"
                     :base-line-height-px="appearance.fontSize * (visible.row.heading ? 1.25 : 1) * appearance.lineHeight"
@@ -4370,8 +4408,36 @@ function toggleEinkMode() {
         :class="{ 'reader-view__layout-scroll--modal': morphologyLayout.mode.value === 'modal' }">
       <div class="reader-view__layout-content" data-explanation-flow :class="{ 'reader-view__layout-content--modal': morphologyLayout.mode.value === 'modal' }">
 
+    <ReaderExplanationBubble
+      v-if="activeConstructionView && !relatedWord && !quickSearch"
+      id="reader-construction-detail"
+      :show="Boolean(activeHit)"
+      :x="lookupPosition.x"
+      :y="lookupPosition.y"
+      :width="lookupPosition.width"
+      :max-height="lookupPosition.maxHeight"
+      :docked="morphologyLayout.docked.value"
+      section-title="构式"
+      label="构式词条"
+      :title="activeConstructionView.functionTitle"
+      :surface="activeConstructionView.canonicalForm"
+      :identity="activeConstructionView.categoryLabel"
+      :conjugation="activeConstructionView.registerLabel"
+      :transition="activeConstructionView.morphologyLine"
+      @enter="cancelCloseLookup"
+      @leave="scheduleCloseLookup"
+    >
+      <ReaderConstructionEntry
+        :key="activeConstructionView.globalKey"
+        :view="activeConstructionView"
+        :mode="morphologyLayout.docked.value ? 'panel' : 'modal'"
+        @focus-range="void focusSyntaxRange($event, { scrollIntoView: true })"
+        @hover-ranges="hoveredSyntaxRanges = $event"
+      />
+    </ReaderExplanationBubble>
+
     <TooltipPanel
-      :show="(Boolean(activeHit) && !activeParticle && (activeHit?.target.decision !== 'grammar' || Boolean(activeHit && builtinParticle(activeHit)))) || Boolean(quickSearch)"
+      :show="((Boolean(activeHit) && !activeParticle && (activeHit?.target.decision !== 'grammar' || Boolean(activeHit && builtinParticle(activeHit)))) && (morphologyLayout.docked.value || !activeConstructionView || Boolean(relatedWord))) || Boolean(quickSearch)"
       :x="lookupPosition.x"
       :y="lookupPosition.y"
       :width="lookupPosition.width"
@@ -4463,7 +4529,7 @@ function toggleEinkMode() {
       </template>
     </TooltipPanel>
     <ParticleGrammarPopover
-      :show="Boolean(activeParticle)"
+      :show="Boolean(activeParticle) && (morphologyLayout.docked.value || !activeConstructionView || Boolean(relatedWord))"
       :x="lookupPosition.x"
       :y="lookupPosition.y"
       :width="lookupPosition.width"
@@ -4527,7 +4593,27 @@ function toggleEinkMode() {
       :fallback-surface="syntaxFallbackSurface"
       @focus-range="void focusSyntaxRange($event, { scrollIntoView: true })"
       @hover-ranges="hoveredSyntaxRanges = $event"
-    />
+    >
+      <template v-if="argumentConstructionEntries.length" #grammar-explanation>
+        <div class="syntax-construction-links">
+          <button
+            v-for="item in argumentConstructionEntries"
+            :key="item.globalKey"
+            type="button"
+            class="syntax-construction-link"
+            @mouseenter="hoveredSyntaxRanges = item.skeletonRanges"
+            @mouseleave="hoveredSyntaxRanges = null"
+            @click="void focusSyntaxRange(item.anchorRange, { scrollIntoView: true })"
+          >
+            <span class="syntax-construction-link__tag">构式</span>
+            <span class="syntax-construction-link__form" lang="ja">{{ item.canonicalForm }}</span>
+            <span class="syntax-construction-link__sep">·</span>
+            <span class="syntax-construction-link__title">{{ item.functionTitle }}</span>
+            <span class="syntax-construction-link__arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </template>
+    </ReaderSyntaxPanel>
       </div>
       </div>
       </Transition>
@@ -5160,6 +5246,51 @@ function toggleEinkMode() {
   .reader-view__scroll {
     padding-inline: 16px;
   }
+}
+.syntax-construction-links {
+  display: grid;
+  gap: 6px;
+}
+.syntax-construction-link {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-subtle, #f7f9fc);
+  color: var(--text-primary);
+  font: 12.5px/1.45 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.syntax-construction-link:hover {
+  border-color: var(--accent-color);
+  background: color-mix(in srgb, var(--accent-color) 7%, #fff);
+}
+.syntax-construction-link__tag {
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.syntax-construction-link__form {
+  color: var(--accent-color);
+  font-family: var(--font-ja);
+  font-weight: 600;
+}
+.syntax-construction-link__sep {
+  color: var(--text-muted);
+}
+.syntax-construction-link__title {
+  color: var(--text-secondary);
+}
+.syntax-construction-link__arrow {
+  margin-left: auto;
+  color: var(--accent-color);
 }
 @media (prefers-reduced-motion: reduce) {
   .reader-view__workspace { transition: none; }

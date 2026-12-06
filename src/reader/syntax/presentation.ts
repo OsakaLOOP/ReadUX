@@ -349,6 +349,36 @@ function buildBunsetsuActions(
     };
   }
 
+  // 若当前文节承载非覆盖 L9 构式骨架且带精化角色，用纯净中文 refinedRole 取代粗糙的通用出向角色标签
+  const activeOutgoingConstruction = (corpus?.constructions ?? []).find((occ) => {
+    if (
+      occ.supersededByGlobalKey
+      || !occ.refinedRole
+      || occ.category === "correlative_frame"
+      || occ.category === "idiomatic_collocation"
+    ) {
+      return false;
+    }
+    const skelStart = occ.skeletonRanges[0]?.[0] ?? occ.fullSpanRange[0];
+    const skelEnd = occ.tailRange
+      ? Math.max(occ.skeletonRanges[occ.skeletonRanges.length - 1]?.[1] ?? occ.fullSpanRange[1], occ.tailRange[1])
+      : (occ.skeletonRanges[occ.skeletonRanges.length - 1]?.[1] ?? occ.fullSpanRange[1]);
+    return b.globalRange[0] < skelEnd && skelStart < b.globalRange[1];
+  });
+  if (activeOutgoingConstruction?.refinedRole && actions.length > 0) {
+    const skelEnd = activeOutgoingConstruction.tailRange
+      ? Math.max(activeOutgoingConstruction.fullSpanRange[1], activeOutgoingConstruction.tailRange[1])
+      : activeOutgoingConstruction.fullSpanRange[1];
+    for (const act of actions) {
+      if (
+        act.targetRange
+        && !(act.targetRange[0] < skelEnd && activeOutgoingConstruction.fullSpanRange[0] < act.targetRange[1])
+      ) {
+        act.roleLabel = activeOutgoingConstruction.refinedRole;
+      }
+    }
+  }
+
   const first = actions[0];
   const markerPart = first.marker ? `（${first.marker}）` : "";
   const targetPart = first.targetSurface ? ` → ${first.targetSurface}` : "";
