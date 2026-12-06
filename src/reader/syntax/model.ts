@@ -2,8 +2,12 @@ import type { AnalysisUnit, UnitUpdate } from "../session";
 import {
   projectUnitClauseRelations,
   projectUnitConstructions,
+  projectUnitMorphologyGroups,
+  projectUnitRelationExplanations,
   type GlobalClauseRelationRef,
   type GlobalConstructionOccurrence,
+  type GlobalMorphologyGroup,
+  type GlobalRelationExplanation,
 } from "../construction/model.ts";
 import type {
   BasicCaseRelation,
@@ -236,12 +240,16 @@ export interface L7CorpusIndex {
   coordinations?: GlobalCoordination[];
   constructions?: GlobalConstructionOccurrence[];
   clauseRelations?: GlobalClauseRelationRef[];
+  relationExplanations?: GlobalRelationExplanation[];
+  morphologyGroups?: GlobalMorphologyGroup[];
   bunsetsuByKey: Map<string, GlobalBunsetsu>;
   clauseByKey: Map<string, GlobalClause>;
   phraseByKey: Map<string, GlobalPhrase>;
   scopeByKey: Map<string, GlobalQuoteScope>;
   sentenceByKey: Map<string, GlobalLogicalSentence>;
   constructionByKey?: Map<string, GlobalConstructionOccurrence>;
+  relationByKey?: Map<string, GlobalRelationExplanation>;
+  morphologyGroupByKey?: Map<string, GlobalMorphologyGroup>;
   phenomena: Record<PhenomenonCategory, PhenomenonItem[]>;
 }
 
@@ -279,6 +287,8 @@ export interface ParagraphL7Slice {
   logicalSentences: GlobalLogicalSentence[];
   constructions?: GlobalConstructionOccurrence[];
   clauseRelations?: GlobalClauseRelationRef[];
+  relationExplanations?: GlobalRelationExplanation[];
+  morphologyGroups?: GlobalMorphologyGroup[];
 }
 
 function sliceText(chars: string[], range: CharRange): string {
@@ -742,6 +752,10 @@ export interface L7UnitProjection {
   constructions?: GlobalConstructionOccurrence[];
   allConstructions?: GlobalConstructionOccurrence[];
   clauseRelations?: GlobalClauseRelationRef[];
+  relationExplanations?: GlobalRelationExplanation[];
+  allRelationExplanations?: GlobalRelationExplanation[];
+  morphologyGroups?: GlobalMorphologyGroup[];
+  allMorphologyGroups?: GlobalMorphologyGroup[];
 }
 
 /** 将单个已分析单元的 L7 PhraseArtifact 投影为全局坐标结构，供整书增量缓存与全量构建共享。 */
@@ -807,6 +821,22 @@ export function projectUnitL7(
     offset,
     doc?.construction?.clause_relations,
   );
+  const projectedRelations = projectUnitRelationExplanations(
+    uid,
+    anchor,
+    offset,
+    doc?.construction?.relation_explanations,
+  );
+  const relationExplanations = projectedRelations.active;
+  const allRelationExplanations = projectedRelations.all;
+  const projectedMorphGroups = projectUnitMorphologyGroups(
+    uid,
+    anchor,
+    offset,
+    doc?.construction?.morphology_groups,
+  );
+  const morphologyGroups = projectedMorphGroups.active;
+  const allMorphologyGroups = projectedMorphGroups.all;
 
   if (!doc || !phrase) {
     return {
@@ -833,6 +863,10 @@ export function projectUnitL7(
       constructions,
       allConstructions,
       clauseRelations,
+      relationExplanations,
+      allRelationExplanations,
+      morphologyGroups,
+      allMorphologyGroups,
     };
   }
 
@@ -1280,6 +1314,10 @@ export function projectUnitL7(
     constructions,
     allConstructions,
     clauseRelations,
+    relationExplanations,
+    allRelationExplanations,
+    morphologyGroups,
+    allMorphologyGroups,
   };
 }
 
@@ -1307,6 +1345,8 @@ export function assembleL7CorpusIndex(
   const coordinations: GlobalCoordination[] = [];
   const constructions: GlobalConstructionOccurrence[] = [];
   const clauseRelations: GlobalClauseRelationRef[] = [];
+  const relationExplanations: GlobalRelationExplanation[] = [];
+  const morphologyGroups: GlobalMorphologyGroup[] = [];
 
   const bunsetsuByKey = new Map<string, GlobalBunsetsu>();
   const clauseByKey = new Map<string, GlobalClause>();
@@ -1314,6 +1354,8 @@ export function assembleL7CorpusIndex(
   const scopeByKey = new Map<string, GlobalQuoteScope>();
   const sentenceByKey = new Map<string, GlobalLogicalSentence>();
   const constructionByKey = new Map<string, GlobalConstructionOccurrence>();
+  const relationByKey = new Map<string, GlobalRelationExplanation>();
+  const morphologyGroupByKey = new Map<string, GlobalMorphologyGroup>();
   const seenFixedKeys = new Set<string>();
 
   for (const unit of unitProjections) {
@@ -1341,7 +1383,11 @@ export function assembleL7CorpusIndex(
     if (unit.coordinations?.length) coordinations.push(...unit.coordinations);
     if (unit.constructions?.length) constructions.push(...unit.constructions);
     if (unit.clauseRelations?.length) clauseRelations.push(...unit.clauseRelations);
+    if (unit.relationExplanations?.length) relationExplanations.push(...unit.relationExplanations);
+    if (unit.morphologyGroups?.length) morphologyGroups.push(...unit.morphologyGroups);
     for (const co of unit.allConstructions ?? []) constructionByKey.set(co.globalKey, co);
+    for (const re of unit.allRelationExplanations ?? []) relationByKey.set(re.globalKey, re);
+    for (const mg of unit.allMorphologyGroups ?? []) morphologyGroupByKey.set(mg.globalKey, mg);
   }
 
   tokenIdentities.sort((a, b) => a.globalRange[0] - b.globalRange[0] || a.globalRange[1] - b.globalRange[1]);
@@ -1392,12 +1438,16 @@ export function assembleL7CorpusIndex(
     coordinations,
     constructions,
     clauseRelations,
+    relationExplanations,
+    morphologyGroups,
     bunsetsuByKey,
     clauseByKey,
     phraseByKey,
     scopeByKey,
     sentenceByKey,
     constructionByKey,
+    relationByKey,
+    morphologyGroupByKey,
     phenomena,
   };
 }
@@ -1556,6 +1606,12 @@ export function sliceParagraphL7(index: L7CorpusIndex, paraRange: CharRange): Pa
     ),
     clauseRelations: (index.clauseRelations ?? []).filter((cr) =>
       overlaps(cr.markerRange, paraRange),
+    ),
+    relationExplanations: (index.relationExplanations ?? []).filter((re) =>
+      overlaps(re.fullSpanRange, paraRange),
+    ),
+    morphologyGroups: (index.morphologyGroups ?? []).filter((mg) =>
+      overlaps(mg.charRange, paraRange),
     ),
   };
 }
@@ -2229,6 +2285,8 @@ export interface UnifiedSyntaxEdge {
   targetSoftBg: string;
   dashed: boolean;
   tooltip: string;
+  /** 对应的 L9 语法解释对象全局键（供点击弧线/短标签定位右侧完整解释）。 */
+  grammarKey?: string;
 }
 
 /** 文节统一视觉角色（主辞着色、文节托盘、结构图卡片色条与角色标唯一数据源）。 */
@@ -2383,6 +2441,7 @@ export function buildUnifiedSyntaxEdges(params: {
   logicalSentences?: GlobalLogicalSentence[];
   constructions?: GlobalConstructionOccurrence[];
   clauseRelations?: GlobalClauseRelationRef[];
+  relationExplanations?: GlobalRelationExplanation[];
 }): {
   edges: UnifiedSyntaxEdge[];
   primaryEdgeBySrc: Map<string, UnifiedSyntaxEdge>;
@@ -2704,6 +2763,7 @@ export function buildUnifiedSyntaxEdges(params: {
           edge.roleShort = matchedColloc.refinedRole;
           edge.roleFull = matchedColloc.refinedRole;
           edge.label = matchedColloc.refinedRole;
+          edge.grammarKey = matchedColloc.globalKey;
           edge.tooltip = `${srcB.constituentSurface} → ${tgtB.headSurface || tgtB.surface}（${matchedColloc.refinedRole}）`;
         } else {
           // 规则 2 & 3：构式骨架指向外层主辞/谓语的边保留，去重并精化标签
@@ -2722,6 +2782,7 @@ export function buildUnifiedSyntaxEdges(params: {
           if (outgoingConst) {
             const dedupKey = `${outgoingConst.globalKey}->${edge.tgtKey}`;
             const prevIdx = seenExternalBySkelTarget.get(dedupKey);
+            edge.grammarKey = outgoingConst.globalKey;
             if (outgoingConst.refinedRole) {
               edge.roleShort = outgoingConst.refinedRole;
               edge.roleFull = outgoingConst.refinedRole;
@@ -2747,10 +2808,50 @@ export function buildUnifiedSyntaxEdges(params: {
     finalEdges = kept;
   }
 
-  // 复句逻辑关系精化：消费 L4 基础接续助词的形式化复句细类（如既定发现、逆接让步、用途基准）
+  // L9 子域 B 关系短标签选择性精化与下钻键绑定：
+  // 保留简洁自洽的 L7 短标签（preservesL7Label=true），仅精化高混杂粗标签（状修/斜格/对象/连用/复合格/dep 等）。
+  if (params.relationExplanations?.length) {
+    const relByRef = new Map<string, GlobalRelationExplanation>();
+    for (const rel of params.relationExplanations) {
+      relByRef.set(rel.l7RefGlobalKey, rel);
+    }
+    for (const edge of finalEdges) {
+      const refKey = edge.key.startsWith("edge-case:")
+        ? edge.key.slice("edge-case:".length)
+        : edge.key.startsWith("edge-mod:")
+          ? edge.key.slice("edge-mod:".length)
+          : edge.key.startsWith("edge-coord:")
+            ? edge.key.slice("edge-coord:".length)
+            : edge.key.startsWith("edge-dep:")
+              ? `bdep:${edge.srcKey}->${edge.tgtKey}`
+              : "";
+      const rel = relByRef.get(refKey);
+      if (!rel) continue;
+      if (!edge.grammarKey) {
+        edge.grammarKey = rel.relatedOccurrenceGlobalKey ?? rel.globalKey;
+      }
+      if (!rel.preservesL7Label && rel.shortLabel) {
+        const markerPart = rel.representativeSurface
+          && rel.representativeSurface !== rel.sourceSurface
+          && rel.representativeSurface.length <= 4
+          ? ` ${rel.representativeSurface}`
+          : "";
+        edge.roleShort = rel.shortLabel;
+        edge.roleFull = rel.refinedRoleTitle || rel.shortLabel;
+        edge.label = `${rel.shortLabel}${markerPart}`;
+        const srcB = lookupBunsetsu(edge.srcKey);
+        const tgtB = lookupBunsetsu(edge.tgtKey);
+        if (srcB && tgtB) {
+          edge.tooltip = `${srcB.constituentSurface} → ${tgtB.headSurface || tgtB.surface}（${rel.refinedRoleTitle || rel.shortLabel}）`;
+        }
+      }
+    }
+  }
+
+  // 复句逻辑关系精化（兜底兼容旧缓存）
   if (params.clauseRelations?.length) {
     for (const edge of finalEdges) {
-      if (edge.kind !== "mod") continue;
+      if (edge.kind !== "mod" || edge.grammarKey) continue;
       const srcB = lookupBunsetsu(edge.srcKey);
       const tgtB = lookupBunsetsu(edge.tgtKey);
       if (!srcB || !tgtB) continue;
@@ -2769,7 +2870,11 @@ export function buildUnifiedSyntaxEdges(params: {
     }
   }
 
-  if (params.constructions?.length || params.clauseRelations?.length) {
+  if (
+    params.constructions?.length
+    || params.clauseRelations?.length
+    || params.relationExplanations?.length
+  ) {
     primaryEdgeBySrc.clear();
     for (const edge of finalEdges) {
       if (!primaryEdgeBySrc.has(edge.srcKey)) {

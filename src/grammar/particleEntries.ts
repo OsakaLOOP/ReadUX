@@ -2,8 +2,9 @@ import resource from "../../configs/grammar/particles.json" with { type: "json" 
 import auxiliaries from "../../configs/grammar/auxiliaries.json" with { type: "json" };
 import teMigration from "../../configs/grammar/migrations/te_construction_ids.json" with { type: "json" };
 import type { DictEntry, DictionaryLookup, DictionaryLookupRequest, DictionarySense, PosTag } from "../types";
-import type { MorphemeToken, UnifiedDocument } from "../types/nlp";
+import type { MorphemeToken, RelationExplanation, UnifiedDocument } from "../types/nlp";
 import { readerCapsuleRanges } from "../reader/lookupPresentation.ts";
+import { getConstructionEntry } from "../reader/construction/config.ts";
 
 type ParticleResource = {
   entries: {
@@ -137,9 +138,134 @@ export function particleLookup(request: DictionaryLookupRequest, lemma = request
   };
 }
 
+/** 优先消费 L9 RelationExplanation 生成结合本句格框与助词叠加栈的词条视图，无句法分析时再回退至静态 particles.json。 */
+export function l9RelationParticleLookup(
+  morpheme: MorphemeToken,
+  document?: UnifiedDocument,
+): DictionaryLookup | null {
+  const relations: RelationExplanation[] = document?.construction?.relation_explanations ?? [];
+  if (!relations.length) return null;
+  const [ms, me] = morpheme.char_range;
+  const matched = relations
+    .filter(
+      (rel) =>
+        rel.representative_range[1] > rel.representative_range[0]
+        && ms < rel.representative_range[1]
+        && rel.representative_range[0] < me
+        && (rel.representative_range[0] !== rel.source_range[0] || rel.representative_range[1] !== rel.source_range[1]),
+    )
+    .sort((a, b) => ((b.particle_stack?.length ?? 0) - (a.particle_stack?.length ?? 0))
+      || ((b.representative_range[1] - b.representative_range[0]) - (a.representative_range[1] - a.representative_range[0])))[0];
+  if (!matched) return null;
+  const entry = getConstructionEntry(matched.entry_id);
+  if (!entry) return null;
+
+  const vars: Record<string, string> = {
+    source: matched.source_surface,
+    marker: matched.representative_surface,
+    target: matched.target_surface,
+    stack: (matched.particle_stack ?? []).map((l) => l.surface).join(" ＋ "),
+  };
+  const render = (tpl: string) => tpl.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k: string) => vars[k] ?? "");
+  const resolvedSense = matched.resolved_sense_id
+    ? entry.senses.find((s) => s.id === matched.resolved_sense_id)
+    : undefined;
+  const meaning = resolvedSense
+    ? (render(resolvedSense.contextual_template).trim() || resolvedSense.generic)
+    : (render(entry.summary.contextual_template).trim() || entry.summary.generic);
+  const stackNote = (matched.particle_stack?.length ?? 0) >= 2
+    ? `叠加层次：${matched.particle_stack!.map((l) => `${l.surface}（${l.role_label}）`).join(" ＋ ")}`
+    : "";
+  const senses: DictionarySense[] = [{
+    sense_id: `${entry.id}:${resolvedSense?.id ?? "primary"}`,
+    marker: null,
+    heading: resolvedSense?.title ?? entry.function_title,
+    glosses: [{ lang: "zh", html: meaning }],
+    gloss_groups: [],
+    definitions: [],
+    tags: [],
+    examples: entry.examples.slice(0, 2).map((ex) => ({
+      source: { lang: "ja", html: ex.ja },
+      translation: { lang: "zh", html: ex.zh },
+      note: null,
+    })),
+    notes: [
+      ...(stackNote ? [{ lang: "zh", html: stackNote }] : []),
+      ...entry.connections.slice(0, 2).map((c) => ({ lang: "zh", html: `接续：${c.text}` })),
+    ],
+    relations: [],
+    children: [],
+  }];
+  const key = `ReadUX内置语法词条\u001f${entry.id}`;
+  const displaySurface = matched.representative_surface || morpheme.surface;
+  return {
+    query: displaySurface,
+    observed_form: displaySurface,
+    reading: morpheme.reading ?? displaySurface,
+    pos: { major: morpheme.pos[0] ?? "助詞", sub1: morpheme.pos[1] ?? "*", sub2: "*", sub3: "*" },
+    mode: "l9-relation-grammar",
+    forms: [{
+      form_id: `l9:${entry.id}`,
+      display_form: displaySurface,
+      normalized_form: entry.canonical_form,
+      readings: [displaySurface],
+      evidence: ["l9-relation-explanation"],
+      score: 2,
+      variants: [],
+      dictionaries: [{ dictionary_name: "ReadUX 句级语法词条", available: true }],
+    }],
+    dictionary_names: ["ReadUX 句级语法词条"],
+    entries: [{
+      entry_key: key,
+      dict_name: "ReadUX 句级语法词条",
+      headword: displaySurface,
+      reading: displaySurface,
+      is_preferred: true,
+      definition_html: `<p>${meaning}</p>`,
+      style_profile: "grammar",
+      content_blocks: [],
+      match_type: "exact_form",
+      links: [],
+      occurrence_id: key,
+      source_record_index: 0,
+      entry_kind: "grammar_particle",
+      header: {
+        display_form: displaySurface,
+        canonical_form: entry.canonical_form,
+        reading: displaySurface,
+        pronunciations: [],
+        scoped_forms: [],
+        pos_tags: [{ kind: "pos", label: entry.category_label_override || "句法关系" }],
+        usage_tags: [],
+        origin: "readux-authored-grammar",
+        short_note: matched.refined_role_title,
+      },
+      senses,
+      sections: [],
+      adapter_diagnostics: { coverage: "authored", warnings: [], omitted: [] },
+      match_evidence: {
+        kind: "l9_relation",
+        query_form: displaySurface,
+        matched_form: displaySurface,
+        requested_reading: morpheme.reading ?? null,
+        reading_match: "exact",
+        pos_match: "exact",
+        dictionary_local: true,
+        penalties: [],
+        score: 2,
+      },
+      raw_definition: null,
+      content_loaded: true,
+      has_definition: true,
+    }],
+  };
+}
+
 export function grammarMorphemeLookup(morpheme: MorphemeToken, document?: UnifiedDocument): DictionaryLookup | null {
   const combined = document && politeNegativeLookup(document, morpheme.char_range);
   if (combined) return combined;
+  const fromL9 = l9RelationParticleLookup(morpheme, document);
+  if (fromL9) return fromL9;
   const aspectualIru = document?.morphology.chains.some((chain) => chain.role === "functional"
     && chain.operators.some((operator) => ["te_iru", "contracted_te_iru"].includes(operator.kind)
       && operator.char_range[0] <= morpheme.char_range[0] && morpheme.char_range[1] <= operator.char_range[1]));

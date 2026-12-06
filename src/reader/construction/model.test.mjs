@@ -4,14 +4,20 @@ import {
   CONSTRUCTION_CATALOG_REVISION,
   CONSTRUCTION_ENTRIES_SCHEMA,
   buildConstructionPresentationView,
+  collectSimplifiedGrammarDecorations,
   getCategoryUserLabel,
   getClauseRelationLabel,
   getConstructionEntry,
   listAllConstructionEntries,
   projectUnitClauseRelations,
   projectUnitConstructions,
+  projectUnitMorphologyGroups,
+  projectUnitRelationExplanations,
   resolveConstructionFocus,
+  resolveUnifiedGrammarFocus,
 } from "./index.ts";
+import { morphologySentenceParts } from "../morphologyBubble.ts";
+import { layoutSentenceChain } from "../morphologyGraph.ts";
 import { readerMorphologyHits } from "../lookupPresentation.ts";
 import {
   buildSentenceScopeTrays,
@@ -19,7 +25,7 @@ import {
 } from "../syntax/model.ts";
 
 test("正式构式词条包加载完整且满足文案纯净度红线", () => {
-  assert.equal(CONSTRUCTION_ENTRIES_SCHEMA, "readux.construction-entries.v2");
+  assert.equal(CONSTRUCTION_ENTRIES_SCHEMA, "readux.construction-entries.v3");
   assert.ok(CONSTRUCTION_CATALOG_REVISION.length >= 8);
   const all = listAllConstructionEntries();
   assert.ok(all.length >= 220, `正式构式词条应包含扩展后全量条目（当前 ${all.length} 条）`);
@@ -618,4 +624,263 @@ test("统一复句关系投影与 L4 接续边精化（既定发现）", () => {
   assert.equal(edges.length, 1);
   assert.equal(edges[0].roleShort, "既定发现");
   assert.equal(edges[0].label, "既定发现");
+});
+
+test("统一焦点仲裁遵循代表>活用>组成，并支持助词叠加栈、简化装饰与连续活用同行布局", () => {
+  const relProj = projectUnitRelationExplanations("u0", [0, 20], 0, [
+    {
+      id: "rel:case:0",
+      target_kind: "case_relation",
+      l7_ref_id: "case:0",
+      entry_id: "relation.stack.general",
+      short_label: "对比",
+      refined_role_title: "多层助词组合",
+      preserves_l7_label: false,
+      status: "observed",
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      representative_surface: "とだけは",
+      representative_range: [1, 5],
+      representative_morpheme_indices: [1, 2, 3],
+      source_surface: "彼",
+      source_range: [0, 1],
+      source_morpheme_indices: [0],
+      target_surface: "話さない",
+      target_range: [5, 9],
+      target_morpheme_indices: [4],
+      particle_stack: [
+        { surface: "と", lemma: "と", role: "case", role_label: "格关系", entry_id: "relation.case.to", char_range: [1, 2], morpheme_indices: [1] },
+        { surface: "だけ", lemma: "だけ", role: "limitative", role_label: "范围限定", entry_id: null, char_range: [2, 4], morpheme_indices: [2] },
+        { surface: "は", lemma: "は", role: "topic_contrast", role_label: "主题与对比", entry_id: "relation.case.ha", char_range: [4, 5], morpheme_indices: [3] },
+      ],
+      related_l4_operator_ids: [],
+      related_occurrence_id: null,
+      clause_relation_kind: null,
+      evidence: [],
+    },
+    {
+      id: "rel:case:1",
+      target_kind: "case_relation",
+      l7_ref_id: "case:1",
+      entry_id: "relation.case.ga",
+      short_label: "主语",
+      refined_role_title: "动作主体",
+      preserves_l7_label: true,
+      status: "observed",
+      resolved_sense_id: "subject_agent",
+      candidate_sense_ids: [],
+      representative_surface: "が",
+      representative_range: [10, 11],
+      representative_morpheme_indices: [6],
+      source_surface: "雨",
+      source_range: [9, 10],
+      source_morpheme_indices: [5],
+      target_surface: "降る",
+      target_range: [11, 13],
+      target_morpheme_indices: [7],
+      particle_stack: [
+        { surface: "が", lemma: "が", role: "case", role_label: "格关系", entry_id: "relation.case.ga", char_range: [10, 11], morpheme_indices: [6] },
+      ],
+      related_l4_operator_ids: [],
+      related_occurrence_id: null,
+      clause_relation_kind: null,
+      evidence: [],
+    },
+  ]);
+
+  const mgProj = projectUnitMorphologyGroups("u0", [0, 20], 0, [
+    {
+      id: "mgrp:c0:0:2",
+      rule_id: "e1.te_ita",
+      chain_id: "c0",
+      encloses_operator_ids: ["c0:op1", "c0:op2"],
+      char_range: [13, 16],
+      morpheme_indices: [8, 9],
+      surface: "ていた",
+      entry_id: "mgroup.te_ita",
+      group_kind: "aspect_tense",
+      row_label: "过去持续",
+      status: "observed",
+      resolved_sense_id: "past_progressive",
+      candidate_sense_ids: [],
+      evidence: [],
+    },
+  ]);
+
+  const relByKey = new Map(relProj.all.map((r) => [r.globalKey, r]));
+  const mgByKey = new Map(mgProj.all.map((g) => [g.globalKey, g]));
+
+  // 1. 点击助词叠加栈代表词「とだけは」-> 直接进入完整解释态并携带 3 层叠加栈
+  const repRes = resolveUnifiedGrammarFocus({
+    relationExplanations: relProj.active,
+    relationByKey: relByKey,
+    morphologyGroups: mgProj.active,
+    morphologyGroupByKey: mgByKey,
+    focusRange: [1, 5],
+  });
+  assert.equal(repRes.mode, "full");
+  assert.equal(repRes.full?.kind, "relation");
+  assert.equal(repRes.full?.particleStack.length, 3);
+
+  // 2. 点击论元实词「彼」-> 进入简要提示态
+  const compRes = resolveUnifiedGrammarFocus({
+    relationExplanations: relProj.active,
+    relationByKey: relByKey,
+    morphologyGroups: mgProj.active,
+    morphologyGroupByKey: mgByKey,
+    focusRange: [0, 1],
+  });
+  assert.equal(compRes.mode, "brief");
+  assert.ok(compRes.briefHints.length >= 1);
+  assert.equal(compRes.briefHints[0].globalKey, "u0:rel:case:0");
+
+  // 3. 点击连续活用「ていた」-> 进入完整解释态（第二梯队）
+  const mgRes = resolveUnifiedGrammarFocus({
+    relationExplanations: relProj.active,
+    relationByKey: relByKey,
+    morphologyGroups: mgProj.active,
+    morphologyGroupByKey: mgByKey,
+    focusRange: [13, 16],
+  });
+  assert.equal(mgRes.mode, "full");
+  assert.equal(mgRes.full?.kind, "morphology_group");
+  assert.equal(mgRes.full?.entryId, "mgroup.te_ita");
+
+  // 4. 简化正文装饰仅标记助词叠加栈与多步连续活用，跳过普通单格助词「が」
+  const decs = collectSimplifiedGrammarDecorations({
+    constructions: [],
+    relationExplanations: relProj.active,
+    morphologyGroups: mgProj.active,
+  });
+  assert.equal(decs.length, 2);
+  assert.ok(decs.some((d) => d.category === "stack" && d.grammarKey === "u0:rel:case:0"));
+  assert.ok(decs.some((d) => d.category === "morphology_group" && d.grammarKey === "u0:mgrp:c0:0:2"));
+
+  // 5. 连续活用整行分组在 layoutSentenceChain 中保持同行并生成 rowGroups 外框
+  const mockChain = {
+    chain_id: "c0",
+    anchor_morpheme: 0,
+    anchor_range: [0, 2],
+    morpheme_range: [0, 4],
+    char_range: [0, 6],
+    role: "lexical",
+    base_lexeme: "降る",
+    surface_form: "降っていた",
+    dictionary_form: "降る",
+    lemma_form: "降る",
+    lookup_form: "降る",
+    display_form: "降る",
+    parent_chain_id: null,
+    source_ranges: [[0, 6]],
+    operators: [
+      {
+        operator_id: "c0:op0",
+        kind: "te_connection",
+        source_morpheme_range: [1, 2],
+        char_range: [2, 3],
+        input_state: "",
+        output_state: "",
+        concept_id: "te_connection",
+        confidence: 1,
+        evidence: [],
+        candidates: [],
+        label: "て形",
+        description: "",
+        state_before: { category: "動詞", form: "continuative", conjugation_type: "", conjugation_form: "" },
+        state_after: { category: "動詞", form: "te", conjugation_type: "", conjugation_form: "" },
+        normalized_form: "て",
+        connection: null,
+      },
+      {
+        operator_id: "c0:op1",
+        kind: "te_iru",
+        source_morpheme_range: [2, 3],
+        char_range: [3, 4],
+        input_state: "",
+        output_state: "",
+        concept_id: "te_iru",
+        confidence: 1,
+        evidence: [],
+        candidates: [],
+        label: "ている",
+        description: "",
+        state_before: { category: "動詞", form: "te", conjugation_type: "", conjugation_form: "" },
+        state_after: { category: "動詞", form: "continuative", conjugation_type: "", conjugation_form: "" },
+        normalized_form: "いる",
+        connection: null,
+      },
+      {
+        operator_id: "c0:op2",
+        kind: "past",
+        source_morpheme_range: [3, 4],
+        char_range: [4, 5],
+        input_state: "",
+        output_state: "",
+        concept_id: "past",
+        confidence: 1,
+        evidence: [],
+        candidates: [],
+        label: "た",
+        description: "",
+        state_before: { category: "動詞", form: "continuative", conjugation_type: "", conjugation_form: "" },
+        state_after: { category: "動詞", form: "terminal", conjugation_type: "", conjugation_form: "" },
+        normalized_form: "た",
+        connection: null,
+      },
+    ],
+    connection_forms: [],
+    evidence: [],
+    morpheme_indices: [0, 1, 2, 3],
+    core_morpheme_indices: [0],
+    final_state: { category: "動詞", form: "terminal", conjugation_type: "", conjugation_form: "" },
+    query_forms: [],
+    source_evidence: [],
+    status: "observed",
+    terminal: true,
+  };
+  const mockDoc = {
+    morphemes: [
+      { id: "m0", source_index: 0, surface: "降っ", char_range: [0, 2], pos: ["動詞", "一般", null, null], lemma: "降る", reading: null, query_forms: [] },
+      { id: "m1", source_index: 1, surface: "て", char_range: [2, 3], pos: ["助詞", "接続助詞", null, null], lemma: "て", reading: null, query_forms: [] },
+      { id: "m2", source_index: 2, surface: "い", char_range: [3, 4], pos: ["動詞", "非自立可能", null, null], lemma: "居る", reading: null, query_forms: [] },
+      { id: "m3", source_index: 3, surface: "た", char_range: [4, 5], pos: ["助動詞", null, null, null], lemma: "た", reading: null, query_forms: [] },
+    ],
+    source: { tokens: [] },
+    morphology: { schema: "readux.morphology-artifact.v3", chains: [mockChain], occurrences: [], diagnostics: [] },
+    construction: {
+      schema: "readux.construction-artifact.v3",
+      occurrences: [],
+      relation_explanations: [],
+      morphology_groups: [
+        {
+          id: "mgrp:c0:0:3",
+          rule_id: "e1.te_ita",
+          chain_id: "c0",
+          encloses_operator_ids: ["c0:op0", "c0:op1", "c0:op2"],
+          char_range: [2, 5],
+          morpheme_indices: [1, 2, 3],
+          surface: "ていた",
+          entry_id: "mgroup.te_ita",
+          group_kind: "aspect_tense",
+          row_label: "过去持续",
+          status: "observed",
+          resolved_sense_id: "past_progressive",
+          candidate_sense_ids: [],
+          evidence: [],
+        },
+      ],
+      morpheme_index: {},
+      category_index: {},
+      shadowed_l4_operator_ids: [],
+    },
+  };
+  const parts = morphologySentenceParts(mockChain.operators[1], mockChain, mockDoc);
+  const groupedParts = parts.filter((p) => p.groupId === "mgrp:c0:0:3");
+  assert.equal(groupedParts.length, 3);
+  assert.equal(groupedParts[0].breakBefore, true);
+  assert.equal(groupedParts[1].breakBefore, false);
+  assert.equal(groupedParts[2].breakBefore, false);
+  const layout = layoutSentenceChain(parts);
+  assert.equal(layout.rowGroups?.length, 1);
+  assert.equal(layout.rowGroups?.[0].label, "过去持续");
 });

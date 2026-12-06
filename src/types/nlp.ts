@@ -388,11 +388,80 @@ export interface ConstructionOccurrence {
   clause_relation_kind?: ClauseRelationKind | null;
   evidence: string[];
 }
+export type RelationTargetKind =
+  | 'case_relation'
+  | 'modification'
+  | 'coordination'
+  | 'clause_link'
+  | 'bunsetsu_dep';
+export interface ParticleStackLayer {
+  surface: string;
+  lemma: string;
+  role: string;
+  role_label: string;
+  entry_id?: string | null;
+  char_range: [number, number];
+  morpheme_indices: number[];
+}
+export interface RelationExplanation {
+  id: string;
+  target_kind: RelationTargetKind;
+  l7_ref_id: string;
+  entry_id: string;
+  short_label: string;
+  refined_role_title: string;
+  preserves_l7_label?: boolean;
+  status: AnalysisStatus;
+  resolved_sense_id?: string | null;
+  candidate_sense_ids: string[];
+  representative_surface: string;
+  representative_range: [number, number];
+  representative_morpheme_indices: number[];
+  source_surface: string;
+  source_range: [number, number];
+  source_morpheme_indices: number[];
+  target_surface: string;
+  target_range: [number, number];
+  target_morpheme_indices: number[];
+  particle_stack?: ParticleStackLayer[];
+  related_l4_operator_ids?: string[];
+  related_occurrence_id?: string | null;
+  clause_relation_kind?: ClauseRelationKind | null;
+  evidence?: string[];
+}
+export interface MorphologyGroupExplanation {
+  id: string;
+  rule_id: string;
+  chain_id: string;
+  encloses_operator_ids: string[];
+  char_range: [number, number];
+  morpheme_indices: number[];
+  surface: string;
+  entry_id: string;
+  group_kind: string;
+  row_label: string;
+  status: AnalysisStatus;
+  resolved_sense_id?: string | null;
+  candidate_sense_ids: string[];
+  evidence?: string[];
+}
+export type GrammarRefKind = 'construction' | 'relation' | 'morphology_group';
+export type GrammarHitRole = 'representative' | 'morphology_group' | 'composition';
+export interface MorphemeGrammarRef {
+  target_kind: GrammarRefKind;
+  target_id: string;
+  entry_id: string;
+  hit_role: GrammarHitRole;
+  short_label: string;
+}
 export interface ConstructionArtifact {
   schema: string;
   occurrences: ConstructionOccurrence[];
+  relation_explanations?: RelationExplanation[];
+  morphology_groups?: MorphologyGroupExplanation[];
   clause_relations?: ClauseRelationRef[];
   morpheme_index: Record<number, MorphemeConstructionRef[]>;
+  grammar_index?: Record<number, MorphemeGrammarRef[]>;
   category_index: Record<string, string[]>;
   shadowed_l4_operator_ids: string[];
   diagnostics?: ConstructionDiagnostic[];

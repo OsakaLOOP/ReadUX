@@ -43,12 +43,19 @@ interface CompiledEntriesBundle {
   category_labels: Record<string, string>;
   variant_labels: Record<string, string>;
   clause_relation_labels?: Record<string, string>;
+  short_labels?: Record<string, string[]>;
+  case_subtypes?: Record<string, string>;
+  particle_layer_roles?: Record<string, string>;
+  morphology_group_kinds?: Record<string, string>;
   entries: Record<string, ConstructionStaticEntry>;
 }
 
 const bundle = compiledEntries as CompiledEntriesBundle;
 
-if (bundle.schema !== "readux.construction-entries.v2") {
+if (
+  bundle.schema !== "readux.construction-entries.v3"
+  && bundle.schema !== "readux.construction-entries.v2"
+) {
   throw new Error(`构式词条配置版本不匹配：${bundle.schema}`);
 }
 
@@ -60,7 +67,7 @@ export function getConstructionEntry(entryId: string): ConstructionStaticEntry |
 }
 
 export function getCategoryUserLabel(
-  category: ConstructionCategory,
+  category: ConstructionCategory | string,
   override?: string | null,
 ): string {
   if (override) return override;
@@ -73,6 +80,22 @@ export function getVariantLabel(variantId: string): string {
 
 export function getClauseRelationLabel(kind: ClauseRelationKind): string {
   return bundle.clause_relation_labels?.[kind] ?? "从句关系";
+}
+
+export function getCaseSubtypeLabel(subtype: string): string {
+  return bundle.case_subtypes?.[subtype] ?? "";
+}
+
+export function getParticleLayerRoleLabel(role: string): string {
+  return bundle.particle_layer_roles?.[role] ?? role;
+}
+
+export function getMorphologyGroupKindLabel(groupKind: string): string {
+  return bundle.morphology_group_kinds?.[groupKind] ?? "连续活用";
+}
+
+export function getPreservedL7ShortLabels(): ReadonlySet<string> {
+  return new Set(bundle.short_labels?.preserved_l7 ?? []);
 }
 
 export function listAllConstructionEntries(): ConstructionStaticEntry[] {
