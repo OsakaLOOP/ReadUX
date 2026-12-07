@@ -54,3 +54,4 @@ public/library/
 *.njsproj
 *.sln
 *.sw?
+src/grammar-guide/
