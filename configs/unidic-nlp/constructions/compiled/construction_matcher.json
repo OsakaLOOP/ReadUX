@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "12dec3bb14d8be85",
+  "catalog_revision": "ed065788d9eef2ce",
   "rules": [
     {
       "id": "g1.ni_tsuite",
@@ -3445,7 +3445,8 @@
                 },
                 {
                   "surfaces": [
-                    "し"
+                    "し",
+                    "為"
                   ]
                 },
                 {
@@ -3461,10 +3462,12 @@
         "shadow_l4_inside": true,
         "antecedent": {
           "accept": [
-            "nominal"
+            "nominal",
+            "interrogative_clause",
+            "clause"
           ],
           "dep_class": "case_or_fixed",
-          "expand": "phrase"
+          "expand": "clause_or_phrase"
         },
         "refined_role": "搁置前项"
       },
@@ -4135,6 +4138,7 @@
         },
         "exclusions": [
           "require_non_clause_initial",
+          "exclude_preceded_by_surfaces:だ",
           "exclude_if_followed_by_noun",
           "exclude_followed_by_speech_verb"
         ],
@@ -4145,6 +4149,74 @@
           {
             "branch_id": "nom",
             "when": "nominal"
+          }
+        ],
+        "senses": []
+      }
+    },
+    {
+      "id": "g1.datte",
+      "entry_id": "construction.datte_concessive",
+      "pass": "pass1_local_core",
+      "category": "compound_postposition",
+      "priority": 100,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "って"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_datte",
+            "role": "core",
+            "label": "口语提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "って"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だって"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal",
+            "nominal_no",
+            "clause"
+          ],
+          "dep_class": "case_or_fixed",
+          "expand": "phrase"
+        },
+        "exclusions": [
+          "require_non_clause_initial",
+          "require_non_sentence_final",
+          "exclude_followed_by_speech_verb"
+        ],
+        "refined_role": "让步举例"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "default"
           }
         ],
         "senses": []
@@ -10036,8 +10108,7 @@
         "antecedent": {
           "accept": [
             "verb_dict",
-            "verb_negative",
-            "clause"
+            "verb_negative"
           ],
           "dep_class": "adnominal_or_compound",
           "expand": "clause"
@@ -10365,6 +10436,93 @@
       },
       "branch_rules": {
         "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      }
+    },
+    {
+      "id": "g2.you_ni_simile",
+      "entry_id": "construction.you_ni_simile",
+      "pass": "pass2_cross_bunsetsu",
+      "category": "clausal_connective",
+      "priority": 108,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "よう",
+            "様"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_you",
+            "role": "formal_noun",
+            "label": "比况样态",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "よう",
+                    "様"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal_no",
+            "sahen_nominal_no",
+            "adj_i",
+            "adj_na_attributive",
+            "verb_past",
+            "clause_past",
+            "verb_te_iru"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        },
+        "exclusions": [
+          "exclude_trailing_surfaces:し,す,する,なっ,なる,なり,なれ",
+          "exclude_followed_by_speech_verb",
+          "exclude_followed_by_perception_verb"
+        ],
+        "refined_role": "比况方式",
+        "clause_relation_kind": "manner_state"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "nominal_no"
+          },
           {
             "branch_id": "clause",
             "when": "default"
@@ -22820,6 +22978,22 @@
       "related_l4_ops": [],
       "sense_branches": [
         {
+          "when": "pred_absent & arg_time_entity_or_hint",
+          "sense_id": "temporal_or_ellipsis",
+          "short_label": "时间",
+          "refined_role_title": "时间背景・句末省略",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "when": "pred_absent | (marker_is_copula_de & !pred_present)",
+          "sense_id": "ellipsis_or_copula",
+          "short_label": "省略",
+          "refined_role_title": "断定中顿・句末省略",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
           "when": "arg_location_entity | arg_org_entity",
           "sense_id": "location_action",
           "short_label": "场所",
@@ -22931,6 +23105,38 @@
       "sense_branches": [],
       "match": {
         "primary_particle": "より"
+      }
+    },
+    {
+      "id": "r1.case.hodo",
+      "category": "case_and_stack",
+      "entry_id": "relation.case.hodo",
+      "target_kind": "case_relation",
+      "short_label": "程度",
+      "refined_role_title": "程度与比较基准",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "clause_relation_kind": null,
+      "default_sense_id": "degree_comparison",
+      "related_l4_ops": [],
+      "sense_branches": [
+        {
+          "when": "pred_negative",
+          "sense_id": "negative_comparison",
+          "short_label": "基准",
+          "refined_role_title": "否定比较基准",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "default",
+          "sense_id": "degree_comparison",
+          "short_label": "程度",
+          "refined_role_title": "程度基准",
+          "preserves_l7_label": false
+        }
+      ],
+      "match": {
+        "primary_particle": "ほど"
       }
     },
     {
@@ -24283,6 +24489,27 @@
       }
     },
     {
+      "id": "r2.mod.adverbial_to",
+      "category": "clause_and_mod",
+      "entry_id": "relation.mod.adverbial_to",
+      "target_kind": "modification",
+      "short_label": "副修",
+      "refined_role_title": "状态方式修饰",
+      "preserves_l7_label": true,
+      "priority": 105,
+      "clause_relation_kind": null,
+      "default_sense_id": null,
+      "related_l4_ops": [],
+      "sense_branches": [],
+      "match": {
+        "method": "adverbial_direct",
+        "markers": [
+          "と"
+        ],
+        "marker_mode": "exact"
+      }
+    },
+    {
       "id": "r2.mod.adverbial_direct",
       "category": "clause_and_mod",
       "entry_id": "relation.mod.adverbial_direct",
@@ -24454,6 +24681,7 @@
       "min_matched_ops": 3,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24488,6 +24716,7 @@
       "min_matched_ops": 3,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24523,6 +24752,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24551,6 +24781,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": "explanation_context",
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24580,6 +24811,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24609,6 +24841,7 @@
       "min_matched_ops": 3,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24643,6 +24876,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24672,6 +24906,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24695,6 +24930,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24718,6 +24954,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24742,6 +24979,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24765,6 +25003,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24788,6 +25027,7 @@
       "min_matched_ops": 1,
       "require_chain_pos": [],
       "default_sense_id": "past_judgment",
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24805,6 +25045,7 @@
       "min_matched_ops": 3,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24845,6 +25086,20 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [
+        {
+          "last_op_kinds": [
+            "past"
+          ],
+          "row_label": "使役被动过去"
+        },
+        {
+          "last_op_kinds": [
+            "te_connection"
+          ],
+          "row_label": "使役被动连接"
+        }
+      ],
       "sequence": [
         {
           "kinds": [
@@ -24874,6 +25129,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24896,6 +25152,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24923,14 +25180,15 @@
       ]
     },
     {
-      "id": "e1.passive_past_te",
-      "entry_id": "mgroup.passive_past_te",
+      "id": "e1.passive_past",
+      "entry_id": "mgroup.passive_past",
       "group_kind": "voice_compound",
-      "row_label": "被动过去・连接",
-      "priority": 115,
+      "row_label": "被动过去",
+      "priority": 116,
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24939,7 +25197,29 @@
         },
         {
           "kinds": [
-            "past",
+            "past"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e1.passive_te",
+      "entry_id": "mgroup.passive_te",
+      "group_kind": "voice_compound",
+      "row_label": "被动连接",
+      "priority": 115,
+      "min_matched_ops": 2,
+      "require_chain_pos": [],
+      "default_sense_id": null,
+      "sense_branches": [],
+      "sequence": [
+        {
+          "kinds": [
+            "passive_potential"
+          ]
+        },
+        {
+          "kinds": [
             "te_connection"
           ]
         }
@@ -24954,6 +25234,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": "past_progressive",
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -24983,6 +25264,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25019,6 +25301,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25041,6 +25324,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": "regret_unintended",
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25070,6 +25354,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25099,6 +25384,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25130,6 +25416,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25160,6 +25447,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25189,6 +25477,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25218,6 +25507,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25241,6 +25531,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25270,6 +25561,7 @@
       "min_matched_ops": 1,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25309,6 +25601,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25335,6 +25628,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25361,6 +25655,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25387,6 +25682,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25409,6 +25705,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [
@@ -25433,6 +25730,7 @@
       "min_matched_ops": 2,
       "require_chain_pos": [],
       "default_sense_id": null,
+      "sense_branches": [],
       "sequence": [
         {
           "kinds": [

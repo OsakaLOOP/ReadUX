@@ -1,6 +1,6 @@
 # ReadUX 正式静态 Web 与 WASM 运行时架构设计
 
-更新日期：2026-12-03。本文档为正式静态 Web 生产部署（`WebWasmMode`）的工程架构规范，对应仓库当前已落地的 `readux-wasm` 核心引擎、双/多 Worker 隔离拓扑、OPFS 三层二进制侧车缓存、事件驱动推流调度、IndexedDB Gzip 压缩缓存及阅读器主线程协同优化，并与[语言分析与产品总体规划](language_analysis_and_product_roadmap.md)第 7 章配套。
+更新日期：2026-12-07。本文档为正式静态 Web 生产部署（`WebWasmMode`）的工程架构规范，对应仓库当前已落地的 `readux-wasm` 核心引擎、双/多 Worker 隔离拓扑、OPFS 三层二进制侧车缓存、事件驱动推流调度、IndexedDB Gzip 压缩缓存及阅读器主线程协同优化，并与[语言分析与产品总体规划](language_analysis_and_product_roadmap.md)第 7 章配套。
 
 ---
 
@@ -13,7 +13,7 @@
 | 对比维度 | 原有静态测试版（`StaticSnapshotMode`） | 正式静态 Web 版（`WebWasmMode`） |
 | :--- | :--- | :--- |
 | **定位与用途** | 内部测试、预览、回归验证、L7 观察台 | 面向终端用户的正式商用静态 Web 部署（EdgeOne Pages） |
-| **前端入口与驱动** | 保持 [staticLibrary.ts](file:///d:/PROJ/GIT/kotoclip/src/services/staticLibrary.ts) 与 [staticAnalysis.ts](file:///d:/PROJ/GIT/kotoclip/src/services/staticAnalysis.ts) 独立 | [webWasmDriver.ts](file:///d:/PROJ/GIT/kotoclip/src/services/webWasmDriver.ts) 实现与桌面端 Tauri 等价的 `nlpRequest` / `readerRequest` 契约与事件推流 |
+| **前端入口与驱动** | 保持 [staticLibrary.ts](file:///d:/PROJ/GIT/kotoclip/src/services/staticLibrary.ts) 与 [staticAnalysis.ts](file:///d:/PROJ/GIT/kotoclip/src/services/staticAnalysis.ts) 独立 | [webWasmDriver.ts](file:///d:/PROJ/GIT/kotoclip/src/services/webWasmDriver.ts)（入口转发）及 `src/services/webWasm/{workerPool,sessionManager,vaultStorage,frozenStore,router,stateStore,types}.ts` 实现与桌面端 Tauri 等价的 `nlpRequest` / `readerRequest` 契约与事件推流 |
 | **构建模式与命令** | `npm run frontend:dev`、`npm run l7:dev`、[generate_static_library.py](file:///d:/PROJ/GIT/kotoclip/scripts/generate_static_library.py) | `npm run web:dev`、`npm run web:build`、`npm run wasm:build` |
 | **资源来源与合规** | 读取预烘焙的 `public/library/` 测试快照 | **BYOB + BYOD**：不托管受版权书目正文与商业词典；用户自行导入 EPUB/TXT 与 `.kdict`，静态侧仅分发公开资源与去标识化冻结注解索引 |
 | **后处理与交互** | 仅消费静态快照，禁用导入、禁用手动选区 `analyze_routed` | 运行 `readux-wasm` 多 Worker 运行时，支持手动选区还原、本地全文检索、OPFS 词典解析与桌面级 L4–L7 交互 |
@@ -31,7 +31,7 @@ flowchart TB
     end
 
     subgraph Browser["浏览器本地运行时（双类多 Worker + OPFS + IndexedDB）"]
-        Driver["webWasmDriver.ts (推流调度 / rangeEpoch 抢占 / 批量压缩缓存)"]
+        Driver["webWasmDriver.ts + webWasm/* (推流调度 / rangeEpoch 抢占 / 批量压缩缓存)"]
         DictW["dict.worker.ts (Dict/Interactive Worker)"]
         PoolW["analysis.worker.ts (Analysis Worker Pool, 1..3 实例)"]
         OPFS["OPFS: /dicts/*.kdict + .kidx.bin + exact-index.v1.bin + target-meta-warm.v1.gz + /unidic/*.dic"]
@@ -83,8 +83,8 @@ flowchart TB
 | [reader_markdown.rs](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/reader_markdown.rs) & [document_plan.rs](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/document_plan.rs) | 直接复用 | 维持 `UNIT_CHARACTERS = 768`、`CONTEXT_CHARACTERS = 192` 的与桌面端一致的单元切分边界 |
 | [dictionary/adapters/*](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/dictionary/adapters/mod.rs) | 全量复用 + 轻量元数据模式 | 保留 `daijirin`、`shogakukan`、`crown`、`common` 全部适配器；新增 `with_meta_extract_mode`（`present_for_meta`）在目标元数据判定阶段跳过 `ammonia` HTML 清洗与展示块渲染，同时以 `LazyLock<ammonia::Builder>` 复用清洗器实例 |
 | [dictionary/exact_index.rs](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/dictionary/exact_index.rs) | 公开跨 crate 复用 | `ExactExistenceIndex`（`RDXEX001`）与 `ExactRouteMask` 既供 Dict Worker 分库路由剪枝，也以二进制快照分发至 Analysis Worker |
-| [dictionary/kdict.rs](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/dictionary/kdict.rs) | 双后端实现 | 提供完整 OPFS 词典后端 `KdictEngine` 与分析池专用轻量后端 `LightweightTargetSource` |
-| [dictionary/targets.rs](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/dictionary/targets.rs) | 单遍两阶段解耦 | 拆分 `PreparedTargetCandidates`（`prepare_candidates` + `finish`），在不重复构建候选集的前提下支持跨 Worker 缺失词元数据拉取 |
+| [dictionary/kdict/](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/dictionary/kdict/mod.rs) | 共享查询后端与双后端实现 | 复用 `target_source.rs` 中的 `DictionaryLookupBackend`，提供完整 OPFS 词典后端 `KdictEngine` 与分析池轻量后端 `LightweightTargetSource` |
+| [dictionary/targets/](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/dictionary/targets/mod.rs) | 单遍两阶段解耦 | 拆分 `PreparedTargetCandidates`（`prepare_candidates` + `finish`），在不重复构建候选集的前提下支持跨 Worker 缺失词元数据拉取 |
 
 **WASM 专用发布配置**（[Cargo.toml](file:///d:/PROJ/GIT/kotoclip/Cargo.toml) + [scripts/build_wasm.mjs](file:///d:/PROJ/GIT/kotoclip/scripts/build_wasm.mjs)）：
 - 独立 `[profile.wasm-release]`：`opt-level = 3`、`lto = "thin"`、`codegen-units = 1`、`panic = "abort"`、`strip = true`，不影响桌面端增量开发编译速度。

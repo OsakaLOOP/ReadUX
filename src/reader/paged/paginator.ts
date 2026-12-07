@@ -59,9 +59,11 @@ export function computeHorizontalPages(
   }
 
   if (itemRanges && itemRanges.length > 0) {
-    assignCharRangesByBins(pages, itemRanges, (item) =>
-      Math.max(0, Math.min(count - 1, Math.floor(Math.max(0, item.left) / stride))),
-    );
+    assignCharRangesByBins(pages, itemRanges, (item) => {
+      // 取矩形左缘内缩探测点，避免亚像素排版舍入（如 stride - 0.3px）将下一页首行划入上一页
+      const probe = item.left + Math.min(2, Math.max(0, (item.right - item.left) * 0.5));
+      return Math.max(0, Math.min(count - 1, Math.floor(Math.max(0, probe) / stride)));
+    });
   } else {
     distributeCharRangeEvenly(pages, sectionCharRange);
   }
@@ -189,11 +191,12 @@ function distributeCharRangeEvenly(pages: PageSlice[], sectionRange: [number, nu
 export function findPageIndexByCharOffset(pages: PageSlice[], charOffset: number): number {
   if (pages.length <= 1) return 0;
   if (charOffset <= pages[0].charRange[0]) return 0;
-  const last = pages[pages.length - 1];
-  if (charOffset >= last.charRange[1]) return pages.length - 1;
+  const lastIdx = pages.length - 1;
+  const last = pages[lastIdx];
+  if (charOffset >= last.charRange[1]) return lastIdx;
 
   let lo = 0;
-  let hi = pages.length - 1;
+  let hi = lastIdx;
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1;
     const [start, end] = pages[mid].charRange;
@@ -201,15 +204,33 @@ export function findPageIndexByCharOffset(pages: PageSlice[], charOffset: number
       hi = mid - 1;
     } else if (charOffset >= end && end > start) {
       lo = mid + 1;
-    } else if (charOffset === start && end === start) {
-      return mid;
-    } else if (charOffset > end) {
-      lo = mid + 1;
+    } else if (start === end) {
+      if (charOffset > end) {
+        lo = mid + 1;
+      } else {
+        // 命中无文本空页边界时，若右侧紧邻包含该偏移的非空正文页则优先跳转至正文页
+        let probe = mid + 1;
+        while (
+          probe < pages.length
+          && pages[probe].charRange[0] === pages[probe].charRange[1]
+          && pages[probe].charRange[0] === charOffset
+        ) {
+          probe += 1;
+        }
+        if (
+          probe < pages.length
+          && pages[probe].charRange[0] <= charOffset
+          && charOffset < pages[probe].charRange[1]
+        ) {
+          return probe;
+        }
+        return mid;
+      }
     } else {
       return mid;
     }
   }
-  return Math.max(0, Math.min(pages.length - 1, lo));
+  return Math.max(0, Math.min(lastIdx, lo));
 }
 
 export function estimateSectionPageCount(sectionChars: number, estimatedCharsPerPage: number): number {
@@ -405,6 +426,25 @@ export class BookPaginationIndex {
       if (charOffset < start) return Math.max(0, i - 1);
     }
     return this.sections.length - 1;
+  }
+
+  /**
+   * 计算字符偏移在指定分节内的页索引：已测量分节使用精确二分寻页，未测量分节按字符比例估算。
+   */
+  findPageIndexInSectionByCharOffset(sectionIndex: number, charOffset: number): number {
+    const section = this.sections[sectionIndex];
+    if (!section) return 0;
+    const measured = this.maps.get(section.id);
+    if (measured && measured.pages.length > 0) {
+      return findPageIndexByCharOffset(measured.pages, charOffset);
+    }
+    const count = this.getSectionPageCount(sectionIndex);
+    if (count <= 1) return 0;
+    const [sStart, sEnd] = section.charRange;
+    const span = sEnd - sStart;
+    if (span <= 0) return 0;
+    const ratio = Math.max(0, Math.min(0.999999, (charOffset - sStart) / span));
+    return Math.max(0, Math.min(count - 1, Math.floor(ratio * count)));
   }
 
   private recomputeCharsPerPageEstimate() {

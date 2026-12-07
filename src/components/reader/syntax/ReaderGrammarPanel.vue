@@ -5,6 +5,7 @@ import type {
   GrammarBriefHint,
   GrammarPanelResolution,
 } from "../../../reader/construction/model";
+import { splitMixedCjkSegments, type CjkSegment } from "../../../reader/construction/cjkText";
 import DictionaryExamples from "../../dictionary/DictionaryExamples.vue";
 
 const props = defineProps<{
@@ -31,6 +32,34 @@ const visibleHints = computed<GrammarBriefHint[]>(() =>
   showAllHints.value ? props.resolution.allBriefHints : props.resolution.briefHints,
 );
 
+const fullJaHints = computed<string[]>(() => {
+  const full = props.resolution.full;
+  if (!full) return [];
+  const hints: string[] = [full.canonicalForm];
+  if (full.morphologyLine) hints.push(full.morphologyLine);
+  for (const tok of full.compositionTokens) {
+    if (tok.kind === "slot" && tok.text) hints.push(tok.text);
+  }
+  for (const layer of full.particleStack) {
+    if (layer.surface) hints.push(layer.surface);
+  }
+  return hints;
+});
+
+function segmentsForFull(text: string): CjkSegment[] {
+  return splitMixedCjkSegments(text, fullJaHints.value);
+}
+
+function segmentsForHint(text: string, hint: GrammarBriefHint): CjkSegment[] {
+  const hints: string[] = [];
+  if (hint.kind === "construction") {
+    hints.push(hint.headline);
+  } else if (hint.headline.startsWith("→ ")) {
+    hints.push(hint.headline.slice(2));
+  }
+  return splitMixedCjkSegments(text, hints);
+}
+
 const escapeHtml = (text: string) =>
   text
     .replace(/&/g, "&amp;")
@@ -56,6 +85,7 @@ function handleHintClick(hint: GrammarBriefHint) {
     v-if="resolution.mode !== 'empty'"
     id="reader-grammar-panel"
     class="reader-grammar-panel"
+    lang="zh-CN"
     aria-label="句级语法解说"
   >
     <div class="grammar-panel__bar">
@@ -74,11 +104,11 @@ function handleHintClick(hint: GrammarBriefHint) {
     <article v-if="resolution.mode === 'full' && resolution.full" class="grammar-full">
       <header class="grammar-full__head">
         <div class="grammar-full__primary">
-          <strong class="grammar-full__title">{{ resolution.full.functionTitle }}</strong>
+          <strong class="grammar-full__title" lang="zh-CN">{{ resolution.full.functionTitle }}</strong>
           <span class="grammar-full__canonical" lang="ja">{{ resolution.full.canonicalForm }}</span>
         </div>
         <div v-if="resolution.full.metaLine || resolution.full.morphologyLine" class="grammar-full__meta">
-          <span v-if="resolution.full.metaLine" class="grammar-full__category">{{ resolution.full.metaLine }}</span>
+          <span v-if="resolution.full.metaLine" class="grammar-full__category" lang="zh-CN">{{ resolution.full.metaLine }}</span>
           <span v-if="resolution.full.morphologyLine" class="grammar-full__morph" lang="ja">{{ resolution.full.morphologyLine }}</span>
         </div>
       </header>
@@ -126,7 +156,7 @@ function handleHintClick(hint: GrammarBriefHint) {
               @click="emit('focusRange', layer.globalRange)"
             >
               <strong lang="ja">{{ layer.surface }}</strong>
-              <span>{{ layer.role_label }}</span>
+              <span lang="zh-CN">{{ layer.role_label }}</span>
             </button>
           </template>
         </div>
@@ -134,7 +164,11 @@ function handleHintClick(hint: GrammarBriefHint) {
 
       <!-- 本句语境释义 -->
       <p v-if="resolution.full.summaryText" class="grammar-full__summary">
-        {{ resolution.full.summaryText }}
+        <span
+          v-for="(seg, idx) in segmentsForFull(resolution.full.summaryText)"
+          :key="`sum:${idx}`"
+          :lang="seg.lang"
+        >{{ seg.text }}</span>
       </p>
 
       <!-- 多义候选折叠区 -->
@@ -143,8 +177,14 @@ function handleHintClick(hint: GrammarBriefHint) {
         <details v-if="resolution.full.candidateSenses.length" class="grammar-full__candidates">
           <summary>其他可能义项</summary>
           <div v-for="cand in resolution.full.candidateSenses" :key="cand.id" class="grammar-full__cand-item">
-            <strong>{{ cand.title }}</strong>
-            <span>{{ cand.summary }}</span>
+            <strong lang="zh-CN">{{ cand.title }}</strong>
+            <span>
+              <span
+                v-for="(seg, idx) in segmentsForFull(cand.summary)"
+                :key="`csum:${cand.id}:${idx}`"
+                :lang="seg.lang"
+              >{{ seg.text }}</span>
+            </span>
           </div>
         </details>
       </template>
@@ -159,7 +199,11 @@ function handleHintClick(hint: GrammarBriefHint) {
             class="grammar-conn-item"
             :class="{ 'grammar-conn-item--matched': conn.matched }"
           >
-            {{ conn.text }}
+            <span
+              v-for="(seg, idx) in segmentsForFull(conn.text)"
+              :key="`conn:${conn.id}:${idx}`"
+              :lang="seg.lang"
+            >{{ seg.text }}</span>
           </li>
         </ul>
       </section>
@@ -168,7 +212,11 @@ function handleHintClick(hint: GrammarBriefHint) {
       <section v-if="resolution.full.usageNotes.length" class="grammar-section">
         <div class="grammar-section__label">用法</div>
         <p v-for="(note, idx) in resolution.full.usageNotes" :key="`u:${idx}`" class="grammar-note">
-          {{ note }}
+          <span
+            v-for="(seg, sIdx) in segmentsForFull(note)"
+            :key="`un:${idx}:${sIdx}`"
+            :lang="seg.lang"
+          >{{ seg.text }}</span>
         </p>
       </section>
 
@@ -176,7 +224,11 @@ function handleHintClick(hint: GrammarBriefHint) {
       <section v-if="resolution.full.contrastNotes.length" class="grammar-section">
         <div class="grammar-section__label">辨析</div>
         <p v-for="(note, idx) in resolution.full.contrastNotes" :key="`c:${idx}`" class="grammar-note">
-          {{ note }}
+          <span
+            v-for="(seg, sIdx) in segmentsForFull(note)"
+            :key="`cn:${idx}:${sIdx}`"
+            :lang="seg.lang"
+          >{{ seg.text }}</span>
         </p>
       </section>
 
@@ -197,7 +249,7 @@ function handleHintClick(hint: GrammarBriefHint) {
           @mouseleave="emit('hoverRanges', null)"
           @click="emit('selectGrammar', { grammarKey: rel.globalKey, range: rel.anchorRange })"
         >
-          <span class="grammar-hint__role">{{ rel.relationLabel }}</span>
+          <span class="grammar-hint__role" lang="zh-CN">{{ rel.relationLabel }}</span>
           <span class="grammar-hint__headline" lang="ja">{{ rel.canonicalForm }}</span>
           <span class="grammar-hint__arrow" aria-hidden="true">→</span>
         </button>
@@ -217,9 +269,21 @@ function handleHintClick(hint: GrammarBriefHint) {
           @mouseleave="emit('hoverRanges', null)"
           @click="handleHintClick(hint)"
         >
-          <span class="grammar-hint__role">{{ hint.roleLabel }}</span>
-          <span class="grammar-hint__headline" lang="ja">{{ hint.headline }}</span>
-          <span v-if="hint.targetSummary" class="grammar-hint__sub">{{ hint.targetSummary }}</span>
+          <span class="grammar-hint__role">
+            <span
+              v-for="(seg, idx) in segmentsForHint(hint.roleLabel, hint)"
+              :key="`hr:${hint.globalKey}:${idx}`"
+              :lang="seg.lang"
+            >{{ seg.text }}</span>
+          </span>
+          <span class="grammar-hint__headline">
+            <span
+              v-for="(seg, idx) in segmentsForHint(hint.headline, hint)"
+              :key="`hh:${hint.globalKey}:${idx}`"
+              :lang="seg.lang"
+            >{{ seg.text }}</span>
+          </span>
+          <span v-if="hint.targetSummary" class="grammar-hint__sub" lang="zh-CN">{{ hint.targetSummary }}</span>
           <span class="grammar-hint__arrow" aria-hidden="true">→</span>
         </button>
       </div>
@@ -241,6 +305,16 @@ function handleHintClick(hint: GrammarBriefHint) {
   gap: 10px;
   padding: 18px 20px 20px;
   border-top: 1px solid #dce1e8;
+  font-family: var(--font-zh);
+}
+
+.reader-grammar-panel :lang(zh-CN),
+.reader-grammar-panel :lang(zh) {
+  font-family: var(--font-zh);
+}
+
+.reader-grammar-panel :lang(ja) {
+  font-family: var(--font-ja);
 }
 
 .grammar-panel__bar {
@@ -296,7 +370,7 @@ function handleHintClick(hint: GrammarBriefHint) {
 
 .grammar-full__title {
   color: var(--text-primary);
-  font: 600 15px/1.35 var(--font-ui);
+  font: 600 15px/1.35 var(--font-zh);
   overflow-wrap: anywhere;
 }
 
@@ -407,7 +481,7 @@ function handleHintClick(hint: GrammarBriefHint) {
 
 .grammar-full__summary {
   color: var(--text-primary);
-  font: 13px/1.68 var(--font-ui);
+  font: 13px/1.68 var(--font-zh);
 }
 
 .grammar-full__status {
@@ -460,7 +534,7 @@ function handleHintClick(hint: GrammarBriefHint) {
   padding: 2px 0 2px 8px;
   border-left: 2px solid transparent;
   color: var(--text-secondary);
-  font: 12.5px/1.55 var(--font-ui);
+  font: 12.5px/1.55 var(--font-zh);
 }
 
 .grammar-conn-item--matched {
@@ -470,7 +544,7 @@ function handleHintClick(hint: GrammarBriefHint) {
 
 .grammar-note {
   color: var(--text-secondary);
-  font: 12.5px/1.6 var(--font-ui);
+  font: 12.5px/1.6 var(--font-zh);
 }
 
 .grammar-related,
@@ -497,7 +571,7 @@ function handleHintClick(hint: GrammarBriefHint) {
   border-radius: 6px;
   background: var(--bg-subtle, #f7f9fc);
   color: var(--text-primary);
-  font: 400 12.5px/1.45 var(--font-ui);
+  font: 400 12.5px/1.45 var(--font-zh);
   text-align: left;
   cursor: pointer;
   transition: border-color 120ms ease, background-color 120ms ease;
@@ -516,7 +590,7 @@ function handleHintClick(hint: GrammarBriefHint) {
 
 .grammar-hint__headline {
   color: var(--text-primary);
-  font-family: var(--font-ja);
+  font-family: var(--font-zh);
   overflow-wrap: anywhere;
 }
 

@@ -1305,6 +1305,43 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.datte_concessive",
+      "canonical_form": "〜だって",
+      "function_title": "口语让步与极端举例",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "用于举出极端或意料之外的事例，相当于「でも」，表示「即使……也」「连……都」。",
+        "contextual_template": "相当于「でも」，表示即使「{antecedent}」也不例外或同样成立。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom",
+          "text": "名词／小句普通形 ＋ だって"
+        }
+      ],
+      "usage_notes": [
+        "多用于日常口语，表示“哪怕是……也”“连……也一样”，也可在并列时表示“……也好……也好”。"
+      ],
+      "contrast_notes": [
+        "「だって」作口语提示时相当于「でも」；置于句末作「〜だって」时多为口语传闻（相当于「そうだ／ということだ」）。"
+      ],
+      "examples": [
+        {
+          "ja": "子どもだってそのくらいのことは知っている。",
+          "zh": "就连小孩子也知道这点事。"
+        },
+        {
+          "ja": "一人だって平気だよ。",
+          "zh": "就算一个人也不要紧。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

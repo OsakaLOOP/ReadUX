@@ -1,6 +1,6 @@
 # 开发说明
 
-更新日期：2026-11-09。先阅读[开发目标](goals.md)和[总体架构](architecture.md)。本页集中说明当前入口、资源及维护流程；模块文档的后续整理与交接要求见[总计划](documentation_update_plan.md)。
+更新日期：2026-11-09。先阅读[开发目标](goals.md)和[总体架构](architecture.md)。本页集中说明当前入口、资源及维护流程；活跃待办见 [TODO](TODO.md)，Agent 协作规范见 [AGENTS.md](../AGENTS.md)。
 
 ## 环境与资源准备
 
@@ -211,6 +211,6 @@ npm run insider
 
 研究入口保留在 [research](research/)，包含来源行为、GiNZA GPU、资源与空间测量、Web 和云端推理资料。本轮通过总体文档简述研究范围，research 内部文档保持原状。
 
-接替 agent 按[总计划](documentation_update_plan.md)完成现有文档的重写、整合与补充。待设计模块记录已确认方向、现有基础和待讨论问题，具体开发方案由后续讨论确定。每篇完成后更新计划状态及相关索引。
+现行文档索引见 [README](README.md)，历史整理计划已归档至[归档总计划](archive/documentation_update_plan_2026-11-09.md)。
 
 已整理的运行与模块入口为[桌面端](desktop.md)、[静态 Web](static_library.md)、[CLI](cli.md)、[书架与导入](library.md)、[阅读器](reader.md)、[说明视图](explanation_layout.md)、[D3 图](analysis_graphs.md)、[词典](dictionary.md)及 [L11 结果投影](language_analysis/presentation.md)。显示规范中的待实施修改继续依原清单推进。

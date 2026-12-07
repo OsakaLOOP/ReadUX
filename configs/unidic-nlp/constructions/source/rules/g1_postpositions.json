@@ -3484,7 +3484,8 @@
                 },
                 {
                   "surfaces": [
-                    "し"
+                    "し",
+                    "為"
                   ]
                 },
                 {
@@ -3500,10 +3501,12 @@
         "shadow_l4_inside": true,
         "antecedent": {
           "accept": [
-            "nominal"
+            "nominal",
+            "interrogative_clause",
+            "clause"
           ],
           "dep_class": "case_or_fixed",
-          "expand": "phrase"
+          "expand": "clause_or_phrase"
         },
         "refined_role": "搁置前项"
       },
@@ -4181,6 +4184,7 @@
         },
         "exclusions": [
           "require_non_clause_initial",
+          "exclude_preceded_by_surfaces:だ",
           "exclude_if_followed_by_noun",
           "exclude_followed_by_speech_verb"
         ],
@@ -4191,6 +4195,75 @@
           {
             "branch_id": "nom",
             "when": "nominal"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g1.datte",
+      "entry_id": "construction.datte_concessive",
+      "pass": "pass1_local_core",
+      "priority": 100,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "って"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_datte",
+            "role": "core",
+            "label": "口语提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "だ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "って"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "だって"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal",
+            "nominal_no",
+            "clause"
+          ],
+          "dep_class": "case_or_fixed",
+          "expand": "phrase"
+        },
+        "exclusions": [
+          "require_non_clause_initial",
+          "require_non_sentence_final",
+          "exclude_followed_by_speech_verb"
+        ],
+        "refined_role": "让步举例"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "default"
           }
         ],
         "senses": []

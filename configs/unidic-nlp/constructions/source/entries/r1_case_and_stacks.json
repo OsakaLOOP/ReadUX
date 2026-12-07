@@ -175,50 +175,63 @@
     {
       "id": "relation.case.de",
       "canonical_form": "〜で",
-      "function_title": "动作场所・手段与原因",
+      "function_title": "场所・手段・原因与断定中顿",
       "category_label_override": "格助词",
       "register": "通用",
       "jlpt": "N5",
       "composition_pattern": "{source} ＋ {marker} → {target}",
       "summary": {
-        "generic": "标示动态动作发生的场所、使用的手段材料、引发事件的原因或限定的范围基准。",
-        "contextual_template": "以「{source}」通过「で」为谓语「{target}」提供场所、手段、原因或范围条件。"
+        "generic": "接在名词或数量短语后，表示动作发生的场所、使用的手段材料、原因或限定范围；句中或句末作断定助动词连用形时，也可承接下文或省略后句。",
+        "contextual_template": "表示动作的场所、手段、原因或范围条件，或以断定连用形承接上下文。"
       },
       "senses": [
         {
           "id": "location_action",
           "title": "动作场所",
-          "generic": "标示动作、活动或事件发生的地点。",
-          "contextual_template": "标示「{source}」为动作「{target}」发生的场所。"
+          "generic": "表示动作、活动或事件发生的地点。",
+          "contextual_template": "表示动作发生的具体场所。"
         },
         {
           "id": "means_tool",
           "title": "手段与材料",
-          "generic": "标示实现动作的工具、交通方式、语言、方法或原料。",
-          "contextual_template": "标示以「{source}」作为手段、工具或媒介进行「{target}」。"
+          "generic": "表示实现动作所使用的工具、交通方式、语言、方法或原料。",
+          "contextual_template": "表示实施动作所依托的手段、工具或媒介。"
         },
         {
           "id": "cause_reason",
           "title": "原因理由",
-          "generic": "标示导致自然结果、状态变化或事件发生的原因。",
-          "contextual_template": "标示「{source}」是引发「{target}」的原因。"
+          "generic": "表示引发自然结果、状态变化或事件的原因。",
+          "contextual_template": "表示引发后续结果或状态的原因。"
         },
         {
           "id": "scope_limit",
           "title": "范围与基准",
-          "generic": "标示数量、人数、时限或比较范围的界限与集体单位。",
-          "contextual_template": "以「{source}」限定「{target}」的范围、数量或期限基准。"
+          "generic": "表示数量、人数、时限或比较范围的界限与集体单位。",
+          "contextual_template": "限定动作或判断所适用的范围、数量或期限。"
+        },
+        {
+          "id": "temporal_or_ellipsis",
+          "title": "时间背景・句末省略",
+          "generic": "表示在特定时间背景下紧接发生，或在句末通过「で」断定停顿并省略后文。",
+          "contextual_template": "以时间性成分作「で」的断定停顿或倒装省略收尾。"
+        },
+        {
+          "id": "ellipsis_or_copula",
+          "title": "断定中顿・句末省略",
+          "generic": "作断定助动词「だ」的连用形用于中顿，或置于句末承前省略后续说明。",
+          "contextual_template": "以「で」作中顿或句末省略收尾，后续结论由上下文承接。"
         }
       ],
       "connections": [
         { "id": "nom_de", "text": "名词／数量短语 ＋ で" }
       ],
       "usage_notes": [
-        "事件、会议、演出等举办场合虽搭配「ある」，仍用「で」标示发生场所。",
-        "表原因时后项多为非意志性的结果或状态，一般不接命令或劝诱。"
+        "事件、会议、演出等举办场合虽搭配存在动词「ある」，仍用「で」表示发生场所。",
+        "表示原因时，后项多为自然产生的结果或状态，一般不直接搭配命令或劝诱。",
+        "置于句末且后无谓语时，常是倒装或省去后文结论的断定中顿「〜で（あって）」。"
       ],
       "contrast_notes": [
-        "「で」标示动作进行的舞台；「に」标示事物的存在点或动作的着点。"
+        "表示场所时，「で」用于动作进行的地点（如「図書館で勉強する」）；「に」用于事物存在的地点或移动的终点（如「部屋にいる」「駅に着く」）。"
       ],
       "examples": [
         { "ja": "図書館で勉強する。", "zh": "在图书馆学习。" },
@@ -1206,6 +1219,47 @@
       "examples": [
         { "ja": "金曜日までには提出してください。", "zh": "请务必在周五之前提交。" },
         { "ja": "彼とだけは話したくない。", "zh": "唯独不想和他说话。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "relation.case.hodo",
+      "canonical_form": "〜ほど",
+      "function_title": "程度与比较基准",
+      "category_label_override": "副助词",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "接在名词或用言连体形后，表示动作或状态的程度、概数，或在否定句中表示比较基准（不如……）。",
+        "contextual_template": "表示达到前项程度的比喻或比较基准。"
+      },
+      "senses": [
+        {
+          "id": "degree_comparison",
+          "title": "程度与概数",
+          "generic": "用具体事物或极端的比喻来说明程度之深，或接在数量词后表示大致数量。",
+          "contextual_template": "以具体事物或状态形容后项所达到的程度。"
+        },
+        {
+          "id": "negative_comparison",
+          "title": "否定比较基准",
+          "generic": "后项接否定表达，表示“没有前项那样……”“不如……”。",
+          "contextual_template": "与否定谓语呼应，表示后项未达到前项所指的程度。"
+        }
+      ],
+      "connections": [
+        { "id": "nom_hodo", "text": "名词／数量词／用言连体形 ＋ ほど" }
+      ],
+      "usage_notes": [
+        "与否定谓语呼应时（〜ほど〜ない）表示比较；前接「死ぬ」「泣きたい」等用言时常用于夸张形容程度。"
+      ],
+      "contrast_notes": [
+        "「ほど」侧重形容程度之深或与否定呼应表“不如……”；「くらい／ぐらい」多用于客观估算数量或轻量举出最低限度。"
+      ],
+      "examples": [
+        { "ja": "歩けないほど疲れた。", "zh": "累得走不动路。" },
+        { "ja": "今日は昨日ほど寒くない。", "zh": "今天没有昨天那么冷。" }
       ],
       "review_status": "reviewed"
     }

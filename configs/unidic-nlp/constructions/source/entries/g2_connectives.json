@@ -2349,7 +2349,7 @@
         }
       ],
       "usage_notes": [
-        "排除紧接「する／なる」的复合谓语用法，专注从句目的与方式连接。"
+        "前接非意志动词、可能态或否定形，表达为了促成某种状态而采取后续行动。"
       ],
       "contrast_notes": [
         "「ために」前后主语多一致且前接意志动词；「ように」前接可能、状态或否定动词。"
@@ -2488,6 +2488,47 @@
         {
           "ja": "遠くの山が夢のように見える。",
           "zh": "远处的山峦宛如梦境般显现。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.you_ni_simile",
+      "canonical_form": "〜のように／〜ように",
+      "function_title": "比况与比喻方式",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示状态、动作或性质如同前项事物一样，用于比喻、举例或依据前项方式行事。",
+        "contextual_template": "表示后续动作或状态如同「{antecedent}」一般。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom",
+          "text": "名词＋の ＋ ように"
+        },
+        {
+          "id": "clause",
+          "text": "用言连体形（た形・ている・形容词等）＋ ように"
+        }
+      ],
+      "usage_notes": [
+        "接在「名词＋の」后常表示比喻（像……一样）；接在动词过去形或「〜ている」后也可表示“正如……那样”。"
+      ],
+      "contrast_notes": [
+        "表比喻时「ように」前可接「名词＋の」或形容词；表目的时「ように」前接可能、状态或否定动词（如「忘れないように」）。"
+      ],
+      "examples": [
+        {
+          "ja": "氷のように冷たい風が吹いている。",
+          "zh": "吹着像冰一样寒冷的风。"
+        },
+        {
+          "ja": "以前お話ししたように、来週から新しい計画が始まります。",
+          "zh": "正如之前谈过的那样，下周起将启动新计划。"
         }
       ],
       "review_status": "reviewed"

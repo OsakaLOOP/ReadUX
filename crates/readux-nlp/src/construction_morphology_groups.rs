@@ -5,8 +5,11 @@
 //! 所有命中的 L4 算子仅记录于 `encloses_operator_ids`，绝不写入 `shadowed_l4_operator_ids`。
 
 use crate::{
-    construction::{MorphologyGroupExplanation, MorphologyGroupRuleSpec, MorphologyGroupStepSpec},
-    model::MorphemeToken,
+    construction::{
+        MorphologyGroupBranchSpec, MorphologyGroupExplanation, MorphologyGroupRuleSpec,
+        MorphologyGroupStepSpec,
+    },
+    model::{MorphemeToken, ProviderToken},
     morphology::{MorphologyArtifact, MorphologyChain, MorphologyOperator},
     phrase::AnalysisStatus,
 };
@@ -23,6 +26,7 @@ struct GroupCandidate {
 /// 在全量 L4 活用链上运行声明式算子序列匹配，产出无重叠的连续活用整行分组列表。
 pub(crate) fn build_morphology_groups(
     text: &str,
+    source_tokens: &[ProviderToken],
     morphemes: &[MorphemeToken],
     morphology: &MorphologyArtifact,
     rules: &[MorphologyGroupRuleSpec],
@@ -101,6 +105,34 @@ pub(crate) fn build_morphology_groups(
             }
             morpheme_indices.sort_unstable();
 
+            let last_op = slice_ops.last();
+            let last_op_kind = last_op.map(|o| o.kind.as_str()).unwrap_or("");
+            let last_m = morpheme_indices.last().copied();
+            let last_cform = last_m
+                .and_then(|m| source_tokens.get(m))
+                .and_then(|t| t.fields.get(5))
+                .and_then(|f| f.value.as_deref())
+                .unwrap_or("");
+            let is_sentence_final = last_m.is_some_and(|m| is_at_sentence_end(morphemes, m));
+
+            let mut row_label = rule.row_label.clone();
+            let mut entry_id = rule.entry_id.clone();
+            let mut resolved_sense_id = rule.default_sense_id.clone();
+            for branch in &rule.sense_branches {
+                if branch_matches(branch, last_op_kind, last_cform, is_sentence_final) {
+                    if let Some(rl) = &branch.row_label {
+                        row_label = rl.clone();
+                    }
+                    if let Some(eid) = &branch.entry_id {
+                        entry_id = eid.clone();
+                    }
+                    if branch.sense_id.is_some() {
+                        resolved_sense_id = branch.sense_id.clone();
+                    }
+                    break;
+                }
+            }
+
             out.push(MorphologyGroupExplanation {
                 id: format!("mgrp:{}:{}:{}", chain.chain_id, cand.start_op, cand.end_op),
                 rule_id: rule.id.clone(),
@@ -109,11 +141,11 @@ pub(crate) fn build_morphology_groups(
                 char_range: [char_start, char_end],
                 morpheme_indices,
                 surface,
-                entry_id: rule.entry_id.clone(),
+                entry_id,
                 group_kind: rule.group_kind.clone(),
-                row_label: rule.row_label.clone(),
+                row_label,
                 status: AnalysisStatus::Observed,
-                resolved_sense_id: rule.default_sense_id.clone(),
+                resolved_sense_id,
                 candidate_sense_ids: Vec::new(),
                 evidence: vec![format!(
                     "mgroup_seq:{}",
@@ -129,6 +161,42 @@ pub(crate) fn build_morphology_groups(
 
     out.sort_by_key(|g| (g.char_range[0], g.char_range[1]));
     out
+}
+
+fn is_at_sentence_end(morphemes: &[MorphemeToken], last_m: usize) -> bool {
+    let mut cursor = last_m + 1;
+    while let Some(tok) = morphemes.get(cursor) {
+        let pos0 = tok.pos[0].as_deref().unwrap_or("");
+        let surf = tok.surface.as_str();
+        if pos0 == "助詞" && matches!(surf, "よ" | "ね" | "ねえ" | "ねぇ" | "さ" | "な" | "わ" | "ぞ" | "ぜ" | "か" | "かな") {
+            cursor += 1;
+            continue;
+        }
+        return matches!(surf, "。" | "！" | "？" | "!" | "?" | "」" | "』" | "）" | ")");
+    }
+    true
+}
+
+fn branch_matches(
+    branch: &MorphologyGroupBranchSpec,
+    last_op_kind: &str,
+    last_cform: &str,
+    is_sentence_final: bool,
+) -> bool {
+    if !branch.last_op_kinds.is_empty() && !branch.last_op_kinds.iter().any(|k| k == last_op_kind) {
+        return false;
+    }
+    if !branch.last_cforms.is_empty()
+        && !branch.last_cforms.iter().any(|cf| last_cform.starts_with(cf.as_str()))
+    {
+        return false;
+    }
+    if let Some(req_sf) = branch.sentence_final {
+        if req_sf != is_sentence_final {
+            return false;
+        }
+    }
+    true
 }
 
 fn match_rule_at(
@@ -276,6 +344,7 @@ mod tests {
             min_matched_ops: 3,
             require_chain_pos: vec![],
             default_sense_id: None,
+            sense_branches: vec![],
             sequence: vec![
                 MorphologyGroupStepSpec { kinds: vec!["causative".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], optional: false },
                 MorphologyGroupStepSpec { kinds: vec!["passive_potential".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], optional: false },
@@ -284,7 +353,7 @@ mod tests {
             ],
         }];
 
-        let groups = build_morphology_groups(text, &[], &morph, &rules, &HashSet::new());
+        let groups = build_morphology_groups(text, &[], &[], &morph, &rules, &HashSet::new());
         assert_eq!(groups.len(), 1);
         assert_eq!(groups[0].rule_id, "e1.causative_passive_teiru");
         assert_eq!(

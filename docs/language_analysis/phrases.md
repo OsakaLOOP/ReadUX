@@ -1,6 +1,6 @@
 # L7 · 词元身份、构词、文节、小句与词组
 
-更新日期：2026-11-25。状态：已完成实施。本文说明语言分析 L7（L7.0–L7.4）的流水线架构、数据结构、判定规则与上下游联动。实测语料观测见 [GiNZA 观测记录](ginza_dependency_audit_2026-11-21.md)，历史问题映射见 [L7 问题与目标基线（已归档）](l7_issues_and_goals.md)，交付接口与验证命令见 [L7 阶段交接](l7_handoff.md)。
+更新日期：2026-11-25。状态：已完成实施。本文说明语言分析 L7（L7.0–L7.4）的流水线架构、数据结构、判定规则与上下游联动。实测语料观测见 [GiNZA 观测记录](ginza_dependency_audit_2026-11-21.md)，历史问题映射见 [L7 问题与目标基线（已归档）](archive/l7_issues_and_goals.md)，交付接口与验证命令见 [L7 阶段交接（已归档）](archive/l7_handoff.md)。
 
 ## 1. 流水线定位与模块映射
 
@@ -19,11 +19,11 @@ flowchart TD
 | --- | --- | --- |
 | L7.0 | GiNZA 适配器补充字段（`BasicPhrase`、`sub_tokens` `tag`/`inf`/`norm`、`bunsetu_bi_label`、`reading_form`、`clause_head`）、窗口外层句界对齐与双向来源索引 `SourceAlignmentIndex` | [nlp_adapters.py](../../scripts/nlp_adapters.py)、[document_plan.rs](../../crates/readux-core/src/document_plan.rs)、[source_alignment.rs](../../crates/readux-nlp/src/source_alignment.rs)、[linguistic_context.rs](../../crates/readux-nlp/src/linguistic_context.rs) |
 | L7.1 | 词元基础语法身份五步优先级判定、`fixed`/`cc` 复合功能聚合、接辞与复合名词整体词类推导（含 B/A 级子词保留） | [identity.rs](../../crates/readux-nlp/src/phrase/identity.rs)、[word_formation.rs](../../crates/readux-nlp/src/phrase/word_formation.rs)、[formation.rs](../../crates/readux-nlp/src/formation.rs) |
-| L7.1（L4 协同） | `接尾辞-形状詞的` 类别映射、`InsertionExecutor` 提示助词范围收紧、独立话语接续词分离与口语「って」还原 | [morphology_machine.rs](../../crates/readux-nlp/src/morphology_machine.rs) |
+| L7.1（L4 协同） | `接尾辞-形状詞的` 类别映射、`InsertionExecutor` 提示助词范围收紧、独立话语接续词分离与口语「って」还原 | [morphology_machine/](../../crates/readux-nlp/src/morphology_machine/mod.rs) |
 | L7.2 | 规范化语法文节构建（含闭引号回附、孤立开引号并入、闭引号后孤立助词/复合引述合并、谓语规则修正与主辞/附属分离）及 `bunsetsu.rs` 协议输出 | [phrase/bunsetsu.rs](../../crates/readux-nlp/src/phrase/bunsetsu.rs)、[bunsetsu.rs](../../crates/readux-nlp/src/bunsetsu.rs) |
 | L7.3 | 嵌套范围树、逻辑句重整、跨引号非法依存边修正、仅含连体修饰的标题引号放行、外层系词域区分及 `clause.rs` 协议输出 | [phrase/clause.rs](../../crates/readux-nlp/src/phrase/clause.rs)、[clause.rs](../../crates/readux-nlp/src/clause.rs) |
-| L7.4 | 八类修饰关系（含 `QuoteScope` 跨界修饰阻断）、七类词组闭合、口语倒装例外处理与基础格依存关系 | [structure.rs](../../crates/readux-nlp/src/phrase/structure.rs) |
-| 装配与联动 | 统一文档装配、完整单元缓存（`v9` / `ALGORITHM_REVISION = 4`）、查询目标构建与前端活用卡片过滤 | [phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs)、[unify.rs](../../crates/readux-nlp/src/unify.rs)、[targets.rs](../../crates/readux-core/src/dictionary/targets.rs)、[lookupPresentation.ts](../../src/reader/lookupPresentation.ts) |
+| L7.4 | 八类修饰关系（含 `QuoteScope` 跨界修饰阻断）、七类词组闭合、口语倒装例外处理与基础格依存关系 | [phrase/structure/](../../crates/readux-nlp/src/phrase/structure/mod.rs) |
+| 装配与联动 | 统一文档装配、完整单元缓存（`v9` / `ALGORITHM_REVISION = 4`）、查询目标构建与前端活用卡片过滤 | [phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs)、[unify.rs](../../crates/readux-nlp/src/unify.rs)、[targets/](../../crates/readux-core/src/dictionary/targets/mod.rs)、[lookupPresentation.ts](../../src/reader/lookupPresentation.ts) |
 
 ---
 
@@ -129,5 +129,5 @@ L7.3 将句法小句分析与表面标点断句分离，不直接沿用易受标
 
 `UnifiedDocument.phrase`（[phrase/mod.rs](../../crates/readux-nlp/src/phrase/mod.rs)，前端对应 [nlp.ts](../../src/types/nlp.ts)）包含 `token_identities`、`word_formations`、`quote_scopes`、`logical_sentences`、`bunsetsu`、`clauses`、`phrases`、`modifications` 与 `case_relations`，状态枚举 `AnalysisStatus` 为 `Observed | Candidate | Pending`（默认输出主选结果，局部多义时保留候选并置为 `Candidate`）。
 
-- **词汇查词与胶囊范围分离**（[targets.rs](../../crates/readux-core/src/dictionary/targets.rs)）：词典收录状态不再决定构词整体词类；连续候选枚举受语法文节与构词边界约束，移除无边界「と」通用拼接；未收录整词的构词保留整体范围与推导词类，同时提供 B/A 级子词与单语素查词；独立话语接续词、口语 `appositive_tte` 与无词汇父链的孤立功能链保留为可交互外层目标。
+- **词汇查词与胶囊范围分离**（[targets/](../../crates/readux-core/src/dictionary/targets/mod.rs)）：词典收录状态不再决定构词整体词类；连续候选枚举受语法文节与构词边界约束，移除无边界「と」通用拼接；未收录整词的构词保留整体范围与推导词类，同时提供 B/A 级子词与单语素查词；独立话语接续词、口语 `appositive_tte` 与无词汇父链的孤立功能链保留为可交互外层目标。
 - **前端投影联动**（[lookupPresentation.ts](../../src/reader/lookupPresentation.ts)）：优先读取 `document.phrase` 中 `word_formations` 与 `token_identities` 的整体词类过滤非活用构词的活用卡片，同时维持正文胶囊范围与语法文节的独立性。

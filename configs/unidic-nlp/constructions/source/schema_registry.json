@@ -126,7 +126,9 @@
       "直宾",
       "限定",
       "强调",
-      "格叠加"
+      "格叠加",
+      "程度",
+      "省略"
     ],
     "refined_adnominal": [
       "属性",
@@ -169,7 +171,9 @@
     "comitative": "共同对方",
     "quote_content": "引用内容",
     "particle_stack": "助词叠加",
-    "zero_temporal_quantity": "时间数量"
+    "zero_temporal_quantity": "时间数量",
+    "ellipsis_or_copula": "断定中顿・句末省略",
+    "temporal_or_ellipsis": "时间背景・句末省略"
   },
   "particle_layer_roles": {
     "case": "格关系",
@@ -277,7 +281,8 @@
     "adj_i",
     "adj_na_attributive",
     "copula_dearu",
-    "sahen_nominal_no"
+    "sahen_nominal_no",
+    "interrogative_clause"
   ],
   "consequent_kinds": [
     "nominal",
@@ -299,6 +304,7 @@
     "require_clause_initial",
     "require_non_clause_initial",
     "require_sentence_final",
+    "require_non_sentence_final",
     "require_host_clause_negative",
     "require_host_clause_past",
     "exclude_preceded_by_case_ni",

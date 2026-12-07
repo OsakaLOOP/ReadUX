@@ -7,7 +7,7 @@
 - **原始数据产物**：
   - 轻小说同书 171 单元对比报告：[l9_corpus_audit_v3_light_novel_2026-12-07.json](../../data/validation/l9_corpus_audit_v3_light_novel_2026-12-07.json)
   - 跨体裁 491 单元汇总报告：[l9_corpus_audit_v3_2026-12-07.json](../../data/validation/l9_corpus_audit_v3_2026-12-07.json)
-  - 前置 v2 基线报告：[L9 语料统计审计报告（2026-12-06）](l9_corpus_audit_2026-12-06.md)（[JSON](../../data/validation/l9_corpus_audit_2026-12-06.json)）
+  - 前置 v2 基线报告：[L9 语料统计审计报告（2026-12-06，已归档）](archive/l9_corpus_audit_2026-12-06.md)（[JSON](../../data/validation/l9_corpus_audit_2026-12-06.json)）
 
 ---
 

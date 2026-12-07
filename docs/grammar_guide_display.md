@@ -169,7 +169,7 @@ type GuideExample = {
 
 ## 8. 来源
 
-原稿为 `D:\DCMT\dev notes\ReadUX 日文语法指南.md`。原稿完整标题索引及既有标签资料见 [sources.md](../sources.md)。词典和活用数据制作分别参考 [词典与解释](dictionary.md)、[活用链配置](morphology_configuration.md)。
+原稿为 `D:\DCMT\dev notes\ReadUX 日文语法指南.md`。原稿完整标题索引及既有标签资料见 [sources.md](../sources.md)。词典和活用数据制作分别参考 [词典与解释](dictionary.md)、[活用规则配置](language_analysis/morphology_configuration.md)。
 
 例句的要求是插入在段落间, 不打断原文. 每个段落至少三个, 可视知识点情况和理解难度相应增加. 要求难度适中, 覆盖方面齐全, 不重复, 生动贴切, 语法和标记正确无误. 现在, 为1.1设计完整的例句表格, 可注明语法或词语的要点, 供后开发.
 

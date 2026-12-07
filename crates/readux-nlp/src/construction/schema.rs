@@ -1,0 +1,903 @@
+//! L9 构式识别引擎公开协议、声明式配置 Schema 与编译期锚点倒排索引。
+
+use crate::phrase::AnalysisStatus;
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::OnceLock,
+};
+
+pub const SCHEMA: &str = "readux.construction-artifact.v3";
+pub const ALGORITHM_REVISION: u32 = 6;
+
+pub const CATALOG_SOURCE: &str =
+    include_str!("../../../../configs/unidic-nlp/constructions/compiled/construction_matcher.json");
+
+/// 返回内置构式匹配目录的内容摘要修订号（用于缓存失效与状态诊断）。
+pub fn catalog_revision() -> &'static str {
+    &catalog().catalog_revision
+}
+
+// ============================================================================
+// 一、公开协议与内部对象模型
+// ============================================================================
+
+/// 构式教育语法七大类（G1–G7）。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ConstructionCategory {
+    /// G1：复合格助词 / 后置功能词
+    CompoundPostposition,
+    /// G2：复合接续与形式名词从句
+    ClausalConnective,
+    /// G3：功能谓语、句末情态与框式敬语
+    FunctionalPredicate,
+    /// G4：非连续呼应与对称框架
+    CorrelativeFrame,
+    /// G5：连体同位与例示引用
+    AdnominalQuotation,
+    /// G6：话语逻辑接续
+    DiscourseConnective,
+    /// G7：格框架惯用搭配
+    IdiomaticCollocation,
+}
+
+impl ConstructionCategory {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::CompoundPostposition => "G1",
+            Self::ClausalConnective => "G2",
+            Self::FunctionalPredicate => "G3",
+            Self::CorrelativeFrame => "G4",
+            Self::AdnominalQuotation => "G5",
+            Self::DiscourseConnective => "G6",
+            Self::IdiomaticCollocation => "G7",
+        }
+    }
+
+    pub fn zh_label(self) -> &'static str {
+        match self {
+            Self::CompoundPostposition => "复合格助词",
+            Self::ClausalConnective => "从句接续",
+            Self::FunctionalPredicate => "复合谓语",
+            Self::CorrelativeFrame => "呼应框架",
+            Self::AdnominalQuotation => "连体同位",
+            Self::DiscourseConnective => "话语接续",
+            Self::IdiomaticCollocation => "惯用搭配",
+        }
+    }
+}
+
+/// 三层拓扑单向执行分层。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtractionPass {
+    Pass1LocalCore,
+    Pass2CrossBunsetsu,
+    Pass3CorrelativeFrame,
+}
+
+impl ExtractionPass {
+    pub fn short_label(self) -> &'static str {
+        match self {
+            Self::Pass1LocalCore => "Pass 1 · 局部紧邻核心",
+            Self::Pass2CrossBunsetsu => "Pass 2 · 跨文节接续与搭配",
+            Self::Pass3CorrelativeFrame => "Pass 3 · 非连续呼应框架",
+        }
+    }
+}
+
+/// 词元命中构式时的角色（用于 UI 决定优先显示构式词条还是原词词典）。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ConstructionHitRole {
+    Skeleton,
+    TailInflection,
+    Argument,
+}
+
+/// 词元反查索引项。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MorphemeConstructionRef {
+    pub occurrence_id: String,
+    pub rule_id: String,
+    pub category: ConstructionCategory,
+    pub hit_role: ConstructionHitRole,
+}
+
+/// 构式骨架内部扁平组成元素（非递归，仅记录本句组成片段）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ConstituentElement {
+    pub slot_name: String,
+    pub role: String,
+    pub label: String,
+    pub surface: String,
+    pub lemma: String,
+    pub char_range: [usize; 2],
+    pub morpheme_indices: Vec<usize>,
+    #[serde(default)]
+    pub variant_id: Option<String>,
+}
+
+/// 具名槽位绑定结果（区分骨架槽与语境引数槽）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BoundSlot {
+    pub name: String,
+    pub role: String,
+    pub surface: String,
+    pub char_range: [usize; 2],
+    pub morpheme_indices: Vec<usize>,
+    #[serde(default)]
+    pub grammatical_form: Option<String>,
+}
+
+/// 尾部 1 层 L4 外延活用摘要（平铺附加，不构成递归构式）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TailInflectionSummary {
+    pub surface: String,
+    pub char_range: [usize; 2],
+    pub morpheme_indices: Vec<usize>,
+    pub steps: Vec<TailInflectionStep>,
+    pub summary_label: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TailInflectionStep {
+    pub operator_id: String,
+    pub kind: String,
+    pub label: String,
+    pub surface: String,
+    pub char_range: [usize; 2],
+}
+
+/// L7 范围托盘从句折叠提示（用于合并功能谓语产生的机械双层从句）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ClauseFoldingHint {
+    pub outer_clause_id: Option<String>,
+    pub inner_clause_id: Option<String>,
+    pub folded_range: [usize; 2],
+    pub label: String,
+}
+
+/// 规则审计与反例拦截诊断项（供检查器观察匹配与排除轨迹；会话投影与缓存落盘时剥离）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ConstructionDiagnostic {
+    pub rule_id: String,
+    pub pass: ExtractionPass,
+    pub outcome: String, // "matched" | "excluded" | "superseded"
+    pub char_range: [usize; 2],
+    pub surface: String,
+    pub reason: String,
+}
+
+/// 统一 12 类复句逻辑关系（贯通 L4 基础接续助词、L9 G2 从句接续与 G4 跨分句呼应框架）。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ClauseRelationKind {
+    Causal,
+    Conditional,
+    Concessive,
+    Temporal,
+    Discovery,
+    Purpose,
+    Result,
+    ContrastParallel,
+    AdditiveProgressive,
+    ProportionalConcomitant,
+    MannerState,
+    CleftExplanation,
+}
+
+impl ClauseRelationKind {
+    pub fn zh_label(self) -> &'static str {
+        match self {
+            Self::Causal => "因果理由",
+            Self::Conditional => "条件假定",
+            Self::Concessive => "逆接让步",
+            Self::Temporal => "时间继起",
+            Self::Discovery => "既定发现",
+            Self::Purpose => "目的用途",
+            Self::Result => "结果归结",
+            Self::ContrastParallel => "对比并列",
+            Self::AdditiveProgressive => "递进反差",
+            Self::ProportionalConcomitant => "伴随比例",
+            Self::MannerState => "方式付带",
+            Self::CleftExplanation => "分裂解释",
+        }
+    }
+}
+
+/// 统一复句逻辑关系投影项（供 L7 句法图精化从句连线标签及复句分析消费）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ClauseRelationRef {
+    pub id: String,
+    pub source: String, // "construction" | "l4_connective"
+    pub kind: ClauseRelationKind,
+    pub role_label: String,
+    pub status: AnalysisStatus,
+    #[serde(default)]
+    pub candidate_kinds: Vec<ClauseRelationKind>,
+    #[serde(default)]
+    pub sub_clause_id: Option<String>,
+    #[serde(default)]
+    pub host_clause_id: Option<String>,
+    pub marker_surface: String,
+    pub marker_range: [usize; 2],
+    #[serde(default)]
+    pub sub_range: Option<[usize; 2]>,
+    #[serde(default)]
+    pub host_range: Option<[usize; 2]>,
+    #[serde(default)]
+    pub occurrence_id: Option<String>,
+    #[serde(default)]
+    pub evidence: Vec<String>,
+}
+
+/// 单个已识别的固定构式或搭配实例（v2 轻量实例协议：静态词条由前端按 `entry_id` 关联）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ConstructionOccurrence {
+    pub id: String,
+    pub rule_id: String,
+    pub entry_id: String,
+    pub pass: ExtractionPass,
+    pub category: ConstructionCategory,
+    pub status: AnalysisStatus,
+    pub actual_surface: String,
+    pub skeleton_ranges: Vec<[usize; 2]>,
+    pub full_span_range: [usize; 2],
+    pub morpheme_indices: Vec<usize>,
+    pub constituents: Vec<ConstituentElement>,
+    pub slots: Vec<BoundSlot>,
+    #[serde(default)]
+    pub variant_ids: Vec<String>,
+    #[serde(default)]
+    pub tail_inflection: Option<TailInflectionSummary>,
+    #[serde(default)]
+    pub matched_connection_id: Option<String>,
+    #[serde(default)]
+    pub resolved_sense_id: Option<String>,
+    #[serde(default)]
+    pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub related_occurrence_ids: Vec<String>,
+    #[serde(default)]
+    pub supersedes_occurrence_ids: Vec<String>,
+    #[serde(default)]
+    pub superseded_by_occurrence_id: Option<String>,
+    #[serde(default)]
+    pub shadowed_l4_operator_ids: Vec<String>,
+    #[serde(default)]
+    pub clause_folding_hint: Option<ClauseFoldingHint>,
+    #[serde(default)]
+    pub refined_role: Option<String>,
+    #[serde(default)]
+    pub clause_relation_kind: Option<ClauseRelationKind>,
+    #[serde(default)]
+    pub evidence: Vec<String>,
+}
+
+/// 关系解释所绑定的 L7 句法目标类型（子域 B）。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum RelationTargetKind {
+    CaseRelation,
+    Modification,
+    Coordination,
+    ClauseLink,
+    BunsetsuDep,
+}
+
+/// 助词叠加栈单层解析项（区分格关系、名词化、提示对比、限定、强调、句末语气等层次）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ParticleStackLayer {
+    pub surface: String,
+    pub lemma: String,
+    pub role: String,
+    pub role_label: String,
+    #[serde(default)]
+    pub entry_id: Option<String>,
+    pub char_range: [usize; 2],
+    #[serde(default)]
+    pub morpheme_indices: Vec<usize>,
+}
+
+/// 子域 B：句法关系与格助词/叠加栈解释对象（直接绑定 L7 边 ID）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RelationExplanation {
+    pub id: String,
+    pub target_kind: RelationTargetKind,
+    pub l7_ref_id: String,
+    pub entry_id: String,
+    /// 图上精化或保留短标签（2–4 字）
+    pub short_label: String,
+    /// 面板展示的角色说明名
+    pub refined_role_title: String,
+    /// 为 true 表示原 L7 短标签已自洽，仅挂载下钻词条
+    #[serde(default)]
+    pub preserves_l7_label: bool,
+    pub status: AnalysisStatus,
+    #[serde(default)]
+    pub resolved_sense_id: Option<String>,
+    #[serde(default)]
+    pub candidate_sense_ids: Vec<String>,
+    pub representative_surface: String,
+    pub representative_range: [usize; 2],
+    #[serde(default)]
+    pub representative_morpheme_indices: Vec<usize>,
+    pub source_surface: String,
+    pub source_range: [usize; 2],
+    #[serde(default)]
+    pub source_morpheme_indices: Vec<usize>,
+    pub target_surface: String,
+    pub target_range: [usize; 2],
+    #[serde(default)]
+    pub target_morpheme_indices: Vec<usize>,
+    #[serde(default)]
+    pub particle_stack: Vec<ParticleStackLayer>,
+    /// 子域 D：关联的 L4 算子 ID 列表（仅作形态—句法桥接，不屏蔽 L4）
+    #[serde(default)]
+    pub related_l4_operator_ids: Vec<String>,
+    /// 若该边由某条子域 A 构式主导，记录其 occurrence ID
+    #[serde(default)]
+    pub related_occurrence_id: Option<String>,
+    #[serde(default)]
+    pub clause_relation_kind: Option<ClauseRelationKind>,
+    #[serde(default)]
+    pub evidence: Vec<String>,
+}
+
+/// 子域 C：连续活用整行分组与整体解释对象（包含而非替代 L4 算子）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MorphologyGroupExplanation {
+    pub id: String,
+    pub rule_id: String,
+    pub chain_id: String,
+    /// 显式包含的 L4 算子 ID 列表（绝不写入 shadowed_l4_operator_ids）
+    pub encloses_operator_ids: Vec<String>,
+    pub char_range: [usize; 2],
+    #[serde(default)]
+    pub morpheme_indices: Vec<usize>,
+    pub surface: String,
+    pub entry_id: String,
+    pub group_kind: String,
+    /// 接续图行头/行标短名
+    pub row_label: String,
+    pub status: AnalysisStatus,
+    #[serde(default)]
+    pub resolved_sense_id: Option<String>,
+    #[serde(default)]
+    pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub evidence: Vec<String>,
+}
+
+/// 统一词元级语法索引目标类别。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum GrammarRefKind {
+    Construction,
+    Relation,
+    MorphologyGroup,
+}
+
+/// 统一词元级三角色命中分级（默认优先级：Representative > MorphologyGroup > Composition）。
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum GrammarHitRole {
+    Representative,
+    MorphologyGroup,
+    Composition,
+}
+
+/// 词元级多角色反查索引项（贯通构式、关系与连续活用三类对象）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MorphemeGrammarRef {
+    pub target_kind: GrammarRefKind,
+    pub target_id: String,
+    pub entry_id: String,
+    pub hit_role: GrammarHitRole,
+    pub short_label: String,
+}
+
+/// 构式与句级语法解释层完整产物（挂载于 `UnifiedDocument.construction`）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ConstructionArtifact {
+    pub schema: String,
+    /// 子域 A：固定构式与半固定表达（G1-G7）
+    #[serde(default)]
+    pub occurrences: Vec<ConstructionOccurrence>,
+    /// 子域 B：有意义句法关系与格助词/叠加栈解释
+    #[serde(default)]
+    pub relation_explanations: Vec<RelationExplanation>,
+    /// 子域 C：连续活用整行分组与整体解释（绑定 L4 chain_id 与 operator_ids，包含而非替代）
+    #[serde(default)]
+    pub morphology_groups: Vec<MorphologyGroupExplanation>,
+    /// 向后兼容保留的复句关系摘要
+    #[serde(default)]
+    pub clause_relations: Vec<ClauseRelationRef>,
+    /// 向后兼容保留的构式词元索引
+    #[serde(default)]
+    pub morpheme_index: BTreeMap<usize, Vec<MorphemeConstructionRef>>,
+    /// 统一词元级多角色反查索引（区分 Representative / MorphologyGroup / Composition）
+    #[serde(default)]
+    pub grammar_index: BTreeMap<usize, Vec<MorphemeGrammarRef>>,
+    #[serde(default)]
+    pub category_index: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    pub shadowed_l4_operator_ids: Vec<String>,
+    #[serde(default)]
+    pub diagnostics: Vec<ConstructionDiagnostic>,
+}
+
+impl Default for ConstructionArtifact {
+    fn default() -> Self {
+        Self {
+            schema: SCHEMA.into(),
+            occurrences: Vec::new(),
+            relation_explanations: Vec::new(),
+            morphology_groups: Vec::new(),
+            clause_relations: Vec::new(),
+            morpheme_index: BTreeMap::new(),
+            grammar_index: BTreeMap::new(),
+            category_index: BTreeMap::new(),
+            shadowed_l4_operator_ids: Vec::new(),
+            diagnostics: Vec::new(),
+        }
+    }
+}
+
+// ============================================================================
+// 二、声明式 JSON 规则配置 Schema
+// ============================================================================
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub(crate) struct RelationMatchSpec {
+    #[serde(default)]
+    pub primary_particle: Option<String>,
+    #[serde(default)]
+    pub marker_kind: Option<String>,
+    #[serde(default)]
+    pub stack_surface: Option<String>,
+    #[serde(default)]
+    pub stack_prefix: Option<String>,
+    #[serde(default)]
+    pub stack_suffix: Option<String>,
+    #[serde(default)]
+    pub min_layers: Option<usize>,
+    #[serde(default)]
+    pub method: Option<String>,
+    #[serde(default)]
+    pub markers: Vec<String>,
+    #[serde(default)]
+    pub marker_mode: Option<String>,
+    #[serde(default)]
+    pub l4_op_kinds: Vec<String>,
+    #[serde(default)]
+    pub dep_labels: Vec<String>,
+    #[serde(default)]
+    pub target_kind: Option<String>,
+    #[serde(default)]
+    pub condition: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct RelationSenseBranchSpec {
+    #[serde(default)]
+    pub sense_id: Option<String>,
+    #[serde(default)]
+    pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub when: Option<String>,
+    #[serde(default)]
+    pub short_label: Option<String>,
+    #[serde(default)]
+    pub dynamic_short_label: Option<String>,
+    #[serde(default)]
+    pub refined_role_title: Option<String>,
+    #[serde(default)]
+    pub preserves_l7_label: Option<bool>,
+    #[serde(default)]
+    pub status: Option<AnalysisStatus>,
+    #[serde(default)]
+    pub clause_relation_kind: Option<ClauseRelationKind>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct RelationRuleSpec {
+    pub id: String,
+    #[allow(dead_code)]
+    pub category: String,
+    pub entry_id: String,
+    pub target_kind: RelationTargetKind,
+    pub short_label: String,
+    pub refined_role_title: String,
+    #[serde(default)]
+    pub preserves_l7_label: bool,
+    #[serde(default = "default_priority")]
+    pub priority: i32,
+    #[serde(default)]
+    pub clause_relation_kind: Option<ClauseRelationKind>,
+    #[serde(default)]
+    pub default_sense_id: Option<String>,
+    #[serde(default)]
+    pub related_l4_ops: Vec<String>,
+    #[serde(default)]
+    pub sense_branches: Vec<RelationSenseBranchSpec>,
+    #[serde(default)]
+    pub r#match: RelationMatchSpec,
+}
+
+/// 返回内置编译完成的 R1/R2 关系规则清单（已按优先级降序排列）。
+#[cfg(test)]
+pub(crate) fn builtin_relation_rules() -> &'static [RelationRuleSpec] {
+    &catalog().relation_rules
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct MorphologyGroupStepSpec {
+    #[serde(default)]
+    pub kinds: Vec<String>,
+    #[serde(default)]
+    pub concept_ids: Vec<String>,
+    #[serde(default)]
+    pub surfaces: Vec<String>,
+    #[serde(default)]
+    pub normalized_forms: Vec<String>,
+    #[serde(default)]
+    pub optional: bool,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct MorphologyGroupBranchSpec {
+    #[serde(default)]
+    pub last_op_kinds: Vec<String>,
+    #[serde(default)]
+    pub last_cforms: Vec<String>,
+    #[serde(default)]
+    pub sentence_final: Option<bool>,
+    #[serde(default)]
+    pub row_label: Option<String>,
+    #[serde(default)]
+    pub entry_id: Option<String>,
+    #[serde(default)]
+    pub sense_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct MorphologyGroupRuleSpec {
+    pub id: String,
+    pub entry_id: String,
+    pub group_kind: String,
+    pub row_label: String,
+    #[serde(default = "default_priority")]
+    pub priority: i32,
+    #[serde(default = "default_min_matched_ops")]
+    pub min_matched_ops: usize,
+    #[serde(default)]
+    pub require_chain_pos: Vec<String>,
+    #[serde(default)]
+    pub default_sense_id: Option<String>,
+    #[serde(default)]
+    pub sense_branches: Vec<MorphologyGroupBranchSpec>,
+    pub sequence: Vec<MorphologyGroupStepSpec>,
+}
+
+fn default_min_matched_ops() -> usize {
+    1
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct CompiledMatcherFile {
+    #[allow(dead_code)]
+    pub(super) schema: String,
+    pub(super) catalog_revision: String,
+    pub(super) rules: Vec<ConstructionRuleSpec>,
+    #[serde(default)]
+    pub(super) relation_rules: Vec<RelationRuleSpec>,
+    #[serde(default)]
+    pub(super) morphology_group_rules: Vec<MorphologyGroupRuleSpec>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct ConstructionRuleSpec {
+    pub(super) id: String,
+    pub(super) entry_id: String,
+    pub(super) pass: ExtractionPass,
+    pub(super) category: ConstructionCategory,
+    #[serde(default = "default_priority")]
+    pub(super) priority: i32,
+    pub(super) matcher: MatcherSpec,
+    #[serde(default)]
+    pub(super) branch_rules: BranchRulesSpec,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub(super) struct BranchRulesSpec {
+    #[serde(default)]
+    pub(super) connections: Vec<BranchConditionSpec>,
+    #[serde(default)]
+    pub(super) senses: Vec<BranchConditionSpec>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct BranchConditionSpec {
+    pub(super) branch_id: String,
+    pub(super) when: String,
+}
+
+fn default_priority() -> i32 {
+    100
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(super) enum MatcherSpec {
+    LocalSkeleton {
+        #[serde(default)]
+        anchors: AnchorSpec,
+        skeleton: Vec<SkeletonSlotSpec>,
+        #[serde(default)]
+        antecedent: Option<ExternalSlotSpec>,
+        #[serde(default)]
+        consequent: Option<ExternalSlotSpec>,
+        #[serde(default)]
+        tail_inflection_slot: Option<String>,
+        #[serde(default)]
+        exclusions: Vec<String>,
+        #[serde(default)]
+        shadow_l4_inside: bool,
+        #[serde(default)]
+        clause_folding: bool,
+        #[serde(default)]
+        refined_role: Option<String>,
+        #[serde(default)]
+        clause_relation_kind: Option<ClauseRelationKind>,
+    },
+    Collocation {
+        arg_lemmas: Vec<String>,
+        #[serde(default)]
+        allowed_particles: Vec<String>,
+        pred_lemmas: Vec<String>,
+        #[serde(default)]
+        predicate_polarity: Option<String>,
+        #[serde(default)]
+        dep_class: Option<String>,
+        #[serde(default)]
+        refined_role: Option<String>,
+        #[serde(default)]
+        clause_relation_kind: Option<ClauseRelationKind>,
+    },
+    Correlative {
+        mode: String,
+        #[serde(default)]
+        head_lemmas: Vec<String>,
+        #[serde(default)]
+        head_particles: Vec<String>,
+        #[serde(default)]
+        head_rule_ids: Vec<String>,
+        #[serde(default)]
+        head_l4_operators: Vec<String>,
+        #[serde(default)]
+        head_following_sequences: Vec<Vec<String>>,
+        #[serde(default)]
+        focus_particles: Vec<String>,
+        #[serde(default)]
+        sibling_particles: Vec<String>,
+        #[serde(default)]
+        tail_particles: Vec<String>,
+        #[serde(default)]
+        tail_rule_ids: Vec<String>,
+        #[serde(default)]
+        tail_l4_operators: Vec<String>,
+        #[serde(default)]
+        tail_forms: Vec<String>,
+        #[serde(default)]
+        tail_following_surfaces: Vec<String>,
+        #[serde(default)]
+        require_same_lemma: bool,
+        #[serde(default = "default_max_hops")]
+        max_clause_hops: usize,
+        #[serde(default)]
+        supersedes_tail: bool,
+        #[serde(default)]
+        supersedes_head: bool,
+        #[serde(default)]
+        supersedes_both: bool,
+        #[serde(default)]
+        supersedes_tail_rule_ids: Vec<String>,
+        #[serde(default)]
+        head: Option<BiAnchorEndpointSpec>,
+        #[serde(default)]
+        tail: Option<BiAnchorEndpointSpec>,
+        #[serde(default)]
+        relation: Option<BiAnchorRelationSpec>,
+        #[serde(default)]
+        supersedes: Option<String>,
+        #[serde(default)]
+        refined_role: Option<String>,
+        #[serde(default)]
+        clause_relation_kind: Option<ClauseRelationKind>,
+    },
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub(super) struct BiAnchorEndpointSpec {
+    pub(super) anchor_kind: String, // "construction" | "l4_operator" | "lemma" | "particle" | "sequence" | "predicate_feature"
+    #[serde(default)]
+    pub(super) rule_ids: Vec<String>,
+    #[serde(default)]
+    pub(super) l4_operators: Vec<String>,
+    #[serde(default)]
+    pub(super) lemmas: Vec<String>,
+    #[serde(default)]
+    pub(super) surfaces: Vec<String>,
+    #[serde(default)]
+    pub(super) particles: Vec<String>,
+    #[serde(default)]
+    pub(super) sequences: Vec<Vec<String>>,
+    #[serde(default)]
+    pub(super) polarity: Option<String>, // "any" | "positive" | "negative"
+    #[serde(default)]
+    pub(super) tense: Option<String>, // "any" | "past" | "nonpast"
+    #[serde(default)]
+    pub(super) pos_major: Vec<String>,
+    #[serde(default)]
+    pub(super) expand_bunsetsu: bool,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub(super) struct BiAnchorRelationSpec {
+    #[serde(default)]
+    pub(super) clause_topology: Option<String>, // "same_clause" | "dep_to_parent_clause" | "sibling_clauses" | "advmod_chain" | "any_in_hops"
+    #[serde(default = "default_max_hops")]
+    pub(super) max_clause_hops: usize,
+    #[serde(default)]
+    pub(super) require_same_lemma: bool,
+    #[serde(default = "default_true")]
+    pub(super) require_head_before_tail: bool,
+    #[serde(default)]
+    pub(super) max_token_distance: Option<usize>,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_max_hops() -> usize {
+    2
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub(super) struct AnchorSpec {
+    #[serde(default)]
+    pub(super) fixed_surfaces: Vec<String>,
+    #[serde(default)]
+    pub(super) lemmas: Vec<String>,
+    #[serde(default)]
+    pub(super) surfaces: Vec<String>,
+    #[serde(default)]
+    pub(super) l4_operators: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct SkeletonSlotSpec {
+    pub(super) name: String,
+    pub(super) role: String,
+    pub(super) label: String,
+    #[serde(default)]
+    pub(super) optional: bool,
+    #[serde(default)]
+    pub(super) allow_gap_tokens: usize,
+    pub(super) alternatives: Vec<Vec<TokenMatcherSpec>>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub(super) struct TokenMatcherSpec {
+    #[serde(default)]
+    pub(super) surfaces: Vec<String>,
+    #[serde(default)]
+    pub(super) lemmas: Vec<String>,
+    #[serde(default)]
+    pub(super) pos_major: Vec<String>,
+    #[serde(default)]
+    pub(super) ud_pos: Vec<String>,
+    #[serde(default)]
+    pub(super) not_surfaces: Vec<String>,
+    #[serde(default)]
+    pub(super) variant_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct ExternalSlotSpec {
+    #[serde(default)]
+    pub(super) accept: Vec<String>,
+    #[serde(default)]
+    pub(super) dep_class: Option<String>,
+    #[serde(default)]
+    pub(super) expand: Option<String>,
+    #[serde(default)]
+    pub(super) linking_bridges: Vec<String>,
+    #[serde(default)]
+    pub(super) optional: bool,
+}
+
+// ============================================================================
+// 三、编译期锚点倒排索引
+// ============================================================================
+
+pub(super) struct CompiledCatalog {
+    pub(super) catalog_revision: String,
+    pub(super) rules: Vec<ConstructionRuleSpec>,
+    pub(super) relation_rules: Vec<RelationRuleSpec>,
+    pub(super) morphology_group_rules: Vec<MorphologyGroupRuleSpec>,
+    pub(super) max_anchor_lookback: Vec<usize>,
+    pub(super) by_fixed_surface: HashMap<String, Vec<usize>>,
+    pub(super) by_lemma: HashMap<String, Vec<usize>>,
+    pub(super) by_surface: HashMap<String, Vec<usize>>,
+    pub(super) by_l4_op: HashMap<String, Vec<usize>>,
+    pub(super) collocation_rules: Vec<usize>,
+    pub(super) correlative_rules: Vec<usize>,
+}
+
+static CATALOG: OnceLock<CompiledCatalog> = OnceLock::new();
+
+pub(super) fn catalog() -> &'static CompiledCatalog {
+    CATALOG.get_or_init(|| {
+        compile_catalog(CATALOG_SOURCE).expect("内置构式编译产物 construction_matcher.json 解析失败")
+    })
+}
+
+fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
+    let parsed: CompiledMatcherFile =
+        serde_json::from_str(json_str).map_err(|e| format!("构式规则解析错误：{e}"))?;
+    let mut sorted_relation_rules = parsed.relation_rules;
+    sorted_relation_rules.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| a.id.cmp(&b.id)));
+    let mut cat = CompiledCatalog {
+        catalog_revision: parsed.catalog_revision,
+        max_anchor_lookback: Vec::with_capacity(parsed.rules.len()),
+        rules: parsed.rules,
+        relation_rules: sorted_relation_rules,
+        morphology_group_rules: parsed.morphology_group_rules,
+        by_fixed_surface: HashMap::new(),
+        by_lemma: HashMap::new(),
+        by_surface: HashMap::new(),
+        by_l4_op: HashMap::new(),
+        collocation_rules: Vec::new(),
+        correlative_rules: Vec::new(),
+    };
+    for (idx, rule) in cat.rules.iter().enumerate() {
+        let mut lookback = 3usize;
+        match &rule.matcher {
+            MatcherSpec::LocalSkeleton { anchors, skeleton, .. } => {
+                let skel_max_tokens: usize = skeleton
+                    .iter()
+                    .map(|s| {
+                        let max_alt = s.alternatives.iter().map(|a| a.len()).max().unwrap_or(1);
+                        max_alt + s.allow_gap_tokens
+                    })
+                    .sum();
+                lookback = skel_max_tokens.clamp(3, 10);
+                for s in &anchors.fixed_surfaces {
+                    cat.by_fixed_surface.entry(s.clone()).or_default().push(idx);
+                }
+                for l in &anchors.lemmas {
+                    cat.by_lemma.entry(l.clone()).or_default().push(idx);
+                }
+                for s in &anchors.surfaces {
+                    cat.by_surface.entry(s.clone()).or_default().push(idx);
+                }
+                for op in &anchors.l4_operators {
+                    cat.by_l4_op.entry(op.clone()).or_default().push(idx);
+                }
+            }
+            MatcherSpec::Collocation { .. } => {
+                cat.collocation_rules.push(idx);
+            }
+            MatcherSpec::Correlative { .. } => {
+                cat.correlative_rules.push(idx);
+            }
+        }
+        cat.max_anchor_lookback.push(lookback);
+    }
+    Ok(cat)
+}

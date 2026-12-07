@@ -50,6 +50,7 @@ export function useReaderSearch(params: {
   preparedChars: Ref<string[]>;
   resolveChapter: (offset: number) => string;
   pageNumberForOffset: (offset: number) => number | undefined;
+  layoutEpoch?: Ref<number>;
 }) {
   const query = ref("");
   const debouncedQuery = ref("");
@@ -114,6 +115,10 @@ export function useReaderSearch(params: {
     }, 180);
   });
 
+  watch(caseInsensitive, () => {
+    activeIndex.value = 0;
+  });
+
   const resultBundle = computed<{ matches: FindMatch[]; truncated: boolean }>(() => {
     const q = debouncedQuery.value;
     if (!q) return { matches: [], truncated: false };
@@ -127,6 +132,7 @@ export function useReaderSearch(params: {
   const truncated = computed(() => resultBundle.value.truncated);
 
   const previews = computed<SearchHitPreview[]>(() => {
+    void params.layoutEpoch?.value;
     if (viewMode.value !== "expanded" || matches.value.length === 0) return [];
     return buildSearchHitPreviews(
       params.preparedChars.value,
@@ -180,21 +186,30 @@ export function useReaderSearch(params: {
     return null;
   }
 
-  function commitQueryNow() {
+  function commitQueryNow(): boolean {
     if (debounceTimer !== null) {
       window.clearTimeout(debounceTimer);
       debounceTimer = null;
     }
     const trimmed = query.value.trim();
+    const changed = trimmed !== debouncedQuery.value;
     debouncedQuery.value = trimmed;
     if (trimmed) pushRecentQuery(trimmed);
+    return changed;
   }
 
   function stepHit(step: -1 | 1): FindMatch | null {
-    commitQueryNow();
+    const queryChanged = commitQueryNow();
     const list = matches.value;
-    if (list.length === 0) return null;
-    activeIndex.value = (activeIndex.value + step + list.length) % list.length;
+    if (list.length === 0) {
+      activeIndex.value = 0;
+      return null;
+    }
+    if (queryChanged) {
+      activeIndex.value = step > 0 ? 0 : list.length - 1;
+    } else {
+      activeIndex.value = (activeIndex.value + step + list.length) % list.length;
+    }
     persistCurrent(params.bookId.value);
     return list[activeIndex.value] ?? null;
   }

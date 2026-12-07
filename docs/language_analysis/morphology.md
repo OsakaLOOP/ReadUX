@@ -4,7 +4,7 @@
 
 ## 输入与基本对象
 
-[morphology.rs](../../crates/readux-nlp/src/morphology.rs) 的 `collect_with_external` 接收 UniDic 来源 token、统一 morpheme 及完整外部来源，先检查双方数量、范围和表面串，再调用 `collect_atoms` 与 [morphology_machine.rs](../../crates/readux-nlp/src/morphology_machine.rs) 的 `compose`。结果协议为 `readux.morphology-artifact.v3`。
+[morphology.rs](../../crates/readux-nlp/src/morphology.rs) 的 `collect_with_external` 接收 UniDic 来源 token、统一 morpheme 及完整外部来源，先检查双方数量、范围和表面串，再调用 `collect_atoms` 与 [morphology_machine/](../../crates/readux-nlp/src/morphology_machine/mod.rs) 的 `compose`。结果协议为 `readux.morphology-artifact.v3`。
 
 | 对象 | 含义及主要字段 |
 | --- | --- |
@@ -129,6 +129,6 @@ occurrence 从非原子 operator 生成，保留相关实例 ID、成员、候�
 
 常规链保存 `observed` 等状态；输入约束、路径冲突和深度超限保留主选结构与诊断并标为 `candidate`；未连接的助动词保留 `pending` 与 `unattached_auxiliary` 诊断，下游词典查询与投影按独立词元处理，不悬置为未决项。候选字段可保存被动／可能等解释选项，语义选择按实际执行证据与下游优先级确定。
 
-现有验证入口包括 [morphology_reconstruction.rs](../../crates/readux-nlp/tests/morphology_reconstruction.rs)、[morphology_stages_5_6.rs](../../crates/readux-nlp/tests/morphology_stages_5_6.rs)、[p4_language.rs](../../crates/readux-core/tests/p4_language.rs) 及前端投影样例。既有执行计划和覆盖表用于追溯阶段记录，当前契约以本文、L5 和实际实现为准。
+现有验证入口包括 [morphology_reconstruction/](../../crates/readux-nlp/tests/morphology_reconstruction/main.rs)、[morphology_stages_5_6.rs](../../crates/readux-nlp/tests/morphology_stages_5_6.rs)、[p4_language.rs](../../crates/readux-core/tests/p4_language.rs) 及前端投影样例。既有执行计划和覆盖表用于追溯阶段记录，当前契约以本文、L5 和实际实现为准。
 
 规则的细分类别、同形区别、前接要求及JSON样例见[分类与编写指南](morphology_rule_categories.md)，各执行器实际读取的字段见 [L5](morphology_configuration.md#各执行器实际读取哪些元数据)。名称、讲解和图示的统一设计及现有差异见[显示规范](morphology_display_conventions.md)。

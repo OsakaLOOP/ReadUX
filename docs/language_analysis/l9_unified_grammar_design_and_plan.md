@@ -1,6 +1,6 @@
 # L9 · 统一句级语法解释架构设计与实施记录（v2.0）
 
-更新日期：2026-12-07。本文承接 [L9 构式识别设计（v1.2）](construction_patterns.md) 与 [L8 格关系设计草案](case_dependencies.md)，说明 **L9 定位调整、统一句级语法解释架构（四大正交子域与 v3 运行协议）、多形态界面呈现规范及 M0–M6 实施状态**。首轮语料统计基线见 [L9 语料统计审计报告（2026-12-06）](l9_corpus_audit_2026-12-06.md)。
+更新日期：2026-12-07。本文为 L9 现行唯一主文档（承接已归档的 [L9 v1.2 设计](archive/construction_patterns_v1.2.md) 与 [L8 格关系草案](archive/case_dependencies_l8_draft.md)），说明 **L9 定位调整、统一句级语法解释架构（四大正交子域与 v3 运行协议）、多形态界面呈现规范及 M0–M6 实施状态**。源目录字段规范与校验见 [constructions/source/README.md](../../configs/unidic-nlp/constructions/source/README.md)；语料统计参见 [v3 多体裁复测报告](l9_corpus_audit_v3_2026-12-07.md)（v2 基线已归档至 [l9_corpus_audit_2026-12-06.md](archive/l9_corpus_audit_2026-12-06.md)）。
 
 ---
 
@@ -29,10 +29,10 @@ L9 在 Rust 核心包 `crates/readux-nlp/src/` 中按职责拆分为三个协同
 
 | 子域 | 覆盖对象 | 规则与词条源 | Rust 实现模块 |
 | :--- | :--- | :--- | :--- |
-| **子域 A · 构式与半固定表达** | 固定多词构式与搭配（G1 复合格助词、G2 从句接续、G3 复合谓语与框式敬语、G4 呼应框架、G5 连体同位、G6 话语接续、G7 惯用搭配） | `source/rules/g1–g7.json`<br/>`source/entries/g1–g7.json` | [construction.rs](../../crates/readux-nlp/src/construction.rs) |
-| **子域 B · 句法关系与格助词/叠加栈** | L7 格关系、修饰关系、并列关系及有效兜底依存边；单格助词语义细分（`が/を/に/で/へ/から/まで/より/と/は/も`、零标记时间数量、`副詞可能`/姿态`名詞＋に`）；通用多层助词叠加栈解析与声明式分支判定 | `source/rules/r1_case_and_stacks.json`<br/>`source/rules/r2_clause_and_mod.json`<br/>`source/entries/r1–r2.json` | [construction_relations.rs](../../crates/readux-nlp/src/construction_relations.rs) |
+| **子域 A · 构式与半固定表达** | 固定多词构式与搭配（G1 复合格助词、G2 从句接续、G3 复合谓语与框式敬语、G4 呼应框架、G5 连体同位、G6 话语接续、G7 惯用搭配） | `source/rules/g1–g7.json`<br/>`source/entries/g1–g7.json` | [construction/](../../crates/readux-nlp/src/construction/mod.rs) |
+| **子域 B · 句法关系与格助词/叠加栈** | L7 格关系、修饰关系、并列关系及有效兜底依存边；单格助词语义细分（`が/を/に/で/へ/から/まで/より/と/は/も`、零标记时间数量、`副詞可能`/姿态`名詞＋に`）；通用多层助词叠加栈解析与声明式分支判定 | `source/rules/r1_case_and_stacks.json`<br/>`source/rules/r2_clause_and_mod.json`<br/>`source/entries/r1–r2.json` | [construction_relations/](../../crates/readux-nlp/src/construction_relations/mod.rs) |
 | **子域 C · 连续活用整行分组** | L4 `MorphologyChain` 中具备整体语法或语用意义的连续算子序列（解释说明、断定时态与否定、使役被动复合、体貌时态、义务与比况样态等） | `source/rules/e1_morphology_groups.json`<br/>`source/entries/e1_morphology_groups.json` | [construction_morphology_groups.rs](../../crates/readux-nlp/src/construction_morphology_groups.rs) |
-| **子域 D · 形态—句法接口** | L4 已有形态元素但缺少句法角色语义的边界项（`て`/`で` 状语从句、`し` 理由列举、连用修饰与中顿），通过 `related_l4_operator_ids` 与底层 L4 算子双向衔接 | 随子域 B 关系对象一并输出 | [construction_relations.rs](../../crates/readux-nlp/src/construction_relations.rs) |
+| **子域 D · 形态—句法接口** | L4 已有形态元素但缺少句法角色语义的边界项（`て`/`で` 状语从句、`し` 理由列举、连用修饰与中顿），通过 `related_l4_operator_ids` 与底层 L4 算子双向衔接 | 随子域 B 关系对象一并输出 | [construction_relations/](../../crates/readux-nlp/src/construction_relations/mod.rs) |
 
 ### 2.1 子域 B 通用设计原则
 - **格助词语义细分**：综合前项实词的词类、ENE 实体标签、时间/手段/原因/范围词类特征、后项谓语格框以及 L4 语态（受身、使役、可能、愿望）进行分类。单义明确时输出 `Observed`；存在多个合法义项时按优先级写入默认 `resolved_sense_id`，并在 `candidate_sense_ids` 保留缩窄后的候选集合（`status = Candidate`）。
@@ -48,7 +48,7 @@ L9 在 Rust 核心包 `crates/readux-nlp/src/` 中按职责拆分为三个协同
 ## 3. 统一数据协议与编译存储体系（v3）
 
 ### 3.1 运行时产物协议（`readux.construction-artifact.v3`）
-Rust 协议定义位于 [construction.rs](../../crates/readux-nlp/src/construction.rs)（`ALGORITHM_REVISION = 4`），TypeScript 对齐类型位于 [src/types/nlp.ts](../../src/types/nlp.ts)。`analysis_engine.rs` 在计算 Layer B 缓存摘要时纳入 `SCHEMA`、`ALGORITHM_REVISION` 与 `catalog_revision()`，升级后旧 `cache_v2` 缓存自动失效重建。
+Rust 协议定义位于 [construction/](../../crates/readux-nlp/src/construction/mod.rs)（`ALGORITHM_REVISION = 4`），TypeScript 对齐类型位于 [src/types/nlp.ts](../../src/types/nlp.ts)。`analysis_engine.rs` 在计算 Layer B 缓存摘要时纳入 `SCHEMA`、`ALGORITHM_REVISION` 与 `catalog_revision()`，升级后旧 `cache_v2` 缓存自动失效重建。
 
 核心结构包含：
 - `occurrences: Vec<ConstructionOccurrence>`（子域 A 构式实例）；
@@ -87,16 +87,16 @@ Rust 协议定义位于 [construction.rs](../../crates/readux-nlp/src/constructi
 
 ### M0 · 语料覆盖率与盲区统计基线
 - [x] 编写语料覆盖审计脚本 [scripts/audit_l9_corpus_coverage.py](../../scripts/audit_l9_corpus_coverage.py)（全面支持 v3 协议三角色统计、`user_probes` 全子域判定与 `--compare-baseline` 对比）。
-- [x] 完成首轮单书语料统计基线 [l9_corpus_audit_2026-12-06.md](l9_corpus_audit_2026-12-06.md)。
+- [x] 完成首轮单书语料统计基线 [l9_corpus_audit_2026-12-06.md](archive/l9_corpus_audit_2026-12-06.md)。
 - [x] 接入青空文库、学术哲学、科普随笔、演讲评论文与法政文本共计 491 单元完成 v3 多体裁复跑对比统计，产出 [l9_corpus_audit_v3_2026-12-07.md](l9_corpus_audit_v3_2026-12-07.md)（全量边精化率提升至 95.05%）。
 
 ### M1 · 统一数据协议、短标签词表与编译体系扩展
 - [x] 扩展 [schema_registry.json](../../configs/unidic-nlp/constructions/source/schema_registry.json) 至 `v3`，统一定义保留/精化短标签词表、格细类、助词层次角色与连续活用类别。
-- [x] 扩展 Rust 协议（[construction.rs](../../crates/readux-nlp/src/construction.rs)，`v3` / `ALGORITHM_REVISION = 4`）与 TypeScript 类型（[src/types/nlp.ts](../../src/types/nlp.ts)），新增 `RelationExplanation`、`MorphologyGroupExplanation` 与 `MorphemeGrammarRef`（`grammar_index`）。
+- [x] 扩展 Rust 协议（[construction/](../../crates/readux-nlp/src/construction/mod.rs)，`v3` / `ALGORITHM_REVISION = 4`）与 TypeScript 类型（[src/types/nlp.ts](../../src/types/nlp.ts)），新增 `RelationExplanation`、`MorphologyGroupExplanation` 与 `MorphemeGrammarRef`（`grammar_index`）。
 - [x] 扩展 [build_construction_catalog.py](../../scripts/build_construction_catalog.py) 编译并校验 `r1_case_and_stacks`、`r2_clause_and_mod` 与 `e1_morphology_groups`。
 
 ### M2 · UD 关系与格助词/叠加栈解释引擎（原 L8 职责并入 L9）
-- [x] 实现声明式关系规则驱动的 [construction_relations.rs](../../crates/readux-nlp/src/construction_relations.rs)：覆盖 11 类核心格/提示助词（含结合 `adverb.rs` 与姿态词特征的 `名詞＋に` 方式状语）、零标记状语语义细分、通用多层 `ParticleStack` 拆解与专属叠加栈词条（`とだけは`、`なんかとは`、`までには`、`からこそ`、`だけで/だけでは/だけでも`、`までも`、`よりも`、`からは/からも`、`にしか`、`かも` 等）、全量修饰/从句/并列及兜底依存解释，以及子域 D `related_l4_operator_ids` 桥接。
+- [x] 实现声明式关系规则驱动的 [construction_relations/](../../crates/readux-nlp/src/construction_relations/mod.rs)：覆盖 11 类核心格/提示助词（含结合 `adverb.rs` 与姿态词特征的 `名詞＋に` 方式状语）、零标记状语语义细分、通用多层 `ParticleStack` 拆解与专属叠加栈词条（`とだけは`、`なんかとは`、`までには`、`からこそ`、`だけで/だけでは/だけでも`、`までも`、`よりも`、`からは/からも`、`にしか`、`かも` 等）、全量修饰/从句/并列及兜底依存解释，以及子域 D `related_l4_operator_ids` 桥接。
 - [x] 编写声明式 `r1_case_and_stacks.json` 与 `r2_clause_and_mod.json`（66 条关系规则、53 条通用词条，含 `sense_branches` 与 `related_l4_ops`）并补充 Rust 单元测试。
 
 ### M3 · 连续活用整行分组引擎与接续图融合

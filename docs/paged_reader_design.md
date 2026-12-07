@@ -3,7 +3,7 @@
 更新日期：2026-12-01  
 状态：已实现（持续验收与优化）  
 技术选型：同源富结构 AST（`RichBookAst`）+ 原生竖排（`writing-mode: vertical-rl`）与 CSS Multi-column 分页  
-关联文档：[M1 书架与导入](library.md)、[M2 阅读器与替换方向](reader.md)、[M3 气泡、侧栏与抽屉](explanation_layout.md)、[L7 句法接入设计](l7_ui_integration_design.md)、[阅读器 Engine](reader_engine.md)、[用户状态与输出](user_state.md)、[正式静态 Web 与 WASM 架构](web_wasm_architecture.md)
+关联文档：[M1 书架与导入](library.md)、[M2 阅读器与替换方向](reader.md)、[M3 气泡、侧栏与抽屉](explanation_layout.md)、[L7 句法接入设计（已归档）](archive/l7_ui_integration_design.md)、[阅读器 Engine](reader_engine.md)、[用户状态与输出](user_state.md)、[正式静态 Web 与 WASM 架构](web_wasm_architecture.md)
 
 ## 1. 背景、选型依据与平行开发边界
 
@@ -87,14 +87,16 @@ flowchart TB
 | `src/reader/paged/history.ts` | 新增 | 阅读跳转历史栈（前进与后退） |
 | `src/reader/reading.ts` | 扩展 | 扩展 `ReaderAppearance` 字段定义与参数归一化函数 |
 | `src/reader/markPlayback.ts` | 扩展 | 新增独立于 SMIL 时间轴的 `createBookTurnController`，驱动标题栏徽标书页同向翻页与跟手插值 |
-| `src/composables/reader/useReaderLookup.ts` | 新增（抽离） | 从 `ReaderDocumentView.vue` 抽离词典、活用、接续、L7 焦点及查词缓存逻辑 |
+| `src/composables/reader/useReaderLookup.ts` | 新增（抽离） | 滚动与分页双端共用的词典、活用、接续、L7 焦点及查词缓存逻辑 |
+| `src/composables/reader/paged/*` | 拆分（模块化） | `usePagedPagination.ts`、`usePagedSyntaxLens.ts`、`usePagedSelectionAndHighlights.ts`、`usePagedStageInput.ts` |
 | `src/composables/reader/useReaderBookmarks.ts` | 新增 | 书签与划线笔记的桌面 SQLite 与 Web `localStorage` 双端存储封装 |
+| `src/components/reader/{ReaderExplanationDock,ReaderSettingsModals}.vue` | 抽取共用 | 滚动与分页双端共用的说明停靠栏与外观/注音/句法/词典设置弹窗 |
 | `src/components/reader/ReaderHost.vue` | 新增 | 阅读器统一宿主，承接 `App.vue` 现有 Props 与 Emits，负责 `scroll` 与 `paged` 视图切换 |
-| `src/components/reader/paged/PagedReaderView.vue` | 新增 | 分页阅读器主视图，通过 `#reader-header-actions` 复用全局单层标题栏，组织分页舞台、手势、搜索与叠加层 |
+| `src/components/reader/paged/PagedReaderView.vue` | 新增 | 分页阅读器主视图，通过 `#reader-header-actions` 复用全局单层标题栏，装配上述 paged composables 与共用停靠组件 |
 | `src/components/reader/paged/PagedSectionRenderer.vue` | 新增 | 按单元缓存查找投影、CSS Custom Highlight 高亮与 `RichSectionNode` 渲染调度 |
 | `src/components/reader/paged/PagedBlockNode.vue` | 新增 | `RichBookAst` 块级节点递归渲染组件 |
 | `src/components/reader/paged/PagedInlineSegments.vue` | 新增 | `RichInlineNode` 行内语义（着重号、纵中横、链接、作者注音与词典胶囊）渲染组件 |
-| `src/components/reader/paged/PagedSyntaxOverlay.vue` | 新增 | 分页视口级 L7 句法叠加层，复用连续视图四层语义样式，支持按裁剪盒过滤与横/竖排坐标映射 |
+| `src/components/reader/paged/PagedSyntaxOverlay.vue` | 新增 | 分页视口级 L7 句法叠加层适配壳，复用 `src/reader/syntax/overlayLayout/` 共享几何引擎与 `SyntaxOverlaySvg.vue`，按裁剪盒过滤与横/竖排坐标映射 |
 | `src/components/reader/paged/ImageLightbox.vue` | 新增 | 插图放大、缩放与拖拽查看浮层 |
 | `src/components/common/ReadingMark.vue` | 扩展 | 暴露 `triggerPageTurn` / `scrubPageTurn` / `settlePageTurn`，联动翻页方向与触摸拖拽进度 |
 | `src/branding/readux-animated.svg` | 扩展 | 在 `#book-root` 内增加独立翻页活页图层 `#book-turn-leaf-layer` 与投影遮罩 |

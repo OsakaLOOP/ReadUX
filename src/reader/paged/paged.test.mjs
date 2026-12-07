@@ -21,6 +21,13 @@ import {
   splitOversizedSections,
 } from "./paginator.ts";
 import { PagedSlideController, resolveSlideTurnTiming } from "./slideScheduler.ts";
+import {
+  claimCustomHighlightsOwner,
+  clearCustomHighlightsForOwner,
+  partitionCrossPageScalars,
+  scalarLength,
+  scalarToUtf16Offset,
+} from "./domRange.ts";
 
 test("axis 竖排列宽量化、物理位移与逻辑坐标互逆映射", () => {
   const q = quantizeVerticalPageWidth(800, 20, 2.0); // linePitch = 40 -> 20 cols = 800
@@ -316,4 +323,77 @@ test("PagedSlideController 在单次翻页平滑过渡并在连续按键时按�
   ctrl.turnTo(-6400, { animation: "none" });
   assert.equal(ctrl.currentX, -6400);
   assert.equal(ctrl.active, false);
+});
+
+test("paginator 亚像素分桶、空页跳过与未测量分节页码估算", () => {
+  // stride = 800 + 48 = 848；第 2 页起始处存在 -0.4px 亚像素偏移（847.6），仍应归入第 2 页
+  const hPages = computeHorizontalPages(1648, 800, 48, [0, 200], [
+    { left: 0, right: 400, charStart: 0, charEnd: 100 },
+    { left: 847.6, right: 1200, charStart: 100, charEnd: 200 },
+  ]);
+  assert.deepEqual(hPages[0].charRange, [0, 100]);
+  assert.deepEqual(hPages[1].charRange, [100, 200]);
+  assert.equal(findPageIndexByCharOffset(hPages, 100), 1);
+
+  // 空页边界跳过：offset 100 位于空页 [100, 100] 与正文页 [100, 200] 交界处时应命中正文页
+  const withEmpty = [
+    { pageIndexInSection: 0, offsetPx: 0, widthPx: 800, charRange: [0, 100] },
+    { pageIndexInSection: 1, offsetPx: 848, widthPx: 800, charRange: [100, 100] },
+    { pageIndexInSection: 2, offsetPx: 1696, widthPx: 800, charRange: [100, 200] },
+  ];
+  assert.equal(findPageIndexByCharOffset(withEmpty, 100), 2);
+
+  // 未测量分节按字符比例估算页码，已测量分节切换为实测精确页索引
+  const index = new BookPaginationIndex([
+    { id: "s1", role: "content", charRange: [0, 1000], blocks: [] },
+    { id: "s2", role: "content", charRange: [1000, 3000], blocks: [] },
+  ], 500);
+  assert.equal(index.findPageIndexInSectionByCharOffset(1, 1100), 0);
+  assert.equal(index.findPageIndexInSectionByCharOffset(1, 2500), 3);
+
+  index.setMeasuredSection("s2", [
+    { pageIndexInSection: 0, offsetPx: 0, widthPx: 500, charRange: [1000, 1800] },
+    { pageIndexInSection: 1, offsetPx: 500, widthPx: 500, charRange: [1800, 3000] },
+  ], "sig-1");
+  assert.equal(index.findPageIndexInSectionByCharOffset(1, 2500), 1);
+});
+
+test("domRange 二分跨页切分、码点换算与双实例高亮持有者仲裁", () => {
+  const sample = "𠮷野の風";
+  assert.equal(scalarLength(sample), 4);
+  assert.equal(scalarToUtf16Offset(sample, 1), 2);
+  assert.equal(scalarToUtf16Offset(sample, 3), 4);
+
+  const pieces = partitionCrossPageScalars(100, 112, (offset) => {
+    if (offset < 104) return 0;
+    if (offset < 109) return 1;
+    return 2;
+  });
+  assert.deepEqual(pieces, [
+    { charStart: 100, charEnd: 104, bin: 0 },
+    { charStart: 104, charEnd: 109, bin: 1 },
+    { charStart: 109, charEnd: 112, bin: 2 },
+  ]);
+
+  const registry = new Map();
+  const mainOwner = Symbol("main");
+  const lensOwner = Symbol("lens");
+
+  claimCustomHighlightsOwner(mainOwner, registry);
+  registry.set("readux-search-hit", { id: "main-hit" });
+
+  // 透镜层接管并写入高亮后，旧主画布的清理调用不应误清透镜高亮
+  claimCustomHighlightsOwner(lensOwner, registry);
+  registry.set("readux-search-hit", { id: "lens-hit" });
+  assert.equal(clearCustomHighlightsForOwner(mainOwner, registry), false);
+  assert.deepEqual(registry.get("readux-search-hit"), { id: "lens-hit" });
+
+  // 主画布重新接管后，透镜层卸载清理亦不应误清主画布高亮
+  claimCustomHighlightsOwner(mainOwner, registry);
+  registry.set("readux-search-hit", { id: "main-hit-2" });
+  assert.equal(clearCustomHighlightsForOwner(lensOwner, registry), false);
+  assert.deepEqual(registry.get("readux-search-hit"), { id: "main-hit-2" });
+
+  assert.equal(clearCustomHighlightsForOwner(mainOwner, registry), true);
+  assert.equal(registry.has("readux-search-hit"), false);
 });

@@ -34,7 +34,7 @@ ReadUX 在同一套坐标对齐管线中整合三类日语文法体系：
 
 | 语法体系 | 在本项目中的职责 | 实现依据 |
 | --- | --- | --- |
-| **学校文法（国文法 / 桥本文法）** | 提供品词分类、活用型（`cType`）、活用形（`cForm`）以及粘着性前接条件（如五段音便规则、未然形/连用形接续许可与文节边界基础）。 | 形式化为有限状态活用机（[`morphology_machine.rs`](crates/readux-nlp/src/morphology_machine.rs)），由声明式配置文件驱动（[`configs/unidic-nlp/morphology/source/`](configs/unidic-nlp/morphology/source/README.md)，当前包含 157 个 operator、95 组规则与 474 条路径）。 |
+| **学校文法（国文法 / 桥本文法）** | 提供品词分类、活用型（`cType`）、活用形（`cForm`）以及粘着性前接条件（如五段音便规则、未然形/连用形接续许可与文节边界基础）。 | 形式化为有限状态活用机（[`morphology_machine/`](crates/readux-nlp/src/morphology_machine/mod.rs)），由声明式配置文件驱动（[`configs/unidic-nlp/morphology/source/`](configs/unidic-nlp/morphology/source/README.md)，当前包含 157 个 operator、95 组规则与 474 条路径）。 |
 | **UD 依存关系（Universal Dependencies / GiNZA）** | 处理跨文节句法关系、复合词边界、引号作用域、命名实体（ENE）及有向依存标签（`nsubj`、`obj`、`obl`、`advcl`、`acl`、`nmod`、`aux`、`cop`、`mark` 等），补足局部词法规则的范围限制。 | 通过 `SourceAlignmentIndex`（[`source_alignment.rs`](crates/readux-nlp/src/source_alignment.rs)）将 GiNZA 与 UniDic 坐标对齐，向活用状态机提供局部句法上下文，并构建 L7 语法文节与小句层级结构（[`phrase/`](crates/readux-nlp/src/phrase/mod.rs)）。 |
 | **教育文法（面向二语习得的功能与构式体系）** | 面向学习者组织语法功能分类、同形辨析、复合辞及句型讲解（例如语态、愿望、样态传闻、复合助词与非连续呼应构式）。 | 通过规则 `concept` 标识与内置助词/助动词词条库（[`configs/grammar/`](configs/grammar)、[`resources/grammar/`](crates/readux-core/resources/grammar)）完成教学映射，并在后续 L8/L9 模块中将粗粒度 UD 标签进一步分类为可解释的教育文法细类。 |
 
@@ -115,12 +115,12 @@ flowchart LR
 
 | 路径 | 职责 |
 | --- | --- |
-| [`crates/readux-nlp`](crates/readux-nlp) | 纯 Rust 语言分析核心：正文准备、UniDic/Vibrato 分词、GiNZA 对齐、L4 活用状态机、L7 词组/小句结构图与统一导出。 |
-| [`crates/readux-core`](crates/readux-core) | 应用核心：`EPUB/Markdown` 导入、`DocumentPlan` 与 `DocumentSession`、`cache_v2` Zstd 缓存、`ExactExistenceIndex`、`.kdict` 适配器、SQLite 书库/状态与 `readux-nlp` CLI。 |
+| [`crates/readux-nlp`](crates/readux-nlp) | 纯 Rust 语言分析核心：正文准备、UniDic/Vibrato 分词、GiNZA 对齐、模块化 L4 活用状态机（`morphology_machine/`）、L7 词组/小句结构图（`phrase/`）、L9 句级解释（`construction/`、`construction_relations/`）与统一导出。 |
+| [`crates/readux-core`](crates/readux-core) | 应用核心：`EPUB/Markdown` 导入、`DocumentPlan` 与 `DocumentSession`、`cache_v2` Zstd 缓存、`ExactExistenceIndex`、统一 `DictionaryLookupBackend` 与 SQLite/`.kdict` 引擎（`dictionary/{targets,lookup,kdict}/`）、SQLite 书库/状态与 `readux-nlp` CLI。 |
 | [`crates/readux-wasm`](crates/readux-wasm) | 面向浏览器的 `wasm32-unknown-unknown` 绑定，在 Web Worker 中执行共享分析、段落 `SHA-256`/`SimHash` 指纹及 OPFS `.kdict` 读取。 |
 | [`crates/readux-quality-audit`](crates/readux-quality-audit) | 回归对比与基准测试 crate（默认从 workspace 编译排除，归入 `P9` 按需恢复）。 |
 | [`src-tauri`](src-tauri) | Tauri 2 桌面宿主、原生命令注册、`ReaderEngine` 与桌面便携/安装包构建配置。 |
-| [`src`](src) | Vue 3 + TypeScript 前端：书架、阅读器、L7 句法观察台（`l7-inspector.html`）、说明视图、D3 图组件与语法指南。 |
+| [`src`](src) | Vue 3 + TypeScript 前端：书架、滚动与分页阅读器（`composables/reader/{scroll,paged}/`、`ReaderExplanationDock`）、共用句法 SVG 渲染层（`SyntaxOverlaySvg`、`reader/syntax/overlayLayout/`）、Web/WASM 运行时驱动（`services/webWasm/`）、L7 句法观察台（`l7-inspector.html`）、D3 图组件与语法指南。 |
 | [`server`](server) | Node.js 控制面原型：网关鉴权校验、增量状态同步与去重批处理推理工单队列。 |
 | [`configs`](configs) | 活用规则源文件（`configs/unidic-nlp/morphology/source/`）、编译产物 `morphology.json` 及内置语法词条。 |
 | [`scripts`](scripts) | 开发资源拉取、活用/语法编译、静态书库与 EdgeOne 构建、验证及打包脚本。 |
@@ -212,12 +212,13 @@ Windows 便携包通过 `npm run insider` 构建，产物位于 `packages/ReadUX
 
 ## 文档导航
 
-- [文档总索引](docs/README.md) — 架构、语言分析与各应用模块索引。
+- [文档总索引](docs/README.md) — 现行架构、语言分析与各应用模块索引。
+- [Agent 工程指引](AGENTS.md) — Context 控制边界、常用命令、双端协同与 Commit 规范。
 - [开发说明](docs/development.md) — 资源路径、CLI/stdio 协议、规则维护、快照生成与打包流程。
 - [总体架构](docs/architecture.md) — 现有系统组成、分析调用链、活用状态机与数据所有权。
-- [语言分析与产品总体规划](docs/language_analysis_and_product_roadmap.md) — `L8–L10` 设计、AST 扩展功能、`Phase 0.5–4` 排期与分发方案。
+- [语言分析与产品总体规划](docs/language_analysis_and_product_roadmap.md) — 产品路线图、AST 扩展功能与 `Phase 0.5–4` 排期。
 - [正式静态 Web 与 WASM 架构](docs/web_wasm_architecture.md) — `readux-wasm` 模块边界、OPFS `.kdict` 按块读取与 `SHA-256`/`SimHash` 协议。
-- [文档更新总计划](docs/documentation_update_plan.md) 与 [TODO 基线](docs/TODO.md) — 模块追踪（`G1–G3`、`L0–L11`、`E1–E3`、`M1–M14`、`P0–P10`）。
+- [实施追踪与待办](docs/TODO.md) — 已交付基线（`P0–P7`、`L7`、`L9 v2.0`）与后续 `Phase 0.5–4` 待办。
 - [贡献指南](CONTRIBUTING.md) — 协作流程及代码与规则词条的授权边界。
 
 ---

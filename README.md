@@ -34,7 +34,7 @@ ReadUX integrates three complementary Japanese grammatical frameworks within a s
 
 | Framework | Role in ReadUX | Implementation Basis |
 | --- | --- | --- |
-| **School Grammar (*Gakkō Bunpō*)** | Supplies lexical part-of-speech taxonomy, conjugation types (*katsuyōkei*), conjugation forms, and agglutinative attachment conditions (e.g., *onbin* euphonic rules and *bunsetsu* boundaries). | Formalized as a finite-state morphology machine ([`morphology_machine.rs`](crates/readux-nlp/src/morphology_machine.rs)) driven by declarative rules ([`configs/unidic-nlp/morphology/source/`](configs/unidic-nlp/morphology/source/README.md); 157 operators, 95 rule groups, 474 paths). |
+| **School Grammar (*Gakkō Bunpō*)** | Supplies lexical part-of-speech taxonomy, conjugation types (*katsuyōkei*), conjugation forms, and agglutinative attachment conditions (e.g., *onbin* euphonic rules and *bunsetsu* boundaries). | Formalized as a finite-state morphology machine ([`morphology_machine/`](crates/readux-nlp/src/morphology_machine/mod.rs)) driven by declarative rules ([`configs/unidic-nlp/morphology/source/`](configs/unidic-nlp/morphology/source/README.md); 157 operators, 95 rule groups, 474 paths). |
 | **Universal Dependencies (UD / GiNZA)** | Resolves cross-bunsetsu dependencies, compound word boundaries, quote scopes, named entities (ENE), and syntactic relations (`nsubj`, `obj`, `obl`, `advcl`, `acl`, `nmod`, `aux`, `cop`, `mark`) beyond local lexical windows. | Integrated via `SourceAlignmentIndex` ([`source_alignment.rs`](crates/readux-nlp/src/source_alignment.rs)) to supply directional syntactic context to the morphology machine and construct the L7 phrase/clause graph ([`phrase/`](crates/readux-nlp/src/phrase/mod.rs)). |
 | **Pedagogical Grammar (*Kyōiku Bunpō*)** | Organizes functional meanings, usage distinctions, learner-facing explanations, and registered constructions (e.g., voice, desire, evidentials, compound particles, and correlative frames). | Mapped from operator `concept` IDs and built-in particle/auxiliary entries ([`configs/grammar/`](configs/grammar), [`resources/grammar/`](crates/readux-core/resources/grammar)), and extended in planned L8/L9 modules to classify coarse UD relations into pedagogical categories. |
 
@@ -115,12 +115,12 @@ flowchart LR
 
 | Path | Role |
 | --- | --- |
-| [`crates/readux-nlp`](crates/readux-nlp) | Pure Rust linguistic pipeline: text preparation, UniDic/Vibrato tokenization, GiNZA alignment, L4 morphology FSM, L7 phrase/clause graph, and unification. |
-| [`crates/readux-core`](crates/readux-core) | Core engine: EPUB/Markdown import, `DocumentPlan` & `DocumentSession`, `cache_v2` Zstd cache, `ExactExistenceIndex`, `.kdict` adapters, SQLite library/state, and `readux-nlp` CLI. |
+| [`crates/readux-nlp`](crates/readux-nlp) | Pure Rust linguistic pipeline: text preparation, UniDic/Vibrato tokenization, GiNZA alignment, modular L4 morphology FSM (`morphology_machine/`), L7 phrase/clause graph (`phrase/`), L9 explanation catalog (`construction/`, `construction_relations/`), and unification. |
+| [`crates/readux-core`](crates/readux-core) | Core engine: EPUB/Markdown import, `DocumentPlan` & `DocumentSession`, `cache_v2` Zstd cache, `ExactExistenceIndex`, shared `DictionaryLookupBackend` with SQLite/`.kdict` adapters (`dictionary/{targets,lookup,kdict}/`), SQLite library/state, and `readux-nlp` CLI. |
 | [`crates/readux-wasm`](crates/readux-wasm) | WebAssembly (`wasm32-unknown-unknown`) target exposing shared analysis, paragraph `SHA-256`/`SimHash` fingerprinting, and OPFS `.kdict` lookup to Web Workers. |
 | [`crates/readux-quality-audit`](crates/readux-quality-audit) | Regression comparison and benchmarking crate (excluded from default workspace build; scoped under `P9`). |
 | [`src-tauri`](src-tauri) | Tauri 2 desktop host, command registration, `ReaderEngine`, and portable/installer resource bundling. |
-| [`src`](src) | Vue 3 + TypeScript frontend: bookshelf, reader, L7 syntax inspector (`l7-inspector.html`), explanation views, D3 graphs, and grammar guide. |
+| [`src`](src) | Vue 3 + TypeScript frontend: bookshelf, scroll & paged readers (`composables/reader/{scroll,paged}/`, `ReaderExplanationDock`), unified syntax SVG layer (`SyntaxOverlaySvg`, `reader/syntax/overlayLayout/`), Web/WASM driver (`services/webWasm/`), L7 inspector (`l7-inspector.html`), D3 graphs, and grammar guide. |
 | [`server`](server) | Node.js control-plane prototype for auth verification, incremental state sync, and deduplicated batch inference tickets. |
 | [`configs`](configs) | Declarative morphology source rules (`configs/unidic-nlp/morphology/source/`), compiled `morphology.json`, and built-in grammar entries. |
 | [`scripts`](scripts) | Resource setup, morphology/grammar compilers, static library/EdgeOne builders, verification, and packaging scripts. |
@@ -212,12 +212,13 @@ Windows portable builds are generated via `npm run insider` (`packages/ReadUX-in
 
 ## Documentation
 
-- [Documentation Index](docs/README.md) — Central map of architecture, module specifications, and handoff status.
+- [Documentation Index](docs/README.md) — Central map of active architecture, language analysis, and module specifications.
+- [Agent Workspace Guide](AGENTS.md) — Context-control boundaries, quick commands, code conventions, and commit discipline.
 - [Development Guide](docs/development.md) — Environment paths, CLI/stdio protocol, rule compilation, snapshot generation, and release packaging.
 - [Architecture Overview](docs/architecture.md) — Current implementation call paths, state machine, dictionary targets, and data ownership.
-- [Language Analysis & Product Roadmap](docs/language_analysis_and_product_roadmap.md) — `L8–L10` design, AST-powered extensions, `Phase 0.5–4` schedule, and distribution model.
+- [Language Analysis & Product Roadmap](docs/language_analysis_and_product_roadmap.md) — Long-term product roadmap, AST-powered extensions, and `Phase 0.5–4` schedule.
 - [Web & WASM Architecture](docs/web_wasm_architecture.md) — `readux-wasm` crate boundary, OPFS `.kdict` block reader, and `SHA-256`/`SimHash` protocol.
-- [Documentation Update Plan](docs/documentation_update_plan.md) & [TODO Baseline](docs/TODO.md) — Module tracking (`G1–G3`, `L0–L11`, `E1–E3`, `M1–M14`, `P0–P10`).
+- [Active TODO Tracker](docs/TODO.md) — Delivered baseline (`P0–P7`, `L7`, `L9 v2.0`) and remaining `Phase 0.5–4` items.
 - [Contributing Guide](CONTRIBUTING.md) — Contribution workflow and licensing terms for code vs. linguistic content.
 
 ---

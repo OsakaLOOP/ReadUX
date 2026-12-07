@@ -452,22 +452,52 @@
       "review_status": "reviewed"
     },
     {
-      "id": "mgroup.passive_past_te",
-      "canonical_form": "〜られた／〜られて",
-      "function_title": "被动过去与被动连接",
+      "id": "mgroup.passive_past",
+      "canonical_form": "〜られた／〜れた",
+      "function_title": "被动过去",
       "category_label_override": "连续活用",
       "register": "通用",
       "jlpt": "N4",
       "composition_pattern": "{stem} ＋ {group}",
       "summary": {
-        "generic": "在被动（或可能・尊敬）语态上叠加过去时态或「て」形连接，陈述已发生的受动事件或衔接后续动作。",
-        "contextual_template": "以「{group}」标示「{stem}」的被动（或可能）过去及顺承连接。"
+        "generic": "表示动作或状态的被动、可能、尊敬或自发，并以过去形陈述已发生或完成的事实；作定语时位于名词前。",
+        "contextual_template": "表示动作的被动（或可能・尊敬）及其过去或完成。"
       },
       "senses": [],
       "connections": [
-        { "id": "v_rareta", "text": "动词未然形 ＋ られた／られて" }
+        { "id": "v_rareta", "text": "动词未然形 ＋ られた／れた" }
       ],
-      "usage_notes": [],
+      "usage_notes": [
+        "五段动词接「れた」，一段动词接「られた」；用于句末时多陈述已实现的受动或可能结果。"
+      ],
+      "contrast_notes": [
+        "「〜られた」以过去形结句或修饰名词；需要承接后续动作、原因或并列分句时用「〜られて」。"
+      ],
+      "examples": [
+        { "ja": "先生に褒められた。", "zh": "受到了老师表扬。" },
+        { "ja": "見事に受け止められた一撃だった。", "zh": "那是被漂亮挡下的一击。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "mgroup.passive_te",
+      "canonical_form": "〜られて／〜れて",
+      "function_title": "被动て形连接",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "以被动（或可能・尊敬）的「て」形连接后续动作、状态或原因结果。",
+        "contextual_template": "以被动（或可能・尊敬）的「て」形向后文顺承或引出原因。"
+      },
+      "senses": [],
+      "connections": [
+        { "id": "v_rarete", "text": "动词未然形 ＋ られて／れて" }
+      ],
+      "usage_notes": [
+        "常引出心理感受或后续动作（如「褒められて嬉しい」），也可后接「いる・しまう」等补助动词。"
+      ],
       "contrast_notes": [],
       "examples": [
         { "ja": "先生に褒められて嬉しかった。", "zh": "受到老师表扬很开心。" }

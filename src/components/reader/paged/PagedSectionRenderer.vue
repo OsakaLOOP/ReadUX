@@ -13,6 +13,11 @@ import {
   type ProjectedInlineSegment,
   type SectionUnitLookup,
 } from "../../../reader/paged/sectionProjection";
+import {
+  claimCustomHighlightsOwner,
+  clearCustomHighlightsForOwner,
+  createScalarSubRange,
+} from "../../../reader/paged/domRange";
 import type { DocumentSession } from "../../../reader/session";
 import type { LineStrutSpec } from "../../../reader/syntax/options";
 import { isStaticTestMode, isWebWasmMode } from "../../../services/runtime";
@@ -35,6 +40,7 @@ const props = defineProps<{
   selections: SavedSelection[];
   searchHighlightRange?: [number, number] | null;
   crossSelectionRange?: [number, number] | null;
+  highlightsActive?: boolean;
   autoTcy?: boolean;
   lineStruts?: Record<string, LineStrutSpec>;
 }>();
@@ -292,83 +298,100 @@ function handleDblclickBlock(payload: { range: [number, number]; event: MouseEve
   emit("dblclickSentence", { charOffset, event: payload.event });
 }
 
-const HIGHLIGHT_NAMES = [
-  "readux-hl-yellow",
-  "readux-hl-green",
-  "readux-hl-blue",
-  "readux-hl-pink",
-  "readux-search-hit",
-  "readux-cross-select",
-];
-
-function clearCustomHighlights() {
-  const registry = (globalThis as unknown as { CSS?: { highlights?: Map<string, unknown> } }).CSS?.highlights;
-  if (!registry) return;
-  for (const name of HIGHLIGHT_NAMES) {
-    registry.delete(name);
-  }
+interface HighlightLike {
+  priority?: number;
 }
 
-watchEffect(() => {
-  const container = rootRef.value;
-  void props.section.id;
-  const [secStart, secEnd] = props.section.charRange;
-  const sectionSelections = props.selections.filter((sel) => sel.end > secStart && sel.start < secEnd);
-  const searchHit = props.searchHighlightRange;
-  const hasSearchHit = Boolean(searchHit && searchHit[1] > searchHit[0] && searchHit[1] > secStart && searchHit[0] < secEnd);
-  const crossSel = props.crossSelectionRange;
-  const hasCrossSel = Boolean(crossSel && crossSel[1] > crossSel[0] && crossSel[1] > secStart && crossSel[0] < secEnd);
-  const registry = (globalThis as unknown as { CSS?: { highlights?: Map<string, unknown> } }).CSS?.highlights;
-  const HighlightCtor = (globalThis as unknown as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight;
-  if (!container || !registry || !HighlightCtor) return;
+const highlightOwner = Symbol("paged-section-highlights");
 
-  clearCustomHighlights();
-  if (sectionSelections.length === 0 && !hasSearchHit && !hasCrossSel) return;
+function createHighlight(HighlightCtor: new (...ranges: Range[]) => unknown, ranges: Range[], priority: number) {
+  const hl = new HighlightCtor(...ranges) as HighlightLike;
+  if (typeof hl.priority === "number") {
+    hl.priority = priority;
+  }
+  return hl;
+}
 
-  const spans = Array.from(container.querySelectorAll<HTMLElement>("[data-part-key][data-char-start][data-char-end]"));
-  if (spans.length === 0) return;
+watchEffect(
+  () => {
+    const active = props.highlightsActive !== false;
+    const container = rootRef.value;
+    void props.section.id;
+    const [secStart, secEnd] = props.section.charRange;
+    // 追踪投影重建相关依赖，确保胶囊切分或窗口扩展替换 DOM 后及时重绑 Range
+    void sectionLookups.value;
+    void props.visibleCharRange;
+    void props.deferProjection;
+    void props.rubyMode;
+    void props.activeRanges;
+    void props.mergedRange;
 
-  const byColor = new Map<string, Range[]>();
-  const hitRanges: Range[] = [];
-  const crossRanges: Range[] = [];
-  for (const el of spans) {
-    const s = Number(el.dataset.charStart);
-    const e = Number(el.dataset.charEnd);
-    if (!Number.isFinite(s) || !Number.isFinite(e)) continue;
-    for (const sel of sectionSelections) {
-      if (s < sel.end && e > sel.start) {
-        const key = `readux-hl-${sel.color || "yellow"}`;
-        const r = document.createRange();
-        r.selectNodeContents(el);
-        const list = byColor.get(key) ?? [];
-        list.push(r);
-        byColor.set(key, list);
+    const sectionSelections = props.selections.filter((sel) => sel.end > secStart && sel.start < secEnd);
+    const searchHit = props.searchHighlightRange;
+    const hasSearchHit = Boolean(searchHit && searchHit[1] > searchHit[0] && searchHit[1] > secStart && searchHit[0] < secEnd);
+    const crossSel = props.crossSelectionRange;
+    const hasCrossSel = Boolean(crossSel && crossSel[1] > crossSel[0] && crossSel[1] > secStart && crossSel[0] < secEnd);
+    const registry = (globalThis as unknown as { CSS?: { highlights?: Map<string, unknown> } }).CSS?.highlights;
+    const HighlightCtor = (globalThis as unknown as { Highlight?: new (...ranges: Range[]) => unknown }).Highlight;
+
+    if (!active) {
+      clearCustomHighlightsForOwner(highlightOwner, registry);
+      return;
+    }
+
+    if (!container || !registry || !HighlightCtor) return;
+
+    claimCustomHighlightsOwner(highlightOwner, registry);
+    if (sectionSelections.length === 0 && !hasSearchHit && !hasCrossSel) return;
+
+    const spans = Array.from(
+      container.querySelectorAll<HTMLElement>(
+        "[data-part-key][data-char-start][data-char-end], pre.paged-block--pre[data-char-start][data-char-end]",
+      ),
+    );
+    if (spans.length === 0) return;
+
+    const byColor = new Map<string, Range[]>();
+    const hitRanges: Range[] = [];
+    const crossRanges: Range[] = [];
+    for (const el of spans) {
+      const s = Number(el.dataset.charStart);
+      const e = Number(el.dataset.charEnd);
+      if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s) continue;
+      for (const sel of sectionSelections) {
+        if (s < sel.end && e > sel.start) {
+          const r = createScalarSubRange(el, s, e, sel.start, sel.end);
+          if (!r) continue;
+          const key = `readux-hl-${sel.color || "yellow"}`;
+          const list = byColor.get(key) ?? [];
+          list.push(r);
+          byColor.set(key, list);
+        }
+      }
+      if (hasSearchHit && searchHit && s < searchHit[1] && e > searchHit[0]) {
+        const r = createScalarSubRange(el, s, e, searchHit[0], searchHit[1]);
+        if (r) hitRanges.push(r);
+      }
+      if (hasCrossSel && crossSel && s < crossSel[1] && e > crossSel[0]) {
+        const r = createScalarSubRange(el, s, e, crossSel[0], crossSel[1]);
+        if (r) crossRanges.push(r);
       }
     }
-    if (hasSearchHit && searchHit && s < searchHit[1] && e > searchHit[0]) {
-      const r = document.createRange();
-      r.selectNodeContents(el);
-      hitRanges.push(r);
+    for (const [key, ranges] of byColor) {
+      if (ranges.length > 0) registry.set(key, createHighlight(HighlightCtor, ranges, 0));
     }
-    if (hasCrossSel && crossSel && s < crossSel[1] && e > crossSel[0]) {
-      const r = document.createRange();
-      r.selectNodeContents(el);
-      crossRanges.push(r);
+    if (crossRanges.length > 0) {
+      registry.set("readux-cross-select", createHighlight(HighlightCtor, crossRanges, 5));
     }
-  }
-  for (const [key, ranges] of byColor) {
-    if (ranges.length > 0) registry.set(key, new HighlightCtor(...ranges));
-  }
-  if (hitRanges.length > 0) {
-    registry.set("readux-search-hit", new HighlightCtor(...hitRanges));
-  }
-  if (crossRanges.length > 0) {
-    registry.set("readux-cross-select", new HighlightCtor(...crossRanges));
-  }
-});
+    if (hitRanges.length > 0) {
+      registry.set("readux-search-hit", createHighlight(HighlightCtor, hitRanges, 10));
+    }
+  },
+  { flush: "post" },
+);
 
 onBeforeUnmount(() => {
-  clearCustomHighlights();
+  clearCustomHighlightsForOwner(highlightOwner);
 });
 </script>
 

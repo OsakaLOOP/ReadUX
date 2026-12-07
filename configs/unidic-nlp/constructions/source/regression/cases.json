@@ -893,7 +893,36 @@
       ],
       "forbid_rules": [
         "g2.you_ni_directive",
-        "g2.you_ni_appearance"
+        "g2.you_ni_appearance",
+        "g2.you_ni_simile"
+      ]
+    },
+    {
+      "id": "reg.m7.you_ni_simile_nominal",
+      "text": "薔薇のように微笑む。氷のように冷たい。",
+      "expect_rules": [
+        "g2.you_ni_simile"
+      ],
+      "forbid_rules": [
+        "g2.you_ni_purpose"
+      ]
+    },
+    {
+      "id": "reg.m7.wa_tomokaku_interrogative",
+      "text": "好きかどうかはともかくとして、まず始めよう。",
+      "expect_rules": [
+        "g1.wa_tomokaku"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.m7.datte_concessive_not_topic",
+      "text": "女同士だって構わない。子どもだって知っている。",
+      "expect_rules": [
+        "g1.datte"
+      ],
+      "forbid_rules": [
+        "g1.tte_topic"
       ]
     }
   ]

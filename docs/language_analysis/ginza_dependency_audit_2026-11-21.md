@@ -1,6 +1,6 @@
 # GiNZA 语料观测与结构模式记录（2026-11-21）
 
-更新日期：2026-11-23。本文汇总基于 `ja_ginza 5.2.0`（spaCy 3.8.16、SudachiPy 0.6.11、Sudachi `split_mode=C`）与 `readux-nlp.exe`（UniDic CWJ/CSJ 2025.12）开展的样本观测结果，重点记录 GiNZA 对复杂语法结构的表征模式及扩展语料中的边界现象，作为 [L7](phrases.md)、[L8](case_dependencies.md)、[L9](grammar_patterns.md) 与 [L10](matching_usage.md) 的设计依据。
+更新日期：2026-11-23。本文汇总基于 `ja_ginza 5.2.0`（spaCy 3.8.16、SudachiPy 0.6.11、Sudachi `split_mode=C`）与 `readux-nlp.exe`（UniDic CWJ/CSJ 2025.12）开展的样本观测结果，重点记录 GiNZA 对复杂语法结构的表征模式及扩展语料中的边界现象，作为 [L7](phrases.md)、[L8（已并入 L9）](archive/case_dependencies_l8_draft.md)、[L9](l9_unified_grammar_design_and_plan.md) 与 [L10](matching_usage.md) 的设计依据。
 
 本地可视化检查器生成脚本位于 [build_ginza_dependency_viewer.py](../../scripts/build_ginza_dependency_viewer.py)。
 
@@ -72,5 +72,5 @@
 | **非标准符号干扰**：省略号 `…` 标 `AUX`、破折号 `─` 标 `NOUN`、全角空格 `　` 标 `SEM_HEAD` | **L7.1 前置符号规则**：依据 UniDic `補助記号`/`空白` 与符号集直接确定为 `PUNCT`/`SYM`，详见 [phrases.md](phrases.md) |
 | **文节与小句边界切分失效**：跨逗号并入下句连词（`s03`）、含动词 `compound` 合并至形式名词（`c08`）、复合助词断开（`c15`）、无谓语逗号短语生成小句、引号内/括号内句号或破折号切碎外层句（`p04`/`p06`/`p08`）、相邻对话 `」「` 粘连（`novel-12`） | **L7.2–L7.3 文节修正与范围树**：三项文节边界修正、嵌套 `QuoteScope`、逻辑句重整与谓语中心小句筛选，详见 [phrases.md](phrases.md) |
 | **口语倒装与呼语挂接**：终助词/命令形/独立请求て形＋顿号＋体言（`novel-23`「いいねえ、凍らせる系」、`novel-29`「待って、ハナタレさんっ」）被标为 `acl`/`advcl` | **L7.4 例外条件**：不闭合为连体名词词组，保留前项独立谓语并将右侧体言记为 `Candidate`，详见 [phrases.md](phrases.md) |
-| **格角色与跨分句左分歧**：`経験を通じて` 标为 `obj`、引用「と」在 `ccomp`/`advcl` 间摆动、`s05` 跨引号挂接、`c06` 跨逆接分句挂接 | **L7.4 基础格处理与 L8**：复合助词角色覆写、引用「と」归并、引号范围约束、同格检查与跨分句候选降级，详见 [case_dependencies.md](case_dependencies.md) |
+| **格角色与跨分句左分歧**：`経験を通じて` 标为 `obj`、引用「と」在 `ccomp`/`advcl` 间摆动、`s05` 跨引号挂接、`c06` 跨逆接分句挂接 | **L7.4 基础格处理与 L9**：复合助词角色覆写、引用「と」归并、引号范围约束、同格检查与跨分句候选降级，详见 [L9 架构设计](l9_unified_grammar_design_and_plan.md) 与 [L8 历史草案](archive/case_dependencies_l8_draft.md) |
 | **复合构式覆盖不均与同形多义**：部分语法化表达未生成 `fixed`（如 `をもとに`/`を問わず`）；部分接续词未生成 `CCONJ`；小模型对使役（`novel-28`）或生僻专名（`novel-19`/`32`）存在局部偏差 | **L4 / L9 / L10**：L4 独立依据词法规则处理使役；L9 采用 `fixed`/`cc` 优先与规则双路径；多义与长距离歧义交由 L10 上下文消歧覆盖默认主选，详见 [grammar_patterns.md](grammar_patterns.md) 与 [matching_usage.md](matching_usage.md) |

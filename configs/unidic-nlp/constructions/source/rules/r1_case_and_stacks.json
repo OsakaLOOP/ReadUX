@@ -173,6 +173,22 @@
       "default_sense_id": "location_action",
       "sense_branches": [
         {
+          "when": "pred_absent & arg_time_entity_or_hint",
+          "sense_id": "temporal_or_ellipsis",
+          "short_label": "时间",
+          "refined_role_title": "时间背景・句末省略",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "when": "pred_absent | (marker_is_copula_de & !pred_present)",
+          "sense_id": "ellipsis_or_copula",
+          "short_label": "省略",
+          "refined_role_title": "断定中顿・句末省略",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
           "when": "arg_location_entity | arg_org_entity",
           "sense_id": "location_action",
           "short_label": "场所",
@@ -259,6 +275,34 @@
       "priority": 100,
       "default_sense_id": "comparison_base",
       "match": { "primary_particle": "より" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.hodo",
+      "entry_id": "relation.case.hodo",
+      "target_kind": "case_relation",
+      "short_label": "程度",
+      "refined_role_title": "程度与比较基准",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "default_sense_id": "degree_comparison",
+      "sense_branches": [
+        {
+          "when": "pred_negative",
+          "sense_id": "negative_comparison",
+          "short_label": "基准",
+          "refined_role_title": "否定比较基准",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "default",
+          "sense_id": "degree_comparison",
+          "short_label": "程度",
+          "refined_role_title": "程度基准",
+          "preserves_l7_label": false
+        }
+      ],
+      "match": { "primary_particle": "ほど" },
       "status": "reviewed"
     },
     {

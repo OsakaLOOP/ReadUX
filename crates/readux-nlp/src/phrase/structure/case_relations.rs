@@ -1,0 +1,539 @@
+//! 小句及逻辑句内基础格依存关系构建与谓语目标解析。
+
+use super::modification::is_adnominal_case_combination;
+use crate::{
+    model::MorphemeToken,
+    phrase::{
+        clause::{effective_quote_scope, is_compatible_scope_target},
+        is_adnominal_compound_case_surface, AnalysisStatus, BasicArgumentRole,
+        BasicCaseMarkerKind, BasicCaseRelation, LogicalSentence, NormalizedBunsetsu, PhraseKind,
+        PhraseUnit, QuoteScope, QuoteScopeKind, SyntacticClause, TokenIdentity, UdPos,
+        QUOTE_SPEECH_PREDICATE_LEMMAS,
+    },
+};
+use std::collections::{HashMap, HashSet};
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn build_basic_case_relations(
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+    quote_scopes: &[QuoteScope],
+    logical_sentences: &[LogicalSentence],
+    bunsetsu_list: &[NormalizedBunsetsu],
+    id_to_b_idx: &HashMap<&str, usize>,
+    bunsetsu_to_sentence: &HashMap<usize, usize>,
+    bunsetsu_to_clause: &HashMap<usize, &SyntacticClause>,
+    phrases: &[PhraseUnit],
+    head_to_phrase_ids: &HashMap<usize, Vec<String>>,
+    coord_member_to_phrase: &HashMap<usize, usize>,
+) -> Vec<BasicCaseRelation> {
+    let mut relations = Vec::new();
+
+    // 预统计每个谓语文节是否已有显式「が」主语、「を」宾语与「は」主题，供区分 Subject / DirectObject / Topic 及裸体言推断。
+    let mut predicates_with_ga_subject: HashSet<usize> = HashSet::new();
+    let mut predicates_with_wo_object: HashSet<usize> = HashSet::new();
+    let mut predicates_with_topic_wa: HashSet<usize> = HashSet::new();
+    for b in bunsetsu_list {
+        let Some(&target_idx) = b
+            .dep_target_bunsetsu_id
+            .as_deref()
+            .and_then(|id| id_to_b_idx.get(id))
+        else {
+            continue;
+        };
+        if b.dep_label.as_deref() == Some("nsubj")
+            && b.attachments
+                .case_morpheme_indices
+                .iter()
+                .any(|&m| morphemes[m].surface == "が")
+        {
+            predicates_with_ga_subject.insert(target_idx);
+        }
+        if (b.dep_label.as_deref() == Some("obj")
+            || b.attachments
+                .case_morpheme_indices
+                .iter()
+                .any(|&m| morphemes[m].surface == "を"))
+            && !b.attachments.case_morpheme_indices.iter().any(|&m| {
+                token_identities[m].identity.has_subkind("compound_case_head")
+            })
+        {
+            predicates_with_wo_object.insert(target_idx);
+        }
+        if b.attachments
+            .case_morpheme_indices
+            .iter()
+            .any(|&m| token_identities[m].identity.has_subkind("topic_focus"))
+        {
+            predicates_with_topic_wa.insert(target_idx);
+        }
+    }
+
+    for (b_idx, arg_b) in bunsetsu_list.iter().enumerate() {
+        // 已被吸收为体言并列左侧成员的文节不单独作为重复论元，改由并列右主辞整体承载格关系
+        if coord_member_to_phrase.contains_key(&b_idx) {
+            continue;
+        }
+        // 跳过纯连体修饰项（「の」/「という」/「って」/「における・による・に対する・に関する・との・への」等连体复合助词与并列助词，归 ModificationRelation 或 Coordination 处理）
+        let case_surf: String = arg_b
+            .attachments
+            .case_morpheme_indices
+            .iter()
+            .map(|&m| morphemes[m].surface.as_str())
+            .collect();
+        let target_is_nominal = arg_b
+            .dep_target_bunsetsu_id
+            .as_deref()
+            .and_then(|id| id_to_b_idx.get(id))
+            .is_some_and(|&idx| bunsetsu_list[idx].head_identity.ud_pos.is_nominal());
+        let is_adnominal_case_skip = !arg_b.attachments.case_morpheme_indices.is_empty()
+            && ((arg_b.dep_label.as_deref() == Some("nmod")
+                && (is_adnominal_case_combination(arg_b, &case_surf, token_identities)
+                    || arg_b.attachments.case_morpheme_indices.iter().all(|&m| {
+                        matches!(
+                            morphemes[m].surface.as_str(),
+                            "の" | "と" | "いっ" | "いう" | "た"
+                        ) || token_identities[m].identity.has_subkind("parallel")
+                            || token_identities[m].identity.has_subkind("appositive_tte")
+                    })))
+                || (target_is_nominal
+                    && matches!(
+                        arg_b.dep_label.as_deref(),
+                        Some("nmod" | "amod" | "obl" | "acl")
+                    )
+                    && (is_adnominal_case_combination(arg_b, &case_surf, token_identities)
+                        || case_surf == "の"
+                        || arg_b
+                            .attachments
+                            .case_morpheme_indices
+                            .iter()
+                            .all(|&m| token_identities[m].identity.has_subkind("appositive_tte")))));
+        let is_root_adnominal_compound_case = arg_b.dep_label.as_deref() == Some("ROOT")
+            && is_adnominal_compound_case_surface(&case_surf);
+        if is_adnominal_case_skip || is_root_adnominal_compound_case {
+            continue;
+        }
+        // 跳过副词性「〜と」（advmod）
+        if arg_b.dep_label.as_deref() == Some("advmod")
+            && arg_b.attachments.case_morpheme_indices.len() == 1
+            && morphemes[arg_b.attachments.case_morpheme_indices[0]].surface == "と"
+        {
+            continue;
+        }
+
+        let has_case_markers = !arg_b.attachments.case_morpheme_indices.is_empty();
+        let is_zero_marked_adverbial = !has_case_markers
+            && arg_b.head_identity.has_subkind("adverbial")
+            && arg_b.dep_label.as_deref() == Some("obl");
+        let is_zero_marked_bare_nominal = !has_case_markers
+            && !is_zero_marked_adverbial
+            && arg_b.head_identity.ud_pos.is_nominal()
+            && !arg_b.is_predicate
+            && arg_b.attachments.connective_morpheme_indices.is_empty()
+            && arg_b.attachments.auxiliary_morpheme_indices.is_empty()
+            && arg_b.attachments.final_particle_indices.is_empty()
+            && (matches!(
+                arg_b.dep_label.as_deref(),
+                Some("nsubj" | "csubj" | "obj" | "dislocated" | "obl")
+            ) || (arg_b.dep_label.as_deref() == Some("dep")
+                && arg_b.dep_target_bunsetsu_id.is_some()));
+        if !has_case_markers && !is_zero_marked_adverbial && !is_zero_marked_bare_nominal {
+            continue;
+        }
+
+        let marker_indices = arg_b.attachments.case_morpheme_indices.clone();
+        let marker_surface: String = marker_indices
+            .iter()
+            .map(|&m| morphemes[m].surface.as_str())
+            .collect();
+
+        let marker_kind = if is_zero_marked_adverbial || is_zero_marked_bare_nominal {
+            BasicCaseMarkerKind::ZeroMarked
+        } else if marker_indices.iter().any(|&m| {
+            token_identities[m].identity.has_subkind("compound_case_head")
+                || token_identities[m]
+                    .identity
+                    .fixed_group
+                    .as_ref()
+                    .is_some_and(|fg| fg.group_kind == "compound_case")
+        }) {
+            BasicCaseMarkerKind::CompoundCase
+        } else if marker_indices
+            .iter()
+            .any(|&m| token_identities[m].identity.has_subkind("topic_focus"))
+        {
+            BasicCaseMarkerKind::TopicFocus
+        } else {
+            BasicCaseMarkerKind::SimpleCase
+        };
+
+        // 确定最外层闭合论元词组（优先 CoordinationPhrase > NominalizedPhrase > NominalPhrase > CompoundNominal）
+        let best_phrase = head_to_phrase_ids.get(&b_idx).and_then(|ids| {
+            ids.iter()
+                .filter_map(|id| phrases.iter().find(|p| &p.id == id))
+                .filter(|p| {
+                    matches!(
+                        p.kind,
+                        PhraseKind::CoordinationPhrase
+                            | PhraseKind::NominalizedPhrase
+                            | PhraseKind::NominalPhrase
+                            | PhraseKind::CompoundNominal
+                    )
+                })
+                .max_by_key(|p| p.char_range[1] - p.char_range[0])
+        });
+        let argument_phrase_id = best_phrase.map(|p| p.id.clone());
+        let argument_char_range = best_phrase
+            .map(|p| p.char_range)
+            .unwrap_or(arg_b.head_morpheme_range);
+
+        // 确定目标谓语并执行引号范围约束校验
+        let mut evidence = Vec::new();
+        let (predicate_idx, repaired_by_scope) = resolve_case_target_predicate(
+            b_idx,
+            arg_b,
+            morphemes,
+            token_identities,
+            bunsetsu_list,
+            id_to_b_idx,
+            bunsetsu_to_sentence,
+            logical_sentences,
+            quote_scopes,
+        );
+        if is_zero_marked_bare_nominal && predicate_idx.is_none() {
+            continue;
+        }
+        // 谓语文节内部 L4 插入助词（如「なさそうでもないな」中的「も」后接同文节「ない」），
+        // 且无外部目标谓语时，归属 L4 活用链与 L9 连续活用分组，不生成空目标格关系。
+        if predicate_idx.is_none()
+            && arg_b.is_predicate
+            && has_case_markers
+            && arg_b
+                .attachments
+                .auxiliary_morpheme_indices
+                .iter()
+                .copied()
+                .max()
+                .is_some_and(|max_aux| marker_indices.iter().all(|&m| m < max_aux))
+        {
+            continue;
+        }
+        if repaired_by_scope
+            || arg_b
+                .adjustments
+                .iter()
+                .any(|a| a == "repaired_by:quote_scope_dep")
+        {
+            evidence.push("repaired_by:quote_scope_check".into());
+        } else if arg_b
+            .adjustments
+            .iter()
+            .any(|a| a == "reattach_topic_out_of_acl")
+        {
+            evidence.push("repaired_by:topic_out_of_acl".into());
+        } else if arg_b.dep_target_bunsetsu_id.is_some() {
+            evidence.push("ginza_dep".into());
+        }
+
+        let target_is_speech = predicate_idx.is_some_and(|p_idx| {
+            bunsetsu_list[p_idx].head_morpheme_indices.iter().any(|&m| {
+                let lemma = morphemes[m].lemma.as_deref().unwrap_or(&morphemes[m].surface);
+                QUOTE_SPEECH_PREDICATE_LEMMAS.contains(&lemma)
+            })
+        });
+        let target_is_only_hanasu = predicate_idx.is_some_and(|p_idx| {
+            bunsetsu_list[p_idx].head_morpheme_indices.iter().all(|&m| {
+                (morphemes[m].lemma.as_deref().unwrap_or(&morphemes[m].surface)) == "話す"
+            })
+        });
+
+        // 若「と/とは/って」位于或紧贴闭合引号，提取所属 QuoteScope，供 QuoteComplement 判定与完整引文范围使用
+        let matching_quote_scope = matches!(marker_surface.as_str(), "と" | "とは" | "って")
+            .then(|| {
+                quote_scopes
+                    .iter()
+                    .filter(|qs| {
+                        matches!(qs.kind, QuoteScopeKind::Quote | QuoteScopeKind::BookQuote)
+                    })
+                    .filter(|qs| {
+                        (qs.char_range[0] <= arg_b.head_morpheme_range[0]
+                            && arg_b.head_morpheme_range[1] <= qs.char_range[1]
+                            && arg_b.char_range[1] >= qs.char_range[1])
+                            || (arg_b.head_morpheme_range[0] >= qs.char_range[1]
+                                && arg_b.char_range[0] <= qs.char_range[1])
+                    })
+                    .max_by_key(|qs| qs.char_range[1] - qs.char_range[0])
+            })
+            .flatten();
+
+        let speech_trigger = target_is_speech
+            && (!target_is_only_hanasu
+                || !arg_b.head_identity.ud_pos.is_nominal()
+                || matches!(marker_surface.as_str(), "とは" | "って"));
+
+        let dep_label = arg_b.dep_label.as_deref().unwrap_or("");
+        let mut status = AnalysisStatus::Observed;
+        let role = if marker_kind == BasicCaseMarkerKind::CompoundCase {
+            // 复合助词角色覆写（例如「経験を通じて」即使原始边为 obj 也覆写为 CompoundOblique）
+            if dep_label == "obj" {
+                evidence.push("override_compound_case_obj".into());
+            }
+            BasicArgumentRole::CompoundOblique
+        } else if matches!(marker_surface.as_str(), "と" | "とは" | "って")
+            && (speech_trigger
+                || dep_label == "ccomp"
+                || arg_b.is_predicate
+                || matching_quote_scope.is_some())
+        {
+            // 引用「と」/「って」归并（统一 ccomp、advcl 与带引号引语）
+            evidence.push("normalized_quote_complement".into());
+            BasicArgumentRole::QuoteComplement
+        } else if is_zero_marked_bare_nominal {
+            let ent = arg_b.head_identity.entity_label.as_deref().unwrap_or("");
+            let is_temporal_ent = ent == "Date"
+                || ent == "Time"
+                || ent == "Era"
+                || ent == "Age"
+                || ent.starts_with("Period_")
+                || ent.starts_with("Timex_");
+            let is_quantifier = arg_b.head_identity.ud_pos == UdPos::Num
+                || ent.starts_with("N_")
+                || ent.starts_with("Numex")
+                || matches!(ent, "Frequency" | "Ordinal_Number" | "Rank" | "Percent" | "Money");
+            let is_location_ent = matches!(
+                ent,
+                "Location" | "Location_Other" | "City" | "Province" | "Country"
+                    | "Domestic_Region" | "GPE_Other" | "Facility" | "Facility_Part"
+                    | "Station" | "GOE_Other"
+            );
+            let is_animate = arg_b.head_identity.ud_pos == UdPos::Pron
+                || matches!(ent, "Person" | "God" | "Organization" | "Company" | "School" | "Animal");
+
+            if matches!(dep_label, "nsubj" | "csubj") {
+                evidence.push("zero_marked_nsubj".into());
+                BasicArgumentRole::Subject
+            } else if dep_label == "obj" {
+                evidence.push("zero_marked_obj".into());
+                BasicArgumentRole::DirectObject
+            } else if dep_label == "dislocated" {
+                evidence.push("zero_marked_dislocated".into());
+                BasicArgumentRole::Topic
+            } else if is_temporal_ent || is_quantifier {
+                evidence.push(if is_quantifier {
+                    "zero_marked_quantifier".into()
+                } else {
+                    "zero_marked_adverbial".into()
+                });
+                BasicArgumentRole::Oblique
+            } else if is_location_ent {
+                evidence.push("zero_marked_bare_nominal_oblique".into());
+                status = AnalysisStatus::Candidate;
+                BasicArgumentRole::Oblique
+            } else if is_animate {
+                status = AnalysisStatus::Candidate;
+                if predicate_idx.is_some_and(|p| !predicates_with_ga_subject.contains(&p)) {
+                    evidence.push("zero_marked_bare_nominal_subject".into());
+                    BasicArgumentRole::Subject
+                } else if predicate_idx.is_some_and(|p| !predicates_with_topic_wa.contains(&p)) {
+                    evidence.push("zero_marked_bare_nominal_topic".into());
+                    BasicArgumentRole::Topic
+                } else {
+                    evidence.push("zero_marked_bare_nominal_target".into());
+                    BasicArgumentRole::IndirectTarget
+                }
+            } else {
+                status = AnalysisStatus::Candidate;
+                if predicate_idx.is_some_and(|p| {
+                    predicates_with_ga_subject.contains(&p) && !predicates_with_wo_object.contains(&p)
+                }) {
+                    evidence.push("zero_marked_bare_nominal_obj".into());
+                    BasicArgumentRole::DirectObject
+                } else if predicate_idx.is_some_and(|p| {
+                    !predicates_with_ga_subject.contains(&p) && predicates_with_wo_object.contains(&p)
+                }) {
+                    evidence.push("zero_marked_bare_nominal_subject".into());
+                    BasicArgumentRole::Subject
+                } else if predicate_idx.is_some_and(|p| !predicates_with_topic_wa.contains(&p)) {
+                    evidence.push("zero_marked_bare_nominal_topic".into());
+                    BasicArgumentRole::Topic
+                } else {
+                    evidence.push("zero_marked_bare_nominal_oblique".into());
+                    BasicArgumentRole::Oblique
+                }
+            }
+        } else if matches!(dep_label, "nsubj" | "csubj") {
+            if marker_kind == BasicCaseMarkerKind::TopicFocus
+                && predicate_idx.is_some_and(|p| predicates_with_ga_subject.contains(&p))
+            {
+                BasicArgumentRole::Topic
+            } else {
+                BasicArgumentRole::Subject
+            }
+        } else if dep_label == "obj" || marker_surface == "を" {
+            BasicArgumentRole::DirectObject
+        } else if marker_kind == BasicCaseMarkerKind::TopicFocus {
+            BasicArgumentRole::Topic
+        } else if matches!(marker_surface.as_str(), "に" | "へ") {
+            BasicArgumentRole::IndirectTarget
+        } else if marker_surface == "が" {
+            BasicArgumentRole::Subject
+        } else {
+            BasicArgumentRole::Oblique
+        };
+
+        let argument_char_range = if role == BasicArgumentRole::QuoteComplement {
+            matching_quote_scope
+                .map(|qs| qs.char_range)
+                .unwrap_or(argument_char_range)
+        } else {
+            argument_char_range
+        };
+
+        let clause_id = predicate_idx
+            .and_then(|p_idx| bunsetsu_to_clause.get(&p_idx))
+            .or_else(|| bunsetsu_to_clause.get(&b_idx))
+            .map(|c| c.id.clone());
+
+        relations.push(BasicCaseRelation {
+            id: format!("cr{}", relations.len()),
+            argument_bunsetsu_id: arg_b.id.clone(),
+            argument_phrase_id,
+            argument_char_range,
+            marker_kind,
+            marker_surface,
+            marker_morpheme_indices: marker_indices,
+            role,
+            predicate_bunsetsu_id: predicate_idx.map(|p| bunsetsu_list[p].id.clone()),
+            clause_id,
+            entity_label: arg_b.head_identity.entity_label.clone(),
+            evidence,
+            status,
+        });
+    }
+
+    relations
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn resolve_case_target_predicate(
+    arg_b_idx: usize,
+    arg_b: &NormalizedBunsetsu,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+    bunsetsu_list: &[NormalizedBunsetsu],
+    id_to_b_idx: &HashMap<&str, usize>,
+    bunsetsu_to_sentence: &HashMap<usize, usize>,
+    logical_sentences: &[LogicalSentence],
+    quote_scopes: &[QuoteScope],
+) -> (Option<usize>, bool) {
+    let arg_scope = effective_quote_scope(arg_b, quote_scopes, morphemes, token_identities);
+    let sent_idx = bunsetsu_to_sentence.get(&arg_b_idx).copied();
+
+    // 1. 尝试沿 GiNZA 依存目标定位合法谓语
+    if let Some(target_id) = arg_b.dep_target_bunsetsu_id.as_deref() {
+        if let Some(&target_idx) = id_to_b_idx.get(target_id) {
+            let same_sentence = bunsetsu_to_sentence.get(&target_idx).copied() == sent_idx;
+            let target_scope = effective_quote_scope(
+                &bunsetsu_list[target_idx],
+                quote_scopes,
+                morphemes,
+                token_identities,
+            );
+            // 禁止外层成分挂入更深层引号内谓语（修正 s05「女性は」挂入引号内「初めて」）
+            let violates_quote_scope = !is_compatible_scope_target(
+                arg_scope.map(|s| s.id.as_str()),
+                target_scope.map(|s| s.id.as_str()),
+                quote_scopes,
+            );
+            if same_sentence && !violates_quote_scope {
+                if bunsetsu_list[target_idx].is_predicate {
+                    return (Some(target_idx), false);
+                }
+                // 目标是体言时（例如受文节拆分或名词短语影响），继续向上一级寻找谓语
+                if let Some(upper_id) = bunsetsu_list[target_idx].dep_target_bunsetsu_id.as_deref() {
+                    if let Some(&upper_idx) = id_to_b_idx.get(upper_id) {
+                        let upper_scope = effective_quote_scope(
+                            &bunsetsu_list[upper_idx],
+                            quote_scopes,
+                            morphemes,
+                            token_identities,
+                        );
+                        if bunsetsu_to_sentence.get(&upper_idx).copied() == sent_idx
+                            && is_compatible_scope_target(
+                                arg_scope.map(|s| s.id.as_str()),
+                                upper_scope.map(|s| s.id.as_str()),
+                                quote_scopes,
+                            )
+                            && bunsetsu_list[upper_idx].is_predicate
+                        {
+                            return (Some(upper_idx), false);
+                        }
+                    }
+                }
+            } else if violates_quote_scope || !same_sentence {
+                // 触发引号/逻辑句范围约束修正：在同逻辑句内向右查找同范围层级最近的合法谓语
+                if let Some(repaired) = find_next_predicate_in_scope(
+                    arg_b_idx,
+                    arg_scope.map(|s| s.id.as_str()),
+                    sent_idx,
+                    morphemes,
+                    token_identities,
+                    logical_sentences,
+                    bunsetsu_list,
+                    id_to_b_idx,
+                    quote_scopes,
+                ) {
+                    return (Some(repaired), true);
+                }
+            }
+        }
+    }
+
+    // 2. 悬空外层主语（如 p06/p08 逻辑句重整后）向右检索同层级合法谓语
+    if let Some(repaired) = find_next_predicate_in_scope(
+        arg_b_idx,
+        arg_scope.map(|s| s.id.as_str()),
+        sent_idx,
+        morphemes,
+        token_identities,
+        logical_sentences,
+        bunsetsu_list,
+        id_to_b_idx,
+        quote_scopes,
+    ) {
+        return (Some(repaired), arg_b.dep_target_bunsetsu_id.is_some());
+    }
+
+    (None, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn find_next_predicate_in_scope(
+    from_b_idx: usize,
+    expected_scope_id: Option<&str>,
+    sent_idx: Option<usize>,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+    logical_sentences: &[LogicalSentence],
+    bunsetsu_list: &[NormalizedBunsetsu],
+    id_to_b_idx: &HashMap<&str, usize>,
+    quote_scopes: &[QuoteScope],
+) -> Option<usize> {
+    let sent = logical_sentences.get(sent_idx?)?;
+    sent.bunsetsu_ids
+        .iter()
+        .filter_map(|id| id_to_b_idx.get(id.as_str()).copied())
+        .find(|&candidate_idx| {
+            candidate_idx > from_b_idx
+                && bunsetsu_list[candidate_idx].is_predicate
+                && effective_quote_scope(
+                    &bunsetsu_list[candidate_idx],
+                    quote_scopes,
+                    morphemes,
+                    token_identities,
+                )
+                .map(|s| s.id.as_str())
+                    == expected_scope_id
+        })
+}
+

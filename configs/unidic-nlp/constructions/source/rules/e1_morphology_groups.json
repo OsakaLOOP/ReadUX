@@ -205,6 +205,10 @@
       "row_label": "使役被动",
       "priority": 140,
       "min_matched_ops": 2,
+      "sense_branches": [
+        { "last_op_kinds": ["past"], "row_label": "使役被动过去" },
+        { "last_op_kinds": ["te_connection"], "row_label": "使役被动连接" }
+      ],
       "sequence": [
         { "kinds": ["causative"] },
         { "kinds": ["passive_potential"] },
@@ -241,15 +245,28 @@
       "status": "reviewed"
     },
     {
-      "id": "e1.passive_past_te",
-      "entry_id": "mgroup.passive_past_te",
+      "id": "e1.passive_past",
+      "entry_id": "mgroup.passive_past",
       "group_kind": "voice_compound",
-      "row_label": "被动过去・连接",
+      "row_label": "被动过去",
+      "priority": 116,
+      "min_matched_ops": 2,
+      "sequence": [
+        { "kinds": ["passive_potential"] },
+        { "kinds": ["past"] }
+      ],
+      "status": "reviewed"
+    },
+    {
+      "id": "e1.passive_te",
+      "entry_id": "mgroup.passive_te",
+      "group_kind": "voice_compound",
+      "row_label": "被动连接",
       "priority": 115,
       "min_matched_ops": 2,
       "sequence": [
         { "kinds": ["passive_potential"] },
-        { "kinds": ["past", "te_connection"] }
+        { "kinds": ["te_connection"] }
       ],
       "status": "reviewed"
     },

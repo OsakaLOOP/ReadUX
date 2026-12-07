@@ -1,19 +1,19 @@
 {
   "schema": "readux.construction-manifest.v3",
-  "catalog_revision": "12dec3bb14d8be85",
+  "catalog_revision": "ed065788d9eef2ce",
   "matcher_schema": "readux.construction-matcher.v3",
   "entries_schema": "readux.construction-entries.v3",
-  "matcher_sha256": "3e88ba97eb97a15ef9745305d22cf5adc9e8419d056c19e18de1c34bbe68a0f5",
-  "entries_sha256": "4d3379524444635f728980edba4da3db5d9567228e1cdc792fe0f66bb14a4a74",
+  "matcher_sha256": "1552902455501f4eff9eab1cecf245b90b3272ba3d8d7c1b4169cb4f2cf37035",
+  "entries_sha256": "7375b340e1551eae4c002348d1e6826c5eebbca04abbd5f69c48d3c87913bf3f",
   "counts": {
-    "rules": 263,
-    "relation_rules": 66,
-    "morphology_group_rules": 36,
-    "entries": 352,
-    "regression_cases": 78,
+    "rules": 265,
+    "relation_rules": 68,
+    "morphology_group_rules": 37,
+    "entries": 357,
+    "regression_cases": 81,
     "by_category": {
-      "compound_postposition": 37,
-      "clausal_connective": 72,
+      "compound_postposition": 38,
+      "clausal_connective": 73,
       "functional_predicate": 63,
       "correlative_frame": 30,
       "adnominal_quotation": 7,
@@ -21,21 +21,21 @@
       "idiomatic_collocation": 14
     },
     "by_pass": {
-      "pass1_local_core": 188,
-      "pass2_cross_bunsetsu": 45,
+      "pass1_local_core": 189,
+      "pass2_cross_bunsetsu": 46,
       "pass3_correlative_frame": 30
     },
     "entries_by_category": {
-      "compound_postposition": 37,
-      "clausal_connective": 72,
+      "compound_postposition": 38,
+      "clausal_connective": 73,
       "functional_predicate": 63,
       "correlative_frame": 30,
       "adnominal_quotation": 7,
       "discourse_connective": 40,
       "idiomatic_collocation": 14,
-      "case_and_stack": 30,
-      "clause_and_mod": 23,
-      "morphology_group": 36
+      "case_and_stack": 31,
+      "clause_and_mod": 24,
+      "morphology_group": 37
     }
   }
 }

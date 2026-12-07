@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "readux.phrase-artifact.v1";
 /// L7 分句、文节合并、名词化从句与修饰范围展开的算法修订号，供分析缓存失效校验使用。
-pub const ALGORITHM_REVISION: u32 = 5;
+pub const ALGORITHM_REVISION: u32 = 6;
 
 /// 判断表面形是否为连体复合助词或「格助词＋の」连体形式（不包含单格助词「の」与同位「という/といった」）。
 pub(crate) fn is_adnominal_compound_case_surface(surface: &str) -> bool {

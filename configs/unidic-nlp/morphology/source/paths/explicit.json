@@ -1734,6 +1734,29 @@
         ]
       },
       {
+        "id": "copula_de_focus_na",
+        "group": "ナ形容词",
+        "label": "断定连用焦点",
+        "steps": [],
+        "categories": [
+          "形状詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "exact_category": true,
+        "evidence": [
+          "insertion_position:copula_de_focus"
+        ],
+        "previous_operators": [
+          "copula_de"
+        ],
+        "examples": [
+          "そうでも → そうでもない",
+          "静かでは → 静かではない"
+        ]
+      },
+      {
         "id": "predicate_suffix_na",
         "group": "ナ形容词",
         "label": "谓语末尾",
@@ -1794,6 +1817,29 @@
         "examples": [
           "学生では → 学生ではない",
           "雨でも → 雨でもいい"
+        ]
+      },
+      {
+        "id": "copula_de_focus_noun",
+        "group": "名词",
+        "label": "断定连用焦点",
+        "steps": [],
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "exact_category": true,
+        "evidence": [
+          "insertion_position:copula_de_focus"
+        ],
+        "previous_operators": [
+          "copula_de"
+        ],
+        "examples": [
+          "学生でも → 学生でもない"
         ]
       },
       {

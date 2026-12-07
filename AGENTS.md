@@ -1,0 +1,114 @@
+# ReadUX 仓库开发与 Agent 工程指引
+
+本文件为日常开发与 Agent 协作的唯一权威入口。项目对外介绍见 [README.zh-CN.md](README.zh-CN.md)，模块文档总索引见 [docs/README.md](docs/README.md)，当前活跃待办见 [docs/TODO.md](docs/TODO.md)。
+
+---
+
+## 1. 项目概述
+
+ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次语言分析前置到缓存与构建阶段，并与多粒度词典查询及阅读界面联动：
+- **桌面宿主**：Tauri 2（`src-tauri/`）+ 应用核心 `readux-core`（`crates/readux-core/`，文档会话、SQLite 书库/阅读状态、`cache_v2` Zstd 缓存、`.kdict` 词典适配）。
+- **纯 Rust 语言管线**：`readux-nlp`（`crates/readux-nlp/`，L1–L3 坐标对齐与 UniDic/Vibrato 分词、L4 活用状态机、L7 文节/小句/词组/基础格、L9 统一句级语法解释 `v3`）与 `readux-wasm`（`crates/readux-wasm/`）。
+- **可选句法服务**：GiNZA Python provider（`scripts/nlp_provider.py` + `nlp_adapters.py`）。
+- **前端界面**：Vue 3 + TypeScript + D3（`src/`），包含书架、滚动/分页双端阅读器、右侧文法/词典/接续面板与语法指南。
+
+---
+
+## 2. Context 控制与低噪音边界（强制执行）
+
+为防止长目录列表、大体积 JSON 和全量测试日志挤占上下文窗口，操作工作区必须遵守以下边界：
+
+### 2.1 目录检索与文件读取
+- **列目录一律使用 `git ls-files`**，禁止无过滤全仓递归扫描（`node_modules/`、`target/`、`target-lookup-review/`、`experiments/`、`packages/`、`release-resources/`、`.agents/` 体积巨大）。
+- **全文检索使用 `git grep -n`** 并默认排除归档与原始 JSON：
+  ```powershell
+  git grep -n "<pattern>" -- ":!docs_backup" ":!docs/archive" ":!docs/language_analysis/archive" ":!*.json"
+  ```
+- **大文件禁止整文件通读**：以下核心文件均超过 1,300 行，必须先用 `git grep -n` 定位函数/符号行号，再按 `100–150` 行分段读取：
+  - `crates/readux-core/src/{frozen_sources,document_session,analysis_engine}.rs`、`crates/readux-core/src/dictionary/lookup/mod.rs`
+  - `crates/readux-nlp/src/phrase/{clause,bunsetsu,identity}.rs`
+  - `src/components/reader/ReaderDocumentView.vue` / `src/components/reader/paged/PagedReaderView.vue` / `src/components/reader/LibraryHome.vue`
+  - `src/reader/syntax/{model,corpusIndex}.ts` / `src/reader/construction/model.ts` / `src/l7-inspector/{L7InspectorApp,ParagraphSyntaxOverlay}.vue`
+
+### 2.2 Diff 核查与 JSON 规则解析
+- **先看统计再看代码**：执行 `git diff --stat`，核查源码改动时显式排除 JSON：
+  ```powershell
+  git diff -- ":!*.json"
+  ```
+- **禁止直接通读大体积 JSON 或 raw JSON diff**（含 `configs/unidic-nlp/**`、`crates/readux-core/resources/grammar/**`、`src/grammar-guide/*.json`、`data/validation/*.json`）。必须使用摘要脚本提取规则 ID、增删改计数与字段分布：
+  ```powershell
+  python -X utf8 scripts/inspect_json_summary.py --git-diff
+  python -X utf8 scripts/inspect_json_summary.py --file configs/unidic-nlp/constructions/source/rules/g3_predicates.json
+  ```
+
+### 2.3 简略测试与编译输出
+- **禁止默认使用冗长的逐条通过输出**（如 `npm run test:ui` 默认打印近 200 条用例或 `cargo test` 全量 `Compiling ...` 刷屏）；日常校验一律使用静默/汇总模式，仅在失败时查看详细报错：
+  - 前端单测：`npm run test:ui:quiet`（仅输出 `PASS: N/N passed` 或失败堆栈）
+  - 后端单测：`npm run test:backend:quiet`
+  - Rust 单测：`cargo test -p readux-nlp --lib -q`、`cargo test -p readux-core --lib -q`
+  - 规则编译校验：`npm run morphology:check`、`npm run constructions:check`
+  - 类型检查：`npx vue-tsc --noEmit`
+
+---
+
+## 3. 常用指令速查
+
+| 用途 | 指令 | 说明 |
+| --- | --- | --- |
+| 活用规则编译 / 校验 | `npm run morphology:build` / `npm run morphology:check` | 将 `configs/unidic-nlp/morphology/source/` 编译为 `morphology.json` |
+| L9 构式与关系编译 / 校验 | `npm run constructions:build` / `npm run constructions:check` | 编译 `configs/unidic-nlp/constructions/source/` 并校验文案纯净度 |
+| 前端与后端静默测试 | `npm run test:ui:quiet`、`npm run test:backend:quiet` | 通过时仅输出 1 行汇总；CI 兼容入口为 `test:ui` / `test:backend` |
+| Rust 核心测试与编译检查 | `cargo test -p readux-nlp --lib -q`、`cargo check -p readux-core -p tauri-app -q` | 编译或更改规则配置前须先执行对应 `*:build` |
+| 前端类型检查与构建 | `npx vue-tsc --noEmit`、`npm run build` | `build` 自动执行规则编译与静态资源打包 |
+| WASM 构建与一致性检查 | `npm run wasm:build`、`npm run wasm:verify` | 构建 `readux-wasm` 并核验协议对齐 |
+| 本地预览与调试 | `npm run frontend:dev` / `npm run l7:dev` / `npm run acceptance` / `npm run dev` | 分别为静态前端、L7 观察台、NLP bridge、Windows 桌面开发渠道 |
+| CLI 单句分析调试 | `cargo run -p readux-core --bin readux-nlp -- inspect cwj "例句"` | 直接核对 UniDic 与 L4/L7/L9 输出 |
+
+---
+
+## 4. 核心文件入口
+
+| 领域 | 核心源码与配置路径 |
+| --- | --- |
+| **统一协议与装配** | `crates/readux-nlp/src/model.rs`、`crates/readux-nlp/src/unify.rs`、`src/types/nlp.ts` |
+| **L4 活用状态机** | `crates/readux-nlp/src/morphology.rs`、`morphology_machine/{mod,state,executors,insertion,paths,tests}.rs`、`morphology_config.rs` |
+| **L7 句法结构** | `crates/readux-nlp/src/phrase/{mod,identity,word_formation,bunsetsu,clause}.rs`、`phrase/structure/` |
+| **L9 句级语法解释 (`v3`)** | `crates/readux-nlp/src/construction/`、`construction_relations/`、`construction_morphology_groups.rs` |
+| **规则与词条数据源** | `configs/unidic-nlp/morphology/source/`（[README](configs/unidic-nlp/morphology/source/README.md)）、`configs/unidic-nlp/constructions/source/`（[README](configs/unidic-nlp/constructions/source/README.md)） |
+| **核心引擎与词典** | `crates/readux-core/src/{analysis_engine,document_session,document_plan}.rs`、`crates/readux-core/src/dictionary/{target_source,targets/,lookup/,kdict/}` |
+| **共用阅读器与句法层** | `src/components/reader/{ReaderExplanationDock,ReaderSettingsModals,ReaderFindModal}.vue`、`src/components/reader/syntax/SyntaxOverlaySvg.vue`、`src/reader/syntax/overlayLayout/` |
+| **滚动阅读器端** | `src/components/reader/ReaderDocumentView.vue`、`src/composables/reader/scroll/`、`src/components/reader/syntax/ParagraphSyntaxOverlay.vue` |
+| **分页阅读器端** | `src/components/reader/paged/PagedReaderView.vue`、`src/composables/reader/paged/`、`src/components/reader/paged/PagedSyntaxOverlay.vue` |
+| **Web / WASM 服务** | `src/services/webWasmDriver.ts`（入口转发）与 `src/services/webWasm/{types,stateStore,vaultStorage,frozenStore,workerPool,sessionManager,router}.ts` |
+| **前端投影与文法面板** | `src/reader/syntax/model.ts`、`src/reader/construction/model.ts`、`src/components/reader/syntax/ReaderGrammarPanel.vue`、`src/reader/{morphologyBubble,morphologyGraph,lookupPresentation}.ts` |
+| **内置助词与语法指南** | `configs/grammar/{particles,auxiliaries}.json`、`src/grammar/particleEntries.ts`、`src/grammar-guide/` |
+
+---
+
+## 5. 工作流程与代码规范
+
+1. **配置与代码联动闭环**：修改 `morphology/source/` 或 `constructions/source/` 后，必须先运行对应的 `npm run *:build` 与 `npm run *:check`，再运行 Rust 相关测试；`constructions/source/entries/` 严禁出现内部术语（`L4/L7/L9`、`UD`、`GiNZA`、`G1–G7`、`R1/R2`、`E1` 等）。
+2. **滚动端 vs 分页端同步约束**：阅读器当前存在滚动与分页双端视图。凡涉及以下修改，必须同步核对两端并在验证中覆盖：
+   - 语法焦点仲裁、简要提示/完整解释切换、右侧面板自动展开与定位；
+   - 句法短标签、弧线/托盘点击下钻、无行距简化装饰与高亮范围；
+   - 词典/活用气泡触发、选中文本、快捷键与状态恢复。
+3. **代码与文档规范**：
+   - 使用中文撰写代码注释、文档与 plan，保持客观中性、术语一致，不添加过度防御或冗余封装层。
+   - UI 文案须简洁专业，注意防溢出与窄屏适配。
+   - 不在任务外改动无关模块，不对超大单文件做无计划的顺手改写。
+
+---
+
+## 6. Git Commit 与 Diff 管理规范
+
+- **严禁长期堆积大体积跨模块 Diff**：单个任务或阶段完成后即按边界提交，避免数万行改动混杂在一个工作区中。
+- **推荐按职责拆批提交**（与现有历史一致）：
+  1. `feat(l9-catalog)` / `fix(morphology)`：规则、词条与回归用例 JSON 及 compiled 产物；
+  2. `feat(readux-nlp)` / `fix(readux-core)`：Rust 分析引擎、协议与单测；
+  3. `feat(reader-grammar)` / `feat(reader-ui)`：前端投影模型、组件与双端 UI 同步；
+  4. `docs(...)` / `chore(...)`：文档、脚本与配置调整。
+- **Commit Message 格式**：采用 Conventional Commits：`<type>(<scope>): <简明中文说明>`（常用 `feat`、`fix`、`refactor`、`docs`、`test`、`chore`）。
+- **提交前核对清单**：
+  1. `git status -s`：确认无 `.agents/` 调试文件、临时截图、日志或未跟踪构建产物混入；
+  2. `git diff --stat` 与 `python -X utf8 scripts/inspect_json_summary.py --git-diff`：核对改动范围；
+  3. 仅运行与改动范围匹配的静默测试与编译检查，全部通过后再提交。

@@ -558,6 +558,21 @@
       "status": "reviewed"
     },
     {
+      "id": "r2.mod.adverbial_to",
+      "entry_id": "relation.mod.adverbial_to",
+      "target_kind": "modification",
+      "short_label": "副修",
+      "refined_role_title": "状态方式修饰",
+      "preserves_l7_label": true,
+      "priority": 105,
+      "match": {
+        "method": "adverbial_direct",
+        "markers": ["と"],
+        "marker_mode": "exact"
+      },
+      "status": "reviewed"
+    },
+    {
       "id": "r2.mod.adverbial_direct",
       "entry_id": "relation.mod.adverbial_direct",
       "target_kind": "modification",

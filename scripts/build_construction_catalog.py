@@ -708,6 +708,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
                 "min_matched_ops": mrule.get("min_matched_ops", 1),
                 "require_chain_pos": mrule.get("require_chain_pos", []),
                 "default_sense_id": mrule.get("default_sense_id"),
+                "sense_branches": mrule.get("sense_branches", []),
                 "sequence": mrule["sequence"],
             }
         )

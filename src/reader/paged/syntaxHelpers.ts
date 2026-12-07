@@ -1,5 +1,194 @@
+import type { BookWritingMode } from "../ast/types.ts";
 import type { GrammarPanelResolution } from "../construction/model.ts";
 import type { CharRange, L7CorpusIndex } from "../syntax/model.ts";
+
+export interface PagedLineSlot {
+  colBucket: 0 | 1;
+  center: number;
+}
+
+export interface PagedStrutSettleDecision {
+  shouldEmitStruts: boolean;
+  shouldScheduleNextPass: boolean;
+  shouldCommitOverlay: boolean;
+}
+
+export const MAX_PAGED_STRUT_SETTLE_PASSES = 3;
+
+/**
+ * 判断客户端矩形是否实际落入分页裁剪视口内（带 1px 容差），
+ * 防止局部语法视窗末尾缓冲块中的离屏矩形被钳制后生成伪行号。
+ */
+export function isRectInClipBounds(
+  rect: { left: number; right: number; top: number; bottom: number; width: number; height: number },
+  clipRect: { left: number; right: number; top: number; bottom: number },
+): boolean {
+  return (
+    rect.width >= 0.5
+    && rect.height >= 0.5
+    && rect.right >= clipRect.left + 1
+    && rect.left <= clipRect.right - 1
+    && rect.bottom >= clipRect.top + 1
+    && rect.top <= clipRect.bottom - 1
+  );
+}
+
+/**
+ * 计算水平矩形所属分栏桶：仅在横排双栏模式下按裁剪视口中线划分为左栏（0）与右栏（1），
+ * 单栏或竖排模式统一归入 0 号桶，避免单栏右侧片段被误拆为第二栏。
+ */
+export function resolvePagedColBucket(params: {
+  writingMode: BookWritingMode;
+  columnCount?: 1 | 2;
+  rectLeft: number;
+  rectRight: number;
+  clipLeft: number;
+  clipWidth: number;
+}): 0 | 1 {
+  if (params.writingMode !== "horizontal-tb" || (params.columnCount ?? 1) !== 2) {
+    return 0;
+  }
+  if (params.clipWidth <= 0) return 0;
+  const midX = (params.rectLeft + params.rectRight) / 2 - params.clipLeft;
+  return midX > params.clipWidth * 0.5 ? 1 : 0;
+}
+
+/**
+ * 在按 `(colBucket, center)` 排序的行槽表中查找或登记对应视觉行索引，
+ * 确保双栏模式下左右栏同纵坐标行不会合并或交错。
+ */
+export function findOrRegisterPagedLineSlot(
+  slots: PagedLineSlot[],
+  colBucket: 0 | 1,
+  center: number,
+  tolerancePx = 12,
+): number {
+  const existingIdx = slots.findIndex(
+    (s) => s.colBucket === colBucket && Math.abs(s.center - center) < tolerancePx,
+  );
+  if (existingIdx >= 0) return existingIdx;
+  slots.push({ colBucket, center });
+  slots.sort((a, b) => a.colBucket - b.colBucket || a.center - b.center);
+  return slots.findIndex(
+    (s) => s.colBucket === colBucket && Math.abs(s.center - center) < tolerancePx,
+  );
+}
+
+/**
+ * 仅在同一分栏桶的相邻视觉行之间计算上下展开留白，避免双栏模式下左栏末行与右栏首行跨栏配对。
+ */
+export function computePagedLineGapAdjustments(params: {
+  lineBlocks: PagedLineSlot[];
+  sentenceLineIndices: Set<number>;
+  sentKeys: string[];
+  perBunsetsuStartReach: Map<string, Map<number, number>>;
+  perBunsetsuEndReach: Map<string, Map<number, number>>;
+  lineHasRuby: Map<number, boolean>;
+  naturalHalfLeading: number;
+  naturalLineGap: number;
+}): {
+  abovePxByLine: Map<number, number>;
+  belowPxByLine: Map<number, number>;
+} {
+  const abovePxByLine = new Map<number, number>();
+  const belowPxByLine = new Map<number, number>();
+  if (params.lineBlocks.length === 0 || params.sentenceLineIndices.size === 0) {
+    return { abovePxByLine, belowPxByLine };
+  }
+
+  const indicesByCol = new Map<0 | 1, number[]>();
+  params.lineBlocks.forEach((slot, idx) => {
+    const list = indicesByCol.get(slot.colBucket) ?? [];
+    list.push(idx);
+    indicesByCol.set(slot.colBucket, list);
+  });
+
+  for (const colIndices of indicesByCol.values()) {
+    if (!colIndices.length) continue;
+    const firstIdx = colIndices[0];
+    if (params.sentenceLineIndices.has(firstIdx)) {
+      let top0 = 0;
+      for (const bKey of params.sentKeys) {
+        top0 = Math.max(top0, params.perBunsetsuStartReach.get(bKey)?.get(firstIdx) ?? 0);
+      }
+      if (top0 > params.naturalHalfLeading) {
+        abovePxByLine.set(firstIdx, Math.ceil(top0 + 4));
+      }
+    }
+
+    const lastIdx = colIndices[colIndices.length - 1];
+    if (params.sentenceLineIndices.has(lastIdx)) {
+      let botLast = 0;
+      for (const bKey of params.sentKeys) {
+        botLast = Math.max(botLast, params.perBunsetsuEndReach.get(bKey)?.get(lastIdx) ?? 0);
+      }
+      if (botLast > params.naturalHalfLeading) {
+        belowPxByLine.set(lastIdx, Math.ceil(botLast + 4));
+      }
+    }
+
+    for (let pos = 0; pos < colIndices.length - 1; pos++) {
+      const currIdx = colIndices[pos];
+      const nextIdx = colIndices[pos + 1];
+      if (!params.sentenceLineIndices.has(currIdx) && !params.sentenceLineIndices.has(nextIdx)) continue;
+      const nextHasRuby = Boolean(params.lineHasRuby.get(nextIdx));
+      let maxGap = 0;
+      let maxNeedBot = 0;
+      let maxNeedTopNext = 0;
+      for (const bKey of params.sentKeys) {
+        const bBot = params.perBunsetsuEndReach.get(bKey)?.get(currIdx) ?? 0;
+        const bTopNext = params.perBunsetsuStartReach.get(bKey)?.get(nextIdx) ?? 0;
+        const needBot = bBot > 0 ? Math.ceil(bBot + 4 + (nextHasRuby && bTopNext <= 0 ? 5 : 0)) : 0;
+        const needTopNext = bTopNext > 0 ? Math.ceil(bTopNext + 4) : 0;
+        maxNeedBot = Math.max(maxNeedBot, needBot);
+        maxNeedTopNext = Math.max(maxNeedTopNext, needTopNext);
+        maxGap = Math.max(maxGap, needBot + needTopNext);
+      }
+      if (maxGap > params.naturalLineGap && maxNeedBot + maxNeedTopNext > 0) {
+        const sumMax = maxNeedBot + maxNeedTopNext;
+        const splitBelow = Math.round((maxGap * maxNeedBot) / sumMax);
+        const splitAbove = maxGap - splitBelow;
+        if (splitBelow > 0) belowPxByLine.set(currIdx, splitBelow);
+        if (splitAbove > 0) abovePxByLine.set(nextIdx, splitAbove);
+      }
+    }
+  }
+
+  return { abovePxByLine, belowPxByLine };
+}
+
+/**
+ * 仲裁多轮撑杆重排收敛策略：
+ * - 允许最多 `maxSettlePasses`（默认 3）轮下发新撑杆并异步重测；
+ * - 若达到上限轮次仍存在微调，则停止下发新撑杆，直接按当前稳定 DOM 提交叠加层坐标，保证 DOM 与 SVG 一致。
+ */
+export function resolvePagedStrutSettleDecision(params: {
+  isHoverPreview: boolean;
+  strutsChanged: boolean;
+  settlePass: number;
+  maxSettlePasses?: number;
+}): PagedStrutSettleDecision {
+  const maxPasses = params.maxSettlePasses ?? MAX_PAGED_STRUT_SETTLE_PASSES;
+  if (params.isHoverPreview || !params.strutsChanged) {
+    return {
+      shouldEmitStruts: false,
+      shouldScheduleNextPass: false,
+      shouldCommitOverlay: true,
+    };
+  }
+  if (params.settlePass < maxPasses) {
+    return {
+      shouldEmitStruts: true,
+      shouldScheduleNextPass: true,
+      shouldCommitOverlay: false,
+    };
+  }
+  return {
+    shouldEmitStruts: false,
+    shouldScheduleNextPass: false,
+    shouldCommitOverlay: true,
+  };
+}
 
 function rangesOverlap(a: CharRange, b: CharRange): boolean {
   return a[0] < b[1] && b[0] < a[1];
@@ -59,15 +248,11 @@ export function shouldMountPagedSyntaxOverlay(params: {
 }
 
 /**
- * 停靠栏已呈现 L9 关系完整解释时，抑制旧静态助词弹窗，避免与右侧语法分区重复。
+ * 停靠栏已呈现 L9 完整语法解释时，抑制冗余内置助词弹窗，避免与右侧语法分区重复。
  */
 export function shouldSuppressPagedParticlePopover(params: {
   docked: boolean;
   resolution: Pick<GrammarPanelResolution, "mode" | "full">;
 }): boolean {
-  return (
-    params.docked
-    && params.resolution.mode === "full"
-    && params.resolution.full?.kind === "relation"
-  );
+  return params.docked && params.resolution.mode === "full" && Boolean(params.resolution.full);
 }

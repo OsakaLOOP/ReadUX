@@ -5967,8 +5967,7 @@
         "antecedent": {
           "accept": [
             "verb_dict",
-            "verb_negative",
-            "clause"
+            "verb_negative"
           ],
           "dep_class": "adnominal_or_compound",
           "expand": "clause"
@@ -6194,6 +6193,66 @@
       },
       "branch_rules": {
         "connections": [{"branch_id": "clause", "when": "default"}],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g2.you_ni_simile",
+      "entry_id": "construction.you_ni_simile",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 108,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": ["よう", "様"]
+        },
+        "skeleton": [
+          {
+            "name": "fn_you",
+            "role": "formal_noun",
+            "label": "比况样态",
+            "alternatives": [[{"surfaces": ["よう", "様"]}]]
+          },
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [[{"surfaces": ["に"]}]]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal_no",
+            "sahen_nominal_no",
+            "adj_i",
+            "adj_na_attributive",
+            "verb_past",
+            "clause_past",
+            "verb_te_iru"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause_or_phrase"
+        },
+        "consequent": {
+          "accept": ["host_clause"],
+          "optional": true
+        },
+        "exclusions": [
+          "exclude_trailing_surfaces:し,す,する,なっ,なる,なり,なれ",
+          "exclude_followed_by_speech_verb",
+          "exclude_followed_by_perception_verb"
+        ],
+        "refined_role": "比况方式",
+        "clause_relation_kind": "manner_state"
+      },
+      "branch_rules": {
+        "connections": [
+          {"branch_id": "nom", "when": "nominal_no"},
+          {"branch_id": "clause", "when": "default"}
+        ],
         "senses": []
       },
       "dev_notes": []

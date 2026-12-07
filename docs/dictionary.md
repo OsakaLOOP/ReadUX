@@ -1,10 +1,10 @@
 # 词典、查询目标与聚合
 
-更新日期：2026-11-09。本文为 M5，依据当前词典引擎、目标构建和前端调用说明词汇范围、表记矩阵及内容。分析到界面的映射见 [L11](language_analysis/presentation.md)，说明容器见 [M3](explanation_layout.md)，静态资源见 [E2](static_library.md)。
+更新日期：2026-12-07。本文为 M5，依据当前词典引擎、目标构建和前端调用说明词汇范围、表记矩阵及内容。分析到界面的映射见 [L11](language_analysis/presentation.md)，说明容器见 [M3](explanation_layout.md)，静态资源见 [E2](static_library.md)。
 
 ## 查询目标
 
-`dictionary/targets.rs` 根据统一文档及词典证据生成 `LookupTargetGroup`，协议为 `readux.lookup-targets.v1`。目标包含正文范围、成员、核心链与构词引用、查询形、读音及词性证据、元数据提示和 `MatrixRequest`。完整单元分析保存目标组，阅读器通过目标 ID 查询；主动搜索及正文参照使用相应请求。
+`dictionary/targets/`（[targets/mod.rs](../crates/readux-core/src/dictionary/targets/mod.rs)）根据统一文档及词典证据生成 `LookupTargetGroup`，协议为 `readux.lookup-targets.v1`。目标包含正文范围、成员、核心链与构词引用、查询形、读音及词性证据、元数据提示和 `MatrixRequest`。完整单元分析保存目标组，阅读器通过目标 ID 查询；主动搜索及正文参照使用相应请求。
 
 | 目标     | 查询依据                              |
 | -------- | ------------------------------------- |
@@ -122,8 +122,10 @@ python -X utf8 scripts/build_dictionary_bundle.py <源词典文件> <输出路�
 
 | 范围 | 入口 |
 | --- | --- |
-| 目标及元数据决定 | [targets.rs](../crates/readux-core/src/dictionary/targets.rs) |
-| 查询、排序及缓存 | [lookup.rs](../crates/readux-core/src/dictionary/lookup.rs)、[aggregate.rs](../crates/readux-core/src/dictionary/aggregate.rs) |
+| 共享查询后端与抽象 | [target_source.rs](../crates/readux-core/src/dictionary/target_source.rs)（`DictionaryLookupBackend` 与共用检索/表记矩阵管线） |
+| 目标及元数据决定 | [targets/](../crates/readux-core/src/dictionary/targets/mod.rs)（`candidates`、`grouping`、`query`） |
+| 桌面端 SQLite 引擎与缓存 | [lookup/](../crates/readux-core/src/dictionary/lookup/mod.rs)、[aggregate.rs](../crates/readux-core/src/dictionary/aggregate.rs) |
+| `.kdict` 块读取与轻量后端 | [kdict/](../crates/readux-core/src/dictionary/kdict/mod.rs)（`format`、`meta_cache`、`lightweight`） |
 | 表记组与内容协议 | [lookup_state.rs](../crates/readux-core/src/dictionary/lookup_state.rs)、[model.rs](../crates/readux-core/src/dictionary/model.rs) |
 | 源包及数据库 | [bundle.rs](../crates/readux-core/src/dictionary/bundle.rs)、[build_dictionary_bundle.py](../scripts/build_dictionary_bundle.py) |
 | 表记与词典选择 | [dictionaryMatrix.ts](../src/explanation/dictionaryMatrix.ts)、[TooltipPanel.vue](../src/components/TooltipPanel.vue) |

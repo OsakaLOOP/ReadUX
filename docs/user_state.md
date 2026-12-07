@@ -1,6 +1,6 @@
 # 用户状态与输出
 
-本文保留原用户状态及输出方案，包含后续设计内容。当前选择、收藏、笔记和 JSON 导出见 [M2](reader.md#选择收藏与导出)，桌面及浏览器保存位置见 [E1](desktop.md#设置与状态恢复)、[E2](static_library.md#浏览器状态与宿主选择)。收藏管理、Anki 和 LLM 的详细设计按[总计划](documentation_update_plan.md)暂缓。
+本文保留原用户状态及输出方案，包含后续设计内容。当前选择、收藏、笔记和 JSON 导出见 [M2](reader.md#选择收藏与导出)，桌面及浏览器保存位置见 [E1](desktop.md#设置与状态恢复)、[E2](static_library.md#浏览器状态与宿主选择)。收藏管理、Anki 和 LLM 的后续排期见 [TODO](TODO.md)。
 
 ## 状态所有权
 

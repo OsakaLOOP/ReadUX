@@ -4,6 +4,7 @@ import {
   CONSTRUCTION_CATALOG_REVISION,
   CONSTRUCTION_ENTRIES_SCHEMA,
   buildConstructionPresentationView,
+  buildRelationPresentationView,
   collectSimplifiedGrammarDecorations,
   getCategoryUserLabel,
   getClauseRelationLabel,
@@ -15,6 +16,7 @@ import {
   projectUnitRelationExplanations,
   resolveConstructionFocus,
   resolveUnifiedGrammarFocus,
+  splitMixedCjkSegments,
 } from "./index.ts";
 import { morphologySentenceParts } from "../morphologyBubble.ts";
 import { layoutSentenceChain } from "../morphologyGraph.ts";
@@ -883,4 +885,138 @@ test("统一焦点仲裁遵循代表>活用>组成，并支持助词叠加栈、
   const layout = layoutSentenceChain(parts);
   assert.equal(layout.rowGroups?.length, 1);
   assert.equal(layout.rowGroups?.[0].label, "过去持续");
+});
+
+test("含显式「と」的副修关系点击标记词直达完整解释，点击词干呈简要提示", () => {
+  const relProj = projectUnitRelationExplanations("u0", [0, 10], 0, [
+    {
+      id: "rel:mod:0",
+      target_kind: "modification",
+      l7_ref_id: "mod:0",
+      entry_id: "relation.mod.adverbial_to",
+      short_label: "副修",
+      refined_role_title: "状态修饰",
+      preserves_l7_label: true,
+      status: "observed",
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      representative_surface: "と",
+      representative_range: [4, 5],
+      representative_morpheme_indices: [1],
+      source_surface: "のたのた",
+      source_range: [0, 4],
+      source_morpheme_indices: [0],
+      target_surface: "到達",
+      target_range: [5, 7],
+      target_morpheme_indices: [2],
+      particle_stack: [],
+      related_l4_operator_ids: [],
+      related_occurrence_id: null,
+      clause_relation_kind: null,
+      evidence: ["rule:r2.mod.adverbial_to"],
+    },
+  ]);
+  const relByKey = new Map(relProj.all.map((r) => [r.globalKey, r]));
+
+  const hitTo = resolveUnifiedGrammarFocus({
+    relationExplanations: relProj.active,
+    relationByKey: relByKey,
+    focusRange: [4, 5],
+  });
+  assert.equal(hitTo.mode, "full");
+  assert.equal(hitTo.full?.entryId, "relation.mod.adverbial_to");
+  assert.deepEqual(hitTo.full?.compositionTokens.map((t) => t.text), ["のたのた", "＋", "と", "→", "到達"]);
+
+  const hitAdv = resolveUnifiedGrammarFocus({
+    relationExplanations: relProj.active,
+    relationByKey: relByKey,
+    focusRange: [0, 4],
+  });
+  assert.equal(hitAdv.mode, "brief");
+  assert.equal(hitAdv.briefHints[0]?.globalKey, "u0:rel:mod:0");
+});
+
+test("连体修饰句代表锚点位于完整从句内部时芯片不重复，且中日混排正确分段", () => {
+  const relProj = projectUnitRelationExplanations("u0", [0, 20], 0, [
+    {
+      id: "rel:mod:0",
+      target_kind: "modification",
+      l7_ref_id: "mod:0",
+      entry_id: "relation.mod.adnominal_clause",
+      short_label: "连体句",
+      refined_role_title: "内关系定语从句",
+      preserves_l7_label: true,
+      status: "observed",
+      resolved_sense_id: "inner_clause",
+      candidate_sense_ids: [],
+      representative_surface: "取り込んだ",
+      representative_range: [3, 8],
+      representative_morpheme_indices: [2, 3],
+      source_surface: "酸素を取り込んだ",
+      source_range: [0, 8],
+      source_morpheme_indices: [0, 1, 2, 3],
+      target_surface: "細胞",
+      target_range: [12, 14],
+      target_morpheme_indices: [6],
+      particle_stack: [],
+      related_l4_operator_ids: [],
+      related_occurrence_id: null,
+      clause_relation_kind: null,
+      evidence: ["rule:r2.mod.adnominal_clause"],
+    },
+  ]);
+
+  const view = buildRelationPresentationView(relProj.active[0]);
+  assert.ok(view);
+  assert.deepEqual(
+    view.compositionTokens.map((t) => t.text),
+    ["酸素を取り込んだ", "→", "細胞"],
+  );
+
+  const relByKey = new Map(relProj.all.map((r) => [r.globalKey, r]));
+  const hitPred = resolveUnifiedGrammarFocus({
+    relationExplanations: relProj.active,
+    relationByKey: relByKey,
+    focusRange: [3, 8],
+  });
+  assert.equal(hitPred.mode, "full");
+  assert.equal(hitPred.full?.entryId, "relation.mod.adnominal_clause");
+
+  assert.deepEqual(
+    splitMixedCjkSegments("「細胞」作为从句「取り込んだ」的内部论元，受该小句限定。", ["酸素を取り込んだ", "細胞"]),
+    [
+      { text: "「", lang: "zh-CN" },
+      { text: "細胞", lang: "ja" },
+      { text: "」作为从句「", lang: "zh-CN" },
+      { text: "取り込んだ", lang: "ja" },
+      { text: "」的内部论元，受该小句限定。", lang: "zh-CN" },
+    ],
+  );
+  assert.deepEqual(
+    splitMixedCjkSegments("作「主语(が)」"),
+    [
+      { text: "作「主语(", lang: "zh-CN" },
+      { text: "が", lang: "ja" },
+      { text: ")」", lang: "zh-CN" },
+    ],
+  );
+  assert.deepEqual(
+    splitMixedCjkSegments("→ 細胞", ["細胞"]),
+    [
+      { text: "→ ", lang: "zh-CN" },
+      { text: "細胞", lang: "ja" },
+    ],
+  );
+  assert.deepEqual(
+    splitMixedCjkSegments("过去持续（ていた）"),
+    [
+      { text: "过去持续（", lang: "zh-CN" },
+      { text: "ていた", lang: "ja" },
+      { text: "）", lang: "zh-CN" },
+    ],
+  );
+  assert.deepEqual(
+    splitMixedCjkSegments("动作主体"),
+    [{ text: "动作主体", lang: "zh-CN" }],
+  );
 });

@@ -7,10 +7,13 @@ from openai import OpenAI
 BASE_DIR = Path("./docs")                  # Markdown 目录
 OUTPUT_FILE = Path("./summary_merged.md")  # 合并输出文件
 MODEL = "deepseek-flash"
-API_KEY = "sk-fd804fa3264b4a779ef1f021379387d9"  
+API_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
 MAX_OUTPUT_TOKENS = 20000                   # 多个文件摘要，留足输出空间
 MAX_INPUT_CHARS = 1048576                   # 输入总长度上限（按需调整）
 # ──────────────────────────────────────────────────────
+
+if not API_KEY:
+    raise RuntimeError("请先设置环境变量 DEEPSEEK_API_KEY")
 
 client = OpenAI(
     api_key=API_KEY,

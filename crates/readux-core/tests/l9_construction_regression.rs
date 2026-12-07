@@ -215,3 +215,173 @@ fn l9_v3_unified_relations_morphology_groups_and_grammar_index() {
         "应构建统一词元级三角色 grammar_index"
     );
 }
+
+#[test]
+fn l9_covers_eight_regression_cases_and_boundary_fixes() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    // 1. 句尾被动过去：受け止められた。 -> e1.passive_past（禁止误标为被动连接）
+    let doc1 = analyze(
+        &service,
+        "牽制のつもりで放ったはずのジャブは、見事に受け止められた。",
+    );
+    assert!(
+        doc1.construction
+            .morphology_groups
+            .iter()
+            .any(|g| g.rule_id == "e1.passive_past" && g.row_label == "被动过去"),
+        "句尾 受け止められた 应命中 e1.passive_past：{:?}",
+        doc1.construction.morphology_groups
+    );
+    assert!(
+        !doc1
+            .construction
+            .morphology_groups
+            .iter()
+            .any(|g| g.rule_id == "e1.passive_te"),
+        "句尾 受け止められた 不得命中 e1.passive_te"
+    );
+
+    // 2. 句末省略「で」：しかも昨日のきょうで。 -> 不落入 location_action，不出现空目标模板
+    let doc2 = analyze(&service, "しかも昨日のきょうで。");
+    let de_rel = doc2
+        .construction
+        .relation_explanations
+        .iter()
+        .find(|r| r.entry_id == "relation.case.de")
+        .expect("应命中 relation.case.de");
+    assert_eq!(
+        de_rel.resolved_sense_id.as_deref(),
+        Some("temporal_or_ellipsis")
+    );
+    assert_eq!(de_rel.target_surface, "");
+
+    // 3. 比况「ように」：金髪の一房を薔薇のように咥えて -> g2.you_ni_simile 命中，排除 g2.you_ni_purpose
+    let doc3 = analyze(
+        &service,
+        "風に吹かれ、金髪の一房を薔薇のように咥えて不敵に微笑む真唯に、",
+    );
+    let you_simile = doc3
+        .construction
+        .occurrences
+        .iter()
+        .find(|o| o.rule_id == "g2.you_ni_simile" && o.superseded_by_occurrence_id.is_none())
+        .expect("应命中 g2.you_ni_simile");
+    assert!(
+        !doc3
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g2.you_ni_purpose" && o.superseded_by_occurrence_id.is_none()),
+        "比况「薔薇のように咥えて」不得命中 g2.you_ni_purpose"
+    );
+    let ant3 = you_simile
+        .slots
+        .iter()
+        .find(|s| s.name == "antecedent")
+        .expect("应绑定 antecedent");
+    assert_eq!(ant3.surface, "薔薇の");
+
+    // 4. 疑问小句接「はともかくとして」
+    let doc4 = analyze(
+        &service,
+        "いや、わたし自身が好きかどうかはともかくとしてね？",
+    );
+    let tomokaku = doc4
+        .construction
+        .occurrences
+        .iter()
+        .find(|o| o.rule_id == "g1.wa_tomokaku" && o.superseded_by_occurrence_id.is_none())
+        .expect("应命中 g1.wa_tomokaku");
+    assert_eq!(tomokaku.actual_surface, "はともかくとして");
+    assert!(!tomokaku.shadowed_l4_operator_ids.is_empty());
+
+    // 5. 名词后「だって」让步提示（拦截 g1.tte_topic）
+    let doc5 = analyze(
+        &service,
+        "長身ハーフのモデルである真唯が相手なら、女同士だって構わないって思う子は少なからずいると思う。",
+    );
+    let datte = doc5
+        .construction
+        .occurrences
+        .iter()
+        .find(|o| o.rule_id == "g1.datte" && o.superseded_by_occurrence_id.is_none())
+        .expect("应命中 g1.datte");
+    let ant5 = datte
+        .slots
+        .iter()
+        .find(|s| s.name == "antecedent")
+        .expect("应绑定 女同士");
+    assert_eq!(ant5.surface, "女同士");
+    assert!(
+        !doc5
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g1.tte_topic" && o.superseded_by_occurrence_id.is_none()),
+        "女同士だって 不得误判为 g1.tte_topic"
+    );
+
+    // 6. 「脈はなさそうでもないな」：L4 单链含 copula_de + insertion(も) + negative，触发 e1.copula_negative，不产出空目标 rel:cr1
+    let doc6 = analyze(&service, "脈はなさそうでもないな");
+    let chain6 = doc6
+        .morphology
+        .chains
+        .iter()
+        .find(|c| c.surface_form == "なさそうでもない")
+        .expect("なさそうでもない 应形成单一 L4 活用链");
+    let kinds6: Vec<&str> = chain6.operators.iter().map(|op| op.kind.as_str()).collect();
+    assert!(
+        kinds6.contains(&"copula_de")
+            && kinds6.contains(&"insertion")
+            && kinds6.contains(&"negative"),
+        "L4 链应包含 copula_de + insertion + negative：{kinds6:?}"
+    );
+    assert!(
+        doc6.construction
+            .morphology_groups
+            .iter()
+            .any(|g| g.rule_id == "e1.copula_negative"),
+        "应命中 e1.copula_negative"
+    );
+    assert!(
+        !doc6
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.representative_surface == "も"),
+        "链内插入「も」不应产出孤立空目标格关系：{:?}",
+        doc6.construction.relation_explanations
+    );
+
+    // 7. 「後ろ手に」方式状语与「のたのたと」词素边界
+    let doc7 = analyze(&service, "後ろ手にドアを閉めてから、のたのたと端まで到達。");
+    assert!(
+        doc7.construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.case.ni"
+                && r.resolved_sense_id.as_deref() == Some("manner_state")),
+        "後ろ手に 应命中 manner_state"
+    );
+
+    // 8. 「〜ほど〜ない」：g4.hodo_nai 与 r1.case.hodo 关联
+    let doc8 = analyze(&service, "あんたほどわたしは自分に自信をもってないよ！");
+    let hodo_occ = doc8
+        .construction
+        .occurrences
+        .iter()
+        .find(|o| o.rule_id == "g4.hodo_nai" && o.superseded_by_occurrence_id.is_none())
+        .expect("应命中 g4.hodo_nai");
+    let hodo_rel = doc8
+        .construction
+        .relation_explanations
+        .iter()
+        .find(|r| r.entry_id == "relation.case.hodo")
+        .expect("应命中 relation.case.hodo");
+    assert_eq!(
+        hodo_rel.related_occurrence_id.as_deref(),
+        Some(hodo_occ.id.as_str())
+    );
+}

@@ -9628,6 +9628,29 @@
             "形状詞"
           ],
           "evidence": [
+            "insertion_position:copula_de_focus"
+          ],
+          "exact_category": true,
+          "examples": [
+            "そうでも → そうでもない",
+            "静かでは → 静かではない"
+          ],
+          "forms": [
+            "continuative"
+          ],
+          "group": "ナ形容词",
+          "id": "copula_de_focus_na",
+          "label": "断定连用焦点",
+          "previous_operators": [
+            "copula_de"
+          ],
+          "steps": []
+        },
+        {
+          "categories": [
+            "形状詞"
+          ],
+          "evidence": [
             "insertion_position:predicate_suffix"
           ],
           "exact_category": true,
@@ -9683,6 +9706,29 @@
           "label": "て形补助间",
           "previous_operators": [
             "te_connection"
+          ],
+          "steps": []
+        },
+        {
+          "categories": [
+            "名詞",
+            "代名詞"
+          ],
+          "evidence": [
+            "insertion_position:copula_de_focus"
+          ],
+          "exact_category": true,
+          "examples": [
+            "学生でも → 学生でもない"
+          ],
+          "forms": [
+            "continuative"
+          ],
+          "group": "名词",
+          "id": "copula_de_focus_noun",
+          "label": "断定连用焦点",
+          "previous_operators": [
+            "copula_de"
           ],
           "steps": []
         },
@@ -29208,6 +29254,23 @@
         "continuative"
       ],
       "id": "continuative_focus"
+    },
+    {
+      "bases": [
+        "は",
+        "も",
+        "さえ",
+        "こそ"
+      ],
+      "categories": [
+        "形状詞",
+        "名詞",
+        "代名詞"
+      ],
+      "forms": [
+        "continuative"
+      ],
+      "id": "copula_de_focus"
     }
   ],
   "input_recoveries": [

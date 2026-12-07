@@ -5,6 +5,8 @@
 //! 在两端产出同构一致的词典目标与表记矩阵。
 
 use super::{
+    aggregate,
+    exact_index::ExactRouteMask,
     lookup_state,
     model::{
         DictEntry, DictionaryLookup, DictionaryLookupTiming, DictionaryMatchEvidence, PosTag,
@@ -55,6 +57,345 @@ pub trait DictionaryTargetSource {
         reading: Option<&str>,
         pos: Option<&PosTag>,
     ) -> (Vec<DictEntry>, DictionaryLookupTiming);
+}
+
+/// 跨端共享的词典底层检索原语 trait（由桌面 SQLite `DictionaryEngine` 与 Web `.kdict` `KdictEngine` 实现），
+/// 供 `shared_lookup_*` 统一执行直接命中、别名重定向、读音回退、兼容跳转与矩阵构建。
+pub(crate) trait DictionaryLookupBackend {
+    fn backend_names(&self) -> Vec<String>;
+    fn dict_count(&self) -> usize;
+    fn route_mask(&self, query: &str, normalized: &str) -> Option<ExactRouteMask>;
+    fn lookup_exact_in_dict(
+        &self,
+        dict_idx: usize,
+        headword: &str,
+        match_type: &str,
+        timing: &mut DictionaryLookupTiming,
+    ) -> Vec<DictEntry>;
+    fn redirect_targets_in_dict(
+        &self,
+        dict_idx: usize,
+        headword: &str,
+        timing: &mut DictionaryLookupTiming,
+    ) -> Vec<String>;
+    fn query_reading_key_in_dict(
+        &self,
+        dict_idx: usize,
+        norm_reading: &str,
+        match_type: &str,
+        timing: &mut DictionaryLookupTiming,
+    ) -> Vec<DictEntry>;
+    fn query_form_key_in_dict(
+        &self,
+        dict_idx: usize,
+        norm_form: &str,
+        match_type: &str,
+        timing: &mut DictionaryLookupTiming,
+    ) -> Vec<DictEntry>;
+    fn query_exact_headword_in_dict(
+        &self,
+        dict_idx: usize,
+        headword: &str,
+        match_type: &str,
+        timing: &mut DictionaryLookupTiming,
+    ) -> Vec<DictEntry>;
+    fn complete_form_availability(
+        &self,
+        seeds: &mut [lookup_state::DictionaryFormSeed],
+        discovery_entries: &[DictEntry],
+        effective_reading: Option<&str>,
+        timing: &mut DictionaryLookupTiming,
+    );
+}
+
+pub fn merge_timing(target: &mut DictionaryLookupTiming, source: &DictionaryLookupTiming) {
+    target.resource_wait_ms += source.resource_wait_ms;
+    target.service_ms += source.service_ms;
+    target.redirect_ms += source.redirect_ms;
+    target.sqlite_ms += source.sqlite_ms;
+    target.definition_ms += source.definition_ms;
+    target.presentation_ms += source.presentation_ms;
+    target.definition_cache_hits += source.definition_cache_hits;
+    target.definition_cache_misses += source.definition_cache_misses;
+    target.entries += source.entries;
+}
+
+pub(crate) fn shared_lookup_profiled_with_pos(
+    backend: &impl DictionaryLookupBackend,
+    headword: &str,
+    reading: Option<&str>,
+    pos: Option<&PosTag>,
+) -> (Vec<DictEntry>, DictionaryLookupTiming) {
+    #[cfg(not(target_arch = "wasm32"))]
+    let started = std::time::Instant::now();
+    let mut timing = DictionaryLookupTiming::default();
+    if headword.is_empty() {
+        return (Vec::new(), timing);
+    }
+    let effective_reading = reading
+        .filter(|value| !value.is_empty() && *value != "*")
+        .or_else(|| is_kana_query(headword).then_some(headword));
+    let normalized_reading = effective_reading.map(normalize_reading);
+    let mut direct = Vec::new();
+    let mut seen = HashSet::new();
+    let normalized_headword = normalize_form(headword);
+    let route_mask = backend.route_mask(headword, &normalized_headword);
+    let count = backend.dict_count();
+
+    for dict_idx in 0..count {
+        let direct_in_dict = if route_mask.map_or(true, |m| m.has_direct(dict_idx)) {
+            backend.lookup_exact_in_dict(dict_idx, headword, "exact_form", &mut timing)
+        } else {
+            Vec::new()
+        };
+        let has_content = direct_in_dict.iter().any(|entry| {
+            is_substantive(entry)
+                && lookup_state::entry_matches_reading(entry, effective_reading)
+        });
+        for entry in direct_in_dict.iter().cloned() {
+            if seen.insert(entry.occurrence_id.clone()) {
+                direct.push(entry);
+            }
+        }
+        let mut targets = if route_mask.map_or(true, |m| m.has_alias(dict_idx)) {
+            backend.redirect_targets_in_dict(dict_idx, headword, &mut timing)
+        } else {
+            Vec::new()
+        };
+        for target in direct_in_dict
+            .iter()
+            .flat_map(|entry| &entry.links)
+            .filter(|link| matches!(link.relation.as_str(), "candidate" | "redirect"))
+            .map(|link| link.target.clone())
+        {
+            if !targets.contains(&target) {
+                targets.push(target);
+            }
+        }
+        let mut alias_entries = Vec::new();
+        for target in targets {
+            alias_entries.extend(backend.lookup_exact_in_dict(
+                dict_idx,
+                &target,
+                "explicit_alias",
+                &mut timing,
+            ));
+        }
+        let has_compatible_alias = alias_entries.iter().any(|entry| {
+            is_substantive(entry)
+                && lookup_state::entry_matches_reading(entry, effective_reading)
+        });
+        for entry in alias_entries {
+            if seen.insert(entry.occurrence_id.clone()) {
+                direct.push(entry);
+            }
+        }
+        if has_content || has_compatible_alias {
+            continue;
+        }
+        if let Some(reading) = effective_reading.filter(|_| {
+            headword
+                .chars()
+                .last()
+                .is_some_and(|ch| is_kana_query(&ch.to_string()))
+        }) {
+            for candidate in reading_candidates(headword, reading) {
+                let reading_entries = backend.query_reading_key_in_dict(
+                    dict_idx,
+                    &candidate,
+                    "reading_fallback",
+                    &mut timing,
+                );
+                let found = !reading_entries.is_empty();
+                for entry in reading_entries {
+                    if seen.insert(entry.occurrence_id.clone()) {
+                        direct.push(entry);
+                    }
+                }
+                if found {
+                    break;
+                }
+            }
+        }
+    }
+    if direct.is_empty() {
+        if let Some(target) = compatibility_redirect_target(headword) {
+            let norm_target = normalize_form(target);
+            for dict_idx in 0..count {
+                let mut entries = backend.query_form_key_in_dict(
+                    dict_idx,
+                    &norm_target,
+                    "compatibility_alias",
+                    &mut timing,
+                );
+                if entries.is_empty() {
+                    entries = backend.query_exact_headword_in_dict(
+                        dict_idx,
+                        target,
+                        "compatibility_alias",
+                        &mut timing,
+                    );
+                }
+                direct.extend(entries);
+            }
+        }
+    }
+    rank_entries(&mut direct, headword, normalized_reading.as_deref(), pos);
+    timing.entries = direct.len();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        timing.service_ms = started.elapsed().as_millis() as u64;
+    }
+    (direct, timing)
+}
+
+pub(crate) fn shared_lookup_exact_form_profiled_with_pos(
+    backend: &impl DictionaryLookupBackend,
+    form: &str,
+    reading: Option<&str>,
+    pos: Option<&PosTag>,
+) -> (Vec<DictEntry>, DictionaryLookupTiming) {
+    #[cfg(not(target_arch = "wasm32"))]
+    let started = std::time::Instant::now();
+    let mut timing = DictionaryLookupTiming::default();
+    let mut entries = Vec::new();
+    let mut seen = HashSet::new();
+    let alias_reading = reading
+        .filter(|value| !value.is_empty() && *value != "*")
+        .or_else(|| is_kana_query(form).then_some(form));
+    let normalized_form = normalize_form(form);
+    let route_mask = backend.route_mask(form, &normalized_form);
+
+    for dict_idx in 0..backend.dict_count() {
+        if route_mask.map_or(true, |m| m.has_direct(dict_idx)) {
+            for entry in backend.lookup_exact_in_dict(dict_idx, form, "exact_form", &mut timing) {
+                if is_substantive(&entry) && seen.insert(entry.occurrence_id.clone()) {
+                    entries.push(entry);
+                }
+            }
+        }
+        // 连续候选沿词典自身的别名查询，例如めいっぱい→目一杯。
+        if route_mask.map_or(true, |m| m.has_alias(dict_idx)) {
+            for target in backend.redirect_targets_in_dict(dict_idx, form, &mut timing) {
+                for mut entry in backend.lookup_exact_in_dict(
+                    dict_idx,
+                    &target,
+                    "explicit_alias",
+                    &mut timing,
+                ) {
+                    if !is_substantive(&entry)
+                        || !lookup_state::entry_matches_reading(&entry, alias_reading)
+                        || !seen.insert(entry.occurrence_id.clone())
+                    {
+                        continue;
+                    }
+                    if let Some(evidence) = entry.match_evidence.as_mut() {
+                        evidence.query_form = form.to_string();
+                    }
+                    entries.push(entry);
+                }
+            }
+        }
+    }
+    let normalized_reading = alias_reading.map(normalize_reading);
+    rank_entries(&mut entries, form, normalized_reading.as_deref(), pos);
+    timing.entries = entries.len();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        timing.service_ms = started.elapsed().as_millis() as u64;
+    }
+    (entries, timing)
+}
+
+pub(crate) fn shared_lookup_matrix_profiled(
+    backend: &impl DictionaryLookupBackend,
+    query: &str,
+    observed_form: Option<&str>,
+    reading: Option<&str>,
+    pos: Option<&PosTag>,
+    selected_form: Option<&str>,
+    priority_list: &[String],
+) -> DictionaryLookup {
+    #[cfg(not(target_arch = "wasm32"))]
+    let started = std::time::Instant::now();
+    let effective_reading = reading
+        .filter(|value| !value.is_empty() && *value != "*")
+        .or_else(|| is_kana_query(query).then_some(query));
+    let (discovery_entries, mut timing) =
+        shared_lookup_profiled_with_pos(backend, query, effective_reading, pos);
+    let dictionary_names = ordered_dictionary_names(backend.backend_names(), priority_list);
+    let mut seeds = lookup_state::collect_form_seeds(
+        query,
+        observed_form,
+        effective_reading,
+        &discovery_entries,
+    );
+    backend.complete_form_availability(
+        &mut seeds,
+        &discovery_entries,
+        effective_reading,
+        &mut timing,
+    );
+    let forms = lookup_state::build_form_groups(seeds, &dictionary_names);
+    let preferred = selected_form.or_else(|| {
+        is_kana_query(query)
+            .then(|| {
+                forms
+                    .iter()
+                    .find(|form| form.dictionaries.iter().any(|d| d.available))
+                    .map(|form| form.form_id.as_str())
+            })
+            .flatten()
+    });
+    let selected_form_id = lookup_state::selected_form_id(&forms, preferred);
+    let mut entries = Vec::new();
+    if let Some(active_form) = lookup_state::selected_form(&forms, selected_form_id.as_deref()) {
+        let mut seen = HashSet::new();
+        let mut exact_entries = Vec::new();
+        for variant in &active_form.variants {
+            let (variant_entries, exact_timing) = shared_lookup_exact_form_profiled_with_pos(
+                backend,
+                &variant.surface_form,
+                effective_reading,
+                pos,
+            );
+            merge_timing(&mut timing, &exact_timing);
+            exact_entries.extend(variant_entries);
+        }
+        for entry in exact_entries
+            .into_iter()
+            .chain(discovery_entries.iter().cloned())
+            .filter(|entry| {
+                is_substantive(entry)
+                    && lookup_state::entry_matches_reading(entry, effective_reading)
+                    && lookup_state::entry_matches_form(entry, &active_form.display_form)
+            })
+        {
+            if seen.insert(entry.occurrence_id.clone()) {
+                entries.push(entry);
+            }
+        }
+        let normalized_reading = effective_reading.map(normalize_reading);
+        rank_entries(&mut entries, query, normalized_reading.as_deref(), pos);
+    }
+    entries = aggregate::sort_definitions(entries, priority_list);
+    timing.entries = entries.len();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        timing.service_ms = started.elapsed().as_millis() as u64;
+    }
+    lookup_state::build_lookup(
+        query,
+        observed_form,
+        reading,
+        pos,
+        selected_form_id,
+        "contextual",
+        forms,
+        dictionary_names,
+        entries,
+        Some(timing),
+    )
 }
 
 #[inline]

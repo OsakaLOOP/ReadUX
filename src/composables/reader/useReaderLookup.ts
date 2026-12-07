@@ -34,21 +34,28 @@ export interface ActiveLookupState {
   isSelection?: boolean;
 }
 
-interface LookupHistoryEntry {
+export interface LookupHistoryEntry {
   lookup: DictionaryLookup;
   word: string;
   search: QueryOutput | null;
 }
 
+export interface UseReaderLookupOptions {
+  onRangeEvicted?: (range: [number, number]) => void;
+  onSessionGenerationError?: () => void;
+  onSelectionResolved?: () => void;
+}
+
 /**
  * 视图无关的阅读器查词状态、LRU 缓存、并发去重、组分联查与词汇曝光跟踪层。
- * 供 `PagedReaderView` 与后续视图共享调用。
+ * 供 `PagedReaderView` 与 `ReaderDocumentView` 共享调用。
  */
-export function useReaderLookup() {
+export function useReaderLookup(options: UseReaderLookupOptions = {}) {
   const activeState = shallowRef<ActiveLookupState | null>(null);
   const activeLookup = shallowRef<DictionaryLookup | null>(null);
   const activeParticle = shallowRef<DictionaryLookup | null>(null);
   const activeDetail = shallowRef<ReaderMorphologyDetail | null>(null);
+  const activeDocument = shallowRef<UnifiedDocument | null>(null);
   const activeSourcePresentation = shallowRef<ReaderTargetPresentation | null>(null);
   const lookupLoading = ref(false);
   const lookupError = ref("");
@@ -189,9 +196,10 @@ export function useReaderLookup() {
     unitId: string;
     artifactRevision: number;
     target: LookupTarget;
+    range?: [number, number];
     selectedForm?: string;
   }): Promise<DictionaryLookup> {
-    const { sessionId, textVersion, generation, unitId, artifactRevision, target, selectedForm } = params;
+    const { sessionId, textVersion, generation, unitId, artifactRevision, target, range, selectedForm } = params;
     const key = cacheKey(target, selectedForm);
     const cached = cache.get(key);
     if (cached) return cached;
@@ -211,6 +219,7 @@ export function useReaderLookup() {
         .catch(async (err) => {
           const message = err instanceof Error ? err.message : String(err);
           if (message.includes("正文范围已释放") && hasLocalNlpRuntime) {
+            if (range) options.onRangeEvicted?.(range);
             const word = selectedForm || target.lookup_forms[0]?.form || target.surface;
             const fallback = await nlpRequest<QueryOutput>({ command: "search", word });
             return {
@@ -328,6 +337,7 @@ export function useReaderLookup() {
       selectedForm: params.selectedForm,
     };
     activeDetail.value = params.detail ?? null;
+    activeDocument.value = params.document ?? null;
     activeSourcePresentation.value = params.document
       ? readerTargetPresentation(params.target, params.document)
       : null;
@@ -392,7 +402,13 @@ export function useReaderLookup() {
       return ordered;
     } catch (error) {
       if (seq === querySeq) {
-        lookupError.value = error instanceof Error ? error.message : String(error);
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes("会话") && message.includes("已过期")) {
+          clearLookup();
+          options.onSessionGenerationError?.();
+          return null;
+        }
+        lookupError.value = message;
         lookupLoading.value = false;
       }
       return null;
@@ -440,6 +456,7 @@ export function useReaderLookup() {
     };
     activeParticle.value = null;
     activeDetail.value = null;
+    activeDocument.value = null;
     activeSourcePresentation.value = null;
     activeLookup.value = null;
     relatedWord.value = "";
@@ -459,10 +476,12 @@ export function useReaderLookup() {
         });
         if (seq !== querySeq) return null;
         resolvedTarget = { ...target, ...mergedLookupTarget(doc) };
+        activeDocument.value = doc;
         activeState.value = activeState.value
           ? { ...activeState.value, target: resolvedTarget }
           : null;
         activeDetail.value = readerMorphologyHits([resolvedTarget], doc)[0]?.detail ?? null;
+        options.onSelectionResolved?.();
       }
       fireWordTracking(key, resolvedTarget, seq);
       const word = resolvedTarget.lookup_forms[0]?.form || params.surface;
@@ -478,7 +497,13 @@ export function useReaderLookup() {
       return ordered;
     } catch (error) {
       if (seq === querySeq) {
-        lookupError.value = error instanceof Error ? error.message : String(error);
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes("会话") && message.includes("已过期")) {
+          clearLookup();
+          options.onSessionGenerationError?.();
+          return null;
+        }
+        lookupError.value = message;
         lookupLoading.value = false;
       }
       return null;
@@ -490,6 +515,7 @@ export function useReaderLookup() {
     anchorRect: DOMRect | null = null,
     range: [number, number] = [0, 0],
     selectedForm?: string,
+    searchOptions?: { surface?: string; observedForm?: string },
   ): Promise<DictionaryLookup | null> {
     const seq = ++querySeq;
     ++componentSeq;
@@ -498,13 +524,15 @@ export function useReaderLookup() {
     componentParticle.value = null;
     activeParticle.value = null;
     activeDetail.value = null;
+    activeDocument.value = null;
     activeSourcePresentation.value = null;
     relatedWord.value = "";
     lookupHistory.value = [];
+    const displaySurface = searchOptions?.surface ?? word;
     activeState.value = {
       key: `search:${word}`,
       targetId: `search:${word}`,
-      surface: word,
+      surface: displaySurface,
       range,
       unitId: "",
       anchorRect,
@@ -516,15 +544,24 @@ export function useReaderLookup() {
       const result = await nlpRequest<QueryOutput>({ command: "search", word });
       if (seq !== querySeq) return null;
       relatedSearch.value = result;
+      const baseLookup = dictionaryLookupFromSearch(result, word, selectedForm);
       const ordered = orderedLookup(
-        dictionaryLookupFromSearch(result, word, selectedForm),
+        searchOptions?.observedForm
+          ? { ...baseLookup, observed_form: searchOptions.observedForm }
+          : baseLookup,
       );
       activeLookup.value = ordered;
       lookupLoading.value = false;
       return ordered;
     } catch (error) {
       if (seq === querySeq) {
-        lookupError.value = error instanceof Error ? error.message : String(error);
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes("会话") && message.includes("已过期")) {
+          clearLookup();
+          options.onSessionGenerationError?.();
+          return null;
+        }
+        lookupError.value = message;
         lookupLoading.value = false;
       }
       return null;
@@ -691,6 +728,7 @@ export function useReaderLookup() {
     activeLookup.value = null;
     activeParticle.value = null;
     activeDetail.value = null;
+    activeDocument.value = null;
     activeSourcePresentation.value = null;
     relatedWord.value = "";
     relatedSearch.value = null;
@@ -726,6 +764,7 @@ export function useReaderLookup() {
     activeLookup,
     activeParticle,
     activeDetail,
+    activeDocument,
     activeSourcePresentation,
     lookupLoading,
     lookupError,

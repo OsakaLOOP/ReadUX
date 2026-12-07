@@ -21,6 +21,7 @@ __pycache__/
 /release-resources/
 *.local
 /src/version/changelog.json
+/summary_merged.md
 
 # Local NLP dictionaries and generated runtime databases
 

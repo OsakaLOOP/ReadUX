@@ -676,6 +676,34 @@
       "review_status": "reviewed"
     },
     {
+      "id": "relation.mod.adverbial_to",
+      "canonical_form": "〜と（状态副词）",
+      "function_title": "状态与拟态修饰",
+      "category_label_override": "副词修饰",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "接在拟声拟态词、重叠词或状态副词后，描写动作进行时的姿态、声音或呈现的状态。",
+        "contextual_template": "将状态或情态副词连接至后续动作或状态谓语。"
+      },
+      "senses": [],
+      "connections": [
+        { "id": "adv_to", "text": "拟态词／状态副词 ＋ と ＋ 动词・形容词" }
+      ],
+      "usage_notes": [
+        "部分拟声拟态词可省去「と」直接修饰谓语；也可接「する」「なる」构成动词短语（如「はっきりとする」）。"
+      ],
+      "contrast_notes": [
+        "副词「と」用于描绘动作情态；格助词「と」用于表示共同对象、引用内容或完全列举。"
+      ],
+      "examples": [
+        { "ja": "ゆっくりと立ち上がった。", "zh": "缓缓站了起来。" },
+        { "ja": "空が青々と広がっている。", "zh": "天空一片蔚蓝开阔。" }
+      ],
+      "review_status": "reviewed"
+    },
+    {
       "id": "relation.mod.adverbial_direct",
       "canonical_form": "副词修饰",
       "function_title": "副词直接修饰",
