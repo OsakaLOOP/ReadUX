@@ -31,7 +31,24 @@
           "zh": "珍贵到完全不是我这种人能相提并论的程度的时间。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以固定否定形「〜にならない」表示两者无法相提并论。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以「〜にならなかった」表示当时完全无法相比。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜になりません」礼貌陈述差距悬殊。"
+        }
+      ]
     },
     {
       "id": "construction.mimi_wo_katamukeru",
@@ -62,7 +79,84 @@
           "zh": "他至少静静地倾听了市民的意见。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.me_wo_awaseru",
@@ -93,7 +187,85 @@
           "zh": "唯独设法绝不与她对视。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。",
+          "contextual_usage": "「目を合わせない」常用于描写刻意回避目光接触。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.ki_wo_tsukau",
@@ -122,7 +294,84 @@
           "zh": "不必那么客气费心。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.ki_ni_suru",
@@ -151,7 +400,88 @@
           "zh": "那种微不足道的小事不必放在心上。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。",
+          "contextual_usage": "「気にしない」常用于劝慰或表态不去介意。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。",
+          "contextual_usage": "「気にしている」表示一直主动挂怀或介意某事。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。",
+          "contextual_usage": "「気にしている」表示一直主动挂怀或介意某事。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。",
+          "contextual_usage": "「気にしている」表示一直主动挂怀或介意某事。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.ki_ni_iru",
@@ -180,7 +510,84 @@
           "zh": "非常喜欢这座宁静的小镇。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.te_wo_hiku",
@@ -209,7 +616,84 @@
           "zh": "由于入不敷出，退出了那项业务。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.kuchi_wo_hiraku",
@@ -238,7 +722,84 @@
           "zh": "经过长久沉默之后，他终于开了口。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.hara_wo_tateru",
@@ -267,7 +828,84 @@
           "zh": "因为约定被违背，他非常生气。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.yaku_ni_tatsu",
@@ -296,7 +934,84 @@
           "zh": "这段经历将来在工作中一定能派上用场。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.atama_wo_sageru",
@@ -325,7 +1040,84 @@
           "zh": "对她坚持不懈的努力令人钦佩。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.ha_ga_tatanai",
@@ -354,7 +1146,84 @@
           "zh": "题目太难了，凭目前的知识完全无从下手。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.me_mo_kurezu",
@@ -383,7 +1252,84 @@
           "zh": "他丝毫不理会周围的喧闹，继续手头的工作。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     },
     {
       "id": "construction.ki_ni_naru",
@@ -414,7 +1360,89 @@
           "zh": "非常在意结果。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以基本形作谓语陈述句意。"
+        },
+        {
+          "id": "attributive",
+          "form_title": "连体形",
+          "syntax_role": "以连体形修饰后续体言。"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以过去形叙事或回溯已发生的状态变化。",
+          "contextual_usage": "「気になった」表示某事突然引起注意或当时感到介意。"
+        },
+        {
+          "id": "negative",
+          "form_title": "否定形",
+          "syntax_role": "以否定形表示未成立或不具备该状态。",
+          "contextual_usage": "「気にならない」表示完全不在意、丝毫不觉得碍事。"
+        },
+        {
+          "id": "negative_past",
+          "form_title": "过去否定",
+          "syntax_role": "以过去否定形表示当时并未发生或未达到该状态。"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "以て形中顿衔接后续动作或状态。"
+        },
+        {
+          "id": "progressive",
+          "form_title": "持续体",
+          "syntax_role": "以「〜ている」表示当前持续状态或习惯性维持。",
+          "contextual_usage": "「気になっている」表示自发产生的在意与牵挂正持续处于心头，而非一次性念头。"
+        },
+        {
+          "id": "progressive_past",
+          "form_title": "过去持续",
+          "syntax_role": "以「〜ていた」表示过去某时点正处于的持续状态。",
+          "contextual_usage": "「気になっている」表示自发产生的在意与牵挂正持续处于心头，而非一次性念头。"
+        },
+        {
+          "id": "progressive_negative",
+          "form_title": "持续否定",
+          "syntax_role": "以「〜ていない」表示当前尚未处于该状态。",
+          "contextual_usage": "「気になっている」表示自发产生的在意与牵挂正持续处于心头，而非一次性念头。"
+        },
+        {
+          "id": "completive",
+          "form_title": "完成体",
+          "syntax_role": "以「〜てしまう」带有完全达成或遗憾感慨意味。"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ます」作礼貌陈述。"
+        },
+        {
+          "id": "polite_past",
+          "form_title": "敬体过去",
+          "syntax_role": "以「〜ました」礼貌陈述过去事项。"
+        },
+        {
+          "id": "polite_negative",
+          "form_title": "敬体否定",
+          "syntax_role": "以「〜ません」礼貌表示否定。"
+        },
+        {
+          "id": "conditional",
+          "form_title": "条件形",
+          "syntax_role": "以条件形引入成立条件。"
+        },
+        {
+          "id": "conjectural",
+          "form_title": "推量形",
+          "syntax_role": "以推量形表示委婉推测。"
+        }
+      ]
     }
   ]
 }

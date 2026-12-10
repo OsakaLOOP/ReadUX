@@ -37,7 +37,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "比べ物にならない",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.mimi_wo_katamukeru",
@@ -76,7 +81,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "耳を傾ける",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.me_wo_awaseru",
@@ -115,7 +125,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "目を合わせる",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.ki_wo_tsukau",
@@ -153,7 +168,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "気を遣う",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.ki_ni_suru",
@@ -189,7 +209,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "気にする",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.ki_ni_iru",
@@ -225,7 +250,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "気に入る",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.te_wo_hiku",
@@ -261,7 +291,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "手を引く",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.kuchi_wo_hiraku",
@@ -297,7 +332,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "口を開く",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.hara_wo_tateru",
@@ -333,7 +373,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "腹を立てる",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.yaku_ni_tatsu",
@@ -369,7 +414,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "役に立つ",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.atama_wo_sageru",
@@ -405,7 +455,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "頭を下げる",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.ha_ga_tatanai",
@@ -441,7 +496,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "歯が立たない",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.me_mo_kurezu",
@@ -476,7 +536,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "目もくれない",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g7.ki_ni_naru",
@@ -512,7 +577,12 @@
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "verb",
+        "base_form": "気になる",
+        "allow_bare_stem": true
+      }
     }
   ]
 }

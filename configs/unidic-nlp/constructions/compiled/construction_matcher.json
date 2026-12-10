@@ -1,6 +1,49 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "7ada0b354cee6398",
+  "catalog_revision": "4f1419b230effc87",
+  "construction_pos_types": {
+    "na_adj": "ナ形容词",
+    "i_adj": "イ形容词",
+    "verb": "动词",
+    "noun": "名词"
+  },
+  "inflection_form_keys": {
+    "base": "原型",
+    "terminal": "终结形",
+    "attributive": "连体形",
+    "attributive_na": "连体形",
+    "adverbial_ni": "状语连用",
+    "continuative": "连用形",
+    "te_continuative": "连用中顿",
+    "stem": "词干形",
+    "past": "过去形",
+    "negative": "否定形",
+    "negative_past": "过去否定",
+    "polite": "敬体",
+    "polite_past": "敬体过去",
+    "polite_negative": "敬体否定",
+    "conditional": "条件形",
+    "conjectural": "推量形",
+    "progressive": "持续体",
+    "progressive_past": "过去持续",
+    "progressive_negative": "持续否定",
+    "completive": "完成体",
+    "attempt": "尝试体",
+    "preparatory": "准备体",
+    "volitional": "意向形",
+    "imperative": "命令形",
+    "passive": "被动形",
+    "causative": "使役形",
+    "causative_passive": "使役被动",
+    "potential": "可能形",
+    "desire": "愿望形",
+    "appearance": "样态",
+    "explanatory": "解释说明",
+    "connective_kedo": "转折接续",
+    "connective_kara": "原因接续",
+    "connective_node": "因果接续",
+    "connective_noni": "逆接接续"
+  },
   "rules": [
     {
       "id": "g1.ni_tsuite",
@@ -123,7 +166,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_totte",
@@ -244,7 +288,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_tsuujite",
@@ -363,7 +408,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_taishite",
@@ -519,7 +565,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_moto_ni",
@@ -622,7 +669,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_atatte",
@@ -726,7 +774,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.toshite",
@@ -837,7 +886,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_towazu",
@@ -916,7 +966,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_kakawarazu",
@@ -1006,7 +1057,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_nozoite",
@@ -1124,7 +1176,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_kakete",
@@ -1228,7 +1281,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_shitagatte",
@@ -1316,7 +1370,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_oite",
@@ -1442,7 +1497,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_yotte",
@@ -1577,7 +1633,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_kansuru",
@@ -1737,7 +1794,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_megutte",
@@ -1856,7 +1914,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_motozuite",
@@ -1994,7 +2053,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_oujite",
@@ -2124,7 +2184,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_sotte",
@@ -2262,7 +2323,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_watatte",
@@ -2390,7 +2452,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_saishite",
@@ -2523,7 +2586,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_sakidatte",
@@ -2647,7 +2711,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_mukete",
@@ -2770,7 +2835,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_hajime",
@@ -2880,7 +2946,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_kikkake_ni",
@@ -2998,7 +3065,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_kawakiri_ni",
@@ -3097,7 +3165,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_komete",
@@ -3185,7 +3254,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_yoso_ni",
@@ -3264,7 +3334,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wo_motte",
@@ -3378,7 +3449,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wa_tomokaku",
@@ -3479,7 +3551,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wa_sateoki",
@@ -3589,7 +3662,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.wa_oroka",
@@ -3654,7 +3728,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_kurabete",
@@ -3782,7 +3857,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.ni_kawatte",
@@ -3896,7 +3972,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.kara_shite",
@@ -3971,7 +4048,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.towa_topic",
@@ -4040,7 +4118,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.tte_topic",
@@ -4152,7 +4231,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g1.datte",
@@ -4220,7 +4300,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.monono",
@@ -4291,7 +4372,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.warini",
@@ -4383,7 +4465,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.dokoroka",
@@ -4459,7 +4542,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.dakedenaku",
@@ -4589,7 +4673,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ueni",
@@ -4659,7 +4744,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.niseyo",
@@ -4742,7 +4828,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ni_tsurete",
@@ -4831,7 +4918,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.seide",
@@ -4887,7 +4975,7 @@
           "expand": "clause_or_phrase"
         },
         "exclusions": [
-          "exclude_trailing_surfaces:だ,です,だった"
+          "exclude_trailing_surfaces:だ,です,だった,は,も"
         ],
         "refined_role": "消极原因",
         "clause_relation_kind": "causal"
@@ -4904,7 +4992,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ta_uede",
@@ -4979,7 +5068,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.yasakini",
@@ -5045,7 +5135,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.tame",
@@ -5136,7 +5227,8 @@
             "when": "default"
           }
         ]
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ijou",
@@ -5204,7 +5296,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ta_kekka",
@@ -5285,7 +5378,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.hodo",
@@ -5336,7 +5430,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.nai_kagiri",
@@ -5403,7 +5498,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.to_ittemo",
@@ -5491,7 +5587,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.towa_ie",
@@ -5592,7 +5689,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.to_shitara",
@@ -5699,7 +5797,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.to_naruto",
@@ -5795,7 +5894,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.to_atte",
@@ -5873,7 +5973,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.to_areba",
@@ -5951,7 +6052,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.toiu_noni",
@@ -6054,7 +6156,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.toiu_yori",
@@ -6169,7 +6272,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.toiu_koto_de",
@@ -6285,7 +6389,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.to_iwan_bakari",
@@ -6410,7 +6515,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.okagede",
@@ -6504,7 +6610,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.amari",
@@ -6590,7 +6697,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.bakari_ni",
@@ -6662,7 +6770,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.dake_ni",
@@ -6735,7 +6844,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.dake_atte",
@@ -6820,7 +6930,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.mono_dakara",
@@ -6920,7 +7031,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.kara_niwa",
@@ -6995,7 +7107,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.yueni",
@@ -7088,7 +7201,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.kuseni",
@@ -7179,7 +7293,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ni_mo_kakawarazu",
@@ -7284,7 +7399,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.to_shitemo",
@@ -7369,7 +7485,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ni_shitemo",
@@ -7454,7 +7571,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ni_shitewa",
@@ -7539,7 +7657,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ta_tokoro_de",
@@ -7616,7 +7735,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.kara_to_itte",
@@ -7710,7 +7830,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.uchi_ni",
@@ -7788,7 +7909,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.tabi_ni",
@@ -7869,7 +7991,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.aida_ni",
@@ -7962,7 +8085,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ta_totan",
@@ -8037,7 +8161,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.shidai",
@@ -8142,7 +8267,8 @@
             "when": "nominal"
           }
         ]
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ta_ageku",
@@ -8237,7 +8363,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ta_sue_ni",
@@ -8334,7 +8461,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.te_irai",
@@ -8397,7 +8525,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ka_to_omou_to",
@@ -8503,7 +8632,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ga_hayai_ka",
@@ -8589,7 +8719,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.soba_kara",
@@ -8662,7 +8793,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ippou_de",
@@ -8766,7 +8898,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.hanmen",
@@ -8855,7 +8988,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.no_ni_taishite",
@@ -8997,7 +9131,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.kawari_ni",
@@ -9077,7 +9212,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.bakari_ka",
@@ -9149,7 +9285,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.nomi_narazu",
@@ -9228,7 +9365,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.to_tomo_ni",
@@ -9320,7 +9458,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ni_tomonatte",
@@ -9453,7 +9592,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.mama",
@@ -9556,7 +9696,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.kiri",
@@ -9622,7 +9763,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.toori_ni",
@@ -9716,7 +9858,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.tsuide_ni",
@@ -9795,7 +9938,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.koto_naku",
@@ -9869,7 +10013,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.te_hajimete",
@@ -9927,7 +10072,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.te_koso",
@@ -9983,7 +10129,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.kara_koso",
@@ -10057,7 +10204,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.you_ni_purpose",
@@ -10135,7 +10283,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.beku",
@@ -10192,7 +10341,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.ka_to_omoeba",
@@ -10288,7 +10438,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.you_ni_directive",
@@ -10362,7 +10513,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.you_ni_appearance",
@@ -10442,7 +10594,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g2.you_ni_simile",
@@ -10529,7 +10682,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g3.wake_dewa_nai",
@@ -10760,6 +10914,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜わけではない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -10962,6 +11122,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜わけにはいかない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -11127,6 +11293,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜わけがない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -11249,6 +11421,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜とは限らない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -11356,6 +11534,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜にほかならない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -11456,6 +11640,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜ざるを得ない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -11558,6 +11748,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "verb_dekiru",
+        "base_form": "〜ことができる",
+        "allow_bare_stem": true
       }
     },
     {
@@ -11625,6 +11821,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜かねない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -11700,6 +11902,12 @@
             "when": "default"
           }
         ]
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "verb_suru",
+        "base_form": "〜ようとする",
+        "allow_bare_stem": true
       }
     },
     {
@@ -11810,6 +12018,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "verb_suru",
+        "base_form": "〜ようにする",
+        "allow_bare_stem": true
       }
     },
     {
@@ -11906,6 +12120,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "verb_aru",
+        "base_form": "〜恐れがある",
+        "allow_bare_stem": true
       }
     },
     {
@@ -12002,6 +12222,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "verb_naru",
+        "base_form": "お〜になる",
+        "allow_bare_stem": true
       }
     },
     {
@@ -12089,6 +12315,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "verb_kudasaru",
+        "base_form": "お／ご〜ください",
+        "allow_bare_stem": true
       }
     },
     {
@@ -12181,6 +12413,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "verb_suru",
+        "base_form": "お／ご〜する",
+        "allow_bare_stem": true
       }
     },
     {
@@ -12275,133 +12513,9 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop_tail",
-            "role": "auxiliary",
-            "label": "判断系词",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "でし"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "で"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "ある"
-                  ],
-                  "variant_id": "literary"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "な"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "の"
-                  ],
-                  "variant_id": "emphatic"
-                },
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "な"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "ん"
-                  ],
-                  "variant_id": "colloquial"
-                },
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "な"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "ん"
-                  ],
-                  "variant_id": "colloquial"
-                },
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "で"
-                  ],
-                  "variant_id": "te_form"
-                }
-              ]
-            ]
           }
         ],
-        "shadow_l4_inside": true,
+        "shadow_l4_inside": false,
         "antecedent": {
           "accept": [
             "quoted_span",
@@ -12414,7 +12528,6 @@
           "dep_class": "adnominal_or_compound",
           "expand": "clause_or_phrase"
         },
-        "tail_inflection_slot": "cop_tail",
         "exclusions": [
           "exclude_trailing_surfaces:は,も,が,に,ない"
         ],
@@ -12442,6 +12555,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "fn_wake",
+        "base_form": "〜わけだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -12536,70 +12655,9 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop_tail",
-            "role": "auxiliary",
-            "label": "判断系词",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "でし"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "で"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "ある"
-                  ],
-                  "variant_id": "literary"
-                }
-              ]
-            ]
           }
         ],
-        "shadow_l4_inside": true,
+        "shadow_l4_inside": false,
         "antecedent": {
           "accept": [
             "quoted_span",
@@ -12612,7 +12670,6 @@
           "dep_class": "adnominal_or_compound",
           "expand": "clause_or_phrase"
         },
-        "tail_inflection_slot": "cop_tail",
         "exclusions": [
           "exclude_preceded_by_surfaces:の"
         ],
@@ -12664,6 +12721,12 @@
             "when": "default"
           }
         ]
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "fn_koto",
+        "base_form": "〜ことだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -12824,6 +12887,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_naru",
+        "base_form": "〜ことになる",
+        "allow_bare_stem": true
       }
     },
     {
@@ -12908,6 +12977,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_suru",
+        "base_form": "〜ことにする",
+        "allow_bare_stem": true
       }
     },
     {
@@ -13024,6 +13099,12 @@
             "when": "default"
           }
         ]
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_aru",
+        "base_form": "〜ことがある",
+        "allow_bare_stem": true
       }
     },
     {
@@ -13124,6 +13205,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "adj_nai",
+        "base_form": "〜ことはない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -13226,57 +13313,9 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop_tail",
-            "role": "auxiliary",
-            "label": "判断系词",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "で"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "ある"
-                  ],
-                  "variant_id": "literary"
-                }
-              ]
-            ]
           }
         ],
-        "shadow_l4_inside": true,
+        "shadow_l4_inside": false,
         "antecedent": {
           "accept": [
             "quoted_span",
@@ -13287,7 +13326,6 @@
           "dep_class": "adnominal_or_compound",
           "expand": "clause"
         },
-        "tail_inflection_slot": "cop_tail",
         "exclusions": [
           "exclude_trailing_surfaces:から,で,の"
         ],
@@ -13319,6 +13357,12 @@
             "when": "default"
           }
         ]
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "fn_mono",
+        "base_form": "〜ものだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -13505,6 +13549,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜ものではない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -13599,57 +13649,9 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop_tail",
-            "role": "auxiliary",
-            "label": "判断系词",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "でし"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "polite"
-                }
-              ]
-            ]
           }
         ],
-        "shadow_l4_inside": true,
+        "shadow_l4_inside": false,
         "antecedent": {
           "accept": [
             "verb_te_iru",
@@ -13663,9 +13665,11 @@
           "dep_class": "adnominal_or_compound",
           "expand": "clause"
         },
-        "tail_inflection_slot": "cop_tail",
         "clause_folding": true,
-        "refined_role": "动作阶段"
+        "refined_role": "动作阶段",
+        "exclusions": [
+          "exclude_trailing_surfaces:が,は,も,を,に,で"
+        ]
       },
       "branch_rules": {
         "connections": [
@@ -13700,6 +13704,12 @@
             "when": "default"
           }
         ]
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "fn_tokoro",
+        "base_form": "〜ところだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -13729,60 +13739,9 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop_tail",
-            "role": "auxiliary",
-            "label": "判断系词",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "の"
-                  ],
-                  "variant_id": "adnominal"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "な"
-                  ],
-                  "variant_id": "adnominal"
-                }
-              ]
-            ]
           }
         ],
-        "shadow_l4_inside": true,
+        "shadow_l4_inside": false,
         "antecedent": {
           "accept": [
             "verb_past",
@@ -13791,7 +13750,6 @@
           "dep_class": "any_connected",
           "expand": "clause"
         },
-        "tail_inflection_slot": "cop_tail",
         "clause_folding": true,
         "refined_role": "刚完时点"
       },
@@ -13803,6 +13761,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "pt_bakari",
+        "base_form": "〜たばかりだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -13878,6 +13842,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_iru",
+        "base_form": "〜てばかりいる",
+        "allow_bare_stem": true
       }
     },
     {
@@ -13907,44 +13877,9 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop_tail",
-            "role": "auxiliary",
-            "label": "判断系词",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "で"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "ある"
-                  ],
-                  "variant_id": "literary"
-                }
-              ]
-            ]
           }
         ],
-        "shadow_l4_inside": true,
+        "shadow_l4_inside": false,
         "antecedent": {
           "accept": [
             "verb_dict"
@@ -13952,7 +13887,6 @@
           "dep_class": "any_connected",
           "expand": "clause"
         },
-        "tail_inflection_slot": "cop_tail",
         "clause_folding": true,
         "refined_role": "持续恶化"
       },
@@ -13964,6 +13898,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "pt_bakari",
+        "base_form": "〜ばかりだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -14015,57 +13955,9 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop_tail",
-            "role": "auxiliary",
-            "label": "判断系词",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "でし"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "polite"
-                }
-              ]
-            ]
           }
         ],
-        "shadow_l4_inside": true,
+        "shadow_l4_inside": false,
         "antecedent": {
           "accept": [
             "quoted_span",
@@ -14076,7 +13968,6 @@
           "dep_class": "adnominal_or_compound",
           "expand": "clause"
         },
-        "tail_inflection_slot": "cop_tail",
         "clause_folding": true,
         "refined_role": "正式传闻"
       },
@@ -14088,6 +13979,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "fn_koto",
+        "base_form": "〜とのことだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -14144,7 +14041,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g3.to_iwareteiru",
@@ -14258,6 +14156,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_iware",
+        "base_form": "〜と言われている",
+        "allow_bare_stem": true
       }
     },
     {
@@ -14360,6 +14264,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_sare",
+        "base_form": "〜とされている",
+        "allow_bare_stem": true
       }
     },
     {
@@ -14453,6 +14363,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_think",
+        "base_form": "〜と考えられる",
+        "allow_bare_stem": true
       }
     },
     {
@@ -14607,6 +14523,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_ieru",
+        "base_form": "〜とも言える",
+        "allow_bare_stem": true
       }
     },
     {
@@ -14694,6 +14616,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜にちがいない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -14792,6 +14720,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_kimaru",
+        "base_form": "〜に決まっている",
+        "allow_bare_stem": true
       }
     },
     {
@@ -14879,6 +14813,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜にすぎない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -14963,6 +14903,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_naru",
+        "base_form": "〜ようになる",
+        "allow_bare_stem": true
       }
     },
     {
@@ -15057,6 +15003,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "adj_ii",
+        "base_form": "〜たほうがいい",
+        "allow_bare_stem": true
       }
     },
     {
@@ -15157,6 +15109,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜てしかたがない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -15277,6 +15235,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "v_ira",
+        "base_form": "〜ずにはいられない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -15372,6 +15336,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "v_ira",
+        "base_form": "〜てはいられない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -15467,6 +15437,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜どころではない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -15591,6 +15567,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜ないこともない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -15681,6 +15663,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜までもない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -15762,7 +15750,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g3.kkonai",
@@ -15829,6 +15818,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜っこない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -15914,6 +15909,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_sumu",
+        "base_form": "〜ずにすむ",
+        "allow_bare_stem": true
       }
     },
     {
@@ -15945,65 +15946,9 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop_tail",
-            "role": "auxiliary",
-            "label": "判断系词",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "でし"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "で"
-                  ],
-                  "variant_id": "te_form"
-                }
-              ]
-            ]
           }
         ],
-        "shadow_l4_inside": true,
+        "shadow_l4_inside": false,
         "antecedent": {
           "accept": [
             "verb_dict",
@@ -16015,7 +15960,6 @@
           "dep_class": "adnominal_or_compound",
           "expand": "clause_or_phrase"
         },
-        "tail_inflection_slot": "cop_tail",
         "clause_folding": true,
         "refined_role": "意图打算"
       },
@@ -16040,6 +15984,12 @@
             "when": "default"
           }
         ]
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "fn_tsumori",
+        "base_form": "〜つもりだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -16116,6 +16066,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_itadaku",
+        "base_form": "お／ご〜いただく",
+        "allow_bare_stem": true
       }
     },
     {
@@ -16219,6 +16175,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_itadaku",
+        "base_form": "〜させていただく",
+        "allow_bare_stem": true
       }
     },
     {
@@ -16326,6 +16288,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_suru",
+        "base_form": "〜気がする",
+        "allow_bare_stem": true
       }
     },
     {
@@ -16422,6 +16390,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_suru",
+        "base_form": "〜感じがする",
+        "allow_bare_stem": true
       }
     },
     {
@@ -16508,6 +16482,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_suru",
+        "base_form": "〜思いがする",
+        "allow_bare_stem": true
       }
     },
     {
@@ -16569,55 +16549,6 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop",
-            "role": "auxiliary",
-            "label": "判断词尾",
-            "optional": true,
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "でし"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "polite"
-                }
-              ]
-            ]
           }
         ],
         "antecedent": {
@@ -16628,8 +16559,7 @@
           "dep_class": "any_connected",
           "expand": "phrase"
         },
-        "tail_inflection_slot": "cop",
-        "shadow_l4_inside": true,
+        "shadow_l4_inside": false,
         "clause_folding": false,
         "refined_role": "程度极甚"
       },
@@ -16641,6 +16571,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "fn_tokoro",
+        "base_form": "〜もいいところだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -16739,6 +16675,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_aru",
+        "base_form": "〜ところがある",
+        "allow_bare_stem": true
       }
     },
     {
@@ -16840,6 +16782,12 @@
             "when": "default"
           }
         ]
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_omou",
+        "base_form": "〜かと思う",
+        "allow_bare_stem": true
       }
     },
     {
@@ -16899,57 +16847,6 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop",
-            "role": "auxiliary",
-            "label": "形态词尾",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "に"
-                  ],
-                  "variant_id": "particle_ni"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "な"
-                  ],
-                  "variant_id": "adnominal"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ]
-            ]
           }
         ],
         "antecedent": {
@@ -16967,19 +16864,44 @@
           "dep_class": "adnominal_or_compound",
           "expand": "clause"
         },
-        "tail_inflection_slot": "cop",
-        "shadow_l4_inside": true,
+        "shadow_l4_inside": false,
         "clause_folding": true,
         "refined_role": "虚拟比况"
       },
       "branch_rules": {
         "connections": [
           {
-            "branch_id": "plain",
+            "branch_id": "attr",
+            "when": "form:attributive_na"
+          },
+          {
+            "branch_id": "adv",
+            "when": "form:adverbial_ni"
+          },
+          {
+            "branch_id": "te",
+            "when": "form:te_continuative"
+          },
+          {
+            "branch_id": "neg",
+            "when": "form:negative"
+          },
+          {
+            "branch_id": "neg",
+            "when": "form:negative_past"
+          },
+          {
+            "branch_id": "pred",
             "when": "default"
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "fn_you",
+        "base_form": "〜かのようだ",
+        "allow_bare_stem": true
       }
     },
     {
@@ -17093,6 +17015,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_iru",
+        "base_form": "〜ことにしている",
+        "allow_bare_stem": true
       }
     },
     {
@@ -17206,6 +17134,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "v_iru",
+        "base_form": "〜ことになっている",
+        "allow_bare_stem": true
       }
     },
     {
@@ -17304,6 +17238,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "adj_nai",
+        "base_form": "〜気はない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -17335,85 +17275,6 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop",
-            "role": "auxiliary",
-            "label": "判断词尾",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "でし"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "じゃ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "ない"
-                  ],
-                  "variant_id": "negative_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "で"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "は"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "ない"
-                  ],
-                  "variant_id": "negative_form"
-                }
-              ]
-            ]
           }
         ],
         "antecedent": {
@@ -17431,7 +17292,6 @@
           "dep_class": "adnominal_or_compound",
           "expand": "clause"
         },
-        "tail_inflection_slot": "cop",
         "shadow_l4_inside": false,
         "clause_folding": false,
         "refined_role": "消极归因"
@@ -17439,11 +17299,29 @@
       "branch_rules": {
         "connections": [
           {
-            "branch_id": "plain",
+            "branch_id": "neg",
+            "when": "form:negative"
+          },
+          {
+            "branch_id": "neg",
+            "when": "form:negative_past"
+          },
+          {
+            "branch_id": "te",
+            "when": "form:te_continuative"
+          },
+          {
+            "branch_id": "pred",
             "when": "default"
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "fn_sei",
+        "base_form": "〜せいだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -17489,54 +17367,6 @@
                 }
               ]
             ]
-          },
-          {
-            "name": "cop",
-            "role": "auxiliary",
-            "label": "判断词尾",
-            "alternatives": [
-              [
-                {
-                  "surfaces": [
-                    "だ"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "です"
-                  ],
-                  "variant_id": "polite"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "だっ"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "past_form"
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "でし"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "た"
-                  ],
-                  "variant_id": "polite"
-                }
-              ]
-            ]
           }
         ],
         "antecedent": {
@@ -17554,7 +17384,6 @@
           "dep_class": "adnominal_or_compound",
           "expand": "clause"
         },
-        "tail_inflection_slot": "cop",
         "shadow_l4_inside": false,
         "clause_folding": false,
         "refined_role": "积极归因"
@@ -17562,11 +17391,25 @@
       "branch_rules": {
         "connections": [
           {
-            "branch_id": "plain",
+            "branch_id": "neg",
+            "when": "form:negative"
+          },
+          {
+            "branch_id": "neg",
+            "when": "form:negative_past"
+          },
+          {
+            "branch_id": "pred",
             "when": "default"
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "anchor_slot": "fn_okage",
+        "base_form": "〜おかげだ",
+        "allow_bare_stem": false
       }
     },
     {
@@ -17698,7 +17541,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g3.omoidoori_ni_naru",
@@ -17795,6 +17639,12 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "anchor_slot": "pred",
+        "base_form": "〜思い通りになる",
+        "allow_bare_stem": true
       }
     },
     {
@@ -17828,7 +17678,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.kesshite_nai",
@@ -17863,7 +17714,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.ikkou_ni_nai",
@@ -17894,7 +17746,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.shika_nai",
@@ -17923,7 +17776,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.donna_youto",
@@ -17962,7 +17816,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.dakedenaku_mo",
@@ -17992,7 +17847,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.niseyo_niseyo",
@@ -18022,7 +17878,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.kara_ni_kakete",
@@ -18051,7 +17908,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.kara_eto",
@@ -18079,7 +17937,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.ba_hodo_same_lemma",
@@ -18117,7 +17976,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.niwa_ga_same_lemma",
@@ -18159,7 +18019,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.kara_to_itte_wake_dewa_nai",
@@ -18201,7 +18062,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.to_ittemo_wake_dewa_nai",
@@ -18244,7 +18106,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.nowa_kara_da",
@@ -18321,7 +18184,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.towa_no_koto_da",
@@ -18392,7 +18256,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.nai_koto_niwa_nai",
@@ -18437,7 +18302,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.te_kara_de_naito_nai",
@@ -18504,7 +18370,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.sae_ba",
@@ -18548,7 +18415,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.moshi_conditional",
@@ -18595,7 +18463,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.tatoe_concessive",
@@ -18656,7 +18525,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.marude_youda",
@@ -18679,36 +18549,18 @@
           "anchor_kind": "sequence",
           "sequences": [
             [
-              "よう",
-              "だ"
-            ],
-            [
-              "よう",
-              "に"
-            ],
-            [
-              "よう",
-              "な"
-            ],
-            [
-              "みたい",
-              "だ"
-            ],
-            [
-              "みたい",
-              "に"
-            ],
-            [
-              "みたい",
-              "な"
-            ],
-            [
               "か",
               "の",
               "よう"
+            ],
+            [
+              "よう"
+            ],
+            [
+              "みたい"
             ]
           ],
-          "expand_bunsetsu": true
+          "expand_bunsetsu": false
         },
         "relation": {
           "clause_topology": "same_clause",
@@ -18723,11 +18575,28 @@
       "branch_rules": {
         "connections": [
           {
+            "branch_id": "attr",
+            "when": "form:attributive_na"
+          },
+          {
+            "branch_id": "adv",
+            "when": "form:adverbial_ni"
+          },
+          {
+            "branch_id": "te",
+            "when": "form:te_continuative"
+          },
+          {
             "branch_id": "corr",
             "when": "default"
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜ようだ／みたいだ",
+        "allow_bare_stem": true
       }
     },
     {
@@ -18777,7 +18646,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.polarity_adv_nai",
@@ -18828,7 +18698,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.yori_hou_ga",
@@ -18878,7 +18749,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.hodo_nai",
@@ -18918,7 +18790,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.kurai_nara_mashi",
@@ -18977,7 +18850,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.bakarika_mo",
@@ -19022,7 +18896,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.shi_shi",
@@ -19065,7 +18940,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.mo_ba_mo",
@@ -19107,7 +18983,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g4.nowa_koto_da",
@@ -19168,7 +19045,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g5.toiu_adnominal",
@@ -19258,7 +19136,8 @@
             "when": "default"
           }
         ]
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g5.toitta_adnominal",
@@ -19339,7 +19218,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g5.tte_adnominal",
@@ -19420,7 +19300,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g5.tono_adnominal",
@@ -19492,7 +19373,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g5.nante_adnominal",
@@ -19555,7 +19437,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g5.naradewa",
@@ -19640,7 +19523,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g5.naru_adnominal",
@@ -19702,7 +19586,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.shikashinagara",
@@ -19763,7 +19648,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.shitagatte",
@@ -19829,7 +19715,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.mottomo",
@@ -19876,7 +19763,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.toiu_wakede",
@@ -19956,7 +19844,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.toiu_koto_wa",
@@ -20036,7 +19925,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.toiu_nowa",
@@ -20122,7 +20012,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.toiu_ka",
@@ -20222,7 +20113,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.sore_ni_shitemo",
@@ -20287,7 +20179,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.sore_ni_mo_kakawarazu",
@@ -20353,7 +20246,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.tokoroga",
@@ -20413,7 +20307,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.tadashi",
@@ -20460,7 +20355,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.nao",
@@ -20507,7 +20403,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.sono_ue",
@@ -20566,7 +20463,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.shikamo",
@@ -20613,7 +20511,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.tsumari",
@@ -20671,7 +20570,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.yousuru_ni",
@@ -20721,7 +20621,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.nazenara",
@@ -20782,7 +20683,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.tokorode",
@@ -20842,7 +20744,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.chinamini",
@@ -20903,7 +20806,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.sou_ieba",
@@ -20959,7 +20863,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.da_to_shitara",
@@ -21064,7 +20969,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.to_naruto",
@@ -21140,7 +21046,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.dakara_to_itte",
@@ -21230,7 +21137,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.soredemo",
@@ -21293,7 +21201,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.dakedo",
@@ -21378,7 +21287,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.demo",
@@ -21436,7 +21346,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.shikashi",
@@ -21503,7 +21414,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.dakara",
@@ -21589,7 +21501,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.sorede",
@@ -21647,7 +21560,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.soreni",
@@ -21705,7 +21619,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.datte",
@@ -21763,7 +21678,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.tada",
@@ -21810,7 +21726,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.soshite",
@@ -21855,7 +21772,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.mata",
@@ -21902,7 +21820,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.sarani",
@@ -21949,7 +21868,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.suruto",
@@ -21994,7 +21914,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.dattara",
@@ -22073,7 +21994,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.jaa",
@@ -22134,7 +22056,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.nanoni",
@@ -22218,7 +22141,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g6.kedo",
@@ -22279,7 +22203,8 @@
           }
         ],
         "senses": []
-      }
+      },
+      "inflection": null
     },
     {
       "id": "g7.kurabemono_ni_naranai",
@@ -22315,6 +22240,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "比べ物にならない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22353,6 +22283,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "耳を傾ける",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22391,6 +22326,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "目を合わせる",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22428,6 +22368,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "気を遣う",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22463,6 +22408,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "気にする",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22498,6 +22448,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "気に入る",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22533,6 +22488,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "手を引く",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22568,6 +22528,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "口を開く",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22603,6 +22568,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "腹を立てる",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22638,6 +22608,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "役に立つ",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22673,6 +22648,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "頭を下げる",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22708,6 +22688,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "歯が立たない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22742,6 +22727,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "目もくれない",
+        "allow_bare_stem": true
       }
     },
     {
@@ -22777,6 +22767,11 @@
           }
         ],
         "senses": []
+      },
+      "inflection": {
+        "pos": "verb",
+        "base_form": "気になる",
+        "allow_bare_stem": true
       }
     }
   ],
@@ -24679,6 +24674,16 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜んだから",
+        "accept_ops": [
+          "nominalization",
+          "copula",
+          "politeness_desu",
+          "kara_connection"
+        ]
+      },
       "sequence": [
         {
           "kinds": [
@@ -24714,6 +24719,17 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜んだけど",
+        "accept_ops": [
+          "nominalization",
+          "copula",
+          "politeness_desu",
+          "kedo_connection",
+          "keredomo_connection"
+        ]
+      },
       "sequence": [
         {
           "kinds": [
@@ -24750,6 +24766,14 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜んだ",
+        "accept_ops": [
+          "nominalization",
+          "copula_past"
+        ]
+      },
       "sequence": [
         {
           "kinds": [
@@ -24779,6 +24803,16 @@
       "require_chain_pos": [],
       "default_sense_id": "explanation_context",
       "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜んだ",
+        "accept_ops": [
+          "nominalization",
+          "copula",
+          "politeness_desu",
+          "copula_past"
+        ]
+      },
       "sequence": [
         {
           "kinds": [
@@ -24809,6 +24843,10 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜たんだ"
+      },
       "sequence": [
         {
           "kinds": [
@@ -24839,6 +24877,10 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "i_adj",
+        "base_form": "〜ではない"
+      },
       "sequence": [
         {
           "kinds": [
@@ -24874,6 +24916,10 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "i_adj",
+        "base_form": "〜ではない"
+      },
       "sequence": [
         {
           "kinds": [
@@ -24904,6 +24950,7 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": null,
       "sequence": [
         {
           "kinds": [
@@ -24928,6 +24975,7 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": null,
       "sequence": [
         {
           "kinds": [
@@ -24952,6 +25000,7 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": null,
       "sequence": [
         {
           "kinds": [
@@ -24977,6 +25026,7 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": null,
       "sequence": [
         {
           "kinds": [
@@ -25001,6 +25051,7 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": null,
       "sequence": [
         {
           "kinds": [
@@ -25025,6 +25076,10 @@
       "require_chain_pos": [],
       "default_sense_id": "past_judgment",
       "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜だ"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25043,6 +25098,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25097,6 +25155,9 @@
           "row_label": "使役被动连接"
         }
       ],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25127,6 +25188,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25150,6 +25214,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25186,6 +25253,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25209,6 +25279,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25232,6 +25305,9 @@
       "require_chain_pos": [],
       "default_sense_id": "past_progressive",
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25262,6 +25338,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25299,6 +25378,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25322,6 +25404,9 @@
       "require_chain_pos": [],
       "default_sense_id": "regret_unintended",
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25352,6 +25437,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25382,6 +25470,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25414,6 +25505,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25445,6 +25539,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25475,6 +25572,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "verb"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25505,6 +25605,9 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "i_adj"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25525,27 +25628,19 @@
       "group_kind": "desire_tense",
       "row_label": "愿望变形",
       "priority": 120,
-      "min_matched_ops": 2,
+      "min_matched_ops": 1,
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "i_adj",
+        "base_form": "〜たい"
+      },
       "sequence": [
         {
           "kinds": [
             "desire"
           ]
-        },
-        {
-          "kinds": [
-            "negative"
-          ],
-          "optional": true
-        },
-        {
-          "kinds": [
-            "past"
-          ],
-          "optional": true
         }
       ]
     },
@@ -25559,6 +25654,10 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "i_adj",
+        "base_form": "〜なければならない"
+      },
       "sequence": [
         {
           "kinds": [
@@ -25594,24 +25693,20 @@
       "entry_id": "mgroup.you_modality_form",
       "group_kind": "evaluative_auxiliary",
       "row_label": "比况样态",
-      "priority": 120,
-      "min_matched_ops": 2,
+      "priority": 135,
+      "min_matched_ops": 1,
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜ようだ",
+        "allow_bare_stem": true
+      },
       "sequence": [
         {
           "kinds": [
             "you_modality"
-          ]
-        },
-        {
-          "kinds": [
-            "attributive_na",
-            "adverbial_ni",
-            "copula",
-            "copula_past",
-            "politeness_desu"
           ]
         }
       ]
@@ -25621,24 +25716,20 @@
       "entry_id": "mgroup.mitai_modality_form",
       "group_kind": "evaluative_auxiliary",
       "row_label": "口语比况",
-      "priority": 120,
-      "min_matched_ops": 2,
+      "priority": 135,
+      "min_matched_ops": 1,
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜みたいだ",
+        "allow_bare_stem": true
+      },
       "sequence": [
         {
           "kinds": [
             "mitai_modality"
-          ]
-        },
-        {
-          "kinds": [
-            "attributive_na",
-            "adverbial_ni",
-            "copula",
-            "copula_past",
-            "politeness_desu"
           ]
         }
       ]
@@ -25649,23 +25740,19 @@
       "group_kind": "evaluative_auxiliary",
       "row_label": "样态外观",
       "priority": 120,
-      "min_matched_ops": 2,
+      "min_matched_ops": 1,
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜そうだ",
+        "allow_bare_stem": true
+      },
       "sequence": [
         {
           "kinds": [
             "sou_modality"
-          ]
-        },
-        {
-          "kinds": [
-            "attributive_na",
-            "adverbial_ni",
-            "copula",
-            "copula_past",
-            "politeness_desu"
           ]
         }
       ]
@@ -25680,6 +25767,7 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": null,
       "sequence": [
         {
           "kinds": [
@@ -25698,22 +25786,20 @@
       "entry_id": "mgroup.hazu_modality",
       "group_kind": "modality_hedging",
       "row_label": "当然推测",
-      "priority": 120,
-      "min_matched_ops": 2,
+      "priority": 135,
+      "min_matched_ops": 1,
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜はずだ",
+        "allow_bare_stem": true
+      },
       "sequence": [
         {
           "kinds": [
             "hazu_modality"
-          ]
-        },
-        {
-          "kinds": [
-            "copula",
-            "copula_past",
-            "politeness_desu"
           ]
         }
       ]
@@ -25728,6 +25814,7 @@
       "require_chain_pos": [],
       "default_sense_id": null,
       "sense_branches": [],
+      "inflection": null,
       "sequence": [
         {
           "kinds": [

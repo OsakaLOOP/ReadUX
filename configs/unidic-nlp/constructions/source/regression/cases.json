@@ -924,6 +924,41 @@
       "forbid_rules": [
         "g1.tte_topic"
       ]
+    },
+    {
+      "id": "reg.inflect.ka_no_you_de",
+      "text": "夢かのようで不思議だ。何事もなかったかのように振る舞う。",
+      "expect_rules": [
+        "g3.ka_no_you_da"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.inflect.wake_datta_vs_literal",
+      "text": "そういうわけだったのか。そのわけを聞いた。",
+      "expect_rules": [
+        "g3.wake_da"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.inflect.sei_da_vs_seide",
+      "text": "雨のせいで濡れた。遅刻したのは寝坊したせいではない。",
+      "expect_rules": [
+        "g2.seide",
+        "g3.sei_da"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.inflect.wake_dewa_nakatta",
+      "text": "決して嫌いだったわけではなかった。",
+      "expect_rules": [
+        "g3.wake_dewa_nai"
+      ],
+      "forbid_rules": [
+        "g3.wake_da"
+      ]
     }
   ]
 }

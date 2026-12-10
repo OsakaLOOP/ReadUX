@@ -10,12 +10,40 @@
       "priority": 140,
       "min_matched_ops": 3,
       "sequence": [
-        { "kinds": ["attributive_na"], "optional": true },
-        { "kinds": ["nominalization"] },
-        { "kinds": ["copula", "politeness_desu"] },
-        { "kinds": ["kara_connection"] }
+        {
+          "kinds": [
+            "attributive_na"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "nominalization"
+          ]
+        },
+        {
+          "kinds": [
+            "copula",
+            "politeness_desu"
+          ]
+        },
+        {
+          "kinds": [
+            "kara_connection"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜んだから",
+        "accept_ops": [
+          "nominalization",
+          "copula",
+          "politeness_desu",
+          "kara_connection"
+        ]
+      }
     },
     {
       "id": "e1.explanatory_ndakedo",
@@ -25,12 +53,42 @@
       "priority": 140,
       "min_matched_ops": 3,
       "sequence": [
-        { "kinds": ["attributive_na"], "optional": true },
-        { "kinds": ["nominalization"] },
-        { "kinds": ["copula", "politeness_desu"] },
-        { "kinds": ["kedo_connection", "keredomo_connection"] }
+        {
+          "kinds": [
+            "attributive_na"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "nominalization"
+          ]
+        },
+        {
+          "kinds": [
+            "copula",
+            "politeness_desu"
+          ]
+        },
+        {
+          "kinds": [
+            "kedo_connection",
+            "keredomo_connection"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜んだけど",
+        "accept_ops": [
+          "nominalization",
+          "copula",
+          "politeness_desu",
+          "kedo_connection",
+          "keredomo_connection"
+        ]
+      }
     },
     {
       "id": "e1.explanatory_ndatta",
@@ -40,11 +98,32 @@
       "priority": 135,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["attributive_na"], "optional": true },
-        { "kinds": ["nominalization"] },
-        { "kinds": ["copula_past"] }
+        {
+          "kinds": [
+            "attributive_na"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "nominalization"
+          ]
+        },
+        {
+          "kinds": [
+            "copula_past"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜んだ",
+        "accept_ops": [
+          "nominalization",
+          "copula_past"
+        ]
+      }
     },
     {
       "id": "e1.explanatory_nda",
@@ -55,11 +134,35 @@
       "min_matched_ops": 2,
       "default_sense_id": "explanation_context",
       "sequence": [
-        { "kinds": ["attributive_na"], "optional": true },
-        { "kinds": ["nominalization"] },
-        { "kinds": ["copula", "politeness_desu"] }
+        {
+          "kinds": [
+            "attributive_na"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "nominalization"
+          ]
+        },
+        {
+          "kinds": [
+            "copula",
+            "politeness_desu"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜んだ",
+        "accept_ops": [
+          "nominalization",
+          "copula",
+          "politeness_desu",
+          "copula_past"
+        ]
+      }
     },
     {
       "id": "e1.past_explanatory",
@@ -69,11 +172,29 @@
       "priority": 115,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["past"] },
-        { "kinds": ["nominalization"] },
-        { "kinds": ["copula", "politeness_desu"], "optional": true }
+        {
+          "kinds": [
+            "past"
+          ]
+        },
+        {
+          "kinds": [
+            "nominalization"
+          ]
+        },
+        {
+          "kinds": [
+            "copula",
+            "politeness_desu"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜たんだ"
+      }
     },
     {
       "id": "e1.copula_negative_past",
@@ -83,12 +204,34 @@
       "priority": 140,
       "min_matched_ops": 3,
       "sequence": [
-        { "kinds": ["copula", "copula_de"] },
-        { "kinds": ["insertion"], "optional": true },
-        { "kinds": ["negative"] },
-        { "kinds": ["past"] }
+        {
+          "kinds": [
+            "copula",
+            "copula_de"
+          ]
+        },
+        {
+          "kinds": [
+            "insertion"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "negative"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "i_adj",
+        "base_form": "〜ではない"
+      }
     },
     {
       "id": "e1.copula_negative",
@@ -98,11 +241,29 @@
       "priority": 130,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["copula", "copula_de"] },
-        { "kinds": ["insertion"], "optional": true },
-        { "kinds": ["negative"] }
+        {
+          "kinds": [
+            "copula",
+            "copula_de"
+          ]
+        },
+        {
+          "kinds": [
+            "insertion"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "negative"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "i_adj",
+        "base_form": "〜ではない"
+      }
     },
     {
       "id": "e1.copula_past_kedo",
@@ -112,8 +273,17 @@
       "priority": 135,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["copula_past"] },
-        { "kinds": ["kedo_connection", "keredomo_connection"] }
+        {
+          "kinds": [
+            "copula_past"
+          ]
+        },
+        {
+          "kinds": [
+            "kedo_connection",
+            "keredomo_connection"
+          ]
+        }
       ],
       "status": "reviewed"
     },
@@ -125,8 +295,17 @@
       "priority": 125,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["copula", "politeness_desu"] },
-        { "kinds": ["kara_connection"] }
+        {
+          "kinds": [
+            "copula",
+            "politeness_desu"
+          ]
+        },
+        {
+          "kinds": [
+            "kara_connection"
+          ]
+        }
       ],
       "status": "reviewed"
     },
@@ -138,8 +317,18 @@
       "priority": 125,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["copula", "politeness_desu"] },
-        { "kinds": ["kedo_connection", "keredomo_connection"] }
+        {
+          "kinds": [
+            "copula",
+            "politeness_desu"
+          ]
+        },
+        {
+          "kinds": [
+            "kedo_connection",
+            "keredomo_connection"
+          ]
+        }
       ],
       "status": "reviewed"
     },
@@ -151,8 +340,17 @@
       "priority": 125,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["attributive_na", "copula"] },
-        { "kinds": ["node_connection"] }
+        {
+          "kinds": [
+            "attributive_na",
+            "copula"
+          ]
+        },
+        {
+          "kinds": [
+            "node_connection"
+          ]
+        }
       ],
       "status": "reviewed"
     },
@@ -164,8 +362,17 @@
       "priority": 125,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["attributive_na", "copula"] },
-        { "kinds": ["noni_connection"] }
+        {
+          "kinds": [
+            "attributive_na",
+            "copula"
+          ]
+        },
+        {
+          "kinds": [
+            "noni_connection"
+          ]
+        }
       ],
       "status": "reviewed"
     },
@@ -178,9 +385,17 @@
       "min_matched_ops": 1,
       "default_sense_id": "past_judgment",
       "sequence": [
-        { "kinds": ["copula_past"] }
+        {
+          "kinds": [
+            "copula_past"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜だ"
+      }
     },
     {
       "id": "e1.causative_passive_teiru",
@@ -190,13 +405,39 @@
       "priority": 150,
       "min_matched_ops": 3,
       "sequence": [
-        { "kinds": ["causative"] },
-        { "kinds": ["passive_potential"] },
-        { "kinds": ["te_connection"], "optional": true },
-        { "kinds": ["te_iru", "contracted_te_iru"] },
-        { "kinds": ["past"], "optional": true }
+        {
+          "kinds": [
+            "causative"
+          ]
+        },
+        {
+          "kinds": [
+            "passive_potential"
+          ]
+        },
+        {
+          "kinds": [
+            "te_connection"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "te_iru",
+            "contracted_te_iru"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.causative_passive",
@@ -206,15 +447,42 @@
       "priority": 140,
       "min_matched_ops": 2,
       "sense_branches": [
-        { "last_op_kinds": ["past"], "row_label": "使役被动过去" },
-        { "last_op_kinds": ["te_connection"], "row_label": "使役被动连接" }
+        {
+          "last_op_kinds": [
+            "past"
+          ],
+          "row_label": "使役被动过去"
+        },
+        {
+          "last_op_kinds": [
+            "te_connection"
+          ],
+          "row_label": "使役被动连接"
+        }
       ],
       "sequence": [
-        { "kinds": ["causative"] },
-        { "kinds": ["passive_potential"] },
-        { "kinds": ["past", "te_connection"], "optional": true }
+        {
+          "kinds": [
+            "causative"
+          ]
+        },
+        {
+          "kinds": [
+            "passive_potential"
+          ]
+        },
+        {
+          "kinds": [
+            "past",
+            "te_connection"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.causative_te",
@@ -224,10 +492,21 @@
       "priority": 120,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["causative"] },
-        { "kinds": ["te_connection"] }
+        {
+          "kinds": [
+            "causative"
+          ]
+        },
+        {
+          "kinds": [
+            "te_connection"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.passive_teiru",
@@ -237,12 +516,34 @@
       "priority": 135,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["passive_potential"] },
-        { "kinds": ["te_connection"], "optional": true },
-        { "kinds": ["te_iru", "contracted_te_iru"] },
-        { "kinds": ["past"], "optional": true }
+        {
+          "kinds": [
+            "passive_potential"
+          ]
+        },
+        {
+          "kinds": [
+            "te_connection"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "te_iru",
+            "contracted_te_iru"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.passive_past",
@@ -252,10 +553,21 @@
       "priority": 116,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["passive_potential"] },
-        { "kinds": ["past"] }
+        {
+          "kinds": [
+            "passive_potential"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.passive_te",
@@ -265,10 +577,21 @@
       "priority": 115,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["passive_potential"] },
-        { "kinds": ["te_connection"] }
+        {
+          "kinds": [
+            "passive_potential"
+          ]
+        },
+        {
+          "kinds": [
+            "te_connection"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.te_ita",
@@ -279,11 +602,28 @@
       "min_matched_ops": 2,
       "default_sense_id": "past_progressive",
       "sequence": [
-        { "kinds": ["te_connection"], "optional": true },
-        { "kinds": ["te_iru", "contracted_te_iru"] },
-        { "kinds": ["past"] }
+        {
+          "kinds": [
+            "te_connection"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "te_iru",
+            "contracted_te_iru"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.te_inai",
@@ -293,12 +633,35 @@
       "priority": 130,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["te_connection"], "optional": true },
-        { "kinds": ["te_iru", "contracted_te_iru"] },
-        { "kinds": ["negative", "polite_negative"] },
-        { "kinds": ["past"], "optional": true }
+        {
+          "kinds": [
+            "te_connection"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "te_iru",
+            "contracted_te_iru"
+          ]
+        },
+        {
+          "kinds": [
+            "negative",
+            "polite_negative"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.te_iru",
@@ -308,10 +671,21 @@
       "priority": 110,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["te_connection"] },
-        { "kinds": ["te_iru"] }
+        {
+          "kinds": [
+            "te_connection"
+          ]
+        },
+        {
+          "kinds": [
+            "te_iru"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.te_shimatta",
@@ -322,11 +696,28 @@
       "min_matched_ops": 2,
       "default_sense_id": "regret_unintended",
       "sequence": [
-        { "kinds": ["te_connection"], "optional": true },
-        { "kinds": ["te_shimau", "contracted_te_shimau"] },
-        { "kinds": ["past"] }
+        {
+          "kinds": [
+            "te_connection"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "te_shimau",
+            "contracted_te_shimau"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.te_kuru_tense",
@@ -336,11 +727,28 @@
       "priority": 125,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["te_connection"], "optional": true },
-        { "kinds": ["te_kuru"] },
-        { "kinds": ["past"], "optional": true }
+        {
+          "kinds": [
+            "te_connection"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "te_kuru"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.te_iku_tense",
@@ -350,11 +758,30 @@
       "priority": 125,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["te_connection"], "optional": true },
-        { "kinds": ["te_iku", "contracted_te_iku", "te_yuku"] },
-        { "kinds": ["past"], "optional": true }
+        {
+          "kinds": [
+            "te_connection"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "te_iku",
+            "contracted_te_iku",
+            "te_yuku"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.te_oku_tense",
@@ -364,11 +791,29 @@
       "priority": 125,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["te_connection"], "optional": true },
-        { "kinds": ["te_oku", "contracted_te_oku"] },
-        { "kinds": ["past"], "optional": true }
+        {
+          "kinds": [
+            "te_connection"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "te_oku",
+            "contracted_te_oku"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.te_miru_tense",
@@ -378,11 +823,28 @@
       "priority": 125,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["te_connection"], "optional": true },
-        { "kinds": ["te_miru"] },
-        { "kinds": ["past"], "optional": true }
+        {
+          "kinds": [
+            "te_connection"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "te_miru"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.te_aru_tense",
@@ -392,11 +854,28 @@
       "priority": 125,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["te_connection"], "optional": true },
-        { "kinds": ["te_aru"] },
-        { "kinds": ["past"], "optional": true }
+        {
+          "kinds": [
+            "te_connection"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "te_aru"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "verb"
+      }
     },
     {
       "id": "e1.negative_past",
@@ -406,10 +885,22 @@
       "priority": 115,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["negative", "polite_negative"] },
-        { "kinds": ["past"] }
+        {
+          "kinds": [
+            "negative",
+            "polite_negative"
+          ]
+        },
+        {
+          "kinds": [
+            "past"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "i_adj"
+      }
     },
     {
       "id": "e1.desire_compound",
@@ -417,13 +908,19 @@
       "group_kind": "desire_tense",
       "row_label": "愿望变形",
       "priority": 120,
-      "min_matched_ops": 2,
+      "min_matched_ops": 1,
       "sequence": [
-        { "kinds": ["desire"] },
-        { "kinds": ["negative"], "optional": true },
-        { "kinds": ["past"], "optional": true }
+        {
+          "kinds": [
+            "desire"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "i_adj",
+        "base_form": "〜たい"
+      }
     },
     {
       "id": "e1.obligation_nakereba",
@@ -447,36 +944,67 @@
             "necessity_negative_to_dame"
           ]
         },
-        { "kinds": ["negative", "polite_negative"], "optional": true },
-        { "kinds": ["past"], "optional": true }
+        {
+          "kinds": [
+            "negative",
+            "polite_negative"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "past"
+          ],
+          "optional": true
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "i_adj",
+        "base_form": "〜なければならない"
+      }
     },
     {
       "id": "e1.you_modality_form",
       "entry_id": "mgroup.you_modality_form",
       "group_kind": "evaluative_auxiliary",
       "row_label": "比况样态",
-      "priority": 120,
-      "min_matched_ops": 2,
+      "priority": 135,
+      "min_matched_ops": 1,
       "sequence": [
-        { "kinds": ["you_modality"] },
-        { "kinds": ["attributive_na", "adverbial_ni", "copula", "copula_past", "politeness_desu"] }
+        {
+          "kinds": [
+            "you_modality"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜ようだ",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "e1.mitai_modality_form",
       "entry_id": "mgroup.mitai_modality_form",
       "group_kind": "evaluative_auxiliary",
       "row_label": "口语比况",
-      "priority": 120,
-      "min_matched_ops": 2,
+      "priority": 135,
+      "min_matched_ops": 1,
       "sequence": [
-        { "kinds": ["mitai_modality"] },
-        { "kinds": ["attributive_na", "adverbial_ni", "copula", "copula_past", "politeness_desu"] }
+        {
+          "kinds": [
+            "mitai_modality"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜みたいだ",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "e1.sou_modality_form",
@@ -484,12 +1012,20 @@
       "group_kind": "evaluative_auxiliary",
       "row_label": "样态外观",
       "priority": 120,
-      "min_matched_ops": 2,
+      "min_matched_ops": 1,
       "sequence": [
-        { "kinds": ["sou_modality"] },
-        { "kinds": ["attributive_na", "adverbial_ni", "copula", "copula_past", "politeness_desu"] }
+        {
+          "kinds": [
+            "sou_modality"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜そうだ",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "e1.conditional_ba",
@@ -499,8 +1035,16 @@
       "priority": 115,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["conditional"] },
-        { "kinds": ["ba_connection"] }
+        {
+          "kinds": [
+            "conditional"
+          ]
+        },
+        {
+          "kinds": [
+            "ba_connection"
+          ]
+        }
       ],
       "status": "reviewed"
     },
@@ -509,13 +1053,21 @@
       "entry_id": "mgroup.hazu_modality",
       "group_kind": "modality_hedging",
       "row_label": "当然推测",
-      "priority": 120,
-      "min_matched_ops": 2,
+      "priority": 135,
+      "min_matched_ops": 1,
       "sequence": [
-        { "kinds": ["hazu_modality"] },
-        { "kinds": ["copula", "copula_past", "politeness_desu"] }
+        {
+          "kinds": [
+            "hazu_modality"
+          ]
+        }
       ],
-      "status": "reviewed"
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜はずだ",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "e1.verb_tense_kedo",
@@ -525,10 +1077,34 @@
       "priority": 115,
       "min_matched_ops": 2,
       "sequence": [
-        { "kinds": ["te_iru", "contracted_te_iru"], "optional": true },
-        { "kinds": ["negative", "polite_negative"], "optional": true },
-        { "kinds": ["past", "polite_past", "politeness_masu"], "optional": true },
-        { "kinds": ["kedo_connection", "keredomo_connection"] }
+        {
+          "kinds": [
+            "te_iru",
+            "contracted_te_iru"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "negative",
+            "polite_negative"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "past",
+            "polite_past",
+            "politeness_masu"
+          ],
+          "optional": true
+        },
+        {
+          "kinds": [
+            "kedo_connection",
+            "keredomo_connection"
+          ]
+        }
       ],
       "status": "reviewed"
     }

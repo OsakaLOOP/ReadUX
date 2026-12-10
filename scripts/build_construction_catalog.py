@@ -233,6 +233,22 @@ def validate_entry(
         if not ex.get("ja") or not ex.get("zh"):
             errors.append(f"{where}.examples[{idx}] 缺少 ja 或 zh")
 
+    inflection_variant_ids: set[str] = set()
+    for idx, iv in enumerate(entry.get("inflection_variants", [])):
+        iv_id = iv.get("id", "")
+        if not iv_id or iv_id in inflection_variant_ids:
+            errors.append(f"{where}.inflection_variants[{idx}] id 缺失或重复：{iv_id}")
+        inflection_variant_ids.add(iv_id)
+        if iv.get("form_title"):
+            check_user_text_purity(iv["form_title"], f"{where}.inflection_variants[{iv_id}].form_title", errors)
+        if iv.get("syntax_role"):
+            check_user_text_purity(iv["syntax_role"], f"{where}.inflection_variants[{iv_id}].syntax_role", errors)
+        if iv.get("contextual_usage"):
+            check_user_text_purity(iv["contextual_usage"], f"{where}.inflection_variants[{iv_id}].contextual_usage", errors)
+        cid = iv.get("connection_id")
+        if cid and cid not in conn_ids:
+            errors.append(f"{where}.inflection_variants[{iv_id}].connection_id 引用不存在的接续分支：{cid}")
+
     all_entries[eid] = entry
     return eid
 
@@ -273,6 +289,8 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
     case_subtypes: dict[str, str] = registry.get("case_subtypes", {})
     particle_layer_roles: dict[str, str] = registry.get("particle_layer_roles", {})
     morphology_group_kinds: dict[str, str] = registry.get("morphology_group_kinds", {})
+    construction_pos_types: dict[str, str] = registry.get("construction_pos_types", {})
+    inflection_form_keys: dict[str, str] = registry.get("inflection_form_keys", {})
     registers: set[str] = set(registry.get("registers", []))
     variant_labels: dict[str, str] = registry.get("variant_labels", {})
     clause_relation_kinds: dict[str, str] = registry.get("clause_relation_kinds", {})
@@ -310,8 +328,34 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         check_user_text_purity(lbl, f"schema_registry.particle_layer_roles.{k}", errors)
     for k, lbl in morphology_group_kinds.items():
         check_user_text_purity(lbl, f"schema_registry.morphology_group_kinds.{k}", errors)
+    for k, lbl in construction_pos_types.items():
+        check_user_text_purity(lbl, f"schema_registry.construction_pos_types.{k}", errors)
+    for k, lbl in inflection_form_keys.items():
+        check_user_text_purity(lbl, f"schema_registry.inflection_form_keys.{k}", errors)
 
     # 2. 按 schema_registry 加载 G1-G7 entries 与 rules
+    def validate_entry_inflection_keys(entry: dict) -> None:
+        eid = entry["id"]
+        for iv in entry.get("inflection_variants", []):
+            iv_id = iv.get("id", "")
+            if iv_id and iv_id not in inflection_form_keys:
+                errors.append(f"entry[{eid}].inflection_variants[{iv_id}] 未登记在 schema_registry.inflection_form_keys")
+
+    def validate_rule_inflection(inf: dict | None, where: str, slot_names: set[str] | None) -> None:
+        if inf is None:
+            return
+        pos = inf.get("pos", "")
+        if pos not in construction_pos_types:
+            errors.append(f"{where}.inflection.pos 无效：{pos}")
+        anchor_slot = inf.get("anchor_slot")
+        if anchor_slot and slot_names is not None and anchor_slot not in slot_names:
+            errors.append(f"{where}.inflection.anchor_slot 指向无效槽位：{anchor_slot}")
+        if inf.get("base_form"):
+            check_user_text_purity(inf["base_form"], f"{where}.inflection.base_form", errors)
+        for fk in inf.get("accept_forms", []):
+            if fk not in inflection_form_keys:
+                errors.append(f"{where}.inflection.accept_forms 包含未登记形式：{fk}")
+
     all_entries: dict[str, dict] = {}
     entries_by_category: dict[str, int] = {}
     all_rules: list[dict] = []
@@ -334,6 +378,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         for entry in ed.get("entries", []):
             if validate_entry(entry, entry_file.name, registers, all_entries, errors):
                 entries_by_category[cat_key] += 1
+                validate_entry_inflection_keys(entry)
 
         rd = read_json(rule_file)
         if rd.get("schema") != RULES_SOURCE_SCHEMA:
@@ -415,6 +460,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             eid = validate_entry(entry, entry_file.name, registers, all_entries, errors)
             if eid:
                 entries_by_category[cat_key] += 1
+                validate_entry_inflection_keys(entry)
                 validate_entry_placeholders(
                     entry,
                     {"stem", "group"},
@@ -517,6 +563,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             for excl in matcher.get("exclusions", []):
                 if not check_exclusion_valid(excl, allowed_exclusions):
                     errors.append(f"{where}.exclusions 包含未登记排除项：{excl}")
+            validate_rule_inflection(rule.get("inflection"), where, slot_names)
 
         elif kind == "collocation":
             dc = matcher.get("dep_class")
@@ -524,6 +571,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
                 errors.append(f"{where}.matcher.dep_class 无效：{dc}")
             if not matcher.get("arg_lemmas") or not matcher.get("pred_lemmas"):
                 errors.append(f"{where}.matcher 缺少 arg_lemmas 或 pred_lemmas")
+            validate_rule_inflection(rule.get("inflection"), where, {"arg", "pred"})
 
         elif kind == "correlative":
             for ref_field in ("head_rule_ids", "tail_rule_ids", "supersedes_tail_rule_ids"):
@@ -539,6 +587,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
                     for ref_id in ep.get("rule_ids", []):
                         if ref_id not in rule_ids:
                             errors.append(f"{where}.matcher.{ep_key}.rule_ids 引用不存在的规则：{ref_id}")
+            validate_rule_inflection(rule.get("inflection"), where, {"head", "tail"})
         else:
             errors.append(f"{where}.matcher.kind 无效：{kind}")
 
@@ -554,10 +603,19 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
                 vid = when[len("variant:"):]
                 if vid not in variant_labels:
                     errors.append(f"{where}.branch_rules.connections[{bid}] 引用未登记 variant_id：{vid}")
+            elif when.startswith("form:"):
+                fid = when[len("form:"):]
+                if fid not in inflection_form_keys:
+                    errors.append(f"{where}.branch_rules.connections[{bid}] 引用未登记 inflection_form_key：{fid}")
         for sb in branch_rules.get("senses", []):
             bid = sb.get("branch_id", "")
+            swhen = sb.get("when", "")
             if bid not in entry_sense_ids:
                 errors.append(f"{where}.branch_rules.senses 引用不存在的语义分支：{bid}")
+            if swhen.startswith("form:"):
+                fid = swhen[len("form:"):]
+                if fid not in inflection_form_keys:
+                    errors.append(f"{where}.branch_rules.senses[{bid}] 引用未登记 inflection_form_key：{fid}")
 
         declared = declared_slots_for_rule(rule)
         validate_entry_placeholders(entry, declared, where, errors)
@@ -635,6 +693,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             sense_ids = {s["id"] for s in all_entries[eid].get("senses", [])}
             if default_sense not in sense_ids:
                 errors.append(f"{where}.default_sense_id 在词条 {eid} 中不存在：{default_sense}")
+        validate_rule_inflection(mrule.get("inflection"), where, None)
 
     # 8. 校验回归用例库 regression/cases.json
     regression = read_json(SOURCE_DIR / "regression" / "cases.json")
@@ -669,6 +728,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
                 "priority": rule.get("priority", 100),
                 "matcher": rule["matcher"],
                 "branch_rules": rule.get("branch_rules", {"connections": [], "senses": []}),
+                "inflection": rule.get("inflection"),
             }
         )
 
@@ -709,6 +769,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
                 "require_chain_pos": mrule.get("require_chain_pos", []),
                 "default_sense_id": mrule.get("default_sense_id"),
                 "sense_branches": mrule.get("sense_branches", []),
+                "inflection": mrule.get("inflection"),
                 "sequence": mrule["sequence"],
             }
         )
@@ -729,6 +790,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             "usage_notes": entry.get("usage_notes", []),
             "contrast_notes": entry.get("contrast_notes", []),
             "examples": entry.get("examples", []),
+            "inflection_variants": entry.get("inflection_variants", []),
         }
 
     category_labels = {
@@ -758,6 +820,8 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             "case_subtypes": case_subtypes,
             "particle_layer_roles": particle_layer_roles,
             "morphology_group_kinds": morphology_group_kinds,
+            "construction_pos_types": construction_pos_types,
+            "inflection_form_keys": inflection_form_keys,
         },
         ensure_ascii=False,
         separators=(",", ":"),
@@ -771,6 +835,8 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
     compiled_matcher = {
         "schema": COMPILED_MATCHER_SCHEMA,
         "catalog_revision": catalog_revision,
+        "construction_pos_types": construction_pos_types,
+        "inflection_form_keys": inflection_form_keys,
         "rules": compiled_rules,
         "relation_rules": compiled_relation_rules,
         "morphology_group_rules": compiled_morphology_group_rules,
@@ -786,6 +852,8 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         "case_subtypes": case_subtypes,
         "particle_layer_roles": particle_layer_roles,
         "morphology_group_kinds": morphology_group_kinds,
+        "construction_pos_types": construction_pos_types,
+        "inflection_form_keys": inflection_form_keys,
         "entries": compiled_entries_map,
     }
 

@@ -678,7 +678,7 @@
           "expand": "clause_or_phrase"
         },
         "exclusions": [
-          "exclude_trailing_surfaces:だ,です,だった"
+          "exclude_trailing_surfaces:だ,です,だった,は,も"
         ],
         "refined_role": "消极原因",
         "clause_relation_kind": "causal"
@@ -6064,20 +6064,39 @@
       "matcher": {
         "kind": "local_skeleton",
         "anchors": {
-          "surfaces": ["思え", "おもえ"]
+          "surfaces": [
+            "思え",
+            "おもえ"
+          ]
         },
         "skeleton": [
           {
             "name": "pt_ka",
             "role": "particle",
             "label": "疑问助词",
-            "alternatives": [[{"surfaces": ["か"]}]]
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "か"
+                  ]
+                }
+              ]
+            ]
           },
           {
             "name": "pt_to",
             "role": "particle",
             "label": "引用助词",
-            "alternatives": [[{"surfaces": ["と"]}]]
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
           },
           {
             "name": "v_omoeba",
@@ -6085,27 +6104,50 @@
             "label": "反差切换",
             "alternatives": [
               [
-                {"surfaces": ["思え", "おもえ"]},
-                {"surfaces": ["ば"]}
+                {
+                  "surfaces": [
+                    "思え",
+                    "おもえ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ば"
+                  ]
+                }
               ]
             ]
           }
         ],
         "shadow_l4_inside": true,
         "antecedent": {
-          "accept": ["clause_past", "verb_past", "clause", "adj_i", "adj_na_attributive", "predicate_any"],
+          "accept": [
+            "clause_past",
+            "verb_past",
+            "clause",
+            "adj_i",
+            "adj_na_attributive",
+            "predicate_any"
+          ],
           "dep_class": "any_connected",
           "expand": "clause"
         },
         "consequent": {
-          "accept": ["host_clause"],
+          "accept": [
+            "host_clause"
+          ],
           "optional": true
         },
         "refined_role": "反差切换",
         "clause_relation_kind": "contrast_parallel"
       },
       "branch_rules": {
-        "connections": [{"branch_id": "past", "when": "default"}],
+        "connections": [
+          {
+            "branch_id": "past",
+            "when": "default"
+          }
+        ],
         "senses": []
       },
       "dev_notes": []
@@ -6119,36 +6161,68 @@
       "matcher": {
         "kind": "local_skeleton",
         "anchors": {
-          "lemmas": ["よう", "様"]
+          "lemmas": [
+            "よう",
+            "様"
+          ]
         },
         "skeleton": [
           {
             "name": "fn_you",
             "role": "formal_noun",
             "label": "形式名词",
-            "alternatives": [[{"surfaces": ["よう", "様"]}]]
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "よう",
+                    "様"
+                  ]
+                }
+              ]
+            ]
           },
           {
             "name": "pt_ni",
             "role": "particle",
             "label": "格助词",
-            "alternatives": [[{"surfaces": ["に"]}]]
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
           }
         ],
         "shadow_l4_inside": true,
         "antecedent": {
-          "accept": ["verb_dict", "verb_negative", "clause", "predicate_any"],
+          "accept": [
+            "verb_dict",
+            "verb_negative",
+            "clause",
+            "predicate_any"
+          ],
           "dep_class": "adnominal_or_compound",
           "expand": "clause"
         },
         "consequent": {
-          "accept": ["predicate_speech"],
+          "accept": [
+            "predicate_speech"
+          ],
           "optional": false
         },
         "refined_role": "转述叮嘱"
       },
       "branch_rules": {
-        "connections": [{"branch_id": "clause", "when": "default"}],
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
         "senses": []
       },
       "dev_notes": []
@@ -6162,37 +6236,74 @@
       "matcher": {
         "kind": "local_skeleton",
         "anchors": {
-          "lemmas": ["よう", "様"]
+          "lemmas": [
+            "よう",
+            "様"
+          ]
         },
         "skeleton": [
           {
             "name": "fn_you",
             "role": "formal_noun",
             "label": "比况样态",
-            "alternatives": [[{"surfaces": ["よう", "様"]}]]
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "よう",
+                    "様"
+                  ]
+                }
+              ]
+            ]
           },
           {
             "name": "pt_ni",
             "role": "particle",
             "label": "格助词",
-            "alternatives": [[{"surfaces": ["に"]}]]
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
           }
         ],
         "shadow_l4_inside": true,
         "antecedent": {
-          "accept": ["nominal_no", "nominal", "clause", "verb_dict", "verb_past", "verb_negative", "adj_i", "adj_na_attributive", "predicate_any"],
+          "accept": [
+            "nominal_no",
+            "nominal",
+            "clause",
+            "verb_dict",
+            "verb_past",
+            "verb_negative",
+            "adj_i",
+            "adj_na_attributive",
+            "predicate_any"
+          ],
           "dep_class": "adnominal_or_compound",
           "expand": "clause"
         },
         "consequent": {
-          "accept": ["predicate_perception"],
+          "accept": [
+            "predicate_perception"
+          ],
           "optional": false
         },
         "refined_role": "外观比况",
         "clause_relation_kind": "manner_state"
       },
       "branch_rules": {
-        "connections": [{"branch_id": "clause", "when": "default"}],
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
         "senses": []
       },
       "dev_notes": []
@@ -6206,20 +6317,40 @@
       "matcher": {
         "kind": "local_skeleton",
         "anchors": {
-          "lemmas": ["よう", "様"]
+          "lemmas": [
+            "よう",
+            "様"
+          ]
         },
         "skeleton": [
           {
             "name": "fn_you",
             "role": "formal_noun",
             "label": "比况样态",
-            "alternatives": [[{"surfaces": ["よう", "様"]}]]
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "よう",
+                    "様"
+                  ]
+                }
+              ]
+            ]
           },
           {
             "name": "pt_ni",
             "role": "particle",
             "label": "格助词",
-            "alternatives": [[{"surfaces": ["に"]}]]
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
           }
         ],
         "shadow_l4_inside": true,
@@ -6237,7 +6368,9 @@
           "expand": "clause_or_phrase"
         },
         "consequent": {
-          "accept": ["host_clause"],
+          "accept": [
+            "host_clause"
+          ],
           "optional": true
         },
         "exclusions": [
@@ -6250,8 +6383,14 @@
       },
       "branch_rules": {
         "connections": [
-          {"branch_id": "nom", "when": "nominal_no"},
-          {"branch_id": "clause", "when": "default"}
+          {
+            "branch_id": "nom",
+            "when": "nominal_no"
+          },
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
         ],
         "senses": []
       },

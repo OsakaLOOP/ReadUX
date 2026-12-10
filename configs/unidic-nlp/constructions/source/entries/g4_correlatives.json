@@ -647,6 +647,18 @@
         {
           "id": "corr",
           "text": "まるで／あたかも … ようだ／みたいだ／かのようだ"
+        },
+        {
+          "id": "attr",
+          "text": "まるで／あたかも … ような／みたいな ＋ 名词"
+        },
+        {
+          "id": "adv",
+          "text": "まるで／あたかも … ように／みたいに ＋ 用言"
+        },
+        {
+          "id": "te",
+          "text": "まるで／あたかも … ようで／みたいで、〜"
         }
       ],
       "usage_notes": [
@@ -659,7 +671,51 @@
           "zh": "那番景色宛如画作一般优美。"
         }
       ],
-      "review_status": "reviewed"
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以「〜ようだ／みたいだ」作比况呼应结句。",
+          "connection_id": "corr"
+        },
+        {
+          "id": "past",
+          "form_title": "过去形",
+          "syntax_role": "以「〜ようだった／みたいだった」作过去比况呼应。",
+          "connection_id": "corr"
+        },
+        {
+          "id": "attributive_na",
+          "form_title": "连体形",
+          "syntax_role": "呼应尾呈连体形「〜ような／みたいな」，直接修饰后项名词。",
+          "connection_id": "attr"
+        },
+        {
+          "id": "adverbial_ni",
+          "form_title": "状语连用",
+          "syntax_role": "呼应尾呈状语形「〜ように／みたいに」，修饰后项动作或状态。",
+          "connection_id": "adv"
+        },
+        {
+          "id": "te_continuative",
+          "form_title": "连用中顿",
+          "syntax_role": "呼应尾呈连用中顿「〜ようで／みたいで」，衔接后续分句。",
+          "connection_id": "te"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「〜ようです／みたいです」礼貌收尾。",
+          "connection_id": "corr"
+        },
+        {
+          "id": "stem",
+          "form_title": "词干形",
+          "syntax_role": "以词干形式作为呼应尾项核心。",
+          "connection_id": "corr"
+        }
+      ]
     },
     {
       "id": "construction.tabun_conjecture",

@@ -910,36 +910,18 @@
           "anchor_kind": "sequence",
           "sequences": [
             [
-              "よう",
-              "だ"
-            ],
-            [
-              "よう",
-              "に"
-            ],
-            [
-              "よう",
-              "な"
-            ],
-            [
-              "みたい",
-              "だ"
-            ],
-            [
-              "みたい",
-              "に"
-            ],
-            [
-              "みたい",
-              "な"
-            ],
-            [
               "か",
               "の",
               "よう"
+            ],
+            [
+              "よう"
+            ],
+            [
+              "みたい"
             ]
           ],
-          "expand_bunsetsu": true
+          "expand_bunsetsu": false
         },
         "relation": {
           "clause_topology": "same_clause",
@@ -954,13 +936,30 @@
       "branch_rules": {
         "connections": [
           {
+            "branch_id": "attr",
+            "when": "form:attributive_na"
+          },
+          {
+            "branch_id": "adv",
+            "when": "form:adverbial_ni"
+          },
+          {
+            "branch_id": "te",
+            "when": "form:te_continuative"
+          },
+          {
             "branch_id": "corr",
             "when": "default"
           }
         ],
         "senses": []
       },
-      "dev_notes": []
+      "dev_notes": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜ようだ／みたいだ",
+        "allow_bare_stem": true
+      }
     },
     {
       "id": "g4.tabun_conjecture",
