@@ -247,8 +247,16 @@ pub(super) fn build_basic_case_relations(
             })
         });
 
-        // 若「と/とは/って」位于或紧贴闭合引号，提取所属 QuoteScope，供 QuoteComplement 判定与完整引文范围使用
-        let matching_quote_scope = matches!(marker_surface.as_str(), "と" | "とは" | "って")
+        let is_quote_to_stack = matches!(marker_surface.as_str(), "と" | "とは" | "って")
+            || (marker_indices.first().is_some_and(|&m| {
+                morphemes[m].surface == "と"
+                    && morphemes[m].pos[1].as_deref() == Some("格助詞")
+            }) && marker_indices[1..]
+                .iter()
+                .all(|&m| morphemes[m].pos[0].as_deref() == Some("助詞")));
+
+        // 若「と/とは/って」或其叠焦序列（如「としか」）位于或紧贴闭合引号，提取所属 QuoteScope，供 QuoteComplement 判定与完整引文范围使用
+        let matching_quote_scope = is_quote_to_stack
             .then(|| {
                 quote_scopes
                     .iter()
@@ -269,7 +277,8 @@ pub(super) fn build_basic_case_relations(
         let speech_trigger = target_is_speech
             && (!target_is_only_hanasu
                 || !arg_b.head_identity.ud_pos.is_nominal()
-                || matches!(marker_surface.as_str(), "とは" | "って"));
+                || matches!(marker_surface.as_str(), "とは" | "って")
+                || (is_quote_to_stack && marker_indices.len() >= 2));
 
         let dep_label = arg_b.dep_label.as_deref().unwrap_or("");
         let mut status = AnalysisStatus::Observed;
@@ -279,13 +288,13 @@ pub(super) fn build_basic_case_relations(
                 evidence.push("override_compound_case_obj".into());
             }
             BasicArgumentRole::CompoundOblique
-        } else if matches!(marker_surface.as_str(), "と" | "とは" | "って")
+        } else if is_quote_to_stack
             && (speech_trigger
                 || dep_label == "ccomp"
                 || arg_b.is_predicate
                 || matching_quote_scope.is_some())
         {
-            // 引用「と」/「って」归并（统一 ccomp、advcl 与带引号引语）
+            // 引用「と」/「って」及其焦点叠加序列（如「としか」「とは」）归并
             evidence.push("normalized_quote_complement".into());
             BasicArgumentRole::QuoteComplement
         } else if is_zero_marked_bare_nominal {

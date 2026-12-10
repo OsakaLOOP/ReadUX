@@ -827,16 +827,37 @@ fn repair_quote_scope_dependencies(
         }
 
         // 3) 补救被省略号或停顿打断的接续谓语（如「あって......」「言うんだけどー...」「なんだけど......」）：
-        //    若带接续助词的谓语在句中右侧存在同作用域宿主谓语且原 dep 为 dep/空，恢复为 advcl 指向宿主谓语。
+        //    若带实质接续助词（排除仅带准体助词「の／ん」或接续后已接终助词/推量助动词的句末片段）的谓语
+        //    在句中右侧存在同作用域宿主谓语且原 dep 为 dep/空，恢复为 advcl 指向宿主谓语。
         for &b_idx in &sent_b_indices {
-            if !bunsetsu_list[b_idx].is_predicate
-                || bunsetsu_list[b_idx]
+            let b_ref = &bunsetsu_list[b_idx];
+            let last_real_conn = b_ref
+                .attachments
+                .connective_morpheme_indices
+                .iter()
+                .copied()
+                .filter(|&m| !token_identities[m].identity.has_subkind("nominalizer"))
+                .max();
+            let has_trailing_sentence_ending = last_real_conn.is_some_and(|conn_m| {
+                b_ref
                     .attachments
-                    .connective_morpheme_indices
-                    .is_empty()
-                || has_case_marked_nominalizer(&bunsetsu_list[b_idx], morphemes, token_identities)
-                || bunsetsu_list[b_idx].dep_label.as_deref() == Some("ROOT")
-                || Some(bunsetsu_list[b_idx].id.as_str()) == sentence.root_bunsetsu_id.as_deref()
+                    .final_particle_indices
+                    .iter()
+                    .any(|&m| m > conn_m)
+                    || b_ref.attachments.auxiliary_morpheme_indices.iter().any(|&m| {
+                        m > conn_m
+                            && matches!(
+                                morphemes[m].surface.as_str(),
+                                "だろ" | "だろう" | "でしょう" | "だ" | "です"
+                            )
+                    })
+            });
+            if !b_ref.is_predicate
+                || last_real_conn.is_none()
+                || has_trailing_sentence_ending
+                || has_case_marked_nominalizer(b_ref, morphemes, token_identities)
+                || b_ref.dep_label.as_deref() == Some("ROOT")
+                || Some(b_ref.id.as_str()) == sentence.root_bunsetsu_id.as_deref()
             {
                 continue;
             }

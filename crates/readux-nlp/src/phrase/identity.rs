@@ -1112,8 +1112,11 @@ fn classify_particle(
         );
     }
 
-    // 4. 同形助词「の」：区分准体名词化与连体格助词
-    if surface == "の" {
+    // 4. 同形助词「の／ん」：区分准体名词化与连体格助词
+    let is_nominalizer_n = surface == "ん"
+        && morpheme.lemma.as_deref() == Some("の")
+        && pos1 == "準体助詞";
+    if surface == "の" || is_nominalizer_n {
         let preceded_by_predicate = index > 0
             && (l4.predicate_attributive_end_indices.contains(&(index - 1))
                 || matches!(

@@ -133,21 +133,25 @@ pub(super) fn resolve_dynamic_short_label(
             Some(lbl.into())
         }
         "stack_role_inferred" => {
+            let inner_role = eval.stack.first().map(|l| l.role.as_str()).unwrap_or("");
             let inner_case = eval.stack.iter().find(|l| l.role == "case").map(|l| l.surface.as_str());
             let outer_role = eval.stack.last().map(|l| l.role.as_str()).unwrap_or("");
-            let lbl = match (inner_case, outer_role) {
-                (Some("から"), _) => "起点",
-                (Some("まで"), _) => "终点",
-                (Some("より"), _) => "基准",
-                (Some("へ"), _) => "着点",
-                (Some("と"), "topic_contrast") => "对比",
-                (Some("に"), _) => "对象",
-                (Some("で"), _) => "范围",
-                (_, "topic_contrast") => "对比",
-                (_, "additive") => "追加",
-                (_, "limitative") => "限定",
-                (_, "emphatic") => "强调",
-                (_, "exemplification") => "列举",
+            let lbl = match (inner_role, inner_case, outer_role) {
+                ("quotative", _, "topic_contrast") => "对比",
+                ("quotative", _, "limitative") => "限定",
+                ("quotative", _, _) => "引用",
+                (_, Some("から"), _) => "起点",
+                (_, Some("まで"), _) => "终点",
+                (_, Some("より"), _) => "基准",
+                (_, Some("へ"), _) => "着点",
+                (_, Some("と"), "topic_contrast") => "对比",
+                (_, Some("に"), _) => "对象",
+                (_, Some("で"), _) => "范围",
+                (_, _, "topic_contrast") => "对比",
+                (_, _, "additive") => "追加",
+                (_, _, "limitative") => "限定",
+                (_, _, "emphatic") => "强调",
+                (_, _, "exemplification") => "列举",
                 _ => default_label,
             };
             Some(lbl.into())
@@ -219,39 +223,60 @@ pub(super) fn is_manner_ni_argument(
 pub(super) fn classify_particle_layer(
     surface: &str,
     lemma: &str,
-    _pos0: &str,
+    pos0: &str,
     pos1: &str,
-) -> (&'static str, &'static str, Option<&'static str>) {
+    is_quote_context: bool,
+) -> Option<(&'static str, &'static str, Option<&'static str>)> {
+    // 严格限定助词（及个别以助动词解析的口语接续/引述/终助形式），绝不把一般助动词（如「だろ」「た」「ない」）误归为格关系
+    let is_particle = pos0 == "助詞";
+    let is_recognized_non_particle = matches!(surface, "って" | "じゃん" | "たら" | "なら" | "だり");
+    if !is_particle && !is_recognized_non_particle {
+        return None;
+    }
+
     match surface {
-        "が" => ("case", "格关系", Some("relation.case.ga")),
-        "を" => ("case", "格关系", Some("relation.case.wo")),
-        "に" => ("case", "格关系", Some("relation.case.ni")),
-        "で" => ("case", "格关系", Some("relation.case.de")),
-        "へ" => ("case", "格关系", Some("relation.case.he")),
-        "から" if pos1 != "接続助詞" => ("case", "格关系", Some("relation.case.kara")),
-        "まで" => ("case", "格关系", Some("relation.case.made")),
-        "より" => ("case", "格关系", Some("relation.case.yori")),
-        "と" if pos1 != "接続助詞" => ("case", "格关系", Some("relation.case.to")),
-        "の" | "ん" => ("nominalizer", "名词化", Some("relation.mod.nominalized_no")),
-        "は" => ("topic_contrast", "主题与对比", Some("relation.case.ha")),
-        "も" => ("additive", "同类追加", Some("relation.case.mo")),
+        "が" => Some(("case", "格关系", Some("relation.case.ga"))),
+        "を" => Some(("case", "格关系", Some("relation.case.wo"))),
+        "に" => Some(("case", "格关系", Some("relation.case.ni"))),
+        "で" => Some(("case", "格关系", Some("relation.case.de"))),
+        "へ" => Some(("case", "格关系", Some("relation.case.he"))),
+        "から" if pos1 != "接続助詞" => Some(("case", "格关系", Some("relation.case.kara"))),
+        "まで" => Some(("case", "格关系", Some("relation.case.made"))),
+        "より" => Some(("case", "格关系", Some("relation.case.yori"))),
+        "と" if pos1 != "接続助詞" => {
+            if is_quote_context {
+                Some(("quotative", "引述标记", Some("relation.case.to")))
+            } else {
+                Some(("case", "格关系", Some("relation.case.to")))
+            }
+        }
+        "の" | "ん" => Some(("nominalizer", "名词化", Some("relation.mod.nominalized_no"))),
+        "は" => Some(("topic_contrast", "主题与对比", Some("relation.case.ha"))),
+        "も" => Some(("additive", "同类追加", Some("relation.case.mo"))),
         "だけ" | "ばかり" | "しか" | "くらい" | "ぐらい" | "ほど" | "きり" | "のみ" => {
-            ("limitative", "范围限定", None)
+            Some(("limitative", "范围限定", None))
         }
-        "こそ" | "さえ" | "すら" | "だって" => ("emphatic", "强调凸显", None),
+        "こそ" | "さえ" | "すら" | "だって" => Some(("emphatic", "强调凸显", None)),
         "とか" | "など" | "なんか" | "なんて" | "やら" | "だの" => {
-            ("exemplification", "举例列举", Some("relation.stack.toka"))
+            Some(("exemplification", "举例列举", Some("relation.stack.toka")))
         }
-        "って" => ("quotative", "引述标记", Some("relation.mod.tte_quote")),
+        "って" => Some(("quotative", "引述标记", Some("relation.mod.tte_quote"))),
         "て" | "のに" | "けど" | "けれど" | "けれども" | "ながら" | "つつ" | "から" | "ので"
-        | "ば" | "たら" | "なら" | "し" | "たり" | "だり" => ("conjunctive", "分句接续", None),
-        "か" | "ね" | "よ" | "な" | "さ" | "わ" | "ぞ" | "ぜ" | "かな" | "よね" | "じゃん" => {
-            ("sentence_final", "句末语气", None)
+        | "ば" | "たら" | "なら" | "し" | "たり" | "だり" => {
+            Some(("conjunctive", "分句接续", None))
         }
-        _ => match lemma {
-            "の" => ("nominalizer", "名词化", Some("relation.mod.nominalized_no")),
-            _ => ("case", "格关系", None),
-        },
+        "か" | "ね" | "よ" | "な" | "さ" | "わ" | "ぞ" | "ぜ" | "かな" | "よね" | "じゃん" => {
+            Some(("sentence_final", "句末语气", None))
+        }
+        _ if is_particle && lemma == "の" => {
+            Some(("nominalizer", "名词化", Some("relation.mod.nominalized_no")))
+        }
+        _ if is_particle && pos1 == "格助詞" => Some(("case", "格关系", None)),
+        _ if is_particle && pos1 == "係助詞" => Some(("topic_contrast", "提示", None)),
+        _ if is_particle && pos1 == "副助詞" => Some(("limitative", "副助限定", None)),
+        _ if is_particle && pos1 == "接続助詞" => Some(("conjunctive", "分句接续", None)),
+        _ if is_particle && pos1 == "終助詞" => Some(("sentence_final", "句末语气", None)),
+        _ => None,
     }
 }
 

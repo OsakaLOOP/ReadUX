@@ -5,7 +5,7 @@ use super::{RelContext, RelEvalInput};
 use crate::{
     construction::{ConstructionCategory, RelationExplanation, RelationTargetKind},
     phrase::{
-        AnalysisStatus, BasicArgumentRole, BasicCaseMarkerKind, BasicCaseRelation,
+        BasicArgumentRole, BasicCaseMarkerKind, BasicCaseRelation,
         ModificationMethod, ModificationRelation, NormalizedBunsetsu,
     },
 };
@@ -129,13 +129,14 @@ impl<'a> RelContext<'a> {
             }
         }
 
+        let is_quote_context = cr.role == BasicArgumentRole::QuoteComplement;
         let stack = if cr.marker_kind == BasicCaseMarkerKind::ZeroMarked || rep_surface.is_empty() {
             rep_surface = source_surface.clone();
             rep_range = source_range;
             marker_ms = source_morpheme_indices.clone();
             Vec::new()
         } else {
-            self.decompose_particle_stack(&marker_ms)
+            self.decompose_particle_stack(&marker_ms, is_quote_context)
         };
 
         let eff_marker = if !stack.is_empty() {
@@ -210,32 +211,7 @@ impl<'a> RelContext<'a> {
             return Some(rel);
         }
 
-        Some(RelationExplanation {
-            id: format!("rel:{}", cr.id),
-            target_kind: RelationTargetKind::CaseRelation,
-            l7_ref_id: cr.id.clone(),
-            entry_id: "relation.mod.general_dep".into(),
-            short_label: "对象".into(),
-            refined_role_title: "格成分关联".into(),
-            preserves_l7_label: false,
-            status: AnalysisStatus::Observed,
-            resolved_sense_id: None,
-            candidate_sense_ids: Vec::new(),
-            representative_surface: rep_surface,
-            representative_range: rep_range,
-            representative_morpheme_indices: marker_ms,
-            source_surface,
-            source_range,
-            source_morpheme_indices,
-            target_surface,
-            target_range,
-            target_morpheme_indices,
-            particle_stack: stack,
-            related_l4_operator_ids: Vec::new(),
-            related_occurrence_id: None,
-            clause_relation_kind: None,
-            evidence: vec!["case_fallback".into()],
-        })
+        None
     }
 
     // ========================================================================
@@ -261,7 +237,7 @@ impl<'a> RelContext<'a> {
         if marker_ms.is_empty() {
             marker_ms.extend_from_slice(&mod_b.attachments.case_morpheme_indices);
         }
-        if marker_ms.is_empty() {
+        if marker_ms.is_empty() && mr.method != ModificationMethod::ClausalAdverbial {
             if let Some(ms_surf) = mr
                 .marker_surface
                 .as_deref()
@@ -422,7 +398,7 @@ impl<'a> RelContext<'a> {
             ModificationMethod::CaseAttributive | ModificationMethod::ClausalAdverbial
         );
         let stack = if needs_stack && !marker_ms.is_empty() {
-            self.decompose_particle_stack(&marker_ms)
+            self.decompose_particle_stack(&marker_ms, false)
         } else {
             Vec::new()
         };
@@ -493,32 +469,7 @@ impl<'a> RelContext<'a> {
             ));
         }
 
-        Some(RelationExplanation {
-            id: format!("rel:{}", mr.id),
-            target_kind: RelationTargetKind::Modification,
-            l7_ref_id: mr.id.clone(),
-            entry_id: "relation.mod.general_dep".into(),
-            short_label: default_mod_short_label(mr.method).into(),
-            refined_role_title: "一般修饰关联".into(),
-            preserves_l7_label: true,
-            status: AnalysisStatus::Observed,
-            resolved_sense_id: None,
-            candidate_sense_ids: Vec::new(),
-            representative_surface: eff_rep_surface,
-            representative_range: eff_rep_range,
-            representative_morpheme_indices: eff_rep_ms,
-            source_surface,
-            source_range,
-            source_morpheme_indices,
-            target_surface,
-            target_range,
-            target_morpheme_indices,
-            particle_stack: stack,
-            related_l4_operator_ids: Vec::new(),
-            related_occurrence_id: None,
-            clause_relation_kind: None,
-            evidence: vec!["mod_fallback".into()],
-        })
+        None
     }
 
     pub(super) fn explain_coordination(
@@ -696,31 +647,6 @@ impl<'a> RelContext<'a> {
             ));
         }
 
-        Some(RelationExplanation {
-            id: format!("rel:bdep:{}:{}", src_b.id, tgt_b.id),
-            target_kind: RelationTargetKind::BunsetsuDep,
-            l7_ref_id: format!("bdep:{}->{}", src_b.id, tgt_b.id),
-            entry_id: "relation.mod.general_dep".into(),
-            short_label: "限定".into(),
-            refined_role_title: "一般句法关联".into(),
-            preserves_l7_label: false,
-            status: AnalysisStatus::Observed,
-            resolved_sense_id: None,
-            candidate_sense_ids: Vec::new(),
-            representative_surface: source_surface.clone(),
-            representative_range: source_range,
-            representative_morpheme_indices: src_b.head_morpheme_indices.clone(),
-            source_surface,
-            source_range,
-            source_morpheme_indices: src_b.head_morpheme_indices.clone(),
-            target_surface,
-            target_range,
-            target_morpheme_indices: tgt_b.head_morpheme_indices.clone(),
-            particle_stack: Vec::new(),
-            related_l4_operator_ids: Vec::new(),
-            related_occurrence_id: None,
-            clause_relation_kind: None,
-            evidence: vec![format!("bunsetsu_dep:{dep}")],
-        })
+        None
     }
 }

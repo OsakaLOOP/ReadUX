@@ -345,6 +345,35 @@ impl<'a> RelContext<'a> {
             "stack_outer_additive" => eval.stack.last().is_some_and(|l| l.role == "additive"),
             "stack_outer_limitative" => eval.stack.last().is_some_and(|l| l.role == "limitative"),
             "stack_outer_emphatic" => eval.stack.last().is_some_and(|l| l.role == "emphatic"),
+            "stack_has_valid_case_anchor" => eval
+                .stack
+                .iter()
+                .any(|l| matches!(l.role.as_str(), "case" | "nominalizer")),
+            "stack_has_quotative" => eval.stack.iter().any(|l| l.role == "quotative"),
+            "has_marker" => !eval.eff_marker.is_empty(),
+            "arg_has_sentence_ending" => {
+                !eval.arg_b.attachments.final_particle_indices.is_empty()
+                    || eval.arg_b.attachments.auxiliary_morpheme_indices.iter().any(|&m| {
+                        matches!(
+                            self.morphemes[m].surface.as_str(),
+                            "だろ" | "だろう" | "でしょう" | "だ" | "です" | "じゃん"
+                        )
+                    })
+            }
+            "arg_ends_in_continuative" => {
+                let last_non_punct = eval
+                    .arg_b
+                    .morpheme_indices
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|&m| !matches!(self.morphemes[m].pos[0].as_deref(), Some("補助記号" | "記号")));
+                last_non_punct.is_some_and(|m| {
+                    self.cform(m).starts_with("連用形")
+                        || (self.morphemes[m].pos[0].as_deref() == Some("形容詞")
+                            && self.morphemes[m].surface.ends_with('く'))
+                })
+            }
             _ => false,
         }
     }

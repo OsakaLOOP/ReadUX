@@ -329,8 +329,8 @@ impl<'a> RelContext<'a> {
         [start, end]
     }
 
-    /// 通用多层助词叠加栈拆解：识别连续功能助词并标明各层语法职能。
-    fn decompose_particle_stack(&self, indices: &[usize]) -> Vec<ParticleStackLayer> {
+    /// 通用多层助词叠加栈拆解：识别连续功能助词并标明各层语法职能（跳过非助词成分）。
+    fn decompose_particle_stack(&self, indices: &[usize], is_quote_context: bool) -> Vec<ParticleStackLayer> {
         let mut layers: Vec<ParticleStackLayer> = Vec::new();
         for &m in indices {
             let Some(tok) = self.morphemes.get(m) else {
@@ -343,7 +343,11 @@ impl<'a> RelContext<'a> {
             if pos0 == "補助記号" || pos0 == "記号" {
                 continue;
             }
-            let (role, role_label, entry_id) = classify_particle_layer(surf, lem, pos0, pos1);
+            let Some((role, role_label, entry_id)) =
+                classify_particle_layer(surf, lem, pos0, pos1, is_quote_context)
+            else {
+                continue;
+            };
             layers.push(ParticleStackLayer {
                 surface: surf.to_string(),
                 lemma: lem.to_string(),

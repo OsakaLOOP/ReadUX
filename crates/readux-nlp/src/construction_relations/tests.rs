@@ -946,3 +946,202 @@ fn expands_adnominal_clause_and_trims_trailing_markers_without_duplication() {
     assert_eq!(rels2[0].representative_surface, "な");
     assert_eq!(rels2[0].representative_range, [2, 3]);
 }
+
+#[test]
+fn does_not_classify_modal_auxiliary_or_quote_to_as_case_relation() {
+    // 1. 「……としか思わない」：QuoteComplement + としか 应归入引述限定，と 为 quotative（非格关系）
+    let text1 = "ピカピカしているなあ……としか思わない";
+    let specs1 = [
+        ("ピカピカ", "副詞", "*", "ぴかぴか", UdPos::Adv),
+        ("し", "動詞", "非自立可能", "為る", UdPos::Verb),
+        ("て", "助詞", "接続助詞", "て", UdPos::Sconj),
+        ("いる", "動詞", "非自立可能", "居る", UdPos::Verb),
+        ("なあ", "助詞", "終助詞", "な", UdPos::Part),
+        ("……", "補助記号", "一般", "…", UdPos::Punct),
+        ("と", "助詞", "格助詞", "と", UdPos::Adp),
+        ("しか", "助詞", "副助詞", "しか", UdPos::Adp),
+        ("思わ", "動詞", "一般", "思う", UdPos::Verb),
+        ("ない", "助動詞", "*", "ない", UdPos::Aux),
+    ];
+    let mut pts1 = Vec::new();
+    let mut mts1 = Vec::new();
+    let mut c = 0usize;
+    for (i, (surf, p0, p1, lem, _)) in specs1.iter().enumerate() {
+        let (pt, mt) = tok(i, surf, c, p0, p1, lem);
+        c = mt.char_range[1];
+        pts1.push(pt);
+        mts1.push(mt);
+    }
+    let b0 = NormalizedBunsetsu {
+        id: "b0".into(),
+        char_range: [0, 18],
+        morpheme_indices: (0..8).collect(),
+        ginza_token_ids: vec![],
+        head_morpheme_range: [0, 5],
+        head_morpheme_indices: vec![0, 1],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+        attachments: BunsetsuAttachments {
+            case_morpheme_indices: vec![6, 7],
+            ..Default::default()
+        },
+        is_predicate: true,
+        dep_target_bunsetsu_id: Some("b1".into()),
+        dep_label: Some("obl".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let b1 = NormalizedBunsetsu {
+        id: "b1".into(),
+        char_range: [18, 23],
+        morpheme_indices: vec![8, 9],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [18, 20],
+        head_morpheme_indices: vec![8],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+        attachments: BunsetsuAttachments {
+            auxiliary_morpheme_indices: vec![9],
+            ..Default::default()
+        },
+        is_predicate: true,
+        dep_target_bunsetsu_id: None,
+        dep_label: Some("ROOT".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let phrase1 = PhraseArtifact {
+        schema: crate::phrase::SCHEMA.into(),
+        bunsetsu: vec![b0, b1],
+        case_relations: vec![BasicCaseRelation {
+            id: "cr0".into(),
+            argument_bunsetsu_id: "b0".into(),
+            argument_phrase_id: None,
+            argument_char_range: [0, 12],
+            marker_kind: BasicCaseMarkerKind::TopicFocus,
+            marker_surface: "としか".into(),
+            marker_morpheme_indices: vec![6, 7],
+            role: BasicArgumentRole::QuoteComplement,
+            predicate_bunsetsu_id: Some("b1".into()),
+            clause_id: None,
+            entity_label: None,
+            evidence: vec![],
+            status: AnalysisStatus::Observed,
+        }],
+        ..PhraseArtifact::default()
+    };
+    let morph = MorphologyArtifact {
+        schema: crate::morphology::SCHEMA.into(),
+        chains: vec![],
+        occurrences: vec![],
+        diagnostics: vec![],
+    };
+    let rels1 = build_relation_explanations(
+        text1,
+        &pts1,
+        &mts1,
+        &morph,
+        &phrase1,
+        &[],
+        crate::construction::builtin_relation_rules(),
+    );
+    assert_eq!(rels1.len(), 1);
+    assert_eq!(rels1[0].entry_id, "relation.stack.quote_focus");
+    assert_eq!(rels1[0].particle_stack[0].role, "quotative");
+    assert_eq!(rels1[0].particle_stack[0].role_label, "引述标记");
+
+    // 2. 「やってんだろ……」：助動詞「だろ」绝不归入「格关系」，且不误触发「连用中顿」
+    let text2 = "やってんだろ……ドン引きしてる";
+    let specs2 = [
+        ("やっ", "動詞", "一般", "やる"),
+        ("て", "助動詞", "*", "てる"),
+        ("ん", "助詞", "準体助詞", "の"),
+        ("だろ", "助動詞", "*", "だ"),
+        ("……", "補助記号", "一般", "…"),
+        ("ドン引き", "名詞", "普通名詞", "どん引き"),
+        ("し", "動詞", "非自立可能", "為る"),
+        ("てる", "助動詞", "*", "てる"),
+    ];
+    let mut pts2 = Vec::new();
+    let mut mts2 = Vec::new();
+    let mut c2 = 0usize;
+    for (i, (surf, p0, p1, lem)) in specs2.iter().enumerate() {
+        let (pt, mt) = tok(i, surf, c2, p0, p1, lem);
+        c2 = mt.char_range[1];
+        pts2.push(pt);
+        mts2.push(mt);
+    }
+    let phrase2 = PhraseArtifact {
+        schema: crate::phrase::SCHEMA.into(),
+        bunsetsu: vec![
+            NormalizedBunsetsu {
+                id: "b0".into(),
+                char_range: [0, 8],
+                morpheme_indices: vec![0, 1, 2, 3, 4],
+                ginza_token_ids: vec![],
+                head_morpheme_range: [0, 2],
+                head_morpheme_indices: vec![0],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+                attachments: BunsetsuAttachments {
+                    connective_morpheme_indices: vec![2, 3],
+                    auxiliary_morpheme_indices: vec![1, 3],
+                    punctuation_indices: vec![4],
+                    ..Default::default()
+                },
+                is_predicate: true,
+                dep_target_bunsetsu_id: Some("b1".into()),
+                dep_label: Some("advcl".into()),
+                adjustments: vec![],
+                status: AnalysisStatus::Observed,
+            },
+            NormalizedBunsetsu {
+                id: "b1".into(),
+                char_range: [8, 15],
+                morpheme_indices: vec![5, 6, 7],
+                ginza_token_ids: vec![],
+                head_morpheme_range: [8, 13],
+                head_morpheme_indices: vec![5, 6],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+                attachments: BunsetsuAttachments {
+                    auxiliary_morpheme_indices: vec![7],
+                    ..Default::default()
+                },
+                is_predicate: true,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("ROOT".into()),
+                adjustments: vec![],
+                status: AnalysisStatus::Observed,
+            },
+        ],
+        modifications: vec![ModificationRelation {
+            id: "mod:0".into(),
+            modifier_id: "b0".into(),
+            head_id: "b1".into(),
+            modifier_range: [0, 8],
+            modifier_constituent_ranges: vec![[0, 8]],
+            head_range: [8, 15],
+            method: ModificationMethod::ClausalAdverbial,
+            marker_surface: Some("んだろ".into()),
+            evidence: vec![],
+            status: AnalysisStatus::Observed,
+        }],
+        ..PhraseArtifact::default()
+    };
+    let rels2 = build_relation_explanations(
+        text2,
+        &pts2,
+        &mts2,
+        &morph,
+        &phrase2,
+        &[],
+        crate::construction::builtin_relation_rules(),
+    );
+    assert!(
+        rels2.iter().all(|r| r.entry_id != "relation.mod.continuative_mod"
+            && r.entry_id != "relation.mod.general_dep"
+            && !r.particle_stack.iter().any(|l| l.surface == "だろ")),
+        "不得把助动词「だろ」归为格关系或误判为连用中顿: {rels2:?}"
+    );
+}
