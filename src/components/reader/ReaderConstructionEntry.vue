@@ -70,6 +70,18 @@ const formattedExamples = computed(() =>
       </template>
     </div>
 
+    <!-- 当前活用形句法作用（仅在构式具备匹配活用变体说明时展示） -->
+    <div
+      v-if="view.inflectionDetail?.syntaxRole"
+      class="construction-inflection-role"
+      aria-label="当前活用形态"
+    >
+      <span class="construction-inflection-role__badge" lang="zh-CN">{{ view.inflectionDetail.formTitle }}</span>
+      <span class="construction-inflection-role__text">
+        <span v-for="(seg, idx) in segmentsFor(view.inflectionDetail.syntaxRole)" :key="`cir:${idx}`" :lang="seg.lang">{{ seg.text }}</span>
+      </span>
+    </div>
+
     <!-- 本句释义 -->
     <p v-if="view.summaryText" class="construction-entry__summary">
       <span v-for="(seg, idx) in segmentsFor(view.summaryText)" :key="`sum:${idx}`" :lang="seg.lang">{{ seg.text }}</span>
@@ -105,8 +117,11 @@ const formattedExamples = computed(() =>
         </ul>
       </section>
 
-      <section v-if="view.usageNotes.length" class="construction-section">
+      <section v-if="view.contextualUsage || view.usageNotes.length" class="construction-section">
         <div class="construction-section__label">用法</div>
+        <p v-if="view.contextualUsage" class="construction-note construction-note--contextual">
+          <span v-for="(seg, sIdx) in segmentsFor(view.contextualUsage)" :key="`cu:${sIdx}`" :lang="seg.lang">{{ seg.text }}</span>
+        </p>
         <p v-for="(note, idx) in view.usageNotes" :key="`u:${idx}`" class="construction-note">
           <span v-for="(seg, sIdx) in segmentsFor(note)" :key="`un:${idx}:${sIdx}`" :lang="seg.lang">{{ seg.text }}</span>
         </p>
@@ -286,6 +301,40 @@ const formattedExamples = computed(() =>
 .construction-note {
   color: var(--text-secondary);
   font: 12.5px/1.62 var(--font-zh);
+}
+
+.construction-note--contextual {
+  padding-left: 8px;
+  border-left: 2px solid var(--accent-color);
+  color: var(--text-primary);
+}
+
+.construction-inflection-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-subtle, #f7f9fc);
+  font: 12px/1.55 var(--font-zh);
+  color: var(--text-secondary);
+}
+
+.construction-inflection-role__badge {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent-color) 11%, transparent);
+  color: var(--accent-color);
+  font: 600 11px/1.55 var(--font-ui);
+  white-space: nowrap;
+}
+
+.construction-inflection-role__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .construction-related {

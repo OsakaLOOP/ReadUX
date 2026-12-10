@@ -318,6 +318,23 @@ export interface TailInflectionSummary {
   steps: TailInflectionStep[];
   summary_label: string;
 }
+export interface ConstructionInflectionStep {
+  operator_id: string;
+  kind: string;
+  label: string;
+  surface: string;
+  char_range: [number, number];
+}
+export interface ConstructionInflectionProfile {
+  pos: string;
+  pos_label: string;
+  base_form: string;
+  inflected_surface: string;
+  form_key: string;
+  form_label: string;
+  is_inflected: boolean;
+  steps?: ConstructionInflectionStep[];
+}
 export interface ClauseFoldingHint {
   outer_clause_id: string | null;
   inner_clause_id: string | null;
@@ -376,6 +393,7 @@ export interface ConstructionOccurrence {
   slots: BoundSlot[];
   variant_ids: string[];
   tail_inflection?: TailInflectionSummary | null;
+  inflection?: ConstructionInflectionProfile | null;
   matched_connection_id?: string | null;
   resolved_sense_id?: string | null;
   candidate_sense_ids: string[];
@@ -443,6 +461,7 @@ export interface MorphologyGroupExplanation {
   status: AnalysisStatus;
   resolved_sense_id?: string | null;
   candidate_sense_ids: string[];
+  inflection?: ConstructionInflectionProfile | null;
   evidence?: string[];
 }
 export type GrammarRefKind = 'construction' | 'relation' | 'morphology_group';

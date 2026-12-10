@@ -152,6 +152,22 @@ function handleHintClick(hint: GrammarBriefHint) {
         </template>
       </div>
 
+      <!-- 当前活用形句法作用（仅在构式具备匹配活用变体说明时展示） -->
+      <div
+        v-if="resolution.full.inflectionDetail?.syntaxRole"
+        class="grammar-inflection-role"
+        aria-label="当前活用形态"
+      >
+        <span class="grammar-inflection-role__badge" lang="zh-CN">{{ resolution.full.inflectionDetail.formTitle }}</span>
+        <span class="grammar-inflection-role__text">
+          <span
+            v-for="(seg, idx) in segmentsForFull(resolution.full.inflectionDetail.syntaxRole)"
+            :key="`ir:${idx}`"
+            :lang="seg.lang"
+          >{{ seg.text }}</span>
+        </span>
+      </div>
+
       <!-- 助词叠加栈逐层分解（2 层及以上功能助词时呈现） -->
       <div
         v-if="resolution.full.particleStack.length >= 2"
@@ -223,8 +239,15 @@ function handleHintClick(hint: GrammarBriefHint) {
       </section>
 
       <!-- 用法 -->
-      <section v-if="resolution.full.usageNotes.length" class="grammar-section">
+      <section v-if="resolution.full.contextualUsage || resolution.full.usageNotes.length" class="grammar-section">
         <div class="grammar-section__label">用法</div>
+        <p v-if="resolution.full.contextualUsage" class="grammar-note grammar-note--contextual">
+          <span
+            v-for="(seg, sIdx) in segmentsForFull(resolution.full.contextualUsage)"
+            :key="`cu:${sIdx}`"
+            :lang="seg.lang"
+          >{{ seg.text }}</span>
+        </p>
         <p v-for="(note, idx) in resolution.full.usageNotes" :key="`u:${idx}`" class="grammar-note">
           <span
             v-for="(seg, sIdx) in segmentsForFull(note)"
@@ -571,6 +594,40 @@ function handleHintClick(hint: GrammarBriefHint) {
 .grammar-note {
   color: var(--text-secondary);
   font: 12.5px/1.6 var(--font-zh);
+}
+
+.grammar-note--contextual {
+  padding-left: 8px;
+  border-left: 2px solid var(--accent-color);
+  color: var(--text-primary);
+}
+
+.grammar-inflection-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  background: var(--bg-subtle, #f7f9fc);
+  font: 12px/1.55 var(--font-zh);
+  color: var(--text-secondary);
+}
+
+.grammar-inflection-role__badge {
+  flex: 0 0 auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent-color) 11%, transparent);
+  color: var(--accent-color);
+  font: 600 11px/1.55 var(--font-ui);
+  white-space: nowrap;
+}
+
+.grammar-inflection-role__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .grammar-related,

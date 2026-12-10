@@ -113,7 +113,13 @@ export function particleLookup(request: DictionaryLookupRequest, lemma = request
   let entry = library.entries.find((entry) => entry.headword === lemma
     && request.pos?.major === "助動詞") ?? library.entries.find((entry) => entry.headword === request.word
     && entry.senses.some((sense) => sense.subtype === request.pos?.sub1))
-    ?? library.entries.find((entry) => entry.variants.some((variant) => variant.surface === request.word && variant.subtype === request.pos?.sub1));
+    ?? library.entries.find((entry) => entry.variants.some((variant) => variant.surface === request.word && variant.subtype === request.pos?.sub1))
+    ?? (lemma !== request.word
+      ? library.entries.find((entry) => entry.headword === lemma && entry.senses.some((sense) => sense.subtype === request.pos?.sub1))
+      : undefined)
+    ?? (request.pos?.sub1 === "*"
+      ? library.entries.find((entry) => entry.headword === lemma || entry.headword === request.word)
+      : undefined);
   if (!entry && request.pos?.major === "助動詞") {
     const component = teComponentByHeadword.get(lemma);
     if (component) {

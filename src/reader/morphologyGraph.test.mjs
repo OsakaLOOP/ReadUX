@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { mergeConnectionGroups, morphologyConnectionDiagram, morphologyEntry, morphologyLocalTransition } from "./morphologyBubble.ts";
+import { particleLookup } from "../grammar/particleEntries.ts";
 import { layoutConnectionRules, layoutSentenceChain, morphologyGraphLink } from "./morphologyGraph.ts";
 import { readerMorphologyHits } from "./lookupPresentation.ts";
 
@@ -561,4 +562,78 @@ test("单行无条件且无折叠项的分组采用 44px 紧凑卡片并与前�
   const link = layout.links.find((item) => item.source === pred.id && item.target === groups[0].id);
   const pathStr = morphologyGraphLink(link, new Map(layout.nodes.map((node) => [node.id, node])));
   assert.equal(pathStr, `M${pred.x + pred.width},${pred.y + 14}L${groups[0].x},${groups[0].y + 22}`);
+});
+
+test("插入成分的全部声明助词均具备独立词条解释、中文功能名与双语例句", () => {
+  const cases = [
+    ["は", "係助詞", "grammar.particle.wa", "提示／对比"],
+    ["も", "係助詞", "grammar.particle.mo", "追加／强调"],
+    ["さえ", "副助詞", "grammar.particle.sae", "极端例示"],
+    ["こそ", "係助詞", "grammar.particle.koso", "强调特指"],
+    ["だけ", "副助詞", "grammar.particle.dake", "限定"],
+    ["まで", "副助詞", "grammar.particle.made", "终点／扩展"],
+    ["しか", "副助詞", "grammar.particle.shika", "排他限定"],
+    ["すら", "副助詞", "grammar.particle.sura", "极端举出"],
+    ["なんて", "副助詞", "grammar.particle.nante", "例示／评价"],
+    ["など", "副助詞", "grammar.particle.nado", "非穷尽列举"],
+    ["とか", "副助詞", "grammar.particle.toka", "举例／引述"],
+  ];
+
+  const summaries = new Set();
+  for (const [word, sub1, conceptId, expectedUsage] of cases) {
+    const document = {
+      text: `暇${word}`,
+      source: { tokens: [{ index: 0, fields: [] }, { index: 1, fields: [{ name: "cForm", value: "" }] }] },
+      morphemes: [
+        { id: "m0", source_index: 0, surface: "暇", lemma: "暇", pos: ["名詞", "普通名詞", "形状詞可能", null], char_range: [0, 1] },
+        { id: "m1", source_index: 1, surface: word, lemma: word, pos: ["助詞", sub1, null, null], char_range: [1, 1 + word.length] },
+      ],
+      morphology: { chains: [], occurrences: [] },
+    };
+    const operator = {
+      operator_id: `morphology:1:insertion`,
+      kind: "insertion",
+      executor: "insertion",
+      stage: "insertion",
+      concept_id: conceptId,
+      normalized_form: word,
+      label: "插入成分",
+      description: `插入成分：${word}`,
+      char_range: [1, 1 + word.length],
+      source_morpheme_range: [1, 2],
+      evidence: ["phenomenon:insertion"],
+      candidates: [],
+      state_before: { category: "名詞", form: "stem", conjugation_type: "", conjugation_form: "", entity_class: "" },
+      state_after: { category: "名詞", form: "stem", conjugation_type: "", conjugation_form: "", entity_class: "" },
+    };
+    const entry = morphologyEntry(operator, document, `暇 → 暇${word}`);
+    assert.equal(entry.headword, word, word);
+    assert.equal(entry.identity, "插入成分", word);
+    assert.equal(entry.conjugation, "无活用", word);
+    assert.equal(entry.usage, expectedUsage, word);
+    assert.equal(entry.transition, `暇 → 暇${word}`, word);
+    assert.ok(entry.summary && !entry.summary.includes("在保持原有前后语法关系的前提下"), `${word}: ${entry.summary}`);
+    assert.equal(entry.examples.length, 2, `${word} examples`);
+    for (const ex of entry.examples) {
+      assert.ok(ex.ja && ex.zh, `${word} example missing ja/zh: ${JSON.stringify(ex)}`);
+    }
+    summaries.add(entry.summary);
+
+    const lookup = particleLookup({
+      word,
+      observedForm: word,
+      reading: word,
+      pos: { major: "助詞", sub1, sub2: "*", sub3: "*" },
+    }, word);
+    assert.ok(lookup && lookup.entries.length > 0, `particleLookup missing ${word}`);
+    assert.ok(lookup.entries[0].senses.every((s) => s.examples.length > 0 && s.examples[0].translation?.html), `particleLookup examples missing ${word}`);
+  }
+  assert.equal(summaries.size, cases.length);
+
+  const kanjiNado = particleLookup({
+    word: "等",
+    observedForm: "等",
+    pos: { major: "助詞", sub1: "副助詞", sub2: "*", sub3: "*" },
+  }, "など");
+  assert.equal(kanjiNado?.entries[0]?.headword, "など");
 });

@@ -1,5 +1,6 @@
 import explanations from "../../crates/readux-core/resources/grammar/compiled/grammar_explanations.json" with { type: "json" };
 import auxiliaries from "../../configs/grammar/auxiliaries.json" with { type: "json" };
+import particles from "../../configs/grammar/particles.json" with { type: "json" };
 import { configuredPrototype, isIntrinsicFeature, morphologyCategoryLabel, morphologyConnectionRules, morphologyConnectionType, morphologyFormLabel, morphologyPresentation, morphologyPrototype, morphologyRuleForOperator, morphologyTags, morphologyUsage, operatorDefinitions, type ConnectionPathDefinition } from "./morphologyConfig.ts";
 import type { MorphologyChain, MorphologyOperator, MorphologyState, UnifiedDocument } from "../types/nlp";
 import { adverbChainAt, adverbStemLabel } from "./adverbCapabilities.ts";
@@ -228,9 +229,16 @@ export function morphologyEntry(operator: MorphologyOperator, document: UnifiedD
   const usageSummary = operator.kind === "sou_modality" ? explanation?.body_blocks
     .find((block) => block.kind === "definition_list" && block.label === usage)?.text : undefined;
   const builtin = auxiliaries.entries.find((entry) => entry.headword === headword);
+  const particleSubtype = token?.pos?.[1];
+  const builtinParticle = (token?.pos?.[0] === "助詞" || operator.executor === "insertion")
+    ? particles.entries.find((entry) =>
+        entry.headword === headword
+        && (!particleSubtype || entry.senses.some((sense) => sense.subtype === particleSubtype)))
+      ?? particles.entries.find((entry) => entry.headword === headword)
+    : undefined;
   const pairs = (explanation?.body_blocks ?? []).filter((block) => block.kind === "example_pair")
     .map((block) => ({ ja: block.label ?? "", zh: block.text }));
-  const examples = pairs.length ? pairs : builtin?.senses[0]?.examples
+  const examples = pairs.length ? pairs : builtin?.senses[0]?.examples ?? builtinParticle?.senses[0]?.examples
     ?? (explanation?.examples ?? []).map((ja) => ({ ja, zh: "" }));
   const particle = token?.pos?.[0] === "助詞";
   const expanded = contractionForm(operator);
@@ -261,7 +269,7 @@ export function morphologyEntry(operator: MorphologyOperator, document: UnifiedD
       : expanded ? `${expanded} → ${document.morphemes.slice(...operator.source_morpheme_range).map((item) => item.surface).join("")}`
       : morphologyLocalTransition(transition),
     summary: operator.kind === "polite_negative" ? builtin?.senses[0]?.meaning || "礼貌地否定动作或状态。"
-      : usageSummary || explanation?.function_summary || builtin?.senses[0]?.meaning || usage || operator.description,
+      : usageSummary || explanation?.function_summary || builtin?.senses[0]?.meaning || builtinParticle?.senses[0]?.meaning || usage || operator.description,
     examples: examples.slice(0, 2),
   };
 }

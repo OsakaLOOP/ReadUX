@@ -2,6 +2,7 @@ import type {
   AnalysisStatus,
   ClauseRelationKind,
   ConstructionHitRole,
+  ConstructionInflectionProfile,
   MorphologyGroupExplanation,
   ParticleStackLayer,
   RelationExplanation,
@@ -15,9 +16,11 @@ import {
 } from "./config.ts";
 import {
   buildConstructionPresentationView,
+  formatInflectionMorphologyLine,
   interpolateTemplate,
   rangesOverlap,
   resolveConstructionFocus,
+  resolveInflectionDispatch,
   shiftRange,
   type CharRange,
   type ConstructionCandidateSense,
@@ -25,6 +28,7 @@ import {
   type ConstructionConnectionItem,
   type ConstructionRelatedLink,
   type GlobalConstructionOccurrence,
+  type GrammarInflectionDisplay,
 } from "./constructions.ts";
 
 // ============================================================================
@@ -79,6 +83,7 @@ export interface GlobalMorphologyGroup {
   status: AnalysisStatus;
   resolvedSenseId: string | null;
   candidateSenseIds: string[];
+  inflection: ConstructionInflectionProfile | null;
 }
 
 export type GrammarEntityKind = "construction" | "relation" | "morphology_group";
@@ -104,6 +109,8 @@ export interface GrammarFullPresentation {
   registerLabel: string;
   metaLine: string;
   morphologyLine: string;
+  inflectionDetail: GrammarInflectionDisplay | null;
+  contextualUsage: string;
   compositionTokens: ConstructionCompositionToken[];
   particleStack: GlobalParticleStackLayer[];
   summaryText: string;
@@ -231,6 +238,7 @@ export function projectUnitMorphologyGroups(
       status: group.status,
       resolvedSenseId: group.resolved_sense_id ?? null,
       candidateSenseIds: [...(group.candidate_sense_ids ?? [])],
+      inflection: group.inflection ?? null,
     };
     all.push(item);
     if (charRange[0] >= anchorRange[0] && charRange[0] < anchorRange[1]) {
@@ -300,6 +308,8 @@ export function buildConstructionFullPresentation(
     registerLabel: base.registerLabel,
     metaLine: base.metaLine,
     morphologyLine: base.morphologyLine,
+    inflectionDetail: base.inflectionDetail,
+    contextualUsage: base.contextualUsage,
     compositionTokens: base.compositionTokens,
     particleStack: [],
     summaryText: base.summaryText,
@@ -384,6 +394,8 @@ export function buildRelationPresentationView(
     registerLabel,
     metaLine,
     morphologyLine,
+    inflectionDetail: null,
+    contextualUsage: "",
     compositionTokens: tokens,
     particleStack: rel.particleStack,
     summaryText,
@@ -440,6 +452,11 @@ export function buildMorphologyGroupPresentationView(
   const categoryLabel = entry.category_label_override || getMorphologyGroupKindLabel(group.groupKind);
   const registerLabel = entry.register && entry.register !== "通用" ? entry.register : "";
   const metaLine = [categoryLabel, registerLabel].filter(Boolean).join(" · ");
+  const inflectionDetail = resolveInflectionDispatch(entry, group.inflection, null);
+  const morphologyLine = inflectionDetail
+    ? formatInflectionMorphologyLine(inflectionDetail)
+    : (group.surface !== entry.canonical_form ? group.surface : "");
+  const matchedConnId = inflectionDetail?.matchedConnectionId ?? null;
 
   return {
     globalKey: group.globalKey,
@@ -450,13 +467,19 @@ export function buildMorphologyGroupPresentationView(
     categoryLabel,
     registerLabel,
     metaLine,
-    morphologyLine: group.surface !== entry.canonical_form ? group.surface : "",
+    morphologyLine,
+    inflectionDetail,
+    contextualUsage: inflectionDetail?.contextualUsage ?? "",
     compositionTokens: tokens,
     particleStack: [],
     summaryText,
     isAmbiguous,
     candidateSenses,
-    connections: entry.connections.map((c, idx) => ({ id: c.id, text: c.text, matched: idx === 0 })),
+    connections: entry.connections.map((c, idx) => ({
+      id: c.id,
+      text: c.text,
+      matched: matchedConnId ? c.id === matchedConnId : idx === 0,
+    })),
     usageNotes: entry.usage_notes,
     contrastNotes: entry.contrast_notes,
     examples: entry.examples,

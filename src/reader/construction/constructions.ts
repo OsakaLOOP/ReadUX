@@ -5,6 +5,7 @@ import type {
   ClauseRelationRef,
   ConstructionCategory,
   ConstructionHitRole,
+  ConstructionInflectionProfile,
   ConstructionOccurrence,
   ExtractionPass,
   TailInflectionSummary,
@@ -51,6 +52,7 @@ export interface GlobalConstructionOccurrence {
   slots: GlobalBoundSlot[];
   variantIds: string[];
   tailInflection: GlobalTailInflection | null;
+  inflection: ConstructionInflectionProfile | null;
   matchedConnectionId: string | null;
   resolvedSenseId: string | null;
   candidateSenseIds: string[];
@@ -110,6 +112,19 @@ export interface ConstructionRelatedLink {
   anchorRange: CharRange;
 }
 
+export interface GrammarInflectionDisplay {
+  posLabel: string;
+  formKey: string;
+  formLabel: string;
+  baseForm: string;
+  inflectedSurface: string;
+  isInflected: boolean;
+  formTitle: string;
+  syntaxRole: string;
+  contextualUsage: string;
+  matchedConnectionId: string | null;
+}
+
 /** 正式阅读器「构式」分区与悬浮气泡的纯净渲染视图（不含任何内部术语与字段重复）。 */
 export interface ConstructionPresentationView {
   globalKey: string;
@@ -122,6 +137,8 @@ export interface ConstructionPresentationView {
   registerLabel: string;
   metaLine: string;
   morphologyLine: string;
+  inflectionDetail: GrammarInflectionDisplay | null;
+  contextualUsage: string;
   compositionTokens: ConstructionCompositionToken[];
   summaryText: string;
   isAmbiguous: boolean;
@@ -205,6 +222,7 @@ export function projectUnitConstructions(
             globalRange: shiftRange(occ.tail_inflection.char_range, contextOffset),
           }
         : null,
+      inflection: occ.inflection ?? null,
       matchedConnectionId: occ.matched_connection_id ?? null,
       resolvedSenseId: occ.resolved_sense_id ?? null,
       candidateSenseIds: [...(occ.candidate_sense_ids ?? [])],
@@ -288,10 +306,61 @@ function normalizeCanonicalCompare(canonicalForm: string): string {
     .trim();
 }
 
+export function resolveInflectionDispatch(
+  entry: ConstructionStaticEntry,
+  inflection: ConstructionInflectionProfile | null | undefined,
+  explicitConnectionId: string | null,
+): GrammarInflectionDisplay | null {
+  if (!inflection) return null;
+  const variant = entry.inflection_variants?.find((v) => v.id === inflection.form_key);
+  return {
+    posLabel: inflection.pos_label,
+    formKey: inflection.form_key,
+    formLabel: inflection.form_label,
+    baseForm: inflection.base_form,
+    inflectedSurface: inflection.inflected_surface,
+    isInflected: inflection.is_inflected,
+    formTitle: variant?.form_title || inflection.form_label,
+    syntaxRole: variant?.syntax_role || "",
+    contextualUsage: variant?.contextual_usage || "",
+    matchedConnectionId: explicitConnectionId || variant?.connection_id || null,
+  };
+}
+
+export function formatInflectionMorphologyLine(
+  detail: GrammarInflectionDisplay,
+  variantIds: string[] = [],
+): string {
+  const tags: string[] = [];
+  for (const vid of variantIds) {
+    const lbl = getVariantLabel(vid);
+    if (lbl && !tags.includes(lbl)) tags.push(lbl);
+  }
+  const head = [detail.posLabel, detail.formLabel].filter(Boolean).join(" · ");
+  if (head) tags.push(head);
+  const cleanBase = detail.baseForm.replace(/^[〜～]/, "").trim();
+  const cleanActual = detail.inflectedSurface.replace(/\s+/g, "");
+  if (
+    detail.isInflected
+    && cleanBase
+    && cleanActual
+    && !cleanBase.includes("／")
+    && !cleanActual.includes("…")
+    && cleanBase !== cleanActual
+  ) {
+    tags.push(`${cleanBase} → ${cleanActual}`);
+  }
+  return tags.join(" · ");
+}
+
 function buildMorphologyLine(
   occ: GlobalConstructionOccurrence,
   entry: ConstructionStaticEntry,
+  inflectionDetail: GrammarInflectionDisplay | null,
 ): string {
+  if (inflectionDetail) {
+    return formatInflectionMorphologyLine(inflectionDetail, occ.variantIds);
+  }
   const variantNames = occ.variantIds
     .map(getVariantLabel)
     .filter((v): v is string => Boolean(v));
@@ -438,12 +507,14 @@ export function buildConstructionPresentationView(
   const categoryLabel = getCategoryUserLabel(occ.category, entry.category_label_override);
   const registerLabel = entry.register && entry.register !== "通用" ? entry.register : "";
   const metaLine = [categoryLabel, registerLabel].filter(Boolean).join(" · ");
-  const morphologyLine = buildMorphologyLine(occ, entry);
+  const inflectionDetail = resolveInflectionDispatch(entry, occ.inflection, occ.matchedConnectionId);
+  const morphologyLine = buildMorphologyLine(occ, entry, inflectionDetail);
+  const resolvedConnectionId = inflectionDetail?.matchedConnectionId ?? occ.matchedConnectionId;
 
   const connections: ConstructionConnectionItem[] = entry.connections.map((c) => ({
     id: c.id,
     text: c.text,
-    matched: occ.matchedConnectionId ? c.id === occ.matchedConnectionId : false,
+    matched: resolvedConnectionId ? c.id === resolvedConnectionId : false,
   }));
 
   // 关联构式（呼应框架或平级关联，排除已被当前构式覆盖的内部子构式）
@@ -490,6 +561,8 @@ export function buildConstructionPresentationView(
     registerLabel,
     metaLine,
     morphologyLine,
+    inflectionDetail,
+    contextualUsage: inflectionDetail?.contextualUsage ?? "",
     compositionTokens: buildCompositionTokens(occ, entry),
     summaryText,
     isAmbiguous,

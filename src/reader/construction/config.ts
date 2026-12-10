@@ -18,6 +18,14 @@ export interface ConstructionExampleEntry {
   zh: string;
 }
 
+export interface ConstructionInflectionVariantEntry {
+  id: string;
+  form_title?: string;
+  syntax_role?: string;
+  contextual_usage?: string;
+  connection_id?: string;
+}
+
 export interface ConstructionStaticEntry {
   id: string;
   canonical_form: string;
@@ -35,6 +43,7 @@ export interface ConstructionStaticEntry {
   usage_notes: string[];
   contrast_notes: string[];
   examples: ConstructionExampleEntry[];
+  inflection_variants?: ConstructionInflectionVariantEntry[];
 }
 
 interface CompiledEntriesBundle {
@@ -47,6 +56,8 @@ interface CompiledEntriesBundle {
   case_subtypes?: Record<string, string>;
   particle_layer_roles?: Record<string, string>;
   morphology_group_kinds?: Record<string, string>;
+  construction_pos_types?: Record<string, string>;
+  inflection_form_keys?: Record<string, string>;
   entries: Record<string, ConstructionStaticEntry>;
 }
 
@@ -92,6 +103,14 @@ export function getParticleLayerRoleLabel(role: string): string {
 
 export function getMorphologyGroupKindLabel(groupKind: string): string {
   return bundle.morphology_group_kinds?.[groupKind] ?? "连续活用";
+}
+
+export function getConstructionPosLabel(pos: string): string {
+  return bundle.construction_pos_types?.[pos] ?? pos;
+}
+
+export function getInflectionFormLabel(formKey: string): string {
+  return bundle.inflection_form_keys?.[formKey] ?? formKey;
 }
 
 export function getPreservedL7ShortLabels(): ReadonlySet<string> {

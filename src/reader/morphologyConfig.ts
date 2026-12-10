@@ -78,6 +78,20 @@ export function morphologyPrototype(operator: Pick<MorphologyOperator, "kind" | 
   return operator.normalized_form || configuredPrototype(operator.kind);
 }
 
+const INSERTION_USAGE_BY_CONCEPT: Record<string, string> = {
+  "grammar.particle.wa": "提示／对比",
+  "grammar.particle.mo": "追加／强调",
+  "grammar.particle.sae": "极端例示",
+  "grammar.particle.koso": "强调特指",
+  "grammar.particle.dake": "限定",
+  "grammar.particle.made": "终点／扩展",
+  "grammar.particle.shika": "排他限定",
+  "grammar.particle.sura": "极端举出",
+  "grammar.particle.nante": "例示／评价",
+  "grammar.particle.nado": "非穷尽列举",
+  "grammar.particle.toka": "举例／引述",
+};
+
 export function morphologyUsage(operator: Pick<MorphologyOperator, "kind" | "concept_id" | "evidence" | "label">): string {
   if (operator.kind === "nominalization") {
     if (operator.concept_id === "grammar.nominalization.no") return "准体名词化";
@@ -86,6 +100,9 @@ export function morphologyUsage(operator: Pick<MorphologyOperator, "kind" | "con
   if (operator.kind === "sou_modality") {
     if (operator.evidence?.includes("judgement_usage:appearance")) return "样态";
     if (operator.evidence?.includes("judgement_usage:hearsay")) return "传闻";
+  }
+  if (operator.kind === "insertion" && INSERTION_USAGE_BY_CONCEPT[operator.concept_id]) {
+    return INSERTION_USAGE_BY_CONCEPT[operator.concept_id];
   }
   return operatorDefinitions[operator.kind]?.title || operator.label || "活用";
 }

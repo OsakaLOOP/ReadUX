@@ -1035,3 +1035,133 @@ test("连体修饰句代表锚点位于完整从句内部时芯片不重复，�
     ],
   );
 });
+
+test("构式活用档案调度：原形无变形标签、活用形动态高亮接续并附带情景用法", () => {
+  // 1. E1 みたいだ：终结形（原型）不显示箭头变形；连用中顿（みたいで）显示变形、调度用法并高亮对应接续
+  const mgProj = projectUnitMorphologyGroups("u0", [0, 30], 0, [
+    {
+      id: "mgrp:0:0:2",
+      rule_id: "e1.mitai_modality_form",
+      chain_id: "c0",
+      encloses_operator_ids: ["op1", "op2"],
+      char_range: [0, 4],
+      morpheme_indices: [1, 2],
+      surface: "みたいだ",
+      entry_id: "mgroup.mitai_modality_form",
+      group_kind: "evaluative_auxiliary",
+      row_label: "口语比况",
+      status: "observed",
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      inflection: {
+        pos: "na_adj",
+        pos_label: "ナ形容词",
+        base_form: "〜みたいだ",
+        inflected_surface: "みたいだ",
+        form_key: "terminal",
+        form_label: "终结形",
+        is_inflected: false,
+        steps: [],
+      },
+      evidence: [],
+    },
+    {
+      id: "mgrp:1:0:2",
+      rule_id: "e1.mitai_modality_form",
+      chain_id: "c1",
+      encloses_operator_ids: ["op3", "op4"],
+      char_range: [10, 14],
+      morpheme_indices: [5, 6],
+      surface: "みたいで",
+      entry_id: "mgroup.mitai_modality_form",
+      group_kind: "evaluative_auxiliary",
+      row_label: "口语比况",
+      status: "observed",
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      inflection: {
+        pos: "na_adj",
+        pos_label: "ナ形容词",
+        base_form: "〜みたいだ",
+        inflected_surface: "みたいで",
+        form_key: "te_continuative",
+        form_label: "连用中顿",
+        is_inflected: true,
+        steps: [],
+      },
+      evidence: [],
+    },
+  ]);
+
+  const mgByKey = new Map(mgProj.all.map((g) => [g.globalKey, g]));
+  const baseRes = resolveUnifiedGrammarFocus({
+    morphologyGroups: mgProj.active,
+    morphologyGroupByKey: mgByKey,
+    focusRange: [0, 4],
+  });
+  assert.equal(baseRes.mode, "full");
+  assert.equal(baseRes.full?.canonicalForm, "〜みたいだ");
+  assert.equal(baseRes.full?.morphologyLine, "ナ形容词 · 终结形");
+  assert.equal(baseRes.full?.inflectionDetail?.isInflected, false);
+  assert.equal(baseRes.full?.connections.find((c) => c.matched)?.id, "pred");
+
+  const teRes = resolveUnifiedGrammarFocus({
+    morphologyGroups: mgProj.active,
+    morphologyGroupByKey: mgByKey,
+    focusRange: [10, 14],
+  });
+  assert.equal(teRes.mode, "full");
+  assert.equal(teRes.full?.morphologyLine, "ナ形容词 · 连用中顿 · みたいだ → みたいで");
+  assert.equal(teRes.full?.inflectionDetail?.formTitle, "连用中顿");
+  assert.ok(teRes.full?.inflectionDetail?.syntaxRole.includes("みたいで"));
+  assert.ok(teRes.full?.contextualUsage.includes("みたいで"));
+  assert.equal(teRes.full?.connections.find((c) => c.matched)?.id, "te");
+
+  // 2. G7 気になる -> 気になっている（动词持续体）
+  const constProj = projectUnitConstructions("u1", [0, 20], 0, [
+    {
+      id: "const:g7.ki_ni_naru:2:9",
+      rule_id: "g7.ki_ni_naru",
+      entry_id: "construction.ki_ni_naru",
+      pass: "pass2_cross_bunsetsu",
+      category: "idiomatic_collocation",
+      status: "observed",
+      actual_surface: "気になっている",
+      skeleton_ranges: [[2, 9]],
+      full_span_range: [2, 9],
+      morpheme_indices: [1, 2, 3, 4, 5],
+      constituents: [],
+      slots: [
+        { name: "arg", role: "skeleton", surface: "気に", char_range: [2, 4], morpheme_indices: [1, 2] },
+        { name: "pred", role: "skeleton", surface: "なっている", char_range: [4, 9], morpheme_indices: [3, 4, 5] },
+      ],
+      variant_ids: [],
+      tail_inflection: null,
+      inflection: {
+        pos: "verb",
+        pos_label: "动词",
+        base_form: "気になる",
+        inflected_surface: "気になっている",
+        form_key: "progressive",
+        form_label: "持续体",
+        is_inflected: true,
+        steps: [],
+      },
+      matched_connection_id: "colloc",
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      related_occurrence_ids: [],
+      supersedes_occurrence_ids: [],
+      superseded_by_occurrence_id: null,
+      shadowed_l4_operator_ids: [],
+      clause_folding_hint: null,
+      refined_role: "惯用搭配",
+      evidence: [],
+    },
+  ]);
+  const view = buildConstructionPresentationView(constProj.active[0], "skeleton");
+  assert.ok(view);
+  assert.equal(view.morphologyLine, "动词 · 持续体 · 気になる → 気になっている");
+  assert.ok(view.contextualUsage.includes("気になっている"));
+  assert.ok(view.inflectionDetail?.syntaxRole.includes("ている"));
+});
