@@ -7377,7 +7377,16 @@
             "五段-ガ行",
             "五段-ナ行",
             "五段-バ行",
-            "五段-マ行"
+            "五段-マ行",
+            "助動詞-マス",
+            "助動詞-タイ",
+            "助動詞-ナイ"
+          ],
+          "exclude_previous_operators": [
+            "negative",
+            "negative_de",
+            "passive_potential",
+            "causative"
           ],
           "forms": [
             "continuative"
@@ -7397,7 +7406,8 @@
         {
           "branch": "で",
           "categories": [
-            "動詞"
+            "動詞",
+            "助動詞"
           ],
           "ctypes": [
             "五段-ガ行",
@@ -7409,6 +7419,12 @@
           "examples": [
             "読んで → 読んでる",
             "泳いで → 泳いでる"
+          ],
+          "exclude_previous_operators": [
+            "negative",
+            "negative_de",
+            "passive_potential",
+            "causative"
           ],
           "forms": [
             "continuative"
@@ -7426,6 +7442,36 @@
           "steps": [
             "拨音便／イ音便"
           ]
+        },
+        {
+          "branch": "て",
+          "categories": [
+            "動詞",
+            "助動詞"
+          ],
+          "exact_category": true,
+          "examples": [
+            "褒められて → 褒められてる",
+            "待たせて → 待たせてる"
+          ],
+          "forms": [
+            "continuative"
+          ],
+          "group": "动词／助动词",
+          "id": "voice_negative",
+          "label": "被动／使役て形",
+          "next": {
+            "starts_with": {
+              "surface": [
+                "て"
+              ]
+            }
+          },
+          "previous_operators": [
+            "passive_potential",
+            "causative"
+          ],
+          "steps": []
         }
       ]
     },
