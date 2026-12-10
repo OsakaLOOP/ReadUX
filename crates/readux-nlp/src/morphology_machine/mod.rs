@@ -3,11 +3,14 @@
 mod executors;
 mod insertion;
 mod paths;
+mod probe;
 mod state;
 #[cfg(test)]
 mod adverb_acceptance {
     include!("tests.rs");
 }
+
+pub(crate) use probe::{probe_construction_inflection, ProbedInflectionStep};
 
 use crate::{
     adverb::Capabilities,

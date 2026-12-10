@@ -737,7 +737,130 @@
       "label": "插入成分",
       "prototype": "",
       "title": "插入成分",
-      "token_lemma": true
+      "token_lemma": true,
+      "variants": [
+        {
+          "concept": "grammar.particle.wa",
+          "form": "は",
+          "token": {
+            "equals": {
+              "base": [
+                "は"
+              ]
+            }
+          }
+        },
+        {
+          "concept": "grammar.particle.mo",
+          "form": "も",
+          "token": {
+            "equals": {
+              "base": [
+                "も"
+              ]
+            }
+          }
+        },
+        {
+          "concept": "grammar.particle.sae",
+          "form": "さえ",
+          "token": {
+            "equals": {
+              "base": [
+                "さえ"
+              ]
+            }
+          }
+        },
+        {
+          "concept": "grammar.particle.koso",
+          "form": "こそ",
+          "token": {
+            "equals": {
+              "base": [
+                "こそ"
+              ]
+            }
+          }
+        },
+        {
+          "concept": "grammar.particle.dake",
+          "form": "だけ",
+          "token": {
+            "equals": {
+              "base": [
+                "だけ"
+              ]
+            }
+          }
+        },
+        {
+          "concept": "grammar.particle.made",
+          "form": "まで",
+          "token": {
+            "equals": {
+              "base": [
+                "まで"
+              ]
+            }
+          }
+        },
+        {
+          "concept": "grammar.particle.shika",
+          "form": "しか",
+          "token": {
+            "equals": {
+              "base": [
+                "しか"
+              ]
+            }
+          }
+        },
+        {
+          "concept": "grammar.particle.sura",
+          "form": "すら",
+          "token": {
+            "equals": {
+              "base": [
+                "すら"
+              ]
+            }
+          }
+        },
+        {
+          "concept": "grammar.particle.nante",
+          "form": "なんて",
+          "token": {
+            "equals": {
+              "base": [
+                "なんて"
+              ]
+            }
+          }
+        },
+        {
+          "concept": "grammar.particle.nado",
+          "form": "など",
+          "token": {
+            "equals": {
+              "base": [
+                "など"
+              ]
+            }
+          }
+        },
+        {
+          "concept": "grammar.particle.toka",
+          "form": "とか",
+          "token": {
+            "equals": {
+              "base": [
+                "とか"
+              ]
+            }
+          }
+        }
+      ]
     },
     "iterative_aspect": {
       "compound_candidate": true,

@@ -4886,6 +4886,109 @@
       "enabled": true
     },
     {
+      "concept_id": "grammar.particle.sae",
+      "kind": "particle",
+      "canonical_label": "さえ",
+      "aliases": [
+        "でさえ"
+      ],
+      "semantic_domains": [
+        "discourse",
+        "condition",
+        "emphasis"
+      ],
+      "function_tags": [
+        "extreme_example",
+        "minimal_condition"
+      ],
+      "jlpt_level": 3,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [
+        "grammar.particle.sura"
+      ],
+      "contrast_concept_ids": [
+        "grammar.particle.sura",
+        "grammar.particle.mo"
+      ],
+      "default_explanation_id": "explanation.grammar.particle.sae",
+      "source_refs": [
+        "readux-editorial:insertion-particles-20261210"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.particle.koso",
+      "kind": "particle",
+      "canonical_label": "こそ",
+      "aliases": [
+        "からこそ",
+        "てこそ"
+      ],
+      "semantic_domains": [
+        "discourse",
+        "emphasis"
+      ],
+      "function_tags": [
+        "exclusive_focus",
+        "emphasis"
+      ],
+      "jlpt_level": 3,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [
+        "grammar.particle.wa"
+      ],
+      "contrast_concept_ids": [
+        "grammar.particle.wa"
+      ],
+      "default_explanation_id": "explanation.grammar.particle.koso",
+      "source_refs": [
+        "readux-editorial:insertion-particles-20261210"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.particle.sura",
+      "kind": "particle",
+      "canonical_label": "すら",
+      "aliases": [
+        "ですら"
+      ],
+      "semantic_domains": [
+        "discourse",
+        "emphasis"
+      ],
+      "function_tags": [
+        "extreme_example",
+        "scalar_focus"
+      ],
+      "jlpt_level": 2,
+      "register": [
+        "modern_standard",
+        "written"
+      ],
+      "related_concept_ids": [
+        "grammar.particle.sae"
+      ],
+      "contrast_concept_ids": [
+        "grammar.particle.sae"
+      ],
+      "default_explanation_id": "explanation.grammar.particle.sura",
+      "source_refs": [
+        "readux-editorial:insertion-particles-20261210"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
       "concept_id": "grammar.suffix.ge",
       "kind": "suffix",
       "canonical_label": "げ（神情／样态）",
@@ -9415,6 +9518,86 @@
       "explanation_id": "explanation.grammar.classical.adjective",
       "sense_version": 1,
       "audit_status": "verified"
+    },
+    {
+      "sense_id": "grammar.particle.sae.extreme",
+      "concept_id": "grammar.particle.sae",
+      "label": "极端例示",
+      "function_summary": "举出极端事例，表示“连……都”",
+      "semantic_features": {
+        "function": "extreme_example"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.particle.sae",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.particle.sae.condition",
+      "concept_id": "grammar.particle.sae",
+      "label": "最低条件",
+      "function_summary": "与条件表达呼应，表示“只要……就”",
+      "semantic_features": {
+        "function": "minimal_condition"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.particle.sae",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.particle.koso.focus",
+      "concept_id": "grammar.particle.koso",
+      "label": "强调特指",
+      "function_summary": "排他性地凸显前项对象或范围",
+      "semantic_features": {
+        "function": "exclusive_focus"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.particle.koso",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.particle.koso.reason_condition",
+      "concept_id": "grammar.particle.koso",
+      "label": "前提／原因凸显",
+      "function_summary": "接于「て」「から」等后，强调成立的前提或决定性原因",
+      "semantic_features": {
+        "function": "reason_condition_emphasis"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.particle.koso",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.particle.sura.extreme",
+      "concept_id": "grammar.particle.sura",
+      "label": "极端举出",
+      "function_summary": "举出最低限度的极端事例以衬托其余情形",
+      "semantic_features": {
+        "function": "extreme_example"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.particle.sura",
+      "sense_version": 1,
+      "audit_status": "reviewed"
     },
     {
       "sense_id": "grammar.suffix.ge.appearance",

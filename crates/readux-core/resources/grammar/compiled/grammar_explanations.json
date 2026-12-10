@@ -829,22 +829,39 @@
       "concept_id": "grammar.particle.made",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "まで",
-      "compact_summary": "标记终点或范围上限",
-      "function_summary": "标记终点或范围上限",
-      "connection": "",
-      "formation": "",
-      "usage_notes": [],
+      "title": "まで（终点／扩展）",
+      "compact_summary": "标示空间、时间或程度的终点，也可将范围延伸至意料之外的对象。",
+      "function_summary": "标示动作或状态所达到的空间、时间或数量终点（“到……为止”）；在中间位置或对比语境中使用时，可将范围扩展到通常不预期的对象，相当于“甚至连……也”。",
+      "connection": "名词、数量词、部分格助词或用言普通形＋まで。",
+      "formation": "前项＋まで",
+      "usage_notes": [
+        "表时间或空间终点时常与「から」呼应；「までに」则强调截止期限。"
+      ],
       "semantic_constraints": [],
       "pragmatic_notes": [],
-      "examples": [],
+      "examples": [
+        "五時までここで待っています。",
+        "そこまで言う必要はない。"
+      ],
       "counter_examples": [],
       "source_refs": [
-        "readux-editorial:2026-07-16"
+        "readux-editorial:2026-07-16",
+        "readux-editorial:insertion-particles-20261210"
       ],
       "authoring_status": "verified",
-      "content_version": 1,
-      "body_blocks": [],
+      "content_version": 2,
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "五時までここで待っています。",
+          "text": "我在这里一直等到五点。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "そこまで言う必要はない。",
+          "text": "没必要说到那种地步。"
+        }
+      ],
       "provenance": {
         "origin": "ai",
         "author": "Codex",
@@ -858,22 +875,39 @@
       "concept_id": "grammar.particle.wa",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "は",
-      "compact_summary": "标记主题或对比",
-      "function_summary": "标记主题或对比",
-      "connection": "",
-      "formation": "",
-      "usage_notes": [],
+      "title": "は（提示／对比）",
+      "compact_summary": "标示句子主题，或突出与其他对象、动作之间的对比。",
+      "function_summary": "提出句子的谈论主题，或对前项加以限定并暗示与其他情况对比。接在「て形」、动词连用形或部分格助词后时，常用于凸显对比、让步或局部限定。",
+      "connection": "名词、部分格助词、て形或用言连用形＋は。",
+      "formation": "前项＋は",
+      "usage_notes": [
+        "在「〜てはいけない」「〜ないではない」等链内位置出现时，可保持前后语法连接并突出范围限定或对比。"
+      ],
       "semantic_constraints": [],
       "pragmatic_notes": [],
-      "examples": [],
+      "examples": [
+        "私は毎朝新聞を読む。",
+        "そんなことを言ってはいけない。"
+      ],
       "counter_examples": [],
       "source_refs": [
-        "readux-editorial:2026-07-16"
+        "readux-editorial:2026-07-16",
+        "readux-editorial:insertion-particles-20261210"
       ],
       "authoring_status": "verified",
-      "content_version": 1,
-      "body_blocks": [],
+      "content_version": 2,
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "私は毎朝新聞を読む。",
+          "text": "我每天早上读报。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "そんなことを言ってはいけない。",
+          "text": "不能说那样的话。"
+        }
+      ],
       "provenance": {
         "origin": "ai",
         "author": "Codex",
@@ -887,22 +921,39 @@
       "concept_id": "grammar.particle.mo",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "も",
-      "compact_summary": "表示追加、并列或强调",
-      "function_summary": "表示追加、并列或强调",
-      "connection": "",
-      "formation": "",
-      "usage_notes": [],
+      "title": "も（追加／强调）",
+      "compact_summary": "在已有前提之外追加同类项，或强调程度、数量与全面涵盖。",
+      "function_summary": "在已有或可推知的对象之外追加同类事物（“也”），或强调数量、程度超出预期。接在「で」「て形」或用言连用形后时，可表达追加否定、让步或委婉转折。",
+      "connection": "名词、数量词、疑问词、部分格助词、て形或用言连用形＋も。",
+      "formation": "前项＋も",
+      "usage_notes": [
+        "在「〜でもない」「〜てもいる」等位置插入时，可在保持原有谓语结构的同时叠加追加或让步语气。"
+      ],
       "semantic_constraints": [],
       "pragmatic_notes": [],
-      "examples": [],
+      "examples": [
+        "田中さんも会議に出席する。",
+        "この問題は簡単でもない。"
+      ],
       "counter_examples": [],
       "source_refs": [
-        "readux-editorial:2026-07-16"
+        "readux-editorial:2026-07-16",
+        "readux-editorial:insertion-particles-20261210"
       ],
       "authoring_status": "verified",
-      "content_version": 1,
-      "body_blocks": [],
+      "content_version": 2,
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "田中さんも会議に出席する。",
+          "text": "田中也出席会议。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "この問題は簡単でもない。",
+          "text": "这个问题也并不简单。"
+        }
+      ],
       "provenance": {
         "origin": "ai",
         "author": "Codex",
@@ -916,22 +967,39 @@
       "concept_id": "grammar.particle.shika",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "しか",
-      "compact_summary": "与否定呼应表示限定",
-      "function_summary": "与否定呼应表示限定",
-      "connection": "",
-      "formation": "",
-      "usage_notes": [],
+      "title": "しか（排他限定）",
+      "compact_summary": "与否定谓语呼应，表示除此之外别无其他，即“只有、仅仅”。",
+      "function_summary": "将对象、数量或行为排他性地限定在前项范围之内，句末必须与否定表达呼应（〜しか〜ない），表达“只……、仅……”且常带有数量偏少或别无选择的语感。",
+      "connection": "名词、数量词、部分格助词或用言普通形＋しか（＋否定谓语）。",
+      "formation": "前项＋しか＋否定",
+      "usage_notes": [
+        "与「だけ」不同，「しか」原则上必须搭配否定形式使用，不能单独与肯定谓语结句。"
+      ],
       "semantic_constraints": [],
       "pragmatic_notes": [],
-      "examples": [],
+      "examples": [
+        "財布には千円しか入っていない。",
+        "こうなった以上、自分でやるしかない。"
+      ],
       "counter_examples": [],
       "source_refs": [
-        "readux-editorial:2026-07-16"
+        "readux-editorial:2026-07-16",
+        "readux-editorial:insertion-particles-20261210"
       ],
       "authoring_status": "verified",
-      "content_version": 1,
-      "body_blocks": [],
+      "content_version": 2,
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "財布には千円しか入っていない。",
+          "text": "钱包里只有一千日元。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "こうなった以上、自分でやるしかない。",
+          "text": "事已至此，只能自己去做了。"
+        }
+      ],
       "provenance": {
         "origin": "ai",
         "author": "Codex",
@@ -945,22 +1013,39 @@
       "concept_id": "grammar.particle.dake",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "だけ",
-      "compact_summary": "表示限定范围",
-      "function_summary": "表示限定范围",
-      "connection": "",
-      "formation": "",
-      "usage_notes": [],
+      "title": "だけ（限定）",
+      "compact_summary": "限定对象、数量、程度或范围，相当于“只、仅、尽量”。",
+      "function_summary": "将动作或状态涉及的对象、数量、范围限定在前项之内（“只、仅”）；接在用言普通形后还可表示“尽量……、达到某种限度”。可插入名词、用言或补助结构之间而不改变基本谓语关系。",
+      "connection": "名词、数量词、部分格助词或用言普通形（ナ形容词加な）＋だけ。",
+      "formation": "前项＋だけ",
+      "usage_notes": [
+        "后接「は」「も」或格助词时可进一步叠加对比或强调语气（如「名前だけは覚えている」）。"
+      ],
       "semantic_constraints": [],
       "pragmatic_notes": [],
-      "examples": [],
+      "examples": [
+        "名前だけは覚えている。",
+        "できるだけのことはやった。"
+      ],
       "counter_examples": [],
       "source_refs": [
-        "readux-editorial:2026-07-16"
+        "readux-editorial:2026-07-16",
+        "readux-editorial:insertion-particles-20261210"
       ],
       "authoring_status": "verified",
-      "content_version": 1,
-      "body_blocks": [],
+      "content_version": 2,
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "名前だけは覚えている。",
+          "text": "至少名字还记得。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "できるだけのことはやった。",
+          "text": "能做的都已经做了。"
+        }
+      ],
       "provenance": {
         "origin": "ai",
         "author": "Codex",
@@ -4763,9 +4848,9 @@
       "concept_id": "grammar.particle.nante",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "なんて",
+      "title": "なんて（例示／评价）",
       "compact_summary": "提出例项或引用内容，并附加轻视、惊讶或否定评价",
-      "function_summary": "提出例项或引用内容，并附加轻视、惊讶或否定评价",
+      "function_summary": "将前项作为事例或引述内容提出，常附加说话人轻视、不以为然、意外或惊叹等主观评价（“……之类的”“居然……”），多用于口语。",
       "connection": "名词、分句或引用内容＋なんて。",
       "formation": "前项＋なんて",
       "usage_notes": [
@@ -4774,8 +4859,8 @@
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "見分けなんてつかない",
-        "なんて都合よすぎ"
+        "そんなうまい話なんて信じない。",
+        "彼が優勝するなんて思わなかった。"
       ],
       "counter_examples": [
         "何て言うの若被分离分析，不套用本单节点 realization。"
@@ -4798,6 +4883,16 @@
           "kind": "paragraph",
           "label": "作用",
           "text": "本句的 {{actual_form}} 提出前项并附加例示或评价色彩。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "そんなうまい話なんて信じない。",
+          "text": "那种美事我才不信。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼が優勝するなんて思わなかった。",
+          "text": "真没想到他竟然会夺冠。"
         }
       ]
     },
@@ -4939,16 +5034,17 @@
       "concept_id": "grammar.particle.nado",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "など",
+      "title": "など（非穷尽列举）",
       "compact_summary": "列举代表项，表示非穷尽范围，并可附加概括或评价语气",
-      "function_summary": "列举代表项，表示非穷尽范围，并可附加概括或评价语气",
+      "function_summary": "将前项作为代表性事例举出，暗示还有其他同类事物（“……等、之类”）；在否定或评价语境中也可表达委婉或轻视语气，口语常缩略为「なんか」。",
       "connection": "名词、分句或列举结构＋など。",
       "formation": "前项＋など",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "人間と見分けがつかない、などと"
+        "休日は本を読んだり散歩したりなどして過ごす。",
+        "そんなことは最初から無理などと思っていない。"
       ],
       "counter_examples": [
         "词汇内部同形不属于本项。"
@@ -4971,6 +5067,16 @@
           "kind": "paragraph",
           "label": "作用",
           "text": "{{actual_form}} 将前项作为代表例，而非封闭完整列举。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "休日は本を読んだり散歩したりなどして過ごす。",
+          "text": "休息日看看书、散散步什么的度过。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "そんなことは最初から無理などと思っていない。",
+          "text": "那种事我从一开始就没觉得做不到。"
         }
       ]
     },
@@ -5568,16 +5674,17 @@
       "concept_id": "grammar.particle.toka",
       "sense_id": null,
       "language": "zh-CN",
-      "title": "とか",
+      "title": "とか（举例／引述）",
       "compact_summary": "非穷尽列举名词或分句，也可标记不确定引用与传闻",
-      "function_summary": "非穷尽列举名词或分句，也可标记不确定引用与传闻",
-      "connection": "名词或分句＋とか。",
+      "function_summary": "举出一项或多项作为代表性事例（“……什么的”），暗示尚有同类未列出；置于分句或引述内容之后时，常缓和语气并表达不确定或传闻。",
+      "connection": "名词、たり形或用言普通形＋とか。",
       "formation": "前项＋とか",
       "usage_notes": [],
       "semantic_constraints": [],
       "pragmatic_notes": [],
       "examples": [
-        "弱さとか痛みとか"
+        "コーヒーとかお茶とか、好きなものを選んでください。",
+        "来月から転勤になるとか聞いた。"
       ],
       "counter_examples": [
         "と＋か若为分离语法需另行处理。"
@@ -5600,6 +5707,16 @@
           "kind": "paragraph",
           "label": "作用",
           "text": "{{actual_form}} 提出一个或多个非穷尽例项。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "コーヒーとかお茶とか、好きなものを選んでください。",
+          "text": "咖啡啦茶啦，请选自己喜欢的吧。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "来月から転勤になるとか聞いた。",
+          "text": "听说好像下个月要调动工作了。"
         }
       ]
     },
@@ -7608,6 +7725,147 @@
           "kind": "example_pair",
           "label": "彼もそこまで無理は言うまい。",
           "text": "他大概也不会说那么勉强的话吧。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.particle.sae",
+      "concept_id": "grammar.particle.sae",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "さえ（极端例示）",
+      "compact_summary": "举出极端或最低限度的事例，表示“连……都”或唯一充分条件“只要……就”。",
+      "function_summary": "举出最不寻常或最低限度的事例（“连……都”），以此衬托其余一般情形更不待言；与「〜ば／たら」等条件表达呼应时，表示只要满足该最低条件即可成立（“只要……就”）。",
+      "connection": "名词、部分格助词、て形、用言连用形或普通形＋さえ。",
+      "formation": "前项＋さえ",
+      "usage_notes": [
+        "接在名词谓语或部分名词后常用「でさえ」强化对比；在「〜さえ〜ば」中不能替换为「すら」。"
+      ],
+      "semantic_constraints": [],
+      "pragmatic_notes": [],
+      "examples": [
+        "子供でさえその理由を知っている。",
+        "時間さえあれば、ゆっくり本を読みたい。"
+      ],
+      "counter_examples": [
+        "只表示一般同类追加而不含极端或唯一条件语感时，应使用「も」。"
+      ],
+      "source_refs": [
+        "readux-editorial:insertion-particles-20261210"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-10",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "子供でさえその理由を知っている。",
+          "text": "连小孩子都知道那个原因。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "時間さえあれば、ゆっくり本を読みたい。",
+          "text": "只要有时间，就想静静地看书。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.particle.koso",
+      "concept_id": "grammar.particle.koso",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "こそ（强调特指）",
+      "compact_summary": "强烈特指并凸显前项，表示“正是……”“唯有……才”。",
+      "function_summary": "从诸多可能的对象或原因中专门抽取出前项加以强调（“正是……”“才真是……”），表达说话人强烈的肯定、决心或因果突显；常接于名词、て形或「から／ば」等接续成分之后。",
+      "connection": "名词、部分格助词、て形、用言连用形或接续助词（から／ば）＋こそ。",
+      "formation": "前项＋こそ",
+      "usage_notes": [
+        "接在「て」「から」后构成的「〜てこそ」「〜からこそ」分别强调必要前提与核心原因。"
+      ],
+      "semantic_constraints": [],
+      "pragmatic_notes": [],
+      "examples": [
+        "今年こそ目標を達成したい。",
+        "失敗したからこそ、多くのことを学べた。"
+      ],
+      "counter_examples": [
+        "仅客观提示一般主题而不带排他强调语气时，使用「は」而非「こそ」。"
+      ],
+      "source_refs": [
+        "readux-editorial:insertion-particles-20261210"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-10",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "今年こそ目標を達成したい。",
+          "text": "今年一定要实现目标。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "失敗したからこそ、多くのことを学べた。",
+          "text": "正因为失败过，才学到了很多东西。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.particle.sura",
+      "concept_id": "grammar.particle.sura",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "すら（极端举出）",
+      "compact_summary": "举出极端的最低限度事例，表示“连……尚且”，多用于较正式或书面语。",
+      "function_summary": "举出理应最容易成立的极端事例，以此衬托其他一般情况更不用说（“连……都／尚且……”）。多见于否定、让步或消极语境，整体语体比「さえ」更偏书面，且不能替代「〜さえ〜ば」中的条件用法。",
+      "connection": "名词、部分格助词或用言基本形等＋すら。",
+      "formation": "前项＋すら",
+      "usage_notes": [
+        "接在名词或部分助词后常见「ですら」形式；与否定呼应可构成「〜ですらない」。"
+      ],
+      "semantic_constraints": [],
+      "pragmatic_notes": [],
+      "examples": [
+        "忙しくて休む暇すらない。",
+        "自分の名前すら思い出せない。"
+      ],
+      "counter_examples": [
+        "「〜さえ〜ば」的唯一充分条件句型中不能改用「すら」。"
+      ],
+      "source_refs": [
+        "readux-editorial:insertion-particles-20261210"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-10",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "忙しくて休む暇すらない。",
+          "text": "忙得连休息的工夫都没有。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "自分の名前すら思い出せない。",
+          "text": "连自己的名字都想不起来。"
         }
       ]
     },

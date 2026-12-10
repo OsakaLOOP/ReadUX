@@ -4659,6 +4659,104 @@
       "sense_hints": []
     },
     {
+      "concept_id": "grammar.particle.sae",
+      "label": "さえ",
+      "aliases": [
+        "でさえ"
+      ],
+      "semantic_domains": [
+        "discourse",
+        "condition",
+        "emphasis"
+      ],
+      "function_tags": [
+        "extreme_example",
+        "minimal_condition"
+      ],
+      "jlpt_level": 3,
+      "surface_hints": [],
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [
+        "grammar.particle.sura"
+      ],
+      "contrast_concept_ids": [
+        "grammar.particle.sura",
+        "grammar.particle.mo"
+      ],
+      "sense_hints": [
+        "极端例示",
+        "举出极端事例，表示“连……都”",
+        "最低条件",
+        "与条件表达呼应，表示“只要……就”"
+      ]
+    },
+    {
+      "concept_id": "grammar.particle.koso",
+      "label": "こそ",
+      "aliases": [
+        "からこそ",
+        "てこそ"
+      ],
+      "semantic_domains": [
+        "discourse",
+        "emphasis"
+      ],
+      "function_tags": [
+        "exclusive_focus",
+        "emphasis"
+      ],
+      "jlpt_level": 3,
+      "surface_hints": [],
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [
+        "grammar.particle.wa"
+      ],
+      "contrast_concept_ids": [
+        "grammar.particle.wa"
+      ],
+      "sense_hints": [
+        "强调特指",
+        "排他性地凸显前项对象或范围",
+        "前提／原因凸显",
+        "接于「て」「から」等后，强调成立的前提或决定性原因"
+      ]
+    },
+    {
+      "concept_id": "grammar.particle.sura",
+      "label": "すら",
+      "aliases": [
+        "ですら"
+      ],
+      "semantic_domains": [
+        "discourse",
+        "emphasis"
+      ],
+      "function_tags": [
+        "extreme_example",
+        "scalar_focus"
+      ],
+      "jlpt_level": 2,
+      "surface_hints": [],
+      "register": [
+        "modern_standard",
+        "written"
+      ],
+      "related_concept_ids": [
+        "grammar.particle.sae"
+      ],
+      "contrast_concept_ids": [
+        "grammar.particle.sae"
+      ],
+      "sense_hints": [
+        "极端举出",
+        "举出最低限度的极端事例以衬托其余情形"
+      ]
+    },
+    {
       "concept_id": "grammar.suffix.ge",
       "label": "げ（神情／样态）",
       "aliases": [

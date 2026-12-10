@@ -678,110 +678,195 @@
     "concept_id": "grammar.particle.made",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "まで",
-    "compact_summary": "标记终点或范围上限",
-    "function_summary": "标记终点或范围上限",
-    "connection": "",
-    "formation": "",
-    "usage_notes": [],
+    "title": "まで（终点／扩展）",
+    "compact_summary": "标示空间、时间或程度的终点，也可将范围延伸至意料之外的对象。",
+    "function_summary": "标示动作或状态所达到的空间、时间或数量终点（“到……为止”）；在中间位置或对比语境中使用时，可将范围扩展到通常不预期的对象，相当于“甚至连……也”。",
+    "connection": "名词、数量词、部分格助词或用言普通形＋まで。",
+    "formation": "前项＋まで",
+    "usage_notes": [
+      "表时间或空间终点时常与「から」呼应；「までに」则强调截止期限。"
+    ],
     "semantic_constraints": [],
     "pragmatic_notes": [],
-    "examples": [],
+    "examples": [
+      "五時までここで待っています。",
+      "そこまで言う必要はない。"
+    ],
     "counter_examples": [],
     "source_refs": [
-      "readux-editorial:2026-07-16"
+      "readux-editorial:2026-07-16",
+      "readux-editorial:insertion-particles-20261210"
     ],
     "authoring_status": "verified",
-    "content_version": 1,
-    "body_blocks": []
+    "content_version": 2,
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "五時までここで待っています。",
+        "text": "我在这里一直等到五点。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "そこまで言う必要はない。",
+        "text": "没必要说到那种地步。"
+      }
+    ]
   },
   {
     "explanation_id": "explanation.grammar.particle.wa",
     "concept_id": "grammar.particle.wa",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "は",
-    "compact_summary": "标记主题或对比",
-    "function_summary": "标记主题或对比",
-    "connection": "",
-    "formation": "",
-    "usage_notes": [],
+    "title": "は（提示／对比）",
+    "compact_summary": "标示句子主题，或突出与其他对象、动作之间的对比。",
+    "function_summary": "提出句子的谈论主题，或对前项加以限定并暗示与其他情况对比。接在「て形」、动词连用形或部分格助词后时，常用于凸显对比、让步或局部限定。",
+    "connection": "名词、部分格助词、て形或用言连用形＋は。",
+    "formation": "前项＋は",
+    "usage_notes": [
+      "在「〜てはいけない」「〜ないではない」等链内位置出现时，可保持前后语法连接并突出范围限定或对比。"
+    ],
     "semantic_constraints": [],
     "pragmatic_notes": [],
-    "examples": [],
+    "examples": [
+      "私は毎朝新聞を読む。",
+      "そんなことを言ってはいけない。"
+    ],
     "counter_examples": [],
     "source_refs": [
-      "readux-editorial:2026-07-16"
+      "readux-editorial:2026-07-16",
+      "readux-editorial:insertion-particles-20261210"
     ],
     "authoring_status": "verified",
-    "content_version": 1,
-    "body_blocks": []
+    "content_version": 2,
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "私は毎朝新聞を読む。",
+        "text": "我每天早上读报。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "そんなことを言ってはいけない。",
+        "text": "不能说那样的话。"
+      }
+    ]
   },
   {
     "explanation_id": "explanation.grammar.particle.mo",
     "concept_id": "grammar.particle.mo",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "も",
-    "compact_summary": "表示追加、并列或强调",
-    "function_summary": "表示追加、并列或强调",
-    "connection": "",
-    "formation": "",
-    "usage_notes": [],
+    "title": "も（追加／强调）",
+    "compact_summary": "在已有前提之外追加同类项，或强调程度、数量与全面涵盖。",
+    "function_summary": "在已有或可推知的对象之外追加同类事物（“也”），或强调数量、程度超出预期。接在「で」「て形」或用言连用形后时，可表达追加否定、让步或委婉转折。",
+    "connection": "名词、数量词、疑问词、部分格助词、て形或用言连用形＋も。",
+    "formation": "前项＋も",
+    "usage_notes": [
+      "在「〜でもない」「〜てもいる」等位置插入时，可在保持原有谓语结构的同时叠加追加或让步语气。"
+    ],
     "semantic_constraints": [],
     "pragmatic_notes": [],
-    "examples": [],
+    "examples": [
+      "田中さんも会議に出席する。",
+      "この問題は簡単でもない。"
+    ],
     "counter_examples": [],
     "source_refs": [
-      "readux-editorial:2026-07-16"
+      "readux-editorial:2026-07-16",
+      "readux-editorial:insertion-particles-20261210"
     ],
     "authoring_status": "verified",
-    "content_version": 1,
-    "body_blocks": []
+    "content_version": 2,
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "田中さんも会議に出席する。",
+        "text": "田中也出席会议。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "この問題は簡単でもない。",
+        "text": "这个问题也并不简单。"
+      }
+    ]
   },
   {
     "explanation_id": "explanation.grammar.particle.shika",
     "concept_id": "grammar.particle.shika",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "しか",
-    "compact_summary": "与否定呼应表示限定",
-    "function_summary": "与否定呼应表示限定",
-    "connection": "",
-    "formation": "",
-    "usage_notes": [],
+    "title": "しか（排他限定）",
+    "compact_summary": "与否定谓语呼应，表示除此之外别无其他，即“只有、仅仅”。",
+    "function_summary": "将对象、数量或行为排他性地限定在前项范围之内，句末必须与否定表达呼应（〜しか〜ない），表达“只……、仅……”且常带有数量偏少或别无选择的语感。",
+    "connection": "名词、数量词、部分格助词或用言普通形＋しか（＋否定谓语）。",
+    "formation": "前项＋しか＋否定",
+    "usage_notes": [
+      "与「だけ」不同，「しか」原则上必须搭配否定形式使用，不能单独与肯定谓语结句。"
+    ],
     "semantic_constraints": [],
     "pragmatic_notes": [],
-    "examples": [],
+    "examples": [
+      "財布には千円しか入っていない。",
+      "こうなった以上、自分でやるしかない。"
+    ],
     "counter_examples": [],
     "source_refs": [
-      "readux-editorial:2026-07-16"
+      "readux-editorial:2026-07-16",
+      "readux-editorial:insertion-particles-20261210"
     ],
     "authoring_status": "verified",
-    "content_version": 1,
-    "body_blocks": []
+    "content_version": 2,
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "財布には千円しか入っていない。",
+        "text": "钱包里只有一千日元。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "こうなった以上、自分でやるしかない。",
+        "text": "事已至此，只能自己去做了。"
+      }
+    ]
   },
   {
     "explanation_id": "explanation.grammar.particle.dake",
     "concept_id": "grammar.particle.dake",
     "sense_id": null,
     "language": "zh-CN",
-    "title": "だけ",
-    "compact_summary": "表示限定范围",
-    "function_summary": "表示限定范围",
-    "connection": "",
-    "formation": "",
-    "usage_notes": [],
+    "title": "だけ（限定）",
+    "compact_summary": "限定对象、数量、程度或范围，相当于“只、仅、尽量”。",
+    "function_summary": "将动作或状态涉及的对象、数量、范围限定在前项之内（“只、仅”）；接在用言普通形后还可表示“尽量……、达到某种限度”。可插入名词、用言或补助结构之间而不改变基本谓语关系。",
+    "connection": "名词、数量词、部分格助词或用言普通形（ナ形容词加な）＋だけ。",
+    "formation": "前项＋だけ",
+    "usage_notes": [
+      "后接「は」「も」或格助词时可进一步叠加对比或强调语气（如「名前だけは覚えている」）。"
+    ],
     "semantic_constraints": [],
     "pragmatic_notes": [],
-    "examples": [],
+    "examples": [
+      "名前だけは覚えている。",
+      "できるだけのことはやった。"
+    ],
     "counter_examples": [],
     "source_refs": [
-      "readux-editorial:2026-07-16"
+      "readux-editorial:2026-07-16",
+      "readux-editorial:insertion-particles-20261210"
     ],
     "authoring_status": "verified",
-    "content_version": 1,
-    "body_blocks": []
+    "content_version": 2,
+    "body_blocks": [
+      {
+        "kind": "example_pair",
+        "label": "名前だけは覚えている。",
+        "text": "至少名字还记得。"
+      },
+      {
+        "kind": "example_pair",
+        "label": "できるだけのことはやった。",
+        "text": "能做的都已经做了。"
+      }
+    ]
   },
   {
     "explanation_id": "explanation.grammar.particle.te",

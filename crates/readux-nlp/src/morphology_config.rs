@@ -1044,18 +1044,18 @@ mod tests {
         };
         assert_eq!(entity_class_for_token(&token), "");
 
-        for (lemma, sub) in [
-            ("は", "係助詞"),
-            ("も", "係助詞"),
-            ("さえ", "副助詞"),
-            ("こそ", "係助詞"),
-            ("だけ", "副助詞"),
-            ("まで", "副助詞"),
-            ("しか", "副助詞"),
-            ("すら", "副助詞"),
-            ("なんて", "副助詞"),
-            ("など", "副助詞"),
-            ("とか", "副助詞"),
+        for (lemma, sub, expected_concept) in [
+            ("は", "係助詞", "grammar.particle.wa"),
+            ("も", "係助詞", "grammar.particle.mo"),
+            ("さえ", "副助詞", "grammar.particle.sae"),
+            ("こそ", "係助詞", "grammar.particle.koso"),
+            ("だけ", "副助詞", "grammar.particle.dake"),
+            ("まで", "副助詞", "grammar.particle.made"),
+            ("しか", "副助詞", "grammar.particle.shika"),
+            ("すら", "副助詞", "grammar.particle.sura"),
+            ("なんて", "副助詞", "grammar.particle.nante"),
+            ("など", "副助詞", "grammar.particle.nado"),
+            ("とか", "副助詞", "grammar.particle.toka"),
         ] {
             token.fields[1].value = Some(sub.into());
             token.fields[7].value = Some(lemma.into());
@@ -1063,6 +1063,7 @@ mod tests {
             token.surface = lemma.into();
             assert!(is_insertion(&token), "{lemma}");
             assert_eq!(entity_class_for_token(&token), "插入语类", "{lemma}");
+            assert_eq!(concept("insertion", &token), Some(expected_concept), "{lemma}");
         }
 
         token.fields[1].value = Some("格助詞".into());
