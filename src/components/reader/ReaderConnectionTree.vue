@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, watch } from "vue";
-import { ChevronLeft, ChevronRight, Crosshair, Maximize2, Minimize2 } from "@lucide/vue";
+import { ChevronLeft, ChevronRight, Crosshair } from "@lucide/vue";
 import type { ConnectionDiagram } from "../../reader/morphologyBubble";
 import { layoutConnectionRules, layoutSentenceChain } from "../../reader/morphologyGraph";
 import ReaderMorphologyGraph from "./ReaderMorphologyGraph.vue";
@@ -14,7 +14,6 @@ const emit = defineEmits<{
 }>();
 
 const expanded = shallowRef<string | null>(null);
-const fitSentence = shallowRef(false);
 const selectedGroupId = shallowRef<string | null>(null);
 const linkedHoverKey = shallowRef<string | null>(null);
 const sentenceViewportState = shallowRef({ overflowingX: false, offCenter: false });
@@ -73,10 +72,6 @@ function handleSelectGroup(groupId: string) {
   selectedGroupId.value = groupId;
   emit("selectGroup", groupId);
 }
-
-watch(() => props.diagram.sentence[0]?.id, () => {
-  fitSentence.value = false;
-});
 
 watch(() => sentence.value.nodes.length, (len) => {
   if (!len) sentenceHeight.value = undefined;
@@ -155,7 +150,7 @@ function onRulesHoverKey(key: string | null) {
     <section v-if="sentence.nodes.length" aria-label="接续方式">
       <div class="connection-diagrams__head">
         <h3>接续方式</h3>
-        <div v-if="selectableParts.length > 1 || sentenceViewportState.overflowingX || fitSentence || sentenceViewportState.offCenter" class="connection-diagrams__tools">
+        <div v-if="selectableParts.length > 1 || sentenceViewportState.offCenter" class="connection-diagrams__tools">
           <template v-if="selectableParts.length > 1">
             <button
               type="button"
@@ -179,7 +174,7 @@ function onRulesHoverKey(key: string | null) {
             </button>
           </template>
           <button
-            v-if="!fitSentence && sentenceViewportState.offCenter"
+            v-if="sentenceViewportState.offCenter"
             type="button"
             class="connection-diagrams__tool"
             title="定位当前选中成分"
@@ -188,19 +183,6 @@ function onRulesHoverKey(key: string | null) {
           >
             <Crosshair :size="12" aria-hidden="true" />
           </button>
-          <button
-            v-if="sentenceViewportState.overflowingX || fitSentence"
-            type="button"
-            class="connection-diagrams__tool"
-            :class="{ 'is-active': fitSentence }"
-            :title="fitSentence ? '恢复清晰比例' : '全览缩略图'"
-            :aria-label="fitSentence ? '恢复清晰比例' : '全览缩略图'"
-            :aria-pressed="fitSentence"
-            @click="fitSentence = !fitSentence"
-          >
-            <Minimize2 v-if="fitSentence" :size="12" aria-hidden="true" />
-            <Maximize2 v-else :size="12" aria-hidden="true" />
-          </button>
         </div>
       </div>
       <ReaderMorphologyGraph
@@ -208,7 +190,7 @@ function onRulesHoverKey(key: string | null) {
         :layout="sentence"
         :height="viewportHeights.sentence"
         :flow="scrollMode === 'flow'"
-        :fit-all="fitSentence"
+        :fit-all="false"
         :linked-hover-key="linkedHoverKey"
         label="完整活用链"
         @resize="(h, zoomOnly) => resizeGraph('sentence', h, zoomOnly)"

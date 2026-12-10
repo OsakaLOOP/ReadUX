@@ -511,7 +511,7 @@ export function morphologyConnectionDiagram(
   const connector = connection?.connector_operator_id
     ? document.morphology.chains.flatMap((chain) => chain.operators).find((op) => op.operator_id === connection.connector_operator_id) : operator;
   const hasExplicitBranch = (rule?.paths ?? []).some((path) => Boolean(path.branch));
-  const separateTe = ["te", "te_iru", "contracted_te", "contracted_te_shimau"].includes(connection?.rule ?? "");
+  const separateTe = ["te", "te_iru", "contracted_te", "contracted_te_iru", "contracted_te_iku", "contracted_te_oku", "contracted_te_shimau"].includes(connection?.rule ?? "");
   const hasBranches = hasExplicitBranch || separateTe;
   const target = hasBranches && !operatorDefinitions[operator.kind]?.support ? null : morphologyEntry(operator, document).headword;
   const targetNodeId = targetPart ? sentenceNodeId(targetPart) : undefined;

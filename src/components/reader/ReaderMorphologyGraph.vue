@@ -36,7 +36,7 @@ const uid = useId().replace(/:/g, "");
 const markerId = `morphology-arrow-${uid}`;
 const clipPrefix = `morphology-clip-${uid}`;
 
-const overflow = shallowRef({ top: false, bottom: false });
+const overflow = shallowRef({ top: false, bottom: false, left: false, right: false });
 const panning = shallowRef(false);
 const hoveredRow = shallowRef<{ nodeId: string; rowId: string } | null>(null);
 const scaleTransitioning = shallowRef(false);
@@ -113,7 +113,10 @@ let suppressPanClick = false;
 let lastViewportState = { overflowingX: false, offCenter: false };
 
 function clipId(nodeId: string) {
-  return `${clipPrefix}-${nodeId.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+  const encoded = Array.from(nodeId)
+    .map((ch) => (/[a-zA-Z0-9_-]/.test(ch) ? ch : `_${ch.codePointAt(0)!.toString(16)}_`))
+    .join("");
+  return `${clipPrefix}-${encoded}`;
 }
 
 function desiredScrollTarget(scaleValue = targetScale.value) {
@@ -137,10 +140,14 @@ function updateOverflow() {
   const next = {
     top: !props.flow && element.scrollTop > 2,
     bottom: !props.flow && element.scrollTop + element.clientHeight < element.scrollHeight - 2,
+    left: element.scrollLeft > 2,
+    right: element.scrollLeft + element.clientWidth < element.scrollWidth - 2,
   };
   if (
     next.top !== overflow.value.top
     || next.bottom !== overflow.value.bottom
+    || next.left !== overflow.value.left
+    || next.right !== overflow.value.right
   ) {
     overflow.value = next;
   }
@@ -569,12 +576,18 @@ onBeforeUnmount(() => {
     :class="{
       'is-overflow-top': overflow.top,
       'is-overflow-bottom': overflow.bottom,
+      'is-overflow-left': overflow.left,
+      'is-overflow-right': overflow.right,
     }"
   >
     <div
       ref="viewport"
       class="morphology-graph"
-      :class="{ 'morphology-graph--flow': flow, 'is-panning': panning }"
+      :class="{
+        'morphology-graph--flow': flow,
+        'morphology-graph--overflow-x': overflow.left || overflow.right,
+        'is-panning': panning,
+      }"
       :style="height === undefined ? undefined : flow ? { minHeight: `${scaleTransitioning ? current.height * currentScale : height}px` } : { height: `${height}px` }"
       tabindex="0"
       :aria-label="flow ? label : `${label}，可滚动`"
@@ -742,24 +755,35 @@ onBeforeUnmount(() => {
     </div>
     <span class="morphology-graph__fade morphology-graph__fade--top" aria-hidden="true" />
     <span class="morphology-graph__fade morphology-graph__fade--bottom" aria-hidden="true" />
+    <span class="morphology-graph__fade morphology-graph__fade--left" aria-hidden="true" />
+    <span class="morphology-graph__fade morphology-graph__fade--right" aria-hidden="true" />
   </div>
 </template>
 
 <style scoped>
 .morphology-graph-shell { position: relative; min-width: 0; min-height: 0; }
-.morphology-graph { min-width: 0; min-height: 0; max-width: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-width: none; user-select: none; -webkit-user-select: none; outline: none; }
+.morphology-graph { min-width: 0; min-height: 0; max-width: 100%; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text-muted) 40%, transparent) transparent; user-select: none; -webkit-user-select: none; outline: none; }
 .morphology-graph.is-panning { cursor: grabbing; }
 .morphology-graph.is-panning * { cursor: grabbing !important; }
 .morphology-graph__node rect { touch-action: pan-x pan-y; }
-.morphology-graph::-webkit-scrollbar { display: none; }
+.morphology-graph::-webkit-scrollbar { width: 0; height: 5px; }
+.morphology-graph::-webkit-scrollbar-track { background: transparent; }
+.morphology-graph::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--text-muted) 36%, transparent); }
+.morphology-graph::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--text-muted) 58%, transparent); }
 .morphology-graph--flow { overflow-x: auto; overflow-y: hidden; }
+.morphology-graph--overflow-x { padding-bottom: 4px; }
 svg { display: block; margin: 0 auto; overflow: visible; font: 12px/1.4 var(--font-ui); }
 .morphology-graph__fade { position: absolute; pointer-events: none; opacity: 0; transition: opacity 150ms ease; }
 .morphology-graph__fade--top, .morphology-graph__fade--bottom { left: 0; right: 0; height: 14px; }
 .morphology-graph__fade--top { top: 0; background: linear-gradient(to bottom, var(--bg-primary, #fff), transparent); }
 .morphology-graph__fade--bottom { bottom: 0; background: linear-gradient(to top, var(--bg-primary, #fff), transparent); }
+.morphology-graph__fade--left, .morphology-graph__fade--right { top: 0; bottom: 6px; width: 16px; }
+.morphology-graph__fade--left { left: 0; background: linear-gradient(to right, var(--bg-primary, #fff), transparent); }
+.morphology-graph__fade--right { right: 0; background: linear-gradient(to left, var(--bg-primary, #fff), transparent); }
 .is-overflow-top > .morphology-graph__fade--top,
-.is-overflow-bottom > .morphology-graph__fade--bottom { opacity: 0.92; }
+.is-overflow-bottom > .morphology-graph__fade--bottom,
+.is-overflow-left > .morphology-graph__fade--left,
+.is-overflow-right > .morphology-graph__fade--right { opacity: 0.92; }
 .morphology-graph__row-group { cursor: pointer; }
 .morphology-graph__row-group-bg { fill: color-mix(in srgb, var(--accent-color) 5%, transparent); stroke: color-mix(in srgb, var(--accent-color) 32%, var(--border-color)); stroke-width: 1; stroke-dasharray: 3 2; transition: fill 150ms ease, stroke 150ms ease; }
 .morphology-graph__row-group.is-matched .morphology-graph__row-group-bg,

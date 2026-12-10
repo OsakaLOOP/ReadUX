@@ -1019,4 +1019,19 @@ test("连体修饰句代表锚点位于完整从句内部时芯片不重复，�
     splitMixedCjkSegments("动作主体"),
     [{ text: "动作主体", lang: "zh-CN" }],
   );
+  assert.deepEqual(
+    splitMixedCjkSegments("助词叠加组合"),
+    [{ text: "助词叠加组合", lang: "zh-CN" }],
+  );
+  assert.deepEqual(
+    splitMixedCjkSegments("〜次第"),
+    [{ text: "〜次第", lang: "ja" }],
+  );
+  assert.deepEqual(
+    splitMixedCjkSegments("〜と＋提示／限定"),
+    [
+      { text: "〜と", lang: "ja" },
+      { text: "＋提示／限定", lang: "zh-CN" },
+    ],
+  );
 });

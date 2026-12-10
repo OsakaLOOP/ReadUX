@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { CharRange, ConstructionPresentationView } from "../../reader/construction/model";
+import { splitMixedCjkSegments, type CjkSegment } from "../../reader/construction/cjkText";
 import DictionaryExamples from "../dictionary/DictionaryExamples.vue";
 
 const props = withDefaults(
@@ -15,6 +16,21 @@ const emit = defineEmits<{
   focusRange: [range: CharRange];
   hoverRanges: [ranges: CharRange[] | null];
 }>();
+
+const jaHints = computed<string[]>(() => {
+  const hints: string[] = [];
+  for (const tok of props.view.compositionTokens) {
+    if (tok.kind === "slot" && tok.text) hints.push(tok.text);
+  }
+  if (/[\u3040-\u30ff〜～]/.test(props.view.canonicalForm) && !/[（(＋]/.test(props.view.canonicalForm)) {
+    hints.push(props.view.canonicalForm);
+  }
+  return hints;
+});
+
+function segmentsFor(text: string): CjkSegment[] {
+  return splitMixedCjkSegments(text, jaHints.value);
+}
 
 const escapeHtml = (text: string) =>
   text
@@ -32,7 +48,7 @@ const formattedExamples = computed(() =>
 </script>
 
 <template>
-  <article class="construction-entry" :class="{ 'construction-entry--modal': mode === 'modal' }">
+  <article class="construction-entry" :class="{ 'construction-entry--modal': mode === 'modal' }" lang="zh-CN">
     <!-- 句中构成：单行交互片段，悬停联动高亮正文对应区间，点击切至该成分查询 -->
     <div v-if="view.compositionTokens.length" class="construction-entry__composition" aria-label="句中构成">
       <template v-for="(tok, idx) in view.compositionTokens" :key="`ct:${idx}:${tok.text}`">
@@ -55,7 +71,9 @@ const formattedExamples = computed(() =>
     </div>
 
     <!-- 本句释义 -->
-    <p v-if="view.summaryText" class="construction-entry__summary">{{ view.summaryText }}</p>
+    <p v-if="view.summaryText" class="construction-entry__summary">
+      <span v-for="(seg, idx) in segmentsFor(view.summaryText)" :key="`sum:${idx}`" :lang="seg.lang">{{ seg.text }}</span>
+    </p>
 
     <!-- 多义未消歧时才附单字「候选」标签与折叠备选义项 -->
     <template v-if="view.isAmbiguous">
@@ -63,8 +81,10 @@ const formattedExamples = computed(() =>
       <details v-if="mode === 'panel' && view.candidateSenses.length" class="construction-entry__candidates">
         <summary>其他可能义项</summary>
         <div v-for="cand in view.candidateSenses" :key="cand.id" class="construction-entry__cand-item">
-          <strong>{{ cand.title }}</strong>
-          <span>{{ cand.summary }}</span>
+          <strong lang="zh-CN">{{ cand.title }}</strong>
+          <span>
+            <span v-for="(seg, idx) in segmentsFor(cand.summary)" :key="`csum:${cand.id}:${idx}`" :lang="seg.lang">{{ seg.text }}</span>
+          </span>
         </div>
       </details>
     </template>
@@ -80,7 +100,7 @@ const formattedExamples = computed(() =>
             class="construction-conn-item"
             :class="{ 'construction-conn-item--matched': conn.matched }"
           >
-            {{ conn.text }}
+            <span v-for="(seg, idx) in segmentsFor(conn.text)" :key="`conn:${conn.id}:${idx}`" :lang="seg.lang">{{ seg.text }}</span>
           </li>
         </ul>
       </section>
@@ -88,14 +108,14 @@ const formattedExamples = computed(() =>
       <section v-if="view.usageNotes.length" class="construction-section">
         <div class="construction-section__label">用法</div>
         <p v-for="(note, idx) in view.usageNotes" :key="`u:${idx}`" class="construction-note">
-          {{ note }}
+          <span v-for="(seg, sIdx) in segmentsFor(note)" :key="`un:${idx}:${sIdx}`" :lang="seg.lang">{{ seg.text }}</span>
         </p>
       </section>
 
       <section v-if="view.contrastNotes.length" class="construction-section">
         <div class="construction-section__label">辨析</div>
         <p v-for="(note, idx) in view.contrastNotes" :key="`c:${idx}`" class="construction-note">
-          {{ note }}
+          <span v-for="(seg, sIdx) in segmentsFor(note)" :key="`cn:${idx}:${sIdx}`" :lang="seg.lang">{{ seg.text }}</span>
         </p>
       </section>
 
@@ -114,8 +134,10 @@ const formattedExamples = computed(() =>
           @mouseleave="emit('hoverRanges', null)"
           @click="emit('focusRange', rel.anchorRange)"
         >
-          <span class="construction-related__label">{{ rel.relationLabel }}</span>
-          <span class="construction-related__form" lang="ja">{{ rel.canonicalForm }}</span>
+          <span class="construction-related__label" lang="zh-CN">{{ rel.relationLabel }}</span>
+          <span class="construction-related__form">
+            <span v-for="(seg, idx) in segmentsFor(rel.canonicalForm)" :key="`relcf:${rel.globalKey}:${idx}`" :lang="seg.lang">{{ seg.text }}</span>
+          </span>
           <span class="construction-related__arrow" aria-hidden="true">→</span>
         </button>
       </div>
@@ -127,6 +149,16 @@ const formattedExamples = computed(() =>
 .construction-entry {
   display: grid;
   gap: 8px;
+  font-family: var(--font-zh);
+}
+
+.construction-entry :lang(zh-CN),
+.construction-entry :lang(zh) {
+  font-family: var(--font-zh);
+}
+
+.construction-entry :lang(ja) {
+  font-family: var(--font-ja);
 }
 
 .construction-entry--modal {
@@ -184,7 +216,7 @@ const formattedExamples = computed(() =>
 
 .construction-entry__summary {
   color: var(--text-primary);
-  font: 13px/1.68 var(--font-ui);
+  font: 13px/1.68 var(--font-zh);
 }
 
 .construction-entry__status {
@@ -242,7 +274,7 @@ const formattedExamples = computed(() =>
   padding: 2px 0 2px 8px;
   border-left: 2px solid transparent;
   color: var(--text-secondary);
-  font: 12.5px/1.55 var(--font-ui);
+  font: 12.5px/1.55 var(--font-zh);
 }
 
 .construction-conn-item--matched {
@@ -253,7 +285,7 @@ const formattedExamples = computed(() =>
 
 .construction-note {
   color: var(--text-secondary);
-  font: 12.5px/1.62 var(--font-ui);
+  font: 12.5px/1.62 var(--font-zh);
 }
 
 .construction-related {
@@ -290,7 +322,7 @@ const formattedExamples = computed(() =>
 
 .construction-related__form {
   color: var(--text-primary);
-  font-family: var(--font-ja);
+  font-family: var(--font-zh);
   font-weight: 500;
 }
 

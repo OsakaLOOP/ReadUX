@@ -35,13 +35,15 @@ const visibleHints = computed<GrammarBriefHint[]>(() =>
 const fullJaHints = computed<string[]>(() => {
   const full = props.resolution.full;
   if (!full) return [];
-  const hints: string[] = [full.canonicalForm];
-  if (full.morphologyLine) hints.push(full.morphologyLine);
+  const hints: string[] = [];
   for (const tok of full.compositionTokens) {
     if (tok.kind === "slot" && tok.text) hints.push(tok.text);
   }
   for (const layer of full.particleStack) {
     if (layer.surface) hints.push(layer.surface);
+  }
+  if (/[\u3040-\u30ff〜～]/.test(full.canonicalForm) && !/[（(＋]/.test(full.canonicalForm)) {
+    hints.push(full.canonicalForm);
   }
   return hints;
 });
@@ -52,7 +54,7 @@ function segmentsForFull(text: string): CjkSegment[] {
 
 function segmentsForHint(text: string, hint: GrammarBriefHint): CjkSegment[] {
   const hints: string[] = [];
-  if (hint.kind === "construction") {
+  if (hint.kind === "construction" && /[\u3040-\u30ff〜～]/.test(hint.headline) && !/[（(＋]/.test(hint.headline)) {
     hints.push(hint.headline);
   } else if (hint.headline.startsWith("→ ")) {
     hints.push(hint.headline.slice(2));
@@ -105,11 +107,23 @@ function handleHintClick(hint: GrammarBriefHint) {
       <header class="grammar-full__head">
         <div class="grammar-full__primary">
           <strong class="grammar-full__title" lang="zh-CN">{{ resolution.full.functionTitle }}</strong>
-          <span class="grammar-full__canonical" lang="ja">{{ resolution.full.canonicalForm }}</span>
+          <span class="grammar-full__canonical">
+            <span
+              v-for="(seg, idx) in segmentsForFull(resolution.full.canonicalForm)"
+              :key="`cf:${idx}`"
+              :lang="seg.lang"
+            >{{ seg.text }}</span>
+          </span>
         </div>
         <div v-if="resolution.full.metaLine || resolution.full.morphologyLine" class="grammar-full__meta">
           <span v-if="resolution.full.metaLine" class="grammar-full__category" lang="zh-CN">{{ resolution.full.metaLine }}</span>
-          <span v-if="resolution.full.morphologyLine" class="grammar-full__morph" lang="ja">{{ resolution.full.morphologyLine }}</span>
+          <span v-if="resolution.full.morphologyLine" class="grammar-full__morph">
+            <span
+              v-for="(seg, idx) in segmentsForFull(resolution.full.morphologyLine)"
+              :key="`ml:${idx}`"
+              :lang="seg.lang"
+            >{{ seg.text }}</span>
+          </span>
         </div>
       </header>
 
@@ -250,7 +264,13 @@ function handleHintClick(hint: GrammarBriefHint) {
           @click="emit('selectGrammar', { grammarKey: rel.globalKey, range: rel.anchorRange })"
         >
           <span class="grammar-hint__role" lang="zh-CN">{{ rel.relationLabel }}</span>
-          <span class="grammar-hint__headline" lang="ja">{{ rel.canonicalForm }}</span>
+          <span class="grammar-hint__headline">
+            <span
+              v-for="(seg, idx) in segmentsForFull(rel.canonicalForm)"
+              :key="`relcf:${rel.globalKey}:${idx}`"
+              :lang="seg.lang"
+            >{{ seg.text }}</span>
+          </span>
           <span class="grammar-hint__arrow" aria-hidden="true">→</span>
         </button>
       </div>
@@ -283,7 +303,13 @@ function handleHintClick(hint: GrammarBriefHint) {
               :lang="seg.lang"
             >{{ seg.text }}</span>
           </span>
-          <span v-if="hint.targetSummary" class="grammar-hint__sub" lang="zh-CN">{{ hint.targetSummary }}</span>
+          <span v-if="hint.targetSummary" class="grammar-hint__sub">
+            <span
+              v-for="(seg, idx) in segmentsForHint(hint.targetSummary, hint)"
+              :key="`hs:${hint.globalKey}:${idx}`"
+              :lang="seg.lang"
+            >{{ seg.text }}</span>
+          </span>
           <span class="grammar-hint__arrow" aria-hidden="true">→</span>
         </button>
       </div>
@@ -376,7 +402,7 @@ function handleHintClick(hint: GrammarBriefHint) {
 
 .grammar-full__canonical {
   color: var(--text-secondary);
-  font: 500 13.5px/1.4 var(--font-ja);
+  font: 500 13.5px/1.4 var(--font-zh);
   overflow-wrap: anywhere;
 }
 
@@ -395,7 +421,7 @@ function handleHintClick(hint: GrammarBriefHint) {
 
 .grammar-full__morph {
   color: var(--text-muted);
-  font: 400 12px/1.4 var(--font-ja);
+  font: 400 12px/1.4 var(--font-zh);
   overflow-wrap: anywhere;
 }
 

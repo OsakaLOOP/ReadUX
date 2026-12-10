@@ -6,8 +6,8 @@ export interface CjkSegment {
 
 const KANA_OR_TILDE_RE = /[\u3040-\u30ff〜～]/;
 const QUOTED_SPAN_RE = /「([^」]+)」/g;
-const KANA_RUN_RE = /[〜～\u3040-\u30ff\u30fc\u3005]+(?:[・／][〜～\u3040-\u30ff\u30fc\u3005]+)*/g;
-const CN_META_HINT_RE = /(?:主语|宾语|主题|对象|连体|状修|副修|修饰|定语|从句|谓语|名词|动词|形容词|助词|即使|无论|或者|候选|可能|还是|省略|比较|基准)/;
+const KANA_RUN_RE = /(?:[〜～][\u3040-\u30ff\u30fc\u3005\u4e00-\u9fff]*|[〜～\u3040-\u30ff\u30fc\u3005]+)(?:[・／](?:[〜～][\u3040-\u30ff\u30fc\u3005\u4e00-\u9fff]*|[\u3040-\u30ff\u30fc\u3005]+))*/g;
+const CN_META_HINT_RE = /(?:主语|宾语|主题|对象|连体|状修|副修|修饰|定语|从句|谓语|名词|动词|形容词|助词|即使|无论|或者|候选|可能|还是|省略|比较|基准|提示|限定|组合|中顿|连用)/;
 
 function pushMerged(out: CjkSegment[], text: string, lang: "ja" | "zh-CN") {
   if (!text) return;
