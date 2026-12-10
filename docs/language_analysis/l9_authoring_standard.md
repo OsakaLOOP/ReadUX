@@ -34,17 +34,22 @@ L9 消费 L4 与 L7 的已有分析产物，不替代底层词法活用机与基
    - 当 UniDic 将高频黏着词拆分为「助动词＋助词」（如名词后「女同士だって」切为 `だ + って`）时，应建立高优先级独立构式规则（如 `g1.datte`、`priority: 120`、`shadow_l4_inside: true`），同时在近形规则 `g1.tte_topic` 中配置 `exclude_preceded_by_surfaces:だ` 实现显式互斥。
    - 对只在句中充当接续/提示而不在句末作独立谓语的功能项，使用 `require_non_sentence_final` 排除句末位置；全部新增 `antecedent_kinds` 与 `exclusions` 必须先在 [schema_registry.json](../../configs/unidic-nlp/constructions/source/schema_registry.json) 登记。
 
-### 2.2 子域 B（`R1–R2`）：UD 依存、词性校验与无谓语兜底约束
+### 2.2 子域 B（`R1–R2`）：UD 依存、词性校验、反空泛兜底与无谓语约束
 
-1. **区分「真实格助词」与「断定连用形／句末省略」**
+1. **严禁以覆盖率或检查指标为目的编写空泛、错误或无条件兜底规则**
+   - 禁止在 `r1_case_and_stacks.json` / `r2_clause_and_mod.json` 编写空匹配（`match: {}`）、无格/引述锚点校验的宽泛 `min_layers: 2`、无形态/句末排除约束的通用 `clausal_adverbial` 兜底规则。
+   - [lexicon.rs](../../crates/readux-nlp/src/construction_relations/lexicon.rs) 的 `classify_particle_layer` 必须校验 `pos0`（限定助词或明确认可的口语引述/接续/终助形式），绝不将助动词（如 `だろ`/`た`/`ない`）或其他非助词成分默认归类为 `"格关系"`；引用助词「と」（含 `としか` 等引用叠焦）必须归为 `quotative`（引述标记），不得混同为共同格关系。
+   - [builders.rs](../../crates/readux-nlp/src/construction_relations/builders.rs) 未命中任何专有关系规则时应返回 `None`，保留 L7 原有句法边与短标签，不得强行构造 `relation.mod.general_dep`（「一般句法关联」「格成分关联」）充数。
+
+2. **区分「真实格助词」与「断定连用形／句末省略」**
    - [construction_relations.rs](../../crates/readux-nlp/src/construction_relations.rs) 在 `eval_atomic_condition` 中提供 `pred_absent`、`pred_present`、`dep_is_root_or_cop`、`marker_is_copula_de` 与 `sentence_final` 原子条件。
    - 编写 `r1.case.*` 分支时，不得无条件假设存在目标谓语（`target_b`）：当 `pred_absent` 成立（如句末省略或倒装「しかも昨日のきょうで。」）或 `marker_is_copula_de & !pred_present` 成立时，必须进入专用的时间背景／句末省略／断定中顿分支（如 `temporal_or_ellipsis`、`ellipsis_or_copula`），禁止落入 `location_action` 兜底分支。
 
-2. **高频副助词建档与 G4 呼应关联**
-   - 对具有典型程度、比较或限定语义的高频副助词（如 `r1.case.hodo`），应补齐独立 R1 规则及词条，避免落入 `relation.mod.general_dep`（一般句法依存）。
+3. **高频副助词建档与 G4 呼应关联**
+   - 对具有典型程度、比较或限定语义的高频副助词（如 `r1.case.hodo`、`r1.stack.quote_focus`），应补齐独立 R1 规则及词条，避免落入通用叠加或无解释状态。
    - 在 `explain_case_relation` 命中规则后，引擎会自动检查 `ConstructionCategory::CorrelativeFrame`（G4）是否覆盖 `representative_range` 并写入 `related_occurrence_id`，使前端可直达对应的呼应框架（如「〜ほど〜ない」`g4.hodo_nai`）而非呈现双层冲突卡片。
 
-3. **短标签与子类型受控词表**
+4. **短标签与子类型受控词表**
    - `short_label` 必须严格取自 `schema_registry.json` 的 `short_labels`（`preserved_l7` / `refined_clause` / `refined_case` / `refined_adnominal`），`default_sense_id` 与 `sense_branches[].sense_id` 对格关系须同步登记于 `case_subtypes`。
 
 ### 2.3 子域 C（`E1`）：末算子、活用形（`cForm`）与句末分支划分
@@ -140,7 +145,23 @@ L9 `entries/*.json` 对齐《大辞林》等规范日语词典的释义颗粒度
 
 ---
 
-## 六、提交与回归核对清单
+## 六、误判排查标准流程（SOP）与反馈最小信息
+
+为降低长 JSON 与多轮试错造成的上下文噪音，排查或提交 L9 误判按以下最小契约执行：
+
+1. **用户反馈建议附带的三项最小信息**
+   - **完整原句**（保留省略号、引号与相邻上下文）；
+   - **当前误判现象**（右侧面板标题、构成片段、叠加层次或弧线短标签）；
+   - **运行模式**（桌面 Tauri / Web WASM `?runtime=wasm` / 静态预览 `frontend:dev`，因是否运行 GiNZA 及缓存存储位置不同）。
+2. **Agent 排查四步法**
+   - **低噪音复现**：运行 `python -X utf8 scripts/inspect_l9_sentence.py "例句"`（改过 Rust 源码后加 `--build`；若手头已有缓存 JSON，用 `--json <path>`），禁止直接将 `readux-nlp inspect` 全量输出打入上下文；
+   - **定层归因**：先检查 `[L7 Bunsetsu / CaseRelations / Modifications]`（重点排查 `adjustments`、引号域 `QuoteScope`、接续词/助动词是否误入 `connective_morpheme_indices` 或错连 `advcl`），再检查 `[L9 Occurrences / RelationExplanations / MorphologyGroups]` 的 `rule_id`、`particle_stack` 与 `evidence`；
+   - **精准查规则**：运行 `python -X utf8 scripts/inspect_json_summary.py --id <rule_id_or_entry_id>` 直接查看对应规则与词条，禁止整文件读取源 JSON；
+   - **补用例与联动提醒**：对依赖 GiNZA `dep_label`（如 `advcl`/`ccomp`/`dep`）才能触发的问题，须在 [construction_relations/tests.rs](../../crates/readux-nlp/src/construction_relations/tests.rs) 构造显式单元回归；改完后若涉及浏览器 `?runtime=wasm`，提示重建 `npm run wasm:build` 并清理 IndexedDB `readux-web-vault.v1/unit_cache`。
+
+---
+
+## 七、提交与回归核对清单
 
 新增或修改 L9 规则、词条或底层识别逻辑时，须依次完成以下核对：
 

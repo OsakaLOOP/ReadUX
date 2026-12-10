@@ -235,13 +235,57 @@ def inspect_git_diff(rev_range: str | None, limit: int) -> None:
                 print(line)
 
 
+def lookup_id_in_sources(target_id: str, file_path: str | None) -> int:
+    search_files: list[Path] = []
+    if file_path:
+        p = Path(file_path)
+        search_files.append(p if p.is_absolute() else ROOT / p)
+    else:
+        for base in (
+            ROOT / "configs/unidic-nlp/constructions/source",
+            ROOT / "configs/unidic-nlp/morphology/source",
+        ):
+            if base.is_dir():
+                search_files.extend(sorted(base.rglob("*.json")))
+
+    hits = 0
+    for p in search_files:
+        if not p.is_file():
+            continue
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        col_name, id_map = extract_id_map(data)
+        if not id_map:
+            continue
+        matched_keys = [k for k in id_map if k == target_id or target_id in k]
+        if not matched_keys:
+            continue
+        rel = p.relative_to(ROOT) if p.is_relative_to(ROOT) else p
+        for k in matched_keys[:10]:
+            hits += 1
+            print(f"[MATCH] {rel} ({col_name}) -> {k}")
+            print(json.dumps(id_map[k], ensure_ascii=False, indent=2))
+        if len(matched_keys) > 10:
+            print(f"  ... ({len(matched_keys) - 10} more matches in {rel})")
+
+    if hits == 0:
+        print(f"未找到匹配的 ID: {target_id}")
+        return 1
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="JSON 结构与 Git Diff 摘要工具")
     parser.add_argument("--file", help="查看单个 JSON 文件摘要")
+    parser.add_argument("--id", dest="target_id", help="按规则/词条/算子 ID（精确或子串）检索并打印详情")
     parser.add_argument("--git-diff", nargs="?", const="", default=None, help="汇总变更 JSON 的增量与 ID")
     parser.add_argument("--limit", type=int, default=30, help="最多显示的 ID 条数（默认 30）")
     args = parser.parse_args()
 
+    if args.target_id:
+        return lookup_id_in_sources(args.target_id, args.file)
     if args.file:
         inspect_file(args.file, args.limit)
         return 0

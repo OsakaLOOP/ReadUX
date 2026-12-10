@@ -27,10 +27,12 @@ npm run constructions:check
 
 1. **动静分离**：规则条件、分支判定（`branch_rules`）与工程备注（`dev_notes`）仅写在 `rules/*.json`；`entries/*.json` 只写学习者可见文本。
 2. **文案纯净度**：编译器阻断泄露内部术语（`GiNZA`、`UniDic`、`UD`、`L4/L7/L8/L9`、`Pass 1/2/3`、`G1–G7`、`R1/R2`、`E1`、`obj/obl/acl/advcl/fixed/advmod`、`QuoteScope`、`DepClass`、`skeleton/antecedent/consequent` 等）、英文括号注释、对话体自白及 `function_title` 中重复的假名括号。
-3. **低 Context 核查**：禁止直接通读大体积规则/词条 JSON 或 raw diff，查看目录统计与变更 ID 使用：
+3. **低 Context 核查与单句诊断**：禁止直接通读大体积规则/词条 JSON、raw diff 或 `readux-nlp inspect` 全量 JSON，查看变更与定位单句误判使用：
    ```powershell
    python -X utf8 scripts/inspect_json_summary.py --file configs/unidic-nlp/constructions/source/rules/g3_predicates.json
+   python -X utf8 scripts/inspect_json_summary.py --id r1.stack.quote_focus
    python -X utf8 scripts/inspect_json_summary.py --git-diff
+   python -X utf8 scripts/inspect_l9_sentence.py "例句"
    ```
 
 总体架构与协议字段见 [L9 统一句级语法解释架构设计与实施记录](../../../../docs/language_analysis/l9_unified_grammar_design_and_plan.md)，规则与词条编写体例见 [L9 编写规范](../../../../docs/language_analysis/l9_authoring_standard.md)。
