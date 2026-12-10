@@ -905,7 +905,7 @@ impl<'a> EvalContext<'a> {
     }
 }
 
-pub(super) fn simplify_l4_label(kind: &str, raw_label: &str) -> String {
+pub(crate) fn simplify_l4_label(kind: &str, raw_label: &str) -> String {
     match kind {
         "past" | "copula_past" => "过去".into(),
         "negative" => "否定".into(),
@@ -963,6 +963,7 @@ pub(super) struct BranchEvaluation {
 pub(super) fn evaluate_branch_rules(
     branch_rules: &BranchRulesSpec,
     variant_ids: &[String],
+    inflection_form_key: Option<&str>,
     matched_antecedent_kind: Option<&str>,
     antecedent_is_negative: bool,
     antecedent_is_past: bool,
@@ -971,19 +972,31 @@ pub(super) fn evaluate_branch_rules(
     host_is_past: bool,
     host_is_negative: bool,
 ) -> BranchEvaluation {
-    // 1. 判定命中的接续分支 ID：变体条件（variant:*）优先级高于通用前接条件
+    // 1. 判定命中的接续分支 ID：形态分支（form:* / variant:*）优先级高于通用前接条件
     let mut matched_conn_id: Option<String> = None;
-    for cb in &branch_rules.connections {
-        if let Some(vreq) = cb.when.strip_prefix("variant:") {
-            if variant_ids.iter().any(|v| v == vreq) {
-                matched_conn_id = Some(cb.branch_id.clone());
-                break;
+    if let Some(fk) = inflection_form_key {
+        for cb in &branch_rules.connections {
+            if let Some(freq) = cb.when.strip_prefix("form:") {
+                if freq == fk {
+                    matched_conn_id = Some(cb.branch_id.clone());
+                    break;
+                }
             }
         }
     }
     if matched_conn_id.is_none() {
         for cb in &branch_rules.connections {
-            if cb.when.starts_with("variant:") {
+            if let Some(vreq) = cb.when.strip_prefix("variant:") {
+                if variant_ids.iter().any(|v| v == vreq) {
+                    matched_conn_id = Some(cb.branch_id.clone());
+                    break;
+                }
+            }
+        }
+    }
+    if matched_conn_id.is_none() {
+        for cb in &branch_rules.connections {
+            if cb.when.starts_with("variant:") || cb.when.starts_with("form:") {
                 continue;
             }
             let hit = match cb.when.as_str() {
@@ -1014,6 +1027,8 @@ pub(super) fn evaluate_branch_rules(
         for sb in &branch_rules.senses {
             let cond_hit = if let Some(vreq) = sb.when.strip_prefix("variant:") {
                 variant_ids.iter().any(|v| v == vreq)
+            } else if let Some(freq) = sb.when.strip_prefix("form:") {
+                inflection_form_key == Some(freq)
             } else {
                 match sb.when.as_str() {
                     "antecedent_is_clause" => matches!(

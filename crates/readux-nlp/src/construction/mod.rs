@@ -11,6 +11,7 @@ mod clause_relations;
 mod collocation_pass;
 mod context;
 mod correlative_pass;
+pub(crate) mod inflection;
 mod local_pass;
 
 pub use schema::*;

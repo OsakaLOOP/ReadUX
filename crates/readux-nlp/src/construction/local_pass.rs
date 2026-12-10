@@ -2,6 +2,7 @@
 
 use super::{
     context::{evaluate_branch_rules, EvalContext, RawCandidate},
+    inflection::evaluate_construction_inflection,
     schema::*,
 };
 use crate::{morphology::ConnectionForm, phrase::UdPos};
@@ -428,6 +429,36 @@ fn try_match_local_rule(
         }
     }
 
+    // 若规则声明了构式词性与活用约束，复用 L4 活用判断并扩展尾部
+    let mut evaluated_inflection = None;
+    let mut effective_end_m = end_m;
+    if let Some(inf_spec) = &rule.inflection {
+        let anchor_slot_name = inf_spec
+            .anchor_slot
+            .as_deref()
+            .or(tail_inflection_slot.as_deref());
+        let anchor_m = anchor_slot_name
+            .and_then(|slot_name| {
+                constituents
+                    .iter()
+                    .find(|c| c.slot_name == slot_name)
+                    .and_then(|c| c.morpheme_indices.last().copied())
+            })
+            .unwrap_or(end_m);
+        let eval = evaluate_construction_inflection(
+            ctx,
+            inf_spec,
+            anchor_m,
+            skel_char_range[0],
+            &skel_surface,
+            true,
+        )?;
+        if let Some(&last_tm) = eval.tail_morpheme_indices.last() {
+            effective_end_m = effective_end_m.max(last_tm);
+        }
+        evaluated_inflection = Some(eval);
+    }
+
     // ---------- 绑定前接引数槽（antecedent） ----------
     let mut slots: Vec<BoundSlot> = Vec::new();
     let mut matched_antecedent_kind: Option<String> = None;
@@ -437,7 +468,11 @@ fn try_match_local_rule(
     let mut antecedent_is_te_iru = false;
     let mut antecedent_is_non_volitional = false;
     let mut full_start = skel_char_range[0];
-    let mut full_end = skel_char_range[1];
+    let mut full_end = evaluated_inflection
+        .as_ref()
+        .and_then(|e| e.tail_char_end)
+        .unwrap_or(skel_char_range[1])
+        .max(skel_char_range[1]);
 
     if let Some(ant_spec) = antecedent {
         if actual_start_m == 0 {
@@ -667,12 +702,12 @@ fn try_match_local_rule(
                     .morpheme_indices
                     .iter()
                     .copied()
-                    .filter(|&m| m > end_m && !ctx.is_punct_or_comma(m))
+                    .filter(|&m| m > effective_end_m && !ctx.is_punct_or_comma(m))
                     .collect();
             }
             // 在缺乏独立主句文节或仅需局部接续检验时，兼容探测骨架后紧邻谓语词素
             if matched_pred_ms.is_empty() && (wants_speech || wants_perception) {
-                for probe in (end_m + 1)..=(end_m + 3).min(ctx.morphemes.len().saturating_sub(1)) {
+                for probe in (effective_end_m + 1)..=(effective_end_m + 3).min(ctx.morphemes.len().saturating_sub(1)) {
                     if ctx.is_punct_or_comma(probe) {
                         continue;
                     }
@@ -698,7 +733,7 @@ fn try_match_local_rule(
                     );
                     (wants_speech && in_speech) || (wants_perception && in_perception)
                 };
-                let direct_probe_hit = ((end_m + 1)..=(end_m + 3).min(ctx.morphemes.len().saturating_sub(1)))
+                let direct_probe_hit = ((effective_end_m + 1)..=(effective_end_m + 3).min(ctx.morphemes.len().saturating_sub(1)))
                     .take_while(|&m| !ctx.is_punct_or_comma(m))
                     .any(matches_pred_class);
                 direct_probe_hit || matched_pred_ms.iter().copied().any(matches_pred_class)
@@ -728,7 +763,7 @@ fn try_match_local_rule(
                 return None;
             }
         } else {
-            let next_m = end_m + 1;
+            let next_m = effective_end_m + 1;
             if next_m >= ctx.morphemes.len() || ctx.is_punct_or_comma(next_m) {
                 if !cons_spec.optional {
                     return None;
@@ -818,19 +853,29 @@ fn try_match_local_rule(
         }
     }
 
-    // ---------- 提取尾部 1 层 L4 外延活用 ----------
-    let tail_inflection = tail_inflection_slot.as_ref().and_then(|slot_name| {
-        let tail_m = constituents
-            .iter()
-            .find(|c| &c.slot_name == slot_name)
-            .and_then(|c| c.morpheme_indices.last().copied())
-            .unwrap_or(end_m);
-        ctx.extract_tail_inflection(tail_m, end_m)
-    });
-    if let Some(ti) = &tail_inflection {
-        full_end = full_end.max(ti.char_range[1]);
-        evidence.push(format!("tail_l4:{}", ti.summary_label));
-    }
+    // ---------- 提取尾部 1 层 L4 外延活用（优先复用构式活用档案） ----------
+    let (inflection_profile, tail_inflection) = if let Some(eval) = evaluated_inflection {
+        if let Some(ti) = &eval.tail_summary {
+            full_end = full_end.max(ti.char_range[1]);
+            evidence.push(format!("tail_l4:{}", ti.summary_label));
+        }
+        evidence.push(format!("inflection:{}:{}", eval.profile.pos, eval.profile.form_key));
+        (Some(eval.profile), eval.tail_summary)
+    } else {
+        let ti = tail_inflection_slot.as_ref().and_then(|slot_name| {
+            let tail_m = constituents
+                .iter()
+                .find(|c| &c.slot_name == slot_name)
+                .and_then(|c| c.morpheme_indices.last().copied())
+                .unwrap_or(end_m);
+            ctx.extract_tail_inflection(tail_m, end_m)
+        });
+        if let Some(t) = &ti {
+            full_end = full_end.max(t.char_range[1]);
+            evidence.push(format!("tail_l4:{}", t.summary_label));
+        }
+        (None, ti)
+    };
 
     // ---------- 阴影屏蔽 L4 伪活用与 L7 从句折叠提示 ----------
     let shadowed_l4_operator_ids = if *shadow_l4_inside {
@@ -840,7 +885,7 @@ fn try_match_local_rule(
     };
 
     let clause_folding_hint = if *clause_folding {
-        let outer_c = ctx.morpheme_to_clause[end_m].map(|i| ctx.phrase.clauses[i].id.clone());
+        let outer_c = ctx.morpheme_to_clause[effective_end_m].map(|i| ctx.phrase.clauses[i].id.clone());
         let inner_c = antecedent_head_m
             .and_then(|m| ctx.morpheme_to_clause[m])
             .map(|i| ctx.phrase.clauses[i].id.clone());
@@ -868,6 +913,7 @@ fn try_match_local_rule(
     let branch_eval = evaluate_branch_rules(
         &rule.branch_rules,
         &variant_ids,
+        inflection_profile.as_ref().map(|p| p.form_key.as_str()),
         matched_antecedent_kind.as_deref(),
         antecedent_is_negative,
         antecedent_is_past,
@@ -908,6 +954,7 @@ fn try_match_local_rule(
             slots,
             variant_ids,
             tail_inflection,
+            inflection: inflection_profile,
             matched_connection_id: branch_eval.matched_connection_id,
             resolved_sense_id: branch_eval.resolved_sense_id,
             candidate_sense_ids: branch_eval.candidate_sense_ids,

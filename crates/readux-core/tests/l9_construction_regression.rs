@@ -385,3 +385,118 @@ fn l9_covers_eight_regression_cases_and_boundary_fixes() {
         Some(hodo_occ.id.as_str())
     );
 }
+
+#[test]
+fn l9_inflection_reuse_covers_e1_and_g3_g4_g7() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    // 1. E1 みたいだ 多种活用形：みたいで / みたいな / みたいに / みたいじゃない / みたいなら / みたいだ
+    let doc_mitai = analyze(
+        &service,
+        "校内の喧騒は遠くから聞こえてくるみたいで、夢みたいじゃない。夢みたいなら教えて。夢みたいな話だ。別人みたいになる。雨が降っているみたいだ。",
+    );
+    let mitai_forms: HashSet<&str> = doc_mitai
+        .construction
+        .morphology_groups
+        .iter()
+        .filter(|g| g.rule_id == "e1.mitai_modality_form")
+        .filter_map(|g| g.inflection.as_ref().map(|inf| inf.form_key.as_str()))
+        .collect();
+    for expected in [
+        "te_continuative",
+        "negative",
+        "conditional",
+        "attributive_na",
+        "adverbial_ni",
+        "terminal",
+    ] {
+        assert!(
+            mitai_forms.contains(expected),
+            "e1.mitai_modality_form 应覆盖 {expected}：{mitai_forms:?}"
+        );
+    }
+    let terminal_mitai = doc_mitai
+        .construction
+        .morphology_groups
+        .iter()
+        .find(|g| {
+            g.rule_id == "e1.mitai_modality_form"
+                && g.inflection
+                    .as_ref()
+                    .is_some_and(|i| i.form_key == "terminal")
+        })
+        .expect("应识别终结形 みたいだ");
+    assert_eq!(
+        terminal_mitai.inflection.as_ref().unwrap().pos,
+        "na_adj"
+    );
+
+    // 2. G3 かのようだ（かのようで -> te_continuative）、わけだ（わけだった -> past，排除字面「そのわけを」）、わけではない（わけではなかった -> past）
+    let doc_g3 = analyze(
+        &service,
+        "夢かのようで不思議だ。そういうわけだったのか。そのわけを聞いた。嫌いだったわけではなかった。",
+    );
+    let ka_no_you = doc_g3
+        .construction
+        .occurrences
+        .iter()
+        .find(|o| o.rule_id == "g3.ka_no_you_da")
+        .expect("应命中 かのようで");
+    let ka_inf = ka_no_you.inflection.as_ref().expect("应携带活用档案");
+    assert_eq!(ka_inf.pos, "na_adj");
+    assert_eq!(ka_inf.form_key, "te_continuative");
+    assert!(ka_inf.is_inflected);
+    assert_eq!(ka_no_you.matched_connection_id.as_deref(), Some("te"));
+
+    let wakes: Vec<_> = doc_g3
+        .construction
+        .occurrences
+        .iter()
+        .filter(|o| o.rule_id == "g3.wake_da")
+        .collect();
+    assert_eq!(wakes.len(), 1, "字面「そのわけを」不应误命中 g3.wake_da");
+    assert_eq!(
+        wakes[0].inflection.as_ref().map(|i| i.form_key.as_str()),
+        Some("past")
+    );
+
+    let wake_neg = doc_g3
+        .construction
+        .occurrences
+        .iter()
+        .find(|o| o.rule_id == "g3.wake_dewa_nai")
+        .expect("应命中 わけではなかった");
+    assert_eq!(
+        wake_neg.inflection.as_ref().map(|i| i.form_key.as_str()),
+        Some("past")
+    );
+
+    // 3. G7 気になる -> 気になっている (verb, progressive)
+    let doc_g7 = analyze(&service, "誰々クンが気になっているとか。");
+    let ki = doc_g7
+        .construction
+        .occurrences
+        .iter()
+        .find(|o| o.rule_id == "g7.ki_ni_naru")
+        .expect("应命中 気になっている");
+    let ki_inf = ki.inflection.as_ref().expect("G7 应携带动词活用档案");
+    assert_eq!(ki_inf.pos, "verb");
+    assert_eq!(ki_inf.form_key, "progressive");
+    assert_eq!(ki_inf.inflected_surface, "気になっている");
+    assert!(ki_inf.is_inflected);
+
+    // 4. G4 まるで〜ようだ／みたいだ -> まるで夢かのように
+    let doc_g4 = analyze(&service, "まるで夢かのように美しい。");
+    let marude = doc_g4
+        .construction
+        .occurrences
+        .iter()
+        .find(|o| o.rule_id == "g4.marude_youda")
+        .expect("应命中 g4.marude_youda");
+    assert_eq!(
+        marude.inflection.as_ref().map(|i| i.form_key.as_str()),
+        Some("adverbial_ni")
+    );
+    assert_eq!(marude.matched_connection_id.as_deref(), Some("adv"));
+}

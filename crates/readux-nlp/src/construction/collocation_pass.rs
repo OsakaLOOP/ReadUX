@@ -2,6 +2,7 @@
 
 use super::{
     context::{evaluate_branch_rules, EvalContext, RawCandidate},
+    inflection::evaluate_construction_inflection,
     schema::*,
 };
 use std::collections::{BTreeSet, HashSet};
@@ -164,10 +165,38 @@ pub(super) fn run_collocation_pass(
             {
                 pred_ms.pop();
             }
-            let pred_end_m = *pred_ms.last().unwrap();
-            let pred_range = [ctx.morphemes[pred_m].char_range[0], ctx.morphemes[pred_end_m].char_range[1]];
+            let mut pred_end_m = *pred_ms.last().unwrap();
+            let mut pred_range = [ctx.morphemes[pred_m].char_range[0], ctx.morphemes[pred_end_m].char_range[1]];
 
-            let tail_inflection = if pred_end_m > pred_m {
+            let mut evaluated_inflection = None;
+            let tail_inflection = if let Some(inf_spec) = &rule.inflection {
+                let Some(eval) = evaluate_construction_inflection(
+                    ctx,
+                    inf_spec,
+                    pred_m,
+                    ctx.morphemes[pred_m].char_range[0],
+                    &rule.entry_id,
+                    true,
+                ) else {
+                    continue;
+                };
+                if let Some(&last_tm) = eval.tail_morpheme_indices.last() {
+                    if !pass1_skeleton_morphemes.contains(&last_tm) {
+                        pred_end_m = pred_m.max(last_tm);
+                        pred_ms = (pred_m..=pred_end_m).collect();
+                        pred_range = [
+                            ctx.morphemes[pred_m].char_range[0],
+                            ctx.morphemes[pred_end_m].char_range[1],
+                        ];
+                    }
+                } else {
+                    pred_ms = vec![pred_m];
+                    pred_range = ctx.morphemes[pred_m].char_range;
+                }
+                let ti = eval.tail_summary.clone();
+                evaluated_inflection = Some(eval);
+                ti
+            } else if pred_end_m > pred_m {
                 ctx.extract_tail_inflection(pred_m, pred_m)
                     .map(|mut ti| {
                         ti.steps.retain(|s| s.char_range[1] <= pred_range[1]);
@@ -191,6 +220,9 @@ pub(super) fn run_collocation_pass(
             } else {
                 format!("{arg_surf} … {pred_surf}")
             };
+            if let Some(eval) = evaluated_inflection.as_mut() {
+                eval.profile.inflected_surface = actual_surface.clone();
+            }
 
             let constituents = vec![
                 ConstituentElement {
@@ -233,9 +265,11 @@ pub(super) fn run_collocation_pass(
                 },
             ];
 
+            let inflection_profile = evaluated_inflection.map(|e| e.profile);
             let branch_eval = evaluate_branch_rules(
                 &rule.branch_rules,
                 &[],
+                inflection_profile.as_ref().map(|p| p.form_key.as_str()),
                 None,
                 is_neg,
                 ctx.bunsetsu_has_past(pred_b_idx),
@@ -283,6 +317,7 @@ pub(super) fn run_collocation_pass(
                     slots,
                     variant_ids: Vec::new(),
                     tail_inflection,
+                    inflection: inflection_profile,
                     matched_connection_id: branch_eval.matched_connection_id,
                     resolved_sense_id: branch_eval.resolved_sense_id,
                     candidate_sense_ids: branch_eval.candidate_sense_ids,

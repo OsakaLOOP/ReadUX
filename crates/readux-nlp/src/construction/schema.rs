@@ -8,7 +8,7 @@ use std::{
 };
 
 pub const SCHEMA: &str = "readux.construction-artifact.v3";
-pub const ALGORITHM_REVISION: u32 = 6;
+pub const ALGORITHM_REVISION: u32 = 7;
 
 pub const CATALOG_SOURCE: &str =
     include_str!("../../../../configs/unidic-nlp/constructions/compiled/construction_matcher.json");
@@ -150,6 +150,29 @@ pub struct TailInflectionStep {
     pub char_range: [usize; 2],
 }
 
+/// L9 构式/连续活用统一活用档案（复用 L4 词法状态机推导）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ConstructionInflectionStep {
+    pub operator_id: String,
+    pub kind: String,
+    pub label: String,
+    pub surface: String,
+    pub char_range: [usize; 2],
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ConstructionInflectionProfile {
+    pub pos: String,
+    pub pos_label: String,
+    pub base_form: String,
+    pub inflected_surface: String,
+    pub form_key: String,
+    pub form_label: String,
+    pub is_inflected: bool,
+    #[serde(default)]
+    pub steps: Vec<ConstructionInflectionStep>,
+}
+
 /// L7 范围托盘从句折叠提示（用于合并功能谓语产生的机械双层从句）。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ClauseFoldingHint {
@@ -252,6 +275,8 @@ pub struct ConstructionOccurrence {
     pub variant_ids: Vec<String>,
     #[serde(default)]
     pub tail_inflection: Option<TailInflectionSummary>,
+    #[serde(default)]
+    pub inflection: Option<ConstructionInflectionProfile>,
     #[serde(default)]
     pub matched_connection_id: Option<String>,
     #[serde(default)]
@@ -367,6 +392,8 @@ pub struct MorphologyGroupExplanation {
     pub resolved_sense_id: Option<String>,
     #[serde(default)]
     pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub inflection: Option<ConstructionInflectionProfile>,
     #[serde(default)]
     pub evidence: Vec<String>,
 }
@@ -563,6 +590,25 @@ pub(crate) struct MorphologyGroupBranchSpec {
     pub sense_id: Option<String>,
 }
 
+#[derive(Debug, Clone, Deserialize, Default)]
+pub(crate) struct ConstructionInflectionSpec {
+    pub pos: String,
+    #[serde(default)]
+    pub base_form: Option<String>,
+    #[serde(default)]
+    pub anchor_slot: Option<String>,
+    #[serde(default = "default_true")]
+    pub allow_bare_stem: bool,
+    #[serde(default)]
+    pub accept_forms: Vec<String>,
+    #[serde(default)]
+    pub accept_ops: Vec<String>,
+    #[serde(default)]
+    pub exclude_ops: Vec<String>,
+    #[serde(default = "default_true")]
+    pub consumes_tail: bool,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct MorphologyGroupRuleSpec {
     pub id: String,
@@ -579,6 +625,8 @@ pub(crate) struct MorphologyGroupRuleSpec {
     pub default_sense_id: Option<String>,
     #[serde(default)]
     pub sense_branches: Vec<MorphologyGroupBranchSpec>,
+    #[serde(default)]
+    pub inflection: Option<ConstructionInflectionSpec>,
     pub sequence: Vec<MorphologyGroupStepSpec>,
 }
 
@@ -591,6 +639,10 @@ pub(super) struct CompiledMatcherFile {
     #[allow(dead_code)]
     pub(super) schema: String,
     pub(super) catalog_revision: String,
+    #[serde(default)]
+    pub(super) construction_pos_types: BTreeMap<String, String>,
+    #[serde(default)]
+    pub(super) inflection_form_keys: BTreeMap<String, String>,
     pub(super) rules: Vec<ConstructionRuleSpec>,
     #[serde(default)]
     pub(super) relation_rules: Vec<RelationRuleSpec>,
@@ -609,6 +661,8 @@ pub(super) struct ConstructionRuleSpec {
     pub(super) matcher: MatcherSpec,
     #[serde(default)]
     pub(super) branch_rules: BranchRulesSpec,
+    #[serde(default)]
+    pub(super) inflection: Option<ConstructionInflectionSpec>,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -827,6 +881,8 @@ pub(super) struct ExternalSlotSpec {
 
 pub(super) struct CompiledCatalog {
     pub(super) catalog_revision: String,
+    pub(super) construction_pos_types: BTreeMap<String, String>,
+    pub(super) inflection_form_keys: BTreeMap<String, String>,
     pub(super) rules: Vec<ConstructionRuleSpec>,
     pub(super) relation_rules: Vec<RelationRuleSpec>,
     pub(super) morphology_group_rules: Vec<MorphologyGroupRuleSpec>,
@@ -854,6 +910,8 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
     sorted_relation_rules.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| a.id.cmp(&b.id)));
     let mut cat = CompiledCatalog {
         catalog_revision: parsed.catalog_revision,
+        construction_pos_types: parsed.construction_pos_types,
+        inflection_form_keys: parsed.inflection_form_keys,
         max_anchor_lookback: Vec::with_capacity(parsed.rules.len()),
         rules: parsed.rules,
         relation_rules: sorted_relation_rules,

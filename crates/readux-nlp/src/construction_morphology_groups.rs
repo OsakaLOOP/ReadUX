@@ -6,6 +6,7 @@
 
 use crate::{
     construction::{
+        inflection::build_profile_from_l4_slice, ConstructionInflectionSpec,
         MorphologyGroupBranchSpec, MorphologyGroupExplanation, MorphologyGroupRuleSpec,
         MorphologyGroupStepSpec,
     },
@@ -20,7 +21,77 @@ struct GroupCandidate {
     priority: i32,
     start_op: usize,
     end_op: usize, // exclusive
+    core_ops_count: usize,
     matched_count: usize,
+}
+
+fn is_group_boundary_stop(kind: &str, accept_ops: &[String]) -> bool {
+    if accept_ops.iter().any(|k| k == kind) {
+        return false;
+    }
+    matches!(
+        kind,
+        "ga_connection"
+            | "node_connection"
+            | "kara_connection"
+            | "kedo_connection"
+            | "keredomo_connection"
+            | "noni_connection"
+            | "tsutsu_connection"
+            | "volitional_to_connection"
+            | "exemplification"
+            | "nominal_change_ni"
+            | "adverb_to"
+            | "adverb_suru"
+            | "adverb_to_suru"
+    )
+}
+
+fn extend_group_ops(
+    chain: &MorphologyChain,
+    start_op: usize,
+    base_end_op: usize,
+    inf_spec: &ConstructionInflectionSpec,
+    shadowed: &HashSet<String>,
+) -> usize {
+    let mut end_op = base_end_op;
+    while end_op < chain.operators.len() {
+        let op = &chain.operators[end_op];
+        if shadowed.contains(&op.operator_id) {
+            break;
+        }
+        if inf_spec.exclude_ops.iter().any(|k| k == &op.kind) {
+            break;
+        }
+        if !inf_spec.accept_ops.is_empty() && !inf_spec.accept_ops.iter().any(|k| k == &op.kind) {
+            break;
+        }
+        if is_group_boundary_stop(&op.kind, &inf_spec.accept_ops) {
+            break;
+        }
+        if op.kind == "nominalization" {
+            let has_cop = chain.operators.get(end_op + 1).is_some_and(|next_op| {
+                matches!(
+                    next_op.kind.as_str(),
+                    "copula" | "copula_past" | "politeness_desu"
+                )
+            });
+            if !has_cop {
+                break;
+            }
+        }
+        end_op += 1;
+    }
+    while end_op > base_end_op
+        && chain
+            .operators
+            .get(end_op - 1)
+            .is_some_and(|op| op.kind == "insertion")
+    {
+        end_op -= 1;
+    }
+    let _ = start_op;
+    end_op
 }
 
 /// 在全量 L4 活用链上运行声明式算子序列匹配，产出无重叠的连续活用整行分组列表。
@@ -57,11 +128,26 @@ pub(crate) fn build_morphology_groups(
                 if let Some((end_op, matched_count)) =
                     match_rule_at(chain, start_op, rule, &chars, shadowed_l4_operator_ids)
                 {
+                    if let Some(inf_spec) = &rule.inflection {
+                        let ext_end =
+                            extend_group_ops(chain, start_op, end_op, inf_spec, shadowed_l4_operator_ids);
+                        if ext_end > end_op {
+                            candidates.push(GroupCandidate {
+                                rule_idx,
+                                priority: rule.priority,
+                                start_op,
+                                end_op: ext_end,
+                                core_ops_count: end_op - start_op,
+                                matched_count: matched_count + (ext_end - end_op),
+                            });
+                        }
+                    }
                     candidates.push(GroupCandidate {
                         rule_idx,
                         priority: rule.priority,
                         start_op,
                         end_op,
+                        core_ops_count: end_op - start_op,
                         matched_count,
                     });
                 }
@@ -133,6 +219,31 @@ pub(crate) fn build_morphology_groups(
                 }
             }
 
+            let first_m = slice_ops
+                .first()
+                .map(|op| op.source_morpheme_range[0])
+                .or_else(|| morpheme_indices.first().copied());
+            let anchor_cform = first_m
+                .and_then(|m| source_tokens.get(m))
+                .and_then(|t| t.fields.get(5))
+                .and_then(|f| f.value.as_deref())
+                .unwrap_or("");
+            let slice_refs: Vec<&MorphologyOperator> = slice_ops.iter().collect();
+            let inflection = rule.inflection.as_ref().and_then(|inf_spec| {
+                build_profile_from_l4_slice(
+                    &chars,
+                    inf_spec,
+                    cand.core_ops_count,
+                    &slice_refs,
+                    anchor_cform,
+                    &surface,
+                )
+            });
+
+            if rule.inflection.is_some() && inflection.is_none() {
+                continue;
+            }
+
             out.push(MorphologyGroupExplanation {
                 id: format!("mgrp:{}:{}:{}", chain.chain_id, cand.start_op, cand.end_op),
                 rule_id: rule.id.clone(),
@@ -147,6 +258,7 @@ pub(crate) fn build_morphology_groups(
                 status: AnalysisStatus::Observed,
                 resolved_sense_id,
                 candidate_sense_ids: Vec::new(),
+                inflection,
                 evidence: vec![format!(
                     "mgroup_seq:{}",
                     slice_ops
@@ -345,6 +457,7 @@ mod tests {
             require_chain_pos: vec![],
             default_sense_id: None,
             sense_branches: vec![],
+            inflection: None,
             sequence: vec![
                 MorphologyGroupStepSpec { kinds: vec!["causative".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], optional: false },
                 MorphologyGroupStepSpec { kinds: vec!["passive_potential".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], optional: false },

@@ -2,6 +2,7 @@
 
 use super::{
     context::{evaluate_branch_rules, EvalContext, RawCandidate},
+    inflection::evaluate_construction_inflection,
     schema::*,
 };
 use crate::phrase::UdPos;
@@ -800,14 +801,41 @@ fn build_correlative_candidate(
     rule: &ConstructionRuleSpec,
     head_range: [usize; 2],
     head_ms: &[usize],
-    tail_range: [usize; 2],
+    mut tail_range: [usize; 2],
     tail_ms: &[usize],
     mid_range: Option<[usize; 2]>,
     related_ids: Vec<String>,
     supersedes_ids: Vec<String>,
-    evidence: Vec<String>,
+    mut evidence: Vec<String>,
     diagnostics: &mut Vec<ConstructionDiagnostic>,
 ) -> RawCandidate {
+    let mut tail_ms_vec = tail_ms.to_vec();
+    let mut evaluated_inflection = None;
+    if let Some(inf_spec) = &rule.inflection {
+        if let Some(&anchor_m) = tail_ms_vec.last() {
+            if let Some(eval) = evaluate_construction_inflection(
+                ctx,
+                inf_spec,
+                anchor_m,
+                tail_range[0],
+                &ctx.slice(tail_range),
+                true,
+            ) {
+                if let Some(tail_end) = eval.tail_char_end {
+                    tail_range[1] = tail_range[1].max(tail_end);
+                }
+                for &tm in &eval.tail_morpheme_indices {
+                    if !tail_ms_vec.contains(&tm) {
+                        tail_ms_vec.push(tm);
+                    }
+                }
+                tail_ms_vec.sort_unstable();
+                evidence.push(format!("inflection:{}:{}", eval.profile.pos, eval.profile.form_key));
+                evaluated_inflection = Some(eval);
+            }
+        }
+    }
+
     let head_surf = ctx.slice(head_range);
     let tail_surf = ctx.slice(tail_range);
     let mid_surf = mid_range
@@ -831,9 +859,9 @@ fn build_correlative_candidate(
             role: "core".into(),
             label: "呼应后项".into(),
             surface: tail_surf.clone(),
-            lemma: tail_ms.first().map(|&m| ctx.primary_lemma(m)).unwrap_or_default(),
+            lemma: tail_ms_vec.first().map(|&m| ctx.primary_lemma(m)).unwrap_or_default(),
             char_range: tail_range,
-            morpheme_indices: tail_ms.to_vec(),
+            morpheme_indices: tail_ms_vec.clone(),
             variant_id: None,
         },
     ];
@@ -851,7 +879,7 @@ fn build_correlative_candidate(
             role: "skeleton".into(),
             surface: tail_surf,
             char_range: tail_range,
-            morpheme_indices: tail_ms.to_vec(),
+            morpheme_indices: tail_ms_vec.clone(),
             grammatical_form: Some("呼应尾槽".into()),
         },
     ];
@@ -871,9 +899,15 @@ fn build_correlative_candidate(
         });
     }
 
+    let (tail_inflection, inflection_profile) = match evaluated_inflection {
+        Some(eval) => (eval.tail_summary, Some(eval.profile)),
+        None => (None, None),
+    };
+
     let branch_eval = evaluate_branch_rules(
         &rule.branch_rules,
         &[],
+        inflection_profile.as_ref().map(|p| p.form_key.as_str()),
         None,
         false,
         false,
@@ -887,7 +921,7 @@ fn build_correlative_candidate(
         head_range[0].min(tail_range[0]),
         head_range[1].max(tail_range[1]),
     ];
-    let all_ms: BTreeSet<usize> = head_ms.iter().chain(tail_ms.iter()).copied().collect();
+    let all_ms: BTreeSet<usize> = head_ms.iter().chain(tail_ms_vec.iter()).copied().collect();
 
     diagnostics.push(ConstructionDiagnostic {
         rule_id: rule.id.clone(),
@@ -926,7 +960,8 @@ fn build_correlative_candidate(
             constituents,
             slots,
             variant_ids: Vec::new(),
-            tail_inflection: None,
+            tail_inflection,
+            inflection: inflection_profile,
             matched_connection_id: branch_eval.matched_connection_id,
             resolved_sense_id: branch_eval.resolved_sense_id,
             candidate_sense_ids: branch_eval.candidate_sense_ids,
