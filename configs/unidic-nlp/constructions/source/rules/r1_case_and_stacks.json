@@ -715,6 +715,35 @@
       "status": "reviewed"
     },
     {
+      "id": "r1.stack.quote_focus",
+      "entry_id": "relation.stack.quote_focus",
+      "target_kind": "case_relation",
+      "short_label": "引用",
+      "refined_role_title": "引述与提示限定",
+      "preserves_l7_label": false,
+      "priority": 152,
+      "default_sense_id": "quote_topic_focus",
+      "sense_branches": [
+        {
+          "when": "stack_outer_limitative",
+          "sense_id": "quote_limitative",
+          "short_label": "限定",
+          "refined_role_title": "引述范围限定"
+        },
+        {
+          "when": "default",
+          "sense_id": "quote_topic_focus",
+          "dynamic_short_label": "stack_role_inferred",
+          "refined_role_title": "引述提示对比"
+        }
+      ],
+      "match": {
+        "min_layers": 2,
+        "condition": "role_quote_complement & stack_has_quotative"
+      },
+      "status": "reviewed"
+    },
+    {
       "id": "r1.stack.general",
       "entry_id": "relation.stack.general",
       "target_kind": "case_relation",
@@ -745,18 +774,10 @@
           "dynamic_short_label": "stack_role_inferred"
         }
       ],
-      "match": { "min_layers": 2 },
-      "status": "reviewed"
-    },
-    {
-      "id": "r1.case.general_fallback",
-      "entry_id": "relation.mod.general_dep",
-      "target_kind": "case_relation",
-      "short_label": "对象",
-      "refined_role_title": "格成分关联",
-      "preserves_l7_label": false,
-      "priority": 10,
-      "match": {},
+      "match": {
+        "min_layers": 2,
+        "condition": "!role_quote_complement & stack_has_valid_case_anchor"
+      },
       "status": "reviewed"
     }
   ]

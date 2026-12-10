@@ -1,15 +1,15 @@
 {
   "schema": "readux.construction-manifest.v3",
-  "catalog_revision": "ed065788d9eef2ce",
+  "catalog_revision": "7ada0b354cee6398",
   "matcher_schema": "readux.construction-matcher.v3",
   "entries_schema": "readux.construction-entries.v3",
-  "matcher_sha256": "1552902455501f4eff9eab1cecf245b90b3272ba3d8d7c1b4169cb4f2cf37035",
-  "entries_sha256": "7375b340e1551eae4c002348d1e6826c5eebbca04abbd5f69c48d3c87913bf3f",
+  "matcher_sha256": "d05b3ec4b1751ddc8db427f39e6e3de357805d6eeaa393e1069cb4d30c1dc682",
+  "entries_sha256": "7a17794856675a7fd561a820db124f58b67b51275e7cbe6c71210cb9e0ce15b8",
   "counts": {
     "rules": 265,
-    "relation_rules": 68,
+    "relation_rules": 67,
     "morphology_group_rules": 37,
-    "entries": 357,
+    "entries": 358,
     "regression_cases": 81,
     "by_category": {
       "compound_postposition": 38,
@@ -33,7 +33,7 @@
       "adnominal_quotation": 7,
       "discourse_connective": 40,
       "idiomatic_collocation": 14,
-      "case_and_stack": 31,
+      "case_and_stack": 32,
       "clause_and_mod": 24,
       "morphology_group": 37
     }

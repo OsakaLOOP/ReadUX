@@ -397,15 +397,15 @@
       "status": "reviewed"
     },
     {
-      "id": "r2.mod.clausal_fallback",
+      "id": "r2.mod.renyou_pause",
       "entry_id": "relation.mod.continuative_mod",
       "target_kind": "modification",
-      "short_label": "方式",
-      "refined_role_title": "状语从句修饰",
+      "short_label": "中顿",
+      "refined_role_title": "连用中顿",
       "preserves_l7_label": false,
       "priority": 50,
       "clause_relation_kind": "manner_state",
-      "default_sense_id": "manner_degree",
+      "default_sense_id": "clause_pause",
       "sense_branches": [
         {
           "when": "pred_change_result & arg_adj",
@@ -414,19 +414,16 @@
           "refined_role_title": "状态变化结果"
         },
         {
-          "when": "arg_continuative_form",
+          "when": "default",
           "sense_id": "clause_pause",
           "short_label": "中顿",
           "refined_role_title": "连用中顿"
-        },
-        {
-          "when": "default",
-          "sense_id": "manner_degree",
-          "short_label": "方式",
-          "refined_role_title": "状语从句修饰"
         }
       ],
-      "match": { "method": "clausal_adverbial" },
+      "match": {
+        "method": "clausal_adverbial",
+        "condition": "!has_marker & !arg_has_sentence_ending & arg_ends_in_continuative"
+      },
       "status": "reviewed"
     },
     {
@@ -658,17 +655,6 @@
       "preserves_l7_label": false,
       "priority": 80,
       "match": { "dep_labels": ["nmod"] },
-      "status": "reviewed"
-    },
-    {
-      "id": "r2.dep.general",
-      "entry_id": "relation.mod.general_dep",
-      "target_kind": "bunsetsu_dep",
-      "short_label": "限定",
-      "refined_role_title": "一般句法关联",
-      "preserves_l7_label": false,
-      "priority": 10,
-      "match": {},
       "status": "reviewed"
     }
   ]

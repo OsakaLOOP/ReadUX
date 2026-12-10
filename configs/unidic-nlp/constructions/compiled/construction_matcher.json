@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "ed065788d9eef2ce",
+  "catalog_revision": "7ada0b354cee6398",
   "rules": [
     {
       "id": "g1.ni_tsuite",
@@ -23697,6 +23697,37 @@
       }
     },
     {
+      "id": "r1.stack.quote_focus",
+      "category": "case_and_stack",
+      "entry_id": "relation.stack.quote_focus",
+      "target_kind": "case_relation",
+      "short_label": "引用",
+      "refined_role_title": "引述与提示限定",
+      "preserves_l7_label": false,
+      "priority": 152,
+      "clause_relation_kind": null,
+      "default_sense_id": "quote_topic_focus",
+      "related_l4_ops": [],
+      "sense_branches": [
+        {
+          "when": "stack_outer_limitative",
+          "sense_id": "quote_limitative",
+          "short_label": "限定",
+          "refined_role_title": "引述范围限定"
+        },
+        {
+          "when": "default",
+          "sense_id": "quote_topic_focus",
+          "dynamic_short_label": "stack_role_inferred",
+          "refined_role_title": "引述提示对比"
+        }
+      ],
+      "match": {
+        "min_layers": 2,
+        "condition": "role_quote_complement & stack_has_quotative"
+      }
+    },
+    {
       "id": "r1.stack.general",
       "category": "case_and_stack",
       "entry_id": "relation.stack.general",
@@ -23731,23 +23762,9 @@
         }
       ],
       "match": {
-        "min_layers": 2
+        "min_layers": 2,
+        "condition": "!role_quote_complement & stack_has_valid_case_anchor"
       }
-    },
-    {
-      "id": "r1.case.general_fallback",
-      "category": "case_and_stack",
-      "entry_id": "relation.mod.general_dep",
-      "target_kind": "case_relation",
-      "short_label": "对象",
-      "refined_role_title": "格成分关联",
-      "preserves_l7_label": false,
-      "priority": 10,
-      "clause_relation_kind": null,
-      "default_sense_id": null,
-      "related_l4_ops": [],
-      "sense_branches": [],
-      "match": {}
     },
     {
       "id": "r2.mod.negative_manner_clause",
@@ -24288,16 +24305,16 @@
       }
     },
     {
-      "id": "r2.mod.clausal_fallback",
+      "id": "r2.mod.renyou_pause",
       "category": "clause_and_mod",
       "entry_id": "relation.mod.continuative_mod",
       "target_kind": "modification",
-      "short_label": "方式",
-      "refined_role_title": "状语从句修饰",
+      "short_label": "中顿",
+      "refined_role_title": "连用中顿",
       "preserves_l7_label": false,
       "priority": 50,
       "clause_relation_kind": "manner_state",
-      "default_sense_id": "manner_degree",
+      "default_sense_id": "clause_pause",
       "related_l4_ops": [],
       "sense_branches": [
         {
@@ -24307,20 +24324,15 @@
           "refined_role_title": "状态变化结果"
         },
         {
-          "when": "arg_continuative_form",
+          "when": "default",
           "sense_id": "clause_pause",
           "short_label": "中顿",
           "refined_role_title": "连用中顿"
-        },
-        {
-          "when": "default",
-          "sense_id": "manner_degree",
-          "short_label": "方式",
-          "refined_role_title": "状语从句修饰"
         }
       ],
       "match": {
-        "method": "clausal_adverbial"
+        "method": "clausal_adverbial",
+        "condition": "!has_marker & !arg_has_sentence_ending & arg_ends_in_continuative"
       }
     },
     {
@@ -24654,21 +24666,6 @@
           "nmod"
         ]
       }
-    },
-    {
-      "id": "r2.dep.general",
-      "category": "clause_and_mod",
-      "entry_id": "relation.mod.general_dep",
-      "target_kind": "bunsetsu_dep",
-      "short_label": "限定",
-      "refined_role_title": "一般句法关联",
-      "preserves_l7_label": false,
-      "priority": 10,
-      "clause_relation_kind": null,
-      "default_sense_id": null,
-      "related_l4_ops": [],
-      "sense_branches": [],
-      "match": {}
     }
   ],
   "morphology_group_rules": [

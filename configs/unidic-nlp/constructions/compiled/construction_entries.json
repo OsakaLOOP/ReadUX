@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-entries.v3",
-  "catalog_revision": "ed065788d9eef2ce",
+  "catalog_revision": "7ada0b354cee6398",
   "category_labels": {
     "compound_postposition": "复合格助词",
     "clausal_connective": "从句接续",
@@ -10258,6 +10258,53 @@
         {
           "ja": "彼とだけは話したくない。",
           "zh": "唯独不想和他说话。"
+        }
+      ]
+    },
+    "relation.stack.quote_focus": {
+      "id": "relation.stack.quote_focus",
+      "canonical_form": "〜と＋提示／限定",
+      "function_title": "引述与提示限定",
+      "category_label_override": "引述叠加",
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "引用助词「と」标示前面语句的引述或思考内容，其后叠加「しか・は・も・だけ」等提示或限定助词，以补充否定限定、对比或追加语气。",
+        "contextual_template": "通过「{marker}」将「{source}」作为引述内容并附加提示或范围限定，连接后项「{target}」。"
+      },
+      "senses": [
+        {
+          "id": "quote_limitative",
+          "title": "引述范围限定",
+          "generic": "在引述内容后叠加「しか・だけ」等限定助词，常呼应否定谓语表示“只能作此想法/只得如此表达”。",
+          "contextual_template": "将「{source}」作为引述内容并加以范围限定，引出后续「{target}」。"
+        },
+        {
+          "id": "quote_topic_focus",
+          "title": "引述提示对比",
+          "generic": "在引述助词「と」后叠加「は・も」等提示助词，凸显对比、追加或让步语气。",
+          "contextual_template": "以「{marker}」引述「{source}」并叠加提示焦点，连接「{target}」。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "quote_stack",
+          "text": "引述内容 ＋ と ＋ 限定／提示助词 ＋ 言说・思考谓语"
+        }
+      ],
+      "usage_notes": [
+        "此处的「と」属于引述标记，并非表示共同动作对象的格助词；与「しか〜ない」呼应时表示“只能认为……／只能说……”。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "そうとしか思えない。",
+          "zh": "只能这么认为。"
+        },
+        {
+          "ja": "行くとも言わなかった。",
+          "zh": "也没有说要去。"
         }
       ]
     },
