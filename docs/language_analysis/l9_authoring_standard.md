@@ -154,7 +154,7 @@ L9 `entries/*.json` 对齐《大辞林》等规范日语词典的释义颗粒度
    - **当前误判现象**（右侧面板标题、构成片段、叠加层次或弧线短标签）；
    - **运行模式**（桌面 Tauri / Web WASM `?runtime=wasm` / 静态预览 `frontend:dev`，因是否运行 GiNZA 及缓存存储位置不同）。
 2. **Agent 排查四步法**
-   - **低噪音复现**：运行 `python -X utf8 scripts/inspect_l9_sentence.py "例句"`（改过 Rust 源码后加 `--build`；若手头已有缓存 JSON，用 `--json <path>`），禁止直接将 `readux-nlp inspect` 全量输出打入上下文；
+   - **低噪音复现**：运行 `python -X utf8 scripts/inspect_l9_sentence.py "例句"`；涉及 GiNZA 依存切分/标签（如 `advcl`/`mark`/`ccomp`）时加 `--ginza`（经 `stdio` 执行 `analyze` + `enrich`），改过 Rust 源码后加 `--build`；若手头已有缓存 JSON，用 `--json <path>`。禁止直接将 `readux-nlp inspect` 全量输出打入上下文；
    - **定层归因**：先检查 `[L7 Bunsetsu / CaseRelations / Modifications]`（重点排查 `adjustments`、引号域 `QuoteScope`、接续词/助动词是否误入 `connective_morpheme_indices` 或错连 `advcl`），再检查 `[L9 Occurrences / RelationExplanations / MorphologyGroups]` 的 `rule_id`、`particle_stack` 与 `evidence`；
    - **精准查规则**：运行 `python -X utf8 scripts/inspect_json_summary.py --id <rule_id_or_entry_id>` 直接查看对应规则与词条，禁止整文件读取源 JSON；
    - **补用例与联动提醒**：对依赖 GiNZA `dep_label`（如 `advcl`/`ccomp`/`dep`）才能触发的问题，须在 [construction_relations/tests.rs](../../crates/readux-nlp/src/construction_relations/tests.rs) 构造显式单元回归；改完后若涉及浏览器 `?runtime=wasm`，提示重建 `npm run wasm:build` 并清理 IndexedDB `readux-web-vault.v1/unit_cache`。

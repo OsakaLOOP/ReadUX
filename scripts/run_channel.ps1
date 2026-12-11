@@ -76,7 +76,9 @@ function Clear-TargetIfOverLimit {
         throw "refusing to clean a target path outside the workspace."
     }
 
-    $profiles = @(Get-TargetProfileDirectories $targetPath)
+    # 当前渠道对应的 profile（dev→debug，insider→release）最后清理，其余按最旧优先
+    $currentProfile = if ($Channel -eq "dev") { "debug" } else { "release" }
+    $profiles = @(Get-TargetProfileDirectories $targetPath | Sort-Object @{ Expression = { $_.Name -eq $currentProfile } }, LastWriteUtc, Name)
     if ($profiles.Count -eq 0) {
         Write-Output ("target exceeds 8 GiB ({0:N2} GiB), but no Cargo profile directories were found to clean." -f ($targetBytes / 1GB))
         return

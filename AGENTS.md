@@ -41,9 +41,10 @@ ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次�
   python -X utf8 scripts/inspect_json_summary.py --file configs/unidic-nlp/constructions/source/rules/g3_predicates.json
   python -X utf8 scripts/inspect_json_summary.py --id r1.stack.quote_focus
   ```
-- **禁止直接打印 `readux-nlp inspect` 200+ KB 原始 JSON 到上下文**。排查单句 L4/L7/L9 误判一律先用低噪音摘要脚本：
+- **禁止直接打印 `readux-nlp inspect` 200+ KB 原始 JSON 到上下文**。排查单句 L4/L7/L9 误判一律先用低噪音摘要脚本（`inspect` 不运行 GiNZA；排查依赖 GiNZA 依存的问题请加 `--ginza`）：
   ```powershell
   python -X utf8 scripts/inspect_l9_sentence.py "例句"
+  python -X utf8 scripts/inspect_l9_sentence.py --ginza "例句"
   ```
 
 ### 2.3 简略测试与编译输出
@@ -67,7 +68,7 @@ ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次�
 | 前端类型检查与构建 | `npx vue-tsc --noEmit`、`npm run build` | `build` 自动执行规则编译与静态资源打包 |
 | WASM 构建与一致性检查 | `npm run wasm:build`、`npm run wasm:verify` | 构建 `readux-wasm` 并核验协议对齐 |
 | 本地预览与调试 | `npm run frontend:dev` / `npm run l7:dev` / `npm run acceptance` / `npm run dev` | 分别为静态前端、L7 观察台、NLP bridge、Windows 桌面开发渠道 |
-| 低噪音单句诊断 | `python -X utf8 scripts/inspect_l9_sentence.py "例句"` | 紧凑打印 Morphemes 与 L4/L7/L9 核心字段（改源码后加 `--build`） |
+| 低噪音单句诊断 | `python -X utf8 scripts/inspect_l9_sentence.py [--ginza] "例句"` | 紧凑打印 Morphemes 与 L4/L7/L9 核心字段（加 `--ginza` 启用 GiNZA 依存；改源码后加 `--build`） |
 | 规则/词条精准查询 | `python -X utf8 scripts/inspect_json_summary.py --id <id>` | 按规则或词条 ID 抽取源 JSON，避免通读大文件 |
 | 原始单句 JSON（按需） | `cargo run -p readux-core --bin readux-nlp -- inspect cwj "例句"` | 仅在需导出全量 `UnifiedDocument` 供脚本读取时使用 |
 

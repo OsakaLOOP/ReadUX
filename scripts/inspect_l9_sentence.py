@@ -5,7 +5,8 @@ morphemes、L4 morphology、L7 bunsetsu/case_relations/modifications、L9 occurr
 
 用法：
   python -X utf8 scripts/inspect_l9_sentence.py "例句"
-  python -X utf8 scripts/inspect_l9_sentence.py --mode csj "例句"
+  python -X utf8 scripts/inspect_l9_sentence.py --ginza "例句"
+  python -X utf8 scripts/inspect_l9_sentence.py --mode csj --ginza "例句"
   python -X utf8 scripts/inspect_l9_sentence.py --build "例句"
   python -X utf8 scripts/inspect_l9_sentence.py --json path/to/unified.json
 """
@@ -22,27 +23,76 @@ ROOT = Path(__file__).resolve().parents[1]
 DEBUG_BIN = ROOT / "target" / "debug" / ("readux-nlp.exe" if sys.platform == "win32" else "readux-nlp")
 
 
-def run_inspect(text: str, mode: str, force_build: bool) -> dict[str, Any]:
+def _resolve_cmd(subargs: list[str], force_build: bool) -> list[str]:
     if not force_build and DEBUG_BIN.is_file():
-        cmd = [str(DEBUG_BIN), "inspect", mode, text]
-    else:
-        cmd = ["cargo", "run", "-q", "-p", "readux-core", "--bin", "readux-nlp", "--", "inspect", mode, text]
+        return [str(DEBUG_BIN), *subargs]
+    return ["cargo", "run", "-q", "-p", "readux-core", "--bin", "readux-nlp", "--", *subargs]
 
-    proc = subprocess.run(
+
+def run_inspect(text: str, mode: str, force_build: bool, use_ginza: bool) -> dict[str, Any]:
+    if not use_ginza:
+        cmd = _resolve_cmd(["inspect", mode, text], force_build)
+        proc = subprocess.run(
+            cmd,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"readux-nlp 执行失败 (code={proc.returncode}):\n{proc.stderr.strip()}")
+        raw = proc.stdout
+        idx = raw.find("{")
+        if idx == -1:
+            raise RuntimeError(f"输出中未找到 JSON：\n{raw[:400]}")
+        return json.loads(raw[idx:])
+
+    cmd = _resolve_cmd(["stdio"], force_build)
+    proc = subprocess.Popen(
         cmd,
         cwd=ROOT,
-        capture_output=True,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
         encoding="utf-8",
         errors="replace",
     )
-    if proc.returncode != 0:
-        raise RuntimeError(f"readux-nlp 执行失败 (code={proc.returncode}):\n{proc.stderr.strip()}")
-    raw = proc.stdout
-    idx = raw.find("{")
-    if idx == -1:
-        raise RuntimeError(f"输出中未找到 JSON：\n{raw[:400]}")
-    return json.loads(raw[idx:])
+    assert proc.stdin is not None and proc.stdout is not None
+    try:
+        proc.stdin.write(json.dumps({"command": "analyze", "text": text, "register": mode}, ensure_ascii=False) + "\n")
+        proc.stdin.flush()
+        line1 = proc.stdout.readline()
+        if not line1:
+            raise RuntimeError(f"readux-nlp stdio analyze 无输出：{proc.stderr.read().strip()}")
+        r1 = json.loads(line1)
+        if r1.get("error") or not r1.get("result"):
+            raise RuntimeError(f"readux-nlp analyze 失败：{r1.get('error') or r1}")
+        aid = r1["result"]["id"]
+
+        proc.stdin.write(json.dumps({"command": "enrich", "analysis_id": aid}, ensure_ascii=False) + "\n")
+        proc.stdin.flush()
+        line2 = proc.stdout.readline()
+        if not line2:
+            raise RuntimeError(f"readux-nlp stdio enrich 无输出：{proc.stderr.read().strip()}")
+        r2 = json.loads(line2)
+        if r2.get("error") or not r2.get("result"):
+            raise RuntimeError(f"readux-nlp enrich 失败：{r2.get('error') or r2}")
+        providers = r2["result"].get("providers") or []
+        failed_providers = [p for p in providers if p.get("status") not in ("ready", "cached")]
+        if not providers or failed_providers:
+            print(
+                f"[WARN] GiNZA 富化状态异常: {providers or '无 provider 返回'}（请检查 experiments/ginza311 环境）",
+                file=sys.stderr,
+            )
+        return r2["result"]["document"]
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()
 
 
 def print_summary(data: dict[str, Any], sections: set[str]) -> None:
@@ -155,11 +205,21 @@ def print_summary(data: dict[str, Any], sections: set[str]) -> None:
                 f"label='{mg.get('row_label')}' surface='{mg.get('surface')}'{mg.get('char_range')} ops={mg.get('encloses_operator_ids')}"
             )
 
+        crels = construction.get("clause_relations") or []
+        print(f"\n[L9 ClauseRelations ({len(crels)})]")
+        for cr in crels:
+            print(
+                f"  {cr.get('id')} src={cr.get('source')} kind={cr.get('kind')} "
+                f"role='{cr.get('role_label')}' marker='{cr.get('marker_surface')}'{cr.get('marker_range')} "
+                f"sub={cr.get('sub_range')} host={cr.get('host_range')}"
+            )
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="低噪音单句 L4/L7/L9 诊断摘要工具")
     parser.add_argument("text", nargs="?", help="待分析日文句子")
     parser.add_argument("--mode", choices=["cwj", "csj"], default="cwj", help="UniDic 语域（默认 cwj）")
+    parser.add_argument("--ginza", action="store_true", help="启用本地 GiNZA 依存富化（通过 stdio analyze+enrich）")
     parser.add_argument("--build", action="store_true", help="强制通过 cargo run 重新编译执行（源码修改后使用）")
     parser.add_argument("--json", dest="json_path", help="直接读取已保存的 UnifiedDocument JSON 文件")
     parser.add_argument("--section", default="all", help="过滤输出层：all 或逗号分隔 morph,l4,l7,l9")
@@ -169,7 +229,7 @@ def main() -> int:
         raw = Path(args.json_path).read_text(encoding="utf-8-sig")
         data = json.loads(raw[raw.index("{"):])
     elif args.text:
-        data = run_inspect(args.text, args.mode, args.build)
+        data = run_inspect(args.text, args.mode, args.build, args.ginza)
     else:
         parser.print_help()
         return 1
