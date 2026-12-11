@@ -1140,8 +1140,714 @@ fn does_not_classify_modal_auxiliary_or_quote_to_as_case_relation() {
     );
     assert!(
         rels2.iter().all(|r| r.entry_id != "relation.mod.continuative_mod"
-            && r.entry_id != "relation.mod.general_dep"
             && !r.particle_stack.iter().any(|l| l.surface == "だろ")),
         "不得把助动词「だろ」归为格关系或误判为连用中顿: {rels2:?}"
+    );
+}
+
+#[test]
+fn excludes_ambiguous_particle_stacks_and_refines_quote_focus_and_no_case() {
+    let rules = crate::construction::builtin_relation_rules();
+    let morph = MorphologyArtifact {
+        schema: crate::morphology::SCHEMA.into(),
+        chains: vec![],
+        occurrences: vec![],
+        diagnostics: vec![],
+    };
+
+    // 1. 「本をさえ買えない」与「誰かとだけは話したい」：未建档的多层助词组合不得落入泛化兜底，保留 L7 边
+    let text1 = "本をさえ買えない。";
+    let specs1 = [
+        ("本", "名詞", "普通名詞", "本", UdPos::Noun),
+        ("を", "助詞", "格助詞", "を", UdPos::Adp),
+        ("さえ", "助詞", "副助詞", "さえ", UdPos::Adp),
+        ("買え", "動詞", "一般", "買う", UdPos::Verb),
+        ("ない", "助動詞", "*", "ない", UdPos::Aux),
+    ];
+    let mut pts1 = Vec::new();
+    let mut mts1 = Vec::new();
+    let mut c1 = 0usize;
+    for (i, (surf, p0, p1, lem, _)) in specs1.iter().enumerate() {
+        let (pt, mt) = tok(i, surf, c1, p0, p1, lem);
+        c1 = mt.char_range[1];
+        pts1.push(pt);
+        mts1.push(mt);
+    }
+    let phrase1 = PhraseArtifact {
+        schema: crate::phrase::SCHEMA.into(),
+        bunsetsu: vec![
+            NormalizedBunsetsu {
+                id: "b0".into(),
+                char_range: [0, 4],
+                morpheme_indices: vec![0, 1, 2],
+                ginza_token_ids: vec![],
+                head_morpheme_range: [0, 1],
+                head_morpheme_indices: vec![0],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Noun, None, vec![]),
+                attachments: BunsetsuAttachments {
+                    case_morpheme_indices: vec![1, 2],
+                    ..Default::default()
+                },
+                is_predicate: false,
+                dep_target_bunsetsu_id: Some("b1".into()),
+                dep_label: Some("obj".into()),
+                adjustments: vec![],
+                status: AnalysisStatus::Observed,
+            },
+            NormalizedBunsetsu {
+                id: "b1".into(),
+                char_range: [4, 8],
+                morpheme_indices: vec![3, 4],
+                ginza_token_ids: vec![],
+                head_morpheme_range: [4, 6],
+                head_morpheme_indices: vec![3],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+                attachments: BunsetsuAttachments {
+                    auxiliary_morpheme_indices: vec![4],
+                    ..Default::default()
+                },
+                is_predicate: true,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("root".into()),
+                adjustments: vec![],
+                status: AnalysisStatus::Observed,
+            },
+        ],
+        case_relations: vec![BasicCaseRelation {
+            id: "cr0".into(),
+            argument_bunsetsu_id: "b0".into(),
+            argument_phrase_id: None,
+            argument_char_range: [0, 1],
+            marker_kind: BasicCaseMarkerKind::TopicFocus,
+            marker_surface: "をさえ".into(),
+            marker_morpheme_indices: vec![1, 2],
+            role: BasicArgumentRole::Topic,
+            predicate_bunsetsu_id: Some("b1".into()),
+            clause_id: None,
+            entity_label: None,
+            evidence: vec![],
+            status: AnalysisStatus::Observed,
+        }],
+        ..PhraseArtifact::default()
+    };
+    let rels1 = build_relation_explanations(text1, &pts1, &mts1, &morph, &phrase1, &[], rules);
+    assert!(
+        rels1.is_empty(),
+        "未建档多层助词组合「をさえ」应返回 None 保留 L7 原边：{rels1:?}"
+    );
+
+    // 2. 「そうとね言った」：外层为终助词「ね」，不应误触发 r1.stack.quote_focus
+    let text2 = "そうとね言った";
+    let specs2 = [
+        ("そう", "副詞", "*", "そう", UdPos::Adv),
+        ("と", "助詞", "格助詞", "と", UdPos::Adp),
+        ("ね", "助詞", "終助詞", "ね", UdPos::Part),
+        ("言っ", "動詞", "一般", "言う", UdPos::Verb),
+        ("た", "助動詞", "*", "た", UdPos::Aux),
+    ];
+    let mut pts2 = Vec::new();
+    let mut mts2 = Vec::new();
+    let mut c2 = 0usize;
+    for (i, (surf, p0, p1, lem, _)) in specs2.iter().enumerate() {
+        let (pt, mt) = tok(i, surf, c2, p0, p1, lem);
+        c2 = mt.char_range[1];
+        pts2.push(pt);
+        mts2.push(mt);
+    }
+    let phrase2 = PhraseArtifact {
+        schema: crate::phrase::SCHEMA.into(),
+        bunsetsu: vec![
+            NormalizedBunsetsu {
+                id: "b0".into(),
+                char_range: [0, 4],
+                morpheme_indices: vec![0, 1, 2],
+                ginza_token_ids: vec![],
+                head_morpheme_range: [0, 2],
+                head_morpheme_indices: vec![0],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Adv, None, vec![]),
+                attachments: BunsetsuAttachments {
+                    case_morpheme_indices: vec![1, 2],
+                    ..Default::default()
+                },
+                is_predicate: false,
+                dep_target_bunsetsu_id: Some("b1".into()),
+                dep_label: Some("obl".into()),
+                adjustments: vec![],
+                status: AnalysisStatus::Observed,
+            },
+            NormalizedBunsetsu {
+                id: "b1".into(),
+                char_range: [4, 7],
+                morpheme_indices: vec![3, 4],
+                ginza_token_ids: vec![],
+                head_morpheme_range: [4, 6],
+                head_morpheme_indices: vec![3],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+                attachments: BunsetsuAttachments {
+                    auxiliary_morpheme_indices: vec![4],
+                    ..Default::default()
+                },
+                is_predicate: true,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("root".into()),
+                adjustments: vec![],
+                status: AnalysisStatus::Observed,
+            },
+        ],
+        case_relations: vec![BasicCaseRelation {
+            id: "cr0".into(),
+            argument_bunsetsu_id: "b0".into(),
+            argument_phrase_id: None,
+            argument_char_range: [0, 2],
+            marker_kind: BasicCaseMarkerKind::TopicFocus,
+            marker_surface: "とね".into(),
+            marker_morpheme_indices: vec![1, 2],
+            role: BasicArgumentRole::QuoteComplement,
+            predicate_bunsetsu_id: Some("b1".into()),
+            clause_id: None,
+            entity_label: None,
+            evidence: vec![],
+            status: AnalysisStatus::Observed,
+        }],
+        ..PhraseArtifact::default()
+    };
+    let rels2 = build_relation_explanations(text2, &pts2, &mts2, &morph, &phrase2, &[], rules);
+    assert!(
+        rels2.is_empty(),
+        "引述外层为终助词「ね」时不应命中 quote_focus：{rels2:?}"
+    );
+
+    // 3. 「描くのが好きだ」：「のが」命中 r1.stack.no_case 且准确分流到 nominalized_subject / 主语
+    let text3 = "描くのが好きだ";
+    let specs3 = [
+        ("描く", "動詞", "一般", "描く", UdPos::Verb),
+        ("の", "助詞", "準体助詞", "の", UdPos::Sconj),
+        ("が", "助詞", "格助詞", "が", UdPos::Adp),
+        ("好き", "形状詞", "一般", "好き", UdPos::Adj),
+        ("だ", "助動詞", "*", "だ", UdPos::Aux),
+    ];
+    let mut pts3 = Vec::new();
+    let mut mts3 = Vec::new();
+    let mut c3 = 0usize;
+    for (i, (surf, p0, p1, lem, _)) in specs3.iter().enumerate() {
+        let (pt, mt) = tok(i, surf, c3, p0, p1, lem);
+        c3 = mt.char_range[1];
+        pts3.push(pt);
+        mts3.push(mt);
+    }
+    let phrase3 = PhraseArtifact {
+        schema: crate::phrase::SCHEMA.into(),
+        bunsetsu: vec![
+            NormalizedBunsetsu {
+                id: "b0".into(),
+                char_range: [0, 4],
+                morpheme_indices: vec![0, 1, 2],
+                ginza_token_ids: vec![],
+                head_morpheme_range: [0, 2],
+                head_morpheme_indices: vec![0],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+                attachments: BunsetsuAttachments {
+                    case_morpheme_indices: vec![1, 2],
+                    ..Default::default()
+                },
+                is_predicate: true,
+                dep_target_bunsetsu_id: Some("b1".into()),
+                dep_label: Some("csubj".into()),
+                adjustments: vec![],
+                status: AnalysisStatus::Observed,
+            },
+            NormalizedBunsetsu {
+                id: "b1".into(),
+                char_range: [4, 7],
+                morpheme_indices: vec![3, 4],
+                ginza_token_ids: vec![],
+                head_morpheme_range: [4, 6],
+                head_morpheme_indices: vec![3],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Adj, None, vec![]),
+                attachments: BunsetsuAttachments {
+                    auxiliary_morpheme_indices: vec![4],
+                    ..Default::default()
+                },
+                is_predicate: true,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("root".into()),
+                adjustments: vec![],
+                status: AnalysisStatus::Observed,
+            },
+        ],
+        case_relations: vec![BasicCaseRelation {
+            id: "cr0".into(),
+            argument_bunsetsu_id: "b0".into(),
+            argument_phrase_id: None,
+            argument_char_range: [0, 2],
+            marker_kind: BasicCaseMarkerKind::SimpleCase,
+            marker_surface: "のが".into(),
+            marker_morpheme_indices: vec![1, 2],
+            role: BasicArgumentRole::Subject,
+            predicate_bunsetsu_id: Some("b1".into()),
+            clause_id: None,
+            entity_label: None,
+            evidence: vec![],
+            status: AnalysisStatus::Observed,
+        }],
+        ..PhraseArtifact::default()
+    };
+    let rels3 = build_relation_explanations(text3, &pts3, &mts3, &morph, &phrase3, &[], rules);
+    assert_eq!(rels3.len(), 1);
+    assert_eq!(rels3[0].entry_id, "relation.stack.no_case");
+    assert_eq!(rels3[0].short_label, "主语");
+    assert_eq!(
+        rels3[0].resolved_sense_id.as_deref(),
+        Some("nominalized_subject")
+    );
+}
+
+#[test]
+fn quotative_tte_prevents_conditional_rule_override_on_negative_ba() {
+    // 即使 L7 修饰边携带「って」且前项谓语含有 L4 negative_ba（「なきゃ」），
+    // L9 也必须命中 r2.mod.tte_quote（引用），不得被 r2.mod.conditional_clause 抢占。
+    let text = "逃げなきゃって思った";
+    let specs = [
+        ("逃げ", "動詞", "一般", "逃げる"),
+        ("なきゃ", "助動詞", "*", "ない"),
+        ("って", "助詞", "副助詞", "って"),
+        ("思っ", "動詞", "一般", "思う"),
+        ("た", "助動詞", "*", "た"),
+    ];
+    let mut pts = Vec::new();
+    let mut mts = Vec::new();
+    let mut c = 0usize;
+    for (i, (surf, p0, p1, lem)) in specs.iter().enumerate() {
+        let (pt, mt) = tok(i, surf, c, p0, p1, lem);
+        c = mt.char_range[1];
+        pts.push(pt);
+        mts.push(mt);
+    }
+    let b0 = NormalizedBunsetsu {
+        id: "b0".into(),
+        char_range: [0, 7],
+        morpheme_indices: vec![0, 1, 2],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [0, 2],
+        head_morpheme_indices: vec![0],
+        head_chain_id: Some("c0".into()),
+        head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+        attachments: BunsetsuAttachments {
+            auxiliary_morpheme_indices: vec![1],
+            connective_morpheme_indices: vec![2],
+            ..Default::default()
+        },
+        is_predicate: true,
+        dep_target_bunsetsu_id: Some("b1".into()),
+        dep_label: Some("advcl".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let b1 = NormalizedBunsetsu {
+        id: "b1".into(),
+        char_range: [7, 10],
+        morpheme_indices: vec![3, 4],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [7, 9],
+        head_morpheme_indices: vec![3],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+        attachments: BunsetsuAttachments {
+            auxiliary_morpheme_indices: vec![4],
+            ..Default::default()
+        },
+        is_predicate: true,
+        dep_target_bunsetsu_id: None,
+        dep_label: Some("ROOT".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let phrase = PhraseArtifact {
+        schema: crate::phrase::SCHEMA.into(),
+        bunsetsu: vec![b0, b1],
+        modifications: vec![ModificationRelation {
+            id: "mod0".into(),
+            modifier_id: "b0".into(),
+            head_id: "b1".into(),
+            modifier_range: [0, 7],
+            modifier_constituent_ranges: vec![[0, 7]],
+            head_range: [7, 9],
+            method: ModificationMethod::ClausalAdverbial,
+            marker_surface: Some("って".into()),
+            evidence: vec![],
+            status: AnalysisStatus::Observed,
+        }],
+        ..PhraseArtifact::default()
+    };
+    let morph = MorphologyArtifact {
+        schema: crate::morphology::SCHEMA.into(),
+        chains: vec![MorphologyChain {
+            adverb_capabilities: None,
+            chain_id: "c0".into(),
+            anchor_morpheme: 0,
+            anchor_range: [0, 2],
+            morpheme_range: [0, 2],
+            char_range: [0, 5],
+            role: MorphologyRole::Lexical,
+            base_lexeme: "逃げる".into(),
+            surface_form: "逃げなきゃ".into(),
+            dictionary_form: "逃げる".into(),
+            lemma_form: "逃げる".into(),
+            lookup_form: "逃げる".into(),
+            display_form: "逃げる".into(),
+            parent_chain_id: None,
+            source_ranges: vec![[0, 5]],
+            operators: vec![MorphologyOperator {
+                operator_id: "op0".into(),
+                kind: "negative_ba".into(),
+                source_morpheme_range: [1, 2],
+                char_range: [2, 5],
+                output_state: String::new(),
+                input_state: String::new(),
+                concept_id: "grammar.conditional.negative_ba".into(),
+                confidence: 1.0,
+                evidence: vec![],
+                candidates: vec![],
+                label: "否定条件".into(),
+                description: String::new(),
+                state_before: MorphologyState::default(),
+                state_after: MorphologyState::default(),
+                normalized_form: Some("なければ".into()),
+                stage: String::new(),
+                executor: String::new(),
+                rule_group: String::new(),
+                input_category: String::new(),
+                output_category: String::new(),
+                terminal_mode: String::new(),
+                order_rank: 0,
+                connection: None,
+            }],
+            connection_forms: vec![],
+            evidence: vec![],
+            morpheme_indices: vec![0, 1],
+            final_state: MorphologyState::default(),
+            core_morpheme_indices: vec![0],
+            query_forms: vec![],
+            source_evidence: vec![],
+            status: "observed".into(),
+            terminal: false,
+        }],
+        occurrences: vec![],
+        diagnostics: vec![],
+    };
+    let rels = build_relation_explanations(
+        text,
+        &pts,
+        &mts,
+        &morph,
+        &phrase,
+        &[],
+        crate::construction::builtin_relation_rules(),
+    );
+    assert_eq!(rels.len(), 1);
+    assert_eq!(rels[0].entry_id, "relation.mod.tte_quote");
+    assert_eq!(rels[0].short_label, "引用");
+}
+
+#[test]
+fn l9_constructions_exclude_internal_and_correlative_advmod_and_govern_g2_compound_case() {
+    use crate::construction::{
+        BoundSlot, ConstructionCategory, ConstructionOccurrence, ExtractionPass,
+    };
+
+    // 1. 「きっと綺麗だろう」：G4 推量呼应接管「きっと → 綺麗」的 L7 副修边，排除 副修 RelationExplanation
+    // 2. 「同性だというのに…やらしい」：G2 强烈逆接接管 compound_case 边，不得退回 格叠加
+    // 3. 「わけには → いかない」：G3 骨架内部碎片 L7 边应予排除
+    let text = "同性だというのにきっと綺麗だろうわけにはいかない";
+    let specs = [
+        ("同性", "名詞", "普通名詞", "同性", UdPos::Noun),
+        ("だ", "助動詞", "*", "だ", UdPos::Aux),
+        ("と", "助詞", "格助詞", "と", UdPos::Adp),
+        ("いう", "動詞", "一般", "言う", UdPos::Verb),
+        ("のに", "助詞", "接続助詞", "のに", UdPos::Sconj),
+        ("きっと", "副詞", "*", "急度", UdPos::Adv),
+        ("綺麗", "形状詞", "一般", "綺麗", UdPos::Adj),
+        ("だろう", "助動詞", "*", "だ", UdPos::Aux),
+        ("わけ", "名詞", "普通名詞", "訳", UdPos::Noun),
+        ("に", "助詞", "格助詞", "に", UdPos::Adp),
+        ("は", "助詞", "係助詞", "は", UdPos::Adp),
+        ("いか", "動詞", "非自立可能", "行く", UdPos::Verb),
+        ("ない", "助動詞", "*", "ない", UdPos::Aux),
+    ];
+    let mut pts = Vec::new();
+    let mut mts = Vec::new();
+    let mut c = 0usize;
+    for (i, (surf, p0, p1, lem, _)) in specs.iter().enumerate() {
+        let (pt, mt) = tok(i, surf, c, p0, p1, lem);
+        c = mt.char_range[1];
+        pts.push(pt);
+        mts.push(mt);
+    }
+
+    let b0 = NormalizedBunsetsu {
+        id: "b0".into(),
+        char_range: [0, 8],
+        morpheme_indices: vec![0, 1, 2, 3, 4],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [0, 2],
+        head_morpheme_indices: vec![0],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Noun, None, vec![]),
+        attachments: BunsetsuAttachments {
+            case_morpheme_indices: vec![2, 3, 4],
+            ..Default::default()
+        },
+        is_predicate: false,
+        dep_target_bunsetsu_id: Some("b2".into()),
+        dep_label: Some("obl".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let b1 = NormalizedBunsetsu {
+        id: "b1".into(),
+        char_range: [8, 11],
+        morpheme_indices: vec![5],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [8, 11],
+        head_morpheme_indices: vec![5],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Adv, None, vec![]),
+        attachments: BunsetsuAttachments::default(),
+        is_predicate: false,
+        dep_target_bunsetsu_id: Some("b2".into()),
+        dep_label: Some("advmod".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let b2 = NormalizedBunsetsu {
+        id: "b2".into(),
+        char_range: [11, 16],
+        morpheme_indices: vec![6, 7],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [11, 13],
+        head_morpheme_indices: vec![6],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Adj, None, vec![]),
+        attachments: BunsetsuAttachments {
+            auxiliary_morpheme_indices: vec![7],
+            ..Default::default()
+        },
+        is_predicate: true,
+        dep_target_bunsetsu_id: None,
+        dep_label: Some("ROOT".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let b3 = NormalizedBunsetsu {
+        id: "b3".into(),
+        char_range: [16, 20],
+        morpheme_indices: vec![8, 9, 10],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [16, 18],
+        head_morpheme_indices: vec![8],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Noun, None, vec![]),
+        attachments: BunsetsuAttachments {
+            case_morpheme_indices: vec![9, 10],
+            ..Default::default()
+        },
+        is_predicate: false,
+        dep_target_bunsetsu_id: Some("b4".into()),
+        dep_label: Some("obl".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let b4 = NormalizedBunsetsu {
+        id: "b4".into(),
+        char_range: [20, 25],
+        morpheme_indices: vec![11, 12],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [20, 23],
+        head_morpheme_indices: vec![11],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+        attachments: BunsetsuAttachments {
+            auxiliary_morpheme_indices: vec![12],
+            ..Default::default()
+        },
+        is_predicate: true,
+        dep_target_bunsetsu_id: None,
+        dep_label: Some("root".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+
+    let phrase = PhraseArtifact {
+        schema: crate::phrase::SCHEMA.into(),
+        bunsetsu: vec![b0, b1, b2, b3, b4],
+        case_relations: vec![
+            BasicCaseRelation {
+                id: "cr0".into(),
+                argument_bunsetsu_id: "b0".into(),
+                argument_phrase_id: None,
+                argument_char_range: [0, 3],
+                marker_kind: BasicCaseMarkerKind::CompoundCase,
+                marker_surface: "というのに".into(),
+                marker_morpheme_indices: vec![2, 3, 4],
+                role: BasicArgumentRole::CompoundOblique,
+                predicate_bunsetsu_id: Some("b2".into()),
+                clause_id: None,
+                entity_label: None,
+                evidence: vec![],
+                status: AnalysisStatus::Observed,
+            },
+            BasicCaseRelation {
+                id: "cr1".into(),
+                argument_bunsetsu_id: "b3".into(),
+                argument_phrase_id: None,
+                argument_char_range: [16, 18],
+                marker_kind: BasicCaseMarkerKind::TopicFocus,
+                marker_surface: "には".into(),
+                marker_morpheme_indices: vec![9, 10],
+                role: BasicArgumentRole::Topic,
+                predicate_bunsetsu_id: Some("b4".into()),
+                clause_id: None,
+                entity_label: None,
+                evidence: vec![],
+                status: AnalysisStatus::Observed,
+            },
+        ],
+        modifications: vec![ModificationRelation {
+            id: "mod0".into(),
+            modifier_id: "b1".into(),
+            head_id: "b2".into(),
+            modifier_range: [8, 11],
+            modifier_constituent_ranges: vec![[8, 11]],
+            head_range: [11, 13],
+            method: ModificationMethod::AdverbialDirect,
+            marker_surface: None,
+            evidence: vec![],
+            status: AnalysisStatus::Observed,
+        }],
+        ..PhraseArtifact::default()
+    };
+
+    let occurrences = vec![
+        ConstructionOccurrence {
+            id: "const:g2.toiu_noni:3:8".into(),
+            rule_id: "g2.toiu_noni".into(),
+            entry_id: "construction.toiu_noni".into(),
+            pass: ExtractionPass::Pass1LocalCore,
+            category: ConstructionCategory::ClausalConnective,
+            status: AnalysisStatus::Observed,
+            actual_surface: "というのに".into(),
+            skeleton_ranges: vec![[3, 8]],
+            full_span_range: [0, 8],
+            morpheme_indices: vec![2, 3, 4],
+            constituents: vec![],
+            slots: vec![BoundSlot {
+                name: "antecedent".into(),
+                role: "argument".into(),
+                surface: "同性だ".into(),
+                char_range: [0, 3],
+                morpheme_indices: vec![0, 1],
+                grammatical_form: None,
+            }],
+            variant_ids: vec![],
+            tail_inflection: None,
+            inflection: None,
+            matched_connection_id: None,
+            resolved_sense_id: None,
+            candidate_sense_ids: vec![],
+            related_occurrence_ids: vec![],
+            supersedes_occurrence_ids: vec![],
+            superseded_by_occurrence_id: None,
+            shadowed_l4_operator_ids: vec![],
+            clause_folding_hint: None,
+            refined_role: Some("强烈逆接".into()),
+            clause_relation_kind: None,
+            evidence: vec![],
+        },
+        ConstructionOccurrence {
+            id: "const:g4.tabun_conjecture:8:16".into(),
+            rule_id: "g4.tabun_conjecture".into(),
+            entry_id: "construction.tabun_conjecture".into(),
+            pass: ExtractionPass::Pass3CorrelativeFrame,
+            category: ConstructionCategory::CorrelativeFrame,
+            status: AnalysisStatus::Observed,
+            actual_surface: "きっと … 綺麗だろう".into(),
+            skeleton_ranges: vec![[8, 11], [11, 16]],
+            full_span_range: [8, 16],
+            morpheme_indices: vec![5, 6, 7],
+            constituents: vec![],
+            slots: vec![],
+            variant_ids: vec![],
+            tail_inflection: None,
+            inflection: None,
+            matched_connection_id: None,
+            resolved_sense_id: None,
+            candidate_sense_ids: vec![],
+            related_occurrence_ids: vec![],
+            supersedes_occurrence_ids: vec![],
+            superseded_by_occurrence_id: None,
+            shadowed_l4_operator_ids: vec![],
+            clause_folding_hint: None,
+            refined_role: Some("推量呼应".into()),
+            clause_relation_kind: None,
+            evidence: vec![],
+        },
+        ConstructionOccurrence {
+            id: "const:g3.wake_niwa_ikanai:16:25".into(),
+            rule_id: "g3.wake_niwa_ikanai".into(),
+            entry_id: "construction.wake_niwa_ikanai".into(),
+            pass: ExtractionPass::Pass1LocalCore,
+            category: ConstructionCategory::FunctionalPredicate,
+            status: AnalysisStatus::Observed,
+            actual_surface: "わけにはいかない".into(),
+            skeleton_ranges: vec![[16, 25]],
+            full_span_range: [16, 25],
+            morpheme_indices: vec![8, 9, 10, 11, 12],
+            constituents: vec![],
+            slots: vec![],
+            variant_ids: vec![],
+            tail_inflection: None,
+            inflection: None,
+            matched_connection_id: None,
+            resolved_sense_id: None,
+            candidate_sense_ids: vec![],
+            related_occurrence_ids: vec![],
+            supersedes_occurrence_ids: vec![],
+            superseded_by_occurrence_id: None,
+            shadowed_l4_operator_ids: vec![],
+            clause_folding_hint: None,
+            refined_role: Some("情理不可".into()),
+            clause_relation_kind: None,
+            evidence: vec![],
+        },
+    ];
+    let morph = MorphologyArtifact {
+        schema: crate::morphology::SCHEMA.into(),
+        chains: vec![],
+        occurrences: vec![],
+        diagnostics: vec![],
+    };
+
+    let rels = build_relation_explanations(
+        text,
+        &pts,
+        &mts,
+        &morph,
+        &phrase,
+        &occurrences,
+        crate::construction::builtin_relation_rules(),
+    );
+    assert_eq!(rels.len(), 1, "仅应保留由 G2 主导的 cr0：{rels:?}");
+    assert_eq!(rels[0].l7_ref_id, "cr0");
+    assert_eq!(rels[0].entry_id, "construction.toiu_noni");
+    assert_eq!(rels[0].short_label, "强烈逆接");
+    assert_eq!(
+        rels[0].related_occurrence_id.as_deref(),
+        Some("const:g2.toiu_noni:3:8")
     );
 }

@@ -122,8 +122,14 @@ fn match_skeleton_slots(
             if probe >= ctx.morphemes.len() {
                 break;
             }
-            // 不允许跨越硬标点
-            if gap > 0 && (cursor..probe).any(|k| ctx.is_hard_punct(k)) {
+            // 不允许跨越硬标点、省略号或口语引述「って」边界
+            if gap > 0
+                && (cursor..probe).any(|k| {
+                    ctx.is_hard_punct(k)
+                        || ctx.is_quotative_break(k)
+                        || ctx.morphemes[k].surface == "…"
+                })
+            {
                 break;
             }
             for alt in &slot.alternatives {
@@ -235,8 +241,19 @@ fn try_match_local_rule(
         }
     }
 
-    // 预查宿主主句特征（用于排他条件与多义分支判定）
-    let host_head_b = ctx.host_head_bunsetsu_for_morpheme(end_m);
+    // 预查宿主主句特征（用于排他条件与多义分支判定）；非言说/感知槽位禁止越过口语引述「って」绑定外层主句
+    let allow_cross_quote_host = consequent.as_ref().is_some_and(|c| {
+        c.accept
+            .iter()
+            .any(|a| a == "predicate_speech" || a == "predicate_perception")
+    });
+    let host_head_b = ctx.host_head_bunsetsu_for_morpheme(end_m).filter(|&hb| {
+        allow_cross_quote_host
+            || ctx.phrase.bunsetsu[hb]
+                .head_morpheme_indices
+                .first()
+                .is_none_or(|&hm| !ctx.crosses_quotative_break(end_m, hm))
+    });
     let host_is_negative = host_head_b.is_some_and(|bi| ctx.bunsetsu_has_l4_operator(bi, "negative"));
     let host_is_past = host_head_b.is_some_and(|bi| ctx.bunsetsu_has_past(bi));
 

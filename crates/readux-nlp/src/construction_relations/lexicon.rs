@@ -120,7 +120,7 @@ pub(super) fn mod_method_name(method: ModificationMethod) -> &'static str {
 pub(super) fn resolve_dynamic_short_label(
     strategy: &str,
     eval: &RelEvalInput<'_>,
-    default_label: &str,
+    _default_label: &str,
 ) -> Option<String> {
     match strategy {
         "no_case_suffix" => {
@@ -128,31 +128,8 @@ pub(super) fn resolve_dynamic_short_label(
                 "のは" => "主题",
                 "のが" => "主语",
                 "のを" => "直宾",
-                _ => "内容",
-            };
-            Some(lbl.into())
-        }
-        "stack_role_inferred" => {
-            let inner_role = eval.stack.first().map(|l| l.role.as_str()).unwrap_or("");
-            let inner_case = eval.stack.iter().find(|l| l.role == "case").map(|l| l.surface.as_str());
-            let outer_role = eval.stack.last().map(|l| l.role.as_str()).unwrap_or("");
-            let lbl = match (inner_role, inner_case, outer_role) {
-                ("quotative", _, "topic_contrast") => "对比",
-                ("quotative", _, "limitative") => "限定",
-                ("quotative", _, _) => "引用",
-                (_, Some("から"), _) => "起点",
-                (_, Some("まで"), _) => "终点",
-                (_, Some("より"), _) => "基准",
-                (_, Some("へ"), _) => "着点",
-                (_, Some("と"), "topic_contrast") => "对比",
-                (_, Some("に"), _) => "对象",
-                (_, Some("で"), _) => "范围",
-                (_, _, "topic_contrast") => "对比",
-                (_, _, "additive") => "追加",
-                (_, _, "limitative") => "限定",
-                (_, _, "emphatic") => "强调",
-                (_, _, "exemplification") => "列举",
-                _ => default_label,
+                "のも" => "追加",
+                _ => "对象",
             };
             Some(lbl.into())
         }
@@ -265,6 +242,7 @@ pub(super) fn classify_particle_layer(
         | "ば" | "たら" | "なら" | "し" | "たり" | "だり" => {
             Some(("conjunctive", "分句接续", None))
         }
+        "か" if pos1 == "副助詞" => Some(("indeterminate", "不定助词", None)),
         "か" | "ね" | "よ" | "な" | "さ" | "わ" | "ぞ" | "ぜ" | "かな" | "よね" | "じゃん" => {
             Some(("sentence_final", "句末语气", None))
         }

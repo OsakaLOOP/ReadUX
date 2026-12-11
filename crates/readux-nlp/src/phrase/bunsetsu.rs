@@ -45,6 +45,13 @@ pub fn build_normalized_bunsetsu(
     // 2. 执行确定性边界修正规则。
     drafts = apply_punctuation_split_rule(drafts, token_identities);
     drafts = apply_quote_boundary_rule(text, drafts, morphemes, token_identities);
+    drafts = apply_post_comma_quote_particle_merge_rule(
+        text,
+        drafts,
+        morphemes,
+        token_identities,
+        alignment,
+    );
     drafts = apply_verb_compound_review_rule(
         drafts,
         morphemes,
@@ -656,6 +663,132 @@ fn apply_quote_boundary_rule(
     }
 
     drafts.retain(|d| !d.morpheme_indices.is_empty());
+    drafts
+}
+
+/// 规则 1c：将顿号或省略号等停顿标点后仅包含口语/常规引述助词（如「逃げなきゃ、って」「がんばらないと……って、」「食べてからでないと……って、」）的片段并回前项文节，
+/// 避免标点切分把「って」「と」孤立为无依存或断连文节并丢失前项的引述标记。
+fn apply_post_comma_quote_particle_merge_rule(
+    text: &str,
+    mut drafts: Vec<DraftBunsetsu>,
+    morphemes: &[MorphemeToken],
+    token_identities: &[TokenIdentity],
+    alignment: &SourceAlignmentIndex,
+) -> Vec<DraftBunsetsu> {
+    let chars: Vec<char> = text.chars().collect();
+    let has_newline_between = |left_m: usize, right_m: usize| -> bool {
+        let s = morphemes[left_m].char_range[1];
+        let e = morphemes[right_m].char_range[0];
+        s < e && e <= chars.len() && chars[s..e].iter().any(|&c| c == '\n')
+    };
+    let is_ellipsis_or_pause = |m_idx: usize| -> bool {
+        matches!(
+            morphemes[m_idx].surface.as_str(),
+            "…" | "……" | "・" | "〜" | "～" | "ー"
+        )
+    };
+
+    let mut idx = 1;
+    while idx < drafts.len() {
+        let prev_last = drafts[idx - 1].morpheme_indices.last().copied();
+        let cur_first = drafts[idx].morpheme_indices.first().copied();
+        let (Some(p_last), Some(c_first)) = (prev_last, cur_first) else {
+            idx += 1;
+            continue;
+        };
+
+        let prev_ends_with_comma = token_identities[p_last].identity.has_subkind("comma");
+        let prev_ends_with_ellipsis = is_ellipsis_or_pause(p_last);
+        let prev_ends_with_sentence_end = token_identities[p_last].identity.has_subkind("period")
+            || matches!(
+                morphemes[p_last].surface.as_str(),
+                "。" | "！" | "？" | "!" | "?" | "「" | "『" | "（" | "("
+            );
+        let prev_has_content = drafts[idx - 1].morpheme_indices.iter().any(|&m| {
+            !matches!(token_identities[m].identity.ud_pos, UdPos::Punct | UdPos::Sym)
+        });
+        if !prev_has_content || has_newline_between(p_last, c_first) {
+            idx += 1;
+            continue;
+        }
+
+        let non_punct: Vec<usize> = drafts[idx]
+            .morpheme_indices
+            .iter()
+            .copied()
+            .filter(|&m| !matches!(token_identities[m].identity.ud_pos, UdPos::Punct | UdPos::Sym))
+            .collect();
+        if non_punct.is_empty() {
+            idx += 1;
+            continue;
+        }
+
+        let first_m = non_punct[0];
+        let first_surf = morphemes[first_m].surface.as_str();
+        let first_pos = token_identities[first_m].identity.ud_pos;
+        let leading_only_ellipsis = drafts[idx]
+            .morpheme_indices
+            .iter()
+            .take_while(|&&m| m != first_m)
+            .all(|&m| is_ellipsis_or_pause(m));
+        if !leading_only_ellipsis {
+            idx += 1;
+            continue;
+        }
+
+        let starts_with_tte = first_surf == "って" && matches!(first_pos, UdPos::Adp | UdPos::Sconj);
+        let starts_with_quote_particle =
+            starts_with_tte || (first_surf == "と" && first_pos == UdPos::Adp);
+        let rest_all_adp = non_punct[1..]
+            .iter()
+            .all(|&m| token_identities[m].identity.ud_pos == UdPos::Adp);
+        if !starts_with_quote_particle || !rest_all_adp {
+            idx += 1;
+            continue;
+        }
+
+        let cur_starts_with_ellipsis = is_ellipsis_or_pause(c_first);
+        let contiguous_after_prev = morphemes[p_last].char_range[1] == morphemes[c_first].char_range[0];
+        let pause_bridge = prev_ends_with_comma
+            || prev_ends_with_ellipsis
+            || (cur_starts_with_ellipsis && !prev_ends_with_sentence_end)
+            || (starts_with_tte && contiguous_after_prev && !prev_ends_with_sentence_end);
+        if !pause_bridge {
+            idx += 1;
+            continue;
+        }
+
+        let split_from_prev = drafts[idx]
+            .adjustments
+            .iter()
+            .any(|a| a == "split_after_punctuation_rhs");
+        let ginza_points_to_prev = alignment.tokens_for_morpheme(first_m).into_iter().any(|tok| {
+            tok.outgoing_dep
+                .as_ref()
+                .and_then(|edge| edge.head_index)
+                .and_then(|h_idx| alignment.tokens.get(h_idx))
+                .is_some_and(|head_tok| {
+                    head_tok
+                        .morpheme_indices
+                        .iter()
+                        .any(|m| drafts[idx - 1].morpheme_indices.contains(m))
+                })
+        });
+        let ellipsis_tte_bridge = starts_with_tte
+            && (prev_ends_with_ellipsis || (cur_starts_with_ellipsis && !prev_ends_with_sentence_end));
+        if !split_from_prev && !ginza_points_to_prev && !ellipsis_tte_bridge {
+            idx += 1;
+            continue;
+        }
+
+        let trailing = std::mem::take(&mut drafts[idx].morpheme_indices);
+        drafts[idx - 1].morpheme_indices.extend(trailing);
+        drafts[idx - 1]
+            .adjustments
+            .push("merge_post_comma_quote_particle".into());
+        drafts.remove(idx);
+    }
+
     drafts
 }
 
@@ -1647,5 +1780,158 @@ mod tests {
             &empty_morph,
             &tis
         ));
+    }
+
+    #[test]
+    fn post_comma_quote_particle_merges_back_while_comma_adverb_stays_split() {
+        let text = "逃げなきゃ、って";
+        let morphs = vec![
+            mock_morph(0, "逃げ", "逃げる", "動詞", [0, 2]),
+            mock_morph(1, "なきゃ", "ない", "助動詞", [2, 5]),
+            mock_morph(2, "、", "、", "補助記号", [5, 6]),
+            mock_morph(3, "って", "って", "助詞", [6, 8]),
+        ];
+        let tis = vec![
+            mock_ti(0, [0, 2], UdPos::Verb, Some("main")),
+            mock_ti(1, [2, 5], UdPos::Aux, Some("tense_modal")),
+            mock_ti(2, [5, 6], UdPos::Punct, Some("comma")),
+            mock_ti(3, [6, 8], UdPos::Adp, Some("case")),
+        ];
+        let drafts = vec![DraftBunsetsu {
+            morpheme_indices: vec![0, 1, 2, 3],
+            adjustments: Vec::new(),
+            invalidated_dep_morphemes: HashSet::new(),
+            forced_head_morphemes: None,
+        }];
+        let split = apply_punctuation_split_rule(drafts, &tis);
+        assert_eq!(split.len(), 2);
+        let merged = apply_post_comma_quote_particle_merge_rule(
+            text,
+            split,
+            &morphs,
+            &tis,
+            &SourceAlignmentIndex::default(),
+        );
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].morpheme_indices, vec![0, 1, 2, 3]);
+        assert!(merged[0].invalidated_dep_morphemes.is_empty());
+
+        // 顿号后为一般副词/接续词（如「、また」）时必须保持切分
+        let text2 = "いようと、また";
+        let morphs2 = vec![
+            mock_morph(0, "いよう", "居る", "動詞", [0, 3]),
+            mock_morph(1, "と", "と", "助詞", [3, 4]),
+            mock_morph(2, "、", "、", "補助記号", [4, 5]),
+            mock_morph(3, "また", "又", "接続詞", [5, 7]),
+        ];
+        let tis2 = vec![
+            mock_ti(0, [0, 3], UdPos::Verb, Some("main")),
+            mock_ti(1, [3, 4], UdPos::Sconj, Some("connective")),
+            mock_ti(2, [4, 5], UdPos::Punct, Some("comma")),
+            mock_ti(3, [5, 7], UdPos::Cconj, Some("discourse")),
+        ];
+        let split2 = apply_punctuation_split_rule(
+            vec![DraftBunsetsu {
+                morpheme_indices: vec![0, 1, 2, 3],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            }],
+            &tis2,
+        );
+        let kept_split = apply_post_comma_quote_particle_merge_rule(
+            text2,
+            split2,
+            &morphs2,
+            &tis2,
+            &SourceAlignmentIndex::default(),
+        );
+        assert_eq!(kept_split.len(), 2);
+    }
+
+    #[test]
+    fn ellipsis_separated_quotative_tte_merges_while_period_split_stays_separate() {
+        // 省略号隔开「がんばらないと……」「って、」时应合并为同一文节
+        let text = "がんばらないと……って、";
+        let morphs = vec![
+            mock_morph(0, "がんばら", "頑張る", "動詞", [0, 4]),
+            mock_morph(1, "ない", "ない", "助動詞", [4, 6]),
+            mock_morph(2, "と", "と", "助詞", [6, 7]),
+            mock_morph(3, "…", "…", "補助記号", [7, 8]),
+            mock_morph(4, "…", "…", "補助記号", [8, 9]),
+            mock_morph(5, "って", "って", "助詞", [9, 11]),
+            mock_morph(6, "、", "、", "補助記号", [11, 12]),
+        ];
+        let tis = vec![
+            mock_ti(0, [0, 4], UdPos::Verb, Some("main")),
+            mock_ti(1, [4, 6], UdPos::Aux, Some("tense_modal")),
+            mock_ti(2, [6, 7], UdPos::Sconj, Some("connective")),
+            mock_ti(3, [7, 8], UdPos::Punct, Some("general")),
+            mock_ti(4, [8, 9], UdPos::Punct, Some("general")),
+            mock_ti(5, [9, 11], UdPos::Adp, Some("case")),
+            mock_ti(6, [11, 12], UdPos::Punct, Some("comma")),
+        ];
+        let drafts = vec![
+            DraftBunsetsu {
+                morpheme_indices: vec![0, 1, 2, 3, 4],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+            DraftBunsetsu {
+                morpheme_indices: vec![5, 6],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+        ];
+        let merged = apply_post_comma_quote_particle_merge_rule(
+            text,
+            drafts,
+            &morphs,
+            &tis,
+            &SourceAlignmentIndex::default(),
+        );
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].morpheme_indices, vec![0, 1, 2, 3, 4, 5, 6]);
+
+        // 句号「。」之后的句首「って、」不得误并回前句
+        let text2 = "嘘だ。って、";
+        let morphs2 = vec![
+            mock_morph(0, "嘘", "嘘", "名詞", [0, 1]),
+            mock_morph(1, "だ", "だ", "助動詞", [1, 2]),
+            mock_morph(2, "。", "。", "補助記号", [2, 3]),
+            mock_morph(3, "って", "って", "助詞", [3, 5]),
+            mock_morph(4, "、", "、", "補助記号", [5, 6]),
+        ];
+        let tis2 = vec![
+            mock_ti(0, [0, 1], UdPos::Noun, Some("common")),
+            mock_ti(1, [1, 2], UdPos::Aux, Some("copula")),
+            mock_ti(2, [2, 3], UdPos::Punct, Some("period")),
+            mock_ti(3, [3, 5], UdPos::Adp, Some("case")),
+            mock_ti(4, [5, 6], UdPos::Punct, Some("comma")),
+        ];
+        let drafts2 = vec![
+            DraftBunsetsu {
+                morpheme_indices: vec![0, 1, 2],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+            DraftBunsetsu {
+                morpheme_indices: vec![3, 4],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+        ];
+        let kept = apply_post_comma_quote_particle_merge_rule(
+            text2,
+            drafts2,
+            &morphs2,
+            &tis2,
+            &SourceAlignmentIndex::default(),
+        );
+        assert_eq!(kept.len(), 2);
     }
 }

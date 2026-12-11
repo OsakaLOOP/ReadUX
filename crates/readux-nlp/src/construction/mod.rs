@@ -661,4 +661,236 @@ mod tests {
             "数量基准「5人以上」不得误报 g2.ijou"
         );
     }
+
+    #[test]
+    fn quotative_tte_interrupts_cross_boundary_correlative_and_g2_host() {
+        // 1. 「彼女ほど……って、誰も知らない。」：引述「って」必须阻断 G4 跨界配对 g4.hodo_nai
+        let text1 = "彼女ほど……って、誰も知らない。";
+        let specs1 = [
+            ("彼女", "代名詞", "彼女", "", UdPos::Pron),
+            ("ほど", "助詞", "ほど", "", UdPos::Adp),
+            ("…", "補助記号", "…", "", UdPos::Punct),
+            ("…", "補助記号", "…", "", UdPos::Punct),
+            ("って", "助詞", "って", "", UdPos::Adp),
+            ("、", "補助記号", "、", "", UdPos::Punct),
+            ("誰", "代名詞", "誰", "", UdPos::Pron),
+            ("も", "助詞", "も", "", UdPos::Adp),
+            ("知ら", "動詞", "知る", "未然形", UdPos::Verb),
+            ("ない", "助動詞", "ない", "終止形", UdPos::Aux),
+            ("。", "補助記号", "。", "", UdPos::Punct),
+        ];
+        let mut pts1 = Vec::new();
+        let mut mts1 = Vec::new();
+        let mut tis1 = Vec::new();
+        let mut cursor1 = 0usize;
+        for (i, (surf, pos0, lem, cform, ud)) in specs1.iter().enumerate() {
+            let (pt, mt) = make_token(i, surf, cursor1, pos0, lem, cform);
+            tis1.push(make_identity(i, mt.char_range, *ud));
+            cursor1 = mt.char_range[1];
+            pts1.push(pt);
+            mts1.push(mt);
+        }
+        let phrase1 = PhraseArtifact {
+            schema: crate::phrase::SCHEMA.into(),
+            token_identities: tis1,
+            bunsetsu: vec![
+                NormalizedBunsetsu {
+                    id: "b0".into(),
+                    char_range: [0, 9],
+                    morpheme_indices: vec![0, 1, 2, 3, 4, 5],
+                    ginza_token_ids: Vec::new(),
+                    head_morpheme_range: [0, 2],
+                    head_morpheme_indices: vec![0],
+                    head_chain_id: None,
+                    head_identity: make_identity(0, [0, 2], UdPos::Pron).identity,
+                    attachments: BunsetsuAttachments {
+                        case_morpheme_indices: vec![1, 4],
+                        punctuation_indices: vec![2, 3, 5],
+                        ..Default::default()
+                    },
+                    is_predicate: false,
+                    dep_target_bunsetsu_id: Some("b2".into()),
+                    dep_label: Some("obl".into()),
+                    adjustments: Vec::new(),
+                    status: AnalysisStatus::Observed,
+                },
+                NormalizedBunsetsu {
+                    id: "b1".into(),
+                    char_range: [9, 11],
+                    morpheme_indices: vec![6, 7],
+                    ginza_token_ids: Vec::new(),
+                    head_morpheme_range: [9, 10],
+                    head_morpheme_indices: vec![6],
+                    head_chain_id: None,
+                    head_identity: make_identity(6, [9, 10], UdPos::Pron).identity,
+                    attachments: BunsetsuAttachments {
+                        case_morpheme_indices: vec![7],
+                        ..Default::default()
+                    },
+                    is_predicate: false,
+                    dep_target_bunsetsu_id: Some("b2".into()),
+                    dep_label: Some("nsubj".into()),
+                    adjustments: Vec::new(),
+                    status: AnalysisStatus::Observed,
+                },
+                NormalizedBunsetsu {
+                    id: "b2".into(),
+                    char_range: [11, 16],
+                    morpheme_indices: vec![8, 9, 10],
+                    ginza_token_ids: Vec::new(),
+                    head_morpheme_range: [11, 13],
+                    head_morpheme_indices: vec![8],
+                    head_chain_id: None,
+                    head_identity: make_identity(8, [11, 13], UdPos::Verb).identity,
+                    attachments: BunsetsuAttachments {
+                        auxiliary_morpheme_indices: vec![9],
+                        punctuation_indices: vec![10],
+                        ..Default::default()
+                    },
+                    is_predicate: true,
+                    dep_target_bunsetsu_id: None,
+                    dep_label: Some("ROOT".into()),
+                    adjustments: Vec::new(),
+                    status: AnalysisStatus::Observed,
+                },
+            ],
+            clauses: vec![SyntacticClause {
+                id: "cl0".into(),
+                kind: crate::phrase::ClauseKind::Main,
+                logical_sentence_id: Some("ls0".into()),
+                quote_scope_id: None,
+                parent_clause_id: None,
+                head_bunsetsu_id: "b2".into(),
+                member_bunsetsu_ids: vec!["b0".into(), "b1".into(), "b2".into()],
+                text_ranges: vec![[0, 16]],
+                connective_surface: None,
+                status: AnalysisStatus::Observed,
+            }],
+            ..PhraseArtifact::default()
+        };
+        let empty_morph = MorphologyArtifact {
+            schema: crate::morphology::SCHEMA.into(),
+            chains: Vec::new(),
+            occurrences: Vec::new(),
+            diagnostics: Vec::new(),
+        };
+        let align1 = SourceAlignmentIndex::build(&mts1, &[]);
+        let art1 = analyze(text1, &pts1, &mts1, &empty_morph, &phrase1, &align1);
+        assert!(
+            !art1.occurrences.iter().any(|o| o.rule_id == "g4.hodo_nai"),
+            "引述「って」存在时不得跨边界识别 g4.hodo_nai：{:?}",
+            art1.occurrences
+        );
+
+        // 2. 「高いとはいえ……って、思える」：g2.towa_ie 可识别片段，但不得跨「って」绑定外层 host_clause 与 ClauseRelationRef
+        let text2 = "高いとはいえ……って、思える";
+        let specs2 = [
+            ("高い", "形容詞", "高い", "終止形", UdPos::Adj),
+            ("と", "助詞", "と", "", UdPos::Adp),
+            ("は", "助詞", "は", "", UdPos::Adp),
+            ("いえ", "動詞", "言う", "已然形", UdPos::Verb),
+            ("…", "補助記号", "…", "", UdPos::Punct),
+            ("…", "補助記号", "…", "", UdPos::Punct),
+            ("って", "助詞", "って", "", UdPos::Adp),
+            ("、", "補助記号", "、", "", UdPos::Punct),
+            ("思える", "動詞", "思う", "終止形", UdPos::Verb),
+        ];
+        let mut pts2 = Vec::new();
+        let mut mts2 = Vec::new();
+        let mut tis2 = Vec::new();
+        let mut cursor2 = 0usize;
+        for (i, (surf, pos0, lem, cform, ud)) in specs2.iter().enumerate() {
+            let (pt, mt) = make_token(i, surf, cursor2, pos0, lem, cform);
+            tis2.push(make_identity(i, mt.char_range, *ud));
+            cursor2 = mt.char_range[1];
+            pts2.push(pt);
+            mts2.push(mt);
+        }
+        let phrase2 = PhraseArtifact {
+            schema: crate::phrase::SCHEMA.into(),
+            token_identities: tis2,
+            bunsetsu: vec![
+                NormalizedBunsetsu {
+                    id: "b0".into(),
+                    char_range: [0, 11],
+                    morpheme_indices: vec![0, 1, 2, 3, 4, 5, 6, 7],
+                    ginza_token_ids: Vec::new(),
+                    head_morpheme_range: [0, 2],
+                    head_morpheme_indices: vec![0],
+                    head_chain_id: None,
+                    head_identity: make_identity(0, [0, 2], UdPos::Adj).identity,
+                    attachments: BunsetsuAttachments {
+                        case_morpheme_indices: vec![1, 2, 3, 6],
+                        punctuation_indices: vec![4, 5, 7],
+                        ..Default::default()
+                    },
+                    is_predicate: true,
+                    dep_target_bunsetsu_id: Some("b1".into()),
+                    dep_label: Some("advcl".into()),
+                    adjustments: Vec::new(),
+                    status: AnalysisStatus::Observed,
+                },
+                NormalizedBunsetsu {
+                    id: "b1".into(),
+                    char_range: [11, 14],
+                    morpheme_indices: vec![8],
+                    ginza_token_ids: Vec::new(),
+                    head_morpheme_range: [11, 14],
+                    head_morpheme_indices: vec![8],
+                    head_chain_id: None,
+                    head_identity: make_identity(8, [11, 14], UdPos::Verb).identity,
+                    attachments: BunsetsuAttachments::default(),
+                    is_predicate: true,
+                    dep_target_bunsetsu_id: None,
+                    dep_label: Some("ROOT".into()),
+                    adjustments: Vec::new(),
+                    status: AnalysisStatus::Observed,
+                },
+            ],
+            clauses: vec![
+                SyntacticClause {
+                    id: "cl0".into(),
+                    kind: crate::phrase::ClauseKind::ComplementQuote,
+                    logical_sentence_id: Some("ls0".into()),
+                    quote_scope_id: None,
+                    parent_clause_id: Some("cl1".into()),
+                    head_bunsetsu_id: "b0".into(),
+                    member_bunsetsu_ids: vec!["b0".into()],
+                    text_ranges: vec![[0, 11]],
+                    connective_surface: Some("って".into()),
+                    status: AnalysisStatus::Observed,
+                },
+                SyntacticClause {
+                    id: "cl1".into(),
+                    kind: crate::phrase::ClauseKind::Main,
+                    logical_sentence_id: Some("ls0".into()),
+                    quote_scope_id: None,
+                    parent_clause_id: None,
+                    head_bunsetsu_id: "b1".into(),
+                    member_bunsetsu_ids: vec!["b1".into()],
+                    text_ranges: vec![[11, 14]],
+                    connective_surface: None,
+                    status: AnalysisStatus::Observed,
+                },
+            ],
+            ..PhraseArtifact::default()
+        };
+        let align2 = SourceAlignmentIndex::build(&mts2, &[]);
+        let art2 = analyze(text2, &pts2, &mts2, &empty_morph, &phrase2, &align2);
+        let towa_ie = art2
+            .occurrences
+            .iter()
+            .find(|o| o.rule_id == "g2.towa_ie")
+            .expect("引语内部仍应识别 g2.towa_ie");
+        assert!(
+            !towa_ie.slots.iter().any(|s| s.role == "host_clause"),
+            "g2.towa_ie 不得跨「って」绑定外层 host_clause：{:?}",
+            towa_ie.slots
+        );
+        assert!(
+            art2.clause_relations.is_empty(),
+            "跨「って」不得生成 ClauseRelationRef：{:?}",
+            art2.clause_relations
+        );
+    }
 }

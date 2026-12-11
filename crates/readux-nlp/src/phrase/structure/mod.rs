@@ -770,6 +770,25 @@ pub fn build_phrases_and_relations(
         &coord_member_to_phrase,
     );
 
+    // 若某对文节已建立 QuoteComplement（如「逃げなきゃ、って -> 思っちゃって」），
+    // 移除同对文节上的 ClausalAdverbial 修饰边，避免 GiNZA 将口语引述标为 advcl 后同时触发条件/状语分析。
+    let quote_complement_pairs: HashSet<(&str, &str)> = case_relations
+        .iter()
+        .filter(|cr| cr.role == crate::phrase::BasicArgumentRole::QuoteComplement)
+        .filter_map(|cr| {
+            cr.predicate_bunsetsu_id
+                .as_deref()
+                .map(|pred_id| (cr.argument_bunsetsu_id.as_str(), pred_id))
+        })
+        .collect();
+    if !quote_complement_pairs.is_empty() {
+        modifications.retain(|m| {
+            !(m.method == ModificationMethod::ClausalAdverbial
+                && quote_complement_pairs
+                    .contains(&(m.modifier_id.as_str(), m.head_id.as_str())))
+        });
+    }
+
     (phrases, modifications, case_relations, coordinations)
 }
 

@@ -30,6 +30,38 @@ pub(super) fn build_clause_relations(
             .last()
             .and_then(|&m| ctx.host_clause_for_morpheme(m))
             .map(|ci| ctx.phrase.clauses[ci].id.clone());
+        let host_head_m = host_clause_id
+            .as_deref()
+            .and_then(|cid| ctx.clause_by_id.get(cid).copied())
+            .and_then(|ci| ctx.bunsetsu_by_id.get(&ctx.phrase.clauses[ci].head_bunsetsu_id).copied())
+            .and_then(|bi| ctx.phrase.bunsetsu[bi].head_morpheme_indices.first().copied());
+        let sub_ends_at_quotative = sub_clause_id
+            .as_deref()
+            .and_then(|cid| ctx.clause_by_id.get(cid).copied())
+            .is_some_and(|ci| {
+                ctx.phrase.clauses[ci].kind == ClauseKind::ComplementQuote
+                    || ctx.bunsetsu_by_id.get(&ctx.phrase.clauses[ci].head_bunsetsu_id).is_some_and(|&bi| {
+                        ctx.phrase.bunsetsu[bi]
+                            .morpheme_indices
+                            .iter()
+                            .any(|&m| ctx.is_quotative_break(m))
+                    })
+            })
+            || occ.morpheme_indices.last().is_some_and(|&m| {
+                ctx.morpheme_to_bunsetsu[m].is_some_and(|bi| {
+                    ctx.phrase.bunsetsu[bi]
+                        .morpheme_indices
+                        .iter()
+                        .any(|&bm| bm >= m && ctx.is_quotative_break(bm))
+                })
+            });
+        if let (Some(&occ_last_m), Some(hm)) = (occ.morpheme_indices.last(), host_head_m) {
+            if ctx.crosses_quotative_break(occ_last_m, hm) {
+                continue;
+            }
+        } else if host_clause_id.is_none() && sub_ends_at_quotative {
+            continue;
+        }
         let host_range = occ
             .slots
             .iter()
@@ -82,6 +114,9 @@ pub(super) fn build_clause_relations(
             continue;
         };
         let hb = &ctx.phrase.bunsetsu[head_bi];
+        if hb.morpheme_indices.iter().any(|&m| ctx.is_quotative_break(m)) {
+            continue;
+        }
         let host_clause_id = cl.parent_clause_id.clone();
         let host_head_b = host_clause_id
             .as_deref()

@@ -1311,6 +1311,12 @@ fn classify_clause_kind(
         .iter()
         .chain(&pred_b.attachments.connective_morpheme_indices)
         .any(|&m| matches!(morphemes[m].surface.as_str(), "と" | "って"));
+    let has_quotative_tte = pred_b.attachments.case_morpheme_indices.iter().any(|&m| {
+        morphemes[m].surface == "って"
+            && token_identities[m].identity.ud_pos == UdPos::Adp
+            && !token_identities[m].identity.has_subkind("appositive_tte")
+            && !token_identities[m].identity.has_subkind("topic_focus")
+    });
 
     // 独立引号内部被句末标点切分的独立前句（如「なるほど。…思っていた。…すまない…」），保留 Main
     if is_standalone_quote
@@ -1361,7 +1367,11 @@ fn classify_clause_kind(
         && parent_scope_id != quote_scope.map(|s| s.id.as_str())
         && dep_label != "acl";
 
-    if dep_label == "ccomp" || (has_quote_marker && parent_is_speech) || is_embedded_quote_head {
+    if dep_label == "ccomp"
+        || (has_quote_marker && parent_is_speech)
+        || (has_quotative_tte && dep_label != "acl" && pred_b.dep_target_bunsetsu_id.is_some())
+        || is_embedded_quote_head
+    {
         return ClauseKind::ComplementQuote;
     }
 

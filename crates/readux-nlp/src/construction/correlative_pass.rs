@@ -115,12 +115,7 @@ pub(super) fn run_correlative_pass(
                             find_advmod_target_predicate(ctx, m_idx, tail_l4_operators, *max_clause_hops)
                         {
                             let pb = &ctx.phrase.bunsetsu[pred_b_idx];
-                            let tail_ms: Vec<usize> = pb
-                                .morpheme_indices
-                                .iter()
-                                .copied()
-                                .filter(|&m| !ctx.is_punct_or_comma(m))
-                                .collect();
+                            let tail_ms = clean_endpoint_morphemes(ctx, &pb.morpheme_indices);
                             if !tail_ms.is_empty() {
                                 let tail_range = [
                                     ctx.morphemes[*tail_ms.first().unwrap()].char_range[0],
@@ -174,6 +169,16 @@ pub(super) fn run_correlative_pass(
                         .dep_target_bunsetsu_id
                         .as_deref()
                         .and_then(|id| ctx.bunsetsu_by_id.get(id).copied())
+                        .filter(|&cand_bi| {
+                            ctx.phrase.bunsetsu[cand_bi]
+                                .head_morpheme_indices
+                                .first()
+                                .is_some_and(|&pm| {
+                                    ctx.same_quote_scope(m_idx, pm)
+                                        && ctx.same_logical_sentence(m_idx, pm)
+                                        && !ctx.crosses_quotative_break(m_idx, pm)
+                                })
+                        })
                         .or_else(|| {
                             if ctx.alignment.has_ginza {
                                 return None;
@@ -209,18 +214,8 @@ pub(super) fn run_correlative_pass(
                         continue;
                     }
                     let pb = &ctx.phrase.bunsetsu[pred_b_idx];
-                    let head_ms: Vec<usize> = arg_b
-                        .morpheme_indices
-                        .iter()
-                        .copied()
-                        .filter(|&m| !ctx.is_punct_or_comma(m))
-                        .collect();
-                    let tail_ms: Vec<usize> = pb
-                        .morpheme_indices
-                        .iter()
-                        .copied()
-                        .filter(|&m| !ctx.is_punct_or_comma(m))
-                        .collect();
+                    let head_ms = clean_endpoint_morphemes(ctx, &arg_b.morpheme_indices);
+                    let tail_ms = clean_endpoint_morphemes(ctx, &pb.morpheme_indices);
                     if head_ms.is_empty() || tail_ms.is_empty() {
                         continue;
                     }
@@ -750,13 +745,33 @@ fn bunsetsu_ends_with_sequence(
     false
 }
 
+fn clean_endpoint_morphemes(ctx: &EvalContext, raw: &[usize]) -> Vec<usize> {
+    let mut ms: Vec<usize> = raw
+        .iter()
+        .copied()
+        .filter(|&m| {
+            !ctx.is_punct_or_comma(m)
+                && !ctx.is_quotative_break(m)
+                && ctx.morphemes[m].surface != "…"
+        })
+        .collect();
+    while let Some(&last) = ms.last() {
+        if ctx.is_punct_or_comma(last) || ctx.morphemes[last].surface == "…" {
+            ms.pop();
+        } else {
+            break;
+        }
+    }
+    ms
+}
+
 fn find_advmod_target_predicate(
     ctx: &EvalContext,
     adv_m: usize,
     tail_l4_operators: &[String],
     max_clause_hops: usize,
 ) -> Option<usize> {
-    // 优先沿 L7 文节依存目标向上查找最多 2 跳
+    // 优先沿 L7 文节依存目标向上查找最多 2 跳（不得越过引号或口语引述「って」边界）
     if let Some(ab) = ctx.morpheme_to_bunsetsu[adv_m] {
         let mut curr = ctx.phrase.bunsetsu[ab]
             .dep_target_bunsetsu_id
@@ -764,6 +779,17 @@ fn find_advmod_target_predicate(
             .and_then(|id| ctx.bunsetsu_by_id.get(id).copied());
         for _ in 0..=2 {
             let Some(bi) = curr else { break };
+            let target_m = ctx.phrase.bunsetsu[bi]
+                .head_morpheme_indices
+                .first()
+                .copied();
+            if target_m.is_some_and(|tm| {
+                !ctx.same_quote_scope(adv_m, tm)
+                    || !ctx.same_logical_sentence(adv_m, tm)
+                    || ctx.crosses_quotative_break(adv_m, tm)
+            }) {
+                break;
+            }
             if tail_l4_operators
                 .iter()
                 .any(|op| ctx.bunsetsu_has_l4_operator(bi, op))
@@ -1022,12 +1048,7 @@ fn expand_endpoint_span(
         .or_else(|| Some(ctx.primary_lemma(anchor_m)));
     if expand_bunsetsu {
         if let Some(bi) = ctx.morpheme_to_bunsetsu[anchor_m] {
-            let ms: Vec<usize> = ctx.phrase.bunsetsu[bi]
-                .morpheme_indices
-                .iter()
-                .copied()
-                .filter(|&m| !ctx.is_punct_or_comma(m))
-                .collect();
+            let ms = clean_endpoint_morphemes(ctx, &ctx.phrase.bunsetsu[bi].morpheme_indices);
             if !ms.is_empty() {
                 let r = [
                     ctx.morphemes[*ms.first().unwrap()].char_range[0],
@@ -1084,12 +1105,7 @@ fn collect_bi_anchor_hits(
                 if !matched_op {
                     continue;
                 }
-                let ms: Vec<usize> = b
-                    .morpheme_indices
-                    .iter()
-                    .copied()
-                    .filter(|&m| !ctx.is_punct_or_comma(m))
-                    .collect();
+                let ms = clean_endpoint_morphemes(ctx, &b.morpheme_indices);
                 if ms.is_empty() {
                     continue;
                 }
@@ -1204,12 +1220,7 @@ fn collect_bi_anchor_hits(
                 if !b.is_predicate {
                     continue;
                 }
-                let ms: Vec<usize> = b
-                    .morpheme_indices
-                    .iter()
-                    .copied()
-                    .filter(|&m| !ctx.is_punct_or_comma(m))
-                    .collect();
+                let ms = clean_endpoint_morphemes(ctx, &b.morpheme_indices);
                 if ms.is_empty() {
                     continue;
                 }

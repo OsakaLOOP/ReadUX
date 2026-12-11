@@ -242,3 +242,170 @@ fn zero_marked_bare_nominals_and_repaired_dep_connective_clauses() {
     assert_eq!(relations[1].marker_kind, BasicCaseMarkerKind::ZeroMarked);
     assert_eq!(relations[1].role, BasicArgumentRole::Oblique);
 }
+
+#[test]
+fn quote_complement_tte_suppresses_clausal_adverbial_modification() {
+    // 「逃げなきゃ、って思っちゃって」：即便 GiNZA 将「逃げ」标为 advcl，
+    // 产出 QuoteComplement 后应抑制同对文节上的 ClausalAdverbial，避免跨「って」误出「条件」边。
+    let text = "逃げなきゃ、って思っちゃって";
+    let morphs = vec![
+        MorphemeToken {
+            id: "m0".into(), source_index: 0, surface: "逃げ".into(), char_range: [0, 2],
+            pos: [Some("動詞".into()), Some("一般".into()), None, None], lemma: Some("逃げる".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m1".into(), source_index: 1, surface: "なきゃ".into(), char_range: [2, 5],
+            pos: [Some("助動詞".into()), None, None, None], lemma: Some("ない".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m2".into(), source_index: 2, surface: "、".into(), char_range: [5, 6],
+            pos: [Some("補助記号".into()), Some("読点".into()), None, None], lemma: Some("、".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m3".into(), source_index: 3, surface: "って".into(), char_range: [6, 8],
+            pos: [Some("助詞".into()), Some("副助詞".into()), None, None], lemma: Some("って".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m4".into(), source_index: 4, surface: "思っ".into(), char_range: [8, 10],
+            pos: [Some("動詞".into()), Some("一般".into()), None, None], lemma: Some("思う".into()), reading: None, query_forms: Vec::new(),
+        },
+    ];
+    let tis = vec![
+        TokenIdentity { morpheme_index: 0, ginza_token_id: None, char_range: [0, 2], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Verb, Some("main"), Vec::new()) },
+        TokenIdentity { morpheme_index: 1, ginza_token_id: None, char_range: [2, 5], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Aux, Some("tense_modal"), Vec::new()) },
+        TokenIdentity { morpheme_index: 2, ginza_token_id: None, char_range: [5, 6], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Punct, Some("comma"), Vec::new()) },
+        TokenIdentity { morpheme_index: 3, ginza_token_id: None, char_range: [6, 8], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Adp, Some("case"), Vec::new()) },
+        TokenIdentity { morpheme_index: 4, ginza_token_id: None, char_range: [8, 10], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Verb, Some("main"), Vec::new()) },
+    ];
+    let mut b0 = mock_bunsetsu("nb0", [0, 8], [0, 2], UdPos::Verb, true, Some("nb1"), Some("advcl"));
+    b0.head_morpheme_indices = vec![0];
+    b0.attachments.auxiliary_morpheme_indices = vec![1];
+    b0.attachments.punctuation_indices = vec![2];
+    b0.attachments.case_morpheme_indices = vec![3];
+    let mut b1 = mock_bunsetsu("nb1", [8, 14], [8, 10], UdPos::Verb, true, None, Some("ROOT"));
+    b1.head_morpheme_indices = vec![4];
+    let bunsetsu = vec![b0, b1];
+    let ls = vec![LogicalSentence {
+        id: "ls0".into(), char_range: [0, 14], text_ranges: vec![[0, 14]],
+        bunsetsu_ids: vec!["nb0".into(), "nb1".into()],
+        root_bunsetsu_id: Some("nb1".into()), reconstructed: false, diagnostics: Vec::new(),
+    }];
+    let (_phrases, modifications, case_relations, _coords) = build_phrases_and_relations(
+        text,
+        &morphs,
+        &MorphologyArtifact {
+            schema: crate::morphology::SCHEMA.into(),
+            chains: Vec::new(),
+            occurrences: Vec::new(),
+            diagnostics: Vec::new(),
+        },
+        &tis,
+        &[],
+        &[],
+        &ls,
+        &bunsetsu,
+        &[],
+        &SourceAlignmentIndex::default(),
+    );
+    assert_eq!(case_relations.len(), 1);
+    assert_eq!(case_relations[0].role, BasicArgumentRole::QuoteComplement);
+    assert_eq!(case_relations[0].marker_surface, "って");
+    assert!(
+        modifications.is_empty(),
+        "QuoteComplement 同对文节不应残留 ClausalAdverbial: {modifications:?}"
+    );
+}
+
+#[test]
+fn compound_case_before_quotative_tte_yields_quote_complement() {
+    // 「高いとはいえ……って、そう思える」：内部复合表达与末尾引述「って」并存时，
+    // 必须识别外层 QuoteComplement（「って」），不得由 CompoundOblique 吞没引述并残留 ClausalAdverbial。
+    let text = "高いとはいえ……って、思える";
+    let morphs = vec![
+        MorphemeToken {
+            id: "m0".into(), source_index: 0, surface: "高い".into(), char_range: [0, 2],
+            pos: [Some("形容詞".into()), Some("一般".into()), None, None], lemma: Some("高い".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m1".into(), source_index: 1, surface: "と".into(), char_range: [2, 3],
+            pos: [Some("助詞".into()), Some("格助詞".into()), None, None], lemma: Some("と".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m2".into(), source_index: 2, surface: "は".into(), char_range: [3, 4],
+            pos: [Some("助詞".into()), Some("係助詞".into()), None, None], lemma: Some("は".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m3".into(), source_index: 3, surface: "いえ".into(), char_range: [4, 6],
+            pos: [Some("動詞".into()), Some("一般".into()), None, None], lemma: Some("言う".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m4".into(), source_index: 4, surface: "…".into(), char_range: [6, 7],
+            pos: [Some("補助記号".into()), Some("一般".into()), None, None], lemma: Some("…".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m5".into(), source_index: 5, surface: "…".into(), char_range: [7, 8],
+            pos: [Some("補助記号".into()), Some("一般".into()), None, None], lemma: Some("…".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m6".into(), source_index: 6, surface: "って".into(), char_range: [8, 10],
+            pos: [Some("助詞".into()), Some("副助詞".into()), None, None], lemma: Some("って".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m7".into(), source_index: 7, surface: "、".into(), char_range: [10, 11],
+            pos: [Some("補助記号".into()), Some("読点".into()), None, None], lemma: Some("、".into()), reading: None, query_forms: Vec::new(),
+        },
+        MorphemeToken {
+            id: "m8".into(), source_index: 8, surface: "思える".into(), char_range: [11, 14],
+            pos: [Some("動詞".into()), Some("一般".into()), None, None], lemma: Some("思う".into()), reading: None, query_forms: Vec::new(),
+        },
+    ];
+    let tis = vec![
+        TokenIdentity { morpheme_index: 0, ginza_token_id: None, char_range: [0, 2], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Adj, Some("i_adjective"), Vec::new()) },
+        TokenIdentity { morpheme_index: 1, ginza_token_id: None, char_range: [2, 3], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Adp, Some("compound_case_head"), Vec::new()) },
+        TokenIdentity { morpheme_index: 2, ginza_token_id: None, char_range: [3, 4], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Adp, Some("topic_focus"), Vec::new()) },
+        TokenIdentity { morpheme_index: 3, ginza_token_id: None, char_range: [4, 6], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Verb, Some("fixed_member"), Vec::new()) },
+        TokenIdentity { morpheme_index: 4, ginza_token_id: None, char_range: [6, 7], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Punct, Some("general"), Vec::new()) },
+        TokenIdentity { morpheme_index: 5, ginza_token_id: None, char_range: [7, 8], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Punct, Some("general"), Vec::new()) },
+        TokenIdentity { morpheme_index: 6, ginza_token_id: None, char_range: [8, 10], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Adp, Some("case"), Vec::new()) },
+        TokenIdentity { morpheme_index: 7, ginza_token_id: None, char_range: [10, 11], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Punct, Some("comma"), Vec::new()) },
+        TokenIdentity { morpheme_index: 8, ginza_token_id: None, char_range: [11, 14], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Verb, Some("main"), Vec::new()) },
+    ];
+    let mut b0 = mock_bunsetsu("nb0", [0, 11], [0, 2], UdPos::Adj, true, Some("nb1"), Some("advcl"));
+    b0.head_morpheme_indices = vec![0];
+    b0.morpheme_indices = vec![0, 1, 2, 3, 4, 5, 6, 7];
+    b0.attachments.case_morpheme_indices = vec![1, 2, 3, 6];
+    b0.attachments.punctuation_indices = vec![4, 5, 7];
+    let mut b1 = mock_bunsetsu("nb1", [11, 14], [11, 14], UdPos::Verb, true, None, Some("ROOT"));
+    b1.head_morpheme_indices = vec![8];
+    b1.morpheme_indices = vec![8];
+    let bunsetsu = vec![b0, b1];
+    let ls = vec![LogicalSentence {
+        id: "ls0".into(), char_range: [0, 14], text_ranges: vec![[0, 14]],
+        bunsetsu_ids: vec!["nb0".into(), "nb1".into()],
+        root_bunsetsu_id: Some("nb1".into()), reconstructed: false, diagnostics: Vec::new(),
+    }];
+    let (_phrases, modifications, case_relations, _coords) = build_phrases_and_relations(
+        text,
+        &morphs,
+        &MorphologyArtifact {
+            schema: crate::morphology::SCHEMA.into(),
+            chains: Vec::new(),
+            occurrences: Vec::new(),
+            diagnostics: Vec::new(),
+        },
+        &tis,
+        &[],
+        &[],
+        &ls,
+        &bunsetsu,
+        &[],
+        &SourceAlignmentIndex::default(),
+    );
+    assert_eq!(case_relations.len(), 1);
+    assert_eq!(case_relations[0].role, BasicArgumentRole::QuoteComplement);
+    assert_eq!(case_relations[0].marker_surface, "って");
+    assert!(
+        modifications.is_empty(),
+        "QuoteComplement 同对文节不应残留 ClausalAdverbial: {modifications:?}"
+    );
+}

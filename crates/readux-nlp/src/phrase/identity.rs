@@ -1044,17 +1044,6 @@ fn classify_particle(
                 vec!["colloquial_appositive_tte".into()],
             );
         }
-        let ginza_pos = ginza_token.and_then(|t| t.pos.as_deref());
-        let after_quote_close = index > 0
-            && morphemes[index - 1].char_range[1] == morpheme.char_range[0]
-            && matches!(morphemes[index - 1].surface.as_str(), "」" | "』" | "”" | "）");
-        if ginza_dep == Some("mark") && !after_quote_close && ginza_pos == Some("SCONJ") {
-            return GrammaticalIdentity::observed(
-                UdPos::Sconj,
-                Some("connective"),
-                vec!["tte_connective".into()],
-            );
-        }
         if matches!(
             ginza_token.and_then(|t| t.tag.as_deref()),
             Some(tag) if tag.contains("係助詞")

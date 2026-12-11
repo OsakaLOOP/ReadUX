@@ -23,6 +23,7 @@ pub(super) struct EvalContext<'a> {
     pub(super) morpheme_l4_ops: Vec<Vec<(String, String, String)>>, // (operator_id, kind, label)
     pub(super) bunsetsu_by_id: HashMap<String, usize>,
     pub(super) clause_by_id: HashMap<String, usize>,
+    pub(super) quotative_tte_breaks: HashSet<usize>,
 }
 
 impl<'a> EvalContext<'a> {
@@ -100,6 +101,44 @@ impl<'a> EvalContext<'a> {
             }
         }
 
+        // 识别口语引述「って」边界（排除「たって」/「だって」固定词素、同位「って話/こと」与纯体言话题「Nって」）
+        let mut quotative_tte_breaks: HashSet<usize> = HashSet::new();
+        for cr in &phrase.case_relations {
+            if cr.role == crate::phrase::BasicArgumentRole::QuoteComplement {
+                for &m in &cr.marker_morpheme_indices {
+                    if morphemes.get(m).is_some_and(|tok| tok.surface == "って") {
+                        quotative_tte_breaks.insert(m);
+                    }
+                }
+            }
+        }
+        for (m_idx, m) in morphemes.iter().enumerate() {
+            if m.surface != "って" || quotative_tte_breaks.contains(&m_idx) {
+                continue;
+            }
+            let Some(ti) = phrase.token_identities.get(m_idx) else {
+                continue;
+            };
+            if ti.identity.ud_pos != UdPos::Adp
+                || ti.identity.has_subkind("appositive_tte")
+                || ti.identity.has_subkind("topic_focus")
+                || ti.identity.fixed_group.is_some()
+            {
+                continue;
+            }
+            let in_pred_bunsetsu = morpheme_to_bunsetsu[m_idx]
+                .is_some_and(|bi| phrase.bunsetsu[bi].is_predicate);
+            let preceded_by_non_bare_nominal = m_idx > 0 && {
+                let prev_surf = morphemes[m_idx - 1].surface.as_str();
+                let prev_pos = morphemes[m_idx - 1].pos[0].as_deref().unwrap_or("");
+                matches!(prev_surf, "…" | "、" | "，" | "」" | "』" | "）")
+                    || matches!(prev_pos, "助動詞" | "助詞" | "動詞" | "形容詞")
+            };
+            if in_pred_bunsetsu || preceded_by_non_bare_nominal {
+                quotative_tte_breaks.insert(m_idx);
+            }
+        }
+
         Self {
             chars,
             source_tokens,
@@ -114,6 +153,7 @@ impl<'a> EvalContext<'a> {
             morpheme_l4_ops,
             bunsetsu_by_id,
             clause_by_id,
+            quotative_tte_breaks,
         }
     }
 
@@ -336,7 +376,10 @@ impl<'a> EvalContext<'a> {
         topology: &str,
         max_hops: usize,
     ) -> bool {
-        if !self.same_quote_scope(m_a, m_b) || !self.same_logical_sentence(m_a, m_b) {
+        if !self.same_quote_scope(m_a, m_b)
+            || !self.same_logical_sentence(m_a, m_b)
+            || self.crosses_quotative_break(m_a, m_b)
+        {
             return false;
         }
         let ca = self.morpheme_to_clause[m_a];
@@ -444,6 +487,16 @@ impl<'a> EvalContext<'a> {
         self.morpheme_to_quote_scope[m_a] == self.morpheme_to_quote_scope[m_b]
     }
 
+    pub(super) fn is_quotative_break(&self, m_idx: usize) -> bool {
+        self.quotative_tte_breaks.contains(&m_idx)
+    }
+
+    pub(super) fn crosses_quotative_break(&self, m_a: usize, m_b: usize) -> bool {
+        let lo = m_a.min(m_b);
+        let hi = m_a.max(m_b);
+        self.quotative_tte_breaks.iter().any(|&q| q >= lo && q < hi)
+    }
+
     pub(super) fn same_logical_sentence(&self, m_a: usize, m_b: usize) -> bool {
         let ca = self.morpheme_to_clause[m_a];
         let cb = self.morpheme_to_clause[m_b];
@@ -461,7 +514,10 @@ impl<'a> EvalContext<'a> {
     }
 
     pub(super) fn clause_hops(&self, m_a: usize, m_b: usize) -> Option<usize> {
-        if !self.same_quote_scope(m_a, m_b) || !self.same_logical_sentence(m_a, m_b) {
+        if !self.same_quote_scope(m_a, m_b)
+            || !self.same_logical_sentence(m_a, m_b)
+            || self.crosses_quotative_break(m_a, m_b)
+        {
             return None;
         }
         let (Some(ca), Some(cb)) = (self.morpheme_to_clause[m_a], self.morpheme_to_clause[m_b])

@@ -247,7 +247,14 @@ pub(super) fn build_basic_case_relations(
             })
         });
 
+        let ends_with_quotative_tte = marker_indices.last().is_some_and(|&m| {
+            morphemes[m].surface == "って"
+                && token_identities[m].identity.ud_pos == UdPos::Adp
+                && !token_identities[m].identity.has_subkind("appositive_tte")
+                && !token_identities[m].identity.has_subkind("topic_focus")
+        });
         let is_quote_to_stack = matches!(marker_surface.as_str(), "と" | "とは" | "って")
+            || ends_with_quotative_tte
             || (marker_indices.first().is_some_and(|&m| {
                 morphemes[m].surface == "と"
                     && morphemes[m].pos[1].as_deref() == Some("格助詞")
@@ -278,11 +285,18 @@ pub(super) fn build_basic_case_relations(
             && (!target_is_only_hanasu
                 || !arg_b.head_identity.ud_pos.is_nominal()
                 || matches!(marker_surface.as_str(), "とは" | "って")
+                || ends_with_quotative_tte
                 || (is_quote_to_stack && marker_indices.len() >= 2));
 
         let dep_label = arg_b.dep_label.as_deref().unwrap_or("");
         let mut status = AnalysisStatus::Observed;
-        let role = if marker_kind == BasicCaseMarkerKind::CompoundCase {
+        let role = if marker_kind == BasicCaseMarkerKind::CompoundCase
+            && !(ends_with_quotative_tte
+                && (speech_trigger
+                    || dep_label == "ccomp"
+                    || arg_b.is_predicate
+                    || matching_quote_scope.is_some()))
+        {
             // 复合助词角色覆写（例如「経験を通じて」即使原始边为 obj 也覆写为 CompoundOblique）
             if dep_label == "obj" {
                 evidence.push("override_compound_case_obj".into());
@@ -389,6 +403,21 @@ pub(super) fn build_basic_case_relations(
         } else {
             BasicArgumentRole::Oblique
         };
+
+        let (marker_kind, marker_surface, marker_indices) =
+            if role == BasicArgumentRole::QuoteComplement
+                && ends_with_quotative_tte
+                && marker_indices.len() >= 2
+            {
+                let last_m = *marker_indices.last().unwrap();
+                (
+                    BasicCaseMarkerKind::SimpleCase,
+                    morphemes[last_m].surface.clone(),
+                    vec![last_m],
+                )
+            } else {
+                (marker_kind, marker_surface, marker_indices)
+            };
 
         let argument_char_range = if role == BasicArgumentRole::QuoteComplement {
             matching_quote_scope

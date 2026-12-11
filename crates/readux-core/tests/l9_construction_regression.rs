@@ -499,4 +499,168 @@ fn l9_inflection_reuse_covers_e1_and_g3_g4_g7() {
         Some("adverbial_ni")
     );
     assert_eq!(marude.matched_connection_id.as_deref(), Some("adv"));
+
+    // 5. 「同性だというのに…きっと真唯が綺麗すぎるからなのだろう……。」
+    // G2 强烈逆接应主导 cr0（不得误退回 格叠加），G4 推量呼应应命中且不产生 副修
+    let doc_kitto = analyze(
+        &service,
+        "同性だというのに、その言葉がやらしい意味に聞こえてしまうのは、きっと真唯が綺麗すぎるからなのだろう……。",
+    );
+    let toiu_noni = doc_kitto
+        .construction
+        .occurrences
+        .iter()
+        .find(|o| o.rule_id == "g2.toiu_noni" && o.superseded_by_occurrence_id.is_none())
+        .expect("应命中 g2.toiu_noni");
+    let cr0_rel = doc_kitto
+        .construction
+        .relation_explanations
+        .iter()
+        .find(|r| r.l7_ref_id == "cr0")
+        .expect("cr0 应有 RelationExplanation");
+    assert_eq!(cr0_rel.entry_id, "construction.toiu_noni");
+    assert_eq!(cr0_rel.short_label, "强烈逆接");
+    assert_eq!(
+        cr0_rel.related_occurrence_id.as_deref(),
+        Some(toiu_noni.id.as_str())
+    );
+    assert!(
+        doc_kitto
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g4.tabun_conjecture" && o.superseded_by_occurrence_id.is_none()),
+        "应命中 g4.tabun_conjecture"
+    );
+    assert!(
+        !doc_kitto
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.mod.adverbial_direct"),
+        "G4 推量呼应接管后不得再输出 きっと 的 副修 关系解释"
+    );
+}
+
+#[test]
+fn l9_excludes_generalized_particle_stack_and_refines_quote_focus_end_to_end() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    // 1. 「本をさえ買えない」「彼女にこそ話したい」「誰かとだけは話したい」「私のだけは残った」
+    //    不再落入任何泛化规则（如 relation.stack.general 或误入 relation.stack.no_case）
+    for text in [
+        "本をさえ買えない。",
+        "彼女にこそ話したい。",
+        "誰かとだけは話したい。",
+        "私のだけは残った。",
+    ] {
+        let doc = analyze(&service, text);
+        assert!(
+            doc.construction.relation_explanations.is_empty(),
+            "「{text}」不应产出泛化或误匹配的 RelationExplanation：{:?}",
+            doc.construction.relation_explanations
+        );
+    }
+
+    // 2. 引述叠焦：「そうとさえ思っていた。」命中 r1.stack.quote_focus 的 quote_emphatic_focus 分支
+    let doc_quote = analyze(&service, "そうとさえ思っていた。");
+    let quote_rel = doc_quote
+        .construction
+        .relation_explanations
+        .iter()
+        .find(|r| r.entry_id == "relation.stack.quote_focus")
+        .expect("「そうとさえ思っていた。」应命中 relation.stack.quote_focus");
+    assert_eq!(quote_rel.short_label, "强调");
+    assert_eq!(
+        quote_rel.resolved_sense_id.as_deref(),
+        Some("quote_emphatic_focus")
+    );
+}
+
+#[test]
+fn l9_quotative_tte_interrupts_cross_boundary_constructions_and_preserves_open_negative_to() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    // 1. 开放结构「がんばらないと……って、そう素直に思えるし……」：
+    //    不得误出条件 relation.mod.to_tara_clause 或跨边界 ClauseRelationRef，应保留「引用って」
+    let doc_open = analyze(
+        &service,
+        "だからわたしももっとがんばらないと……って、そう素直に思えるし……",
+    );
+    assert!(
+        !doc_open
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.mod.to_tara_clause"),
+        "「がんばらないと……って」不得误报条件关系：{:?}",
+        doc_open.construction.relation_explanations
+    );
+    assert!(
+        doc_open
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.mod.tte_quote" && r.short_label == "引用"),
+        "「がんばらないと……って」应保留引用关系：{:?}",
+        doc_open.construction.relation_explanations
+    );
+    assert!(
+        doc_open.construction.clause_relations.is_empty(),
+        "开放引述「がんばらないと……って」不得生成跨界复句关系：{:?}",
+        doc_open.construction.clause_relations
+    );
+
+    // 2. 跨「って」的 G4 呼应与 G2 宿主打断
+    let doc_corr1 = analyze(&service, "食べてからでないと……って、彼は食べない。");
+    assert!(
+        !doc_corr1
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g4.te_kara_de_naito_nai"),
+        "「食べてからでないと……って、彼は食べない。」不得跨「って」误配 g4.te_kara_de_naito_nai：{:?}",
+        doc_corr1.construction.occurrences
+    );
+
+    let doc_corr2 = analyze(&service, "彼女ほど……って、誰も知らない。");
+    assert!(
+        !doc_corr2
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g4.hodo_nai"),
+        "「彼女ほど……って、誰も知らない。」不得跨「って」误配 g4.hodo_nai：{:?}",
+        doc_corr2.construction.occurrences
+    );
+
+    let doc_g2 = analyze(&service, "高いとはいえ……って、そう思える。");
+    assert!(
+        doc_g2
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g2.towa_ie" && !o.slots.iter().any(|s| s.role == "host_clause")),
+        "「高いとはいえ……って、そう思える。」中的 g2.towa_ie 不得绑定外层 host_clause：{:?}",
+        doc_g2.construction.occurrences
+    );
+    assert!(
+        doc_g2.construction.clause_relations.is_empty(),
+        "「高いとはいえ……って、そう思える。」不得产出跨「って」的 ClauseRelationRef：{:?}",
+        doc_g2.construction.clause_relations
+    );
+
+    // 3. 反例保护：体言话题「決してねこって悪くないよ。」不打断合法 G4 呼应
+    let doc_topic = analyze(&service, "決してねこって悪くないよ。");
+    assert!(
+        doc_topic
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g4.kesshite_nai"),
+        "体言话题「ねこって」不得打断同句 g4.kesshite_nai：{:?}",
+        doc_topic.construction.occurrences
+    );
 }

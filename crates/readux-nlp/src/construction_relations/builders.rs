@@ -3,7 +3,9 @@
 use super::lexicon::*;
 use super::{RelContext, RelEvalInput};
 use crate::{
-    construction::{ConstructionCategory, RelationExplanation, RelationTargetKind},
+    construction::{
+        ConstructionCategory, ConstructionOccurrence, RelationExplanation, RelationTargetKind,
+    },
     phrase::{
         BasicArgumentRole, BasicCaseMarkerKind, BasicCaseRelation,
         ModificationMethod, ModificationRelation, NormalizedBunsetsu,
@@ -11,6 +13,59 @@ use crate::{
 };
 
 impl<'a> RelContext<'a> {
+    /// 由主导该句法边的子域 A 构式直接构建精化 `RelationExplanation`。
+    #[allow(clippy::too_many_arguments)]
+    fn build_governed_relation_explanation(
+        &self,
+        id: String,
+        target_kind: RelationTargetKind,
+        l7_ref_id: String,
+        occ: &ConstructionOccurrence,
+        eff_occ: &ConstructionOccurrence,
+        default_short: &str,
+        default_title: &str,
+        rep_range: [usize; 2],
+        rep_ms: Vec<usize>,
+        source_surface: String,
+        source_range: [usize; 2],
+        source_morpheme_indices: Vec<usize>,
+        target_surface: String,
+        target_range: [usize; 2],
+        target_morpheme_indices: Vec<usize>,
+        evidence_tag: String,
+    ) -> RelationExplanation {
+        let short_label = compact_short_label(occ.refined_role.as_deref().unwrap_or(default_short));
+        RelationExplanation {
+            id,
+            target_kind,
+            l7_ref_id,
+            entry_id: eff_occ.entry_id.clone(),
+            short_label,
+            refined_role_title: occ
+                .refined_role
+                .clone()
+                .unwrap_or_else(|| default_title.into()),
+            preserves_l7_label: false,
+            status: eff_occ.status,
+            resolved_sense_id: eff_occ.resolved_sense_id.clone(),
+            candidate_sense_ids: eff_occ.candidate_sense_ids.clone(),
+            representative_surface: occ.actual_surface.clone(),
+            representative_range: occ.skeleton_ranges.first().copied().unwrap_or(rep_range),
+            representative_morpheme_indices: rep_ms,
+            source_surface,
+            source_range,
+            source_morpheme_indices,
+            target_surface,
+            target_range,
+            target_morpheme_indices,
+            particle_stack: Vec::new(),
+            related_l4_operator_ids: Vec::new(),
+            related_occurrence_id: Some(eff_occ.id.clone()),
+            clause_relation_kind: eff_occ.clause_relation_kind.or(occ.clause_relation_kind),
+            evidence: vec![evidence_tag],
+        }
+    }
+
     // ========================================================================
     // 五、格助词与助词叠加栈解释（子域 B1 / B2）
     // ========================================================================
@@ -21,6 +76,11 @@ impl<'a> RelContext<'a> {
             .predicate_bunsetsu_id
             .as_deref()
             .and_then(|id| self.bunsetsu_by_id.get(id).copied());
+        if let Some(pb) = pred_b {
+            if self.is_inside_same_construction_skeleton(arg_b, pb) {
+                return None;
+            }
+        }
 
         let mut source_range = cr.argument_char_range;
         let mut source_morpheme_indices = arg_b.head_morpheme_indices.clone();
@@ -86,46 +146,84 @@ impl<'a> RelContext<'a> {
             cr.marker_surface.clone()
         };
 
-        // 若该格标记已被子域 A 复合格助词（G1）吸收，直接关联该构式
-        if cr.marker_kind == BasicCaseMarkerKind::CompoundCase
-            || cr.role == BasicArgumentRole::CompoundOblique
-        {
-            if let Some(occ) = self.find_governing_occurrence(
-                rep_range,
-                &[ConstructionCategory::CompoundPostposition],
-            ) {
-                let short_label = compact_short_label(
-                    occ.refined_role.as_deref().unwrap_or("复合格"),
-                );
-                return Some(RelationExplanation {
-                    id: format!("rel:{}", cr.id),
-                    target_kind: RelationTargetKind::CaseRelation,
-                    l7_ref_id: cr.id.clone(),
-                    entry_id: occ.entry_id.clone(),
-                    short_label,
-                    refined_role_title: occ
-                        .refined_role
-                        .clone()
-                        .unwrap_or_else(|| "复合格助词".into()),
-                    preserves_l7_label: false,
-                    status: occ.status,
-                    resolved_sense_id: occ.resolved_sense_id.clone(),
-                    candidate_sense_ids: occ.candidate_sense_ids.clone(),
-                    representative_surface: occ.actual_surface.clone(),
-                    representative_range: occ.skeleton_ranges.first().copied().unwrap_or(rep_range),
-                    representative_morpheme_indices: marker_ms,
+        // G7 惯用搭配（论元 → 搭配谓语）直接归属对应构式
+        if let Some(pb) = pred_b {
+            if let Some(occ) = self.find_collocation_owner(arg_b, pb) {
+                return Some(self.build_governed_relation_explanation(
+                    format!("rel:{}", cr.id),
+                    RelationTargetKind::CaseRelation,
+                    cr.id.clone(),
+                    occ,
+                    occ,
+                    "惯用搭配",
+                    "惯用搭配",
+                    rep_range,
+                    marker_ms,
                     source_surface,
                     source_range,
                     source_morpheme_indices,
                     target_surface,
                     target_range,
                     target_morpheme_indices,
-                    particle_stack: Vec::new(),
-                    related_l4_operator_ids: Vec::new(),
-                    related_occurrence_id: Some(occ.id.clone()),
-                    clause_relation_kind: occ.clause_relation_kind,
-                    evidence: vec![format!("governed_by:{}", occ.rule_id)],
-                });
+                    format!("governed_by:{}", occ.rule_id),
+                ));
+            }
+        }
+
+        // 若该格标记已被子域 A（G1/G2/G5/G3）吸收，直接关联该构式（QuoteComplement 引述出边不被内部 G2/G3 劫持）
+        if cr.role != BasicArgumentRole::QuoteComplement
+            && (cr.marker_kind == BasicCaseMarkerKind::CompoundCase
+                || cr.role == BasicArgumentRole::CompoundOblique
+                || pred_b.is_some())
+        {
+            let cats = [
+                ConstructionCategory::CompoundPostposition,
+                ConstructionCategory::ClausalConnective,
+                ConstructionCategory::AdnominalQuotation,
+                ConstructionCategory::FunctionalPredicate,
+            ];
+            let governed = if cr.marker_kind == BasicCaseMarkerKind::CompoundCase
+                || cr.role == BasicArgumentRole::CompoundOblique
+            {
+                self.find_outgoing_governing_occurrence(arg_b, pred_b, rep_range, &cats)
+            } else {
+                // 非复合标记仅当标记区间本身落入 G1/G2/G5 骨架（且目标位于骨架之外）时升级
+                self.find_outgoing_governing_occurrence(
+                    arg_b,
+                    pred_b,
+                    rep_range,
+                    &[
+                        ConstructionCategory::CompoundPostposition,
+                        ConstructionCategory::ClausalConnective,
+                        ConstructionCategory::AdnominalQuotation,
+                    ],
+                )
+                .filter(|(occ, _)| {
+                    rep_range[1] > rep_range[0]
+                        && Self::contiguous_skeleton_spans(occ)
+                            .iter()
+                            .any(|sr| sr[0] < rep_range[1] && rep_range[0] < sr[1])
+                })
+            };
+            if let Some((occ, eff_occ)) = governed {
+                return Some(self.build_governed_relation_explanation(
+                    format!("rel:{}", cr.id),
+                    RelationTargetKind::CaseRelation,
+                    cr.id.clone(),
+                    occ,
+                    eff_occ,
+                    "复合格",
+                    "复合格助词",
+                    rep_range,
+                    marker_ms,
+                    source_surface,
+                    source_range,
+                    source_morpheme_indices,
+                    target_surface,
+                    target_range,
+                    target_morpheme_indices,
+                    format!("governed_by:{}", occ.rule_id),
+                ));
             }
         }
 
@@ -201,10 +299,15 @@ impl<'a> RelContext<'a> {
                 stack.len() >= 2,
             );
             if rel.related_occurrence_id.is_none() {
-                if let Some(occ) = self.find_governing_occurrence(
-                    rel.representative_range,
-                    &[ConstructionCategory::CorrelativeFrame],
-                ) {
+                if let Some(occ) = self
+                    .find_correlative_relation_owner(arg_b, pred_b, false)
+                    .or_else(|| {
+                        self.find_governing_occurrence(
+                            rel.representative_range,
+                            &[ConstructionCategory::CorrelativeFrame],
+                        )
+                    })
+                {
                     rel.related_occurrence_id = Some(occ.id.clone());
                 }
             }
@@ -221,6 +324,23 @@ impl<'a> RelContext<'a> {
     pub(super) fn explain_modification(&self, mr: &ModificationRelation) -> Option<RelationExplanation> {
         let mod_b = self.bunsetsu_by_id.get(mr.modifier_id.as_str()).copied()?;
         let head_b = self.bunsetsu_by_id.get(mr.head_id.as_str()).copied()?;
+        if self.is_inside_same_construction_skeleton(mod_b, head_b) {
+            return None;
+        }
+        // 被 G4 呼应框架接管或替代的修饰边（含陈述副词的 副修/限定），予以排除以免双层冲突
+        if self
+            .find_correlative_relation_owner(
+                mod_b,
+                Some(head_b),
+                matches!(
+                    mr.method,
+                    ModificationMethod::AdverbialDirect | ModificationMethod::Determiner
+                ),
+            )
+            .is_some()
+        {
+            return None;
+        }
 
         let mut source_range = if mr.method == ModificationMethod::AdnominalClause {
             mr.modifier_constituent_ranges
@@ -236,6 +356,13 @@ impl<'a> RelContext<'a> {
         marker_ms.extend_from_slice(&mod_b.attachments.connective_morpheme_indices);
         if marker_ms.is_empty() {
             marker_ms.extend_from_slice(&mod_b.attachments.case_morpheme_indices);
+        } else if mr.method == ModificationMethod::ClausalAdverbial {
+            let max_conn = *marker_ms.iter().max().unwrap_or(&0);
+            for &m in &mod_b.attachments.case_morpheme_indices {
+                if m > max_conn {
+                    marker_ms.push(m);
+                }
+            }
         }
         if marker_ms.is_empty() && mr.method != ModificationMethod::ClausalAdverbial {
             if let Some(ms_surf) = mr
@@ -338,49 +465,65 @@ impl<'a> RelContext<'a> {
                 .unwrap_or_else(|| self.slice(rep_range))
         };
 
-        // 检查是否已由子域 A（G1/G2/G5）主导
-        if let Some(occ) = self.find_governing_occurrence(
-            rep_range,
-            &[
-                ConstructionCategory::CompoundPostposition,
-                ConstructionCategory::ClausalConnective,
-                ConstructionCategory::AdnominalQuotation,
-            ],
-        ) {
-            let short_label = compact_short_label(
-                occ.refined_role
-                    .as_deref()
-                    .unwrap_or_else(|| default_mod_short_label(mr.method)),
-            );
-            return Some(RelationExplanation {
-                id: format!("rel:{}", mr.id),
-                target_kind: RelationTargetKind::Modification,
-                l7_ref_id: mr.id.clone(),
-                entry_id: occ.entry_id.clone(),
-                short_label,
-                refined_role_title: occ
-                    .refined_role
-                    .clone()
-                    .unwrap_or_else(|| occ.category.zh_label().into()),
-                preserves_l7_label: false,
-                status: occ.status,
-                resolved_sense_id: occ.resolved_sense_id.clone(),
-                candidate_sense_ids: occ.candidate_sense_ids.clone(),
-                representative_surface: occ.actual_surface.clone(),
-                representative_range: occ.skeleton_ranges.first().copied().unwrap_or(rep_range),
-                representative_morpheme_indices: marker_ms,
+        // 检查是否已由子域 A（G7 惯用搭配 或 G1/G2/G3/G5/G6 骨架出边）主导
+        if let Some(occ) = self.find_collocation_owner(mod_b, head_b) {
+            return Some(self.build_governed_relation_explanation(
+                format!("rel:{}", mr.id),
+                RelationTargetKind::Modification,
+                mr.id.clone(),
+                occ,
+                occ,
+                "惯用搭配",
+                "惯用搭配",
+                rep_range,
+                marker_ms,
                 source_surface,
                 source_range,
                 source_morpheme_indices,
                 target_surface,
                 target_range,
                 target_morpheme_indices,
-                particle_stack: Vec::new(),
-                related_l4_operator_ids: Vec::new(),
-                related_occurrence_id: Some(occ.id.clone()),
-                clause_relation_kind: occ.clause_relation_kind,
-                evidence: vec![format!("governed_by:{}", occ.rule_id)],
-            });
+                format!("governed_by:{}", occ.rule_id),
+            ));
+        }
+        let mod_ends_with_quotative_tte = mod_b.attachments.case_morpheme_indices.last().is_some_and(|&m| {
+            self.morphemes[m].surface == "って"
+                && self.phrase.token_identities[m].identity.ud_pos == crate::phrase::UdPos::Adp
+                && !self.phrase.token_identities[m].identity.has_subkind("appositive_tte")
+                && !self.phrase.token_identities[m].identity.has_subkind("topic_focus")
+        });
+        if !mod_ends_with_quotative_tte {
+            if let Some((occ, eff_occ)) = self.find_outgoing_governing_occurrence(
+                mod_b,
+                Some(head_b),
+                rep_range,
+                &[
+                    ConstructionCategory::CompoundPostposition,
+                    ConstructionCategory::ClausalConnective,
+                    ConstructionCategory::AdnominalQuotation,
+                    ConstructionCategory::FunctionalPredicate,
+                    ConstructionCategory::DiscourseConnective,
+                ],
+            ) {
+                return Some(self.build_governed_relation_explanation(
+                    format!("rel:{}", mr.id),
+                    RelationTargetKind::Modification,
+                    mr.id.clone(),
+                    occ,
+                    eff_occ,
+                    default_mod_short_label(mr.method),
+                    occ.category.zh_label(),
+                    rep_range,
+                    marker_ms,
+                    source_surface,
+                    source_range,
+                    source_morpheme_indices,
+                    target_surface,
+                    target_range,
+                    target_morpheme_indices,
+                    format!("governed_by:{}", occ.rule_id),
+                ));
+            }
         }
 
         let tail_surface: String = marker_ms
@@ -478,6 +621,13 @@ impl<'a> RelContext<'a> {
     ) -> Option<RelationExplanation> {
         let left_b = self.bunsetsu_by_id.get(co.left_bunsetsu_id.as_str()).copied()?;
         let right_b = self.bunsetsu_by_id.get(co.right_bunsetsu_id.as_str()).copied()?;
+        if self.is_inside_same_construction_skeleton(left_b, right_b)
+            || self
+                .find_correlative_relation_owner(left_b, Some(right_b), false)
+                .is_some()
+        {
+            return None;
+        }
         let marker_ms = left_b.attachments.case_morpheme_indices.clone();
         let rep_range = if !marker_ms.is_empty() {
             self.range_of_morphemes(&marker_ms)
@@ -532,32 +682,7 @@ impl<'a> RelContext<'a> {
             return Some(rel);
         }
 
-        Some(RelationExplanation {
-            id: format!("rel:{}", co.id),
-            target_kind: RelationTargetKind::Coordination,
-            l7_ref_id: co.id.clone(),
-            entry_id: "relation.mod.coordination".into(),
-            short_label: "并列".into(),
-            refined_role_title: "成分并列".into(),
-            preserves_l7_label: true,
-            status: co.status,
-            resolved_sense_id: None,
-            candidate_sense_ids: Vec::new(),
-            representative_surface: rep_surface,
-            representative_range: rep_range,
-            representative_morpheme_indices: marker_ms,
-            source_surface,
-            source_range: left_b.head_morpheme_range,
-            source_morpheme_indices: left_b.head_morpheme_indices.clone(),
-            target_surface,
-            target_range: right_b.head_morpheme_range,
-            target_morpheme_indices: right_b.head_morpheme_indices.clone(),
-            particle_stack: Vec::new(),
-            related_l4_operator_ids: Vec::new(),
-            related_occurrence_id: None,
-            clause_relation_kind: None,
-            evidence: vec!["coordination".into()],
-        })
+        None
     }
 
     pub(super) fn explain_bunsetsu_dep(
@@ -566,46 +691,73 @@ impl<'a> RelContext<'a> {
         target_id: &str,
     ) -> Option<RelationExplanation> {
         let tgt_b = self.bunsetsu_by_id.get(target_id).copied()?;
+        if self.is_inside_same_construction_skeleton(src_b, tgt_b)
+            || self
+                .find_correlative_relation_owner(
+                    src_b,
+                    Some(tgt_b),
+                    src_b.dep_label.as_deref() == Some("advmod"),
+                )
+                .is_some()
+        {
+            return None;
+        }
         let source_range = src_b.head_morpheme_range;
         let source_surface = self.slice(source_range);
         let target_range = tgt_b.head_morpheme_range;
         let target_surface = self.slice(target_range);
 
-        // 若该文节命中了子域 A 话语接续（G6），直接关联
-        if let Some(occ) = self.find_governing_occurrence(
-            src_b.char_range,
-            &[ConstructionCategory::DiscourseConnective],
-        ) {
-            let slabel = compact_short_label(occ.refined_role.as_deref().unwrap_or("衔接"));
-            return Some(RelationExplanation {
-                id: format!("rel:bdep:{}:{}", src_b.id, tgt_b.id),
-                target_kind: RelationTargetKind::BunsetsuDep,
-                l7_ref_id: format!("bdep:{}->{}", src_b.id, tgt_b.id),
-                entry_id: occ.entry_id.clone(),
-                short_label: slabel,
-                refined_role_title: occ
-                    .refined_role
-                    .clone()
-                    .unwrap_or_else(|| "话语接续".into()),
-                preserves_l7_label: false,
-                status: occ.status,
-                resolved_sense_id: occ.resolved_sense_id.clone(),
-                candidate_sense_ids: occ.candidate_sense_ids.clone(),
-                representative_surface: occ.actual_surface.clone(),
-                representative_range: occ.skeleton_ranges.first().copied().unwrap_or(src_b.char_range),
-                representative_morpheme_indices: src_b.head_morpheme_indices.clone(),
+        // 若该文节命中了子域 A（G7 惯用搭配 或 G6/G1/G2/G5/G3 骨架出边），直接关联
+        if let Some(occ) = self.find_collocation_owner(src_b, tgt_b) {
+            return Some(self.build_governed_relation_explanation(
+                format!("rel:bdep:{}:{}", src_b.id, tgt_b.id),
+                RelationTargetKind::BunsetsuDep,
+                format!("bdep:{}->{}", src_b.id, tgt_b.id),
+                occ,
+                occ,
+                "惯用搭配",
+                "惯用搭配",
+                src_b.char_range,
+                src_b.head_morpheme_indices.clone(),
                 source_surface,
                 source_range,
-                source_morpheme_indices: src_b.head_morpheme_indices.clone(),
+                src_b.head_morpheme_indices.clone(),
                 target_surface,
                 target_range,
-                target_morpheme_indices: tgt_b.head_morpheme_indices.clone(),
-                particle_stack: Vec::new(),
-                related_l4_operator_ids: Vec::new(),
-                related_occurrence_id: Some(occ.id.clone()),
-                clause_relation_kind: occ.clause_relation_kind,
-                evidence: vec![format!("bunsetsu_dep:governed_by:{}", occ.rule_id)],
-            });
+                tgt_b.head_morpheme_indices.clone(),
+                format!("bunsetsu_dep:governed_by:{}", occ.rule_id),
+            ));
+        }
+        if let Some((occ, eff_occ)) = self.find_outgoing_governing_occurrence(
+            src_b,
+            Some(tgt_b),
+            src_b.char_range,
+            &[
+                ConstructionCategory::DiscourseConnective,
+                ConstructionCategory::CompoundPostposition,
+                ConstructionCategory::ClausalConnective,
+                ConstructionCategory::AdnominalQuotation,
+                ConstructionCategory::FunctionalPredicate,
+            ],
+        ) {
+            return Some(self.build_governed_relation_explanation(
+                format!("rel:bdep:{}:{}", src_b.id, tgt_b.id),
+                RelationTargetKind::BunsetsuDep,
+                format!("bdep:{}->{}", src_b.id, tgt_b.id),
+                occ,
+                eff_occ,
+                "衔接",
+                "话语接续",
+                src_b.char_range,
+                src_b.head_morpheme_indices.clone(),
+                source_surface,
+                source_range,
+                src_b.head_morpheme_indices.clone(),
+                target_surface,
+                target_range,
+                tgt_b.head_morpheme_indices.clone(),
+                format!("bunsetsu_dep:governed_by:{}", occ.rule_id),
+            ));
         }
 
         let dep = src_b.dep_label.as_deref().unwrap_or("");

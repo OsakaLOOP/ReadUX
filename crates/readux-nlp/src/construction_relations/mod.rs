@@ -300,6 +300,179 @@ impl<'a> RelContext<'a> {
         })
     }
 
+    /// 展开构式的连续骨架区间集合（末段包含尾活用外延）。
+    pub(super) fn contiguous_skeleton_spans(occ: &ConstructionOccurrence) -> Vec<[usize; 2]> {
+        occ.skeleton_ranges
+            .iter()
+            .enumerate()
+            .map(|(idx, &sr)| {
+                if idx + 1 == occ.skeleton_ranges.len() {
+                    if let Some(ti) = &occ.tail_inflection {
+                        return [sr[0], sr[1].max(ti.char_range[1])];
+                    }
+                }
+                sr
+            })
+            .collect()
+    }
+
+    /// 若构式被 Pass 3 呼应框架覆盖，沿链解析最终生效构式。
+    pub(super) fn resolve_effective_occurrence(
+        &self,
+        occ: &'a ConstructionOccurrence,
+    ) -> &'a ConstructionOccurrence {
+        let mut cur = occ;
+        for _ in 0..4 {
+            let Some(next_id) = cur.superseded_by_occurrence_id.as_deref() else {
+                break;
+            };
+            let Some(next) = self.occurrences.iter().find(|o| o.id == next_id) else {
+                break;
+            };
+            cur = next;
+        }
+        cur
+    }
+
+    /// 判断 L7 句法边是否完全落入同一非 G7 构式的连续骨架内部（内部碎片边应予排除）。
+    pub(super) fn is_inside_same_construction_skeleton(
+        &self,
+        src_b: &NormalizedBunsetsu,
+        tgt_b: &NormalizedBunsetsu,
+    ) -> bool {
+        let src_hr = src_b.head_morpheme_range;
+        let tgt_hr = tgt_b.head_morpheme_range;
+        self.occurrences.iter().any(|occ| {
+            if occ.superseded_by_occurrence_id.is_some()
+                || occ.category == ConstructionCategory::IdiomaticCollocation
+            {
+                return false;
+            }
+            Self::contiguous_skeleton_spans(occ).into_iter().any(|sr| {
+                src_hr[0] >= sr[0]
+                    && src_hr[1] <= sr[1]
+                    && tgt_hr[0] >= sr[0]
+                    && tgt_hr[1] <= sr[1]
+            })
+        })
+    }
+
+    /// 检查 L7 边是否属于 G4 呼应框架的头尾连接（含陈述副词的误挂载修饰边）。
+    pub(super) fn find_correlative_relation_owner(
+        &self,
+        src_b: &NormalizedBunsetsu,
+        tgt_b: Option<&NormalizedBunsetsu>,
+        is_advmod: bool,
+    ) -> Option<&'a ConstructionOccurrence> {
+        let overlaps = |a: [usize; 2], b: [usize; 2]| a[0] < b[1] && b[0] < a[1];
+        for occ in self.occurrences {
+            if occ.superseded_by_occurrence_id.is_some()
+                || occ.category != ConstructionCategory::CorrelativeFrame
+                || occ.skeleton_ranges.len() < 2
+            {
+                continue;
+            }
+            let spans = Self::contiguous_skeleton_spans(occ);
+            let head_r = spans[0];
+            let tail_r = *spans.last().unwrap();
+            let src_hits_head = (overlaps(src_b.head_morpheme_range, head_r)
+                || (head_r[0] >= src_b.char_range[0] && head_r[1] <= src_b.char_range[1]))
+                && !overlaps(src_b.head_morpheme_range, tail_r);
+            if !src_hits_head {
+                continue;
+            }
+            if let Some(tb) = tgt_b {
+                if tb.id != src_b.id
+                    && (overlaps(tb.head_morpheme_range, tail_r)
+                        || overlaps(tb.char_range, tail_r))
+                {
+                    return Some(occ);
+                }
+            }
+            if is_advmod
+                && src_b.head_morpheme_range[0] >= head_r[0]
+                && src_b.head_morpheme_range[1] <= head_r[1]
+                && src_b.attachments.case_morpheme_indices.is_empty()
+                && src_b.attachments.connective_morpheme_indices.is_empty()
+            {
+                return Some(occ);
+            }
+        }
+        None
+    }
+
+    /// 查找主导「构式骨架 → 外层目标」出向关系的子域 A 构式（优先活跃构式，其次关联至外层呼应框架）。
+    pub(super) fn find_outgoing_governing_occurrence(
+        &self,
+        src_b: &NormalizedBunsetsu,
+        tgt_b: Option<&NormalizedBunsetsu>,
+        rep_range: [usize; 2],
+        categories: &[ConstructionCategory],
+    ) -> Option<(&'a ConstructionOccurrence, &'a ConstructionOccurrence)> {
+        let overlaps = |a: [usize; 2], b: [usize; 2]| a[0] < b[1] && b[0] < a[1];
+        let matches_occ = |occ: &ConstructionOccurrence| -> bool {
+            if !categories.contains(&occ.category) {
+                return false;
+            }
+            let spans = Self::contiguous_skeleton_spans(occ);
+            let src_in_skel = (rep_range[1] > rep_range[0]
+                && spans.iter().any(|sr| overlaps(*sr, rep_range)))
+                || spans
+                    .iter()
+                    .any(|sr| overlaps(*sr, src_b.head_morpheme_range));
+            if !src_in_skel {
+                return false;
+            }
+            if let Some(tb) = tgt_b {
+                if spans.iter().any(|sr| overlaps(*sr, tb.head_morpheme_range)) {
+                    return false;
+                }
+            }
+            true
+        };
+
+        if let Some(occ) = self
+            .occurrences
+            .iter()
+            .find(|occ| occ.superseded_by_occurrence_id.is_none() && matches_occ(occ))
+        {
+            return Some((occ, occ));
+        }
+        if let Some(occ) = self
+            .occurrences
+            .iter()
+            .find(|occ| occ.superseded_by_occurrence_id.is_some() && matches_occ(occ))
+        {
+            return Some((occ, self.resolve_effective_occurrence(occ)));
+        }
+        None
+    }
+
+    /// 查找主导「论元 → 谓语」搭配边的 G7 惯用搭配构式。
+    pub(super) fn find_collocation_owner(
+        &self,
+        src_b: &NormalizedBunsetsu,
+        tgt_b: &NormalizedBunsetsu,
+    ) -> Option<&'a ConstructionOccurrence> {
+        let overlaps = |a: [usize; 2], b: [usize; 2]| a[0] < b[1] && b[0] < a[1];
+        self.occurrences.iter().find(|occ| {
+            if occ.superseded_by_occurrence_id.is_some()
+                || occ.category != ConstructionCategory::IdiomaticCollocation
+            {
+                return false;
+            }
+            let arg_slot = occ.slots.iter().find(|s| s.name == "arg");
+            let pred_slot = occ.slots.iter().find(|s| s.name == "pred");
+            match (arg_slot, pred_slot) {
+                (Some(a), Some(p)) => {
+                    overlaps(src_b.head_morpheme_range, a.char_range)
+                        && overlaps(tgt_b.head_morpheme_range, p.char_range)
+                }
+                _ => false,
+            }
+        })
+    }
+
     fn collect_related_l4_ops(&self, morpheme_indices: &[usize], kinds: &[String]) -> Vec<String> {
         let mut ids = Vec::new();
         if kinds.is_empty() {

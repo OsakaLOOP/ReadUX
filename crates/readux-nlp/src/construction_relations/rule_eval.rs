@@ -345,6 +345,20 @@ impl<'a> RelContext<'a> {
             "stack_outer_additive" => eval.stack.last().is_some_and(|l| l.role == "additive"),
             "stack_outer_limitative" => eval.stack.last().is_some_and(|l| l.role == "limitative"),
             "stack_outer_emphatic" => eval.stack.last().is_some_and(|l| l.role == "emphatic"),
+            "stack_outer_focus" => eval.stack.last().is_some_and(|l| {
+                matches!(
+                    l.role.as_str(),
+                    "topic_contrast" | "additive" | "limitative" | "emphatic"
+                )
+            }),
+            "stack_outer_case_or_focus" => eval.stack.last().is_some_and(|l| {
+                matches!(l.role.as_str(), "case" | "topic_contrast" | "additive")
+            }),
+            "stack_len_eq_2" => eval.stack.len() == 2,
+            "stack_surface_no_ha" => eval.eff_marker == "のは",
+            "stack_surface_no_ga" => eval.eff_marker == "のが",
+            "stack_surface_no_wo" => eval.eff_marker == "のを",
+            "stack_surface_no_mo" => eval.eff_marker == "のも",
             "stack_has_valid_case_anchor" => eval
                 .stack
                 .iter()
