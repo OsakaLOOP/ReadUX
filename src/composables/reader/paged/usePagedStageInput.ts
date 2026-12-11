@@ -96,6 +96,7 @@ export interface UsePagedStageInputOptions {
   emitLogoPageTurn: (delta: -1 | 1, turnOptions?: { repeat?: boolean }) => void;
   turnPage: (delta: -1 | 1, turnOptions?: { skipLogoPulse?: boolean; repeat?: boolean; immediate?: boolean }) => void;
   jumpToCharOffset: (offset: number, recordHistory?: boolean, label?: string) => void;
+  followFocusAnchor: (range: readonly [number, number]) => boolean;
   goAdjacentChapter: (direction: -1 | 1) => void;
   returnHistory: () => void;
   forwardHistory: () => void;
@@ -421,6 +422,7 @@ export function usePagedStageInput(options: UsePagedStageInputOptions) {
               anchorRect,
             };
             pinnedGrammarKey.value = null;
+            options.followFocusAnchor(finalRange);
             panelActive.value = true;
             panelContentKey.value = `merge:${finalRange[0]}:${finalRange[1]}`;
             if (!docked.value) {

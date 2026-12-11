@@ -32,10 +32,12 @@ import {
 } from "../../../reader/paged/navigation";
 import {
   BookPaginationIndex,
+  PagedAnchorTracker,
   computeHorizontalPages,
   computeVerticalPages,
   findPageIndexByCharOffset,
   splitOversizedSections,
+  type HorizontalImageRange,
   type PageSlice,
   type VerticalMeasuredItem,
 } from "../../../reader/paged/paginator";
@@ -56,7 +58,6 @@ export interface PagedPaginationHooks {
   hasOverlayVisible: () => boolean;
   hasActiveSyntaxLens: () => boolean;
   getSwipeDragOffsetPx: () => number;
-  getActiveAnchorOffset: () => number | undefined;
   onOverlaySettled?: () => void;
   onPageReset?: () => void;
   onAfterNavigateChapter?: () => void;
@@ -136,6 +137,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
 
   // 2. 分页索引与当前位置
   const paginationIndex = new BookPaginationIndex(sections.value);
+  const anchorTracker = new PagedAnchorTracker(initialOffset.value);
   const initialSecIdx = Math.max(
     0,
     sections.value.findIndex((s) => s.charRange[1] > initialOffset.value),
@@ -169,6 +171,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
       charRange: [0, 0],
     },
   );
+  const isCurrentPageImageOnly = computed(() => Boolean(currentPage.value.imageOnly));
 
   // 3. 排版方向、栏数与视口尺寸
   const viewportWidth = ref(1000);
@@ -463,12 +466,11 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
   }
 
   function currentLayoutAnchorOffset(): number {
-    const [pStart, pEnd] = currentPage.value.charRange;
-    const activeStart = hooks.getActiveAnchorOffset();
-    if (activeStart !== undefined && activeStart >= pStart && activeStart < pEnd) {
-      return activeStart;
-    }
-    return pStart;
+    return anchorTracker.offset;
+  }
+
+  function followFocusAnchor(range: readonly [number, number]): boolean {
+    return anchorTracker.followFocus(range, currentPage.value.charRange);
   }
 
   function emitElementMeasuredRects(
@@ -486,7 +488,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
 
   function measureCurrentSection(
     preserveAnchorOffset?: number,
-    measureOptions?: { skipRangeDispatch?: boolean; deferProjection?: boolean },
+    measureOptions?: { skipRangeDispatch?: boolean; deferProjection?: boolean; imageOnlyOrdinal?: number | null },
   ) {
     if (isPanelTransitioning.value) return;
     const canvas = stageCanvasRef.value;
@@ -502,7 +504,13 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
     paginationIndex.invalidateIfSignatureChanged(sig);
 
     const section = currentSection.value;
-    const anchor = preserveAnchorOffset ?? currentPage.value.charRange[0];
+    const anchor = preserveAnchorOffset ?? currentLayoutAnchorOffset();
+    const imageOnlyOrdinal =
+      measureOptions && "imageOnlyOrdinal" in measureOptions
+        ? measureOptions.imageOnlyOrdinal
+        : preserveAnchorOffset === undefined
+          ? anchorTracker.imageOrdinal
+          : null;
     const canvasRect = canvas.getBoundingClientRect();
     const blockSelector =
       ".paged-block--heading, .paged-block--paragraph, figcaption.paged-figure__caption, pre.paged-block--pre[data-char-start][data-char-end], figure, li[data-char-start][data-char-end], td[data-char-start][data-char-end], th[data-char-start][data-char-end]";
@@ -536,9 +544,11 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
         ) {
           continue;
         }
-        const isAtomicBlock = block.tagName === "FIGURE" || block.tagName === "PRE";
+        const isFigure = block.tagName === "FIGURE";
+        const isAtomicBlock = isFigure || block.tagName === "PRE";
         const bStart = block.dataset.charStart !== undefined ? Number(block.dataset.charStart) : undefined;
         const bEnd = block.dataset.charEnd !== undefined ? Number(block.dataset.charEnd) : undefined;
+        const bCharOffset = block.dataset.charOffset !== undefined ? Number(block.dataset.charOffset) : undefined;
         const bRect = block.getBoundingClientRect();
         if (bRect.width <= 0 && bRect.height <= 0) continue;
         const bRightOff = Math.max(0, canvasRect.right - bRect.right);
@@ -550,6 +560,8 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
             charStart: Number.isFinite(bStart) ? bStart : undefined,
             charEnd: Number.isFinite(bEnd) ? bEnd : undefined,
             atomic: true,
+            isImage: isFigure,
+            imageCharOffset: isFigure && Number.isFinite(bCharOffset) ? bCharOffset : undefined,
           });
           advanceEstPage(bRightOff, bLeftOff);
           continue;
@@ -570,7 +582,18 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
           advanceEstPage(bRightOff, bLeftOff);
           continue;
         }
-        for (const el of Array.from(block.querySelectorAll<HTMLElement>(leafSelector))) {
+        const leaves = Array.from(block.querySelectorAll<HTMLElement>(leafSelector));
+        if (leaves.length === 0 && !(Number.isFinite(bStart) && Number.isFinite(bEnd) && bStart! < bEnd!) && block.querySelector("img")) {
+          items.push({
+            left: bRect.left,
+            right: bRect.right,
+            atomic: false,
+            isImage: true,
+          });
+          advanceEstPage(bRightOff, bLeftOff);
+          continue;
+        }
+        for (const el of leaves) {
           emitElementMeasuredRects(el, getVerticalBin, (r, charStart, charEnd) => {
             items.push({
               left: r.left,
@@ -599,8 +622,22 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
         return Math.max(0, Math.floor(Math.max(0, probe) / stride));
       };
       const itemRanges: Array<{ left: number; right: number; charStart: number; charEnd: number }> = [];
+      const imageRanges: HorizontalImageRange[] = [];
       for (const block of blocks) {
-        if (block.tagName === "FIGURE") continue;
+        if (block.tagName === "FIGURE") {
+          const mediaEl = block.querySelector<HTMLElement>(".paged-figure__media") ?? block;
+          const mRect = mediaEl.getBoundingClientRect();
+          const rect = mRect.width > 0 || mRect.height > 0 ? mRect : block.getBoundingClientRect();
+          if (rect.width > 0 || rect.height > 0) {
+            const cOff = block.dataset.charOffset !== undefined ? Number(block.dataset.charOffset) : undefined;
+            imageRanges.push({
+              left: rect.left - canvasRect.left,
+              right: rect.right - canvasRect.left,
+              charOffset: Number.isFinite(cOff) ? cOff : undefined,
+            });
+          }
+          continue;
+        }
         if (
           block.tagName === "LI"
           && block.querySelector(".paged-block--heading, .paged-block--paragraph, pre.paged-block--pre, figure, table")
@@ -632,7 +669,12 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
             continue;
           }
         }
-        for (const el of Array.from(block.querySelectorAll<HTMLElement>(leafSelector))) {
+        const leaves = Array.from(block.querySelectorAll<HTMLElement>(leafSelector));
+        if (leaves.length === 0 && !(Number.isFinite(bStart) && Number.isFinite(bEnd) && bStart < bEnd) && block.querySelector("img")) {
+          imageRanges.push({ left: unshiftedLeft, right: unshiftedRight });
+          continue;
+        }
+        for (const el of leaves) {
           emitElementMeasuredRects(el, getHorizontalBin, (r, s, e) => {
             itemRanges.push({
               left: r.left - canvasRect.left,
@@ -643,13 +685,13 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
           });
         }
       }
-      pages = computeHorizontalPages(scrollW, innerPageWidth.value, PAGED_COLUMN_GAP, section.charRange, itemRanges);
+      pages = computeHorizontalPages(scrollW, innerPageWidth.value, PAGED_COLUMN_GAP, section.charRange, itemRanges, imageRanges);
     }
 
     paginationIndex.setMeasuredSection(section.id, pages, sig);
     lastMeasuredSectionId = section.id;
     currentPages.value = pages;
-    const targetIdx = findPageIndexByCharOffset(pages, anchor);
+    const targetIdx = findPageIndexByCharOffset(pages, anchor, { imageOnlyOrdinal });
     currentPageIndex.value = Math.max(0, Math.min(pages.length - 1, targetIdx));
     if (!measureOptions?.deferProjection) {
       flushProjectionSync();
@@ -685,7 +727,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
   function switchToSectionAndMeasure(
     secIdx: number,
     resolveAnchor: (section: RichSectionNode) => number,
-    switchOptions?: { repeat?: boolean },
+    switchOptions?: { repeat?: boolean; preserveAnchor?: boolean },
   ) {
     const targetSection = sections.value[secIdx];
     if (!targetSection) return;
@@ -707,7 +749,11 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
         flushProjectionSync();
       }
       syncCanvasImmediate(true);
-      onPageChanged({ immediateRange: !switchOptions?.repeat, keepProjection: true });
+      onPageChanged({
+        immediateRange: !switchOptions?.repeat,
+        keepProjection: true,
+        preserveAnchor: switchOptions?.preserveAnchor,
+      });
       return;
     }
 
@@ -728,11 +774,16 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
       measureCurrentSection(resolveAnchor(targetSection), {
         skipRangeDispatch: true,
         deferProjection: Boolean(switchOptions?.repeat),
+        imageOnlyOrdinal: null,
       });
       if (switchOptions?.repeat) {
         scheduleProjectionSync(110);
       }
-      onPageChanged({ immediateRange: !switchOptions?.repeat, keepProjection: true });
+      onPageChanged({
+        immediateRange: !switchOptions?.repeat,
+        keepProjection: true,
+        preserveAnchor: switchOptions?.preserveAnchor,
+      });
     });
   }
 
@@ -772,6 +823,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
     const prevOffset = currentPage.value.charRange[0];
     const bounded = Math.max(0, Math.min(totalChars.value, Math.floor(offset)));
     lastJumpTargetOffset = bounded;
+    anchorTracker.setExplicit(bounded);
     if (recordHistory) {
       historyStack.push({
         charOffset: prevOffset,
@@ -783,7 +835,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
     const secIdx = paginationIndex.findSectionIndexByCharOffset(bounded);
     if (secIdx !== currentSectionIndex.value) {
       emitLogoPageTurn(bounded >= prevOffset ? 1 : -1);
-      switchToSectionAndMeasure(secIdx, () => bounded);
+      switchToSectionAndMeasure(secIdx, () => bounded, { preserveAnchor: true });
     } else {
       const pageIdx = findPageIndexByCharOffset(currentPages.value, bounded);
       if (pageIdx !== currentPageIndex.value) {
@@ -792,7 +844,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
       currentPageIndex.value = pageIdx;
       syncCanvasImmediate(true);
       flushProjectionSync();
-      onPageChanged({ immediateRange: true, keepProjection: true });
+      onPageChanged({ immediateRange: true, keepProjection: true, preserveAnchor: true });
     }
   }
 
@@ -891,7 +943,10 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
     progressTimer = window.setTimeout(flushProgressNow, 700);
   }
 
-  function onPageChanged(pageOptions?: { immediateRange?: boolean; keepProjection?: boolean }) {
+  function onPageChanged(pageOptions?: { immediateRange?: boolean; keepProjection?: boolean; preserveAnchor?: boolean }) {
+    if (!pageOptions?.preserveAnchor) {
+      anchorTracker.syncToPage(currentPages.value, currentPageIndex.value);
+    }
     hooks.onPageReset?.();
     if (!pageOptions?.keepProjection) {
       scheduleProjectionSync(110);
@@ -903,10 +958,10 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
   // 8. Resize / 面板联动重排 / 滚轮 / 宽度观察
   let resizeObserver: ResizeObserver | null = null;
   let resizeTimer: number | null = null;
-  let pendingResizeAnchor: number | null = null;
+  let pendingResizeAnchor: { offset: number; imageOrdinal: number | null } | null = null;
   let panelSyncSeq = 0;
 
-  async function syncPanelLayout(anchor: number) {
+  async function syncPanelLayout() {
     const seq = ++panelSyncSeq;
     isPanelTransitioning.value = true;
     if (resizeTimer !== null) {
@@ -935,7 +990,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
       }
       pendingResizeAnchor = null;
       isPanelTransitioning.value = false;
-      measureCurrentSection(anchor);
+      measureCurrentSection();
     } finally {
       if (seq === panelSyncSeq) {
         isPanelTransitioning.value = false;
@@ -950,7 +1005,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
       const wasPanelOpen = prev[2] === "panel" && prev[1];
       const isPanelOpen = mode === "panel" && active;
       if (wasPanelOpen !== isPanelOpen) {
-        void syncPanelLayout(currentLayoutAnchorOffset());
+        void syncPanelLayout();
       }
     },
   );
@@ -967,9 +1022,10 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
     sections,
     (next) => {
       paginationIndex.setSections(next);
+      anchorTracker.setExplicit(initialOffset.value);
       const secIdx = paginationIndex.findSectionIndexByCharOffset(initialOffset.value);
       currentSectionIndex.value = secIdx;
-      void nextTick(() => measureCurrentSection(initialOffset.value));
+      void nextTick(() => measureCurrentSection());
     },
     { immediate: true },
   );
@@ -992,8 +1048,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
       appearance.value.showRunningHeader,
     ],
     () => {
-      const anchor = currentLayoutAnchorOffset();
-      void nextTick(() => measureCurrentSection(anchor));
+      void nextTick(() => measureCurrentSection());
     },
   );
 
@@ -1012,8 +1067,11 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
       if (!canvas) return;
       const newScrollWidth = canvas.scrollWidth;
       if (Math.abs(newScrollWidth - lastMeasuredScrollWidth) > 2) {
-        const anchor = lastJumpTargetOffset ?? currentPage.value.charRange[0];
-        measureCurrentSection(anchor);
+        if (lastJumpTargetOffset !== null) {
+          measureCurrentSection(lastJumpTargetOffset, { imageOnlyOrdinal: null });
+        } else {
+          measureCurrentSection();
+        }
       }
     }, delayMs);
   }
@@ -1054,23 +1112,31 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
           return;
         }
         if (pendingResizeAnchor === null) {
-          pendingResizeAnchor = currentLayoutAnchorOffset();
+          pendingResizeAnchor = {
+            offset: anchorTracker.offset,
+            imageOrdinal: anchorTracker.imageOrdinal,
+          };
         }
         viewportWidth.value = nextW;
         viewportHeight.value = nextH;
         if (resizeTimer !== null) window.clearTimeout(resizeTimer);
         resizeTimer = window.setTimeout(() => {
           resizeTimer = null;
-          const anchor = pendingResizeAnchor ?? currentLayoutAnchorOffset();
+          const pending = pendingResizeAnchor;
           pendingResizeAnchor = null;
-          measureCurrentSection(anchor);
+          if (pending) {
+            measureCurrentSection(pending.offset, { imageOnlyOrdinal: pending.imageOrdinal });
+          } else {
+            measureCurrentSection();
+          }
         }, 120);
       });
       resizeObserver.observe(stageViewportRef.value);
     }
     window.addEventListener("beforeunload", handleBeforeUnload);
     document.addEventListener("visibilitychange", handleVisibilityChange);
-    void nextTick(() => measureCurrentSection(initialOffset.value));
+    anchorTracker.setExplicit(initialOffset.value);
+    void nextTick(() => measureCurrentSection());
   });
 
   onBeforeUnmount(() => {
@@ -1099,6 +1165,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
     currentPages,
     currentSection,
     currentPage,
+    isCurrentPageImageOnly,
     initialLayoutReady,
     layoutEpoch,
     syntaxOverlayEpoch,
@@ -1152,6 +1219,7 @@ export function usePagedPagination(options: UsePagedPaginationOptions) {
     forwardHistory,
     handleNavigateChapter,
     exportFilteredMarkdown,
+    followFocusAnchor,
     onPageChanged,
     effectiveColumnGap: PAGED_COLUMN_GAP,
   };

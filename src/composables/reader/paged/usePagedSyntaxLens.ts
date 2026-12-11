@@ -13,8 +13,10 @@ import type { PageSlice } from "../../../reader/paged/paginator";
 import type { PagedCapsulePart } from "../../../reader/paged/sectionProjection";
 import {
   hasPageSimplifiedDecorations,
+  shouldApplyPagedLensTransform,
   shouldMountPagedSyntaxOverlay,
 } from "../../../reader/paged/syntaxHelpers";
+import { lineStrutsEqual } from "../../../reader/syntax/overlayGeometry";
 import type { ReaderAppearance } from "../../../reader/reading";
 import type { DocumentSession } from "../../../reader/session";
 import {
@@ -54,6 +56,7 @@ export interface UsePagedSyntaxLensOptions {
   panelContentKey: Ref<string>;
   lookup: ReturnType<typeof useReaderLookup>;
   jumpToCharOffset: (offset: number, recordHistory?: boolean, label?: string) => void;
+  followFocusAnchor?: (range: readonly [number, number]) => boolean;
 }
 
 /**
@@ -89,6 +92,7 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
   const l7Corpus = shallowRef<L7CorpusIndex | null>(null);
   const activeSyntaxSentence = shallowRef<GlobalLogicalSentence | null>(null);
   const activeSyntaxLineStruts = shallowRef<Record<string, LineStrutSpec>>({});
+  let settledAlignCount = 0;
 
   const {
     syntaxOptions,
@@ -228,6 +232,7 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
   }
 
   function clearSyntaxFocusState() {
+    settledAlignCount = 0;
     if (activeSyntaxSentence.value || activeSyntaxRange.value || activeBunsetsuKey.value || pinnedGrammarKey.value) {
       activeSyntaxRange.value = null;
       activeSyntaxSentence.value = null;
@@ -243,6 +248,7 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
   }
 
   function resetOnPageChange() {
+    settledAlignCount = 0;
     activeSyntaxLineStruts.value = {};
     activeSyntaxRange.value = null;
     activeSyntaxSentence.value = null;
@@ -277,6 +283,7 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
   function focusSyntaxRangeInPage(range: CharRange) {
     const corpus = syncL7ForCurrentPage();
     const focus = resolveL7Focus(corpus, range);
+    options.followFocusAnchor?.(range);
     activeSyntaxRange.value = range;
     activeSyntaxSentence.value = focus?.logicalSentence ?? activeSyntaxSentence.value;
     activeBunsetsuKey.value = focus?.bunsetsu?.globalKey ?? null;
@@ -292,7 +299,7 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
   /**
    * 在局部单页语法视窗内对齐当前页起始行与焦点句位置，不触发主分栏全章重排。
    */
-  function alignSyntaxLens() {
+  function alignSyntaxLens(fromSettled = false) {
     const clipEl = syntaxLensClipRef.value;
     const flowEl = syntaxLensFlowRef.value;
     const sent = activeSyntaxSentence.value;
@@ -389,24 +396,35 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
 
     const roundedX = Math.round(nextX);
     const roundedY = Math.round(nextY);
-    const changed = roundedX !== lensTranslateX.value || roundedY !== lensTranslateY.value;
+    const shouldApply = shouldApplyPagedLensTransform({
+      prevX: lensTranslateX.value,
+      prevY: lensTranslateY.value,
+      nextX: roundedX,
+      nextY: roundedY,
+      fromSettled,
+      settledAlignCount,
+    });
+    if (!shouldApply) return;
+    if (fromSettled) {
+      settledAlignCount += 1;
+    }
     lensTranslateX.value = roundedX;
     lensTranslateY.value = roundedY;
-    if (changed) {
-      syntaxOverlayEpoch.value += 1;
-    }
+    syntaxOverlayEpoch.value += 1;
   }
 
   function handleSyntaxLineStruts(struts: Record<string, LineStrutSpec>) {
+    if (lineStrutsEqual(activeSyntaxLineStruts.value, struts, 2)) return;
+    settledAlignCount = 0;
     activeSyntaxLineStruts.value = struts;
     void nextTick(() => {
-      alignSyntaxLens();
+      alignSyntaxLens(false);
     });
   }
 
   function handleSyntaxOverlaySettled() {
     if (syntaxLensActive.value) {
-      alignSyntaxLens();
+      alignSyntaxLens(true);
     }
   }
 
@@ -423,6 +441,7 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
   }
 
   watch(syntaxLensActive, (active) => {
+    settledAlignCount = 0;
     if (!active) {
       activeSyntaxLineStruts.value = {};
       lensTranslateX.value = 0;
@@ -433,8 +452,9 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
   watch(
     syntaxLensSection,
     (section) => {
+      settledAlignCount = 0;
       if (section) {
-        alignSyntaxLens();
+        alignSyntaxLens(false);
       }
     },
     { flush: "post" },
@@ -443,9 +463,10 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
   watch(
     activeCapsuleRanges,
     () => {
+      settledAlignCount = 0;
       const prevEpoch = syntaxOverlayEpoch.value;
       if (syntaxLensActive.value) {
-        alignSyntaxLens();
+        alignSyntaxLens(false);
       }
       if (overlayVisible.value && syntaxOverlayEpoch.value === prevEpoch) {
         syntaxOverlayEpoch.value += 1;

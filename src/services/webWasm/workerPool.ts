@@ -97,7 +97,7 @@ function ensureWorkersSpawned() {
   if (!webWasmRuntime.dictSlot) {
     webWasmRuntime.dictSlot = createWorkerSlot(
       -1,
-      new Worker(new URL("../wasm/dict.worker.ts", import.meta.url), { type: "module" }),
+      new Worker(new URL("../../wasm/dict.worker.ts", import.meta.url), { type: "module" }),
     );
   }
   if (webWasmRuntime.analysisSlots.length === 0) {
@@ -106,7 +106,7 @@ function ensureWorkersSpawned() {
       webWasmRuntime.analysisSlots.push(
         createWorkerSlot(
           i,
-          new Worker(new URL("../wasm/analysis.worker.ts", import.meta.url), { type: "module" }),
+          new Worker(new URL("../../wasm/analysis.worker.ts", import.meta.url), { type: "module" }),
         ),
       );
     }

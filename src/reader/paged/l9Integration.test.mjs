@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_PAGED_LENS_SETTLED_ALIGNS,
   MAX_PAGED_STRUT_SETTLE_PASSES,
   computePagedLineGapAdjustments,
   findOrRegisterPagedLineSlot,
@@ -8,6 +9,7 @@ import {
   isRectInClipBounds,
   resolvePagedColBucket,
   resolvePagedStrutSettleDecision,
+  shouldApplyPagedLensTransform,
   shouldMountPagedSyntaxOverlay,
   shouldSuppressPagedParticlePopover,
 } from "./syntaxHelpers.ts";
@@ -461,5 +463,74 @@ test("分页叠加层撑杆多轮收敛在上限轮次停止继续下发变更�
       shouldScheduleNextPass: false,
       shouldCommitOverlay: true,
     },
+  );
+});
+
+test("分页句法视窗二次对齐在达到上限或 1px 亚像素抖动时停止触发重绘回环", () => {
+  assert.equal(
+    shouldApplyPagedLensTransform({
+      prevX: 0,
+      prevY: -120,
+      nextX: 0,
+      nextY: -120,
+      fromSettled: false,
+      settledAlignCount: 0,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldApplyPagedLensTransform({
+      prevX: 0,
+      prevY: -120,
+      nextX: 0,
+      nextY: -121,
+      fromSettled: false,
+      settledAlignCount: 5,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldApplyPagedLensTransform({
+      prevX: 0,
+      prevY: -120,
+      nextX: 0,
+      nextY: -121,
+      fromSettled: true,
+      settledAlignCount: 0,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldApplyPagedLensTransform({
+      prevX: 0,
+      prevY: -121,
+      nextX: 0,
+      nextY: -120,
+      fromSettled: true,
+      settledAlignCount: 1,
+    }),
+    false,
+  );
+  assert.equal(
+    shouldApplyPagedLensTransform({
+      prevX: 0,
+      prevY: -121,
+      nextX: 0,
+      nextY: -145,
+      fromSettled: true,
+      settledAlignCount: 1,
+    }),
+    true,
+  );
+  assert.equal(
+    shouldApplyPagedLensTransform({
+      prevX: 0,
+      prevY: -145,
+      nextX: 0,
+      nextY: -160,
+      fromSettled: true,
+      settledAlignCount: MAX_PAGED_LENS_SETTLED_ALIGNS,
+    }),
+    false,
   );
 });

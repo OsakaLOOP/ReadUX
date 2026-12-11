@@ -59,6 +59,8 @@ const props = defineProps<{
   options: SyntaxDisplayOptions;
   visible: boolean;
   layoutEpoch: number;
+  /** 仅触发叠加层重绘而不重置撑杆收敛预算的代次（如视窗平移对齐与选中高亮变化）。 */
+  redrawEpoch?: number;
   fontSize?: number;
   lineHeight?: number;
   hoveredEdgeKey?: string | null;
@@ -122,9 +124,11 @@ let cachedSnapshot: {
   unifiedEdges: UnifiedEdgeSet["edges"];
 } | null = null;
 let recomputeScheduled = false;
+let rafId: number | null = null;
 let hoveringTray = false;
 let overlayDisposed = false;
 let recomputeGeneration = 0;
+let strutSettleRound = 0;
 let lastLineStruts: Record<string, LineStrutSpec> = {};
 let resizeObserver: ResizeObserver | null = null;
 const lastObservedSizes = new Map<Element, { width: number; height: number }>();
@@ -263,8 +267,18 @@ function refreshExternalEdgeHighlights() {
   }));
 }
 
+function cancelScheduledRecompute() {
+  recomputeScheduled = false;
+  if (rafId !== null && typeof cancelAnimationFrame === "function") {
+    cancelAnimationFrame(rafId);
+  }
+  rafId = null;
+}
+
 function clearOverlay() {
+  cancelScheduledRecompute();
   recomputeGeneration += 1;
+  strutSettleRound = 0;
   cachedSnapshot = null;
   roleTints.value = [];
   bottomTrays.value = [];
@@ -279,7 +293,8 @@ function clearOverlay() {
   }
 }
 
-function recompute(settlePass = 0) {
+function recompute(settlePass = strutSettleRound) {
+  cancelScheduledRecompute();
   const generation = ++recomputeGeneration;
   const vp = props.stageViewportEl;
   const clipEl = props.stageClipEl ?? vp;
@@ -600,20 +615,22 @@ function recompute(settlePass = 0) {
     }
   }
 
+  const effectivePass = Math.max(settlePass, strutSettleRound);
   const baselineStruts = props.lineStruts ?? lastLineStruts;
-  const strutsChanged = !scene.isHoverPreview && !lineStrutsEqual(baselineStruts, nextLineStruts);
+  const strutsChanged = !scene.isHoverPreview && !lineStrutsEqual(baselineStruts, nextLineStruts, 2);
   const settleDecision = resolvePagedStrutSettleDecision({
     isHoverPreview: scene.isHoverPreview,
     strutsChanged,
-    settlePass,
+    settlePass: effectivePass,
   });
   if (settleDecision.shouldEmitStruts) {
+    strutSettleRound = effectivePass + 1;
     lastLineStruts = nextLineStruts;
     emit("lineStruts", Object.keys(nextLineStruts).length ? nextLineStruts : {});
     if (settleDecision.shouldScheduleNextPass) {
       void nextTick().then(() => {
         if (overlayDisposed || generation !== recomputeGeneration) return;
-        recompute(settlePass + 1);
+        recompute(strutSettleRound);
       });
       return;
     }
@@ -631,11 +648,19 @@ function recompute(settlePass = 0) {
 }
 
 function scheduleRecompute() {
-  if (recomputeScheduled) return;
+  if (recomputeScheduled || overlayDisposed) return;
   recomputeScheduled = true;
+  if (typeof requestAnimationFrame === "function") {
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      recomputeScheduled = false;
+      if (!overlayDisposed) recompute(strutSettleRound);
+    });
+    return;
+  }
   void nextTick(() => {
     recomputeScheduled = false;
-    if (!overlayDisposed) recompute();
+    if (!overlayDisposed) recompute(strutSettleRound);
   });
 }
 
@@ -666,10 +691,10 @@ watch(
     props.lineHeight,
     props.isLensMode,
     props.scopeRange,
-    props.activeConstruction,
     props.columnCount,
   ],
   () => {
+    strutSettleRound = 0;
     clearHoverState();
     scheduleRecompute();
   },
@@ -677,10 +702,19 @@ watch(
 );
 
 watch(
+  () => [props.redrawEpoch, props.activeConstruction],
+  () => {
+    clearHoverState();
+    scheduleRecompute();
+  },
+  { flush: "post" },
+);
+
+watch(
   () => props.lineStruts,
   (next) => {
     const normalized = next ?? {};
-    if (lineStrutsEqual(lastLineStruts, normalized)) return;
+    if (lineStrutsEqual(lastLineStruts, normalized, 2)) return;
     lastLineStruts = { ...normalized };
     scheduleRecompute();
   },
@@ -705,7 +739,10 @@ function reconnectResizeObserver() {
         break;
       }
     }
-    if (changed) scheduleRecompute();
+    if (changed) {
+      strutSettleRound = 0;
+      scheduleRecompute();
+    }
   });
   for (const el of targets) {
     resizeObserver.observe(el, { box: "border-box" });
@@ -751,7 +788,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   overlayDisposed = true;
-  recomputeScheduled = false;
+  cancelScheduledRecompute();
   hoveringTray = false;
   resizeObserver?.disconnect();
   resizeObserver = null;

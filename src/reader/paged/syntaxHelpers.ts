@@ -14,6 +14,7 @@ export interface PagedStrutSettleDecision {
 }
 
 export const MAX_PAGED_STRUT_SETTLE_PASSES = 3;
+export const MAX_PAGED_LENS_SETTLED_ALIGNS = 2;
 
 /**
  * 判断客户端矩形是否实际落入分页裁剪视口内（带 1px 容差），
@@ -188,6 +189,29 @@ export function resolvePagedStrutSettleDecision(params: {
     shouldScheduleNextPass: false,
     shouldCommitOverlay: true,
   };
+}
+
+/**
+ * 判断分页句法视窗平移对齐是否应应用新位移并递增重绘代次：
+ * 来自 `settled` 回调的二次对齐受次数上限与 1px 亚像素死区约束，防止与叠加层重算形成乒乓震荡。
+ */
+export function shouldApplyPagedLensTransform(params: {
+  prevX: number;
+  prevY: number;
+  nextX: number;
+  nextY: number;
+  fromSettled: boolean;
+  settledAlignCount: number;
+  maxSettledAligns?: number;
+}): boolean {
+  const dx = Math.abs(params.nextX - params.prevX);
+  const dy = Math.abs(params.nextY - params.prevY);
+  if (dx === 0 && dy === 0) return false;
+  if (!params.fromSettled) return true;
+  const limit = params.maxSettledAligns ?? MAX_PAGED_LENS_SETTLED_ALIGNS;
+  if (params.settledAlignCount >= limit) return false;
+  if (params.settledAlignCount >= 1 && dx <= 1 && dy <= 1) return false;
+  return true;
 }
 
 function rangesOverlap(a: CharRange, b: CharRange): boolean {

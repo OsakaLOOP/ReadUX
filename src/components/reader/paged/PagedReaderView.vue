@@ -217,7 +217,6 @@ const paginationHooks: PagedPaginationHooks = {
   hasOverlayVisible: () => false,
   hasActiveSyntaxLens: () => false,
   getSwipeDragOffsetPx: () => 0,
-  getActiveAnchorOffset: () => lookup.activeState.value?.partRange?.[0] ?? lookup.activeState.value?.range[0],
   onAfterNavigateChapter: () => {
     navOpen.value = false;
   },
@@ -280,6 +279,7 @@ const {
   forwardHistory,
   handleNavigateChapter,
   exportFilteredMarkdown,
+  followFocusAnchor,
   onPageChanged,
 } = usePagedPagination({
   readerDocument: computed(() => props.readerDocument),
@@ -322,6 +322,7 @@ const syntaxLens = usePagedSyntaxLens({
   panelContentKey: morphologyLayout.contentKey,
   lookup,
   jumpToCharOffset,
+  followFocusAnchor,
 });
 
 const {
@@ -456,6 +457,7 @@ const selectionHighlights = usePagedSelectionAndHighlights({
   openSearchExpanded: (initial, offset) => search.openExpanded(initial, offset),
   pageNumberForOffset,
   jumpToCharOffset,
+  followFocusAnchor,
   recordInteraction: () => stats.recordInteraction(),
   emitUpdateAppearance: (next) => emit("updateAppearance", next),
   emitSaveSelection: (sel) => emit("saveSelection", sel),
@@ -548,6 +550,7 @@ const stageInput = usePagedStageInput({
   emitLogoPageTurn,
   turnPage,
   jumpToCharOffset,
+  followFocusAnchor,
   goAdjacentChapter,
   returnHistory,
   forwardHistory,
@@ -884,7 +887,8 @@ watch(
             :sentence="activeSyntaxSentence"
             :options="syntaxOptions"
             :visible="overlayVisible"
-            :layout-epoch="layoutEpoch + syntaxOverlayEpoch"
+            :layout-epoch="layoutEpoch"
+            :redraw-epoch="syntaxOverlayEpoch"
             :font-size="appearance.fontSize"
             :line-height="appearance.lineHeight"
             :line-struts="activeSyntaxLineStruts"

@@ -68,6 +68,7 @@ export interface UsePagedSelectionAndHighlightsOptions {
   openSearchExpanded: (initial?: string, offset?: number) => { start: number; end: number } | null;
   pageNumberForOffset: (offset: number) => number;
   jumpToCharOffset: (offset: number, recordHistory?: boolean, label?: string) => void;
+  followFocusAnchor: (range: readonly [number, number]) => boolean;
   recordInteraction: () => void;
   emitUpdateAppearance: (next: ReaderAppearance) => void;
   emitSaveSelection: (selection: SelectionDraft) => void;
@@ -218,6 +219,7 @@ export function usePagedSelectionAndHighlights(options: UsePagedSelectionAndHigh
       ? componentForRange(hit.children, part.range)
       : null;
 
+    options.followFocusAnchor(part.range);
     panelActive.value = true;
     panelContentKey.value = `${hit.key}:${part.range[0]}:${part.range[1]}`;
     if (!docked.value && rect) {
@@ -462,6 +464,7 @@ export function usePagedSelectionAndHighlights(options: UsePagedSelectionAndHigh
     );
     const vpRect = stageViewportRef.value?.getBoundingClientRect() ?? new DOMRect(120, 120, 40, 24);
     pinnedGrammarKey.value = null;
+    options.followFocusAnchor([start, end]);
     panelActive.value = true;
     panelContentKey.value = `sel:${start}:${end}`;
     if (!docked.value) {

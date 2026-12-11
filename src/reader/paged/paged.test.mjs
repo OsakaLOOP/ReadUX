@@ -15,6 +15,7 @@ import { classifyPointerMove, classifyTap, WheelTurnController } from "./gesture
 import { ReadingHistoryStack } from "./history.ts";
 import {
   BookPaginationIndex,
+  PagedAnchorTracker,
   computeHorizontalPages,
   computeVerticalPages,
   findPageIndexByCharOffset,
@@ -396,4 +397,149 @@ test("domRange 二分跨页切分、码点换算与双实例高亮持有者仲�
 
   assert.equal(clearCustomHighlightsForOwner(mainOwner, registry), true);
   assert.equal(registry.has("readux-search-hit"), false);
+});
+
+test("PagedAnchorTracker 保持偏移决定页码，开关侧边栏不漂移且翻页/聚焦一致", () => {
+  const fullPages = [
+    { pageIndexInSection: 0, offsetPx: 0, widthPx: 800, charRange: [0, 800] },
+    { pageIndexInSection: 1, offsetPx: 848, widthPx: 800, charRange: [800, 1600] },
+    { pageIndexInSection: 2, offsetPx: 1696, widthPx: 800, charRange: [1600, 2400] },
+  ];
+  const narrowPages = [
+    { pageIndexInSection: 0, offsetPx: 0, widthPx: 400, charRange: [0, 350] },
+    { pageIndexInSection: 1, offsetPx: 448, widthPx: 400, charRange: [350, 720] },
+    // 窄页 2 起点 720 前移至全宽第 0 页尾端，但包含第 1 页前半的 850
+    { pageIndexInSection: 2, offsetPx: 896, widthPx: 400, charRange: [720, 1120] },
+    { pageIndexInSection: 3, offsetPx: 1344, widthPx: 400, charRange: [1120, 1520] },
+    { pageIndexInSection: 4, offsetPx: 1792, widthPx: 400, charRange: [1520, 1920] },
+  ];
+
+  // 1. 全宽第 1 页点词 -> 开启侧边栏 -> 未翻页退出 -> 仍回到全宽第 1 页
+  const tracker = new PagedAnchorTracker(800);
+  assert.equal(tracker.followFocus([850, 854], fullPages[1].charRange), true);
+  assert.equal(tracker.offset, 850);
+  assert.equal(tracker.isImageOnly, false);
+  const narrowIdx = findPageIndexByCharOffset(narrowPages, tracker.offset);
+  assert.equal(narrowIdx, 2);
+  // 退出侧边栏重排时不以窄页起点 720 反写偏移，故全宽仍定位于第 1 页
+  assert.equal(findPageIndexByCharOffset(fullPages, tracker.offset), 1);
+
+  // 2. 开启侧边栏期间向前翻页后退出 -> 偏移已同步到新窄页，退出落到对应全宽页
+  tracker.syncToPage(narrowPages, 4); // 1520
+  assert.equal(tracker.offset, 1520);
+  assert.equal(findPageIndexByCharOffset(fullPages, tracker.offset), 1);
+  // 再于新窄页点选词条，偏移跟随焦点走并可定位到第 2 页
+  assert.equal(tracker.followFocus([1650, 1654], narrowPages[4].charRange), true);
+  assert.equal(tracker.offset, 1650);
+  assert.equal(findPageIndexByCharOffset(fullPages, tracker.offset), 2);
+
+  // 3. 离页词条（如侧边栏联查或 [0,0] 搜索）不得劫持当前页锚点
+  assert.equal(tracker.followFocus([0, 0], narrowPages[4].charRange), false);
+  assert.equal(tracker.followFocus([200, 205], narrowPages[4].charRange), false);
+  assert.equal(tracker.offset, 1650);
+
+  // 4. 跨页首词条截断至当前页起点，防止退回前一页
+  const pageStartTracker = new PagedAnchorTracker(800);
+  assert.equal(pageStartTracker.followFocus([796, 804], fullPages[1].charRange), true);
+  assert.equal(pageStartTracker.offset, 800);
+});
+
+test("纯图片页识别与跨重排定位（含连续插图与图文混排区分）", () => {
+  // 1. 独立纯图章节（无正文范围）
+  const coverPages = computeHorizontalPages(800, 800, 48, [0, 0], [], [
+    { left: 100, right: 700, charOffset: 0 },
+  ]);
+  assert.equal(coverPages.length, 1);
+  assert.equal(coverPages[0].imageOnly, true);
+  assert.equal(coverPages[0].imageAnchorOffset, 0);
+
+  // 2. 正文章节内：正文 + 连续 2 张纯图页 + 正文（第 3 页图文混排不算纯图页）
+  const fullWithImages = computeHorizontalPages(
+    3344,
+    800,
+    48,
+    [0, 1600],
+    [
+      { left: 10, right: 600, charStart: 0, charEnd: 780 },
+      { left: 2600, right: 3200, charStart: 800, charEnd: 1600 },
+    ],
+    [
+      { left: 900, right: 1500, charOffset: 800 },
+      { left: 1750, right: 2350, charOffset: 800 },
+      { left: 2600, right: 2800, charOffset: 800 },
+    ],
+  );
+  assert.equal(fullWithImages.length, 4);
+  assert.equal(fullWithImages[0].imageOnly, undefined);
+  assert.equal(fullWithImages[1].imageOnly, true);
+  assert.equal(fullWithImages[1].imageAnchorOffset, 800);
+  assert.equal(fullWithImages[2].imageOnly, true);
+  assert.equal(fullWithImages[2].imageAnchorOffset, 800);
+  assert.equal(fullWithImages[3].imageOnly, undefined);
+
+  // 窄屏重排后前置正文末字符从 780 变为 740，两张纯图页仍保留 imageAnchorOffset=800
+  const narrowWithImages = computeHorizontalPages(
+    2192,
+    400,
+    48,
+    [0, 1600],
+    [
+      { left: 10, right: 350, charStart: 0, charEnd: 400 },
+      { left: 460, right: 800, charStart: 400, charEnd: 740 },
+      { left: 1850, right: 2150, charStart: 800, charEnd: 1600 },
+    ],
+    [
+      { left: 920, right: 1280, charOffset: 800 },
+      { left: 1380, right: 1740, charOffset: 800 },
+    ],
+  );
+  assert.equal(narrowWithImages.length, 5);
+  assert.equal(narrowWithImages[2].imageOnly, true);
+  assert.equal(narrowWithImages[3].imageOnly, true);
+  assert.equal(narrowWithImages[4].imageOnly, undefined);
+
+  // 停留在第 1 张纯图页 -> 重排仍落回第 1 张纯图页
+  const imgTracker = new PagedAnchorTracker(0);
+  imgTracker.syncToPage(fullWithImages, 1);
+  assert.equal(imgTracker.isImageOnly, true);
+  assert.equal(imgTracker.imageOrdinal, 0);
+  assert.equal(
+    findPageIndexByCharOffset(narrowWithImages, imgTracker.offset, { imageOnlyOrdinal: imgTracker.imageOrdinal }),
+    2,
+  );
+
+  // 翻到第 2 张纯图页 -> 重排仍落回第 2 张纯图页
+  imgTracker.syncToPage(fullWithImages, 2);
+  assert.equal(imgTracker.isImageOnly, true);
+  assert.equal(imgTracker.imageOrdinal, 1);
+  assert.equal(
+    findPageIndexByCharOffset(narrowWithImages, imgTracker.offset, { imageOnlyOrdinal: imgTracker.imageOrdinal }),
+    3,
+  );
+
+  // 翻到后续正文页或显式跳转至 800 -> 自动跳过纯图页落入正文页
+  imgTracker.syncToPage(fullWithImages, 3);
+  assert.equal(imgTracker.isImageOnly, false);
+  assert.equal(imgTracker.imageOrdinal, null);
+  assert.equal(
+    findPageIndexByCharOffset(narrowWithImages, imgTracker.offset, { imageOnlyOrdinal: imgTracker.imageOrdinal }),
+    4,
+  );
+  imgTracker.setExplicit(800);
+  assert.equal(
+    findPageIndexByCharOffset(narrowWithImages, imgTracker.offset, { imageOnlyOrdinal: imgTracker.imageOrdinal }),
+    4,
+  );
+
+  // 3. 竖排模式纯图页识别
+  const vPages = computeVerticalPages(1000, 600, 200, [0, 200], [
+    { left: 860, right: 1000, charStart: 0, charEnd: 60 },
+    { left: 620, right: 780, atomic: true, isImage: true, imageCharOffset: 60 },
+    { left: 420, right: 580, charStart: 60, charEnd: 200 },
+  ]);
+  assert.equal(vPages.length, 3);
+  assert.equal(vPages[0].imageOnly, undefined);
+  assert.equal(vPages[1].imageOnly, true);
+  assert.equal(vPages[1].imageAnchorOffset, 60);
+  assert.equal(vPages[2].imageOnly, undefined);
 });

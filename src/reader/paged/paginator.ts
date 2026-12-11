@@ -8,6 +8,16 @@ export interface PageSlice {
   widthPx: number;
   /** 该页包含的准备后字符范围 */
   charRange: [number, number];
+  /** 该页是否仅包含图片/插图而无正文字符 */
+  imageOnly?: boolean;
+  /** 纯图片页在 AST 中的固定字符锚点（优先于邻近空区间起止坐标） */
+  imageAnchorOffset?: number;
+}
+
+export interface HorizontalImageRange {
+  left: number;
+  right: number;
+  charOffset?: number;
 }
 
 export interface SectionPageMap {
@@ -24,6 +34,8 @@ export interface VerticalMeasuredItem {
   charStart?: number;
   charEnd?: number;
   atomic?: boolean;
+  isImage?: boolean;
+  imageCharOffset?: number;
 }
 
 export interface BookPageTarget {
@@ -41,6 +53,7 @@ export function computeHorizontalPages(
   columnGap: number,
   sectionCharRange: [number, number],
   itemRanges?: Array<{ left: number; right: number; charStart: number; charEnd: number }>,
+  imageRanges?: HorizontalImageRange[],
 ): PageSlice[] {
   const safeInner = Math.max(100, innerWidth);
   const safeGap = Math.max(0, columnGap);
@@ -58,14 +71,36 @@ export function computeHorizontalPages(
     });
   }
 
+  const binOfHorizontalRect = (left: number, right: number) => {
+    // 取矩形左缘内缩探测点，避免亚像素排版舍入（如 stride - 0.3px）将下一页首行划入上一页
+    const probe = left + Math.min(2, Math.max(0, (right - left) * 0.5));
+    return Math.max(0, Math.min(count - 1, Math.floor(Math.max(0, probe) / stride)));
+  };
+
   if (itemRanges && itemRanges.length > 0) {
-    assignCharRangesByBins(pages, itemRanges, (item) => {
-      // 取矩形左缘内缩探测点，避免亚像素排版舍入（如 stride - 0.3px）将下一页首行划入上一页
-      const probe = item.left + Math.min(2, Math.max(0, (item.right - item.left) * 0.5));
-      return Math.max(0, Math.min(count - 1, Math.floor(Math.max(0, probe) / stride)));
-    });
+    assignCharRangesByBins(pages, itemRanges, (item) => binOfHorizontalRect(item.left, item.right));
   } else {
     distributeCharRangeEvenly(pages, sectionCharRange);
+  }
+
+  if (imageRanges && imageRanges.length > 0) {
+    const hasImage = new Array<boolean>(count).fill(false);
+    const imageAnchor = new Array<number | undefined>(count).fill(undefined);
+    for (const img of imageRanges) {
+      const bin = binOfHorizontalRect(img.left, img.right);
+      hasImage[bin] = true;
+      if (img.charOffset !== undefined && Number.isFinite(img.charOffset) && imageAnchor[bin] === undefined) {
+        imageAnchor[bin] = Math.max(0, Math.floor(img.charOffset));
+      }
+    }
+    for (let i = 0; i < count; i++) {
+      if (hasImage[i] && pages[i].charRange[1] <= pages[i].charRange[0]) {
+        pages[i].imageOnly = true;
+        if (imageAnchor[i] !== undefined) {
+          pages[i].imageAnchorOffset = imageAnchor[i];
+        }
+      }
+    }
   }
   return pages;
 }
@@ -104,19 +139,26 @@ export function computeVerticalPages(
   let pageStartOffset = 0; // 距 stageRight 的偏移量（>= 0）
   let currentStartChar: number | null = null;
   let currentEndChar = sectionCharRange[0];
+  let currentHasImage = false;
+  let currentImageAnchor: number | undefined;
 
   const flushPage = (nextOffset: number) => {
     const width = Math.max(1, Math.min(safePageWidth, nextOffset - pageStartOffset || safePageWidth));
     const start = currentStartChar ?? currentEndChar;
     const end = Math.max(start, currentEndChar);
+    const imageOnly = currentHasImage && end <= start;
     pages.push({
       pageIndexInSection: pages.length,
       offsetPx: pageStartOffset,
       widthPx: width,
       charRange: [start, end],
+      ...(imageOnly ? { imageOnly: true } : {}),
+      ...(imageOnly && currentImageAnchor !== undefined ? { imageAnchorOffset: currentImageAnchor } : {}),
     });
     pageStartOffset = nextOffset;
     currentStartChar = null;
+    currentHasImage = false;
+    currentImageAnchor = undefined;
   };
 
   for (const item of sorted) {
@@ -133,6 +175,17 @@ export function computeVerticalPages(
       flushPage(itemRightOffset);
     }
 
+    if (item.isImage) {
+      currentHasImage = true;
+      if (
+        item.imageCharOffset !== undefined
+        && Number.isFinite(item.imageCharOffset)
+        && currentImageAnchor === undefined
+      ) {
+        currentImageAnchor = Math.max(0, Math.floor(item.imageCharOffset));
+      }
+    }
+
     if (item.charStart !== undefined && item.charEnd !== undefined) {
       if (currentStartChar === null) currentStartChar = item.charStart;
       else currentStartChar = Math.min(currentStartChar, item.charStart);
@@ -142,6 +195,12 @@ export function computeVerticalPages(
     // 超宽元素跨越单页时推进多页
     while (itemLeftOffset > pageStartOffset + safePageWidth + 1) {
       flushPage(pageStartOffset + safePageWidth);
+      if (item.isImage) {
+        currentHasImage = true;
+        if (item.imageCharOffset !== undefined && Number.isFinite(item.imageCharOffset)) {
+          currentImageAnchor = Math.max(0, Math.floor(item.imageCharOffset));
+        }
+      }
     }
   }
 
@@ -185,11 +244,39 @@ function distributeCharRangeEvenly(pages: PageSlice[], sectionRange: [number, nu
   }
 }
 
+function pageImageAnchor(page: PageSlice): number {
+  return Math.max(0, Math.floor(page.imageAnchorOffset ?? page.charRange[0]));
+}
+
 /**
  * 基于 `charOffset` 的二分寻页：返回满足 `charRange[0] <= charOffset < charRange[1]` 的页索引。
+ * 当提供 `imageOnlyOrdinal` 时，优先定位同偏移下的对应纯图片页，避免被相邻正文页跳过。
  */
-export function findPageIndexByCharOffset(pages: PageSlice[], charOffset: number): number {
+export function findPageIndexByCharOffset(
+  pages: PageSlice[],
+  charOffset: number,
+  options?: { imageOnlyOrdinal?: number | null },
+): number {
   if (pages.length <= 1) return 0;
+  const imageOrdinal = options?.imageOnlyOrdinal ?? null;
+  if (imageOrdinal !== null && imageOrdinal >= 0) {
+    const targetAnchor = Math.max(0, Math.floor(charOffset));
+    let matched = -1;
+    let seen = 0;
+    for (let i = 0; i < pages.length; i++) {
+      const page = pages[i];
+      if (page.imageOnly && pageImageAnchor(page) === targetAnchor) {
+        matched = i;
+        if (seen === imageOrdinal) {
+          return i;
+        }
+        seen += 1;
+      }
+    }
+    if (matched !== -1) {
+      return matched;
+    }
+  }
   if (charOffset <= pages[0].charRange[0]) return 0;
   const lastIdx = pages.length - 1;
   const last = pages[lastIdx];
@@ -462,5 +549,93 @@ export class BookPaginationIndex {
     if (measuredPages > 0 && measuredChars > 0) {
       this.estimatedCharsPerPage = Math.max(120, Math.round(measuredChars / measuredPages));
     }
+  }
+}
+
+/**
+ * 分页阅读器稳定字符锚点：由偏移决定页码，不在重排时用新页边界反写偏移。
+ * 仅在初始化、显式翻页/跳转及页内焦点切换提交时更新，避免高频计算。
+ */
+export class PagedAnchorTracker {
+  private anchorOffset: number;
+  private anchorImageOrdinal: number | null = null;
+
+  constructor(initialOffset = 0) {
+    this.anchorOffset = Math.max(0, Math.floor(initialOffset));
+  }
+
+  get offset(): number {
+    return this.anchorOffset;
+  }
+
+  /** 若当前锚定于纯图片页，返回同偏移下的图片页序号（0 起）；否则返回 null。 */
+  get imageOrdinal(): number | null {
+    return this.anchorImageOrdinal;
+  }
+
+  /** 当前锚点是否停留在纯图片页。 */
+  get isImageOnly(): boolean {
+    return this.anchorImageOrdinal !== null;
+  }
+
+  /** 章节切换、全局跳转或初始化时显式设置锚点。 */
+  setExplicit(offset: number): number {
+    if (Number.isFinite(offset)) {
+      this.anchorOffset = Math.max(0, Math.floor(offset));
+      this.anchorImageOrdinal = null;
+    }
+    return this.anchorOffset;
+  }
+
+  /** 翻页落定后将锚点同步至当前页（纯图片页保留同偏移下的图页序号）。 */
+  syncToPage(pages: readonly PageSlice[], pageIndex: number): number {
+    const page = pages[pageIndex];
+    if (!page || !Number.isFinite(page.charRange[0])) {
+      return this.anchorOffset;
+    }
+    if (page.imageOnly) {
+      const imgAnchor = pageImageAnchor(page);
+      this.anchorOffset = imgAnchor;
+      let ordinal = 0;
+      for (let i = 0; i < pageIndex; i++) {
+        if (pages[i].imageOnly && pageImageAnchor(pages[i]) === imgAnchor) {
+          ordinal += 1;
+        }
+      }
+      this.anchorImageOrdinal = ordinal;
+    } else {
+      this.anchorOffset = Math.max(0, Math.floor(page.charRange[0]));
+      this.anchorImageOrdinal = null;
+    }
+    return this.anchorOffset;
+  }
+
+  /** 查词、选区或句法焦点提交时，仅当焦点区间与当前页重叠才跟随更新锚点。 */
+  followFocus(focusRange: readonly [number, number], pageRange: readonly [number, number]): boolean {
+    const [fStart, fEnd] = focusRange;
+    const [pStart, pEnd] = pageRange;
+    if (
+      !Number.isFinite(fStart)
+      || !Number.isFinite(fEnd)
+      || !Number.isFinite(pStart)
+      || !Number.isFinite(pEnd)
+    ) {
+      return false;
+    }
+    const effEnd = Math.max(fStart + 1, fEnd);
+    if (pEnd <= pStart) {
+      if (fStart <= pStart && effEnd > pStart) {
+        this.anchorOffset = Math.max(0, Math.floor(pStart));
+        this.anchorImageOrdinal = null;
+        return true;
+      }
+      return false;
+    }
+    if (effEnd <= pStart || fStart >= pEnd) {
+      return false;
+    }
+    this.anchorOffset = Math.max(0, Math.floor(Math.max(pStart, Math.min(pEnd - 1, fStart))));
+    this.anchorImageOrdinal = null;
+    return true;
   }
 }
