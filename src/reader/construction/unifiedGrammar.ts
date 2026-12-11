@@ -491,6 +491,21 @@ export function buildMorphologyGroupPresentationView(
   };
 }
 
+function resolveEffectiveConstructionOccurrence(
+  occ: GlobalConstructionOccurrence,
+  byKey?: Map<string, GlobalConstructionOccurrence>,
+): GlobalConstructionOccurrence {
+  let cur = occ;
+  const visited = new Set<string>([cur.globalKey]);
+  while (cur.supersededByGlobalKey && byKey?.has(cur.supersededByGlobalKey)) {
+    const next = byKey.get(cur.supersededByGlobalKey)!;
+    if (visited.has(next.globalKey)) break;
+    visited.add(next.globalKey);
+    cur = next;
+  }
+  return cur;
+}
+
 /**
  * 统一解析右侧「语法」组件的双态展示（简要提示态 / 完整解释态）：
  * - 默认焦点仲裁优先级：代表实体（构式骨架 / 关系标记 / 话语连接） > 连续活用 > 组成（引数 / 前后项实词）。
@@ -523,7 +538,10 @@ export function resolveUnifiedGrammarFocus(params: {
       ?? params.relationExplanations?.find((item) => item.globalKey === params.pinnedKey);
     if (rel) {
       if (rel.relatedOccurrenceGlobalKey && params.constructionByKey?.has(rel.relatedOccurrenceGlobalKey)) {
-        const govOcc = params.constructionByKey.get(rel.relatedOccurrenceGlobalKey)!;
+        const govOcc = resolveEffectiveConstructionOccurrence(
+          params.constructionByKey.get(rel.relatedOccurrenceGlobalKey)!,
+          params.constructionByKey,
+        );
         const full = buildConstructionFullPresentation(govOcc, "skeleton", params.constructionByKey);
         if (full) {
           return { mode: "full", full, briefHints: [], allBriefHints: [], overflowCount: 0, pinned: true };
@@ -587,6 +605,24 @@ export function resolveUnifiedGrammarFocus(params: {
       return lenB - lenA;
     });
     const winner = directRelations[0];
+    if (winner.relatedOccurrenceGlobalKey && params.constructionByKey?.has(winner.relatedOccurrenceGlobalKey)) {
+      const govOcc = resolveEffectiveConstructionOccurrence(
+        params.constructionByKey.get(winner.relatedOccurrenceGlobalKey)!,
+        params.constructionByKey,
+      );
+      const full = buildConstructionFullPresentation(govOcc, "skeleton", params.constructionByKey);
+      if (full) {
+        const hints = collectBriefHints(params, focusRange, full.globalKey);
+        return {
+          mode: "full",
+          full,
+          briefHints: hints.slice(0, maxBrief),
+          allBriefHints: hints,
+          overflowCount: Math.max(0, hints.length - maxBrief),
+          pinned: false,
+        };
+      }
+    }
     const full = buildRelationPresentationView(winner);
     if (full) {
       const hints = collectBriefHints(params, focusRange, full.globalKey);
@@ -683,9 +719,58 @@ function collectBriefHints(
     });
   }
 
-  // C. 句法关系组成（前项源成分优先于被修饰目标）
+  // C. 句法关系组成（前项源成分优先于被修饰目标；排除已被主构式/呼应框架替代或同源关联的关系）
+  const isRelationSuperseded = (rel: GlobalRelationExplanation): boolean => {
+    if (rel.relatedOccurrenceGlobalKey) {
+      const rawOcc = params.constructionByKey?.get(rel.relatedOccurrenceGlobalKey);
+      const effKey = rawOcc
+        ? resolveEffectiveConstructionOccurrence(rawOcc, params.constructionByKey).globalKey
+        : rel.relatedOccurrenceGlobalKey;
+      if (seen.has(effKey)) return true;
+    }
+    for (const occ of params.constructions ?? []) {
+      if (occ.supersededByGlobalKey) continue;
+      if (occ.category !== "idiomatic_collocation" && rel.targetRange[1] > rel.targetRange[0]) {
+        const insideSameSkel = occ.skeletonRanges.some((r, idx) => {
+          const end = idx === occ.skeletonRanges.length - 1 && occ.tailRange
+            ? Math.max(r[1], occ.tailRange[1])
+            : r[1];
+          return rel.sourceRange[0] >= r[0]
+            && rel.sourceRange[1] <= end
+            && rel.targetRange[0] >= r[0]
+            && rel.targetRange[1] <= end;
+        });
+        if (insideSameSkel) return true;
+      }
+      if (
+        occ.category === "correlative_frame"
+        && occ.skeletonRanges.length >= 2
+        && rel.targetKind !== "case_relation"
+      ) {
+        const headSpan = occ.skeletonRanges[0];
+        const tailRaw = occ.skeletonRanges[occ.skeletonRanges.length - 1];
+        const tailSpan: CharRange = occ.tailRange
+          ? [tailRaw[0], Math.max(tailRaw[1], occ.tailRange[1])]
+          : tailRaw;
+        if (rangesOverlap(rel.sourceRange, headSpan)) {
+          if (rel.targetRange[1] > rel.targetRange[0] && rangesOverlap(rel.targetRange, tailSpan)) {
+            return true;
+          }
+          if (
+            rel.entryId === "relation.mod.adverbial_direct"
+            || rel.entryId === "relation.mod.determiner"
+            || rel.shortLabel === "副修"
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  };
+
   for (const rel of params.relationExplanations ?? []) {
-    if (seen.has(rel.globalKey)) continue;
+    if (seen.has(rel.globalKey) || isRelationSuperseded(rel)) continue;
     const hitSource = rangesOverlap(rel.sourceRange, focusRange);
     const hitRep = rangesOverlap(rel.representativeRange, focusRange);
     if (!hitSource && !hitRep) continue;

@@ -121,7 +121,7 @@ export interface OverlayArcItem {
   key: string;
   edgeKey: string;
   variant: "same-line" | "cross-src" | "cross-tgt";
-  kind: "case" | "mod" | "coord" | "dep";
+  kind: "case" | "mod" | "coord" | "dep" | "construction";
   path: string;
   color: string;
   sourceColor: string;

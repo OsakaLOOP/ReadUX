@@ -174,6 +174,7 @@ const layout = computed(() => {
     logicalSentences: props.sentence ? [props.sentence] : undefined,
     constructions: props.corpus.constructions,
     clauseRelations: props.corpus.clauseRelations,
+    relationExplanations: props.corpus.relationExplanations,
   });
 
   const gap = 7;

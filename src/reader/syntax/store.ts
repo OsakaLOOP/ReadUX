@@ -10,7 +10,7 @@ import {
 } from "./model.ts";
 
 /** 前端 L7/L9 单元投影缓存版本号，投影逻辑变动时递增以避免复用旧结构。 */
-export const L7_PROJECTION_VERSION = 3;
+export const L7_PROJECTION_VERSION = 4;
 
 export interface L7SessionIndexOptions {
   /** 是否构建 8 类观察现象索引（主阅读器默认关闭以减少整书遍历开销）。 */

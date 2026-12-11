@@ -350,6 +350,85 @@ function buildBunsetsuActions(
   }
 
   // 若当前文节承载非覆盖 L9 构式骨架且带精化角色，用纯净中文 refinedRole 取代粗糙的通用出向角色标签
+  const correlativeHead = (corpus?.constructions ?? []).find((occ) => {
+    if (occ.supersededByGlobalKey || occ.category !== "correlative_frame" || occ.skeletonRanges.length < 2) {
+      return false;
+    }
+    const headSpan = occ.skeletonRanges[0];
+    return b.globalRange[0] < headSpan[1] && headSpan[0] < b.globalRange[1];
+  });
+  if (correlativeHead) {
+    const headSpan = correlativeHead.skeletonRanges[0];
+    const tailRaw = correlativeHead.skeletonRanges[correlativeHead.skeletonRanges.length - 1];
+    const tailEnd = correlativeHead.tailRange
+      ? Math.max(tailRaw[1], correlativeHead.tailRange[1])
+      : tailRaw[1];
+    const tailSpan: CharRange = [tailRaw[0], tailEnd];
+    const roleLabel = correlativeHead.refinedRole || "呼应框架";
+    const isAdvHead =
+      b.globalHeadRange[0] >= headSpan[0]
+      && b.globalHeadRange[1] <= headSpan[1]
+      && b.attachments.case_morpheme_indices.length === 0
+      && b.attachments.connective_morpheme_indices.length === 0;
+    let updated = false;
+    for (const act of actions) {
+      const hitsTail =
+        act.targetRange
+        && act.targetRange[0] < tailSpan[1]
+        && tailSpan[0] < act.targetRange[1];
+      const isSpuriousAdvmod =
+        isAdvHead && (act.roleLabel === "副词直接修饰" || act.roleLabel === "指示/连体限定");
+      if (hitsTail || isSpuriousAdvmod) {
+        act.roleLabel = roleLabel;
+        if (isSpuriousAdvmod && !hitsTail) {
+          const tailB = corpus?.bunsetsu.find(
+            (cand) => cand.globalKey !== b.globalKey && cand.globalRange[0] < tailSpan[1] && tailSpan[0] < cand.globalRange[1],
+          );
+          if (tailB) {
+            act.targetSurface = tailB.headSurface || tailB.surface;
+            act.targetRange = tailB.globalHeadRange;
+          }
+        }
+        updated = true;
+      }
+    }
+    if (!updated) {
+      const tailB = corpus?.bunsetsu.find(
+        (cand) => cand.globalKey !== b.globalKey && cand.globalRange[0] < tailSpan[1] && tailSpan[0] < cand.globalRange[1],
+      );
+      if (tailB) {
+        actions.push({
+          roleLabel,
+          targetSurface: tailB.headSurface || tailB.surface,
+          targetRange: tailB.globalHeadRange,
+          highlightRanges: [headSpan],
+        });
+      }
+    }
+  }
+
+  const activeColloc = (corpus?.constructions ?? []).find((occ) => {
+    if (occ.supersededByGlobalKey || occ.category !== "idiomatic_collocation" || !occ.refinedRole) {
+      return false;
+    }
+    const argSlot = occ.slots.find((s) => s.name === "arg");
+    return Boolean(argSlot && b.globalHeadRange[0] < argSlot.globalRange[1] && argSlot.globalRange[0] < b.globalHeadRange[1]);
+  });
+  if (activeColloc?.refinedRole) {
+    const predSlot = activeColloc.slots.find((s) => s.name === "pred");
+    if (predSlot) {
+      for (const act of actions) {
+        if (
+          act.targetRange
+          && act.targetRange[0] < predSlot.globalRange[1]
+          && predSlot.globalRange[0] < act.targetRange[1]
+        ) {
+          act.roleLabel = activeColloc.refinedRole;
+        }
+      }
+    }
+  }
+
   const activeOutgoingConstruction = (corpus?.constructions ?? []).find((occ) => {
     if (
       occ.supersededByGlobalKey
@@ -366,13 +445,19 @@ function buildBunsetsuActions(
     return b.globalRange[0] < skelEnd && skelStart < b.globalRange[1];
   });
   if (activeOutgoingConstruction?.refinedRole && actions.length > 0) {
+    const skelStart = activeOutgoingConstruction.skeletonRanges[0]?.[0] ?? activeOutgoingConstruction.fullSpanRange[0];
     const skelEnd = activeOutgoingConstruction.tailRange
-      ? Math.max(activeOutgoingConstruction.fullSpanRange[1], activeOutgoingConstruction.tailRange[1])
-      : activeOutgoingConstruction.fullSpanRange[1];
+      ? Math.max(
+          activeOutgoingConstruction.skeletonRanges[activeOutgoingConstruction.skeletonRanges.length - 1]?.[1]
+            ?? activeOutgoingConstruction.fullSpanRange[1],
+          activeOutgoingConstruction.tailRange[1],
+        )
+      : (activeOutgoingConstruction.skeletonRanges[activeOutgoingConstruction.skeletonRanges.length - 1]?.[1]
+          ?? activeOutgoingConstruction.fullSpanRange[1]);
     for (const act of actions) {
       if (
         act.targetRange
-        && !(act.targetRange[0] < skelEnd && activeOutgoingConstruction.fullSpanRange[0] < act.targetRange[1])
+        && !(act.targetRange[0] < skelEnd && skelStart < act.targetRange[1])
       ) {
         act.roleLabel = activeOutgoingConstruction.refinedRole;
       }

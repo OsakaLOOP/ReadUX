@@ -169,12 +169,60 @@ export function classifyIndependentBunsetsu(
   };
 }
 
+const CONSTRUCTION_EDGE_META = {
+  color: "#b45309",
+  softBg: "rgba(180, 83, 9, 0.10)",
+  border: "rgba(180, 83, 9, 0.38)",
+};
+
+function createConstructionEdge(params: {
+  key: string;
+  srcB: GlobalBunsetsu;
+  tgtB: GlobalBunsetsu;
+  occ: GlobalConstructionOccurrence;
+  roleShort: string;
+  roleFull?: string;
+  fullSourceRanges?: CharRange[];
+  markerRanges?: CharRange[];
+}): UnifiedSyntaxEdge {
+  const { srcB, tgtB, occ, roleShort } = params;
+  const full = params.roleFull ?? roleShort;
+  const srcSurf = srcB.headSurface || srcB.surface;
+  const tgtSurf = tgtB.headSurface || tgtB.surface;
+  return {
+    key: params.key,
+    kind: "construction",
+    srcKey: srcB.globalKey,
+    tgtKey: tgtB.globalKey,
+    srcAnchorRange: srcB.globalHeadRange,
+    fullSourceRanges: params.fullSourceRanges ?? srcB.constituentRanges,
+    markerRanges: params.markerRanges ?? [],
+    targetRange: tgtB.globalHeadRange,
+    srcHeadSurface: srcSurf,
+    roleShort,
+    roleFull: full,
+    label: roleShort,
+    color: CONSTRUCTION_EDGE_META.color,
+    softBg: CONSTRUCTION_EDGE_META.softBg,
+    border: CONSTRUCTION_EDGE_META.border,
+    sourceColor: CONSTRUCTION_EDGE_META.color,
+    sourceSoftBg: CONSTRUCTION_EDGE_META.softBg,
+    sourceBorder: CONSTRUCTION_EDGE_META.border,
+    targetColor: CONSTRUCTION_EDGE_META.color,
+    targetSoftBg: CONSTRUCTION_EDGE_META.softBg,
+    dashed: true,
+    tooltip: `${srcB.constituentSurface || srcSurf} → ${tgtSurf}（${full}）`,
+    grammarKey: occ.globalKey,
+  };
+}
+
 /**
  * 构建统一句法关系边集合：
  * 1. 优先采用语义更精确的格关系与修饰关系（按 src->tgt 去重）；
  * 2. 区分感叹/填充/插入语/独立呼语为仅带自指插入箭头的独立标记，不向其他语素连线；
  * 3. 对仍未覆盖、非跨句且非标点/符号的文节依存，使用「未知关联」等中文名称兜底；
- * 4. 同时返回每个源文节的主出向边映射 primaryEdgeBySrc 与独立成分映射 independentByKey。
+ * 4. 协同 L9 构式完成骨架内部边排除、跨文节出边与惯用搭配改写、呼应框架边替代及自身关系边补全；
+ * 5. 同时返回每个源文节的主出向边映射 primaryEdgeBySrc 与独立成分映射 independentByKey。
  */
 export function buildUnifiedSyntaxEdges(params: {
   bunsetsu: GlobalBunsetsu[];
@@ -454,31 +502,78 @@ export function buildUnifiedSyntaxEdges(params: {
     primaryEdgeBySrc.set(b.globalKey, edge);
   }
 
+  const clearIndependentMarker = (bKey: string) => {
+    if (!independentByKey.has(bKey)) return;
+    independentByKey.delete(bKey);
+    const idx = independentMarkers.findIndex((m) => m.bunsetsuKey === bKey);
+    if (idx >= 0) independentMarkers.splice(idx, 1);
+  };
+
   // L9 构式协同：
-  // 1) 直接移除被同一构式骨架覆盖的内部碎片 UD 关系箭头（源、目标文节主辞均落入同一连续骨架区间）；
-  // 2) 保留骨架与前接内容、外层主辞之间的连接箭头，并优先采用纯净中文 refinedRole 精化标签；
-  // 3) 若同一构式骨架内存在多条指向同一外层目标的冗余出边，仅保留最末主干一条；
-  // 4) 惯用搭配（G7）论元指向搭配谓语的边保留并精化为 refinedRole。
+  // 1) 直接移除被同一非 G7 构式骨架覆盖的内部碎片 UD 关系箭头（源、目标文节主辞均落入同一连续骨架区间）；
+  // 2) 保留并改写骨架与外层主辞之间的连接箭头，优先采用纯净中文 refinedRole 精化标签并去重；
+  // 3) 惯用搭配（G7）论元指向搭配谓语的边改写为 refinedRole（缺失时补全自身关系边）；
+  // 4) 呼应框架（G4）替代被其接管的 L7 UD 边（含陈述副词的误标「副修」），并显示头→尾呼应关系边；
+  // 5) 对 L7 缺失出边的 G2/G5 构式（绑定了 consequent/host_clause 槽位）补全 L9 自身关系边。
   let finalEdges = edges;
   if (params.constructions?.length) {
-    interface SkeletonSpanInfo {
-      occ: GlobalConstructionOccurrence;
-      span: CharRange;
-    }
-    const contiguousSkeletonSpans: SkeletonSpanInfo[] = [];
+    const constructionByKey = new Map<string, GlobalConstructionOccurrence>(
+      params.constructions.map((o) => [o.globalKey, o]),
+    );
+    const resolveEffectiveConstruction = (occ: GlobalConstructionOccurrence): GlobalConstructionOccurrence => {
+      let cur = occ;
+      const visited = new Set<string>([cur.globalKey]);
+      while (cur.supersededByGlobalKey && constructionByKey.has(cur.supersededByGlobalKey)) {
+        const next = constructionByKey.get(cur.supersededByGlobalKey)!;
+        if (visited.has(next.globalKey)) break;
+        visited.add(next.globalKey);
+        cur = next;
+      }
+      return cur;
+    };
+
+    const getSkeletonSpans = (occ: GlobalConstructionOccurrence): CharRange[] =>
+      occ.skeletonRanges.map((r, i) => {
+        if (i === occ.skeletonRanges.length - 1 && occ.tailRange) {
+          return [r[0], Math.max(r[1], occ.tailRange[1])];
+        }
+        return r;
+      });
+
+    const contiguousSkeletonSpans: CharRange[] = [];
     for (const occ of params.constructions) {
-      if (occ.category === "idiomatic_collocation") continue;
-      for (let i = 0; i < occ.skeletonRanges.length; i++) {
-        const r = occ.skeletonRanges[i];
-        const end = i === occ.skeletonRanges.length - 1 && occ.tailRange
-          ? Math.max(r[1], occ.tailRange[1])
-          : r[1];
-        contiguousSkeletonSpans.push({ occ, span: [r[0], end] });
+      if (occ.supersededByGlobalKey || occ.category === "idiomatic_collocation") continue;
+      for (const span of getSkeletonSpans(occ)) {
+        contiguousSkeletonSpans.push(span);
       }
     }
 
     const headInside = (b: GlobalBunsetsu, span: CharRange): boolean =>
       b.globalHeadRange[0] >= span[0] && b.globalHeadRange[1] <= span[1];
+
+    const sameSentence = (aKey: string, bKey: string): boolean => {
+      if (sentenceByBunsetsuKey.size === 0) return true;
+      const sa = sentenceByBunsetsuKey.get(aKey);
+      const sb = sentenceByBunsetsuKey.get(bKey);
+      return !sa || !sb || sa === sb;
+    };
+
+    const allKnownBunsetsu: GlobalBunsetsu[] = [...params.bunsetsu];
+    if (params.bunsetsuByKey) {
+      for (const b of params.bunsetsuByKey.values()) {
+        if (!localMap.has(b.globalKey)) allKnownBunsetsu.push(b);
+      }
+    }
+    const findSpanBunsetsu = (span: CharRange): GlobalBunsetsu | undefined => {
+      const headHits = allKnownBunsetsu
+        .filter((b) => overlaps(b.globalHeadRange, span))
+        .sort((a, b) => b.globalRange[1] - a.globalRange[1]);
+      if (headHits.length) return headHits[0];
+      const fullHits = allKnownBunsetsu
+        .filter((b) => overlaps(b.globalRange, span))
+        .sort((a, b) => b.globalRange[1] - a.globalRange[1]);
+      return fullHits[0];
+    };
 
     const kept: UnifiedSyntaxEdge[] = [];
     const seenExternalBySkelTarget = new Map<string, number>();
@@ -489,13 +584,13 @@ export function buildUnifiedSyntaxEdges(params: {
       if (srcB && tgtB) {
         // 规则 1：屏蔽构式骨架内部无意义的 UD 关系箭头
         const insideSameSkeleton = contiguousSkeletonSpans.some(
-          ({ span }) => headInside(srcB, span) && headInside(tgtB, span),
+          (span) => headInside(srcB, span) && headInside(tgtB, span),
         );
         if (insideSameSkeleton) {
           continue;
         }
 
-        // 规则 4：G7 惯用搭配的论元 -> 谓语边精化为纯中文 refinedRole
+        // 规则 3：G7 惯用搭配的论元 -> 谓语边改写为纯中文 refinedRole
         const matchedColloc = params.constructions.find((occ) => {
           if (occ.category !== "idiomatic_collocation" || occ.supersededByGlobalKey) return false;
           const argSlot = occ.slots.find((s) => s.name === "arg");
@@ -504,30 +599,38 @@ export function buildUnifiedSyntaxEdges(params: {
           return overlaps(srcB.globalHeadRange, argSlot.globalRange)
             && overlaps(tgtB.globalHeadRange, predSlot.globalRange);
         });
-        if (matchedColloc?.refinedRole) {
-          edge.roleShort = matchedColloc.refinedRole;
-          edge.roleFull = matchedColloc.refinedRole;
-          edge.label = matchedColloc.refinedRole;
+        if (matchedColloc) {
           edge.grammarKey = matchedColloc.globalKey;
-          edge.tooltip = `${srcB.constituentSurface} → ${tgtB.headSurface || tgtB.surface}（${matchedColloc.refinedRole}）`;
+          if (matchedColloc.refinedRole) {
+            edge.roleShort = matchedColloc.refinedRole;
+            edge.roleFull = matchedColloc.refinedRole;
+            edge.label = matchedColloc.refinedRole;
+            edge.tooltip = `${srcB.constituentSurface} → ${tgtB.headSurface || tgtB.surface}（${matchedColloc.refinedRole}）`;
+          }
         } else {
-          // 规则 2 & 3：构式骨架指向外层主辞/谓语的边保留，去重并精化标签
-          const outgoingConst = params.constructions.find((occ) => {
-            if (occ.supersededByGlobalKey || occ.category === "correlative_frame" || occ.category === "idiomatic_collocation") {
+          // 规则 2：构式骨架指向外层主辞/谓语的边保留，去重并改写标签（优先活跃构式，其次关联至外层呼应框架）
+          const matchesOutgoing = (occ: GlobalConstructionOccurrence): boolean => {
+            if (occ.category === "correlative_frame" || occ.category === "idiomatic_collocation") {
               return false;
             }
-            const skelEnd = occ.tailRange
-              ? Math.max(occ.skeletonRanges[occ.skeletonRanges.length - 1]?.[1] ?? occ.fullSpanRange[1], occ.tailRange[1])
-              : (occ.skeletonRanges[occ.skeletonRanges.length - 1]?.[1] ?? occ.fullSpanRange[1]);
-            const skelStart = occ.skeletonRanges[0]?.[0] ?? occ.fullSpanRange[0];
+            const spans = getSkeletonSpans(occ);
+            const skelStart = spans[0]?.[0] ?? occ.fullSpanRange[0];
+            const skelEnd = spans[spans.length - 1]?.[1] ?? occ.fullSpanRange[1];
             const srcOverlapsSkel = overlaps(srcB.globalRange, [skelStart, skelEnd]);
-            const tgtOutsideFull = !overlaps(tgtB.globalHeadRange, [occ.fullSpanRange[0], Math.max(occ.fullSpanRange[1], skelEnd)]);
-            return srcOverlapsSkel && tgtOutsideFull;
-          });
+            const tgtInsideSkel = spans.some((sr) => overlaps(tgtB.globalHeadRange, sr));
+            const tgtIsAntecedent = occ.slots.some(
+              (s) => s.name === "antecedent" && overlaps(tgtB.globalHeadRange, s.globalRange),
+            );
+            return srcOverlapsSkel && !tgtInsideSkel && !tgtIsAntecedent;
+          };
+          const outgoingConst =
+            params.constructions.find((occ) => !occ.supersededByGlobalKey && matchesOutgoing(occ))
+            ?? params.constructions.find((occ) => Boolean(occ.supersededByGlobalKey) && matchesOutgoing(occ));
           if (outgoingConst) {
-            const dedupKey = `${outgoingConst.globalKey}->${edge.tgtKey}`;
+            const effOcc = resolveEffectiveConstruction(outgoingConst);
+            const dedupKey = `${effOcc.globalKey}->${edge.tgtKey}`;
             const prevIdx = seenExternalBySkelTarget.get(dedupKey);
-            edge.grammarKey = outgoingConst.globalKey;
+            edge.grammarKey = effOcc.globalKey;
             if (outgoingConst.refinedRole) {
               edge.roleShort = outgoingConst.refinedRole;
               edge.roleFull = outgoingConst.refinedRole;
@@ -550,17 +653,132 @@ export function buildUnifiedSyntaxEdges(params: {
       kept.push(edge);
     }
 
+    // 规则 4：G4 呼应框架替代被其接管的 L7 UD 边（含陈述副词的误标 副修/限定），并显示自身头→尾呼应关系边
+    for (const occ of params.constructions) {
+      if (occ.supersededByGlobalKey || occ.category !== "correlative_frame" || occ.skeletonRanges.length < 2) {
+        continue;
+      }
+      const spans = getSkeletonSpans(occ);
+      const headSpan = spans[0];
+      const tailSpan = spans[spans.length - 1];
+      const headB = findSpanBunsetsu(headSpan);
+      const tailB = findSpanBunsetsu(tailSpan);
+      if (!headB || !tailB || headB.globalKey === tailB.globalKey) continue;
+      if (!sameSentence(headB.globalKey, tailB.globalKey)) continue;
+
+      const isAdverbialHead =
+        headB.globalHeadRange[0] >= headSpan[0]
+        && headB.globalHeadRange[1] <= headSpan[1]
+        && headB.attachments.case_morpheme_indices.length === 0
+        && headB.attachments.connective_morpheme_indices.length === 0;
+      const roleShort = occ.refinedRole || "呼应框架";
+      const l9Edge = createConstructionEdge({
+        key: `edge-l9:${occ.globalKey}`,
+        srcB: headB,
+        tgtB: tailB,
+        occ,
+        roleShort,
+        fullSourceRanges: [headSpan],
+      });
+
+      const isSupersededEdge = (e: UnifiedSyntaxEdge): boolean => {
+        if (e.kind === "construction") return false;
+        if (e.srcKey === headB.globalKey && e.tgtKey === tailB.globalKey) return true;
+        return (
+          isAdverbialHead
+          && e.srcKey === headB.globalKey
+          && ((e.kind === "mod" && (e.modMethod === "adverbial_direct" || e.modMethod === "determiner"))
+            || e.kind === "dep")
+        );
+      };
+
+      let replaced = false;
+      for (let i = kept.length - 1; i >= 0; i--) {
+        if (!isSupersededEdge(kept[i])) continue;
+        if (!replaced) {
+          kept[i] = l9Edge;
+          replaced = true;
+        } else {
+          kept.splice(i, 1);
+        }
+      }
+      if (!replaced) {
+        const dup = kept.some(
+          (e) => e.srcKey === headB.globalKey && e.tgtKey === tailB.globalKey && e.grammarKey === occ.globalKey,
+        );
+        if (!dup) {
+          kept.push(l9Edge);
+        }
+      }
+      clearIndependentMarker(headB.globalKey);
+    }
+
+    // 规则 5：当 L7 缺失直连边时，补全 G7 惯用搭配与 G2/G5 带后项槽构式的 L9 自身关系边
+    for (const occ of params.constructions) {
+      if (occ.supersededByGlobalKey) continue;
+      if (occ.category === "idiomatic_collocation") {
+        const argSlot = occ.slots.find((s) => s.name === "arg");
+        const predSlot = occ.slots.find((s) => s.name === "pred");
+        if (!argSlot || !predSlot) continue;
+        const argB = findSpanBunsetsu(argSlot.globalRange);
+        const predB = findSpanBunsetsu(predSlot.globalRange);
+        if (!argB || !predB || argB.globalKey === predB.globalKey) continue;
+        if (!sameSentence(argB.globalKey, predB.globalKey)) continue;
+        if (kept.some((e) => e.srcKey === argB.globalKey && e.tgtKey === predB.globalKey)) continue;
+        kept.push(
+          createConstructionEdge({
+            key: `edge-l9:${occ.globalKey}`,
+            srcB: argB,
+            tgtB: predB,
+            occ,
+            roleShort: occ.refinedRole || "惯用搭配",
+            fullSourceRanges: [argSlot.globalRange],
+          }),
+        );
+        clearIndependentMarker(argB.globalKey);
+      } else if (occ.category === "clausal_connective" || occ.category === "adnominal_quotation") {
+        const consSlot = occ.slots.find(
+          (s) =>
+            s.role === "consequent"
+            || s.role === "host_clause"
+            || s.role === "predicate_speech"
+            || s.role === "predicate_perception",
+        );
+        if (!consSlot) continue;
+        const spans = getSkeletonSpans(occ);
+        const skelSpan = spans[spans.length - 1];
+        if (!skelSpan) continue;
+        const skelB = findSpanBunsetsu(skelSpan);
+        const consB = findSpanBunsetsu(consSlot.globalRange);
+        if (!skelB || !consB || skelB.globalKey === consB.globalKey) continue;
+        if (skelB.dep_label === "ROOT" || !sameSentence(skelB.globalKey, consB.globalKey)) continue;
+        if (kept.some((e) => e.srcKey === skelB.globalKey)) continue;
+        kept.push(
+          createConstructionEdge({
+            key: `edge-l9:${occ.globalKey}`,
+            srcB: skelB,
+            tgtB: consB,
+            occ,
+            roleShort: occ.refinedRole || (occ.category === "adnominal_quotation" ? "同位" : "接续"),
+          }),
+        );
+        clearIndependentMarker(skelB.globalKey);
+      }
+    }
+
     finalEdges = kept;
   }
 
   // L9 子域 B 关系短标签选择性精化与下钻键绑定：
-  // 保留简洁自洽的 L7 短标签（preservesL7Label=true），仅精化高混杂粗标签（状修/斜格/对象/连用/复合格/dep 等）。
+  // 保留简洁自洽的 L7 短标签（preservesL7Label=true），仅精化高混杂粗标签（状修/斜格/对象/连用/复合格/dep 等）；
+  // 已被子域 A 构式改写或新建的边不再被子域 B 标签覆写。
   if (params.relationExplanations?.length) {
     const relByRef = new Map<string, GlobalRelationExplanation>();
     for (const rel of params.relationExplanations) {
-      relByRef.set(rel.l7RefGlobalKey, rel);
+      relByRef.set(rel.l7RefId ? rel.l7RefGlobalKey : rel.globalKey, rel);
     }
     for (const edge of finalEdges) {
+      if (edge.kind === "construction") continue;
       const refKey = edge.key.startsWith("edge-case:")
         ? edge.key.slice("edge-case:".length)
         : edge.key.startsWith("edge-mod:")
@@ -572,10 +790,11 @@ export function buildUnifiedSyntaxEdges(params: {
               : "";
       const rel = relByRef.get(refKey);
       if (!rel) continue;
+      const governedBySubdomainA = Boolean(edge.grammarKey);
       if (!edge.grammarKey) {
         edge.grammarKey = rel.relatedOccurrenceGlobalKey ?? rel.globalKey;
       }
-      if (!rel.preservesL7Label && rel.shortLabel) {
+      if (!governedBySubdomainA && !rel.preservesL7Label && rel.shortLabel) {
         const markerPart = rel.representativeSurface
           && rel.representativeSurface !== rel.sourceSurface
           && rel.representativeSurface.length <= 4

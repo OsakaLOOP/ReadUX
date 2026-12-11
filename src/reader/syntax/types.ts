@@ -371,7 +371,7 @@ export interface TrayLayerSpec {
 /** 统一后的句法关系边（合并格关系、修饰关系与中文文节依存，供句中弧线与结构图共用）。 */
 export interface UnifiedSyntaxEdge {
   key: string;
-  kind: "case" | "mod" | "coord" | "dep";
+  kind: "case" | "mod" | "coord" | "dep" | "construction";
   modMethod?: ModificationMethod;
   srcKey: string;
   tgtKey: string;

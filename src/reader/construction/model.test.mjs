@@ -634,9 +634,9 @@ test("统一焦点仲裁遵循代表>活用>组成，并支持助词叠加栈、
       id: "rel:case:0",
       target_kind: "case_relation",
       l7_ref_id: "case:0",
-      entry_id: "relation.stack.general",
+      entry_id: "relation.stack.to_dake_ha",
       short_label: "对比",
-      refined_role_title: "多层助词组合",
+      refined_role_title: "排他共同主题",
       preserves_l7_label: false,
       status: "observed",
       resolved_sense_id: null,
@@ -1164,4 +1164,307 @@ test("构式活用档案调度：原形无变形标签、活用形动态高亮�
   assert.equal(view.morphologyLine, "动词 · 持续体 · 気になる → 気になっている");
   assert.ok(view.contextualUsage.includes("気になっている"));
   assert.ok(view.inflectionDetail?.syntaxRole.includes("ている"));
+});
+
+test("L9 呼应框架替代 L7 副修边并生成自身关系边，且过滤重复/被替代提示", () => {
+  const mkB = (id, s, e, hs, he, surf, udPos, depLabel, tgtId, isPred = false, attRange = null) => ({
+    globalKey: `u0:${id}`,
+    unitId: "u0",
+    unitIndex: 0,
+    id,
+    char_range: [s, e],
+    globalRange: [s, e],
+    head_morpheme_range: [hs, he],
+    globalHeadRange: [hs, he],
+    globalAttachmentRange: attRange,
+    morpheme_indices: [],
+    head_morpheme_indices: [],
+    ginza_token_ids: [],
+    head_chain_id: null,
+    head_identity: { ud_pos: udPos, subkind: null, fixed_group: null, entity_label: null, evidence: [], candidate_identities: [], status: "observed" },
+    attachments: {
+      case_morpheme_indices: [],
+      connective_morpheme_indices: [],
+      auxiliary_morpheme_indices: [],
+      discourse_conjunction_indices: [],
+      final_particle_indices: [],
+      punctuation_indices: [],
+    },
+    is_predicate: isPred,
+    dep_target_bunsetsu_id: tgtId,
+    targetGlobalKey: tgtId ? `u0:${tgtId}` : null,
+    dep_label: depLabel,
+    adjustments: [],
+    status: "observed",
+    surface: surf,
+    headSurface: surf,
+    headBaseSurface: surf,
+    attachmentSurface: "",
+    constituentRanges: [[s, e]],
+    constituentMarkerRanges: [],
+    constituentSurface: surf,
+  });
+
+  // 1. 「きっと真唯が綺麗すぎるからなのだろう……」：L7 副修应被替换为 G4 推量呼应边；G2 强烈逆接不被旧 格叠加 覆写
+  const b0 = mkB("nb0", 0, 8, 0, 2, "同性だというのに", "NOUN", "obl", "nb8", false, [3, 8]);
+  b0.headSurface = "同性";
+  b0.attachmentSurface = "だというのに";
+  const b6 = mkB("nb6", 8, 11, 8, 11, "きっと", "ADV", "advmod", "nb8", false);
+  const b8 = mkB("nb8", 11, 23, 11, 13, "綺麗すぎるからなのだろう", "ADJ", "ROOT", null, true);
+  b8.headSurface = "綺麗";
+
+  const constructions = projectUnitConstructions("u0", [0, 25], 0, [
+    {
+      id: "const:g2.toiu_noni:3:8",
+      rule_id: "g2.toiu_noni",
+      entry_id: "construction.toiu_noni",
+      pass: "pass1_local_core",
+      category: "clausal_connective",
+      status: "observed",
+      actual_surface: "というのに",
+      skeleton_ranges: [[3, 8]],
+      full_span_range: [0, 8],
+      morpheme_indices: [2, 3, 4],
+      constituents: [],
+      slots: [{ name: "antecedent", role: "argument", surface: "同性だ", char_range: [0, 3], morpheme_indices: [0, 1] }],
+      variant_ids: [],
+      tail_inflection: null,
+      inflection: null,
+      matched_connection_id: null,
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      related_occurrence_ids: [],
+      supersedes_occurrence_ids: [],
+      superseded_by_occurrence_id: null,
+      shadowed_l4_operator_ids: [],
+      clause_folding_hint: null,
+      refined_role: "强烈逆接",
+      evidence: [],
+    },
+    {
+      id: "const:g4.tabun_conjecture:8:23",
+      rule_id: "g4.tabun_conjecture",
+      entry_id: "construction.tabun_conjecture",
+      pass: "pass3_correlative_frame",
+      category: "correlative_frame",
+      status: "observed",
+      actual_surface: "きっと … 綺麗すぎるからなのだろう",
+      skeleton_ranges: [[8, 11], [11, 23]],
+      full_span_range: [8, 23],
+      morpheme_indices: [5, 6],
+      constituents: [],
+      slots: [
+        { name: "head", role: "skeleton", surface: "きっと", char_range: [8, 11], morpheme_indices: [5] },
+        { name: "tail", role: "skeleton", surface: "綺麗すぎるからなのだろう", char_range: [11, 23], morpheme_indices: [6] },
+      ],
+      variant_ids: [],
+      tail_inflection: null,
+      inflection: null,
+      matched_connection_id: null,
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      related_occurrence_ids: [],
+      supersedes_occurrence_ids: [],
+      superseded_by_occurrence_id: null,
+      shadowed_l4_operator_ids: [],
+      clause_folding_hint: null,
+      refined_role: "推量呼应",
+      evidence: [],
+    },
+  ]);
+
+  // 模拟旧缓存中仍残留的 副修 与 格叠加 RelationExplanation
+  const rels = projectUnitRelationExplanations("u0", [0, 25], 0, [
+    {
+      id: "rel:cr0",
+      target_kind: "case_relation",
+      l7_ref_id: "cr0",
+      entry_id: "relation.stack.general",
+      short_label: "格叠加",
+      refined_role_title: "多层助词组合",
+      preserves_l7_label: false,
+      status: "observed",
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      representative_surface: "というのに",
+      representative_range: [3, 8],
+      representative_morpheme_indices: [2, 3, 4],
+      source_surface: "同性だ",
+      source_range: [0, 3],
+      source_morpheme_indices: [0, 1],
+      target_surface: "綺麗",
+      target_range: [11, 13],
+      target_morpheme_indices: [6],
+      particle_stack: [],
+      related_l4_operator_ids: [],
+      related_occurrence_id: null,
+      clause_relation_kind: null,
+      evidence: [],
+    },
+    {
+      id: "rel:mod0",
+      target_kind: "modification",
+      l7_ref_id: "mod0",
+      entry_id: "relation.mod.adverbial_direct",
+      short_label: "副修",
+      refined_role_title: "副词直接修饰",
+      preserves_l7_label: true,
+      status: "observed",
+      resolved_sense_id: null,
+      candidate_sense_ids: [],
+      representative_surface: "きっと",
+      representative_range: [8, 11],
+      representative_morpheme_indices: [5],
+      source_surface: "きっと",
+      source_range: [8, 11],
+      source_morpheme_indices: [5],
+      target_surface: "綺麗",
+      target_range: [11, 13],
+      target_morpheme_indices: [6],
+      particle_stack: [],
+      related_l4_operator_ids: [],
+      related_occurrence_id: null,
+      clause_relation_kind: null,
+      evidence: [],
+    },
+  ]);
+
+  const edgeRes = buildUnifiedSyntaxEdges({
+    bunsetsu: [b0, b6, b8],
+    caseRelations: [
+      {
+        globalKey: "u0:cr0",
+        unitId: "u0",
+        unitIndex: 0,
+        id: "cr0",
+        argument_bunsetsu_id: "nb0",
+        argumentBunsetsuGlobalKey: "u0:nb0",
+        argument_phrase_id: null,
+        argumentPhraseGlobalKey: null,
+        argument_char_range: [0, 2],
+        marker_kind: "compound_case",
+        marker_surface: "というのに",
+        marker_morpheme_indices: [],
+        role: "compound_oblique",
+        predicate_bunsetsu_id: "nb8",
+        predicateBunsetsuGlobalKey: "u0:nb8",
+        clause_id: null,
+        clauseGlobalKey: null,
+        entity_label: null,
+        evidence: [],
+        status: "observed",
+        globalArgumentRange: [0, 2],
+        globalArgumentAnchorRange: [0, 2],
+        fullArgumentRanges: [[0, 8]],
+        markerRanges: [[3, 8]],
+        globalPredicateRange: [11, 13],
+        argumentSurface: "同性",
+        fullArgumentSurface: "同性だというのに",
+        predicateSurface: "綺麗",
+      },
+    ],
+    modifications: [
+      {
+        globalKey: "u0:mod0",
+        unitId: "u0",
+        unitIndex: 0,
+        id: "mod0",
+        modifier_id: "nb6",
+        modifierGlobalKey: "u0:nb6",
+        head_id: "nb8",
+        headGlobalKey: "u0:nb8",
+        modifier_range: [8, 11],
+        globalModifierRange: [8, 11],
+        globalModifierAnchorRange: [8, 11],
+        modifier_constituent_ranges: [[8, 11]],
+        fullModifierRanges: [[8, 11]],
+        markerRanges: [],
+        head_range: [11, 13],
+        globalHeadRange: [11, 13],
+        globalHeadAnchorRange: [11, 13],
+        modifierSurface: "きっと",
+        fullModifierSurface: "きっと",
+        headSurface: "綺麗",
+        evidence: [],
+        status: "observed",
+        method: "adverbial_direct",
+        marker_surface: null,
+      },
+    ],
+    constructions: constructions.active,
+    relationExplanations: rels.active,
+  });
+
+  const kittoEdge = edgeRes.edges.find((e) => e.srcKey === "u0:nb6");
+  assert.ok(kittoEdge, "きっと 应生成 L9 呼应关系边");
+  assert.equal(kittoEdge.kind, "construction");
+  assert.equal(kittoEdge.roleShort, "推量呼应");
+  assert.equal(kittoEdge.label, "推量呼应");
+  assert.equal(kittoEdge.grammarKey, "u0:const:g4.tabun_conjecture:8:23");
+  assert.equal(edgeRes.edges.some((e) => e.roleShort === "副修"), false, "不得保留错误的 副修 边");
+
+  const toiuEdge = edgeRes.edges.find((e) => e.srcKey === "u0:nb0");
+  assert.equal(toiuEdge?.label, "强烈逆接", "G2 构式标签不得被子域 B 格叠加 覆写");
+  assert.equal(toiuEdge?.grammarKey, "u0:const:g2.toiu_noni:3:8");
+
+  // 点击 きっと 时主卡为 推量呼应，且相关语法不得再出现 副修
+  const constByKey = new Map(constructions.all.map((o) => [o.globalKey, o]));
+  const relByKey = new Map(rels.all.map((r) => [r.globalKey, r]));
+  const focusKitto = resolveUnifiedGrammarFocus({
+    constructions: constructions.active,
+    constructionByKey: constByKey,
+    relationExplanations: rels.active,
+    relationByKey: relByKey,
+    focusRange: [8, 11],
+  });
+  assert.equal(focusKitto.mode, "full");
+  assert.equal(focusKitto.full?.functionTitle, "推量呼应");
+  assert.equal(
+    focusKitto.allBriefHints.some((h) => h.roleLabel.includes("副修")),
+    false,
+    "防御性屏蔽被 G4 替代的旧 副修 提示",
+  );
+
+  // 2. L7 缺失直连边时（如无 GiNZA 场景），G4 仍应生成自身呼应关系边
+  const bNoDepHead = mkB("b20", 0, 3, 0, 3, "きっと", "ADV", null, null, false);
+  const bNoDepTail = mkB("b21", 3, 9, 3, 5, "綺麗だろう", "ADJ", "ROOT", null, true);
+  const noDepEdgeRes = buildUnifiedSyntaxEdges({
+    bunsetsu: [bNoDepHead, bNoDepTail],
+    caseRelations: [],
+    modifications: [],
+    constructions: projectUnitConstructions("u0", [0, 10], 0, [
+      {
+        id: "const:g4.tabun_conjecture:0:9",
+        rule_id: "g4.tabun_conjecture",
+        entry_id: "construction.tabun_conjecture",
+        pass: "pass3_correlative_frame",
+        category: "correlative_frame",
+        status: "observed",
+        actual_surface: "きっと … 綺麗だろう",
+        skeleton_ranges: [[0, 3], [3, 9]],
+        full_span_range: [0, 9],
+        morpheme_indices: [0, 1],
+        constituents: [],
+        slots: [],
+        variant_ids: [],
+        tail_inflection: null,
+        inflection: null,
+        matched_connection_id: null,
+        resolved_sense_id: null,
+        candidate_sense_ids: [],
+        related_occurrence_ids: [],
+        supersedes_occurrence_ids: [],
+        superseded_by_occurrence_id: null,
+        shadowed_l4_operator_ids: [],
+        clause_folding_hint: null,
+        refined_role: "推量呼应",
+        evidence: [],
+      },
+    ]).active,
+  });
+  assert.equal(noDepEdgeRes.edges.length, 1);
+  assert.equal(noDepEdgeRes.edges[0].kind, "construction");
+  assert.equal(noDepEdgeRes.edges[0].srcKey, "u0:b20");
+  assert.equal(noDepEdgeRes.edges[0].tgtKey, "u0:b21");
+  assert.equal(noDepEdgeRes.edges[0].label, "推量呼应");
 });
