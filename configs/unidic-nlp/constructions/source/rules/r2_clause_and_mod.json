@@ -11,12 +11,22 @@
       "preserves_l7_label": false,
       "priority": 125,
       "clause_relation_kind": "manner_state",
-      "related_l4_ops": ["negative_de", "negative_zuni"],
+      "related_l4_ops": [
+        "negative_de",
+        "negative_zuni"
+      ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["ないで", "ずに"],
+        "markers": [
+          "ないで",
+          "ずに"
+        ],
         "marker_mode": "suffix",
-        "l4_op_kinds": ["negative_de", "negative_zuni"]
+        "l4_op_kinds": [
+          "negative_de",
+          "negative_zuni"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -29,12 +39,23 @@
       "preserves_l7_label": false,
       "priority": 124,
       "clause_relation_kind": "concessive",
-      "related_l4_ops": ["temo_concessive", "demo_concessive", "te_connection"],
+      "related_l4_ops": [
+        "temo_concessive",
+        "demo_concessive",
+        "te_connection"
+      ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["ても", "でも"],
+        "markers": [
+          "ても",
+          "でも"
+        ],
         "marker_mode": "suffix",
-        "l4_op_kinds": ["temo_concessive", "demo_concessive"]
+        "l4_op_kinds": [
+          "temo_concessive",
+          "demo_concessive"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -48,7 +69,9 @@
       "priority": 123,
       "clause_relation_kind": "concessive",
       "default_sense_id": "concessive_gap",
-      "related_l4_ops": ["noni_connection"],
+      "related_l4_ops": [
+        "noni_connection"
+      ],
       "sense_branches": [
         {
           "when": "pred_utility_noni",
@@ -67,9 +90,14 @@
       ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["のに"],
+        "markers": [
+          "のに"
+        ],
         "marker_mode": "exact",
-        "l4_op_kinds": ["noni_connection"]
+        "l4_op_kinds": [
+          "noni_connection"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -83,7 +111,10 @@
       "priority": 122,
       "clause_relation_kind": "proportional_concomitant",
       "default_sense_id": "simultaneous",
-      "related_l4_ops": ["nagara_connection", "tsutsu_connection"],
+      "related_l4_ops": [
+        "nagara_connection",
+        "tsutsu_connection"
+      ],
       "sense_branches": [
         {
           "when": "marker_ends_mo | arg_not_verb",
@@ -102,9 +133,16 @@
       ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["ながら", "つつ"],
+        "markers": [
+          "ながら",
+          "つつ"
+        ],
         "marker_mode": "contains",
-        "l4_op_kinds": ["nagara_connection", "tsutsu_connection"]
+        "l4_op_kinds": [
+          "nagara_connection",
+          "tsutsu_connection"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -118,7 +156,10 @@
       "priority": 121,
       "clause_relation_kind": "causal",
       "default_sense_id": "subjective_reason",
-      "related_l4_ops": ["kara_connection", "node_connection"],
+      "related_l4_ops": [
+        "kara_connection",
+        "node_connection"
+      ],
       "sense_branches": [
         {
           "when": "marker_is_kara",
@@ -131,9 +172,17 @@
       ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["から", "ので", "んで"],
+        "markers": [
+          "から",
+          "ので",
+          "んで"
+        ],
         "marker_mode": "exact",
-        "l4_op_kinds": ["kara_connection", "node_connection"]
+        "l4_op_kinds": [
+          "kara_connection",
+          "node_connection"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -147,20 +196,37 @@
       "priority": 120,
       "clause_relation_kind": "concessive",
       "default_sense_id": "adversative",
-      "related_l4_ops": ["kedo_connection", "keredomo_connection", "ga_connection"],
+      "related_l4_ops": [
+        "kedo_connection",
+        "keredomo_connection",
+        "ga_connection"
+      ],
       "sense_branches": [
         {
           "when": "default",
           "sense_id": "adversative",
-          "candidate_sense_ids": ["contrast", "background_lead_in"],
+          "candidate_sense_ids": [
+            "contrast",
+            "background_lead_in"
+          ],
           "status": "candidate"
         }
       ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["けど", "けれど", "けれども", "が"],
+        "markers": [
+          "けど",
+          "けれど",
+          "けれども",
+          "が"
+        ],
         "marker_mode": "exact",
-        "l4_op_kinds": ["kedo_connection", "keredomo_connection", "ga_connection"]
+        "l4_op_kinds": [
+          "kedo_connection",
+          "keredomo_connection",
+          "ga_connection"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -174,20 +240,29 @@
       "priority": 119,
       "clause_relation_kind": "causal",
       "default_sense_id": "reason_listing",
-      "related_l4_ops": ["shi_connection"],
+      "related_l4_ops": [
+        "shi_connection"
+      ],
       "sense_branches": [
         {
           "when": "default",
           "sense_id": "reason_listing",
-          "candidate_sense_ids": ["parallel_listing"],
+          "candidate_sense_ids": [
+            "parallel_listing"
+          ],
           "status": "candidate"
         }
       ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["し"],
+        "markers": [
+          "し"
+        ],
         "marker_mode": "exact",
-        "l4_op_kinds": ["shi_connection"]
+        "l4_op_kinds": [
+          "shi_connection"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -200,12 +275,21 @@
       "preserves_l7_label": false,
       "priority": 118,
       "clause_relation_kind": "contrast_parallel",
-      "related_l4_ops": ["tari_connection", "tari_listing"],
+      "related_l4_ops": [
+        "tari_connection",
+        "tari_listing"
+      ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["たり", "だり"],
+        "markers": [
+          "たり",
+          "だり"
+        ],
         "marker_mode": "exact",
-        "l4_op_kinds": ["tari*"]
+        "l4_op_kinds": [
+          "tari*"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -219,7 +303,10 @@
       "priority": 117,
       "clause_relation_kind": "conditional",
       "default_sense_id": "conditional",
-      "related_l4_ops": ["to_condition", "tara_condition"],
+      "related_l4_ops": [
+        "to_condition",
+        "tara_condition"
+      ],
       "sense_branches": [
         {
           "when": "pred_past",
@@ -238,9 +325,17 @@
       ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["と", "たら", "だら"],
+        "markers": [
+          "と",
+          "たら",
+          "だら"
+        ],
         "marker_mode": "exact",
-        "l4_op_kinds": ["to_condition", "tara_condition"]
+        "l4_op_kinds": [
+          "to_condition",
+          "tara_condition"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -254,7 +349,11 @@
       "priority": 116,
       "clause_relation_kind": "conditional",
       "default_sense_id": "hypothetical_ba",
-      "related_l4_ops": ["ba_connection", "nara_condition", "tewa_condition"],
+      "related_l4_ops": [
+        "ba_connection",
+        "nara_condition",
+        "tewa_condition"
+      ],
       "sense_branches": [
         {
           "when": "marker_is_nara",
@@ -271,9 +370,21 @@
       ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["ば", "なら", "ては", "では"],
+        "markers": [
+          "ば",
+          "なら",
+          "ては",
+          "では"
+        ],
         "marker_mode": "exact",
-        "l4_op_kinds": ["ba_connection", "nara_condition", "tewa_condition", "negative_ba", "negative_tewa"]
+        "l4_op_kinds": [
+          "ba_connection",
+          "nara_condition",
+          "tewa_condition",
+          "negative_ba",
+          "negative_tewa"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -287,12 +398,18 @@
       "priority": 115,
       "clause_relation_kind": "temporal",
       "default_sense_id": "sequential",
-      "related_l4_ops": ["te_connection", "copula_de"],
+      "related_l4_ops": [
+        "te_connection",
+        "copula_de"
+      ],
       "sense_branches": [
         {
           "when": "arg_adj | arg_negative",
           "sense_id": "causal",
-          "candidate_sense_ids": ["parallel", "sequential"],
+          "candidate_sense_ids": [
+            "parallel",
+            "sequential"
+          ],
           "short_label": "原因",
           "refined_role_title": "て形原因或并列",
           "clause_relation_kind": "causal",
@@ -301,7 +418,11 @@
         {
           "when": "default",
           "sense_id": "sequential",
-          "candidate_sense_ids": ["manner", "causal", "parallel"],
+          "candidate_sense_ids": [
+            "manner",
+            "causal",
+            "parallel"
+          ],
           "short_label": "继起",
           "refined_role_title": "て形继起与方式",
           "clause_relation_kind": "temporal",
@@ -310,9 +431,16 @@
       ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["て", "で"],
+        "markers": [
+          "て",
+          "で"
+        ],
         "marker_mode": "exact",
-        "l4_op_kinds": ["te_connection", "copula_de"]
+        "l4_op_kinds": [
+          "te_connection",
+          "copula_de"
+        ],
+        "condition": "!stack_has_quotative"
       },
       "status": "reviewed"
     },
@@ -327,7 +455,9 @@
       "clause_relation_kind": "purpose",
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["に"],
+        "markers": [
+          "に"
+        ],
         "marker_mode": "exact",
         "condition": "pred_motion_purpose"
       },
@@ -346,13 +476,17 @@
         {
           "when": "default",
           "sense_id": "colloquial_quote",
-          "candidate_sense_ids": ["colloquial_topic"],
+          "candidate_sense_ids": [
+            "colloquial_topic"
+          ],
           "status": "observed"
         }
       ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["って"],
+        "markers": [
+          "って"
+        ],
         "marker_mode": "exact"
       },
       "status": "reviewed"
@@ -361,23 +495,51 @@
       "id": "r2.mod.nominalized_no_stack",
       "entry_id": "relation.stack.no_case",
       "target_kind": "modification",
-      "short_label": "内容",
+      "short_label": "对象",
       "refined_role_title": "名词化与格关系",
       "preserves_l7_label": false,
       "priority": 112,
       "default_sense_id": "nominalized_oblique",
       "sense_branches": [
         {
+          "when": "stack_surface_no_ha",
+          "sense_id": "nominalized_topic",
+          "short_label": "主题",
+          "refined_role_title": "名词化主题"
+        },
+        {
+          "when": "stack_surface_no_ga",
+          "sense_id": "nominalized_subject",
+          "short_label": "主语",
+          "refined_role_title": "名词化主语"
+        },
+        {
+          "when": "stack_surface_no_wo",
+          "sense_id": "nominalized_object",
+          "short_label": "直宾",
+          "refined_role_title": "名词化宾语"
+        },
+        {
+          "when": "stack_surface_no_mo",
+          "sense_id": "nominalized_additive",
+          "short_label": "追加",
+          "refined_role_title": "名词化追加"
+        },
+        {
           "when": "default",
           "sense_id": "nominalized_oblique",
-          "dynamic_short_label": "no_case_suffix"
+          "short_label": "对象",
+          "refined_role_title": "名词化对象成分"
         }
       ],
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["の"],
+        "markers": [
+          "の"
+        ],
         "marker_mode": "prefix",
-        "min_layers": 2
+        "min_layers": 2,
+        "condition": "stack_len_eq_2 & stack_outer_case_or_focus & arg_clause_like"
       },
       "status": "reviewed"
     },
@@ -391,8 +553,10 @@
       "priority": 111,
       "match": {
         "method": "clausal_adverbial",
-        "markers": ["の"],
-        "marker_mode": "prefix"
+        "markers": [
+          "の"
+        ],
+        "marker_mode": "exact"
       },
       "status": "reviewed"
     },
@@ -436,7 +600,13 @@
       "priority": 100,
       "clause_relation_kind": "manner_state",
       "default_sense_id": "manner_degree",
-      "related_l4_ops": ["adverbial_ni", "adverbial_ku", "copula_de", "you_modality", "mitai_modality"],
+      "related_l4_ops": [
+        "adverbial_ni",
+        "adverbial_ku",
+        "copula_de",
+        "you_modality",
+        "mitai_modality"
+      ],
       "sense_branches": [
         {
           "when": "pred_change_result",
@@ -457,7 +627,9 @@
           "refined_role_title": "连用方式修饰"
         }
       ],
-      "match": { "method": "adjectival_continuative" },
+      "match": {
+        "method": "adjectival_continuative"
+      },
       "status": "reviewed"
     },
     {
@@ -483,7 +655,9 @@
         {
           "when": "head_person_entity",
           "sense_id": "appositive",
-          "candidate_sense_ids": ["attribute_possessive"],
+          "candidate_sense_ids": [
+            "attribute_possessive"
+          ],
           "refined_role_title": "同位与身份资格",
           "status": "candidate"
         },
@@ -493,7 +667,9 @@
           "refined_role_title": "所属与属性限定"
         }
       ],
-      "match": { "method": "no_attributive" },
+      "match": {
+        "method": "no_attributive"
+      },
       "status": "reviewed"
     },
     {
@@ -504,7 +680,9 @@
       "refined_role_title": "格成分连体修饰",
       "preserves_l7_label": true,
       "priority": 100,
-      "match": { "method": "case_attributive" },
+      "match": {
+        "method": "case_attributive"
+      },
       "status": "reviewed"
     },
     {
@@ -528,7 +706,9 @@
           "refined_role_title": "内关系定语从句"
         }
       ],
-      "match": { "method": "adnominal_clause" },
+      "match": {
+        "method": "adnominal_clause"
+      },
       "status": "reviewed"
     },
     {
@@ -539,8 +719,12 @@
       "refined_role_title": "ナ形容词连体修饰",
       "preserves_l7_label": true,
       "priority": 100,
-      "related_l4_ops": ["attributive_na"],
-      "match": { "method": "copula_attributive" },
+      "related_l4_ops": [
+        "attributive_na"
+      ],
+      "match": {
+        "method": "copula_attributive"
+      },
       "status": "reviewed"
     },
     {
@@ -551,7 +735,9 @@
       "refined_role_title": "指示与限定修饰",
       "preserves_l7_label": true,
       "priority": 100,
-      "match": { "method": "determiner" },
+      "match": {
+        "method": "determiner"
+      },
       "status": "reviewed"
     },
     {
@@ -564,7 +750,9 @@
       "priority": 105,
       "match": {
         "method": "adverbial_direct",
-        "markers": ["と"],
+        "markers": [
+          "と"
+        ],
         "marker_mode": "exact"
       },
       "status": "reviewed"
@@ -577,7 +765,9 @@
       "refined_role_title": "副词直接修饰",
       "preserves_l7_label": true,
       "priority": 100,
-      "match": { "method": "adverbial_direct" },
+      "match": {
+        "method": "adverbial_direct"
+      },
       "status": "reviewed"
     },
     {
@@ -588,7 +778,9 @@
       "refined_role_title": "连体同位修饰",
       "preserves_l7_label": true,
       "priority": 100,
-      "match": { "method": "appositive_toiu" },
+      "match": {
+        "method": "appositive_toiu"
+      },
       "status": "reviewed"
     },
     {
@@ -599,7 +791,9 @@
       "refined_role_title": "成分并列",
       "preserves_l7_label": true,
       "priority": 100,
-      "match": { "target_kind": "coordination" },
+      "match": {
+        "target_kind": "coordination"
+      },
       "status": "reviewed"
     },
     {
@@ -610,7 +804,11 @@
       "refined_role_title": "副词修饰",
       "preserves_l7_label": true,
       "priority": 80,
-      "match": { "dep_labels": ["advmod"] },
+      "match": {
+        "dep_labels": [
+          "advmod"
+        ]
+      },
       "status": "reviewed"
     },
     {
@@ -621,7 +819,11 @@
       "refined_role_title": "连体限定",
       "preserves_l7_label": true,
       "priority": 80,
-      "match": { "dep_labels": ["det"] },
+      "match": {
+        "dep_labels": [
+          "det"
+        ]
+      },
       "status": "reviewed"
     },
     {
@@ -632,7 +834,11 @@
       "refined_role_title": "成分并列",
       "preserves_l7_label": true,
       "priority": 80,
-      "match": { "dep_labels": ["conj"] },
+      "match": {
+        "dep_labels": [
+          "conj"
+        ]
+      },
       "status": "reviewed"
     },
     {
@@ -643,18 +849,25 @@
       "refined_role_title": "小句定语修饰",
       "preserves_l7_label": true,
       "priority": 80,
-      "match": { "dep_labels": ["acl"] },
-      "status": "reviewed"
-    },
-    {
-      "id": "r2.dep.nmod",
-      "entry_id": "relation.mod.no_attributive",
-      "target_kind": "bunsetsu_dep",
-      "short_label": "属性",
-      "refined_role_title": "名词修饰",
-      "preserves_l7_label": false,
-      "priority": 80,
-      "match": { "dep_labels": ["nmod"] },
+      "default_sense_id": "inner_relative",
+      "sense_branches": [
+        {
+          "when": "head_outer_adnominal_noun",
+          "sense_id": "outer_appositive",
+          "refined_role_title": "外关系同位定语"
+        },
+        {
+          "when": "default",
+          "sense_id": "inner_relative",
+          "refined_role_title": "内关系定语从句"
+        }
+      ],
+      "match": {
+        "dep_labels": [
+          "acl"
+        ],
+        "condition": "arg_clause_like"
+      },
       "status": "reviewed"
     }
   ]

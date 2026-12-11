@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "4f1419b230effc87",
+  "catalog_revision": "1bd182a72baa4a2c",
   "construction_pos_types": {
     "na_adj": "ナ形容词",
     "i_adj": "イ形容词",
@@ -23603,7 +23603,20 @@
       "clause_relation_kind": null,
       "default_sense_id": "case_plus_additive",
       "related_l4_ops": [],
-      "sense_branches": [],
+      "sense_branches": [
+        {
+          "when": "arg_has_wh",
+          "sense_id": "extreme_concessive",
+          "short_label": "让步",
+          "refined_role_title": "极端举例与全称让步"
+        },
+        {
+          "when": "default",
+          "sense_id": "case_plus_additive",
+          "short_label": "追加",
+          "refined_role_title": "格关系与追加提示"
+        }
+      ],
       "match": {
         "stack_surface": "にも",
         "min_layers": 2
@@ -23667,7 +23680,7 @@
       "category": "case_and_stack",
       "entry_id": "relation.stack.no_case",
       "target_kind": "case_relation",
-      "short_label": "内容",
+      "short_label": "对象",
       "refined_role_title": "名词化格关系",
       "preserves_l7_label": false,
       "priority": 150,
@@ -23676,19 +23689,40 @@
       "related_l4_ops": [],
       "sense_branches": [
         {
-          "when": "stack_outer_topic",
+          "when": "stack_surface_no_ha",
           "sense_id": "nominalized_topic",
-          "dynamic_short_label": "no_case_suffix"
+          "short_label": "主题",
+          "refined_role_title": "名词化主题"
+        },
+        {
+          "when": "stack_surface_no_ga",
+          "sense_id": "nominalized_subject",
+          "short_label": "主语",
+          "refined_role_title": "名词化主语"
+        },
+        {
+          "when": "stack_surface_no_wo",
+          "sense_id": "nominalized_object",
+          "short_label": "直宾",
+          "refined_role_title": "名词化宾语"
+        },
+        {
+          "when": "stack_surface_no_mo",
+          "sense_id": "nominalized_additive",
+          "short_label": "追加",
+          "refined_role_title": "名词化追加"
         },
         {
           "when": "default",
           "sense_id": "nominalized_oblique",
-          "dynamic_short_label": "no_case_suffix"
+          "short_label": "对象",
+          "refined_role_title": "名词化对象成分"
         }
       ],
       "match": {
         "stack_prefix": "の",
-        "min_layers": 2
+        "min_layers": 2,
+        "condition": "stack_len_eq_2 & stack_outer_case_or_focus & arg_clause_like"
       }
     },
     {
@@ -23711,54 +23745,27 @@
           "refined_role_title": "引述范围限定"
         },
         {
+          "when": "stack_outer_emphatic",
+          "sense_id": "quote_emphatic_focus",
+          "short_label": "强调",
+          "refined_role_title": "引述强调凸显"
+        },
+        {
+          "when": "stack_outer_additive",
+          "sense_id": "quote_additive_focus",
+          "short_label": "追加",
+          "refined_role_title": "引述追加提示"
+        },
+        {
           "when": "default",
           "sense_id": "quote_topic_focus",
-          "dynamic_short_label": "stack_role_inferred",
+          "short_label": "对比",
           "refined_role_title": "引述提示对比"
         }
       ],
       "match": {
         "min_layers": 2,
-        "condition": "role_quote_complement & stack_has_quotative"
-      }
-    },
-    {
-      "id": "r1.stack.general",
-      "category": "case_and_stack",
-      "entry_id": "relation.stack.general",
-      "target_kind": "case_relation",
-      "short_label": "格叠加",
-      "refined_role_title": "多层助词组合",
-      "preserves_l7_label": false,
-      "priority": 140,
-      "clause_relation_kind": null,
-      "default_sense_id": "composite_stack",
-      "related_l4_ops": [],
-      "sense_branches": [
-        {
-          "when": "stack_outer_emphatic",
-          "sense_id": "emphatic_stack",
-          "dynamic_short_label": "stack_role_inferred"
-        },
-        {
-          "when": "stack_inner_kara | stack_inner_made | stack_inner_yori | stack_inner_he",
-          "sense_id": "inner_case_focus",
-          "dynamic_short_label": "stack_role_inferred"
-        },
-        {
-          "when": "stack_outer_limitative",
-          "sense_id": "limitative_topic",
-          "dynamic_short_label": "stack_role_inferred"
-        },
-        {
-          "when": "default",
-          "sense_id": "composite_stack",
-          "dynamic_short_label": "stack_role_inferred"
-        }
-      ],
-      "match": {
-        "min_layers": 2,
-        "condition": "!role_quote_complement & stack_has_valid_case_anchor"
+        "condition": "role_quote_complement & stack_has_quotative & stack_outer_focus"
       }
     },
     {
@@ -23787,7 +23794,8 @@
         "l4_op_kinds": [
           "negative_de",
           "negative_zuni"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -23817,7 +23825,8 @@
         "l4_op_kinds": [
           "temo_concessive",
           "demo_concessive"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -23858,7 +23867,8 @@
         "marker_mode": "exact",
         "l4_op_kinds": [
           "noni_connection"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -23902,7 +23912,8 @@
         "l4_op_kinds": [
           "nagara_connection",
           "tsutsu_connection"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -23941,7 +23952,8 @@
         "l4_op_kinds": [
           "kara_connection",
           "node_connection"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -23984,7 +23996,8 @@
           "kedo_connection",
           "keredomo_connection",
           "ga_connection"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -24019,7 +24032,8 @@
         "marker_mode": "exact",
         "l4_op_kinds": [
           "shi_connection"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -24047,7 +24061,8 @@
         "marker_mode": "exact",
         "l4_op_kinds": [
           "tari*"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -24092,7 +24107,8 @@
         "l4_op_kinds": [
           "to_condition",
           "tara_condition"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -24140,7 +24156,8 @@
           "tewa_condition",
           "negative_ba",
           "negative_tewa"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -24195,7 +24212,8 @@
         "l4_op_kinds": [
           "te_connection",
           "copula_de"
-        ]
+        ],
+        "condition": "!stack_has_quotative"
       }
     },
     {
@@ -24255,7 +24273,7 @@
       "category": "clause_and_mod",
       "entry_id": "relation.stack.no_case",
       "target_kind": "modification",
-      "short_label": "内容",
+      "short_label": "对象",
       "refined_role_title": "名词化与格关系",
       "preserves_l7_label": false,
       "priority": 112,
@@ -24264,9 +24282,34 @@
       "related_l4_ops": [],
       "sense_branches": [
         {
+          "when": "stack_surface_no_ha",
+          "sense_id": "nominalized_topic",
+          "short_label": "主题",
+          "refined_role_title": "名词化主题"
+        },
+        {
+          "when": "stack_surface_no_ga",
+          "sense_id": "nominalized_subject",
+          "short_label": "主语",
+          "refined_role_title": "名词化主语"
+        },
+        {
+          "when": "stack_surface_no_wo",
+          "sense_id": "nominalized_object",
+          "short_label": "直宾",
+          "refined_role_title": "名词化宾语"
+        },
+        {
+          "when": "stack_surface_no_mo",
+          "sense_id": "nominalized_additive",
+          "short_label": "追加",
+          "refined_role_title": "名词化追加"
+        },
+        {
           "when": "default",
           "sense_id": "nominalized_oblique",
-          "dynamic_short_label": "no_case_suffix"
+          "short_label": "对象",
+          "refined_role_title": "名词化对象成分"
         }
       ],
       "match": {
@@ -24275,7 +24318,8 @@
           "の"
         ],
         "marker_mode": "prefix",
-        "min_layers": 2
+        "min_layers": 2,
+        "condition": "stack_len_eq_2 & stack_outer_case_or_focus & arg_clause_like"
       }
     },
     {
@@ -24296,7 +24340,7 @@
         "markers": [
           "の"
         ],
-        "marker_mode": "prefix"
+        "marker_mode": "exact"
       }
     },
     {
@@ -24634,32 +24678,25 @@
       "preserves_l7_label": true,
       "priority": 80,
       "clause_relation_kind": null,
-      "default_sense_id": null,
+      "default_sense_id": "inner_relative",
       "related_l4_ops": [],
-      "sense_branches": [],
+      "sense_branches": [
+        {
+          "when": "head_outer_adnominal_noun",
+          "sense_id": "outer_appositive",
+          "refined_role_title": "外关系同位定语"
+        },
+        {
+          "when": "default",
+          "sense_id": "inner_relative",
+          "refined_role_title": "内关系定语从句"
+        }
+      ],
       "match": {
         "dep_labels": [
           "acl"
-        ]
-      }
-    },
-    {
-      "id": "r2.dep.nmod",
-      "category": "clause_and_mod",
-      "entry_id": "relation.mod.no_attributive",
-      "target_kind": "bunsetsu_dep",
-      "short_label": "属性",
-      "refined_role_title": "名词修饰",
-      "preserves_l7_label": false,
-      "priority": 80,
-      "clause_relation_kind": null,
-      "default_sense_id": null,
-      "related_l4_ops": [],
-      "sense_branches": [],
-      "match": {
-        "dep_labels": [
-          "nmod"
-        ]
+        ],
+        "condition": "arg_clause_like"
       }
     }
   ],

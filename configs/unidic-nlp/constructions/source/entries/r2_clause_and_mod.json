@@ -815,31 +815,6 @@
         { "ja": "一人で歩くのは楽しい。", "zh": "一个人散步很开心。" }
       ],
       "review_status": "reviewed"
-    },
-    {
-      "id": "relation.mod.general_dep",
-      "canonical_form": "句法关联",
-      "function_title": "一般句法依存",
-      "category_label_override": "句法关系",
-      "register": "通用",
-      "jlpt": "N5",
-      "composition_pattern": "{source} → {target}",
-      "summary": {
-        "generic": "标示前项成分在句法结构上依附并修饰、补充或衔接后项中心成分。",
-        "contextual_template": "「{source}」在句法结构上关联并作用于「{target}」。"
-      },
-      "senses": [],
-      "connections": [
-        { "id": "dep_general", "text": "前项成分 → 中心成分" }
-      ],
-      "usage_notes": [
-        "当存在更具体的固定构式或格关系时，可优先对照对应的具体语法说明。"
-      ],
-      "contrast_notes": [],
-      "examples": [
-        { "ja": "詳細について改めて確認する。", "zh": "就详细情况再次确认。" }
-      ],
-      "review_status": "reviewed"
     }
   ]
 }

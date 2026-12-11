@@ -776,23 +776,31 @@
           "contextual_template": "将小句「{source}」名词化作为动作「{target}」的直接宾语。"
         },
         {
+          "id": "nominalized_additive",
+          "title": "名词化追加",
+          "generic": "通过「のも」将前置小句名词化并叠加追加提示，表示“……这件事也同样如此”。",
+          "contextual_template": "将小句「{source}」名词化并作同类追加，关联后续「{target}」。"
+        },
+        {
           "id": "nominalized_oblique",
           "title": "名词化对象成分",
-          "generic": "通过「のに／ので／のも」等将名词化小句纳入格或提示框架。",
+          "generic": "通过「のに／ので／のと」等将名词化小句纳入具体的格关系框架。",
           "contextual_template": "将小句「{source}」名词化并以「{marker}」连接「{target}」。"
         }
       ],
       "connections": [
-        { "id": "clause_no_case", "text": "小句连体形 ＋ の ＋ は／が／を／に" }
+        { "id": "clause_no_case", "text": "小句连体形 ＋ の ＋ は／が／を／も／に／で" }
       ],
       "usage_notes": [
-        "里层「の」完成小句向名词性短语的转换，外层助词决定其作主语、主题、宾语或对象。"
+        "里层「の」完成小句向名词性短语的转换，外层助词决定其作主语、主题、宾语、追加或格对象。"
       ],
       "contrast_notes": [
         "表达具体感知、即时行为或聚焦分裂句时多用「の」；陈述抽象概念或固定规则时多用「こと」。"
       ],
       "examples": [
-        { "ja": "絵を描くのが好きだ。", "zh": "喜欢画画。" }
+        { "ja": "絵を描くのが好きだ。", "zh": "喜欢画画。" },
+        { "ja": "早く行くのは難しい。", "zh": "早点去比较困难。" },
+        { "ja": "約束したのを忘れていた。", "zh": "忘了曾约定过的事。" }
       ],
       "review_status": "reviewed"
     },
@@ -1172,57 +1180,6 @@
       "review_status": "reviewed"
     },
     {
-      "id": "relation.stack.general",
-      "canonical_form": "助词叠加组合",
-      "function_title": "多层助词组合关系",
-      "category_label_override": "助词叠加",
-      "register": "通用",
-      "jlpt": "N3",
-      "composition_pattern": "{source} ＋ {marker} → {target}",
-      "summary": {
-        "generic": "多个功能助词按「名词化／限定／格助词／提示助词／句末语气」的语序依次叠加，共同决定该成分在句中的格角色与焦点语气。",
-        "contextual_template": "「{source}」通过多层叠加助词「{marker}」与「{target}」建立复合语法关系。"
-      },
-      "senses": [
-        {
-          "id": "inner_case_focus",
-          "title": "里层格加焦点提示",
-          "generic": "由里层格助词确立起点、终点、基准等格身份，外层提示助词叠加对比或追加焦点。",
-          "contextual_template": "在「{source}」的基础格关系上叠加焦点提示，连接「{target}」。"
-        },
-        {
-          "id": "limitative_topic",
-          "title": "范围限定提示",
-          "generic": "由限定助词约束程度或范围边界，再叠加提示或语气成分。",
-          "contextual_template": "对「{source}」作范围限定并附加提示语气，关联「{target}」。"
-        },
-        {
-          "id": "emphatic_stack",
-          "title": "强调凸显叠加",
-          "generic": "外层包含「こそ／さえ／すら」等强调助词，凸显该成分的排他或极端性。",
-          "contextual_template": "在「{source}」上叠加高力度强调提示，对接「{target}」。"
-        },
-        {
-          "id": "composite_stack",
-          "title": "复合层次组合",
-          "generic": "多层助词由内向外逐级组合，共同标示成分的句法关系与话语焦点。",
-          "contextual_template": "通过多层助词「{marker}」组合标示「{source}」对「{target}」的作用。"
-        }
-      ],
-      "connections": [
-        { "id": "stack_general", "text": "成分 ＋ 里层助词 ＋ 外层助词" }
-      ],
-      "usage_notes": [
-        "日语助词叠加遵循由内向外的层次顺序：里层确定范围或基本格关系，外层叠加对比、追加、强调或语气。"
-      ],
-      "contrast_notes": [],
-      "examples": [
-        { "ja": "金曜日までには提出してください。", "zh": "请务必在周五之前提交。" },
-        { "ja": "彼とだけは話したくない。", "zh": "唯独不想和他说话。" }
-      ],
-      "review_status": "reviewed"
-    },
-    {
       "id": "relation.stack.quote_focus",
       "canonical_form": "〜と＋提示／限定",
       "function_title": "引述与提示限定",
@@ -1231,33 +1188,46 @@
       "jlpt": "N3",
       "composition_pattern": "{source} ＋ {marker} → {target}",
       "summary": {
-        "generic": "引用助词「と」标示前面语句的引述或思考内容，其后叠加「しか・は・も・だけ」等提示或限定助词，以补充否定限定、对比或追加语气。",
-        "contextual_template": "通过「{marker}」将「{source}」作为引述内容并附加提示或范围限定，连接后项「{target}」。"
+        "generic": "引用助词「と」或「って」标示前面语句的引述或思考内容，其后叠加「しか・だけ」等限定助词或「は・も・こそ・さえ」等提示强调助词，补充排他限定、对比、追加或强调语气。",
+        "contextual_template": "将「{source}」作为引述内容并以「{marker}」附加提示或限定语气，连接「{target}」。"
       },
       "senses": [
         {
           "id": "quote_limitative",
           "title": "引述范围限定",
-          "generic": "在引述内容后叠加「しか・だけ」等限定助词，常呼应否定谓语表示“只能作此想法/只得如此表达”。",
-          "contextual_template": "将「{source}」作为引述内容并加以范围限定，引出后续「{target}」。"
+          "generic": "在引述内容后叠加「しか・だけ」等限定助词，常呼应否定或排他谓语表示“只能作此想法／只得如此表达”。",
+          "contextual_template": "将「{source}」作为唯一或限定的引述内容，引出「{target}」的判断或表述。"
         },
         {
           "id": "quote_topic_focus",
           "title": "引述提示对比",
-          "generic": "在引述助词「と」后叠加「は・も」等提示助词，凸显对比、追加或让步语气。",
-          "contextual_template": "以「{marker}」引述「{source}」并叠加提示焦点，连接「{target}」。"
+          "generic": "在引述助词「と」或「って」后叠加「は」等对比提示助词，凸显该引述内容与其他情况的对比。",
+          "contextual_template": "将引述内容「{source}」设为对比话题，由「{target}」加以说明或评价。"
+        },
+        {
+          "id": "quote_additive_focus",
+          "title": "引述追加提示",
+          "generic": "在引述助词「と」或「って」后叠加「も」等追加助词，表示“连……也这样认为／甚至没说……”。",
+          "contextual_template": "把「{source}」作为追加或全面否定的引述内容，关联后续「{target}」。"
+        },
+        {
+          "id": "quote_emphatic_focus",
+          "title": "引述强调凸显",
+          "generic": "在引述助词「と」后叠加「こそ・さえ」等强调助词，凸显说话人对引述内容的强烈认定或极端举隅。",
+          "contextual_template": "凸显引述内容「{source}」的强调态度，连接「{target}」。"
         }
       ],
       "connections": [
-        { "id": "quote_stack", "text": "引述内容 ＋ と ＋ 限定／提示助词 ＋ 言说・思考谓语" }
+        { "id": "quote_stack", "text": "引述内容 ＋ と／って ＋ 限定／提示／强调助词 ＋ 言说・思考谓语" }
       ],
       "usage_notes": [
-        "此处的「と」属于引述标记，并非表示共同动作对象的格助词；与「しか〜ない」呼应时表示“只能认为……／只能说……”。"
+        "此处的「と／って」属于引述标记，并非表示共同动作对象的格助词；与「しか〜ない」呼应时表示“只能认为……／只能说……”。"
       ],
       "contrast_notes": [],
       "examples": [
         { "ja": "そうとしか思えない。", "zh": "只能这么认为。" },
-        { "ja": "行くとも言わなかった。", "zh": "也没有说要去。" }
+        { "ja": "行くとも言わなかった。", "zh": "也没有说要去。" },
+        { "ja": "そうとさえ思っていた。", "zh": "甚至曾经那样认为过。" }
       ],
       "review_status": "reviewed"
     },

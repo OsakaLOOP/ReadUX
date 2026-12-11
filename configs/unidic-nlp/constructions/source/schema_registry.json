@@ -126,7 +126,6 @@
       "直宾",
       "限定",
       "强调",
-      "格叠加",
       "程度",
       "省略"
     ],
@@ -183,6 +182,7 @@
     "limitative": "范围限定",
     "emphatic": "强调凸显",
     "exemplification": "举例列举",
+    "indeterminate": "不定助词",
     "conjunctive": "分句接续",
     "sentence_final": "句末语气",
     "quotative": "引述标记"
