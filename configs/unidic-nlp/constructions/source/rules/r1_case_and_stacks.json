@@ -181,7 +181,7 @@
           "status": "candidate"
         },
         {
-          "when": "pred_absent | (marker_is_copula_de & !pred_present)",
+          "when": "pred_absent",
           "sense_id": "ellipsis_or_copula",
           "short_label": "省略",
           "refined_role_title": "断定中顿・句末省略",
@@ -200,13 +200,6 @@
           "sense_id": "means_tool",
           "short_label": "手段",
           "refined_role_title": "手段与材料",
-          "preserves_l7_label": false
-        },
-        {
-          "when": "arg_cause_reason",
-          "sense_id": "cause_reason",
-          "short_label": "原因",
-          "refined_role_title": "原因理由",
           "preserves_l7_label": false
         },
         {

@@ -799,6 +799,58 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
         **{k: v["user_label"] for k, v in morphology_group_categories.items()},
     }
 
+    policy = read_json(SOURCE_DIR / "disambiguation.json")
+    tiers = {}
+    for tier in ("deterministic", "fast_local", "deep_reasoning"):
+        for eid in policy[tier]:
+            if eid in tiers or eid not in all_entries:
+                errors.append(f"消歧档位重复或词条不存在：{eid}")
+            tiers[eid] = tier
+
+    for rule in compiled_rules + compiled_relation_rules + compiled_morphology_group_rules:
+        eid = rule["entry_id"]
+        senses = {s["id"]: s for s in all_entries[eid].get("senses", [])}
+        if len(senses) < 2:
+            continue
+        if eid not in tiers:
+            errors.append(f"多义词条缺少消歧档位：{eid}")
+            continue
+        if tiers[eid] == "deterministic":
+            rule["deterministic"] = True
+            continue
+        rid = rule["id"]
+        branches = rule.get("sense_branches", rule.get("branch_rules", {}).get("senses", []))
+        hard = policy["hard_branches"].get(rid, [])
+        if set(hard) - {b.get("when") for b in branches}:
+            errors.append(f"硬判条件未定义：{rid}")
+        pool = policy.get("candidate_pools", {}).get(rid, list(senses))
+        default = rule.get("default_sense_id") or next(
+            (b["branch_id"] for b in branches if b.get("when") == "default" and "branch_id" in b),
+            next(iter(senses)))
+        if len(set(pool)) < 2 or len(set(pool)) != len(pool) or set(pool) - senses.keys() or default not in pool:
+            errors.append(f"候选池或默认义项无效：{rid}")
+            continue
+        displays = {}
+        for sid, sense in senses.items():
+            branch = next((b for b in branches if b.get("sense_id") == sid), {})
+            display = {"label": sense["title"], "gloss": sense["generic"]}
+            if "short_label" in rule:
+                display.update(short_label=branch.get("short_label", rule["short_label"]),
+                               refined_role_title=branch.get("refined_role_title", rule["refined_role_title"]
+                                                             if sid == default else sense["title"]),
+                               preserves_l7_label=branch.get("preserves_l7_label",
+                                                             rule["preserves_l7_label"] if sid == default else False),
+                               clause_relation_kind=branch.get("clause_relation_kind", rule.get("clause_relation_kind")))
+            if "row_label" in rule:
+                display["row_label"] = rule["row_label"]
+            display.update(policy["sense_display_map"].get(f"{eid}::{sid}", {}))
+            displays[sid] = display
+        rule["disambiguation_pool"] = dict(default_tier=tiers[eid], candidate_pool=pool,
+                                           default_sense_id=default, hard_branches=hard,
+                                           sense_display_map=displays)
+    if errors:
+        return {}, {}, {}, errors
+
     matcher_core_bytes = json.dumps(
         {
             "rules": compiled_rules,

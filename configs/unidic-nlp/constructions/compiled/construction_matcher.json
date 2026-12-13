@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "1bd182a72baa4a2c",
+  "catalog_revision": "4bc9531bafebc40b",
   "construction_pos_types": {
     "na_adj": "ナ形容词",
     "i_adj": "イ形容词",
@@ -5228,7 +5228,28 @@
           }
         ]
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "cause",
+          "purpose"
+        ],
+        "default_sense_id": "purpose",
+        "hard_branches": [],
+        "sense_display_map": {
+          "cause": {
+            "label": "客观原因",
+            "gloss": "标示引发后项结果的客观原因或理由。",
+            "clause_relation_kind": "causal"
+          },
+          "purpose": {
+            "label": "行为目的",
+            "gloss": "标示后项意志行为所要达成的目标或受益对象。",
+            "clause_relation_kind": "purpose"
+          }
+        }
+      }
     },
     {
       "id": "g2.ijou",
@@ -8268,7 +8289,26 @@
           }
         ]
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "as_soon_as",
+          "depends_on"
+        ],
+        "default_sense_id": "as_soon_as",
+        "hard_branches": [],
+        "sense_display_map": {
+          "as_soon_as": {
+            "label": "随即立即",
+            "gloss": "表示前项一完成便立即采取后续行动。"
+          },
+          "depends_on": {
+            "label": "取决于",
+            "gloss": "表示结果完全取决于前项条件。"
+          }
+        }
+      }
     },
     {
       "id": "g2.ta_ageku",
@@ -11908,6 +11948,25 @@
         "anchor_slot": "verb_suru",
         "base_form": "〜ようとする",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "imminent",
+          "attempt"
+        ],
+        "default_sense_id": "attempt",
+        "hard_branches": [],
+        "sense_display_map": {
+          "imminent": {
+            "label": "即将发生",
+            "gloss": "用于非意志变化，表示自然或客观变化即将发生的临界瞬间。"
+          },
+          "attempt": {
+            "label": "试图与打算",
+            "gloss": "用于意志动作，表示主体尝试实施或正打算着手进行该动作。"
+          }
+        }
       }
     },
     {
@@ -12727,6 +12786,29 @@
         "anchor_slot": "fn_koto",
         "base_form": "〜ことだ",
         "allow_bare_stem": false
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "quote_summary",
+          "advice"
+        ],
+        "default_sense_id": "quote_summary",
+        "hard_branches": [
+          "variant:quotative_toiu",
+          "variant:colloquial_tteiu",
+          "variant:colloquial_tte"
+        ],
+        "sense_display_map": {
+          "quote_summary": {
+            "label": "传闻与换言",
+            "gloss": "转述听闻的消息，或将前文内容归纳换言。"
+          },
+          "advice": {
+            "label": "忠告与要诀",
+            "gloss": "提示达成目标最关键的行动忠告。"
+          }
+        }
       }
     },
     {
@@ -13105,7 +13187,8 @@
         "anchor_slot": "v_aru",
         "base_form": "〜ことがある",
         "allow_bare_stem": true
-      }
+      },
+      "deterministic": true
     },
     {
       "id": "g3.koto_wa_nai",
@@ -13363,6 +13446,25 @@
         "anchor_slot": "fn_mono",
         "base_form": "〜ものだ",
         "allow_bare_stem": false
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "reminiscence",
+          "essence_norm"
+        ],
+        "default_sense_id": "essence_norm",
+        "hard_branches": [],
+        "sense_display_map": {
+          "reminiscence": {
+            "label": "往昔追忆",
+            "gloss": "怀念过去经常发生的习惯或情景。"
+          },
+          "essence_norm": {
+            "label": "常理与感叹",
+            "gloss": "阐述普遍本质、社会常理或由衷感叹。"
+          }
+        }
       }
     },
     {
@@ -13710,7 +13812,8 @@
         "anchor_slot": "fn_tokoro",
         "base_form": "〜ところだ",
         "allow_bare_stem": false
-      }
+      },
+      "deterministic": true
     },
     {
       "id": "g3.ta_bakari_da",
@@ -15990,6 +16093,25 @@
         "anchor_slot": "fn_tsumori",
         "base_form": "〜つもりだ",
         "allow_bare_stem": false
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "believe_self",
+          "intention"
+        ],
+        "default_sense_id": "intention",
+        "hard_branches": [],
+        "sense_display_map": {
+          "believe_self": {
+            "label": "自以为",
+            "gloss": "表示主观上自以为已达成或处于某状态。"
+          },
+          "intention": {
+            "label": "意图打算",
+            "gloss": "表示主体事先抱有的行动打算或计划。"
+          }
+        }
       }
     },
     {
@@ -16788,6 +16910,25 @@
         "anchor_slot": "v_omou",
         "base_form": "〜かと思う",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "tentative_thought",
+          "almost_thought"
+        ],
+        "default_sense_id": "tentative_thought",
+        "hard_branches": [],
+        "sense_display_map": {
+          "tentative_thought": {
+            "label": "委婉揣测",
+            "gloss": "以不确定口吻提出个人推测或想法。"
+          },
+          "almost_thought": {
+            "label": "险些以为",
+            "gloss": "以「かと思った」形容惊险、强烈冲击下的瞬间错觉。"
+          }
+        }
       }
     },
     {
@@ -19137,7 +19278,26 @@
           }
         ]
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "content",
+          "naming"
+        ],
+        "default_sense_id": "naming",
+        "hard_branches": [],
+        "sense_display_map": {
+          "content": {
+            "label": "内容同位",
+            "gloss": "具体展开说明后项抽象名词所承载的命题内容。"
+          },
+          "naming": {
+            "label": "称谓同位",
+            "gloss": "以前项名称或定义来界定、称谓后项名词。"
+          }
+        }
+      }
     },
     {
       "id": "g5.toitta_adnominal",
@@ -22806,6 +22966,33 @@
       ],
       "match": {
         "primary_particle": "が"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "subject_agent",
+          "subject_state_object"
+        ],
+        "default_sense_id": "subject_agent",
+        "hard_branches": [],
+        "sense_display_map": {
+          "subject_agent": {
+            "label": "动作或存在主体",
+            "gloss": "标示动作的发出者、状态的持有者或存在的事物。",
+            "short_label": "主语",
+            "refined_role_title": "动作主体",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "subject_state_object": {
+            "label": "状态对象",
+            "gloss": "搭配好恶、能力、感知、愿望或可能态谓语时，标示情感或能力所指向的对象。",
+            "short_label": "主语",
+            "refined_role_title": "状态对象",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -22845,6 +23032,42 @@
       ],
       "match": {
         "primary_particle": "を"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "direct_object",
+          "route_traverse",
+          "source_departure"
+        ],
+        "default_sense_id": "direct_object",
+        "hard_branches": [],
+        "sense_display_map": {
+          "direct_object": {
+            "label": "动作对象",
+            "gloss": "标示他动词直接作用或影响的对象。",
+            "short_label": "直宾",
+            "refined_role_title": "动作对象",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "route_traverse": {
+            "label": "经过路径",
+            "gloss": "搭配「歩く・渡る・通る・飛ぶ」等移动动词，标示经过的空间或路线。",
+            "short_label": "路径",
+            "refined_role_title": "经过路径",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "source_departure": {
+            "label": "离开起点",
+            "gloss": "搭配「出る・離れる・降りる・卒業する」等动词，标示离开的场所或所属。",
+            "short_label": "起点",
+            "refined_role_title": "离开起点",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -22957,6 +23180,89 @@
       ],
       "match": {
         "primary_particle": "に"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "location_exist",
+          "time_point",
+          "goal_destination",
+          "target_recipient",
+          "agent_passive",
+          "result_change",
+          "purpose",
+          "manner_state"
+        ],
+        "default_sense_id": "target_recipient",
+        "hard_branches": [
+          "arg_verb_continuative & pred_motion_purpose"
+        ],
+        "sense_display_map": {
+          "location_exist": {
+            "label": "存在场所",
+            "gloss": "搭配存在或静态位置动词，标示人或事物所在的位置。",
+            "short_label": "存在处",
+            "refined_role_title": "存在场所",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "time_point": {
+            "label": "时间点",
+            "gloss": "标示动作或事件发生的具体时间点。",
+            "short_label": "时间",
+            "refined_role_title": "时间点",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "goal_destination": {
+            "label": "移动着点",
+            "gloss": "搭配移动或到达类动词，标示进入、到达或附着的终点。",
+            "short_label": "着点",
+            "refined_role_title": "移动着点",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "target_recipient": {
+            "label": "动作对象",
+            "gloss": "标示授受、言说、心理或人际动作所指向的对象。",
+            "short_label": "对象",
+            "refined_role_title": "动作对象",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "agent_passive": {
+            "label": "被动与使役参与者",
+            "gloss": "在被动句或使役句中标示动作的执行者或受使役者。",
+            "short_label": "施事",
+            "refined_role_title": "被动与使役参与者",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "result_change": {
+            "label": "变化结果",
+            "gloss": "搭配「なる・変わる・する・決める」等谓语，标示变化或选择后的结果状态。",
+            "short_label": "变化",
+            "refined_role_title": "变化结果",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "purpose": {
+            "label": "移动目的",
+            "gloss": "连接动作名词或动词连用形与移动动词，标示前往的目的。",
+            "short_label": "目的",
+            "refined_role_title": "移动目的",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "manner_state": {
+            "label": "方式与样态",
+            "gloss": "标示动作进行时的姿态、状态或副词性方式。",
+            "short_label": "方式",
+            "refined_role_title": "方式与样态",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -22981,7 +23287,7 @@
           "status": "candidate"
         },
         {
-          "when": "pred_absent | (marker_is_copula_de & !pred_present)",
+          "when": "pred_absent",
           "sense_id": "ellipsis_or_copula",
           "short_label": "省略",
           "refined_role_title": "断定中顿・句末省略",
@@ -23000,13 +23306,6 @@
           "sense_id": "means_tool",
           "short_label": "手段",
           "refined_role_title": "手段与材料",
-          "preserves_l7_label": false
-        },
-        {
-          "when": "arg_cause_reason",
-          "sense_id": "cause_reason",
-          "short_label": "原因",
-          "refined_role_title": "原因理由",
           "preserves_l7_label": false
         },
         {
@@ -23032,6 +23331,70 @@
       ],
       "match": {
         "primary_particle": "で"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "location_action",
+          "means_tool",
+          "cause_reason",
+          "scope_limit"
+        ],
+        "default_sense_id": "location_action",
+        "hard_branches": [
+          "pred_absent & arg_time_entity_or_hint",
+          "pred_absent"
+        ],
+        "sense_display_map": {
+          "location_action": {
+            "label": "动作场所",
+            "gloss": "表示动作、活动或事件发生的地点。",
+            "short_label": "场所",
+            "refined_role_title": "动作场所",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "means_tool": {
+            "label": "手段与材料",
+            "gloss": "表示实现动作所使用的工具、交通方式、语言、方法或原料。",
+            "short_label": "手段",
+            "refined_role_title": "手段与材料",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "cause_reason": {
+            "label": "原因理由",
+            "gloss": "表示引发自然结果、状态变化或事件的原因。",
+            "short_label": "场所",
+            "refined_role_title": "原因理由",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "scope_limit": {
+            "label": "范围与基准",
+            "gloss": "表示数量、人数、时限或比较范围的界限与集体单位。",
+            "short_label": "范围",
+            "refined_role_title": "范围与基准",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "temporal_or_ellipsis": {
+            "label": "时间背景・句末省略",
+            "gloss": "表示在特定时间背景下紧接发生，或在句末通过「で」断定停顿并省略后文。",
+            "short_label": "时间",
+            "refined_role_title": "时间背景・句末省略",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "ellipsis_or_copula": {
+            "label": "断定中顿・句末省略",
+            "gloss": "作断定助动词「だ」的连用形用于中顿，或置于句末承前省略后续说明。",
+            "short_label": "省略",
+            "refined_role_title": "断定中顿・句末省略",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23066,6 +23429,33 @@
       "sense_branches": [],
       "match": {
         "primary_particle": "から"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "source_origin",
+          "cause_reason"
+        ],
+        "default_sense_id": "source_origin",
+        "hard_branches": [],
+        "sense_display_map": {
+          "source_origin": {
+            "label": "起点与来源",
+            "gloss": "标示空间出发点、时间起始点或传递行为的发出方。",
+            "short_label": "起点",
+            "refined_role_title": "起点与来源",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "cause_reason": {
+            "label": "出处与原因",
+            "gloss": "标示引发后续状态或推断的根源与依据。",
+            "short_label": "原因",
+            "refined_role_title": "出处与原因",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23100,6 +23490,33 @@
       "sense_branches": [],
       "match": {
         "primary_particle": "より"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "comparison_base",
+          "source_origin"
+        ],
+        "default_sense_id": "comparison_base",
+        "hard_branches": [],
+        "sense_display_map": {
+          "comparison_base": {
+            "label": "比较基准",
+            "gloss": "引出作为对比标准的参照项。",
+            "short_label": "基准",
+            "refined_role_title": "比较基准",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "source_origin": {
+            "label": "书面起点",
+            "gloss": "在正式通知或书面语中替代「から」标示时间、地点或发件人起点。",
+            "short_label": "起点",
+            "refined_role_title": "书面起点",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23132,7 +23549,8 @@
       ],
       "match": {
         "primary_particle": "ほど"
-      }
+      },
+      "deterministic": true
     },
     {
       "id": "r1.case.to",
@@ -23171,6 +23589,44 @@
       ],
       "match": {
         "primary_particle": "と"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "comitative",
+          "quote_content",
+          "result_change"
+        ],
+        "default_sense_id": "comitative",
+        "hard_branches": [
+          "role_quote_complement"
+        ],
+        "sense_display_map": {
+          "comitative": {
+            "label": "共同与相互对象",
+            "gloss": "标示一起行动的伙伴或进行对话、比较、相会等双向动作的对方。",
+            "short_label": "共同",
+            "refined_role_title": "共同对方",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "quote_content": {
+            "label": "引用与思考内容",
+            "gloss": "搭配言说、思考、命名或感知类谓语，标示所引述或认知的具体内容。",
+            "short_label": "引用",
+            "refined_role_title": "引用内容",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "result_change": {
+            "label": "变化结果",
+            "gloss": "搭配「なる・する」等变化谓语，较书面地标示变化后的新身份或结果。",
+            "short_label": "结果",
+            "refined_role_title": "变化结果",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23207,6 +23663,33 @@
       ],
       "match": {
         "primary_particle": "は"
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "topic_theme",
+          "topic_contrast"
+        ],
+        "default_sense_id": "topic_theme",
+        "hard_branches": [],
+        "sense_display_map": {
+          "topic_theme": {
+            "label": "主题提示",
+            "gloss": "确立全句叙述的话题框架，后文围绕该话题进行说明或评价。",
+            "short_label": "主题",
+            "refined_role_title": "主题与对比提示",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "topic_contrast": {
+            "label": "对比凸显",
+            "gloss": "将当前成分与其他潜在项区分对比，常用于否定句或并列分句中。",
+            "short_label": "主题",
+            "refined_role_title": "对比凸显",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23224,6 +23707,33 @@
       "sense_branches": [],
       "match": {
         "primary_particle": "も"
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "focus_additive",
+          "focus_limit"
+        ],
+        "default_sense_id": "focus_additive",
+        "hard_branches": [],
+        "sense_display_map": {
+          "focus_additive": {
+            "label": "同类追加",
+            "gloss": "表示“也、同样”，补充与既有事项一致的新对象。",
+            "short_label": "追加",
+            "refined_role_title": "同类追加",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "focus_limit": {
+            "label": "程度或全面强调",
+            "gloss": "接于数量词后强调数量之多，或接于疑问词后构成全面肯定或否定。",
+            "short_label": "限定",
+            "refined_role_title": "程度或全面强调",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23250,6 +23760,33 @@
       ],
       "match": {
         "primary_particle": "って"
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "colloquial_quote",
+          "colloquial_topic"
+        ],
+        "default_sense_id": "colloquial_quote",
+        "hard_branches": [],
+        "sense_display_map": {
+          "colloquial_quote": {
+            "label": "口语引用内容",
+            "gloss": "替代「と」连接所听闻、思考或转述的语句。",
+            "short_label": "引用",
+            "refined_role_title": "口语引述标记",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "colloquial_topic": {
+            "label": "口语话题提示",
+            "gloss": "替代「とは／は」轻松提出双方熟知或刚提到的讨论对象。",
+            "short_label": "话题",
+            "refined_role_title": "口语话题提示",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23357,6 +23894,33 @@
       "match": {
         "stack_surface": "だけでは",
         "min_layers": 2
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "limitation_sufficiency",
+          "limitative_contrast"
+        ],
+        "default_sense_id": "limitative_contrast",
+        "hard_branches": [],
+        "sense_display_map": {
+          "limitation_sufficiency": {
+            "label": "仅凭此即可",
+            "gloss": "表示只需要这一有限手段或条件就已足够引发后项。",
+            "short_label": "限定",
+            "refined_role_title": "仅凭此即可",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "limitative_contrast": {
+            "label": "限定对比与最低限度",
+            "gloss": "「だけでは」常接否定表示“光靠……还不够”；「だけでも」表示哪怕仅此一项也很有价值。",
+            "short_label": "限定",
+            "refined_role_title": "范围限定与对比",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23375,6 +23939,33 @@
       "match": {
         "stack_surface": "だけでも",
         "min_layers": 2
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "limitation_sufficiency",
+          "limitative_contrast"
+        ],
+        "default_sense_id": "limitative_contrast",
+        "hard_branches": [],
+        "sense_display_map": {
+          "limitation_sufficiency": {
+            "label": "仅凭此即可",
+            "gloss": "表示只需要这一有限手段或条件就已足够引发后项。",
+            "short_label": "限定",
+            "refined_role_title": "仅凭此即可",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "limitative_contrast": {
+            "label": "限定对比与最低限度",
+            "gloss": "「だけでは」常接否定表示“光靠……还不够”；「だけでも」表示哪怕仅此一项也很有价值。",
+            "short_label": "限定",
+            "refined_role_title": "最低范围追加",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23393,6 +23984,33 @@
       "match": {
         "stack_surface": "だけで",
         "min_layers": 2
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "limitation_sufficiency",
+          "limitative_contrast"
+        ],
+        "default_sense_id": "limitation_sufficiency",
+        "hard_branches": [],
+        "sense_display_map": {
+          "limitation_sufficiency": {
+            "label": "仅凭此即可",
+            "gloss": "表示只需要这一有限手段或条件就已足够引发后项。",
+            "short_label": "限定",
+            "refined_role_title": "范围限定手段",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "limitative_contrast": {
+            "label": "限定对比与最低限度",
+            "gloss": "「だけでは」常接否定表示“光靠……还不够”；「だけでも」表示哪怕仅此一项也很有价值。",
+            "short_label": "限定",
+            "refined_role_title": "限定对比与最低限度",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23447,6 +24065,33 @@
       "match": {
         "stack_surface": "からは",
         "min_layers": 2
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "origin_topic",
+          "origin_additive"
+        ],
+        "default_sense_id": "origin_topic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "origin_topic": {
+            "label": "视角与起点对比",
+            "gloss": "「からは」多标示观察角度、发出方或时点起点，并与他处对比。",
+            "short_label": "起点",
+            "refined_role_title": "视角与起点对比",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "origin_additive": {
+            "label": "来源与依据追加",
+            "gloss": "「からも」标示同样来自另一处或另一依据的补充来源。",
+            "short_label": "起点",
+            "refined_role_title": "来源与依据追加",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23465,6 +24110,33 @@
       "match": {
         "stack_surface": "からも",
         "min_layers": 2
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "origin_topic",
+          "origin_additive"
+        ],
+        "default_sense_id": "origin_additive",
+        "hard_branches": [],
+        "sense_display_map": {
+          "origin_topic": {
+            "label": "视角与起点对比",
+            "gloss": "「からは」多标示观察角度、发出方或时点起点，并与他处对比。",
+            "short_label": "起点",
+            "refined_role_title": "视角与起点对比",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "origin_additive": {
+            "label": "来源与依据追加",
+            "gloss": "「からも」标示同样来自另一处或另一依据的补充来源。",
+            "short_label": "起点",
+            "refined_role_title": "来源与依据追加",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23536,6 +24208,33 @@
       "match": {
         "stack_surface": "には",
         "min_layers": 2
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "topic_location_target",
+          "purpose_condition"
+        ],
+        "default_sense_id": "topic_location_target",
+        "hard_branches": [],
+        "sense_display_map": {
+          "topic_location_target": {
+            "label": "场所・对象的主题化",
+            "gloss": "将存在场所、拥有者或作用对象提升为话题，并与他处或他人形成对比。",
+            "short_label": "对比",
+            "refined_role_title": "格关系与主题对比",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "purpose_condition": {
+            "label": "目的与前提条件",
+            "gloss": "前接动词或动作名词时，提示为达成该目标所需的条件或评价。",
+            "short_label": "目的",
+            "refined_role_title": "目的与前提对比",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23589,6 +24288,33 @@
       "match": {
         "stack_surface": "とは",
         "min_layers": 2
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "quote_topic",
+          "comitative_contrast"
+        ],
+        "default_sense_id": "quote_topic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "quote_topic": {
+            "label": "引用与概念主题",
+            "gloss": "将引述内容或词语概念提升为主题，多用于解释、否定或感叹。",
+            "short_label": "引用",
+            "refined_role_title": "引用与概念主题",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "comitative_contrast": {
+            "label": "共同对象对比",
+            "gloss": "在共同或相互对象上叠加对比提示。",
+            "short_label": "主题",
+            "refined_role_title": "共同对象对比",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23620,6 +24346,33 @@
       "match": {
         "stack_surface": "にも",
         "min_layers": 2
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "case_plus_additive",
+          "extreme_concessive"
+        ],
+        "default_sense_id": "case_plus_additive",
+        "hard_branches": [],
+        "sense_display_map": {
+          "case_plus_additive": {
+            "label": "对象与场所追加",
+            "gloss": "表示“对……也”或“在……也”，将对象、场所或时间范围并入同类事实。",
+            "short_label": "追加",
+            "refined_role_title": "格关系与追加提示",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "extreme_concessive": {
+            "label": "极端举例强调",
+            "gloss": "搭配数量词或极端事例表示“连……也”或“甚至在……也”。",
+            "short_label": "让步",
+            "refined_role_title": "极端举例与全称让步",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23656,6 +24409,42 @@
       "match": {
         "stack_surface": "でも",
         "min_layers": 2
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "case_plus_additive",
+          "extreme_concessive",
+          "soft_example"
+        ],
+        "default_sense_id": "case_plus_additive",
+        "hard_branches": [],
+        "sense_display_map": {
+          "case_plus_additive": {
+            "label": "场所・手段追加",
+            "gloss": "在动作场所或手段「で」上叠加「も」，表示“在……也”“用……也”。",
+            "short_label": "追加",
+            "refined_role_title": "范围追加与例示",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "extreme_concessive": {
+            "label": "极端让步与全称",
+            "gloss": "举出极端事例表示“即便……也”，或搭配疑问词表示“无论……都”。",
+            "short_label": "让步",
+            "refined_role_title": "全面让步条件",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "soft_example": {
+            "label": "缓和例示",
+            "gloss": "在提议或邀请中举出一项作为参考，缓和语气。",
+            "short_label": "举例",
+            "refined_role_title": "缓和例示",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23673,6 +24462,33 @@
       "sense_branches": [],
       "match": {
         "stack_surface": "とか"
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "exemplification_listing",
+          "hedged_quote"
+        ],
+        "default_sense_id": "exemplification_listing",
+        "hard_branches": [],
+        "sense_display_map": {
+          "exemplification_listing": {
+            "label": "举例列举",
+            "gloss": "举出一个或若干代表性例子，暗示尚有同类其他情况。",
+            "short_label": "列举",
+            "refined_role_title": "举例列举",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "hedged_quote": {
+            "label": "模糊引述",
+            "gloss": "在口语中以不确定或留有余地的语气提及听说或猜测的内容。",
+            "short_label": "转述",
+            "refined_role_title": "模糊引述",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23723,7 +24539,8 @@
         "stack_prefix": "の",
         "min_layers": 2,
         "condition": "stack_len_eq_2 & stack_outer_case_or_focus & arg_clause_like"
-      }
+      },
+      "deterministic": true
     },
     {
       "id": "r1.stack.quote_focus",
@@ -23766,6 +24583,51 @@
       "match": {
         "min_layers": 2,
         "condition": "role_quote_complement & stack_has_quotative & stack_outer_focus"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "quote_limitative",
+          "quote_topic_focus",
+          "quote_additive_focus",
+          "quote_emphatic_focus"
+        ],
+        "default_sense_id": "quote_topic_focus",
+        "hard_branches": [],
+        "sense_display_map": {
+          "quote_limitative": {
+            "label": "引述范围限定",
+            "gloss": "在引述内容后叠加「しか・だけ」等限定助词，常呼应否定或排他谓语表示“只能作此想法／只得如此表达”。",
+            "short_label": "限定",
+            "refined_role_title": "引述范围限定",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "quote_topic_focus": {
+            "label": "引述提示对比",
+            "gloss": "在引述助词「と」或「って」后叠加「は」等对比提示助词，凸显该引述内容与其他情况的对比。",
+            "short_label": "对比",
+            "refined_role_title": "引述提示对比",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "quote_additive_focus": {
+            "label": "引述追加提示",
+            "gloss": "在引述助词「と」或「って」后叠加「も」等追加助词，表示“连……也这样认为／甚至没说……”。",
+            "short_label": "追加",
+            "refined_role_title": "引述追加提示",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "quote_emphatic_focus": {
+            "label": "引述强调凸显",
+            "gloss": "在引述助词「と」后叠加「こそ・さえ」等强调助词，凸显说话人对引述内容的强烈认定或极端举隅。",
+            "short_label": "强调",
+            "refined_role_title": "引述强调凸显",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -23869,6 +24731,33 @@
           "noni_connection"
         ],
         "condition": "!stack_has_quotative"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "concessive_gap",
+          "utility_purpose"
+        ],
+        "default_sense_id": "concessive_gap",
+        "hard_branches": [],
+        "sense_display_map": {
+          "concessive_gap": {
+            "label": "逆接落差",
+            "gloss": "前项本应导致某种预期，结果却相反，带有意外、惋惜或不满语气。",
+            "short_label": "让步",
+            "refined_role_title": "逆接落差",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "concessive"
+          },
+          "utility_purpose": {
+            "label": "用途与基准",
+            "gloss": "搭配「使う・必要だ・便利だ・かかる」等谓语，标示用于达成前项目的。",
+            "short_label": "用途",
+            "refined_role_title": "用途与基准",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "purpose"
+          }
+        }
       }
     },
     {
@@ -23914,6 +24803,33 @@
           "tsutsu_connection"
         ],
         "condition": "!stack_has_quotative"
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "simultaneous",
+          "concessive"
+        ],
+        "default_sense_id": "simultaneous",
+        "hard_branches": [],
+        "sense_display_map": {
+          "simultaneous": {
+            "label": "同时伴随",
+            "gloss": "同一主语一边进行前项次要动作，一边进行后项主要动作。",
+            "short_label": "伴随",
+            "refined_role_title": "同时伴随",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "proportional_concomitant"
+          },
+          "concessive": {
+            "label": "逆接让步",
+            "gloss": "尽管处于前项状态或认识，仍发生与之相反的后项情况。",
+            "short_label": "让步",
+            "refined_role_title": "逆接让步",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "concessive"
+          }
+        }
       }
     },
     {
@@ -23954,7 +24870,8 @@
           "node_connection"
         ],
         "condition": "!stack_has_quotative"
-      }
+      },
+      "deterministic": true
     },
     {
       "id": "r2.mod.kedo_ga_clause",
@@ -23998,6 +24915,42 @@
           "ga_connection"
         ],
         "condition": "!stack_has_quotative"
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "adversative",
+          "contrast",
+          "background_lead_in"
+        ],
+        "default_sense_id": "adversative",
+        "hard_branches": [],
+        "sense_display_map": {
+          "adversative": {
+            "label": "逆接转折",
+            "gloss": "后项事实与前项自然预期相反，构成转折关系。",
+            "short_label": "转折",
+            "refined_role_title": "转折与对比",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "concessive"
+          },
+          "contrast": {
+            "label": "并行对比",
+            "gloss": "将前后两种情况并置对照，突出差异。",
+            "short_label": "对比",
+            "refined_role_title": "并行对比",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "contrast_parallel"
+          },
+          "background_lead_in": {
+            "label": "前提铺垫",
+            "gloss": "先交代背景情况或引入话题，自然过渡到后项的请求、询问或正文。",
+            "short_label": "铺垫",
+            "refined_role_title": "前提铺垫",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -24034,6 +24987,33 @@
           "shi_connection"
         ],
         "condition": "!stack_has_quotative"
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "reason_listing",
+          "parallel_listing"
+        ],
+        "default_sense_id": "reason_listing",
+        "hard_branches": [],
+        "sense_display_map": {
+          "reason_listing": {
+            "label": "理由列举",
+            "gloss": "提出一个或多个支撑后项判断、行动的理由，语气比「から」更委婉留白。",
+            "short_label": "列举",
+            "refined_role_title": "理由列举与并列",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "causal"
+          },
+          "parallel_listing": {
+            "label": "特征并列",
+            "gloss": "从同一评价方向并列举出事物的多项特点。",
+            "short_label": "并列",
+            "refined_role_title": "特征并列",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "contrast_parallel"
+          }
+        }
       }
     },
     {
@@ -24109,6 +25089,33 @@
           "tara_condition"
         ],
         "condition": "!stack_has_quotative"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "conditional",
+          "discovery"
+        ],
+        "default_sense_id": "conditional",
+        "hard_branches": [],
+        "sense_display_map": {
+          "conditional": {
+            "label": "条件触发",
+            "gloss": "前项条件成立或实现后，随即产生后项结果或采取后项行动。",
+            "short_label": "条件",
+            "refined_role_title": "条件触发",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "conditional"
+          },
+          "discovery": {
+            "label": "既定发现",
+            "gloss": "在过去叙述中，表示做完前项动作后注意到或遭遇了后项新情况。",
+            "short_label": "发现",
+            "refined_role_title": "既定发现",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "discovery"
+          }
+        }
       }
     },
     {
@@ -24158,7 +25165,8 @@
           "negative_tewa"
         ],
         "condition": "!stack_has_quotative"
-      }
+      },
+      "deterministic": true
     },
     {
       "id": "r2.mod.te_clause",
@@ -24214,6 +25222,51 @@
           "copula_de"
         ],
         "condition": "!stack_has_quotative"
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "sequential",
+          "causal",
+          "manner",
+          "parallel"
+        ],
+        "default_sense_id": "sequential",
+        "hard_branches": [],
+        "sense_display_map": {
+          "sequential": {
+            "label": "时间继起",
+            "gloss": "表示先完成前项动作，再依次进行后项动作。",
+            "short_label": "继起",
+            "refined_role_title": "て形继起与方式",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "temporal"
+          },
+          "causal": {
+            "label": "自然原因",
+            "gloss": "前项为状态、情感或非意志事件，自然引出后项结果或心理反应。",
+            "short_label": "原因",
+            "refined_role_title": "て形原因或并列",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "causal"
+          },
+          "manner": {
+            "label": "方式与付带状态",
+            "gloss": "表示在保持前项姿态、状态或手段的情况下进行后项动作。",
+            "short_label": "继起",
+            "refined_role_title": "方式与付带状态",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "temporal"
+          },
+          "parallel": {
+            "label": "并列中顿",
+            "gloss": "并列陈述两个属性、特征或同时存在的状态。",
+            "short_label": "并列",
+            "refined_role_title": "并列中顿",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "contrast_parallel"
+          }
+        }
       }
     },
     {
@@ -24266,6 +25319,33 @@
           "って"
         ],
         "marker_mode": "exact"
+      },
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "colloquial_quote",
+          "colloquial_topic"
+        ],
+        "default_sense_id": "colloquial_quote",
+        "hard_branches": [],
+        "sense_display_map": {
+          "colloquial_quote": {
+            "label": "口语引用内容",
+            "gloss": "替代「と」连接所听闻、思考或转述的语句。",
+            "short_label": "引用",
+            "refined_role_title": "口语引述标记",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "colloquial_topic": {
+            "label": "口语话题提示",
+            "gloss": "替代「とは／は」轻松提出双方熟知或刚提到的讨论对象。",
+            "short_label": "话题",
+            "refined_role_title": "口语话题提示",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -24320,7 +25400,8 @@
         "marker_mode": "prefix",
         "min_layers": 2,
         "condition": "stack_len_eq_2 & stack_outer_case_or_focus & arg_clause_like"
-      }
+      },
+      "deterministic": true
     },
     {
       "id": "r2.mod.nominalized_no",
@@ -24372,6 +25453,42 @@
       "match": {
         "method": "clausal_adverbial",
         "condition": "!has_marker & !arg_has_sentence_ending & arg_ends_in_continuative"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "manner_degree",
+          "state_change",
+          "clause_pause"
+        ],
+        "default_sense_id": "clause_pause",
+        "hard_branches": [],
+        "sense_display_map": {
+          "manner_degree": {
+            "label": "方式与程度修饰",
+            "gloss": "以副词性方式或程度限定后项动作或状态。",
+            "short_label": "中顿",
+            "refined_role_title": "方式与程度修饰",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "manner_state"
+          },
+          "state_change": {
+            "label": "状态变化结果",
+            "gloss": "搭配「なる・する」等变化谓语，标示变化后的新状态。",
+            "short_label": "变化",
+            "refined_role_title": "状态变化结果",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "manner_state"
+          },
+          "clause_pause": {
+            "label": "分句连用中顿",
+            "gloss": "在分句末尾用连用形作停顿，相当于较书面的「て」形并列或顺承连接。",
+            "short_label": "中顿",
+            "refined_role_title": "连用中顿",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "manner_state"
+          }
+        }
       }
     },
     {
@@ -24414,6 +25531,42 @@
       ],
       "match": {
         "method": "adjectival_continuative"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "manner_degree",
+          "state_change",
+          "clause_pause"
+        ],
+        "default_sense_id": "manner_degree",
+        "hard_branches": [],
+        "sense_display_map": {
+          "manner_degree": {
+            "label": "方式与程度修饰",
+            "gloss": "以副词性方式或程度限定后项动作或状态。",
+            "short_label": "方式",
+            "refined_role_title": "连用方式修饰",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "manner_state"
+          },
+          "state_change": {
+            "label": "状态变化结果",
+            "gloss": "搭配「なる・する」等变化谓语，标示变化后的新状态。",
+            "short_label": "变化",
+            "refined_role_title": "状态变化结果",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "manner_state"
+          },
+          "clause_pause": {
+            "label": "分句连用中顿",
+            "gloss": "在分句末尾用连用形作停顿，相当于较书面的「て」形并列或顺承连接。",
+            "short_label": "中顿",
+            "refined_role_title": "分句连用中顿",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "manner_state"
+          }
+        }
       }
     },
     {
@@ -24456,6 +25609,51 @@
       ],
       "match": {
         "method": "no_attributive"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "attribute_possessive",
+          "appositive",
+          "location_time",
+          "clause_subject"
+        ],
+        "default_sense_id": "attribute_possessive",
+        "hard_branches": [],
+        "sense_display_map": {
+          "attribute_possessive": {
+            "label": "所属与属性限定",
+            "gloss": "说明后项名词的归属、来源、类别或特征属性。",
+            "short_label": "の连体",
+            "refined_role_title": "所属与属性限定",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "appositive": {
+            "label": "同位与身份资格",
+            "gloss": "前后两项指代同一实体，前项说明后项的职业、关系或具体身份。",
+            "short_label": "の连体",
+            "refined_role_title": "同位与身份资格",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "location_time": {
+            "label": "方位与时间限定",
+            "gloss": "前项为时间、地点或方位词，限定后项的时空范围。",
+            "short_label": "の连体",
+            "refined_role_title": "方位与时间限定",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "clause_subject": {
+            "label": "连体从句主体",
+            "gloss": "在连体修饰从句中替代「が」标示小句主语。",
+            "short_label": "の连体",
+            "refined_role_title": "连体从句主体",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -24501,6 +25699,33 @@
       ],
       "match": {
         "method": "adnominal_clause"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "inner_relative",
+          "outer_appositive"
+        ],
+        "default_sense_id": "inner_relative",
+        "hard_branches": [],
+        "sense_display_map": {
+          "inner_relative": {
+            "label": "内关系定语",
+            "gloss": "中心名词还原回定语从句中充当主语、宾语或场所等格成分。",
+            "short_label": "连体句",
+            "refined_role_title": "内关系定语从句",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "outer_appositive": {
+            "label": "外关系同位内容",
+            "gloss": "中心名词为事实、话语、声音、气味、感觉、理由或形式名词，从句说明其具体内容或附带特征。",
+            "short_label": "连体句",
+            "refined_role_title": "外关系同位定语",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -24592,6 +25817,33 @@
       "sense_branches": [],
       "match": {
         "method": "appositive_toiu"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "content",
+          "naming"
+        ],
+        "default_sense_id": "content",
+        "hard_branches": [],
+        "sense_display_map": {
+          "content": {
+            "label": "内容同位",
+            "gloss": "具体展开说明后项抽象名词所承载的命题内容。",
+            "short_label": "同位",
+            "refined_role_title": "连体同位修饰",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "naming": {
+            "label": "称谓同位",
+            "gloss": "以前项名称或定义来界定、称谓后项名词。",
+            "short_label": "同位",
+            "refined_role_title": "称谓同位",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     },
     {
@@ -24697,6 +25949,33 @@
           "acl"
         ],
         "condition": "arg_clause_like"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "inner_relative",
+          "outer_appositive"
+        ],
+        "default_sense_id": "inner_relative",
+        "hard_branches": [],
+        "sense_display_map": {
+          "inner_relative": {
+            "label": "内关系定语",
+            "gloss": "中心名词还原回定语从句中充当主语、宾语或场所等格成分。",
+            "short_label": "连体句",
+            "refined_role_title": "内关系定语从句",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "outer_appositive": {
+            "label": "外关系同位内容",
+            "gloss": "中心名词为事实、话语、声音、气味、感觉、理由或形式名词，从句说明其具体内容或附带特征。",
+            "short_label": "连体句",
+            "refined_role_title": "外关系同位定语",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
       }
     }
   ],
@@ -24868,7 +26147,28 @@
             "politeness_desu"
           ]
         }
-      ]
+      ],
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "explanation_context",
+          "emphasis_resolve"
+        ],
+        "default_sense_id": "explanation_context",
+        "hard_branches": [],
+        "sense_display_map": {
+          "explanation_context": {
+            "label": "解释说明与确认",
+            "gloss": "结合眼前状况或前文语境，说明背后理由、原因或对事实加以确认。",
+            "row_label": "解释说明"
+          },
+          "emphasis_resolve": {
+            "label": "强调与决心",
+            "gloss": "强化语气，表达说话人的主张、叮嘱或主观决心。",
+            "row_label": "强调决意"
+          }
+        }
+      }
     },
     {
       "id": "e1.past_explanatory",
@@ -25123,7 +26423,28 @@
             "copula_past"
           ]
         }
-      ]
+      ],
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "past_judgment",
+          "recall_confirm"
+        ],
+        "default_sense_id": "past_judgment",
+        "hard_branches": [],
+        "sense_display_map": {
+          "past_judgment": {
+            "label": "过去状态断定",
+            "gloss": "陈述过去曾经成立的身份、性质或状态。",
+            "row_label": "过去断定"
+          },
+          "recall_confirm": {
+            "label": "回忆与确认",
+            "gloss": "在对话中回忆或再次确认原本已知的安排与事实。",
+            "row_label": "回忆确认"
+          }
+        }
+      }
     },
     {
       "id": "e1.causative_passive_teiru",
@@ -25363,7 +26684,28 @@
             "past"
           ]
         }
-      ]
+      ],
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "past_progressive",
+          "past_result_state"
+        ],
+        "default_sense_id": "past_progressive",
+        "hard_branches": [],
+        "sense_display_map": {
+          "past_progressive": {
+            "label": "过去进行中",
+            "gloss": "标示过去某一时刻动作正在持续展开。",
+            "row_label": "过去持续"
+          },
+          "past_result_state": {
+            "label": "过去结果存续",
+            "gloss": "搭配瞬间变化动词时，标示变化完成后的状态在当时持续存在。",
+            "row_label": "过去结果状态"
+          }
+        }
+      }
     },
     {
       "id": "e1.te_inai",
@@ -25462,7 +26804,28 @@
             "past"
           ]
         }
-      ]
+      ],
+      "disambiguation_pool": {
+        "default_tier": "deep_reasoning",
+        "candidate_pool": [
+          "regret_unintended",
+          "complete_finish"
+        ],
+        "default_sense_id": "regret_unintended",
+        "hard_branches": [],
+        "sense_display_map": {
+          "regret_unintended": {
+            "label": "遗憾与非本意发生",
+            "gloss": "表达不希望发生的事情已经发生，带有懊悔、无奈或吃惊语气。",
+            "row_label": "彻底完成・遗憾"
+          },
+          "complete_finish": {
+            "label": "彻底完成",
+            "gloss": "强调将某件事从头到尾全部做完。",
+            "row_label": "彻底完成"
+          }
+        }
+      }
     },
     {
       "id": "e1.te_kuru_tense",
