@@ -31,6 +31,12 @@ impl Workspace {
         }
     }
 
+    fn db(&self) -> Result<Connection> {
+        let db = Connection::open(&self.path)?;
+        crate::sqlite_pool::configure_wal_connection(&db, false)?;
+        Ok(db)
+    }
+
     fn plan(&self, book: &str) -> Result<Arc<DocumentPlan>> {
         self.plan
             .lock()
@@ -47,8 +53,7 @@ impl Workspace {
             text,
             Default::default(),
         ));
-        let db = Connection::open(&self.path)?;
-        crate::sqlite_pool::configure_wal_connection(&db, false)?;
+        let db = self.db()?;
         db.execute_batch("
             CREATE TABLE IF NOT EXISTS units (
                 book TEXT, version TEXT, unit INTEGER, PRIMARY KEY(book,version,unit));
@@ -105,7 +110,7 @@ impl Workspace {
             .0;
         let chars: Vec<_> = doc.text.chars().collect();
         let slice = |a: usize, b: usize| chars[a..b].iter().collect::<String>();
-        let mut db = Connection::open(&self.path)?;
+        let mut db = self.db()?;
         let tx = db.transaction()?;
         let mut keep = Vec::new();
         for record in &doc.disambiguation.decisions {
@@ -155,30 +160,52 @@ impl Workspace {
         )
     }
 
-    fn sample(db: &Connection, plan: &DocumentPlan, id: i64) -> Result<Value> {
-        let mut query=db.prepare("SELECT s.unit,s.point,c.payload,s.status,s.suggestion,s.reason,s.selected,s.note,s.offset,c.origin
-            FROM samples s JOIN contexts c USING(book,version,unit,sentence) WHERE s.id=? AND s.book=? AND s.version=?")?;
-        let mut rows = query.query(params![id, plan.id, version(plan)])?;
-        let row = rows.next()?.ok_or("样本不存在")?;
-        let unit: usize = row.get(0)?;
-        let point: DecisionPoint = rmp_serde::from_slice(&row.get::<_, Vec<u8>>(1)?)?;
-        let sentence: SentenceInput = rmp_serde::from_slice(&row.get::<_, Vec<u8>>(2)?)?;
-        let sentence_start: usize = row.get(9)?;
+    const SAMPLE_SQL: &str = "SELECT s.id,s.unit,s.point,c.payload,s.status,s.suggestion,s.reason,s.selected,s.note,s.offset,c.origin
+            FROM samples s JOIN contexts c USING(book,version,unit,sentence) WHERE s.id=? AND s.book=? AND s.version=?";
+
+    fn row_to_sample(plan: &DocumentPlan, row: &rusqlite::Row<'_>) -> Result<Value> {
+        let id: i64 = row.get(0)?;
+        let unit: usize = row.get(1)?;
+        let point: DecisionPoint = rmp_serde::from_slice(&row.get::<_, Vec<u8>>(2)?)?;
+        let sentence: SentenceInput = rmp_serde::from_slice(&row.get::<_, Vec<u8>>(3)?)?;
+        let sentence_start: usize = row.get(10)?;
         let context_start = plan.units[unit].context_range[0];
         Ok(
             json!({"id":id,"book_id":plan.id,"text_version":plan.text_version,"unit":unit,"context_start":context_start,
-            "offset":row.get::<_,usize>(8)?,"sentence_start":sentence_start,"decision_id":point.decision_id,"point":point,"sentence":sentence,
-            "status":row.get::<_,String>(3)?,"suggestion":row.get::<_,Option<String>>(4)?,
-            "reason":row.get::<_,Option<String>>(5)?,"selected_option_id":row.get::<_,Option<String>>(6)?,"note":row.get::<_,String>(7)?}),
+            "offset":row.get::<_,usize>(9)?,"sentence_start":sentence_start,"decision_id":point.decision_id,"point":point,"sentence":sentence,
+            "status":row.get::<_,String>(4)?,"suggestion":row.get::<_,Option<String>>(5)?,
+            "reason":row.get::<_,Option<String>>(6)?,"selected_option_id":row.get::<_,Option<String>>(7)?,"note":row.get::<_,String>(8)?}),
         )
     }
 
+    fn sample(db: &Connection, plan: &DocumentPlan, id: i64) -> Result<Value> {
+        let mut query = db.prepare(Self::SAMPLE_SQL)?;
+        let mut rows = query.query(params![id, plan.id, version(plan)])?;
+        let row = rows.next()?.ok_or("样本不存在")?;
+        Self::row_to_sample(plan, row)
+    }
+
     pub fn detail(&self, book: &str, id: i64) -> Result<Value> {
-        Self::sample(
-            &Connection::open(&self.path)?,
-            self.plan(book)?.as_ref(),
-            id,
-        )
+        Self::sample(&self.db()?, self.plan(book)?.as_ref(), id)
+    }
+
+    /// 批量读取指定样本详情，供问卷模式按页展示，避免逐行往返查询。
+    pub fn details(&self, book: &str, ids: &[i64]) -> Result<Vec<Value>> {
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let plan = self.plan(book)?;
+        let db = self.db()?;
+        let v = version(&plan);
+        let mut query = db.prepare(Self::SAMPLE_SQL)?;
+        let mut out = Vec::with_capacity(ids.len());
+        for &id in ids {
+            let mut rows = query.query(params![id, plan.id, &v])?;
+            if let Some(row) = rows.next()? {
+                out.push(Self::row_to_sample(&plan, row)?);
+            }
+        }
+        Ok(out)
     }
 
     pub fn review(
@@ -190,13 +217,19 @@ impl Workspace {
         note: &str,
     ) -> Result<Value> {
         let plan = self.plan(book)?;
-        let db = Connection::open(&self.path)?;
+        let db = self.db()?;
         let sample = Self::sample(&db, &plan, id)?;
         let selected = match status {
             "confirmed" => Some(valid_choice(
                 &sample,
                 choice.as_deref().ok_or("请选择候选")?,
             )?),
+            "review" => {
+                if !sample["suggestion"].is_string() {
+                    return Err("当前样本无模型建议".into());
+                }
+                None
+            }
             "pending" | "skipped" => None,
             _ => return Err("无效的标注状态".into()),
         };
@@ -211,7 +244,7 @@ impl Workspace {
 
     pub fn suggest(&self, book: &str, id: i64, option: &str, reason: &str) -> Result<Value> {
         let plan = self.plan(book)?;
-        let db = Connection::open(&self.path)?;
+        let db = self.db()?;
         let sample = Self::sample(&db, &plan, id)?;
         let option = valid_choice(&sample, option)?;
         if db.execute("UPDATE samples SET suggestion=?,reason=?,status='review' WHERE id=? AND status IN ('pending','review')",
@@ -221,7 +254,7 @@ impl Workspace {
 
     pub fn export(&self, book: &str, mut output: impl Write) -> Result<usize> {
         let plan = self.plan(book)?;
-        let db = Connection::open(&self.path)?;
+        let db = self.db()?;
         let mut query=db.prepare("SELECT id FROM samples WHERE book=? AND version=? AND status='confirmed' ORDER BY offset,id")?;
         let ids = query.query_map(params![book, version(&plan)], |r| r.get::<_, i64>(0))?;
         let mut count = 0;
@@ -251,5 +284,130 @@ fn valid_choice<'a>(sample: &Value, id: &'a str) -> Result<&'a str> {
         Ok(id)
     } else {
         Err("选择超出当前候选范围".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use readux_nlp::disambiguation::{DecisionKind, DecisionOption, DecisionTier};
+
+    fn seed_sample(work: &Workspace, book: &str, id: i64, decision_id: &str) {
+        let plan = work.plan(book).unwrap();
+        let v = version(&plan);
+        let db = work.db().unwrap();
+        let sentence = SentenceInput {
+            logical_sentence_idx: 0,
+            sentence_text: "家で本を読む。".into(),
+            prev_sentence: None,
+            next_sentence: None,
+            previous_tokens: Vec::new(),
+            morpheme_start: 0,
+            tokens: Vec::new(),
+            pred_absent: false,
+            nested_coordination: false,
+        };
+        let point = DecisionPoint {
+            decision_id: decision_id.into(),
+            target: DecisionTarget::L9Relation {
+                relation_id: "r1".into(),
+                l7_ref_id: "l1".into(),
+                rule_id: "rule.de".into(),
+                entry_id: "で".into(),
+            },
+            kind: DecisionKind::SelectSense,
+            initial_tier: DecisionTier::FastLocal,
+            logical_sentence_idx: 0,
+            dep_morpheme_range: [1, 2],
+            head_morpheme_range: Some([4, 5]),
+            target_char_range: [1, 2],
+            head_char_range: Some([4, 6]),
+            candidate_heads: Vec::new(),
+            quote_depth: 0,
+            options: vec![
+                DecisionOption {
+                    option_id: "loc".into(),
+                    global_slot_key: None,
+                    label: "场所".into(),
+                    gloss: "动作发生地点".into(),
+                    is_fallback: true,
+                },
+                DecisionOption {
+                    option_id: "means".into(),
+                    global_slot_key: None,
+                    label: "手段".into(),
+                    gloss: "工具方法".into(),
+                    is_fallback: false,
+                },
+            ],
+        };
+        db.execute(
+            "INSERT OR REPLACE INTO contexts VALUES(?,?,?,?,?,?)",
+            params![book, &v, 0usize, 0usize, rmp_serde::to_vec_named(&sentence).unwrap(), 0usize],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,point)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            params![
+                id,
+                book,
+                &v,
+                0usize,
+                0usize,
+                1usize,
+                decision_id,
+                "relation",
+                "で",
+                "で",
+                "家で本を読む。",
+                rmp_serde::to_vec_named(&point).unwrap()
+            ],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn details_and_review_restore_work_with_wal() {
+        let dir = std::env::temp_dir().join(format!(
+            "readux_ann_test_{}_{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("annotations.sqlite");
+        let work = Workspace::new(db_path);
+        work.open("book1", "家で本を読む。").unwrap();
+        seed_sample(&work, "book1", 10, "d1");
+        seed_sample(&work, "book1", 11, "d2");
+
+        // 批量读取仅返回存在样本，保持请求顺序
+        let batch = work.details("book1", &[11, 999, 10]).unwrap();
+        assert_eq!(batch.len(), 2);
+        assert_eq!(batch[0]["id"], 11);
+        assert_eq!(batch[1]["id"], 10);
+
+        // 无建议时不能退回 review 状态
+        assert!(work.review("book1", 10, "review", None, "").is_err());
+
+        // 生成模型建议 -> 确认 -> 撤回至 review 仍保留 suggestion 与 reason
+        work.suggest("book1", 10, "loc", "地点名词后接で").unwrap();
+        let confirmed = work
+            .review("book1", 10, "confirmed", Some("means".into()), "备注")
+            .unwrap();
+        assert_eq!(confirmed["status"], "confirmed");
+        assert_eq!(confirmed["selected_option_id"], "means");
+        assert_eq!(confirmed["suggestion"], "loc");
+
+        let restored = work.review("book1", 10, "review", None, "").unwrap();
+        assert_eq!(restored["status"], "review");
+        assert_eq!(restored["selected_option_id"], Value::Null);
+        assert_eq!(restored["suggestion"], "loc");
+        assert_eq!(restored["reason"], "地点名词后接で");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
