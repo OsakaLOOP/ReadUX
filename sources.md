@@ -1,5 +1,10 @@
 # 来源与文档索引
 
+## 消歧标注工作页
+
+- DeepSeek 模型与价格，核对模型名。api-docs.deepseek.com/quick_start/pricing
+- DeepSeek JSON 输出，核对结构化响应。api-docs.deepseek.com/guides/json_mode
+
 ## L10 联合消歧（2026-12-13）
 
 用户提供的《L7 / L9 / L10 联合消歧与结构修复技术方案（修订版）》是 [System 1 实施说明](docs/language_analysis/system1.md) 的设计依据。
