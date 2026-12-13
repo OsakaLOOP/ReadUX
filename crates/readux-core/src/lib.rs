@@ -1,6 +1,8 @@
 #[cfg(feature = "desktop")]
 pub mod analysis;
 #[cfg(feature = "desktop")]
+pub mod annotation;
+#[cfg(feature = "desktop")]
 mod analysis_cache;
 #[cfg(feature = "desktop")]
 mod analysis_engine;

@@ -243,12 +243,16 @@ impl ReaderLibrary {
 
     pub fn open_book(&self, id: &str) -> Result<LibraryBook, Box<dyn std::error::Error>> {
         validate_book_id(id)?;
-        let now = Utc::now().to_rfc3339();
-        let connection = self.write_conn.lock().unwrap();
-        connection.execute(
+        self.write_conn.lock().unwrap().execute(
             "UPDATE books SET last_opened_at = ?2, updated_at = ?2 WHERE id = ?1",
-            params![id, now],
+            params![id, Utc::now().to_rfc3339()],
         )?;
+        self.read_book(id)
+    }
+
+    pub fn read_book(&self, id: &str) -> Result<LibraryBook, Box<dyn std::error::Error>> {
+        validate_book_id(id)?;
+        let connection = self.write_conn.lock().unwrap();
         let mut summary = connection
             .query_row(
                 "SELECT id, title, author, language, source_name, cover_path,
