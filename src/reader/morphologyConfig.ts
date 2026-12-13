@@ -104,6 +104,9 @@ export function morphologyUsage(operator: Pick<MorphologyOperator, "kind" | "con
   if (operator.kind === "insertion" && INSERTION_USAGE_BY_CONCEPT[operator.concept_id]) {
     return INSERTION_USAGE_BY_CONCEPT[operator.concept_id];
   }
+  if (operator.kind === "passive_potential" && operator.evidence?.some((item) => item.startsWith("sys1:"))) {
+    return operator.label;
+  }
   return operatorDefinitions[operator.kind]?.title || operator.label || "活用";
 }
 

@@ -609,7 +609,8 @@ function buildChainStepMap(
     if (!output) output = currentSlice || op.output_state || chain.surface_form;
 
     let desc = op.description || "";
-    if (op.char_range) {
+    const voice = op.kind === "passive_potential" && op.evidence?.some((item) => item.startsWith("sys1:"));
+    if (op.char_range && !voice) {
       desc = hasCoreInflection && (coreInflection || i === firstSuffix)
         ? `${input} → ${output}`
         : transitionDescription(input, output, nonInflectionOperators.slice(0, i).map(({ op }) => op), rootStart);
