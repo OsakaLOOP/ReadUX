@@ -531,6 +531,8 @@ pub(crate) struct RelationSenseBranchSpec {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct RelationRuleSpec {
+    #[serde(default)]
+    pub disambiguation_pool: Option<crate::disambiguation::DisambiguationPool>,
     pub id: String,
     #[allow(dead_code)]
     pub category: String,
@@ -611,6 +613,8 @@ pub(crate) struct ConstructionInflectionSpec {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct MorphologyGroupRuleSpec {
+    #[serde(default)]
+    pub disambiguation_pool: Option<crate::disambiguation::DisambiguationPool>,
     pub id: String,
     pub entry_id: String,
     pub group_kind: String,
@@ -652,6 +656,10 @@ pub(super) struct CompiledMatcherFile {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(super) struct ConstructionRuleSpec {
+    #[serde(default)]
+    pub disambiguation_pool: Option<crate::disambiguation::DisambiguationPool>,
+    #[serde(default)]
+    pub(super) deterministic: bool,
     pub(super) id: String,
     pub(super) entry_id: String,
     pub(super) pass: ExtractionPass,

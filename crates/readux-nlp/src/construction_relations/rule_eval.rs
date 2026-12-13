@@ -222,19 +222,12 @@ impl<'a> RelContext<'a> {
             "arg_means_tool" => {
                 eval.arg_entity.is_some_and(|e| {
                     e.starts_with("Product") || e.starts_with("Vehicle") || e.starts_with("Language")
-                }) || MEANS_NOUN_HINTS
-                    .iter()
-                    .any(|h| eval.source_surface.ends_with(h) || eval.arg_lemma == *h)
+                })
             }
-            "arg_cause_reason" => CAUSE_NOUN_HINTS
-                .iter()
-                .any(|h| eval.source_surface.ends_with(h) || eval.arg_lemma == *h),
             "arg_scope_limit" => {
                 eval.arg_entity.is_some_and(|e| {
                     e.starts_with("Numex") || e.starts_with("Money") || e.starts_with("Period")
-                }) || SCOPE_NOUN_HINTS
-                    .iter()
-                    .any(|h| eval.source_surface.ends_with(h) || eval.arg_lemma == *h)
+                })
             }
             "arg_negative" => self.bunsetsu_is_negative(eval.arg_b),
             "arg_not_verb" => eval.arg_b.head_identity.ud_pos != UdPos::Verb,
@@ -422,12 +415,15 @@ impl<'a> RelContext<'a> {
         let mut status = AnalysisStatus::Observed;
         let mut matched_branch_tag: Option<String> = None;
 
+        let mut hard = false;
         for branch in &rule.sense_branches {
             let cond_ok = branch
                 .when
                 .as_deref()
                 .is_none_or(|c| self.eval_condition(c, eval));
             if cond_ok {
+                hard = rule.disambiguation_pool.as_ref().is_some_and(|pool|
+                    branch.when.as_ref().is_some_and(|w| pool.hard_branches.contains(w)));
                 if let Some(dyn_lbl) = branch.dynamic_short_label.as_deref() {
                     if let Some(resolved_lbl) = resolve_dynamic_short_label(dyn_lbl, eval, &rule.short_label) {
                         short_label = resolved_lbl;
@@ -461,6 +457,15 @@ impl<'a> RelContext<'a> {
             }
         }
 
+        if let Some(pool) = &rule.disambiguation_pool {
+            if hard {
+                candidate_sense_ids.clear();
+                status = AnalysisStatus::Observed;
+            } else {
+                candidate_sense_ids = pool.candidates(&mut resolved_sense_id);
+                status = AnalysisStatus::Candidate;
+            }
+        }
         let related_l4_operator_ids =
             self.collect_related_l4_ops(&eval.arg_b.morpheme_indices, &rule.related_l4_ops);
 

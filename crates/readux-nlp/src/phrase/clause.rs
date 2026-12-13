@@ -401,7 +401,7 @@ fn build_logical_sentences(
     sentences
 }
 
-fn build_syntactic_clauses(
+pub(crate) fn build_syntactic_clauses(
     morphemes: &[MorphemeToken],
     token_identities: &[TokenIdentity],
     bunsetsu_list: &[NormalizedBunsetsu],

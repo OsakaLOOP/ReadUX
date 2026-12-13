@@ -494,6 +494,18 @@ pub fn analyze(
     morphology: &MorphologyArtifact,
     alignment: &SourceAlignmentIndex,
 ) -> PhraseArtifact {
+    analyze_with_pipeline(text, source_tokens, morphemes, morphology, alignment,
+        &mut crate::disambiguation::Pipeline::new(&mut crate::disambiguation::NoOpDisambiguationEngine))
+}
+
+pub(crate) fn analyze_with_pipeline(
+    text: &str,
+    source_tokens: &[ProviderToken],
+    morphemes: &[MorphemeToken],
+    morphology: &MorphologyArtifact,
+    alignment: &SourceAlignmentIndex,
+    pipeline: &mut crate::disambiguation::Pipeline<'_>,
+) -> PhraseArtifact {
     let token_identities =
         identity::resolve_token_identities(source_tokens, morphemes, morphology, alignment);
     let word_formations = word_formation::derive_word_formations(
@@ -511,13 +523,19 @@ pub fn analyze(
         &word_formations,
         alignment,
     );
-    let (quote_scopes, logical_sentences, clauses) = clause::build_clauses_and_scopes(
+    let (quote_scopes, logical_sentences, mut clauses) = clause::build_clauses_and_scopes(
         text,
         morphemes,
         &token_identities,
         &mut bunsetsu_list,
         alignment,
     );
+    pipeline.prepare(text, morphemes, &token_identities, &bunsetsu_list, &quote_scopes, &logical_sentences);
+    if pipeline.repair_attachments(morphemes, &token_identities, &mut bunsetsu_list,
+        &quote_scopes, &logical_sentences, &clauses) {
+        clauses = clause::build_syntactic_clauses(morphemes, &token_identities,
+            &bunsetsu_list, &quote_scopes, &logical_sentences);
+    }
     let (phrases, modifications, case_relations, coordinations) = structure::build_phrases_and_relations(
         text,
         morphemes,

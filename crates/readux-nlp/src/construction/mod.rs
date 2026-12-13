@@ -38,6 +38,18 @@ pub fn analyze(
     phrase: &PhraseArtifact,
     alignment: &SourceAlignmentIndex,
 ) -> ConstructionArtifact {
+    analyze_with_pipeline(text, source_tokens, morphemes, morphology, phrase, alignment, None)
+}
+
+pub(crate) fn analyze_with_pipeline(
+    text: &str,
+    source_tokens: &[ProviderToken],
+    morphemes: &[MorphemeToken],
+    morphology: &MorphologyArtifact,
+    phrase: &PhraseArtifact,
+    alignment: &SourceAlignmentIndex,
+    pipeline: Option<&mut crate::disambiguation::Pipeline<'_>>,
+) -> ConstructionArtifact {
     let cat = catalog();
     let ctx = EvalContext::build(text, source_tokens, morphemes, morphology, phrase, alignment);
     let mut diagnostics = Vec::new();
@@ -209,8 +221,20 @@ pub fn analyze(
     }
 
     // ---------------- 构建统一复句逻辑关系层与子域 B/C 产物 ----------------
-    let clause_relations = build_clause_relations(&ctx, &occurrences);
-    let relation_explanations = crate::construction_relations::build_relation_explanations(
+    for occ in &mut occurrences {
+        let Some(rule) = cat.rules.iter().find(|r| r.id == occ.rule_id) else { continue };
+        let hard = rule.disambiguation_pool.as_ref().is_some_and(|pool|
+            pool.hard_branches.iter().any(|w| w.strip_prefix("variant:")
+                .is_some_and(|v| occ.variant_ids.iter().any(|id| id == v))));
+        if rule.deterministic || hard {
+            occ.status = crate::phrase::AnalysisStatus::Observed;
+            occ.candidate_sense_ids.clear();
+        } else if let Some(pool) = &rule.disambiguation_pool {
+            occ.candidate_sense_ids = pool.candidates(&mut occ.resolved_sense_id);
+            occ.status = crate::phrase::AnalysisStatus::Candidate;
+        }
+    }
+    let mut relation_explanations = crate::construction_relations::build_relation_explanations(
         text,
         source_tokens,
         morphemes,
@@ -220,7 +244,7 @@ pub fn analyze(
         &cat.relation_rules,
     );
     let shadowed_l4_set: HashSet<String> = shadowed_set.iter().cloned().collect();
-    let morphology_groups = crate::construction_morphology_groups::build_morphology_groups(
+    let mut morphology_groups = crate::construction_morphology_groups::build_morphology_groups(
         text,
         source_tokens,
         morphemes,
@@ -228,6 +252,14 @@ pub fn analyze(
         &cat.morphology_group_rules,
         &shadowed_l4_set,
     );
+    if let Some(pipeline) = pipeline {
+        let pools = cat.rules.iter().filter_map(|r| Some((r.id.as_str(), r.disambiguation_pool.as_ref()?)))
+            .chain(cat.relation_rules.iter().filter_map(|r| Some((r.id.as_str(), r.disambiguation_pool.as_ref()?))))
+            .chain(cat.morphology_group_rules.iter().filter_map(|r| Some((r.id.as_str(), r.disambiguation_pool.as_ref()?))))
+            .collect();
+        pipeline.select_senses(morphemes, morphology, &pools, &mut occurrences, &mut relation_explanations, &mut morphology_groups);
+    }
+    let clause_relations = build_clause_relations(&ctx, &occurrences);
     let grammar_index = build_unified_grammar_index(
         &occurrences,
         &relation_explanations,

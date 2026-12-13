@@ -37,7 +37,7 @@ pub fn unify_with_external(
         .iter()
         .map(|a| crate::external::SourceArtifact::from_syntax(a, &prepared.text))
         .collect::<Result<_, _>>()?;
-    assemble(prepared, source, routing, external, &imported)
+    assemble(prepared, source, routing, external, &imported, &mut crate::disambiguation::NoOpDisambiguationEngine)
 }
 
 pub fn unify_with_sources(
@@ -60,8 +60,18 @@ pub fn unify_with_verified_sources(
     routing: RegisterRouting,
     external: &[crate::external::SourceArtifact],
 ) -> Result<UnifiedDocument, String> {
+    unify_with_engine(prepared, source, routing, external, &mut crate::disambiguation::NoOpDisambiguationEngine)
+}
+
+pub fn unify_with_engine(
+    prepared: &PreparedText,
+    source: SourceAnalysis,
+    routing: RegisterRouting,
+    external: &[crate::external::SourceArtifact],
+    engine: &mut dyn crate::disambiguation::DisambiguationEngine,
+) -> Result<UnifiedDocument, String> {
     let syntax: Vec<_> = external.iter().map(|artifact| artifact.syntax()).collect();
-    assemble(prepared, source, routing, &syntax, external)
+    assemble(prepared, source, routing, &syntax, external, engine)
 }
 
 fn assemble(
@@ -70,6 +80,7 @@ fn assemble(
     routing: RegisterRouting,
     external: &[crate::syntax::SyntaxArtifact],
     complete_sources: &[crate::external::SourceArtifact],
+    engine: &mut dyn crate::disambiguation::DisambiguationEngine,
 ) -> Result<UnifiedDocument, String> {
     let text = &prepared.text;
     let chars: Vec<char> = text.chars().collect();
@@ -199,27 +210,31 @@ fn assemble(
     }
     let source_alignment =
         crate::source_alignment::SourceAlignmentIndex::build(&morphemes, complete_sources);
-    let morphology = crate::morphology::collect_with_alignment(
+    let mut morphology = crate::morphology::collect_with_alignment(
         &source.tokens,
         &morphemes,
         complete_sources,
         &source_alignment,
     )?;
-    let phrase = crate::phrase::analyze(
+    let mut pipeline = crate::disambiguation::Pipeline::new(engine);
+    let phrase = crate::phrase::analyze_with_pipeline(
         text,
         &source.tokens,
         &morphemes,
         &morphology,
         &source_alignment,
+        &mut pipeline,
     );
-    let construction = crate::construction::analyze(
+    let construction = crate::construction::analyze_with_pipeline(
         text,
         &source.tokens,
         &morphemes,
         &morphology,
         &phrase,
         &source_alignment,
+        Some(&mut pipeline),
     );
+    pipeline.apply_voice(&mut morphology);
     let mut formation = crate::formation::collect_formations_with_sources(
         text,
         &morphemes,
@@ -276,6 +291,7 @@ fn assemble(
         morphology,
         phrase,
         construction,
+        disambiguation: pipeline.artifact,
         application: Default::default(),
         structure_diagnostics,
         provider_token_alignments,

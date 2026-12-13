@@ -239,10 +239,10 @@ fn decomposes_multi_layer_particle_stack_and_classifies_case_ni_and_de() {
     assert_eq!(rels[1].short_label, "时间");
     assert_eq!(rels[1].resolved_sense_id.as_deref(), Some("time_point"));
 
-    // 電車で -> 手段
+    // 「電車で」的手段义由上下文裁决。
     assert_eq!(rels[2].entry_id, "relation.case.de");
-    assert_eq!(rels[2].short_label, "手段");
-    assert_eq!(rels[2].resolved_sense_id.as_deref(), Some("means_tool"));
+    assert_eq!(rels[2].status, AnalysisStatus::Candidate);
+    assert!(rels[2].candidate_sense_ids.iter().any(|s| s == "means_tool"));
 }
 
 #[test]
@@ -595,6 +595,7 @@ fn classifies_manner_ni_and_dedicated_stacks_via_declarative_rules() {
     );
     assert_eq!(rels.len(), 3);
     assert_eq!(rels[0].entry_id, "relation.case.ni");
+    assert_eq!(rels[0].status, AnalysisStatus::Candidate);
     assert_eq!(rels[0].short_label, "方式");
     assert_eq!(rels[0].resolved_sense_id.as_deref(), Some("manner_state"));
 

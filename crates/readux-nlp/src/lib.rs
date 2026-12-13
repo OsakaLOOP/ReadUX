@@ -6,6 +6,7 @@ pub mod application;
 pub mod bunsetsu;
 pub mod clause;
 pub mod construction;
+pub mod disambiguation;
 mod construction_morphology_groups;
 mod construction_relations;
 pub mod expression;

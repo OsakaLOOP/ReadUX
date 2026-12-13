@@ -244,6 +244,8 @@ pub(crate) fn build_morphology_groups(
                 continue;
             }
 
+            let candidates = rule.disambiguation_pool.as_ref()
+                .map(|pool| pool.candidates(&mut resolved_sense_id)).unwrap_or_default();
             out.push(MorphologyGroupExplanation {
                 id: format!("mgrp:{}:{}:{}", chain.chain_id, cand.start_op, cand.end_op),
                 rule_id: rule.id.clone(),
@@ -255,9 +257,9 @@ pub(crate) fn build_morphology_groups(
                 entry_id,
                 group_kind: rule.group_kind.clone(),
                 row_label,
-                status: AnalysisStatus::Observed,
+                status: if candidates.is_empty() { AnalysisStatus::Observed } else { AnalysisStatus::Candidate },
                 resolved_sense_id,
-                candidate_sense_ids: Vec::new(),
+                candidate_sense_ids: candidates,
                 inflection,
                 evidence: vec![format!(
                     "mgroup_seq:{}",
@@ -449,6 +451,7 @@ mod tests {
         };
         let rules = vec![MorphologyGroupRuleSpec {
             id: "e1.causative_passive_teiru".into(),
+            disambiguation_pool: None,
             entry_id: "mgroup.causative_passive_teiru".into(),
             group_kind: "voice_compound".into(),
             row_label: "使役被动持续".into(),
