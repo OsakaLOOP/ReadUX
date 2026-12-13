@@ -17,7 +17,7 @@
 | L6 | [词条、用法与解说资源](entries.md) | operator 到 concept、内置词条、解说及例句的读取 |
 | L7 | [词组范围、修饰与并列](phrases.md) | L7.0–L7.4 已实现架构、数据结构、规则与下游联动（[问题基线](archive/l7_issues_and_goals.md)与[阶段交接](archive/l7_handoff.md)已归档） |
 | L9 | [统一句级语法解释架构（v2.0）](l9_unified_grammar_design_and_plan.md) | 原 L8 并入 L9；四大正交子域、`v3` 协议、UI 规范与 M0–M6 实施记录；配套 [L9 编写规范](l9_authoring_standard.md)、[v3 语料复测报告](l9_corpus_audit_v3_2026-12-07.md)与[源文件手册](../../configs/unidic-nlp/constructions/source/README.md) |
-| L10 | [上下文消歧与用法选择](matching_usage.md) | 规划中：统一消歧与多义候选排序接口 |
+| L10 | [联合消歧与局部挂靠修复](system1.md) | 两轮裁决协议、模型与训练数据入口 |
 | L11 | [分析结果、解说与界面投影](presentation.md) | 正文范围、词汇目标、活用详情、句中组成与高亮映射 |
 
 > 注：`grammar_patterns.md` 仍保留作为通用模式补充参考；原 L9 v1.2（[construction_patterns_v1.2.md](archive/construction_patterns_v1.2.md)）、原 L8 草案（[case_dependencies_l8_draft.md](archive/case_dependencies_l8_draft.md)）与 v2 基线审计（[l9_corpus_audit_2026-12-06.md](archive/l9_corpus_audit_2026-12-06.md)）已归档。
