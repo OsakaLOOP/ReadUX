@@ -3,7 +3,8 @@ import { convertFileSrc, isTauri } from "@tauri-apps/api/core";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
-import { BookMarked } from "@lucide/vue";
+import { BookMarked, ListChecks } from "@lucide/vue";
+import AnnotationWorkspace from "./components/annotation/AnnotationWorkspace.vue";
 import AnalysisProgressPanel from "./components/AnalysisProgressPanel.vue";
 import AppHeader from "./components/common/AppHeader.vue";
 import LibraryHome from "./components/reader/LibraryHome.vue";
@@ -25,7 +26,12 @@ import type { BookTurnDirection } from "./reader/markPlayback";
 import { readerAnalysisProgress, readerViewportProgressStatus } from "./reader/readerProgress";
 import "./styles/main.css";
 
-type View = "library" | "reader";
+type View = "library" | "reader" | "annotation";
+const annotationBook = ref("");
+function annotate(id = "") {
+  annotationBook.value = id;
+  view.value = "annotation";
+}
 
 const view = ref<View>("library");
 const books = ref<LibraryBookSummary[]>([]);
@@ -551,7 +557,7 @@ onBeforeUnmount(() => {
       ref="headerRef"
       animate-identity
       taskbar-icon
-      :show-back="headerReading"
+      :show-back="view !== 'library'"
       :collapse-brand="headerReading"
       :reading-mode="headerReading"
       :overlay-mode="headerReading && readerVisible && appearance.viewMode === 'paged' && pagedChromeState.overlayMode"
@@ -562,7 +568,7 @@ onBeforeUnmount(() => {
       :description="headerReading ? currentDocument?.metadata.author || headerBook?.author || '' : '日语生肉阅读助手'"
       :cover-src="headerCoverUrl"
       :cover-key="headerCoverKey"
-      @back="void leaveReader()"
+      @back="view === 'annotation' ? view = 'library' : void leaveReader()"
       @title-click="handleHeaderTitleClick"
       @chrome-enter="notifyHeaderChromeHover('enter')"
       @chrome-leave="notifyHeaderChromeHover('leave')"
@@ -575,6 +581,9 @@ onBeforeUnmount(() => {
           :active-book-title="currentBook?.title || null"
           @imported-book="void handleImportedDevBook($event)"
         />
+        <button v-if="isTauri() && view === 'library'" class="grammar-guide-header" type="button" :disabled="!!openingBookId" @click="annotate()">
+          <ListChecks :size="16" aria-hidden="true" />消歧标注
+        </button>
         <button v-if="view === 'library'" class="grammar-guide-header" type="button" @click="grammarGuideOpen = true">
           <BookMarked :size="16" aria-hidden="true" />
           <span>语法指南</span>
@@ -589,6 +598,7 @@ onBeforeUnmount(() => {
       style="display: none"
       @change="void handleWebBookUpload($event)"
     />
+    <AnnotationWorkspace v-if="view === 'annotation'" :books="books" :initial-book="annotationBook" />
     <LibraryHome
       v-if="view === 'library'"
       :books="books"
@@ -602,6 +612,7 @@ onBeforeUnmount(() => {
       :can-import="isTauri() || isWebWasmMode"
       @import="void importEpub()"
       @open="void openBook($event)"
+      @annotate="annotate"
       @input="openTextInput"
       @reveal="void revealLibrary()"
       @reveal-book="void revealBook($event)"

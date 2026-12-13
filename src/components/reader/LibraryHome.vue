@@ -9,6 +9,7 @@ import {
   FileUp,
   FolderOpen,
   Info,
+  ListChecks,
   MoreHorizontal,
   Palette,
   RotateCcw,
@@ -35,6 +36,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   import: [];
   open: [id: string];
+  annotate: [id: string];
   input: [];
   reveal: [];
   remove: [book: LibraryBookSummary];
@@ -683,6 +685,9 @@ watch(shelfTotalPages, (pageCount) => {
         </div>
         <button class="book-context-menu__item" type="button" role="menuitem" @click="openFromMenu(contextMenu.book)">
           <BookOpen :size="16" aria-hidden="true" />打开阅读
+        </button>
+        <button v-if="desktop" class="book-context-menu__item" type="button" role="menuitem" :disabled="!!openingBookId" @click="emit('annotate', contextMenu.book.id)">
+          <ListChecks :size="15" /> 消歧标注
         </button>
         <button class="book-context-menu__item" type="button" role="menuitem" @click="showDetails(contextMenu.book)">
           <Info :size="16" aria-hidden="true" />查看详情
