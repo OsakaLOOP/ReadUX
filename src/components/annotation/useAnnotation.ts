@@ -3,6 +3,16 @@ import { invoke } from "@tauri-apps/api/core";
 import { compileReaderDocumentAsync, type ReaderChapter } from "../../reader/document";
 import type { LibraryBook, LibraryBookSummary } from "../../reader/library";
 import { getConstructionEntry } from "../../reader/construction/config";
+import {
+  analyzeOptionColumns,
+  buildSentenceSegments,
+  resolveNextFocusId,
+  type AnnotationDetail,
+  type AnnotationRow,
+  type Layer,
+  type Status,
+  type ViewMode,
+} from "./model";
 
 export const layers = { relation: "句法关系", construction: "固定构式", group: "连续活用", voice: "语态", attachment: "依存挂靠" };
 export const states = { pending: "待标注", review: "待审批", confirmed: "已确认", skipped: "已跳过" };
@@ -10,179 +20,460 @@ const patterns: Record<string, string> = { adnominal_no: "连体修饰", cross_c
 export function categoryName(id: string) {
   return patterns[id] || getConstructionEntry(id)?.canonical_form || id;
 }
-type Span = [number, number];
-type Status = keyof typeof states;
-type Layer = keyof typeof layers;
-interface Row {
-  id: number; offset: number; unit: number; surface: string; category: string; layer: Layer;
-  excerpt: string; status: Status;
+
+interface UndoSnapshot {
+  id: number;
+  status: Status;
+  choice: string | null;
+  note: string;
 }
-interface Detail {
-  id: number; sentence_start: number; status: Status; selected_option_id: string | null;
-  suggestion: string | null; reason: string | null; note: string;
-  sentence: { sentence_text: string; prev_sentence?: string; next_sentence?: string };
-  point: {
-    target_char_range: Span; head_char_range: Span | null; initial_tier: string;
-    options: { option_id: string; label: string; gloss: string; is_fallback: boolean }[];
-    candidate_heads: { option_id: string; head_char_range: Span }[];
-  };
+
+function readPref(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
+
+function writePref(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // 忽略本地存储写入异常
+  }
+}
+
 export function useAnnotation(books: LibraryBookSummary[], initial: string) {
-  const previous = initial || localStorage.getItem("readux.annotation.book");
-  const book = ref(books.find(b => b.id === previous)?.id || books[0]?.id || "");
-  const rows = shallowRef<Row[]>([]);
+  const previous = initial || readPref("readux.annotation.book");
+  const book = ref(books.find((b) => b.id === previous)?.id || books[0]?.id || "");
+  const viewMode = ref<ViewMode>(readPref("readux.annotation.viewMode") === "questionnaire" ? "questionnaire" : "detail");
+  const autoConfirm = ref(readPref("readux.annotation.autoConfirm") !== "false");
+  const showTableGloss = ref(readPref("readux.annotation.tableGloss") === "true");
+
+  const rows = shallowRef<AnnotationRow[]>([]);
   const chapters = shallowRef<ReaderChapter[]>([]);
   const total = ref(0);
   const done = ref(new Set<number>());
-  const busy = ref("");
+
+  const opening = ref(false);
+  const extracting = ref(false);
+  const suggesting = ref(false);
+  const exporting = ref(false);
+  const savingIds = shallowRef(new Set<number>());
+  const stoppingExtract = ref(false);
+  const stoppingSuggest = ref(false);
+  const loadingDetails = ref(false);
+
   const error = ref("");
   const message = ref("");
-  const stopping = ref(false);
   const status = ref<Status | "">("");
   const layer = ref<Layer | "">("");
   const category = ref("");
   const chapter = ref("");
   const query = ref("");
   const currentId = ref(0);
-  const detail = shallowRef<Detail>();
+  const detail = shallowRef<AnnotationDetail>();
+  const detailsMap = shallowRef<Map<number, AnnotationDetail>>(new Map());
+  const draftChoices = shallowRef<Map<number, string>>(new Map());
+  const expandedIds = shallowRef<Set<number>>(new Set());
+  const hoveredOption = ref<{ id: number; optionId: string } | null>(null);
+  const undoStack = shallowRef<UndoSnapshot[]>([]);
+
   const choice = ref("");
   const note = ref("");
   const key = ref("");
   const limit = ref(10);
   const batch = ref(false);
   const dialog = ref<HTMLDialogElement>();
+
   let disposed = false;
   let requestId = 0;
+  const inFlightDetailIds = new Set<number>();
+
   function call<T>(action: string, payload: Record<string, unknown> = {}) {
     return invoke<T>("annotation_request", { book: book.value, request: { action, ...payload } });
   }
-  const byLayer = computed(() => rows.value.filter(r => !layer.value || r.layer === layer.value));
-  const categories = computed(() => [...new Set(byLayer.value.map(r => r.category))].sort((a,b) => categoryName(a).localeCompare(categoryName(b),"ja")));
+
+  watch(viewMode, (v) => writePref("readux.annotation.viewMode", v));
+  watch(autoConfirm, (v) => writePref("readux.annotation.autoConfirm", String(v)));
+  watch(showTableGloss, (v) => writePref("readux.annotation.tableGloss", String(v)));
+
+  const byLayer = computed(() => rows.value.filter((r) => !layer.value || r.layer === layer.value));
+  const categoryCounts = computed(() => {
+    const map = new Map<string, number>();
+    for (const r of byLayer.value) {
+      if (!status.value || r.status === status.value) {
+        map.set(r.category, (map.get(r.category) ?? 0) + 1);
+      }
+    }
+    return map;
+  });
+  const categories = computed(() =>
+    [...new Set(byLayer.value.map((r) => r.category))].sort((a, b) => categoryName(a).localeCompare(categoryName(b), "ja")),
+  );
   const scope = computed(() => {
-    const index = chapters.value.findIndex(c => c.id === chapter.value);
+    const index = chapters.value.findIndex((c) => c.id === chapter.value);
     const from = chapters.value[index]?.charOffset ?? 0;
     const end = index < 0 ? Infinity : chapters.value[index + 1]?.charOffset ?? Infinity;
     const text = query.value.trim();
-    return byLayer.value.filter(r => (!category.value || r.category === category.value)
-      && r.offset >= from && r.offset < end && (!text || r.excerpt.includes(text) || categoryName(r.category).includes(text)));
+    return byLayer.value.filter(
+      (r) =>
+        (!category.value || r.category === category.value) &&
+        r.offset >= from &&
+        r.offset < end &&
+        (!text || r.excerpt.includes(text) || categoryName(r.category).includes(text)),
+    );
   });
   const counts = computed(() => {
     const values = { pending: 0, review: 0, confirmed: 0, skipped: 0 };
     for (const row of scope.value) values[row.status]++;
     return values;
   });
-  const confirmed = computed(() => rows.value.filter(r => r.status === "confirmed").length);
-  const filtered = computed(() => scope.value.filter(r => !status.value || r.status === status.value));
-  const pending = computed(() => filtered.value.filter(r => r.status === "pending"));
-  const position = computed(() => filtered.value.findIndex(r => r.id === currentId.value));
+  const confirmed = computed(() => rows.value.filter((r) => r.status === "confirmed").length);
+  const filtered = computed(() => scope.value.filter((r) => !status.value || r.status === status.value));
+  const pending = computed(() => filtered.value.filter((r) => r.status === "pending"));
+  const position = computed(() => filtered.value.findIndex((r) => r.id === currentId.value));
   const current = computed(() => filtered.value[position.value]);
   const currentChapter = computed(() => {
     const offset = current.value?.offset ?? 0;
-    const list = chapters.value.filter(c => c.charOffset <= offset);
+    const list = chapters.value.filter((c) => c.charOffset <= offset);
     return list[list.length - 1]?.title;
   });
   const pageSize = 40;
-  const page = computed(() => Math.max(0, Math.floor(position.value / pageSize)));
+  const page = computed(() => Math.max(0, Math.floor(Math.max(0, position.value) / pageSize)));
   const visible = computed(() => filtered.value.slice(page.value * pageSize, (page.value + 1) * pageSize));
+
+  const visibleDetails = computed(() => visible.value.map((r) => detailsMap.value.get(r.id)));
+  const columnSummary = computed(() => analyzeOptionColumns(visibleDetails.value));
+
+  const statusText = computed(() => {
+    if (opening.value) return "正在读取";
+    if (suggesting.value) return message.value || "模型标注";
+    if (savingIds.value.size > 0) return "正在保存";
+    if (exporting.value) return "正在导出";
+    if (extracting.value) return `正在提取 ${done.value.size}/${total.value}`;
+    return message.value;
+  });
+
   function go(index: number) {
-    const row = filtered.value[index];
+    const clamped = Math.max(0, Math.min(index, filtered.value.length - 1));
+    const row = filtered.value[clamped];
     if (row) currentId.value = row.id;
   }
-  function show(d: Detail) {
+
+  function show(d: AnnotationDetail) {
     detail.value = d;
-    choice.value = d.selected_option_id || d.suggestion || "";
+    choice.value = draftChoices.value.get(d.id) || d.selected_option_id || d.suggestion || "";
     note.value = d.note;
   }
-  watch(layer, () => { category.value = ""; });
-  watch(filtered, list => {
-    if (!list.some(r => r.id === currentId.value)) currentId.value = list[0]?.id || 0;
-  });
-  watch(currentId, async id => {
-    const token = ++requestId;
-    detail.value = undefined;
-    if (!id) return;
-    try {
-      const d = await call<Detail>("detail", { id });
-      if (token === requestId) show(d);
-    } catch (e) { if (token === requestId) error.value = String(e); }
-  });
-  async function run(label: string, work: () => Promise<void>) {
-    if (busy.value) return;
-    busy.value = label;
-    error.value = message.value = "";
-    stopping.value = false;
-    try { await work(); }
-    catch (e) { error.value = String(e); }
-    finally { busy.value = ""; stopping.value = false; }
+
+  function cacheDetail(d: AnnotationDetail) {
+    const next = new Map(detailsMap.value);
+    next.set(d.id, d);
+    detailsMap.value = next;
   }
-  function openBook() {
-    if (!book.value) return;
-    void run("正在读取", async () => {
-      localStorage.setItem("readux.annotation.book", book.value);
+
+  async function ensureVisibleDetails() {
+    if (opening.value || !book.value) return;
+    const missing = visible.value
+      .map((r) => r.id)
+      .filter((id) => !detailsMap.value.has(id) && !inFlightDetailIds.has(id));
+    if (!missing.length) return;
+    const activeBook = book.value;
+    for (const id of missing) inFlightDetailIds.add(id);
+    loadingDetails.value = true;
+    try {
+      const list = await call<AnnotationDetail[]>("details", { ids: missing });
+      if (disposed || book.value !== activeBook) return;
+      const next = new Map(detailsMap.value);
+      for (const item of list) next.set(item.id, item);
+      detailsMap.value = next;
+    } catch (e) {
+      if (!disposed && book.value === activeBook) error.value = String(e);
+    } finally {
+      for (const id of missing) inFlightDetailIds.delete(id);
+      loadingDetails.value = inFlightDetailIds.size > 0;
+    }
+  }
+
+  watch(layer, () => {
+    category.value = "";
+  });
+
+  watch(filtered, (list) => {
+    if (!list.some((r) => r.id === currentId.value)) {
+      currentId.value = list[0]?.id || 0;
+    }
+  });
+
+  watch(currentId, async (id) => {
+    const token = ++requestId;
+    if (!id) {
+      detail.value = undefined;
+      return;
+    }
+    const cached = detailsMap.value.get(id);
+    if (cached) {
+      show(cached);
+      return;
+    }
+    detail.value = undefined;
+    try {
+      const d = await call<AnnotationDetail>("detail", { id });
+      if (disposed || token !== requestId) return;
+      cacheDetail(d);
+      show(d);
+    } catch (e) {
+      if (token === requestId) error.value = String(e);
+    }
+  });
+
+  watch([viewMode, visible], () => {
+    void ensureVisibleDetails();
+  });
+
+  async function openBook() {
+    if (!book.value || opening.value || extracting.value || suggesting.value) return;
+    opening.value = true;
+    error.value = message.value = "";
+    try {
+      writePref("readux.annotation.book", book.value);
+      inFlightDetailIds.clear();
+      loadingDetails.value = false;
       rows.value = [];
       chapters.value = [];
-      done.value.clear();
+      done.value = new Set();
+      detailsMap.value = new Map();
+      draftChoices.value = new Map();
+      expandedIds.value = new Set();
+      undoStack.value = [];
       total.value = currentId.value = 0;
+      detail.value = undefined;
       category.value = chapter.value = query.value = status.value = layer.value = "";
       const data = await call<LibraryBook>("read");
       const doc = await compileReaderDocumentAsync(data.markdown, { richAst: data.richAst, bookId: book.value });
       if (disposed) return;
       chapters.value = doc.chapters;
-      const result = await call<{ total: number; rows: Row[]; done: number[] }>("open", { text: doc.analysisText });
+      const result = await call<{ total: number; rows: AnnotationRow[]; done: number[] }>("open", { text: doc.analysisText });
+      if (disposed) return;
       total.value = result.total;
       rows.value = result.rows;
       done.value = new Set(result.done);
       if (!result.total) message.value = "书中没有可分析的正文";
-    });
+      void ensureVisibleDetails();
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      opening.value = false;
+    }
   }
-  function extract() {
-    void run("正在提取", async () => {
+
+  async function extract() {
+    if (opening.value || extracting.value) return;
+    extracting.value = true;
+    stoppingExtract.value = false;
+    error.value = message.value = "";
+    const activeBook = book.value;
+    try {
       let syntax = true;
-      for (let index = 0; index < total.value && !stopping.value && !disposed; index++) {
+      for (let index = 0; index < total.value && !stoppingExtract.value && !disposed; index++) {
         if (done.value.has(index)) continue;
-        const part = await call<{ rows: Row[]; syntax: boolean }>("extract", { index });
-        if (disposed) return;
+        if (book.value !== activeBook) break;
+        const part = await call<{ rows: AnnotationRow[]; syntax: boolean }>("extract", { index });
+        if (disposed || book.value !== activeBook) return;
         syntax &&= part.syntax;
         rows.value = rows.value.concat(part.rows);
-        done.value.add(index);
+        const nextDone = new Set(done.value);
+        nextDone.add(index);
+        done.value = nextDone;
       }
-      message.value = stopping.value ? "已暂停" : syntax ? "提取完成" : "部分段落缺少句法分析，挂靠样本可能不完整";
-    });
+      message.value = stoppingExtract.value
+        ? "提取已暂停"
+        : syntax
+          ? "提取完成"
+          : "部分段落缺少句法分析，挂靠样本可能不完整";
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      extracting.value = false;
+      stoppingExtract.value = false;
+    }
   }
-  function replace(d: Detail) {
-    rows.value = rows.value.map(r => r.id === d.id ? { ...r, status: d.status } : r);
+
+  function replace(d: AnnotationDetail) {
+    rows.value = rows.value.map((r) => (r.id === d.id ? { ...r, status: d.status } : r));
+    cacheDetail(d);
     if (d.id === currentId.value) show(d);
   }
-  function save(state: Status) {
-    const d = detail.value;
-    if (!d || (state === "confirmed" && !choice.value)) return;
-    void run("正在保存", async () => {
-      const pos = position.value;
-      const result = await call<Detail>("review", { id: d.id, status: state, choice: choice.value || null, note: note.value.trim() });
+
+  function rowChoice(id: number): string {
+    if (id === currentId.value && detail.value?.id === id && choice.value) return choice.value;
+    const draft = draftChoices.value.get(id);
+    if (draft) return draft;
+    const d = detailsMap.value.get(id);
+    return d?.selected_option_id || d?.suggestion || "";
+  }
+
+  function setDraftChoice(id: number, optionId: string) {
+    const next = new Map(draftChoices.value);
+    next.set(id, optionId);
+    draftChoices.value = next;
+    if (id === currentId.value) choice.value = optionId;
+  }
+
+  function clearDraftChoice(id: number) {
+    if (!draftChoices.value.has(id)) return;
+    const next = new Map(draftChoices.value);
+    next.delete(id);
+    draftChoices.value = next;
+  }
+
+  async function save(
+    state: Status,
+    targetId?: number,
+    explicitChoice?: string,
+    explicitNote?: string,
+    advance = true,
+  ) {
+    const id = targetId ?? detail.value?.id;
+    if (!id || opening.value || savingIds.value.has(id)) return;
+
+    const prevDetail = (detail.value?.id === id ? detail.value : undefined) || detailsMap.value.get(id);
+    const chosen = explicitChoice ?? (id === detail.value?.id ? choice.value : rowChoice(id));
+    if (state === "confirmed" && !chosen) return;
+
+    const noteText = (explicitNote ?? (id === currentId.value ? note.value : prevDetail?.note ?? "")).trim();
+    const prevPos = filtered.value.findIndex((r) => r.id === id);
+    const nextIdCandidate = prevPos >= 0 ? filtered.value[prevPos + 1]?.id : undefined;
+
+    const nextSaving = new Set(savingIds.value);
+    nextSaving.add(id);
+    savingIds.value = nextSaving;
+    error.value = "";
+    try {
+      const result = await call<AnnotationDetail>("review", {
+        id,
+        status: state,
+        choice: chosen || null,
+        note: noteText,
+      });
+      if (disposed) return;
+      if (prevDetail) {
+        undoStack.value = [
+          ...undoStack.value.slice(-29),
+          {
+            id: prevDetail.id,
+            status: prevDetail.status,
+            choice: prevDetail.selected_option_id,
+            note: prevDetail.note,
+          },
+        ];
+      }
+      clearDraftChoice(id);
       replace(result);
-      if (state !== "pending") {
-        const index = status.value && status.value !== state ? Math.min(pos, filtered.value.length - 1) : pos + 1;
-        go(index);
+      if (advance && state !== "pending" && id === currentId.value) {
+        currentId.value = resolveNextFocusId(filtered.value, id, prevPos, nextIdCandidate);
       }
       message.value = states[state];
-    });
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      const rest = new Set(savingIds.value);
+      rest.delete(id);
+      savingIds.value = rest;
+    }
   }
+
+  function pickDetailOption(optionId: string) {
+    choice.value = optionId;
+    if (autoConfirm.value) {
+      void save("confirmed", detail.value?.id, optionId);
+    }
+  }
+
+  function pickRowOption(rowId: number, optionId: string) {
+    currentId.value = rowId;
+    if (autoConfirm.value) {
+      void save("confirmed", rowId, optionId);
+    } else {
+      setDraftChoice(rowId, optionId);
+    }
+  }
+
+  async function undoLast() {
+    const snap = undoStack.value[undoStack.value.length - 1];
+    if (!snap || opening.value || savingIds.value.has(snap.id)) return;
+    const nextSaving = new Set(savingIds.value);
+    nextSaving.add(snap.id);
+    savingIds.value = nextSaving;
+    error.value = "";
+    try {
+      const result = await call<AnnotationDetail>("review", {
+        id: snap.id,
+        status: snap.status,
+        choice: snap.choice,
+        note: snap.note,
+      });
+      if (disposed) return;
+      undoStack.value = undoStack.value.slice(0, -1);
+      clearDraftChoice(snap.id);
+      replace(result);
+      if (status.value && status.value !== result.status) {
+        status.value = result.status;
+      }
+      currentId.value = snap.id;
+      message.value = "已撤回上一条";
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      const rest = new Set(savingIds.value);
+      rest.delete(snap.id);
+      savingIds.value = rest;
+    }
+  }
+
+  function toggleExpand(id: number) {
+    const next = new Set(expandedIds.value);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    expandedIds.value = next;
+  }
+
+  function saveExpandedNote(id: number, noteText: string) {
+    const d = detailsMap.value.get(id);
+    if (!d) return;
+    void save(d.status, id, d.selected_option_id ?? undefined, noteText, false);
+  }
+
   function ask(many: boolean) {
     batch.value = many;
     dialog.value?.showModal();
   }
-  const tasks = computed(() => batch.value
-    ? pending.value.slice(0, Math.max(1, Math.min(100, Math.floor(limit.value || 1))))
-    : current.value ? [current.value] : []);
-  function suggest() {
+
+  const tasks = computed(() =>
+    batch.value
+      ? pending.value.slice(0, Math.max(1, Math.min(100, Math.floor(limit.value || 1))))
+      : current.value
+        ? [current.value]
+        : [],
+  );
+
+  async function suggest() {
     dialog.value?.close();
+    if (opening.value || suggesting.value) return;
     const targets = tasks.value;
-    void run("模型标注", async () => {
+    suggesting.value = true;
+    stoppingSuggest.value = false;
+    error.value = message.value = "";
+    const activeBook = book.value;
+    try {
       let n = 0;
       for (const target of targets) {
-        if (disposed || stopping.value) break;
+        if (disposed || stoppingSuggest.value || book.value !== activeBook) break;
         message.value = `DeepSeek Flash · ${n + 1} / ${targets.length}`;
-        const result = await call<Detail>("suggest", { id: target.id, key: key.value });
+        const result = await call<AnnotationDetail>("suggest", { id: target.id, key: key.value });
+        if (disposed || book.value !== activeBook) return;
         replace(result);
         n++;
       }
@@ -191,48 +482,94 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         status.value = "review";
         currentId.value = targets[0].id;
       }
-    });
-  }
-  function download() {
-    void run("正在导出", async () => {
-      const n = await call<number | null>("export");
-      if (n != null) message.value = `已导出 ${n} 条确认样本`;
-    });
-  }
-  const segments = computed(() => {
-    const d = detail.value;
-    if (!d) return [];
-    const text = Array.from(d.sentence.sentence_text);
-    const start = d.sentence_start;
-    const target = d.point.target_char_range;
-    const head = d.point.candidate_heads.find(h => h.option_id === choice.value)?.head_char_range || d.point.head_char_range;
-    const cuts = [...new Set([0, text.length, ...[...target, ...head || []].map(i => Math.min(text.length, Math.max(0, i - start)))])].sort((a,b) => a-b);
-    return cuts.slice(0,-1).map((i,j) => ({
-      text: text.slice(i, cuts[j+1]).join(""),
-      kind: i + start >= target[0] && i + start < target[1] ? "target" : head && i + start >= head[0] && i + start < head[1] ? "head" : "",
-    }));
-  });
-  function onKey(e: KeyboardEvent) {
-    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || busy.value || dialog.value?.open
-      || (e.target as HTMLElement)?.closest("input,textarea,select")) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      go(position.value + (e.key === "ArrowDown" ? 1 : -1));
-    } else if (/^[1-9]$/.test(e.key)) {
-      const item = detail.value?.point.options[Number(e.key) - 1];
-      if (item) choice.value = item.option_id;
-    } else if (e.key === "Enter" && !e.repeat && !(e.target as HTMLElement)?.closest("button")) {
-      e.preventDefault();
-      save("confirmed");
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      suggesting.value = false;
+      stoppingSuggest.value = false;
     }
   }
-  onMounted(() => { window.addEventListener("keydown", onKey); openBook(); });
+
+  async function download() {
+    if (opening.value || exporting.value) return;
+    exporting.value = true;
+    error.value = "";
+    try {
+      const n = await call<number | null>("export");
+      if (n != null) message.value = `已导出 ${n} 条确认样本`;
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      exporting.value = false;
+    }
+  }
+
+  const segments = computed(() => {
+    const d = detail.value;
+    return d ? buildSentenceSegments(d, choice.value) : [];
+  });
+
+  function rowSegments(d: AnnotationDetail) {
+    const hovered = hoveredOption.value?.id === d.id ? hoveredOption.value.optionId : undefined;
+    return buildSentenceSegments(d, hovered || rowChoice(d.id));
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if (e.isComposing || e.altKey || opening.value || dialog.value?.open) return;
+    if ((e.target as HTMLElement)?.closest("input,textarea,select")) return;
+
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      void undoLast();
+      return;
+    }
+    if (e.ctrlKey || e.metaKey) return;
+
+    if (e.key === "ArrowDown" || e.key === "j" || e.key === "J") {
+      e.preventDefault();
+      go(position.value + 1);
+    } else if (e.key === "ArrowUp" || e.key === "k" || e.key === "K") {
+      e.preventDefault();
+      go(position.value - 1);
+    } else if (/^[1-9]$/.test(e.key)) {
+      const activeDetail = (detail.value?.id === currentId.value ? detail.value : undefined) || detailsMap.value.get(currentId.value);
+      const item = activeDetail?.point.options[Number(e.key) - 1];
+      if (!item) return;
+      if (viewMode.value === "questionnaire") {
+        pickRowOption(activeDetail.id, item.option_id);
+      } else {
+        pickDetailOption(item.option_id);
+      }
+    } else if ((e.key === "s" || e.key === "S") && !e.repeat) {
+      e.preventDefault();
+      void save("skipped", currentId.value);
+    } else if ((e.key === "v" || e.key === "V") && viewMode.value === "questionnaire" && currentId.value) {
+      e.preventDefault();
+      toggleExpand(currentId.value);
+    } else if (e.key === "Enter" && !e.repeat && !(e.target as HTMLElement)?.closest("button")) {
+      e.preventDefault();
+      void save("confirmed", currentId.value);
+    }
+  }
+
+  onMounted(() => {
+    window.addEventListener("keydown", onKey);
+    void openBook();
+  });
   onBeforeUnmount(() => {
     disposed = true;
     window.removeEventListener("keydown", onKey);
     if (book.value) void call("close");
   });
-  return { book, chapters, total, done, rows, busy, stopping, message, error, status, layer, category, chapter, query, key,
-    dialog, batch, limit, tasks, pending, current, currentId, currentChapter, detail, position, page, pageSize, visible, scope, filtered,
-    counts, categories, confirmed, note, choice, segments, openBook, extract, save, ask, suggest, download, go };
+
+  return {
+    book, viewMode, autoConfirm, showTableGloss, chapters, total, done, rows,
+    opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
+    statusText, message, error, status, layer, category, chapter, query, key,
+    dialog, batch, limit, tasks, pending, current, currentId, currentChapter, detail, detailsMap,
+    position, page, pageSize, visible, columnSummary, scope, filtered, counts, categories, categoryCounts, confirmed,
+    note, choice, segments, expandedIds, hoveredOption, undoStack,
+    openBook, extract, save, pickDetailOption, pickRowOption, rowChoice, rowSegments,
+    undoLast, toggleExpand, saveExpandedNote, ask, suggest, download, go,
+  };
 }
