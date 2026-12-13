@@ -4,9 +4,18 @@ import { compileReaderDocumentAsync, type ReaderChapter } from "../../reader/doc
 import type { LibraryBook, LibraryBookSummary } from "../../reader/library";
 import { getConstructionEntry } from "../../reader/construction/config";
 import {
+  adjustOptionPercent,
   analyzeOptionColumns,
+  applyEqualSplit,
+  applyRatioPreset,
   buildSentenceSegments,
+  dominantOptionId,
+  formatLlmCompactJsonl,
+  formatLlmReadableText,
+  percentsToScores,
   resolveNextFocusId,
+  scoresToPercents,
+  toggleDistributionOption,
   type AnnotationDetail,
   type AnnotationRow,
   type Layer,
@@ -25,6 +34,7 @@ interface UndoSnapshot {
   id: number;
   status: Status;
   choice: string | null;
+  scores: Record<string, number> | null;
   note: string;
 }
 
@@ -76,6 +86,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const detail = shallowRef<AnnotationDetail>();
   const detailsMap = shallowRef<Map<number, AnnotationDetail>>(new Map());
   const draftChoices = shallowRef<Map<number, string>>(new Map());
+  const draftPercents = shallowRef<Map<number, Record<string, number>>>(new Map());
+  const distributionOpenIds = shallowRef<Set<number>>(new Set());
   const expandedIds = shallowRef<Set<number>>(new Set());
   const hoveredOption = ref<{ id: number; optionId: string } | null>(null);
   const undoStack = shallowRef<UndoSnapshot[]>([]);
@@ -86,6 +98,9 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const limit = ref(10);
   const batch = ref(false);
   const dialog = ref<HTMLDialogElement>();
+  const llmDialog = ref<HTMLDialogElement>();
+  const llmScope = ref<"current" | "page" | "filtered">("page");
+  const llmFormat = ref<"text" | "jsonl">("text");
 
   let disposed = false;
   let requestId = 0;
@@ -246,6 +261,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       done.value = new Set();
       detailsMap.value = new Map();
       draftChoices.value = new Map();
+      draftPercents.value = new Map();
+      distributionOpenIds.value = new Set();
       expandedIds.value = new Set();
       undoStack.value = [];
       total.value = currentId.value = 0;
@@ -302,9 +319,15 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   function replace(d: AnnotationDetail) {
-    rows.value = rows.value.map((r) => (r.id === d.id ? { ...r, status: d.status } : r));
+    rows.value = rows.value.map((r) =>
+      r.id === d.id ? { ...r, status: d.status, has_scores: Boolean(d.confidence_scores) } : r,
+    );
     cacheDetail(d);
     if (d.id === currentId.value) show(d);
+  }
+
+  function getDetailById(id: number): AnnotationDetail | undefined {
+    return (detail.value?.id === id ? detail.value : undefined) || detailsMap.value.get(id);
   }
 
   function rowChoice(id: number): string {
@@ -329,19 +352,182 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     draftChoices.value = next;
   }
 
+  function isDistributionOpen(id: number): boolean {
+    return distributionOpenIds.value.has(id);
+  }
+
+  function rowPercents(id: number): Record<string, number> {
+    const draft = draftPercents.value.get(id);
+    if (draft) return draft;
+    const d = getDetailById(id);
+    if (!d?.confidence_scores) return {};
+    return scoresToPercents(
+      d.confidence_scores,
+      d.point.options.map((o) => o.option_id),
+    );
+  }
+
+  function setRowPercents(id: number, percents: Record<string, number>) {
+    const d = getDetailById(id);
+    const nextMap = new Map(draftPercents.value);
+    nextMap.set(id, percents);
+    draftPercents.value = nextMap;
+    if (d) {
+      const primary = dominantOptionId(
+        percents,
+        d.point.options.map((o) => o.option_id),
+        rowChoice(id),
+      );
+      if (primary) setDraftChoice(id, primary);
+    }
+  }
+
+  function openDistribution(id: number, seedPercents?: Record<string, number>) {
+    const d = getDetailById(id);
+    if (!d) return;
+    const optionIds = d.point.options.map((o) => o.option_id);
+    const initial =
+      seedPercents ||
+      draftPercents.value.get(id) ||
+      (d.confidence_scores ? scoresToPercents(d.confidence_scores, optionIds) : undefined);
+
+    if (initial && Object.keys(initial).length > 0) {
+      setRowPercents(id, initial);
+    } else {
+      const hint =
+        rowChoice(id) ||
+        d.suggestion ||
+        d.point.options.find((o) => o.is_fallback)?.option_id ||
+        optionIds[0];
+      setRowPercents(id, hint ? { [hint]: 100 } : {});
+    }
+    const nextOpen = new Set(distributionOpenIds.value);
+    nextOpen.add(id);
+    distributionOpenIds.value = nextOpen;
+  }
+
+  function closeDistribution(id: number) {
+    if (distributionOpenIds.value.has(id)) {
+      const nextOpen = new Set(distributionOpenIds.value);
+      nextOpen.delete(id);
+      distributionOpenIds.value = nextOpen;
+    }
+    if (draftPercents.value.has(id)) {
+      const nextMap = new Map(draftPercents.value);
+      nextMap.delete(id);
+      draftPercents.value = nextMap;
+    }
+  }
+
+  function toggleDistributionMode(id: number) {
+    currentId.value = id;
+    if (isDistributionOpen(id)) {
+      closeDistribution(id);
+    } else {
+      openDistribution(id);
+    }
+  }
+
+  function applyPresetToRow(id: number, primaryRatio: number) {
+    const d = getDetailById(id);
+    if (!d) return;
+    currentId.value = id;
+    const optionIds = d.point.options.map((o) => o.option_id);
+    const primaryHint =
+      rowChoice(id) ||
+      d.suggestion ||
+      d.point.options.find((o) => o.is_fallback)?.option_id ||
+      optionIds[0];
+    const secondaryHint =
+      (d.suggestion && d.suggestion !== primaryHint ? d.suggestion : undefined) ||
+      optionIds.find((oid) => oid !== primaryHint);
+    const currentMap = isDistributionOpen(id) ? rowPercents(id) : scoresToPercents(d.confidence_scores, optionIds);
+    const next = applyRatioPreset(currentMap, optionIds, primaryRatio, primaryHint, secondaryHint);
+    openDistribution(id, next);
+  }
+
+  function applyEqualToRow(id: number) {
+    const d = getDetailById(id);
+    if (!d) return;
+    currentId.value = id;
+    const optionIds = d.point.options.map((o) => o.option_id);
+    const currentMap = isDistributionOpen(id) ? rowPercents(id) : scoresToPercents(d.confidence_scores, optionIds);
+    openDistribution(id, applyEqualSplit(currentMap, optionIds));
+  }
+
+  function shiftPickOption(id: number, optionId: string) {
+    const d = getDetailById(id);
+    if (!d) return;
+    currentId.value = id;
+    const optionIds = d.point.options.map((o) => o.option_id);
+    const currentMap = isDistributionOpen(id)
+      ? rowPercents(id)
+      : d.confidence_scores
+        ? scoresToPercents(d.confidence_scores, optionIds)
+        : undefined;
+    const primaryHint =
+      rowChoice(id) ||
+      d.suggestion ||
+      d.point.options.find((o) => o.is_fallback)?.option_id;
+    const next = toggleDistributionOption(currentMap, optionIds, optionId, primaryHint);
+    openDistribution(id, next);
+  }
+
+  function adjustRowOptionPercent(id: number, optionId: string, nextValue: number) {
+    const d = getDetailById(id);
+    if (!d) return;
+    currentId.value = id;
+    const optionIds = d.point.options.map((o) => o.option_id);
+    const currentMap = isDistributionOpen(id)
+      ? rowPercents(id)
+      : d.confidence_scores
+        ? scoresToPercents(d.confidence_scores, optionIds)
+        : {
+            [rowChoice(id) || d.suggestion || d.point.options.find((o) => o.is_fallback)?.option_id || optionIds[0]]: 100,
+          };
+    const partnerHint =
+      (rowChoice(id) && rowChoice(id) !== optionId ? rowChoice(id) : undefined) ||
+      (d.suggestion && d.suggestion !== optionId ? d.suggestion : undefined) ||
+      optionIds.find((oid) => oid !== optionId);
+    const next = adjustOptionPercent(currentMap, optionIds, optionId, nextValue, partnerHint);
+    openDistribution(id, next);
+  }
+
+  function nudgeRowOptionPercent(id: number, optionId: string, delta: number) {
+    const cur = rowPercents(id)[optionId] ?? 0;
+    adjustRowOptionPercent(id, optionId, cur + delta);
+  }
+
   async function save(
     state: Status,
     targetId?: number,
     explicitChoice?: string,
     explicitNote?: string,
     advance = true,
+    explicitScores?: Record<string, number> | null,
   ) {
     const id = targetId ?? detail.value?.id;
     if (!id || opening.value || savingIds.value.has(id)) return;
 
-    const prevDetail = (detail.value?.id === id ? detail.value : undefined) || detailsMap.value.get(id);
-    const chosen = explicitChoice ?? (id === detail.value?.id ? choice.value : rowChoice(id));
-    if (state === "confirmed" && !chosen) return;
+    const prevDetail = getDetailById(id);
+    const activeScores =
+      explicitScores !== undefined
+        ? explicitScores
+        : state === "confirmed" && isDistributionOpen(id)
+          ? percentsToScores(rowPercents(id))
+          : null;
+    const chosen =
+      explicitChoice ??
+      (activeScores && prevDetail
+        ? dominantOptionId(
+            rowPercents(id),
+            prevDetail.point.options.map((o) => o.option_id),
+            rowChoice(id),
+          )
+        : id === detail.value?.id
+          ? choice.value
+          : rowChoice(id));
+    if (state === "confirmed" && !chosen && !activeScores) return;
 
     const noteText = (explicitNote ?? (id === currentId.value ? note.value : prevDetail?.note ?? "")).trim();
     const prevPos = filtered.value.findIndex((r) => r.id === id);
@@ -356,6 +542,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         id,
         status: state,
         choice: chosen || null,
+        scores: activeScores ?? null,
         note: noteText,
       });
       if (disposed) return;
@@ -366,16 +553,18 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
             id: prevDetail.id,
             status: prevDetail.status,
             choice: prevDetail.selected_option_id,
+            scores: prevDetail.confidence_scores ?? null,
             note: prevDetail.note,
           },
         ];
       }
       clearDraftChoice(id);
+      closeDistribution(id);
       replace(result);
       if (advance && state !== "pending" && id === currentId.value) {
         currentId.value = resolveNextFocusId(filtered.value, id, prevPos, nextIdCandidate);
       }
-      message.value = states[state];
+      message.value = activeScores ? "已保存置信度分布" : states[state];
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -385,17 +574,27 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  function pickDetailOption(optionId: string) {
+  function pickDetailOption(optionId: string, shift = false) {
+    const id = detail.value?.id;
+    if (!id) return;
+    if (shift || isDistributionOpen(id)) {
+      shiftPickOption(id, optionId);
+      return;
+    }
     choice.value = optionId;
     if (autoConfirm.value) {
-      void save("confirmed", detail.value?.id, optionId);
+      void save("confirmed", id, optionId, undefined, true, null);
     }
   }
 
-  function pickRowOption(rowId: number, optionId: string) {
+  function pickRowOption(rowId: number, optionId: string, shift = false) {
     currentId.value = rowId;
+    if (shift || isDistributionOpen(rowId)) {
+      shiftPickOption(rowId, optionId);
+      return;
+    }
     if (autoConfirm.value) {
-      void save("confirmed", rowId, optionId);
+      void save("confirmed", rowId, optionId, undefined, true, null);
     } else {
       setDraftChoice(rowId, optionId);
     }
@@ -413,11 +612,13 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         id: snap.id,
         status: snap.status,
         choice: snap.choice,
+        scores: snap.scores,
         note: snap.note,
       });
       if (disposed) return;
       undoStack.value = undoStack.value.slice(0, -1);
       clearDraftChoice(snap.id);
+      closeDistribution(snap.id);
       replace(result);
       if (status.value && status.value !== result.status) {
         status.value = result.status;
@@ -443,7 +644,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   function saveExpandedNote(id: number, noteText: string) {
     const d = detailsMap.value.get(id);
     if (!d) return;
-    void save(d.status, id, d.selected_option_id ?? undefined, noteText, false);
+    void save(d.status, id, d.selected_option_id ?? undefined, noteText, false, d.confidence_scores ?? null);
   }
 
   function ask(many: boolean) {
@@ -504,6 +705,92 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
+  function openLlmDialog() {
+    if (!filtered.value.length) return;
+    if (current.value && filtered.value.length > pageSize) {
+      llmScope.value = "page";
+    } else {
+      llmScope.value = "filtered";
+    }
+    llmDialog.value?.showModal();
+  }
+
+  const llmTargetRows = computed(() => {
+    if (llmScope.value === "current") return current.value ? [current.value] : [];
+    if (llmScope.value === "page") return visible.value;
+    return filtered.value;
+  });
+
+  async function buildLlmExportText(): Promise<{ content: string; count: number } | null> {
+    const targets = llmTargetRows.value;
+    if (!targets.length) return null;
+    const missing = targets.map((r) => r.id).filter((id) => !detailsMap.value.has(id));
+    if (missing.length) {
+      const fetched = await call<AnnotationDetail[]>("details", { ids: missing });
+      if (disposed) return null;
+      const next = new Map(detailsMap.value);
+      for (const item of fetched) next.set(item.id, item);
+      detailsMap.value = next;
+    }
+    const items = targets
+      .map((row) => {
+        const d = getDetailById(row.id);
+        return d ? { row, detail: d } : null;
+      })
+      .filter((x): x is { row: AnnotationRow; detail: AnnotationDetail } => Boolean(x));
+    if (!items.length) return null;
+    const content =
+      llmFormat.value === "jsonl"
+        ? formatLlmCompactJsonl(items, categoryName)
+        : formatLlmReadableText(items, {
+            category: categoryName,
+            layer: (l) => layers[l],
+            status: (s) => states[s],
+          });
+    return { content, count: items.length };
+  }
+
+  async function copyLlmExport() {
+    if (opening.value || exporting.value) return;
+    exporting.value = true;
+    error.value = "";
+    try {
+      const built = await buildLlmExportText();
+      if (!built) return;
+      await navigator.clipboard.writeText(built.content);
+      llmDialog.value?.close();
+      message.value = `已复制 ${built.count} 条简版样本`;
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      exporting.value = false;
+    }
+  }
+
+  async function saveLlmExport() {
+    if (opening.value || exporting.value) return;
+    exporting.value = true;
+    error.value = "";
+    try {
+      const built = await buildLlmExportText();
+      if (!built) return;
+      const ext = llmFormat.value === "jsonl" ? "jsonl" : "txt";
+      const saved = await call<boolean>("export_text", {
+        content: built.content,
+        default_name: `readux-llm-samples.${ext}`,
+        ext,
+      });
+      if (saved) {
+        llmDialog.value?.close();
+        message.value = `已保存 ${built.count} 条简版样本`;
+      }
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      exporting.value = false;
+    }
+  }
+
   const segments = computed(() => {
     const d = detail.value;
     return d ? buildSentenceSegments(d, choice.value) : [];
@@ -531,15 +818,20 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     } else if (e.key === "ArrowUp" || e.key === "k" || e.key === "K") {
       e.preventDefault();
       go(position.value - 1);
-    } else if (/^[1-9]$/.test(e.key)) {
-      const activeDetail = (detail.value?.id === currentId.value ? detail.value : undefined) || detailsMap.value.get(currentId.value);
-      const item = activeDetail?.point.options[Number(e.key) - 1];
+    } else if (/^[1-9]$/.test(e.key) || (e.shiftKey && /^Digit[1-9]$/.test(e.code))) {
+      const idx = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : Number(e.code.slice(5)) - 1;
+      const activeDetail = getDetailById(currentId.value);
+      const item = activeDetail?.point.options[idx];
       if (!item) return;
+      if (e.shiftKey) e.preventDefault();
       if (viewMode.value === "questionnaire") {
-        pickRowOption(activeDetail.id, item.option_id);
+        pickRowOption(activeDetail.id, item.option_id, e.shiftKey);
       } else {
-        pickDetailOption(item.option_id);
+        pickDetailOption(item.option_id, e.shiftKey);
       }
+    } else if ((e.key === "d" || e.key === "D") && !e.repeat && currentId.value) {
+      e.preventDefault();
+      toggleDistributionMode(currentId.value);
     } else if ((e.key === "s" || e.key === "S") && !e.repeat) {
       e.preventDefault();
       void save("skipped", currentId.value);
@@ -566,10 +858,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     book, viewMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,
-    dialog, batch, limit, tasks, pending, current, currentId, currentChapter, detail, detailsMap,
+    dialog, llmDialog, llmScope, llmFormat, llmTargetRows, batch, limit, tasks, pending, current, currentId, currentChapter, detail, detailsMap,
     position, page, pageSize, visible, columnSummary, scope, filtered, counts, categories, categoryCounts, confirmed,
     note, choice, segments, expandedIds, hoveredOption, undoStack,
     openBook, extract, save, pickDetailOption, pickRowOption, rowChoice, rowSegments,
-    undoLast, toggleExpand, saveExpandedNote, ask, suggest, download, go,
+    isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
+    applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
+    undoLast, toggleExpand, saveExpandedNote, ask, suggest, download, openLlmDialog, copyLlmExport, saveLlmExport, go,
   };
 }

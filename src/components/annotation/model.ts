@@ -12,6 +12,7 @@ export interface AnnotationRow {
   layer: Layer;
   excerpt: string;
   status: Status;
+  has_scores?: boolean;
 }
 
 export interface DecisionOptionView {
@@ -31,6 +32,7 @@ export interface AnnotationDetail {
   sentence_start: number;
   status: Status;
   selected_option_id: string | null;
+  confidence_scores?: Record<string, number> | null;
   suggestion: string | null;
   reason: string | null;
   note: string;
@@ -57,6 +59,14 @@ export interface OptionColumnsSummary {
   maxOptions: number;
   sharedHeaders: DecisionOptionView[] | null;
 }
+
+export const RATIO_PRESETS: ReadonlyArray<{ label: string; primary: number }> = [
+  { label: "9:1", primary: 90 },
+  { label: "8:2", primary: 80 },
+  { label: "7:3", primary: 70 },
+  { label: "6:4", primary: 60 },
+  { label: "5:5", primary: 50 },
+];
 
 /** 将逻辑句拆分为原文、目标词高亮与候选修饰头词高亮片段。 */
 export function buildSentenceSegments(
@@ -133,3 +143,328 @@ export function resolveNextFocusId(
   const fallbackIdx = Math.max(0, Math.min(prevPos, nextList.length - 1));
   return nextList[fallbackIdx]?.id ?? 0;
 }
+
+/** 用最大余数法把正权重数组按整数总额（默认 100）归一化分配。 */
+function distributeIntegers(entries: ReadonlyArray<[string, number]>, total = 100): Record<string, number> {
+  const positive = entries.filter(([, v]) => Number.isFinite(v) && v > 0);
+  if (!positive.length || total <= 0) return {};
+  const sum = positive.reduce((acc, [, v]) => acc + v, 0);
+  if (sum <= 0) return {};
+  const parts = positive.map(([id, v], index) => {
+    const exact = (v / sum) * total;
+    const floor = Math.floor(exact);
+    return { id, floor, rem: exact - floor, index };
+  });
+  let leftover = total - parts.reduce((acc, p) => acc + p.floor, 0);
+  const byRem = [...parts].sort((a, b) => b.rem - a.rem || a.index - b.index);
+  for (let i = 0; i < byRem.length && leftover > 0; i++) {
+    byRem[i].floor += 1;
+    leftover -= 1;
+  }
+  const out: Record<string, number> = {};
+  for (const p of parts) {
+    if (p.floor > 0) out[p.id] = p.floor;
+  }
+  return out;
+}
+
+/** 将后端保存的 0..1 置信度映射转换为和为 100 的整数百分比。 */
+export function scoresToPercents(
+  scores: Record<string, number> | null | undefined,
+  optionIds: ReadonlyArray<string>,
+): Record<string, number> {
+  if (!scores) return {};
+  const ordered: Array<[string, number]> = [];
+  for (const id of optionIds) {
+    const val = scores[id];
+    if (typeof val === "number" && Number.isFinite(val) && val > 0) {
+      ordered.push([id, val]);
+    }
+  }
+  return distributeIntegers(ordered, 100);
+}
+
+/** 将百分比映射转换为和为 1.0 的浮点分布。 */
+export function percentsToScores(percents: Record<string, number>): Record<string, number> | null {
+  const entries = Object.entries(percents).filter(([, v]) => Number.isFinite(v) && v > 0);
+  if (!entries.length) return null;
+  const sum = entries.reduce((acc, [, v]) => acc + v, 0);
+  if (sum <= 0) return null;
+  const out: Record<string, number> = {};
+  let maxKey = entries[0][0];
+  let maxVal = -1;
+  let totalRounded = 0;
+  for (const [id, v] of entries) {
+    const ratio = Math.round((v / sum) * 10000) / 10000;
+    if (ratio > 0) {
+      out[id] = ratio;
+      totalRounded += ratio;
+      if (ratio > maxVal) {
+        maxVal = ratio;
+        maxKey = id;
+      }
+    }
+  }
+  if (!Object.keys(out).length) return null;
+  const drift = Math.round((1 - totalRounded) * 10000) / 10000;
+  if (drift !== 0 && maxKey in out) {
+    out[maxKey] = Math.max(0, Math.min(1, Math.round((out[maxKey] + drift) * 10000) / 10000));
+  }
+  return out;
+}
+
+/** 返回百分比分布中的最高权重项 ID；并列时优先取 preferred 或候选项靠前者。 */
+export function dominantOptionId(
+  percents: Record<string, number>,
+  optionIds: ReadonlyArray<string>,
+  preferred?: string,
+): string {
+  const maxVal = Math.max(0, ...optionIds.map((id) => percents[id] ?? 0));
+  if (maxVal <= 0) return preferred || optionIds[0] || "";
+  if (preferred && (percents[preferred] ?? 0) === maxVal) return preferred;
+  return optionIds.find((id) => (percents[id] ?? 0) === maxVal) || optionIds[0] || "";
+}
+
+/** 应用双项固定档位（如 8:2、7:3、5:5）。 */
+export function applyRatioPreset(
+  current: Record<string, number> | undefined,
+  optionIds: ReadonlyArray<string>,
+  primaryRatio: number,
+  primaryHint?: string,
+  secondaryHint?: string,
+): Record<string, number> {
+  if (!optionIds.length) return {};
+  const activeOrdered = optionIds
+    .filter((id) => (current?.[id] ?? 0) > 0)
+    .sort((a, b) => (current?.[b] ?? 0) - (current?.[a] ?? 0));
+  const primaryId =
+    activeOrdered[0] ||
+    (primaryHint && optionIds.includes(primaryHint) ? primaryHint : optionIds[0]);
+  const secondaryId =
+    activeOrdered.find((id) => id !== primaryId) ||
+    (secondaryHint && secondaryHint !== primaryId && optionIds.includes(secondaryHint)
+      ? secondaryHint
+      : optionIds.find((id) => id !== primaryId));
+
+  const clamped = Math.max(50, Math.min(99, Math.round(primaryRatio)));
+  if (!secondaryId) return { [primaryId]: 100 };
+  return { [primaryId]: clamped, [secondaryId]: 100 - clamped };
+}
+
+/** 均分当前参与分配的义项（若不足 2 项则均分全部候选项）。 */
+export function applyEqualSplit(
+  current: Record<string, number> | undefined,
+  optionIds: ReadonlyArray<string>,
+): Record<string, number> {
+  if (!optionIds.length) return {};
+  const active = optionIds.filter((id) => (current?.[id] ?? 0) > 0);
+  const targets = active.length >= 2 ? active : optionIds;
+  return distributeIntegers(
+    targets.map((id) => [id, 1]),
+    100,
+  );
+}
+
+/** 通过 Shift+点击或配比模式内点击，快速建立或增减目标义项的占比。 */
+export function toggleDistributionOption(
+  current: Record<string, number> | undefined,
+  optionIds: ReadonlyArray<string>,
+  clickedId: string,
+  primaryHint?: string,
+): Record<string, number> {
+  if (!optionIds.includes(clickedId)) return current ? { ...current } : {};
+  const active = optionIds.filter((id) => (current?.[id] ?? 0) > 0);
+  if (!active.length) {
+    if (primaryHint && primaryHint !== clickedId && optionIds.includes(primaryHint)) {
+      return { [primaryHint]: 70, [clickedId]: 30 };
+    }
+    return { [clickedId]: 100 };
+  }
+  const existing = current?.[clickedId] ?? 0;
+  if (existing <= 0) {
+    if (active.length === 1) {
+      return { [active[0]]: 70, [clickedId]: 30 };
+    }
+    const scaled = distributeIntegers(
+      active.map((id) => [id, current![id]]),
+      70,
+    );
+    return { ...scaled, [clickedId]: 30 };
+  }
+  if (active.length === 1) {
+    return { [clickedId]: 100 };
+  }
+  const remaining = active.filter((id) => id !== clickedId);
+  return distributeIntegers(
+    remaining.map((id) => [id, current![id]]),
+    100,
+  );
+}
+
+/** 调整单个义项百分比并按剩余预算重归一化其他已激活义项，保证总和恒为 100%。 */
+export function adjustOptionPercent(
+  current: Record<string, number> | undefined,
+  optionIds: ReadonlyArray<string>,
+  targetId: string,
+  nextValue: number,
+  partnerHint?: string,
+): Record<string, number> {
+  if (!optionIds.includes(targetId)) return current ? { ...current } : {};
+  const v = Math.max(0, Math.min(100, Math.round(nextValue)));
+  const others = optionIds.filter((id) => id !== targetId && (current?.[id] ?? 0) > 0);
+
+  if (!others.length) {
+    if (v === 0) return {};
+    if (v < 100) {
+      const partner =
+        (partnerHint && partnerHint !== targetId && optionIds.includes(partnerHint) ? partnerHint : undefined) ||
+        optionIds.find((id) => id !== targetId);
+      if (partner) {
+        return { [targetId]: v, [partner]: 100 - v };
+      }
+    }
+    return { [targetId]: 100 };
+  }
+
+  if (v === 100) {
+    return { [targetId]: 100 };
+  }
+  if (v === 0) {
+    return distributeIntegers(
+      others.map((id) => [id, current![id]]),
+      100,
+    );
+  }
+  const rest = distributeIntegers(
+    others.map((id) => [id, current![id]]),
+    100 - v,
+  );
+  return { ...rest, [targetId]: v };
+}
+
+export interface LlmExportItem {
+  row: Pick<AnnotationRow, "layer" | "category">;
+  detail: AnnotationDetail;
+}
+
+function localSpanAndText(detail: AnnotationDetail, span: Span): { span: Span; text: string } {
+  const chars = Array.from(detail.sentence.sentence_text);
+  const start = detail.sentence_start;
+  const a = Math.max(0, Math.min(chars.length, span[0] - start));
+  const b = Math.max(a, Math.min(chars.length, span[1] - start));
+  return { span: [a, b], text: chars.slice(a, b).join("") };
+}
+
+function markedSentenceText(detail: AnnotationDetail): string {
+  return buildSentenceSegments(detail)
+    .map((seg) => (seg.kind === "target" ? `【${seg.text}】` : seg.kind === "head" ? `〈${seg.text}〉` : seg.text))
+    .join("");
+}
+
+/** 生成面向对话式 LLM 的最简可读文本，仅保留上下文、范围标注与消歧状态。 */
+export function formatLlmReadableText(
+  items: ReadonlyArray<LlmExportItem>,
+  labels: {
+    category: (id: string) => string;
+    layer: (layer: Layer) => string;
+    status: (status: Status) => string;
+  },
+): string {
+  return items
+    .map(({ row, detail }, idx) => {
+      const target = localSpanAndText(detail, detail.point.target_char_range);
+      const head = detail.point.head_char_range
+        ? localSpanAndText(detail, detail.point.head_char_range)
+        : null;
+      const catText = labels.category(row.category);
+      const catTag = catText !== row.category ? `${catText} / ${row.category}` : row.category;
+      const lines = [
+        `[${idx + 1}] 状态: ${labels.status(detail.status)} | 类型: ${labels.layer(row.layer)} (${catTag})`,
+      ];
+      if (detail.sentence.prev_sentence) {
+        lines.push(`前句: ${detail.sentence.prev_sentence}`);
+      }
+      const spanParts = [`目标[${target.span[0]},${target.span[1]}]=${target.text}`];
+      if (head) spanParts.push(`挂靠[${head.span[0]},${head.span[1]}]=${head.text}`);
+      lines.push(`本句: ${markedSentenceText(detail)} (${spanParts.join(" | ")})`);
+      if (detail.sentence.next_sentence) {
+        lines.push(`后句: ${detail.sentence.next_sentence}`);
+      }
+
+      const labelOf = (id: string) => detail.point.options.find((o) => o.option_id === id)?.label || id;
+      const optionParts = detail.point.options.map((opt) => {
+        const tags: string[] = [];
+        if (opt.is_fallback) tags.push(row.layer === "attachment" ? "原挂靠" : "规则主选");
+        const candHead = detail.point.candidate_heads.find((h) => h.option_id === opt.option_id);
+        if (candHead) {
+          const loc = localSpanAndText(detail, candHead.head_char_range).span;
+          tags.push(`@${loc[0]}..${loc[1]}`);
+        }
+        return tags.length ? `${opt.label}[${tags.join(", ")}]` : opt.label;
+      });
+      lines.push(`候选: ${optionParts.join(" | ")}`);
+
+      if (detail.confidence_scores && Object.keys(detail.confidence_scores).length > 0) {
+        const dist = Object.entries(detail.confidence_scores)
+          .sort((a, b) => b[1] - a[1])
+          .map(([id, score]) => `${labelOf(id)} (${score.toFixed(2)})`)
+          .join(" / ");
+        lines.push(`结果: ${dist}`);
+      } else if (detail.selected_option_id) {
+        lines.push(`结果: ${labelOf(detail.selected_option_id)}`);
+      }
+      if (detail.suggestion) {
+        lines.push(
+          `模型建议: ${labelOf(detail.suggestion)}${detail.reason ? ` (${detail.reason})` : ""}`,
+        );
+      }
+      if (detail.note.trim()) {
+        lines.push(`备注: ${detail.note.trim()}`);
+      }
+      return lines.join("\n");
+    })
+    .join("\n\n");
+}
+
+/** 生成精简 JSONL，去掉分词数组与内部索引，仅保留上下文、范围标注、候选与消歧状态。 */
+export function formatLlmCompactJsonl(
+  items: ReadonlyArray<LlmExportItem>,
+  categoryLabel: (id: string) => string,
+): string {
+  return items
+    .map(({ row, detail }) => {
+      const target = localSpanAndText(detail, detail.point.target_char_range);
+      const head = detail.point.head_char_range
+        ? localSpanAndText(detail, detail.point.head_char_range)
+        : null;
+      const record: Record<string, unknown> = {
+        status: detail.status,
+        layer: row.layer,
+        category: row.category,
+        category_label: categoryLabel(row.category),
+      };
+      if (detail.sentence.prev_sentence) record.prev = detail.sentence.prev_sentence;
+      record.sentence = detail.sentence.sentence_text;
+      record.marked = markedSentenceText(detail);
+      if (detail.sentence.next_sentence) record.next = detail.sentence.next_sentence;
+      record.target = target;
+      if (head) record.head = head;
+      record.options = detail.point.options.map((opt) => {
+        const candHead = detail.point.candidate_heads.find((h) => h.option_id === opt.option_id);
+        return {
+          id: opt.option_id,
+          label: opt.label,
+          ...(opt.is_fallback ? { default: true } : {}),
+          ...(candHead ? { span: localSpanAndText(detail, candHead.head_char_range).span } : {}),
+        };
+      });
+      if (detail.selected_option_id) record.selected = detail.selected_option_id;
+      if (detail.confidence_scores) record.confidence_scores = detail.confidence_scores;
+      if (detail.suggestion) record.suggestion = detail.suggestion;
+      if (detail.reason) record.reason = detail.reason;
+      if (detail.note.trim()) record.note = detail.note.trim();
+      return JSON.stringify(record);
+    })
+    .join("\n");
+}
+
