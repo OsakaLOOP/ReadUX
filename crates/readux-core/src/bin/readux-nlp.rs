@@ -82,6 +82,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 output.flush()?;
             }
         }
+        Some("decisions") => {
+            let mut output = io::BufWriter::new(io::stdout().lock());
+            for line in io::stdin().lock().lines() {
+                let text = line?;
+                if text.trim().is_empty() { continue; }
+                let prepared = readux_nlp::prepare::prepare_text(&text);
+                let routing = readux_nlp::routing::select_register(&prepared.text, Register::Cwj);
+                let doc = if args.iter().any(|a| a == "--ginza") {
+                    service.engine().analyze_complete(&prepared, routing, [0, prepared.text.chars().count()], 0)?.0
+                } else {
+                    service.engine().analyze(&prepared, routing, &[], None, None, vec![])?
+                };
+                serde_json::to_writer(&mut output, &doc.disambiguation)?;
+                writeln!(output)?;
+            }
+        }
         Some("inspect") => {
             let register = if args.get(1).map(String::as_str) == Some("csj") {
                 Register::Csj
@@ -744,7 +760,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         _ => {
-            return Err("用法：readux-nlp inspect cwj|csj 文本 | repl | stdio | import-book | prepare-units | import-frozen | export-frozen | frozen-status | delete-pack | analyze-book | bench-stream".into());
+            return Err("用法：readux-nlp inspect cwj|csj 文本 | decisions [--ginza] | repl | stdio | import-book | prepare-units | import-frozen | export-frozen | frozen-status | delete-pack | analyze-book | bench-stream".into());
         }
     }
     Ok(())

@@ -322,6 +322,54 @@ impl FrozenSourceStore {
         action(guard.as_mut().unwrap())
     }
 
+    pub(crate) fn disambiguation_ids(&self,text:&str,resolver:&str,model:&str)->Result<Vec<String>,String>{
+        let mut ids=self.query_all_stores(|conn|{
+            let exists: bool = conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='frozen_disambiguation_sources')",
+                [], |row| row.get(0),
+            ).map_err(|e| e.to_string())?;
+            if !exists { return Ok(Vec::new()); }
+            let mut query=conn.prepare("SELECT decision_id FROM frozen_disambiguation_sources
+                WHERE text_sha256=?1 AND resolver_id=?2 AND model_sha256=?3").map_err(|e|e.to_string())?;
+            let rows=query.query_map([text,resolver,model],|row|row.get::<_,String>(0)).map_err(|e|e.to_string())?;
+            rows.collect::<Result<Vec<_>,_>>().map_err(|e|e.to_string())
+        })?;
+        ids.sort_unstable();
+        ids.dedup();
+        Ok(ids)
+    }
+
+    pub fn disambiguation_outcomes(&self,text:&str,resolver:&str,model:&str)
+        ->Result<Vec<readux_nlp::disambiguation::DecisionOutcome>,String>{
+        self.query_all_stores(|conn|{
+            let exists: bool = conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='frozen_disambiguation_sources')",
+                [], |row| row.get(0),
+            ).map_err(|e| e.to_string())?;
+            if !exists { return Ok(Vec::new()); }
+            let mut query=conn.prepare("SELECT outcome_msgpack FROM frozen_disambiguation_sources
+                WHERE text_sha256=?1 AND resolver_id=?2 AND model_sha256=?3").map_err(|e|e.to_string())?;
+            let rows=query.query_map([text,resolver,model],|row|row.get::<_,Vec<u8>>(0)).map_err(|e|e.to_string())?;
+            rows.map(|row|rmp_serde::from_slice(&row.map_err(|e|e.to_string())?).map_err(|e|e.to_string())).collect()
+        })
+    }
+
+    pub fn put_disambiguation(&self,text:&str,model:&str,outcomes:&[readux_nlp::disambiguation::DecisionOutcome])
+        ->Result<(),String>{
+        self.with_write(|conn|{
+            let tx=conn.transaction().map_err(|e|e.to_string())?;
+            let now=Utc::now().to_rfc3339();
+            for o in outcomes {
+                let payload=rmp_serde::to_vec_named(o).map_err(|e|e.to_string())?;
+                tx.execute("INSERT OR IGNORE INTO frozen_disambiguation_sources
+                    (decision_id,text_sha256,resolver_id,model_sha256,tier,outcome_msgpack,created_at)
+                    VALUES (?1,?2,?3,?4,'fast_local',?5,?6)",
+                    rusqlite::params![o.decision_id,text,o.resolved_by,model,payload,now]).map_err(|e|e.to_string())?;
+            }
+            tx.commit().map_err(|e|e.to_string())
+        })
+    }
+
     pub fn put_external(
         &self,
         artifact: &SourceArtifact,
@@ -1429,6 +1477,14 @@ fn initialize_schema(conn: &Connection) -> Result<(), String> {
             ON frozen_unidic_sources(text_sha256, routing_digest);
         CREATE INDEX IF NOT EXISTS idx_frozen_unidic_pack
             ON frozen_unidic_sources(pack_id);
+        CREATE TABLE IF NOT EXISTS frozen_disambiguation_sources (
+            decision_id TEXT NOT NULL, text_sha256 TEXT NOT NULL,
+            resolver_id TEXT NOT NULL, model_sha256 TEXT NOT NULL, tier TEXT NOT NULL,
+            outcome_msgpack BLOB NOT NULL, created_at TEXT NOT NULL,
+            PRIMARY KEY (decision_id, resolver_id, model_sha256)
+        );
+        CREATE INDEX IF NOT EXISTS idx_frozen_disambig_text
+            ON frozen_disambiguation_sources(text_sha256, resolver_id, model_sha256);
         CREATE TABLE IF NOT EXISTS frozen_book_units (
             text_version TEXT NOT NULL,
             unit_id TEXT NOT NULL,

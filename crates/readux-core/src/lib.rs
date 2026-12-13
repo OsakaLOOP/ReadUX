@@ -5,6 +5,8 @@ mod analysis_cache;
 #[cfg(feature = "desktop")]
 mod analysis_engine;
 #[cfg(feature = "desktop")]
+pub mod disambiguation;
+#[cfg(feature = "desktop")]
 pub mod cache_v2;
 pub mod dictionary;
 pub mod document_plan;
