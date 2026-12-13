@@ -26,6 +26,8 @@ pub(crate) enum Action {
         id: i64,
         status: String,
         choice: Option<String>,
+        #[serde(default)]
+        scores: Option<std::collections::BTreeMap<String, f64>>,
         note: String,
     },
     Suggest {
@@ -33,6 +35,11 @@ pub(crate) enum Action {
         key: String,
     },
     Export,
+    ExportText {
+        content: String,
+        default_name: String,
+        ext: String,
+    },
 }
 
 #[tauri::command]
@@ -60,8 +67,9 @@ pub(crate) async fn annotation_request(
                     id,
                     status,
                     choice,
+                    scores,
                     note,
-                } => work.review(&book, id, &status, choice, &note),
+                } => work.review(&book, id, &status, choice, scores, &note),
                 Action::Suggest { id, key } => {
                     let sample = work.detail(&book, id)?;
                     let (option, reason) = suggest(&sample, &key)?;
@@ -84,6 +92,25 @@ pub(crate) async fn annotation_request(
                     Ok(json!(
                         work.export(&book, BufWriter::new(File::create(path)?))?
                     ))
+                }
+                Action::ExportText {
+                    content,
+                    default_name,
+                    ext,
+                } => {
+                    let label = if ext == "jsonl" { "JSON Lines" } else { "Text" };
+                    let Some(file) = app
+                        .dialog()
+                        .file()
+                        .add_filter(label, &[ext.as_str()])
+                        .set_file_name(&default_name)
+                        .blocking_save_file()
+                    else {
+                        return Ok(json!(false));
+                    };
+                    let path = file.into_path()?;
+                    std::fs::write(path, content.as_bytes())?;
+                    Ok(json!(true))
                 }
             }
         };

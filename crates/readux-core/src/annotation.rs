@@ -4,6 +4,7 @@ use readux_nlp::disambiguation::{DecisionPoint, DecisionTarget, SentenceInput};
 use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use std::{
+    collections::BTreeMap,
     io::Write,
     path::PathBuf,
     sync::{atomic::Ordering, Arc, Mutex},
@@ -63,8 +64,17 @@ impl Workspace {
             CREATE TABLE IF NOT EXISTS samples (
                 id INTEGER PRIMARY KEY, book TEXT, version TEXT, unit INTEGER, sentence INTEGER,
                 offset INTEGER, decision_id TEXT, layer TEXT, category TEXT, surface TEXT, excerpt TEXT, point BLOB,
-                status TEXT DEFAULT 'pending', suggestion TEXT, reason TEXT, selected TEXT, note TEXT DEFAULT '',
+                status TEXT DEFAULT 'pending', suggestion TEXT, reason TEXT, selected TEXT, scores TEXT, note TEXT DEFAULT '',
                 UNIQUE(book,version,offset,decision_id));")?;
+        let has_scores = db
+            .prepare("PRAGMA table_info(samples)")?
+            .query_map([], |r| r.get::<_, String>(1))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+            .iter()
+            .any(|col| col == "scores");
+        if !has_scores {
+            db.execute("ALTER TABLE samples ADD COLUMN scores TEXT", [])?;
+        }
         let v = version(&plan);
         let done = db
             .prepare("SELECT unit FROM units WHERE book=? AND version=?")?
@@ -85,13 +95,14 @@ impl Workspace {
 
     fn rows(db: &Connection, book: &str, v: &str, unit: Option<usize>) -> Result<Vec<Value>> {
         let mut query = db.prepare(
-            "SELECT id,unit,offset,layer,category,surface,excerpt,status FROM samples
+            "SELECT id,unit,offset,layer,category,surface,excerpt,status,scores FROM samples
             WHERE book=?1 AND version=?2 AND (?3 IS NULL OR unit=?3) ORDER BY offset,id",
         )?;
         let rows=query.query_map(params![book,v,unit],|r|Ok(json!({
             "id":r.get::<_,i64>(0)?,"unit":r.get::<_,usize>(1)?,"offset":r.get::<_,usize>(2)?,
             "layer":r.get::<_,String>(3)?,"category":r.get::<_,String>(4)?,"surface":r.get::<_,String>(5)?,
-            "excerpt":r.get::<_,String>(6)?,"status":r.get::<_,String>(7)?
+            "excerpt":r.get::<_,String>(6)?,"status":r.get::<_,String>(7)?,
+            "has_scores":r.get::<_,Option<String>>(8)?.is_some()
         })))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -160,7 +171,7 @@ impl Workspace {
         )
     }
 
-    const SAMPLE_SQL: &str = "SELECT s.id,s.unit,s.point,c.payload,s.status,s.suggestion,s.reason,s.selected,s.note,s.offset,c.origin
+    const SAMPLE_SQL: &str = "SELECT s.id,s.unit,s.point,c.payload,s.status,s.suggestion,s.reason,s.selected,s.note,s.offset,c.origin,s.scores
             FROM samples s JOIN contexts c USING(book,version,unit,sentence) WHERE s.id=? AND s.book=? AND s.version=?";
 
     fn row_to_sample(plan: &DocumentPlan, row: &rusqlite::Row<'_>) -> Result<Value> {
@@ -170,11 +181,16 @@ impl Workspace {
         let sentence: SentenceInput = rmp_serde::from_slice(&row.get::<_, Vec<u8>>(3)?)?;
         let sentence_start: usize = row.get(10)?;
         let context_start = plan.units[unit].context_range[0];
+        let scores = match row.get::<_, Option<String>>(11)? {
+            Some(raw) if !raw.trim().is_empty() => serde_json::from_str::<Value>(&raw)?,
+            _ => Value::Null,
+        };
         Ok(
             json!({"id":id,"book_id":plan.id,"text_version":plan.text_version,"unit":unit,"context_start":context_start,
             "offset":row.get::<_,usize>(9)?,"sentence_start":sentence_start,"decision_id":point.decision_id,"point":point,"sentence":sentence,
             "status":row.get::<_,String>(4)?,"suggestion":row.get::<_,Option<String>>(5)?,
-            "reason":row.get::<_,Option<String>>(6)?,"selected_option_id":row.get::<_,Option<String>>(7)?,"note":row.get::<_,String>(8)?}),
+            "reason":row.get::<_,Option<String>>(6)?,"selected_option_id":row.get::<_,Option<String>>(7)?,
+            "confidence_scores":scores,"note":row.get::<_,String>(8)?}),
         )
     }
 
@@ -214,30 +230,40 @@ impl Workspace {
         id: i64,
         status: &str,
         choice: Option<String>,
+        scores: Option<BTreeMap<String, f64>>,
         note: &str,
     ) -> Result<Value> {
         let plan = self.plan(book)?;
         let db = self.db()?;
         let sample = Self::sample(&db, &plan, id)?;
-        let selected = match status {
-            "confirmed" => Some(valid_choice(
-                &sample,
-                choice.as_deref().ok_or("请选择候选")?,
-            )?),
+        let (selected, scores_json) = match status {
+            "confirmed" => match scores.filter(|m| !m.is_empty()) {
+                Some(raw) => {
+                    let normalized = normalize_scores(&sample, &raw)?;
+                    let top = top_option_from_scores(&sample, &normalized, choice.as_deref())?;
+                    (Some(top), Some(serde_json::to_string(&normalized)?))
+                }
+                None => (
+                    Some(
+                        valid_choice(&sample, choice.as_deref().ok_or("请选择候选")?)?.to_owned(),
+                    ),
+                    None,
+                ),
+            },
             "review" => {
                 if !sample["suggestion"].is_string() {
                     return Err("当前样本无模型建议".into());
                 }
-                None
+                (None, None)
             }
-            "pending" | "skipped" => None,
+            "pending" | "skipped" => (None, None),
             _ => return Err("无效的标注状态".into()),
         };
         db.execute(
-            "UPDATE samples SET status=?,selected=?,note=?,
+            "UPDATE samples SET status=?,selected=?,scores=?,note=?,
             suggestion=CASE WHEN ?='pending' THEN NULL ELSE suggestion END,
             reason=CASE WHEN ?='pending' THEN NULL ELSE reason END WHERE id=?",
-            params![status, selected, note, status, status, id],
+            params![status, selected, scores_json, note, status, status, id],
         )?;
         Self::sample(&db, &plan, id)
     }
@@ -285,6 +311,87 @@ fn valid_choice<'a>(sample: &Value, id: &'a str) -> Result<&'a str> {
     } else {
         Err("选择超出当前候选范围".into())
     }
+}
+
+fn normalize_scores(
+    sample: &Value,
+    raw: &BTreeMap<String, f64>,
+) -> Result<BTreeMap<String, f64>> {
+    let mut positive = BTreeMap::new();
+    let mut sum = 0.0_f64;
+    for (id, &val) in raw {
+        valid_choice(sample, id)?;
+        if !val.is_finite() || val < 0.0 {
+            return Err("置信度数值无效".into());
+        }
+        if val > 0.0 {
+            positive.insert(id.clone(), val);
+            sum += val;
+        }
+    }
+    if sum <= 0.0 || positive.is_empty() {
+        return Err("置信度总和须大于 0".into());
+    }
+    let mut normalized = BTreeMap::new();
+    let mut total_rounded = 0.0_f64;
+    let mut max_key = String::new();
+    let mut max_val = -1.0_f64;
+    for (id, val) in positive {
+        let ratio = ((val / sum) * 10000.0).round() / 10000.0;
+        if ratio > 0.0 {
+            if ratio > max_val {
+                max_val = ratio;
+                max_key = id.clone();
+            }
+            total_rounded += ratio;
+            normalized.insert(id, ratio);
+        }
+    }
+    if normalized.is_empty() {
+        return Err("置信度总和须大于 0".into());
+    }
+    let drift = ((1.0 - total_rounded) * 10000.0).round() / 10000.0;
+    if drift.abs() > 0.0 {
+        if let Some(entry) = normalized.get_mut(&max_key) {
+            *entry = (((*entry + drift) * 10000.0).round() / 10000.0).clamp(0.0, 1.0);
+        }
+    }
+    Ok(normalized)
+}
+
+fn top_option_from_scores(
+    sample: &Value,
+    scores: &BTreeMap<String, f64>,
+    preferred: Option<&str>,
+) -> Result<String> {
+    let max_score = scores
+        .values()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max);
+    if let Some(pref) = preferred {
+        if let Some(&val) = scores.get(pref) {
+            if (val - max_score).abs() < 1e-6 {
+                return Ok(pref.to_owned());
+            }
+        }
+    }
+    let options = sample["point"]["options"]
+        .as_array()
+        .ok_or("无效候选项")?;
+    for opt in options {
+        if let Some(id) = opt["option_id"].as_str() {
+            if let Some(&val) = scores.get(id) {
+                if (val - max_score).abs() < 1e-6 {
+                    return Ok(id.to_owned());
+                }
+            }
+        }
+    }
+    scores
+        .iter()
+        .max_by(|a, b| a.1.total_cmp(b.1))
+        .map(|(k, _)| k.clone())
+        .ok_or_else(|| "请选择候选".into())
 }
 
 #[cfg(test)]
@@ -391,22 +498,41 @@ mod tests {
         assert_eq!(batch[1]["id"], 10);
 
         // 无建议时不能退回 review 状态
-        assert!(work.review("book1", 10, "review", None, "").is_err());
+        assert!(work.review("book1", 10, "review", None, None, "").is_err());
 
         // 生成模型建议 -> 确认 -> 撤回至 review 仍保留 suggestion 与 reason
         work.suggest("book1", 10, "loc", "地点名词后接で").unwrap();
         let confirmed = work
-            .review("book1", 10, "confirmed", Some("means".into()), "备注")
+            .review("book1", 10, "confirmed", Some("means".into()), None, "备注")
             .unwrap();
         assert_eq!(confirmed["status"], "confirmed");
         assert_eq!(confirmed["selected_option_id"], "means");
+        assert_eq!(confirmed["confidence_scores"], Value::Null);
         assert_eq!(confirmed["suggestion"], "loc");
 
-        let restored = work.review("book1", 10, "review", None, "").unwrap();
+        let restored = work.review("book1", 10, "review", None, None, "").unwrap();
         assert_eq!(restored["status"], "review");
         assert_eq!(restored["selected_option_id"], Value::Null);
+        assert_eq!(restored["confidence_scores"], Value::Null);
         assert_eq!(restored["suggestion"], "loc");
         assert_eq!(restored["reason"], "地点名词后接で");
+
+        // 置信度分布保存：自动归一化并推导主选；改回单选时清除分布
+        let mut raw = BTreeMap::new();
+        raw.insert("loc".into(), 3.0);
+        raw.insert("means".into(), 7.0);
+        let soft = work
+            .review("book1", 11, "confirmed", None, Some(raw), "")
+            .unwrap();
+        assert_eq!(soft["selected_option_id"], "means");
+        assert_eq!(soft["confidence_scores"]["loc"], 0.3);
+        assert_eq!(soft["confidence_scores"]["means"], 0.7);
+
+        let hard = work
+            .review("book1", 11, "confirmed", Some("loc".into()), None, "")
+            .unwrap();
+        assert_eq!(hard["selected_option_id"], "loc");
+        assert_eq!(hard["confidence_scores"], Value::Null);
 
         let _ = std::fs::remove_dir_all(&dir);
     }
