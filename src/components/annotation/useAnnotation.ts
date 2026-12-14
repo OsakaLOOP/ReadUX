@@ -176,9 +176,11 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     return list[list.length - 1]?.title;
   });
   const queueMode = ref("");
+  const syncing = ref(false);
+  const noteDrafts = new Map<number, string>();
   const queueTitle = ref("");
   const overview = shallowRef<Overview>({ books: [], groups: [] });
-  const busy = computed(() => opening.value || extracting.value || suggesting.value || exporting.value || !!savingIds.value.size);
+  const busy = computed(() => syncing.value || opening.value || extracting.value || suggesting.value || exporting.value || !!savingIds.value.size);
   const registry = computed(() => overview.value.books.find(b => b.book === book.value));
   const synthesis = computed(() => queueMode.value === "synthesis");
   const activeBookId = computed(() => current.value?.book_id || book.value);
@@ -194,37 +196,47 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   function setRows(list: AnnotationRow[], focus = 0) {
     requestId++;
     inFlightDetailIds = new Set();
+    if (!focus) {
+      draftChoices.value = new Map();
+      draftPercents.value = new Map();
+      distributionOpenIds.value = new Set();
+      expandedIds.value = new Set();
+    } else {
+      const old = detailsMap.value.get(focus);
+      if (old && note.value !== old.note) noteDrafts.set(focus, note.value);
+    }
     detailsMap.value = new Map();
     detail.value = undefined;
-    draftChoices.value = new Map();
-    draftPercents.value = new Map();
-    expandedIds.value = new Set();
-    distributionOpenIds.value = new Set();
     undoStack.value = [];
     rows.value = list;
-    const id = list.some(r => r.id === focus) ? focus : list[0]?.id || 0;
-    currentId.value = id;
-    if (id) void ensureVisibleDetails().then(() => {
-      const item = detailsMap.value.get(id);
-      if (item && id === currentId.value && !detail.value) show(item);
-    });
+    currentId.value = list.some(r => r.id === focus) ? focus : list[0]?.id || 0;
+    void ensureVisibleDetails();
   }
 
-  async function runQueue(group: Group, mode: string, amount: number) {
+  async function runQueue(group: Group, mode: string, amount: number, plan?: Map<Group, number>) {
     if (busy.value) return;
     error.value = "";
     opening.value = true;
     try {
       const { category: entry, genre, split } = group;
-      const list = await call<AnnotationRow[]>("queue", { category: entry, genre, split, mode, amount });
+      const batches: AnnotationRow[][] = [];
+      for (const [g, n] of plan ?? new Map([[group, amount]])) {
+        batches.push(await call<AnnotationRow[]>("queue", {
+          category: g.category, genre: g.genre, split: g.split, mode, amount: n,
+        }));
+      }
+      const list: AnnotationRow[] = [];
+      for (let i = 0; batches.some(b => i < b.length); i++) {
+        for (const b of batches) if (i < b.length) list.push(b[i]);
+      }
+      if (mode === "pilot") await updateOverview();
       opening.value = false;
-      await updateOverview();
       if (!list.length) {
         message.value = "该组暂无待办";
         return;
       }
       queueMode.value = mode;
-      queueTitle.value = [categoryName(entry), genre, split].join(" · ");
+      queueTitle.value = [categoryName(entry), plan ? "跨体裁" : genre, split].join(" · ");
       category.value = chapter.value = query.value = status.value = layer.value = "";
       message.value = `已读取 ${list.length} 条`;
       setRows(list);
@@ -232,6 +244,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         limit.value = list.length;
         ask(true);
       }
+      return true;
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -239,12 +252,9 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  async function reloadRows(focus: number, fromQueue: boolean) {
-    const list = await call<AnnotationRow[]>("reload");
-    if (fromQueue) {
-      queueMode.value = "";
-      category.value = chapter.value = query.value = status.value = layer.value = "";
-    }
+  async function reloadRows(focus: number, synced: boolean) {
+    const ids = queueMode.value ? rows.value.map(row => row.id) : null;
+    const list = await call<AnnotationRow[]>("reload", { ids, synced });
     setRows(list, focus);
     await updateOverview();
   }
@@ -252,36 +262,41 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   async function refreshUnit() {
     const row = current.value;
     if (!row || busy.value) return;
-    if (row.book_id !== book.value) {
-      book.value = row.book_id;
-      await openBook();
-      if (error.value) return;
-    }
-    extracting.value = true;
+    syncing.value = true;
+    error.value = "";
     try {
-      await call("extract", { index: row.unit });
-      await reloadRows(row.id, true);
+      if (row.book_id === book.value) {
+        await call("extract", { index: row.unit });
+      } else {
+        const source = row.book_id;
+        const data = await invoke<LibraryBook>("annotation_request", { book: source, request: { action: "read" } });
+        const doc = await compileReaderDocumentAsync(data.markdown, { richAst: data.richAst, bookId: source });
+        await invoke("annotation_request", { book: source, request: {
+          action: "refresh_unit", text: doc.analysisText, index: row.unit,
+        } });
+      }
+      await reloadRows(row.id, false);
       message.value = "已刷新当前分析单元";
     } catch (e) {
       error.value = String(e);
     } finally {
-      extracting.value = false;
+      syncing.value = false;
     }
   }
 
   async function sync(category?: string, tier?: string) {
     if (busy.value) return;
     const focus = currentId.value;
-    extracting.value = true;
+    syncing.value = true;
     error.value = "";
     try {
       const count = await call<number>("sync", { category, tier });
-      await reloadRows(focus, !!queueMode.value);
+      await reloadRows(focus, true);
       message.value = `已同步规则，更新 ${count} 条`;
     } catch (e) {
       error.value = String(e);
     } finally {
-      extracting.value = false;
+      syncing.value = false;
     }
   }
 
@@ -305,6 +320,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const columnSummary = computed(() => analyzeOptionColumns(visibleDetails.value));
 
   const statusText = computed(() => {
+    if (syncing.value) return "正在同步";
     if (opening.value) return "正在读取";
     if (suggesting.value) return message.value || "模型标注";
     if (savingIds.value.size > 0) return "正在保存";
@@ -322,7 +338,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   function show(d: AnnotationDetail) {
     detail.value = d;
     choice.value = draftChoices.value.get(d.id) || d.selected_option_id || d.suggestion || "";
-    note.value = d.note;
+    note.value = noteDrafts.get(d.id) ?? d.note;
   }
 
   function cacheDetail(d: AnnotationDetail) {
@@ -345,7 +361,13 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       const list = await call<AnnotationDetail[]>("details", { ids: missing });
       if (disposed || book.value !== activeBook || cache !== inFlightDetailIds) return;
       const next = new Map(detailsMap.value);
-      for (const item of list) next.set(item.id, item);
+      for (const item of list) {
+        const valid = new Set(item.point.options.map(o => o.option_id));
+        if (!valid.has(draftChoices.value.get(item.id) ?? "")) clearDraftChoice(item.id);
+        if (Object.keys(draftPercents.value.get(item.id) ?? {}).some(id => !valid.has(id))) closeDistribution(item.id);
+        next.set(item.id, item);
+        if (item.id === currentId.value && !detail.value) show(item);
+      }
       detailsMap.value = next;
     } catch (e) {
       if (!disposed && book.value === activeBook) error.value = String(e);
@@ -366,6 +388,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   watch(currentId, async (id) => {
+    if (detail.value && detail.value.note !== note.value) noteDrafts.set(detail.value.id, note.value);
     const token = ++requestId;
     if (!id) {
       detail.value = undefined;
@@ -433,7 +456,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function extract(max = Infinity) {
-    if (opening.value || extracting.value) return;
+    if (busy.value) return;
     extracting.value = true;
     stoppingExtract.value = false;
     error.value = message.value = "";
@@ -471,13 +494,39 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   function replace(d: AnnotationDetail) {
+    const prev = rows.value.find(r => r.id === d.id);
+    if (prev && !suggesting.value) {
+      const source = overview.value.books.find(b => b.book === prev.book_id);
+      const group = overview.value.groups.find(g => g.category === prev.category &&
+        g.genre === source?.genre && g.split === source?.split);
+      if (group) {
+        const next = { ...group };
+        for (const row of [prev, d]) {
+          const delta = row === prev ? -1 : 1;
+          if (row.status === "doubt") next.doubt += delta;
+          if (row.stale) next.stale += delta;
+          else if (row.status === "confirmed") {
+            next.confirmed += delta;
+            if (row.origin === "random" && row.provenance === "human") next.pilot += delta;
+            if (row.origin === "manual" || row.origin === "legacy") next.manual += delta;
+            if (row.provenance === "llm_verified") next.verified += delta;
+            if (row.provenance === "llm_corrected") next.corrected += delta;
+          } else if (row.status === "pending") {
+            if (!row.origin || row.origin === "random") next.todo += delta;
+            if (row.origin === "random") next.reserved += delta;
+            if (!row.origin || row.origin === "synthesis") next.available += delta;
+          } else if (row.status === "review" && row.provenance === "llm_synth") next.review += delta;
+        }
+        overview.value = { ...overview.value, groups: overview.value.groups.map(g => g === group ? next : g) };
+      }
+    }
+    noteDrafts.delete(d.id);
     rows.value = rows.value.map((r) =>
       r.id === d.id ? { ...r, status: d.status, origin: d.origin, provenance: d.provenance,
         stale: d.stale, has_scores: Boolean(d.confidence_scores) } : r,
     );
     cacheDetail(d);
     if (d.id === currentId.value) show(d);
-    if (!suggesting.value) void updateOverview().catch(e => { error.value = String(e); });
   }
 
   function getDetailById(id: number): AnnotationDetail | undefined {
@@ -661,9 +710,10 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     explicitScores?: Record<string, number> | null,
   ) {
     const id = targetId ?? detail.value?.id;
-    if (!id || opening.value || savingIds.value.has(id)) return;
+    if (!id || opening.value || syncing.value || savingIds.value.has(id)) return;
 
     const prevDetail = getDetailById(id);
+    if (!prevDetail) return;
     const activeScores =
       explicitScores !== undefined
         ? explicitScores
@@ -814,7 +864,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   function ask(many: boolean) {
-    if (evaluation.value) return;
+    if (evaluation.value || syncing.value) return;
     batch.value = many;
     if (many) {
       llmTargetStatus.value =
@@ -990,7 +1040,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.isComposing || e.altKey || opening.value || dialog.value?.open) return;
+    if (e.isComposing || e.altKey || opening.value || syncing.value || dialog.value?.open || llmDialog.value?.open) return;
     if ((e.target as HTMLElement)?.closest("input,textarea,select")) return;
 
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {

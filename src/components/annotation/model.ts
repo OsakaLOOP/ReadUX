@@ -23,6 +23,10 @@ export interface Group {
   review: number;
   stale: number;
   available: number;
+  reserved: number;
+  manual: number;
+  verified: number;
+  corrected: number;
 }
 
 export interface AnnotationRow {
@@ -39,6 +43,35 @@ export interface AnnotationRow {
   excerpt: string;
   status: Status;
   has_scores?: boolean;
+}
+
+// 固定配额优先，其余名额在有余量的体裁间轮流分配。
+export function pilotTargets(groups: Group[]) {
+  const byEntry = new Map<string, Group[]>();
+  const result = new Map<Group, number>();
+  for (const g of groups) {
+    const key = g.split + "/" + g.category;
+    const list = byEntry.get(key) ?? [];
+    list.push(g);
+    byEntry.set(key, list);
+    result.set(g, g.target ?? g.pilot + g.reserved);
+  }
+  for (const list of byEntry.values()) {
+    let left = (list[0].split === "train" ? 50 : 10)
+      - list.reduce((sum, g) => sum + Math.max(g.pilot, result.get(g)!), 0);
+    const auto = list.filter(g => g.target == null);
+    while (left > 0) {
+      let next: Group | undefined;
+      for (const g of auto) {
+        if (result.get(g)! >= g.pilot + g.todo) continue;
+        if (!next || result.get(g)! < result.get(next)!) next = g;
+      }
+      if (!next) break;
+      result.set(next, result.get(next)! + 1);
+      left--;
+    }
+  }
+  return result;
 }
 
 export interface DecisionOptionView {
