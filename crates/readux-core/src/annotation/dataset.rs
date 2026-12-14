@@ -25,6 +25,16 @@ impl Workspace {
         Ok(())
     }
 
+    pub fn set_quota(&self, category: &str, genre: &str, split: &str, target: Option<usize>) -> Result<()> {
+        let db = self.db()?;
+        if let Some(n) = target {
+            db.execute("INSERT OR REPLACE INTO quotas VALUES(?,?,?,?)", params![category,genre,split,n])?;
+        } else {
+            db.execute("DELETE FROM quotas WHERE category=? AND genre=? AND split=?", [category,genre,split])?;
+        }
+        Ok(())
+    }
+
     pub fn overview(&self) -> Result<Value> {
         let db = self.db()?;
         let books = db
@@ -38,11 +48,15 @@ impl Workspace {
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let groups = db.prepare(
             "SELECT category,genre,split,count(DISTINCT book),count(*),
-             sum(status='pending' AND stale=0 AND (origin IS NULL OR origin='random')),
+             count(*) FILTER (WHERE status='pending' AND stale=0 AND (origin IS NULL OR origin='random')),
              sum(status='confirmed' AND origin='random' AND provenance='human' AND stale=0),
              sum(status='doubt'),sum(status='review' AND provenance='llm_synth' AND stale=0),
              sum(stale!=0),max(target),sum(status='confirmed' AND stale=0),
-             sum(status='pending' AND stale=0 AND (origin IS NULL OR origin='synthesis'))
+             sum(status='pending' AND stale=0 AND (origin IS NULL OR origin='synthesis')),
+             count(*) FILTER (WHERE status='pending' AND origin='random' AND stale=0),
+             count(*) FILTER (WHERE status='confirmed' AND stale=0 AND origin IN ('manual','legacy')),
+             count(*) FILTER (WHERE status='confirmed' AND stale=0 AND provenance='llm_verified'),
+             count(*) FILTER (WHERE status='confirmed' AND stale=0 AND provenance='llm_corrected')
              FROM pool LEFT JOIN quotas USING(category,genre,split)
              GROUP BY category,genre,split ORDER BY category,split,genre",
         )?.query_map([], |r| Ok(json!({
@@ -50,7 +64,8 @@ impl Workspace {
             "books":r.get::<_,usize>(3)?, "total":r.get::<_,usize>(4)?, "todo":r.get::<_,usize>(5)?,
             "pilot":r.get::<_,usize>(6)?, "doubt":r.get::<_,usize>(7)?, "review":r.get::<_,usize>(8)?,
             "stale":r.get::<_,usize>(9)?, "target":r.get::<_,Option<usize>>(10)?,
-            "confirmed":r.get::<_,usize>(11)?, "available":r.get::<_,usize>(12)?
+            "confirmed":r.get::<_,usize>(11)?, "available":r.get::<_,usize>(12)?, "reserved":r.get::<_,usize>(13)?,
+            "manual":r.get::<_,usize>(14)?, "verified":r.get::<_,usize>(15)?, "corrected":r.get::<_,usize>(16)?
         })))?.collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(json!({"books":books,"groups":groups}))
     }
@@ -71,10 +86,7 @@ impl Workspace {
         let mut source = None;
         let selection = match mode {
             "pilot" => {
-                tx.execute(
-                    "INSERT OR REPLACE INTO quotas VALUES(?,?,?,?)",
-                    params![category, genre, split, amount],
-                )?;
+                // 已完成的独立人工判断计入先导配额。
                 let done: usize = tx.query_row(
                     "SELECT count(*) FROM pool WHERE category=? AND genre=? AND split=?
                     AND status='confirmed' AND origin='random' AND provenance='human' AND stale=0",
@@ -89,8 +101,7 @@ impl Workspace {
                 "status='pending' AND stale=0 AND (origin IS NULL OR origin='random')"
             }
             "synthesis" if split == "train" => {
-                source = Some("synthesis");
-                order = "origin IS NULL,row_number() OVER (PARTITION BY book ORDER BY random()),random()";
+                order = "row_number() OVER (PARTITION BY book ORDER BY random()) + coalesce(done,0),random()";
                 "status='pending' AND stale=0 AND (origin IS NULL OR origin='synthesis')"
             }
             "uncertain" | "audit" if split == "train" => {
@@ -103,7 +114,7 @@ impl Workspace {
                     )?;
                     limit = (n * amount.min(100)).div_ceil(100);
                 } else {
-                    order = "confidence ASC,random()";
+                    order = "confidence IS NULL,confidence ASC,random()";
                 }
                 "status='review' AND provenance='llm_synth' AND stale=0"
             }
@@ -113,14 +124,15 @@ impl Workspace {
             _ => return Err("请选择适用的抽样方式".into()),
         };
         let sql = format!(
-            "SELECT s.* FROM pool s LEFT JOIN (SELECT book,count(*) done FROM pool
-            WHERE category=?1 AND origin='random' AND status!='pending' GROUP BY book) USING(book)
+            "SELECT s.id,s.unit,s.offset,s.layer,s.category,s.surface,s.excerpt,s.status,s.scores,
+                    s.book,s.stale,s.origin,s.provenance FROM pool s LEFT JOIN (SELECT book,count(*) done FROM pool
+            WHERE category=?1 AND origin=?4 AND status!='pending' GROUP BY book) USING(book)
             WHERE category=?1 AND genre=?2 AND split=?3
                            AND ({selection}) ORDER BY {order} LIMIT ?"
         );
         let mut rows = tx
             .prepare(&sql)?
-            .query_map(params![category, genre, split, limit], Self::row)?
+            .query_map(params![category, genre, split, source.unwrap_or(mode), limit], Self::row)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         if let Some(origin) = source {
             let mut claim =
@@ -234,11 +246,7 @@ impl Workspace {
                 })
                 .optional()?;
             let same = previous.as_deref() == Some(&policy);
-            if pool.is_null()
-                || shape != engine
-                || pool["hard_branches"]
-                    != built.get(id.as_str()).copied().unwrap_or(&Value::Null)
-                        ["disambiguation_pool"]["hard_branches"]
+            if pool.is_null() || shape != engine
             {
                 changed+=tx.execute("UPDATE samples SET stale=3 WHERE rule_id=? AND stale NOT IN (2,3) AND archived=0",[&id])?;
                 continue;

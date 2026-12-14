@@ -10,7 +10,9 @@ use tauri_plugin_dialog::DialogExt;
 pub(crate) enum Action {
     Read,
     Overview,
-    Reload,
+    Reload { ids: Option<Vec<i64>>, #[serde(default)] synced: bool },
+    RefreshUnit { text: String, index: usize },
+    Quota { category: String, genre: String, split: String, target: Option<usize> },
     Register {
         author: String,
         genre: String,
@@ -93,9 +95,17 @@ pub(crate) async fn annotation_request(
                     }
                     Ok(opened)
                 }
-                Action::Reload => {
-                    sync(work)?;
-                    work.current_rows(&book)
+                Action::Reload { ids, synced } => {
+                    if !synced { sync(work)?; }
+                    match ids {
+                        Some(ids) => work.queue_rows(&ids),
+                        None => work.current_rows(&book),
+                    }
+                }
+                Action::RefreshUnit { text,index } => work.refresh_unit(&reader.analysis,&book,&text,index),
+                Action::Quota { category,genre,split,target } => {
+                    work.set_quota(&category,&genre,&split,target)?;
+                    Ok(Value::Null)
                 }
                 Action::Overview => work.overview(),
                 Action::Register {
@@ -166,7 +176,7 @@ pub(crate) async fn annotation_request(
                     if matches!(sample["split"].as_str(), Some("blind_test" | "calibration"))
                         || (synthesis
                             && (sample["split"] != "train"
-                                || sample["origin"] != "synthesis"
+                                || (!sample["origin"].is_null() && sample["origin"] != "synthesis")
                                 || sample["status"] != "pending"))
                     {
                         return Err("仅训练池可进行批量合成，评估集仅限人工标注".into());
