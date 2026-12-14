@@ -15,6 +15,8 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 pub struct Workspace {
     path: PathBuf,
     plan: Mutex<Option<Arc<DocumentPlan>>>,
+    recent_plans: Mutex<Vec<Arc<DocumentPlan>>>,
+    schema_ready: Mutex<bool>,
 }
 
 fn version(plan: &DocumentPlan) -> String {
@@ -44,6 +46,7 @@ fn ensure_schema(db: &Connection) -> Result<()> {
         ("provenance","TEXT"), ("model","TEXT"), ("confidence","REAL"),
         ("rubric_version","INTEGER"), ("stale","INTEGER DEFAULT 0"),
         ("rule_id","TEXT"), ("options","TEXT"), ("archived","INTEGER DEFAULT 0"),
+        ("split","TEXT"),
     ] {
         if !columns.iter().any(|c| c == name) {
             db.execute(&format!("ALTER TABLE samples ADD COLUMN {name} {decl}"), [])?;
@@ -70,9 +73,24 @@ fn ensure_schema(db: &Connection) -> Result<()> {
            PRIMARY KEY(category,genre,split));
          CREATE INDEX IF NOT EXISTS sample_position ON samples(book,version,offset,layer,category);
          CREATE INDEX IF NOT EXISTS sample_queue ON samples(category,status,book,version);
-         CREATE VIEW IF NOT EXISTS pool AS
-           SELECT s.*,b.author,b.genre,b.split FROM samples s JOIN corpus b USING(book,version)
-           WHERE b.split IS NOT NULL AND s.archived=0;",
+         CREATE INDEX IF NOT EXISTS sample_archived ON samples(archived) WHERE archived=1;
+         CREATE INDEX IF NOT EXISTS sample_unsynced ON samples(rule_id) WHERE archived=0 AND stale NOT IN (2,3) AND policy IS NULL;
+         CREATE INDEX IF NOT EXISTS sample_pool_agg ON samples(book,version,category,status,stale,origin,provenance) WHERE archived=0;
+         CREATE INDEX IF NOT EXISTS sample_split ON samples(book,version,split) WHERE archived=0;
+         DROP VIEW IF EXISTS pool;
+         CREATE VIEW pool AS
+           SELECT s.id,s.book,s.version,s.unit,s.sentence,s.offset,s.decision_id,
+                  s.layer,s.category,s.surface,s.excerpt,s.point,s.status,
+                  s.suggestion,s.reason,s.selected,s.scores,s.note,
+                  s.policy,s.context_version,s.origin,s.assisted,s.provenance,
+                  s.model,s.confidence,s.rubric_version,s.stale,s.rule_id,
+                  s.options,s.archived,
+                  b.author,b.genre,
+                  coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS split,
+                  b.split AS book_split
+           FROM samples s JOIN corpus b USING(book,version)
+           WHERE s.archived=0
+             AND coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) IS NOT NULL;",
     )?;
     Ok(())
 }
@@ -162,7 +180,18 @@ impl Workspace {
         Self {
             path,
             plan: Mutex::new(None),
+            recent_plans: Mutex::new(Vec::new()),
+            schema_ready: Mutex::new(false),
         }
+    }
+
+    fn ensure_schema_once(&self, db: &Connection) -> Result<()> {
+        let mut ready = self.schema_ready.lock().unwrap();
+        if !*ready {
+            ensure_schema(db)?;
+            *ready = true;
+        }
+        Ok(())
     }
 
     fn db(&self) -> Result<Connection> {
@@ -182,13 +211,26 @@ impl Workspace {
     }
 
     pub fn open(&self, book: &str, text: &str) -> Result<Value> {
-        let plan = Arc::new(DocumentPlan::new(
-            Some(book.to_owned()),
-            text,
-            Default::default(),
-        ));
+        let digest = readux_nlp::external::text_digest(text);
+        let plan = {
+            let cached = self
+                .recent_plans
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|p| p.id == book && p.text_version == digest)
+                .cloned();
+            match cached {
+                Some(existing) => existing,
+                None => Arc::new(DocumentPlan::new(
+                    Some(book.to_owned()),
+                    text,
+                    Default::default(),
+                )),
+            }
+        };
         let mut db = self.db()?;
-        ensure_schema(&db)?;
+        self.ensure_schema_once(&db)?;
         let v = version(&plan);
         let tx = db.transaction()?;
         let migrated = migrate(&tx, book, &v)?;
@@ -207,13 +249,21 @@ impl Workspace {
             .collect::<rusqlite::Result<Vec<_>>>()?;
         let rows = Self::rows(&db, book, &v, None)?;
         let count = plan.units.len();
+        {
+            let mut recent = self.recent_plans.lock().unwrap();
+            recent.retain(|p| p.id != book);
+            recent.push(Arc::clone(&plan));
+            if recent.len() > 6 {
+                recent.remove(0);
+            }
+        }
         *self.plan.lock().unwrap() = Some(plan);
         Ok(json!({"rows":rows,"done":done,"total":count,"migrated":migrated}))
     }
 
     pub fn migrate_current_catalog(&self, book_filter: Option<&str>) -> Result<Value> {
         let mut db = self.db()?;
-        ensure_schema(&db)?;
+        self.ensure_schema_once(&db)?;
         let tx = db.transaction()?;
         let targets = tx.prepare(
             "SELECT DISTINCT book,substr(version,1,instr(version,':')-1) FROM samples
@@ -238,7 +288,11 @@ impl Workspace {
         if plan.as_ref().is_some_and(|p| p.id == book) {
             *plan = None;
         }
+        self.recent_plans.lock().unwrap().clear();
     }
+
+    const ROW_COLUMNS: &'static str =
+        "id,unit,offset,layer,category,surface,excerpt,status,scores,book,stale,origin,provenance";
 
     fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
         Ok(json!({
@@ -248,15 +302,18 @@ impl Workspace {
             "excerpt":r.get::<_,String>("excerpt")?, "status":r.get::<_,String>("status")?,
             "has_scores":r.get::<_,Option<String>>("scores")?.is_some(),
             "book_id":r.get::<_,String>("book")?, "stale":r.get::<_,i64>("stale")?,
-            "origin":r.get::<_,Option<String>>("origin")?, "provenance":r.get::<_,Option<String>>("provenance")?
+            "origin":r.get::<_,Option<String>>("origin")?, "provenance":r.get::<_,Option<String>>("provenance")?,
+            "split":r.get::<_,Option<String>>("split")?
         }))
     }
 
     fn rows(db: &Connection, book: &str, v: &str, unit: Option<usize>) -> Result<Vec<Value>> {
-        let mut query = db.prepare(
-            "SELECT * FROM samples WHERE book=?1 AND version=?2 AND (?3 IS NULL OR unit=?3)
-             AND archived=0 ORDER BY offset,id",
-        )?;
+        let sql = "SELECT s.id,s.unit,s.offset,s.layer,s.category,s.surface,s.excerpt,s.status,s.scores,s.book,s.stale,s.origin,s.provenance,
+                          coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS split
+                   FROM samples s LEFT JOIN corpus b ON b.book=s.book AND b.version=s.version
+                   WHERE s.book=?1 AND s.version=?2 AND (?3 IS NULL OR s.unit=?3)
+                     AND s.archived=0 ORDER BY s.offset,s.id";
+        let mut query = db.prepare(sql)?;
         let rows = query.query_map(params![book,v,unit],Self::row)?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -264,7 +321,8 @@ impl Workspace {
     pub fn queue_rows(&self, ids: &[i64]) -> Result<Value> {
         use rusqlite::OptionalExtension;
         let db = self.db()?;
-        let mut query = db.prepare("SELECT * FROM pool WHERE id=?")?;
+        let sql = format!("SELECT {},split FROM pool WHERE id=?", Self::ROW_COLUMNS);
+        let mut query = db.prepare(&sql)?;
         let mut rows = Vec::with_capacity(ids.len());
         for id in ids {
             if let Some(row) = query.query_row([id], Self::row).optional()? {
@@ -449,7 +507,9 @@ impl Workspace {
     }
 
     const SAMPLE_SQL: &str = "SELECT s.id,s.unit,s.point,c.payload,s.status,s.suggestion,s.reason,s.selected,s.note,s.offset,c.origin,s.scores,
-            s.book,s.version,s.category,s.layer,s.origin,s.provenance,s.model,s.confidence,s.rubric_version,s.stale,b.genre,b.split,b.author
+            s.book,s.version,s.category,s.layer,s.origin,s.provenance,s.model,s.confidence,s.rubric_version,s.stale,b.genre,
+            coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS effective_split,
+            b.author,b.split AS book_split
             FROM samples s JOIN contexts c ON c.book=s.book AND c.version=coalesce(s.context_version,s.version)
             AND c.unit=s.unit AND c.sentence=s.sentence JOIN corpus b ON b.book=s.book AND b.version=s.version
             WHERE s.id=?1 AND (?2='' OR s.book=?2) AND s.archived=0";
@@ -472,6 +532,7 @@ impl Workspace {
             "model":row.get::<_,Option<String>>(18)?,"confidence":row.get::<_,Option<f64>>(19)?,
             "rubric_version":row.get::<_,Option<i64>>(20)?,"stale":row.get::<_,i64>(21)?,
             "genre":row.get::<_,Option<String>>(22)?,"split":row.get::<_,Option<String>>(23)?,"author":row.get::<_,Option<String>>(24)?,
+            "book_split":row.get::<_,Option<String>>(25)?,
             "offset":row.get::<_,usize>(9)?,"sentence_start":sentence_start,"decision_id":point.decision_id,"point":point,"sentence":sentence,
             "status":row.get::<_,String>(4)?,"suggestion":row.get::<_,Option<String>>(5)?,
             "reason":row.get::<_,Option<String>>(6)?,"selected_option_id":row.get::<_,Option<String>>(7)?,
@@ -1148,11 +1209,18 @@ mod tests {
         }
     }
 
-    fn seed_sample_at(work: &Workspace, book: &str, id: i64, offset: usize, decision_id: &str) {
+    fn seed_sample_text(
+        work: &Workspace,
+        book: &str,
+        id: i64,
+        offset: usize,
+        decision_id: &str,
+        sent_text: &str,
+    ) {
         let plan = work.plan(book).unwrap();
         let v = version(&plan);
         let db = work.db().unwrap();
-        let sentence = make_sentence("家で本を読む。");
+        let sentence = make_sentence(sent_text);
         let point = make_point(decision_id, &["loc", "means"]);
         db.execute(
             "INSERT OR IGNORE INTO contexts VALUES(?,?,?,?,?,?)",
@@ -1180,13 +1248,17 @@ mod tests {
                 "relation",
                 "で",
                 "で",
-                "家で本を読む。",
+                sent_text,
                 rmp_serde::to_vec_named(&point).unwrap(),
                 "rule.de",
                 "loc,means"
             ],
         )
         .unwrap();
+    }
+
+    fn seed_sample_at(work: &Workspace, book: &str, id: i64, offset: usize, decision_id: &str) {
+        seed_sample_text(work, book, id, offset, decision_id, "家で本を読む。");
     }
 
     #[test]
@@ -1311,24 +1383,25 @@ mod tests {
     }
 
     #[test]
-    fn register_blocks_same_author_cross_split_and_duplicate_text() {
+    fn register_allows_updating_and_cross_split_author_while_blocking_duplicate_text() {
         let tmp = TempWorkspace::new("readux_ann_register");
         tmp.work.open("b1", "家で本を読む。").unwrap();
         tmp.work.register("b1", "Natsume", "小説", "train").unwrap();
 
-        // 同作者（含大小写差异）禁止进入其他数据集
+        // 允许同作者跨数据集（例如对比同作者跨书评估），不再强锁同一 split
         tmp.work.open("b2", "公園で友達と話す。").unwrap();
-        assert!(tmp.work.register("b2", "natsume", "小説", "blind_test").is_err());
-        assert!(tmp.work.register("b2", "Natsume", "小説", "calibration").is_err());
-        // 同作者允许继续进入同一数据集
-        tmp.work.register("b2", "natsume", "小説", "train").unwrap();
+        tmp.work.register("b2", "natsume", "小説", "blind_test").unwrap();
 
-        // 相同正文即使更换作者也禁止重复入池
+        // 已入池书籍可随时调整作者、体裁与集合归属，也可移出后再重新入池
+        tmp.work
+            .register("b1", "夏目漱石", "現代小説", "calibration")
+            .unwrap();
+        tmp.work.unregister("b1").unwrap();
+        tmp.work.register("b1", "夏目漱石", "現代小説", "train").unwrap();
+
+        // 相同正文的不同书籍 ID 仍禁止同时入池
         tmp.work.open("b3", "家で本を読む。").unwrap();
         assert!(tmp.work.register("b3", "別著者", "小説", "train").is_err());
-
-        // 已入池书籍不能重复注册
-        assert!(tmp.work.register("b1", "Natsume", "小説", "train").is_err());
     }
 
     #[test]
@@ -1457,11 +1530,11 @@ mod tests {
         ] {
             tmp.work.open(book, text).unwrap();
             tmp.work.register(book, author, "小説", split).unwrap();
-            seed_sample_at(&tmp.work, book, base_id + 1, 1, &format!("{book}_pure"));
-            seed_sample_at(&tmp.work, book, base_id + 2, 2, &format!("{book}_manual"));
-            seed_sample_at(&tmp.work, book, base_id + 3, 3, &format!("{book}_llm_ver"));
-            seed_sample_at(&tmp.work, book, base_id + 4, 4, &format!("{book}_assisted"));
-            seed_sample_at(&tmp.work, book, base_id + 5, 5, &format!("{book}_synth_leak"));
+            seed_sample_text(&tmp.work, book, base_id + 1, 1, &format!("{book}_pure"), text);
+            seed_sample_text(&tmp.work, book, base_id + 2, 2, &format!("{book}_manual"), text);
+            seed_sample_text(&tmp.work, book, base_id + 3, 3, &format!("{book}_llm_ver"), text);
+            seed_sample_text(&tmp.work, book, base_id + 4, 4, &format!("{book}_assisted"), text);
+            seed_sample_text(&tmp.work, book, base_id + 5, 5, &format!("{book}_synth_leak"), text);
             {
                 let db = tmp.work.db().unwrap();
                 db.execute(
@@ -1518,7 +1591,10 @@ mod tests {
         let out_strict = tmp.dir.join("out_strict");
         std::fs::create_dir_all(&out_strict).unwrap();
         let stats_strict = tmp.work.export_sets(&out_strict, false, false).unwrap();
-        assert_eq!(stats_strict, json!({"train": 2, "calibration": 1, "blind_test": 1}));
+        assert_eq!(stats_strict["train"], 2);
+        assert_eq!(stats_strict["calibration"], 1);
+        assert_eq!(stats_strict["blind_test"], 1);
+        assert_eq!(stats_strict["blind_test_scopes"]["cross_author"], 1);
         assert_eq!(read_ids(out_strict.join("train.jsonl")), vec![101, 102]);
         assert_eq!(read_ids(out_strict.join("calibration.jsonl")), vec![201]);
         assert_eq!(read_ids(out_strict.join("blind_test.jsonl")), vec![301]);
@@ -1527,10 +1603,140 @@ mod tests {
         let out_full = tmp.dir.join("out_full");
         std::fs::create_dir_all(&out_full).unwrap();
         let stats_full = tmp.work.export_sets(&out_full, true, true).unwrap();
-        assert_eq!(stats_full, json!({"train": 4, "calibration": 1, "blind_test": 1}));
+        assert_eq!(stats_full["train"], 4);
+        assert_eq!(stats_full["calibration"], 1);
+        assert_eq!(stats_full["blind_test"], 1);
         assert_eq!(read_ids(out_full.join("train.jsonl")), vec![101, 102, 103, 104]);
         assert_eq!(read_ids(out_full.join("calibration.jsonl")), vec![201]);
         assert_eq!(read_ids(out_full.join("blind_test.jsonl")), vec![301]);
+    }
+
+    #[test]
+    fn split_book_and_export_enforce_zero_sentence_overlap_and_eval_scopes() {
+        let tmp = TempWorkspace::new("readux_ann_split_and_overlap");
+        tmp.work.open("mix", "家で本を読む。森で鳥が鳴く。川で魚が跳ねる。山で風が吹く。").unwrap();
+        tmp.work.register("mix", "著者M", "小説", "train").unwrap();
+
+        let seed_with_sentence = |book: &str, id: i64, sent_idx: usize, offset: usize, sent_text: &str, did: &str| {
+            let plan = tmp.work.plan(book).unwrap();
+            let v = version(&plan);
+            let db = tmp.work.db().unwrap();
+            let sentence = make_sentence(sent_text);
+            let point = make_point(did, &["loc", "means"]);
+            db.execute(
+                "INSERT OR REPLACE INTO contexts VALUES(?,?,?,?,?,?)",
+                params![book, &v, 0usize, sent_idx, rmp_serde::to_vec_named(&sentence).unwrap(), offset],
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,point,rule_id,options)
+                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                params![id, book, &v, 0usize, sent_idx, offset, did, "relation", "で", "で", sent_text, rmp_serde::to_vec_named(&point).unwrap(), "rule.de", "loc,means"],
+            )
+            .unwrap();
+        };
+
+        // 同一句子内的两个裁决点必须同属一个集合；另外 3 句分别承载训练/校准/盲测
+        seed_with_sentence("mix", 1, 0, 1, "家で本を読む。", "m_s0_a");
+        seed_with_sentence("mix", 2, 0, 2, "家で本を読む。", "m_s0_b");
+        seed_with_sentence("mix", 3, 1, 10, "森で鳥が鳴く。", "m_s1");
+        seed_with_sentence("mix", 4, 2, 20, "川で魚が跳ねる。", "m_s2");
+        seed_with_sentence("mix", 5, 3, 30, "山で風が吹く。", "m_s3");
+
+        // 书内按句切分，同句 sample 1 和 2 必须落在同一个 split
+        let split_res = tmp.work.split_book("mix", 50, 25, 25, Some(7)).unwrap();
+        assert_eq!(split_res["sentences"], 4);
+        let d1 = tmp.work.detail("mix", 1).unwrap();
+        let d2 = tmp.work.detail("mix", 2).unwrap();
+        assert_eq!(d1["split"], d2["split"]);
+        assert_eq!(d1["book_split"], "mixed");
+
+        // 手动按句指定：句 0 -> train，句 1 -> blind_test（同书），并加入一本同句重复的训练集书与一本跨作者盲测书
+        tmp.work.set_sample_split("mix", 1, Some("train")).unwrap();
+        assert_eq!(tmp.work.detail("mix", 2).unwrap()["split"], "train");
+        tmp.work.set_sample_split("mix", 3, Some("blind_test")).unwrap();
+        tmp.work.set_sample_split("mix", 4, Some("calibration")).unwrap();
+        tmp.work.set_sample_split("mix", 5, Some("train")).unwrap();
+
+        for id in [1i64, 2, 3, 4, 5] {
+            tmp.work.review("mix", id, "confirmed", Some("loc".into()), None, "").unwrap();
+        }
+        {
+            let db = tmp.work.db().unwrap();
+            db.execute("UPDATE samples SET origin='random' WHERE id IN (1,2,3,4,5)", []).unwrap();
+        }
+
+        // 另一本训练集书籍包含与 blind_test 相同的句子「森で鳥が鳴く。」以及独立句子「空で星が光る。」
+        tmp.work.open("tr_dup", "森で鳥が鳴く。空で星が光る。").unwrap();
+        tmp.work.register("tr_dup", "著者X", "随筆", "train").unwrap();
+        seed_with_sentence("tr_dup", 10, 0, 1, "森で鳥が鳴く。", "dup_overlap");
+        seed_with_sentence("tr_dup", 11, 1, 10, "空で星が光る。", "dup_clean");
+        for id in [10i64, 11] {
+            tmp.work.review("tr_dup", id, "confirmed", Some("means".into()), None, "").unwrap();
+        }
+        {
+            let db = tmp.work.db().unwrap();
+            db.execute("UPDATE samples SET origin='random' WHERE id IN (10,11)", []).unwrap();
+        }
+
+        // 跨作者盲测书籍
+        tmp.work.open("bt_cross", "海で波が立つ。").unwrap();
+        tmp.work.register("bt_cross", "著者Y", "随筆", "blind_test").unwrap();
+        seed_with_sentence("bt_cross", 20, 0, 1, "海で波が立つ。", "bt_cross_1");
+        tmp.work.review("bt_cross", 20, "confirmed", Some("loc".into()), None, "").unwrap();
+        {
+            let db = tmp.work.db().unwrap();
+            db.execute("UPDATE samples SET origin='random' WHERE id=20", []).unwrap();
+        }
+
+        // overview 统计应检测出 1 条跨集重叠句
+        let ov = tmp.work.overview().unwrap();
+        assert_eq!(ov["summary"]["overlap_sentences"], 1);
+        assert_eq!(ov["summary"]["eval_breakdown"]["blind_test"]["in_book"], 1);
+        assert_eq!(ov["summary"]["eval_breakdown"]["blind_test"]["cross_author"], 1);
+
+        // 导出：优先级 blind_test > calibration > train，重叠句「森で鳥が鳴く。」自动从 train 剔除
+        let out = tmp.dir.join("out_disjoint");
+        std::fs::create_dir_all(&out).unwrap();
+        let stats = tmp.work.export_sets_with_options(&out, false, false, false).unwrap();
+        assert_eq!(stats["overlap_dropped"]["train"], 1);
+        assert_eq!(stats["blind_test"], 2);
+        assert_eq!(stats["blind_test_scopes"]["in_book"], 1);
+        assert_eq!(stats["blind_test_scopes"]["cross_author"], 1);
+        assert_eq!(stats["train"], 4);
+
+        let read_lines = |p: PathBuf| -> Vec<Value> {
+            std::fs::read_to_string(p)
+                .unwrap()
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(|l| serde_json::from_str::<Value>(l).unwrap())
+                .collect()
+        };
+        let train_items = read_lines(out.join("train.jsonl"));
+        let blind_items = read_lines(out.join("blind_test.jsonl"));
+        let cal_items = read_lines(out.join("calibration.jsonl"));
+
+        let sents_of = |items: &[Value]| -> std::collections::BTreeSet<String> {
+            items
+                .iter()
+                .map(|v| v["sentence"]["sentence_text"].as_str().unwrap().trim().to_owned())
+                .collect()
+        };
+        let tr_s = sents_of(&train_items);
+        let bl_s = sents_of(&blind_items);
+        let ca_s = sents_of(&cal_items);
+        assert!(tr_s.is_disjoint(&bl_s));
+        assert!(tr_s.is_disjoint(&ca_s));
+        assert!(bl_s.is_disjoint(&ca_s));
+
+        // 分别产出书中盲测与跨书盲测子集文件
+        let bt_in_book = read_lines(out.join("blind_test_in_book.jsonl"));
+        let bt_cross_book = read_lines(out.join("blind_test_cross_book.jsonl"));
+        assert_eq!(bt_in_book.len(), 1);
+        assert_eq!(bt_in_book[0]["eval_scope"], "in_book");
+        assert_eq!(bt_cross_book.len(), 1);
+        assert_eq!(bt_cross_book[0]["eval_scope"], "cross_author");
     }
 
     #[test]
@@ -1590,5 +1796,47 @@ mod tests {
         assert!(n3 >= 2);
         assert_eq!(tmp.work.detail("b1", 1).unwrap()["stale"], 3);
         assert_eq!(tmp.work.detail("b1", 2).unwrap()["stale"], 3);
+    }
+
+    #[test]
+    fn sync_catalog_if_needed_skips_unchanged_and_syncs_unsynced_rows() {
+        let tmp = TempWorkspace::new("readux_ann_sync_sig");
+        tmp.work.open("b1", "家で本を読む。").unwrap();
+        seed_sample_at(&tmp.work, "b1", 1, 1, "d1");
+
+        let matcher = json!({
+            "rules": [],
+            "relation_rules": [{
+                "id": "rule.de",
+                "entry_id": "で",
+                "trigger": "v1",
+                "disambiguation_pool": {
+                    "default_tier": "fast_local",
+                    "default_sense_id": "loc",
+                    "candidate_pool": ["loc", "means"],
+                    "hard_branches": [],
+                    "sense_display_map": {
+                        "loc": {"label": "场所", "gloss": "地点"},
+                        "means": {"label": "手段", "gloss": "方式"}
+                    }
+                }
+            }],
+            "morphology_group_rules": []
+        });
+
+        // 首次带签名同步：写入 policy=1 并记录目录签名
+        assert_eq!(tmp.work.sync_catalog_if_needed(&matcher, &matcher, "sig_v1").unwrap(), 1);
+        // 签名未变且无新增 policy IS NULL 行：直接跳过
+        assert_eq!(tmp.work.sync_catalog_if_needed(&matcher, &matcher, "sig_v1").unwrap(), 0);
+
+        // 模拟提取新增一条 policy IS NULL 的样本：同签名下仍能补齐该行
+        seed_sample_at(&tmp.work, "b1", 2, 3, "d2");
+        assert_eq!(tmp.work.sync_catalog_if_needed(&matcher, &matcher, "sig_v1").unwrap(), 1);
+        assert_eq!(tmp.work.sync_catalog_if_needed(&matcher, &matcher, "sig_v1").unwrap(), 0);
+
+        // 重复打开同书（复用缓存 Plan）结果稳定
+        let reopened = tmp.work.open("b1", "家で本を読む。").unwrap();
+        assert_eq!(reopened["rows"].as_array().unwrap().len(), 2);
+        assert_eq!(reopened["total"], 1);
     }
 }
