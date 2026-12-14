@@ -34,7 +34,10 @@ pub(crate) enum Action {
         id: i64,
         key: String,
     },
-    Export,
+    Export {
+        #[serde(default)]
+        status: Option<String>,
+    },
     ExportText {
         content: String,
         default_name: String,
@@ -75,12 +78,18 @@ pub(crate) async fn annotation_request(
                     let (option, reason) = suggest(&sample, &key)?;
                     work.suggest(&book, id, &option, &reason)
                 }
-                Action::Export => {
+                Action::Export { status } => {
+                    let target_status = status.as_deref().unwrap_or("confirmed");
+                    let default_name = if target_status == "doubt" {
+                        "readux-doubt-annotations.jsonl"
+                    } else {
+                        "readux-annotations.jsonl"
+                    };
                     let Some(file) = app
                         .dialog()
                         .file()
                         .add_filter("JSON Lines", &["jsonl"])
-                        .set_file_name("readux-annotations.jsonl")
+                        .set_file_name(default_name)
                         .blocking_save_file()
                     else {
                         return Ok(Value::Null);
@@ -90,7 +99,7 @@ pub(crate) async fn annotation_request(
                         return Err("请选择 .jsonl 文件".into());
                     }
                     Ok(json!(
-                        work.export(&book, BufWriter::new(File::create(path)?))?
+                        work.export_status(&book, target_status, BufWriter::new(File::create(path)?))?
                     ))
                 }
                 Action::ExportText {
