@@ -84,12 +84,16 @@ fn options(point: &DecisionPoint) -> String {
 // 旧上下文沿用原键。只移动样本索引，保留同位置的历史副本供核对。
 fn migrate(tx: &Connection, book: &str, v: &str) -> Result<usize> {
     let prefix = format!("{v}:%");
+    tx.execute("UPDATE samples SET origin=NULL WHERE book=? AND version=? AND origin='synthesis'
+        AND status='pending' AND assisted=0",params![book,v])?;
+    tx.execute("UPDATE samples SET provenance='llm_assist' WHERE book=? AND version=?
+        AND provenance='llm_synth' AND origin!='synthesis'",params![book,v])?;
     tx.execute(
         "UPDATE OR IGNORE units SET version=?1 WHERE book=?2 AND version LIKE ?3",
         params![v,book,prefix],
     )?;
     let mut query = tx.prepare(
-        "SELECT id,offset,layer,category,surface,point,
+        "SELECT id,offset,layer,category,surface,point,version,decision_id,
            status!='pending' OR suggestion IS NOT NULL OR selected IS NOT NULL
            OR scores IS NOT NULL OR note!='' OR reason IS NOT NULL AS edited
          FROM samples WHERE book=? AND version LIKE ? AND archived=0
@@ -97,15 +101,16 @@ fn migrate(tx: &Connection, book: &str, v: &str) -> Result<usize> {
     )?;
     let ids = query.query_map(params![book,prefix], |r| Ok((
         r.get::<_,i64>(0)?, r.get::<_,usize>(1)?, r.get::<_,String>(2)?,
-        r.get::<_,String>(3)?,r.get::<_,String>(4)?,r.get::<_,Vec<u8>>(5)?,r.get::<_,bool>(6)?
+        r.get::<_,String>(3)?,r.get::<_,String>(4)?,r.get::<_,Vec<u8>>(5)?,r.get::<_,String>(6)?,r.get::<_,String>(7)?,r.get::<_,bool>(8)?
     )))?.collect::<rusqlite::Result<Vec<_>>>()?;
     let mut count = 0;
-    for (id,offset,layer,category,surface,blob,edited) in ids {
+    for (id,offset,layer,category,surface,blob,old_version,decision,edited) in ids {
         use rusqlite::OptionalExtension;
         let target = tx.query_row(
             "SELECT id,point FROM samples WHERE book=? AND version=? AND offset=? AND layer=?
-             AND category=? AND surface=? AND archived=0 ORDER BY id DESC LIMIT 1",
-            params![book,v,offset,layer,category,surface],
+             AND category=? AND surface=? AND archived=0
+             AND context_version IS NOT ? ORDER BY decision_id=? DESC,id DESC LIMIT 1",
+            params![book,v,offset,layer,category,surface,old_version,decision],
             |r| Ok((r.get::<_,i64>(0)?,r.get::<_,Vec<u8>>(1)?)),
         ).optional()?;
         let point: DecisionPoint = rmp_serde::from_slice(&blob)?;
@@ -238,9 +243,33 @@ impl Workspace {
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
+    pub fn queue_rows(&self, ids: &[i64]) -> Result<Value> {
+        let db = self.db()?;
+        let mut query = db.prepare("SELECT * FROM pool WHERE id=?")?;
+        let mut rows = Vec::with_capacity(ids.len());
+        for id in ids {
+            rows.push(query.query_row([id], Self::row)?);
+        }
+        Ok(json!(rows))
+    }
+
+    pub fn refresh_unit(&self, service: &AnalysisService, book: &str, text: &str, index: usize) -> Result<Value> {
+        let plan = DocumentPlan::new(Some(book.to_owned()), text, Default::default());
+        if !self.db()?.query_row("SELECT EXISTS(SELECT 1 FROM corpus WHERE book=? AND version=?)",
+            params![book,plan.text_version], |r| r.get::<_,bool>(0))? {
+            return Err("正文已更新，请重新打开该书".into());
+        }
+        self.extract_unit(service, &plan, index)
+    }
+
     pub fn extract(&self, service: &AnalysisService, book: &str, index: usize) -> Result<Value> {
         let plan = self.plan(book)?;
-        let v = version(&plan);
+        self.extract_unit(service, &plan, index)
+    }
+
+    fn extract_unit(&self, service: &AnalysisService, plan: &DocumentPlan, index: usize) -> Result<Value> {
+        let book = &plan.id;
+        let v = version(plan);
         let unit = plan.units.get(index).ok_or("分析范围超出正文")?;
         let start = unit.context_range[0];
         let range = unit.anchor.char_range.map(|x| x - start);
@@ -439,7 +468,8 @@ impl Workspace {
              provenance=CASE WHEN ?1='pending' THEN NULL
                WHEN suggestion IS NULL AND assisted=1 THEN 'assisted'
                WHEN suggestion IS NULL THEN 'human'
-               WHEN ?1!='confirmed' THEN 'llm_synth'
+               WHEN ?1!='confirmed' AND origin='synthesis' THEN 'llm_synth'
+               WHEN ?1!='confirmed' THEN 'llm_assist'
                WHEN ?2=suggestion AND ?3 IS NULL THEN 'llm_verified' ELSE 'llm_corrected' END,
              stale=CASE WHEN stale=1 AND ?1='confirmed' THEN 0 ELSE stale END WHERE id=?5",
             params![status, selected, scores_json, note, id],
@@ -459,10 +489,11 @@ impl Workspace {
         if db.execute(
             "UPDATE samples SET suggestion=?1,reason=?2,model=?3,confidence=?4,rubric_version=?5,
              status=CASE WHEN status='doubt' THEN 'doubt' ELSE 'review' END,
-             origin=coalesce(origin,'manual'),provenance='llm_synth',assisted=1,
+             origin=CASE WHEN ?6 THEN 'synthesis' ELSE coalesce(origin,'manual') END,
+             provenance=CASE WHEN ?6 OR origin='synthesis' THEN 'llm_synth' ELSE 'llm_assist' END,assisted=1,
              selected=CASE WHEN ?6 OR origin='synthesis' THEN ?1 ELSE selected END
              WHERE id=?7 AND stale=0 AND status IN ('pending','review','doubt')
-             AND (?6=0 OR (status='pending' AND origin='synthesis' AND id IN
+             AND (?6=0 OR (status='pending' AND (origin IS NULL OR origin='synthesis') AND id IN
               (SELECT id FROM pool WHERE split='train')))",
             params![option,reason,model,confidence,revision,synthesis,id],
         )? == 0 {
