@@ -7,8 +7,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const configPath = resolve(root, "src-tauri/tauri.conf.json");
 const config = JSON.parse(readFileSync(configPath, "utf8"));
 const requireGenerated = process.argv.includes("--require-generated");
-const requiredBundles = [
+const trackedOnly = process.argv.includes("--tracked-only");
+const trackedBundles = [
   "data/dict-sources/starter.kdict",
+];
+const externalBundles = [
   "data/dict-sources/daijirin.kdict",
   "data/dict-sources/shogakukan.kdict",
   "data/dict-sources/crown.kdict",
@@ -16,12 +19,20 @@ const requiredBundles = [
 const resources = config.bundle?.resources ?? [];
 const resourceSources = Array.isArray(resources) ? resources : Object.keys(resources);
 
-for (const relativePath of requiredBundles) {
+for (const relativePath of trackedBundles) {
   if (!existsSync(resolve(root, relativePath))) throw new Error(`发行资源缺失：${relativePath}`);
   try {
     execFileSync("git", ["-C", root, "ls-files", "--error-unmatch", "--", relativePath], { stdio: "ignore" });
   } catch {
-    throw new Error(`发行资源未被 Git 跟踪：${relativePath}`);
+    throw new Error(`核心自研发行资源未被 Git 跟踪：${relativePath}`);
+  }
+}
+
+if (!trackedOnly) {
+  for (const relativePath of externalBundles) {
+    if (!existsSync(resolve(root, relativePath))) {
+      throw new Error(`三方词典资源缺失：${relativePath}（请运行 npm run setup:dev -- --packs dicts）`);
+    }
   }
 }
 
@@ -42,4 +53,5 @@ const version = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).
 if (process.env.GITHUB_REF?.startsWith("refs/tags/v") && process.env.GITHUB_REF !== `refs/tags/v${version}`) {
   throw new Error(`发布标签与安装包版本 ${version} 不一致。`);
 }
-console.log(`已确认 ${requiredBundles.length} 个 .kdict 资源存在且已被 Git 跟踪。`);
+const checkedCount = trackedOnly ? trackedBundles.length : trackedBundles.length + externalBundles.length;
+console.log(`已确认 ${checkedCount} 个 .kdict 资源校验通过。`);

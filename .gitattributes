@@ -1,1 +1,6 @@
-configs/unidic-nlp/morphology.json text eol=lf
+configs/unidic-nlp/morphology.json text eol=lf linguist-generated=true
+configs/unidic-nlp/constructions/compiled/*.json text eol=lf linguist-generated=true
+crates/readux-core/resources/grammar/compiled/*.json text eol=lf linguist-generated=true
+data/baselines/*.json text eol=lf linguist-generated=true -diff
+data/validation/*.json text eol=lf linguist-generated=true -diff
+data/validation/*.jsonl text eol=lf linguist-generated=true -diff

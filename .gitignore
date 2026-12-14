@@ -14,25 +14,33 @@ dist
 dist-ssr
 __pycache__/
 *.pyc
+/.pytest_cache/
+/.ruff_cache/
 /target/
-/target-lookup-review/
+/target-*/
 /.agents/
+/.worktrees/
+/worktrees/
 /packages/
 /release-resources/
 *.local
+*.tsbuildinfo
 /src/version/changelog.json
 /summary_merged.md
 
-# Local NLP dictionaries and generated runtime databases
-
+# Local NLP dictionaries, large generated baselines, and runtime databases
 public/library/
 /data/*
 !/data/baselines/
+/data/baselines/chapter-*.bunsetsu.json
 !/data/validation/
 !/data/validation/*.json
-!/data/dict-sources/
-!/data/dict-sources/*.kdict
+!/data/validation/*.jsonl
+!/data/validation/behavior/
 /data/validation/p4-sample-review.json
+!/data/dict-sources/
+/data/dict-sources/*.kdict
+!/data/dict-sources/starter.kdict
 /ipadic/
 /unidic-cwj-202512/
 /unidic-csj-202512/
@@ -40,6 +48,10 @@ public/library/
 /dist.zip
 *.dic
 *.mdx
+
+# 语法指南大体积分析与词典快照（通过 resources-v1 分发，保留 .ts 与课节源 JSON 跟踪）
+/src/grammar-guide/*-analysis.json
+/src/grammar-guide/*-dictionary.json
 
 # 可复现的结构依赖探测摘要；wheel 和模型缓存继续忽略
 !/experiments/syntax-provider-probe.json
@@ -54,5 +66,3 @@ public/library/
 *.njsproj
 *.sln
 *.sw?
-src/grammar-guide/
-src/grammar-guide/lesson-stage11-analysis.json
