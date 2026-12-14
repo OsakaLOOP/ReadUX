@@ -257,20 +257,23 @@ impl Workspace {
                     params![id, policy],
                 )?;
             }
-            let mut rows = tx.prepare(
-                "SELECT id,point,status,stale,category FROM samples WHERE rule_id=?
-                AND archived=0 AND stale NOT IN (2,3) AND (policy IS NULL OR ?=0)",
-            )?;
-            for row in rows.query_map(params![id, same], |r| {
-                Ok((
-                    r.get::<_, i64>(0)?,
-                    r.get::<_, Vec<u8>>(1)?,
-                    r.get::<_, String>(2)?,
-                    r.get::<_, i64>(3)?,
-                    r.get::<_, String>(4)?,
-                ))
-            })? {
-                let (sid, blob, status, stale, category) = row?;
+            // 先收集待同步行再执行写回，避免按 sample_rule(rule_id,policy) 扫描时因更新 policy=1 触发重复命中。
+            let matched = tx
+                .prepare(
+                    "SELECT id,point,status,stale,category FROM samples WHERE rule_id=?
+                    AND archived=0 AND stale NOT IN (2,3) AND (policy IS NULL OR ?=0)",
+                )?
+                .query_map(params![id, same], |r| {
+                    Ok((
+                        r.get::<_, i64>(0)?,
+                        r.get::<_, Vec<u8>>(1)?,
+                        r.get::<_, String>(2)?,
+                        r.get::<_, i64>(3)?,
+                        r.get::<_, String>(4)?,
+                    ))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            for (sid, blob, status, stale, category) in matched {
                 if category != rule["entry_id"] {
                     tx.execute("UPDATE samples SET stale=3 WHERE id=?", [sid])?;
                     continue;
