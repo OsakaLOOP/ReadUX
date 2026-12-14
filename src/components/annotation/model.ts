@@ -4,7 +4,32 @@ export type Layer = "relation" | "construction" | "group" | "voice" | "attachmen
 export type ViewMode = "detail" | "questionnaire";
 export type SortMode = "normal" | "random";
 
+export interface Overview {
+  books: { book: string; author: string; genre: string; split: string }[];
+  groups: Group[];
+}
+
+export interface Group {
+  category: string;
+  genre: string;
+  split: string;
+  books: number;
+  total: number;
+  todo: number;
+  pilot: number;
+  target: number | null;
+  confirmed: number;
+  doubt: number;
+  review: number;
+  stale: number;
+  available: number;
+}
+
 export interface AnnotationRow {
+  book_id: string;
+  origin: string | null;
+  provenance: string | null;
+  stale: number;
   id: number;
   offset: number;
   unit: number;
@@ -29,6 +54,12 @@ export interface CandidateHeadView {
 }
 
 export interface AnnotationDetail {
+  model: string | null;
+  rubric_version: number | null;
+  confidence: number | null;
+  origin: string | null;
+  provenance: string | null;
+  stale: number;
   id: number;
   sentence_start: number;
   status: Status;
