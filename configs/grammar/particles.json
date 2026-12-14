@@ -192,6 +192,19 @@
               "zh": "得到了老师的表扬。"
             }
           ]
+        },
+        {
+          "id": "particle:ni:manner",
+          "subtype": "格助詞",
+          "title": "方式与样态",
+          "meaning": "搭配姿态词、副词性名词或形容动词，标记动作进行的姿态、方式或样态。",
+          "connection": "姿态名词・形容动词词干＋に",
+          "examples": [
+            {
+              "ja": "後ろ手に扉を閉めた。",
+              "zh": "反手关上了门。"
+            }
+          ]
         }
       ]
     },
@@ -699,6 +712,192 @@
             {
               "ja": "明日は休みですよ。",
               "zh": "明天休息哦。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "particle:sae",
+      "headword": "さえ",
+      "reading": "さえ",
+      "pronunciation": "さえ",
+      "variants": [],
+      "senses": [
+        {
+          "id": "particle:sae:extreme",
+          "subtype": "副助詞",
+          "title": "极端例示",
+          "meaning": "举出极端或理应最基本的事例（“连……都”），暗示其余一般情况更不待言。",
+          "connection": "名词、部分格助词或用言连用形・て形＋さえ",
+          "examples": [
+            {
+              "ja": "子供でさえその理由を知っている。",
+              "zh": "连小孩子都知道那个原因。"
+            }
+          ]
+        },
+        {
+          "id": "particle:sae:condition",
+          "subtype": "副助詞",
+          "title": "最低条件",
+          "meaning": "与「〜ば／たら」等条件表达呼应，表示只要具备前项这一最低条件，后项就会成立（“只要……就”）。",
+          "connection": "名词、て形或用言连用形＋さえ＋条件形",
+          "examples": [
+            {
+              "ja": "時間さえあれば、ゆっくり本を読みたい。",
+              "zh": "只要有时间，就想静静地看书。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "particle:koso",
+      "headword": "こそ",
+      "reading": "こそ",
+      "pronunciation": "こそ",
+      "variants": [],
+      "senses": [
+        {
+          "id": "particle:koso:focus",
+          "subtype": "係助詞",
+          "title": "强调特指",
+          "meaning": "排他性地凸显并强调前项对象或范围（“正是……”“唯有……”），常带肯定、决心或重视语气。",
+          "connection": "名词或部分格助词＋こそ",
+          "examples": [
+            {
+              "ja": "今年こそ目標を達成したい。",
+              "zh": "今年一定要实现目标。"
+            }
+          ]
+        },
+        {
+          "id": "particle:koso:reason_condition",
+          "subtype": "係助詞",
+          "title": "前提／原因凸显",
+          "meaning": "接在「て」「から」等后，强调某一前提条件或决定性原因（“正因为……才”）。",
+          "connection": "て形或接续助词（から／ば）＋こそ",
+          "examples": [
+            {
+              "ja": "失敗したからこそ、多くのことを学べた。",
+              "zh": "正因为失败过，才学到了很多东西。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "particle:shika",
+      "headword": "しか",
+      "reading": "しか",
+      "pronunciation": "しか",
+      "variants": [],
+      "senses": [
+        {
+          "id": "particle:shika:restriction",
+          "subtype": "副助詞",
+          "title": "排他限定",
+          "meaning": "与否定谓语呼应（〜しか〜ない），表示除此之外别无其他，即“只有、仅仅”。",
+          "connection": "名词、数量词或用言普通形＋しか（＋否定谓语）",
+          "examples": [
+            {
+              "ja": "財布には千円しか入っていない。",
+              "zh": "钱包里只有一千日元。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "particle:sura",
+      "headword": "すら",
+      "reading": "すら",
+      "pronunciation": "すら",
+      "variants": [],
+      "senses": [
+        {
+          "id": "particle:sura:extreme",
+          "subtype": "副助詞",
+          "title": "极端举出",
+          "meaning": "举出极端的最低限度事例，表示“连……尚且”，多用于否定、让步或较正式的书面语。",
+          "connection": "名词、部分格助词或用言基本形等＋すら",
+          "examples": [
+            {
+              "ja": "忙しくて休む暇すらない。",
+              "zh": "忙得连休息的工夫都没有。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "particle:nante",
+      "headword": "なんて",
+      "reading": "なんて",
+      "pronunciation": "なんて",
+      "variants": [],
+      "senses": [
+        {
+          "id": "particle:nante:evaluative",
+          "subtype": "副助詞",
+          "title": "例示／评价",
+          "meaning": "提出例项或引用内容，并附加轻视、意外、惊讶或否定等主观评价，多见于口语。",
+          "connection": "名词、分句或引用内容＋なんて",
+          "examples": [
+            {
+              "ja": "そんなうまい話なんて信じない。",
+              "zh": "那种美事我才不信。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "particle:nado",
+      "headword": "など",
+      "reading": "など",
+      "pronunciation": "など",
+      "variants": [
+        {
+          "surface": "等",
+          "subtype": "副助詞",
+          "note": "汉字表记"
+        }
+      ],
+      "senses": [
+        {
+          "id": "particle:nado:listing",
+          "subtype": "副助詞",
+          "title": "非穷尽列举",
+          "meaning": "举出代表性事例，暗示还有其他同类事物，相当于“……等、之类的”；也可带出谦虚或轻视语气。",
+          "connection": "名词、分句或列举结构＋など",
+          "examples": [
+            {
+              "ja": "休日は本を読んだり散歩したりなどして過ごす。",
+              "zh": "休息日看看书、散散步什么的度过。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "particle:toka",
+      "headword": "とか",
+      "reading": "とか",
+      "pronunciation": "とか",
+      "variants": [],
+      "senses": [
+        {
+          "id": "particle:toka:listing",
+          "subtype": "副助詞",
+          "title": "举例／引述",
+          "meaning": "非穷尽列举一个或多个事例（“……啦……啦”），也可用于句末或引述中表示不确定或传闻。",
+          "connection": "名词、たり形或用言普通形＋とか",
+          "examples": [
+            {
+              "ja": "コーヒーとかお茶とか、好きなものを選んでください。",
+              "zh": "咖啡啦茶啦，请选自己喜欢的吧。"
             }
           ]
         }

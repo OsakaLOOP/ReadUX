@@ -356,4 +356,4 @@ build 生成配置并检查引用，内容相同时保留文件；check 在内�
 | 输入条件差异 | [显示规范](morphology_display_conventions.md#现有差异与待修订清单) | 依真实分词核实 `すぎる`、否定条件、可能性等输入许可 |
 | 文言输入边界 | [分类指南](morphology_rule_categories.md#助动词按功能和前接细分) | 按来源字段补齐额外前接形式的依据说明 |
 
-后续阶段模块设计见 [L8](case_dependencies.md)、[L9](grammar_patterns.md) 与 [L10](matching_usage.md)。
+后续阶段模块设计见 [L9](l9_unified_grammar_design_and_plan.md) 与 [L10](matching_usage.md)。

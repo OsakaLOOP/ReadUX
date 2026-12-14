@@ -1,6 +1,14 @@
+pub use crate::import::common::{ImportedEpub, ImportedEpubResource};
+use crate::import::common::{
+    append_inline_parts, finalize_imported_book, heading_equivalent, image_media_type,
+    is_colophon_title, is_external_reference, is_presentation_image,
+    is_structural_navigation_title, looks_like_chapter_title, normalize_inline_text,
+    normalize_paragraph, normalize_ruby_segment, normalize_spaced_title, parts_text, push_heading,
+    push_paragraph, token_list, CanonicalBlock, DocumentRole, InlinePart, LayoutHints, Metadata,
+};
+use crate::import::rich_ast::{BookWritingMode, PageProgression, RenditionLayout};
 use regex::Regex;
 use roxmltree::{Document, Node};
-use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 #[cfg(not(target_arch = "wasm32"))]
 use std::fs::File;
@@ -13,31 +21,6 @@ use zip::ZipArchive;
 
 const OPS_NAMESPACE: &str = "http://www.idpf.org/2007/ops";
 const XLINK_NAMESPACE: &str = "http://www.w3.org/1999/xlink";
-
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct ImportedEpub {
-    pub source_name: String,
-    pub title: String,
-    pub author: String,
-    pub date: String,
-    pub language: String,
-    pub markdown: String,
-    pub chapter_titles: Vec<String>,
-    pub resources: Vec<ImportedEpubResource>,
-    pub warnings: Vec<String>,
-}
-
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct ImportedEpubResource {
-    pub href: String,
-    pub media_type: String,
-    pub width: Option<u32>,
-    pub height: Option<u32>,
-    #[serde(skip_serializing)]
-    pub bytes: Vec<u8>,
-}
 
 #[derive(Debug, Error)]
 pub enum EpubImportError {
@@ -53,14 +36,6 @@ pub enum EpubImportError {
     Xml(#[from] roxmltree::Error),
     #[error("EPUB 文本不是 UTF-8：{0}")]
     Utf8(#[from] std::string::FromUtf8Error),
-}
-
-#[derive(Debug, Clone)]
-struct Metadata {
-    title: String,
-    author: String,
-    date: String,
-    language: String,
 }
 
 #[derive(Debug, Clone)]
@@ -82,6 +57,15 @@ struct PackageDocument {
     manifest: HashMap<String, ManifestItem>,
     spine: Vec<SpineItem>,
     role_hints: HashMap<String, Vec<String>>,
+    page_progression: PageProgression,
+    rendition_layout: RenditionLayout,
+}
+
+#[derive(Debug, Default, Clone)]
+struct CssStyleHints {
+    writing_mode: Option<BookWritingMode>,
+    tcy_classes: HashSet<String>,
+    bouten_classes: HashSet<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -89,17 +73,6 @@ struct NavigationEntry {
     title: String,
     path: String,
     fragment: Option<String>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DocumentRole {
-    Cover,
-    Illustration,
-    Toc,
-    Notice,
-    TitlePage,
-    Backmatter,
-    Content,
 }
 
 #[derive(Debug, Clone)]
@@ -116,21 +89,6 @@ struct SpineDocument {
     xhtml: String,
     role: DocumentRole,
     metrics: DocumentMetrics,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum CanonicalBlock {
-    Heading(String),
-    Paragraph(String),
-    Image { href: String, alt: String },
-}
-
-#[derive(Debug, Clone)]
-enum InlinePart {
-    Text(String),
-    Break,
-    Heading(String),
-    Image { href: String, alt: String },
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -188,7 +146,9 @@ pub fn import_epub_from_reader<R: Read + Seek>(
         },
     );
 
+    let css_hints = scan_package_stylesheets(&mut archive, &package, &opf_path);
     let mut blocks = Vec::new();
+    let mut section_blocks: Vec<(String, DocumentRole, Vec<CanonicalBlock>)> = Vec::new();
     let mut referenced_images = Vec::new();
     let first_body_path = chapters.first().map(|chapter| chapter.path.as_str());
     let mut body_started = first_body_path.is_none();
@@ -200,6 +160,7 @@ pub fn import_epub_from_reader<R: Read + Seek>(
             .get(&document.path)
             .map(Vec::as_slice)
             .unwrap_or_default();
+        let before = blocks.len();
         render_spine_document(
             document,
             targets,
@@ -209,35 +170,31 @@ pub fn import_epub_from_reader<R: Read + Seek>(
             &mut warnings,
             body_started,
         )?;
+        let produced = blocks[before..].to_vec();
+        if !produced.is_empty() {
+            section_blocks.push((document.path.clone(), document.role, produced));
+        }
     }
-    normalize_blocks(&mut blocks);
-
-    let chapter_titles = blocks
-        .iter()
-        .filter_map(|block| match block {
-            CanonicalBlock::Heading(title) if !is_toc_title(title) => Some(title.clone()),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-    let markdown = serialize_markdown(&metadata, &chapter_titles, &blocks);
     let resources = collect_image_resources(
         &mut archive,
         &known_images,
         &referenced_images,
         &mut warnings,
     )?;
-
-    Ok(ImportedEpub {
-        source_name: source_name.to_string(),
-        title: metadata.title,
-        author: metadata.author,
-        date: metadata.date,
-        language: metadata.language,
-        markdown,
-        chapter_titles,
+    let layout = LayoutHints {
+        page_progression: package.page_progression,
+        rendition_layout: package.rendition_layout,
+        writing_mode: css_hints.writing_mode,
+    };
+    Ok(finalize_imported_book(
+        source_name,
+        metadata,
+        layout,
+        &section_blocks,
+        blocks,
         resources,
         warnings,
-    })
+    ))
 }
 
 fn locate_opf<R: Read + Seek>(archive: &mut ZipArchive<R>) -> Result<String, EpubImportError> {
@@ -321,11 +278,26 @@ fn read_metadata(document: &Document<'_>, fallback_title: &str) -> Metadata {
             .filter(|value| !value.is_empty())
             .map(|value| value.get(..10).unwrap_or(&value).to_string())
     });
+    let description = text("description").and_then(|raw| {
+        // 清理 OPF dc:description 中常见的内联 HTML 标签与多余空白
+        static TAG_RE: OnceLock<Regex> = OnceLock::new();
+        let re = TAG_RE.get_or_init(|| Regex::new(r"<[^>]+>").unwrap());
+        let cleaned = re.replace_all(&raw, " ");
+        let normalized = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+        if normalized.is_empty() {
+            None
+        } else {
+            Some(normalized)
+        }
+    });
+    let publisher = text("publisher");
     Metadata {
         title: normalize_spaced_title(&text("title").unwrap_or_else(|| fallback_title.to_string())),
         author,
         date: date.unwrap_or_else(|| "未知".to_string()),
         language: text("language").unwrap_or_else(|| "ja".to_string()),
+        description,
+        publisher,
     }
 }
 
@@ -382,10 +354,37 @@ fn read_package(
         hints.extend(token_list(reference.attribute("type")));
         hints.extend(token_list(reference.attribute("title")));
     }
+    let page_progression = match spine_node
+        .attribute("page-progression-direction")
+        .map(|v| v.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("rtl") => PageProgression::Rtl,
+        Some("ltr") => PageProgression::Ltr,
+        _ => PageProgression::Default,
+    };
+    let rendition_layout = document
+        .descendants()
+        .find(|node| {
+            node.has_tag_name("meta") && node.attribute("property") == Some("rendition:layout")
+        })
+        .and_then(|node| node.text())
+        .map(|v| v.trim().to_ascii_lowercase())
+        .as_deref()
+        .map(|v| {
+            if v == "pre-paginated" {
+                RenditionLayout::PrePaginated
+            } else {
+                RenditionLayout::Reflowable
+            }
+        })
+        .unwrap_or(RenditionLayout::Reflowable);
     Ok(PackageDocument {
         manifest,
         spine,
         role_hints,
+        page_progression,
+        rendition_layout,
     })
 }
 
@@ -1079,101 +1078,6 @@ fn plain_inline_text(node: Node<'_, '_>) -> String {
     node.children().map(plain_inline_text).collect()
 }
 
-fn append_inline_parts(blocks: &mut Vec<CanonicalBlock>, parts: Vec<InlinePart>) {
-    let mut text = String::new();
-    let flush = |blocks: &mut Vec<CanonicalBlock>, text: &mut String| {
-        let paragraph = normalize_paragraph(text);
-        text.clear();
-        if !paragraph.is_empty() {
-            push_paragraph(blocks, paragraph);
-        }
-    };
-    for part in parts {
-        match part {
-            InlinePart::Text(value) => text.push_str(&value),
-            InlinePart::Break => flush(blocks, &mut text),
-            InlinePart::Heading(title) => {
-                flush(blocks, &mut text);
-                push_heading(blocks, title);
-            }
-            InlinePart::Image { href, alt } => {
-                flush(blocks, &mut text);
-                blocks.push(CanonicalBlock::Image { href, alt });
-            }
-        }
-    }
-    flush(blocks, &mut text);
-}
-
-fn push_heading(blocks: &mut Vec<CanonicalBlock>, title: String) {
-    let title = normalize_spaced_title(&normalize_paragraph(&title));
-    if title.is_empty() {
-        return;
-    }
-    if blocks.last().is_some_and(|block| match block {
-        CanonicalBlock::Heading(previous) => heading_equivalent(previous, &title),
-        _ => false,
-    }) {
-        return;
-    }
-    blocks.push(CanonicalBlock::Heading(title));
-}
-
-fn push_paragraph(blocks: &mut Vec<CanonicalBlock>, paragraph: String) {
-    if blocks.last().is_some_and(|block| match block {
-        CanonicalBlock::Heading(title) => heading_equivalent(title, &paragraph),
-        _ => false,
-    }) {
-        return;
-    }
-    blocks.push(CanonicalBlock::Paragraph(paragraph));
-}
-
-fn normalize_blocks(blocks: &mut Vec<CanonicalBlock>) {
-    blocks.dedup_by(|right, left| match (&*left, &*right) {
-        (CanonicalBlock::Heading(a), CanonicalBlock::Heading(b)) => heading_equivalent(a, b),
-        (CanonicalBlock::Image { href: a, .. }, CanonicalBlock::Image { href: b, .. }) => {
-            a.eq_ignore_ascii_case(b)
-        }
-        _ => false,
-    });
-}
-
-fn serialize_markdown(
-    metadata: &Metadata,
-    chapter_titles: &[String],
-    blocks: &[CanonicalBlock],
-) -> String {
-    let mut sections = vec![format!(
-        "---\ntitle: \"{}\"\nauthor: \"{}\"\ndate: \"{}\"\nlanguage: \"{}\"\n---",
-        escape_yaml(&metadata.title),
-        escape_yaml(&metadata.author),
-        escape_yaml(&metadata.date),
-        escape_yaml(&metadata.language)
-    )];
-    if !chapter_titles.is_empty() {
-        let mut toc = vec!["## 目次".to_string()];
-        toc.extend(chapter_titles.iter().map(|title| format!("- [[#{title}]]")));
-        sections.push(toc.join("\n"));
-    }
-    sections.extend(blocks.iter().map(|block| match block {
-        CanonicalBlock::Heading(title) => format!("## {title}"),
-        CanonicalBlock::Paragraph(text) => text.clone(),
-        CanonicalBlock::Image { href, alt } => {
-            let href = if href
-                .chars()
-                .any(|value| value.is_whitespace() || matches!(value, '(' | ')'))
-            {
-                format!("<{href}>")
-            } else {
-                href.clone()
-            };
-            format!("![{}]({href})", escape_markdown_alt(alt))
-        }
-    }));
-    format!("{}\n", sections.join("\n\n"))
-}
-
 fn image_entries<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
 ) -> Result<HashSet<String>, EpubImportError> {
@@ -1237,18 +1141,6 @@ fn collect_image_resources<R: Read + Seek>(
         });
     }
     Ok(resources)
-}
-
-fn image_media_type(path: &str) -> Option<&'static str> {
-    let extension = path.rsplit('.').next()?.to_ascii_lowercase();
-    match extension.as_str() {
-        "jpeg" | "jpg" => Some("image/jpeg"),
-        "png" => Some("image/png"),
-        "gif" => Some("image/gif"),
-        "webp" => Some("image/webp"),
-        "svg" => Some("image/svg+xml"),
-        _ => None,
-    }
 }
 
 fn resolve_reference(base_path: &str, reference: &str) -> (String, Option<String>) {
@@ -1420,17 +1312,6 @@ fn epub_type<'input>(node: Node<'input, 'input>) -> Option<&'input str> {
         .or_else(|| attribute_by_local_name(node, "type"))
 }
 
-fn token_list(value: Option<&str>) -> Vec<String> {
-    value
-        .unwrap_or_default()
-        .split(|character: char| {
-            character.is_whitespace() || matches!(character, '/' | '\\' | '.' | '_' | '-')
-        })
-        .filter(|value| !value.is_empty())
-        .map(|value| value.to_ascii_lowercase())
-        .collect()
-}
-
 fn heading_level(node: Node<'_, '_>) -> Option<usize> {
     match node.tag_name().name() {
         "h1" => Some(1),
@@ -1462,165 +1343,64 @@ fn is_structural_heading(node: Node<'_, '_>) -> bool {
         .any(|value| matches!(value.as_str(), "chapter" | "heading" | "headline" | "title"))
 }
 
-fn normalize_spaced_title(input: &str) -> String {
-    let trimmed = input.trim();
-    let characters = trimmed.chars().collect::<Vec<_>>();
-    let visible = characters
-        .iter()
-        .enumerate()
-        .filter(|(_, character)| !character.is_whitespace())
-        .collect::<Vec<_>>();
-    if visible.len() < 3 {
-        return trimmed.to_string();
-    }
-    let spaced_boundaries = visible
-        .windows(2)
-        .filter(|pair| {
-            characters[pair[0].0 + 1..pair[1].0]
-                .iter()
-                .all(|value| value.is_whitespace())
-        })
-        .filter(|pair| pair[1].0 > pair[0].0 + 1)
-        .count();
-    if spaced_boundaries >= 2 && spaced_boundaries * 2 >= visible.len() - 1 {
-        visible
-            .into_iter()
-            .map(|(_, character)| *character)
-            .collect()
-    } else {
-        trimmed.to_string()
-    }
-}
+fn scan_package_stylesheets<R: Read + Seek>(
+    archive: &mut ZipArchive<R>,
+    package: &PackageDocument,
+    opf_path: &str,
+) -> CssStyleHints {
+    let mut hints = CssStyleHints::default();
+    static CLASS_RULE: OnceLock<Regex> = OnceLock::new();
+    let rule_re = CLASS_RULE.get_or_init(|| Regex::new(r"(?s)([^{}]+)\{([^{}]+)\}").unwrap());
 
-fn normalize_inline_text(input: &str) -> String {
-    let mut collapsed = String::new();
-    let mut pending_space = false;
-    for character in input.replace('…', "...").chars() {
-        if character.is_ascii_whitespace() {
-            pending_space = !collapsed.is_empty();
+    for item in package.manifest.values() {
+        let is_css = item.media_type.eq_ignore_ascii_case("text/css")
+            || item.href.to_ascii_lowercase().ends_with(".css");
+        if !is_css {
             continue;
         }
-        if pending_space {
-            let previous = collapsed.chars().next_back();
-            if previous.is_some_and(|value| value.is_ascii_alphanumeric())
-                && character.is_ascii_alphanumeric()
+        let css_path = resolve_zip_path(opf_path, &item.href);
+        let Ok(css) = read_zip_text(archive, &css_path) else {
+            continue;
+        };
+        let lower = css.to_ascii_lowercase();
+        if hints.writing_mode.is_none() {
+            if lower.contains("writing-mode: vertical-rl")
+                || lower.contains("writing-mode:vertical-rl")
             {
-                collapsed.push(' ');
+                hints.writing_mode = Some(BookWritingMode::VerticalRl);
+            } else if lower.contains("writing-mode: horizontal-tb")
+                || lower.contains("writing-mode:horizontal-tb")
+            {
+                hints.writing_mode = Some(BookWritingMode::HorizontalTb);
             }
-            pending_space = false;
         }
-        collapsed.push(character);
+        for cap in rule_re.captures_iter(&css) {
+            let selector = &cap[1];
+            let body = cap[2].to_ascii_lowercase();
+            let is_tcy = body.contains("text-combine-upright")
+                || body.contains("-webkit-text-combine")
+                || body.contains("-epub-text-combine");
+            let is_bouten = body.contains("text-emphasis-style")
+                || body.contains("-webkit-text-emphasis-style")
+                || body.contains("-epub-text-emphasis-style");
+            if !is_tcy && !is_bouten {
+                continue;
+            }
+            for token in selector.split(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_' && c != '.') {
+                if let Some(cls) = token.strip_prefix('.') {
+                    if !cls.is_empty() {
+                        if is_tcy {
+                            hints.tcy_classes.insert(cls.to_string());
+                        }
+                        if is_bouten {
+                            hints.bouten_classes.insert(cls.to_string());
+                        }
+                    }
+                }
+            }
+        }
     }
-    collapsed
-}
-
-fn normalize_ruby_segment(input: &str) -> String {
-    normalize_inline_text(input).trim().to_string()
-}
-
-fn normalize_paragraph(input: &str) -> String {
-    normalize_inline_text(input)
-        .trim_matches(|character: char| character.is_ascii_whitespace())
-        .to_string()
-}
-
-fn parts_text(parts: &[InlinePart]) -> String {
-    parts
-        .iter()
-        .filter_map(|part| match part {
-            InlinePart::Text(value) => Some(value.as_str()),
-            _ => None,
-        })
-        .collect()
-}
-
-fn heading_equivalent(left: &str, right: &str) -> bool {
-    normalize_heading_key(left) == normalize_heading_key(right)
-}
-
-fn normalize_heading_key(value: &str) -> String {
-    static RUBY: OnceLock<Regex> = OnceLock::new();
-    static DASH: OnceLock<Regex> = OnceLock::new();
-    let without_ruby = RUBY
-        .get_or_init(|| Regex::new(r"《[^》]+》").unwrap())
-        .replace_all(value, "");
-    let normalized_dashes = DASH
-        .get_or_init(|| Regex::new(r"[-‐‑‒–—―─━]+").unwrap())
-        .replace_all(&without_ruby, "-");
-    normalized_dashes
-        .chars()
-        .filter(|character| !character.is_whitespace())
-        .collect::<String>()
-        .to_lowercase()
-}
-
-fn looks_like_chapter_title(title: &str) -> bool {
-    static PATTERN: OnceLock<Regex> = OnceLock::new();
-    PATTERN
-        .get_or_init(|| {
-            Regex::new(
-                r"(?i)(序章|終章|間章|外伝|付録|おまけ|あとがき|プロローグ|エピローグ|最終話|第[0-9０-９一二三四五六七八九十百]+[章話部]|^[0-9０-９一二三四五六七八九十百]+章|chapter|prologue|epilogue|afterword)",
-            )
-            .unwrap()
-        })
-        .is_match(title)
-}
-
-fn is_structural_navigation_title(title: &str) -> bool {
-    matches!(
-        normalize_heading_key(title).as_str(),
-        "目次"
-            | "もくじ"
-            | "contents"
-            | "tableofcontents"
-            | "表紙"
-            | "cover"
-            | "扉"
-            | "扉絵"
-            | "titlepage"
-            | "frontispiece"
-            | "本文"
-            | "start"
-            | "beginreading"
-    )
-}
-
-fn is_toc_title(title: &str) -> bool {
-    matches!(
-        normalize_heading_key(title).as_str(),
-        "目次" | "もくじ" | "contents"
-    )
-}
-
-fn is_colophon_title(title: &str) -> bool {
-    matches!(normalize_heading_key(title).as_str(), "奥付" | "colophon")
-}
-
-fn is_presentation_image(classes: &[String]) -> bool {
-    let has = |value: &str| classes.iter().any(|class| class == value);
-    (has("gaiji") && has("line"))
-        || (has("keep") && has("space"))
-        || has("spacer")
-        || has("separator")
-}
-
-fn is_external_reference(reference: &str) -> bool {
-    let lower = reference.trim().to_ascii_lowercase();
-    lower.starts_with("http:")
-        || lower.starts_with("https:")
-        || lower.starts_with("data:")
-        || lower.starts_with("javascript:")
-}
-
-fn escape_yaml(value: &str) -> String {
-    value
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace(['\r', '\n'], " ")
-}
-
-fn escape_markdown_alt(value: &str) -> String {
-    value.replace('\\', "\\\\").replace(']', "\\]")
+    hints
 }
 
 #[cfg(test)]
@@ -1980,4 +1760,69 @@ mod tests {
         writer.write_all(b"front").unwrap();
         writer.finish().unwrap();
     }
+
+    #[test]
+    fn rich_ast_coordinates_match_compiled_analysis_text_and_rtl_metadata() {
+        let entries: Vec<(&str, Vec<u8>)> = vec![
+            (
+                "META-INF/container.xml",
+                r#"<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/content.opf",
+                r#"<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>縦書きテスト</dc:title>
+    <dc:creator>著者</dc:creator>
+    <dc:language>ja</dc:language>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="css" href="style.css" media-type="text/css"/>
+    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine page-progression-direction="rtl">
+    <itemref idref="ch1"/>
+  </spine>
+</package>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/style.css",
+                b"html { writing-mode: vertical-rl; } .tcy { text-combine-upright: all; }".to_vec(),
+            ),
+            (
+                "OEBPS/nav.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="ch1.xhtml">第一章</a></li></ol></nav></body></html>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/ch1.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>第一章</h1><p><ruby>煙草<rt>たばこ</rt></ruby>を吸う。</p><p>𠮷野の<ruby>古<rt>ふる</rt>川<rt>かわ</rt></ruby>。</p></body></html>"#.as_bytes().to_vec(),
+            ),
+        ];
+        let mut cursor = std::io::Cursor::new(Vec::new());
+        {
+            let mut zip = zip::ZipWriter::new(&mut cursor);
+            let opts = zip::write::SimpleFileOptions::default();
+            for (name, bytes) in entries {
+                zip.start_file(name, opts).unwrap();
+                std::io::Write::write_all(&mut zip, &bytes).unwrap();
+            }
+            zip.finish().unwrap();
+        }
+        let epub = cursor.into_inner();
+        let imported = import_epub_from_reader("rtl.epub", "fallback", std::io::Cursor::new(epub))
+            .expect("import rtl epub");
+        assert_eq!(imported.rich_ast.publication.page_progression, PageProgression::Rtl);
+        assert_eq!(
+            imported.rich_ast.publication.default_writing_mode,
+            BookWritingMode::VerticalRl
+        );
+        let analysis_text = crate::reader_markdown::compile_analysis_text(&imported.markdown);
+        crate::import::rich_ast::validate_ast_coordinates(&imported.rich_ast, &analysis_text)
+            .expect("RichBookAst coordinates must match compile_analysis_text");
+        assert_eq!(imported.rich_ast.toc.len(), 1);
+        assert_eq!(imported.rich_ast.toc[0].title, "第一章");
+    }
+
 }

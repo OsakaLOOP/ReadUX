@@ -32,7 +32,9 @@ use std::{
 use crate::dictionary::targets::{IndexedLookupTargetGroup, LookupTargetGroup};
 
 const DICTIONARY_FOREGROUND_POOL_SIZE: usize = 3;
-const COMPLETE_UNIT_CACHE_VERSION: &str = "readux.complete-unit.v15-fastkey";
+const WARM_FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
+const WARM_FLUSH_MIN_DIRTY: usize = 512;
+const COMPLETE_UNIT_CACHE_VERSION: &str = "readux.complete-unit.v16-l9";
 
 fn dictionary_background_pool_size() -> usize {
     std::thread::available_parallelism()
@@ -142,6 +144,15 @@ impl DictionaryPool {
             }
         }
     }
+
+    /// 周期性落盘：`try_lock` 避免与首次初始化或检出争用，目标元数据缓存在各分叉间共享，取任一实例即可。
+    fn flush_warm_cache_if_dirty(&self, min_dirty: usize) {
+        if let Ok(state) = self.state.try_lock() {
+            if let Some(dict) = state.foreground.first().or_else(|| state.background.first()) {
+                dict.flush_warm_cache_if_dirty(min_dirty);
+            }
+        }
+    }
 }
 
 pub struct AnalysisEngine {
@@ -162,11 +173,13 @@ pub struct AnalysisEngine {
     query_cache: Mutex<AnalysisCache<Value>>,
     cache_v2: CacheV2Store,
     pub frozen: FrozenSourceStore,
+    system1: crate::disambiguation::System1,
     pub external: ProviderManager,
     pub active_live_external: std::sync::atomic::AtomicUsize,
     pub rules: RuleStore,
     pub cancellation: Arc<AtomicU64>,
     pub performance: PerformanceRecorder,
+    last_warm_flush: Mutex<Instant>,
 }
 
 impl Drop for AnalysisEngine {
@@ -215,12 +228,31 @@ impl AnalysisEngine {
             query_cache: Mutex::new(AnalysisCache::new(16 * 1024 * 1024)),
             cache_v2,
             frozen,
+            system1: crate::disambiguation::System1::load(),
             external,
             active_live_external: std::sync::atomic::AtomicUsize::new(0),
             rules,
             cancellation,
             performance: PerformanceRecorder::default(),
+            last_warm_flush: Mutex::new(Instant::now()),
         }
+    }
+
+    /// 后台单元完成后调用：按间隔与新增词条数阈值在独立线程中落盘高频词元数据快照，
+    /// 使下次冷启动不依赖进程正常析构，且不阻塞分析工作线程。
+    pub fn schedule_warm_cache_flush(self: &Arc<Self>) {
+        let Ok(mut last) = self.last_warm_flush.try_lock() else {
+            return;
+        };
+        if last.elapsed() < WARM_FLUSH_INTERVAL {
+            return;
+        }
+        *last = Instant::now();
+        drop(last);
+        let engine = self.clone();
+        let _ = std::thread::Builder::new()
+            .name("readux-warm-flush".into())
+            .spawn(move || engine.dictionary.flush_warm_cache_if_dirty(WARM_FLUSH_MIN_DIRTY));
     }
 
     /// 进程/应用启动后在低优先级后台并行预热词典池（含 Layer 1 微索引与热身快照）与主 UniDic CWJ，
@@ -319,12 +351,16 @@ impl AnalysisEngine {
             "schema": readux_nlp::model::SCHEMA,
             "phrase_schema": readux_nlp::phrase::SCHEMA,
             "phrase_revision": readux_nlp::phrase::ALGORITHM_REVISION,
+            "construction_schema": readux_nlp::construction::SCHEMA,
+            "construction_revision": readux_nlp::construction::ALGORITHM_REVISION,
+            "construction_catalog_revision": readux_nlp::construction::catalog_revision(),
             "complete_cache_version": COMPLETE_UNIT_CACHE_VERSION,
             "providers": [
                 {"register":"cwj", "available": self.paths.cwj.is_file(), "loaded": self.cwj_provider.get().is_some()},
                 {"register":"csj", "available": self.paths.csj.is_file(), "loaded": self.csj_provider.get().is_some()}
             ],
             "frozen": frozen,
+            "system1": self.system1.status(),
         })
     }
 
@@ -370,7 +406,12 @@ impl AnalysisEngine {
         key_hasher.update_str(readux_nlp::model::SCHEMA);
         key_hasher.update_str(readux_nlp::phrase::SCHEMA);
         key_hasher.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
+        key_hasher.update_str(readux_nlp::construction::SCHEMA);
+        key_hasher.update_u64(readux_nlp::construction::ALGORITHM_REVISION as u64);
+        key_hasher.update_str(readux_nlp::construction::catalog_revision());
         key_hasher.update_str(morphology_config_digest());
+        let live = settings.source_policy == SourcePolicy::LiveOnly;
+        self.system1.update_key(&mut key_hasher, &self.frozen, &prepared.mapping.text_sha256, live);
         key_hasher.update_str(&prepared.mapping.source_sha256);
         let _ = serde_json::to_writer(&mut key_hasher, &routing);
         let _ = serde_json::to_writer(&mut key_hasher, &resources);
@@ -386,8 +427,11 @@ impl AnalysisEngine {
         }
         stage_timings.push(StageTiming::new("unidic", unidic_started));
         let unify_started = Instant::now();
-        let mut document =
-            readux_nlp::unify::unify_with_external(prepared, source, routing, artifacts)?;
+        let sources = artifacts.iter().map(|a| SourceArtifact::from_syntax(a, &prepared.text))
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut execution = self.system1.start(&self.frozen, &prepared.mapping.text_sha256, live, settings.auto_freeze_sources);
+        let mut document = readux_nlp::unify::unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
+        execution.finish();
         if let Some(value) = grammar {
             readux_nlp::grammar::validate(&value, &document.text, &document.morphemes)?;
             document.grammar = readux_nlp::grammar::merge(document.grammar, value);
@@ -621,6 +665,8 @@ impl AnalysisEngine {
     fn compute_layered_digests(
         &self,
         source_sha256: &str,
+        text_sha256: &str,
+        policy: SourcePolicy,
         routing: &RegisterRouting,
         range: [usize; 2],
         frozen_unidic: Option<&(String, String)>,
@@ -638,7 +684,11 @@ impl AnalysisEngine {
         b_hasher.update_str(readux_nlp::model::SCHEMA);
         b_hasher.update_str(readux_nlp::phrase::SCHEMA);
         b_hasher.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
+        b_hasher.update_str(readux_nlp::construction::SCHEMA);
+        b_hasher.update_u64(readux_nlp::construction::ALGORITHM_REVISION as u64);
+        b_hasher.update_str(readux_nlp::construction::catalog_revision());
         b_hasher.update_str(morphology_config_digest());
+        self.system1.update_key(&mut b_hasher, &self.frozen, text_sha256, policy == SourcePolicy::LiveOnly);
         b_hasher.update_str(source_sha256);
         b_hasher.update_usize(routing.runs.len());
         for run in &routing.runs {
@@ -727,6 +777,8 @@ impl AnalysisEngine {
         };
         Ok(self.compute_layered_digests(
             &prepared.mapping.source_sha256,
+            &prepared.mapping.text_sha256,
+            policy,
             routing,
             range,
             frozen_unidic.as_ref(),
@@ -807,6 +859,8 @@ impl AnalysisEngine {
             };
             let (b_key, c_key) = self.compute_layered_digests(
                 &prepared.mapping.source_sha256,
+                &prepared.mapping.text_sha256,
+                policy,
                 &routing,
                 range,
                 frozen_unidic,
@@ -1048,11 +1102,13 @@ impl AnalysisEngine {
             ginza_started,
         );
         let unify_started = Instant::now();
-        let mut value = if ginza_frozen {
-            readux_nlp::unify::unify_with_verified_sources(prepared, source, routing, &sources)?
-        } else {
-            readux_nlp::unify::unify_with_sources(prepared, source, routing, &sources)?
-        };
+        if !ginza_frozen {
+            for artifact in &sources { artifact.validate_lightweight(prepared.text.chars().count())?; }
+        }
+        let mut execution = self.system1.start(&self.frozen, &prepared.mapping.text_sha256,
+            policy == SourcePolicy::LiveOnly, settings.auto_freeze_sources);
+        let mut value = readux_nlp::unify::unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
+        let decisions_frozen = execution.finish();
         let unify_timing = StageTiming::new("unify", unify_started);
         let lookup_started = Instant::now();
         let lookup = self.lookup_targets_group_for(&value, range, "background")?;
@@ -1076,7 +1132,7 @@ impl AnalysisEngine {
         let (store_b_key, store_c_key, store_cache_key) =
             if settings.auto_freeze_sources
                 && policy != SourcePolicy::LiveOnly
-                && (!unidic_frozen || !ginza_frozen)
+                && (!unidic_frozen || !ginza_frozen || decisions_frozen)
             {
                 if let Ok((fb, fc)) =
                     self.layered_cache_digests(prepared, &document.routing, range, policy)
@@ -1119,8 +1175,11 @@ impl AnalysisEngine {
         let unidic_timing = StageTiming::new("unidic", unidic_started);
         let unify_started = Instant::now();
         let sources = vec![(*artifact).clone()];
-        let mut value =
-            readux_nlp::unify::unify_with_verified_sources(prepared, source, routing, &sources)?;
+        let settings = self.settings_snapshot()?;
+        let mut execution = self.system1.start(&self.frozen, &prepared.mapping.text_sha256,
+            settings.source_policy == SourcePolicy::LiveOnly, settings.auto_freeze_sources);
+        let mut value = readux_nlp::unify::unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
+        execution.finish();
         let unify_timing = StageTiming::new("unify", unify_started);
         let lookup_started = Instant::now();
         let lookup = self.lookup_targets_group_for(&value, range, "background")?;
@@ -1139,6 +1198,7 @@ impl AnalysisEngine {
         let doc = self.cache_v2.get_layer_b(b_key)?;
         if doc.schema != readux_nlp::model::SCHEMA
             || doc.phrase.schema != readux_nlp::phrase::SCHEMA
+            || doc.construction.schema != readux_nlp::construction::SCHEMA
             || doc.text.len() != prepared.text.len()
             || doc.external_sources.is_empty()
         {
@@ -1225,12 +1285,17 @@ impl AnalysisEngine {
             annotations: document.author_ruby.clone(),
             mapping: document.preparation.clone(),
         };
-        let mut updated = readux_nlp::unify::unify_with_sources(
+        for artifact in &sources { artifact.validate_lightweight(prepared.text.chars().count())?; }
+        let mut execution = self.system1.start(&self.frozen, &prepared.mapping.text_sha256,
+            settings.source_policy == SourcePolicy::LiveOnly, settings.auto_freeze_sources);
+        let mut updated = readux_nlp::unify::unify_with_engine(
             &prepared,
             document.source.clone(),
             document.routing.clone(),
             &sources,
+            &mut execution,
         )?;
+        execution.finish();
         updated.ruby_validations = document.ruby_validations.clone();
         let grammar_overlay = readux_nlp::grammar::GrammarArtifact {
             schema: readux_nlp::grammar::SCHEMA.into(),

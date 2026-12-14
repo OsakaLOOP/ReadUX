@@ -1,0 +1,805 @@
+{
+  "schema": "readux.relation-rules-source.v1",
+  "category": "case_and_stack",
+  "rules": [
+    {
+      "id": "r1.case.ga",
+      "entry_id": "relation.case.ga",
+      "target_kind": "case_relation",
+      "short_label": "主语",
+      "refined_role_title": "动作主体",
+      "preserves_l7_label": true,
+      "priority": 100,
+      "default_sense_id": "subject_agent",
+      "sense_branches": [
+        {
+          "when": "pred_state_object_ga",
+          "sense_id": "subject_state_object",
+          "short_label": "主语",
+          "refined_role_title": "状态对象",
+          "preserves_l7_label": true
+        },
+        {
+          "when": "default",
+          "sense_id": "subject_agent",
+          "short_label": "主语",
+          "refined_role_title": "动作主体",
+          "preserves_l7_label": true
+        }
+      ],
+      "match": { "primary_particle": "が" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.wo",
+      "entry_id": "relation.case.wo",
+      "target_kind": "case_relation",
+      "short_label": "直宾",
+      "refined_role_title": "动作对象",
+      "preserves_l7_label": true,
+      "priority": 100,
+      "default_sense_id": "direct_object",
+      "sense_branches": [
+        {
+          "when": "pred_wo_departure",
+          "sense_id": "source_departure",
+          "short_label": "起点",
+          "refined_role_title": "离开起点",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "pred_wo_traversal",
+          "sense_id": "route_traverse",
+          "short_label": "路径",
+          "refined_role_title": "经过路径",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "default",
+          "sense_id": "direct_object",
+          "short_label": "直宾",
+          "refined_role_title": "动作对象",
+          "preserves_l7_label": true
+        }
+      ],
+      "match": { "primary_particle": "を" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.ni",
+      "entry_id": "relation.case.ni",
+      "target_kind": "case_relation",
+      "short_label": "对象",
+      "refined_role_title": "着点与对象",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "default_sense_id": "target_recipient",
+      "sense_branches": [
+        {
+          "when": "pred_passive_or_causative & arg_animate",
+          "sense_id": "agent_passive",
+          "short_label": "施事",
+          "refined_role_title": "被动与使役参与者",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "arg_time_entity_or_hint",
+          "sense_id": "time_point",
+          "short_label": "时间",
+          "refined_role_title": "时间点",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "arg_verb_continuative & pred_motion_purpose",
+          "sense_id": "purpose",
+          "short_label": "目的",
+          "refined_role_title": "移动目的",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "pred_change_result",
+          "sense_id": "result_change",
+          "short_label": "变化",
+          "refined_role_title": "变化结果",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "pred_existential_static",
+          "sense_id": "location_exist",
+          "short_label": "存在处",
+          "refined_role_title": "存在场所",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "pred_motion_goal",
+          "sense_id": "goal_destination",
+          "short_label": "着点",
+          "refined_role_title": "移动着点",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "arg_adj_or_keiyoushi_noun | arg_adverb_manner",
+          "sense_id": "manner_state",
+          "short_label": "方式",
+          "refined_role_title": "方式与样态",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "pred_interpersonal | arg_person_entity | arg_pron",
+          "sense_id": "target_recipient",
+          "short_label": "对象",
+          "refined_role_title": "动作对象",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "arg_location_entity",
+          "sense_id": "goal_destination",
+          "candidate_sense_ids": ["location_exist"],
+          "short_label": "着点",
+          "refined_role_title": "场所与着点",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "when": "pred_passive_or_causative",
+          "sense_id": "target_recipient",
+          "candidate_sense_ids": ["agent_passive", "goal_destination", "location_exist", "manner_state"],
+          "short_label": "对象",
+          "refined_role_title": "动作对象",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "when": "default",
+          "sense_id": "target_recipient",
+          "candidate_sense_ids": ["goal_destination", "location_exist", "manner_state"],
+          "short_label": "对象",
+          "refined_role_title": "动作对象",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        }
+      ],
+      "match": { "primary_particle": "に" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.de",
+      "entry_id": "relation.case.de",
+      "target_kind": "case_relation",
+      "short_label": "场所",
+      "refined_role_title": "场所与手段",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "default_sense_id": "location_action",
+      "sense_branches": [
+        {
+          "when": "pred_absent & arg_time_entity_or_hint",
+          "sense_id": "temporal_or_ellipsis",
+          "short_label": "时间",
+          "refined_role_title": "时间背景・句末省略",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "when": "pred_absent",
+          "sense_id": "ellipsis_or_copula",
+          "short_label": "省略",
+          "refined_role_title": "断定中顿・句末省略",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "when": "arg_location_entity | arg_org_entity",
+          "sense_id": "location_action",
+          "short_label": "场所",
+          "refined_role_title": "动作场所",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "arg_means_tool",
+          "sense_id": "means_tool",
+          "short_label": "手段",
+          "refined_role_title": "手段与材料",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "arg_scope_limit",
+          "sense_id": "scope_limit",
+          "short_label": "范围",
+          "refined_role_title": "范围与基准",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "default",
+          "sense_id": "location_action",
+          "candidate_sense_ids": ["means_tool", "cause_reason", "scope_limit"],
+          "short_label": "场所",
+          "refined_role_title": "动作场所与手段",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        }
+      ],
+      "match": { "primary_particle": "で" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.he",
+      "entry_id": "relation.case.he",
+      "target_kind": "case_relation",
+      "short_label": "着点",
+      "refined_role_title": "移动方向",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "default_sense_id": "goal_destination",
+      "match": { "primary_particle": "へ" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.kara",
+      "entry_id": "relation.case.kara",
+      "target_kind": "case_relation",
+      "short_label": "起点",
+      "refined_role_title": "起点与来源",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "default_sense_id": "source_origin",
+      "match": { "primary_particle": "から" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.made",
+      "entry_id": "relation.case.made",
+      "target_kind": "case_relation",
+      "short_label": "终点",
+      "refined_role_title": "终点与限度",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "default_sense_id": "limit_extent",
+      "match": { "primary_particle": "まで" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.yori",
+      "entry_id": "relation.case.yori",
+      "target_kind": "case_relation",
+      "short_label": "基准",
+      "refined_role_title": "比较基准",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "default_sense_id": "comparison_base",
+      "match": { "primary_particle": "より" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.hodo",
+      "entry_id": "relation.case.hodo",
+      "target_kind": "case_relation",
+      "short_label": "程度",
+      "refined_role_title": "程度与比较基准",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "default_sense_id": "degree_comparison",
+      "sense_branches": [
+        {
+          "when": "pred_negative",
+          "sense_id": "negative_comparison",
+          "short_label": "基准",
+          "refined_role_title": "否定比较基准",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "default",
+          "sense_id": "degree_comparison",
+          "short_label": "程度",
+          "refined_role_title": "程度基准",
+          "preserves_l7_label": false
+        }
+      ],
+      "match": { "primary_particle": "ほど" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.to",
+      "entry_id": "relation.case.to",
+      "target_kind": "case_relation",
+      "short_label": "共同",
+      "refined_role_title": "共同与引用",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "default_sense_id": "comitative",
+      "sense_branches": [
+        {
+          "when": "role_quote_complement",
+          "sense_id": "quote_content",
+          "short_label": "引用",
+          "refined_role_title": "引用内容",
+          "preserves_l7_label": true
+        },
+        {
+          "when": "pred_change_result",
+          "sense_id": "result_change",
+          "short_label": "结果",
+          "refined_role_title": "变化结果",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "default",
+          "sense_id": "comitative",
+          "short_label": "共同",
+          "refined_role_title": "共同对方",
+          "preserves_l7_label": false
+        }
+      ],
+      "match": { "primary_particle": "と" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.adverbial_ha",
+      "entry_id": "relation.case.adverbial_ha",
+      "target_kind": "case_relation",
+      "short_label": "对比",
+      "refined_role_title": "方式与副词焦点",
+      "preserves_l7_label": false,
+      "priority": 115,
+      "default_sense_id": "adverbial_contrast_focus",
+      "match": {
+        "primary_particle": "は",
+        "condition": "arg_adverbial_ni_or_adv"
+      },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.ha",
+      "entry_id": "relation.case.ha",
+      "target_kind": "case_relation",
+      "short_label": "主题",
+      "refined_role_title": "主题提示",
+      "preserves_l7_label": true,
+      "priority": 100,
+      "default_sense_id": "topic_theme",
+      "sense_branches": [
+        {
+          "when": "pred_negative",
+          "sense_id": "topic_theme",
+          "candidate_sense_ids": ["topic_contrast"],
+          "short_label": "主题",
+          "refined_role_title": "主题与对比提示",
+          "preserves_l7_label": true,
+          "status": "candidate"
+        },
+        {
+          "when": "default",
+          "sense_id": "topic_theme",
+          "short_label": "主题",
+          "refined_role_title": "主题提示",
+          "preserves_l7_label": true
+        }
+      ],
+      "match": { "primary_particle": "は" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.mo",
+      "entry_id": "relation.case.mo",
+      "target_kind": "case_relation",
+      "short_label": "追加",
+      "refined_role_title": "同类追加",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "default_sense_id": "focus_additive",
+      "match": { "primary_particle": "も" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.tte",
+      "entry_id": "relation.mod.tte_quote",
+      "target_kind": "case_relation",
+      "short_label": "引用",
+      "refined_role_title": "口语引述标记",
+      "preserves_l7_label": true,
+      "priority": 100,
+      "default_sense_id": "colloquial_quote",
+      "sense_branches": [
+        {
+          "when": "default",
+          "sense_id": "colloquial_quote",
+          "candidate_sense_ids": ["colloquial_topic"],
+          "status": "observed"
+        }
+      ],
+      "match": { "primary_particle": "って" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.case.zero_temporal",
+      "entry_id": "relation.case.zero_temporal",
+      "target_kind": "case_relation",
+      "short_label": "时间",
+      "refined_role_title": "时间与数量状语",
+      "preserves_l7_label": false,
+      "priority": 130,
+      "default_sense_id": "zero_temporal_quantity",
+      "match": { "marker_kind": "zero_marked" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.to_dake_ha",
+      "entry_id": "relation.stack.to_dake_ha",
+      "target_kind": "case_relation",
+      "short_label": "对比",
+      "refined_role_title": "排他共同主题",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "exclusive_comitative_topic",
+      "match": { "stack_surface": "とだけは", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.nanka_to_ha",
+      "entry_id": "relation.stack.nanka_to_ha",
+      "target_kind": "case_relation",
+      "short_label": "对比",
+      "refined_role_title": "轻视示例对比主题",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "evaluative_contrast_topic",
+      "match": { "stack_surface": "なんかとは", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.made_ni_ha",
+      "entry_id": "relation.stack.made_ni_ha",
+      "target_kind": "case_relation",
+      "short_label": "终点",
+      "refined_role_title": "期限终点与对比",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "deadline_topic_contrast",
+      "match": { "stack_surface": "までには", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.kara_koso",
+      "entry_id": "relation.stack.kara_koso",
+      "target_kind": "case_relation",
+      "short_label": "原因",
+      "refined_role_title": "强调原因起点",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "emphatic_reason_origin",
+      "match": { "stack_surface": "からこそ", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.dake_de_ha",
+      "entry_id": "relation.stack.dake_de",
+      "target_kind": "case_relation",
+      "short_label": "限定",
+      "refined_role_title": "范围限定与对比",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "limitative_contrast",
+      "match": { "stack_surface": "だけでは", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.dake_de_mo",
+      "entry_id": "relation.stack.dake_de",
+      "target_kind": "case_relation",
+      "short_label": "限定",
+      "refined_role_title": "最低范围追加",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "limitative_contrast",
+      "match": { "stack_surface": "だけでも", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.dake_de",
+      "entry_id": "relation.stack.dake_de",
+      "target_kind": "case_relation",
+      "short_label": "限定",
+      "refined_role_title": "范围限定手段",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "limitation_sufficiency",
+      "match": { "stack_surface": "だけで", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.made_mo",
+      "entry_id": "relation.stack.made_mo",
+      "target_kind": "case_relation",
+      "short_label": "终点",
+      "refined_role_title": "极端终点与追加",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "extreme_limit_additive",
+      "match": { "stack_surface": "までも", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.yori_mo",
+      "entry_id": "relation.stack.yori_mo",
+      "target_kind": "case_relation",
+      "short_label": "基准",
+      "refined_role_title": "凸显比较基准",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "emphatic_comparison",
+      "match": { "stack_surface": "よりも", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.kara_ha",
+      "entry_id": "relation.stack.kara_ha",
+      "target_kind": "case_relation",
+      "short_label": "起点",
+      "refined_role_title": "视角与起点对比",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "origin_topic",
+      "match": { "stack_surface": "からは", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.kara_mo",
+      "entry_id": "relation.stack.kara_ha",
+      "target_kind": "case_relation",
+      "short_label": "起点",
+      "refined_role_title": "来源与依据追加",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "origin_additive",
+      "match": { "stack_surface": "からも", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.ni_shika",
+      "entry_id": "relation.stack.ni_shika",
+      "target_kind": "case_relation",
+      "short_label": "限定",
+      "refined_role_title": "排他对象限定",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "exclusive_target_limit",
+      "match": { "stack_surface": "にしか", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.ka_mo",
+      "entry_id": "relation.stack.ka_mo",
+      "target_kind": "case_relation",
+      "short_label": "追加",
+      "refined_role_title": "不定示例与追加",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "indeterminate_additive",
+      "match": { "stack_surface": "かも", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.ni_ha",
+      "entry_id": "relation.stack.ni_ha",
+      "target_kind": "case_relation",
+      "short_label": "对比",
+      "refined_role_title": "格关系与主题对比",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "topic_location_target",
+      "sense_branches": [
+        {
+          "when": "arg_clause_like",
+          "sense_id": "purpose_condition",
+          "candidate_sense_ids": ["topic_location_target"],
+          "short_label": "目的",
+          "refined_role_title": "目的与前提对比",
+          "status": "candidate"
+        },
+        {
+          "when": "default",
+          "sense_id": "topic_location_target",
+          "short_label": "对比",
+          "refined_role_title": "格关系与主题对比"
+        }
+      ],
+      "match": { "stack_surface": "には", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.de_ha",
+      "entry_id": "relation.stack.de_ha",
+      "target_kind": "case_relation",
+      "short_label": "范围",
+      "refined_role_title": "场所与范围对比",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "scope_contrast",
+      "match": { "stack_surface": "では", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.to_ha",
+      "entry_id": "relation.stack.to_ha",
+      "target_kind": "case_relation",
+      "short_label": "主题",
+      "refined_role_title": "引用与定义主题",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "quote_topic",
+      "sense_branches": [
+        {
+          "when": "role_quote_complement",
+          "sense_id": "quote_topic",
+          "short_label": "引用",
+          "refined_role_title": "引用与概念主题"
+        },
+        {
+          "when": "default",
+          "sense_id": "quote_topic",
+          "candidate_sense_ids": ["comitative_contrast"],
+          "short_label": "主题",
+          "refined_role_title": "共同与定义主题",
+          "status": "candidate"
+        }
+      ],
+      "match": { "stack_surface": "とは", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.ni_mo",
+      "entry_id": "relation.stack.ni_mo",
+      "target_kind": "case_relation",
+      "short_label": "追加",
+      "refined_role_title": "格关系与追加提示",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "case_plus_additive",
+      "sense_branches": [
+        {
+          "when": "arg_has_wh",
+          "sense_id": "extreme_concessive",
+          "short_label": "让步",
+          "refined_role_title": "极端举例与全称让步"
+        },
+        {
+          "when": "default",
+          "sense_id": "case_plus_additive",
+          "short_label": "追加",
+          "refined_role_title": "格关系与追加提示"
+        }
+      ],
+      "match": { "stack_surface": "にも", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.de_mo",
+      "entry_id": "relation.stack.de_mo",
+      "target_kind": "case_relation",
+      "short_label": "追加",
+      "refined_role_title": "范围追加与例示",
+      "preserves_l7_label": false,
+      "priority": 160,
+      "default_sense_id": "case_plus_additive",
+      "sense_branches": [
+        {
+          "when": "arg_has_wh",
+          "sense_id": "extreme_concessive",
+          "short_label": "让步",
+          "refined_role_title": "全面让步条件"
+        },
+        {
+          "when": "default",
+          "sense_id": "case_plus_additive",
+          "candidate_sense_ids": ["extreme_concessive", "soft_example"],
+          "short_label": "追加",
+          "refined_role_title": "范围追加与例示",
+          "status": "candidate"
+        }
+      ],
+      "match": { "stack_surface": "でも", "min_layers": 2 },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.toka",
+      "entry_id": "relation.stack.toka",
+      "target_kind": "case_relation",
+      "short_label": "列举",
+      "refined_role_title": "举例列举",
+      "preserves_l7_label": false,
+      "priority": 155,
+      "default_sense_id": "exemplification_listing",
+      "match": { "stack_surface": "とか" },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.no_case",
+      "entry_id": "relation.stack.no_case",
+      "target_kind": "case_relation",
+      "short_label": "对象",
+      "refined_role_title": "名词化格关系",
+      "preserves_l7_label": false,
+      "priority": 150,
+      "default_sense_id": "nominalized_oblique",
+      "sense_branches": [
+        {
+          "when": "stack_surface_no_ha",
+          "sense_id": "nominalized_topic",
+          "short_label": "主题",
+          "refined_role_title": "名词化主题"
+        },
+        {
+          "when": "stack_surface_no_ga",
+          "sense_id": "nominalized_subject",
+          "short_label": "主语",
+          "refined_role_title": "名词化主语"
+        },
+        {
+          "when": "stack_surface_no_wo",
+          "sense_id": "nominalized_object",
+          "short_label": "直宾",
+          "refined_role_title": "名词化宾语"
+        },
+        {
+          "when": "stack_surface_no_mo",
+          "sense_id": "nominalized_additive",
+          "short_label": "追加",
+          "refined_role_title": "名词化追加"
+        },
+        {
+          "when": "default",
+          "sense_id": "nominalized_oblique",
+          "short_label": "对象",
+          "refined_role_title": "名词化对象成分"
+        }
+      ],
+      "match": {
+        "stack_prefix": "の",
+        "min_layers": 2,
+        "condition": "stack_len_eq_2 & stack_outer_case_or_focus & arg_clause_like"
+      },
+      "status": "reviewed"
+    },
+    {
+      "id": "r1.stack.quote_focus",
+      "entry_id": "relation.stack.quote_focus",
+      "target_kind": "case_relation",
+      "short_label": "引用",
+      "refined_role_title": "引述与提示限定",
+      "preserves_l7_label": false,
+      "priority": 152,
+      "default_sense_id": "quote_topic_focus",
+      "sense_branches": [
+        {
+          "when": "stack_outer_limitative",
+          "sense_id": "quote_limitative",
+          "short_label": "限定",
+          "refined_role_title": "引述范围限定"
+        },
+        {
+          "when": "stack_outer_emphatic",
+          "sense_id": "quote_emphatic_focus",
+          "short_label": "强调",
+          "refined_role_title": "引述强调凸显"
+        },
+        {
+          "when": "stack_outer_additive",
+          "sense_id": "quote_additive_focus",
+          "short_label": "追加",
+          "refined_role_title": "引述追加提示"
+        },
+        {
+          "when": "default",
+          "sense_id": "quote_topic_focus",
+          "short_label": "对比",
+          "refined_role_title": "引述提示对比"
+        }
+      ],
+      "match": {
+        "min_layers": 2,
+        "condition": "role_quote_complement & stack_has_quotative & stack_outer_focus"
+      },
+      "status": "reviewed"
+    }
+  ]
+}

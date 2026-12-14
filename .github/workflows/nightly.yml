@@ -1,0 +1,86 @@
+name: Nightly Quality & Cross-Platform Check
+
+on:
+  schedule:
+    - cron: "0 19 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rust-deep-audit:
+    name: Rust Full Audit & Clippy (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install Linux Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Cache & fetch UniDic + baseline resources
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/readux-resource-cache
+          key: readux-rust-${{ hashFiles('configs/dev-resources-manifest.json') }}
+
+      - name: Fetch CI Rust assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
+        run: python -X utf8 scripts/setup_dev_resources.py --profile ci-rust --repo ${{ github.repository }}
+
+      - name: Run Clippy report
+        continue-on-error: true
+        run: cargo clippy --workspace --all-targets
+
+      - name: Run quality-audit crate tests
+        run: cargo test --manifest-path crates/readux-quality-audit/Cargo.toml
+
+      - name: Run workspace unit & integration regressions
+        run: |
+          cargo test -p readux-nlp --lib --tests
+          cargo test -p readux-core --lib
+          cargo test -p readux-core --test l9_construction_regression --test l7_foundation --test p4_language --test frozen_inheritance --test wasm_parity --test unidic_flow
+
+  macos-tauri-check:
+    name: Tauri Compile Check (macOS arm64)
+    runs-on: macos-14
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Check Tauri desktop compilation on macOS
+        run: node scripts/check_tauri.mjs --target aarch64-apple-darwin

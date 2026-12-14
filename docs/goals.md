@@ -1,6 +1,6 @@
 # 开发目标与功能范围
 
-更新日期：2026-11-09。目标依据为用户本次确认的产品方向。文档更新范围与交接要求见[文档更新总计划](documentation_update_plan.md)。
+更新日期：2026-11-09。目标依据为用户本次确认的产品方向。当前活跃待办与基线见 [TODO](TODO.md)。
 
 ## 项目目标
 
@@ -12,7 +12,7 @@ ReadUX 面向日文阅读中的词汇、活用和语法理解，将分析结果�
 
 | 成果 | 已有能力 | 主要入口 |
 | --- | --- | --- |
-| 活用状态机 | 识别词汇核心与功能成分，组织局部接续、状态转换及补助父子链，保存实际词形、规则命中、范围和来源证据 | `crates/readux-nlp/src/morphology.rs`、`morphology_machine.rs`、`linguistic_context.rs` |
+| 活用状态机 | 识别词汇核心与功能成分，组织局部接续、状态转换及补助父子链，保存实际词形、规则命中、范围和来源证据 | `crates/readux-nlp/src/morphology.rs`、`morphology_machine/`、`linguistic_context.rs` |
 | 规则与词条 | 分文件维护执行条件、实体类别、连接路径、变体、原型及展示配置；通过概念关联词条解说和例句 | `configs/unidic-nlp/morphology/source/`、`configs/grammar/`、`crates/readux-core/resources/grammar/` |
 | 分析说明界面 | 同一查询对象在气泡、侧栏和抽屉中显示词典、活用与接续说明，支持桌面和窄屏交互 | `src/explanation/`、`src/composables/useExplanation*.ts`、`src/components/explanation/` |
 | D3 图与正文联动 | 显示句中活用组成和接续规则树，呈现当前路径、连接器、词类及局部变化，并与正文命中和高亮对应 | `src/reader/morphologyBubble.ts`、`morphologyGraph.ts`、`lookupPresentation.ts`、`ReaderConnectionTree.vue`、`ReaderMorphologyGraph.vue` |
@@ -38,7 +38,7 @@ ReadUX 面向日文阅读中的词汇、活用和语法理解，将分析结果�
 | 格关系与句中成分 | 根据格助词及其身份、用法，结合词组和 UD 信息，确定句中成分及基本依存关系 | 成分及依存对象、具体用法、解说及 UI 显示 |
 | 登记语法模式 | 识别、定位和提取已登记语法模式，结合词性、身份、活用与必要的结构条件确定实际用法 | 模式及成员范围、义项或用法、词条解说及 UI 显示 |
 
-三个模块的具体算法、执行顺序、规则格式和代码组织尚待确定。现有输入、来源对齐、活用、规则与词条已整理在[语言分析 L0–L6](language_analysis/README.md)，逐条规则的深入说明按交接清单继续完善。后续模块清单见[总计划](documentation_update_plan.md)。
+现有输入、来源对齐、活用、规则与词条已整理在[语言分析 L0–L11](language_analysis/README.md)，活跃待办见 [TODO](TODO.md)。
 
 ## 后续应用方向
 
@@ -59,6 +59,6 @@ ReadUX 面向日文阅读中的词汇、活用和语法理解，将分析结果�
 
 ## 文档交接
 
-接替 agent 应先阅读本文、[总体架构](architecture.md)、[开发说明](development.md)和[总计划](documentation_update_plan.md)，再按计划整理已实现模块。旧文档用于提取有效设计和记录，当前目标以本文及用户后续说明为准。
+接替 agent 应先阅读 [AGENTS.md](../AGENTS.md)、本文、[总体架构](architecture.md)和[开发说明](development.md)（历史整理计划归档于[归档总计划](archive/documentation_update_plan_2026-11-09.md)）。旧文档用于提取有效设计和记录，当前目标以本文及用户后续说明为准。
 
 本轮文档工作集中于现有实现的重写、合并和补充。后续功能的开发方案留待讨论；research 原文保持现状。模块完成以实际调用、配置和界面行为核对为依据，并在总计划中更新状态及未决事项。

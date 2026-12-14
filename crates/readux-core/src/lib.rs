@@ -1,9 +1,13 @@
 #[cfg(feature = "desktop")]
 pub mod analysis;
 #[cfg(feature = "desktop")]
+pub mod annotation;
+#[cfg(feature = "desktop")]
 mod analysis_cache;
 #[cfg(feature = "desktop")]
 mod analysis_engine;
+#[cfg(feature = "desktop")]
+pub mod disambiguation;
 #[cfg(feature = "desktop")]
 pub mod cache_v2;
 pub mod dictionary;
@@ -31,6 +35,7 @@ pub mod performance;
 #[cfg(feature = "desktop")]
 pub mod providers;
 pub mod reader_markdown;
+pub mod session_projection;
 #[cfg(feature = "desktop")]
 pub mod reader_state;
 #[cfg(feature = "desktop")]

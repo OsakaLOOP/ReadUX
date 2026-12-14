@@ -20,7 +20,8 @@
           }
         },
         "categories": [
-          "動詞"
+          "動詞",
+          "助動詞"
         ],
         "forms": [
           "volitional"
@@ -52,7 +53,8 @@
           }
         },
         "categories": [
-          "動詞"
+          "動詞",
+          "助動詞"
         ],
         "forms": [
           "other"
@@ -88,11 +90,40 @@
         "categories": [
           "動詞",
           "形容詞",
+          "形状詞",
           "助動詞"
         ],
         "forms": [
           "terminal",
           "attributive"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "名詞"
+            ],
+            "lemma": [
+              "事",
+              "こと"
+            ],
+            "base": [
+              "こと",
+              "事"
+            ]
+          }
+        },
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "operators": [
+          "copula_past"
         ]
       }
     ]
@@ -138,6 +169,10 @@
     ]
   },
   {
+    "action": "attach",
+    "kinds": [
+      "negative"
+    ],
     "when": [
       {
         "next": {
@@ -156,7 +191,9 @@
           "continuative"
         ],
         "categories": [
-          "形状詞"
+          "形状詞",
+          "名詞",
+          "代名詞"
         ],
         "operators": [
           "copula_de"
@@ -196,10 +233,6 @@
           "copula"
         ]
       }
-    ],
-    "action": "attach",
-    "kinds": [
-      "negative"
     ]
   },
   {
@@ -276,9 +309,7 @@
       {
         "categories": [
           "動詞",
-          "形容詞",
-          "助動詞",
-          "形状詞"
+          "助動詞"
         ],
         "next": {
           "equals": {
@@ -293,7 +324,31 @@
           }
         },
         "forms": [
-          "continuative",
+          "continuative"
+        ]
+      },
+      {
+        "categories": [
+          "動詞",
+          "形容詞",
+          "助動詞",
+          "形状詞",
+          "名詞",
+          "代名詞"
+        ],
+        "next": {
+          "equals": {
+            "base": [
+              "そう",
+              "そうだ"
+            ],
+            "pos": [
+              "助動詞",
+              "形状詞"
+            ]
+          }
+        },
+        "forms": [
           "terminal",
           "attributive"
         ]
@@ -303,7 +358,9 @@
           "動詞",
           "形容詞",
           "助動詞",
-          "形状詞"
+          "形状詞",
+          "名詞",
+          "代名詞"
         ],
         "next": {
           "equals": {
@@ -320,7 +377,6 @@
           }
         },
         "forms": [
-          "continuative",
           "terminal",
           "attributive"
         ]
@@ -379,7 +435,8 @@
     "when": [
       {
         "categories": [
-          "動詞"
+          "動詞",
+          "助動詞"
         ],
         "next": {
           "equals": {
@@ -526,7 +583,8 @@
       },
       {
         "categories": [
-          "動詞"
+          "動詞",
+          "助動詞"
         ],
         "next": {
           "equals": {
@@ -632,7 +690,8 @@
           "形容詞",
           "形状詞",
           "助動詞",
-          "名詞"
+          "名詞",
+          "代名詞"
         ],
         "next": {
           "equals": {
@@ -662,7 +721,8 @@
     "when": [
       {
         "categories": [
-          "名詞"
+          "名詞",
+          "代名詞"
         ],
         "next": {
           "equals": {
@@ -704,6 +764,7 @@
         "categories": [
           "動詞",
           "形容詞",
+          "形状詞",
           "助動詞"
         ]
       }
@@ -776,6 +837,7 @@
           "名詞",
           "代名詞",
           "形状詞",
+          "副詞",
           "動詞",
           "形容詞",
           "助動詞"
@@ -1227,7 +1289,8 @@
         "categories": [
           "名詞",
           "代名詞",
-          "形状詞"
+          "形状詞",
+          "副詞"
         ],
         "following": {
           "equals": {
@@ -1553,6 +1616,102 @@
         },
         "forms": [
           "te"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "動詞"
+            ],
+            "base": [
+              "いる",
+              "居る",
+              "おる"
+            ]
+          }
+        },
+        "forms": [
+          "continuative"
+        ],
+        "operators": [
+          "copula_de"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "形容詞"
+            ],
+            "base": [
+              "いい",
+              "よい",
+              "良い"
+            ]
+          }
+        },
+        "forms": [
+          "continuative"
+        ],
+        "operators": [
+          "copula_de"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "動詞"
+            ],
+            "base": [
+              "たまる",
+              "堪る",
+              "なる",
+              "成る"
+            ]
+          }
+        },
+        "forms": [
+          "continuative"
+        ],
+        "operators": [
+          "copula_de"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "動詞",
+              "形容詞"
+            ],
+            "base": [
+              "いる",
+              "居る",
+              "おる",
+              "くる",
+              "来る",
+              "くれる",
+              "下さる",
+              "くださる",
+              "ほしい",
+              "欲しい",
+              "あげる",
+              "上げる",
+              "もらう",
+              "貰う",
+              "いただく",
+              "頂く",
+              "やる"
+            ]
+          }
+        },
+        "forms": [
+          "other"
+        ],
+        "operators": [
+          "negative_de"
         ]
       }
     ],
@@ -2203,7 +2362,8 @@
           "attributive"
         ],
         "categories": [
-          "動詞"
+          "動詞",
+          "助動詞"
         ]
       }
     ],

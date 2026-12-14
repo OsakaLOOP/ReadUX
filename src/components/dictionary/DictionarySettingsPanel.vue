@@ -5,7 +5,9 @@ import type { DictionarySettings } from "../../types";
 import ReaderSurface from "../reader/ReaderSurface.vue";
 import { isWebWasmMode } from "../../services/runtime";
 import {
+  fetchDevResourcesSummary,
   getMountedDictsSnapshot,
+  mountDevKdict,
   subscribeWebDriver,
   unmountKdict,
   uploadKdictFile,
@@ -38,11 +40,37 @@ const mountedWebDicts = ref<WebMountedDict[]>(isWebWasmMode ? getMountedDictsSna
 const webDictUploading = ref(false);
 const webDictError = ref("");
 const webDictFileInput = ref<HTMLInputElement | null>(null);
+const devDictCandidates = ref<Array<{ name: string; size: number }>>([]);
 const unsubscribeDriver = isWebWasmMode
   ? subscribeWebDriver(() => {
       mountedWebDicts.value = getMountedDictsSnapshot();
     })
   : null;
+
+watch(
+  () => props.show,
+  (open) => {
+    if (open && isWebWasmMode && devDictCandidates.value.length === 0) {
+      void fetchDevResourcesSummary().then((summary) => {
+        if (summary?.dicts) devDictCandidates.value = summary.dicts;
+      });
+    }
+  },
+  { immediate: true },
+);
+
+async function handleMountDevDict(name: string) {
+  webDictUploading.value = true;
+  webDictError.value = "";
+  try {
+    mountedWebDicts.value = await mountDevKdict(name);
+    emit("dictionariesChanged");
+  } catch (error) {
+    webDictError.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    webDictUploading.value = false;
+  }
+}
 
 async function handleUploadKdict(event: Event) {
   const input = event.target as HTMLInputElement;
@@ -227,6 +255,19 @@ onBeforeUnmount(() => {
             </button>
           </div>
           <p v-if="webDictError" class="web-dict-error">{{ webDictError }}</p>
+          <div v-if="devDictCandidates.length" class="web-dev-dicts">
+            <span class="web-dev-label">本地词典挂载：</span>
+            <button
+              v-for="item in devDictCandidates"
+              :key="item.name"
+              type="button"
+              class="web-dev-chip"
+              :disabled="webDictUploading || mountedWebDicts.some((d) => d.fileName === item.name)"
+              @click="void handleMountDevDict(item.name)"
+            >
+              {{ item.name }} ({{ (item.size / 1024 / 1024).toFixed(1) }} MB)
+            </button>
+          </div>
           <ul v-if="mountedWebDicts.length" class="web-dict-list">
             <li v-for="dict in mountedWebDicts" :key="dict.bundle_id">
               <div class="web-dict-meta">
@@ -326,5 +367,10 @@ kbd { min-width: 22px; padding: 3px 6px 4px; border: 1px solid color-mix(in srgb
 .web-dict-meta span { overflow: hidden; color: var(--text-secondary); font-size: .74rem; text-overflow: ellipsis; white-space: nowrap; }
 .web-dict-remove-btn { display: grid; width: 28px; height: 28px; flex-shrink: 0; place-items: center; border: 1px solid var(--border-color); border-radius: 6px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .web-dict-remove-btn:hover { border-color: #b42318; color: #b42318; }
+.web-dev-dicts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.web-dev-label { color: var(--text-secondary); font-size: .76rem; }
+.web-dev-chip { height: 26px; padding: 0 9px; border: 1px solid var(--border-color); border-radius: 999px; background: var(--bg-secondary); color: var(--text-primary); font: 500 .73rem var(--font-ui); cursor: pointer; white-space: nowrap; }
+.web-dev-chip:hover:not(:disabled) { border-color: var(--accent-color); color: var(--accent-color); }
+.web-dev-chip:disabled { opacity: .5; cursor: default; }
 @media (max-width: 420px) { .shortcut-settings label { align-items: flex-start; flex-direction: column; gap: 6px; } .shortcut-control { width: 100%; } .shortcut-control select { flex: 1; } .web-dict-header { flex-direction: column; } }
 </style>

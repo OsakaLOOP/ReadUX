@@ -3,17 +3,18 @@ import { convertFileSrc, isTauri } from "@tauri-apps/api/core";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
-import { BookMarked } from "@lucide/vue";
+import { BookMarked, ListChecks } from "@lucide/vue";
+import AnnotationWorkspace from "./components/annotation/AnnotationWorkspace.vue";
 import AnalysisProgressPanel from "./components/AnalysisProgressPanel.vue";
 import AppHeader from "./components/common/AppHeader.vue";
 import LibraryHome from "./components/reader/LibraryHome.vue";
-import ReaderDocumentView from "./components/reader/ReaderDocumentView.vue";
+import ReaderHost, { type SelectionDraft } from "./components/reader/ReaderHost.vue";
 import GrammarGuidePanel from "./components/grammar/GrammarGuidePanel.vue";
 import ReaderOpeningMark from "./components/reader/ReaderOpeningMark.vue";
 import ReaderSurface from "./components/reader/ReaderSurface.vue";
 import { useDocumentSession } from "./composables/useDocumentSession";
 import { compileReaderDocumentAsync, type ReaderDocument } from "./reader/document";
-import { DEFAULT_READER_APPEARANCE, type ReaderAppearance } from "./reader/reading";
+import { DEFAULT_READER_APPEARANCE, normalizeAppearance, type ReaderAppearance } from "./reader/reading";
 import type { LibraryBook, LibraryBookSummary } from "./reader/library";
 import { readerRequest } from "./services/reader";
 import { isWebWasmMode } from "./services/runtime";
@@ -21,10 +22,16 @@ import { staticUrl } from "./services/staticLibrary";
 import { importBookFile } from "./services/webWasmDriver";
 import WebWorkspaceControls from "./components/web/WebWorkspaceControls.vue";
 import type { SavedSelection } from "./types/reader";
+import type { BookTurnDirection } from "./reader/markPlayback";
 import { readerAnalysisProgress, readerViewportProgressStatus } from "./reader/readerProgress";
 import "./styles/main.css";
 
-type View = "library" | "reader";
+type View = "library" | "reader" | "annotation";
+const annotationBook = ref("");
+function annotate(id = "") {
+  annotationBook.value = id;
+  view.value = "annotation";
+}
 
 const view = ref<View>("library");
 const books = ref<LibraryBookSummary[]>([]);
@@ -59,12 +66,41 @@ const readerBarStatus = computed(() => readerViewportProgressStatus(sessionState
 const readerEntered = ref(false);
 const readerVisible = ref(false);
 const grammarGuideOpen = ref(new URLSearchParams(window.location.search).get("view") === "grammar-guide");
-const headerRef = ref<{ playBookAnimation: (open: boolean) => Promise<void> } | null>(null);
+const headerRef = ref<{
+  playBookAnimation: (open: boolean) => Promise<void>;
+  triggerPageTurn: (direction: BookTurnDirection, durationMs?: number) => void;
+  scrubPageTurn: (direction: BookTurnDirection, progress: number) => void;
+  settlePageTurn: (direction: BookTurnDirection, complete: boolean, durationMs?: number) => void;
+} | null>(null);
 const headerReading = computed(() => view.value === "reader");
+const pagedChromeState = ref({ overlayMode: false, visible: true });
+const bookInfoTrigger = ref(0);
+const chromeHoverTick = ref<{ kind: "enter" | "leave"; seq: number } | null>(null);
+let chromeHoverSeq = 0;
+
+function notifyHeaderChromeHover(kind: "enter" | "leave") {
+  chromeHoverTick.value = { kind, seq: ++chromeHoverSeq };
+}
+
+function handleHeaderTitleClick() {
+  if (view.value === "reader" && readerVisible.value && appearance.value.viewMode === "paged") {
+    bookInfoTrigger.value += 1;
+  }
+}
+
+watch(view, (next) => {
+  if (next !== "reader") {
+    pagedChromeState.value = { overlayMode: false, visible: true };
+  }
+});
 const progressTransitioning = ref(false);
 const readerReady = computed(() => {
   const state = sessionState.value;
-  const offset = Math.min(currentBook.value?.progressOffset || 0, Math.max(0, (state?.plan.prepared.mapping.origins.length || 1) - 1));
+  const totalChars =
+    state?.plan.prepared.mapping.origins.length
+    || state?.plan.units[state.plan.units.length - 1]?.anchor.char_range[1]
+    || 1;
+  const offset = Math.min(currentBook.value?.progressOffset || 0, Math.max(0, totalChars - 1));
   return Boolean(currentDocument.value && state && (readerEntered.value || state.plan.units.some((unit) =>
     unit.anchor.char_range[0] <= offset && offset < unit.anchor.char_range[1]
       && state.units[unit.id]?.stage === "complete" && state.units[unit.id]?.document)));
@@ -160,7 +196,7 @@ async function openBook(id: string) {
     if (generation !== openGeneration) return;
     currentBook.value = markRaw(book);
     void loadLibrary(false);
-    const compiled = await compileReaderDocumentAsync(book.markdown);
+    const compiled = await compileReaderDocumentAsync(book.markdown, { richAst: book.richAst, bookId: book.id });
     if (generation !== openGeneration) return;
     cachedAnalysisCharCount = Array.from(compiled.analysisText).length;
     currentDocument.value = markRaw(compiled);
@@ -242,7 +278,7 @@ async function loadSelections(version: string, bookId = currentBook.value?.id ||
   }
 }
 
-async function saveSelection(draft: { start: number; end: number; surface: string; baseForm: string; reading: string }) {
+async function saveSelection(draft: SelectionDraft) {
   const version = sessionState.value?.text_version;
   if (!version) return;
   const selection: SavedSelection = {
@@ -253,7 +289,10 @@ async function saveSelection(draft: { start: number; end: number; surface: strin
     surface: draft.surface,
     base_form: draft.baseForm,
     reading: draft.reading,
-    note: "",
+    note: draft.note ?? "",
+    color: draft.color,
+    kind: draft.kind,
+    created_at: draft.created_at ?? new Date().toISOString(),
   };
   try {
     await readerRequest("reader_save_selection", { selection });
@@ -284,9 +323,10 @@ async function clearSelections() {
 }
 
 async function updateSelection(selection: SavedSelection, note: string) {
+  const nextSelection: SavedSelection = { ...selection, note };
   try {
-    await readerRequest("reader_save_selection", { selection: { ...selection, note } });
-    selections.value = selections.value.map((item) => item.start === selection.start && item.end === selection.end ? { ...item, note } : item);
+    await readerRequest("reader_save_selection", { selection: nextSelection });
+    selections.value = selections.value.map((item) => item.start === selection.start && item.end === selection.end ? nextSelection : item);
   } catch (error) {
     libraryError.value = error instanceof Error ? error.message : String(error);
   }
@@ -307,10 +347,22 @@ async function importEpub() {
     return;
   }
   if (!isTauri()) {
-    libraryError.value = "导入 EPUB 需要在 ReadUX 桌面窗口中运行";
+    libraryError.value = "导入书籍需要在 ReadUX 桌面窗口中运行";
     return;
   }
-  const selected = await openFile({ multiple: false, filters: [{ name: "EPUB", extensions: ["epub"] }] });
+  const selected = await openFile({
+    multiple: false,
+    filters: [
+      {
+        name: "电子书与文本",
+        extensions: ["epub", "mobi", "azw3", "azw", "prc", "fb2", "txt", "md", "markdown", "html", "htm", "xhtml"],
+      },
+      { name: "EPUB", extensions: ["epub"] },
+      { name: "Kindle (MOBI / AZW3 / AZW / PRC)", extensions: ["mobi", "azw3", "azw", "prc"] },
+      { name: "FictionBook (FB2)", extensions: ["fb2"] },
+      { name: "文本与网页 (TXT / MD / HTML)", extensions: ["txt", "md", "markdown", "html", "htm", "xhtml"] },
+    ],
+  });
   const path = Array.isArray(selected) ? selected[0] : selected;
   if (!path) return;
   importing.value = true;
@@ -392,6 +444,11 @@ async function handleWebBookUpload(event: Event) {
   }
 }
 
+async function handleImportedDevBook(bookId: string) {
+  await loadLibrary(false);
+  await openBook(bookId);
+}
+
 function coverUrl(book: LibraryBookSummary) {
   if (!book.coverPath) return undefined;
   if (isTauri()) return convertFileSrc(book.coverPath);
@@ -412,6 +469,7 @@ async function saveProgress(offset: number, chapter: string | null, seconds: num
       id: currentBook.value.id,
       offset,
       total: sessionState.value?.plan.prepared.mapping.origins.length
+        || sessionState.value?.plan.units[sessionState.value.plan.units.length - 1]?.anchor.char_range[1]
         || cachedAnalysisCharCount
         || currentBook.value.totalCharacters,
       chapter,
@@ -447,12 +505,42 @@ async function leaveReader() {
 function appearanceUpdated(value: ReaderAppearance) {
   appearance.value = value;
   localStorage.setItem("readux.reader.appearance", JSON.stringify(value));
+  localStorage.setItem("readux.reader.ruby-default-migrated", "1");
+  localStorage.setItem("readux.reader.margin-default-migrated", "1");
 }
 
 onMounted(() => {
   try {
     const saved = localStorage.getItem("readux.reader.appearance");
-    if (saved) appearance.value = { ...DEFAULT_READER_APPEARANCE, ...JSON.parse(saved) };
+    if (saved) {
+      const parsed = JSON.parse(saved) as Partial<ReaderAppearance>;
+      let mutated = false;
+      if (!localStorage.getItem("readux.reader.ruby-default-migrated")) {
+        if (parsed.rubyMode === "all") {
+          parsed.rubyMode = "author";
+          mutated = true;
+        }
+        localStorage.setItem("readux.reader.ruby-default-migrated", "1");
+      }
+      if (!localStorage.getItem("readux.reader.margin-default-migrated")) {
+        if (parsed.pageMarginX === 56) {
+          parsed.pageMarginX = DEFAULT_READER_APPEARANCE.pageMarginX;
+          mutated = true;
+        }
+        if (parsed.pageMarginY === 44) {
+          parsed.pageMarginY = DEFAULT_READER_APPEARANCE.pageMarginY;
+          mutated = true;
+        }
+        localStorage.setItem("readux.reader.margin-default-migrated", "1");
+      }
+      if (mutated) {
+        localStorage.setItem("readux.reader.appearance", JSON.stringify({ ...DEFAULT_READER_APPEARANCE, ...parsed }));
+      }
+      appearance.value = normalizeAppearance({ ...DEFAULT_READER_APPEARANCE, ...parsed });
+    } else {
+      localStorage.setItem("readux.reader.ruby-default-migrated", "1");
+      localStorage.setItem("readux.reader.margin-default-migrated", "1");
+    }
   } catch { /* 使用默认排版 */ }
   void loadLibrary();
 });
@@ -469,15 +557,21 @@ onBeforeUnmount(() => {
       ref="headerRef"
       animate-identity
       taskbar-icon
-      :show-back="headerReading"
+      :show-back="view !== 'library'"
       :collapse-brand="headerReading"
       :reading-mode="headerReading"
+      :overlay-mode="headerReading && readerVisible && appearance.viewMode === 'paged' && pagedChromeState.overlayMode"
+      :overlay-hidden="headerReading && readerVisible && appearance.viewMode === 'paged' && pagedChromeState.overlayMode && !pagedChromeState.visible"
+      :title-clickable="headerReading && readerVisible && appearance.viewMode === 'paged'"
       :back-label="'返回书架'"
       :title="headerReading ? openingSummary?.title || currentBook?.title || currentDocument?.metadata.title || '文本阅读' : ''"
       :description="headerReading ? currentDocument?.metadata.author || headerBook?.author || '' : '日语生肉阅读助手'"
       :cover-src="headerCoverUrl"
       :cover-key="headerCoverKey"
-      @back="void leaveReader()"
+      @back="view === 'annotation' ? view = 'library' : void leaveReader()"
+      @title-click="handleHeaderTitleClick"
+      @chrome-enter="notifyHeaderChromeHover('enter')"
+      @chrome-leave="notifyHeaderChromeHover('leave')"
     >
       <template #actions>
         <div id="reader-header-actions" v-show="readerVisible" />
@@ -485,7 +579,11 @@ onBeforeUnmount(() => {
           v-if="isWebWasmMode"
           :active-book-id="currentBook?.id || null"
           :active-book-title="currentBook?.title || null"
+          @imported-book="void handleImportedDevBook($event)"
         />
+        <button v-if="isTauri() && view === 'library'" class="grammar-guide-header" type="button" :disabled="!!openingBookId" @click="annotate()">
+          <ListChecks :size="16" aria-hidden="true" />消歧标注
+        </button>
         <button v-if="view === 'library'" class="grammar-guide-header" type="button" @click="grammarGuideOpen = true">
           <BookMarked :size="16" aria-hidden="true" />
           <span>语法指南</span>
@@ -496,10 +594,11 @@ onBeforeUnmount(() => {
       v-if="isWebWasmMode"
       ref="webBookInput"
       type="file"
-      accept=".epub,.txt,.md,.markdown"
+      accept=".epub,.mobi,.azw3,.azw,.prc,.fb2,.txt,.md,.markdown,.html,.htm,.xhtml"
       style="display: none"
       @change="void handleWebBookUpload($event)"
     />
+    <AnnotationWorkspace v-if="view === 'annotation'" :books="books" :initial-book="annotationBook" />
     <LibraryHome
       v-if="view === 'library'"
       :books="books"
@@ -513,6 +612,7 @@ onBeforeUnmount(() => {
       :can-import="isTauri() || isWebWasmMode"
       @import="void importEpub()"
       @open="void openBook($event)"
+      @annotate="annotate"
       @input="openTextInput"
       @reveal="void revealLibrary()"
       @reveal-book="void revealBook($event)"
@@ -534,7 +634,7 @@ onBeforeUnmount(() => {
     />
 
     <Transition name="analysis-view" :css="!progressTransitioning">
-    <ReaderDocumentView
+    <ReaderHost
       v-if="view === 'reader' && currentDocument && sessionState && readerVisible"
       :reader-document="currentDocument"
       :session="sessionState"
@@ -544,6 +644,8 @@ onBeforeUnmount(() => {
       :initial-offset="currentBook?.progressOffset || 0"
       :selections="selections"
       :retrying="sessionControlling > 0"
+      :book-info-trigger="bookInfoTrigger"
+      :chrome-hover-tick="chromeHoverTick"
       @back="void leaveReader()"
       @progress="saveProgress"
       @update-appearance="appearanceUpdated"
@@ -557,6 +659,10 @@ onBeforeUnmount(() => {
       @clear-selections="clearSelections"
       @update-selection="updateSelection"
       @export-selections="exportSelections"
+      @page-turn="(dir, dur) => headerRef?.triggerPageTurn(dir, dur)"
+      @page-turn-scrub="(dir, p) => headerRef?.scrubPageTurn(dir, p)"
+      @page-turn-settle="(dir, ok, dur) => headerRef?.settlePageTurn(dir, ok, dur)"
+      @chrome-state-change="pagedChromeState = $event"
     />
     </Transition>
 

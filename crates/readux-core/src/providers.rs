@@ -114,7 +114,14 @@ impl ProviderSettings {
     pub fn development(root: &Path) -> Self {
         Self {
             ginza: ProviderConfig {
-                python: root.join("experiments/ginza311/Scripts/python.exe"),
+                python: readux_nlp::sources::resolve_dev_resource(
+                    root,
+                    Some("READUX_GINZA_PYTHON"),
+                    &[
+                        "experiments/ginza311/Scripts/python.exe",
+                        "experiments/ginza311/bin/python",
+                    ],
+                ),
                 model: "ja_ginza_electra".into(),
                 enabled: true,
                 timeout_seconds: 120,

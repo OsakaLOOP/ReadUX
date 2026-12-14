@@ -1,43 +1,107 @@
 {
   "bundle_id": "morphology-adverbs",
   "audit_status": "reviewed",
-  "source_refs": ["readux-editorial:adverb-capabilities"],
-  "review": {"method": "依据词元接续资格和实际 UniDic 词法边界核对接续条件"},
+  "source_refs": [
+    "readux-editorial:adverb-capabilities"
+  ],
+  "review": {
+    "method": "依据词元接续资格和实际 UniDic 词法边界核对接续条件"
+  },
   "items": [
     {
-      "concept_id": "grammar.adverb.suru", "kind": "construction", "canonical_label": "副词＋する",
+      "concept_id": "grammar.adverb.suru",
+      "kind": "construction",
+      "canonical_label": "副词＋する（动词化）",
       "explanation": {
         "compact_summary": "サ变可能副词后接する，形成表示状态或性质的谓语。",
-        "function_summary": "具备サ变资格的副词词干直接接する；后续采用する的活用，可以继续否定、礼貌、过去和补助接续。",
-        "connection": "サ变可能副词词干＋する及其活用形。",
+        "function_summary": "部分情态副词或拟声拟态词与「する」结合，构成表达状态或动作的动词性谓语。",
+        "connection": "具备相应接续资格的副词词干＋する。",
         "formation": "ふわふわ＋し＋て＋いる",
-        "examples": ["毛布がふわふわしている。", "理由がはっきりした。"],
-        "counter_examples": ["すぐする。（する是独立动词）", "まだしていない。（まだ修饰后项）"],
-        "body_blocks": []
+        "examples": [
+          "毛布がふわふわしている。",
+          "原因がはっきりした。"
+        ],
+        "counter_examples": [
+          "すぐする。（する是独立动词）",
+          "まだしていない。（まだ修饰后项）"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "毛布がふわふわしている。",
+            "text": "毛毯软绵绵的。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "原因がはっきりした。",
+            "text": "原因明确了。"
+          }
+        ],
+        "title": "副词＋する（动词化）"
       }
     },
     {
-      "concept_id": "grammar.adverb.to", "kind": "construction", "canonical_label": "状态修饰と",
+      "concept_id": "grammar.adverb.to",
+      "kind": "construction",
+      "canonical_label": "副词＋と（状态修饰）",
       "explanation": {
         "compact_summary": "具备相应资格的状态词干通过と修饰后项。",
-        "function_summary": "と标记动作或事物呈现的状态。后接普通动词时保留后项词界，后接する时可形成状态谓语。",
-        "connection": "トス可能词干＋格助词と。",
+        "function_summary": "部分情态副词或タリ活用词干后接「と」，描写动作方式或呈现状态；后接「する」时构成状态谓语。",
+        "connection": "状态副词词干或タリ活用词干＋と。",
         "formation": "堂々＋と＋歩く",
-        "examples": ["堂々と歩く。", "はっきりと話す。"],
-        "counter_examples": ["友人と歩く。（共同参与者）", "そうと思う。（引用内容）"],
-        "body_blocks": []
+        "examples": [
+          "自分の意見を堂々と述べた。",
+          "遠くの山がくっきりと見える。"
+        ],
+        "counter_examples": [
+          "友人と歩く。（共同参与者）",
+          "そうと思う。（引用内容）"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "自分の意見を堂々と述べた。",
+            "text": "大方坦率地阐述了自己的意见。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "遠くの山がくっきりと見える。",
+            "text": "远处的山清晰可见。"
+          }
+        ],
+        "title": "副词＋と（状态修饰）"
       }
     },
     {
-      "concept_id": "grammar.adverb.to_suru", "kind": "construction", "canonical_label": "状态词干＋とする",
+      "concept_id": "grammar.adverb.to_suru",
+      "kind": "construction",
+      "canonical_label": "副词＋とする（状态述语化）",
       "explanation": {
         "compact_summary": "状态词干经由と接する，形成状态谓语或连体修饰。",
-        "function_summary": "词干须具备トス资格，と承接する及其活用。「とした＋名词」可说明事物的状态或性质。",
-        "connection": "トス可能词干＋と＋する及其活用形。",
+        "function_summary": "由「副词＋と」连接「する」构成动词性谓语，常以「〜とした」修饰名词，描写事物的状态或性质。",
+        "connection": "状态副词词干或タリ活用词干＋と＋する。",
         "formation": "堂々＋と＋し＋た＋態度",
-        "examples": ["堂々としている。", "毅然とした態度を示した。"],
-        "counter_examples": ["行こうとする。（意向形接续）", "友人とする。（共同参与者）"],
-        "body_blocks": []
+        "examples": [
+          "堂々とした態度で話す。",
+          "窓からの眺めが広々としている。"
+        ],
+        "counter_examples": [
+          "行こうとする。（意向形接续）",
+          "友人とする。（共同参与者）"
+        ],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "堂々とした態度で話す。",
+            "text": "以从容大方的态度讲话。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "窓からの眺めが広々としている。",
+            "text": "从窗外望去的视野十分开阔。"
+          }
+        ],
+        "title": "副词＋とする（状态述语化）"
       }
     }
   ]

@@ -1,6 +1,6 @@
 # 气泡、侧栏与抽屉
 
-更新日期：2026-11-09。本文为 M3，说明阅读器和语法指南共用的说明内容、布局状态、测量及交互。正文范围与内容映射见 [L11](language_analysis/presentation.md)，D3 图及滚动视区见 [M4](analysis_graphs.md)，词典状态见 [M5](dictionary.md)。
+更新日期：2026-12-07。本文为 M3，说明阅读器和语法指南共用的说明内容、布局状态、测量及交互。正文范围与内容映射见 [L11](language_analysis/presentation.md)，D3 图及滚动视区见 [M4](analysis_graphs.md)，词典状态见 [M5](dictionary.md)。
 
 ## 内容与宿主
 
@@ -8,7 +8,7 @@
 
 | 内容或状态 | 当前所有者与协作 |
 | --- | --- |
-| 正文查询对象、内部对象、详情和锚点 | 阅读器 `ReaderDocumentView.vue`；指南 `GrammarGuideExample.vue` 各自维护 |
+| 正文查询对象、内部对象、详情和锚点 | 阅读器共用 [useReaderLookup.ts](../src/composables/reader/useReaderLookup.ts)、[useReaderLookupSession.ts](../src/composables/reader/useReaderLookupSession.ts) 与 [ReaderExplanationDock.vue](../src/components/reader/ReaderExplanationDock.vue)；指南由 `GrammarGuideExample.vue` 维护 |
 | 词典加载、错误、历史与响应代次 | 对应宿主的整体／内部查询通道分别维护 |
 | 活用词条与图数据 | `lookupPresentation.ts`、`morphologyBubble.ts` 从分析及配置生成 |
 | 词典内容视图 | `TooltipPanel.vue` 及 `components/dictionary/` |
@@ -81,7 +81,7 @@
 
 ## 维护入口与后续接入
 
-布局状态见 [morphologyLayout.ts](../src/explanation/morphologyLayout.ts)，几何见 [geometry.ts](../src/explanation/geometry.ts)，阅读器集成见 [ReaderDocumentView.vue](../src/components/reader/ReaderDocumentView.vue)，指南集成见 [GrammarGuidePanel.vue](../src/components/grammar/GrammarGuidePanel.vue)、[GrammarGuideExample.vue](../src/components/grammar/GrammarGuideExample.vue) 和 [ExplanationPopover.vue](../src/components/explanation/ExplanationPopover.vue)。
+布局状态见 [morphologyLayout.ts](../src/explanation/morphologyLayout.ts)，几何见 [geometry.ts](../src/explanation/geometry.ts)，阅读器共用停靠区与查询会话见 [ReaderExplanationDock.vue](../src/components/reader/ReaderExplanationDock.vue)、[useReaderLookup.ts](../src/composables/reader/useReaderLookup.ts)、[ReaderDocumentView.vue](../src/components/reader/ReaderDocumentView.vue) 及 [PagedReaderView.vue](../src/components/reader/paged/PagedReaderView.vue)，指南集成见 [GrammarGuidePanel.vue](../src/components/grammar/GrammarGuidePanel.vue)、[GrammarGuideExample.vue](../src/components/grammar/GrammarGuideExample.vue) 和 [ExplanationPopover.vue](../src/components/explanation/ExplanationPopover.vue)。
 
 现有检查包含 geometry、morphologyLayout、closeGrace 和正文投影样例；界面核对覆盖 960 px 两侧、布局切换、抽屉拖动与换词、气泡边缘定位及复杂句高亮。文档更新集中核对调用与范围，UI 变更按受影响行为选择最终验证。
 

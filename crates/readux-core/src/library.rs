@@ -1,4 +1,5 @@
-use crate::import::epub::{import_epub, ImportedEpub};
+use crate::import::{epub::import_epub, import_book, BookFormat, ImportedEpub};
+use crate::import::rich_ast::RichBookAst;
 use crate::sqlite_pool::{configure_wal_connection, SqliteReadPool};
 use chrono::Utc;
 use rusqlite::{params, Connection, OptionalExtension};
@@ -9,7 +10,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-const LIBRARY_SCHEMA_VERSION: i64 = 3;
+const LIBRARY_SCHEMA_VERSION: i64 = 4;
 const BOOK_ACCENT_COLORS: [&str; 6] = ["red", "amber", "lime", "teal", "blue", "violet"];
 
 #[derive(Debug, Clone)]
@@ -33,6 +34,10 @@ pub struct LibraryBookSummary {
     pub progress_offset: usize,
     pub progress_percent: f64,
     pub current_chapter: Option<String>,
+    pub reading_seconds: u64,
+    pub description: Option<String>,
+    pub publisher: Option<String>,
+    pub published_date: Option<String>,
     pub created_at: String,
     pub last_opened_at: Option<String>,
     pub accent_color: Option<String>,
@@ -59,6 +64,8 @@ pub struct LibraryBook {
     pub resources: Vec<LibraryResource>,
     pub warnings: Vec<String>,
     pub library_path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rich_ast: Option<RichBookAst>,
 }
 
 impl ReaderLibrary {
@@ -93,7 +100,8 @@ impl ReaderLibrary {
         let mut statement = conn.prepare_cached(
             "SELECT id, title, author, language, source_name, cover_path,
                     chapter_count, total_characters, progress_offset, progress_percent,
-                    current_chapter, created_at, last_opened_at, accent_color
+                    current_chapter, reading_seconds, description, publisher, published_date,
+                    created_at, last_opened_at, accent_color
              FROM books
              ORDER BY CASE WHEN last_opened_at IS NULL THEN 1 ELSE 0 END,
                       last_opened_at DESC, created_at DESC",
@@ -110,6 +118,21 @@ impl ReaderLibrary {
         Ok(books)
     }
 
+    /// 导入支持的任意电子书或文本格式（EPUB / MOBI / AZW3 / AZW / PRC / FB2 / HTML / MD / TXT）。
+    pub fn import_book(
+        &self,
+        source_path: impl AsRef<Path>,
+    ) -> Result<LibraryBook, Box<dyn std::error::Error>> {
+        let source_path = source_path.as_ref();
+        let id = content_id(source_path)?;
+        let (format, imported) = import_book(source_path)?;
+        let warnings = imported.warnings.clone();
+        self.persist_imported(&id, source_path, format, imported)?;
+        let mut book = self.open_book(&id)?;
+        book.warnings = warnings;
+        Ok(book)
+    }
+
     pub fn import_epub(
         &self,
         source_path: impl AsRef<Path>,
@@ -118,7 +141,7 @@ impl ReaderLibrary {
         let id = content_id(source_path)?;
         let imported = import_epub(source_path)?;
         let warnings = imported.warnings.clone();
-        self.persist_imported(&id, source_path, imported)?;
+        self.persist_imported(&id, source_path, BookFormat::Epub, imported)?;
         let mut book = self.open_book(&id)?;
         book.warnings = warnings;
         Ok(book)
@@ -220,17 +243,22 @@ impl ReaderLibrary {
 
     pub fn open_book(&self, id: &str) -> Result<LibraryBook, Box<dyn std::error::Error>> {
         validate_book_id(id)?;
-        let now = Utc::now().to_rfc3339();
-        let connection = self.write_conn.lock().unwrap();
-        connection.execute(
+        self.write_conn.lock().unwrap().execute(
             "UPDATE books SET last_opened_at = ?2, updated_at = ?2 WHERE id = ?1",
-            params![id, now],
+            params![id, Utc::now().to_rfc3339()],
         )?;
+        self.read_book(id)
+    }
+
+    pub fn read_book(&self, id: &str) -> Result<LibraryBook, Box<dyn std::error::Error>> {
+        validate_book_id(id)?;
+        let connection = self.write_conn.lock().unwrap();
         let mut summary = connection
             .query_row(
                 "SELECT id, title, author, language, source_name, cover_path,
                         chapter_count, total_characters, progress_offset, progress_percent,
-                        current_chapter, created_at, last_opened_at, accent_color
+                        current_chapter, reading_seconds, description, publisher, published_date,
+                        created_at, last_opened_at, accent_color
                  FROM books WHERE id = ?1",
                 [id],
                 read_book_summary,
@@ -245,8 +273,9 @@ impl ReaderLibrary {
         let chapter_titles = self.chapter_titles(&connection, id)?;
         let resources = self.resources(&connection, id)?;
         drop(connection);
-        let markdown =
-            std::fs::read_to_string(self.root.join("books").join(id).join("content.md"))?;
+        let book_dir = self.root.join("books").join(id);
+        let markdown = std::fs::read_to_string(book_dir.join("content.md"))?;
+        let rich_ast = load_or_rebuild_rich_ast(&book_dir, id);
         Ok(LibraryBook {
             summary,
             markdown,
@@ -254,6 +283,7 @@ impl ReaderLibrary {
             resources,
             warnings: Vec::new(),
             library_path: self.root.to_string_lossy().into_owned(),
+            rich_ast,
         })
     }
 
@@ -291,7 +321,8 @@ impl ReaderLibrary {
         let mut summary = connection.query_row(
             "SELECT id, title, author, language, source_name, cover_path,
                     chapter_count, total_characters, progress_offset, progress_percent,
-                    current_chapter, created_at, last_opened_at, accent_color
+                    current_chapter, reading_seconds, description, publisher, published_date,
+                    created_at, last_opened_at, accent_color
              FROM books WHERE id = ?1",
             [id],
             read_book_summary,
@@ -390,14 +421,21 @@ impl ReaderLibrary {
         &self,
         id: &str,
         source_path: &Path,
+        format: BookFormat,
         imported: ImportedEpub,
     ) -> Result<(), Box<dyn std::error::Error>> {
         validate_book_id(id)?;
         let book_dir = self.root.join("books").join(id);
         let asset_dir = book_dir.join("assets");
         std::fs::create_dir_all(&asset_dir)?;
-        std::fs::copy(source_path, book_dir.join("source.epub"))?;
+        let source_copy = book_dir.join(format!("source.{}", format.default_extension()));
+        std::fs::copy(source_path, &source_copy)?;
         std::fs::write(book_dir.join("content.md"), imported.markdown.as_bytes())?;
+        let mut ast_to_save = imported.rich_ast.clone();
+        ast_to_save.book_id = Some(id.to_string());
+        if let Ok(ast_bytes) = serde_json::to_vec(&ast_to_save) {
+            let _ = std::fs::write(book_dir.join("book.ast.json"), ast_bytes);
+        }
 
         let mut stored_resources = Vec::with_capacity(imported.resources.len());
         for (index, resource) in imported.resources.iter().enumerate() {
@@ -413,25 +451,44 @@ impl ReaderLibrary {
 
         let cover_path = stored_resources
             .iter()
-            .find(|(resource, _)| resource.href.eq_ignore_ascii_case("cover.jpeg"))
+            .find(|(resource, _)| {
+                let lower = resource.href.to_ascii_lowercase();
+                lower.starts_with("cover.") || lower == "cover"
+            })
             .or_else(|| stored_resources.first())
             .map(|(_, path)| path.to_string_lossy().replace('\\', "/"));
         let now = Utc::now().to_rfc3339();
+        let total_characters = crate::reader_markdown::compile_analysis_text(&imported.markdown)
+            .chars()
+            .count();
         let mut connection = self.write_conn.lock().unwrap();
         let transaction = connection.transaction()?;
+        let published_date = {
+            let trimmed = imported.date.trim();
+            if trimmed.is_empty() || trimmed == "未知" {
+                None
+            } else {
+                Some(trimmed.to_string())
+            }
+        };
         transaction.execute(
             "INSERT INTO books (
                 id, title, author, language, source_name, format, cover_path,
-                chapter_count, total_characters, created_at, updated_at
-             ) VALUES (?1, ?2, ?3, ?4, ?5, 'epub', ?6, ?7, ?8, ?9, ?9)
+                chapter_count, total_characters, description, publisher, published_date,
+                created_at, updated_at
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
              ON CONFLICT(id) DO UPDATE SET
                 title = excluded.title,
                 author = excluded.author,
                 language = excluded.language,
                 source_name = excluded.source_name,
+                format = excluded.format,
                 cover_path = excluded.cover_path,
                 chapter_count = excluded.chapter_count,
                 total_characters = MAX(books.total_characters, excluded.total_characters),
+                description = COALESCE(excluded.description, books.description),
+                publisher = COALESCE(excluded.publisher, books.publisher),
+                published_date = COALESCE(excluded.published_date, books.published_date),
                 updated_at = excluded.updated_at",
             params![
                 id,
@@ -439,9 +496,13 @@ impl ReaderLibrary {
                 imported.author,
                 imported.language,
                 imported.source_name,
+                format.as_str(),
                 cover_path,
                 imported.chapter_titles.len() as i64,
-                imported.markdown.chars().count() as i64,
+                total_characters as i64,
+                imported.description,
+                imported.publisher,
+                published_date,
                 now,
             ],
         )?;
@@ -501,7 +562,8 @@ impl ReaderLibrary {
             .query_row(
                 "SELECT id, title, author, language, source_name, cover_path,
                         chapter_count, total_characters, progress_offset, progress_percent,
-                        current_chapter, created_at, last_opened_at, accent_color
+                        current_chapter, reading_seconds, description, publisher, published_date,
+                        created_at, last_opened_at, accent_color
                  FROM books WHERE id = ?1",
                 [id],
                 read_book_summary,
@@ -559,6 +621,9 @@ fn initialize_schema(connection: &Connection) -> Result<(), rusqlite::Error> {
             progress_percent REAL NOT NULL DEFAULT 0,
             current_chapter TEXT,
             reading_seconds INTEGER NOT NULL DEFAULT 0,
+            description TEXT,
+            publisher TEXT,
+            published_date TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL,
             last_opened_at TEXT,
@@ -606,6 +671,15 @@ fn initialize_schema(connection: &Connection) -> Result<(), rusqlite::Error> {
         .collect::<Result<Vec<_>, _>>()?;
     if !book_columns.iter().any(|column| column == "accent_color") {
         connection.execute("ALTER TABLE books ADD COLUMN accent_color TEXT", [])?;
+    }
+    for (col, ddl) in [
+        ("description", "ALTER TABLE books ADD COLUMN description TEXT"),
+        ("publisher", "ALTER TABLE books ADD COLUMN publisher TEXT"),
+        ("published_date", "ALTER TABLE books ADD COLUMN published_date TEXT"),
+    ] {
+        if !book_columns.iter().any(|column| column == col) {
+            connection.execute(ddl, [])?;
+        }
     }
     connection.pragma_update(None, "user_version", LIBRARY_SCHEMA_VERSION)?;
     Ok(())
@@ -656,9 +730,13 @@ fn read_book_summary(row: &rusqlite::Row<'_>) -> rusqlite::Result<LibraryBookSum
         progress_offset: row.get::<_, i64>(8)?.max(0) as usize,
         progress_percent: row.get::<_, f64>(9)?.clamp(0.0, 1.0),
         current_chapter: row.get(10)?,
-        created_at: row.get(11)?,
-        last_opened_at: row.get(12)?,
-        accent_color: row.get(13)?,
+        reading_seconds: row.get::<_, i64>(11)?.max(0) as u64,
+        description: row.get(12)?,
+        publisher: row.get(13)?,
+        published_date: row.get(14)?,
+        created_at: row.get(15)?,
+        last_opened_at: row.get(16)?,
+        accent_color: row.get(17)?,
         tags: Vec::new(),
     })
 }
@@ -778,6 +856,33 @@ fn extract_markdown_chapters(body: &str) -> Vec<String> {
     chapters
 }
 
+
+fn load_or_rebuild_rich_ast(book_dir: &Path, book_id: &str) -> Option<RichBookAst> {
+    let ast_path = book_dir.join("book.ast.json");
+    if let Ok(raw) = std::fs::read(&ast_path) {
+        if let Ok(mut ast) = serde_json::from_slice::<RichBookAst>(&raw) {
+            if ast.book_id.is_none() {
+                ast.book_id = Some(book_id.to_string());
+            }
+            return Some(ast);
+        }
+    }
+    for ext in ["epub", "mobi", "azw3", "azw", "prc", "fb2", "html", "md", "txt"] {
+        let source_file = book_dir.join(format!("source.{ext}"));
+        if source_file.exists() {
+            if let Ok((_, imported)) = import_book(&source_file) {
+                let mut ast = imported.rich_ast;
+                ast.book_id = Some(book_id.to_string());
+                if let Ok(bytes) = serde_json::to_vec(&ast) {
+                    let _ = std::fs::write(&ast_path, bytes);
+                }
+                return Some(ast);
+            }
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -811,12 +916,15 @@ mod tests {
             .persist_imported(
                 &id,
                 &source,
+                BookFormat::Epub,
                 ImportedEpub {
                     source_name: "fixture.epub".to_string(),
                     title: "测试书".to_string(),
                     author: "作者".to_string(),
                     date: "2026-07-20".to_string(),
                     language: "ja".to_string(),
+                    description: Some("示例简介".to_string()),
+                    publisher: Some("测试出版社".to_string()),
                     markdown: "## 第一章\n\n正文。".to_string(),
                     chapter_titles: vec!["第一章".to_string()],
                     resources: vec![ImportedEpubResource {
@@ -827,6 +935,21 @@ mod tests {
                         bytes: b"cover".to_vec(),
                     }],
                     warnings: Vec::new(),
+                    rich_ast: crate::import::rich_ast::RichBookAst {
+                        schema: crate::import::rich_ast::RICH_AST_SCHEMA.to_string(),
+                        book_id: None,
+                        publication: crate::import::rich_ast::RichPublicationMeta {
+                            title: "测试书".to_string(),
+                            author: "作者".to_string(),
+                            language: "ja".to_string(),
+                            page_progression: crate::import::rich_ast::PageProgression::Default,
+                            default_writing_mode: crate::import::rich_ast::BookWritingMode::HorizontalTb,
+                            rendition_layout: crate::import::rich_ast::RenditionLayout::Reflowable,
+                        },
+                        total_prepared_chars: 0,
+                        toc: Vec::new(),
+                        sections: Vec::new(),
+                    },
                 },
             )
             .unwrap();
@@ -861,6 +984,30 @@ mod tests {
         assert_eq!(reset.current_chapter, None);
         assert!(library.remove_book(&id).unwrap());
         assert!(library.list_books().unwrap().is_empty());
+        drop(library);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn imports_txt_and_html_via_unified_import_book() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!("readux-library-multi-{nonce}"));
+        std::fs::create_dir_all(&root).unwrap();
+        let txt_path = root.join("aozora.txt");
+        let (sjis, _, _) = encoding_rs::SHIFT_JIS.encode("第一章\n\n吾輩《わがはい》は猫である。");
+        std::fs::write(&txt_path, &sjis).unwrap();
+
+        let library = ReaderLibrary::open(&root).unwrap();
+        let book = library.import_book(&txt_path).unwrap();
+        assert_eq!(book.summary.source_name, "aozora.txt");
+        assert_eq!(book.chapter_titles, vec!["第一章"]);
+        assert!(book.markdown.contains("吾輩《わがはい》は猫である。"));
+        assert!(book.rich_ast.is_some());
+        assert!(root.join("books").join(&book.summary.id).join("source.txt").exists());
+
         drop(library);
         std::fs::remove_dir_all(root).unwrap();
     }

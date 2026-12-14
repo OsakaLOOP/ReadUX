@@ -2,7 +2,7 @@
 
 更新日期：2026-11-25。本文记录面向语言分析 L7 的独立静态 HTML 观察台（`l7-inspector.html`）的当前实现、在前 10 单元实测中识别并修订的 L7 语言分析边界条件、观察台自身后续改进项，以及将 L7 能力正式接入 ReadUX 主阅读器与解说界面的设计与分阶段实施计划。
 
-相关前置文档：[L7 正式接入与重构设计](l7_ui_integration_design.md)、[L7 实现说明](language_analysis/phrases.md)、[L7 阶段交接](language_analysis/l7_handoff.md)、[L11 结果与解说投影](language_analysis/presentation.md)、[M2 阅读器](reader.md)、[M3 气泡、侧栏与抽屉](explanation_layout.md)、[E2 静态 Web 与部署](static_library.md)。
+相关前置文档：[L7 正式接入与重构设计（已归档）](archive/l7_ui_integration_design.md)、[L7 实现说明](language_analysis/phrases.md)、[L7 阶段交接（已归档）](language_analysis/archive/l7_handoff.md)、[L11 结果与解说投影](language_analysis/presentation.md)、[M2 阅读器](reader.md)、[M3 气泡、侧栏与抽屉](explanation_layout.md)、[E2 静态 Web 与部署](static_library.md)。
 
 ---
 
@@ -26,10 +26,10 @@
 | 模块 | 职责 |
 | --- | --- |
 | [main.ts](../src/l7-inspector/main.ts) | 独立 Vue 应用挂载入口 |
-| [L7InspectorApp.vue](../src/l7-inspector/L7InspectorApp.vue) | 静态书库前 10 单元加载、正文段落胶囊投影、多词典与活用查询调度、图层控制栏、预设切换、查找与排版面板集成 |
+| [L7InspectorApp.vue](../src/l7-inspector/L7InspectorApp.vue) | 图层控制栏、预设切换、多词典与活用查询交互及面板集成（胶囊投影与静态书目加载由 [inspectorProjection.ts](../src/l7-inspector/inspectorProjection.ts) 承担） |
 | [l7Model.ts](../src/l7-inspector/l7Model.ts) | 将各单元局部坐标的 `PhraseArtifact` 投影为去重后的全局坐标索引 `L7CorpusIndex`；过滤属于 L4 活用链内部的语法型 `fixed_group`；提供段落切片 `sliceParagraphL7`、焦点上下文解析 `resolveL7Focus`、前项完整成分展开 `expandConstituentRanges`、起始活用与中间助词统一拆分 `splitSourceBunsetsuForArc`、统一句法关系边 `buildUnifiedSyntaxEdges`、唯一主辞视觉角色 `resolveBunsetsuVisualRole`、统一范围托盘嵌套模型 `buildSentenceScopeTrays`（自动补全非主句开头、去重 `clausal_modifier` 并合并连续嵌套名词词组）、正文下方紧凑轨道排布 `layoutUnifiedBottomTrays` 及 8 类现象定位索引 |
 | [l7Taxonomy.ts](../src/l7-inspector/l7Taxonomy.ts) | 统一维护 16 类 `UdPos` 中文词性（`formatPosChinese` / `formatIdentityShort`）、功能子类、构词类型、固定表达群组（去红降噪）、8 类修饰方法、7 类格角色、句根柔和红色（`ROOT_ROLE_META`）、7 类词组、5 类小句、4 类引号域、中文依存标签（`resolveDepLabelMeta`）、边界修正与判定证据的中文名称与配色定义 |
-| [ParagraphSyntaxOverlay.vue](../src/l7-inspector/ParagraphSyntaxOverlay.vue) | 基于 DOM 文本矩形测量的段落级 SVG 叠加层，负责统一关系主辞着色（句根柔和红、其余按出向关系着色不被 `is_predicate` 覆盖、剔除末尾标点的互斥附属底线）、正交圆角统一句法弧线、文节托盘（与主辞同色且采用纯文本宽度判定与字号/表层回退避免空托盘）与统一范围托盘（按真实包含嵌套分层，分段主句中间夹有从句时采用下方短弧线绕行虚线）、弧线悬停三段高亮以及段内最小行高与段外留白计算 |
+| [ParagraphSyntaxOverlay.vue](../src/components/reader/syntax/ParagraphSyntaxOverlay.vue) / [SyntaxOverlaySvg.vue](../src/components/reader/syntax/SyntaxOverlaySvg.vue) | 基于共享几何引擎 `src/reader/syntax/overlayLayout/` 的段落级 DOM 测量适配与 5 层 SVG 叠加渲染组件（观察台与主阅读器滚动端共用，分页端由 [PagedSyntaxOverlay.vue](../src/components/reader/paged/PagedSyntaxOverlay.vue) 复用同一核心） |
 | [LogicalSentenceDrawer.vue](../src/l7-inspector/LogicalSentenceDrawer.vue) | 紧凑型当前句结构图组件（支持在激活段落正下方 `inline` 原位卡片展开及底部抽屉模式），与句中叠加层共用统一关系边、主辞配色与范围托盘嵌套模型；卡片压缩至双行（顶部色条 + 中文词性标题在上 + 日文内容在下），移除边层筛选选项，不暴露内部英文标签 |
 | [L7SidePanelSection.vue](../src/l7-inspector/L7SidePanelSection.vue) | 右侧解说栏中的 L7 信息组件，支持紧凑摘要条（`strip`）与三层完整面板（`full`），提供范围悬停预览、目标点击跳转与焦点 JSON 复制 |
 | [L7ObservationIndex.vue](../src/l7-inspector/L7ObservationIndex.vue) | 左侧可收起的单元导航（`U01`–`U10`）与 L7 现象跳转面板（多段小句、重整逻辑句、固定聚合、词级构词、复合/引用格、多义候选、文节修界、引号域） |
@@ -108,7 +108,7 @@
 - **后续拓展与消歧方案**：
   1. **词表拓展（参考 `build_adverb_lexicon.py` 流程）**：扩展词元导出与审定表，将高频搭配「に」作方式/样态/程度状语的 `名詞` 与跨词性词元（如 `一足飛び`、`後ろ手`、`久々`、`順番`、`勝手`、`普通`、`一緒`、`逆`、`別`、`無事` 等）纳入审定映射，在 `Capabilities` 中新增「に方式/副词化资格（如 `NI_MANNER` / `ADVERBIAL_NI`）」标志，保持「UniDic 身份核验 + 人工审定 + 编译期打包」流程。
   2. **多源上下文消歧（L7.4 / L8 协同）**：结合三路信号对「名詞＋に」执行拆分与初判——① 命中拓展词表的 `NI_MANNER` 标志；② ENE 实体标签（`Date`/`Time` → 时间，`Location`/`City`/`Facility` → 着点/存在，`Person`/`Animal` + 受身/使役 → 施事/对象，`Animal_Part` 等身体姿态名词结合非存在/非移动谓语 → 方式）；③ 谓语格框排除（若谓语已有显式 `を` 直接宾语且非授受/着点/移动动词，则 `に` 格成分倾向方式/样态斜格而非对象/着点）。
-  3. **格角色与义项落位**：在 L7.4 / L8 将确认的副词性/方式「〜に」归入 `Oblique`（方式斜格）或 `AdverbialDirect`（连用修饰），并在 `particles.json` 的 `particle:ni` 补充 `particle:ni:manner`（方式／样态）义项，使前端观察台与正式解说面板能够准确区分「对象/着点」与「方式/样态」（详见 [L8 格关系设计草案](language_analysis/case_dependencies.md#42-用法初判逻辑对接-configsgrammarparticlesjson)）。
+  3. **格角色与义项落位**：在 L7.4 / L8 将确认的副词性/方式「〜に」归入 `Oblique`（方式斜格）或 `AdverbialDirect`（连用修饰），并在 `particles.json` 的 `particle:ni` 补充 `particle:ni:manner`（方式／样态）义项，使前端观察台与正式解说面板能够准确区分「对象/着点」与「方式/样态」（详见 [L9 统一架构设计](language_analysis/l9_unified_grammar_design_and_plan.md) 与 [L8 历史草案](language_analysis/archive/case_dependencies_l8_draft.md)）。
 
 ---
 

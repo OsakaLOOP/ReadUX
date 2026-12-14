@@ -1,3 +1,5 @@
+import type { RichBookAst } from "./ast/types";
+
 export interface MarkdownMetadata {
   title?: string;
   author?: string;
@@ -47,6 +49,7 @@ export interface ReaderDocument {
   chapters: ReaderChapter[];
   images: ReaderImageBlock[];
   cleanup: ReaderCleanupStats;
+  richAst?: RichBookAst;
 }
 
 const FRONTMATTER_PATTERN = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
@@ -482,7 +485,10 @@ export function compileReaderDocument(source: string): ReaderDocument {
     cleanup: stats,
   };
 }
-export function compileReaderDocumentAsync(source: string): Promise<ReaderDocument> {
+export function compileReaderDocumentAsync(
+  source: string,
+  options?: { richAst?: RichBookAst | null; bookId?: string },
+): Promise<ReaderDocument> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./document.worker.ts", import.meta.url), { type: "module" });
     worker.onmessage = (event: MessageEvent<{ document?: ReaderDocument; error?: string }>) => {
@@ -494,6 +500,10 @@ export function compileReaderDocumentAsync(source: string): Promise<ReaderDocume
       worker.terminate();
       reject(new Error("正文准备失败"));
     };
-    worker.postMessage(source);
+    if (options && (options.richAst !== undefined || options.bookId !== undefined)) {
+      worker.postMessage({ markdown: source, richAst: options.richAst, bookId: options.bookId });
+    } else {
+      worker.postMessage(source);
+    }
   });
 }

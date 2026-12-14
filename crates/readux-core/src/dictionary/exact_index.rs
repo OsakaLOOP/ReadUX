@@ -39,7 +39,7 @@ pub fn hash_key128(s: &str) -> (u64, u64) {
 /// - bits 8..16：命中 `entries.headword`（按 `raw_form` 查询）
 /// - bits 16..24：命中 `aliases(alias | normalized_alias)` 或 `alias_keys(kind = 0)`
 #[derive(Debug, Clone, Copy, Default)]
-pub(crate) struct ExactRouteMask {
+pub struct ExactRouteMask {
     pub direct_key_mask: u8,
     pub direct_headword_mask: u8,
     pub alias_mask: u8,
@@ -72,7 +72,7 @@ impl ExactRouteMask {
     }
 }
 
-pub(crate) struct ExactExistenceIndex {
+pub struct ExactExistenceIndex {
     h1: Vec<u64>,
     h2: Vec<u64>,
     masks: Vec<u32>,
@@ -106,6 +106,11 @@ fn fingerprint128(s: &str) -> (u64, u64) {
 }
 
 impl ExactExistenceIndex {
+    #[inline]
+    pub fn entry_count(&self) -> usize {
+        self.h1.len()
+    }
+
     /// 查询单个键对应的原始 24-bit 掩码。
     #[inline]
     fn get_mask(&self, key: &str) -> u32 {
@@ -140,13 +145,13 @@ impl ExactExistenceIndex {
         }
     }
 
-    /// 从预哈希指纹列表直接构建精确路由索引（零 String 克隆）。
+    /// 从预哈希指纹列表直接构建精确路由索引（零 String 克隆，避免大规模 SipHash 哈希表构建开销）。
     pub fn build_from_fingerprints(sources: &[&[ExactKeyFingerprint]]) -> Option<Self> {
         if sources.len() > MAX_INDEXED_DATABASES {
             return None;
         }
         let total: usize = sources.iter().map(|s| s.len()).sum();
-        let mut map: HashMap<(u64, u64), u32> = HashMap::with_capacity(total / 2 + 1024);
+        let mut items: Vec<(u64, u64, u32)> = Vec::with_capacity(total);
         for (db_idx, source) in sources.iter().enumerate() {
             let direct_key_bit = 1u32 << db_idx;
             let headword_bit = 1u32 << (8 + db_idx);
@@ -163,11 +168,29 @@ impl ExactExistenceIndex {
                     mask |= alias_bit;
                 }
                 if mask != 0 {
-                    *map.entry((k1, k2)).or_insert(0) |= mask;
+                    items.push((k1, k2, mask));
                 }
             }
         }
-        Some(Self::from_map(map))
+        items.sort_unstable_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        let mut h1 = Vec::with_capacity(items.len());
+        let mut h2 = Vec::with_capacity(items.len());
+        let mut masks = Vec::with_capacity(items.len());
+        for (k1, k2, mask) in items {
+            if let (Some(&prev1), Some(&prev2)) = (h1.last(), h2.last()) {
+                if prev1 == k1 && prev2 == k2 {
+                    *masks.last_mut().unwrap() |= mask;
+                    continue;
+                }
+            }
+            h1.push(k1);
+            h2.push(k2);
+            masks.push(mask);
+        }
+        h1.shrink_to_fit();
+        h2.shrink_to_fit();
+        masks.shrink_to_fit();
+        Some(Self { h1, h2, masks })
     }
 
     /// 从纯 Rust 键集合列表构建精确路由索引（共用于 `.kdict` 与 WASM）。

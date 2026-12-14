@@ -848,12 +848,12 @@ fn stage_nine_operators_resolve_formal_concepts() {
         (
             "食べたら寝る。",
             "tara_condition",
-            "morphology.mood.conditional",
+            "grammar.conditional.tara",
         ),
         (
             "春なら出かける。",
             "nara_condition",
-            "morphology.mood.conditional",
+            "grammar.conditional.nara",
         ),
         (
             "歩きながら話す。",
@@ -868,7 +868,7 @@ fn stage_nine_operators_resolve_formal_concepts() {
         (
             "雨なれど行く。",
             "concessive_connection",
-            "grammar.connective.keredomo",
+            "grammar.classical.do",
         ),
         (
             "ここで騒ぐな。",
@@ -1083,7 +1083,7 @@ fn tara_and_dara_are_complete_conditional_forms() {
         ("なれたら。", "たら", "たら"),
         ("食べたら。", "たら", "たら"),
         ("読んだら。", "だら", "たら"),
-        ("静かだったら。", "たら", "たら"),
+        ("静かだったら。", "だったら", "たら"),
         ("なれたらいいな。", "たら", "たら"),
     ] {
         let doc = analyze(&service, text);

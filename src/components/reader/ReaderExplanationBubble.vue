@@ -11,6 +11,7 @@ defineProps<{
   identity?: string;
   conjugation?: string;
   transition?: string;
+  sectionTitle?: string;
   contained?: boolean;
   docked?: boolean;
 }>();
@@ -33,7 +34,7 @@ const emit = defineEmits<{ enter: [event: PointerEvent]; leave: [event: PointerE
       @pointerleave="emit('leave', $event)"
       @wheel.stop
     >
-      <h2 v-if="docked" class="dock-section-title">{{ contained ? '接续' : '活用' }}</h2>
+      <h2 v-if="docked" class="dock-section-title">{{ sectionTitle || (contained ? '接续' : '活用') }}</h2>
       <header v-if="title || surface || identity || conjugation || transition || $slots.actions" :class="{ 'reader-explanation__header--morphology': identity || conjugation || transition }">
         <div class="reader-explanation__heading">
           <strong>{{ title }}</strong><span v-if="surface" lang="ja">{{ surface }}</span>

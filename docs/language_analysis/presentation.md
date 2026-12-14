@@ -120,4 +120,4 @@ occurrence 命中从 `operator_ids` 找到对应步骤，选择同 kind 或末�
 
 阅读器消费会话单元及查询服务，指南消费例句文档、目标组和词典快照；两者共用活用内容、范围投影和图组件，分别管理当前对象、查询异步状态及页面坐标。三种视图继续使用相同详情对象，布局选择由 M3 定义。
 
-L7 构词范围与整体词类已接入 `lookupPresentation.ts` 用于过滤非活用构词的异常活用卡片；面向 L7 全量句法结构的独立观察台入口与正式应用接入方案见 [L7 观察台与正式接入计划](../l7_ui_inspector_and_integration.md)。后续词组整体身份、格关系和登记模式将按 [L7](phrases.md)、[L8](case_dependencies.md) 与 [L9](grammar_patterns.md) 接入说明面板与正文高亮。当前范围、锚点、内容分区和绘制接口提供相应接入基础。
+L7 构词范围与整体词类已接入 `lookupPresentation.ts` 用于过滤非活用构词的异常活用卡片；面向 L7 全量句法结构的独立观察台入口与正式应用接入方案见 [L7 观察台与正式接入计划](../l7_ui_inspector_and_integration.md)。后续句级语法解释与正文高亮将按 [L7](phrases.md) 与 [L9](l9_unified_grammar_design_and_plan.md) 接入说明面板与正文高亮。当前范围、锚点、内容分区和绘制接口提供相应接入基础。

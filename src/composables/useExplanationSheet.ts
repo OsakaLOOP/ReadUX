@@ -65,11 +65,14 @@ export function useExplanationSheet(layout: MorphologyLayoutState) {
 
   watch([layout.active, layout.mode, layout.contentKey], async ([active], previous) => {
     if (!active) return;
-    manual = false;
+    const preserveScroll = Boolean(previous?.[0]) && Boolean(layout.consumePreserveScroll?.());
+    if (!preserveScroll) manual = false;
     if (!previous?.[0]) height.value = 0;
     await reconnect();
-    const scroll = element.value?.querySelector<HTMLElement>("[data-explanation-scroll]");
-    if (scroll) scroll.scrollTop = 0;
+    if (!preserveScroll) {
+      const scroll = element.value?.querySelector<HTMLElement>("[data-explanation-scroll]");
+      if (scroll) scroll.scrollTop = 0;
+    }
   }, { flush: "post" });
   onMounted(() => {
     observer = new ResizeObserver(measure);

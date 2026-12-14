@@ -1,3 +1,5 @@
+import type { RichBookAst } from "./ast/types";
+
 export interface LibraryBookSummary {
   id: string;
   title: string;
@@ -10,6 +12,10 @@ export interface LibraryBookSummary {
   progressOffset: number;
   progressPercent: number;
   currentChapter?: string | null;
+  readingSeconds?: number;
+  description?: string | null;
+  publisher?: string | null;
+  publishedDate?: string | null;
   createdAt: string;
   lastOpenedAt?: string | null;
   accentColor?: string | null;
@@ -30,6 +36,7 @@ export interface LibraryBook extends LibraryBookSummary {
   resources: LibraryResource[];
   warnings: string[];
   libraryPath: string;
+  richAst?: RichBookAst;
 }
 
 export function resourceKey(path: string): string {

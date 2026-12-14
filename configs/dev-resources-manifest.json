@@ -1,0 +1,58 @@
+{
+  "schema": "readux.dev-resources-manifest.v1",
+  "default_repo": "OsakaLOOP/ReadUX",
+  "default_tag": "resources-v1",
+  "packs": {
+    "unidic": {
+      "asset": "unidic-vibrato-2512.zip",
+      "sha256": "1d2fa8d1674b3de36220e91cfd72a2e41fbf2809fa0227e575af7965bbe41bff",
+      "size": 225482592,
+      "profiles": ["minimal", "dev", "ci-rust", "full"],
+      "files": {
+        "nlp/cwj.dic": "experiments/unidic-source/unidic-cwj-202512.vibrato.dic",
+        "nlp/csj.dic": "experiments/unidic-source/unidic-csj-202512.vibrato.dic"
+      },
+      "aliases": {
+        "nlp/cwj.dic": "release-resources/nlp/cwj.dic",
+        "nlp/csj.dic": "release-resources/nlp/csj.dic"
+      }
+    },
+    "dicts": {
+      "asset": "dict-sources-thirdparty-v1.zip",
+      "sha256": "99ffb11f0e9974bb957e312f74f0bbe9e8b94df3e52876c2a260397f6af45986",
+      "size": 61048298,
+      "profiles": ["dev", "release", "full"],
+      "files": {
+        "data/dict-sources/daijirin.kdict": "data/dict-sources/daijirin.kdict",
+        "data/dict-sources/shogakukan.kdict": "data/dict-sources/shogakukan.kdict",
+        "data/dict-sources/crown.kdict": "data/dict-sources/crown.kdict"
+      }
+    },
+    "guides": {
+      "asset": "grammar-guide-snapshots-v1.zip",
+      "sha256": "c17b9ba8177a86d7aaa0da4c1fce00525ce06f9b449463de0f0ba0c6d55e6e64",
+      "size": 18413496,
+      "profiles": ["dev", "ci-frontend", "release", "full"],
+      "files": {
+        "src/grammar-guide/lesson-1-1-analysis.json": "src/grammar-guide/lesson-1-1-analysis.json",
+        "src/grammar-guide/lesson-1-1-dictionary.json": "src/grammar-guide/lesson-1-1-dictionary.json",
+        "src/grammar-guide/lesson-2-1-analysis.json": "src/grammar-guide/lesson-2-1-analysis.json",
+        "src/grammar-guide/lesson-2-1-dictionary.json": "src/grammar-guide/lesson-2-1-dictionary.json",
+        "src/grammar-guide/lesson-stage11-analysis.json": "src/grammar-guide/lesson-stage11-analysis.json",
+        "src/grammar-guide/lesson-stage11-dictionary.json": "src/grammar-guide/lesson-stage11-dictionary.json"
+      }
+    },
+    "baselines": {
+      "asset": "validation-baselines-v1.zip",
+      "sha256": "78d7d60d6af61aa48d51e62c895a372422fffb8b5713f3d8d018cd10bcf3f3bf",
+      "size": 3255054,
+      "profiles": ["ci-rust", "full"],
+      "files": {
+        "data/baselines/chapter-1.bunsetsu.json": "data/baselines/chapter-1.bunsetsu.json",
+        "data/baselines/chapter-2.bunsetsu.json": "data/baselines/chapter-2.bunsetsu.json",
+        "data/baselines/chapter-3.bunsetsu.json": "data/baselines/chapter-3.bunsetsu.json",
+        "data/validation/p4-sample-review.json": "data/validation/p4-sample-review.json"
+      }
+    }
+  }
+}

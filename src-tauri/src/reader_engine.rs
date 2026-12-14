@@ -1,7 +1,10 @@
 use readux_core::{
     analysis::{AnalysisService, Request, ResourcePaths},
     library::{LibraryBook, LibraryBookSummary, ReaderLibrary},
-    reader_state::{ReaderState, SavedSelection, WordState},
+    reader_state::{
+        ReaderBookmark, ReaderState, ReadingStatsRecord, ReadingStatsSummary, SavedSelection,
+        WordState,
+    },
 };
 use serde_json::Value;
 use std::{
@@ -11,7 +14,8 @@ use std::{
 
 pub struct ReaderEngine {
     pub analysis: Arc<AnalysisService>,
-    library: ReaderLibrary,
+    pub(crate) library: ReaderLibrary,
+    pub(crate) annotations: readux_core::annotation::Workspace,
     profile: ReaderState,
     active_session: Mutex<Option<String>>,
 }
@@ -25,6 +29,7 @@ impl ReaderEngine {
         std::fs::create_dir_all(&data_root).map_err(|error| error.to_string())?;
         Ok(Self {
             analysis: Arc::new(AnalysisService::new(paths)),
+            annotations: readux_core::annotation::Workspace::new(data_root.join("annotations.sqlite")),
             library: ReaderLibrary::open(library_root).map_err(|error| error.to_string())?,
             profile: ReaderState::open(data_root.join("reader-state.sqlite"))
                 .map_err(|error| error.to_string())?,
@@ -50,7 +55,7 @@ impl ReaderEngine {
     }
     pub fn import(&self, path: &str) -> Result<LibraryBook, String> {
         self.library
-            .import_epub(path)
+            .import_book(path)
             .map_err(|error| error.to_string())
     }
 
@@ -186,6 +191,41 @@ impl ReaderEngine {
     pub fn clear_selections(&self, book: &str, version: &str) -> Result<(), String> {
         self.profile
             .clear_selections(book, version)
+            .map_err(|error| error.to_string())
+    }
+    pub fn bookmarks(&self, book: &str, version: &str) -> Result<Vec<ReaderBookmark>, String> {
+        self.profile
+            .bookmarks(book, version)
+            .map_err(|error| error.to_string())
+    }
+    pub fn add_bookmark(&self, bookmark: &ReaderBookmark) -> Result<(), String> {
+        self.profile
+            .add_bookmark(bookmark)
+            .map_err(|error| error.to_string())
+    }
+    pub fn remove_bookmark(&self, id: &str) -> Result<bool, String> {
+        self.profile
+            .remove_bookmark(id)
+            .map_err(|error| error.to_string())
+    }
+    pub fn record_reading_stats(&self, record: &ReadingStatsRecord) -> Result<(), String> {
+        self.profile
+            .record_reading_stats(record)
+            .map_err(|error| error.to_string())
+    }
+    pub fn reading_stats_summary(
+        &self,
+        book_id: &str,
+        today_date: &str,
+        since_date: &str,
+    ) -> Result<ReadingStatsSummary, String> {
+        self.profile
+            .reading_stats_summary(book_id, today_date, since_date)
+            .map_err(|error| error.to_string())
+    }
+    pub fn reset_reading_speed_stats(&self) -> Result<(), String> {
+        self.profile
+            .reset_reading_speed_stats()
             .map_err(|error| error.to_string())
     }
 }

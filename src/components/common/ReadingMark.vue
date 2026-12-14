@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
 import source from "../../branding/readux-animated.svg?raw";
-import { createMarkPlayback } from "../../reader/markPlayback";
+import { createBookTurnController, createMarkPlayback, type BookTurnDirection } from "../../reader/markPlayback";
 import { representativeCoverColor } from "../../reader/coverColor";
 import { updateTaskbarIcon } from "../../services/taskbarIcon";
 
@@ -12,8 +12,10 @@ const host = ref<HTMLSpanElement | null>(null);
 const prefix = `reading-mark-${useId()}`;
 let svg: SVGSVGElement | null = null;
 let playback: ReturnType<typeof createMarkPlayback> | null = null;
+let turnController: ReturnType<typeof createBookTurnController> | null = null;
 let coverRevision = 0;
 let presentationRevision = 0;
+let taskbarTimer: number | undefined;
 const coverColorStorageKey = "readux.cover-representative-colors-v2";
 
 function readStoredCoverColor(key: string) {
@@ -80,6 +82,10 @@ async function updateReadingCover() {
 
 async function updatePresentation() {
   const revision = ++presentationRevision;
+  if (taskbarTimer !== undefined) {
+    window.clearTimeout(taskbarTimer);
+    taskbarTimer = undefined;
+  }
   if (!props.reading) {
     // 关闭期间保留封面，供同一 SVG 倒放。
     ++coverRevision;
@@ -88,11 +94,31 @@ async function updatePresentation() {
   }
   await updateReadingCover();
   if (revision !== presentationRevision || !props.taskbarIcon || !props.reading || !svg) return;
-  await updateTaskbarIcon(svg);
+  // 延迟更新任务栏图标，避免在开书首帧与书籍编译、开合动画竞争主线程
+  taskbarTimer = window.setTimeout(() => {
+    taskbarTimer = undefined;
+    if (revision !== presentationRevision || !props.taskbarIcon || !props.reading || !svg) return;
+    void updateTaskbarIcon(svg);
+  }, 180);
 }
 
 function playBookAnimation(open: boolean) {
   return playback?.play(open) ?? Promise.resolve();
+}
+
+function triggerPageTurn(direction: BookTurnDirection, durationMs?: number) {
+  if (!props.reading) return;
+  turnController?.trigger(direction, durationMs);
+}
+
+function scrubPageTurn(direction: BookTurnDirection, progress: number) {
+  if (!props.reading) return;
+  turnController?.scrub(direction, progress);
+}
+
+function settlePageTurn(direction: BookTurnDirection, complete: boolean, durationMs?: number) {
+  if (!props.reading) return;
+  turnController?.settle(direction, complete, durationMs);
 }
 
 onMounted(() => {
@@ -111,6 +137,7 @@ onMounted(() => {
   }
   host.value?.replaceChildren(svg);
   playback = createMarkPlayback(svg);
+  turnController = createBookTurnController(svg, prefix);
   void updatePresentation();
   if (props.reading) void playBookAnimation(true);
 });
@@ -120,9 +147,10 @@ onBeforeUnmount(() => {
   ++coverRevision;
   ++presentationRevision;
   playback?.dispose();
+  turnController?.dispose();
   if (props.taskbarIcon) void updateTaskbarIcon(null);
 });
-defineExpose({ playBookAnimation });
+defineExpose({ playBookAnimation, triggerPageTurn, scrubPageTurn, settlePageTurn });
 </script>
 
 <template>

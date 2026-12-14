@@ -1,0 +1,736 @@
+<script setup lang="ts">
+import { ref, watch } from "vue";
+import {
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  Copy,
+  Download,
+  FileText,
+  LayoutList,
+  ListChecks,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  Search,
+  SkipForward,
+  SlidersHorizontal,
+  Sparkles,
+  Table2,
+  Undo2,
+  X,
+} from "@lucide/vue";
+import type { LibraryBookSummary } from "../../reader/library";
+import { RATIO_PRESETS } from "./model";
+import { categoryName, layers, states, useAnnotation } from "./useAnnotation";
+
+const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
+const {
+  book, viewMode, autoConfirm, showTableGloss, chapters, total, done, rows,
+  opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
+  statusText, message, error, status, layer, category, chapter, query, key,
+  dialog, llmDialog, llmScope, llmFormat, llmTargetRows, batch, limit, tasks, pending, current, currentId, currentChapter, detail, detailsMap,
+  position, page, pageSize, visible, columnSummary, scope, filtered, counts, categories, categoryCounts, confirmed,
+  note, choice, segments, expandedIds, hoveredOption, undoStack,
+  openBook, extract, save, pickDetailOption, pickRowOption, rowChoice, rowSegments,
+  isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
+  applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
+  undoLast, toggleExpand, saveExpandedNote, ask, suggest, download, openLlmDialog, copyLlmExport, saveLlmExport, go,
+} = useAnnotation(props.books, props.initialBook);
+
+const list = ref<HTMLElement>();
+const content = ref<HTMLElement>();
+const tableWrap = ref<HTMLElement>();
+
+watch(currentId, () => {
+  if (viewMode.value === "detail") {
+    list.value?.querySelector("[aria-current=true]")?.scrollIntoView({ block: "nearest" });
+    content.value?.scrollTo(0, 0);
+  } else {
+    tableWrap.value?.querySelector("tr.active")?.scrollIntoView({ block: "nearest" });
+  }
+}, { flush: "post" });
+
+watch(page, () => {
+  tableWrap.value?.scrollTo(0, 0);
+}, { flush: "post" });
+
+function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
+  if (!isDistributionOpen(rowId) || opening.value || savingIds.value.has(rowId)) return;
+  e.preventDefault();
+  nudgeRowOptionPercent(rowId, optionId, e.deltaY < 0 ? 10 : -10);
+}
+</script>
+
+<template>
+  <main class="annotation" aria-label="消歧标注">
+    <div class="bar">
+      <h1><ListChecks :size="19" />消歧标注</h1>
+      <select
+        v-model="book"
+        class="books"
+        aria-label="标注书籍"
+        :disabled="opening || extracting || suggesting"
+        :title="extracting || suggesting ? '请先暂停当前任务再切换书籍' : ''"
+        @change="openBook"
+      >
+        <option v-for="b in books" :key="b.id" :value="b.id">{{ b.title }}</option>
+      </select>
+      <button v-if="extracting" :disabled="stoppingExtract" @click="stoppingExtract = true">
+        <Pause :size="15" />{{ stoppingExtract ? '正在暂停' : '暂停提取' }}
+      </button>
+      <button v-else-if="total > done.size" :disabled="opening" class="primary" @click="extract">
+        <Play :size="14" />{{ done.size ? '继续提取' : '提取全书' }}
+      </button>
+      <button v-if="suggesting" :disabled="stoppingSuggest" @click="stoppingSuggest = true">
+        <Pause :size="15" />{{ stoppingSuggest ? '正在暂停' : '暂停模型' }}
+      </button>
+      <div v-if="total" class="progress" :title="'已提取 ' + done.size + ' / ' + total + ' 个分析单元'">
+        <progress :max="total" :value="done.size" />{{ done.size }} / {{ total }} 段
+      </div>
+      <span class="grow" />
+      <div class="mode-switch" role="group" aria-label="视图模式">
+        <button
+          type="button"
+          :class="{ active: viewMode === 'detail' }"
+          title="逐条详情视图"
+          @click="viewMode = 'detail'"
+        >
+          <LayoutList :size="14" />详情
+        </button>
+        <button
+          type="button"
+          :class="{ active: viewMode === 'questionnaire' }"
+          title="紧凑表格问卷视图"
+          @click="viewMode = 'questionnaire'"
+        >
+          <Table2 :size="14" />问卷
+        </button>
+      </div>
+      <label class="toggle" title="单一点选或按数字键选择义项后立即保存并跳至下一条（Shift+点击可进入置信度配比）">
+        <input v-model="autoConfirm" type="checkbox" />
+        <span>点选即跳</span>
+      </label>
+      <button
+        type="button"
+        :disabled="!undoStack.length || opening"
+        title="撤回上一条标注操作 (Ctrl+Z)"
+        @click="undoLast"
+      >
+        <Undo2 :size="14" />撤回
+      </button>
+      <button :disabled="opening || suggesting || !pending.length" @click="ask(true)">
+        <Sparkles :size="15" />批量标注
+      </button>
+      <button
+        :disabled="opening || exporting || !filtered.length"
+        title="导出或复制最简可读文本，方便直接发给 LLM 对话"
+        @click="openLlmDialog"
+      >
+        <FileText :size="15" />简版导出
+      </button>
+      <button :disabled="opening || exporting || !confirmed" title="导出全书已确认样本为 JSONL" @click="download">
+        <Download :size="15" />导出已确认 {{ confirmed }}
+      </button>
+    </div>
+
+    <div v-if="error" role="alert" class="notice">
+      {{ error }}
+      <button title="关闭" @click="error = ''"><X :size="15" /></button>
+    </div>
+
+    <div v-if="!rows.length" class="empty">
+      <BookOpen :size="34" :stroke-width="1.4" />
+      <strong>
+        {{ !books.length ? '书架中暂无书籍' : opening ? '正在读取书籍' : extracting ? '正在提取首个分析单元…' : (total > done.size ? '尚未提取样本' : '没有可标注的样本') }}
+      </strong>
+      <span>{{ statusText || message }}</span>
+      <button v-if="book && !total && !opening && !extracting" @click="openBook"><RotateCcw :size="14" />重新读取</button>
+    </div>
+
+    <template v-else>
+      <div class="filters">
+        <select v-model="layer" aria-label="对象类型">
+          <option value="">全部类型</option>
+          <option v-for="(name, id) in layers" :key="id" :value="id">{{ name }}</option>
+        </select>
+        <select v-model="category" aria-label="词条或挂靠类型">
+          <option value="">全部对象</option>
+          <option v-for="id in categories" :key="id" :value="id">
+            {{ categoryName(id) }} ({{ categoryCounts.get(id) ?? 0 }})
+          </option>
+        </select>
+        <select v-model="chapter" aria-label="章节">
+          <option value="">全部章节</option>
+          <option v-for="c in chapters" :key="c.id" :value="c.id">{{ c.title }}</option>
+        </select>
+        <label class="search"><Search :size="15" /><input v-model="query" type="search" placeholder="搜索原文或词条" /></label>
+        <button class="icon" title="清除筛选" @click="layer = category = chapter = status = query = ''"><RotateCcw :size="14" /></button>
+        <label v-if="viewMode === 'questionnaire'" class="toggle" title="在问卷选项中附带简短释义">
+          <input v-model="showTableGloss" type="checkbox" />
+          <span>显示释义</span>
+        </label>
+        <span class="grow" />
+        <span role="status">{{ statusText }}</span>
+      </div>
+
+      <nav class="tabs" aria-label="标注状态">
+        <button :class="{ active: !status }" @click="status = ''">全部 <b>{{ scope.length }}</b></button>
+        <button v-for="(name, id) in states" :key="id" :class="{ active: status === id }" @click="status = id">
+          {{ name }} <b>{{ counts[id] }}</b>
+        </button>
+      </nav>
+
+      <!-- 详情模式 -->
+      <div v-if="viewMode === 'detail'" class="workspace">
+        <aside>
+          <div ref="list" class="items">
+            <button v-for="r in visible" :key="r.id" :aria-current="r.id === currentId" @click="currentId = r.id">
+              <span class="row">
+                <strong lang="ja">{{ r.surface || categoryName(r.category) }}</strong>
+                <small>{{ layers[r.layer] }}</small>
+                <small v-if="r.has_scores" class="dist-tag">分布</small>
+                <span class="grow" />
+                <small :class="r.status">{{ states[r.status] }}</small>
+              </span>
+              <span class="excerpt" lang="ja">{{ r.excerpt }}</span>
+            </button>
+            <div v-if="!filtered.length" class="empty">没有符合条件的样本</div>
+          </div>
+          <div class="foot">
+            <button title="上一页" :disabled="!page" @click="go((page - 1) * pageSize)"><ChevronLeft :size="16" /></button>
+            {{ filtered.length ? page + 1 : 0 }} / {{ Math.ceil(filtered.length / pageSize) }}
+            <button title="下一页" :disabled="(page + 1) * pageSize >= filtered.length" @click="go((page + 1) * pageSize)"><ChevronRight :size="16" /></button>
+          </div>
+        </aside>
+
+        <section v-if="current && detail" class="editor">
+          <div class="title">
+            <strong>{{ layers[current.layer] }} · {{ categoryName(current.category) }}</strong>
+            <small class="chapter">{{ currentChapter }} · 第 {{ current.offset + 1 }} 字</small>
+            <span class="grow" />
+            <button title="上一条 (↑/K)" :disabled="!position" @click="go(position - 1)"><ChevronLeft :size="16" /></button>
+            {{ position + 1 }} / {{ filtered.length }}
+            <button title="下一条 (↓/J)" :disabled="position + 1 >= filtered.length" @click="go(position + 1)"><ChevronRight :size="16" /></button>
+          </div>
+          <div ref="content" class="content">
+            <div lang="ja" class="context">
+              <p v-if="detail.sentence.prev_sentence">{{ detail.sentence.prev_sentence }}</p>
+              <p class="sentence"><span v-for="(s, i) in segments" :key="i" :class="s.kind">{{ s.text }}</span></p>
+              <p v-if="detail.sentence.next_sentence">{{ detail.sentence.next_sentence }}</p>
+            </div>
+            <div class="row subhead">
+              <strong>{{ current.layer === 'attachment' ? '依存目标' : '候选义项' }}</strong>
+              <small>{{ detail.point.options.length }} 项</small>
+              <div v-if="detail.point.options.length >= 2" class="preset-strip" aria-label="快捷置信度档位">
+                <button
+                  v-for="p in RATIO_PRESETS"
+                  :key="p.label"
+                  type="button"
+                  class="preset-chip"
+                  title="以当前主选与次选快速建立比例分布"
+                  @click="applyPresetToRow(detail.id, p.primary)"
+                >
+                  {{ p.label }}
+                </button>
+                <button
+                  type="button"
+                  class="preset-chip"
+                  title="均分当前参与项（未选时均分全部）"
+                  @click="applyEqualToRow(detail.id)"
+                >
+                  均分
+                </button>
+              </div>
+              <span class="grow" />
+              <button
+                v-if="detail.point.options.length >= 2"
+                type="button"
+                :class="{ active: isDistributionOpen(detail.id) }"
+                title="开启或关闭多义置信度配比 (D) · 也可用 Shift+点击 候选项快速配比"
+                @click="toggleDistributionMode(detail.id)"
+              >
+                <SlidersHorizontal :size="14" />{{ isDistributionOpen(detail.id) ? '切回单选' : '分配置信度' }}
+              </button>
+              <button
+                v-if="detail.status === 'pending' || detail.status === 'review'"
+                :disabled="opening || suggesting || savingIds.has(detail.id)"
+                @click="ask(false)"
+              >
+                <Sparkles :size="14" />{{ detail.suggestion ? '重新标注' : 'DeepSeek 标注' }}
+              </button>
+            </div>
+
+            <div
+              v-if="isDistributionOpen(detail.id) || detail.confidence_scores"
+              class="dist-summary"
+              :class="{ editing: isDistributionOpen(detail.id) }"
+            >
+              <span class="dist-summary-label">
+                {{ isDistributionOpen(detail.id) ? '当前配比' : '已保存分布' }}：
+              </span>
+              <div class="dist-pills">
+                <template v-for="o in detail.point.options" :key="o.option_id">
+                  <span v-if="(rowPercents(detail.id)[o.option_id] ?? 0) > 0" class="dist-pill">
+                    {{ o.label }} <b>{{ rowPercents(detail.id)[o.option_id] }}%</b>
+                  </span>
+                </template>
+              </div>
+              <button
+                v-if="!isDistributionOpen(detail.id)"
+                type="button"
+                class="preset-chip"
+                @click="toggleDistributionMode(detail.id)"
+              >
+                调整配比
+              </button>
+              <button
+                v-else
+                type="button"
+                class="preset-chip"
+                @click="closeDistribution(detail.id)"
+              >
+                取消配比
+              </button>
+            </div>
+
+            <div v-if="detail.suggestion" class="reason">
+              <strong>DeepSeek Flash · {{ detail.point.options.find(o => o.option_id === detail?.suggestion)?.label }}</strong>
+              {{ detail.reason }}
+            </div>
+
+            <div class="choices">
+              <div
+                v-for="(o, i) in detail.point.options"
+                :key="o.option_id"
+                class="choice-card"
+                :class="{
+                  chosen: choice === o.option_id,
+                  weighted: (rowPercents(detail.id)[o.option_id] ?? 0) > 0,
+                  'split-opt': o.option_id === 'literal_split',
+                }"
+                :style="(rowPercents(detail.id)[o.option_id] ?? 0) > 0 ? { '--pct': rowPercents(detail.id)[o.option_id] + '%' } : undefined"
+              >
+                <label
+                  class="choice-main"
+                  @click.prevent="pickDetailOption(o.option_id, $event.shiftKey)"
+                >
+                  <input
+                    type="radio"
+                    :checked="choice === o.option_id"
+                    name="choice"
+                    @keydown.space.prevent="pickDetailOption(o.option_id, $event.shiftKey)"
+                  />
+                  <span class="option">
+                    <span class="row">
+                      <kbd v-if="i < 9" class="keycap">{{ i + 1 }}</kbd>
+                      <strong>{{ o.label }}</strong>
+                      <small v-if="o.is_fallback">{{ current.layer === 'attachment' ? '原挂靠' : '规则主选' }}</small>
+                      <small v-if="o.option_id === 'literal_split'" class="split-tag">拆分回退</small>
+                      <small v-if="detail.suggestion === o.option_id" class="review">模型建议</small>
+                      <CircleCheck v-if="detail.selected_option_id === o.option_id" :size="15" class="confirmed" />
+                      <span class="grow" />
+                      <small v-if="(rowPercents(detail.id)[o.option_id] ?? 0) > 0" class="pct-tag">
+                        {{ rowPercents(detail.id)[o.option_id] }}%
+                      </small>
+                    </span>
+                    <span v-if="o.gloss">{{ o.gloss }}</span>
+                    <span v-else-if="detail.point.candidate_heads[i]">
+                      句中第 {{ detail.point.candidate_heads[i].head_char_range[0] - detail.sentence_start + 1 }} 字
+                    </span>
+                  </span>
+                </label>
+                <div v-if="isDistributionOpen(detail.id)" class="choice-slider-row" @click.stop>
+                  <button
+                    type="button"
+                    class="step-btn"
+                    title="减少 10%"
+                    :disabled="(rowPercents(detail.id)[o.option_id] ?? 0) <= 0"
+                    @click="nudgeRowOptionPercent(detail.id, o.option_id, -10)"
+                  >
+                    <Minus :size="12" />
+                  </button>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    :value="rowPercents(detail.id)[o.option_id] ?? 0"
+                    :aria-label="o.label + ' 置信度'"
+                    @input="adjustRowOptionPercent(detail.id, o.option_id, Number(($event.target as HTMLInputElement).value))"
+                  />
+                  <button
+                    type="button"
+                    class="step-btn"
+                    title="增加 10%"
+                    :disabled="(rowPercents(detail.id)[o.option_id] ?? 0) >= 100"
+                    @click="nudgeRowOptionPercent(detail.id, o.option_id, 10)"
+                  >
+                    <Plus :size="12" />
+                  </button>
+                  <span class="pct-readout">{{ rowPercents(detail.id)[o.option_id] ?? 0 }}%</span>
+                </div>
+              </div>
+            </div>
+            <input v-model="note" class="note" placeholder="备注（可选）" aria-label="标注备注" />
+          </div>
+          <div class="foot actions">
+            <small :class="detail.status">{{ states[detail.status] }}</small>
+            <button
+              v-if="detail.status !== 'pending'"
+              :disabled="opening || savingIds.has(detail.id)"
+              @click="save('pending')"
+            >
+              <RotateCcw :size="14" />{{ detail.status === 'review' ? '驳回建议' : '撤回' }}
+            </button>
+            <span class="grow" />
+            <button :disabled="opening || savingIds.has(detail.id)" @click="save('skipped')">
+              <SkipForward :size="15" />跳过 (S)
+            </button>
+            <button
+              class="primary"
+              :disabled="(isDistributionOpen(detail.id) ? !Object.keys(rowPercents(detail.id)).length : !choice) || opening || savingIds.has(detail.id)"
+              @click="save('confirmed')"
+            >
+              <Check :size="16" />
+              {{ isDistributionOpen(detail.id) ? '确认分布' : (detail.suggestion ? (choice === detail.suggestion ? '批准建议' : '改选并确认') : '确认标注') }}
+            </button>
+          </div>
+        </section>
+        <div v-else class="empty">{{ current ? '读取中…' : '暂无样本' }}</div>
+      </div>
+
+      <!-- 问卷模式 -->
+      <div v-else class="questionnaire">
+        <div ref="tableWrap" class="questionnaire-wrap">
+          <div v-if="!filtered.length" class="empty">没有符合条件的样本</div>
+          <table v-else class="q-table">
+            <thead>
+              <tr>
+                <th class="q-sentence-col">
+                  句子
+                  <small v-if="loadingDetails">（加载中…）</small>
+                </th>
+                <template v-if="columnSummary.sharedHeaders">
+                  <th
+                    v-for="(hdr, idx) in columnSummary.sharedHeaders"
+                    :key="hdr.option_id"
+                    class="q-opt-col"
+                    :title="hdr.gloss || hdr.label"
+                  >
+                    <kbd v-if="idx < 9" class="keycap">{{ idx + 1 }}</kbd>{{ hdr.label }}
+                    <small v-if="hdr.option_id === 'literal_split'" class="q-badge split">拆分</small>
+                  </th>
+                </template>
+                <template v-else>
+                  <th v-for="idx in columnSummary.maxOptions" :key="idx" class="q-opt-col">
+                    选项 {{ idx }}
+                  </th>
+                </template>
+                <th class="q-act-col" aria-label="行操作">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="r in visible" :key="r.id">
+                <tr
+                  :class="['q-row', 'status-' + r.status, { active: r.id === currentId, saving: savingIds.has(r.id), distributing: isDistributionOpen(r.id) }]"
+                  @click="currentId = r.id"
+                >
+                  <td
+                    class="q-sentence-cell"
+                    lang="ja"
+                    :title="layers[r.layer] + ' · ' + categoryName(r.category) + ' · ' + states[r.status]"
+                  >
+                    <template v-if="detailsMap.get(r.id)">
+                      <span
+                        v-for="(seg, idx) in rowSegments(detailsMap.get(r.id)!)"
+                        :key="idx"
+                        :class="seg.kind"
+                      >{{ seg.text }}</span>
+                    </template>
+                    <span v-else>{{ r.excerpt }}</span>
+                  </td>
+
+                  <template v-for="colIdx in columnSummary.maxOptions" :key="colIdx">
+                    <td class="q-opt-cell">
+                      <template v-for="opt in (detailsMap.get(r.id)?.point.options.slice(colIdx - 1, colIdx) ?? [])" :key="opt.option_id">
+                        <div
+                          class="q-opt-wrap"
+                          :class="{
+                            distributing: isDistributionOpen(r.id),
+                            weighted: (rowPercents(r.id)[opt.option_id] ?? 0) > 0,
+                          }"
+                          :style="(rowPercents(r.id)[opt.option_id] ?? 0) > 0 ? { '--pct': rowPercents(r.id)[opt.option_id] + '%' } : undefined"
+                          @wheel="onOptionWheel(r.id, opt.option_id, $event)"
+                        >
+                          <button
+                            type="button"
+                            class="q-opt"
+                            :class="{
+                              chosen: rowChoice(r.id) === opt.option_id,
+                              confirmed: detailsMap.get(r.id)?.selected_option_id === opt.option_id,
+                              suggested: detailsMap.get(r.id)?.suggestion === opt.option_id,
+                              fallback: opt.is_fallback,
+                              split: opt.option_id === 'literal_split',
+                              weighted: (rowPercents(r.id)[opt.option_id] ?? 0) > 0,
+                            }"
+                            :disabled="opening || savingIds.has(r.id)"
+                            :title="opt.label + (opt.gloss ? '：' + opt.gloss : '') + '（Shift+点击 进入/切换置信度配比）'"
+                            @click.stop="pickRowOption(r.id, opt.option_id, $event.shiftKey)"
+                            @mouseenter="hoveredOption = { id: r.id, optionId: opt.option_id }"
+                            @mouseleave="hoveredOption = null"
+                          >
+                            <span class="q-opt-head">
+                              <span class="q-dot" />
+                              <span class="q-opt-label">{{ opt.label }}</span>
+                              <small v-if="(rowPercents(r.id)[opt.option_id] ?? 0) > 0" class="q-pct">
+                                {{ rowPercents(r.id)[opt.option_id] }}%
+                              </small>
+                              <CircleCheck
+                                v-else-if="detailsMap.get(r.id)?.selected_option_id === opt.option_id"
+                                :size="13"
+                                class="confirmed"
+                              />
+                              <small v-else-if="detailsMap.get(r.id)?.suggestion === opt.option_id" class="q-badge review">建议</small>
+                              <small v-else-if="opt.option_id === 'literal_split'" class="q-badge split">拆分</small>
+                              <small v-else-if="opt.is_fallback" class="q-badge">默认</small>
+                            </span>
+                            <span v-if="showTableGloss && opt.gloss" class="q-opt-gloss">{{ opt.gloss }}</span>
+                            <span
+                              v-else-if="!opt.gloss && detailsMap.get(r.id)?.point.candidate_heads[colIdx - 1]"
+                              class="q-opt-gloss"
+                            >
+                              第 {{ detailsMap.get(r.id)!.point.candidate_heads[colIdx - 1].head_char_range[0] - detailsMap.get(r.id)!.sentence_start + 1 }} 字
+                            </span>
+                          </button>
+
+                          <div v-if="isDistributionOpen(r.id)" class="q-step-bar" @click.stop>
+                            <button
+                              type="button"
+                              class="q-step"
+                              title="减少 10%"
+                              :disabled="opening || savingIds.has(r.id) || (rowPercents(r.id)[opt.option_id] ?? 0) <= 0"
+                              @click="nudgeRowOptionPercent(r.id, opt.option_id, -10)"
+                            >
+                              <Minus :size="11" />
+                            </button>
+                            <span class="q-step-val">{{ rowPercents(r.id)[opt.option_id] ?? 0 }}%</span>
+                            <button
+                              type="button"
+                              class="q-step"
+                              title="增加 10%"
+                              :disabled="opening || savingIds.has(r.id) || (rowPercents(r.id)[opt.option_id] ?? 0) >= 100"
+                              @click="nudgeRowOptionPercent(r.id, opt.option_id, 10)"
+                            >
+                              <Plus :size="11" />
+                            </button>
+                          </div>
+                        </div>
+                      </template>
+                    </td>
+                  </template>
+
+                  <td class="q-act-cell" @click.stop>
+                    <div class="q-acts">
+                      <button
+                        v-if="isDistributionOpen(r.id)"
+                        type="button"
+                        class="icon primary-icon"
+                        title="确认置信度分布 (Enter)"
+                        :disabled="opening || savingIds.has(r.id) || !Object.keys(rowPercents(r.id)).length"
+                        @click="save('confirmed', r.id)"
+                      >
+                        <Check :size="14" />
+                      </button>
+                      <button
+                        v-else-if="!autoConfirm && rowChoice(r.id) && r.status !== 'confirmed'"
+                        type="button"
+                        class="icon primary-icon"
+                        title="确认当前选择 (Enter)"
+                        :disabled="opening || savingIds.has(r.id)"
+                        @click="save('confirmed', r.id, rowChoice(r.id), undefined, true, null)"
+                      >
+                        <Check :size="14" />
+                      </button>
+                      <button
+                        v-if="(detailsMap.get(r.id)?.point.options.length ?? 0) >= 2"
+                        type="button"
+                        class="icon"
+                        :class="{ active: isDistributionOpen(r.id) }"
+                        title="分配置信度 (D) · 也可用 Shift+点击 候选项"
+                        @click="toggleDistributionMode(r.id)"
+                      >
+                        <SlidersHorizontal :size="13" />
+                      </button>
+                      <button
+                        type="button"
+                        class="icon"
+                        title="跳过 (S)"
+                        :disabled="opening || savingIds.has(r.id)"
+                        @click="save('skipped', r.id)"
+                      >
+                        <SkipForward :size="14" />
+                      </button>
+                      <button
+                        v-if="r.status !== 'pending'"
+                        type="button"
+                        class="icon"
+                        :title="r.status === 'review' ? '驳回建议' : '重置为待标注'"
+                        :disabled="opening || savingIds.has(r.id)"
+                        @click="save('pending', r.id)"
+                      >
+                        <RotateCcw :size="13" />
+                      </button>
+                      <button
+                        type="button"
+                        class="icon"
+                        :class="{ active: expandedIds.has(r.id) }"
+                        title="展开上下文与备注 (V)"
+                        @click="toggleExpand(r.id)"
+                      >
+                        <ChevronDown :size="14" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+
+                <!-- 行内紧凑档位条：仅在当前行开启置信度配比时出现 -->
+                <tr v-if="isDistributionOpen(r.id) && detailsMap.get(r.id)" class="q-dist-row">
+                  <td :colspan="columnSummary.maxOptions + 2">
+                    <div class="q-dist-bar">
+                      <span class="q-dist-title">档位</span>
+                      <button
+                        v-for="p in RATIO_PRESETS"
+                        :key="p.label"
+                        type="button"
+                        class="preset-chip"
+                        @click="applyPresetToRow(r.id, p.primary)"
+                      >
+                        {{ p.label }}
+                      </button>
+                      <button type="button" class="preset-chip" @click="applyEqualToRow(r.id)">均分</button>
+                      <span class="q-dist-summary">
+                        <template v-for="o in detailsMap.get(r.id)!.point.options" :key="o.option_id">
+                          <span v-if="(rowPercents(r.id)[o.option_id] ?? 0) > 0" class="dist-pill">
+                            {{ o.label }} <b>{{ rowPercents(r.id)[o.option_id] }}%</b>
+                          </span>
+                        </template>
+                      </span>
+                      <span class="grow" />
+                      <span class="q-dist-tip">滚轮/点击增减可微调</span>
+                      <button type="button" class="preset-chip" @click="closeDistribution(r.id)">切回单选</button>
+                      <button
+                        type="button"
+                        class="primary q-dist-save"
+                        :disabled="opening || savingIds.has(r.id) || !Object.keys(rowPercents(r.id)).length"
+                        @click="save('confirmed', r.id)"
+                      >
+                        <Check :size="13" />确认分布
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr v-if="expandedIds.has(r.id) && detailsMap.get(r.id)" class="q-expand-row">
+                  <td :colspan="columnSummary.maxOptions + 2">
+                    <div class="q-expand-box">
+                      <div class="q-expand-meta">
+                        <strong>{{ layers[r.layer] }} · {{ categoryName(r.category) }}</strong>
+                        <small :class="r.status">{{ states[r.status] }}</small>
+                        <span class="grow" />
+                        <button
+                          v-if="r.status === 'pending' || r.status === 'review'"
+                          type="button"
+                          :disabled="opening || suggesting || savingIds.has(r.id)"
+                          @click="currentId = r.id; ask(false)"
+                        >
+                          <Sparkles :size="13" />{{ detailsMap.get(r.id)?.suggestion ? '重新标注' : 'DeepSeek 标注' }}
+                        </button>
+                      </div>
+                      <p v-if="detailsMap.get(r.id)?.sentence.prev_sentence" lang="ja" class="q-neighbor">
+                        前句：{{ detailsMap.get(r.id)?.sentence.prev_sentence }}
+                      </p>
+                      <p v-if="detailsMap.get(r.id)?.sentence.next_sentence" lang="ja" class="q-neighbor">
+                        后句：{{ detailsMap.get(r.id)?.sentence.next_sentence }}
+                      </p>
+                      <p v-if="detailsMap.get(r.id)?.reason" class="q-reason">
+                        <strong>DeepSeek Flash：</strong>{{ detailsMap.get(r.id)?.reason }}
+                      </p>
+                      <input
+                        class="q-note"
+                        :value="detailsMap.get(r.id)?.note"
+                        placeholder="备注（回车或失焦保存）"
+                        aria-label="行内标注备注"
+                        @keydown.enter="($event.target as HTMLInputElement).blur()"
+                        @blur="saveExpandedNote(r.id, ($event.target as HTMLInputElement).value)"
+                      />
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <div class="foot">
+          <button title="上一页" :disabled="!page" @click="go((page - 1) * pageSize)"><ChevronLeft :size="16" /></button>
+          第 {{ filtered.length ? page + 1 : 0 }} / {{ Math.ceil(filtered.length / pageSize) }} 页 · 共 {{ filtered.length }} 条
+          <button title="下一页" :disabled="(page + 1) * pageSize >= filtered.length" @click="go((page + 1) * pageSize)"><ChevronRight :size="16" /></button>
+          <span class="q-hints">快捷键：1–9 选义项 · Shift+点击/D 分配置信度 · S 跳过 · J/K 换行 · V 展开 · Ctrl+Z 撤回</span>
+        </div>
+      </div>
+    </template>
+
+    <dialog ref="dialog" aria-label="DeepSeek 标注">
+      <form @submit.prevent="suggest">
+        <h2><Sparkles :size="17" />DeepSeek Flash</h2>
+        <label v-if="batch">本次标注数量<input v-model.number="limit" type="number" min="1" max="100" required /></label>
+        <label>API Key<input v-model="key" type="password" autocomplete="off" placeholder="留空使用 DEEPSEEK_API_KEY" /></label>
+        <p>将向 DeepSeek 发送{{ batch ? '筛选结果中前' : '当前' }} {{ tasks.length }} 条样本的原句、相邻句及候选项。建议需人工审批。</p>
+        <div class="row">
+          <span class="grow" />
+          <button type="button" @click="dialog?.close()">取消</button>
+          <button type="submit" class="primary" :disabled="!tasks.length">发送 {{ tasks.length }} 条</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog ref="llmDialog" aria-label="简版导出">
+      <form @submit.prevent="copyLlmExport">
+        <h2><FileText :size="17" />简版导出（LLM 对话）</h2>
+        <label>
+          导出范围
+          <select v-model="llmScope">
+            <option v-if="current" value="current">当前样本（1 条）</option>
+            <option value="page">当前页（{{ visible.length }} 条）</option>
+            <option value="filtered">当前筛选全部（{{ filtered.length }} 条）</option>
+          </select>
+        </label>
+        <label>
+          输出格式
+          <select v-model="llmFormat">
+            <option value="text">可读文本（含上下文、范围标注与状态）</option>
+            <option value="jsonl">精简 JSONL（无分词细节）</option>
+          </select>
+        </label>
+        <p>仅包含前后句上下文、目标/挂靠范围标注、候选项及消歧状态，适合直接粘贴给对话模型审校或分析。</p>
+        <div class="row">
+          <button type="button" @click="llmDialog?.close()">关闭</button>
+          <span class="grow" />
+          <button type="button" :disabled="exporting || !llmTargetRows.length" @click="saveLlmExport">
+            <Download :size="14" />保存文件
+          </button>
+          <button type="submit" class="primary" :disabled="exporting || !llmTargetRows.length">
+            <Copy :size="14" />复制 {{ llmTargetRows.length }} 条
+          </button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</template>
+
+<style scoped src="./workspace.css"></style>

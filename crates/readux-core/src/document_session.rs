@@ -4,6 +4,7 @@ use crate::{
     dictionary::targets::IndexedLookupTargetGroup,
     document_plan::DocumentPlan,
     performance::PerformanceEvent,
+    session_projection::{project_lookup_group, project_session_document},
 };
 use readux_nlp::{model::UnifiedDocument, routing::RegisterPolicy};
 use serde::{Deserialize, Serialize, Serializer};
@@ -19,12 +20,13 @@ use std::{
 };
 
 fn background_worker_count() -> usize {
+    // 预留部分逻辑核心给 WebView2 UI 与前台查词交互，避免后台满核分析导致界面卡顿。
     std::thread::available_parallelism()
-        .map(|n| n.get().clamp(3, 8))
-        .unwrap_or(4)
+        .map(|n| n.get().saturating_sub(2).clamp(2, 6))
+        .unwrap_or(3)
 }
 const RETAINED_UNIT_LIMIT: usize = 64;
-const REMOTE_PUSH_COALESCE_MS: u64 = 60;
+const REMOTE_PUSH_COALESCE_MS: u64 = 120;
 const REMOTE_PUSH_COALESCE_COUNT: usize = 16;
 
 pub const SCHEMA: &str = "readux.document-update.v1";
@@ -48,30 +50,10 @@ where
     let Some(indexed) = value else {
         return serializer.serialize_none();
     };
-    let mut slim = indexed.group.clone();
-    slim.candidate_targets.clear();
-    for target in slim
-        .outer_targets
-        .iter_mut()
-        .chain(slim.inner_targets.iter_mut())
-    {
-        target.pos_evidence.clear();
-        target.metadata_hints.clear();
-        if let Some(mr) = target.matrix_request.as_mut() {
-            mr.lookup_forms.clear();
-            mr.reading_constraints.clear();
-            mr.pos_constraints = None;
-            mr.metadata_entry_ids.clear();
-            mr.source_evidence.clear();
-            mr.dictionary_order.clear();
-        }
-    }
-    slim.serialize(serializer)
+    project_lookup_group(&indexed.group).serialize(serializer)
 }
 
-/// 会话推送专用文档投影：裁剪主阅读器未消费的 27 列中文 `fields`、冗余 `structure_graph` /
-/// `dictionary_candidates` / `projection` / 旧 `bunsetsu` / 旧 `clause` / `preparation` 原文副本与外部全量节点，
-/// 保留前端所需的 `cType`/`cForm`、`formation.word`、`morphology`、`phrase` 及 `external_sources` 摘要。
+/// 会话推送专用文档投影：复用 `session_projection::project_session_document`。
 fn serialize_optional_session_document<S>(
     value: &Option<Arc<UnifiedDocument>>,
     serializer: S,
@@ -82,52 +64,7 @@ where
     let Some(doc) = value else {
         return serializer.serialize_none();
     };
-    let mut slim = (**doc).clone();
-    for token in &mut slim.source.tokens {
-        token.raw_feature.clear();
-        token.fields.retain(|f| f.index == 4 || f.index == 5);
-        for f in &mut token.fields {
-            f.label.clear();
-        }
-    }
-    slim.preparation.source_text.clear();
-    slim.preparation.origins.clear();
-    slim.preparation.removed.clear();
-    slim.structure_diagnostics.clear();
-    slim.dictionary_candidates.candidates.clear();
-    slim.projection.targets.clear();
-    slim.bunsetsu.nodes.clear();
-    slim.bunsetsu.conflict_groups.clear();
-    slim.clause.sentences.clear();
-    slim.clause.clauses.clear();
-    slim.clause.conflicts.clear();
-    slim.formation.conflicts.clear();
-    slim.formation.nodes.retain(|n| n.word.is_some());
-    for node in &mut slim.formation.nodes {
-        node.evidence.clear();
-    }
-    slim.grammar.occurrences.clear();
-    for chain in &mut slim.morphology.chains {
-        chain.source_evidence.clear();
-        chain.query_forms.clear();
-        chain.evidence.clear();
-    }
-    slim.structure_graph.entities.clear();
-    slim.structure_graph.relations.clear();
-    slim.structure_graph.candidates.clear();
-    slim.provider_token_alignments.clear();
-    slim.structure.compounds.clear();
-    slim.structure.bunsetsu.clear();
-    slim.structure.sentences.clear();
-    slim.structure.clauses.clear();
-    for ext in &mut slim.external_sources {
-        ext.normalized_text.clear();
-        ext.normalization_map.clear();
-        ext.deleted_ranges.clear();
-        ext.nodes.clear();
-        ext.relations.clear();
-    }
-    slim.serialize(serializer)
+    project_session_document(doc).serialize(serializer)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -230,7 +167,7 @@ impl Session {
             self.revision,
             indices.iter().map(|&i| self.units[i].clone()).collect(),
         ));
-        while self.history.len() > 128 {
+        while self.history.len() > 512 {
             self.history.pop_front();
         }
     }
@@ -817,6 +754,7 @@ impl DocumentSessions {
                 event.details.insert("unitId".into(), json!(unit.id));
                 event.details.insert("unitIndex".into(), json!(job.index));
                 worker_engine.performance.record(event);
+                worker_engine.schedule_warm_cache_flush();
                 let mut state = worker_state.lock().unwrap();
                 state.active_workers = state.active_workers.saturating_sub(1);
                 let Some(session) = state.sessions.get_mut(&job.session_id) else {

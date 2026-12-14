@@ -76,7 +76,7 @@ flowchart TD
 
 完整单元缓存同时保存 `document` 与 `lookup`，存储在内存及 `analysis-cache/*.msgpack`，缓存键包含协议版本、文本摘要、语域、活用配置与词典版本。静态书籍与语法指南的制作入口分别为 [generate_static_library.py](../../scripts/generate_static_library.py) 与 [generate_grammar_guide_analysis.py](../../scripts/generate_grammar_guide_analysis.py)。
 
-后续阶段在 L7 `PhraseArtifact` 之上推进：[L8](case_dependencies.md) 处理同格重复检查、跨从句降级与格助词义项映射；[L9](grammar_patterns.md) 处理登记语法模式与跨文节呼应；[L10](matching_usage.md) 提供面向多义候选的上下文消歧与用法选择接口。
+后续阶段在 L7 `PhraseArtifact` 之上推进：[L9](l9_unified_grammar_design_and_plan.md) 统一承接原 L8 格助词/叠加栈细化、UD 关系解释、登记语法模式与连续活用分组；[L10](matching_usage.md) 提供面向多义候选的上下文消歧与用法选择接口。
 
 ## 兼容与 Deprecated 路径
 

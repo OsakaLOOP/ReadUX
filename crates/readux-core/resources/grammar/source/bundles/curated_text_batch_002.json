@@ -458,15 +458,17 @@
         "spoken"
       ],
       "explanation": {
+        "title": "なんて（例示／评价）",
         "compact_summary": "提出例项或引用内容，并附加轻视、惊讶或否定评价",
+        "function_summary": "将前项作为事例或引述内容提出，常附加说话人轻视、不以为然、意外或惊叹等主观评价（“……之类的”“居然……”），多用于口语。",
         "connection": "名词、分句或引用内容＋なんて。",
         "formation": "前项＋なんて",
         "usage_notes": [
           "例示、轻视或惊讶需结合谓词和语境。"
         ],
         "examples": [
-          "見分けなんてつかない",
-          "なんて都合よすぎ"
+          "そんなうまい話なんて信じない。",
+          "彼が優勝するなんて思わなかった。"
         ],
         "counter_examples": [
           "何て言うの若被分离分析，不套用本单节点 realization。"
@@ -476,6 +478,16 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "本句的 {{actual_form}} 提出前项并附加例示或评价色彩。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "そんなうまい話なんて信じない。",
+            "text": "那种美事我才不信。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "彼が優勝するなんて思わなかった。",
+            "text": "真没想到他竟然会夺冠。"
           }
         ]
       },
@@ -525,7 +537,7 @@
     {
       "concept_id": "grammar.connective.kedo",
       "kind": "particle",
-      "canonical_label": "〜けど",
+      "canonical_label": "けど（逆接／铺垫）",
       "semantic_domains": [
         "connection",
         "contrast",
@@ -542,13 +554,14 @@
       ],
       "explanation": {
         "compact_summary": "连接分句，表达转折、铺垫、保留或柔化",
-        "connection": "分句＋けど（＋后件）。",
+        "connection": "用言终止形或体言＋だ＋けど。",
         "formation": "前件＋けど＋后件",
         "usage_notes": [
           "后件可省略以等待回应或柔化陈述。"
         ],
         "examples": [
-          "思わなかったけど"
+          "行きたかったけど、時間がなかった。",
+          "ちょっと聞きたいことがあるんだけど。"
         ],
         "counter_examples": [
           "词汇内部同音部分不属于本项。"
@@ -558,8 +571,20 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 可引出转折，也可把前件作为铺垫。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "行きたかったけど、時間がなかった。",
+            "text": "本来想去，但没有时间。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "ちょっと聞きたいことがあるんだけど。",
+            "text": "我有点事想问一下。"
           }
-        ]
+        ],
+        "title": "けど（逆接／铺垫）",
+        "function_summary": "「けれど／けれども」的口语简略形式，连接分句表示转折、铺垫、保留或委婉收尾。"
       },
       "senses": [
         {
@@ -796,11 +821,14 @@
       ],
       "jlpt_level": 4,
       "explanation": {
+        "title": "など（非穷尽列举）",
         "compact_summary": "列举代表项，表示非穷尽范围，并可附加概括或评价语气",
+        "function_summary": "将前项作为代表性事例举出，暗示还有其他同类事物（“……等、之类”）；在否定或评价语境中也可表达委婉或轻视语气，口语常缩略为「なんか」。",
         "connection": "名词、分句或列举结构＋など。",
         "formation": "前项＋など",
         "examples": [
-          "人間と見分けがつかない、などと"
+          "休日は本を読んだり散歩したりなどして過ごす。",
+          "そんなことは最初から無理などと思っていない。"
         ],
         "counter_examples": [
           "词汇内部同形不属于本项。"
@@ -810,6 +838,16 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 将前项作为代表例，而非封闭完整列举。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "休日は本を読んだり散歩したりなどして過ごす。",
+            "text": "休息日看看书、散散步什么的度过。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "そんなことは最初から無理などと思っていない。",
+            "text": "那种事我从一开始就没觉得做不到。"
           }
         ],
         "usage_notes": []
@@ -1256,7 +1294,7 @@
     {
       "concept_id": "grammar.modality.kamo",
       "kind": "particle",
-      "canonical_label": "かも（しれない）",
+      "canonical_label": "かもしれない（可能性）",
       "semantic_domains": [
         "modality",
         "epistemic"
@@ -1267,14 +1305,14 @@
       "jlpt_level": 4,
       "explanation": {
         "compact_summary": "表示说话人认为某命题存在可能性",
-        "connection": "分句＋かも（しれない）。",
+        "connection": "用言普通形或名词／ナ形容词词干＋かもしれない。",
         "formation": "前项＋かも",
         "usage_notes": [
           "本项先识别 IPADIC 合并输出かも；后续しれない可由更长构式补充。"
         ],
         "examples": [
-          "かもな",
-          "保存されているかもしれない"
+          "明日は雨が降るかもしれない。",
+          "あの人は先生かもしれない。"
         ],
         "counter_examples": [
           "鸭もいる不属于本项。"
@@ -1284,8 +1322,20 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 表示对命题真实性的可能判断。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "明日は雨が降るかもしれない。",
+            "text": "明天可能会下雨。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "あの人は先生かもしれない。",
+            "text": "那个人可能是老师。"
           }
-        ]
+        ],
+        "title": "かもしれない（可能性）",
+        "function_summary": "表示说话人认为某事存在成立的可能性，语气较不确定；口语中常简略作「かも」。"
       },
       "senses": [
         {
@@ -1484,7 +1534,7 @@
     {
       "concept_id": "grammar.connective.noni",
       "kind": "particle",
-      "canonical_label": "〜のに",
+      "canonical_label": "のに",
       "semantic_domains": [
         "connection",
         "concession"
@@ -1496,10 +1546,11 @@
       "jlpt_level": 4,
       "explanation": {
         "compact_summary": "表示前件成立但后件与预期相反，并常附加遗憾、不满等态度",
-        "connection": "分句＋のに。",
+        "connection": "用言普通形（连体形）＋のに；名词／ナ形容词词干＋な＋のに。",
         "formation": "前件＋のに＋后件",
         "examples": [
-          "あるのに、その足は細い"
+          "約束したのに、彼は来なかった。",
+          "この道具は細かい作業をするのに便利だ。"
         ],
         "counter_examples": [
           "学习に使う中的の＋に需按分离结构处理。"
@@ -1509,9 +1560,21 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 引出与前件预期相反的结果。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "約束したのに、彼は来なかった。",
+            "text": "明明约好了，他却没有来。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "この道具は細かい作業をするのに便利だ。",
+            "text": "这个工具用来做精细活很方便。"
           }
         ],
-        "usage_notes": []
+        "usage_notes": [],
+        "title": "のに",
+        "function_summary": "表示前件已经成立但后件结果与预期相反（常含遗憾或不满），也可接在动词连体形后表示动作的用途或评价基准。"
       },
       "senses": [
         {
@@ -1559,7 +1622,7 @@
     {
       "concept_id": "grammar.particle.kurai",
       "kind": "particle",
-      "canonical_label": "くらい／ぐらい",
+      "canonical_label": "くらい／ぐらい（程度／约量）",
       "semantic_domains": [
         "degree",
         "approximation"
@@ -1572,10 +1635,11 @@
       "jlpt_level": 4,
       "explanation": {
         "compact_summary": "表示大致数量、程度范围或说话人设定的最低标准",
-        "connection": "数量、名词或分句＋くらい。",
+        "connection": "数量词・名词词干／用言普通形＋くらい（ぐらい）。",
         "formation": "前项＋くらい",
         "examples": [
-          "涙くらい許してくれる"
+          "ここから駅まで十分くらいかかる。",
+          "名前を書くくらいは誰でもできる。"
         ],
         "counter_examples": [
           "暗い部屋不属于本项。"
@@ -1585,9 +1649,21 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 给出近似、程度或最低标准。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "ここから駅まで十分くらいかかる。",
+            "text": "从这里到车站大概要花十分钟。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "名前を書くくらいは誰でもできる。",
+            "text": "至少写个名字是谁都能做到的。"
           }
         ],
-        "usage_notes": []
+        "usage_notes": [],
+        "title": "くらい／ぐらい（程度／约量）",
+        "function_summary": "表示大致的数量、程度范围，或举出最低限度作为基准（「くらい」有时作「ぐらい」）。"
       },
       "senses": [
         {
@@ -1965,11 +2041,14 @@
         "spoken"
       ],
       "explanation": {
+        "title": "とか（举例／引述）",
         "compact_summary": "非穷尽列举名词或分句，也可标记不确定引用与传闻",
-        "connection": "名词或分句＋とか。",
+        "function_summary": "举出一项或多项作为代表性事例（“……什么的”），暗示尚有同类未列出；置于分句或引述内容之后时，常缓和语气并表达不确定或传闻。",
+        "connection": "名词、たり形或用言普通形＋とか。",
         "formation": "前项＋とか",
         "examples": [
-          "弱さとか痛みとか"
+          "コーヒーとかお茶とか、好きなものを選んでください。",
+          "来月から転勤になるとか聞いた。"
         ],
         "counter_examples": [
           "と＋か若为分离语法需另行处理。"
@@ -1979,6 +2058,16 @@
             "kind": "paragraph",
             "label": "作用",
             "text": "{{actual_form}} 提出一个或多个非穷尽例项。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "コーヒーとかお茶とか、好きなものを選んでください。",
+            "text": "咖啡啦茶啦，请选自己喜欢的吧。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "来月から転勤になるとか聞いた。",
+            "text": "听说好像下个月要调动工作了。"
           }
         ],
         "usage_notes": []

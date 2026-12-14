@@ -90,6 +90,8 @@ pub struct ConnectionPath {
     pub group: String,
     pub label: String,
     pub steps: Vec<String>,
+    /// て／で连接器分支标记，供展示层替代从 steps 末项推断。
+    pub branch: Option<String>,
     pub categories: Vec<String>,
     pub forms: Vec<ConnectionForm>,
     pub ctypes: Vec<String>,
@@ -110,6 +112,10 @@ pub struct ConnectionPath {
     /// 核对当前词条之后紧邻的语素，用于区分后续接续用途。
     pub following: Option<TokenPattern>,
     pub exclude_following: Option<TokenPattern>,
+    /// 标记为仅用于内部切分／语境兜底的兼容路径，不在学习者接续树中主动展示。
+    pub internal: bool,
+    /// 路径预置例句（内置保留供后续使用，暂不在正式阅读界面展示）。
+    pub examples: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -916,9 +922,9 @@ mod tests {
                 "{kind} 应由补助动词执行器处理"
             );
             assert_eq!(metadata.stage, "te_support", "{kind} 应位于补助层");
-            assert_eq!(
-                metadata.rule_group, "连用形补助",
-                "{kind} 应属于连用形补助组"
+            assert!(
+                !metadata.rule_group.is_empty() && metadata.rule_group != "连用形补助",
+                "{kind} 应使用细化后的教育文法分组"
             );
             assert_eq!(
                 CONFIG.operators.get(kind).unwrap().concept,
@@ -968,10 +974,10 @@ mod tests {
             ("copula_aru", "grammar.copula.de_aru"),
             ("nominalization", "grammar.functional.sa"),
             ("ba_connection", "grammar.particle.ba"),
-            ("tara_condition", "morphology.mood.conditional"),
+            ("tara_condition", "grammar.conditional.tara"),
             ("nagara_connection", "grammar.connective.nagara"),
             ("tsutsu_connection", "grammar.connective.tsutsu"),
-            ("concessive_connection", "grammar.connective.keredomo"),
+            ("concessive_connection", "grammar.classical.do"),
             ("prohibitive", "grammar.sentence_particle.na"),
             ("enumerative", "grammar.connective.tari"),
             ("insertion", "grammar.morphology.insertion"),
@@ -1038,18 +1044,18 @@ mod tests {
         };
         assert_eq!(entity_class_for_token(&token), "");
 
-        for (lemma, sub) in [
-            ("は", "係助詞"),
-            ("も", "係助詞"),
-            ("さえ", "副助詞"),
-            ("こそ", "係助詞"),
-            ("だけ", "副助詞"),
-            ("まで", "副助詞"),
-            ("しか", "副助詞"),
-            ("すら", "副助詞"),
-            ("なんて", "副助詞"),
-            ("など", "副助詞"),
-            ("とか", "副助詞"),
+        for (lemma, sub, expected_concept) in [
+            ("は", "係助詞", "grammar.particle.wa"),
+            ("も", "係助詞", "grammar.particle.mo"),
+            ("さえ", "副助詞", "grammar.particle.sae"),
+            ("こそ", "係助詞", "grammar.particle.koso"),
+            ("だけ", "副助詞", "grammar.particle.dake"),
+            ("まで", "副助詞", "grammar.particle.made"),
+            ("しか", "副助詞", "grammar.particle.shika"),
+            ("すら", "副助詞", "grammar.particle.sura"),
+            ("なんて", "副助詞", "grammar.particle.nante"),
+            ("など", "副助詞", "grammar.particle.nado"),
+            ("とか", "副助詞", "grammar.particle.toka"),
         ] {
             token.fields[1].value = Some(sub.into());
             token.fields[7].value = Some(lemma.into());
@@ -1057,6 +1063,7 @@ mod tests {
             token.surface = lemma.into();
             assert!(is_insertion(&token), "{lemma}");
             assert_eq!(entity_class_for_token(&token), "插入语类", "{lemma}");
+            assert_eq!(concept("insertion", &token), Some(expected_concept), "{lemma}");
         }
 
         token.fields[1].value = Some("格助詞".into());

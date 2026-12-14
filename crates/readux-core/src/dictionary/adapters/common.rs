@@ -6,9 +6,81 @@ use crate::dictionary::model::{
     DictionaryText,
 };
 use ammonia::Builder;
+use std::cell::Cell;
 use std::collections::HashSet;
+use std::sync::LazyLock;
 
 const MAX_DEFINITION_BYTES: usize = 512 * 1024;
+
+thread_local! {
+    /// 轻量目标元数据提取模式：跳过 `ammonia` HTML 清洗与富文本渲染，仅保留词条类型、表记、读音与词性标签。
+    static META_EXTRACT_MODE: Cell<bool> = const { Cell::new(false) };
+}
+
+pub fn with_meta_extract_mode<R>(f: impl FnOnce() -> R) -> R {
+    struct Guard(bool);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            META_EXTRACT_MODE.with(|flag| flag.set(self.0));
+        }
+    }
+    let prev = META_EXTRACT_MODE.with(|flag| flag.replace(true));
+    let _guard = Guard(prev);
+    f()
+}
+
+#[inline]
+pub fn is_meta_extract_mode() -> bool {
+    META_EXTRACT_MODE.with(Cell::get)
+}
+
+static SANITIZE_BUILDER: LazyLock<Builder<'static>> = LazyLock::new(|| {
+    let allowed: HashSet<&'static str> = [
+        "p",
+        "div",
+        "span",
+        "br",
+        "ruby",
+        "rt",
+        "rp",
+        "b",
+        "strong",
+        "i",
+        "em",
+        "ul",
+        "ol",
+        "li",
+        "dl",
+        "dt",
+        "dd",
+        "table",
+        "thead",
+        "tbody",
+        "tr",
+        "th",
+        "td",
+        "sup",
+        "sub",
+        "small",
+        "blockquote",
+        "section",
+        "jae",
+        "ja_cn",
+    ]
+    .into_iter()
+    .collect();
+    let mut builder = Builder::default();
+    builder
+        .tags(allowed)
+        .add_tag_attributes("span", &["class", "type"])
+        .add_tag_attributes("div", &["class", "id", "type", "delimiter", "data-orgtag"])
+        .add_tag_attributes(
+            "p",
+            &["class", "level", "no", "type", "delimiter", "data-orgtag"],
+        )
+        .add_tag_attributes("section", &["class"]);
+    builder
+});
 
 pub fn fallback(
     profile: &str,
@@ -17,15 +89,27 @@ pub fn fallback(
     definition: &str,
     entry_kind: &str,
 ) -> AdaptedOccurrence {
-    let definition_html = sanitize_fallback(definition);
-    let content_blocks = (!definition_html.trim().is_empty())
-        .then(|| DictionaryContentBlock {
-            kind: "rich_text".to_string(),
-            label: None,
-            html: definition_html.clone(),
-        })
-        .into_iter()
-        .collect();
+    let definition_html = if is_meta_extract_mode() {
+        if definition.trim().is_empty() {
+            String::new()
+        } else {
+            "1".to_string()
+        }
+    } else {
+        sanitize_fallback(definition)
+    };
+    let content_blocks = if is_meta_extract_mode() {
+        Vec::new()
+    } else {
+        (!definition_html.trim().is_empty())
+            .then(|| DictionaryContentBlock {
+                kind: "rich_text".to_string(),
+                label: None,
+                html: definition_html.clone(),
+            })
+            .into_iter()
+            .collect()
+    };
     AdaptedOccurrence {
         source_record_index: 0,
         occurrence_suffix: String::new(),
@@ -70,25 +154,37 @@ pub fn finish(
             }
         }
     }
-    let structured = render_structured_html(&occurrence.senses, &occurrence.sections);
-    occurrence.definition_html = if structured.trim().is_empty() {
-        sanitize_fallback(fallback_source)
+    if is_meta_extract_mode() {
+        let has_content = !occurrence.senses.is_empty()
+            || !occurrence.sections.is_empty()
+            || !fallback_source.trim().is_empty();
+        occurrence.definition_html = if has_content {
+            "1".to_string()
+        } else {
+            String::new()
+        };
+        occurrence.content_blocks.clear();
     } else {
-        structured
-    };
-    occurrence.content_blocks = (!occurrence.definition_html.trim().is_empty())
-        .then(|| DictionaryContentBlock {
-            kind: if occurrence.senses.is_empty() && occurrence.sections.is_empty() {
-                "rich_text"
-            } else {
-                "structured_preview"
-            }
-            .to_string(),
-            label: None,
-            html: occurrence.definition_html.clone(),
-        })
-        .into_iter()
-        .collect();
+        let structured = render_structured_html(&occurrence.senses, &occurrence.sections);
+        occurrence.definition_html = if structured.trim().is_empty() {
+            sanitize_fallback(fallback_source)
+        } else {
+            structured
+        };
+        occurrence.content_blocks = (!occurrence.definition_html.trim().is_empty())
+            .then(|| DictionaryContentBlock {
+                kind: if occurrence.senses.is_empty() && occurrence.sections.is_empty() {
+                    "rich_text"
+                } else {
+                    "structured_preview"
+                }
+                .to_string(),
+                label: None,
+                html: occurrence.definition_html.clone(),
+            })
+            .into_iter()
+            .collect();
+    }
     if occurrence.diagnostics.coverage.is_empty() {
         occurrence.diagnostics.coverage = if occurrence.senses.is_empty() {
             "partial"
@@ -164,6 +260,13 @@ pub fn qualified_text(
 }
 
 pub fn html_text(lang: &str, value: impl AsRef<str>) -> DictionaryText {
+    if is_meta_extract_mode() {
+        return DictionaryText {
+            lang: lang.to_string(),
+            qualifier: None,
+            html: String::new(),
+        };
+    }
     DictionaryText {
         lang: lang.to_string(),
         qualifier: None,
@@ -257,51 +360,14 @@ pub fn direct_child_elements(element: &HtmlElement) -> impl Iterator<Item = &Htm
 }
 
 pub fn sanitize_fallback(source: &str) -> String {
-    let allowed: HashSet<&str> = [
-        "p",
-        "div",
-        "span",
-        "br",
-        "ruby",
-        "rt",
-        "rp",
-        "b",
-        "strong",
-        "i",
-        "em",
-        "ul",
-        "ol",
-        "li",
-        "dl",
-        "dt",
-        "dd",
-        "table",
-        "thead",
-        "tbody",
-        "tr",
-        "th",
-        "td",
-        "sup",
-        "sub",
-        "small",
-        "blockquote",
-        "section",
-        "jae",
-        "ja_cn",
-    ]
-    .into_iter()
-    .collect();
-    let clean = Builder::default()
-        .tags(allowed)
-        .add_tag_attributes("span", &["class", "type"])
-        .add_tag_attributes("div", &["class", "id", "type", "delimiter", "data-orgtag"])
-        .add_tag_attributes(
-            "p",
-            &["class", "level", "no", "type", "delimiter", "data-orgtag"],
-        )
-        .add_tag_attributes("section", &["class"])
-        .clean(source)
-        .to_string();
+    if is_meta_extract_mode() {
+        return if source.trim().is_empty() {
+            String::new()
+        } else {
+            "1".to_string()
+        };
+    }
+    let clean = SANITIZE_BUILDER.clean(source).to_string();
     truncate(clean)
 }
 

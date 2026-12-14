@@ -1,6 +1,6 @@
 # 阅读器与替换方向
 
-更新日期：2026-11-09。本文为 M2，说明现有自研阅读器、分析坐标、选择和进度，并保留阅读器替换的集成关注点。EPUB 导入和书库见 [M1](library.md)，说明交互见 [M3](explanation_layout.md)。
+更新日期：2026-12-07。本文为 M2，说明当前阅读器架构、分析坐标、选择和进度。EPUB 导入和书库见 [M1](library.md)，分页架构设计见 [分页阅读器设计](paged_reader_design.md)，说明交互见 [M3](explanation_layout.md)。
 
 ## 正文与坐标
 
@@ -82,8 +82,10 @@
 | 范围 | 入口 |
 | --- | --- |
 | 正文编译 | [document.ts](../src/reader/document.ts)、[document.worker.ts](../src/reader/document.worker.ts)、[reader_markdown.rs](../crates/readux-core/src/reader_markdown.rs) |
-| 行与虚拟列表 | [rows.ts](../src/reader/rows.ts)、[virtualization.ts](../src/reader/virtualization.ts)、[ReaderDocumentView.vue](../src/components/reader/ReaderDocumentView.vue) |
-| 胶囊及说明投影 | [capsuleProjection.ts](../src/reader/capsuleProjection.ts)、[lookupPresentation.ts](../src/reader/lookupPresentation.ts)、[L11](language_analysis/presentation.md) |
+| 滚动阅读器与 composables | [ReaderDocumentView.vue](../src/components/reader/ReaderDocumentView.vue)、`src/composables/reader/scroll/{useScrollVirtualization,useScrollTargetSync,useScrollTextInteraction}.ts`、[rows.ts](../src/reader/rows.ts)、[virtualization.ts](../src/reader/virtualization.ts) |
+| 分页阅读器与 composables | [PagedReaderView.vue](../src/components/reader/paged/PagedReaderView.vue)、`src/composables/reader/paged/{usePagedPagination,usePagedSyntaxLens,usePagedSelectionAndHighlights,usePagedStageInput}.ts` |
+| 共用停靠面板、设置与句法层 | [ReaderExplanationDock.vue](../src/components/reader/ReaderExplanationDock.vue)、[ReaderSettingsModals.vue](../src/components/reader/ReaderSettingsModals.vue)、[ReaderFindModal.vue](../src/components/reader/ReaderFindModal.vue)、[SyntaxOverlaySvg.vue](../src/components/reader/syntax/SyntaxOverlaySvg.vue)、`src/reader/syntax/overlayLayout/` |
+| 胶囊及说明投影 | [capsuleProjection.ts](../src/reader/capsuleProjection.ts)、[lookupPresentation.ts](../src/reader/lookupPresentation.ts)、[useReaderLookup.ts](../src/composables/reader/useReaderLookup.ts)、[L11](language_analysis/presentation.md) |
 | 目录、图片与排版 | [ReaderNavigationPanel.vue](../src/components/reader/ReaderNavigationPanel.vue)、[ReaderImageBlock.vue](../src/components/reader/ReaderImageBlock.vue)、[ReaderAppearancePanel.vue](../src/components/reader/ReaderAppearancePanel.vue) |
 | 范围选择与应用保存 | [mergeLookup.ts](../src/reader/mergeLookup.ts)、[App.vue](../src/App.vue)、[reader_state.rs](../crates/readux-core/src/reader_state.rs) |
 

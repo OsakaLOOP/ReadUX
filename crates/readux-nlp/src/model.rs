@@ -189,6 +189,10 @@ pub struct UnifiedDocument {
     #[serde(default)]
     pub phrase: crate::phrase::PhraseArtifact,
     #[serde(default)]
+    pub construction: crate::construction::ConstructionArtifact,
+    #[serde(default)]
+    pub disambiguation: crate::disambiguation::DisambiguationArtifact,
+    #[serde(default)]
     pub application: crate::application::ApplicationArtifact,
     #[serde(default)]
     pub structure_diagnostics: Vec<crate::syntax::AlignmentDiagnostic>,

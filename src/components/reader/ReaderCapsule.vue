@@ -8,8 +8,9 @@ const EMPTY_RANGES: CapsuleActiveRange[] = [];
 const props = defineProps<{
   grouped?: boolean;
   merged?: boolean;
+  writingMode?: "horizontal-tb" | "vertical-rl";
   activeRanges?: CapsuleActiveRange[];
-  runs: { key: string; reading?: string; parts: T[] }[];
+  runs: { key: string; reading?: string; rubySource?: "author" | "analysis"; parts: T[] }[];
 }>();
 const renderBlocks = computed(() =>
   capsuleRenderBlocks(props.runs, props.activeRanges ?? EMPTY_RANGES),
@@ -56,13 +57,13 @@ function highlightStyle(group?: string, spanRange?: [number, number]) {
     stops.push(`${color} ${+(startPct + prevFeather).toFixed(2)}%`, `${color} ${+(endPct - nextFeather).toFixed(2)}%`);
   }
   return {
-    background: `linear-gradient(90deg, ${stops.join(", ")})`,
+    background: `linear-gradient(${props.writingMode === "vertical-rl" ? "180deg" : "90deg"}, ${stops.join(", ")})`,
   };
 }
 </script>
 
 <template>
-  <span class="reader-capsule" :class="{ 'reader-capsule--group': grouped, 'reader-capsule--merged': merged, 'reader-capsule--active': activeRanges?.length }">
+  <span class="reader-capsule" :class="{ 'reader-capsule--group': grouped, 'reader-capsule--merged': merged, 'reader-capsule--active': activeRanges?.length, 'reader-capsule--vertical': writingMode === 'vertical-rl' }">
     <template v-for="block in renderBlocks" :key="`${block.kind}:${block.key}`">
       <span
         v-if="block.kind === 'group'"
@@ -72,7 +73,7 @@ function highlightStyle(group?: string, spanRange?: [number, number]) {
         <template v-for="run in block.runs" :key="run.key">
           <component :is="run.reading ? 'ruby' : 'span'">
             <span v-for="part in run.parts" :key="part.key"><slot :part="part">{{ part.text }}</slot></span>
-            <rt v-if="run.reading">{{ run.reading }}</rt>
+            <rt v-if="run.reading" :data-ruby-source="run.rubySource || 'analysis'">{{ run.reading }}</rt>
           </component>
         </template>
       </span>
@@ -85,7 +86,7 @@ function highlightStyle(group?: string, spanRange?: [number, number]) {
         >
           <span v-for="part in slice.parts" :key="part.key"><slot :part="part">{{ part.text }}</slot></span>
         </span>
-        <rt>{{ block.reading }}</rt>
+        <rt :data-ruby-source="block.rubySource || 'analysis'">{{ block.reading }}</rt>
       </ruby>
     </template>
   </span>
@@ -104,5 +105,8 @@ function highlightStyle(group?: string, spanRange?: [number, number]) {
   outline: 1.5px solid var(--accent-color);
 }
 .reader-capsule__query-object { border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-rt { user-select: none; }
+.reader-capsule--vertical.reader-capsule--active {
+  outline-offset: 1px;
+}
+rt { user-select: none; line-height: 1; }
 </style>

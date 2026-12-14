@@ -7,13 +7,21 @@ import { nlpBridge } from "./scripts/nlp_bridge.mjs";
 import { grammarGuideAssets } from "./scripts/grammar_guide_assets.mjs";
 // @ts-expect-error 本地规则审批队列持久化中间件由 Vite 加载。
 import { morphologyReviewApi } from "./scripts/morphology_review_api.mjs";
+// @ts-expect-error Web/WASM 开发模式冻结 GiNZA 与本地原生资源桥接由 Vite 加载。
+import { webDevFrozenBridge } from "./scripts/web_dev_frozen_bridge.mjs";
 
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(async ({ mode }) => ({
-  plugins: [vue(), grammarGuideAssets(), morphologyReviewApi(), ...(["frontend", "static", "web"].includes(mode) ? [] : [nlpBridge()])],
+  plugins: [
+    vue(),
+    grammarGuideAssets(),
+    morphologyReviewApi(),
+    ...(mode === "web" ? [webDevFrozenBridge()] : []),
+    ...(["frontend", "static", "web"].includes(mode) ? [] : [nlpBridge()]),
+  ],
   // 两个开发模式独立维护预构建结果，支持同时预览与验收。
   cacheDir: `node_modules/.vite/${mode}`,
   worker: {

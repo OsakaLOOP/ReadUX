@@ -1,10 +1,13 @@
+mod annotation;
 mod reader_engine;
 #[cfg(windows)]
 mod windows_icons;
 
 use reader_engine::ReaderEngine;
 use readux_core::analysis::{Request, ResourcePaths, Response};
-use readux_core::reader_state::{SavedSelection, WordState};
+use readux_core::reader_state::{
+    ReaderBookmark, ReadingStatsRecord, ReadingStatsSummary, SavedSelection, WordState,
+};
 use std::{path::PathBuf, sync::Arc};
 use tauri::{Manager, State};
 
@@ -209,12 +212,12 @@ async fn reader_close(state: State<'_, AppState>) -> Result<(), String> {
 #[tauri::command]
 fn set_reading_taskbar_icon(
     window: tauri::WebviewWindow,
-    #[cfg(windows)] state: State<'_, windows_icons::TaskbarIconState>,
     rgba: Option<Vec<u8>>,
     size: u32,
 ) -> Result<(), String> {
     #[cfg(windows)]
     {
+        let state = window.state::<windows_icons::TaskbarIconState>();
         windows_icons::update(&window, &state, rgba, size)
     }
     #[cfg(not(windows))]
@@ -354,6 +357,41 @@ async fn reader_delete_selection(
     .map_err(|error| error.to_string())?
 }
 
+
+#[tauri::command]
+async fn reader_bookmarks_list(
+    state: State<'_, AppState>,
+    book: String,
+    version: String,
+) -> Result<Vec<ReaderBookmark>, String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.bookmarks(&book, &version))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn reader_bookmark_add(
+    state: State<'_, AppState>,
+    bookmark: ReaderBookmark,
+) -> Result<(), String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.add_bookmark(&bookmark))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn reader_bookmark_remove(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<bool, String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.remove_bookmark(&id))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 async fn reader_clear_selections(
     state: State<'_, AppState>,
@@ -362,6 +400,40 @@ async fn reader_clear_selections(
 ) -> Result<(), String> {
     let reader = state.reader.clone();
     tauri::async_runtime::spawn_blocking(move || reader.clear_selections(&book, &version))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn reader_stats_record(
+    state: State<'_, AppState>,
+    record: ReadingStatsRecord,
+) -> Result<(), String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.record_reading_stats(&record))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn reader_stats_summary(
+    state: State<'_, AppState>,
+    book_id: String,
+    today_date: String,
+    since_date: String,
+) -> Result<ReadingStatsSummary, String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        reader.reading_stats_summary(&book_id, &today_date, &since_date)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn reader_stats_reset_speed(state: State<'_, AppState>) -> Result<(), String> {
+    let reader = state.reader.clone();
+    tauri::async_runtime::spawn_blocking(move || reader.reset_reading_speed_stats())
         .await
         .map_err(|error| error.to_string())?
 }
@@ -481,6 +553,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            annotation::annotation_request,
             nlp_request,
             subscribe_document_session,
             unsubscribe_document_session,
@@ -504,6 +577,12 @@ pub fn run() {
             reader_save_selection,
             reader_delete_selection,
             reader_clear_selections,
+            reader_bookmarks_list,
+            reader_bookmark_add,
+            reader_bookmark_remove,
+            reader_stats_record,
+            reader_stats_summary,
+            reader_stats_reset_speed,
             set_reading_taskbar_icon
         ])
         .run(tauri::generate_context!())

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dictionaryLookupFromSearch, displayReading, readerCapsuleRanges, readerChains, readerMorphologyHits as projectMorphologyHits, readerRubyAnnotations, readerTargetPresentation } from "./lookupPresentation.ts";
+import { dictionaryLookupFromSearch, displayReading, kanjiRubySegments, readerCapsuleRanges, readerChains, readerMorphologyHits as projectMorphologyHits, readerRubyAnnotations, readerTargetPresentation } from "./lookupPresentation.ts";
 import { posDisplayLabel } from "../explanation/morphologyView.ts";
 
 // 历史查询样例提供气泡内容投影需要的分析字段。
@@ -109,6 +109,32 @@ test("胶囊范围包含词汇核心自身的完整活用链", () => {
     ] },
   };
   assert.deepEqual(readerCapsuleRanges(targets, document), [{ id: "nedaru", range: [0, 5] }]);
+});
+
+test("kanjiRubySegments 剥离首尾假名与送假名避免与表层假名重复", () => {
+  assert.deepEqual(
+    kanjiRubySegments({ base: "親しい", reading: "シタシイ", char_range: [0, 3] }),
+    [{ base: "親", reading: "した", char_range: [0, 1] }],
+  );
+  assert.deepEqual(
+    kanjiRubySegments({ base: "見つかり", reading: "ミツカリ", char_range: [10, 14] }),
+    [{ base: "見", reading: "み", char_range: [10, 11] }],
+  );
+  assert.deepEqual(
+    kanjiRubySegments({ base: "お母さん", reading: "オカアサン", char_range: [0, 4] }),
+    [{ base: "母", reading: "かあ", char_range: [1, 2] }],
+  );
+  assert.deepEqual(
+    kanjiRubySegments({ base: "思い出す", reading: "オモイダス", char_range: [0, 4] }),
+    [
+      { base: "思", reading: "おも", char_range: [0, 1] },
+      { base: "出", reading: "だ", char_range: [2, 3] },
+    ],
+  );
+  assert.deepEqual(
+    kanjiRubySegments({ base: "二ヶ月", reading: "ニカゲツ", char_range: [0, 3] }),
+    [{ base: "二ヶ月", reading: "にかげつ", char_range: [0, 3] }],
+  );
 });
 
 test("ruby 显示范围采用验证后的最小词语范围", () => {

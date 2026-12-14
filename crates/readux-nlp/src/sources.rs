@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::{
     fs::File,
     io::{BufReader, Read},
-    path::Path,
+    path::{Path, PathBuf},
 };
 #[cfg(target_arch = "wasm32")]
 use std::io::Read;
@@ -271,6 +271,120 @@ impl UniDicProvider {
             tokens,
         })
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// 若 `root` 为二级 `git worktree`，解析主工作区根目录以复用其本地大文件资源。
+pub fn main_worktree_root(root: &Path) -> Option<PathBuf> {
+    let dot_git = root.join(".git");
+    if !dot_git.is_file() {
+        return None;
+    }
+    let content = std::fs::read_to_string(&dot_git).ok()?;
+    let raw_gitdir = content
+        .lines()
+        .find_map(|line| line.strip_prefix("gitdir:"))?
+        .trim();
+    if raw_gitdir.is_empty() {
+        return None;
+    }
+    let gitdir = {
+        let p = PathBuf::from(raw_gitdir);
+        if p.is_absolute() {
+            p
+        } else {
+            root.join(p)
+        }
+    };
+    let common_dir = std::fs::read_to_string(gitdir.join("commondir"))
+        .ok()
+        .and_then(|raw| {
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                None
+            } else {
+                let p = PathBuf::from(trimmed);
+                Some(if p.is_absolute() { p } else { gitdir.join(p) })
+            }
+        })
+        .or_else(|| gitdir.parent().and_then(|p| p.parent()).map(Path::to_path_buf))?;
+    let canonical_common = std::fs::canonicalize(&common_dir).unwrap_or(common_dir);
+    let main_root = canonical_common.parent()?.to_path_buf();
+    let canonical_root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    (main_root != canonical_root).then_some(main_root)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// 返回本机共享开发资源缓存根目录（用于跨工作区/worktree 复用大文件）。
+pub fn shared_resource_cache_dir() -> Option<PathBuf> {
+    if let Some(val) = std::env::var_os("READUX_RESOURCE_CACHE") {
+        if !val.is_empty() {
+            return Some(PathBuf::from(val));
+        }
+    }
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            if !local.is_empty() {
+                return Some(PathBuf::from(local).join("ReadUX").join("resource-cache"));
+            }
+        }
+        std::env::var_os("USERPROFILE")
+            .filter(|v| !v.is_empty())
+            .map(|home| PathBuf::from(home).join("AppData/Local/ReadUX/resource-cache"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME")
+            .filter(|v| !v.is_empty())
+            .map(|home| PathBuf::from(home).join("Library/Caches/ReadUX/resource-cache"))
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_CACHE_HOME") {
+            if !xdg.is_empty() {
+                return Some(PathBuf::from(xdg).join("readux/resource-cache"));
+            }
+        }
+        std::env::var_os("HOME")
+            .filter(|v| !v.is_empty())
+            .map(|home| PathBuf::from(home).join(".cache/readux/resource-cache"))
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+/// 按环境变量 -> 当前工作区 -> 主 worktree -> 共享缓存的顺序定位开发/测试大文件资源。
+pub fn resolve_dev_resource(
+    root: &Path,
+    env_var: Option<&str>,
+    relative_candidates: &[&str],
+) -> PathBuf {
+    if let Some(name) = env_var {
+        if let Some(val) = std::env::var_os(name) {
+            if !val.is_empty() {
+                return PathBuf::from(val);
+            }
+        }
+    }
+    let mut bases = vec![root.to_path_buf()];
+    if let Some(main_root) = main_worktree_root(root) {
+        bases.push(main_root);
+    }
+    if let Some(cache) = shared_resource_cache_dir() {
+        bases.push(cache.join("files"));
+    }
+    for base in &bases {
+        for rel in relative_candidates {
+            let candidate = base.join(rel);
+            if candidate.exists() {
+                return candidate;
+            }
+        }
+    }
+    relative_candidates
+        .first()
+        .map(|rel| root.join(rel))
+        .unwrap_or_else(|| root.to_path_buf())
 }
 
 #[cfg(test)]

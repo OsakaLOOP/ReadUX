@@ -24,7 +24,12 @@ async function contents(session: StaticSession, keys: string[]): Promise<Record<
   const lookup = await index(session);
   const files = [...new Set(keys.map(key => lookup.contents[key]).filter((file): file is string => Boolean(file)))];
   if (!files.length) return {};
-  const values = await Promise.all(files.map(file => loadStaticJson<Record<string, unknown>>(session.base + file)));
+  const settled = await Promise.allSettled(files.map(file => loadStaticJson<Record<string, unknown>>(session.base + file)));
+  const values: Record<string, unknown>[] = [];
+  settled.forEach((res, idx) => {
+    if (res.status === 'fulfilled') values.push(res.value);
+    else console.warn('静态词条内容资源加载跳过：', files[idx], res.reason);
+  });
   return Object.assign({}, ...values);
 }
 
@@ -62,10 +67,17 @@ function snapshot(session: StaticSession): DocumentUpdate {
 async function loadRange(session: StaticSession, range: [number, number]) {
   session.range = range;
   const visible = session.plan.units.filter(unit => unit.anchor.char_range[1] > range[0] && unit.anchor.char_range[0] < range[1]);
-  const files = [...new Set(visible.map(unit => session.manifest.chunks[unit.id]))];
+  const files = [...new Set(visible.map(unit => session.manifest.chunks[unit.id]).filter((file): file is string => Boolean(file)))];
   for (const file of files) {
     let units = session.chunks.get(file);
-    if (!units) units = await hydrateGrammar(session, await loadStaticJson<StaticUnit[]>(session.base + file));
+    if (!units) {
+      try {
+        units = await hydrateGrammar(session, await loadStaticJson<StaticUnit[]>(session.base + file));
+      } catch (error) {
+        console.warn('静态分析分片加载跳过：', file, error);
+        continue;
+      }
+    }
     session.chunks.delete(file);
     session.chunks.set(file, units);
   }

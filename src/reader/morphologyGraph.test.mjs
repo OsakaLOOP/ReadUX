@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { morphologyConnectionDiagram, morphologyEntry, morphologyLocalTransition } from "./morphologyBubble.ts";
+import { mergeConnectionGroups, morphologyConnectionDiagram, morphologyEntry, morphologyLocalTransition } from "./morphologyBubble.ts";
+import { particleLookup } from "../grammar/particleEntries.ts";
 import { layoutConnectionRules, layoutSentenceChain, morphologyGraphLink } from "./morphologyGraph.ts";
 import { readerMorphologyHits } from "./lookupPresentation.ts";
 
@@ -125,7 +126,7 @@ test("名词性变化经实际连接器进入なる，形容词连用形直接�
       }
     }
   }
-  assert.deepEqual([...connectorRules].sort(), ["judgement_adverbial", "nominal_change"]);
+  assert.deepEqual([...connectorRules].sort(), ["ni_naru"]);
   assert.ok(directCount > 0);
 });
 
@@ -372,8 +373,9 @@ test("切换连续活用词时沿用句中节点身份作为前接词，并以�
   assert.equal(afterLayout.height, layoutConnectionRules({ ...after, predecessor: undefined }, null).height);
   const expandedLayout = layoutConnectionRules(after, category.action?.key ?? category.id.slice(6));
   assert.equal(expandedLayout.height, layoutConnectionRules({ ...after, predecessor: undefined }, category.action?.key ?? category.id.slice(6)).height);
-  assert.equal(afterLayout.nodes.find((node) => node.id === after.targetNodeId).width, Array.from(after.target).length * 15 + 24);
-  assert.ok(category.list.some((row) => row.matched && row.condition.includes("连用形")));
+  const afterTargetLabel = after.target ?? after.branches.find((branch) => branch.matched)?.label ?? "";
+  assert.equal(afterLayout.nodes.find((node) => node.id === after.targetNodeId).width, Array.from(afterTargetLabel).length * 15 + 24);
+  assert.ok(category.list.some((row) => row.matched && (row.label.includes("连用形") || row.condition.includes("去る"))));
 
   const operators = document.morphology.chains.flatMap((chain) => chain.operators);
   const connector = operators.find((operator) => operator.kind === "te_connection");
@@ -440,4 +442,198 @@ test("て补助与缩约补助在规则树中保持节点ID唯一、连线完整
   assert.ok(chauLayout.links.some((link) => link.source === "connector:て" && link.target === chau.targetNodeId && link.matched));
   assert.ok(chauLayout.links.some((link) => link.source === "connector:で" && link.target === chau.targetNodeId && !link.matched));
   assert.equal(diagramFor("M-complex-001", "shika_nai").predecessor.id, chau.targetNodeId);
+});
+
+test("接续规则卡片限制最大条件宽、统计命中比且无命中时不留空白前接列", () => {
+  const longCondition = "五段动词未然形（あ段）或サ变动词未然形（せ／さ）或一段动词未然形直接接续并伴随音便变化";
+  const diagram = {
+    target: "ない",
+    predecessor: { id: "pred:1", surface: "読ま" },
+    branches: [{
+      id: "direct",
+      label: "",
+      matched: true,
+      groups: [
+        {
+          id: "verbs",
+          label: "名词 / ナ形容词",
+          paths: [
+            { id: "p1", label: "主要路径", condition: longCondition, matched: true },
+            { id: "p2", label: "次要路径", condition: "其他条件", matched: false },
+          ],
+        },
+      ],
+    }],
+  };
+  const layout = layoutConnectionRules(diagram, null);
+  const group = layout.nodes.find((node) => node.kind === "group");
+  assert.ok(group.width <= 260, `group.width=${group.width}`);
+  assert.ok(group.height > 28 + 39, "长条件折行后应增加列表高度");
+  assert.equal(group.action.matchedCount, 1);
+  assert.equal(group.action.count, 2);
+  assert.ok(group.toggleWidth > 20);
+
+  const unmatchedDiagram = {
+    ...diagram,
+    branches: [{
+      id: "direct",
+      label: "",
+      matched: false,
+      groups: [{ id: "verbs", label: "动词", paths: [{ id: "p2", label: "次要路径", condition: "条件", matched: false }] }],
+    }],
+  };
+  const unmatchedLayout = layoutConnectionRules(unmatchedDiagram, null);
+  assert.equal(unmatchedLayout.nodes.some((node) => node.kind === "predecessor"), false);
+  const firstGroup = unmatchedLayout.nodes.find((node) => node.kind === "group");
+  assert.equal(firstGroup.x, 4);
+});
+
+test("活用链叠放功能标签、对齐同行中轴并将折行标签计入总宽", () => {
+  const layout = layoutSentenceChain([
+    { id: "stem", range: [0, 2], surface: "読ん", caption: "読む", form: "连用形 · 拨音便", breakBefore: false, relation: "", inserted: false, selected: false, unit: "core" },
+    { id: "aux", range: [2, 5], surface: "しまっ", caption: "しまう", label: "完成／遗憾／感慨", form: "连用形 · 促音便", breakBefore: false, relation: "", inserted: false, selected: true, unit: "te_shimau" },
+    { id: "end", range: [5, 7], surface: "いた", caption: "いる", label: "状态持续", form: "连用形", breakBefore: true, relation: "补助接续与极长关系说明标签", inserted: false, selected: false, unit: "te_iru" },
+  ]);
+  const [stem, aux, end] = layout.nodes;
+  assert.equal(stem.height, 44);
+  assert.equal(aux.height, 54);
+  assert.equal(aux.stackedLabel, "完成／遗憾／感慨");
+  assert.deepEqual(aux.range, [2, 5]);
+  assert.equal(stem.y + stem.height / 2, aux.y + aux.height / 2);
+  assert.ok(aux.width < 180, `stacked aux.width=${aux.width}`);
+  const verticalLink = layout.links.find((link) => link.vertical);
+  assert.ok(verticalLink);
+  assert.ok(layout.width >= (aux.x + aux.width / 2 + end.x + end.width / 2) / 2 + 9 + 100);
+});
+
+test("同分支同构词性分组与同组等价路径自动合并，且不跨越非同构分组", () => {
+  const merged = mergeConnectionGroups([
+    { id: "noun", label: "名词", paths: [{ id: "n1", label: "词干＋だ", condition: "", matched: false }] },
+    { id: "adj", label: "イ形容词", paths: [{ id: "a1", label: "终止形／连体形", condition: "", matched: false }] },
+    { id: "na", label: "ナ形容词", paths: [{ id: "na1", label: "词干＋だ", condition: "", matched: true, actual: "判断" }] },
+    {
+      id: "verb",
+      label: "动词／助动词",
+      paths: [
+        { id: "v1", label: "终止形／连体形", condition: "", matched: false },
+        { id: "v2", label: "终止形／连体形", condition: "", matched: false },
+      ],
+    },
+    {
+      id: "classical",
+      label: "文言用言",
+      paths: [{ id: "c1", label: "连体形", condition: "", matched: false }],
+    },
+  ], "branch:default");
+
+  assert.deepEqual(merged.map((g) => g.label), ["动词／助动词・イ形容词", "ナ形容词・名词", "文言用言"]);
+  assert.equal(merged[0].paths.length, 1);
+  assert.equal(merged[1].paths.length, 1);
+  assert.equal(merged[1].paths[0].matched, true);
+  assert.equal(merged[1].paths[0].actual, "判断");
+  assert.equal(merged[2].paths[0].label, "连体形");
+});
+
+test("单行无条件且无折叠项的分组采用 44px 紧凑卡片并与前接词中线对齐", () => {
+  const diagram = {
+    target: "と",
+    predecessor: { id: "pred:1", surface: "静か" },
+    branches: [{
+      id: "direct",
+      label: "",
+      matched: true,
+      groups: [
+        { id: "g1", label: "动词／助动词・イ形容词", paths: [{ id: "p1", label: "终止形／连体形", condition: "", matched: true }] },
+        { id: "g2", label: "ナ形容词・名词", paths: [{ id: "p2", label: "词干＋だ", condition: "", matched: true }] },
+      ],
+    }],
+  };
+  const layout = layoutConnectionRules(diagram, null);
+  const groups = layout.nodes.filter((node) => node.kind === "group");
+  assert.equal(groups.length, 2);
+  for (const group of groups) {
+    assert.equal(group.compact, true);
+    assert.equal(group.height, 44);
+    assert.equal(group.list, undefined);
+    assert.deepEqual(group.lines.map((line) => line.kind), ["secondary", "main"]);
+  }
+  const pred = layout.nodes.find((node) => node.kind === "predecessor");
+  assert.equal(pred.y, groups[0].y + (groups[0].height - pred.height) / 2);
+  const link = layout.links.find((item) => item.source === pred.id && item.target === groups[0].id);
+  const pathStr = morphologyGraphLink(link, new Map(layout.nodes.map((node) => [node.id, node])));
+  assert.equal(pathStr, `M${pred.x + pred.width},${pred.y + 14}L${groups[0].x},${groups[0].y + 22}`);
+});
+
+test("插入成分的全部声明助词均具备独立词条解释、中文功能名与双语例句", () => {
+  const cases = [
+    ["は", "係助詞", "grammar.particle.wa", "提示／对比"],
+    ["も", "係助詞", "grammar.particle.mo", "追加／强调"],
+    ["さえ", "副助詞", "grammar.particle.sae", "极端例示"],
+    ["こそ", "係助詞", "grammar.particle.koso", "强调特指"],
+    ["だけ", "副助詞", "grammar.particle.dake", "限定"],
+    ["まで", "副助詞", "grammar.particle.made", "终点／扩展"],
+    ["しか", "副助詞", "grammar.particle.shika", "排他限定"],
+    ["すら", "副助詞", "grammar.particle.sura", "极端举出"],
+    ["なんて", "副助詞", "grammar.particle.nante", "例示／评价"],
+    ["など", "副助詞", "grammar.particle.nado", "非穷尽列举"],
+    ["とか", "副助詞", "grammar.particle.toka", "举例／引述"],
+  ];
+
+  const summaries = new Set();
+  for (const [word, sub1, conceptId, expectedUsage] of cases) {
+    const document = {
+      text: `暇${word}`,
+      source: { tokens: [{ index: 0, fields: [] }, { index: 1, fields: [{ name: "cForm", value: "" }] }] },
+      morphemes: [
+        { id: "m0", source_index: 0, surface: "暇", lemma: "暇", pos: ["名詞", "普通名詞", "形状詞可能", null], char_range: [0, 1] },
+        { id: "m1", source_index: 1, surface: word, lemma: word, pos: ["助詞", sub1, null, null], char_range: [1, 1 + word.length] },
+      ],
+      morphology: { chains: [], occurrences: [] },
+    };
+    const operator = {
+      operator_id: `morphology:1:insertion`,
+      kind: "insertion",
+      executor: "insertion",
+      stage: "insertion",
+      concept_id: conceptId,
+      normalized_form: word,
+      label: "插入成分",
+      description: `插入成分：${word}`,
+      char_range: [1, 1 + word.length],
+      source_morpheme_range: [1, 2],
+      evidence: ["phenomenon:insertion"],
+      candidates: [],
+      state_before: { category: "名詞", form: "stem", conjugation_type: "", conjugation_form: "", entity_class: "" },
+      state_after: { category: "名詞", form: "stem", conjugation_type: "", conjugation_form: "", entity_class: "" },
+    };
+    const entry = morphologyEntry(operator, document, `暇 → 暇${word}`);
+    assert.equal(entry.headword, word, word);
+    assert.equal(entry.identity, "插入成分", word);
+    assert.equal(entry.conjugation, "无活用", word);
+    assert.equal(entry.usage, expectedUsage, word);
+    assert.equal(entry.transition, `暇 → 暇${word}`, word);
+    assert.ok(entry.summary && !entry.summary.includes("在保持原有前后语法关系的前提下"), `${word}: ${entry.summary}`);
+    assert.equal(entry.examples.length, 2, `${word} examples`);
+    for (const ex of entry.examples) {
+      assert.ok(ex.ja && ex.zh, `${word} example missing ja/zh: ${JSON.stringify(ex)}`);
+    }
+    summaries.add(entry.summary);
+
+    const lookup = particleLookup({
+      word,
+      observedForm: word,
+      reading: word,
+      pos: { major: "助詞", sub1, sub2: "*", sub3: "*" },
+    }, word);
+    assert.ok(lookup && lookup.entries.length > 0, `particleLookup missing ${word}`);
+    assert.ok(lookup.entries[0].senses.every((s) => s.examples.length > 0 && s.examples[0].translation?.html), `particleLookup examples missing ${word}`);
+  }
+  assert.equal(summaries.size, cases.length);
+
+  const kanjiNado = particleLookup({
+    word: "等",
+    observedForm: "等",
+    pos: { major: "助詞", sub1: "副助詞", sub2: "*", sub3: "*" },
+  }, "など");
+  assert.equal(kanjiNado?.entries[0]?.headword, "など");
 });

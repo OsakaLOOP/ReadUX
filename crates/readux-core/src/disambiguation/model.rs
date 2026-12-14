@@ -1,0 +1,307 @@
+use ort::{session::Session, value::Tensor};
+use readux_nlp::disambiguation::*;
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use std::{collections::HashMap, path::Path};
+use tokenizers::Tokenizer;
+
+type Result<T> = std::result::Result<T, String>;
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+#[derive(Deserialize)]
+struct Manifest {
+    schema: String,
+    resolver_id: String,
+    slots: Vec<String>,
+    sense_temperature: f32,
+    attachment_temperature: f32,
+}
+
+pub struct Model {
+    pub digest: String,
+    pub resolver: String,
+    pub repair: bool,
+    tokenizer: Tokenizer,
+    slots: HashMap<String, usize>,
+    temperatures: [f32; 2],
+    encoder: Session,
+    sense: Session,
+    attachment: Session,
+}
+
+pub(super) struct Encoded {
+    start: usize,
+    vectors: Vec<[f32; 256]>,
+    cls: [f32; 256],
+}
+
+impl Encoded {
+    fn pool(&self, [a, b]: [usize; 2]) -> Option<[f32; 256]> {
+        let rows = self
+            .vectors
+            .get(a.checked_sub(self.start)?..b.checked_sub(self.start)?)?;
+        if rows.is_empty() {
+            return None;
+        }
+        let mut out = [0.; 256];
+        for row in rows {
+            for (v, x) in out.iter_mut().zip(row) {
+                *v += x / rows.len() as f32;
+            }
+        }
+        Some(out)
+    }
+}
+
+impl Model {
+    pub fn open(dir: &Path, repair: bool) -> Result<Self> {
+        let mut digest = Sha256::new();
+        let mut read = |file: &str| -> Result<Vec<u8>> {
+            let data = std::fs::read(dir.join(file)).map_err(|e| format!("{file}: {e}"))?;
+            digest.update(&data);
+            Ok(data)
+        };
+        let manifest: Manifest = serde_json::from_slice(&read("manifest.json")?).map_err(err)?;
+        let temperatures = [manifest.sense_temperature, manifest.attachment_temperature];
+        let count = manifest.slots.len();
+        let slots: HashMap<_, _> = manifest
+            .slots
+            .into_iter()
+            .enumerate()
+            .map(|(i, k)| (k, i))
+            .collect();
+        if manifest.schema != "readux.system1.rope8.v1"
+            || !manifest.resolver_id.starts_with("sys1:")
+            || count == 0
+            || count > SLOT_COUNT
+            || slots.len() != count
+            || temperatures.iter().any(|t| !t.is_finite() || *t <= 0.)
+        {
+            return Err("System 1 模型协议、槽位或温度参数无效".into());
+        }
+        let tokenizer = Tokenizer::from_bytes(read("tokenizer.json")?).map_err(err)?;
+        if tokenizer.get_vocab_size(true) > 24000 || tokenizer.token_to_id("[CLS]") != Some(1) {
+            return Err("System 1 分词器词表或起始符无效".into());
+        }
+        let lib = std::env::var_os("ORT_DYLIB_PATH")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| {
+                dir.join(format!(
+                    "{}onnxruntime{}",
+                    std::env::consts::DLL_PREFIX,
+                    std::env::consts::DLL_SUFFIX
+                ))
+            });
+        if !lib.is_file() {
+            return Err(format!("找不到 ONNX Runtime 动态库 {}", lib.display()));
+        }
+        ort::init_from(lib.to_string_lossy())
+            .with_name("ReadUX")
+            .commit()
+            .map_err(err)?;
+        let mut session = |file| -> Result<Session> {
+            Session::builder()
+                .map_err(err)?
+                .with_intra_threads(1)
+                .map_err(err)?
+                .commit_from_memory(&read(file)?)
+                .map_err(err)
+        };
+        let encoder = session("encoder.onnx")?;
+        let sense = session("sense.onnx")?;
+        let attachment = session("attachment.onnx")?;
+        Ok(Self {
+            resolver: manifest.resolver_id,
+            digest: format!("{:x}", digest.finalize()),
+            repair,
+            slots,
+            temperatures,
+            tokenizer,
+            encoder,
+            sense,
+            attachment,
+        })
+    }
+
+    pub(super) fn encode(&mut self, s: &SentenceInput) -> Result<Encoded> {
+        let split = |t: &InputToken| -> Result<Vec<[i64; 4]>> {
+            let enc = self
+                .tokenizer
+                .encode(t.surface.as_str(), false)
+                .map_err(err)?;
+            Ok(enc
+                .get_ids()
+                .iter()
+                .map(|&id| {
+                    [
+                        id as i64,
+                        t.upos as i64,
+                        t.deprel as i64,
+                        t.quote_depth as i64,
+                    ]
+                })
+                .collect())
+        };
+        let mut pieces = Vec::new();
+        let mut spans = Vec::new();
+        for token in &s.tokens {
+            let ids = split(token)?;
+            if ids.is_empty() || pieces.len() + ids.len() > 127 {
+                break;
+            }
+            spans.push(pieces.len()..pieces.len() + ids.len());
+            pieces.extend(ids);
+        }
+        let limit = 32.min(127 - pieces.len());
+        let mut prefix = Vec::new();
+        for token in s.previous_tokens.iter().rev() {
+            let ids = split(token)?;
+            if prefix.len() + ids.len() > limit {
+                break;
+            }
+            prefix.extend(ids.into_iter().rev());
+        }
+        let offset = prefix.len() + 1;
+        let input: Vec<i64> = std::iter::once([1, 0, 0, 0])
+            .chain(prefix.into_iter().rev())
+            .chain(pieces)
+            .flatten()
+            .collect();
+        let len = input.len() / 4;
+        let tensor = Tensor::from_array(([1, len, 4], input)).map_err(err)?;
+        let out = self.encoder.run(ort::inputs![tensor]).map_err(err)?;
+        let (shape, hidden) = out[0].try_extract_tensor::<f32>().map_err(err)?;
+        if **shape != [1, len as i64, 256] {
+            return Err("编码器输出维度不符".into());
+        }
+        let mut vectors = Vec::new();
+        for span in spans {
+            let mut vec = [0.; 256];
+            let n = span.len() as f32;
+            for j in span {
+                for k in 0..256 {
+                    vec[k] += hidden[(offset + j) * 256 + k] / n;
+                }
+            }
+            vectors.push(vec);
+        }
+        Ok(Encoded {
+            start: s.morpheme_start,
+            vectors,
+            cls: hidden[..256].try_into().unwrap(),
+        })
+    }
+
+    pub(super) fn score(
+        &mut self,
+        enc: &Encoded,
+        points: &[&DecisionPoint],
+    ) -> Result<Vec<DecisionOutcome>> {
+        let attachment = points[0].kind == DecisionKind::RepairAttachment;
+        let mut data = Vec::<f32>::new();
+        let mut rows = Vec::new();
+        for &p in points {
+            let Some(dep) = enc.pool(p.dep_morpheme_range) else {
+                continue;
+            };
+            if attachment {
+                let Some(heads) = p
+                    .candidate_heads
+                    .iter()
+                    .map(|h| enc.pool([h.head_morpheme_idx, h.head_morpheme_idx + 1]))
+                    .collect::<Option<Vec<_>>>()
+                else {
+                    continue;
+                };
+                let start = data.len() / 512;
+                rows.push((p, None, (start..start + heads.len()).collect::<Vec<_>>()));
+                for head in heads {
+                    data.extend(dep);
+                    data.extend(head);
+                }
+            } else {
+                let Some(slots) = p
+                    .options
+                    .iter()
+                    .map(|v| self.slots.get(v.global_slot_key.as_ref()?).copied())
+                    .collect::<Option<Vec<_>>>()
+                else {
+                    continue;
+                };
+                let head = match p.head_morpheme_range {
+                    Some(r) => match enc.pool(r) {
+                        Some(v) => v,
+                        None => continue,
+                    },
+                    None => enc.cls,
+                };
+                let row_idx = rows.len();
+                rows.push((p, Some(row_idx), slots));
+                data.extend(dep);
+                data.extend(head);
+                data.extend((0..256).map(|i| dep[i] * head[i]));
+                data.extend(enc.cls);
+            }
+        }
+        if rows.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (session, width) = if attachment {
+            (&mut self.attachment, 512)
+        } else {
+            (&mut self.sense, 1024)
+        };
+        let n = data.len() / width;
+        let tensor = Tensor::from_array(([n, width], data)).map_err(err)?;
+        let out = session.run(ort::inputs![tensor]).map_err(err)?;
+        let (shape, logits) = out[0].try_extract_tensor::<f32>().map_err(err)?;
+        let cols = if attachment {
+            1
+        } else if shape.len() == 2 && shape[1] > 0 {
+            shape[1] as usize
+        } else {
+            SLOT_COUNT
+        };
+        if logits.len() != n * cols || (!attachment && (cols < self.slots.len() || cols > SLOT_COUNT)) {
+            return Err("分类头输出槽位数不符".into());
+        }
+        let temperature = self.temperatures[attachment as usize];
+        Ok(rows
+            .into_iter()
+            .filter_map(|(p, row_idx, slots)| {
+                let indices: Vec<usize> = match row_idx {
+                    Some(ri) => slots.into_iter().map(|slot| ri * cols + slot).collect(),
+                    None => slots,
+                };
+                // 仅取合法槽位，减去局部最大值后归一化。
+                let max = indices
+                    .iter()
+                    .map(|&j| logits[j])
+                    .fold(f32::NEG_INFINITY, f32::max);
+                let mut scores: Vec<_> = p
+                    .options
+                    .iter()
+                    .zip(indices)
+                    .map(|(v, j)| (v.option_id.clone(), ((logits[j] - max) / temperature).exp()))
+                    .collect();
+                let sum = scores.iter().map(|x| x.1).sum::<f32>();
+                if !sum.is_finite() {
+                    return None;
+                }
+                for (_, v) in &mut scores {
+                    *v /= sum;
+                }
+                let (id, confidence) = scores.iter().max_by(|a, b| a.1.total_cmp(&b.1))?.clone();
+                Some(DecisionOutcome {
+                    decision_id: p.decision_id.clone(),
+                    selected_option_id: id,
+                    confidence,
+                    option_scores: scores,
+                    resolved_by: self.resolver.clone(),
+                })
+            })
+            .collect())
+    }
+}

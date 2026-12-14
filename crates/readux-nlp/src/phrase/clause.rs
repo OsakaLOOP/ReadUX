@@ -401,7 +401,7 @@ fn build_logical_sentences(
     sentences
 }
 
-fn build_syntactic_clauses(
+pub(crate) fn build_syntactic_clauses(
     morphemes: &[MorphemeToken],
     token_identities: &[TokenIdentity],
     bunsetsu_list: &[NormalizedBunsetsu],
@@ -827,16 +827,37 @@ fn repair_quote_scope_dependencies(
         }
 
         // 3) 补救被省略号或停顿打断的接续谓语（如「あって......」「言うんだけどー...」「なんだけど......」）：
-        //    若带接续助词的谓语在句中右侧存在同作用域宿主谓语且原 dep 为 dep/空，恢复为 advcl 指向宿主谓语。
+        //    若带实质接续助词（排除仅带准体助词「の／ん」或接续后已接终助词/推量助动词的句末片段）的谓语
+        //    在句中右侧存在同作用域宿主谓语且原 dep 为 dep/空，恢复为 advcl 指向宿主谓语。
         for &b_idx in &sent_b_indices {
-            if !bunsetsu_list[b_idx].is_predicate
-                || bunsetsu_list[b_idx]
+            let b_ref = &bunsetsu_list[b_idx];
+            let last_real_conn = b_ref
+                .attachments
+                .connective_morpheme_indices
+                .iter()
+                .copied()
+                .filter(|&m| !token_identities[m].identity.has_subkind("nominalizer"))
+                .max();
+            let has_trailing_sentence_ending = last_real_conn.is_some_and(|conn_m| {
+                b_ref
                     .attachments
-                    .connective_morpheme_indices
-                    .is_empty()
-                || has_case_marked_nominalizer(&bunsetsu_list[b_idx], morphemes, token_identities)
-                || bunsetsu_list[b_idx].dep_label.as_deref() == Some("ROOT")
-                || Some(bunsetsu_list[b_idx].id.as_str()) == sentence.root_bunsetsu_id.as_deref()
+                    .final_particle_indices
+                    .iter()
+                    .any(|&m| m > conn_m)
+                    || b_ref.attachments.auxiliary_morpheme_indices.iter().any(|&m| {
+                        m > conn_m
+                            && matches!(
+                                morphemes[m].surface.as_str(),
+                                "だろ" | "だろう" | "でしょう" | "だ" | "です"
+                            )
+                    })
+            });
+            if !b_ref.is_predicate
+                || last_real_conn.is_none()
+                || has_trailing_sentence_ending
+                || has_case_marked_nominalizer(b_ref, morphemes, token_identities)
+                || b_ref.dep_label.as_deref() == Some("ROOT")
+                || Some(b_ref.id.as_str()) == sentence.root_bunsetsu_id.as_deref()
             {
                 continue;
             }
@@ -1290,6 +1311,12 @@ fn classify_clause_kind(
         .iter()
         .chain(&pred_b.attachments.connective_morpheme_indices)
         .any(|&m| matches!(morphemes[m].surface.as_str(), "と" | "って"));
+    let has_quotative_tte = pred_b.attachments.case_morpheme_indices.iter().any(|&m| {
+        morphemes[m].surface == "って"
+            && token_identities[m].identity.ud_pos == UdPos::Adp
+            && !token_identities[m].identity.has_subkind("appositive_tte")
+            && !token_identities[m].identity.has_subkind("topic_focus")
+    });
 
     // 独立引号内部被句末标点切分的独立前句（如「なるほど。…思っていた。…すまない…」），保留 Main
     if is_standalone_quote
@@ -1340,7 +1367,11 @@ fn classify_clause_kind(
         && parent_scope_id != quote_scope.map(|s| s.id.as_str())
         && dep_label != "acl";
 
-    if dep_label == "ccomp" || (has_quote_marker && parent_is_speech) || is_embedded_quote_head {
+    if dep_label == "ccomp"
+        || (has_quote_marker && parent_is_speech)
+        || (has_quotative_tte && dep_label != "acl" && pred_b.dep_target_bunsetsu_id.is_some())
+        || is_embedded_quote_head
+    {
         return ClauseKind::ComplementQuote;
     }
 

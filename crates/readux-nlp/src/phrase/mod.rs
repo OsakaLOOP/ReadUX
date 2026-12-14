@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "readux.phrase-artifact.v1";
 /// L7 分句、文节合并、名词化从句与修饰范围展开的算法修订号，供分析缓存失效校验使用。
-pub const ALGORITHM_REVISION: u32 = 5;
+pub const ALGORITHM_REVISION: u32 = 6;
 
 /// 判断表面形是否为连体复合助词或「格助词＋の」连体形式（不包含单格助词「の」与同位「という/といった」）。
 pub(crate) fn is_adnominal_compound_case_surface(surface: &str) -> bool {
@@ -494,6 +494,18 @@ pub fn analyze(
     morphology: &MorphologyArtifact,
     alignment: &SourceAlignmentIndex,
 ) -> PhraseArtifact {
+    analyze_with_pipeline(text, source_tokens, morphemes, morphology, alignment,
+        &mut crate::disambiguation::Pipeline::new(&mut crate::disambiguation::NoOpDisambiguationEngine))
+}
+
+pub(crate) fn analyze_with_pipeline(
+    text: &str,
+    source_tokens: &[ProviderToken],
+    morphemes: &[MorphemeToken],
+    morphology: &MorphologyArtifact,
+    alignment: &SourceAlignmentIndex,
+    pipeline: &mut crate::disambiguation::Pipeline<'_>,
+) -> PhraseArtifact {
     let token_identities =
         identity::resolve_token_identities(source_tokens, morphemes, morphology, alignment);
     let word_formations = word_formation::derive_word_formations(
@@ -511,13 +523,19 @@ pub fn analyze(
         &word_formations,
         alignment,
     );
-    let (quote_scopes, logical_sentences, clauses) = clause::build_clauses_and_scopes(
+    let (quote_scopes, logical_sentences, mut clauses) = clause::build_clauses_and_scopes(
         text,
         morphemes,
         &token_identities,
         &mut bunsetsu_list,
         alignment,
     );
+    pipeline.prepare(text, morphemes, &token_identities, &bunsetsu_list, &quote_scopes, &logical_sentences);
+    if pipeline.repair_attachments(morphemes, &token_identities, &mut bunsetsu_list,
+        &quote_scopes, &logical_sentences, &clauses) {
+        clauses = clause::build_syntactic_clauses(morphemes, &token_identities,
+            &bunsetsu_list, &quote_scopes, &logical_sentences);
+    }
     let (phrases, modifications, case_relations, coordinations) = structure::build_phrases_and_relations(
         text,
         morphemes,

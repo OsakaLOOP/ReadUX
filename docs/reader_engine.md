@@ -235,7 +235,7 @@ processing: (3 + analysis.complete + cache.complete / 4)
 
 ## 实现入口与验收
 
-应用级协调入口为 `src-tauri/src/reader_engine.rs`，Tauri 命令在 `src-tauri/src/lib.rs` 注册。核心依赖为 `crates/readux-core/src/analysis.rs`、`crates/readux-core/src/document_session.rs`、`crates/readux-core/src/library.rs` 和 `crates/readux-core/src/profile/`。阅读器投影位于 `src/components/reader/`，查询目标和词典矩阵位于 `crates/readux-core/src/dictionary/targets.rs` 与 `src/types/nlp.ts`。
+应用级协调入口为 `src-tauri/src/reader_engine.rs`，Tauri 命令在 `src-tauri/src/lib.rs` 注册。核心依赖为 `crates/readux-core/src/analysis.rs`、`crates/readux-core/src/document_session.rs`、`crates/readux-core/src/library.rs` 和 `crates/readux-core/src/profile/`。阅读器投影与交互位于 `src/components/reader/`、`src/composables/reader/`，查询目标、共享后端与词典矩阵位于 `crates/readux-core/src/dictionary/{target_source.rs,targets/,lookup/,kdict/}` 与 `src/types/nlp.ts`。
 
 运行 `cargo build -p readux-core --bin readux-nlp` 后，可用 `python -X utf8 scripts/test_reader_pipeline.py` 生成冷启动、重启缓存、关闭耗时诊断和查词验证报告，默认写入 `.agents/analysis/reader-pipeline-test.json`。阅读界面的“导出耗时”可保存当前书籍每个单元的诊断数据。
 

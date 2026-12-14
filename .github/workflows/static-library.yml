@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       skip_guides:
-        description: "Skip regenerating grammar guide snapshots (use committed snapshots)"
+        description: "Skip regenerating grammar guide snapshots (use committed/cached snapshots)"
         required: false
         default: true
         type: boolean
@@ -27,7 +27,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: ".nvmrc"
           cache: npm
 
       - name: Set up Rust
@@ -76,25 +76,29 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "unpack-source failed" }
           Remove-Item -Force $encPath
 
-      - name: Download prebuilt UniDic Vibrato dictionaries
+      - name: Cache & fetch UniDic, dict & guide resources
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/readux-resource-cache
+          key: readux-dev-${{ hashFiles('configs/dev-resources-manifest.json') }}
+
+      - name: Link or fetch resources-v1 assets
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
         run: |
           $ErrorActionPreference = "Stop"
-          New-Item -ItemType Directory -Force -Path release-resources | Out-Null
-          $zipPath = Join-Path (Get-Location).Path "unidic-vibrato-2512.zip"
-          gh release download resources-v1 --repo $env:GITHUB_REPOSITORY --pattern "unidic-vibrato-2512.zip" --output $zipPath
-          if ($LASTEXITCODE -ne 0) { throw "Failed to download unidic-vibrato-2512.zip from resources-v1" }
-          python -X utf8 -c "import zipfile; zipfile.ZipFile(r'$zipPath').extractall('release-resources')"
-          if ($LASTEXITCODE -ne 0) { throw "Failed to extract unidic-vibrato-2512.zip" }
-          Remove-Item -Force $zipPath
+          python -X utf8 scripts/setup_dev_resources.py --profile dev --repo $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { throw "setup_dev_resources failed" }
 
       - name: Build release analysis service
         shell: pwsh
         run: |
           npm run morphology:build
           if ($LASTEXITCODE -ne 0) { throw "morphology:build failed" }
+          npm run constructions:build
+          if ($LASTEXITCODE -ne 0) { throw "constructions:build failed" }
           cargo build --release -p readux-core --bin readux-nlp
           if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
           if (-not (Test-Path "target/release/readux-nlp.exe")) {

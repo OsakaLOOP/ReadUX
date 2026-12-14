@@ -82,6 +82,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 output.flush()?;
             }
         }
+        Some("decisions") => {
+            let mut output = io::BufWriter::new(io::stdout().lock());
+            for line in io::stdin().lock().lines() {
+                let text = line?;
+                if text.trim().is_empty() { continue; }
+                let prepared = readux_nlp::prepare::prepare_text(&text);
+                let routing = readux_nlp::routing::select_register(&prepared.text, Register::Cwj);
+                let doc = if args.iter().any(|a| a == "--ginza") {
+                    service.engine().analyze_complete(&prepared, routing, [0, prepared.text.chars().count()], 0)?.0
+                } else {
+                    service.engine().analyze(&prepared, routing, &[], None, None, vec![])?
+                };
+                serde_json::to_writer(&mut output, &doc.disambiguation)?;
+                writeln!(output)?;
+            }
+        }
         Some("inspect") => {
             let register = if args.get(1).map(String::as_str) == Some("csj") {
                 Register::Csj
@@ -134,15 +150,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 i += 1;
             }
-            let path = path.ok_or("用法：readux-nlp import-book <path.epub|.md|.txt> [--library dir] [--title t] [--author a] [--tag tag]")?;
+            let path = path.ok_or("用法：readux-nlp import-book <path.epub|.mobi|.azw3|.azw|.prc|.fb2|.html|.md|.txt> [--library dir] [--title t] [--author a] [--tag tag]")?;
             let library = ReaderLibrary::open(&library_dir)?;
             let ext = path
                 .extension()
                 .and_then(|s| s.to_str())
                 .unwrap_or("")
                 .to_ascii_lowercase();
-            let book = if ext == "epub" {
-                let imported = library.import_epub(&path)?;
+            let book = if matches!(ext.as_str(), "md" | "markdown" | "txt")
+                && (title.is_some() || author.is_some())
+            {
+                library.import_markdown(&path, title.as_deref(), author.as_deref(), &tags)?
+            } else {
+                let imported = library.import_book(&path)?;
                 if !tags.is_empty() {
                     library.update_organization(
                         &imported.summary.id,
@@ -153,8 +173,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 } else {
                     imported
                 }
-            } else {
-                library.import_markdown(&path, title.as_deref(), author.as_deref(), &tags)?
             };
             println!("{}", serde_json::to_string_pretty(&book.summary)?);
         }
@@ -742,7 +760,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         _ => {
-            return Err("用法：readux-nlp inspect cwj|csj 文本 | repl | stdio | import-book | prepare-units | import-frozen | export-frozen | frozen-status | delete-pack | analyze-book | bench-stream".into());
+            return Err("用法：readux-nlp inspect cwj|csj 文本 | decisions [--ginza] | repl | stdio | import-book | prepare-units | import-frozen | export-frozen | frozen-status | delete-pack | analyze-book | bench-stream".into());
         }
     }
     Ok(())

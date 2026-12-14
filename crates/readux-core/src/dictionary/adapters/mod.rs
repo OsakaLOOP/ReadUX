@@ -23,6 +23,8 @@ pub struct AdaptedOccurrence {
     pub diagnostics: DictionaryAdapterDiagnostics,
 }
 
+pub use common::with_meta_extract_mode;
+
 pub fn adapt(
     dict_name: &str,
     indexed_headword: &str,

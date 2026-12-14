@@ -1,6 +1,6 @@
 # L9 · 登记语法模式的识别与提取（设计草案 v0.3）
 
-更新日期：2026-11-23。状态：设计草案。本文承接已实施的 [L7 词元身份、构词、文节、小句与词组](phrases.md) 与 [L8 格关系](case_dependencies.md)，定义面向 L4 活用状态机未覆盖语法的多维条件匹配流水线，说明如何消费 UniDic、L4、L7、GiNZA 依存与 L8 格关系，并与 `crates/readux-core/resources/grammar/` 解说资源对接。
+更新日期：2026-11-23。状态：设计草案（已由 [L9 统一句级语法解释架构（v2.0）](l9_unified_grammar_design_and_plan.md) 承接落地）。本文承接已实施的 [L7 词元身份、构词、文节、小句与词组](phrases.md) 与 [L8 历史草案](archive/case_dependencies_l8_draft.md)，定义面向 L4 活用状态机未覆盖语法的多维条件匹配流水线，说明如何消费 UniDic、L4、L7、GiNZA 依存与格关系，并与 `crates/readux-core/resources/grammar/` 解说资源对接。
 
 ## 1. 模块职责与对 `rules.rs` 的演进
 

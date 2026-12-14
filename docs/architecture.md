@@ -1,6 +1,6 @@
 # 总体架构
 
-更新日期：2026-11-09。本文说明当前实现与核心资产；后续方向见[开发目标](goals.md)，文档交接及整理范围见[总计划](documentation_update_plan.md)。
+更新日期：2026-12-07。本文说明当前实现与核心资产；后续方向见[开发目标](goals.md)，历史文档整理归档计划见[归档总计划](archive/documentation_update_plan_2026-11-09.md)。
 
 ## 系统组成
 
@@ -33,10 +33,11 @@ flowchart TD
 | 部分            | 职责                                                          | 入口                                                                                           |
 | --------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | 应用协调        | 书架与阅读页面切换，打开书籍、选择及笔记操作，指南入口与设置  | `src/main.ts`、`src/App.vue`                                                                   |
-| 前端服务适配    | 根据宿主调用 Tauri、开发 NLP bridge 或浏览器静态资源接口      | `src/services/reader.ts`、`nlp.ts`、`staticLibrary.ts`、`staticAnalysis.ts`                    |
+| 前端服务适配    | 根据宿主调用 Tauri、开发 bridge、浏览器 WASM 运行时或静态资源 | `src/services/reader.ts`、`nlp.ts`、`webWasmDriver.ts`（`webWasm/`）、`staticLibrary.ts`、`staticAnalysis.ts` |
+| 阅读器与句法层  | 滚动/分页双端阅读器、共用说明停靠栏、设置浮层与 SVG 句法渲染层 | `src/components/reader/{ReaderExplanationDock,ReaderSettingsModals,ReaderFindModal}.vue`、`composables/reader/{scroll,paged}/`、`SyntaxOverlaySvg.vue`、`reader/syntax/overlayLayout/` |
 | 桌面宿主        | 命令注册、文件与资源路径、书库和阅读状态、平台窗口能力        | `src-tauri/src/lib.rs`、`reader_engine.rs`                                                     |
-| 应用核心        | 请求分派、文档单元与会话、分析调度、provider 管理、词典和缓存 | `crates/readux-core/src/`                                                                      |
-| 语言分析        | 正文准备、词法、对齐、来源结构、活用链及查询所需对象          | `crates/readux-nlp/src/`                                                                       |
+| 应用核心        | 请求分派、文档单元与会话、分析调度、provider 管理、共享词典查询后端与缓存 | `crates/readux-core/src/`、`dictionary/{target_source.rs,targets/,lookup/,kdict/}`             |
+| 语言分析        | 正文准备、词法、对齐、L4 活用状态机、L7 句法结构与 L9 句级解释 | `crates/readux-nlp/src/`、`morphology_machine/`、`phrase/structure/`、`construction/`、`construction_relations/` |
 | Python provider | 加载及复用 GiNZA，将 token、UD 关系和结构转换为来源产物       | `scripts/nlp_provider.py`、`nlp_adapters.py`、`nlp_resources.py`                               |
 | 内容制作        | 调用本机服务，生成指南快照和发布书籍的静态资源                | `scripts/generate_grammar_guide_analysis.py`、`generate_static_library.py`、`build_edgeone.py` |
 
@@ -87,9 +88,9 @@ GiNZA 信息通过 `linguistic_context.rs` 进入局部判断。该接口提供�
 
 ## 查询、说明视图与 D3 图
 
-Rust 词典模块负责词典源包和索引、候选形式、整体与内部查询目标、表记矩阵以及词条内容。前端 `lookupPresentation.ts` 将查询目标与活用产物关联，生成正文命中、活用详情和显示范围。
+Rust 词典模块通过 `target_source.rs` 中的 `DictionaryLookupBackend` 抽离公共查询与表记矩阵流程，统一支撑桌面端 SQLite 引擎（`dictionary/lookup/`）与 Web `.kdict` 引擎（`dictionary/kdict/`），并配合 `dictionary/targets/` 生成多粒度查询目标、表记矩阵及词条内容。前端 `lookupPresentation.ts` 将查询目标与活用产物关联，生成正文命中、活用详情和显示范围；句法叠加层则通过 `src/reader/syntax/overlayLayout/` 计算几何布局，并由 `SyntaxOverlaySvg.vue` 供滚动端与分页端共用。
 
-说明界面共用查询对象和内容，按布局选择气泡、侧栏或抽屉。`morphologyLayout.ts` 管理激活及布局模式，`useExplanationSheet.ts` 负责抽屉高度和拖动，其他 explanation 模块处理命中、测量、定位及交互。宽屏固定布局使用侧栏，窄屏固定布局使用抽屉。
+说明界面共用 `ReaderExplanationDock.vue`、`ReaderSettingsModals.vue` 与 `useReaderLookup.ts`/`useReaderLookupSession.ts`，按布局选择气泡、侧栏或抽屉。`morphologyLayout.ts` 管理激活及布局模式，`useExplanationSheet.ts` 负责抽屉高度和拖动，其他 explanation 模块处理命中、测量、定位及交互。宽屏固定布局使用侧栏，窄屏固定布局使用抽屉。
 
 图示的数据、布局和绘制有明确分工：`morphologyBubble.ts` 生成句中组成及规则分支，`morphologyGraph.ts` 使用 D3 计算布局，`ReaderMorphologyGraph.vue` 绘制节点及连线并处理过渡，`ReaderConnectionTree.vue` 组织两部分图示及折叠状态。正文高亮引用分析投影中的对象及范围，与词条、句中节点和接续路径对应。
 

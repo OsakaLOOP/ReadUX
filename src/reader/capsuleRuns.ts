@@ -4,6 +4,100 @@ export interface CapsuleActiveRange {
   group?: string;
 }
 
+export interface CapsuleFocusInput {
+  isSelection?: boolean;
+  range: [number, number];
+  partRange?: [number, number];
+  detailRange?: [number, number];
+  contextOffset?: number;
+  targetDecision?: string;
+  targetId?: string;
+  targetKey?: string;
+  detailRole?: "stem" | "grammar";
+  detail?: {
+    id: string;
+    highlight?: {
+      unit: string;
+      range: [number, number];
+      segments: { range: [number, number]; tone: "blue" | "grammar" }[];
+    };
+  } | null;
+  component?: {
+    key: string;
+    range: [number, number];
+    decision?: string;
+  } | null;
+}
+
+/**
+ * 根据当前查词会话、细粒度活用切片与组分命中解析胶囊内的高亮分段。
+ * 优先采用形态细节自带的 `highlight.segments`（词干蓝 + 活用尾黄，或独立语法算子区间），
+ * 其次收敛到局部组分或点选片段，避免点击后半片段时误将整词前半转为黄色。
+ */
+export function resolveCapsuleFocusRanges(input: CapsuleFocusInput | null | undefined): CapsuleActiveRange[] | undefined {
+  if (!input) return undefined;
+  if (input.isSelection) {
+    if (input.detail?.highlight?.segments.length) {
+      const offset = input.range[0];
+      return input.detail.highlight.segments.map((segment) => ({
+        ...segment,
+        range: [segment.range[0] + offset, segment.range[1] + offset] as [number, number],
+        group: input.detail!.highlight!.unit,
+      }));
+    }
+    return [
+      {
+        range: input.range,
+        tone: input.detailRole === "grammar" ? "grammar" : "blue",
+        group: input.targetKey ?? input.targetId,
+      },
+    ];
+  }
+  if (input.detail) {
+    if (input.detail.highlight?.segments.length) {
+      const offset = input.contextOffset ?? 0;
+      return input.detail.highlight.segments.map((segment) => ({
+        ...segment,
+        range: [segment.range[0] + offset, segment.range[1] + offset] as [number, number],
+        group: input.detail!.highlight!.unit,
+      }));
+    }
+    const range = input.detailRange ?? input.partRange ?? input.range;
+    return [
+      {
+        range,
+        tone: input.detailRole === "stem" ? "blue" : "grammar",
+        group: input.detail.id,
+      },
+    ];
+  }
+  if (input.component) {
+    return [
+      {
+        range: input.component.range,
+        tone: input.component.decision === "grammar" ? "grammar" : "blue",
+        group: input.component.key,
+      },
+    ];
+  }
+  if (input.targetDecision === "grammar") {
+    return [
+      {
+        range: input.partRange ?? input.range,
+        tone: "grammar",
+        group: input.targetId ?? input.targetKey,
+      },
+    ];
+  }
+  return [
+    {
+      range: input.detailRole === "grammar" && input.partRange ? input.partRange : input.range,
+      tone: input.detailRole === "grammar" ? "grammar" : "blue",
+      group: input.targetKey ?? input.targetId,
+    },
+  ];
+}
+
 export function stemEndingHighlights(
   parts: { range: [number, number]; role?: "stem" | "grammar" }[],
   endingRange: [number, number],
@@ -32,6 +126,7 @@ export function stemEndingHighlights(
 export interface CapsuleGroupRun<T> {
   key: string;
   reading?: string;
+  rubySource?: "author" | "analysis";
   parts: T[];
 }
 
@@ -56,6 +151,7 @@ export type CapsuleRenderBlock<T> =
       kind: "ruby";
       key: string;
       reading: string;
+      rubySource?: "author" | "analysis";
       slices: CapsuleHighlightSlice<T>[];
     };
 
@@ -117,7 +213,7 @@ export function groupCapsuleRuns<T extends { key: string; text: string; range?: 
  * 构建胶囊渲染块，保持跨高亮边界的单个 ruby run 不被拆分为多个带重复 rt 的元素。
  */
 export function capsuleRenderBlocks<T extends { key: string; text: string; range?: [number, number] }>(
-  runs: { key: string; reading?: string; parts: T[] }[],
+  runs: { key: string; reading?: string; rubySource?: "author" | "analysis"; parts: T[] }[],
   activeRanges: CapsuleActiveRange[] = [],
 ): CapsuleRenderBlock<T>[] {
   const blocks: CapsuleRenderBlock<T>[] = [];
@@ -151,6 +247,7 @@ export function capsuleRenderBlocks<T extends { key: string; text: string; range
         kind: "ruby",
         key: run.key,
         reading: run.reading,
+        rubySource: run.rubySource,
         slices,
       });
       continue;
@@ -174,7 +271,7 @@ export function capsuleRenderBlocks<T extends { key: string; text: string; range
         if (prevRun && prevRun.key === run.key) {
           prevRun.parts.push(...slice.parts);
         } else {
-          prevBlock.runs.push({ key: run.key, reading: run.reading, parts: slice.parts });
+          prevBlock.runs.push({ key: run.key, reading: run.reading, rubySource: run.rubySource, parts: slice.parts });
         }
       } else {
         blocks.push({
@@ -183,7 +280,7 @@ export function capsuleRenderBlocks<T extends { key: string; text: string; range
           active: slice.active,
           activeGroup: slice.activeGroup,
           spanRange: slice.spanRange,
-          runs: [{ key: run.key, reading: run.reading, parts: slice.parts }],
+          runs: [{ key: run.key, reading: run.reading, rubySource: run.rubySource, parts: slice.parts }],
         });
       }
     }

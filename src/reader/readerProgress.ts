@@ -1,4 +1,4 @@
-import type { DocumentSession } from "./session";
+import { planUnitSpan, type DocumentSession } from "./session.ts";
 import type { AnalysisProgress } from "./analysisProgress";
 
 export interface ReaderViewportProgressStatus {
@@ -82,11 +82,8 @@ export function readerViewportProgressStatus(
 
   let viewportReady = false;
   if (viewportRange && viewportRange[1] > viewportRange[0]) {
-    const overlapping = session.plan.units.filter(
-      (unit) =>
-        unit.anchor.char_range[1] > viewportRange[0]
-        && unit.anchor.char_range[0] < viewportRange[1],
-    );
+    const [first, last] = planUnitSpan(session.plan.units, viewportRange[0], viewportRange[1]);
+    const overlapping = session.plan.units.slice(first, last);
     viewportReady = overlapping.length > 0 && overlapping.every((unit) => {
       const state = session.units[unit.id];
       return state?.stage === "complete";

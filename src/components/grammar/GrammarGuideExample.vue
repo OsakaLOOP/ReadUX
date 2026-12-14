@@ -137,15 +137,30 @@ async function query(target: LookupTarget, selectedForm?: string) {
   return snapshot ? hydrateGuideLookup(snapshot.result, snapshot.entryKeys, props.lessonId) : null;
 }
 type Part = ReturnType<typeof projectReaderSentence>[number]["parts"][number];
-async function open(part: Part, source: HTMLElement) {
+async function anchorDockedConnection(beforeTop: number | null) {
+  if (beforeTop === null || !morphologyLayout.docked.value) return;
+  await nextTick();
+  await nextTick();
+  const scroll = document.querySelector<HTMLElement>("#grammar-guide-dock-pane [data-explanation-scroll]");
+  const conn = scroll?.querySelector<HTMLElement>(".reader-explanation--docked.reader-explanation--contained");
+  if (!scroll || !conn) return;
+  const delta = conn.getBoundingClientRect().top - beforeTop;
+  if (Math.abs(delta) >= 1) scroll.scrollTop += delta;
+}
+
+async function open(part: Part, source: HTMLElement, options: { preserveScroll?: boolean } = {}) {
   clearTimeout(hoverTimer);
   cancelClose();
   if (!part.target || window.getSelection()?.isCollapsed === false) return;
+  const beforeConnTop = options.preserveScroll && morphologyLayout.docked.value
+    ? document.querySelector<HTMLElement>("#grammar-guide-dock-pane .reader-explanation--docked.reader-explanation--contained")?.getBoundingClientRect().top ?? null
+    : null;
+  if (options.preserveScroll) morphologyLayout.preserveNextScroll?.();
   activate();
   morphologyLayout.active.value = true;
   morphologyLayout.contentKey.value = `${props.id}:${part.target.id}:${part.range.join(':')}`;
   sourceElement.value = source;
-  if (morphologyLayout.mode.value === "sheet") void keepSourceAboveSheet(source);
+  if (!options.preserveScroll && morphologyLayout.mode.value === "sheet") void keepSourceAboveSheet(source);
   anchor.value = snapshotRect(source.getBoundingClientRect());
   const child = !part.detail ? componentForRange(
     props.snapshot?.group.inner_targets.filter((item) => item.parent_outer_id === part.target!.id) ?? [], part.range,
@@ -157,7 +172,8 @@ async function open(part: Part, source: HTMLElement) {
   component.value = child;
   detail.value = part.detail;
   activeRange.value = part.range;
-  if (part.detailRole === "grammar") void scrollMorphologyToTop();
+  if (options.preserveScroll) void anchorDockedConnection(beforeConnTop);
+  else if (part.detailRole === "grammar") void scrollMorphologyToTop();
   wholeHistory.value = [];
   componentHistory.value = [];
   wholeLookup.value = null;
@@ -176,7 +192,7 @@ async function open(part: Part, source: HTMLElement) {
     if (current === generation) {
       wholeLoading.value = false;
       componentLoading.value = false;
-      if (part.detailRole === "grammar") void scrollMorphologyToTop();
+      if (!options.preserveScroll && part.detailRole === "grammar") void scrollMorphologyToTop();
     }
   }
 }
@@ -227,10 +243,14 @@ function selectConnectionPart(id: string) {
   if (!range) return;
   const parts = projection.value.flatMap((capsule) => capsule.parts).filter((item) => item.target
     && item.range[0] < range[1] && item.range[1] > range[0]);
-  const part = parts.find((item) => item.detailRole === "grammar") ?? parts[0];
+  const part = parts.find((item) => item.detail && item.range[0] === range[0] && item.range[1] === range[1])
+    ?? parts.find((item) => item.detailRole === "grammar" && item.detail)
+    ?? parts.find((item) => item.detail)
+    ?? parts.find((item) => item.range[0] === range[0] && item.range[1] === range[1])
+    ?? parts[0];
   if (!part) return;
   const source = root.value?.querySelector<HTMLElement>(`[data-char-start="${part.range[0]}"][data-char-end="${part.range[1]}"]`);
-  if (source) void open(part, source);
+  if (source) void open(part, source, { preserveScroll: true });
 }
 function activeRangesForCapsule(capsule: ReturnType<typeof projectReaderSentence>[number]): CapsuleActiveRange[] {
   if (!active.value) return [];

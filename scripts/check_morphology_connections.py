@@ -49,8 +49,11 @@ def check(config=None, *, report=True):
                 raise ValueError(f"{kind} 的接续规则归属重复或未定义")
             owners[kind] = name
         for path in rule["paths"]:
-            if any(not path.get(field) for field in ("id", "group", "label", "steps")):
+            if any(not path.get(field) for field in ("id", "group", "label")):
                 raise ValueError(f"{name} 的路径字段不完整")
+            steps = path.get("steps")
+            if not isinstance(steps, list) or any(not isinstance(step, str) or not step for step in steps):
+                raise ValueError(f"{name}/{path['id']} 的接续方式 steps 应为非空字符串数组（无变化时留空数组）")
             if not set(path.get("categories", [])).issubset(valid_categories):
                 raise ValueError(f"{name}/{path['id']} 使用了未定义的词类")
             if not set(path.get("forms", [])).issubset(valid_forms):

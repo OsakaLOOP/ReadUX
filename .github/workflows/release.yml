@@ -38,13 +38,18 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: ".nvmrc"
           cache: npm
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.target }},wasm32-unknown-unknown
+
+      - name: Install wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.129
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
@@ -59,10 +64,25 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: 检查活用规则编译结果
-        run: npm run morphology:check
+      - name: Check compiled rules & catalogs
+        run: |
+          npm run morphology:check
+          npm run constructions:check
+          python -X utf8 scripts/build_grammar_catalog.py --check
 
-      - name: Verify tracked release resources
+      - name: Cache & fetch release dictionary & guide assets
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/readux-resource-cache
+          key: readux-release-${{ hashFiles('configs/dev-resources-manifest.json') }}
+
+      - name: Fetch release dictionary & guide assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
+        run: python -X utf8 scripts/setup_dev_resources.py --profile release --repo ${{ github.repository }}
+
+      - name: Verify tracked & third-party release resources
         run: npm run verify:release-resources
 
       - name: Download prebuilt NLP resources
@@ -74,6 +94,9 @@ jobs:
 
       - name: Verify generated release dependencies
         run: npm run verify:release-resources -- --require-generated
+
+      - name: Build WASM worker assets for Vite bundle
+        run: npm run wasm:build
 
       - name: Build Windows desktop executable
         if: runner.os == 'Windows'

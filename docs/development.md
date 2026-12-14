@@ -1,19 +1,19 @@
 # 开发说明
 
-更新日期：2026-11-09。先阅读[开发目标](goals.md)和[总体架构](architecture.md)。本页集中说明当前入口、资源及维护流程；模块文档的后续整理与交接要求见[总计划](documentation_update_plan.md)。
+更新日期：2026-11-09。先阅读[开发目标](goals.md)和[总体架构](architecture.md)。本页集中说明当前入口、资源及维护流程；活跃待办见 [TODO](TODO.md)，Agent 协作规范见 [AGENTS.md](../AGENTS.md)。
 
 ## 环境与资源准备
 
-开发以仓库根目录为工作目录，文件、配置和进程协议采用 UTF-8。需要 Rust、Node.js/npm、Python 及 Tauri 2 对应的平台工具链；Windows 桌面编译使用 MSVC 和 WebView2。发布 CI 当前使用 Node.js 20、Python 3.11，以及 Windows x64 和 macOS arm64 构建环境。
+开发以仓库根目录为工作目录，文件、配置和进程协议采用 UTF-8。需要 Rust（`rust-toolchain.toml`）、Node.js `22.12+`（`.nvmrc`）、Python `3.11+` 及 Tauri 2 对应的平台工具链；Windows 桌面编译使用 MSVC 和 WebView2。云端 CI 与本地钩子统一采用 Node.js 22、Python 3.11。
 
-安装前端依赖并拉取本地开发资源：
+安装前端依赖（同时通过 `prepare` 自动安装 `lefthook` 本地门禁钩子）并拉取本地开发资源：
 
 ```powershell
 npm ci
 npm run setup:dev
 ```
 
-`setup:dev` 调用 `scripts/setup_dev_resources.py`，通过已登录的 `gh` 从仓库 Release `resources-v1` 下载 `unidic-vibrato-2512.zip`，解压 `nlp/cwj.dic` 与 `nlp/csj.dic` 至 `experiments/unidic-source/unidic-{cwj,csj}-202512.vibrato.dic`（亦可通过 `--zip` 指定本地压缩包）。若需完整句法/依赖分析（GiNZA），可追加 `--with-ginza` 创建 `experiments/ginza311` 并安装 `ginza==5.2.1`、`ja-ginza==5.2.0` 与 `sudachidict_core==20260723`。
+`setup:dev` 调用 `scripts/setup_dev_resources.py`（依据 `configs/dev-resources-manifest.json`）从仓库 Release `resources-v1` 下载并校验 `unidic-vibrato-2512.zip`、三方 `.kdict` 词典包与语法指南快照至本机共享缓存（Windows 为 `%LOCALAPPDATA%/ReadUX/resource-cache`，Linux/macOS 为 `~/.cache/readux/resource-cache`），再以硬链接零磁盘占用映射到当前工作区（亦支持 `--profile minimal|dev|ci-frontend|ci-rust|release|full`、`--link-only` 与 `--zip`）。在同机新建 `git worktree` 时，`post-checkout` 钩子或 `npm run setup:worktree` 会自动完成硬链接；若需完整句法/依赖分析（GiNZA），可追加 `--with-ginza` 创建 `experiments/ginza311` 并安装 `ginza==5.2.1`、`ja-ginza==5.2.0` 与 `sudachidict_core==20260723`。
 
 大体积词典、模型和解释器通过本机环境或发行资源准备。开发默认路径由 `ResourcePaths::development` 和 `ProviderSettings::development` 定义：
 
@@ -193,14 +193,17 @@ npm run insider
 
 根据修改范围选择现有验证入口，最终集中检查相关内容与提交差异。
 
-| 修改范围 | 对应检查 |
+| 验证范围 | 对应检查 |
 | --- | --- |
-| 活用规则或配置 | `npm run morphology:check`；需要执行证据时选择对应 Rust 用例与真实例句 |
+| 日常快速全套（规则 + 前端 + 后端） | `npm run check:fast` |
+| 本地 Rust 核心校验 | `npm run check:rust` |
+| 合并前本地全量（含 WASM 与 web 构建） | `npm run check:full` |
+| 活用规则或配置 | `npm run morphology:check`、`npm run constructions:check` |
 | grammar 解说源 | `python -X utf8 scripts/build_grammar_catalog.py --check` |
-| Rust 分析实现 | `cargo test -p readux-nlp -p readux-core --lib`，或对应专项用例 |
-| 前端投影及图布局 | `npm run test:ui`，结合对应指南例句与目标视图检查 |
-| 前端类型及生产资源 | `npm run build` |
-| Tauri 接口 | `cargo check -p tauri-app`，结合实际桌面入口 |
+| Rust 分析实现 | `cargo test -p readux-nlp -p readux-core --lib -q`，或对应专项用例 |
+| 前端投影及图布局 | `npm run test:ui:quiet`，结合对应指南例句与目标视图检查 |
+| 前端类型及生产资源 | `npx vue-tsc --noEmit`、`npm run build` |
+| Tauri 接口 | `cargo check -p tauri-app -q`，结合实际桌面入口 |
 | 词典 schema | `python -X utf8 scripts/test_dictionary_schema.py` |
 | 静态书籍资源 | `node scripts/verify_static_library.mjs` |
 | 桌面资源 | `npm run verify:release-resources -- --require-generated` |
@@ -211,6 +214,6 @@ npm run insider
 
 研究入口保留在 [research](research/)，包含来源行为、GiNZA GPU、资源与空间测量、Web 和云端推理资料。本轮通过总体文档简述研究范围，research 内部文档保持原状。
 
-接替 agent 按[总计划](documentation_update_plan.md)完成现有文档的重写、整合与补充。待设计模块记录已确认方向、现有基础和待讨论问题，具体开发方案由后续讨论确定。每篇完成后更新计划状态及相关索引。
+现行文档索引见 [README](README.md)，历史整理计划已归档至[归档总计划](archive/documentation_update_plan_2026-11-09.md)。
 
 已整理的运行与模块入口为[桌面端](desktop.md)、[静态 Web](static_library.md)、[CLI](cli.md)、[书架与导入](library.md)、[阅读器](reader.md)、[说明视图](explanation_layout.md)、[D3 图](analysis_graphs.md)、[词典](dictionary.md)及 [L11 结果投影](language_analysis/presentation.md)。显示规范中的待实施修改继续依原清单推进。

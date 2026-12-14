@@ -1,0 +1,41 @@
+{
+  "schema": "readux.construction-manifest.v3",
+  "catalog_revision": "766a70162f6502e0",
+  "matcher_schema": "readux.construction-matcher.v3",
+  "entries_schema": "readux.construction-entries.v3",
+  "matcher_sha256": "4b5f57f9b9f6917b98c67d137f9083fd74275e4ac6a2a67866c2b7febdd0698c",
+  "entries_sha256": "3ba07a7786a5497c9e3b69b3c0e547dc9b9654dca2879eb9abf1c0a3c9324f96",
+  "counts": {
+    "rules": 270,
+    "relation_rules": 66,
+    "morphology_group_rules": 37,
+    "entries": 362,
+    "regression_cases": 99,
+    "by_category": {
+      "compound_postposition": 39,
+      "clausal_connective": 73,
+      "functional_predicate": 67,
+      "correlative_frame": 30,
+      "adnominal_quotation": 7,
+      "discourse_connective": 40,
+      "idiomatic_collocation": 14
+    },
+    "by_pass": {
+      "pass1_local_core": 194,
+      "pass2_cross_bunsetsu": 46,
+      "pass3_correlative_frame": 30
+    },
+    "entries_by_category": {
+      "compound_postposition": 39,
+      "clausal_connective": 73,
+      "functional_predicate": 67,
+      "correlative_frame": 30,
+      "adnominal_quotation": 7,
+      "discourse_connective": 40,
+      "idiomatic_collocation": 14,
+      "case_and_stack": 32,
+      "clause_and_mod": 23,
+      "morphology_group": 37
+    }
+  }
+}

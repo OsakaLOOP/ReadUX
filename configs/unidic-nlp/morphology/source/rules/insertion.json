@@ -99,6 +99,23 @@
         "さえ",
         "こそ"
       ]
+    },
+    {
+      "id": "copula_de_focus",
+      "categories": [
+        "形状詞",
+        "名詞",
+        "代名詞"
+      ],
+      "forms": [
+        "continuative"
+      ],
+      "bases": [
+        "は",
+        "も",
+        "さえ",
+        "こそ"
+      ]
     }
   ]
 }
