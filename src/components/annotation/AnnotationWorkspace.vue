@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { Database, Save, RefreshCw, BookMarked } from "@lucide/vue";
-import type { Group } from "./model";
+import { pilotTargets, type Group } from "./model";
 import {
   BookOpen,
   Check,
@@ -35,7 +35,7 @@ import { categoryName, layers, states, useAnnotation } from "./useAnnotation";
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, exportSets, evaluation,
+  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, exportSets, evaluation,
   book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
   opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
@@ -54,10 +54,10 @@ const author = ref("");
 const split = ref("train");
 const splitNames: Record<string, string> = { train: "训练", calibration: "校准", blind_test: "盲测" };
 const originNames: Record<string, string> = { manual: "自由挑选", random: "分层随机", legacy: "历史样本", synthesis: "批量合成" };
-const labels: Record<string, string> = { human: "人工", llm_synth: "模型未审", llm_verified: "人工确认", llm_corrected: "人工纠偏", legacy: "历史标注" };
+const labels: Record<string, string> = { human: "人工", assisted: "参考过模型", llm_assist: "模型辅助", llm_synth: "模型未审", llm_verified: "人工确认", llm_corrected: "人工纠偏", legacy: "历史标注" };
 const entryFilter = ref("");
 const splitFilter = ref("");
-const targets = ref<Record<string, number>>({});
+const targets = computed(() => pilotTargets(overview.value.groups));
 const amount = ref(50);
 const percent = ref(10);
 const manual = ref(true);
@@ -65,13 +65,40 @@ const unverified = ref(false);
 const entries = computed(() => [...new Set(overview.value.groups.map(g => g.category))]);
 const groups = computed(() => overview.value.groups.filter(g =>
   (!entryFilter.value || entryFilter.value === g.category) && (!splitFilter.value || splitFilter.value === g.split)));
-const remaining = computed(() => groups.value.reduce((n, g) => n + Math.max(0, target(g) - g.pilot), 0));
 const keyFor = (g: Group) => JSON.stringify([g.category, g.genre, g.split]);
-function target(g: Group) {
-  const strata = overview.value.groups.filter(v => v.category === g.category && v.split === g.split);
-  const budget = g.split === "train" ? 50 : 10;
-  return targets.value[keyFor(g)] ?? g.target ?? (Math.floor(budget / strata.length) + Number(strata.indexOf(g) < budget % strata.length));
+const target = (g: Group) => targets.value.get(g) ?? 0;
+const ready = (g: Group) => Math.min(g.todo, Math.max(0, target(g) - g.pilot));
+const remaining = computed(() => groups.value.reduce((n, g) => n + ready(g), 0));
+const nextGroup = computed(() => groups.value.filter(g => ready(g)).sort((a, b) =>
+  Number(b.reserved > 0) - Number(a.reserved > 0) || Number(b.split === "train") - Number(a.split === "train")
+    || b.pilot - a.pilot)[0]);
+const assigned = computed(() => overview.value.books.find(b => b.author.toLowerCase() === author.value.trim().toLowerCase()));
+watch(assigned, group => { if (group) split.value = group.split; });
+
+async function setQuota(g: Group, n: number | null) {
+  const value = n === null ? null : Math.max(0, Math.floor(n));
+  const previous = g.target;
+  const change = (target: number | null) => {
+    overview.value = { ...overview.value, groups: overview.value.groups.map(item =>
+      keyFor(item) === keyFor(g) ? { ...item, target } : item) };
+  };
+  change(value);
+  try {
+    await call("quota", { category: g.category, split: g.split, genre: g.genre, target: value });
+  } catch (e) {
+    change(previous);
+    error.value = String(e);
+  }
 }
+
+async function resumePilot() {
+  const g = nextGroup.value;
+  if (!g) return;
+  const plan = new Map(groups.value.filter(other => other.category === g.category &&
+    other.split === g.split && ready(other)).map(other => [other, target(other)]));
+  if (await runQueue(g, "pilot", target(g), plan)) panel.value = "";
+}
+
 watch(book, id => {
   author.value = props.books.find(b => b.id === id)?.author || "";
   genre.value = "";
@@ -79,8 +106,10 @@ watch(book, id => {
 
 async function register() {
   try {
-    await call("register", { genre: genre.value, author: author.value, split: split.value });
-    await updateOverview();
+    error.value = "";
+    overview.value = await call<typeof overview.value>("register", {
+      genre: genre.value, author: author.value, split: assigned.value?.split ?? split.value,
+    });
     message.value = "已入池";
   } catch (e) {
     error.value = String(e);
@@ -88,27 +117,46 @@ async function register() {
 }
 
 async function start(g: Group, mode: string) {
-  const n = mode === "pilot" ? target(g) : mode === "audit" ? percent.value : amount.value;
-  await runQueue(g, mode, n);
-  if (!error.value && queueMode.value === mode) panel.value = "";
+  const n = mode === "pilot" ? target(g) : mode === "audit" ? Math.min(100, percent.value) : amount.value;
+  if (mode === "synthesis") {
+    const saved = await rubric(false, g.category, false);
+    if (!saved?.prompt || saved.prompt !== draft.value) {
+      panel.value = "guide";
+      message.value = "请先保存分类准则";
+      return;
+    }
+  }
+  if (await runQueue(g, mode, Math.max(1, Math.floor(n || 1)))) panel.value = "";
 }
 
 const guide = ref({ prompt: "", version: 0, tier: "" });
 const editing = ref("");
 const draft = ref("");
 const tier = ref("");
-async function rubric(save = false) {
-  const category = save ? editing.value : current.value?.category;
-  if (!category) return;
+const drafts = new Map<string, string>();
+const savingGuide = ref(false);
+async function rubric(save = false, selected?: string, show = true) {
+  const category = selected ?? (save ? editing.value : current.value?.category);
+  if (!category || savingGuide.value) return;
+  if (editing.value) {
+    if (draft.value === guide.value.prompt) drafts.delete(editing.value);
+    else drafts.set(editing.value, draft.value);
+  }
+  savingGuide.value = true;
   try {
-    guide.value = await call<typeof guide.value>("rubric", { category, prompt: save ? draft.value : null });
+    const result = await call<typeof guide.value>("rubric", { category, prompt: save ? draft.value : null });
+    if (save) drafts.delete(category);
+    guide.value = result;
     editing.value = category;
-    draft.value = guide.value.prompt;
-    tier.value = guide.value.tier;
-    panel.value = "guide";
+    draft.value = drafts.get(category) ?? result.prompt;
+    tier.value = result.tier;
+    if (show) panel.value = "guide";
     if (save) message.value = "已保存准则";
+    return result;
   } catch (e) {
     error.value = String(e);
+  } finally {
+    savingGuide.value = false;
   }
 }
 
@@ -223,12 +271,15 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
     <section class="dataset">
       <div class="tools">
         <button :class="{ active: panel === 'pool' }" @click="panel = panel === 'pool' ? '' : 'pool'">
-          <Database :size="15" />语料与配额 · {{ overview.books.length }} 本 · 剩余 {{ remaining }}
+          <Database :size="15" />语料与配额 · {{ overview.books.length }} 本 · 可领 {{ remaining }}
+        </button>
+        <button v-if="nextGroup" :disabled="busy" class="primary" @click="resumePilot">
+          <Play :size="14" />继续{{ nextGroup.split === 'train' ? '先导' : splitNames[nextGroup.split] }} · {{ categoryName(nextGroup.category) }}
         </button>
         <span v-if="queueMode">{{ queueTitle }}</span>
         <span v-else>{{ registry ? registry.genre + ' · ' + splitNames[registry.split] : '本书未入池' }}</span>
         <template v-if="current">
-          <small>{{ books.find(b => b.id === current?.book_id)?.title }} · {{ originNames[current.origin || 'manual'] }}
+          <small>{{ books.find(b => b.id === current?.book_id)?.title }} · {{ current.origin ? originNames[current.origin] : synthesis ? '待合成' : '自由挑选' }}
             {{ labels[current.provenance || ''] }}</small>
           <strong v-if="current.stale" class="warn">{{ current.stale === 1 ? '候选已更新，请复核' : '待重新分析' }}
             {{ detail?.selected_option_id }}</strong>
@@ -236,14 +287,14 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <button :disabled="busy" @click="refreshUnit"><RefreshCw :size="14" />刷新本段</button>
         </template>
         <button :disabled="busy || !book" @click="sync()"><RefreshCw :size="14" />同步规则</button>
-        <small role="status">{{ statusText }}</small>
+        <small v-if="panel" role="status">{{ statusText }}</small>
       </div>
       <div v-if="panel === 'pool'" class="pool">
         <form v-if="!registry && book && !queueMode" class="tools" @submit.prevent="register">
           <input required v-model.trim="author" aria-label="作者或来源组" placeholder="作者或来源组" />
           <input required v-model.trim="genre" aria-label="体裁" placeholder="体裁" list="genres" />
           <datalist id="genres"><option v-for="g in new Set(overview.books.map(b => b.genre))" :key="g">{{ g }}</option></datalist>
-          <select v-model="split" aria-label="本书集合"><option v-for="(name, id) in splitNames" :value="id" :key="id">{{ name }}</option></select>
+          <select v-model="split" :disabled="!!assigned" aria-label="本书集合"><option v-for="(name, id) in splitNames" :value="id" :key="id">{{ name }}</option></select>
           <button class="primary" :disabled="busy"><Database :size="14" />锁定本书分组并入池</button>
         </form>
         <div class="tools">
@@ -258,15 +309,17 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </div>
         <div class="grid-scroll">
           <table>
-            <thead><tr><th>条目</th><th>体裁</th><th>集合</th><th>书籍</th><th>确认 / 总数</th><th>可抽</th>
-              <th>人工 / 配额</th><th>待办</th><th>合成与抽检</th></tr></thead>
+            <thead><tr><th>条目</th><th>体裁</th><th>集合</th><th>书籍</th><th>确认 / 总数</th><th>自选及历史</th><th>可抽</th>
+              <th>随机人工 / 配额</th><th>待办</th><th>合成与抽检</th><th>通过 / 纠偏</th></tr></thead>
             <tbody><tr v-for="g in groups" :key="keyFor(g)">
               <td :title="g.category">{{ categoryName(g.category) }}</td><td>{{ g.genre }}</td><td>{{ splitNames[g.split] }}</td>
-              <td>{{ g.books }}</td><td>{{ g.confirmed }} / {{ g.total }}</td><td>{{ g.todo }}</td>
+              <td>{{ g.books }}</td><td>{{ g.confirmed }} / {{ g.total }}</td><td>{{ g.manual }}</td><td>{{ g.todo }}</td>
               <td>{{ g.pilot }} / <input type="number" min="0" aria-label="人工配额" :value="target(g)"
-                @change="targets[keyFor(g)] = Math.max(0, Number(($event.target as HTMLInputElement).value))" /></td>
+                @change="setQuota(g, ($event.target as HTMLInputElement).valueAsNumber || 0)" />
+                <button v-if="g.target != null" class="icon" title="恢复自动配额" @click="setQuota(g, null)"><RotateCcw :size="13" /></button>
+              </td>
               <td>
-                <button :disabled="busy" @click="start(g, 'pilot')"><Shuffle :size="13" />剩余 {{ Math.max(0, target(g) - g.pilot) }}</button>
+                <button :disabled="busy || !ready(g)" @click="start(g, 'pilot')"><Shuffle :size="13" />{{ g.reserved ? '续标' : '领取' }} {{ ready(g) }}</button>
                 <button :disabled="busy" @click="start(g, 'browse')">浏览</button>
                 <button v-if="g.doubt" :disabled="busy" @click="start(g, 'doubt')">疑问 {{ g.doubt }}</button>
                 <button v-if="g.stale" :disabled="busy" @click="start(g, 'stale')">复核 {{ g.stale }}</button>
@@ -276,6 +329,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 <button :disabled="busy || !g.review" @click="start(g, 'uncertain')">低置信 {{ g.review }}</button>
                 <button :disabled="busy || !g.review" @click="start(g, 'audit')">随机抽检</button>
               </template></td>
+              <td>{{ g.verified }} / {{ g.corrected }}</td>
             </tr></tbody>
           </table>
         </div>
@@ -291,7 +345,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <div class="tools">
           <strong>{{ categoryName(editing) }} · {{ editing }} · v{{ guide.version }}</strong>
           <button v-if="current && editing !== current.category" @click="rubric()">切换到当前条目</button>
-          <button :disabled="busy || draft === guide.prompt" @click="rubric(true)"><Save :size="14" />保存准则</button>
+          <button :disabled="busy || savingGuide || draft === guide.prompt" @click="rubric(true)"><Save :size="14" />保存准则</button>
           <template v-if="guide.tier">
             <select v-model="tier" aria-label="消歧分档">
               <option value="fast_local">本地模型</option><option value="deep_reasoning">深度推理</option>
@@ -300,7 +354,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             <button :disabled="busy || tier === guide.tier" @click="sync(editing, tier).then(() => { if (!error) guide.tier = tier })">应用分档</button>
           </template>
         </div>
-        <textarea v-model="draft" rows="4" placeholder="分类依据、边界判例与例外" aria-label="条目分类准则" />
+        <textarea v-model="draft" :disabled="savingGuide" @keydown.ctrl.enter.prevent="rubric(true)" rows="4" placeholder="分类依据、边界判例与例外" aria-label="条目分类准则" />
       </div>
     </section>
 
