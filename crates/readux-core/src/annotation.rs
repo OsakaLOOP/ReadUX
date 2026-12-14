@@ -41,6 +41,7 @@ fn ensure_schema(db: &Connection) -> Result<()> {
         .collect::<rusqlite::Result<Vec<_>>>()?;
     for (name, decl) in [
         ("policy","INTEGER"), ("scores","TEXT"), ("context_version","TEXT"), ("origin","TEXT"),
+        ("assisted","INTEGER DEFAULT 0"),
         ("provenance","TEXT"), ("model","TEXT"), ("confidence","REAL"),
         ("rubric_version","INTEGER"), ("stale","INTEGER DEFAULT 0"),
         ("rule_id","TEXT"), ("options","TEXT"), ("archived","INTEGER DEFAULT 0"),
@@ -53,6 +54,7 @@ fn ensure_schema(db: &Connection) -> Result<()> {
         "CREATE TABLE IF NOT EXISTS corpus(
            book TEXT PRIMARY KEY, version TEXT NOT NULL, author TEXT, genre TEXT, split TEXT);
          CREATE TABLE IF NOT EXISTS rule_cache(id TEXT PRIMARY KEY, policy TEXT);
+         CREATE TABLE IF NOT EXISTS rule_shapes(id TEXT PRIMARY KEY, shape TEXT);
          CREATE INDEX IF NOT EXISTS sample_rule ON samples(rule_id,policy);
          CREATE TABLE IF NOT EXISTS quotas(
            category TEXT, genre TEXT, split TEXT, target INTEGER,
@@ -425,9 +427,18 @@ impl Workspace {
             _ => return Err("无效的标注状态".into()),
         };
         db.execute(
-            "UPDATE samples SET status=?1,selected=?2,scores=?3,note=?4,
+            "UPDATE samples SET status=?1,
+             selected=CASE WHEN ?1='review' AND origin='synthesis' THEN suggestion ELSE ?2 END,
+             scores=?3,note=?4,
              origin=coalesce(origin,'manual'),
-             provenance=CASE WHEN suggestion IS NULL THEN 'human'
+             suggestion=CASE WHEN ?1='pending' THEN NULL ELSE suggestion END,
+             reason=CASE WHEN ?1='pending' THEN NULL ELSE reason END,
+             confidence=CASE WHEN ?1='pending' THEN NULL ELSE confidence END,
+             model=CASE WHEN ?1='pending' THEN NULL ELSE model END,
+             rubric_version=CASE WHEN ?1='pending' THEN NULL ELSE rubric_version END,
+             provenance=CASE WHEN ?1='pending' THEN NULL
+               WHEN suggestion IS NULL AND assisted=1 THEN 'assisted'
+               WHEN suggestion IS NULL THEN 'human'
                WHEN ?1!='confirmed' THEN 'llm_synth'
                WHEN ?2=suggestion AND ?3 IS NULL THEN 'llm_verified' ELSE 'llm_corrected' END,
              stale=CASE WHEN stale=1 AND ?1='confirmed' THEN 0 ELSE stale END WHERE id=?5",
@@ -448,7 +459,7 @@ impl Workspace {
         if db.execute(
             "UPDATE samples SET suggestion=?1,reason=?2,model=?3,confidence=?4,rubric_version=?5,
              status=CASE WHEN status='doubt' THEN 'doubt' ELSE 'review' END,
-             origin=coalesce(origin,'manual'),provenance='llm_synth',
+             origin=coalesce(origin,'manual'),provenance='llm_synth',assisted=1,
              selected=CASE WHEN ?6 OR origin='synthesis' THEN ?1 ELSE selected END
              WHERE id=?7 AND stale=0 AND status IN ('pending','review','doubt')
              AND (?6=0 OR (status='pending' AND origin='synthesis' AND id IN
