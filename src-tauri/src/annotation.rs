@@ -125,24 +125,7 @@ pub(crate) async fn annotation_request(
                 } => work.queue(&category, &genre, &split, &mode, amount),
                 Action::Rubric { category, prompt } => rubric(&category, prompt),
                 Action::Sync { category, tier } => {
-                    let mut command = std::process::Command::new("python");
-                    command.current_dir(root()).args([
-                        "-X",
-                        "utf8",
-                        "scripts/annotation_policy.py",
-                    ]);
-                    if let (Some(category), Some(tier)) = (category, tier) {
-                        command.args([category, tier]);
-                    }
-                    #[cfg(windows)]
-                    {
-                        use std::os::windows::process::CommandExt;
-                        command.creation_flags(0x08000000);
-                    }
-                    let result = command.output()?;
-                    if !result.status.success() {
-                        return Err(String::from_utf8_lossy(&result.stderr).into_owned().into());
-                    }
+                    run_policy_sync(&root(), category, tier)?;
                     Ok(json!(sync(work)?))
                 }
                 Action::ExportSets {
@@ -251,10 +234,74 @@ pub(crate) async fn annotation_request(
 }
 
 fn root() -> std::path::PathBuf {
+    if let Some(dir) = std::env::var_os("READUX_REPO_ROOT") {
+        if !dir.is_empty() {
+            return std::path::PathBuf::from(dir);
+        }
+    }
     std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
         .to_owned()
+}
+
+fn python_candidates() -> Vec<std::ffi::OsString> {
+    if let Some(py) = std::env::var_os("READUX_PYTHON") {
+        if !py.is_empty() {
+            return vec![py];
+        }
+    }
+    vec!["python".into(), "python3".into()]
+}
+
+fn run_policy_sync(
+    repo: &std::path::Path,
+    category: Option<String>,
+    tier: Option<String>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let script = repo.join("scripts/annotation_policy.py");
+    if !script.is_file() {
+        return Err(
+            "仅源码工作区支持同步规则（未找到 scripts/annotation_policy.py，可设置 READUX_REPO_ROOT）"
+                .into(),
+        );
+    }
+    for python in python_candidates() {
+        let mut command = std::process::Command::new(&python);
+        command
+            .current_dir(repo)
+            .args(["-X", "utf8", "scripts/annotation_policy.py"]);
+        if let (Some(category), Some(tier)) = (&category, &tier) {
+            command.args([category, tier]);
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000);
+        }
+        match command.output() {
+            Ok(result) if result.status.success() => return Ok(()),
+            Ok(result) => {
+                let stderr = String::from_utf8_lossy(&result.stderr).trim().to_owned();
+                let stdout = String::from_utf8_lossy(&result.stdout).trim().to_owned();
+                let detail = if !stderr.is_empty() { stderr } else { stdout };
+                return Err(if detail.is_empty() {
+                    format!("同步规则脚本执行失败（退出码 {:?}）", result.status.code()).into()
+                } else {
+                    detail.into()
+                });
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) => {
+                return Err(format!(
+                    "无法启动 Python 解释器 {}：{err}",
+                    python.to_string_lossy()
+                )
+                .into());
+            }
+        }
+    }
+    Err("未找到可用的 Python 解释器（已尝试 python / python3，可设置 READUX_PYTHON）".into())
 }
 
 fn sync(work: &readux_core::annotation::Workspace) -> Result<usize, Box<dyn std::error::Error>> {
@@ -277,7 +324,7 @@ fn sync(work: &readux_core::annotation::Workspace) -> Result<usize, Box<dyn std:
 fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::error::Error>> {
     let source = root().join("configs/unidic-nlp/constructions/source");
     let path = source.join("rubrics.json");
-    let mut config: Value = if path.exists() {
+    let mut config: Value = if path.is_file() {
         serde_json::from_slice(&std::fs::read(&path)?)?
     } else {
         serde_json::from_str(include_str!(
@@ -286,14 +333,20 @@ fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::
     };
     let entry = &mut config["entries"][category];
     if let Some(prompt) = prompt {
+        if !path.is_file() {
+            return Err("仅源码工作区支持写回准则（未找到 configs/unidic-nlp/constructions/source/rubrics.json，可设置 READUX_REPO_ROOT）".into());
+        }
         let version = entry["version"].as_i64().unwrap_or(0) + 1;
         *entry = json!({"version":version,"prompt":prompt.trim()});
         std::fs::write(&path, serde_json::to_string_pretty(&config)? + "\n")?;
     }
-    let policy: Value = if source.exists() {
-        serde_json::from_slice(&std::fs::read(source.join("disambiguation.json"))?)?
+    let policy_path = source.join("disambiguation.json");
+    let policy: Value = if policy_path.is_file() {
+        serde_json::from_slice(&std::fs::read(&policy_path)?)?
     } else {
-        Value::Null
+        serde_json::from_str(include_str!(
+            "../../configs/unidic-nlp/constructions/source/disambiguation.json"
+        ))?
     };
     let tier = ["fast_local", "deep_reasoning", "deterministic"]
         .into_iter()
@@ -370,4 +423,57 @@ fn suggest(
             .unwrap_or("deepseek-flash")
             .to_owned(),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn root_and_python_honor_env_overrides_and_fallbacks() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        std::env::remove_var("READUX_REPO_ROOT");
+        std::env::remove_var("READUX_PYTHON");
+
+        assert!(root().join("Cargo.toml").is_file());
+        assert_eq!(
+            python_candidates(),
+            vec![std::ffi::OsString::from("python"), "python3".into()]
+        );
+
+        let custom = std::env::temp_dir().join("readux_custom_root_probe");
+        std::env::set_var("READUX_REPO_ROOT", &custom);
+        std::env::set_var("READUX_PYTHON", "/opt/bin/python3.11");
+        assert_eq!(root(), custom);
+        assert_eq!(
+            python_candidates(),
+            vec![std::ffi::OsString::from("/opt/bin/python3.11")]
+        );
+
+        std::env::remove_var("READUX_REPO_ROOT");
+        std::env::remove_var("READUX_PYTHON");
+    }
+
+    #[test]
+    fn sync_and_rubric_write_require_source_workspace() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let dir = std::env::temp_dir().join(format!("readux_tauri_ann_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::env::set_var("READUX_REPO_ROOT", &dir);
+
+        let sync_err = run_policy_sync(&root(), None, None).unwrap_err().to_string();
+        assert!(sync_err.contains("仅源码工作区支持同步规则"));
+
+        // 只读读取仍可通过内嵌 rubrics/disambiguation 回退工作，写回则明确拒绝
+        let read_only = rubric("で", None).unwrap();
+        assert!(read_only["system"].is_string());
+        let write_err = rubric("で", Some("新准则".into())).unwrap_err().to_string();
+        assert!(write_err.contains("仅源码工作区支持写回准则"));
+
+        std::env::remove_var("READUX_REPO_ROOT");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
