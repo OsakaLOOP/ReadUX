@@ -25,8 +25,15 @@ fn service() -> AnalysisService {
 }
 
 fn unidic_cwj() -> UniDicProvider {
-    UniDicProvider::open(Register::Cwj, &repo_root().join("release-resources/nlp/cwj.dic"))
-        .expect("无法加载 UniDic CWJ 词典")
+    let cwj_path = readux_nlp::sources::resolve_dev_resource(
+        &repo_root(),
+        Some("READUX_UNIDIC_CWJ"),
+        &[
+            "release-resources/nlp/cwj.dic",
+            "experiments/unidic-source/unidic-cwj-202512.vibrato.dic",
+        ],
+    );
+    UniDicProvider::open(Register::Cwj, &cwj_path).expect("无法加载 UniDic CWJ 词典")
 }
 
 fn build_ginza_artifact(
@@ -681,7 +688,14 @@ fn l7_derives_modifications_coordination_compound_case_override_and_inversion_bl
 
 #[test]
 fn l7_live_ginza_end_to_end_verification() {
-    let python = repo_root().join("experiments/ginza311/Scripts/python.exe");
+    let python = readux_nlp::sources::resolve_dev_resource(
+        &repo_root(),
+        Some("READUX_GINZA_PYTHON"),
+        &[
+            "experiments/ginza311/Scripts/python.exe",
+            "experiments/ginza311/bin/python",
+        ],
+    );
     if !python.is_file() {
         return;
     }

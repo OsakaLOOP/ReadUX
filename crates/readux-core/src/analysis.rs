@@ -43,25 +43,69 @@ impl ResourcePaths {
         let data = std::env::var_os("READUX_DATA_DIR")
             .map(PathBuf::from)
             .unwrap_or_else(|| root.join("data"));
+        let dict_sources = if std::env::var_os("READUX_DATA_DIR").is_some() {
+            data.join("dict-sources")
+        } else {
+            let local_dicts = data.join("dict-sources");
+            let has_non_starter = std::fs::read_dir(&local_dicts).is_ok_and(|entries| {
+                entries.flatten().any(|entry| {
+                    let p = entry.path();
+                    p.is_file()
+                        && p.extension().is_some_and(|ext| ext == "kdict")
+                        && p.file_name().is_some_and(|name| name != "starter.kdict")
+                })
+            });
+            if has_non_starter {
+                local_dicts
+            } else {
+                readux_nlp::sources::resolve_dev_resource(
+                    root,
+                    None,
+                    &[
+                        "data/dict-sources/daijirin.kdict",
+                        "data/dict-sources/shogakukan.kdict",
+                    ],
+                )
+                .parent()
+                .map(Path::to_path_buf)
+                .unwrap_or(local_dicts)
+            }
+        };
+        let frozen_store = std::env::var_os("READUX_FROZEN_STORE")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| data.join("frozen-sources.sqlite"));
+        let mut extra_frozen_stores = extra_frozen_stores_from_env();
+        if !frozen_store.is_file() {
+            if let Some(main_root) = readux_nlp::sources::main_worktree_root(root) {
+                let main_frozen = main_root.join("data/frozen-sources.sqlite");
+                if main_frozen.is_file() && !extra_frozen_stores.contains(&main_frozen) {
+                    extra_frozen_stores.push(main_frozen);
+                }
+            }
+        }
         Self {
-            cwj: std::env::var_os("READUX_UNIDIC_CWJ")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| {
-                    root.join("experiments/unidic-source/unidic-cwj-202512.vibrato.dic")
-                }),
-            csj: std::env::var_os("READUX_UNIDIC_CSJ")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| {
-                    root.join("experiments/unidic-source/unidic-csj-202512.vibrato.dic")
-                }),
-            dictionary_sources: data.join("dict-sources"),
+            cwj: readux_nlp::sources::resolve_dev_resource(
+                root,
+                Some("READUX_UNIDIC_CWJ"),
+                &[
+                    "experiments/unidic-source/unidic-cwj-202512.vibrato.dic",
+                    "release-resources/nlp/cwj.dic",
+                ],
+            ),
+            csj: readux_nlp::sources::resolve_dev_resource(
+                root,
+                Some("READUX_UNIDIC_CSJ"),
+                &[
+                    "experiments/unidic-source/unidic-csj-202512.vibrato.dic",
+                    "release-resources/nlp/csj.dic",
+                ],
+            ),
+            dictionary_sources: dict_sources,
             dictionaries: data.join("dicts"),
             provider_config: data.join("providers.local.json"),
             provider_script: root.join("scripts/nlp_provider.py"),
-            frozen_store: std::env::var_os("READUX_FROZEN_STORE")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| data.join("frozen-sources.sqlite")),
-            extra_frozen_stores: extra_frozen_stores_from_env(),
+            frozen_store,
+            extra_frozen_stores,
             provider_defaults: crate::providers::ProviderSettings::development(root),
         }
     }
