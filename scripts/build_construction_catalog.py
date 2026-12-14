@@ -977,7 +977,7 @@ def main() -> int:
 
     COMPILED_DIR.mkdir(parents=True, exist_ok=True)
     for path, content in outputs.items():
-        path.write_text(content, encoding="utf-8")
+        path.write_bytes(content.encode("utf-8"))
     print(
         f"构式目录编译完成：{manifest['counts']['rules']} 条构式规则，"
         f"{manifest['counts']['relation_rules']} 条关系规则，"
