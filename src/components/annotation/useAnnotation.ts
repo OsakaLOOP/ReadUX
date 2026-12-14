@@ -12,19 +12,28 @@ import {
   dominantOptionId,
   formatLlmCompactJsonl,
   formatLlmReadableText,
+  nextRandomSeed,
   percentsToScores,
   resolveNextFocusId,
   scoresToPercents,
+  sortAnnotationRows,
   toggleDistributionOption,
   type AnnotationDetail,
   type AnnotationRow,
   type Layer,
+  type SortMode,
   type Status,
   type ViewMode,
 } from "./model";
 
 export const layers = { relation: "句法关系", construction: "固定构式", group: "连续活用", voice: "语态", attachment: "依存挂靠" };
-export const states = { pending: "待标注", review: "待审批", confirmed: "已确认", skipped: "已跳过" };
+export const states: Record<Status, string> = {
+  pending: "待标注",
+  review: "待审批",
+  doubt: "疑问",
+  confirmed: "已确认",
+  skipped: "已跳过",
+};
 const patterns: Record<string, string> = { adnominal_no: "连体修饰", cross_clause: "跨分句论元", coordination: "并列中顿", quote: "引号内外", passive_potential: "れる・られる" };
 export function categoryName(id: string) {
   return patterns[id] || getConstructionEntry(id)?.canonical_form || id;
@@ -58,6 +67,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const previous = initial || readPref("readux.annotation.book");
   const book = ref(books.find((b) => b.id === previous)?.id || books[0]?.id || "");
   const viewMode = ref<ViewMode>(readPref("readux.annotation.viewMode") === "questionnaire" ? "questionnaire" : "detail");
+  const sortMode = ref<SortMode>(readPref("readux.annotation.sortMode") === "random" ? "random" : "normal");
+  const randomSeed = ref(nextRandomSeed());
   const autoConfirm = ref(readPref("readux.annotation.autoConfirm") !== "false");
   const showTableGloss = ref(readPref("readux.annotation.tableGloss") === "true");
 
@@ -99,7 +110,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const batch = ref(false);
   const dialog = ref<HTMLDialogElement>();
   const llmDialog = ref<HTMLDialogElement>();
-  const llmScope = ref<"current" | "page" | "filtered">("page");
+  const llmTargetStatus = ref<"pending" | "doubt">("pending");
+  const llmScope = ref<"current" | "page" | "filtered" | "doubt">("page");
   const llmFormat = ref<"text" | "jsonl">("text");
 
   let disposed = false;
@@ -111,6 +123,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   watch(viewMode, (v) => writePref("readux.annotation.viewMode", v));
+  watch(sortMode, (v) => writePref("readux.annotation.sortMode", v));
   watch(autoConfirm, (v) => writePref("readux.annotation.autoConfirm", String(v)));
   watch(showTableGloss, (v) => writePref("readux.annotation.tableGloss", String(v)));
 
@@ -132,22 +145,25 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     const from = chapters.value[index]?.charOffset ?? 0;
     const end = index < 0 ? Infinity : chapters.value[index + 1]?.charOffset ?? Infinity;
     const text = query.value.trim();
-    return byLayer.value.filter(
+    const list = byLayer.value.filter(
       (r) =>
         (!category.value || r.category === category.value) &&
         r.offset >= from &&
         r.offset < end &&
         (!text || r.excerpt.includes(text) || categoryName(r.category).includes(text)),
     );
+    return sortAnnotationRows(list, sortMode.value, randomSeed.value);
   });
   const counts = computed(() => {
-    const values = { pending: 0, review: 0, confirmed: 0, skipped: 0 };
+    const values = { pending: 0, review: 0, doubt: 0, confirmed: 0, skipped: 0 };
     for (const row of scope.value) values[row.status]++;
     return values;
   });
   const confirmed = computed(() => rows.value.filter((r) => r.status === "confirmed").length);
+  const doubtCount = computed(() => rows.value.filter((r) => r.status === "doubt").length);
   const filtered = computed(() => scope.value.filter((r) => !status.value || r.status === status.value));
-  const pending = computed(() => filtered.value.filter((r) => r.status === "pending"));
+  const pending = computed(() => scope.value.filter((r) => r.status === "pending"));
+  const doubtInScope = computed(() => scope.value.filter((r) => r.status === "doubt"));
   const position = computed(() => filtered.value.findIndex((r) => r.id === currentId.value));
   const current = computed(() => filtered.value[position.value]);
   const currentChapter = computed(() => {
@@ -272,12 +288,13 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       const doc = await compileReaderDocumentAsync(data.markdown, { richAst: data.richAst, bookId: book.value });
       if (disposed) return;
       chapters.value = doc.chapters;
-      const result = await call<{ total: number; rows: AnnotationRow[]; done: number[] }>("open", { text: doc.analysisText });
+      const result = await call<{ total: number; rows: AnnotationRow[]; done: number[]; migrated?: number }>("open", { text: doc.analysisText });
       if (disposed) return;
       total.value = result.total;
       rows.value = result.rows;
       done.value = new Set(result.done);
       if (!result.total) message.value = "书中没有可分析的正文";
+      else if (result.migrated) message.value = `已从旧版本迁移 ${result.migrated} 条标注`;
       void ensureVisibleDetails();
     } catch (e) {
       error.value = String(e);
@@ -647,14 +664,35 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     void save(d.status, id, d.selected_option_id ?? undefined, noteText, false, d.confidence_scores ?? null);
   }
 
+  function setSortMode(mode: SortMode) {
+    if (mode === "random" && sortMode.value !== "random") {
+      randomSeed.value = nextRandomSeed(randomSeed.value);
+    }
+    sortMode.value = mode;
+  }
+
+  function reshuffle() {
+    sortMode.value = "random";
+    randomSeed.value = nextRandomSeed(randomSeed.value);
+  }
+
   function ask(many: boolean) {
     batch.value = many;
+    if (many) {
+      llmTargetStatus.value =
+        status.value === "doubt" || (!pending.value.length && doubtInScope.value.length > 0)
+          ? "doubt"
+          : "pending";
+    }
     dialog.value?.showModal();
   }
 
+  const batchPool = computed(() =>
+    llmTargetStatus.value === "doubt" ? doubtInScope.value : pending.value,
+  );
   const tasks = computed(() =>
     batch.value
-      ? pending.value.slice(0, Math.max(1, Math.min(100, Math.floor(limit.value || 1))))
+      ? batchPool.value.slice(0, Math.max(1, Math.min(100, Math.floor(limit.value || 1))))
       : current.value
         ? [current.value]
         : [],
@@ -664,6 +702,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     dialog.value?.close();
     if (opening.value || suggesting.value) return;
     const targets = tasks.value;
+    const batchTargetStatus = llmTargetStatus.value;
     suggesting.value = true;
     stoppingSuggest.value = false;
     error.value = message.value = "";
@@ -680,7 +719,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       }
       message.value = `已生成 ${n} 条建议`;
       if (n && batch.value) {
-        status.value = "review";
+        status.value = batchTargetStatus === "doubt" ? "doubt" : "review";
         currentId.value = targets[0].id;
       }
     } catch (e) {
@@ -691,13 +730,16 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  async function download() {
+  async function download(targetStatus: "confirmed" | "doubt" = "confirmed") {
     if (opening.value || exporting.value) return;
     exporting.value = true;
     error.value = "";
     try {
-      const n = await call<number | null>("export");
-      if (n != null) message.value = `已导出 ${n} 条确认样本`;
+      const n = await call<number | null>("export", { status: targetStatus });
+      if (n != null) {
+        message.value =
+          targetStatus === "doubt" ? `已导出 ${n} 条疑问样本` : `已导出 ${n} 条确认样本`;
+      }
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -706,11 +748,15 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   function openLlmDialog() {
-    if (!filtered.value.length) return;
-    if (current.value && filtered.value.length > pageSize) {
+    if (!filtered.value.length && !doubtInScope.value.length) return;
+    if (status.value === "doubt" && doubtInScope.value.length) {
+      llmScope.value = "doubt";
+    } else if (current.value && filtered.value.length > pageSize) {
       llmScope.value = "page";
-    } else {
+    } else if (filtered.value.length) {
       llmScope.value = "filtered";
+    } else {
+      llmScope.value = "doubt";
     }
     llmDialog.value?.showModal();
   }
@@ -718,6 +764,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const llmTargetRows = computed(() => {
     if (llmScope.value === "current") return current.value ? [current.value] : [];
     if (llmScope.value === "page") return visible.value;
+    if (llmScope.value === "doubt") return doubtInScope.value;
     return filtered.value;
   });
 
@@ -832,6 +879,9 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     } else if ((e.key === "d" || e.key === "D") && !e.repeat && currentId.value) {
       e.preventDefault();
       toggleDistributionMode(currentId.value);
+    } else if ((e.key === "q" || e.key === "Q") && !e.repeat && currentId.value) {
+      e.preventDefault();
+      void save("doubt", currentId.value);
     } else if ((e.key === "s" || e.key === "S") && !e.repeat) {
       e.preventDefault();
       void save("skipped", currentId.value);
@@ -855,15 +905,15 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   return {
-    book, viewMode, autoConfirm, showTableGloss, chapters, total, done, rows,
+    book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,
-    dialog, llmDialog, llmScope, llmFormat, llmTargetRows, batch, limit, tasks, pending, current, currentId, currentChapter, detail, detailsMap,
+    dialog, llmDialog, llmTargetStatus, llmScope, llmFormat, llmTargetRows, batch, limit, tasks, pending, doubtInScope, doubtCount, current, currentId, currentChapter, detail, detailsMap,
     position, page, pageSize, visible, columnSummary, scope, filtered, counts, categories, categoryCounts, confirmed,
     note, choice, segments, expandedIds, hoveredOption, undoStack,
     openBook, extract, save, pickDetailOption, pickRowOption, rowChoice, rowSegments,
     isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
     applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
-    undoLast, toggleExpand, saveExpandedNote, ask, suggest, download, openLlmDialog, copyLlmExport, saveLlmExport, go,
+    setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, download, openLlmDialog, copyLlmExport, saveLlmExport, go,
   };
 }

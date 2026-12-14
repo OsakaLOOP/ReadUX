@@ -9,9 +9,11 @@ import {
   dominantOptionId,
   formatLlmCompactJsonl,
   formatLlmReadableText,
+  nextRandomSeed,
   percentsToScores,
   resolveNextFocusId,
   scoresToPercents,
+  sortAnnotationRows,
   toggleDistributionOption,
 } from "./model.ts";
 
@@ -207,4 +209,38 @@ test("LLM export clearly marks literal_split option for split-to-underlying sema
   const splitOpt = parsed.options.find((o) => o.id === "literal_split");
   assert.equal(splitOpt?.literal_split, true);
   assert.equal(splitOpt?.effect, "split_to_underlying_relations");
+});
+
+test("sortAnnotationRows supports deterministic random order and normal restoration", () => {
+  const rows = Array.from({ length: 12 }, (_, idx) => ({
+    id: 100 + idx,
+    offset: idx * 10,
+  }));
+  const shuffledInput = [...rows].reverse();
+
+  const normal = sortAnnotationRows(shuffledInput, "normal", 1);
+  assert.deepEqual(
+    normal.map((r) => r.id),
+    rows.map((r) => r.id),
+  );
+
+  const seedA = 424242;
+  const randA1 = sortAnnotationRows(rows, "random", seedA);
+  const randA2 = sortAnnotationRows(shuffledInput, "random", seedA);
+  assert.deepEqual(
+    randA1.map((r) => r.id),
+    randA2.map((r) => r.id),
+  );
+  assert.notDeepEqual(
+    randA1.map((r) => r.id),
+    normal.map((r) => r.id),
+  );
+
+  const seedB = nextRandomSeed(seedA);
+  assert.notEqual(seedB, seedA);
+  const randB = sortAnnotationRows(rows, "random", seedB);
+  assert.notDeepEqual(
+    randA1.map((r) => r.id),
+    randB.map((r) => r.id),
+  );
 });

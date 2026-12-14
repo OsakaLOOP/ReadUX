@@ -2,6 +2,7 @@
   display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0;
   color: var(--text-primary); font-size: 13px; font-variant-numeric: tabular-nums;
   --green: light-dark(#147057, #77daba); --amber: light-dark(#945809, #ffd390);
+  --violet: light-dark(#6d28d9, #c4b5fd);
   color-scheme: light dark;
 }
 .annotation * { box-sizing: border-box; }
@@ -154,6 +155,7 @@ aside { border-right: 1px solid var(--border-color); }
 
 .confirmed { color: var(--green); }
 .review { color: var(--amber); }
+.doubt { color: var(--violet); }
 .note { width: 100%; margin-top: 12px; }
 .foot { justify-content: center; padding: 8px 15px; border-top: 1px solid var(--border-color); min-height: 46px; flex-wrap: wrap; }
 .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; }
@@ -189,6 +191,7 @@ aside { border-right: 1px solid var(--border-color); }
 }
 .q-row.status-confirmed .q-sentence-cell { border-left-color: var(--green); }
 .q-row.status-review .q-sentence-cell { border-left-color: var(--amber); }
+.q-row.status-doubt .q-sentence-cell { border-left-color: var(--violet); }
 .q-row.active .q-sentence-cell { border-left-color: var(--accent-color); }
 .q-opt-cell { min-width: 104px; max-width: 215px; }
 .q-opt-wrap {
@@ -252,6 +255,7 @@ aside { border-right: 1px solid var(--border-color); }
 .q-act-cell { padding-right: 10px !important; white-space: nowrap; }
 .q-acts { display: inline-flex; align-items: center; gap: 2px; }
 .q-acts button.active { color: var(--accent-color); background: var(--accent-light); }
+.q-acts button.doubt-icon.active { color: var(--violet); background: color-mix(in srgb, var(--violet) 14%, transparent); }
 .q-acts button.primary-icon { color: var(--green); }
 
 .q-dist-row td {

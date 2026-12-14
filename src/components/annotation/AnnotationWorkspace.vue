@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleCheck,
+  CircleHelp,
   Copy,
   Download,
   FileText,
@@ -18,6 +19,7 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Shuffle,
   SkipForward,
   SlidersHorizontal,
   Sparkles,
@@ -31,16 +33,16 @@ import { categoryName, layers, states, useAnnotation } from "./useAnnotation";
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  book, viewMode, autoConfirm, showTableGloss, chapters, total, done, rows,
+  book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
   opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
-  dialog, llmDialog, llmScope, llmFormat, llmTargetRows, batch, limit, tasks, pending, current, currentId, currentChapter, detail, detailsMap,
+  dialog, llmDialog, llmTargetStatus, llmScope, llmFormat, llmTargetRows, batch, limit, tasks, pending, doubtInScope, doubtCount, current, currentId, currentChapter, detail, detailsMap,
   position, page, pageSize, visible, columnSummary, scope, filtered, counts, categories, categoryCounts, confirmed,
   note, choice, segments, expandedIds, hoveredOption, undoStack,
   openBook, extract, save, pickDetailOption, pickRowOption, rowChoice, rowSegments,
   isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
   applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
-  undoLast, toggleExpand, saveExpandedNote, ask, suggest, download, openLlmDialog, copyLlmExport, saveLlmExport, go,
+  setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, download, openLlmDialog, copyLlmExport, saveLlmExport, go,
 } = useAnnotation(props.books, props.initialBook);
 
 const list = ref<HTMLElement>();
@@ -124,17 +126,25 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
       >
         <Undo2 :size="14" />撤回
       </button>
-      <button :disabled="opening || suggesting || !pending.length" @click="ask(true)">
+      <button :disabled="opening || suggesting || (!pending.length && !doubtInScope.length)" @click="ask(true)">
         <Sparkles :size="15" />批量标注
       </button>
       <button
-        :disabled="opening || exporting || !filtered.length"
+        :disabled="opening || exporting || (!filtered.length && !doubtInScope.length)"
         title="导出或复制最简可读文本，方便直接发给 LLM 对话"
         @click="openLlmDialog"
       >
         <FileText :size="15" />简版导出
       </button>
-      <button :disabled="opening || exporting || !confirmed" title="导出全书已确认样本为 JSONL" @click="download">
+      <button
+        v-if="doubtCount"
+        :disabled="opening || exporting"
+        title="导出全书已标记为疑问的样本为 JSONL"
+        @click="download('doubt')"
+      >
+        <CircleHelp :size="15" />导出疑问 {{ doubtCount }}
+      </button>
+      <button :disabled="opening || exporting || !confirmed" title="导出全书已确认样本为 JSONL" @click="download('confirmed')">
         <Download :size="15" />导出已确认 {{ confirmed }}
       </button>
     </div>
@@ -171,6 +181,33 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </select>
         <label class="search"><Search :size="15" /><input v-model="query" type="search" placeholder="搜索原文或词条" /></label>
         <button class="icon" title="清除筛选" @click="layer = category = chapter = status = query = ''"><RotateCcw :size="14" /></button>
+        <div class="mode-switch sort-switch" role="group" aria-label="排序方式">
+          <button
+            type="button"
+            :class="{ active: sortMode === 'normal' }"
+            title="按正文顺序排列"
+            @click="setSortMode('normal')"
+          >
+            正常
+          </button>
+          <button
+            type="button"
+            :class="{ active: sortMode === 'random' }"
+            title="按随机顺序排列"
+            @click="setSortMode('random')"
+          >
+            随机
+          </button>
+        </div>
+        <button
+          v-if="sortMode === 'random'"
+          type="button"
+          class="icon"
+          title="重新随机排序"
+          @click="reshuffle"
+        >
+          <Shuffle :size="14" />
+        </button>
         <label v-if="viewMode === 'questionnaire'" class="toggle" title="在问卷选项中附带简短释义">
           <input v-model="showTableGloss" type="checkbox" />
           <span>显示释义</span>
@@ -258,7 +295,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 <SlidersHorizontal :size="14" />{{ isDistributionOpen(detail.id) ? '切回单选' : '分配置信度' }}
               </button>
               <button
-                v-if="detail.status === 'pending' || detail.status === 'review'"
+                v-if="detail.status === 'pending' || detail.status === 'review' || detail.status === 'doubt'"
                 :disabled="opening || suggesting || savingIds.has(detail.id)"
                 @click="ask(false)"
               >
@@ -389,6 +426,13 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
               <RotateCcw :size="14" />{{ detail.status === 'review' ? '驳回建议' : '撤回' }}
             </button>
             <span class="grow" />
+            <button
+              :class="{ active: detail.status === 'doubt' }"
+              :disabled="opening || savingIds.has(detail.id)"
+              @click="save('doubt')"
+            >
+              <CircleHelp :size="15" />疑问 (Q)
+            </button>
             <button :disabled="opening || savingIds.has(detail.id)" @click="save('skipped')">
               <SkipForward :size="15" />跳过 (S)
             </button>
@@ -569,6 +613,16 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                       </button>
                       <button
                         type="button"
+                        class="icon doubt-icon"
+                        :class="{ active: r.status === 'doubt' }"
+                        title="标记为疑问 (Q)"
+                        :disabled="opening || savingIds.has(r.id)"
+                        @click="save('doubt', r.id)"
+                      >
+                        <CircleHelp :size="14" />
+                      </button>
+                      <button
+                        type="button"
                         class="icon"
                         title="跳过 (S)"
                         :disabled="opening || savingIds.has(r.id)"
@@ -644,7 +698,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                         <small :class="r.status">{{ states[r.status] }}</small>
                         <span class="grow" />
                         <button
-                          v-if="r.status === 'pending' || r.status === 'review'"
+                          v-if="r.status === 'pending' || r.status === 'review' || r.status === 'doubt'"
                           type="button"
                           :disabled="opening || suggesting || savingIds.has(r.id)"
                           @click="currentId = r.id; ask(false)"
@@ -680,7 +734,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <button title="上一页" :disabled="!page" @click="go((page - 1) * pageSize)"><ChevronLeft :size="16" /></button>
           第 {{ filtered.length ? page + 1 : 0 }} / {{ Math.ceil(filtered.length / pageSize) }} 页 · 共 {{ filtered.length }} 条
           <button title="下一页" :disabled="(page + 1) * pageSize >= filtered.length" @click="go((page + 1) * pageSize)"><ChevronRight :size="16" /></button>
-          <span class="q-hints">快捷键：1–9 选义项 · Shift+点击/D 分配置信度 · S 跳过 · J/K 换行 · V 展开 · Ctrl+Z 撤回</span>
+          <span class="q-hints">快捷键：1–9 选义项 · Shift+点击/D 分配置信度 · Q 疑问 · S 跳过 · J/K 换行 · V 展开 · Ctrl+Z 撤回</span>
         </div>
       </div>
     </template>
@@ -688,9 +742,16 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
     <dialog ref="dialog" aria-label="DeepSeek 标注">
       <form @submit.prevent="suggest">
         <h2><Sparkles :size="17" />DeepSeek Flash</h2>
+        <label v-if="batch">
+          标注队列
+          <select v-model="llmTargetStatus">
+            <option value="pending">待标注样本（{{ pending.length }} 条）</option>
+            <option value="doubt">疑问样本（{{ doubtInScope.length }} 条）</option>
+          </select>
+        </label>
         <label v-if="batch">本次标注数量<input v-model.number="limit" type="number" min="1" max="100" required /></label>
         <label>API Key<input v-model="key" type="password" autocomplete="off" placeholder="留空使用 DEEPSEEK_API_KEY" /></label>
-        <p>将向 DeepSeek 发送{{ batch ? '筛选结果中前' : '当前' }} {{ tasks.length }} 条样本的原句、相邻句及候选项。建议需人工审批。</p>
+        <p>将向 DeepSeek 发送{{ batch ? (llmTargetStatus === 'doubt' ? '疑问样本中前' : '待标注样本中前') : '当前' }} {{ tasks.length }} 条样本的原句、相邻句及候选项。{{ batch && llmTargetStatus === 'doubt' ? '建议将直接附在疑问样本上以便复核。' : '建议需人工审批。' }}</p>
         <div class="row">
           <span class="grow" />
           <button type="button" @click="dialog?.close()">取消</button>
@@ -706,8 +767,9 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           导出范围
           <select v-model="llmScope">
             <option v-if="current" value="current">当前样本（1 条）</option>
-            <option value="page">当前页（{{ visible.length }} 条）</option>
-            <option value="filtered">当前筛选全部（{{ filtered.length }} 条）</option>
+            <option v-if="visible.length" value="page">当前页（{{ visible.length }} 条）</option>
+            <option v-if="filtered.length" value="filtered">当前筛选全部（{{ filtered.length }} 条）</option>
+            <option v-if="doubtInScope.length" value="doubt">疑问样本（{{ doubtInScope.length }} 条）</option>
           </select>
         </label>
         <label>

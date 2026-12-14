@@ -1,7 +1,8 @@
 export type Span = [number, number];
-export type Status = "pending" | "review" | "confirmed" | "skipped";
+export type Status = "pending" | "review" | "doubt" | "confirmed" | "skipped";
 export type Layer = "relation" | "construction" | "group" | "voice" | "attachment";
 export type ViewMode = "detail" | "questionnaire";
+export type SortMode = "normal" | "random";
 
 export interface AnnotationRow {
   id: number;
@@ -123,6 +124,37 @@ export function analyzeOptionColumns(
     maxOptions,
     sharedHeaders: shared ? base : null,
   };
+}
+
+/** 生成用于稳定随机排序的 32 位正整数种子。 */
+export function nextRandomSeed(prev?: number): number {
+  const candidate = Math.floor(Math.random() * 0x7ffffffe) + 1;
+  if (prev != null && candidate === prev) {
+    return (candidate % 0x7ffffffd) + 1;
+  }
+  return candidate;
+}
+
+function hashRowRank(id: number, seed: number): number {
+  let x = (Math.imul(id | 0, 0x9e3779b1) ^ (seed | 0)) >>> 0;
+  x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+  x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+/** 按正常顺序（偏移优先）或稳定随机种子重排样本列表。 */
+export function sortAnnotationRows<T extends Pick<AnnotationRow, "id" | "offset">>(
+  rows: ReadonlyArray<T>,
+  mode: SortMode,
+  seed: number,
+): T[] {
+  const list = [...rows];
+  if (mode === "random") {
+    list.sort((a, b) => hashRowRank(a.id, seed) - hashRowRank(b.id, seed) || a.id - b.id);
+    return list;
+  }
+  list.sort((a, b) => a.offset - b.offset || a.id - b.id);
+  return list;
 }
 
 /** 在列表状态变化后计算下一条应聚焦的样本 ID，兼容后台提取追加行的场景。 */
