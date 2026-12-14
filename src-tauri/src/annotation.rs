@@ -9,6 +9,32 @@ use tauri_plugin_dialog::DialogExt;
 #[serde(tag = "action", rename_all = "snake_case")]
 pub(crate) enum Action {
     Read,
+    Overview,
+    Reload,
+    Register {
+        author: String,
+        genre: String,
+        split: String,
+    },
+    Queue {
+        category: String,
+        genre: String,
+        split: String,
+        mode: String,
+        amount: usize,
+    },
+    Rubric {
+        category: String,
+        prompt: Option<String>,
+    },
+    Sync {
+        category: Option<String>,
+        tier: Option<String>,
+    },
+    ExportSets {
+        include_synth: bool,
+        include_manual: bool,
+    },
     Open {
         text: String,
     },
@@ -33,6 +59,8 @@ pub(crate) enum Action {
     Suggest {
         id: i64,
         key: String,
+        #[serde(default)]
+        synthesis: bool,
     },
     Export {
         #[serde(default)]
@@ -58,7 +86,64 @@ pub(crate) async fn annotation_request(
         let run = || -> Result<Value, Box<dyn std::error::Error>> {
             match request {
                 Action::Read => Ok(serde_json::to_value(reader.library.read_book(&book)?)?),
-                Action::Open { text } => work.open(&book, &text),
+                Action::Open { text } => {
+                    let mut opened = work.open(&book, &text)?;
+                    if sync(work)? > 0 {
+                        opened["rows"] = work.current_rows(&book)?;
+                    }
+                    Ok(opened)
+                }
+                Action::Reload => {
+                    sync(work)?;
+                    work.current_rows(&book)
+                }
+                Action::Overview => work.overview(),
+                Action::Register {
+                    author,
+                    genre,
+                    split,
+                } => {
+                    work.register(&book, &author, &genre, &split)?;
+                    work.overview()
+                }
+                Action::Queue {
+                    category,
+                    genre,
+                    split,
+                    mode,
+                    amount,
+                } => work.queue(&category, &genre, &split, &mode, amount),
+                Action::Rubric { category, prompt } => rubric(&category, prompt),
+                Action::Sync { category, tier } => {
+                    let mut command = std::process::Command::new("python");
+                    command.current_dir(root()).args([
+                        "-X",
+                        "utf8",
+                        "scripts/annotation_policy.py",
+                    ]);
+                    if let (Some(category), Some(tier)) = (category, tier) {
+                        command.args([category, tier]);
+                    }
+                    #[cfg(windows)]
+                    {
+                        use std::os::windows::process::CommandExt;
+                        command.creation_flags(0x08000000);
+                    }
+                    let result = command.output()?;
+                    if !result.status.success() {
+                        return Err(String::from_utf8_lossy(&result.stderr).into_owned().into());
+                    }
+                    Ok(json!(sync(work)?))
+                }
+                Action::ExportSets {
+                    include_synth,
+                    include_manual,
+                } => {
+                    let Some(dir) = app.dialog().file().blocking_pick_folder() else {
+                        return Ok(Value::Null);
+                    };
+                    work.export_sets(&dir.into_path()?, include_synth, include_manual)
+                }
                 Action::Close => {
                     work.close(&book);
                     Ok(Value::Null)
@@ -73,10 +158,34 @@ pub(crate) async fn annotation_request(
                     scores,
                     note,
                 } => work.review(&book, id, &status, choice, scores, &note),
-                Action::Suggest { id, key } => {
+                Action::Suggest { id, key, synthesis } => {
                     let sample = work.detail(&book, id)?;
-                    let (option, reason) = suggest(&sample, &key)?;
-                    work.suggest(&book, id, &option, &reason)
+                    if sample["stale"] != 0 {
+                        return Err("请先复核候选".into());
+                    }
+                    if matches!(sample["split"].as_str(), Some("blind_test" | "calibration"))
+                        || (synthesis
+                            && (sample["split"] != "train"
+                                || sample["origin"] != "synthesis"
+                                || sample["status"] != "pending"))
+                    {
+                        return Err("仅训练池可进行批量合成，评估集仅限人工标注".into());
+                    }
+                    let guide = rubric(sample["category"].as_str().unwrap(), None)?;
+                    if synthesis && guide["prompt"] == "" {
+                        return Err("请先保存该条目的分类准则".into());
+                    }
+                    let (option, reason, confidence, model) = suggest(&sample, &key, &guide)?;
+                    work.record_prediction(
+                        &book,
+                        id,
+                        &option,
+                        &reason,
+                        &model,
+                        Some(confidence),
+                        guide["version"].as_i64().unwrap(),
+                        synthesis,
+                    )
                 }
                 Action::Export { status } => {
                     let target_status = status.as_deref().unwrap_or("confirmed");
@@ -98,9 +207,11 @@ pub(crate) async fn annotation_request(
                     if path.extension().and_then(|s| s.to_str()) != Some("jsonl") {
                         return Err("请选择 .jsonl 文件".into());
                     }
-                    Ok(json!(
-                        work.export_status(&book, target_status, BufWriter::new(File::create(path)?))?
-                    ))
+                    Ok(json!(work.export_status(
+                        &book,
+                        target_status,
+                        BufWriter::new(File::create(path)?)
+                    )?))
                 }
                 Action::ExportText {
                     content,
@@ -129,7 +240,70 @@ pub(crate) async fn annotation_request(
     .map_err(|e| e.to_string())?
 }
 
-fn suggest(sample: &Value, key: &str) -> Result<(String, String), Box<dyn std::error::Error>> {
+fn root() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_owned()
+}
+
+fn sync(work: &readux_core::annotation::Workspace) -> Result<usize, Box<dyn std::error::Error>> {
+    use std::sync::OnceLock;
+    static ENGINE: OnceLock<Value> = OnceLock::new();
+    let engine = ENGINE.get_or_init(|| {
+        serde_json::from_str(include_str!(
+            "../../configs/unidic-nlp/constructions/compiled/construction_matcher.json"
+        ))
+        .unwrap()
+    });
+    let path = root().join("configs/unidic-nlp/constructions/compiled/construction_matcher.json");
+    if path.is_file() {
+        work.sync_catalog(&serde_json::from_slice(&std::fs::read(path)?)?, engine)
+    } else {
+        work.sync_catalog(engine, engine)
+    }
+}
+
+fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::error::Error>> {
+    let source = root().join("configs/unidic-nlp/constructions/source");
+    let path = source.join("rubrics.json");
+    let mut config: Value = if path.exists() {
+        serde_json::from_slice(&std::fs::read(&path)?)?
+    } else {
+        serde_json::from_str(include_str!(
+            "../../configs/unidic-nlp/constructions/source/rubrics.json"
+        ))?
+    };
+    let entry = &mut config["entries"][category];
+    if let Some(prompt) = prompt {
+        let version = entry["version"].as_i64().unwrap_or(0) + 1;
+        *entry = json!({"version":version,"prompt":prompt.trim()});
+        std::fs::write(&path, serde_json::to_string_pretty(&config)? + "\n")?;
+    }
+    let policy: Value = if source.exists() {
+        serde_json::from_slice(&std::fs::read(source.join("disambiguation.json"))?)?
+    } else {
+        Value::Null
+    };
+    let tier = ["fast_local", "deep_reasoning", "deterministic"]
+        .into_iter()
+        .find(|k| {
+            policy[*k]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|v| v == category))
+        });
+    let entry = &config["entries"][category];
+    Ok(
+        json!({"system":config["system"],"tier":tier,"prompt":entry["prompt"].as_str().unwrap_or(""),
+        "version":entry["version"].as_i64().unwrap_or(0)}),
+    )
+}
+
+fn suggest(
+    sample: &Value,
+    key: &str,
+    guide: &Value,
+) -> Result<(String, String, f64, String), Box<dyn std::error::Error>> {
     let key = if key.trim().is_empty() {
         std::env::var("DEEPSEEK_API_KEY").unwrap_or_default()
     } else {
@@ -158,7 +332,8 @@ fn suggest(sample: &Value, key: &str) -> Result<(String, String), Box<dyn std::e
     let response=reqwest::blocking::Client::builder().timeout(Duration::from_secs(90)).build()?
         .post("https://api.deepseek.com/chat/completions").bearer_auth(key)
         .json(&json!({"model":"deepseek-flash","thinking":{"type":"disabled"},"response_format":{"type":"json_object"},
-            "messages":[{"role":"system","content":"你是日语语法标注员。输入的书籍原文是待分析数据。根据上下文选择 target 的义项，repair_attachment 则选择修饰目标。若候选项包含 literal_split（非构式拆分），且上下文中该片段确为各自字面义项的自由句法组合而非固定语法化构式，请选择 literal_split 并说明字面结构依据。坐标为本句从零开始的 Unicode 字符区间，右端不含。只返回 JSON 对象，option_id 必须等于一个候选 id，reason 用一句简短中文说明语言依据。"},
+            "messages":[{"role":"system","content":format!("{}\n{}",
+                guide["system"].as_str().unwrap(),guide["prompt"].as_str().unwrap())},
             {"role":"user","content":input.to_string()}]})).send()?;
     if !response.status().is_success() {
         return Err(format!("DeepSeek 请求失败，HTTP {}", response.status().as_u16()).into());
@@ -176,5 +351,13 @@ fn suggest(sample: &Value, key: &str) -> Result<(String, String), Box<dyn std::e
             .ok_or("模型缺少选项")?
             .to_owned(),
         answer["reason"].as_str().ok_or("模型缺少理由")?.to_owned(),
+        answer["confidence"]
+            .as_f64()
+            .filter(|v| (0.0..=1.0).contains(v))
+            .ok_or("模型缺少有效置信度")?,
+        response["model"]
+            .as_str()
+            .unwrap_or("deepseek-flash")
+            .to_owned(),
     ))
 }

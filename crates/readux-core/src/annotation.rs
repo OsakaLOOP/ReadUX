@@ -203,6 +203,11 @@ impl Workspace {
         Ok(json!({"targets":targets,"migrated":count}))
     }
 
+    pub fn current_rows(&self, book: &str) -> Result<Value> {
+        let plan = self.plan(book)?;
+        Ok(json!(Self::rows(&self.db()?, book, &plan.text_version, None)?))
+    }
+
     pub fn close(&self, book: &str) {
         let mut plan = self.plan.lock().unwrap();
         if plan.as_ref().is_some_and(|p| p.id == book) {
