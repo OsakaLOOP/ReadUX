@@ -20,8 +20,8 @@ def catalog_slots(previous=()):
             if pool:
                 keys.update(rule["entry_id"] + "::" + sid for sid in pool["sense_display_map"])
     slots = list(previous) + sorted(keys.difference(previous))
-    if len(slots) > 192 or len(set(slots)) != len(slots):
-        raise ValueError("槽位超过 192 或存在重复项")
+    if len(slots) > 256 or len(set(slots)) != len(slots):
+        raise ValueError("槽位超过 256 或存在重复项")
     return slots
 
 

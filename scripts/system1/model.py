@@ -79,7 +79,7 @@ class Attachment(nn.Module):
 class Heads(nn.Module):
     def __init__(self, width=256):
         super().__init__()
-        self.sense = nn.Sequential(nn.Linear(width * 4, 256), nn.SiLU(), nn.Linear(256, 192))
+        self.sense = nn.Sequential(nn.Linear(width * 4, 256), nn.SiLU(), nn.Linear(256, 256))
         self.attachment = Attachment(width)
 
 
