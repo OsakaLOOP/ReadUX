@@ -45,8 +45,64 @@ fn next_arg(args: &[String], index: &mut usize, flag: &str) -> Result<String, St
         .ok_or_else(|| format!("参数 {flag} 缺少值"))
 }
 
+fn default_annotations_db() -> PathBuf {
+    if let Some(data_dir) = std::env::var_os("READUX_DATA_DIR") {
+        return PathBuf::from(data_dir).join("annotations.sqlite");
+    }
+    #[cfg(target_os = "windows")]
+    if let Some(appdata) = std::env::var_os("APPDATA") {
+        let p = PathBuf::from(appdata).join("com.readux.app/annotations.sqlite");
+        if p.is_file() {
+            return p;
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_DATA_HOME") {
+            let p = PathBuf::from(xdg).join("com.readux.app/annotations.sqlite");
+            if p.is_file() {
+                return p;
+            }
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            let p = PathBuf::from(home).join(".local/share/com.readux.app/annotations.sqlite");
+            if p.is_file() {
+                return p;
+            }
+        }
+    }
+    PathBuf::from("data/annotations.sqlite")
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("migrate-annotations") {
+        let mut db_path: Option<PathBuf> = None;
+        let mut book_filter: Option<String> = None;
+        let mut idx = 1;
+        while idx < args.len() {
+            match args[idx].as_str() {
+                "--db" => db_path = Some(PathBuf::from(next_arg(&args, &mut idx, "--db")?)),
+                "--book" => book_filter = Some(next_arg(&args, &mut idx, "--book")?),
+                other => {
+                    return Err(format!(
+                        "未知参数 {other}；用法：readux-nlp migrate-annotations [--db <path>] [--book <id>]"
+                    )
+                    .into());
+                }
+            }
+            idx += 1;
+        }
+        let path = db_path.unwrap_or_else(default_annotations_db);
+        if !path.is_file() {
+            return Err(format!("找不到标注数据库：{}", path.display()).into());
+        }
+        let work = readux_core::annotation::Workspace::new(path.clone());
+        let mut report = work.migrate_current_catalog(book_filter.as_deref())?;
+        report["db"] = json!(path.to_string_lossy());
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return Ok(());
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     match args.first().map(String::as_str) {
@@ -760,7 +816,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             );
         }
         _ => {
-            return Err("用法：readux-nlp inspect cwj|csj 文本 | decisions [--ginza] | repl | stdio | import-book | prepare-units | import-frozen | export-frozen | frozen-status | delete-pack | analyze-book | bench-stream".into());
+            return Err("用法：readux-nlp inspect cwj|csj 文本 | decisions [--ginza] | repl | stdio | import-book | prepare-units | import-frozen | export-frozen | frozen-status | delete-pack | analyze-book | bench-stream | migrate-annotations [--db <path>] [--book <id>]".into());
         }
     }
     Ok(())
