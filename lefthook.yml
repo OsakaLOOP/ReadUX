@@ -1,0 +1,45 @@
+pre-commit:
+  parallel: true
+  commands:
+    block-large-files:
+      run: node scripts/check_git_gates.mjs --large-files {staged_files}
+    morphology-check:
+      glob: "configs/unidic-nlp/morphology/source/**"
+      run: npm run morphology:check
+    constructions-check:
+      glob: "configs/unidic-nlp/constructions/source/**"
+      run: npm run constructions:check
+    grammar-catalog-check:
+      glob: "crates/readux-core/resources/grammar/source/**"
+      run: python -X utf8 scripts/build_grammar_catalog.py --check
+    rust-fmt-staged:
+      glob: "{crates,src-tauri}/**/*.rs"
+      run: node scripts/check_git_gates.mjs --rustfmt-staged
+
+commit-msg:
+  commands:
+    conventional:
+      run: node scripts/check_git_gates.mjs --commit-msg {1}
+
+pre-push:
+  parallel: true
+  commands:
+    frontend-tests:
+      glob: "{src,server}/**"
+      run: npx vue-tsc --noEmit && npm run test:ui:quiet && npm run test:backend:quiet
+    rust-nlp:
+      glob: "{crates/readux-nlp,configs/unidic-nlp}/**"
+      run: cargo test -p readux-nlp --lib -q
+    rust-core-check:
+      glob: "{crates/readux-core,src-tauri}/**"
+      run: cargo check -p readux-core -p tauri-app -q
+
+post-checkout:
+  commands:
+    sync-worktree-assets:
+      run: python -X utf8 scripts/setup_dev_resources.py --profile dev --link-only --quiet
+
+post-merge:
+  commands:
+    sync-worktree-assets:
+      run: python -X utf8 scripts/setup_dev_resources.py --profile dev --link-only --quiet

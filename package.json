@@ -5,11 +5,15 @@
   "author": "OsakaLOOP",
   "version": "0.1.3",
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "acceptance": "npm run morphology:build && npm run constructions:build && cargo build -p readux-core --bin readux-nlp && vite --host 127.0.0.1 --port 1420",
     "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_channel.ps1 -Channel dev",
     "dev:tauri": "npm run morphology:build && npm run constructions:build && tauri dev",
     "setup:dev": "python -X utf8 scripts/setup_dev_resources.py",
+    "setup:worktree": "python -X utf8 scripts/setup_dev_resources.py --profile dev --link-only",
     "verify:release-resources": "node scripts/check_release_resources.mjs",
     "morphology:build": "python -X utf8 scripts/build_morphology_config.py",
     "morphology:check": "python -X utf8 scripts/build_morphology_config.py --check",
@@ -34,6 +38,11 @@
     "test:ui:quiet": "node scripts/run_node_tests.mjs --strip-types src/components/annotation/*.test.mjs src/explanation/*.test.mjs src/l7-inspector/*.test.mjs src/reader/*.test.mjs src/reader/ast/*.test.mjs src/reader/construction/*.test.mjs src/reader/paged/*.test.mjs src/reader/syntax/*.test.mjs src/utils/*.test.mjs",
     "test:header": "node scripts/verify_header_animation.mjs",
     "test:taskbar-icon": "node scripts/verify_taskbar_icon.mjs",
+    "check:fast": "npm run morphology:check && npm run constructions:check && python -X utf8 scripts/build_grammar_catalog.py --check && npx vue-tsc --noEmit && npm run test:ui:quiet && npm run test:backend:quiet",
+    "check:rust": "cargo test -p readux-nlp --lib -q && cargo test -p readux-core --lib -q && cargo check -p tauri-app -q",
+    "check:full": "npm run check:fast && cargo test -p readux-nlp -p readux-core --lib -q && cargo test -p readux-core --test l9_construction_regression --test l7_foundation --test p4_language --test wasm_parity --test frozen_inheritance -q && npm run wasm:build && npm run wasm:verify && npm run web:build",
+    "hooks:install": "node scripts/install_hooks.mjs",
+    "prepare": "node scripts/install_hooks.mjs",
     "preview": "vite preview",
     "tauri": "tauri"
   },
@@ -54,6 +63,7 @@
     "@types/d3-interpolate": "^3.0.4",
     "@types/d3-shape": "^3.2.0",
     "@vitejs/plugin-vue": "^5.2.1",
+    "lefthook": "^2.3.2",
     "typescript": "~5.6.2",
     "vite": "^6.0.3",
     "vue-tsc": "^2.1.10"
