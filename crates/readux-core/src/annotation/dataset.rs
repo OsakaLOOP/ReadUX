@@ -149,7 +149,7 @@ impl Workspace {
                 "SELECT id FROM pool WHERE split=?1 AND stale=0 AND selected IS NOT NULL AND (
                  (status='confirmed' AND origin='random' AND provenance='human')
                  OR (split='train' AND (origin IN ('random','synthesis') OR (?2 AND origin IN ('manual','legacy')))
-                 AND ((status='confirmed' AND provenance IN ('human','llm_verified','llm_corrected','legacy'))
+                 AND ((status='confirmed' AND provenance IN ('human','assisted','llm_verified','llm_corrected','legacy'))
                     OR (?3 AND origin='synthesis' AND status='review' AND provenance='llm_synth'))))
                  ORDER BY category,book,offset,id",
             )?;
@@ -200,7 +200,34 @@ impl Workspace {
                     obj.remove("deterministic");
                 }
             }
+            if let Some(obj) = shape.as_object_mut() {
+                obj.insert("hard_branches".into(), pool["hard_branches"].clone());
+            }
+            if let Some(obj) = engine.as_object_mut() {
+                let built_pool =
+                    &built.get(id.as_str()).copied().unwrap_or(&Value::Null)["disambiguation_pool"];
+                obj.insert("hard_branches".into(), built_pool["hard_branches"].clone());
+            }
             let policy = pool.to_string();
+            let signature = shape.to_string();
+            let last: Option<String> = tx
+                .query_row("SELECT shape FROM rule_shapes WHERE id=?", [&id], |r| {
+                    r.get(0)
+                })
+                .optional()?;
+            if last.as_ref() != Some(&signature) {
+                if last.is_some() {
+                    changed += tx.execute(
+                        "UPDATE samples SET stale=3 WHERE rule_id=? AND policy IS NOT NULL
+                        AND stale NOT IN (2,3) AND archived=0",
+                        [&id],
+                    )?;
+                }
+                tx.execute(
+                    "INSERT OR REPLACE INTO rule_shapes VALUES(?,?)",
+                    params![id, signature],
+                )?;
+            }
             let previous: Option<String> = tx
                 .query_row("SELECT policy FROM rule_cache WHERE id=?", [&id], |r| {
                     r.get(0)
@@ -224,7 +251,7 @@ impl Workspace {
             }
             let mut rows = tx.prepare(
                 "SELECT id,point,status,stale,category FROM samples WHERE rule_id=?
-                AND archived=0 AND stale!=2 AND (policy IS NULL OR ?=0 OR stale=3)",
+                AND archived=0 AND stale NOT IN (2,3) AND (policy IS NULL OR ?=0)",
             )?;
             for row in rows.query_map(params![id, same], |r| {
                 Ok((
