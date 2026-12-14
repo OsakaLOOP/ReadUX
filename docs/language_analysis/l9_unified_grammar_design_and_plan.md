@@ -1,6 +1,6 @@
 # L9 · 统一句级语法解释架构设计与实施记录（v2.0）
 
-更新日期：2026-12-07。本文为 L9 现行唯一主文档（承接已归档的 [L9 v1.2 设计](archive/construction_patterns_v1.2.md) 与 [L8 格关系草案](archive/case_dependencies_l8_draft.md)），说明 **L9 定位调整、统一句级语法解释架构（四大正交子域与 v3 运行协议）、多形态界面呈现规范及 M0–M6 实施状态**。源目录字段规范与校验见 [constructions/source/README.md](../../configs/unidic-nlp/constructions/source/README.md)；语料统计参见 [v3 多体裁复测报告](l9_corpus_audit_v3_2026-12-07.md)（v2 基线已归档至 [l9_corpus_audit_2026-12-06.md](archive/l9_corpus_audit_2026-12-06.md)）。
+更新日期：2026-12-14。本文为 L9 统一句级语法解释层现行主文档（承接已归档的 [L9 v1.2 设计](archive/construction_patterns_v1.2.md) 与 [L8 格关系草案](archive/case_dependencies_l8_draft.md)），说明 **L9 定位调整、统一句级语法解释架构（四大正交子域与 v3 运行协议）、构式优先抑制与可逆拆分机制、多形态界面呈现规范及实施状态**。源目录字段规范与校验见 [constructions/source/README.md](../../configs/unidic-nlp/constructions/source/README.md)；语料统计参见 [v3 多体裁复测报告](l9_corpus_audit_v3_2026-12-07.md)（v2 基线已归档至 [l9_corpus_audit_2026-12-06.md](archive/l9_corpus_audit_2026-12-06.md)）。
 
 ---
 
@@ -35,9 +35,15 @@ L9 在 Rust 核心包 `crates/readux-nlp/src/` 中按职责拆分为三个协同
 | **子域 D · 形态—句法接口** | L4 已有形态元素但缺少句法角色语义的边界项（`て`/`で` 状语从句、`し` 理由列举、连用修饰与中顿），通过 `related_l4_operator_ids` 与底层 L4 算子双向衔接 | 随子域 B 关系对象一并输出 | [construction_relations/](../../crates/readux-nlp/src/construction_relations/mod.rs) |
 
 ### 2.1 子域 B 通用设计原则
-- **格助词语义细分**：综合前项实词的词类、ENE 实体标签、时间/手段/原因/范围词类特征、后项谓语格框以及 L4 语态（受身、使役、可能、愿望）进行分类。单义明确时输出 `Observed`；存在多个合法义项时按优先级写入默认 `resolved_sense_id`，并在 `candidate_sense_ids` 保留缩窄后的候选集合（`status = Candidate`）。
+- **格助词语义细分**：综合前项实词的词类、ENE 实体标签、时间/手段/原因/范围词类特征、后项谓语格框以及 L4 语态（受身、使役、可能、愿望）进行分类。单义明确时输出 `Observed`；存在多个合法义项时按优先级写入默认 `resolved_sense_id`，并在 `candidate_sense_ids` 保留缩窄后的候选集合（`status = Candidate`）。方式副词化 `〜には`（如「上手には」）与副词/く形＋`は` 由确定性规则 `r1.case.adverbial_ha` 处理，避免误入 `relation.case.ha`；名词后「では」中 `で` 被标为 `助動詞 だ` 且后接非否定/非判断谓语时，在构建器中还原 `[で, は]` 叠加栈以命中 `r1.stack.de_ha`。
+- **L7/L4 边界去重**：[case_relations.rs](../../crates/readux-nlp/src/phrase/structure/case_relations.rs) 跳过全部落入 L4 `insertion` 算子的标记（如「若くはない」「ではない」）、紧接接续助词 `て`/`で` 后的 `は`（如「投げ出されては」），以及同边已建 `ClausalAdverbial` 的准体「の／ん＋は」（其余「の／ん＋格/焦点」将「の／ん」并入标记层供 `r1.stack.no_case` 统一处理）。
 - **助词叠加栈（`ParticleStack`）**：按日语功能助词的语法层次（`nominalizer` 名词化 → `case` 格关系 → `quotative` 引述 → `exemplification` 举例 → `limitative` 限定 → `emphatic` 强调 → `topic_contrast` 主题对比 → `additive` 追加 → `conjunctive` 接续 → `sentence_final` 句末语气）通用分解任意连续助词序列，不局限于枚举固定样本组合。
 - **短标签选择性精化**：`schema_registry.json` 统一维护保留短标签集合（`preserved_l7`）与精化短标签集合（`refined_clause`、`refined_case`、`refined_adnominal`）。当 `RelationExplanation.preserves_l7_label = true` 时，正文叠加层保留原有 L7 短标签，仅挂载点击下钻键 `grammarKey`；当为 `false` 时，将 `状修`/`斜格`/`对象`/`连用`/`复合格` 等粗粒度标签替换为 2–4 字精化短标签。
+
+### 2.3 构式优先抑制与可逆拆分（`literal_split`）
+针对存在字面拆分可能的语法化构式，管线采用**「整体优先、单点消歧、内部决定性生成；可拆分构式保留 `literal_split` 回退分支」**策略（详见 [L10 联合消歧文档](system1.md)）：
+1. **单点覆盖与休眠缓冲**：[construction_relations/mod.rs](../../crates/readux-nlp/src/construction_relations/mod.rs) 通过 `build_relation_explanations_with_dormant` 对落入构式骨架内部（含 `pred_b.is_none()` 或目标在同骨架内）、紧邻 `G1/G2` 骨架的出向格标记（如「為には」）、`g4.hodo_nai` 中间指向否定存在谓语的 `は` 论元边及 `g4.niwa_ga_same_lemma` 内部跨越 `には` 进行抑制或构式接管；对配置了 `literal_split` 候选的构式实例，同步生成未治理的回退 `RelationExplanation` 暂存于休眠缓冲（不输出、不入 `decisions`）。
+2. **两阶段裁决与按需回流**：[construction/mod.rs](../../crates/readux-nlp/src/construction/mod.rs) 先调用 `select_construction_senses` 仅对构式执行 L10 裁决。若构式未触发拆分，仅以整体构式参与标注与句法展示；若裁决输出 `applied && selected_option_id == "literal_split"`，则将该构式标为 `superseded_by_occurrence_id = "split:literal"`，跳过 `morpheme_index`、`category_index`、`shadowed_set`、`clause_relations` 与 `grammar_index`，释放内部被屏蔽的 L4 算子，移除其治理边并从休眠缓冲恢复底层 `RelationExplanation` 参与第二段关系裁决 `select_remaining_senses`。
 
 ### 2.2 子域 C 连续活用分组原则
 - 声明式算子序列规则在每条 L4 `MorphologyChain` 上按「优先级高 > 覆盖算子多 > 起始位置靠前」执行同链内无重叠贪心匹配。
@@ -74,7 +80,7 @@ Rust 协议定义位于 [construction/](../../crates/readux-nlp/src/construction
 3. **双态切换与焦点仲裁（`resolveUnifiedGrammarFocus`）**：
    - 优先级顺序：**代表实体（构式骨架 / 关系标记词 / 话语连接词） > 连续活用 > 组成范围（引数 / 前后项实词）**。
    - **简要提示态**：点击组成范围时，以紧凑单行提示条展示当前词参与的语法角色（默认上限 3 条，超出提供展开按钮）；悬停提示条高亮正文对应全范围，点击后锁定并切换至完整解释态。
-   - **完整解释态**：双栏词头、可交互「句中构成」芯片、助词叠加栈逐层分解条（2 层及以上时展示）、语境释义与「候选」折叠区、接续、用法、辨析、例句及关联跳转。从正文弧线、短标签、简化正文装饰、提示条或接续图连续活用标签触发时，自动展开右侧栏并平滑滚动至 `#reader-grammar-panel`。
+   - **完整解释态**：双栏词头、可交互「句中构成」芯片、助词叠加栈逐层分解条（2 层及以上时展示）、语境释义与「候选」折叠区、接续、用法、辨析、例句及关联跳转。从正文弧线、短标签、简化正文装饰、提示条或接续图连续活用标签触发时，自动展开右侧栏并平滑滚动至 `#reader-grammar-panel`。滚动与分页双端阅读器在投影层（[constructions.ts](../../src/reader/construction/constructions.ts)、[unifiedGrammar.ts](../../src/reader/construction/unifiedGrammar.ts)）自动过滤 `literal_split` 内部拆分候选与 `split:literal` 实例，仅在消歧标注工作台展示拆分选项。
 4. **接续图（L4 × L9 融入）**：[morphologyBubble.ts](../../src/reader/morphologyBubble.ts) 与 [morphologyGraph.ts](../../src/reader/morphologyGraph.ts) 消费 `morphology_groups`，将同一连续活用组合的算子排布在同一行并生成 `rowGroups` 包围框；[ReaderConnectionTree.vue](../../src/components/reader/ReaderConnectionTree.vue) 在句中接续图下方平行呈现行级连续活用标签与整行概要，同时保持行内单节点独立点击拆解。
 5. **正文叠加层与无行距简化装饰**：
    - 开启焦点弧线/托盘时，[ParagraphSyntaxOverlay.vue](../../src/components/reader/syntax/ParagraphSyntaxOverlay.vue) 与 [PagedSyntaxOverlay.vue](../../src/components/reader/paged/PagedSyntaxOverlay.vue) 消费 L9 `short_label` 精化粗标签，并分别为弧线与 `.l7-tray` 托盘挂载 `grammarKey`，点击直接触发右侧完整语法解释。
@@ -116,3 +122,8 @@ Rust 协议定义位于 [construction/](../../crates/readux-nlp/src/construction
 ### M6 · 旧静态助词收敛、全量回归验证与文档整理
 - [x] 将 [particleEntries.ts](../../src/grammar/particleEntries.ts) 与双端阅读器助词展示收敛至优先消费 L9 `RelationExplanation`（[particles.json](../../configs/grammar/particles.json) 同步补充 `particle:ni:manner` 作为无句法上下文兜底）。
 - [x] 补齐前端单测（[construction/model.test.mjs](../../src/reader/construction/model.test.mjs)、[syntax/store.test.mjs](../../src/reader/syntax/store.test.mjs)、[paged/l9Integration.test.mjs](../../src/reader/paged/l9Integration.test.mjs)）与 Rust 真实 UniDic 端到端回归测试（[l9_construction_regression.rs](../../crates/readux-core/tests/l9_construction_regression.rs)），完成静态书库 `v3` 重建与跨体裁对比复测（见 [l9_corpus_audit_v3_2026-12-07.md](l9_corpus_audit_v3_2026-12-07.md)）。
+
+### M7 · 构式优先抑制、`literal_split` 可逆拆分与 `～は` 通道净化
+- [x] 扩充高频文言/书面语法化构式规则（`g1.ni_itattewa`、`g3.ni_sooi_nai`、`g3.niwa_oyobanai`、`g3.hodo_dewa_nai`、`g3.ni_shiku_wa_nai`，补全 `g3.tewa_irarenai` 五段「おら＋れ」及各类文言否定尾）与确定性规则 `r1.case.adverbial_ha`（当前目录共 270 条构式规则、66 条关系规则、37 条连续活用规则、362 条词条、92 条回归用例）。
+- [x] 为 14 个存在字面拆分可能的构式词条配置 `idiomatic` / `literal_split` 义项并纳入 `disambiguation.json` `fast_local`；实现 `build_relation_explanations_with_dormant`、两阶段裁决（`select_construction_senses` -> `literal_split` 休眠回流 -> `select_remaining_senses`）及 `L4` 去屏蔽。
+- [x] 同步更新标注工作台（[AnnotationWorkspace.vue](../../src/components/annotation/AnnotationWorkspace.vue) 拆分标签、简版导出标注、[src-tauri/src/annotation.rs](../../src-tauri/src/annotation.rs) DeepSeek 提示词）与阅读器双端 `literal_split` 过滤。

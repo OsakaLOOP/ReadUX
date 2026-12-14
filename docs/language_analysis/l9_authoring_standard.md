@@ -1,6 +1,6 @@
 # L9 构式、句法关系与连续活用编写规范
 
-更新日期：2026-12-07。本文为 L9 统一句级语法解释层（`configs/unidic-nlp/constructions/source/`）的独立编写与审阅规范，面向子域 A（`G1–G7`）、子域 B/D（`R1–R2`）与子域 C（`E1`）的规则设计、跨层边界划分、词典级解说文案体例及界面呈现对齐约束。总体架构与协议见 [L9 统一句级语法解释架构设计与实施记录（v2.0）](l9_unified_grammar_design_and_plan.md)，源文件字段说明见 [constructions/source/README.md](../../configs/unidic-nlp/constructions/source/README.md)。
+更新日期：2026-12-14。本文为 L9 统一句级语法解释层（`configs/unidic-nlp/constructions/source/`）的独立编写与审阅规范，面向子域 A（`G1–G7`）、子域 B/D（`R1–R2`）与子域 C（`E1`）的规则设计、跨层边界划分、词典级解说文案体例及界面呈现对齐约束。总体架构与协议见 [L9 统一句级语法解释架构设计与实施记录（v2.0）](l9_unified_grammar_design_and_plan.md)，源文件字段说明见 [constructions/source/README.md](../../configs/unidic-nlp/constructions/source/README.md)。
 
 ---
 
@@ -10,10 +10,10 @@ L9 消费 L4 与 L7 的已有分析产物，不替代底层词法活用机与基
 
 | 层级 | 负责对象 | 边界与禁止事项 |
 | :--- | :--- | :--- |
-| **L4（活用状态机）** | 词内活用变化、补助动词链、焦点插入与紧邻否定延续（如 `copula_de` + `insertion`（`は/も/さえ/こそ`）+ `negative` 构成的「なさそうでもない」「静かでもない」）。 | 能由 L4 形成单一连续活用链的形态（含 `copula_de_focus` 插入），应留在 L4；[structure.rs](../../crates/readux-nlp/src/phrase/structure.rs) 对谓语文节内部夹在助动词之前的插入助词不再生成空目标 `BasicCaseRelation`。 |
-| **L7（基础句法结构）** | 规范文节、引号域（`QuoteScope`）、小句层级、修饰/并列/格关系拓扑与短标签底座。 | 负责边拓扑与短标签归属；L9 子域 B 对粗粒度边作语义细分，但不改动 L7 的合法拓扑边界。 |
-| **L9 子域 A（`G1–G7`）** | 多词固定构式、复合接续、框式谓语、非连续呼应与惯用搭配；以及 UniDic 拆分后需整体吸收的高频复合功能词（如名词后让步「〜だって」`g1.datte`、`〜はともかくとして` `g1.wa_tomokaku`）。 | 仅对骨架内部存在词法误拆的多词功能单元设置 `shadow_l4_inside: true`；不得用子域 A 替代常规单步 L4 活用或一般格助词。 |
-| **L9 子域 B / C（`R1–R2` / `E1`）** | 子域 B 对 L7 边提供格细类、助词叠加栈、修饰/从句语义分支与关联 G1/G4 绑定；子域 C 对 L4 连续算子序列做整行分组解释（仅写入 `encloses_operator_ids`）。 | 子域 C 绝不写入 `shadowed_l4_operator_ids`；已由子域 A（`G1/G2/G4/G5`）主导的边界应优先通过 `related_occurrence_id` 关联或由构式覆盖，避免双层重复解释。 |
+| **L4（活用状态机）** | 词内活用变化、补助动词链、焦点插入与紧邻否定延续（如 `copula_de` + `insertion`（`は/も/さえ/こそ`）+ `negative` 构成的「なさそうでもない」「静かでもない」）。 | 能由 L4 形成单一连续活用链的形态（含 `copula_de_focus`、`若くはない` 等 `insertion`），应留在 L4；[structure.rs](../../crates/readux-nlp/src/phrase/structure.rs) 对谓语文节内部夹在助动词之前的插入助词及 [case_relations.rs](../../crates/readux-nlp/src/phrase/structure/case_relations.rs) 对全量落入 L4 `insertion` 的标记不再生成 `BasicCaseRelation`。 |
+| **L7（基础句法结构）** | 规范文节、引号域（`QuoteScope`）、小句层级、修饰/并列/格关系拓扑与短标签底座。 | 负责边拓扑与短标签归属；L9 子域 B 对粗粒度边作语义细分，但不改动 L7 的合法拓扑边界。`case_relations.rs` 同步排除紧接 `て`/`で` 后的 `は` 及已建 `ClausalAdverbial` 的 `の`/`ん` 重复标记。 |
+| **L9 子域 A（`G1–G7`）** | 多词固定构式、复合接续、框式谓语、非连续呼应与惯用搭配；以及 UniDic 拆分后需整体吸收的高频复合功能词（如名词后让步「〜だって」`g1.datte`、`〜はともかくとして` `g1.wa_tomokaku`）。 | 仅对骨架内部存在词法误拆的多词功能单元设置 `shadow_l4_inside: true`；不得用子域 A 替代常规单步 L4 活用或一般格助词。存在字面拆分可能的构式应配置 `idiomatic` / `literal_split` 义项并在 [disambiguation.json](../../configs/unidic-nlp/constructions/source/disambiguation.json) 归入 `fast_local`。 |
+| **L9 子域 B / C（`R1–R2` / `E1`）** | 子域 B 对 L7 边提供格细类、助词叠加栈、修饰/从句语义分支与关联 G1/G4 绑定；子域 C 对 L4 连续算子序列做整行分组解释（仅写入 `encloses_operator_ids`）。 | 子域 C 绝不写入 `shadowed_l4_operator_ids`；已由子域 A（`G1/G2/G3/G4/G5/G7`）主导或骨架覆盖的边应由构式抑制或接管，避免双层重复解释与入队（可拆分构式通过休眠缓冲在 `literal_split` 选中后恢复底层关系）。 |
 
 ---
 
@@ -45,9 +45,11 @@ L9 消费 L4 与 L7 的已有分析产物，不替代底层词法活用机与基
    - [construction_relations.rs](../../crates/readux-nlp/src/construction_relations.rs) 在 `eval_atomic_condition` 中提供 `pred_absent`、`pred_present`、`dep_is_root_or_cop`、`marker_is_copula_de` 与 `sentence_final` 原子条件。
    - 编写 `r1.case.*` 分支时，不得无条件假设存在目标谓语（`target_b`）：当 `pred_absent` 成立（如句末省略或倒装「しかも昨日のきょうで。」）或 `marker_is_copula_de & !pred_present` 成立时，必须进入专用的时间背景／句末省略／断定中顿分支（如 `temporal_or_ellipsis`、`ellipsis_or_copula`），禁止落入 `location_action` 兜底分支。
 
-3. **高频副助词建档与 G4 呼应关联**
-   - 对具有典型程度、比较或限定语义的高频副助词（如 `r1.case.hodo`、`r1.stack.quote_focus`），应补齐独立 R1 规则及词条，避免落入通用叠加或无解释状态。
+3. **高频副助词建档、构式抑制回退与 G4 呼应关联**
+   - 对具有典型程度、比较、方式焦点或限定语义的高频表达（如 `r1.case.hodo`、`r1.case.adverbial_ha`、`r1.stack.quote_focus`），应补齐独立 R1 规则及词条，避免落入通用叠加或无解释状态。
    - 在 `explain_case_relation` 命中规则后，引擎会自动检查 `ConstructionCategory::CorrelativeFrame`（G4）是否覆盖 `representative_range` 并写入 `related_occurrence_id`，使前端可直达对应的呼应框架（如「〜ほど〜ない」`g4.hodo_nai`）而非呈现双层冲突卡片。
+   - 当底层 `CaseRelation`/`Modification`/`Coordination`/`BunsetsuDep` 被可拆分构式（`candidate_sense_ids` 含 `literal_split`）抑制或接管时，[construction_relations/mod.rs](../../crates/readux-nlp/src/construction_relations/mod.rs) 通过 `build_relation_explanations_with_dormant` 生成未治理回退条目存入休眠缓冲；若第一阶段构式裁决输出 `literal_split`，则自动恢复底层关系进入第二阶段消歧。
+   - **可拆分构式词条约定**：在 `entries/*.json` 中为其 `senses` 配置 `idiomatic` 与 `literal_split`（`title: "非构式拆分"`）两项，阅读器投影层（[unifiedGrammar.ts](../../src/reader/construction/unifiedGrammar.ts)、[constructions.ts](../../src/reader/construction/constructions.ts)）在普通阅读视图中自动隐藏 `literal_split` 候选与已拆分构式。
 
 4. **短标签与子类型受控词表**
    - `short_label` 必须严格取自 `schema_registry.json` 的 `short_labels`（`preserved_l7` / `refined_clause` / `refined_case` / `refined_adnominal`），`default_sense_id` 与 `sense_branches[].sense_id` 对格关系须同步登记于 `case_subtypes`。
