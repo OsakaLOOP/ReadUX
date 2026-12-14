@@ -3,12 +3,13 @@
 use super::modification::is_adnominal_case_combination;
 use crate::{
     model::MorphemeToken,
+    morphology::MorphologyArtifact,
     phrase::{
         clause::{effective_quote_scope, is_compatible_scope_target},
         is_adnominal_compound_case_surface, AnalysisStatus, BasicArgumentRole,
-        BasicCaseMarkerKind, BasicCaseRelation, LogicalSentence, NormalizedBunsetsu, PhraseKind,
-        PhraseUnit, QuoteScope, QuoteScopeKind, SyntacticClause, TokenIdentity, UdPos,
-        QUOTE_SPEECH_PREDICATE_LEMMAS,
+        BasicCaseMarkerKind, BasicCaseRelation, LogicalSentence, ModificationMethod,
+        ModificationRelation, NormalizedBunsetsu, PhraseKind, PhraseUnit, QuoteScope,
+        QuoteScopeKind, SyntacticClause, TokenIdentity, UdPos, QUOTE_SPEECH_PREDICATE_LEMMAS,
     },
 };
 use std::collections::{HashMap, HashSet};
@@ -16,6 +17,7 @@ use std::collections::{HashMap, HashSet};
 #[allow(clippy::too_many_arguments)]
 pub(super) fn build_basic_case_relations(
     morphemes: &[MorphemeToken],
+    morphology: &MorphologyArtifact,
     token_identities: &[TokenIdentity],
     quote_scopes: &[QuoteScope],
     logical_sentences: &[LogicalSentence],
@@ -26,8 +28,25 @@ pub(super) fn build_basic_case_relations(
     phrases: &[PhraseUnit],
     head_to_phrase_ids: &HashMap<usize, Vec<String>>,
     coord_member_to_phrase: &HashMap<usize, usize>,
+    modifications: &[ModificationRelation],
 ) -> Vec<BasicCaseRelation> {
     let mut relations = Vec::new();
+    let mut l4_insertion_morphemes: HashSet<usize> = HashSet::new();
+    for chain in &morphology.chains {
+        for op in &chain.operators {
+            if op.kind == "insertion" || op.executor == "insertion" {
+                let [s, e] = op.source_morpheme_range;
+                for m in s..e {
+                    l4_insertion_morphemes.insert(m);
+                }
+            }
+        }
+    }
+    let clausal_mod_pairs: HashSet<(&str, &str)> = modifications
+        .iter()
+        .filter(|m| m.method == ModificationMethod::ClausalAdverbial)
+        .map(|m| (m.modifier_id.as_str(), m.head_id.as_str()))
+        .collect();
 
     // 预统计每个谓语文节是否已有显式「が」主语、「を」宾语与「は」主题，供区分 Subject / DirectObject / Topic 及裸体言推断。
     let mut predicates_with_ga_subject: HashSet<usize> = HashSet::new();
@@ -141,7 +160,44 @@ pub(super) fn build_basic_case_relations(
             continue;
         }
 
-        let marker_indices = arg_b.attachments.case_morpheme_indices.clone();
+        let mut marker_indices = arg_b.attachments.case_morpheme_indices.clone();
+        // 已被 L4 insertion 吸收为活用链内部插入语（如「若くはない」「広くはない」「ではない」），不另作独立格关系
+        if has_case_markers
+            && marker_indices
+                .iter()
+                .all(|m| l4_insertion_morphemes.contains(m))
+        {
+            continue;
+        }
+        // 接续助词「て／で」后接焦点「は／も／こそ」（如「投げ出されては」「失敗しても」「読んでこそ」）属条件/让步/强调接续，不作独立格助词
+        if has_case_markers
+            && marker_indices.len() == 1
+            && matches!(morphemes[marker_indices[0]].surface.as_str(), "は" | "も" | "こそ")
+            && arg_b.attachments.connective_morpheme_indices.iter().any(|&cm| {
+                cm + 1 == marker_indices[0]
+                    && matches!(morphemes[cm].surface.as_str(), "て" | "で")
+            })
+        {
+            continue;
+        }
+        // 准体助词「の／ん」后接格/焦点助词（如「挑撥するのは」）：若已在修饰通道建立状语/名词化边则跳过；否则将「の／ん」并入标记层供「〜のは」统一解释
+        if has_case_markers {
+            let first_m = marker_indices[0];
+            if first_m > 0
+                && !marker_indices.contains(&(first_m - 1))
+                && token_identities[first_m - 1].identity.has_subkind("nominalizer")
+                && matches!(morphemes[first_m - 1].surface.as_str(), "の" | "ん")
+            {
+                let has_clausal_mod = arg_b
+                    .dep_target_bunsetsu_id
+                    .as_deref()
+                    .is_some_and(|tid| clausal_mod_pairs.contains(&(arg_b.id.as_str(), tid)));
+                if has_clausal_mod {
+                    continue;
+                }
+                marker_indices.insert(0, first_m - 1);
+            }
+        }
         let marker_surface: String = marker_indices
             .iter()
             .map(|&m| morphemes[m].surface.as_str())

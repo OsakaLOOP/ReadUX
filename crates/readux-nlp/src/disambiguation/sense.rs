@@ -7,83 +7,88 @@ fn span(indices: &[usize]) -> Option<[usize; 2]> {
 }
 
 impl Pipeline<'_> {
-    pub fn select_senses(
+    fn push_decision_point(
+        &self,
+        points: &mut Vec<DecisionPoint>,
+        ms: &[MorphemeToken],
+        pools: &HashMap<&str, &DisambiguationPool>,
+        target: DecisionTarget,
+        dep: [usize; 2],
+        head: Option<[usize; 2]>,
+        range: [usize; 2],
+        fallback: Option<&str>,
+    ) {
+        let Some((i, _)) = self.artifact.sentences.iter().enumerate().find(|(_, s)| {
+            dep[0] >= s.morpheme_start && dep[1] <= s.morpheme_start + s.tokens.len()
+        }) else {
+            return;
+        };
+        let (initial_tier, options) = match &target {
+            DecisionTarget::L9Relation {
+                entry_id, rule_id, ..
+            }
+            | DecisionTarget::L9Construction {
+                entry_id, rule_id, ..
+            }
+            | DecisionTarget::L9MorphologyGroup {
+                entry_id, rule_id, ..
+            } => {
+                let pool = pools[rule_id.as_str()];
+                let choices = pool
+                    .candidate_pool
+                    .iter()
+                    .map(|id| {
+                        let display = &pool.sense_display_map[id];
+                        DecisionOption {
+                            option_id: id.clone(),
+                            global_slot_key: Some(format!("{entry_id}::{id}")),
+                            label: display.label.clone(),
+                            gloss: display.gloss.clone(),
+                            is_fallback: Some(id.as_str()) == fallback,
+                        }
+                    })
+                    .collect();
+                (pool.default_tier, choices)
+            }
+            DecisionTarget::L4Operator { .. } => (
+                DecisionTier::FastLocal,
+                VOICE
+                    .iter()
+                    .map(|&(id, label, gloss)| DecisionOption {
+                        option_id: id.into(),
+                        global_slot_key: Some(format!("L4.passive_potential::{id}")),
+                        label: label.into(),
+                        gloss: gloss.into(),
+                        is_fallback: false,
+                    })
+                    .collect(),
+            ),
+            _ => return,
+        };
+        points.push(DecisionPoint {
+            decision_id: String::new(),
+            kind: DecisionKind::SelectSense,
+            target,
+            initial_tier,
+            logical_sentence_idx: i,
+            dep_morpheme_range: dep,
+            head_morpheme_range: head,
+            target_char_range: range,
+            head_char_range: head.map(|[a, b]| [ms[a].char_range[0], ms[b - 1].char_range[1]]),
+            candidate_heads: Vec::new(),
+            quote_depth: 0,
+            options,
+        });
+    }
+
+    pub fn select_construction_senses(
         &mut self,
         ms: &[MorphemeToken],
-        morph: &MorphologyArtifact,
         pools: &HashMap<&str, &DisambiguationPool>,
         occ: &mut [ConstructionOccurrence],
         rels: &mut [RelationExplanation],
-        groups: &mut [MorphologyGroupExplanation],
-    ) {
+    ) -> Vec<String> {
         let mut points = Vec::new();
-        let mut push = |target: DecisionTarget,
-                        dep: [usize; 2],
-                        head: Option<[usize; 2]>,
-                        range: [usize; 2],
-                        fallback: Option<&str>| {
-            let Some((i, _)) = self.artifact.sentences.iter().enumerate().find(|(_, s)| {
-                dep[0] >= s.morpheme_start && dep[1] <= s.morpheme_start + s.tokens.len()
-            }) else {
-                return;
-            };
-            let (initial_tier, options) = match &target {
-                DecisionTarget::L9Relation {
-                    entry_id, rule_id, ..
-                }
-                | DecisionTarget::L9Construction {
-                    entry_id, rule_id, ..
-                }
-                | DecisionTarget::L9MorphologyGroup {
-                    entry_id, rule_id, ..
-                } => {
-                    let pool = pools[rule_id.as_str()];
-                    let choices = pool
-                        .candidate_pool
-                        .iter()
-                        .map(|id| {
-                            let display = &pool.sense_display_map[id];
-                            DecisionOption {
-                                option_id: id.clone(),
-                                global_slot_key: Some(format!("{entry_id}::{id}")),
-                                label: display.label.clone(),
-                                gloss: display.gloss.clone(),
-                                is_fallback: Some(id.as_str()) == fallback,
-                            }
-                        })
-                        .collect();
-                    (pool.default_tier, choices)
-                }
-                DecisionTarget::L4Operator { .. } => (
-                    DecisionTier::FastLocal,
-                    VOICE
-                        .iter()
-                        .map(|&(id, label, gloss)| DecisionOption {
-                            option_id: id.into(),
-                            global_slot_key: Some(format!("L4.passive_potential::{id}")),
-                            label: label.into(),
-                            gloss: gloss.into(),
-                            is_fallback: false,
-                        })
-                        .collect(),
-                ),
-                _ => return,
-            };
-            points.push(DecisionPoint {
-                decision_id: String::new(),
-                kind: DecisionKind::SelectSense,
-                target,
-                initial_tier,
-                logical_sentence_idx: i,
-                dep_morpheme_range: dep,
-                head_morpheme_range: head,
-                target_char_range: range,
-                head_char_range: head.map(|[a, b]| [ms[a].char_range[0], ms[b - 1].char_range[1]]),
-                candidate_heads: Vec::new(),
-                quote_depth: 0,
-                options,
-            });
-        };
         for o in occ.iter().filter(|o| {
             o.superseded_by_occurrence_id.is_none()
                 && !o.candidate_sense_ids.is_empty()
@@ -99,7 +104,10 @@ impl Pipeline<'_> {
                 continue;
             };
             let head = o.slots.iter().find_map(|s| span(&s.morpheme_indices));
-            push(
+            self.push_decision_point(
+                &mut points,
+                ms,
+                pools,
                 DecisionTarget::L9Construction {
                     occurrence_id: o.id.clone(),
                     rule_id: o.rule_id.clone(),
@@ -111,6 +119,62 @@ impl Pipeline<'_> {
                 o.resolved_sense_id.as_deref(),
             );
         }
+
+        let range = self.decide(points);
+        let mut split_occ_ids = Vec::new();
+        for record in self.artifact.decisions[range].iter().filter(|r| r.applied) {
+            let out = record.outcome.as_ref().unwrap();
+            let id = &out.selected_option_id;
+            let evidence = format!("{}:{id}", out.resolved_by);
+            if let DecisionTarget::L9Construction {
+                occurrence_id,
+                rule_id,
+                ..
+            } = &record.point.target
+            {
+                let o = occ.iter_mut().find(|o| &o.id == occurrence_id).unwrap();
+                if id == "literal_split" {
+                    o.superseded_by_occurrence_id = Some("split:literal".into());
+                    o.resolved_sense_id = Some("literal_split".into());
+                    o.candidate_sense_ids.clear();
+                    o.status = AnalysisStatus::Observed;
+                    o.evidence.push(evidence);
+                    split_occ_ids.push(occurrence_id.clone());
+                } else {
+                    let display = &pools[rule_id.as_str()].sense_display_map[id];
+                    o.status = AnalysisStatus::Observed;
+                    o.resolved_sense_id = Some(id.clone());
+                    o.candidate_sense_ids.clear();
+                    o.refined_role = Some(display.label.clone());
+                    o.clause_relation_kind =
+                        display.clause_relation_kind.or(o.clause_relation_kind);
+                    o.evidence.push(evidence);
+                    for r in rels.iter_mut().filter(|r| {
+                        r.related_occurrence_id.as_ref() == Some(occurrence_id)
+                            && r.entry_id == o.entry_id
+                    }) {
+                        r.status = o.status;
+                        r.resolved_sense_id = o.resolved_sense_id.clone();
+                        r.candidate_sense_ids.clear();
+                        r.short_label = display.label.chars().take(4).collect();
+                        r.refined_role_title = display.label.clone();
+                        r.clause_relation_kind = o.clause_relation_kind;
+                    }
+                }
+            }
+        }
+        split_occ_ids
+    }
+
+    pub fn select_remaining_senses(
+        &mut self,
+        ms: &[MorphemeToken],
+        morph: &MorphologyArtifact,
+        pools: &HashMap<&str, &DisambiguationPool>,
+        rels: &mut [RelationExplanation],
+        groups: &mut [MorphologyGroupExplanation],
+    ) {
+        let mut points = Vec::new();
         for r in rels
             .iter()
             .filter(|r| r.related_occurrence_id.is_none() && !r.candidate_sense_ids.is_empty())
@@ -128,7 +192,10 @@ impl Pipeline<'_> {
             else {
                 continue;
             };
-            push(
+            self.push_decision_point(
+                &mut points,
+                ms,
+                pools,
                 DecisionTarget::L9Relation {
                     relation_id: r.id.clone(),
                     l7_ref_id: r.l7_ref_id.clone(),
@@ -150,7 +217,10 @@ impl Pipeline<'_> {
                 .iter()
                 .find(|c| c.chain_id == g.chain_id)
                 .map(|c| [c.anchor_morpheme, c.anchor_morpheme + 1]);
-            push(
+            self.push_decision_point(
+                &mut points,
+                ms,
+                pools,
                 DecisionTarget::L9MorphologyGroup {
                     group_id: g.id.clone(),
                     chain_id: g.chain_id.clone(),
@@ -169,7 +239,10 @@ impl Pipeline<'_> {
                 .iter()
                 .filter(|op| op.kind == "passive_potential")
             {
-                push(
+                self.push_decision_point(
+                    &mut points,
+                    ms,
+                    pools,
                     DecisionTarget::L4Operator {
                         chain_id: c.chain_id.clone(),
                         operator_id: op.operator_id.clone(),
@@ -187,32 +260,6 @@ impl Pipeline<'_> {
             let id = &out.selected_option_id;
             let evidence = format!("{}:{id}", out.resolved_by);
             match &record.point.target {
-                DecisionTarget::L9Construction {
-                    occurrence_id,
-                    rule_id,
-                    ..
-                } => {
-                    let o = occ.iter_mut().find(|o| &o.id == occurrence_id).unwrap();
-                    let display = &pools[rule_id.as_str()].sense_display_map[id];
-                    o.status = AnalysisStatus::Observed;
-                    o.resolved_sense_id = Some(id.clone());
-                    o.candidate_sense_ids.clear();
-                    o.refined_role = Some(display.label.clone());
-                    o.clause_relation_kind =
-                        display.clause_relation_kind.or(o.clause_relation_kind);
-                    o.evidence.push(evidence);
-                    for r in rels
-                        .iter_mut()
-                        .filter(|r| r.related_occurrence_id.as_ref() == Some(occurrence_id))
-                    {
-                        r.status = o.status;
-                        r.resolved_sense_id = o.resolved_sense_id.clone();
-                        r.candidate_sense_ids.clear();
-                        r.short_label = display.label.chars().take(4).collect();
-                        r.refined_role_title = display.label.clone();
-                        r.clause_relation_kind = o.clause_relation_kind;
-                    }
-                }
                 DecisionTarget::L9Relation {
                     relation_id,
                     rule_id,
@@ -246,6 +293,20 @@ impl Pipeline<'_> {
                 _ => {}
             }
         }
+    }
+
+    #[allow(dead_code)]
+    pub fn select_senses(
+        &mut self,
+        ms: &[MorphemeToken],
+        morph: &MorphologyArtifact,
+        pools: &HashMap<&str, &DisambiguationPool>,
+        occ: &mut [ConstructionOccurrence],
+        rels: &mut [RelationExplanation],
+        groups: &mut [MorphologyGroupExplanation],
+    ) {
+        self.select_construction_senses(ms, pools, occ, rels);
+        self.select_remaining_senses(ms, morph, pools, rels, groups);
     }
 
     pub fn apply_voice(&self, morph: &mut MorphologyArtifact) {

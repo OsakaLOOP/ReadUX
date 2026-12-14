@@ -48,7 +48,7 @@ pub(crate) fn analyze_with_pipeline(
     morphology: &MorphologyArtifact,
     phrase: &PhraseArtifact,
     alignment: &SourceAlignmentIndex,
-    pipeline: Option<&mut crate::disambiguation::Pipeline<'_>>,
+    mut pipeline: Option<&mut crate::disambiguation::Pipeline<'_>>,
 ) -> ConstructionArtifact {
     let cat = catalog();
     let ctx = EvalContext::build(text, source_tokens, morphemes, morphology, phrase, alignment);
@@ -156,12 +156,99 @@ pub(crate) fn analyze_with_pipeline(
     // 按全文起始坐标 + Pass 排序并赋予稳定 ID
     occurrences.sort_by_key(|o| (o.full_span_range[0], o.pass, o.skeleton_ranges[0][0]));
 
-    // ---------------- 构建多维查询索引 ----------------
+    // ---------------- 初始化构式候选池并构建子域 B 关系（含可拆分构式的休眠回退） ----------------
+    for occ in &mut occurrences {
+        let Some(rule) = cat.rules.iter().find(|r| r.id == occ.rule_id) else { continue };
+        let hard = rule.disambiguation_pool.as_ref().is_some_and(|pool|
+            pool.hard_branches.iter().any(|w| w.strip_prefix("variant:")
+                .is_some_and(|v| occ.variant_ids.iter().any(|id| id == v))));
+        if rule.deterministic || hard {
+            occ.status = crate::phrase::AnalysisStatus::Observed;
+            occ.candidate_sense_ids.clear();
+        } else if let Some(pool) = &rule.disambiguation_pool {
+            occ.candidate_sense_ids = pool.candidates(&mut occ.resolved_sense_id);
+            occ.status = crate::phrase::AnalysisStatus::Candidate;
+        }
+    }
+    let (mut relation_explanations, dormant_relations) =
+        crate::construction_relations::build_relation_explanations_with_dormant(
+            text,
+            source_tokens,
+            morphemes,
+            morphology,
+            phrase,
+            &occurrences,
+            &cat.relation_rules,
+        );
+    let pools: HashMap<&str, &crate::disambiguation::DisambiguationPool> = cat
+        .rules
+        .iter()
+        .filter_map(|r| Some((r.id.as_str(), r.disambiguation_pool.as_ref()?)))
+        .chain(
+            cat.relation_rules
+                .iter()
+                .filter_map(|r| Some((r.id.as_str(), r.disambiguation_pool.as_ref()?))),
+        )
+        .chain(
+            cat.morphology_group_rules
+                .iter()
+                .filter_map(|r| Some((r.id.as_str(), r.disambiguation_pool.as_ref()?))),
+        )
+        .collect();
+    if let Some(pipeline) = pipeline.as_deref_mut() {
+        let split_occ_ids = pipeline.select_construction_senses(
+            morphemes,
+            &pools,
+            &mut occurrences,
+            &mut relation_explanations,
+        );
+        if !split_occ_ids.is_empty() {
+            let split_entries: HashMap<&str, &str> = occurrences
+                .iter()
+                .filter(|o| split_occ_ids.iter().any(|sid| sid == &o.id))
+                .map(|o| (o.id.as_str(), o.entry_id.as_str()))
+                .collect();
+            relation_explanations.retain(|r| {
+                let Some(rid) = r.related_occurrence_id.as_deref() else {
+                    return true;
+                };
+                !split_entries
+                    .get(rid)
+                    .is_some_and(|&entry_id| entry_id == r.entry_id)
+            });
+            for r in &mut relation_explanations {
+                if let Some(rid) = r.related_occurrence_id.as_deref() {
+                    if split_entries.contains_key(rid) {
+                        r.related_occurrence_id = None;
+                    }
+                }
+            }
+            for (occ_id, rel) in dormant_relations {
+                if split_entries.contains_key(occ_id.as_str())
+                    && !relation_explanations.iter().any(|existing| existing.id == rel.id)
+                {
+                    relation_explanations.push(rel);
+                }
+            }
+            relation_explanations.sort_by_key(|r| {
+                (
+                    r.source_range[0],
+                    r.representative_range[0],
+                    r.target_range[0],
+                )
+            });
+        }
+    }
+
+    // ---------------- 构建多维查询索引与连续活用分组 ----------------
     let mut morpheme_index: BTreeMap<usize, Vec<MorphemeConstructionRef>> = BTreeMap::new();
     let mut category_index: BTreeMap<String, Vec<String>> = BTreeMap::new();
     let mut shadowed_set: BTreeSet<String> = BTreeSet::new();
 
     for occ in &occurrences {
+        if occ.superseded_by_occurrence_id.as_deref() == Some("split:literal") {
+            continue;
+        }
         category_index
             .entry(occ.category.code().to_string())
             .or_default()
@@ -220,29 +307,6 @@ pub(crate) fn analyze_with_pipeline(
         }
     }
 
-    // ---------------- 构建统一复句逻辑关系层与子域 B/C 产物 ----------------
-    for occ in &mut occurrences {
-        let Some(rule) = cat.rules.iter().find(|r| r.id == occ.rule_id) else { continue };
-        let hard = rule.disambiguation_pool.as_ref().is_some_and(|pool|
-            pool.hard_branches.iter().any(|w| w.strip_prefix("variant:")
-                .is_some_and(|v| occ.variant_ids.iter().any(|id| id == v))));
-        if rule.deterministic || hard {
-            occ.status = crate::phrase::AnalysisStatus::Observed;
-            occ.candidate_sense_ids.clear();
-        } else if let Some(pool) = &rule.disambiguation_pool {
-            occ.candidate_sense_ids = pool.candidates(&mut occ.resolved_sense_id);
-            occ.status = crate::phrase::AnalysisStatus::Candidate;
-        }
-    }
-    let mut relation_explanations = crate::construction_relations::build_relation_explanations(
-        text,
-        source_tokens,
-        morphemes,
-        morphology,
-        phrase,
-        &occurrences,
-        &cat.relation_rules,
-    );
     let shadowed_l4_set: HashSet<String> = shadowed_set.iter().cloned().collect();
     let mut morphology_groups = crate::construction_morphology_groups::build_morphology_groups(
         text,
@@ -253,11 +317,13 @@ pub(crate) fn analyze_with_pipeline(
         &shadowed_l4_set,
     );
     if let Some(pipeline) = pipeline {
-        let pools = cat.rules.iter().filter_map(|r| Some((r.id.as_str(), r.disambiguation_pool.as_ref()?)))
-            .chain(cat.relation_rules.iter().filter_map(|r| Some((r.id.as_str(), r.disambiguation_pool.as_ref()?))))
-            .chain(cat.morphology_group_rules.iter().filter_map(|r| Some((r.id.as_str(), r.disambiguation_pool.as_ref()?))))
-            .collect();
-        pipeline.select_senses(morphemes, morphology, &pools, &mut occurrences, &mut relation_explanations, &mut morphology_groups);
+        pipeline.select_remaining_senses(
+            morphemes,
+            morphology,
+            &pools,
+            &mut relation_explanations,
+            &mut morphology_groups,
+        );
     }
     let clause_relations = build_clause_relations(&ctx, &occurrences);
     let grammar_index = build_unified_grammar_index(

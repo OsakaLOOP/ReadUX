@@ -260,9 +260,15 @@ fn try_match_local_rule(
     // ---------- 负向排除检查（前置） ----------
     for ex in exclusions {
         if ex == "require_clause_initial" {
+            let prev_in_same_bunsetsu = actual_start_m > 0
+                && !ctx.is_punct_or_comma(actual_start_m - 1)
+                && ctx.morpheme_to_bunsetsu[actual_start_m - 1].is_some()
+                && ctx.morpheme_to_bunsetsu[actual_start_m - 1]
+                    == ctx.morpheme_to_bunsetsu[actual_start_m];
             let is_init = actual_start_m == 0
-                || ctx.is_punct_or_comma(actual_start_m - 1)
-                || ctx.ud_pos(actual_start_m - 1) == Some(UdPos::Cconj);
+                || (!prev_in_same_bunsetsu
+                    && (ctx.is_punct_or_comma(actual_start_m - 1)
+                        || ctx.ud_pos(actual_start_m - 1) == Some(UdPos::Cconj)));
             if !is_init {
                 diagnostics.push(ConstructionDiagnostic {
                     rule_id: rule.id.clone(),
@@ -388,16 +394,30 @@ fn try_match_local_rule(
                 }
             }
         } else if ex == "exclude_followed_by_speech_verb" {
-            for probe in (end_m + 1)..=(end_m + 2).min(ctx.morphemes.len().saturating_sub(1)) {
-                if ctx.is_punct_or_comma(probe) {
-                    break;
-                }
-                let lem = ctx.primary_lemma(probe);
-                if matches!(
-                    lem.as_str(),
-                    "言う" | "いう" | "思う" | "聞く" | "話す" | "考える" | "感じる" | "伝える" | "頼む" | "命じる" | "指示" | "書く" | "呼ぶ" | "決める"
-                ) {
-                    return None;
+            let ends_with_topic_wa_ba = matches!(
+                ctx.morphemes[end_m].surface.as_str(),
+                "は" | "ば" | "も"
+            );
+            if !ends_with_topic_wa_ba {
+                for probe in (end_m + 1)..=(end_m + 2).min(ctx.morphemes.len().saturating_sub(1)) {
+                    if ctx.is_punct_or_comma(probe) {
+                        break;
+                    }
+                    let lem = ctx.primary_lemma(probe);
+                    let is_demo_iu = matches!(lem.as_str(), "言う" | "いう")
+                        && probe > end_m + 1
+                        && matches!(
+                            ctx.morphemes[probe - 1].surface.as_str(),
+                            "そう" | "こう" | "ああ" | "どう"
+                        );
+                    if !is_demo_iu
+                        && matches!(
+                            lem.as_str(),
+                            "言う" | "いう" | "思う" | "聞く" | "話す" | "考える" | "感じる" | "伝える" | "頼む" | "命じる" | "指示" | "書く" | "呼ぶ" | "決める"
+                        )
+                    {
+                        return None;
+                    }
                 }
             }
         } else if ex == "exclude_followed_by_perception_verb" {
@@ -492,15 +512,11 @@ fn try_match_local_rule(
         .max(skel_char_range[1]);
 
     if let Some(ant_spec) = antecedent {
-        if actual_start_m == 0 {
-            return None;
-        }
-        // 优先检测成对引号域前接（「…」という / 「…」って / 「…」というわけだ）
-        let prev_m = actual_start_m - 1;
-        let quote_ant = if matches!(ctx.morphemes[prev_m].surface.as_str(), "」" | "』")
+        let quote_ant = if actual_start_m > 0
+            && matches!(ctx.morphemes[actual_start_m - 1].surface.as_str(), "」" | "』")
             && ant_spec.accept.iter().any(|a| a == "quoted_span")
         {
-            ctx.quote_scope_ending_at(ctx.morphemes[prev_m].char_range[1])
+            ctx.quote_scope_ending_at(ctx.morphemes[actual_start_m - 1].char_range[1])
         } else {
             None
         };
@@ -526,9 +542,13 @@ fn try_match_local_rule(
                 morpheme_indices: ant_indices,
                 grammatical_form: Some("引号引语".into()),
             });
+        } else if actual_start_m == 0 {
+            if !ant_spec.optional {
+                return None;
+            }
         } else {
             // 识别并回退跳过前接连体桥（の / な / である / だ）
-            let mut head_m = prev_m;
+            let mut head_m = actual_start_m - 1;
             let mut linking_bridge: Option<&'static str> = None;
             let allow_no = ant_spec.linking_bridges.is_empty()
                 || ant_spec.linking_bridges.iter().any(|b| b == "no");
@@ -579,130 +599,121 @@ fn try_match_local_rule(
                 head_m -= 1;
             }
 
-            if ctx.is_punct_or_comma(head_m) {
-                return None;
-            }
-            if !ctx.same_quote_scope(head_m, actual_start_m) {
-                return None;
-            }
-
-            // 检查排除前接词性/词元（如 5人以上 -> NUM）
-            for ex in exclusions {
-                if let Some(pos_list) = ex.strip_prefix("exclude_antecedent_pos:") {
-                    let ant_b = ctx.morpheme_to_bunsetsu[head_m];
-                    let has_excluded = pos_list.split(',').any(|tag| {
-                        let target_pos = UdPos::from_str_tag(tag);
-                        if target_pos.is_some() && ctx.ud_pos(head_m) == target_pos {
-                            return true;
-                        }
-                        if tag == "NUM" {
-                            if let Some(bi) = ant_b {
-                                let b = &ctx.phrase.bunsetsu[bi];
-                                let has_num = b
-                                    .morpheme_indices
-                                    .iter()
-                                    .any(|&m| m <= head_m && ctx.ud_pos(m) == Some(UdPos::Num));
-                                let is_pred = b.is_predicate;
-                                if has_num && !is_pred {
-                                    return true;
+            if ctx.is_punct_or_comma(head_m) || !ctx.same_quote_scope(head_m, actual_start_m) {
+                if !ant_spec.optional {
+                    return None;
+                }
+            } else {
+                // 检查排除前接词性/词元（如 5人以上 -> NUM）
+                for ex in exclusions {
+                    if let Some(pos_list) = ex.strip_prefix("exclude_antecedent_pos:") {
+                        let ant_b = ctx.morpheme_to_bunsetsu[head_m];
+                        let has_excluded = pos_list.split(',').any(|tag| {
+                            let target_pos = UdPos::from_str_tag(tag);
+                            if target_pos.is_some() && ctx.ud_pos(head_m) == target_pos {
+                                return true;
+                            }
+                            if tag == "NUM" {
+                                if let Some(bi) = ant_b {
+                                    let b = &ctx.phrase.bunsetsu[bi];
+                                    let has_num = b
+                                        .morpheme_indices
+                                        .iter()
+                                        .any(|&m| m <= head_m && ctx.ud_pos(m) == Some(UdPos::Num));
+                                    let is_pred = b.is_predicate;
+                                    if has_num && !is_pred {
+                                        return true;
+                                    }
                                 }
                             }
-                        }
-                        false
-                    });
-                    if has_excluded {
-                        diagnostics.push(ConstructionDiagnostic {
-                            rule_id: rule.id.clone(),
-                            pass: rule.pass,
-                            outcome: "excluded".into(),
-                            char_range: skel_char_range,
-                            surface: skel_surface,
-                            reason: format!("前接成分命中排除词性（{ex}），如数量基准非接续构式"),
+                            false
                         });
-                        return None;
-                    }
-                } else if let Some(lem_list) = ex.strip_prefix("exclude_antecedent_lemmas:") {
-                    let cands = ctx.lemma_candidates(head_m);
-                    if lem_list.split(',').any(|l| cands.iter().any(|c| c == l)) {
-                        return None;
-                    }
-                } else if ex == "exclude_antecedent_volitional" {
-                    if ctx.has_l4_operator(head_m, "volitional")
-                        || ctx.unidic_cform(head_m).starts_with("意志推量形")
-                    {
-                        return None;
+                        if has_excluded {
+                            diagnostics.push(ConstructionDiagnostic {
+                                rule_id: rule.id.clone(),
+                                pass: rule.pass,
+                                outcome: "excluded".into(),
+                                char_range: skel_char_range,
+                                surface: skel_surface,
+                                reason: format!("前接成分命中排除词性（{ex}），如数量基准非接续构式"),
+                            });
+                            return None;
+                        }
+                    } else if let Some(lem_list) = ex.strip_prefix("exclude_antecedent_lemmas:") {
+                        let cands = ctx.lemma_candidates(head_m);
+                        if lem_list.split(',').any(|l| cands.iter().any(|c| c == l)) {
+                            return None;
+                        }
+                    } else if ex == "exclude_antecedent_volitional" {
+                        if ctx.has_l4_operator(head_m, "volitional")
+                            || ctx.unidic_cform(head_m).starts_with("意志推量形")
+                        {
+                            return None;
+                        }
                     }
                 }
+
+                // 检查前接语法类型资格（学校语法条件）
+                let kind_hit = classify_antecedent_kind(ctx, head_m, linking_bridge, &ant_spec.accept);
+                let dep_class = ant_spec.dep_class.as_deref().unwrap_or("any_connected");
+                let ant_check_ms: Vec<usize> = if let Some(bi) = ctx.morpheme_to_bunsetsu[head_m] {
+                    ctx.phrase.bunsetsu[bi]
+                        .morpheme_indices
+                        .iter()
+                        .copied()
+                        .filter(|&m| m < actual_start_m)
+                        .collect()
+                } else {
+                    vec![head_m]
+                };
+                let dep_hit = kind_hit
+                    .as_ref()
+                    .and_then(|_| ctx.check_dep_class(&ant_check_ms, &skel_morphemes, dep_class));
+
+                if let (Some(matched_kind), Some(dep_ev)) = (kind_hit, dep_hit) {
+                    evidence.push(dep_ev);
+                    evidence.push(format!("antecedent_kind:{matched_kind}"));
+
+                    let expand = ant_spec.expand.as_deref().unwrap_or("phrase");
+                    let (ant_surface, ant_range, ant_indices, ant_form) =
+                        ctx.expand_antecedent_slot(head_m, actual_start_m, expand);
+                    if let Some(bi) = ctx.morpheme_to_bunsetsu[head_m] {
+                        antecedent_is_negative = ctx.bunsetsu_has_l4_operator(bi, "negative");
+                        antecedent_is_past = ctx.bunsetsu_has_past(bi);
+                        antecedent_is_te_iru = ctx.bunsetsu_has_te_iru(bi);
+                    }
+                    let ant_lemma = ctx.primary_lemma(head_m);
+                    antecedent_is_non_volitional = matches!(
+                        ant_lemma.as_str(),
+                        "沈む" | "降る" | "終わる" | "始まる" | "消える" | "落ちる" | "枯れる" | "崩れる" | "明ける" | "暮れる" | "死ぬ" | "倒れる" | "咲く" | "生まれる" | "変わる"
+                    );
+
+                    full_start = full_start.min(ant_range[0]);
+                    matched_antecedent_kind = Some(matched_kind);
+                    antecedent_head_m = Some(head_m);
+                    slots.push(BoundSlot {
+                        name: "antecedent".into(),
+                        role: "argument".into(),
+                        surface: ant_surface,
+                        char_range: ant_range,
+                        morpheme_indices: ant_indices,
+                        grammatical_form: ant_form,
+                    });
+                } else if !ant_spec.optional {
+                    diagnostics.push(ConstructionDiagnostic {
+                        rule_id: rule.id.clone(),
+                        pass: rule.pass,
+                        outcome: "excluded".into(),
+                        char_range: skel_char_range,
+                        surface: skel_surface,
+                        reason: format!(
+                            "前接「{}」不满足接续或依存条件（允许：{:?} / {dep_class}）",
+                            ctx.morphemes[head_m].surface, ant_spec.accept
+                        ),
+                    });
+                    return None;
+                }
             }
-
-            // 检查前接语法类型资格（学校语法条件）
-            let kind_hit = classify_antecedent_kind(ctx, head_m, linking_bridge, &ant_spec.accept);
-            let Some(matched_kind) = kind_hit else {
-                diagnostics.push(ConstructionDiagnostic {
-                    rule_id: rule.id.clone(),
-                    pass: rule.pass,
-                    outcome: "excluded".into(),
-                    char_range: skel_char_range,
-                    surface: skel_surface,
-                    reason: format!(
-                        "前接「{}」不满足学校语法接续条件（允许：{:?}）",
-                        ctx.morphemes[head_m].surface, ant_spec.accept
-                    ),
-                });
-                return None;
-            };
-
-            // 检查容错 UD 依存关系类
-            let dep_class = ant_spec.dep_class.as_deref().unwrap_or("any_connected");
-            let ant_check_ms: Vec<usize> = if let Some(bi) = ctx.morpheme_to_bunsetsu[head_m] {
-                ctx.phrase.bunsetsu[bi]
-                    .morpheme_indices
-                    .iter()
-                    .copied()
-                    .filter(|&m| m < actual_start_m)
-                    .collect()
-            } else {
-                vec![head_m]
-            };
-            let Some(dep_ev) = ctx.check_dep_class(&ant_check_ms, &skel_morphemes, dep_class) else {
-                diagnostics.push(ConstructionDiagnostic {
-                    rule_id: rule.id.clone(),
-                    pass: rule.pass,
-                    outcome: "excluded".into(),
-                    char_range: skel_char_range,
-                    surface: skel_surface,
-                    reason: format!("前接与骨架之间缺少容错 UD 关系类 {dep_class}"),
-                });
-                return None;
-            };
-            evidence.push(dep_ev);
-            evidence.push(format!("antecedent_kind:{matched_kind}"));
-
-            let expand = ant_spec.expand.as_deref().unwrap_or("phrase");
-            let (ant_surface, ant_range, ant_indices, ant_form) =
-                ctx.expand_antecedent_slot(head_m, actual_start_m, expand);
-            if let Some(bi) = ctx.morpheme_to_bunsetsu[head_m] {
-                antecedent_is_negative = ctx.bunsetsu_has_l4_operator(bi, "negative");
-                antecedent_is_past = ctx.bunsetsu_has_past(bi);
-                antecedent_is_te_iru = ctx.bunsetsu_has_te_iru(bi);
-            }
-            let ant_lemma = ctx.primary_lemma(head_m);
-            antecedent_is_non_volitional = matches!(
-                ant_lemma.as_str(),
-                "沈む" | "降る" | "終わる" | "始まる" | "消える" | "落ちる" | "枯れる" | "崩れる" | "明ける" | "暮れる" | "死ぬ" | "倒れる" | "咲く" | "生まれる" | "変わる"
-            );
-
-            full_start = full_start.min(ant_range[0]);
-            matched_antecedent_kind = Some(matched_kind);
-            antecedent_head_m = Some(head_m);
-            slots.push(BoundSlot {
-                name: "antecedent".into(),
-                role: "argument".into(),
-                surface: ant_surface,
-                char_range: ant_range,
-                morpheme_indices: ant_indices,
-                grammatical_form: ant_form,
-            });
         }
     }
 
@@ -794,11 +805,14 @@ fn try_match_local_rule(
                 {
                     target_m += 1;
                 }
+                let same_bunsetsu_head = ctx.morpheme_to_bunsetsu[target_m].is_some()
+                    && ctx.morpheme_to_bunsetsu[target_m] == ctx.morpheme_to_bunsetsu[actual_start_m];
                 let is_nom = ctx.ud_pos(target_m).is_some_and(|p| p.is_nominal())
-                    || ctx.morpheme_to_bunsetsu[target_m].is_some_and(|bi| {
-                        ctx.phrase.bunsetsu[bi].head_identity.ud_pos.is_nominal()
-                            || ctx.bunsetsu_has_l4_operator(bi, "nominalization")
-                    });
+                    || (!same_bunsetsu_head
+                        && ctx.morpheme_to_bunsetsu[target_m].is_some_and(|bi| {
+                            ctx.phrase.bunsetsu[bi].head_identity.ud_pos.is_nominal()
+                                || ctx.bunsetsu_has_l4_operator(bi, "nominalization")
+                        }));
                 if !is_nom {
                     if !cons_spec.optional {
                         return None;

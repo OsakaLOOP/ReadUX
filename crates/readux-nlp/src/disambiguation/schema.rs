@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "readux.disambiguation.v1";
-pub const SLOT_COUNT: usize = 192;
+pub const SLOT_COUNT: usize = 256;
 pub const VOICE: [(&str, &str, &str); 4] = [
     ("passive", "被动", "主语承受他人的动作或受到影响。"),
     ("potential", "可能", "表示具有能力或条件允许。"),

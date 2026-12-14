@@ -173,9 +173,15 @@ fn quote_complement_spans_full_quote_and_comitative_to_hanasu_stays_oblique() {
     b_to_sent.insert(0usize, 0usize);
     b_to_sent.insert(1usize, 0usize);
     b_to_sent.insert(2usize, 0usize);
+    let empty_morph = crate::morphology::MorphologyArtifact {
+        schema: crate::morphology::SCHEMA.into(),
+        chains: vec![],
+        occurrences: vec![],
+        diagnostics: vec![],
+    };
     let relations = build_basic_case_relations(
-        &morphs, &tis, &scopes, &ls, &bunsetsu, &id_to_b_idx, &b_to_sent,
-        &HashMap::new(), &[], &HashMap::new(), &HashMap::new(),
+        &morphs, &empty_morph, &tis, &scopes, &ls, &bunsetsu, &id_to_b_idx, &b_to_sent,
+        &HashMap::new(), &[], &HashMap::new(), &HashMap::new(), &[],
     );
     assert_eq!(relations.len(), 2);
     assert_eq!(relations[0].role, BasicArgumentRole::QuoteComplement);
@@ -231,9 +237,15 @@ fn zero_marked_bare_nominals_and_repaired_dep_connective_clauses() {
     b_to_sent.insert(0usize, 0usize);
     b_to_sent.insert(1usize, 0usize);
     b_to_sent.insert(2usize, 0usize);
+    let empty_morph = crate::morphology::MorphologyArtifact {
+        schema: crate::morphology::SCHEMA.into(),
+        chains: vec![],
+        occurrences: vec![],
+        diagnostics: vec![],
+    };
     let relations = build_basic_case_relations(
-        &morphs, &tis, &scopes, &ls, &bunsetsu, &id_to_b_idx, &b_to_sent,
-        &HashMap::new(), &[], &HashMap::new(), &HashMap::new(),
+        &morphs, &empty_morph, &tis, &scopes, &ls, &bunsetsu, &id_to_b_idx, &b_to_sent,
+        &HashMap::new(), &[], &HashMap::new(), &HashMap::new(), &[],
     );
     assert_eq!(relations.len(), 2);
     assert_eq!(relations[0].marker_kind, BasicCaseMarkerKind::ZeroMarked);

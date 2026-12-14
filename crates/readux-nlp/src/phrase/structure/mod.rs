@@ -758,6 +758,7 @@ pub fn build_phrases_and_relations(
     // 3. 构建小句及逻辑句内基础格依存关系（为 L8 提供已闭合词组端点与校验后的谓语目标）。
     let case_relations = build_basic_case_relations(
         morphemes,
+        morphology,
         token_identities,
         quote_scopes,
         logical_sentences,
@@ -768,6 +769,7 @@ pub fn build_phrases_and_relations(
         &phrases,
         &head_to_phrase_ids,
         &coord_member_to_phrase,
+        &modifications,
     );
 
     // 若某对文节已建立 QuoteComplement（如「逃げなきゃ、って -> 思っちゃって」），

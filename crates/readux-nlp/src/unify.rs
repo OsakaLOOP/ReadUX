@@ -301,3 +301,390 @@ fn assemble(
         elapsed_ms: 0.0,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::disambiguation::{
+        DecisionOutcome, DecisionPoint, DecisionTarget, DisambiguationEngine, SentenceInput,
+    };
+
+    fn make_unidic_provider_tokens(
+        specs: &[(&str, &str, &str, &str, &str, &str, &str)],
+    ) -> (String, SourceAnalysis) {
+        let mut text = String::new();
+        let mut tokens = Vec::new();
+        let mut char_cursor = 0usize;
+        let mut byte_cursor = 0usize;
+        for (idx, &(surf, pos1, pos2, pos3, ctype, cform, lemma)) in specs.iter().enumerate() {
+            let char_len = surf.chars().count();
+            let byte_len = surf.len();
+            text.push_str(surf);
+            let mut cols = vec!["*"; 29];
+            cols[0] = pos1;
+            cols[1] = if pos2.is_empty() { "*" } else { pos2 };
+            cols[2] = if pos3.is_empty() { "*" } else { pos3 };
+            cols[4] = if ctype.is_empty() { "*" } else { ctype };
+            cols[5] = if cform.is_empty() { "*" } else { cform };
+            cols[7] = lemma;
+            cols[8] = surf;
+            cols[10] = lemma;
+            let raw = cols.join(",");
+            tokens.push(ProviderToken {
+                index: idx,
+                surface: surf.to_string(),
+                char_range: [char_cursor, char_cursor + char_len],
+                byte_range: [byte_cursor, byte_cursor + byte_len],
+                lexicon_type: "system".into(),
+                left_id: 0,
+                right_id: 0,
+                word_cost: 0,
+                total_cost: 0,
+                raw_feature: raw.clone(),
+                fields: crate::sources::parse_fields(&raw, false).unwrap(),
+            });
+            char_cursor += char_len;
+            byte_cursor += byte_len;
+        }
+        let meta = ProviderMetadata {
+            id: "unidic-cwj".into(),
+            version: "test".into(),
+            dictionary_sha256: "test".into(),
+            field_schema: "unidic-29".into(),
+            max_grouping_length: 0,
+            ignore_space: false,
+        };
+        let source = SourceAnalysis {
+            runs: vec![SourceRun {
+                provider: meta,
+                char_range: [0, char_cursor],
+                token_range: [0, tokens.len()],
+            }],
+            tokens,
+        };
+        (text, source)
+    }
+
+    fn run_unify(
+        specs: &[(&str, &str, &str, &str, &str, &str, &str)],
+        engine: &mut dyn DisambiguationEngine,
+    ) -> UnifiedDocument {
+        let (text, source) = make_unidic_provider_tokens(specs);
+        let prepared = crate::prepare::prepare_text(&text);
+        let routing = crate::routing::select_register(&prepared.text, Register::Cwj);
+        unify_with_engine(&prepared, source, routing, &[], engine).unwrap()
+    }
+
+    #[test]
+    fn wagahai_ha_leak_regression_excludes_non_topic_ha() {
+        let cases: &[(&str, &[(&str, &str, &str, &str, &str, &str, &str)], &[&str])] = &[
+            (
+                "挑撥するのはよくない。",
+                &[
+                    ("挑撥", "名詞", "普通名詞", "サ変可能", "", "", "挑撥"),
+                    ("する", "動詞", "非自立可能", "", "サ行変格", "連体形-一般", "為る"),
+                    ("の", "助詞", "準体助詞", "", "", "", "の"),
+                    ("は", "助詞", "係助詞", "", "", "", "は"),
+                    ("よく", "形容詞", "一般", "", "形容詞", "連用形-ウ音便", "良い"),
+                    ("ない", "形容詞", "非自立可能", "", "形容詞", "終止形-一般", "無い"),
+                    ("。", "補助記号", "句点", "", "", "", "。"),
+                ],
+                &["relation.stack.no_case"],
+            ),
+            (
+                "投げ出されては困る。",
+                &[
+                    ("投げ出さ", "動詞", "一般", "", "五段-サ行", "未然形-一般", "投げ出す"),
+                    ("れ", "助動詞", "", "", "助動詞-レル", "連用形-一般", "れる"),
+                    ("て", "助詞", "接続助詞", "", "", "", "て"),
+                    ("は", "助詞", "係助詞", "", "", "", "は"),
+                    ("困る", "動詞", "一般", "", "五段-ラ行", "終止形-一般", "困る"),
+                    ("。", "補助記号", "句点", "", "", "", "。"),
+                ],
+                &["relation.mod.conditional_clause"],
+            ),
+            (
+                "上手には書けない。",
+                &[
+                    ("上手", "名詞", "普通名詞", "形状詞可能", "", "", "上手"),
+                    ("に", "助動詞", "", "", "助動詞-ダ", "連用形-ニ", "だ"),
+                    ("は", "助詞", "係助詞", "", "", "", "は"),
+                    ("書け", "動詞", "一般", "", "下一段-カ行", "未然形-一般", "書く"),
+                    ("ない", "助動詞", "", "", "助動詞-ナイ", "終止形-一般", "ない"),
+                    ("。", "補助記号", "句点", "", "", "", "。"),
+                ],
+                &["relation.case.adverbial_ha"],
+            ),
+            (
+                "若くはない。",
+                &[
+                    ("若く", "形容詞", "一般", "", "形容詞", "連用形-一般", "若い"),
+                    ("は", "助詞", "係助詞", "", "", "", "は"),
+                    ("ない", "形容詞", "非自立可能", "", "形容詞", "終止形-一般", "無い"),
+                    ("。", "補助記号", "句点", "", "", "", "。"),
+                ],
+                &[],
+            ),
+            (
+                "取れん事はない。",
+                &[
+                    ("取れ", "動詞", "一般", "", "下一段-ラ行", "未然形-一般", "取れる"),
+                    ("ん", "助動詞", "", "", "助動詞-ヌ", "連体形-撥音便", "ず"),
+                    ("事", "名詞", "普通名詞", "一般", "", "", "事"),
+                    ("は", "助詞", "係助詞", "", "", "", "は"),
+                    ("ない", "形容詞", "非自立可能", "", "形容詞", "終止形-一般", "無い"),
+                    ("。", "補助記号", "句点", "", "", "", "。"),
+                ],
+                &[],
+            ),
+            (
+                "教師ほどつらいものはない。",
+                &[
+                    ("教師", "名詞", "普通名詞", "一般", "", "", "教師"),
+                    ("ほど", "助詞", "副助詞", "", "", "", "ほど"),
+                    ("つらい", "形容詞", "一般", "", "形容詞", "連体形-一般", "辛い"),
+                    ("もの", "名詞", "普通名詞", "サ変可能", "", "", "物"),
+                    ("は", "助詞", "係助詞", "", "", "", "は"),
+                    ("ない", "形容詞", "非自立可能", "", "形容詞", "終止形-一般", "無い"),
+                    ("。", "補助記号", "句点", "", "", "", "。"),
+                ],
+                &["construction.hodo_nai"],
+            ),
+            (
+                "猫には相違ない。",
+                &[
+                    ("猫", "名詞", "普通名詞", "一般", "", "", "猫"),
+                    ("に", "助詞", "格助詞", "", "", "", "に"),
+                    ("は", "助詞", "係助詞", "", "", "", "は"),
+                    ("相違", "名詞", "普通名詞", "サ変可能", "", "", "相違"),
+                    ("ない", "形容詞", "非自立可能", "", "形容詞", "終止形-一般", "無い"),
+                    ("。", "補助記号", "句点", "", "", "", "。"),
+                ],
+                &[],
+            ),
+            (
+                "食べる為には生きる。",
+                &[
+                    ("食べる", "動詞", "一般", "", "下一段-バ行", "連体形-一般", "食べる"),
+                    ("為", "名詞", "普通名詞", "副詞可能", "", "", "為"),
+                    ("に", "助詞", "格助詞", "", "", "", "に"),
+                    ("は", "助詞", "係助詞", "", "", "", "は"),
+                    ("生きる", "動詞", "一般", "", "下一段-カ行", "終止形-一般", "生きる"),
+                    ("。", "補助記号", "句点", "", "", "", "。"),
+                ],
+                &["construction.tame"],
+            ),
+        ];
+
+        for &(label, specs, expected_entries) in cases {
+            let mut engine = crate::disambiguation::NoOpDisambiguationEngine;
+            let doc = run_unify(specs, &mut engine);
+            let has_case_ha = doc
+                .construction
+                .relation_explanations
+                .iter()
+                .any(|r| r.entry_id == "relation.case.ha");
+            assert!(
+                !has_case_ha,
+                "{label} 不得混入 relation.case.ha：{:?}",
+                doc.construction.relation_explanations
+            );
+            for expected in expected_entries {
+                assert!(
+                    doc.construction
+                        .relation_explanations
+                        .iter()
+                        .any(|r| r.entry_id == *expected),
+                    "{label} 应命中 {expected}：{:?}",
+                    doc.construction.relation_explanations
+                );
+            }
+        }
+    }
+
+    struct LiteralSplitMockEngine;
+    impl DisambiguationEngine for LiteralSplitMockEngine {
+        fn resolve(
+            &mut self,
+            _sentence: &SentenceInput,
+            points: &[DecisionPoint],
+        ) -> Vec<DecisionOutcome> {
+            points
+                .iter()
+                .filter_map(|p| match &p.target {
+                    DecisionTarget::L9Construction { .. }
+                        if p.options.iter().any(|o| o.option_id == "literal_split") =>
+                    {
+                        Some(DecisionOutcome {
+                            decision_id: p.decision_id.clone(),
+                            selected_option_id: "literal_split".into(),
+                            confidence: 0.95,
+                            option_scores: Vec::new(),
+                            resolved_by: "mock_split".into(),
+                        })
+                    }
+                    _ => None,
+                })
+                .collect()
+        }
+    }
+
+    #[test]
+    fn literal_split_disambiguation_hides_construction_unshadows_l4_and_restores_relations() {
+        let specs: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
+            ("猫", "名詞", "普通名詞", "一般", "", "", "猫"),
+            ("に", "助詞", "格助詞", "", "", "", "に"),
+            ("は", "助詞", "係助詞", "", "", "", "は"),
+            ("相違", "名詞", "普通名詞", "サ変可能", "", "", "相違"),
+            ("ない", "形容詞", "非自立可能", "", "形容詞", "終止形-一般", "無い"),
+            ("。", "補助記号", "句点", "", "", "", "。"),
+        ];
+
+        // 1. 默认通道：构式存活、屏蔽内部 L4、抑制底层 relation.stack.ni_ha 且仅构式入队
+        let mut noop = crate::disambiguation::NoOpDisambiguationEngine;
+        let doc_default = run_unify(specs, &mut noop);
+        let occ_default = doc_default
+            .construction
+            .occurrences
+            .iter()
+            .find(|o| o.rule_id == "g3.ni_sooi_nai")
+            .expect("默认应识别 g3.ni_sooi_nai");
+        assert!(occ_default.superseded_by_occurrence_id.is_none());
+        assert!(!doc_default.construction.shadowed_l4_operator_ids.is_empty());
+        assert!(
+            doc_default.construction.relation_explanations.is_empty(),
+            "构式生效时底层 relation.stack.ni_ha 应处于休眠缓冲：{:?}",
+            doc_default.construction.relation_explanations
+        );
+        assert!(
+            !doc_default.disambiguation.decisions.iter().any(|d| matches!(
+                &d.point.target,
+                DecisionTarget::L9Relation { entry_id, .. } if entry_id == "relation.stack.ni_ha"
+            )),
+            "构式生效时底层 relation.stack.ni_ha 不应提前进入消歧队列"
+        );
+
+        // 2. 拆分通道：模型以 >= 0.85 置信度选出 literal_split -> 构式隐藏、L4 去屏蔽、底层关系与消歧点恢复
+        let mut split_engine = LiteralSplitMockEngine;
+        let doc_split = run_unify(specs, &mut split_engine);
+        let occ_split = doc_split
+            .construction
+            .occurrences
+            .iter()
+            .find(|o| o.rule_id == "g3.ni_sooi_nai")
+            .expect("拆分后原始 occurrence 保留审计标记");
+        assert_eq!(
+            occ_split.superseded_by_occurrence_id.as_deref(),
+            Some("split:literal")
+        );
+        assert_eq!(
+            occ_split.resolved_sense_id.as_deref(),
+            Some("literal_split")
+        );
+        assert!(
+            doc_split.construction.shadowed_l4_operator_ids.is_empty(),
+            "拆分后必须释放 shadowed_l4_operator_ids：{:?}",
+            doc_split.construction.shadowed_l4_operator_ids
+        );
+        assert!(
+            doc_split.construction.grammar_index.values().all(|refs| {
+                refs.iter().all(|r| r.target_id != occ_split.id)
+            }),
+            "拆分后构式不得进入 grammar_index"
+        );
+        assert!(
+            doc_split.construction.morpheme_index.values().all(|refs| {
+                refs.iter().all(|r| r.occurrence_id != occ_split.id)
+            }),
+            "拆分后构式不得进入 morpheme_index"
+        );
+        assert!(
+            doc_split
+                .construction
+                .relation_explanations
+                .iter()
+                .any(|r| r.entry_id == "relation.stack.ni_ha"),
+            "拆分后应从休眠缓冲恢复 relation.stack.ni_ha：{:?}",
+            doc_split.construction.relation_explanations
+        );
+        assert!(
+            doc_split.disambiguation.decisions.iter().any(|d| matches!(
+                &d.point.target,
+                DecisionTarget::L9Relation { entry_id, .. } if entry_id == "relation.stack.ni_ha"
+            )),
+            "拆分后恢复的关系应参与第二段消歧队列"
+        );
+    }
+
+    #[test]
+    fn literal_split_non_ha_suppresses_and_restores_inbound_adnominal_modification() {
+        let real_specs: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
+            ("降る", "動詞", "一般", "", "五段-ラ行", "連体形-一般", "降る"),
+            ("恐れ", "名詞", "普通名詞", "一般", "", "", "恐れ"),
+            ("が", "助詞", "格助詞", "", "", "", "が"),
+            ("ある", "動詞", "非自立可能", "", "五段-ラ行", "終止形-一般", "有る"),
+            ("。", "補助記号", "句点", "", "", "", "。"),
+        ];
+
+        // 1. 默认通道：g3.osore_ga_aru 生效时，内部 relation.case.ga 被抑制进休眠缓冲
+        let mut noop = crate::disambiguation::NoOpDisambiguationEngine;
+        let doc_default = run_unify(real_specs, &mut noop);
+        assert!(
+            doc_default
+                .construction
+                .occurrences
+                .iter()
+                .any(|o| o.rule_id == "g3.osore_ga_aru" && o.superseded_by_occurrence_id.is_none()),
+            "应命中 g3.osore_ga_aru：{:?}",
+            doc_default.construction.occurrences
+        );
+        assert!(
+            !doc_default
+                .construction
+                .relation_explanations
+                .iter()
+                .any(|r| r.entry_id == "relation.case.ga"),
+            "构式生效时内部 relation.case.ga 不得并行泄漏：{:?}",
+            doc_default.construction.relation_explanations
+        );
+        assert!(
+            !doc_default.disambiguation.decisions.iter().any(|d| matches!(
+                &d.point.target,
+                DecisionTarget::L9Relation { entry_id, .. }
+                    if entry_id == "relation.case.ga"
+            )),
+            "构式生效时内部 relation.case.ga 不得进入消歧队列"
+        );
+
+        // 2. 拆分通道：选出 literal_split 后，g3.osore_ga_aru 隐藏且底层 relation.case.ga 恢复并进入第二阶段消歧
+        let mut split_engine = LiteralSplitMockEngine;
+        let doc_split = run_unify(real_specs, &mut split_engine);
+        let occ_split = doc_split
+            .construction
+            .occurrences
+            .iter()
+            .find(|o| o.rule_id == "g3.osore_ga_aru")
+            .expect("拆分后应保留 g3.osore_ga_aru 审计记录");
+        assert_eq!(
+            occ_split.superseded_by_occurrence_id.as_deref(),
+            Some("split:literal")
+        );
+        assert!(
+            doc_split
+                .construction
+                .relation_explanations
+                .iter()
+                .any(|r| r.entry_id == "relation.case.ga"),
+            "拆分后应从休眠缓冲恢复 relation.case.ga：{:?}",
+            doc_split.construction.relation_explanations
+        );
+        assert!(
+            doc_split.disambiguation.decisions.iter().any(|d| matches!(
+                &d.point.target,
+                DecisionTarget::L9Relation { entry_id, .. }
+                    if entry_id == "relation.case.ga"
+            )),
+            "恢复后的 relation.case.ga 应参与第二阶段消歧"
+        );
+    }
+}

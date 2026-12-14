@@ -170,7 +170,7 @@ pub(super) fn run_collocation_pass(
 
             let mut evaluated_inflection = None;
             let tail_inflection = if let Some(inf_spec) = &rule.inflection {
-                let Some(eval) = evaluate_construction_inflection(
+                let Some(mut eval) = evaluate_construction_inflection(
                     ctx,
                     inf_spec,
                     pred_m,
@@ -180,15 +180,38 @@ pub(super) fn run_collocation_pass(
                 ) else {
                     continue;
                 };
-                if let Some(&last_tm) = eval.tail_morpheme_indices.last() {
-                    if !pass1_skeleton_morphemes.contains(&last_tm) {
-                        pred_end_m = pred_m.max(last_tm);
+                let crosses_pass1 = eval
+                    .tail_morpheme_indices
+                    .iter()
+                    .any(|m| pass1_skeleton_morphemes.contains(m));
+                if crosses_pass1 {
+                    let allowed_tail: Vec<usize> = eval
+                        .tail_morpheme_indices
+                        .iter()
+                        .copied()
+                        .take_while(|m| !pass1_skeleton_morphemes.contains(m))
+                        .collect();
+                    if allowed_tail.is_empty() {
+                        pred_ms = vec![pred_m];
+                        pred_range = ctx.morphemes[pred_m].char_range;
+                        eval.tail_summary = None;
+                        eval.tail_morpheme_indices.clear();
+                        eval.tail_char_end = None;
+                    } else {
+                        pred_end_m = pred_m.max(*allowed_tail.last().unwrap());
                         pred_ms = (pred_m..=pred_end_m).collect();
                         pred_range = [
                             ctx.morphemes[pred_m].char_range[0],
                             ctx.morphemes[pred_end_m].char_range[1],
                         ];
                     }
+                } else if let Some(&last_tm) = eval.tail_morpheme_indices.last() {
+                    pred_end_m = pred_m.max(last_tm);
+                    pred_ms = (pred_m..=pred_end_m).collect();
+                    pred_range = [
+                        ctx.morphemes[pred_m].char_range[0],
+                        ctx.morphemes[pred_end_m].char_range[1],
+                    ];
                 } else {
                     pred_ms = vec![pred_m];
                     pred_range = ctx.morphemes[pred_m].char_range;

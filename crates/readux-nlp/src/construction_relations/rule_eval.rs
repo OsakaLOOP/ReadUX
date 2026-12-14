@@ -367,6 +367,41 @@ impl<'a> RelContext<'a> {
                         )
                     })
             }
+            "arg_adverbial_ni_or_adv" => {
+                let first_m = eval
+                    .arg_b
+                    .attachments
+                    .case_morpheme_indices
+                    .first()
+                    .copied();
+                let preceded_by_adv_ni = first_m.is_some_and(|fm| {
+                    fm > 0 && {
+                        let prev = &self.morphemes[fm - 1];
+                        let prev_pos0 = prev.pos[0].as_deref().unwrap_or("");
+                        let prev_lemma = prev.lemma.as_deref().unwrap_or("");
+                        (prev.surface == "に"
+                            && prev_pos0 == "助動詞"
+                            && matches!(prev_lemma, "だ" | "ようだ")
+                            && (eval.arg_b.head_identity.ud_pos == UdPos::Adj
+                                || eval.arg_b.head_morpheme_indices.iter().any(|&hm| {
+                                    matches!(
+                                        self.morphemes[hm].pos[0].as_deref(),
+                                        Some("形状詞")
+                                    ) || matches!(
+                                        self.morphemes[hm].pos[2].as_deref(),
+                                        Some("形状詞可能" | "副詞可能")
+                                    ) || matches!(
+                                        self.morphemes[hm].surface.as_str(),
+                                        "よう" | "様" | "そう"
+                                    )
+                                })))
+                            || (prev_pos0 == "副詞"
+                                || eval.arg_b.head_identity.ud_pos == UdPos::Adv)
+                            || (prev_pos0 == "形容詞" && prev.surface.ends_with('く'))
+                    }
+                });
+                preceded_by_adv_ni || eval.arg_b.head_identity.ud_pos == UdPos::Adv
+            }
             "arg_ends_in_continuative" => {
                 let last_non_punct = eval
                     .arg_b

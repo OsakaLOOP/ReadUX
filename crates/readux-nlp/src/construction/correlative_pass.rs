@@ -592,26 +592,64 @@ pub(super) fn run_correlative_pass(
                 }
             }
             "reduplicative_same_lemma" => {
-                // 同词元重复框架：如 読めば読むほど、行くには行ったが
+                // 同词元重复框架：如 読めば読むほど、行くには行ったが、高いことは高いが、努力すればするほど
+                let bunsetsu_has_suru_aux = |b: &crate::phrase::NormalizedBunsetsu| {
+                    b.attachments.auxiliary_morpheme_indices.iter().any(|&m| {
+                        matches!(
+                            ctx.morphemes[m].lemma.as_deref(),
+                            Some("為る" | "する")
+                        )
+                    }) || b.morpheme_indices.iter().any(|&m| {
+                        matches!(
+                            ctx.morphemes[m].lemma.as_deref(),
+                            Some("為る" | "する")
+                        )
+                    })
+                };
                 for (hb_idx, hb) in ctx.phrase.bunsetsu.iter().enumerate() {
-                    if !hb.is_predicate {
+                    if !hb.is_predicate && head_following_sequences.is_empty() {
                         continue;
                     }
                     let Some(&hm) = hb.head_morpheme_indices.first() else {
                         continue;
                     };
+                    let mut split_koto_bunsetsu: Option<usize> = None;
                     let head_ok = (!head_l4_operators.is_empty()
                         && head_l4_operators
                             .iter()
                             .any(|op| ctx.bunsetsu_has_l4_operator(hb_idx, op)))
                         || (!head_following_sequences.is_empty()
-                            && bunsetsu_ends_with_sequence(ctx, hb_idx, head_following_sequences));
+                            && bunsetsu_ends_with_sequence(ctx, hb_idx, head_following_sequences))
+                        || (!head_following_sequences.is_empty()
+                            && hb_idx + 1 < ctx.phrase.bunsetsu.len()
+                            && hb.dep_target_bunsetsu_id.as_deref().is_none_or(|id| {
+                                id == ctx.phrase.bunsetsu[hb_idx + 1].id
+                            })
+                            && {
+                                let nb = &ctx.phrase.bunsetsu[hb_idx + 1];
+                                let nb_ms = clean_endpoint_morphemes(ctx, &nb.morpheme_indices);
+                                let matches_seq = head_following_sequences.iter().any(|seq| {
+                                    nb_ms.len() == seq.len()
+                                        && nb_ms
+                                            .iter()
+                                            .zip(seq.iter())
+                                            .all(|(&m, s)| &ctx.morphemes[m].surface == s)
+                                });
+                                if matches_seq {
+                                    split_koto_bunsetsu = Some(hb_idx + 1);
+                                }
+                                matches_seq
+                            });
                     if !head_ok {
                         continue;
                     }
                     let head_lemma = ctx.primary_lemma(hm);
+                    let head_has_suru = bunsetsu_has_suru_aux(hb);
 
                     for tb_idx in (hb_idx + 1)..ctx.phrase.bunsetsu.len() {
+                        if Some(tb_idx) == split_koto_bunsetsu {
+                            continue;
+                        }
                         let tb = &ctx.phrase.bunsetsu[tb_idx];
                         if !tb.is_predicate {
                             continue;
@@ -622,7 +660,12 @@ pub(super) fn run_correlative_pass(
                         if !ctx.clause_hops(hm, tm).is_some_and(|h| h <= *max_clause_hops) {
                             continue;
                         }
-                        if *require_same_lemma && ctx.primary_lemma(tm) != head_lemma {
+                        let tail_lemma = ctx.primary_lemma(tm);
+                        let tail_has_suru = bunsetsu_has_suru_aux(tb);
+                        let lemma_ok = tail_lemma == head_lemma
+                            || (head_has_suru && matches!(tail_lemma.as_str(), "する" | "為る"))
+                            || (tail_has_suru && matches!(head_lemma.as_str(), "する" | "為る"));
+                        if *require_same_lemma && !lemma_ok {
                             continue;
                         }
                         let tail_ok = (!tail_following_surfaces.is_empty()
@@ -639,12 +682,21 @@ pub(super) fn run_correlative_pass(
                             continue;
                         }
 
-                        let head_ms: Vec<usize> = hb
+                        let mut head_ms: Vec<usize> = hb
                             .morpheme_indices
                             .iter()
                             .copied()
                             .filter(|&m| !ctx.is_punct_or_comma(m))
                             .collect();
+                        if let Some(kb_idx) = split_koto_bunsetsu {
+                            head_ms.extend(
+                                ctx.phrase.bunsetsu[kb_idx]
+                                    .morpheme_indices
+                                    .iter()
+                                    .copied()
+                                    .filter(|&m| !ctx.is_punct_or_comma(m)),
+                            );
+                        }
                         let tail_ms: Vec<usize> = tb
                             .morpheme_indices
                             .iter()
@@ -708,6 +760,7 @@ pub(super) fn run_correlative_pass(
                         t_spec,
                         &rel,
                         sup,
+                        supersedes_tail_rule_ids,
                         diagnostics,
                     );
                     results.extend(cands);
@@ -1267,6 +1320,7 @@ fn run_bi_anchor_rule(
     tail_spec: &BiAnchorEndpointSpec,
     rel: &BiAnchorRelationSpec,
     supersedes_mode: &str,
+    supersedes_tail_rule_ids: &[String],
     diagnostics: &mut Vec<ConstructionDiagnostic>,
 ) -> Vec<RawCandidate> {
     let head_hits = collect_bi_anchor_hits(ctx, prior_occurrences, head_spec);
@@ -1289,6 +1343,21 @@ fn run_bi_anchor_rule(
         for t in &tail_hits {
             if h.char_range == t.char_range {
                 continue;
+            }
+            if rule.id == "g4.hodo_nai" {
+                let inside_hodo_dewa_nai = prior_occurrences.iter().any(|p| {
+                    p.rule_id == "g3.hodo_dewa_nai"
+                        && p.superseded_by_occurrence_id.is_none()
+                        && p.skeleton_ranges.iter().any(|sr| {
+                            h.char_range[0] < sr[1]
+                                && sr[0] < h.char_range[1]
+                                && t.char_range[0] < sr[1]
+                                && sr[0] < t.char_range[1]
+                        })
+                });
+                if inside_hodo_dewa_nai {
+                    continue;
+                }
             }
             if rel.require_head_before_tail && t.char_range[0] < h.char_range[1] {
                 continue;
@@ -1322,6 +1391,22 @@ fn run_bi_anchor_rule(
                 }
                 if matches!(supersedes_mode, "tail" | "both") && !supersedes.contains(tid) {
                     supersedes.push(tid.clone());
+                }
+            }
+            if !supersedes_tail_rule_ids.is_empty() {
+                for p_occ in prior_occurrences {
+                    if supersedes_tail_rule_ids.contains(&p_occ.rule_id)
+                        && p_occ.skeleton_ranges.iter().any(|sr| {
+                            sr[0] < t.char_range[1] && t.char_range[0] < sr[1]
+                        })
+                    {
+                        if !related.contains(&p_occ.id) {
+                            related.push(p_occ.id.clone());
+                        }
+                        if matches!(supersedes_mode, "tail" | "both") && !supersedes.contains(&p_occ.id) {
+                            supersedes.push(p_occ.id.clone());
+                        }
+                    }
                 }
             }
             let mid_range = if t.char_range[0] > h.char_range[1] {

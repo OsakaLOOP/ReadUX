@@ -30,10 +30,10 @@ mod tests;
 
 use lexicon::classify_particle_layer;
 
-/// 为 L7 中的所有有意义句法边生成 L9 子域 B/D `RelationExplanation` 列表。
+/// 为 L7 中的所有有意义句法边生成 L9 子域 B/D `RelationExplanation` 列表，并为可拆分构式记录休眠回退边。
 ///
 /// 匹配与语义分支优先由已编译的 R1/R2 声明式规则清单（`rules`，已按优先级降序排列）驱动。
-pub(crate) fn build_relation_explanations(
+pub(crate) fn build_relation_explanations_with_dormant(
     text: &str,
     source_tokens: &[ProviderToken],
     morphemes: &[MorphemeToken],
@@ -41,34 +41,53 @@ pub(crate) fn build_relation_explanations(
     phrase: &PhraseArtifact,
     occurrences: &[ConstructionOccurrence],
     rules: &[RelationRuleSpec],
-) -> Vec<RelationExplanation> {
+) -> (Vec<RelationExplanation>, Vec<(String, RelationExplanation)>) {
     let helper = RelContext::new(text, source_tokens, morphemes, morphology, phrase, occurrences, rules);
     let mut out: Vec<RelationExplanation> = Vec::new();
+    let mut dormant: Vec<(String, RelationExplanation)> = Vec::new();
     let mut covered_bunsetsu_edges: HashSet<(String, String)> = HashSet::new();
+    let mut dormant_covered_edges: HashSet<(String, String)> = HashSet::new();
 
     // 1. 格关系（含单格助词细类、助词叠加栈、零标记时间/数量与复合格助词关联）
     for cr in &phrase.case_relations {
-        if let Some(rel) = helper.explain_case_relation(cr) {
+        let (rel_opt, fb_opt) = helper.explain_case_relation_with_dormant(cr);
+        if let Some(rel) = rel_opt {
             if let Some(pred_id) = &cr.predicate_bunsetsu_id {
                 covered_bunsetsu_edges.insert((cr.argument_bunsetsu_id.clone(), pred_id.clone()));
             }
             out.push(rel);
         }
+        if let Some((occ_id, fb)) = fb_opt {
+            if let Some(pred_id) = &cr.predicate_bunsetsu_id {
+                dormant_covered_edges.insert((cr.argument_bunsetsu_id.clone(), pred_id.clone()));
+            }
+            dormant.push((occ_id, fb));
+        }
     }
 
     // 2. 修饰与从句关系（含状修细化、连用细化、の连体、格连体、连体句内外关系、副修、限定等）
     for mr in &phrase.modifications {
-        if let Some(rel) = helper.explain_modification(mr) {
+        let (rel_opt, fb_opt) = helper.explain_modification_with_dormant(mr);
+        if let Some(rel) = rel_opt {
             covered_bunsetsu_edges.insert((mr.modifier_id.clone(), mr.head_id.clone()));
             out.push(rel);
+        }
+        if let Some((occ_id, fb)) = fb_opt {
+            dormant_covered_edges.insert((mr.modifier_id.clone(), mr.head_id.clone()));
+            dormant.push((occ_id, fb));
         }
     }
 
     // 3. 并列关系
     for co in &phrase.coordinations {
-        if let Some(rel) = helper.explain_coordination(co) {
+        let (rel_opt, fb_opt) = helper.explain_coordination_with_dormant(co);
+        if let Some(rel) = rel_opt {
             covered_bunsetsu_edges.insert((co.left_bunsetsu_id.clone(), co.right_bunsetsu_id.clone()));
             out.push(rel);
+        }
+        if let Some((occ_id, fb)) = fb_opt {
+            dormant_covered_edges.insert((co.left_bunsetsu_id.clone(), co.right_bunsetsu_id.clone()));
+            dormant.push((occ_id, fb));
         }
     }
 
@@ -89,13 +108,42 @@ pub(crate) fn build_relation_explanations(
         if matches!(b.head_identity.ud_pos, UdPos::Punct | UdPos::Intj | UdPos::Sym) {
             continue;
         }
-        if let Some(rel) = helper.explain_bunsetsu_dep(b, target_id) {
+        let (rel_opt, fb_opt) = helper.explain_bunsetsu_dep_with_dormant(b, target_id);
+        if let Some(rel) = rel_opt {
             out.push(rel);
+        }
+        if let Some((occ_id, fb)) = fb_opt {
+            if !dormant_covered_edges.contains(&(b.id.clone(), target_id.clone())) {
+                dormant.push((occ_id, fb));
+            }
         }
     }
 
     out.sort_by_key(|r| (r.source_range[0], r.representative_range[0], r.target_range[0]));
-    out
+    (out, dormant)
+}
+
+/// 为 L7 中的所有有意义句法边生成 L9 子域 B/D `RelationExplanation` 列表。
+#[allow(dead_code)]
+pub(crate) fn build_relation_explanations(
+    text: &str,
+    source_tokens: &[ProviderToken],
+    morphemes: &[MorphemeToken],
+    morphology: &MorphologyArtifact,
+    phrase: &PhraseArtifact,
+    occurrences: &[ConstructionOccurrence],
+    rules: &[RelationRuleSpec],
+) -> Vec<RelationExplanation> {
+    build_relation_explanations_with_dormant(
+        text,
+        source_tokens,
+        morphemes,
+        morphology,
+        phrase,
+        occurrences,
+        rules,
+    )
+    .0
 }
 
 // ============================================================================
@@ -334,15 +382,20 @@ impl<'a> RelContext<'a> {
         cur
     }
 
-    /// 判断 L7 句法边是否完全落入同一非 G7 构式的连续骨架内部（内部碎片边应予排除）。
-    pub(super) fn is_inside_same_construction_skeleton(
+    pub(super) fn is_splittable_occurrence(occ: &ConstructionOccurrence) -> bool {
+        occ.superseded_by_occurrence_id.is_none()
+            && occ.candidate_sense_ids.iter().any(|s| s == "literal_split")
+    }
+
+    /// 判断 L7 句法边是否完全落入同一非 G7 构式的连续骨架内部，并返回抑制该边的构式实例。
+    pub(super) fn find_skeleton_suppressing_occurrence(
         &self,
         src_b: &NormalizedBunsetsu,
         tgt_b: &NormalizedBunsetsu,
-    ) -> bool {
+    ) -> Option<&'a ConstructionOccurrence> {
         let src_hr = src_b.head_morpheme_range;
         let tgt_hr = tgt_b.head_morpheme_range;
-        self.occurrences.iter().any(|occ| {
+        self.occurrences.iter().find(|occ| {
             if occ.superseded_by_occurrence_id.is_some()
                 || occ.category == ConstructionCategory::IdiomaticCollocation
             {
@@ -354,6 +407,92 @@ impl<'a> RelContext<'a> {
                     && tgt_hr[0] >= sr[0]
                     && tgt_hr[1] <= sr[1]
             })
+        })
+    }
+
+    /// 判断论元标记区间（及无目标谓语或谓语在同骨架内时）是否落入非 G7 构式骨架内部，避免碎片泄漏。
+    pub(super) fn find_marker_inside_construction_skeleton(
+        &self,
+        rep_range: [usize; 2],
+        pred_b: Option<&NormalizedBunsetsu>,
+    ) -> Option<&'a ConstructionOccurrence> {
+        if rep_range[1] <= rep_range[0] {
+            return None;
+        }
+        self.occurrences.iter().find(|occ| {
+            if occ.superseded_by_occurrence_id.is_some()
+                || occ.category == ConstructionCategory::IdiomaticCollocation
+            {
+                return false;
+            }
+            Self::contiguous_skeleton_spans(occ).into_iter().any(|sr| {
+                rep_range[0] >= sr[0]
+                    && rep_range[1] <= sr[1]
+                    && pred_b.is_none_or(|pb| {
+                        pb.head_morpheme_range[0] >= sr[0] && pb.head_morpheme_range[1] <= sr[1]
+                    })
+            })
+        })
+    }
+
+    /// 检查 L7 边是否属于 `g4.niwa_ga_same_lemma` 内部跨越 `spans[0] -> spans[1]` 的 `には` 碎片边。
+    pub(super) fn find_niwa_same_lemma_internal_owner(
+        &self,
+        arg_b: &NormalizedBunsetsu,
+        pred_b: &NormalizedBunsetsu,
+        rep_range: [usize; 2],
+    ) -> Option<&'a ConstructionOccurrence> {
+        if rep_range[1] <= rep_range[0] {
+            return None;
+        }
+        let overlaps = |a: [usize; 2], b: [usize; 2]| a[0] < b[1] && b[0] < a[1];
+        self.occurrences.iter().find(|occ| {
+            if occ.superseded_by_occurrence_id.is_some()
+                || occ.rule_id != "g4.niwa_ga_same_lemma"
+                || occ.skeleton_ranges.len() < 2
+            {
+                return false;
+            }
+            let spans = Self::contiguous_skeleton_spans(occ);
+            let head_r = spans[0];
+            let tail_r = *spans.last().unwrap();
+            overlaps(arg_b.head_morpheme_range, head_r)
+                && overlaps(pred_b.head_morpheme_range, tail_r)
+                && rep_range[0] >= head_r[0]
+                && rep_range[1] <= head_r[1]
+        })
+    }
+
+    /// 检查 `g4.hodo_nai` 命中时位于其 `head` 与否定存在 `tail` 之间且指向 `tail` 的 `は` 论元边。
+    pub(super) fn find_hodo_nai_topic_owner(
+        &self,
+        pred_b: &NormalizedBunsetsu,
+        rep_range: [usize; 2],
+    ) -> Option<&'a ConstructionOccurrence> {
+        if rep_range[1] <= rep_range[0] {
+            return None;
+        }
+        let pred_lemma = self.bunsetsu_head_lemma(pred_b);
+        if !matches!(
+            pred_lemma.as_str(),
+            "ない" | "無い" | "ある" | "有る" | "いる" | "居る" | "おる" | "ござる"
+        ) {
+            return None;
+        }
+        let overlaps = |a: [usize; 2], b: [usize; 2]| a[0] < b[1] && b[0] < a[1];
+        self.occurrences.iter().find(|occ| {
+            if occ.superseded_by_occurrence_id.is_some()
+                || occ.rule_id != "g4.hodo_nai"
+                || occ.skeleton_ranges.len() < 2
+            {
+                return false;
+            }
+            let spans = Self::contiguous_skeleton_spans(occ);
+            let head_r = spans[0];
+            let tail_r = *spans.last().unwrap();
+            rep_range[0] >= head_r[1]
+                && rep_range[1] <= tail_r[0]
+                && overlaps(pred_b.head_morpheme_range, tail_r)
         })
     }
 
@@ -401,6 +540,106 @@ impl<'a> RelContext<'a> {
         None
     }
 
+    /// 检查 L7 修饰边是否为 G4 呼应框尾端已吸收的接续或定语修饰碎片（如 `g4.shi_shi` 尾端 `し`、`g4.niwa_ga_same_lemma` 尾端 `が/けど`、`g4.yori_hou_ga` `の`）。
+    pub(super) fn find_correlative_tail_suppressing_owner(
+        &self,
+        src_b: &NormalizedBunsetsu,
+        tgt_b: &NormalizedBunsetsu,
+        method: ModificationMethod,
+    ) -> Option<&'a ConstructionOccurrence> {
+        let overlaps = |a: [usize; 2], b: [usize; 2]| a[0] < b[1] && b[0] < a[1];
+        for occ in self.occurrences {
+            if occ.superseded_by_occurrence_id.is_some()
+                || occ.category != ConstructionCategory::CorrelativeFrame
+                || occ.skeleton_ranges.len() < 2
+            {
+                continue;
+            }
+            let spans = Self::contiguous_skeleton_spans(occ);
+            let tail_r = *spans.last().unwrap();
+            match occ.rule_id.as_str() {
+                "g4.shi_shi" if method == ModificationMethod::ClausalAdverbial => {
+                    let has_shi = src_b.attachments.connective_morpheme_indices.iter().any(|&m| {
+                        self.morphemes[m].surface == "し"
+                    }) || src_b.attachments.case_morpheme_indices.iter().any(|&m| {
+                        self.morphemes[m].surface == "し"
+                    });
+                    if has_shi && (overlaps(src_b.head_morpheme_range, tail_r) || overlaps(src_b.head_morpheme_range, spans[0])) {
+                        return Some(occ);
+                    }
+                }
+                "g4.niwa_ga_same_lemma" if method == ModificationMethod::ClausalAdverbial => {
+                    let has_ga_kedo = src_b.attachments.connective_morpheme_indices.iter().any(|&m| {
+                        matches!(self.morphemes[m].surface.as_str(), "が" | "けど" | "けれど" | "けれども")
+                    });
+                    if has_ga_kedo && overlaps(src_b.head_morpheme_range, tail_r) {
+                        return Some(occ);
+                    }
+                }
+                "g4.yori_hou_ga" if method == ModificationMethod::NoAttributive => {
+                    if overlaps(tgt_b.head_morpheme_range, tail_r) {
+                        return Some(occ);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+
+    /// 检查 L7 修饰边是否指向非 G7 构式骨架内部且被该构式的骨架或前接槽位（antecedent）吸收。
+    pub(super) fn find_inbound_skeleton_suppressing_occurrence(
+        &self,
+        mod_b: &NormalizedBunsetsu,
+        head_b: &NormalizedBunsetsu,
+    ) -> Option<&'a ConstructionOccurrence> {
+        let overlaps = |a: [usize; 2], b: [usize; 2]| a[0] < b[1] && b[0] < a[1];
+        self.occurrences.iter().find(|occ| {
+            if occ.superseded_by_occurrence_id.is_some()
+                || occ.category == ConstructionCategory::IdiomaticCollocation
+            {
+                return false;
+            }
+            let spans = Self::contiguous_skeleton_spans(occ);
+            if !spans.iter().any(|sr| overlaps(head_b.head_morpheme_range, *sr)) {
+                return false;
+            }
+            // 多文节构式骨架内部连用修饰（如 `ように -> している`）
+            let mod_hits_skeleton = spans.iter().any(|sr| {
+                overlaps(mod_b.head_morpheme_range, *sr) || overlaps(mod_b.char_range, *sr)
+            });
+            if mod_hits_skeleton {
+                return true;
+            }
+            // 前接槽位（antecedent）入向修饰构式骨架（如 `雨が降る -> 恐れ`、`健康の -> ため`、`鳴るが -> 早いか`）
+            let mod_in_argument = occ.slots.iter().any(|s| {
+                s.role == "argument"
+                    && overlaps(mod_b.head_morpheme_range, s.char_range)
+                    && mod_b.char_range[1] <= occ.skeleton_ranges[0][0]
+            });
+            if mod_in_argument {
+                return true;
+            }
+            // 被 G4 分裂/定义框架覆盖的尾端 G2/G3（如 `読書とは知識を深めることだ` 中的 `知識を深める -> こと`）
+            if occ.category == ConstructionCategory::CorrelativeFrame && occ.skeleton_ranges.len() >= 2 {
+                let tail_r = *spans.last().unwrap();
+                if overlaps(head_b.head_morpheme_range, tail_r) {
+                    let in_superseded_tail_arg = self.occurrences.iter().any(|sub| {
+                        sub.superseded_by_occurrence_id.as_deref() == Some(occ.id.as_str())
+                            && sub.slots.iter().any(|s| {
+                                s.role == "argument"
+                                    && overlaps(mod_b.head_morpheme_range, s.char_range)
+                            })
+                    });
+                    if in_superseded_tail_arg {
+                        return true;
+                    }
+                }
+            }
+            false
+        })
+    }
+
     /// 查找主导「构式骨架 → 外层目标」出向关系的子域 A 构式（优先活跃构式，其次关联至外层呼应框架）。
     pub(super) fn find_outgoing_governing_occurrence(
         &self,
@@ -416,7 +655,16 @@ impl<'a> RelContext<'a> {
             }
             let spans = Self::contiguous_skeleton_spans(occ);
             let src_in_skel = (rep_range[1] > rep_range[0]
-                && spans.iter().any(|sr| overlaps(*sr, rep_range)))
+                && spans.iter().any(|sr| {
+                    overlaps(*sr, rep_range)
+                        || (matches!(
+                            occ.category,
+                            ConstructionCategory::CompoundPostposition
+                                | ConstructionCategory::ClausalConnective
+                        ) && sr[1] == rep_range[0]
+                            && rep_range[0] >= src_b.char_range[0]
+                            && rep_range[1] <= src_b.char_range[1])
+                }))
                 || spans
                     .iter()
                     .any(|sr| overlaps(*sr, src_b.head_morpheme_range));
@@ -504,6 +752,16 @@ impl<'a> RelContext<'a> {
 
     /// 通用多层助词叠加栈拆解：识别连续功能助词并标明各层语法职能（跳过非助词成分）。
     fn decompose_particle_stack(&self, indices: &[usize], is_quote_context: bool) -> Vec<ParticleStackLayer> {
+        self.decompose_particle_stack_with_aux_de(indices, is_quote_context, false)
+    }
+
+    /// 通用多层助词叠加栈拆解；当 `allow_aux_de` 为真时，将作为格标记还原的 `助動詞 で` 视为格层 `で`。
+    pub(super) fn decompose_particle_stack_with_aux_de(
+        &self,
+        indices: &[usize],
+        is_quote_context: bool,
+        allow_aux_de: bool,
+    ) -> Vec<ParticleStackLayer> {
         let mut layers: Vec<ParticleStackLayer> = Vec::new();
         for &m in indices {
             let Some(tok) = self.morphemes.get(m) else {
@@ -516,9 +774,12 @@ impl<'a> RelContext<'a> {
             if pos0 == "補助記号" || pos0 == "記号" {
                 continue;
             }
-            let Some((role, role_label, entry_id)) =
+            let classified = if allow_aux_de && surf == "で" && pos0 == "助動詞" && lem == "だ" {
+                Some(("case", "格关系", Some("relation.case.de")))
+            } else {
                 classify_particle_layer(surf, lem, pos0, pos1, is_quote_context)
-            else {
+            };
+            let Some((role, role_label, entry_id)) = classified else {
                 continue;
             };
             layers.push(ParticleStackLayer {
