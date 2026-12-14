@@ -212,12 +212,12 @@ async fn reader_close(state: State<'_, AppState>) -> Result<(), String> {
 #[tauri::command]
 fn set_reading_taskbar_icon(
     window: tauri::WebviewWindow,
-    #[cfg(windows)] state: State<'_, windows_icons::TaskbarIconState>,
     rgba: Option<Vec<u8>>,
     size: u32,
 ) -> Result<(), String> {
     #[cfg(windows)]
     {
+        let state = window.state::<windows_icons::TaskbarIconState>();
         windows_icons::update(&window, &state, rgba, size)
     }
     #[cfg(not(windows))]
