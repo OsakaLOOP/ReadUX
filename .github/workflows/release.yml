@@ -44,7 +44,12 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.target }},wasm32-unknown-unknown
+
+      - name: Install wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.129
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
@@ -89,6 +94,9 @@ jobs:
 
       - name: Verify generated release dependencies
         run: npm run verify:release-resources -- --require-generated
+
+      - name: Build WASM worker assets for Vite bundle
+        run: npm run wasm:build
 
       - name: Build Windows desktop executable
         if: runner.os == 'Windows'

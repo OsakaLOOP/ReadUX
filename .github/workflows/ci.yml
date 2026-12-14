@@ -121,6 +121,21 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Set up Rust (WASM target for Vite workers)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.129
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
       - name: Cache & fetch grammar guide snapshots
         uses: actions/cache@v4
         with:
@@ -136,9 +151,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Run fast checks and build
+      - name: Run fast checks, build WASM workers, and build frontend
         run: |
           npm run check:fast
+          npm run wasm:build
           npm run build
 
   rust-verify:
@@ -196,7 +212,8 @@ jobs:
         run: |
           cargo test -p readux-nlp --tests
           cargo test -p readux-core --lib
-          cargo test -p readux-core --test l9_construction_regression --test l7_foundation --test p4_language --test frozen_inheritance --test wasm_parity --test unidic_flow
+          cargo test -p readux-core --test l7_foundation --test p4_language --test frozen_inheritance --test wasm_parity
+          cargo test -p readux-core --test l9_construction_regression l9_all_regression_cases_on_real_unidic
 
   wasm-verify:
     name: WASM & Web Build (Linux)
