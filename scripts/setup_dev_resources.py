@@ -251,16 +251,28 @@ def ensure_pack(
     linked = 0
     missing = 0
     for member, rel_target in files_map.items():
-        cache_src = cache_files_root / rel_target
-        if not cache_src.is_file():
-            missing += 1
-            continue
         targets = [repo_root / rel_target]
         if member in aliases:
             targets.append(repo_root / aliases[member])
+        # 若主工作区与当前 worktree 处于同一文件系统，优先直接硬链接主工作区文件（零拷贝、跨盘符不复制）。
+        local_src: Path | None = None
+        if not force and main_worktree is not None:
+            candidate_rels = [rel_target]
+            if member in aliases:
+                candidate_rels.append(aliases[member])
+            for rel in candidate_rels:
+                p = main_worktree / rel
+                if p.is_file():
+                    local_src = p
+                    break
+        cache_src = cache_files_root / rel_target
+        src = local_src if local_src is not None else (cache_src if cache_src.is_file() else None)
+        if src is None:
+            missing += 1
+            continue
         for dst in targets:
             if force or not dst.is_file():
-                mode = link_or_copy(cache_src, dst)
+                mode = link_or_copy(src, dst)
                 linked += 1
                 if not quiet:
                     print(f"已就绪 ({mode}) {dst.relative_to(repo_root)}")

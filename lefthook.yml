@@ -32,7 +32,7 @@ pre-push:
       run: cargo test -p readux-nlp --lib -q
     rust-core-check:
       glob: "{crates/readux-core,src-tauri}/**"
-      run: cargo check -p readux-core -p tauri-app -q
+      run: cargo check -p readux-core -q && node scripts/check_tauri.mjs -q
 
 post-checkout:
   commands:
