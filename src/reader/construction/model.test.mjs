@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   CONSTRUCTION_CATALOG_REVISION,
   CONSTRUCTION_ENTRIES_SCHEMA,
+  buildConstructionFullPresentation,
   buildConstructionPresentationView,
   buildRelationPresentationView,
   collectSimplifiedGrammarDecorations,
@@ -223,6 +224,62 @@ test("多义分支：已判定单义静默输出正文，Candidate 仅附候选�
   assert.equal(candView.isAmbiguous, true);
   assert.equal(candView.candidateSenses.length, 1);
   assert.equal(candView.candidateSenses[0].id, "attempt");
+
+  const splitFilteredView = buildConstructionPresentationView(
+    {
+      ...baseOcc,
+      status: "candidate",
+      candidateSenseIds: ["attempt", "literal_split"],
+    },
+    "skeleton",
+  );
+  assert.ok(splitFilteredView);
+  assert.equal(splitFilteredView.candidateSenses.some((c) => c.id === "literal_split"), false);
+  assert.equal(splitFilteredView.candidateSenses.length, 1);
+
+  const splitFullView = buildConstructionFullPresentation(
+    {
+      ...baseOcc,
+      status: "candidate",
+      candidateSenseIds: ["literal_split"],
+    },
+    "skeleton",
+  );
+  assert.ok(splitFullView);
+  assert.equal(splitFullView.isAmbiguous, false);
+  assert.equal(splitFullView.candidateSenses.length, 0);
+
+  const projectedWithSplit = projectUnitConstructions("u_split", [0, 10], 0, [
+    {
+      id: "const:g3.wake_dewa_nai:0:6",
+      rule_id: "g3.wake_dewa_nai",
+      entry_id: "construction.wake_dewa_nai",
+      pass: "pass1_local_core",
+      category: "functional_predicate",
+      status: "observed",
+      actual_surface: "わけではない",
+      skeleton_ranges: [[0, 6]],
+      full_span_range: [0, 6],
+      morpheme_indices: [0, 1, 2],
+      constituents: [],
+      slots: [],
+      variant_ids: [],
+      tail_inflection: null,
+      inflection: null,
+      matched_connection_id: null,
+      resolved_sense_id: "literal_split",
+      candidate_sense_ids: [],
+      related_occurrence_ids: [],
+      supersedes_occurrence_ids: [],
+      superseded_by_occurrence_id: "split:literal",
+      shadowed_l4_operator_ids: [],
+      clause_folding_hint: null,
+      refined_role: null,
+      evidence: [],
+    },
+  ]);
+  assert.equal(projectedWithSplit.active.length, 0);
+  assert.equal(projectedWithSplit.all.length, 0);
 });
 
 test("L4 阴影屏蔽：构式内部伪活用算子被过滤，非屏蔽尾活用保留", () => {

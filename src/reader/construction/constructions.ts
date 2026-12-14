@@ -192,6 +192,9 @@ export function projectUnitConstructions(
   const all: GlobalConstructionOccurrence[] = [];
 
   for (const occ of occurrences) {
+    if (occ.superseded_by_occurrence_id === "split:literal" || occ.resolved_sense_id === "literal_split") {
+      continue;
+    }
     const skeletonRanges = occ.skeleton_ranges.map((r) => shiftRange(r, contextOffset));
     const fullSpanRange = shiftRange(occ.full_span_range, contextOffset);
     const tailRange = occ.tail_inflection
@@ -482,7 +485,8 @@ export function buildConstructionPresentationView(
   let summaryText = interpolateTemplate(entry.summary.contextual_template, vars).trim()
     || entry.summary.generic;
   const candidateSenses: ConstructionCandidateSense[] = [];
-  const isAmbiguous = occ.status === "candidate" && occ.candidateSenseIds.length > 0;
+  const filteredCandidateIds = occ.candidateSenseIds.filter((cid) => cid !== "literal_split");
+  const isAmbiguous = occ.status === "candidate" && filteredCandidateIds.length > 0;
 
   if (entry.senses.length > 0 && occ.resolvedSenseId) {
     const resolved = entry.senses.find((s) => s.id === occ.resolvedSenseId);
@@ -491,7 +495,7 @@ export function buildConstructionPresentationView(
         || resolved.generic;
     }
     if (isAmbiguous) {
-      for (const cid of occ.candidateSenseIds) {
+      for (const cid of filteredCandidateIds) {
         const cand = entry.senses.find((s) => s.id === cid);
         if (cand) {
           candidateSenses.push({

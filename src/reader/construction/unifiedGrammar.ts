@@ -268,7 +268,8 @@ function resolveSenseAndSummary(
 } {
   let summaryText = renderSummaryTemplate(entry.summary.contextual_template, entry.summary.generic, vars);
   const candidateSenses: ConstructionCandidateSense[] = [];
-  const isAmbiguous = status === "candidate" && candidateSenseIds.length > 0;
+  const filteredCandidateIds = candidateSenseIds.filter((cid) => cid !== "literal_split");
+  const isAmbiguous = status === "candidate" && filteredCandidateIds.length > 0;
 
   if (entry.senses.length > 0 && resolvedSenseId) {
     const resolved = entry.senses.find((s) => s.id === resolvedSenseId);
@@ -276,7 +277,7 @@ function resolveSenseAndSummary(
       summaryText = renderSummaryTemplate(resolved.contextual_template, resolved.generic, vars);
     }
     if (isAmbiguous) {
-      for (const cid of candidateSenseIds) {
+      for (const cid of filteredCandidateIds) {
         const cand = entry.senses.find((s) => s.id === cid);
         if (cand) {
           candidateSenses.push({
