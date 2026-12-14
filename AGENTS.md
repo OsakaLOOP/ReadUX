@@ -66,7 +66,7 @@ ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次�
 | 大文件资源同步 | `npm run setup:dev` / `npm run setup:worktree` | 从 `resources-v1` 或本机共享缓存硬链接 UniDic / 词典 / 指南快照 |
 | 统一分级校验 | `npm run check:fast` / `npm run check:rust` / `npm run check:full` | 分别为前端+规则快检（~10s）、Rust 库单测+检查、全量集成+WASM |
 | 前端与后端静默测试 | `npm run test:ui:quiet`、`npm run test:backend:quiet` | 通过时仅输出 1 行汇总；CI 兼容入口为 `test:ui` / `test:backend` |
-| Rust 核心测试与编译检查 | `cargo test -p readux-nlp --lib -q`、`cargo check -p readux-core -p tauri-app -q` | 编译或更改规则配置前须先执行对应 `*:build` |
+| Rust 核心测试与编译检查 | `cargo test -p readux-nlp --lib -q`、`cargo check -p readux-core -q`、`npm run check:tauri` | 编译或更改规则配置前须先执行对应 `*:build` |
 | 前端类型检查与构建 | `npx vue-tsc --noEmit`、`npm run build` | `build` 自动执行规则编译与静态资源打包 |
 | WASM 构建与一致性检查 | `npm run wasm:build`、`npm run wasm:verify` | 构建 `readux-wasm` 并核验协议对齐 |
 | 本地预览与调试 | `npm run frontend:dev` / `npm run l7:dev` / `npm run acceptance` / `npm run dev` | 分别为静态前端、L7 观察台、NLP bridge、Windows 桌面开发渠道 |
