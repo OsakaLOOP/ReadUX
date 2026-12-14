@@ -11,12 +11,26 @@ pub(crate) enum Action {
     Read,
     Overview,
     Reload { ids: Option<Vec<i64>>, #[serde(default)] synced: bool },
-    RefreshUnit { text: String, index: usize },
+    RefreshUnit { #[serde(default)] text: Option<String>, index: usize },
     Quota { category: String, genre: String, split: String, target: Option<usize> },
     Register {
         author: String,
         genre: String,
         split: String,
+        #[serde(default)]
+        reset_samples: bool,
+    },
+    Unregister,
+    SplitBook {
+        train_pct: usize,
+        cal_pct: usize,
+        blind_pct: usize,
+        #[serde(default)]
+        seed: Option<u64>,
+    },
+    SetSampleSplit {
+        id: i64,
+        split: Option<String>,
     },
     Queue {
         category: String,
@@ -36,9 +50,12 @@ pub(crate) enum Action {
     ExportSets {
         include_synth: bool,
         include_manual: bool,
+        #[serde(default)]
+        include_manual_eval: bool,
     },
     Open {
-        text: String,
+        #[serde(default)]
+        text: Option<String>,
     },
     Close,
     Extract {
@@ -89,20 +106,41 @@ pub(crate) async fn annotation_request(
             match request {
                 Action::Read => Ok(serde_json::to_value(reader.library.read_book(&book)?)?),
                 Action::Open { text } => {
-                    let mut opened = work.open(&book, &text)?;
-                    if sync(work)? > 0 {
+                    let (analysis_text, chapters) = match text {
+                        Some(text) => (text, None),
+                        None => {
+                            let markdown = reader.library.read_book_markdown(&book)?;
+                            let doc =
+                                readux_core::reader_markdown::compile_analysis_document(&markdown);
+                            (doc.analysis_text, Some(doc.chapters))
+                        }
+                    };
+                    let mut opened = work.open(&book, &analysis_text)?;
+                    if sync(work, false)? > 0 {
                         opened["rows"] = work.current_rows(&book)?;
+                    }
+                    if let Some(chapters) = chapters {
+                        opened["chapters"] = serde_json::to_value(chapters)?;
                     }
                     Ok(opened)
                 }
                 Action::Reload { ids, synced } => {
-                    if !synced { sync(work)?; }
+                    if !synced { sync(work, false)?; }
                     match ids {
                         Some(ids) => work.queue_rows(&ids),
                         None => work.current_rows(&book),
                     }
                 }
-                Action::RefreshUnit { text,index } => work.refresh_unit(&reader.analysis,&book,&text,index),
+                Action::RefreshUnit { text, index } => {
+                    let analysis_text = match text {
+                        Some(text) => text,
+                        None => {
+                            let markdown = reader.library.read_book_markdown(&book)?;
+                            readux_core::reader_markdown::compile_analysis_text(&markdown)
+                        }
+                    };
+                    work.refresh_unit(&reader.analysis, &book, &analysis_text, index)
+                }
                 Action::Quota { category,genre,split,target } => {
                     work.set_quota(&category,&genre,&split,target)?;
                     Ok(Value::Null)
@@ -112,9 +150,26 @@ pub(crate) async fn annotation_request(
                     author,
                     genre,
                     split,
+                    reset_samples,
                 } => {
-                    work.register(&book, &author, &genre, &split)?;
+                    work.register_with_options(&book, &author, &genre, &split, reset_samples)?;
                     work.overview()
+                }
+                Action::Unregister => {
+                    work.unregister(&book)?;
+                    work.overview()
+                }
+                Action::SplitBook {
+                    train_pct,
+                    cal_pct,
+                    blind_pct,
+                    seed,
+                } => {
+                    let counts = work.split_book(&book, train_pct, cal_pct, blind_pct, seed)?;
+                    Ok(json!({ "counts": counts, "overview": work.overview()? }))
+                }
+                Action::SetSampleSplit { id, split } => {
+                    work.set_sample_split(&book, id, split.as_deref())
                 }
                 Action::Queue {
                     category,
@@ -126,16 +181,22 @@ pub(crate) async fn annotation_request(
                 Action::Rubric { category, prompt } => rubric(&category, prompt),
                 Action::Sync { category, tier } => {
                     run_policy_sync(&root(), category, tier)?;
-                    Ok(json!(sync(work)?))
+                    Ok(json!(sync(work, true)?))
                 }
                 Action::ExportSets {
                     include_synth,
                     include_manual,
+                    include_manual_eval,
                 } => {
                     let Some(dir) = app.dialog().file().blocking_pick_folder() else {
                         return Ok(Value::Null);
                     };
-                    work.export_sets(&dir.into_path()?, include_synth, include_manual)
+                    work.export_sets_with_options(
+                        &dir.into_path()?,
+                        include_synth,
+                        include_manual,
+                        include_manual_eval,
+                    )
                 }
                 Action::Close => {
                     work.close(&book);
@@ -304,20 +365,80 @@ fn run_policy_sync(
     Err("未找到可用的 Python 解释器（已尝试 python / python3，可设置 READUX_PYTHON）".into())
 }
 
-fn sync(work: &readux_core::annotation::Workspace) -> Result<usize, Box<dyn std::error::Error>> {
-    use std::sync::OnceLock;
-    static ENGINE: OnceLock<Value> = OnceLock::new();
-    let engine = ENGINE.get_or_init(|| {
-        serde_json::from_str(include_str!(
+fn fnv1a_128(bytes: &[u8]) -> u128 {
+    let mut hash: u128 = 0x6c62272e07bb0142_62b821756295c58d;
+    for &b in bytes {
+        hash ^= b as u128;
+        hash = hash.wrapping_mul(0x0000000001000000_000000000000013b);
+    }
+    hash
+}
+
+fn sync(
+    work: &readux_core::annotation::Workspace,
+    force: bool,
+) -> Result<usize, Box<dyn std::error::Error>> {
+    use std::sync::{Arc, Mutex, OnceLock};
+    use std::time::SystemTime;
+
+    struct CachedMatcher {
+        path: std::path::PathBuf,
+        modified: Option<SystemTime>,
+        len: u64,
+        matcher: Arc<Value>,
+        hash: u128,
+    }
+
+    static ENGINE: OnceLock<(Value, u128)> = OnceLock::new();
+    static LIVE_MATCHER: Mutex<Option<CachedMatcher>> = Mutex::new(None);
+
+    let (engine, engine_hash) = ENGINE.get_or_init(|| {
+        let raw = include_str!(
             "../../configs/unidic-nlp/constructions/compiled/construction_matcher.json"
-        ))
-        .unwrap()
+        );
+        (serde_json::from_str(raw).unwrap(), fnv1a_128(raw.as_bytes()))
     });
     let path = root().join("configs/unidic-nlp/constructions/compiled/construction_matcher.json");
-    if path.is_file() {
-        work.sync_catalog(&serde_json::from_slice(&std::fs::read(path)?)?, engine)
+    if let Ok(meta) = std::fs::metadata(&path) {
+        if meta.is_file() {
+            let modified = meta.modified().ok();
+            let len = meta.len();
+            let cached = {
+                let guard = LIVE_MATCHER.lock().unwrap();
+                guard
+                    .as_ref()
+                    .filter(|c| c.path == path && c.modified == modified && c.len == len)
+                    .map(|c| (Arc::clone(&c.matcher), c.hash))
+            };
+            let (matcher, live_hash) = match cached {
+                Some(pair) => pair,
+                None => {
+                    let bytes = std::fs::read(&path)?;
+                    let hash = fnv1a_128(&bytes);
+                    let parsed = Arc::new(serde_json::from_slice(&bytes)?);
+                    *LIVE_MATCHER.lock().unwrap() = Some(CachedMatcher {
+                        path,
+                        modified,
+                        len,
+                        matcher: Arc::clone(&parsed),
+                        hash,
+                    });
+                    (parsed, hash)
+                }
+            };
+            let sig = format!("{live_hash:032x}:{engine_hash:032x}");
+            return if force {
+                work.sync_catalog_forced(&matcher, engine, &sig)
+            } else {
+                work.sync_catalog_if_needed(&matcher, engine, &sig)
+            };
+        }
+    }
+    let sig = format!("{engine_hash:032x}:{engine_hash:032x}");
+    if force {
+        work.sync_catalog_forced(engine, engine, &sig)
     } else {
-        work.sync_catalog(engine, engine)
+        work.sync_catalog_if_needed(engine, engine, &sig)
     }
 }
 
