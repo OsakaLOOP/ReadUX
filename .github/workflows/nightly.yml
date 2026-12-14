@@ -84,4 +84,4 @@ jobs:
           workspaces: ". -> target"
 
       - name: Check Tauri desktop compilation on macOS
-        run: cargo check -p tauri-app --target aarch64-apple-darwin
+        run: node scripts/check_tauri.mjs --target aarch64-apple-darwin
