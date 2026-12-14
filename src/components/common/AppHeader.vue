@@ -176,31 +176,40 @@ defineExpose({
         </header>
         <div class="about-dialog__body">
           <p>
-            ReadUX 是面向日语原文沉浸式阅读与快捷语言语法分析的本地桌面应用, 以
-            redux——整合完善你需要的一切日语阅读功能为目标, 并提供良好、快捷的 UX
-            交互. 目前完成的主要功能有: 快速 NLP 分析; 智能分词和悬浮查词;
-            语法活用识别.
+            ReadUX 是面向日语原版阅读与上下文文法解析的阅读工具，致力于以准确、迅速且即点即用的方式，将电子书阅读、多词典检索与清晰易懂的语法拆解整合在同一界面中。
           </p>
+          <h3>主要功能</h3>
+          <ul>
+            <li>
+              <strong>多格式导入与双模式阅读</strong>：支持 EPUB、MOBI、AZW3、TXT、Markdown 等格式导入，提供滚动与分页双模式，支持横排与竖排切换、单双栏布局、多套阅读主题及注音显示控制。
+            </li>
+            <li>
+              <strong>前置分析与多词典查词</strong>：结合后台并行预分析与本地缓存，点击正文即可获取词形还原、读音以及多部词典释义。
+            </li>
+            <li>
+              <strong>活用拆解与句级语法讲解</strong>：提供连续活用与缩约识别、格助词与助词叠加拆解、常见句型构式讲解、句法结构图、交互式语法指南及划词笔记功能（分析覆盖与细化仍在持续完善中）。
+            </li>
+          </ul>
           <h3>关于作者</h3>
-          你可以叫我 Loopo, 这是
+          你可以叫我 Loopo，这是
           <a
             href="https://github.com/OsakaLOOP"
             target="_blank"
             rel="noreferrer"
-            >我的Github</a
-          >, 和
+            >我的 GitHub</a
+          >、
           <a href="https://www.loopo.cc/" target="_blank" rel="noreferrer"
             >我的博客</a
-          >, 以及<a
+          >，以及<a
             href="https://ifdian.net/a/OsakaLOOP"
             target="_blank"
             rel="noreferrer"
             >我的爱发电主页</a
-          >.
+          >。
           <h3>许可证</h3>
           <p>
-            项目代码采用 MIT License, 文本见发行包中的
-            <code>LICENSE</code> 文件。
+            项目软件源代码采用 <strong>Apache License 2.0</strong> 许可（见发行包中的
+            <code>LICENSE</code> 与 <code>NOTICE</code> 文件）；原创日语活用规则、内置语法词条与语法指南内容保留所有权利（见 <code>LICENSE-CONTENT.md</code>）。
           </p>
           <h3>致谢</h3>
           <ul>
@@ -212,6 +221,14 @@ defineExpose({
                 >UniDic</a
               >：感谢国立国语研究所及相关维护团队提供日语词法资源。UniDic
               资源遵循官方的 GPL v2.0、LGPL v2.1 与 BSD 许可条件。
+            </li>
+            <li>
+              <a
+                href="https://github.com/daac-tools/vibrato"
+                target="_blank"
+                rel="noreferrer"
+                >Vibrato</a
+              >：感谢高速日语形态素解析引擎 Vibrato，项目依据 MIT / Apache-2.0 双许可发布。
             </li>
             <li>
               <a
@@ -232,7 +249,7 @@ defineExpose({
             </li>
           </ul>
           <p class="about-dialog__note">
-            第三方程序、模型、词典资源及其派生文件不属于本项目 MIT 许可范围.
+            第三方程序、模型、词典资源及其派生文件遵循各自原版权方的许可协议，不属于本项目开源代码许可范围。
           </p>
         </div>
       </section>
