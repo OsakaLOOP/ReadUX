@@ -241,6 +241,19 @@ impl ReaderLibrary {
         self.open_book(&id)
     }
 
+    /// 仅读取书籍规范 Markdown 原文，避免加载或重建完整富文本 AST。
+    pub fn read_book_markdown(&self, id: &str) -> Result<String, Box<dyn std::error::Error>> {
+        validate_book_id(id)?;
+        let path = self.root.join("books").join(id).join("content.md");
+        match std::fs::read_to_string(&path) {
+            Ok(markdown) => Ok(markdown),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                Err(format!("书库中不存在书籍：{id}").into())
+            }
+            Err(err) => Err(err.into()),
+        }
+    }
+
     pub fn open_book(&self, id: &str) -> Result<LibraryBook, Box<dyn std::error::Error>> {
         validate_book_id(id)?;
         self.write_conn.lock().unwrap().execute(
@@ -960,6 +973,8 @@ mod tests {
         assert_eq!(library.book_summary(&id).unwrap(), books[0]);
         let book = library.open_book(&id).unwrap();
         assert_eq!(book.chapter_titles, vec!["第一章"]);
+        assert_eq!(library.read_book_markdown(&id).unwrap(), "## 第一章\n\n正文。");
+        assert!(library.read_book_markdown("missing-book-id").is_err());
         assert_eq!(std::fs::read(&book.resources[0].path).unwrap(), b"cover");
         assert_eq!(
             (book.resources[0].width, book.resources[0].height),
