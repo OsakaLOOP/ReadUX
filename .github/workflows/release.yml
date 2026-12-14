@@ -31,8 +31,6 @@ jobs:
             nlp_asset: ReadUX-insider-portable-nlp.zip
             python_asset: ReadUX-insider-portable-macos-arm64-python.zip
     runs-on: ${{ matrix.os }}
-    env:
-      READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -76,6 +74,7 @@ jobs:
       - name: Fetch release dictionary & guide assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
         run: python -X utf8 scripts/setup_dev_resources.py --profile release --repo ${{ github.repository }}
 
       - name: Verify tracked & third-party release resources

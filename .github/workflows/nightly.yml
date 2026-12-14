@@ -16,8 +16,6 @@ jobs:
   rust-deep-audit:
     name: Rust Full Audit & Clippy (Linux)
     runs-on: ubuntu-latest
-    env:
-      READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -51,6 +49,7 @@ jobs:
       - name: Fetch CI Rust assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
         run: python -X utf8 scripts/setup_dev_resources.py --profile ci-rust --repo ${{ github.repository }}
 
       - name: Run Clippy report

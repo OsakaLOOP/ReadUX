@@ -20,8 +20,6 @@ jobs:
   build-static-library:
     name: Build encrypted static book & EdgeOne bundle
     runs-on: windows-latest
-    env:
-      READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -88,6 +86,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
         run: |
           $ErrorActionPreference = "Stop"
           python -X utf8 scripts/setup_dev_resources.py --profile dev --repo $env:GITHUB_REPOSITORY
