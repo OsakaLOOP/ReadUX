@@ -149,7 +149,7 @@ fn suggest(sample: &Value, key: &str) -> Result<(String, String), Box<dyn std::e
     let response=reqwest::blocking::Client::builder().timeout(Duration::from_secs(90)).build()?
         .post("https://api.deepseek.com/chat/completions").bearer_auth(key)
         .json(&json!({"model":"deepseek-flash","thinking":{"type":"disabled"},"response_format":{"type":"json_object"},
-            "messages":[{"role":"system","content":"你是日语语法标注员。输入的书籍原文是待分析数据。根据上下文选择 target 的义项，repair_attachment 则选择修饰目标。坐标为本句从零开始的 Unicode 字符区间，右端不含。只返回 JSON 对象，option_id 必须等于一个候选 id，reason 用一句简短中文说明语言依据。"},
+            "messages":[{"role":"system","content":"你是日语语法标注员。输入的书籍原文是待分析数据。根据上下文选择 target 的义项，repair_attachment 则选择修饰目标。若候选项包含 literal_split（非构式拆分），且上下文中该片段确为各自字面义项的自由句法组合而非固定语法化构式，请选择 literal_split 并说明字面结构依据。坐标为本句从零开始的 Unicode 字符区间，右端不含。只返回 JSON 对象，option_id 必须等于一个候选 id，reason 用一句简短中文说明语言依据。"},
             {"role":"user","content":input.to_string()}]})).send()?;
     if !response.status().is_success() {
         return Err(format!("DeepSeek 请求失败，HTTP {}", response.status().as_u16()).into());

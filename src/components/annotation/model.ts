@@ -395,6 +395,7 @@ export function formatLlmReadableText(
       const optionParts = detail.point.options.map((opt) => {
         const tags: string[] = [];
         if (opt.is_fallback) tags.push(row.layer === "attachment" ? "原挂靠" : "规则主选");
+        if (opt.option_id === "literal_split") tags.push("非构式拆分，恢复底层句法");
         const candHead = detail.point.candidate_heads.find((h) => h.option_id === opt.option_id);
         if (candHead) {
           const loc = localSpanAndText(detail, candHead.head_char_range).span;
@@ -455,6 +456,9 @@ export function formatLlmCompactJsonl(
           id: opt.option_id,
           label: opt.label,
           ...(opt.is_fallback ? { default: true } : {}),
+          ...(opt.option_id === "literal_split"
+            ? { literal_split: true, effect: "split_to_underlying_relations" }
+            : {}),
           ...(candHead ? { span: localSpanAndText(detail, candHead.head_char_range).span } : {}),
         };
       });

@@ -312,6 +312,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 :class="{
                   chosen: choice === o.option_id,
                   weighted: (rowPercents(detail.id)[o.option_id] ?? 0) > 0,
+                  'split-opt': o.option_id === 'literal_split',
                 }"
                 :style="(rowPercents(detail.id)[o.option_id] ?? 0) > 0 ? { '--pct': rowPercents(detail.id)[o.option_id] + '%' } : undefined"
               >
@@ -330,6 +331,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                       <kbd v-if="i < 9" class="keycap">{{ i + 1 }}</kbd>
                       <strong>{{ o.label }}</strong>
                       <small v-if="o.is_fallback">{{ current.layer === 'attachment' ? '原挂靠' : '规则主选' }}</small>
+                      <small v-if="o.option_id === 'literal_split'" class="split-tag">拆分回退</small>
                       <small v-if="detail.suggestion === o.option_id" class="review">模型建议</small>
                       <CircleCheck v-if="detail.selected_option_id === o.option_id" :size="15" class="confirmed" />
                       <span class="grow" />
@@ -422,6 +424,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                     :title="hdr.gloss || hdr.label"
                   >
                     <kbd v-if="idx < 9" class="keycap">{{ idx + 1 }}</kbd>{{ hdr.label }}
+                    <small v-if="hdr.option_id === 'literal_split'" class="q-badge split">拆分</small>
                   </th>
                 </template>
                 <template v-else>
@@ -473,6 +476,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                               confirmed: detailsMap.get(r.id)?.selected_option_id === opt.option_id,
                               suggested: detailsMap.get(r.id)?.suggestion === opt.option_id,
                               fallback: opt.is_fallback,
+                              split: opt.option_id === 'literal_split',
                               weighted: (rowPercents(r.id)[opt.option_id] ?? 0) > 0,
                             }"
                             :disabled="opening || savingIds.has(r.id)"
@@ -493,6 +497,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                                 class="confirmed"
                               />
                               <small v-else-if="detailsMap.get(r.id)?.suggestion === opt.option_id" class="q-badge review">建议</small>
+                              <small v-else-if="opt.option_id === 'literal_split'" class="q-badge split">拆分</small>
                               <small v-else-if="opt.is_fallback" class="q-badge">默认</small>
                             </span>
                             <span v-if="showTableGloss && opt.gloss" class="q-opt-gloss">{{ opt.gloss }}</span>

@@ -189,3 +189,22 @@ test("LLM minimal export includes context, spans, and disambiguation status with
   assert.equal("tokens" in parsed, false);
   assert.equal("decision_id" in parsed, false);
 });
+
+test("LLM export clearly marks literal_split option for split-to-underlying semantics", () => {
+  const detail = makeDetail(2, [
+    { option_id: "idiomatic", label: "构式整体", gloss: "固定语法化义项", is_fallback: true },
+    { option_id: "literal_split", label: "非构式拆分", gloss: "恢复底层字面句法", is_fallback: false },
+  ]);
+  const items = [{ row: { layer: "construction", category: "construction.wake_dewa_nai" }, detail }];
+  const readable = formatLlmReadableText(items, {
+    category: (id) => id,
+    layer: () => "构式义项",
+    status: () => "待标注",
+  });
+  assert.match(readable, /非构式拆分\[非构式拆分，恢复底层句法\]/);
+
+  const parsed = JSON.parse(formatLlmCompactJsonl(items, (id) => id));
+  const splitOpt = parsed.options.find((o) => o.id === "literal_split");
+  assert.equal(splitOpt?.literal_split, true);
+  assert.equal(splitOpt?.effect, "split_to_underlying_relations");
+});

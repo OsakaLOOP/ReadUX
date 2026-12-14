@@ -123,6 +123,12 @@ aside { border-right: 1px solid var(--border-color); }
   background: color-mix(in srgb, var(--accent-color) 11%, transparent);
   pointer-events: none; transition: width 100ms ease;
 }
+.choice-card.split-opt:not(.chosen) { border-style: dashed; }
+.split-tag {
+  font-size: 10.5px; line-height: 1.2; padding: 1px 5px; border-radius: 3px;
+  border: 1px dashed color-mix(in srgb, var(--amber) 55%, var(--border-color));
+  color: var(--amber); background: #efad3212; white-space: nowrap;
+}
 .choice-card.chosen { border-color: var(--accent-color); background: var(--accent-light); }
 .choice-main {
   position: relative; display: flex; align-items: flex-start;
@@ -206,6 +212,7 @@ aside { border-right: 1px solid var(--border-color); }
 .q-opt.chosen { border-color: var(--accent-color); background: var(--accent-light); color: var(--text-primary); }
 .q-opt.confirmed { border-color: var(--green); }
 .q-opt.suggested:not(.chosen) { border-color: color-mix(in srgb, var(--amber) 55%, var(--border-color)); }
+.q-opt.split:not(.chosen):not(.confirmed) { border-style: dashed; }
 .q-opt.weighted:not(.chosen) { border-color: color-mix(in srgb, var(--accent-color) 45%, var(--border-color)); }
 .q-opt-head { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; }
 .q-dot {
@@ -228,6 +235,11 @@ aside { border-right: 1px solid var(--border-color); }
   background: var(--bg-secondary, var(--border-color)); color: var(--text-secondary); flex: none;
 }
 .q-badge.review { color: var(--amber); background: #efad3218; }
+.q-badge.split {
+  color: var(--amber); background: #efad3214;
+  border: 1px dashed color-mix(in srgb, var(--amber) 45%, transparent);
+  margin-left: 3px;
+}
 .q-step-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 2px;
   border: 1px solid var(--border-color); border-top: 0;
