@@ -664,3 +664,215 @@ fn l9_quotative_tte_interrupts_cross_boundary_constructions_and_preserves_open_n
         doc_topic.construction.occurrences
     );
 }
+
+#[test]
+fn l9_wagahai_ha_grammaticalized_and_stack_cases_do_not_leak_case_ha() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    let sentences = [
+        ("挑撥するのはよくない。", None),
+        ("投げ出されては困る。", None),
+        ("上手には書けない。", Some("relation.case.adverbial_ha")),
+        ("若くはない。", None),
+        ("取れん事はない。", None),
+        ("教師ほどつらいものはない。", Some("construction.hodo_nai")),
+        ("猫には相違ない。", None),
+        ("人間は食べる為には生きる。", None),
+        ("この家では猫が寝ている。", Some("relation.stack.de_ha")),
+    ];
+
+    for (sent, expect_entry) in sentences {
+        let doc = analyze(&service, sent);
+        if sent != "人間は食べる為には生きる。" {
+            assert!(
+                !doc.construction
+                    .relation_explanations
+                    .iter()
+                    .any(|r| r.entry_id == "relation.case.ha"),
+                "「{sent}」不应混入 relation.case.ha：{:?}",
+                doc.construction.relation_explanations
+            );
+        } else {
+            assert!(
+                doc.construction
+                    .relation_explanations
+                    .iter()
+                    .any(|r| r.representative_surface == "為に" && r.entry_id == "construction.tame"),
+                "「為には」应由 construction.tame 接管：{:?}",
+                doc.construction.relation_explanations
+            );
+            assert!(
+                !doc.construction
+                    .relation_explanations
+                    .iter()
+                    .any(|r| r.source_surface.contains('為') && r.entry_id == "relation.case.ha"),
+                "「為には」不得退化为 relation.case.ha：{:?}",
+                doc.construction.relation_explanations
+            );
+        }
+        if let Some(entry_id) = expect_entry {
+            assert!(
+                doc.construction
+                    .relation_explanations
+                    .iter()
+                    .any(|r| r.entry_id == entry_id),
+                "「{sent}」应命中 {entry_id}：{:?}",
+                doc.construction.relation_explanations
+            );
+        }
+    }
+}
+
+#[test]
+fn l9_non_ha_whole_constructions_prioritized_and_suppress_internal_conflicts() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    // 1. 「ても／でも」不泄漏 relation.case.mo
+    for sent in ["失敗しても挑戦したほうがましだ。", "気を遣わなくても大丈夫ですよ。"] {
+        let doc = analyze(&service, sent);
+        assert!(
+            !doc.construction
+                .relation_explanations
+                .iter()
+                .any(|r| r.entry_id == "relation.case.mo"),
+            "「{sent}」不应混入 relation.case.mo：{:?}",
+            doc.construction.relation_explanations
+        );
+    }
+
+    // 2. QuoteComplement 骨架接管：「子どもだって」「自由とは」不再泄漏 r1.case.tte / r1.stack.to_ha
+    let doc_datte = analyze(&service, "子どもだってそのくらいのことは知っている。");
+    assert!(
+        doc_datte
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "construction.datte_concessive"),
+        "「子どもだって」应由 construction.datte_concessive 接管：{:?}",
+        doc_datte.construction.relation_explanations
+    );
+    assert!(
+        !doc_datte
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.case.tte"),
+        "「子どもだって」不得泄漏 relation.case.tte"
+    );
+
+    let doc_towa = analyze(&service, "自由とは何かを改めて考えた。");
+    assert!(
+        doc_towa
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "construction.towa_topic"),
+        "「自由とは」应由 construction.towa_topic 接管：{:?}",
+        doc_towa.construction.relation_explanations
+    );
+    assert!(
+        !doc_towa
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.stack.to_ha"),
+        "「自由とは」不得泄漏 relation.stack.to_ha"
+    );
+
+    // 3. 入向修饰与 G3/G2 整体优先：「約束を守らないわけではない」不落入 nai_koto_mo_nai 且不泄漏 adnominal_clause
+    let doc_wake = analyze(&service, "約束を守らないわけではない。");
+    assert!(
+        doc_wake
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g3.wake_dewa_nai" && o.superseded_by_occurrence_id.is_none()),
+        "应优先命中 g3.wake_dewa_nai：{:?}",
+        doc_wake.construction.occurrences
+    );
+    assert!(
+        !doc_wake
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g3.nai_koto_mo_nai"),
+        "不得由 g3.nai_koto_mo_nai 抢占"
+    );
+    assert!(
+        !doc_wake
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.mod.adnominal_clause"),
+        "整体构式生效时不泄漏入向 adnominal_clause"
+    );
+
+    // 4. G7 与 Pass 1 边界隔离：「この仕事からは手を引くことにした。」
+    let doc_g7 = analyze(&service, "この仕事からは手を引くことにした。");
+    let te_wo_hiku = doc_g7
+        .construction
+        .occurrences
+        .iter()
+        .find(|o| o.rule_id == "g7.te_wo_hiku")
+        .expect("应命中 g7.te_wo_hiku");
+    assert_eq!(te_wo_hiku.actual_surface, "手を引く");
+    assert!(
+        doc_g7
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g3.koto_ni_suru"),
+        "应同时保留 Pass 1 g3.koto_ni_suru"
+    );
+
+    // 5. Pass 3 呼应覆盖尾端及碎片边：「読書とは〜ことだ」「行くには行ったが」「広いし〜近いし」「驚くほどでもない」
+    let doc_def = analyze(&service, "読書とは知識を深めることだ。");
+    assert!(
+        doc_def
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g3.koto_da" && o.superseded_by_occurrence_id.is_some()),
+        "尾端 g3.koto_da 应被 g4.towa_no_koto_da 覆盖"
+    );
+    assert!(
+        !doc_def
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.mod.adnominal_clause"),
+        "定义框尾端不泄漏 adnominal_clause"
+    );
+
+    let doc_dup = analyze(&service, "会場へ行くには行ったが、人が多すぎて入れなかった。");
+    assert!(
+        !doc_dup
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.mod.kedo_ga_clause"),
+        "g4.niwa_ga_same_lemma 尾端不泄漏 kedo_ga_clause"
+    );
+
+    let doc_shi = analyze(&service, "この部屋は広いし駅からも近いし快適だ。");
+    assert!(
+        !doc_shi
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.mod.shi_clause"),
+        "g4.shi_shi 尾端不泄漏 shi_clause"
+    );
+
+    let doc_hodo = analyze(&service, "驚くほどでもないが妙だ。");
+    assert!(
+        !doc_hodo
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g4.hodo_nai"),
+        "已命中 g3.hodo_dewa_nai 时不得同位重复生成 g4.hodo_nai"
+    );
+}

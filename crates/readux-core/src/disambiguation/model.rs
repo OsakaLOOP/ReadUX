@@ -216,7 +216,7 @@ impl Model {
                     continue;
                 };
                 let start = data.len() / 512;
-                rows.push((p, (start..start + heads.len()).collect::<Vec<_>>()));
+                rows.push((p, None, (start..start + heads.len()).collect::<Vec<_>>()));
                 for head in heads {
                     data.extend(dep);
                     data.extend(head);
@@ -237,8 +237,8 @@ impl Model {
                     },
                     None => enc.cls,
                 };
-                let start = rows.len() * SLOT_COUNT;
-                rows.push((p, slots.into_iter().map(|i| start + i).collect()));
+                let row_idx = rows.len();
+                rows.push((p, Some(row_idx), slots));
                 data.extend(dep);
                 data.extend(head);
                 data.extend((0..256).map(|i| dep[i] * head[i]));
@@ -248,22 +248,33 @@ impl Model {
         if rows.is_empty() {
             return Ok(Vec::new());
         }
-        let (session, width, cols) = if attachment {
-            (&mut self.attachment, 512, 1)
+        let (session, width) = if attachment {
+            (&mut self.attachment, 512)
         } else {
-            (&mut self.sense, 1024, SLOT_COUNT)
+            (&mut self.sense, 1024)
         };
         let n = data.len() / width;
         let tensor = Tensor::from_array(([n, width], data)).map_err(err)?;
         let out = session.run(ort::inputs![tensor]).map_err(err)?;
-        let (_, logits) = out[0].try_extract_tensor::<f32>().map_err(err)?;
-        if logits.len() != n * cols {
+        let (shape, logits) = out[0].try_extract_tensor::<f32>().map_err(err)?;
+        let cols = if attachment {
+            1
+        } else if shape.len() == 2 && shape[1] > 0 {
+            shape[1] as usize
+        } else {
+            SLOT_COUNT
+        };
+        if logits.len() != n * cols || (!attachment && (cols < self.slots.len() || cols > SLOT_COUNT)) {
             return Err("分类头输出槽位数不符".into());
         }
         let temperature = self.temperatures[attachment as usize];
         Ok(rows
             .into_iter()
-            .filter_map(|(p, indices)| {
+            .filter_map(|(p, row_idx, slots)| {
+                let indices: Vec<usize> = match row_idx {
+                    Some(ri) => slots.into_iter().map(|slot| ri * cols + slot).collect(),
+                    None => slots,
+                };
                 // 仅取合法槽位，减去局部最大值后归一化。
                 let max = indices
                     .iter()
