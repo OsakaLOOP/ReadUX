@@ -6,6 +6,18 @@
   color-scheme: light dark;
 }
 .annotation * { box-sizing: border-box; }
+.dataset { border-bottom: 1px solid var(--border-color); max-height: 42vh; overflow: auto; flex-shrink: 0; }
+.dataset .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 20px; }
+.dataset .tools > * { max-width: 100%; overflow-wrap: anywhere; }
+.dataset .warn { color: var(--amber); }
+.dataset input[type=number] { width: 66px; }
+.dataset .grid-scroll { overflow: auto; max-height: 22vh; padding: 0 20px; }
+.dataset table { width: 100%; border-collapse: collapse; font-size: 12px; white-space: nowrap; }
+.dataset td, .dataset th { padding: 4px 8px; text-align: left; border-bottom: 1px solid var(--border-color); }
+.dataset th { position: sticky; top: 0; background: var(--bg-primary); color: var(--text-secondary); }
+.dataset td button { padding: 2px 6px; margin-right: 4px; }
+.dataset textarea { width: calc(100% - 40px); margin: 0 20px 8px; resize: vertical; font: inherit; color: inherit; background: var(--bg-primary); border: 1px solid var(--border-color); padding: 8px; }
+
 .bar,.filters,.tabs,.title,.row,.foot,h1,h2,.search,.progress,.notice {
   display: flex; align-items: center; gap: 8px; min-width: 0;
 }

@@ -19,6 +19,8 @@ import {
   sortAnnotationRows,
   toggleDistributionOption,
   type AnnotationDetail,
+  type Group,
+  type Overview,
   type AnnotationRow,
   type Layer,
   type SortMode,
@@ -116,10 +118,11 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
 
   let disposed = false;
   let requestId = 0;
-  const inFlightDetailIds = new Set<number>();
+  let inFlightDetailIds = new Set<number>();
 
   function call<T>(action: string, payload: Record<string, unknown> = {}) {
-    return invoke<T>("annotation_request", { book: book.value, request: { action, ...payload } });
+    const cross = queueMode.value && ["details", "detail", "review", "suggest"].includes(action);
+    return invoke<T>("annotation_request", { book: cross ? "" : book.value, request: { action, ...payload } });
   }
 
   watch(viewMode, (v) => writePref("readux.annotation.viewMode", v));
@@ -152,7 +155,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         r.offset < end &&
         (!text || r.excerpt.includes(text) || categoryName(r.category).includes(text)),
     );
-    return sortAnnotationRows(list, sortMode.value, randomSeed.value);
+    return queueMode.value ? list : sortAnnotationRows(list, sortMode.value, randomSeed.value);
   });
   const counts = computed(() => {
     const values = { pending: 0, review: 0, doubt: 0, confirmed: 0, skipped: 0 };
@@ -167,10 +170,133 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const position = computed(() => filtered.value.findIndex((r) => r.id === currentId.value));
   const current = computed(() => filtered.value[position.value]);
   const currentChapter = computed(() => {
+    if (queueMode.value) return books.find(b => b.id === current.value?.book_id)?.title;
     const offset = current.value?.offset ?? 0;
     const list = chapters.value.filter((c) => c.charOffset <= offset);
     return list[list.length - 1]?.title;
   });
+  const queueMode = ref("");
+  const queueTitle = ref("");
+  const overview = shallowRef<Overview>({ books: [], groups: [] });
+  const busy = computed(() => opening.value || extracting.value || suggesting.value || exporting.value || !!savingIds.value.size);
+  const registry = computed(() => overview.value.books.find(b => b.book === book.value));
+  const synthesis = computed(() => queueMode.value === "synthesis");
+  const activeBookId = computed(() => current.value?.book_id || book.value);
+  const evaluation = computed(() => {
+    const split = overview.value.books.find(b => b.book === activeBookId.value)?.split;
+    return split === "calibration" || split === "blind_test";
+  });
+
+  async function updateOverview() {
+    overview.value = await call<Overview>("overview");
+  }
+
+  function setRows(list: AnnotationRow[], focus = 0) {
+    requestId++;
+    inFlightDetailIds = new Set();
+    detailsMap.value = new Map();
+    detail.value = undefined;
+    draftChoices.value = new Map();
+    draftPercents.value = new Map();
+    expandedIds.value = new Set();
+    distributionOpenIds.value = new Set();
+    undoStack.value = [];
+    rows.value = list;
+    const id = list.some(r => r.id === focus) ? focus : list[0]?.id || 0;
+    currentId.value = id;
+    if (id) void ensureVisibleDetails().then(() => {
+      const item = detailsMap.value.get(id);
+      if (item && id === currentId.value && !detail.value) show(item);
+    });
+  }
+
+  async function runQueue(group: Group, mode: string, amount: number) {
+    if (busy.value) return;
+    error.value = "";
+    opening.value = true;
+    try {
+      const { category: entry, genre, split } = group;
+      const list = await call<AnnotationRow[]>("queue", { category: entry, genre, split, mode, amount });
+      opening.value = false;
+      await updateOverview();
+      if (!list.length) {
+        message.value = "该组暂无待办";
+        return;
+      }
+      queueMode.value = mode;
+      queueTitle.value = [categoryName(entry), genre, split].join(" · ");
+      category.value = chapter.value = query.value = status.value = layer.value = "";
+      message.value = `已读取 ${list.length} 条`;
+      setRows(list);
+      if (mode === "synthesis") {
+        limit.value = list.length;
+        ask(true);
+      }
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      opening.value = false;
+    }
+  }
+
+  async function reloadRows(focus: number, fromQueue: boolean) {
+    const list = await call<AnnotationRow[]>("reload");
+    if (fromQueue) {
+      queueMode.value = "";
+      category.value = chapter.value = query.value = status.value = layer.value = "";
+    }
+    setRows(list, focus);
+    await updateOverview();
+  }
+
+  async function refreshUnit() {
+    const row = current.value;
+    if (!row || busy.value) return;
+    if (row.book_id !== book.value) {
+      book.value = row.book_id;
+      await openBook();
+      if (error.value) return;
+    }
+    extracting.value = true;
+    try {
+      await call("extract", { index: row.unit });
+      await reloadRows(row.id, true);
+      message.value = "已刷新当前分析单元";
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      extracting.value = false;
+    }
+  }
+
+  async function sync(category?: string, tier?: string) {
+    if (busy.value) return;
+    const focus = currentId.value;
+    extracting.value = true;
+    error.value = "";
+    try {
+      const count = await call<number>("sync", { category, tier });
+      await reloadRows(focus, !!queueMode.value);
+      message.value = `已同步规则，更新 ${count} 条`;
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      extracting.value = false;
+    }
+  }
+
+  async function exportSets(include_synth: boolean, include_manual: boolean) {
+    exporting.value = true;
+    try {
+      const result = await call<Record<string, number> | null>("export_sets", { include_synth, include_manual });
+      if (result) message.value = `已导出训练 ${result.train} · 校准 ${result.calibration} · 盲测 ${result.blind_test}`;
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      exporting.value = false;
+    }
+  }
+
   const pageSize = 40;
   const page = computed(() => Math.max(0, Math.floor(Math.max(0, position.value) / pageSize)));
   const visible = computed(() => filtered.value.slice(page.value * pageSize, (page.value + 1) * pageSize));
@@ -212,18 +338,19 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       .filter((id) => !detailsMap.value.has(id) && !inFlightDetailIds.has(id));
     if (!missing.length) return;
     const activeBook = book.value;
-    for (const id of missing) inFlightDetailIds.add(id);
+    const cache = inFlightDetailIds;
+    for (const id of missing) cache.add(id);
     loadingDetails.value = true;
     try {
       const list = await call<AnnotationDetail[]>("details", { ids: missing });
-      if (disposed || book.value !== activeBook) return;
+      if (disposed || book.value !== activeBook || cache !== inFlightDetailIds) return;
       const next = new Map(detailsMap.value);
       for (const item of list) next.set(item.id, item);
       detailsMap.value = next;
     } catch (e) {
       if (!disposed && book.value === activeBook) error.value = String(e);
     } finally {
-      for (const id of missing) inFlightDetailIds.delete(id);
+      for (const id of missing) cache.delete(id);
       loadingDetails.value = inFlightDetailIds.size > 0;
     }
   }
@@ -270,7 +397,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     error.value = message.value = "";
     try {
       writePref("readux.annotation.book", book.value);
-      inFlightDetailIds.clear();
+      queueMode.value = "";
+      inFlightDetailIds = new Set();
       loadingDetails.value = false;
       rows.value = [];
       chapters.value = [];
@@ -290,6 +418,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       chapters.value = doc.chapters;
       const result = await call<{ total: number; rows: AnnotationRow[]; done: number[]; migrated?: number }>("open", { text: doc.analysisText });
       if (disposed) return;
+      await updateOverview();
       total.value = result.total;
       rows.value = result.rows;
       done.value = new Set(result.done);
@@ -303,7 +432,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  async function extract() {
+  async function extract(max = Infinity) {
     if (opening.value || extracting.value) return;
     extracting.value = true;
     stoppingExtract.value = false;
@@ -311,8 +440,13 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     const activeBook = book.value;
     try {
       let syntax = true;
-      for (let index = 0; index < total.value && !stoppingExtract.value && !disposed; index++) {
-        if (done.value.has(index)) continue;
+      const indices = Array.from({ length: total.value }, (_, i) => i).filter(i => !done.value.has(i));
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      for (const index of indices.slice(0, max)) {
+        if (stoppingExtract.value || disposed) break;
         if (book.value !== activeBook) break;
         const part = await call<{ rows: AnnotationRow[]; syntax: boolean }>("extract", { index });
         if (disposed || book.value !== activeBook) return;
@@ -322,6 +456,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         nextDone.add(index);
         done.value = nextDone;
       }
+      if (!disposed) await reloadRows(currentId.value, false);
       message.value = stoppingExtract.value
         ? "提取已暂停"
         : syntax
@@ -337,10 +472,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
 
   function replace(d: AnnotationDetail) {
     rows.value = rows.value.map((r) =>
-      r.id === d.id ? { ...r, status: d.status, has_scores: Boolean(d.confidence_scores) } : r,
+      r.id === d.id ? { ...r, status: d.status, origin: d.origin, provenance: d.provenance,
+        stale: d.stale, has_scores: Boolean(d.confidence_scores) } : r,
     );
     cacheDetail(d);
     if (d.id === currentId.value) show(d);
+    if (!suggesting.value) void updateOverview().catch(e => { error.value = String(e); });
   }
 
   function getDetailById(id: number): AnnotationDetail | undefined {
@@ -677,6 +814,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   function ask(many: boolean) {
+    if (evaluation.value) return;
     batch.value = many;
     if (many) {
       llmTargetStatus.value =
@@ -692,7 +830,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   );
   const tasks = computed(() =>
     batch.value
-      ? batchPool.value.slice(0, Math.max(1, Math.min(100, Math.floor(limit.value || 1))))
+      ? batchPool.value.filter(r => !r.stale).slice(0, Math.max(1, Math.floor(limit.value || 1)))
       : current.value
         ? [current.value]
         : [],
@@ -712,7 +850,9 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       for (const target of targets) {
         if (disposed || stoppingSuggest.value || book.value !== activeBook) break;
         message.value = `DeepSeek Flash · ${n + 1} / ${targets.length}`;
-        const result = await call<AnnotationDetail>("suggest", { id: target.id, key: key.value });
+        const result = await call<AnnotationDetail>("suggest", {
+          id: target.id, key: key.value, synthesis: batch.value && synthesis.value && target.status === "pending",
+        });
         if (disposed || book.value !== activeBook) return;
         replace(result);
         n++;
@@ -727,6 +867,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     } finally {
       suggesting.value = false;
       stoppingSuggest.value = false;
+      await updateOverview();
     }
   }
 
@@ -905,6 +1046,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   return {
+    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, exportSets, evaluation,
     book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,
