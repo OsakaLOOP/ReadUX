@@ -31,11 +31,11 @@ import {
 } from "@lucide/vue";
 import type { LibraryBookSummary } from "../../reader/library";
 import { RATIO_PRESETS } from "./model";
-import { categoryName, layers, states, useAnnotation } from "./useAnnotation";
+import { categoryName, layers, splitNames, states, useAnnotation } from "./useAnnotation";
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, exportSets, evaluation,
+  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, exportSets, setSampleSplit, evaluation,
   book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
   opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
@@ -49,12 +49,35 @@ const {
 } = useAnnotation(props.books, props.initialBook);
 
 const panel = ref<"pool" | "guide" | "">("");
+const poolTab = ref<"groups" | "books">("groups");
 const genre = ref("");
 const author = ref("");
 const split = ref("train");
-const splitNames: Record<string, string> = { train: "训练", calibration: "校准", blind_test: "盲测" };
-const originNames: Record<string, string> = { manual: "自由挑选", random: "分层随机", legacy: "历史样本", synthesis: "批量合成" };
-const labels: Record<string, string> = { human: "人工", assisted: "参考过模型", llm_assist: "模型辅助", llm_synth: "模型未审", llm_verified: "人工确认", llm_corrected: "人工纠偏", legacy: "历史标注" };
+const trainPct = ref(80);
+const calPct = ref(10);
+const blindPct = ref(10);
+const includeManualEval = ref(false);
+const splitDescriptions: Record<string, string> = {
+  train: "训练集（整书，支持人工标注与模型生成）",
+  calibration: "校准集（整书，仅限人工标注）",
+  blind_test: "盲测集（整书，仅限人工标注）",
+  mixed: "书内切分（按句子划分训练/校准/盲测）",
+};
+const originNames: Record<string, string> = {
+  manual: "单书自选",
+  random: "配额抽样",
+  legacy: "旧版迁移",
+  synthesis: "批量生成",
+};
+const labels: Record<string, string> = {
+  human: "人工标注",
+  assisted: "参考过模型",
+  llm_assist: "模型辅助待审",
+  llm_synth: "模型生成待审",
+  llm_verified: "人工已采纳",
+  llm_corrected: "人工已修正",
+  legacy: "旧版保留",
+};
 const entryFilter = ref("");
 const splitFilter = ref("");
 const targets = computed(() => pilotTargets(overview.value.groups));
@@ -72,8 +95,6 @@ const remaining = computed(() => groups.value.reduce((n, g) => n + ready(g), 0))
 const nextGroup = computed(() => groups.value.filter(g => ready(g)).sort((a, b) =>
   Number(b.reserved > 0) - Number(a.reserved > 0) || Number(b.split === "train") - Number(a.split === "train")
     || b.pilot - a.pilot)[0]);
-const assigned = computed(() => overview.value.books.find(b => b.author.toLowerCase() === author.value.trim().toLowerCase()));
-watch(assigned, group => { if (group) split.value = group.split; });
 
 async function setQuota(g: Group, n: number | null) {
   const value = n === null ? null : Math.max(0, Math.floor(n));
@@ -99,18 +120,63 @@ async function resumePilot() {
   if (await runQueue(g, "pilot", target(g), plan)) panel.value = "";
 }
 
-watch(book, id => {
-  author.value = props.books.find(b => b.id === id)?.author || "";
-  genre.value = "";
+watch([book, registry], ([id, reg]) => {
+  if (reg) {
+    author.value = reg.author;
+    genre.value = reg.genre;
+    split.value = reg.split;
+  } else {
+    author.value = props.books.find(b => b.id === id)?.author || "";
+    genre.value = "";
+    split.value = "train";
+  }
 }, { immediate: true });
 
 async function register() {
   try {
     error.value = "";
+    const hadReg = Boolean(registry.value);
+    const resetSamples = Boolean(registry.value?.split === "mixed" && split.value !== "mixed");
     overview.value = await call<typeof overview.value>("register", {
-      genre: genre.value, author: author.value, split: assigned.value?.split ?? split.value,
+      genre: genre.value, author: author.value, split: split.value, reset_samples: resetSamples,
     });
-    message.value = "已入池";
+    message.value = hadReg ? "已更新书籍分组" : "已加入数据集";
+  } catch (e) {
+    error.value = String(e);
+  }
+}
+
+async function unregisterBook() {
+  try {
+    error.value = "";
+    overview.value = await call<typeof overview.value>("unregister");
+    message.value = "已移出数据集（已提取样本与标注保留）";
+  } catch (e) {
+    error.value = String(e);
+  }
+}
+
+async function splitBookByRatio() {
+  if (trainPct.value + calPct.value + blindPct.value !== 100) {
+    error.value = "训练、校准与盲测比例之和必须等于 100%";
+    return;
+  }
+  try {
+    error.value = "";
+    if (!registry.value || registry.value.author !== author.value.trim() || registry.value.genre !== genre.value.trim()) {
+      await call("register", { genre: genre.value, author: author.value, split: "mixed", reset_samples: false });
+    }
+    const res = await call<{
+      counts: { train: number; calibration: number; blind_test: number; sentences: number };
+      overview: typeof overview.value;
+    }>("split_book", {
+      train_pct: Math.max(0, Math.floor(trainPct.value || 0)),
+      cal_pct: Math.max(0, Math.floor(calPct.value || 0)),
+      blind_pct: Math.max(0, Math.floor(blindPct.value || 0)),
+    });
+    overview.value = res.overview;
+    split.value = "mixed";
+    message.value = `已按 ${res.counts.sentences} 个逻辑句切分：训练 ${res.counts.train} · 校准 ${res.counts.calibration} · 盲测 ${res.counts.blind_test} 条`;
   } catch (e) {
     error.value = String(e);
   }
@@ -122,7 +188,7 @@ async function start(g: Group, mode: string) {
     const saved = await rubric(false, g.category, false);
     if (!saved?.prompt || saved.prompt !== draft.value) {
       panel.value = "guide";
-      message.value = "请先保存分类准则";
+      message.value = "请先保存该条目的分类准则";
       return;
     }
   }
@@ -151,7 +217,7 @@ async function rubric(save = false, selected?: string, show = true) {
     draft.value = drafts.get(category) ?? result.prompt;
     tier.value = result.tier;
     if (show) panel.value = "guide";
-    if (save) message.value = "已保存准则";
+    if (save) message.value = "已保存分类准则";
     return result;
   } catch (e) {
     error.value = String(e);
@@ -201,17 +267,28 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
       <button v-if="extracting" :disabled="stoppingExtract" @click="stoppingExtract = true">
         <Pause :size="15" />{{ stoppingExtract ? '正在暂停' : '暂停提取' }}
       </button>
-      <button v-else-if="queueMode" :disabled="busy" @click="openBook"><BookOpen :size="14" />返回单书</button>
-      <button v-else-if="total > done.size" :disabled="busy" class="primary" @click="extract(10)">
+      <button v-else-if="queueMode" :disabled="busy" @click="openBook"><BookOpen :size="14" />返回单书视图</button>
+      <button
+        v-else-if="total > done.size"
+        :disabled="busy"
+        class="primary"
+        title="随机抽取 10 个文本段进行语言分析并提取消歧样本"
+        @click="extract(10)"
+      >
         <Shuffle :size="14" />随机提取 10 段
       </button>
-      <button v-if="!queueMode && !extracting && total > done.size" :disabled="busy" @click="extract()">
+      <button
+        v-if="!queueMode && !extracting && total > done.size"
+        :disabled="busy"
+        title="提取当前书籍全部剩余文本段的消歧样本"
+        @click="extract()"
+      >
         <Play :size="14" />{{ done.size ? '继续提取' : '提取全书' }}
       </button>
       <button v-if="suggesting" :disabled="stoppingSuggest" @click="stoppingSuggest = true">
         <Pause :size="15" />{{ stoppingSuggest ? '正在暂停' : '暂停模型' }}
       </button>
-      <div v-if="total && !queueMode" class="progress" :title="'已提取 ' + done.size + ' / ' + total + ' 个分析单元'">
+      <div v-if="total && !queueMode" class="progress" :title="'已提取 ' + done.size + ' / ' + total + ' 个文本段'">
         <progress :max="total" :value="done.size" />{{ done.size }} / {{ total }} 段
       </div>
       <span class="grow" />
@@ -233,128 +310,214 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <Table2 :size="14" />问卷
         </button>
       </div>
-      <label class="toggle" title="单一点选或按数字键选择义项后立即保存并跳至下一条（Shift+点击可进入置信度配比）">
+      <label class="toggle" title="单选或按数字键后立即保存并跳至下一条（Shift+点击可分配多义概率）">
         <input v-model="autoConfirm" type="checkbox" />
-        <span>点选即跳</span>
+        <span>点选即确认</span>
       </label>
       <button
         type="button"
         :disabled="!undoStack.length || opening"
-        title="撤回上一条标注操作 (Ctrl+Z)"
+        title="撤销上一条标注操作 (Ctrl+Z)"
         @click="undoLast"
       >
-        <Undo2 :size="14" />撤回
+        <Undo2 :size="14" />撤销
       </button>
-      <button :disabled="evaluation || opening || suggesting || (!pending.length && !doubtInScope.length)" @click="ask(true)">
-        <Sparkles :size="15" />批量标注
+      <button
+        :disabled="evaluation || opening || suggesting || (!pending.length && !doubtInScope.length)"
+        title="调用 DeepSeek 对待标注或存疑样本生成参考建议"
+        @click="ask(true)"
+      >
+        <Sparkles :size="15" />模型批量辅助
       </button>
       <button
         :disabled="evaluation || opening || exporting || (!filtered.length && !doubtInScope.length)"
-        title="导出或复制最简可读文本，方便直接发给 LLM 对话"
+        title="导出精简上下文文本或 JSONL，便于粘贴至外部大模型复核"
         @click="openLlmDialog"
       >
-        <FileText :size="15" />简版导出
+        <FileText :size="15" />导出可读文本
       </button>
       <button
         v-if="!queueMode && doubtCount"
         :disabled="opening || exporting"
-        title="导出全书已标记为疑问的样本为 JSONL"
+        title="导出当前书籍已标记为存疑的样本 (JSONL)"
         @click="download('doubt')"
       >
-        <CircleHelp :size="15" />导出疑问 {{ doubtCount }}
+        <CircleHelp :size="15" />导出存疑 {{ doubtCount }}
       </button>
-      <button v-if="!queueMode" :disabled="opening || exporting || !confirmed" title="导出全书已确认样本为 JSONL" @click="download('confirmed')">
+      <button
+        v-if="!queueMode"
+        :disabled="opening || exporting || !confirmed"
+        title="导出当前书籍已确认样本 (JSONL)"
+        @click="download('confirmed')"
+      >
         <Download :size="15" />导出已确认 {{ confirmed }}
       </button>
     </div>
 
     <section class="dataset">
       <div class="tools">
-        <button :class="{ active: panel === 'pool' }" @click="panel = panel === 'pool' ? '' : 'pool'">
-          <Database :size="15" />语料与配额 · {{ overview.books.length }} 本 · 可领 {{ remaining }}
+        <button
+          :class="{ active: panel === 'pool' }"
+          title="管理书籍分组、人工抽样配额、批量生成与数据集导出"
+          @click="panel = panel === 'pool' ? '' : 'pool'"
+        >
+          <Database :size="15" />数据集与配额 · {{ overview.books.length }} 本 · 待标 {{ remaining }}
         </button>
-        <button v-if="nextGroup" :disabled="busy" class="primary" @click="resumePilot">
-          <Play :size="14" />继续{{ nextGroup.split === 'train' ? '先导' : splitNames[nextGroup.split] }} · {{ categoryName(nextGroup.category) }}
+        <button
+          v-if="nextGroup"
+          :disabled="busy"
+          class="primary"
+          title="按配额跨书领取待人工标注的样本"
+          @click="resumePilot"
+        >
+          <Play :size="14" />领取{{ splitNames[nextGroup.split] }} · {{ categoryName(nextGroup.category) }}
         </button>
         <span v-if="queueMode">{{ queueTitle }}</span>
-        <span v-else>{{ registry ? registry.genre + ' · ' + splitNames[registry.split] : '本书未入池' }}</span>
+        <span v-else>{{ registry ? '已入库：' + registry.genre + ' · ' + splitNames[registry.split] : '当前书籍未加入数据集' }}</span>
         <template v-if="current">
-          <small>{{ books.find(b => b.id === current?.book_id)?.title }} · {{ current.origin ? originNames[current.origin] : synthesis ? '待合成' : '自由挑选' }}
-            {{ labels[current.provenance || ''] }}</small>
-          <strong v-if="current.stale" class="warn">{{ current.stale === 1 ? '候选已更新，请复核' : '待重新分析' }}
+          <small>{{ books.find(b => b.id === current?.book_id)?.title }} · {{ current.origin ? originNames[current.origin] : synthesis ? '待模型生成' : '单书自选' }}{{ current.provenance ? ' · ' + labels[current.provenance] : '' }}</small>
+          <strong v-if="current.stale" class="warn">{{ current.stale === 1 ? '候选已更新，请复核' : '规则匹配已变更，请刷新本段' }}
             {{ detail?.selected_option_id }}</strong>
-          <button :disabled="busy" @click="panel === 'guide' ? panel = '' : rubric()"><BookMarked :size="14" />条目准则</button>
-          <button :disabled="busy" @click="refreshUnit"><RefreshCw :size="14" />刷新本段</button>
+          <button
+            :disabled="busy"
+            title="编辑当前语法条目的分类准则与消歧分档"
+            @click="panel === 'guide' ? panel = '' : rubric()"
+          >
+            <BookMarked :size="14" />分类准则
+          </button>
+          <button
+            :disabled="busy"
+            title="重新分析当前样本所在的文本段以更新裁决点"
+            @click="refreshUnit"
+          >
+            <RefreshCw :size="14" />刷新本段
+          </button>
         </template>
-        <button :disabled="busy || !book" @click="sync()"><RefreshCw :size="14" />同步规则</button>
+        <button
+          :disabled="busy || !book"
+          title="编译最新规则配置并同步候选项到已提取样本"
+          @click="sync()"
+        >
+          <RefreshCw :size="14" />同步规则
+        </button>
         <small v-if="panel" role="status">{{ statusText }}</small>
       </div>
       <div v-if="panel === 'pool'" class="pool">
-        <form v-if="!registry && book && !queueMode" class="tools" @submit.prevent="register">
-          <input required v-model.trim="author" aria-label="作者或来源组" placeholder="作者或来源组" />
-          <input required v-model.trim="genre" aria-label="体裁" placeholder="体裁" list="genres" />
+        <form v-if="book && !queueMode" class="tools" @submit.prevent="register">
+          <input required v-model.trim="author" aria-label="作者或来源组" placeholder="作者 / 来源组" />
+          <input required v-model.trim="genre" aria-label="体裁" placeholder="体裁（如：现代小说）" list="genres" />
           <datalist id="genres"><option v-for="g in new Set(overview.books.map(b => b.genre))" :key="g">{{ g }}</option></datalist>
-          <select v-model="split" :disabled="!!assigned" aria-label="本书集合"><option v-for="(name, id) in splitNames" :value="id" :key="id">{{ name }}</option></select>
-          <button class="primary" :disabled="busy"><Database :size="14" />锁定本书分组并入池</button>
+          <select v-model="split" aria-label="所属数据集">
+            <option v-for="(name, id) in splitDescriptions" :value="id" :key="id">{{ name }}</option>
+          </select>
+          <button class="primary" :disabled="busy"><Database :size="14" />{{ registry ? '保存书籍设置' : '确认加入数据集' }}</button>
+          <button v-if="registry" type="button" :disabled="busy" @click="unregisterBook">移出数据集</button>
+          <span class="split-ratio-box">
+            <label>书内按句切分：训 <input v-model.number="trainPct" type="number" min="0" max="100" />%</label>
+            <label>校 <input v-model.number="calPct" type="number" min="0" max="100" />%</label>
+            <label>盲 <input v-model.number="blindPct" type="number" min="0" max="100" />%</label>
+            <button type="button" :disabled="busy || !author.trim() || !genre.trim()" title="按逻辑句原子性随机切分本书，同句多裁决点同组；已受模型辅助的句子固定保留在训练集" @click="splitBookByRatio">
+              <Shuffle :size="13" />按句切分本书
+            </button>
+          </span>
         </form>
-        <div class="tools">
-          <select v-model="entryFilter" aria-label="分布条目"><option value="">全部条目</option>
-            <option v-for="id in entries" :key="id" :value="id">{{ categoryName(id) }} · {{ id }}</option>
-          </select>
-          <select v-model="splitFilter" aria-label="分布集合"><option value="">全部集合</option>
-            <option v-for="(name, id) in splitNames" :key="id" :value="id">{{ name }}</option>
-          </select>
-          <label>批量 <input v-model.number="amount" type="number" min="1" /> 条</label>
-          <label>随机抽检 <input v-model.number="percent" type="number" min="1" max="100" /> %</label>
+        <div v-if="overview.summary" class="tools corpus-stats">
+          <span>
+            训练集 <b>{{ overview.summary.splits.train.confirmed }}</b> 确认（纯人工 {{ overview.summary.splits.train.human }} · 软分布 {{ overview.summary.splits.train.soft }} · {{ overview.summary.splits.train.sentences }} 句）
+          </span>
+          <span>
+            校准集 <b>{{ overview.summary.splits.calibration.confirmed }}</b>（书中 {{ overview.summary.eval_breakdown.calibration.in_book }} / 同作者 {{ overview.summary.eval_breakdown.calibration.same_author }} / 跨作者 {{ overview.summary.eval_breakdown.calibration.cross_author }}）
+          </span>
+          <span>
+            盲测集 <b>{{ overview.summary.splits.blind_test.confirmed }}</b>（书中 {{ overview.summary.eval_breakdown.blind_test.in_book }} / 同作者 {{ overview.summary.eval_breakdown.blind_test.same_author }} / 跨作者 {{ overview.summary.eval_breakdown.blind_test.cross_author }}）
+          </span>
+          <strong v-if="overview.summary.overlap_sentences" class="warn">
+            发现 {{ overview.summary.overlap_sentences }} 条跨集重复句（导出时按 盲测 &gt; 校准 &gt; 训练 自动去重）
+          </strong>
+          <small v-else class="confirmed">跨集句子零重叠</small>
         </div>
-        <div class="grid-scroll">
+        <div class="tools">
+          <div class="mode-switch" role="group" aria-label="统计视图">
+            <button type="button" :class="{ active: poolTab === 'groups' }" @click="poolTab = 'groups'">条目配额与队列</button>
+            <button type="button" :class="{ active: poolTab === 'books' }" @click="poolTab = 'books'">书籍明细 ({{ overview.books.length }})</button>
+          </div>
+          <template v-if="poolTab === 'groups'">
+            <select v-model="entryFilter" aria-label="筛选语法条目"><option value="">全部语法条目</option>
+              <option v-for="id in entries" :key="id" :value="id">{{ categoryName(id) }} · {{ id }}</option>
+            </select>
+            <select v-model="splitFilter" aria-label="筛选数据集"><option value="">全部数据集</option>
+              <option v-for="id in ['train', 'calibration', 'blind_test']" :value="id" :key="id">{{ splitNames[id] }}</option>
+            </select>
+            <label>单次生成 <input v-model.number="amount" type="number" min="1" /> 条</label>
+            <label>抽检比例 <input v-model.number="percent" type="number" min="1" max="100" /> %</label>
+          </template>
+        </div>
+        <div v-if="poolTab === 'groups'" class="grid-scroll">
           <table>
-            <thead><tr><th>条目</th><th>体裁</th><th>集合</th><th>书籍</th><th>确认 / 总数</th><th>自选及历史</th><th>可抽</th>
-              <th>随机人工 / 配额</th><th>待办</th><th>合成与抽检</th><th>通过 / 纠偏</th></tr></thead>
+            <thead><tr><th>语法条目</th><th>体裁</th><th>数据集</th><th>书数</th><th>已确认 / 总量</th><th>自选与旧版</th><th>软分布</th><th>剩余待抽</th>
+              <th>抽样人工 / 配额</th><th>人工队列</th><th>训练集生成与复核</th><th>采纳 / 修正</th></tr></thead>
             <tbody><tr v-for="g in groups" :key="keyFor(g)">
               <td :title="g.category">{{ categoryName(g.category) }}</td><td>{{ g.genre }}</td><td>{{ splitNames[g.split] }}</td>
-              <td>{{ g.books }}</td><td>{{ g.confirmed }} / {{ g.total }}</td><td>{{ g.manual }}</td><td>{{ g.todo }}</td>
+              <td>{{ g.books }}</td><td>{{ g.confirmed }} / {{ g.total }}</td><td>{{ g.manual }}</td><td>{{ g.soft ?? 0 }}</td><td>{{ g.todo }}</td>
               <td>{{ g.pilot }} / <input type="number" min="0" aria-label="人工配额" :value="target(g)"
                 @change="setQuota(g, ($event.target as HTMLInputElement).valueAsNumber || 0)" />
                 <button v-if="g.target != null" class="icon" title="恢复自动配额" @click="setQuota(g, null)"><RotateCcw :size="13" /></button>
               </td>
               <td>
-                <button :disabled="busy || !ready(g)" @click="start(g, 'pilot')"><Shuffle :size="13" />{{ g.reserved ? '续标' : '领取' }} {{ ready(g) }}</button>
+                <button :disabled="busy || !ready(g)" @click="start(g, 'pilot')"><Shuffle :size="13" />{{ g.reserved ? '继续抽样' : '领取抽样' }} {{ ready(g) }}</button>
                 <button :disabled="busy" @click="start(g, 'browse')">浏览</button>
-                <button v-if="g.doubt" :disabled="busy" @click="start(g, 'doubt')">疑问 {{ g.doubt }}</button>
+                <button v-if="g.doubt" :disabled="busy" @click="start(g, 'doubt')">存疑 {{ g.doubt }}</button>
                 <button v-if="g.stale" :disabled="busy" @click="start(g, 'stale')">复核 {{ g.stale }}</button>
               </td>
               <td><template v-if="g.split === 'train'">
-                <button :disabled="busy || !g.available" @click="start(g, 'synthesis')"><Sparkles :size="13" />合成 {{ g.available }}</button>
-                <button :disabled="busy || !g.review" @click="start(g, 'uncertain')">低置信 {{ g.review }}</button>
-                <button :disabled="busy || !g.review" @click="start(g, 'audit')">随机抽检</button>
+                <button :disabled="busy || !g.available" title="按已保存的分类准则调用模型批量生成训练样本" @click="start(g, 'synthesis')"><Sparkles :size="13" />批量生成 {{ g.available }}</button>
+                <button :disabled="busy || !g.review" title="按置信度从低到高审校模型生成样本" @click="start(g, 'uncertain')">低置信审校 {{ g.review }}</button>
+                <button :disabled="busy || !g.review" title="按设定比例随机抽检模型生成样本" @click="start(g, 'audit')">随机抽检</button>
               </template></td>
               <td>{{ g.verified }} / {{ g.corrected }}</td>
             </tr></tbody>
           </table>
         </div>
+        <div v-else class="grid-scroll">
+          <table>
+            <thead><tr><th>书名</th><th>作者 / 来源组</th><th>体裁</th><th>分组模式</th><th>已提取</th><th>已确认</th><th>纯人工</th><th>软分布</th><th>存疑</th><th>训练 / 校准 / 盲测</th></tr></thead>
+            <tbody><tr v-for="b in overview.books" :key="b.book">
+              <td>{{ books.find(item => item.id === b.book)?.title || b.book }}</td>
+              <td>{{ b.author }}</td>
+              <td>{{ b.genre }}</td>
+              <td>{{ splitNames[b.split] ?? b.split }}</td>
+              <td>{{ b.total ?? 0 }}</td>
+              <td>{{ b.confirmed ?? 0 }}</td>
+              <td>{{ b.human ?? 0 }}</td>
+              <td>{{ b.soft ?? 0 }}</td>
+              <td>{{ b.doubt ?? 0 }}</td>
+              <td>{{ b.train_count ?? 0 }} / {{ b.cal_count ?? 0 }} / {{ b.blind_count ?? 0 }}</td>
+            </tr></tbody>
+          </table>
+        </div>
         <div class="tools">
-          <label><input type="checkbox" v-model="manual" /> 训练集含自选与历史标注</label>
-          <label><input type="checkbox" v-model="unverified" /> 训练集含未审合成</label>
-          <button :disabled="busy || !overview.books.length" @click="exportSets(unverified, manual)">
-            <Download :size="14" />导出训练、校准、盲测
+          <label><input type="checkbox" v-model="manual" /> 训练集含单书自选与旧版迁移</label>
+          <label><input type="checkbox" v-model="unverified" /> 训练集含未审校模型生成</label>
+          <label><input type="checkbox" v-model="includeManualEval" /> 评估集含单书自选（仅纯人工）</label>
+          <button :disabled="busy || !overview.books.length" @click="exportSets(unverified, manual, includeManualEval)">
+            <Download :size="14" />导出数据集（含书中 / 跨书评估子集）
           </button>
         </div>
       </div>
       <div v-if="panel === 'guide'" class="guide">
         <div class="tools">
           <strong>{{ categoryName(editing) }} · {{ editing }} · v{{ guide.version }}</strong>
-          <button v-if="current && editing !== current.category" @click="rubric()">切换到当前条目</button>
-          <button :disabled="busy || savingGuide || draft === guide.prompt" @click="rubric(true)"><Save :size="14" />保存准则</button>
+          <button v-if="current && editing !== current.category" @click="rubric()">切换至当前样本条目</button>
+          <button :disabled="busy || savingGuide || draft === guide.prompt" @click="rubric(true)"><Save :size="14" />保存准则 (Ctrl+Enter)</button>
           <template v-if="guide.tier">
             <select v-model="tier" aria-label="消歧分档">
-              <option value="fast_local">本地模型</option><option value="deep_reasoning">深度推理</option>
-              <option value="deterministic">规则判定</option>
+              <option value="fast_local">本地模型（默认推理）</option><option value="deep_reasoning">深度推理（跳过本地模型）</option>
+              <option value="deterministic">规则判定（不经模型）</option>
             </select>
-            <button :disabled="busy || tier === guide.tier" @click="sync(editing, tier).then(() => { if (!error) guide.tier = tier })">应用分档</button>
+            <button :disabled="busy || tier === guide.tier" @click="sync(editing, tier).then(() => { if (!error) guide.tier = tier })">更新分档</button>
           </template>
         </div>
-        <textarea v-model="draft" :disabled="savingGuide" @keydown.ctrl.enter.prevent="rubric(true)" rows="4" placeholder="分类依据、边界判例与例外" aria-label="条目分类准则" />
+        <textarea v-model="draft" :disabled="savingGuide" @keydown.ctrl.enter.prevent="rubric(true)" rows="4" placeholder="输入该条目的判定依据、边界用例与例外说明（供人工对照及模型生成使用，Ctrl+Enter 保存）" aria-label="条目分类准则" />
       </div>
     </section>
 
@@ -366,9 +529,12 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
     <div v-if="!rows.length" class="empty">
       <BookOpen :size="34" :stroke-width="1.4" />
       <strong>
-        {{ !books.length ? '书架中暂无书籍' : opening ? '正在读取书籍' : extracting ? '正在提取首个分析单元…' : (total > done.size ? '尚未提取样本' : '没有可标注的样本') }}
+        {{ !books.length ? '书架中暂无书籍' : opening ? '正在读取书籍…' : extracting ? '正在提取首个文本段…' : (total > done.size ? '尚未提取消歧样本' : '本书暂无可标注的消歧样本') }}
       </strong>
-      <span>{{ statusText || message }}</span>
+      <span v-if="!extracting && !opening && total > done.size">
+        {{ registry ? '请点击上方「随机提取 10 段」或「提取全书」生成待标注样本。' : '请先在「数据集与配额」中将本书加入数据集，再点击上方「随机提取 10 段」或「提取全书」。' }}
+      </span>
+      <span v-if="statusText || message">{{ statusText || message }}</span>
       <button v-if="book && !total && !opening && !extracting" @click="openBook"><RotateCcw :size="14" />重新读取</button>
     </div>
 
@@ -459,6 +625,20 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <div class="title">
             <strong>{{ layers[current.layer] }} · {{ categoryName(current.category) }}</strong>
             <small class="chapter">{{ currentChapter }} · 第 {{ current.offset + 1 }} 字</small>
+            <select
+              v-if="registry"
+              class="sample-split-select"
+              aria-label="样本所属数据集"
+              :disabled="busy"
+              :value="detail.split === detail.book_split ? '' : (detail.split ?? '')"
+              title="按句子原子性调整当前样本（含同句其他裁决点）的数据集归属"
+              @change="setSampleSplit(detail.id, ($event.target as HTMLSelectElement).value || null)"
+            >
+              <option value="">{{ detail.book_split && detail.book_split !== 'mixed' ? `随书籍（${splitNames[detail.book_split]}）` : '未指定分组' }}</option>
+              <option value="train">归入训练集</option>
+              <option value="calibration">归入校准集</option>
+              <option value="blind_test">归入盲测集</option>
+            </select>
             <span class="grow" />
             <button title="上一条 (↑/K)" :disabled="!position" @click="go(position - 1)"><ChevronLeft :size="16" /></button>
             {{ position + 1 }} / {{ filtered.length }}
@@ -498,17 +678,17 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 v-if="detail.point.options.length >= 2"
                 type="button"
                 :class="{ active: isDistributionOpen(detail.id) }"
-                title="开启或关闭多义置信度配比 (D) · 也可用 Shift+点击 候选项快速配比"
+                title="开启或关闭多义概率配比 (D)，也可 Shift+点击 候选项"
                 @click="toggleDistributionMode(detail.id)"
               >
-                <SlidersHorizontal :size="14" />{{ isDistributionOpen(detail.id) ? '切回单选' : '分配置信度' }}
+                <SlidersHorizontal :size="14" />{{ isDistributionOpen(detail.id) ? '切回单选' : '概率配比' }}
               </button>
               <button
                 v-if="!evaluation && !detail.stale && (detail.status === 'pending' || detail.status === 'review' || detail.status === 'doubt')"
                 :disabled="opening || suggesting || savingIds.has(detail.id)"
                 @click="ask(false)"
               >
-                <Sparkles :size="14" />{{ detail.suggestion ? '重新标注' : 'DeepSeek 标注' }}
+                <Sparkles :size="14" />{{ detail.suggestion ? '重新获取建议' : '获取模型建议' }}
               </button>
             </div>
 
@@ -577,7 +757,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                       <kbd v-if="i < 9" class="keycap">{{ i + 1 }}</kbd>
                       <strong>{{ o.label }}</strong>
                       <small v-if="o.is_fallback">{{ current.layer === 'attachment' ? '原挂靠' : '规则主选' }}</small>
-                      <small v-if="o.option_id === 'literal_split'" class="split-tag">拆分回退</small>
+                      <small v-if="o.option_id === 'literal_split'" class="split-tag" title="不作固定构式，按字面义项恢复底层句法">字面拆分回退</small>
                       <small v-if="detail.suggestion === o.option_id" class="review">模型建议</small>
                       <CircleCheck v-if="detail.selected_option_id === o.option_id" :size="15" class="confirmed" />
                       <span class="grow" />
@@ -632,7 +812,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
               :disabled="opening || savingIds.has(detail.id)"
               @click="save('pending')"
             >
-              <RotateCcw :size="14" />{{ detail.status === 'review' ? '驳回建议' : '撤回' }}
+              <RotateCcw :size="14" />{{ detail.status === 'review' ? '清除建议并重置' : '重置为待标注' }}
             </button>
             <span class="grow" />
             <button
@@ -640,7 +820,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
               :disabled="opening || savingIds.has(detail.id)"
               @click="save('doubt')"
             >
-              <CircleHelp :size="15" />疑问 (Q)
+              <CircleHelp :size="15" />存疑 (Q)
             </button>
             <button :disabled="opening || savingIds.has(detail.id)" @click="save('skipped')">
               <SkipForward :size="15" />跳过 (S)
@@ -651,7 +831,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
               @click="save('confirmed')"
             >
               <Check :size="16" />
-              {{ isDistributionOpen(detail.id) ? '确认分布' : (detail.suggestion ? (choice === detail.suggestion ? '批准建议' : '改选并确认') : '确认标注') }}
+              {{ isDistributionOpen(detail.id) ? '确认概率分布' : (detail.suggestion ? (choice === detail.suggestion ? '采纳建议' : '改选并确认') : '确认选择') }}
             </button>
           </div>
         </section>
@@ -815,7 +995,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                         type="button"
                         class="icon"
                         :class="{ active: isDistributionOpen(r.id) }"
-                        title="分配置信度 (D) · 也可用 Shift+点击 候选项"
+                        title="概率配比 (D) · 也可 Shift+点击 候选项"
                         @click="toggleDistributionMode(r.id)"
                       >
                         <SlidersHorizontal :size="13" />
@@ -824,7 +1004,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                         type="button"
                         class="icon doubt-icon"
                         :class="{ active: r.status === 'doubt' }"
-                        title="标记为疑问 (Q)"
+                        title="标记为存疑 (Q)"
                         :disabled="opening || savingIds.has(r.id)"
                         @click="save('doubt', r.id)"
                       >
@@ -843,7 +1023,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                         v-if="r.status !== 'pending'"
                         type="button"
                         class="icon"
-                        :title="r.status === 'review' ? '驳回建议' : '重置为待标注'"
+                        :title="r.status === 'review' ? '清除建议并重置' : '重置为待标注'"
                         :disabled="opening || savingIds.has(r.id)"
                         @click="save('pending', r.id)"
                       >
@@ -912,7 +1092,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                           :disabled="opening || suggesting || savingIds.has(r.id)"
                           @click="currentId = r.id; ask(false)"
                         >
-                          <Sparkles :size="13" />{{ detailsMap.get(r.id)?.suggestion ? '重新标注' : 'DeepSeek 标注' }}
+                          <Sparkles :size="13" />{{ detailsMap.get(r.id)?.suggestion ? '重新获取建议' : '获取模型建议' }}
                         </button>
                       </div>
                       <p v-if="detailsMap.get(r.id)?.sentence.prev_sentence" lang="ja" class="q-neighbor">
@@ -943,25 +1123,25 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <button title="上一页" :disabled="!page" @click="go((page - 1) * pageSize)"><ChevronLeft :size="16" /></button>
           第 {{ filtered.length ? page + 1 : 0 }} / {{ Math.ceil(filtered.length / pageSize) }} 页 · 共 {{ filtered.length }} 条
           <button title="下一页" :disabled="(page + 1) * pageSize >= filtered.length" @click="go((page + 1) * pageSize)"><ChevronRight :size="16" /></button>
-          <span class="q-hints">快捷键：1–9 选义项 · Shift+点击/D 分配置信度 · Q 疑问 · S 跳过 · J/K 换行 · V 展开 · Ctrl+Z 撤回</span>
+          <span class="q-hints">快捷键：1–9 选义项 · Shift+点击/D 概率配比 · Q 存疑 · S 跳过 · J/K 换行 · V 展开 · Ctrl+Z 撤销</span>
         </div>
       </div>
     </template>
 
-    <dialog ref="dialog" aria-label="DeepSeek 标注">
+    <dialog ref="dialog" aria-label="模型辅助标注">
       <form @submit.prevent="suggest">
-        <h2><Sparkles :size="17" />DeepSeek Flash</h2>
+        <h2><Sparkles :size="17" />模型辅助标注（DeepSeek）</h2>
         <label v-if="batch">
-          标注队列
+          目标队列
           <select v-model="llmTargetStatus">
             <option value="pending">待标注样本（{{ pending.length }} 条）</option>
-            <option value="doubt">疑问样本（{{ doubtInScope.length }} 条）</option>
+            <option value="doubt">存疑样本（{{ doubtInScope.length }} 条）</option>
           </select>
         </label>
-        <label v-if="batch">本次标注数量<input v-model.number="limit" type="number" min="1"  required /></label>
-        <label>API Key<input v-model="key" type="password" autocomplete="off" placeholder="留空使用 DEEPSEEK_API_KEY" /></label>
-        <p v-if="batch && synthesis">将向 DeepSeek 发送 {{ tasks.length }} 条训练样本的上下文、候选和已保存准则。合成结果将写入待审队列。</p>
-        <p v-else>将向 DeepSeek 发送{{ batch ? (llmTargetStatus === 'doubt' ? '疑问样本中前' : '待标注样本中前') : '当前' }} {{ tasks.length }} 条样本的原句、相邻句及候选项。{{ batch && llmTargetStatus === 'doubt' ? '建议将直接附在疑问样本上以便复核。' : '建议需人工审批。' }}</p>
+        <label v-if="batch">本次请求数量<input v-model.number="limit" type="number" min="1" required /></label>
+        <label>API Key<input v-model="key" type="password" autocomplete="off" placeholder="留空则读取环境变量 DEEPSEEK_API_KEY" /></label>
+        <p v-if="batch && synthesis">将向模型发送 {{ tasks.length }} 条训练样本的上下文、候选及已保存的分类准则，生成结果将写入「待审校」队列。</p>
+        <p v-else>将向模型发送{{ batch ? (llmTargetStatus === 'doubt' ? '存疑样本中前' : '待标注样本中前') : '当前' }} {{ tasks.length }} 条样本的原句、前后句及候选项。{{ batch && llmTargetStatus === 'doubt' ? '建议将附在存疑样本上供人工复核。' : '生成结果将进入「待审校」状态，需人工确认后生效。' }}</p>
         <div class="row">
           <span class="grow" />
           <button type="button" @click="dialog?.close()">取消</button>
@@ -970,26 +1150,26 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
       </form>
     </dialog>
 
-    <dialog ref="llmDialog" aria-label="简版导出">
+    <dialog ref="llmDialog" aria-label="导出可读文本">
       <form @submit.prevent="copyLlmExport">
-        <h2><FileText :size="17" />简版导出（LLM 对话）</h2>
+        <h2><FileText :size="17" />导出可读文本（供外部模型分析）</h2>
         <label>
           导出范围
           <select v-model="llmScope">
             <option v-if="current" value="current">当前样本（1 条）</option>
             <option v-if="visible.length" value="page">当前页（{{ visible.length }} 条）</option>
             <option v-if="filtered.length" value="filtered">当前筛选全部（{{ filtered.length }} 条）</option>
-            <option v-if="doubtInScope.length" value="doubt">疑问样本（{{ doubtInScope.length }} 条）</option>
+            <option v-if="doubtInScope.length" value="doubt">存疑样本（{{ doubtInScope.length }} 条）</option>
           </select>
         </label>
         <label>
           输出格式
           <select v-model="llmFormat">
-            <option value="text">可读文本（含上下文、范围标注与状态）</option>
-            <option value="jsonl">精简 JSONL（无分词细节）</option>
+            <option value="text">可读文本（含上下文、坐标范围与状态）</option>
+            <option value="jsonl">精简 JSONL（去除分词冗余字段）</option>
           </select>
         </label>
-        <p>仅包含前后句上下文、目标/挂靠范围标注、候选项及消歧状态，适合直接粘贴给对话模型审校或分析。</p>
+        <p>仅导出前后句上下文、目标/挂靠位置标注、候选项与当前状态，便于直接粘贴给对话模型辅助分析或复核。</p>
         <div class="row">
           <button type="button" @click="llmDialog?.close()">关闭</button>
           <span class="grow" />

@@ -4,9 +4,53 @@ export type Layer = "relation" | "construction" | "group" | "voice" | "attachmen
 export type ViewMode = "detail" | "questionnaire";
 export type SortMode = "normal" | "random";
 
+export interface OverviewBook {
+  book: string;
+  author: string;
+  genre: string;
+  split: string;
+  total?: number;
+  confirmed?: number;
+  human?: number;
+  synth?: number;
+  doubt?: number;
+  soft?: number;
+  train_count?: number;
+  cal_count?: number;
+  blind_count?: number;
+}
+
+export interface SplitStats {
+  total: number;
+  confirmed: number;
+  human: number;
+  soft: number;
+  sentences: number;
+}
+
+export interface EvalScopeCounts {
+  in_book: number;
+  same_author: number;
+  cross_author: number;
+}
+
+export interface OverviewSummary {
+  overlap_sentences: number;
+  splits: {
+    train: SplitStats;
+    calibration: SplitStats;
+    blind_test: SplitStats;
+  };
+  eval_breakdown: {
+    calibration: EvalScopeCounts;
+    blind_test: EvalScopeCounts;
+  };
+}
+
 export interface Overview {
-  books: { book: string; author: string; genre: string; split: string }[];
+  books: OverviewBook[];
   groups: Group[];
+  summary?: OverviewSummary;
 }
 
 export interface Group {
@@ -27,12 +71,15 @@ export interface Group {
   manual: number;
   verified: number;
   corrected: number;
+  soft?: number;
+  human_confirmed?: number;
 }
 
 export interface AnnotationRow {
   book_id: string;
   origin: string | null;
   provenance: string | null;
+  split?: string | null;
   stale: number;
   id: number;
   offset: number;
@@ -92,6 +139,8 @@ export interface AnnotationDetail {
   confidence: number | null;
   origin: string | null;
   provenance: string | null;
+  split?: string | null;
+  book_split?: string | null;
   stale: number;
   id: number;
   sentence_start: number;
