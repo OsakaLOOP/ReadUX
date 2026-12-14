@@ -32,8 +32,7 @@ fn ensure_schema(db: &Connection) -> Result<()> {
         CREATE TABLE IF NOT EXISTS samples (
             id INTEGER PRIMARY KEY, book TEXT, version TEXT, unit INTEGER, sentence INTEGER,
             offset INTEGER, decision_id TEXT, layer TEXT, category TEXT, surface TEXT, excerpt TEXT, point BLOB,
-            status TEXT DEFAULT 'pending', suggestion TEXT, reason TEXT, selected TEXT, scores TEXT, note TEXT DEFAULT '',
-            UNIQUE(book,version,offset,decision_id));",
+            status TEXT DEFAULT 'pending', suggestion TEXT, reason TEXT, selected TEXT, scores TEXT, note TEXT DEFAULT '');",
     )?;
     let columns = db
         .prepare("PRAGMA table_info(samples)")?
@@ -50,11 +49,21 @@ fn ensure_schema(db: &Connection) -> Result<()> {
             db.execute(&format!("ALTER TABLE samples ADD COLUMN {name} {decl}"), [])?;
         }
     }
+    // 兼容旧库表级 UNIQUE 约束：已归档行追加唯一后缀，新建或升级库均使用活跃行部分唯一索引。
+    db.execute(
+        "UPDATE samples
+         SET decision_id = coalesce(decision_id, '') || '#archived:' || id
+         WHERE archived = 1
+           AND (decision_id IS NULL OR decision_id NOT LIKE '%#archived:' || id)",
+        [],
+    )?;
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS corpus(
            book TEXT PRIMARY KEY, version TEXT NOT NULL, author TEXT, genre TEXT, split TEXT);
          CREATE TABLE IF NOT EXISTS rule_cache(id TEXT PRIMARY KEY, policy TEXT);
          CREATE TABLE IF NOT EXISTS rule_shapes(id TEXT PRIMARY KEY, shape TEXT);
+         CREATE UNIQUE INDEX IF NOT EXISTS sample_active_unique
+           ON samples(book,version,offset,decision_id) WHERE archived=0;
          CREATE INDEX IF NOT EXISTS sample_rule ON samples(rule_id,policy);
          CREATE TABLE IF NOT EXISTS quotas(
            category TEXT, genre TEXT, split TEXT, target INTEGER,
@@ -126,7 +135,16 @@ fn migrate(tx: &Connection, book: &str, v: &str) -> Result<usize> {
                     params![id,options(&point)!=options(&new),new_id],
                 )?;
             }
-            tx.execute("UPDATE samples SET archived=1 WHERE id=?", [id])?;
+            tx.execute(
+                "UPDATE samples
+                 SET archived = 1,
+                     decision_id = CASE
+                         WHEN decision_id IS NOT NULL AND decision_id LIKE '%#archived:' || id THEN decision_id
+                         ELSE coalesce(decision_id, '') || '#archived:' || id
+                     END
+                 WHERE id = ?",
+                [id],
+            )?;
         } else {
             tx.execute(
                 "UPDATE samples SET context_version=version,version=?,rule_id=?,options=?,
@@ -244,11 +262,14 @@ impl Workspace {
     }
 
     pub fn queue_rows(&self, ids: &[i64]) -> Result<Value> {
+        use rusqlite::OptionalExtension;
         let db = self.db()?;
         let mut query = db.prepare("SELECT * FROM pool WHERE id=?")?;
         let mut rows = Vec::with_capacity(ids.len());
         for id in ids {
-            rows.push(query.query_row([id], Self::row)?);
+            if let Some(row) = query.query_row([id], Self::row).optional()? {
+                rows.push(row);
+            }
         }
         Ok(json!(rows))
     }
@@ -279,22 +300,65 @@ impl Workspace {
             .engine()
             .analyze_complete(&prepared, routing, range, generation)?
             .0;
-        let chars: Vec<_> = doc.text.chars().collect();
-        let slice = |a: usize, b: usize| chars[a..b].iter().collect::<String>();
         let mut db = self.db()?;
         let tx = db.transaction()?;
+        let sentence_starts: Vec<_> = doc
+            .phrase
+            .logical_sentences
+            .iter()
+            .map(|s| s.char_range[0])
+            .collect();
+        Self::persist_unit_decisions(
+            &tx,
+            book,
+            &v,
+            index,
+            start,
+            range,
+            &doc.text,
+            &doc.disambiguation,
+            &sentence_starts,
+        )?;
+        tx.commit()?;
+        Ok(
+            json!({"rows":Self::rows(&db,book,&v,Some(index))?,"syntax":!doc.external_sources.is_empty()}),
+        )
+    }
+
+    /// 将单个分析单元的裁决点写入事务，仅更新或归属未归档样本。
+    fn persist_unit_decisions(
+        tx: &Connection,
+        book: &str,
+        v: &str,
+        index: usize,
+        start: usize,
+        range: [usize; 2],
+        text: &str,
+        disambiguation: &readux_nlp::disambiguation::DisambiguationArtifact,
+        sentence_starts: &[usize],
+    ) -> Result<()> {
+        let chars: Vec<_> = text.chars().collect();
+        let slice = |a: usize, b: usize| chars[a..b].iter().collect::<String>();
         // 新分析使用独立的句子坐标，未再次命中的样本保留原句。
-        let context = format!("{v}/{}", tx.query_row("SELECT coalesce(max(rowid),0)+1 FROM contexts", [], |r| r.get::<_,i64>(0))?);
-        tx.execute("UPDATE samples SET stale=stale+10 WHERE book=? AND version=? AND unit=?",params![book,v,index])?;
+        let context = format!(
+            "{v}/{}",
+            tx.query_row("SELECT coalesce(max(rowid),0)+1 FROM contexts", [], |r| {
+                r.get::<_, i64>(0)
+            })?
+        );
+        tx.execute(
+            "UPDATE samples SET stale=stale+10 WHERE book=? AND version=? AND unit=? AND archived=0",
+            params![book, v, index],
+        )?;
         let mut keep = Vec::new();
-        for record in &doc.disambiguation.decisions {
+        for record in &disambiguation.decisions {
             let point = &record.point;
             let [a, b] = point.target_char_range;
             if !(range[0]..range[1]).contains(&a) {
                 continue;
             }
             let i = point.logical_sentence_idx;
-            let sentence = &doc.disambiguation.sentences[i];
+            let sentence = &disambiguation.sentences[i];
             if !keep.contains(&i) {
                 tx.execute(
                     "INSERT OR REPLACE INTO contexts VALUES(?,?,?,?,?,?)",
@@ -304,7 +368,7 @@ impl Workspace {
                         index,
                         i,
                         rmp_serde::to_vec_named(sentence)?,
-                        doc.phrase.logical_sentences[i].char_range[0]
+                        sentence_starts[i]
                     ],
                 )?;
                 keep.push(i);
@@ -318,37 +382,70 @@ impl Workspace {
                 DecisionTarget::L9MorphologyGroup { entry_id, .. } => ("group", entry_id.as_str()),
                 DecisionTarget::L4Operator { .. } => ("voice", "passive_potential"),
             };
-            let surface = slice(a,b);
-            let excerpt = slice(a.saturating_sub(20),(b+26).min(chars.len()));
+            let surface = slice(a, b);
+            let excerpt = slice(a.saturating_sub(20), (b + 26).min(chars.len()));
             let updated = tx.execute(
                 "UPDATE samples SET unit=?1,sentence=?2,point=?3,excerpt=?4,rule_id=?5,
                  stale=CASE WHEN (stale=11 OR options IS NOT ?6) AND status!='pending' THEN 1 ELSE 0 END,
                  options=?6,decision_id=?7,context_version=?14,policy=NULL
                  WHERE id=(SELECT id FROM samples WHERE book=?8 AND version=?9 AND offset=?10
-                 AND layer=?11 AND category=?12 AND surface=?13 AND stale>=10
+                 AND layer=?11 AND category=?12 AND surface=?13 AND archived=0 AND stale>=10
                  ORDER BY decision_id=?7 DESC,id LIMIT 1)",
-                params![index,i,rmp_serde::to_vec_named(point)?,excerpt,rule_id(point),options(point),
-                    point.decision_id,book,v,start+a,layer,category,surface,context],
+                params![
+                    index,
+                    i,
+                    rmp_serde::to_vec_named(point)?,
+                    excerpt,
+                    rule_id(point),
+                    options(point),
+                    point.decision_id,
+                    book,
+                    v,
+                    start + a,
+                    layer,
+                    category,
+                    surface,
+                    context
+                ],
             )?;
             if updated == 0 {
-                tx.execute("INSERT INTO samples(book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,point,rule_id,options,context_version)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    params![book,v,index,i,start+a,point.decision_id,layer,category,surface,
-                        excerpt,rmp_serde::to_vec_named(point)?,rule_id(point),options(point),context])?;
+                tx.execute(
+                    "INSERT INTO samples(book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,point,rule_id,options,context_version)
+                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    params![
+                        book,
+                        v,
+                        index,
+                        i,
+                        start + a,
+                        point.decision_id,
+                        layer,
+                        category,
+                        surface,
+                        excerpt,
+                        rmp_serde::to_vec_named(point)?,
+                        rule_id(point),
+                        options(point),
+                        context
+                    ],
+                )?;
             }
         }
         tx.execute(
             "INSERT OR IGNORE INTO units VALUES(?,?,?)",
             params![book, v, index],
         )?;
-        tx.execute("UPDATE samples SET stale=2 WHERE book=? AND version=? AND unit=? AND stale>=10",params![book,v,index])?;
-        tx.execute("DELETE FROM contexts AS c WHERE book=? AND unit=? AND version LIKE ?
-            AND NOT EXISTS(SELECT 1 FROM samples s WHERE s.book=c.book AND s.version=? AND s.unit=c.unit
-            AND s.context_version=c.version AND s.sentence=c.sentence)", params![book,index,format!("{v}/%"),v])?;
-        tx.commit()?;
-        Ok(
-            json!({"rows":Self::rows(&db,book,&v,Some(index))?,"syntax":!doc.external_sources.is_empty()}),
-        )
+        tx.execute(
+            "UPDATE samples SET stale=2 WHERE book=? AND version=? AND unit=? AND archived=0 AND stale>=10",
+            params![book, v, index],
+        )?;
+        tx.execute(
+            "DELETE FROM contexts AS c WHERE book=? AND unit=? AND version LIKE ?
+             AND NOT EXISTS(SELECT 1 FROM samples s WHERE s.book=c.book AND s.version=? AND s.unit=c.unit
+             AND s.context_version=c.version AND s.sentence=c.sentence)",
+            params![book, index, format!("{v}/%"), v],
+        )?;
+        Ok(())
     }
 
     const SAMPLE_SQL: &str = "SELECT s.id,s.unit,s.point,c.payload,s.status,s.suggestion,s.reason,s.selected,s.note,s.offset,c.origin,s.scores,
@@ -973,5 +1070,525 @@ mod tests {
         assert_eq!(conf_line["id"], 21);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    struct TempWorkspace {
+        dir: PathBuf,
+        work: Workspace,
+    }
+
+    impl TempWorkspace {
+        fn new(prefix: &str) -> Self {
+            static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            let dir = std::env::temp_dir().join(format!(
+                "{prefix}_{}_{}_{}",
+                std::process::id(),
+                seq,
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir_all(&dir).unwrap();
+            let work = Workspace::new(dir.join("annotations.sqlite"));
+            Self { dir, work }
+        }
+    }
+
+    impl Drop for TempWorkspace {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    fn make_sentence(text: &str) -> SentenceInput {
+        SentenceInput {
+            logical_sentence_idx: 0,
+            sentence_text: text.into(),
+            prev_sentence: None,
+            next_sentence: None,
+            previous_tokens: Vec::new(),
+            morpheme_start: 0,
+            tokens: Vec::new(),
+            pred_absent: false,
+            nested_coordination: false,
+        }
+    }
+
+    fn make_point(decision_id: &str, options: &[&str]) -> DecisionPoint {
+        DecisionPoint {
+            decision_id: decision_id.into(),
+            target: DecisionTarget::L9Relation {
+                relation_id: "r1".into(),
+                l7_ref_id: "l1".into(),
+                rule_id: "rule.de".into(),
+                entry_id: "で".into(),
+            },
+            kind: DecisionKind::SelectSense,
+            initial_tier: DecisionTier::FastLocal,
+            logical_sentence_idx: 0,
+            dep_morpheme_range: [1, 2],
+            head_morpheme_range: Some([4, 5]),
+            target_char_range: [1, 2],
+            head_char_range: Some([4, 6]),
+            candidate_heads: Vec::new(),
+            quote_depth: 0,
+            options: options
+                .iter()
+                .enumerate()
+                .map(|(i, id)| DecisionOption {
+                    option_id: (*id).into(),
+                    global_slot_key: None,
+                    label: (*id).into(),
+                    gloss: String::new(),
+                    is_fallback: i == 0,
+                })
+                .collect(),
+        }
+    }
+
+    fn seed_sample_at(work: &Workspace, book: &str, id: i64, offset: usize, decision_id: &str) {
+        let plan = work.plan(book).unwrap();
+        let v = version(&plan);
+        let db = work.db().unwrap();
+        let sentence = make_sentence("家で本を読む。");
+        let point = make_point(decision_id, &["loc", "means"]);
+        db.execute(
+            "INSERT OR IGNORE INTO contexts VALUES(?,?,?,?,?,?)",
+            params![
+                book,
+                &v,
+                0usize,
+                0usize,
+                rmp_serde::to_vec_named(&sentence).unwrap(),
+                0usize
+            ],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,point,rule_id,options)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            params![
+                id,
+                book,
+                &v,
+                0usize,
+                0usize,
+                offset,
+                decision_id,
+                "relation",
+                "で",
+                "で",
+                "家で本を読む。",
+                rmp_serde::to_vec_named(&point).unwrap(),
+                "rule.de",
+                "loc,means"
+            ],
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn archived_rows_avoid_unique_conflict_and_queue_rows_skips_missing() {
+        // 1) 模拟旧版建表（含全表级 UNIQUE(book,version,offset,decision_id)）的存量库
+        let tmp = TempWorkspace::new("readux_ann_legacy_unique");
+        let legacy_text = "家で本を読む。";
+        let plan = DocumentPlan::new(Some("book1".into()), legacy_text, Default::default());
+        let cur_v = version(&plan);
+        let old_v = format!("{cur_v}:old_rev");
+        {
+            let db = tmp.work.db().unwrap();
+            db.execute_batch(
+                "CREATE TABLE units (
+                    book TEXT, version TEXT, unit INTEGER, PRIMARY KEY(book,version,unit));
+                 CREATE TABLE contexts (
+                    book TEXT, version TEXT, unit INTEGER, sentence INTEGER, payload BLOB NOT NULL, origin INTEGER,
+                    PRIMARY KEY(book,version,unit,sentence));
+                 CREATE TABLE samples (
+                    id INTEGER PRIMARY KEY, book TEXT, version TEXT, unit INTEGER, sentence INTEGER,
+                    offset INTEGER, decision_id TEXT, layer TEXT, category TEXT, surface TEXT, excerpt TEXT, point BLOB,
+                    status TEXT DEFAULT 'pending', suggestion TEXT, reason TEXT, selected TEXT, scores TEXT, note TEXT DEFAULT '',
+                    archived INTEGER DEFAULT 0,
+                    UNIQUE(book,version,offset,decision_id));",
+            )
+            .unwrap();
+            insert_versioned_sample(
+                &db,
+                1,
+                "book1",
+                &cur_v,
+                1,
+                "d_dup",
+                &["loc", "means"],
+                "confirmed",
+                Some("loc"),
+                None,
+                "已归档副本",
+            );
+            db.execute("UPDATE samples SET archived=1 WHERE id=1", [])
+                .unwrap();
+            insert_versioned_sample(
+                &db,
+                2,
+                "book1",
+                &old_v,
+                1,
+                "d_dup",
+                &["loc", "means"],
+                "confirmed",
+                Some("means"),
+                None,
+                "待迁移",
+            );
+        }
+
+        // open() 会补齐索引并将已归档行 decision_id 加后缀，使 migrate() 与后续提取均不冲突
+        let opened = tmp.work.open("book1", legacy_text).unwrap();
+        assert_eq!(opened["migrated"], 1);
+        let migrated = tmp.work.detail("book1", 2).unwrap();
+        assert_eq!(migrated["selected_option_id"], "means");
+
+        // 同位置再次执行单元裁决持久化：已有 archived=1 行时不应冲突，且仍能更新活跃行
+        {
+            let mut db = tmp.work.db().unwrap();
+            let tx = db.transaction().unwrap();
+            let artifact = readux_nlp::disambiguation::DisambiguationArtifact {
+                schema: "v1".into(),
+                sentences: vec![make_sentence(legacy_text)],
+                decisions: vec![readux_nlp::disambiguation::DecisionRecord {
+                    point: make_point("d_dup", &["loc", "means"]),
+                    outcome: None,
+                    tier: DecisionTier::FastLocal,
+                    applied: false,
+                }],
+            };
+            Workspace::persist_unit_decisions(
+                &tx,
+                "book1",
+                &cur_v,
+                0,
+                0,
+                [0, legacy_text.chars().count()],
+                legacy_text,
+                &artifact,
+                &[0],
+            )
+            .unwrap();
+            tx.commit().unwrap();
+        }
+
+        // 2) 新建库允许 archived=1 与 archived=0 同位共存，但禁止两条 archived=0 冲突
+        let fresh = TempWorkspace::new("readux_ann_fresh_unique");
+        fresh.work.open("book1", "家で本を読む。").unwrap();
+        fresh.work.register("book1", "著者A", "小説", "train").unwrap();
+        seed_sample_at(&fresh.work, "book1", 10, 1, "same_d");
+        seed_sample_at(&fresh.work, "book1", 11, 2, "other_d");
+        {
+            let db = fresh.work.db().unwrap();
+            db.execute("UPDATE samples SET archived=1 WHERE id=10", [])
+                .unwrap();
+        }
+        // 新库部分唯一索引允许与 archived=1 同键插入
+        seed_sample_at(&fresh.work, "book1", 12, 1, "same_d");
+        let fv = version(&fresh.work.plan("book1").unwrap());
+        {
+            let db = fresh.work.db().unwrap();
+            let dup = db.execute(
+                "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,point)
+                 VALUES(13,'book1',?,0,0,1,'same_d','relation','で','で','家で本を読む。',X'80')",
+                [&fv],
+            );
+            assert!(dup.is_err());
+        }
+
+        // 3) queue_rows 遇到已归档或不存在的 id 时应跳过而非报错
+        let rows = fresh.work.queue_rows(&[10, 999_999, 12, 11]).unwrap();
+        let arr = rows.as_array().unwrap();
+        assert_eq!(arr.len(), 2);
+        assert_eq!(arr[0]["id"], 12);
+        assert_eq!(arr[1]["id"], 11);
+    }
+
+    #[test]
+    fn register_blocks_same_author_cross_split_and_duplicate_text() {
+        let tmp = TempWorkspace::new("readux_ann_register");
+        tmp.work.open("b1", "家で本を読む。").unwrap();
+        tmp.work.register("b1", "Natsume", "小説", "train").unwrap();
+
+        // 同作者（含大小写差异）禁止进入其他数据集
+        tmp.work.open("b2", "公園で友達と話す。").unwrap();
+        assert!(tmp.work.register("b2", "natsume", "小説", "blind_test").is_err());
+        assert!(tmp.work.register("b2", "Natsume", "小説", "calibration").is_err());
+        // 同作者允许继续进入同一数据集
+        tmp.work.register("b2", "natsume", "小説", "train").unwrap();
+
+        // 相同正文即使更换作者也禁止重复入池
+        tmp.work.open("b3", "家で本を読む。").unwrap();
+        assert!(tmp.work.register("b3", "別著者", "小説", "train").is_err());
+
+        // 已入池书籍不能重复注册
+        assert!(tmp.work.register("b1", "Natsume", "小説", "train").is_err());
+    }
+
+    #[test]
+    fn pilot_and_synthesis_queues_prevent_duplicate_claims_and_leaks() {
+        let tmp = TempWorkspace::new("readux_ann_queue");
+        tmp.work.open("t1", "家で本を読む。").unwrap();
+        tmp.work.register("t1", "著者1", "小説", "train").unwrap();
+        seed_sample_at(&tmp.work, "t1", 1, 1, "t1_d1");
+        seed_sample_at(&tmp.work, "t1", 2, 3, "t1_d2");
+
+        tmp.work.open("t2", "駅で新聞を買う。").unwrap();
+        tmp.work.register("t2", "著者2", "小説", "train").unwrap();
+        seed_sample_at(&tmp.work, "t2", 3, 1, "t2_d1");
+        seed_sample_at(&tmp.work, "t2", 4, 3, "t2_d2");
+
+        tmp.work.open("bt", "海で泳ぐ。").unwrap();
+        tmp.work.register("bt", "著者3", "小説", "blind_test").unwrap();
+        seed_sample_at(&tmp.work, "bt", 5, 1, "bt_d1");
+
+        // 盲测集禁止领取 synthesis / uncertain / audit 队列
+        assert!(tmp.work.queue("で", "小説", "blind_test", "synthesis", 1).is_err());
+        assert!(tmp.work.queue("で", "小説", "blind_test", "uncertain", 1).is_err());
+        assert!(tmp.work.queue("で", "小説", "blind_test", "audit", 1).is_err());
+
+        // 首次抽取 2 条先导配额：应跨两本书各取 1 条，并锁定 origin='random'
+        let first = tmp.work.queue("で", "小説", "train", "pilot", 2).unwrap();
+        let first_arr = first.as_array().unwrap();
+        assert_eq!(first_arr.len(), 2);
+        let first_ids: std::collections::BTreeSet<i64> =
+            first_arr.iter().map(|r| r["id"].as_i64().unwrap()).collect();
+        let first_books: std::collections::BTreeSet<&str> = first_arr
+            .iter()
+            .map(|r| r["book_id"].as_str().unwrap())
+            .collect();
+        assert_eq!(first_books.len(), 2);
+        assert!(first_arr.iter().all(|r| r["origin"] == "random"));
+
+        // 未确认前重复抽取：应优先返回已锁定配额，不得重复占用剩余样本
+        let repeat = tmp.work.queue("で", "小説", "train", "pilot", 2).unwrap();
+        let repeat_ids: std::collections::BTreeSet<i64> = repeat
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["id"].as_i64().unwrap())
+            .collect();
+        assert_eq!(repeat_ids, first_ids);
+
+        // synthesis 队列不得抽取已被先导配额锁定的样本
+        let synth = tmp.work.queue("で", "小説", "train", "synthesis", 10).unwrap();
+        let synth_ids: std::collections::BTreeSet<i64> = synth
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| r["id"].as_i64().unwrap())
+            .collect();
+        assert_eq!(synth_ids.len(), 2);
+        assert!(synth_ids.is_disjoint(&first_ids));
+
+        // 确认 1 条先导样本后，剩余配额自动缩减为 1，再确认第 2 条后归零
+        let mut iter = first_ids.iter().copied();
+        let id_a = iter.next().unwrap();
+        let id_b = iter.next().unwrap();
+        let book_a = first_arr
+            .iter()
+            .find(|r| r["id"] == id_a)
+            .unwrap()["book_id"]
+            .as_str()
+            .unwrap();
+        let book_b = first_arr
+            .iter()
+            .find(|r| r["id"] == id_b)
+            .unwrap()["book_id"]
+            .as_str()
+            .unwrap();
+        tmp.work
+            .review(book_a, id_a, "confirmed", Some("loc".into()), None, "")
+            .unwrap();
+        let left = tmp.work.queue("で", "小説", "train", "pilot", 2).unwrap();
+        let left_arr = left.as_array().unwrap();
+        assert_eq!(left_arr.len(), 1);
+        assert_eq!(left_arr[0]["id"], id_b);
+
+        tmp.work
+            .review(book_b, id_b, "confirmed", Some("means".into()), None, "")
+            .unwrap();
+        let empty = tmp.work.queue("で", "小説", "train", "pilot", 2).unwrap();
+        assert_eq!(empty.as_array().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn export_sets_isolates_blind_test_and_calibration_from_non_human_sources() {
+        let tmp = TempWorkspace::new("readux_ann_export_sets");
+
+        // 训练集：包含 random/human、random/llm_verified、manual/human、synthesis/llm_synth
+        tmp.work.open("tr", "家で本を読む。").unwrap();
+        tmp.work.register("tr", "著者T", "小説", "train").unwrap();
+        seed_sample_at(&tmp.work, "tr", 101, 1, "tr_pilot");
+        seed_sample_at(&tmp.work, "tr", 102, 2, "tr_llm_ver");
+        seed_sample_at(&tmp.work, "tr", 103, 3, "tr_manual");
+        seed_sample_at(&tmp.work, "tr", 104, 4, "tr_synth");
+        {
+            let db = tmp.work.db().unwrap();
+            db.execute("UPDATE samples SET origin='random' WHERE id IN (101,102)", [])
+                .unwrap();
+        }
+        tmp.work
+            .review("tr", 101, "confirmed", Some("loc".into()), None, "")
+            .unwrap();
+        tmp.work
+            .record_prediction("tr", 102, "means", "r", "m", Some(0.9), 1, false)
+            .unwrap();
+        tmp.work
+            .review("tr", 102, "confirmed", Some("means".into()), None, "")
+            .unwrap();
+        tmp.work
+            .review("tr", 103, "confirmed", Some("loc".into()), None, "")
+            .unwrap();
+        tmp.work
+            .record_prediction("tr", 104, "loc", "synth", "m", Some(0.8), 1, true)
+            .unwrap();
+
+        // 盲测集与校准集：仅允许 origin='random' AND provenance='human' AND stale=0
+        for (book, author, text, base_id, split) in [
+            ("cal", "著者C", "森で鳥が鳴く。", 200i64, "calibration"),
+            ("bt", "著者B", "川で魚が跳ねる。", 300i64, "blind_test"),
+        ] {
+            tmp.work.open(book, text).unwrap();
+            tmp.work.register(book, author, "小説", split).unwrap();
+            seed_sample_at(&tmp.work, book, base_id + 1, 1, &format!("{book}_pure"));
+            seed_sample_at(&tmp.work, book, base_id + 2, 2, &format!("{book}_manual"));
+            seed_sample_at(&tmp.work, book, base_id + 3, 3, &format!("{book}_llm_ver"));
+            seed_sample_at(&tmp.work, book, base_id + 4, 4, &format!("{book}_assisted"));
+            seed_sample_at(&tmp.work, book, base_id + 5, 5, &format!("{book}_synth_leak"));
+            {
+                let db = tmp.work.db().unwrap();
+                db.execute(
+                    "UPDATE samples SET origin='random' WHERE id IN (?,?,?)",
+                    params![base_id + 1, base_id + 3, base_id + 4],
+                )
+                .unwrap();
+            }
+            // 纯人工先导
+            tmp.work
+                .review(book, base_id + 1, "confirmed", Some("loc".into()), None, "")
+                .unwrap();
+            // 手动浏览来源
+            tmp.work
+                .review(book, base_id + 2, "confirmed", Some("loc".into()), None, "")
+                .unwrap();
+            // 经过模型建议确认（llm_verified）
+            tmp.work
+                .record_prediction(book, base_id + 3, "loc", "r", "m", Some(0.9), 1, false)
+                .unwrap();
+            tmp.work
+                .review(book, base_id + 3, "confirmed", Some("loc".into()), None, "")
+                .unwrap();
+            // 模型提示后退回 pending 再人工确认（provenance='assisted'）
+            tmp.work
+                .record_prediction(book, base_id + 4, "loc", "r", "m", Some(0.9), 1, false)
+                .unwrap();
+            tmp.work
+                .review(book, base_id + 4, "pending", None, None, "")
+                .unwrap();
+            tmp.work
+                .review(book, base_id + 4, "confirmed", Some("means".into()), None, "")
+                .unwrap();
+            // 即使底层异常存在 synthesis/llm_synth 行，导出也必须阻断
+            {
+                let db = tmp.work.db().unwrap();
+                db.execute(
+                    "UPDATE samples SET origin='synthesis',status='review',provenance='llm_synth',selected='loc' WHERE id=?",
+                    [base_id + 5],
+                )
+                .unwrap();
+            }
+        }
+
+        let read_ids = |p: PathBuf| -> Vec<i64> {
+            std::fs::read_to_string(p)
+                .unwrap()
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(|l| serde_json::from_str::<Value>(l).unwrap()["id"].as_i64().unwrap())
+                .collect()
+        };
+
+        let out_strict = tmp.dir.join("out_strict");
+        std::fs::create_dir_all(&out_strict).unwrap();
+        let stats_strict = tmp.work.export_sets(&out_strict, false, false).unwrap();
+        assert_eq!(stats_strict, json!({"train": 2, "calibration": 1, "blind_test": 1}));
+        assert_eq!(read_ids(out_strict.join("train.jsonl")), vec![101, 102]);
+        assert_eq!(read_ids(out_strict.join("calibration.jsonl")), vec![201]);
+        assert_eq!(read_ids(out_strict.join("blind_test.jsonl")), vec![301]);
+
+        // 开启 include_synth 与 include_manual 时，仅训练集放开，校准与盲测仍严格隔离
+        let out_full = tmp.dir.join("out_full");
+        std::fs::create_dir_all(&out_full).unwrap();
+        let stats_full = tmp.work.export_sets(&out_full, true, true).unwrap();
+        assert_eq!(stats_full, json!({"train": 4, "calibration": 1, "blind_test": 1}));
+        assert_eq!(read_ids(out_full.join("train.jsonl")), vec![101, 102, 103, 104]);
+        assert_eq!(read_ids(out_full.join("calibration.jsonl")), vec![201]);
+        assert_eq!(read_ids(out_full.join("blind_test.jsonl")), vec![301]);
+    }
+
+    #[test]
+    fn sync_catalog_marks_stale_1_on_option_change_and_stale_3_on_shape_change() {
+        let tmp = TempWorkspace::new("readux_ann_sync_catalog");
+        tmp.work.open("b1", "家で本を読む。").unwrap();
+        seed_sample_at(&tmp.work, "b1", 1, 1, "d_pending");
+        seed_sample_at(&tmp.work, "b1", 2, 3, "d_confirmed");
+        tmp.work
+            .review("b1", 2, "confirmed", Some("loc".into()), None, "")
+            .unwrap();
+
+        let make_matcher = |candidates: &[&str], hard: &[&str], trigger: &str| {
+            let mut display = serde_json::Map::new();
+            for c in candidates {
+                display.insert((*c).into(), json!({"label": c, "gloss": c}));
+            }
+            json!({
+                "rules": [],
+                "relation_rules": [{
+                    "id": "rule.de",
+                    "entry_id": "で",
+                    "trigger": trigger,
+                    "disambiguation_pool": {
+                        "default_tier": "fast_local",
+                        "default_sense_id": "loc",
+                        "candidate_pool": candidates,
+                        "hard_branches": hard,
+                        "sense_display_map": display
+                    }
+                }],
+                "morphology_group_rules": []
+            })
+        };
+
+        // 1) 初始同步：仅填充 policy 与候选显示，不触发 stale
+        let m1 = make_matcher(&["loc", "means"], &[], "v1");
+        let n1 = tmp.work.sync_catalog(&m1, &m1).unwrap();
+        assert_eq!(n1, 2);
+        assert_eq!(tmp.work.detail("b1", 1).unwrap()["stale"], 0);
+        assert_eq!(tmp.work.detail("b1", 2).unwrap()["stale"], 0);
+
+        // 2) 候选池增减：已确认样本标为 stale=1，待标注样本静默更新候选并保持 stale=0
+        let m2 = make_matcher(&["loc", "means", "cause"], &[], "v1");
+        let n2 = tmp.work.sync_catalog(&m2, &m2).unwrap();
+        assert_eq!(n2, 2);
+        let d_pending = tmp.work.detail("b1", 1).unwrap();
+        assert_eq!(d_pending["stale"], 0);
+        assert_eq!(d_pending["point"]["options"].as_array().unwrap().len(), 3);
+        let d_confirmed = tmp.work.detail("b1", 2).unwrap();
+        assert_eq!(d_confirmed["stale"], 1);
+        assert_eq!(d_confirmed["point"]["options"].as_array().unwrap().len(), 3);
+
+        // 3) 匹配条件 / hard_branches 变化：标记 stale=3 等待重分析
+        let m3 = make_matcher(&["loc", "means", "cause"], &["cause"], "v2");
+        let n3 = tmp.work.sync_catalog(&m3, &m3).unwrap();
+        assert!(n3 >= 2);
+        assert_eq!(tmp.work.detail("b1", 1).unwrap()["stale"], 3);
+        assert_eq!(tmp.work.detail("b1", 2).unwrap()["stale"], 3);
     }
 }
