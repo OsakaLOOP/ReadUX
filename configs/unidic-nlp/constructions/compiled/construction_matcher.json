@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "4bc9531bafebc40b",
+  "catalog_revision": "766a70162f6502e0",
   "construction_pos_types": {
     "na_adj": "ナ形容词",
     "i_adj": "イ形容词",
@@ -2254,6 +2254,13 @@
                     "沿う",
                     "そう"
                   ],
+                  "lemmas": [
+                    "沿う",
+                    "添う"
+                  ],
+                  "pos_major": [
+                    "動詞"
+                  ],
                   "variant_id": "adnominal"
                 }
               ],
@@ -4244,7 +4251,9 @@
         "kind": "local_skeleton",
         "anchors": {
           "surfaces": [
-            "って"
+            "って",
+            "だって",
+            "だ"
           ]
         },
         "skeleton": [
@@ -4291,6 +4300,111 @@
           "exclude_followed_by_speech_verb"
         ],
         "refined_role": "让步举例"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
+      "id": "g1.ni_itattewa",
+      "entry_id": "construction.ni_itattewa",
+      "pass": "pass1_local_core",
+      "category": "compound_postposition",
+      "priority": 116,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "至る",
+            "いたる"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_itaru",
+            "role": "core",
+            "label": "极点动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "至っ",
+                    "至り",
+                    "いたっ"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_te",
+            "role": "particle",
+            "label": "接续助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_focus",
+            "role": "variant_marker",
+            "label": "提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal",
+            "nominal_no",
+            "clause"
+          ],
+          "dep_class": "case_or_fixed",
+          "expand": "clause_or_phrase"
+        },
+        "refined_role": "至于论及"
       },
       "branch_rules": {
         "connections": [
@@ -4745,7 +4859,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "同向叠加",
+            "gloss": "在前项基础之上，进一步叠加同一评价方向的特征或事件。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g2.niseyo",
@@ -5069,7 +5202,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "前提继起",
+            "gloss": "在完成前项准备步骤的基础上，再进行后续动作。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g2.yasakini",
@@ -5233,7 +5385,8 @@
         "default_tier": "fast_local",
         "candidate_pool": [
           "cause",
-          "purpose"
+          "purpose",
+          "literal_split"
         ],
         "default_sense_id": "purpose",
         "hard_branches": [],
@@ -5247,6 +5400,10 @@
             "label": "行为目的",
             "gloss": "标示后项意志行为所要达成的目标或受益对象。",
             "clause_relation_kind": "purpose"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
           }
         }
       }
@@ -7507,7 +7664,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "假定让步",
+            "gloss": "即使姑且假定前项成立，后项的结论或判断也依然不会改变。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g2.ni_shitemo",
@@ -7593,7 +7769,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "容认让步",
+            "gloss": "姑且承认前项事实或假设，但随即指出后项的限制、质疑或不变结论。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g2.ni_shitewa",
@@ -7679,7 +7874,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "标准落差",
+            "gloss": "以从前项身份或条件所推测的一般水准为参照，指出实际表现超出或低于预期。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g2.ta_tokoro_de",
@@ -7757,7 +7971,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "徒劳让步",
+            "gloss": "表示即使尝试实施前项行为，也无济于事或收效甚微。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g2.kara_to_itte",
@@ -7931,7 +8164,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "趁时与渐变",
+            "gloss": "表示趁着前项状态尚未改变之前实施动作，或在持续过程中不知不觉发生渐变。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g2.tabi_ni",
@@ -8107,7 +8359,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "期间范围",
+            "gloss": "标示某一持续状态的时间段：不带「に」表全程并行，带「に」表期间内某时刻发生。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g2.ta_totan",
@@ -9253,7 +9524,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "替代与补偿",
+            "gloss": "表示以另一行为替代前项行为，或作为对前项条件/付出的补偿交换。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g2.bakari_ka",
@@ -9899,7 +10189,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "依照一致",
+            "gloss": "表示与前项所述、所料、所听或既有范例完全一致地进行。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g2.tsuide_ni",
@@ -10927,6 +11236,64 @@
                   ],
                   "variant_id": "polite_negative"
                 }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
               ]
             ]
           }
@@ -10960,6 +11327,25 @@
         "anchor_slot": "neg_tail",
         "base_form": "〜わけではない",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "部分否定",
+            "gloss": "对前接命题作部分否定或委婉澄清，避免绝对化推论。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -11100,7 +11486,8 @@
                 {
                   "lemmas": [
                     "いく",
-                    "行く"
+                    "行く",
+                    "ゆく"
                   ]
                 }
               ]
@@ -11120,6 +11507,82 @@
                 }
               ],
               [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
                 {
                   "surfaces": [
                     "ませ"
@@ -11168,6 +11631,25 @@
         "anchor_slot": "neg_tail",
         "base_form": "〜わけにはいかない",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "情理不可",
+            "gloss": "受限于责任、常识、心理或社会情理，不能实施前项动作。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -11339,6 +11821,25 @@
         "anchor_slot": "neg_tail",
         "base_form": "〜わけがない",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "断然否定",
+            "gloss": "依据常识或理由断定前项绝无可能成立。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -11922,6 +12423,7 @@
           "expand": "head_chain"
         },
         "tail_inflection_slot": "verb_suru",
+        "shadow_l4_inside": true,
         "clause_folding": true,
         "refined_role": "尝试即将"
       },
@@ -12083,6 +12585,25 @@
         "anchor_slot": "verb_suru",
         "base_form": "〜ようにする",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "努力促成",
+            "gloss": "表示主体有意识地努力做到或避免某一行为，强调主观努力与习惯维持。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -12185,6 +12706,25 @@
         "anchor_slot": "verb_aru",
         "base_form": "〜恐れがある",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "风险预警",
+            "gloss": "客观提示存在发生不利或危险事态的风险。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -12975,6 +13515,25 @@
         "anchor_slot": "v_naru",
         "base_form": "〜ことになる",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "客观决定与推论",
+            "gloss": "表示经由团体决定、既定规则或客观情势推导而形成的决定、制度或逻辑结论。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -13065,6 +13624,25 @@
         "anchor_slot": "v_suru",
         "base_form": "〜ことにする",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "主观决定与习惯",
+            "gloss": "表示主体凭借自身意志作出的决定，或持续践行的个人习惯。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -13263,6 +13841,95 @@
                     "無い"
                   ]
                 }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
               ]
             ]
           }
@@ -13294,6 +13961,25 @@
         "anchor_slot": "adj_nai",
         "base_form": "〜ことはない",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "无需与绝无",
+            "gloss": "表示没有必要特意做某事，或绝不会发生某种情况。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -13620,6 +14306,95 @@
                     "無い"
                   ]
                 }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
               ]
             ]
           }
@@ -13657,6 +14432,25 @@
         "anchor_slot": "neg_tail",
         "base_form": "〜ものではない",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "规范劝诫与否定本质",
+            "gloss": "从社会常理或事物本质出发，劝诫不应做某事，或否定将其简单等同于前项。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -14829,6 +15623,25 @@
         "anchor_slot": "v_kimaru",
         "base_form": "〜に決まっている",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "主观断定",
+            "gloss": "以斩钉截铁的口语语气主观断定必然如此、绝无他可能。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -14922,6 +15735,25 @@
         "anchor_slot": "neg_tail",
         "base_form": "〜にすぎない",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "仅此而已",
+            "gloss": "指出某事物的程度、范围或地位仅止于此，并无更高或更深的分量。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -15012,6 +15844,25 @@
         "anchor_slot": "v_naru",
         "base_form": "〜ようになる",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "能力与习惯转变",
+            "gloss": "表示随着时间推移，从原本不能或不习惯的状态转变为能够、开始或养成习惯。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -15357,7 +16208,8 @@
         "anchors": {
           "lemmas": [
             "いる",
-            "居る"
+            "居る",
+            "おる"
           ]
         },
         "skeleton": [
@@ -15399,20 +16251,53 @@
                 {
                   "surfaces": [
                     "い",
-                    "居"
+                    "居",
+                    "お",
+                    "おら"
                   ]
                 },
                 {
                   "surfaces": [
-                    "られ"
+                    "られ",
+                    "れ"
                   ]
                 },
                 {
                   "surfaces": [
                     "ない",
                     "なかっ",
-                    "ません"
+                    "ません",
+                    "ぬ",
+                    "ん",
+                    "まい"
                   ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "い",
+                    "居",
+                    "お",
+                    "おら"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "られ",
+                    "れ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
                 }
               ]
             ]
@@ -15514,6 +16399,95 @@
                     "無い"
                   ]
                 }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
               ]
             ]
           }
@@ -15546,6 +16520,25 @@
         "anchor_slot": "neg_tail",
         "base_form": "〜どころではない",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "远非其时",
+            "gloss": "表示当前处境极其紧张、忙碌或严重，根本无暇顾及或远非处于前项那种轻松状态。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -15603,31 +16596,12 @@
               [
                 {
                   "surfaces": [
-                    "は"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
                     "で"
                   ]
                 },
                 {
                   "surfaces": [
                     "も"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "で"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "は"
                   ]
                 }
               ]
@@ -15644,6 +16618,95 @@
                     "ない",
                     "無い"
                   ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
                 }
               ]
             ]
@@ -15676,6 +16739,25 @@
         "anchor_slot": "neg_tail",
         "base_form": "〜ないこともない",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "双重否定委婉",
+            "gloss": "通过双重否定委婉地表示“也不是完全不能／并非毫无可能”，语气保留余地。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -16416,6 +17498,25 @@
         "anchor_slot": "v_suru",
         "base_form": "〜気がする",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "直觉与感觉推测",
+            "gloss": "表示并非基于确凿证据，而是凭直觉或内心隐约感觉某种情况似乎成立。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -16803,6 +17904,25 @@
         "anchor_slot": "v_aru",
         "base_form": "〜ところがある",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "具有某方面倾向",
+            "gloss": "表示人或事物在性格、表现或结构上带有某一方面的特点或倾向，语气较委婉客观。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -17162,6 +18282,25 @@
         "anchor_slot": "v_iru",
         "base_form": "〜ことにしている",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "个人习惯与自我规定",
+            "gloss": "表示出于个人意志长期坚持的日常习惯、处事原则或自我约定。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -17281,6 +18420,25 @@
         "anchor_slot": "v_iru",
         "base_form": "〜ことになっている",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "既定规则与安排",
+            "gloss": "表示由制度、约定、日程或社会常识预先确定下来的规则与既定安排。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -17353,6 +18511,95 @@
                     "無い"
                   ]
                 }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
               ]
             ]
           }
@@ -17385,6 +18632,25 @@
         "anchor_slot": "adj_nai",
         "base_form": "〜気はない",
         "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "毫无意愿",
+            "gloss": "明确表示主体完全没有做某事的打算或意愿。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
       }
     },
     {
@@ -17789,6 +19055,653 @@
       }
     },
     {
+      "id": "g3.ni_sooi_nai",
+      "entry_id": "construction.ni_sooi_nai",
+      "pass": "pass1_local_core",
+      "category": "functional_predicate",
+      "priority": 124,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "相違"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_focus",
+            "role": "optional_particle",
+            "label": "提示助词",
+            "optional": true,
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ],
+                  "variant_id": "topic_contrast"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "core",
+            "role": "core",
+            "label": "核心词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "相違"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "确信无疑"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜に相違ない",
+        "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "确信无疑",
+            "gloss": "表示说话人依据观察或推理对前项判断确信无疑，相当于「に違いない」。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
+    },
+    {
+      "id": "g3.niwa_oyobanai",
+      "entry_id": "construction.niwa_oyobanai",
+      "pass": "pass1_local_core",
+      "category": "functional_predicate",
+      "priority": 122,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "及ぶ",
+            "およぶ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_focus",
+            "role": "optional_particle",
+            "label": "提示助词",
+            "optional": true,
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ],
+                  "variant_id": "topic_contrast"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_oyobu",
+            "role": "core",
+            "label": "核心动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "及ば",
+                    "およば"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict",
+            "clause",
+            "nominal",
+            "nominal_no"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "不必如此"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜には及ばない",
+        "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "不必与不及",
+            "gloss": "接动词后表示“用不着／不必做某事”；接名词后表示“比不上／达不到”。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
+    },
+    {
+      "id": "g3.hodo_dewa_nai",
+      "entry_id": "construction.hodo_dewa_nai",
+      "pass": "pass1_local_core",
+      "category": "functional_predicate",
+      "priority": 124,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "ほど",
+            "程"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_hodo",
+            "role": "core",
+            "label": "程度副助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ほど",
+                    "程"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_wa",
+            "role": "variant_marker",
+            "label": "判断提示",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "も",
+                    "さえ"
+                  ],
+                  "variant_id": "softened"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "じゃ"
+                  ],
+                  "variant_id": "colloquial_contraction"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "未及程度"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜ほどではない",
+        "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "未及程度",
+            "gloss": "表示程度尚未达到前项所指的水平或地步，常含“谈不上／还不至于”之意。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
+    },
+    {
+      "id": "g3.ni_shiku_wa_nai",
+      "entry_id": "construction.ni_shiku_wa_nai",
+      "pass": "pass1_local_core",
+      "category": "functional_predicate",
+      "priority": 124,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "若く",
+            "しく"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_shiku",
+            "role": "core",
+            "label": "比较动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "若く",
+                    "しく",
+                    "如く"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_wa",
+            "role": "particle",
+            "label": "提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なし"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict",
+            "clause",
+            "nominal",
+            "nominal_no"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "莫过于此"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜に若くはない",
+        "allow_bare_stem": true
+      }
+    },
+    {
       "id": "g4.kanarazushimo_towa_kagiranai",
       "entry_id": "construction.kanarazushimo_towa_kagiranai",
       "pass": "pass3_correlative_frame",
@@ -18161,7 +20074,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "重复先认后转",
+            "gloss": "重复同一用言，先姑且承认该事实存在，随后转入保留或消极转折。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g4.kara_to_itte_wake_dewa_nai",
@@ -18313,7 +20245,12 @@
           "require_same_lemma": false,
           "require_head_before_tail": true
         },
-        "supersedes": "none",
+        "supersedes": "tail",
+        "supersedes_tail_rule_ids": [
+          "g3.sei_da",
+          "g3.okage_da",
+          "g2.tame"
+        ],
         "refined_role": "因果分裂句",
         "clause_relation_kind": "cleft_explanation"
       },
@@ -18385,7 +20322,11 @@
           "require_same_lemma": false,
           "require_head_before_tail": true
         },
-        "supersedes": "head",
+        "supersedes": "both",
+        "supersedes_tail_rule_ids": [
+          "g3.koto_da",
+          "g3.mono_da"
+        ],
         "refined_role": "概念定义",
         "clause_relation_kind": "cleft_explanation"
       },
@@ -18914,8 +20855,8 @@
           "polarity": "negative"
         },
         "relation": {
-          "clause_topology": "same_clause",
-          "max_clause_hops": 1,
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
           "require_same_lemma": false,
           "require_head_before_tail": true
         },
@@ -18932,7 +20873,26 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "最高比较否定",
+            "gloss": "以「ほど」设立最高参照基准并搭配否定谓语，表示后者不及前者或前者居最。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
     },
     {
       "id": "g4.kurai_nara_mashi",
@@ -19174,7 +21134,10 @@
           "require_same_lemma": false,
           "require_head_before_tail": true
         },
-        "supersedes": "none",
+        "supersedes": "tail",
+        "supersedes_tail_rule_ids": [
+          "g3.koto_da"
+        ],
         "refined_role": "焦点分裂句",
         "clause_relation_kind": "cleft_explanation"
       },
@@ -19442,6 +21405,9 @@
           "dep_class": "nominal_modifier",
           "expand": "head"
         },
+        "exclusions": [
+          "exclude_trailing_surfaces:の,ば,は"
+        ],
         "refined_role": "口语内容同位"
       },
       "branch_rules": {
@@ -19827,7 +21793,8 @@
           "surfaces": [
             "したがって",
             "したがっ",
-            "従っ"
+            "従っ",
+            "従って"
           ]
         },
         "skeleton": [
@@ -19913,7 +21880,8 @@
         "exclusions": [
           "require_clause_initial"
         ],
-        "refined_role": "补充限定"
+        "refined_role": "补充限定",
+        "shadow_l4_inside": true
       },
       "branch_rules": {
         "connections": [
@@ -19938,6 +21906,10 @@
           "lemmas": [
             "わけ",
             "訳"
+          ],
+          "surfaces": [
+            "って",
+            "と"
           ]
         },
         "skeleton": [
@@ -20019,6 +21991,10 @@
           "lemmas": [
             "こと",
             "事"
+          ],
+          "surfaces": [
+            "って",
+            "と"
           ]
         },
         "skeleton": [
@@ -20100,6 +22076,9 @@
           "lemmas": [
             "いう",
             "言う"
+          ],
+          "surfaces": [
+            "と"
           ]
         },
         "skeleton": [
@@ -20187,7 +22166,10 @@
           "surfaces": [
             "いう",
             "てか",
-            "ってか"
+            "ってか",
+            "って",
+            "て",
+            "と"
           ]
         },
         "skeleton": [
@@ -20576,7 +22558,9 @@
         "kind": "local_skeleton",
         "anchors": {
           "surfaces": [
-            "その"
+            "その",
+            "そのうえ",
+            "その上"
           ]
         },
         "skeleton": [
@@ -20797,6 +22781,9 @@
             "なぜ",
             "何故",
             "なぜなら"
+          ],
+          "surfaces": [
+            "何故なら"
           ]
         },
         "skeleton": [
@@ -20920,6 +22907,9 @@
             "ちなみ",
             "因み",
             "ちなみに"
+          ],
+          "surfaces": [
+            "因みに"
           ]
         },
         "skeleton": [
@@ -21144,6 +23134,9 @@
           "lemmas": [
             "なる",
             "成る"
+          ],
+          "surfaces": [
+            "と"
           ]
         },
         "skeleton": [
@@ -21376,7 +23369,8 @@
           "surfaces": [
             "だけど",
             "だけれど",
-            "だけれども"
+            "だけれども",
+            "だ"
           ]
         },
         "skeleton": [
@@ -21433,7 +23427,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -21492,7 +23486,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -21559,7 +23553,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial",
           "exclude_trailing_surfaces:ながら"
@@ -21647,7 +23641,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -21706,7 +23700,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -21765,7 +23759,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -21824,7 +23818,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -21872,7 +23866,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -21918,7 +23912,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -21966,7 +23960,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -22014,7 +24008,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -22060,7 +24054,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -22140,7 +24134,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -22202,7 +24196,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -22287,7 +24281,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -22349,7 +24343,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -23627,6 +25621,24 @@
             "clause_relation_kind": null
           }
         }
+      }
+    },
+    {
+      "id": "r1.case.adverbial_ha",
+      "category": "case_and_stack",
+      "entry_id": "relation.case.adverbial_ha",
+      "target_kind": "case_relation",
+      "short_label": "对比",
+      "refined_role_title": "方式与副词焦点",
+      "preserves_l7_label": false,
+      "priority": 115,
+      "clause_relation_kind": null,
+      "default_sense_id": "adverbial_contrast_focus",
+      "related_l4_ops": [],
+      "sense_branches": [],
+      "match": {
+        "primary_particle": "は",
+        "condition": "arg_adverbial_ni_or_adv"
       }
     },
     {

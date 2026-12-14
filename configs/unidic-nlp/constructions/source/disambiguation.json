@@ -1,51 +1,171 @@
 {
   "deterministic": [
-    "relation.stack.no_case", "relation.mod.conditional_clause", "relation.mod.causal_clause",
-    "construction.koto_ga_aru", "construction.tokoro_da", "relation.case.hodo"
+    "relation.stack.no_case",
+    "relation.mod.conditional_clause",
+    "relation.mod.causal_clause",
+    "construction.koto_ga_aru",
+    "construction.tokoro_da",
+    "relation.case.hodo"
   ],
   "fast_local": [
-    "relation.case.ga", "relation.case.wo", "relation.case.ni", "relation.case.de",
-    "relation.case.kara", "relation.case.yori", "relation.case.to",
-    "relation.stack.ni_ha", "relation.stack.ni_mo", "relation.stack.dake_de",
-    "relation.stack.kara_ha", "relation.stack.quote_focus",
-    "relation.mod.no_attributive", "relation.mod.adnominal_clause", "relation.mod.continuative_mod",
-    "relation.mod.noni_clause", "relation.mod.to_tara_clause",
-    "construction.tame", "construction.shidai", "construction.you_to_suru",
-    "construction.toiu_adnominal", "construction.ka_to_omou"
+    "relation.case.ga",
+    "relation.case.wo",
+    "relation.case.ni",
+    "relation.case.de",
+    "relation.case.kara",
+    "relation.case.yori",
+    "relation.case.to",
+    "relation.stack.ni_ha",
+    "relation.stack.ni_mo",
+    "relation.stack.dake_de",
+    "relation.stack.kara_ha",
+    "relation.stack.quote_focus",
+    "relation.mod.no_attributive",
+    "relation.mod.adnominal_clause",
+    "relation.mod.continuative_mod",
+    "relation.mod.noni_clause",
+    "relation.mod.to_tara_clause",
+    "construction.tame",
+    "construction.shidai",
+    "construction.you_to_suru",
+    "construction.toiu_adnominal",
+    "construction.ka_to_omou",
+    "construction.wake_dewa_nai",
+    "construction.koto_wa_nai",
+    "construction.mono_dewa_nai",
+    "construction.wake_niwa_ikanai",
+    "construction.nai_koto_mo_nai",
+    "construction.ki_wa_nai",
+    "construction.dokoro_dewa_nai",
+    "construction.hodo_nai",
+    "construction.hodo_dewa_nai",
+    "construction.niwa_ga_same_lemma",
+    "construction.ni_shitewa",
+    "construction.ni_sooi_nai",
+    "construction.niwa_oyobanai",
+    "construction.ueni",
+    "construction.ta_uede",
+    "construction.to_shitemo",
+    "construction.ni_shitemo",
+    "construction.ta_tokoro_de",
+    "construction.uchi_ni",
+    "construction.aida_ni",
+    "construction.kawari_ni",
+    "construction.toori_ni",
+    "construction.wake_ga_nai",
+    "construction.you_ni_suru",
+    "construction.osore_ga_aru",
+    "construction.koto_ni_naru",
+    "construction.koto_ni_suru",
+    "construction.ni_kimatteiru",
+    "construction.ni_suginai",
+    "construction.you_ni_naru",
+    "construction.ki_ga_suru",
+    "construction.tokoro_ga_aru",
+    "construction.koto_ni_shiteiru",
+    "construction.koto_ni_natteiru"
   ],
   "deep_reasoning": [
-    "relation.case.ha", "relation.case.mo", "relation.stack.to_ha", "relation.stack.de_mo",
-    "relation.stack.toka", "relation.mod.te_clause", "relation.mod.shi_clause",
-    "relation.mod.kedo_ga_clause", "relation.mod.nagara_clause", "relation.mod.tte_quote",
-    "construction.koto_da", "construction.mono_da", "construction.tsumori_da",
-    "mgroup.explanatory_nda", "mgroup.copula_past", "mgroup.te_ita", "mgroup.te_shimatta"
+    "relation.case.ha",
+    "relation.case.mo",
+    "relation.stack.to_ha",
+    "relation.stack.de_mo",
+    "relation.stack.toka",
+    "relation.mod.te_clause",
+    "relation.mod.shi_clause",
+    "relation.mod.kedo_ga_clause",
+    "relation.mod.nagara_clause",
+    "relation.mod.tte_quote",
+    "construction.koto_da",
+    "construction.mono_da",
+    "construction.tsumori_da",
+    "mgroup.explanatory_nda",
+    "mgroup.copula_past",
+    "mgroup.te_ita",
+    "mgroup.te_shimatta"
   ],
   "candidate_pools": {
-    "r1.case.de": ["location_action", "means_tool", "cause_reason", "scope_limit"]
+    "r1.case.de": [
+      "location_action",
+      "means_tool",
+      "cause_reason",
+      "scope_limit"
+    ]
   },
   "hard_branches": {
-    "r1.case.ni": ["arg_verb_continuative & pred_motion_purpose"],
-    "r1.case.de": ["pred_absent & arg_time_entity_or_hint", "pred_absent"],
-    "r1.case.to": ["role_quote_complement"],
-    "g3.koto_da": ["variant:quotative_toiu", "variant:colloquial_tteiu", "variant:colloquial_tte"]
+    "r1.case.ni": [
+      "arg_verb_continuative & pred_motion_purpose"
+    ],
+    "r1.case.de": [
+      "pred_absent & arg_time_entity_or_hint",
+      "pred_absent"
+    ],
+    "r1.case.to": [
+      "role_quote_complement"
+    ],
+    "g3.koto_da": [
+      "variant:quotative_toiu",
+      "variant:colloquial_tteiu",
+      "variant:colloquial_tte"
+    ]
   },
   "sense_display_map": {
-    "relation.case.kara::cause_reason": {"short_label": "原因"},
-    "relation.case.yori::source_origin": {"short_label": "起点"},
-    "relation.case.mo::focus_limit": {"short_label": "限定"},
-    "relation.stack.toka::hedged_quote": {"short_label": "转述"},
-    "relation.mod.te_clause::causal": {"short_label": "原因", "clause_relation_kind": "causal"},
-    "relation.mod.te_clause::parallel": {"short_label": "并列", "clause_relation_kind": "contrast_parallel"},
-    "relation.mod.shi_clause::parallel_listing": {"short_label": "并列", "clause_relation_kind": "contrast_parallel"},
-    "relation.mod.kedo_ga_clause::contrast": {"short_label": "对比", "clause_relation_kind": "contrast_parallel"},
-    "relation.mod.kedo_ga_clause::background_lead_in": {"short_label": "铺垫", "clause_relation_kind": null},
-    "relation.mod.tte_quote::colloquial_topic": {"short_label": "话题", "clause_relation_kind": null},
-    "relation.stack.de_mo::soft_example": {"short_label": "举例"},
-    "construction.tame::cause": {"clause_relation_kind": "causal"},
-    "construction.tame::purpose": {"clause_relation_kind": "purpose"},
-    "mgroup.explanatory_nda::emphasis_resolve": {"row_label": "强调决意"},
-    "mgroup.copula_past::recall_confirm": {"row_label": "回忆确认"},
-    "mgroup.te_ita::past_result_state": {"row_label": "过去结果状态"},
-    "mgroup.te_shimatta::complete_finish": {"row_label": "彻底完成"}
+    "relation.case.kara::cause_reason": {
+      "short_label": "原因"
+    },
+    "relation.case.yori::source_origin": {
+      "short_label": "起点"
+    },
+    "relation.case.mo::focus_limit": {
+      "short_label": "限定"
+    },
+    "relation.stack.toka::hedged_quote": {
+      "short_label": "转述"
+    },
+    "relation.mod.te_clause::causal": {
+      "short_label": "原因",
+      "clause_relation_kind": "causal"
+    },
+    "relation.mod.te_clause::parallel": {
+      "short_label": "并列",
+      "clause_relation_kind": "contrast_parallel"
+    },
+    "relation.mod.shi_clause::parallel_listing": {
+      "short_label": "并列",
+      "clause_relation_kind": "contrast_parallel"
+    },
+    "relation.mod.kedo_ga_clause::contrast": {
+      "short_label": "对比",
+      "clause_relation_kind": "contrast_parallel"
+    },
+    "relation.mod.kedo_ga_clause::background_lead_in": {
+      "short_label": "铺垫",
+      "clause_relation_kind": null
+    },
+    "relation.mod.tte_quote::colloquial_topic": {
+      "short_label": "话题",
+      "clause_relation_kind": null
+    },
+    "relation.stack.de_mo::soft_example": {
+      "short_label": "举例"
+    },
+    "construction.tame::cause": {
+      "clause_relation_kind": "causal"
+    },
+    "construction.tame::purpose": {
+      "clause_relation_kind": "purpose"
+    },
+    "mgroup.explanatory_nda::emphasis_resolve": {
+      "row_label": "强调决意"
+    },
+    "mgroup.copula_past::recall_confirm": {
+      "row_label": "回忆确认"
+    },
+    "mgroup.te_ita::past_result_state": {
+      "row_label": "过去结果状态"
+    },
+    "mgroup.te_shimatta::complete_finish": {
+      "row_label": "彻底完成"
+    }
   }
 }

@@ -1271,6 +1271,42 @@
         { "ja": "今日は昨日ほど寒くない。", "zh": "今天没有昨天那么冷。" }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "relation.case.adverbial_ha",
+      "canonical_form": "〜には／〜くは／副词＋は",
+      "function_title": "方式与副词对比焦点",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在方式连用（形容动词に形／形容词く形）或副词性成分后叠加提示助词「は」，限定范围并形成对比聚焦。",
+        "contextual_template": "以「{source}」这一方式或程度为限定范围，叠加「は」聚焦并与后项「{target}」呼应。"
+      },
+      "senses": [
+        {
+          "id": "adverbial_contrast_focus",
+          "title": "副词限定对比",
+          "generic": "将方式、程度或时间副词设为焦点范围，常与否定或限定谓语搭配表示“未必那样……”。",
+          "contextual_template": "限定在「{source}」的方式或副词范围内，展开「{target}」的否定或限定陈述。"
+        }
+      ],
+      "connections": [
+        { "id": "na_ni_ha", "text": "形容动词词干 ＋ に ＋ は" },
+        { "id": "adv_ha", "text": "副词／形容词く形 ＋ は" }
+      ],
+      "usage_notes": [
+        "内层「に」或「く」承担状语修饰功能，外层「は」不作为名词主题，而是限定谓语成立的范围或语气。"
+      ],
+      "contrast_notes": [
+        "名词＋「は」确立句子谈论的主题对象；方式或副词＋「は」则聚焦修饰条件本身。"
+      ],
+      "examples": [
+        { "ja": "そう簡単にはできない。", "zh": "没那么简单就能做到。" },
+        { "ja": "ついには決断を下した。", "zh": "最终还是做出了决断。" }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

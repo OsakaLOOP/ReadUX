@@ -152,7 +152,20 @@
         "generic": "在前项基础之上，进一步叠加同一评价方向的特征或事件。",
         "contextual_template": "在「{antecedent}」的基础上，进一步叠加同一评价方向的特征或事件。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "同向叠加",
+          "generic": "在前项基础之上，进一步叠加同一评价方向的特征或事件。",
+          "contextual_template": "在「{antecedent}」的基础上，进一步叠加同一评价方向的特征或事件。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -288,7 +301,20 @@
         "generic": "在完成前项准备步骤的基础上，再进行后续动作。",
         "contextual_template": "在完成「{antecedent}」这一准备步骤的基础上，再进行后续动作。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "前提继起",
+          "generic": "在完成前项准备步骤的基础上，再进行后续动作。",
+          "contextual_template": "在完成「{antecedent}」这一准备步骤的基础上，再进行后续动作。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "v_past",
@@ -366,6 +392,12 @@
           "title": "行为目的",
           "generic": "标示后项意志行为所要达成的目标或受益对象。",
           "contextual_template": "以「{antecedent}」作为后项行为所要达成的目的或受益对象。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -1212,7 +1244,20 @@
         "generic": "即使姑且假定前项成立，后项的结论或判断也依然不会改变。",
         "contextual_template": "即便假定「{antecedent}」，后续结论也依然成立。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "假定让步",
+          "generic": "即使姑且假定前项成立，后项的结论或判断也依然不会改变。",
+          "contextual_template": "即便假定「{antecedent}」，后续结论也依然成立。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -1245,7 +1290,20 @@
         "generic": "姑且承认前项事实或假设，但随即指出后项的限制、质疑或不变结论。",
         "contextual_template": "即便承认「{antecedent}」，后续问题或判断依然存在。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "容认让步",
+          "generic": "姑且承认前项事实或假设，但随即指出后项的限制、质疑或不变结论。",
+          "contextual_template": "即便承认「{antecedent}」，后续问题或判断依然存在。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -1278,7 +1336,20 @@
         "generic": "以从前项身份或条件所推测的一般水准为参照，指出实际表现超出或低于预期。",
         "contextual_template": "就「{antecedent}」这一标准而言，后续表现与常理预期存在明显落差。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "标准落差",
+          "generic": "以从前项身份或条件所推测的一般水准为参照，指出实际表现超出或低于预期。",
+          "contextual_template": "就「{antecedent}」这一标准而言，后续表现与常理预期存在明显落差。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -1311,7 +1382,20 @@
         "generic": "表示即使尝试实施前项行为，也无济于事或收效甚微。",
         "contextual_template": "即便尝试「{antecedent}」，也难以产生理想效果。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "徒劳让步",
+          "generic": "表示即使尝试实施前项行为，也无济于事或收效甚微。",
+          "contextual_template": "即便尝试「{antecedent}」，也难以产生理想效果。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "past",
@@ -1377,7 +1461,20 @@
         "generic": "表示趁着前项状态尚未改变之前实施动作，或在持续过程中不知不觉发生渐变。",
         "contextual_template": "在「{antecedent}」这一状态持续期间完成动作或自然发生变化。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "趁时与渐变",
+          "generic": "表示趁着前项状态尚未改变之前实施动作，或在持续过程中不知不觉发生渐变。",
+          "contextual_template": "在「{antecedent}」这一状态持续期间完成动作或自然发生变化。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -1451,7 +1548,20 @@
         "generic": "标示某一持续状态的时间段：不带「に」表全程并行，带「に」表期间内某时刻发生。",
         "contextual_template": "在「{antecedent}」所持续的时间段内发生或持续后续事件。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "期间范围",
+          "generic": "标示某一持续状态的时间段：不带「に」表全程并行，带「に」表期间内某时刻发生。",
+          "contextual_template": "在「{antecedent}」所持续的时间段内发生或持续后续事件。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -1888,7 +1998,20 @@
         "generic": "表示以另一行为替代前项行为，或作为对前项条件/付出的补偿交换。",
         "contextual_template": "替代「{antecedent}」，或作为其补偿与交换条件引出后续事项。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "替代与补偿",
+          "generic": "表示以另一行为替代前项行为，或作为对前项条件/付出的补偿交换。",
+          "contextual_template": "替代「{antecedent}」，或作为其补偿与交换条件引出后续事项。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -2135,7 +2258,20 @@
         "generic": "表示与前项所述、所料、所听或既有范例完全一致地进行。",
         "contextual_template": "完全依照「{antecedent}」所指的方式或预期一致地实施。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "依照一致",
+          "generic": "表示与前项所述、所料、所听或既有范例完全一致地进行。",
+          "contextual_template": "完全依照「{antecedent}」所指的方式或预期一致地实施。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",

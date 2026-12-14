@@ -80,7 +80,8 @@
           "surfaces": [
             "したがって",
             "したがっ",
-            "従っ"
+            "従っ",
+            "従って"
           ]
         },
         "skeleton": [
@@ -168,7 +169,8 @@
         "exclusions": [
           "require_clause_initial"
         ],
-        "refined_role": "补充限定"
+        "refined_role": "补充限定",
+        "shadow_l4_inside": true
       },
       "branch_rules": {
         "connections": [
@@ -193,6 +195,10 @@
           "lemmas": [
             "わけ",
             "訳"
+          ],
+          "surfaces": [
+            "って",
+            "と"
           ]
         },
         "skeleton": [
@@ -274,6 +280,10 @@
           "lemmas": [
             "こと",
             "事"
+          ],
+          "surfaces": [
+            "って",
+            "と"
           ]
         },
         "skeleton": [
@@ -355,6 +365,9 @@
           "lemmas": [
             "いう",
             "言う"
+          ],
+          "surfaces": [
+            "と"
           ]
         },
         "skeleton": [
@@ -442,7 +455,10 @@
           "surfaces": [
             "いう",
             "てか",
-            "ってか"
+            "ってか",
+            "って",
+            "て",
+            "と"
           ]
         },
         "skeleton": [
@@ -831,7 +847,9 @@
         "kind": "local_skeleton",
         "anchors": {
           "surfaces": [
-            "その"
+            "その",
+            "そのうえ",
+            "その上"
           ]
         },
         "skeleton": [
@@ -1052,6 +1070,9 @@
             "なぜ",
             "何故",
             "なぜなら"
+          ],
+          "surfaces": [
+            "何故なら"
           ]
         },
         "skeleton": [
@@ -1175,6 +1196,9 @@
             "ちなみ",
             "因み",
             "ちなみに"
+          ],
+          "surfaces": [
+            "因みに"
           ]
         },
         "skeleton": [
@@ -1399,6 +1423,9 @@
           "lemmas": [
             "なる",
             "成る"
+          ],
+          "surfaces": [
+            "と"
           ]
         },
         "skeleton": [
@@ -1631,7 +1658,8 @@
           "surfaces": [
             "だけど",
             "だけれど",
-            "だけれども"
+            "だけれども",
+            "だ"
           ]
         },
         "skeleton": [
@@ -1688,7 +1716,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -1747,7 +1775,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -1814,7 +1842,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial",
           "exclude_trailing_surfaces:ながら"
@@ -1902,7 +1930,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -1961,7 +1989,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2020,7 +2048,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2079,7 +2107,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2127,7 +2155,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2173,7 +2201,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2221,7 +2249,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2269,7 +2297,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2315,7 +2343,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2395,7 +2423,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2457,7 +2485,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2542,7 +2570,7 @@
             ]
           }
         ],
-        "shadow_l4_inside": false,
+        "shadow_l4_inside": true,
         "exclusions": [
           "require_clause_initial"
         ],
@@ -2568,7 +2596,11 @@
       "matcher": {
         "kind": "local_skeleton",
         "anchors": {
-          "surfaces": ["けど", "けれど", "けれども"]
+          "surfaces": [
+            "けど",
+            "けれど",
+            "けれども"
+          ]
         },
         "skeleton": [
           {
@@ -2576,18 +2608,43 @@
             "role": "core",
             "label": "话语连接词",
             "alternatives": [
-              [{"surfaces": ["けど"]}],
-              [{"surfaces": ["けれど"]}],
-              [{"surfaces": ["けれども"]}]
+              [
+                {
+                  "surfaces": [
+                    "けど"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "けれど"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "けれども"
+                  ]
+                }
+              ]
             ]
           }
         ],
-        "shadow_l4_inside": false,
-        "exclusions": ["require_clause_initial"],
+        "shadow_l4_inside": true,
+        "exclusions": [
+          "require_clause_initial"
+        ],
         "refined_role": "逆接转折"
       },
       "branch_rules": {
-        "connections": [{"branch_id": "init", "when": "default"}],
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
         "senses": []
       },
       "dev_notes": []

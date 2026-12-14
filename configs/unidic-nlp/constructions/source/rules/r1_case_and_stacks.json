@@ -334,6 +334,21 @@
       "status": "reviewed"
     },
     {
+      "id": "r1.case.adverbial_ha",
+      "entry_id": "relation.case.adverbial_ha",
+      "target_kind": "case_relation",
+      "short_label": "对比",
+      "refined_role_title": "方式与副词焦点",
+      "preserves_l7_label": false,
+      "priority": 115,
+      "default_sense_id": "adverbial_contrast_focus",
+      "match": {
+        "primary_particle": "は",
+        "condition": "arg_adverbial_ni_or_adv"
+      },
+      "status": "reviewed"
+    },
+    {
       "id": "r1.case.ha",
       "entry_id": "relation.case.ha",
       "target_kind": "case_relation",

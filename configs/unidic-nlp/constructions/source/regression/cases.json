@@ -959,6 +959,143 @@
       "forbid_rules": [
         "g3.wake_da"
       ]
+    },
+    {
+      "id": "reg.wagahai.ni_sooi_nai",
+      "text": "なるほど奇警には相違ないな。",
+      "expect_rules": [
+        "g3.ni_sooi_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.wagahai.niwa_oyobanai",
+      "text": "そんなに恐縮するには及ばない。",
+      "expect_rules": [
+        "g3.niwa_oyobanai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.wagahai.ni_itattewa",
+      "text": "これに至っては全く論外だ。",
+      "expect_rules": [
+        "g1.ni_itattewa"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.wagahai.hodo_dewa_nai",
+      "text": "驚くほどではないが妙だ。",
+      "expect_rules": [
+        "g3.hodo_dewa_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.wagahai.ni_shiku_wa_nai",
+      "text": "三十六計逃げるに若くはない。",
+      "expect_rules": [
+        "g3.ni_shiku_wa_nai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.wagahai.tewa_oraren",
+      "text": "いつまでもこうしてはおられん。",
+      "expect_rules": [
+        "g3.tewa_irarenai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.wagahai.wake_niwa_ikanu",
+      "text": "黙って見ている訳には行かぬ。",
+      "expect_rules": [
+        "g3.wake_niwa_ikanai"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.non_ha.wake_dewa_nai_after_negative",
+      "group": "disambiguation_priority",
+      "title": "否定前接下的部分否定优先：〜ないわけではない",
+      "text": "約束を守らないわけではない。",
+      "expect_rules": [
+        "g3.wake_dewa_nai"
+      ],
+      "forbid_rules": [
+        "g3.nai_koto_mo_nai"
+      ]
+    },
+    {
+      "id": "reg.non_ha.dakedo_clause_initial",
+      "group": "disambiguation_priority",
+      "title": "话语连接词优先：だ+けど不拆为けど",
+      "text": "駅に近い。だけど少し騒がしい。",
+      "expect_rules": [
+        "g6.dakedo"
+      ],
+      "forbid_rules": [
+        "g6.kedo"
+      ]
+    },
+    {
+      "id": "reg.non_ha.omoidoori_ni_naru",
+      "group": "disambiguation_priority",
+      "title": "可选前接支持：思い通りにならない",
+      "text": "人生はなかなか思い通りにならない。",
+      "expect_rules": [
+        "g3.omoidoori_ni_naru"
+      ],
+      "forbid_rules": [
+        "g2.toori_ni"
+      ]
+    },
+    {
+      "id": "reg.non_ha.niwa_ga_split_kotowa",
+      "group": "disambiguation_priority",
+      "title": "分文节重复让步框架：高いことは高いが",
+      "text": "高いことは高いが、品質はとても良い。",
+      "expect_rules": [
+        "g4.niwa_ga_same_lemma"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.non_ha.ba_hodo_sahen",
+      "group": "disambiguation_priority",
+      "title": "サ变动词正比框架：努力すればするほど",
+      "text": "努力すればするほど上達する。",
+      "expect_rules": [
+        "g4.ba_hodo_same_lemma"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.non_ha.tte_topic_over_adnominal",
+      "group": "disambiguation_priority",
+      "title": "口语话题优先：ってのはそういうものだ",
+      "text": "幸せってのはそういうものだ。",
+      "expect_rules": [
+        "g1.tte_topic",
+        "g3.mono_da"
+      ],
+      "forbid_rules": [
+        "g5.tte_adnominal"
+      ]
+    },
+    {
+      "id": "reg.non_ha.to_shitemo_no_nisotte",
+      "group": "disambiguation_priority",
+      "title": "假设让步优先：仮にそうだとしても不误匹配にそう",
+      "text": "仮にそうだとしても問題はない。",
+      "expect_rules": [
+        "g2.to_shitemo"
+      ],
+      "forbid_rules": [
+        "g1.ni_sotte"
+      ]
     }
   ]
 }

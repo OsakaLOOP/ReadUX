@@ -1,39 +1,39 @@
 {
   "schema": "readux.construction-manifest.v3",
-  "catalog_revision": "4bc9531bafebc40b",
+  "catalog_revision": "766a70162f6502e0",
   "matcher_schema": "readux.construction-matcher.v3",
   "entries_schema": "readux.construction-entries.v3",
-  "matcher_sha256": "6215d62db79357d9f561d8ed83e5b8a0c2ccc5afcbb7232d4819dc5938242a30",
-  "entries_sha256": "79c600cd86d1a2e8e0aebb0d4109b695dda115d02d75a942d780d0d62c3b45d0",
+  "matcher_sha256": "4b5f57f9b9f6917b98c67d137f9083fd74275e4ac6a2a67866c2b7febdd0698c",
+  "entries_sha256": "3ba07a7786a5497c9e3b69b3c0e547dc9b9654dca2879eb9abf1c0a3c9324f96",
   "counts": {
-    "rules": 265,
-    "relation_rules": 65,
+    "rules": 270,
+    "relation_rules": 66,
     "morphology_group_rules": 37,
-    "entries": 356,
-    "regression_cases": 85,
+    "entries": 362,
+    "regression_cases": 99,
     "by_category": {
-      "compound_postposition": 38,
+      "compound_postposition": 39,
       "clausal_connective": 73,
-      "functional_predicate": 63,
+      "functional_predicate": 67,
       "correlative_frame": 30,
       "adnominal_quotation": 7,
       "discourse_connective": 40,
       "idiomatic_collocation": 14
     },
     "by_pass": {
-      "pass1_local_core": 189,
+      "pass1_local_core": 194,
       "pass2_cross_bunsetsu": 46,
       "pass3_correlative_frame": 30
     },
     "entries_by_category": {
-      "compound_postposition": 38,
+      "compound_postposition": 39,
       "clausal_connective": 73,
-      "functional_predicate": 63,
+      "functional_predicate": 67,
       "correlative_frame": 30,
       "adnominal_quotation": 7,
       "discourse_connective": 40,
       "idiomatic_collocation": 14,
-      "case_and_stack": 31,
+      "case_and_stack": 32,
       "clause_and_mod": 23,
       "morphology_group": 37
     }

@@ -1342,6 +1342,39 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_itattewa",
+      "canonical_form": "〜に至っては／〜に至っても",
+      "function_title": "极端事例凸显",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "举出极端或尤为突出的事例，表示“至于……更是”“到了……这一步甚至……”。",
+        "contextual_template": "以「{antecedent}」作为突出或极端事例，引出后文进一步评价。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom",
+          "text": "名词／小句普通形＋の ＋ に至っては／に至っても"
+        }
+      ],
+      "usage_notes": [
+        "「〜に至っては」多用于负面或令人惊讶的极端事例；「〜に至っても」强调事态发展到某种地步依然如此。"
+      ],
+      "contrast_notes": [
+        "「〜に関しては」中性提出话题；「〜に至っては」强调“连……都到了这种地步”的极端性。"
+      ],
+      "examples": [
+        {
+          "ja": "小供のごときに至っては言語同断である。",
+          "zh": "至于小孩子之类，更是荒唐透顶。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

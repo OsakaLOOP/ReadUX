@@ -2221,6 +2221,13 @@
                     "沿う",
                     "そう"
                   ],
+                  "lemmas": [
+                    "沿う",
+                    "添う"
+                  ],
+                  "pos_major": [
+                    "動詞"
+                  ],
                   "variant_id": "adnominal"
                 }
               ],
@@ -4211,7 +4218,9 @@
         "kind": "local_skeleton",
         "anchors": {
           "surfaces": [
-            "って"
+            "って",
+            "だって",
+            "だ"
           ]
         },
         "skeleton": [
@@ -4258,6 +4267,111 @@
           "exclude_followed_by_speech_verb"
         ],
         "refined_role": "让步举例"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g1.ni_itattewa",
+      "entry_id": "construction.ni_itattewa",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "至る",
+            "いたる"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_itaru",
+            "role": "core",
+            "label": "极点动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "至っ",
+                    "至り",
+                    "いたっ"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_te",
+            "role": "particle",
+            "label": "接续助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_focus",
+            "role": "variant_marker",
+            "label": "提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal",
+            "nominal_no",
+            "clause"
+          ],
+          "dep_class": "case_or_fixed",
+          "expand": "clause_or_phrase"
+        },
+        "refined_role": "至于论及"
       },
       "branch_rules": {
         "connections": [

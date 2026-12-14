@@ -144,6 +144,64 @@
                   ],
                   "variant_id": "polite_negative"
                 }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
               ]
             ]
           }
@@ -258,7 +316,8 @@
                 {
                   "lemmas": [
                     "いく",
-                    "行く"
+                    "行く",
+                    "ゆく"
                   ]
                 }
               ]
@@ -278,6 +337,82 @@
                 }
               ],
               [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
                 {
                   "surfaces": [
                     "ませ"
@@ -1029,6 +1164,7 @@
           "expand": "head_chain"
         },
         "tail_inflection_slot": "verb_suru",
+        "shadow_l4_inside": true,
         "clause_folding": true,
         "refined_role": "尝试即将"
       },
@@ -2160,6 +2296,95 @@
                     "無い"
                   ]
                 }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
               ]
             ]
           }
@@ -2379,6 +2604,95 @@
                     "ない",
                     "無い"
                   ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
                 }
               ]
             ]
@@ -4073,7 +4387,8 @@
         "anchors": {
           "lemmas": [
             "いる",
-            "居る"
+            "居る",
+            "おる"
           ]
         },
         "skeleton": [
@@ -4115,20 +4430,53 @@
                 {
                   "surfaces": [
                     "い",
-                    "居"
+                    "居",
+                    "お",
+                    "おら"
                   ]
                 },
                 {
                   "surfaces": [
-                    "られ"
+                    "られ",
+                    "れ"
                   ]
                 },
                 {
                   "surfaces": [
                     "ない",
                     "なかっ",
-                    "ません"
+                    "ません",
+                    "ぬ",
+                    "ん",
+                    "まい"
                   ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "い",
+                    "居",
+                    "お",
+                    "おら"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "られ",
+                    "れ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
                 }
               ]
             ]
@@ -4231,6 +4579,95 @@
                     "無い"
                   ]
                 }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
               ]
             ]
           }
@@ -4321,31 +4758,12 @@
               [
                 {
                   "surfaces": [
-                    "は"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
                     "で"
                   ]
                 },
                 {
                   "surfaces": [
                     "も"
-                  ]
-                }
-              ],
-              [
-                {
-                  "surfaces": [
-                    "で"
-                  ]
-                },
-                {
-                  "surfaces": [
-                    "は"
                   ]
                 }
               ]
@@ -4362,6 +4780,95 @@
                     "ない",
                     "無い"
                   ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
                 }
               ]
             ]
@@ -6049,6 +6556,95 @@
                     "無い"
                   ]
                 }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
               ]
             ]
           }
@@ -6485,6 +7081,600 @@
         "pos": "verb",
         "anchor_slot": "pred",
         "base_form": "〜思い通りになる",
+        "allow_bare_stem": true
+      }
+    },
+    {
+      "id": "g3.ni_sooi_nai",
+      "entry_id": "construction.ni_sooi_nai",
+      "pass": "pass1_local_core",
+      "priority": 124,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "相違"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_focus",
+            "role": "optional_particle",
+            "label": "提示助词",
+            "optional": true,
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ],
+                  "variant_id": "topic_contrast"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "core",
+            "role": "core",
+            "label": "核心词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "相違"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ござい"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "quoted_span",
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive",
+            "copula_dearu"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "确信无疑"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [],
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜に相違ない",
+        "allow_bare_stem": true
+      }
+    },
+    {
+      "id": "g3.niwa_oyobanai",
+      "entry_id": "construction.niwa_oyobanai",
+      "pass": "pass1_local_core",
+      "priority": 122,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "及ぶ",
+            "およぶ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_focus",
+            "role": "optional_particle",
+            "label": "提示助词",
+            "optional": true,
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ],
+                  "variant_id": "topic_contrast"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_oyobu",
+            "role": "core",
+            "label": "核心动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "及ば",
+                    "およば"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict",
+            "clause",
+            "nominal",
+            "nominal_no"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "不必如此"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [],
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜には及ばない",
+        "allow_bare_stem": true
+      }
+    },
+    {
+      "id": "g3.hodo_dewa_nai",
+      "entry_id": "construction.hodo_dewa_nai",
+      "pass": "pass1_local_core",
+      "priority": 124,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "ほど",
+            "程"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_hodo",
+            "role": "core",
+            "label": "程度副助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ほど",
+                    "程"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "cop_wa",
+            "role": "variant_marker",
+            "label": "判断提示",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "で"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "も",
+                    "さえ"
+                  ],
+                  "variant_id": "softened"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "じゃ"
+                  ],
+                  "variant_id": "colloquial_contraction"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なかろう"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ある"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "まい"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "あり"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ませ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ん"
+                  ],
+                  "variant_id": "polite_negative"
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal",
+            "nominal_no",
+            "adj_na_attributive"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "未及程度"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [],
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜ほどではない",
+        "allow_bare_stem": true
+      }
+    },
+    {
+      "id": "g3.ni_shiku_wa_nai",
+      "entry_id": "construction.ni_shiku_wa_nai",
+      "pass": "pass1_local_core",
+      "priority": 124,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "若く",
+            "しく"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_shiku",
+            "role": "core",
+            "label": "比较动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "若く",
+                    "しく",
+                    "如く"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_wa",
+            "role": "particle",
+            "label": "提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定尾",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "なし"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_dict",
+            "clause",
+            "nominal",
+            "nominal_no"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "clause_folding": true,
+        "refined_role": "莫过于此"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [],
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜に若くはない",
         "allow_bare_stem": true
       }
     }

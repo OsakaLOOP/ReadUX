@@ -533,7 +533,12 @@
           "require_same_lemma": false,
           "require_head_before_tail": true
         },
-        "supersedes": "none",
+        "supersedes": "tail",
+        "supersedes_tail_rule_ids": [
+          "g3.sei_da",
+          "g3.okage_da",
+          "g2.tame"
+        ],
         "refined_role": "因果分裂句",
         "clause_relation_kind": "cleft_explanation"
       },
@@ -605,7 +610,11 @@
           "require_same_lemma": false,
           "require_head_before_tail": true
         },
-        "supersedes": "head",
+        "supersedes": "both",
+        "supersedes_tail_rule_ids": [
+          "g3.koto_da",
+          "g3.mono_da"
+        ],
         "refined_role": "概念定义",
         "clause_relation_kind": "cleft_explanation"
       },
@@ -1135,8 +1144,8 @@
           "polarity": "negative"
         },
         "relation": {
-          "clause_topology": "same_clause",
-          "max_clause_hops": 1,
+          "clause_topology": "dep_to_parent_clause",
+          "max_clause_hops": 2,
           "require_same_lemma": false,
           "require_head_before_tail": true
         },
@@ -1395,7 +1404,10 @@
           "require_same_lemma": false,
           "require_head_before_tail": true
         },
-        "supersedes": "none",
+        "supersedes": "tail",
+        "supersedes_tail_rule_ids": [
+          "g3.koto_da"
+        ],
         "refined_role": "焦点分裂句",
         "clause_relation_kind": "cleft_explanation"
       },

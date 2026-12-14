@@ -236,6 +236,9 @@
           "dep_class": "nominal_modifier",
           "expand": "head"
         },
+        "exclusions": [
+          "exclude_trailing_surfaces:の,ば,は"
+        ],
         "refined_role": "口语内容同位"
       },
       "branch_rules": {

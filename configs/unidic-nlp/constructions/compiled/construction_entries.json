@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-entries.v3",
-  "catalog_revision": "4bc9531bafebc40b",
+  "catalog_revision": "766a70162f6502e0",
   "category_labels": {
     "compound_postposition": "复合格助词",
     "clausal_connective": "从句接续",
@@ -1578,6 +1578,39 @@
       ],
       "inflection_variants": []
     },
+    "construction.ni_itattewa": {
+      "id": "construction.ni_itattewa",
+      "canonical_form": "〜に至っては／〜に至っても",
+      "function_title": "极端事例凸显",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "举出极端或尤为突出的事例，表示“至于……更是”“到了……这一步甚至……”。",
+        "contextual_template": "以「{antecedent}」作为突出或极端事例，引出后文进一步评价。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom",
+          "text": "名词／小句普通形＋の ＋ に至っては／に至っても"
+        }
+      ],
+      "usage_notes": [
+        "「〜に至っては」多用于负面或令人惊讶的极端事例；「〜に至っても」强调事态发展到某种地步依然如此。"
+      ],
+      "contrast_notes": [
+        "「〜に関しては」中性提出话题；「〜に至っては」强调“连……都到了这种地步”的极端性。"
+      ],
+      "examples": [
+        {
+          "ja": "小供のごときに至っては言語同断である。",
+          "zh": "至于小孩子之类，更是荒唐透顶。"
+        }
+      ],
+      "inflection_variants": []
+    },
     "construction.monono": {
       "id": "construction.monono",
       "canonical_form": "〜ものの",
@@ -1728,7 +1761,20 @@
         "generic": "在前项基础之上，进一步叠加同一评价方向的特征或事件。",
         "contextual_template": "在「{antecedent}」的基础上，进一步叠加同一评价方向的特征或事件。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "同向叠加",
+          "generic": "在前项基础之上，进一步叠加同一评价方向的特征或事件。",
+          "contextual_template": "在「{antecedent}」的基础上，进一步叠加同一评价方向的特征或事件。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -1864,7 +1910,20 @@
         "generic": "在完成前项准备步骤的基础上，再进行后续动作。",
         "contextual_template": "在完成「{antecedent}」这一准备步骤的基础上，再进行后续动作。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "前提继起",
+          "generic": "在完成前项准备步骤的基础上，再进行后续动作。",
+          "contextual_template": "在完成「{antecedent}」这一准备步骤的基础上，再进行后续动作。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "v_past",
@@ -1942,6 +2001,12 @@
           "title": "行为目的",
           "generic": "标示后项意志行为所要达成的目标或受益对象。",
           "contextual_template": "以「{antecedent}」作为后项行为所要达成的目的或受益对象。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -2788,7 +2853,20 @@
         "generic": "即使姑且假定前项成立，后项的结论或判断也依然不会改变。",
         "contextual_template": "即便假定「{antecedent}」，后续结论也依然成立。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "假定让步",
+          "generic": "即使姑且假定前项成立，后项的结论或判断也依然不会改变。",
+          "contextual_template": "即便假定「{antecedent}」，后续结论也依然成立。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -2821,7 +2899,20 @@
         "generic": "姑且承认前项事实或假设，但随即指出后项的限制、质疑或不变结论。",
         "contextual_template": "即便承认「{antecedent}」，后续问题或判断依然存在。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "容认让步",
+          "generic": "姑且承认前项事实或假设，但随即指出后项的限制、质疑或不变结论。",
+          "contextual_template": "即便承认「{antecedent}」，后续问题或判断依然存在。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -2854,7 +2945,20 @@
         "generic": "以从前项身份或条件所推测的一般水准为参照，指出实际表现超出或低于预期。",
         "contextual_template": "就「{antecedent}」这一标准而言，后续表现与常理预期存在明显落差。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "标准落差",
+          "generic": "以从前项身份或条件所推测的一般水准为参照，指出实际表现超出或低于预期。",
+          "contextual_template": "就「{antecedent}」这一标准而言，后续表现与常理预期存在明显落差。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -2887,7 +2991,20 @@
         "generic": "表示即使尝试实施前项行为，也无济于事或收效甚微。",
         "contextual_template": "即便尝试「{antecedent}」，也难以产生理想效果。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "徒劳让步",
+          "generic": "表示即使尝试实施前项行为，也无济于事或收效甚微。",
+          "contextual_template": "即便尝试「{antecedent}」，也难以产生理想效果。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "past",
@@ -2953,7 +3070,20 @@
         "generic": "表示趁着前项状态尚未改变之前实施动作，或在持续过程中不知不觉发生渐变。",
         "contextual_template": "在「{antecedent}」这一状态持续期间完成动作或自然发生变化。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "趁时与渐变",
+          "generic": "表示趁着前项状态尚未改变之前实施动作，或在持续过程中不知不觉发生渐变。",
+          "contextual_template": "在「{antecedent}」这一状态持续期间完成动作或自然发生变化。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -3027,7 +3157,20 @@
         "generic": "标示某一持续状态的时间段：不带「に」表全程并行，带「に」表期间内某时刻发生。",
         "contextual_template": "在「{antecedent}」所持续的时间段内发生或持续后续事件。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "期间范围",
+          "generic": "标示某一持续状态的时间段：不带「に」表全程并行，带「に」表期间内某时刻发生。",
+          "contextual_template": "在「{antecedent}」所持续的时间段内发生或持续后续事件。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -3464,7 +3607,20 @@
         "generic": "表示以另一行为替代前项行为，或作为对前项条件/付出的补偿交换。",
         "contextual_template": "替代「{antecedent}」，或作为其补偿与交换条件引出后续事项。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "替代与补偿",
+          "generic": "表示以另一行为替代前项行为，或作为对前项条件/付出的补偿交换。",
+          "contextual_template": "替代「{antecedent}」，或作为其补偿与交换条件引出后续事项。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -3711,7 +3867,20 @@
         "generic": "表示与前项所述、所料、所听或既有范例完全一致地进行。",
         "contextual_template": "完全依照「{antecedent}」所指的方式或预期一致地实施。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "依照一致",
+          "generic": "表示与前项所述、所料、所听或既有范例完全一致地进行。",
+          "contextual_template": "完全依照「{antecedent}」所指的方式或预期一致地实施。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -4121,7 +4290,20 @@
         "generic": "对前接命题作部分否定或委婉澄清，避免绝对化推论。",
         "contextual_template": "对「{antecedent}」作部分否定或委婉澄清，避免绝对化推论。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "部分否定",
+          "generic": "对前接命题作部分否定或委婉澄清，避免绝对化推论。",
+          "contextual_template": "对「{antecedent}」作部分否定或委婉澄清，避免绝对化推论。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -4197,7 +4379,20 @@
         "generic": "受限于责任、常识、心理或社会情理，不能实施前项动作。",
         "contextual_template": "受限于责任、常识或社会情理，不能实施「{antecedent}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "情理不可",
+          "generic": "受限于责任、常识、心理或社会情理，不能实施前项动作。",
+          "contextual_template": "受限于责任、常识或社会情理，不能实施「{antecedent}」。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "verb_plain",
@@ -4273,7 +4468,20 @@
         "generic": "依据常识或理由断定前项绝无可能成立。",
         "contextual_template": "依据常识或理由断定「{antecedent}」绝无可能成立。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "断然否定",
+          "generic": "依据常识或理由断定前项绝无可能成立。",
+          "contextual_template": "依据常识或理由断定「{antecedent}」绝无可能成立。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -4875,7 +5083,20 @@
         "generic": "表示主体有意识地努力做到或避免某一行为，强调主观努力与习惯维持。",
         "contextual_template": "表示主体有意识地努力做到或维持「{antecedent}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "努力促成",
+          "generic": "表示主体有意识地努力做到或避免某一行为，强调主观努力与习惯维持。",
+          "contextual_template": "表示主体有意识地努力做到或维持「{antecedent}」。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "verb_dict",
@@ -4984,7 +5205,20 @@
         "generic": "客观提示存在发生不利或危险事态的风险。",
         "contextual_template": "客观提示存在发生「{antecedent}」这一不利或危险事态的风险。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "风险预警",
+          "generic": "客观提示存在发生不利或危险事态的风险。",
+          "contextual_template": "客观提示存在发生「{antecedent}」这一不利或危险事态的风险。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -5581,7 +5815,20 @@
         "generic": "表示经由团体决定、既定规则或客观情势推导而形成的决定、制度或逻辑结论。",
         "contextual_template": "客观决定、既定安排或逻辑推演为「{antecedent}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "客观决定与推论",
+          "generic": "表示经由团体决定、既定规则或客观情势推导而形成的决定、制度或逻辑结论。",
+          "contextual_template": "客观决定、既定安排或逻辑推演为「{antecedent}」。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "quote",
@@ -5694,7 +5941,20 @@
         "generic": "表示主体凭借自身意志作出的决定，或持续践行的个人习惯。",
         "contextual_template": "主体主动决定实施或坚持「{antecedent}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "主观决定与习惯",
+          "generic": "表示主体凭借自身意志作出的决定，或持续践行的个人习惯。",
+          "contextual_template": "主体主动决定实施或坚持「{antecedent}」。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -5933,7 +6193,20 @@
         "generic": "表示没有必要特意做某事，或绝不会发生某种情况。",
         "contextual_template": "没有必要「{antecedent}」（或不会出现该情形）。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "无需与绝无",
+          "generic": "表示没有必要特意做某事，或绝不会发生某种情况。",
+          "contextual_template": "没有必要「{antecedent}」（或不会出现该情形）。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "dict",
@@ -6078,7 +6351,20 @@
         "generic": "从社会常理或事物本质出发，劝诫不应做某事，或否定将其简单等同于前项。",
         "contextual_template": "从常理或本质而言，不应或并非「{antecedent}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "规范劝诫与否定本质",
+          "generic": "从社会常理或事物本质出发，劝诫不应做某事，或否定将其简单等同于前项。",
+          "contextual_template": "从常理或本质而言，不应或并非「{antecedent}」。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "quote",
@@ -7064,7 +7350,20 @@
         "generic": "以斩钉截铁的口语语气主观断定必然如此、绝无他可能。",
         "contextual_template": "主观断定必定「{antecedent}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "主观断定",
+          "generic": "以斩钉截铁的口语语气主观断定必然如此、绝无他可能。",
+          "contextual_template": "主观断定必定「{antecedent}」。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -7173,7 +7472,20 @@
         "generic": "指出某事物的程度、范围或地位仅止于此，并无更高或更深的分量。",
         "contextual_template": "不过仅仅是「{antecedent}」而已。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "仅此而已",
+          "generic": "指出某事物的程度、范围或地位仅止于此，并无更高或更深的分量。",
+          "contextual_template": "不过仅仅是「{antecedent}」而已。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -7247,7 +7559,20 @@
         "generic": "表示随着时间推移，从原本不能或不习惯的状态转变为能够、开始或养成习惯。",
         "contextual_template": "逐渐转变为「{antecedent}」的新状态或能力。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "能力与习惯转变",
+          "generic": "表示随着时间推移，从原本不能或不习惯的状态转变为能够、开始或养成习惯。",
+          "contextual_template": "逐渐转变为「{antecedent}」的新状态或能力。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -7656,7 +7981,20 @@
         "generic": "表示当前处境极其紧张、忙碌或严重，根本无暇顾及或远非处于前项那种轻松状态。",
         "contextual_template": "处境紧迫，根本谈不上或无暇「{antecedent}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "远非其时",
+          "generic": "表示当前处境极其紧张、忙碌或严重，根本无暇顾及或远非处于前项那种轻松状态。",
+          "contextual_template": "处境紧迫，根本谈不上或无暇「{antecedent}」。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "clause",
@@ -7730,7 +8068,20 @@
         "generic": "通过双重否定委婉地表示“也不是完全不能／并非毫无可能”，语气保留余地。",
         "contextual_template": "委婉肯定并非完全「{antecedent}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "双重否定委婉",
+          "generic": "通过双重否定委婉地表示“也不是完全不能／并非毫无可能”，语气保留余地。",
+          "contextual_template": "委婉肯定并非完全「{antecedent}」。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "neg",
@@ -8393,7 +8744,20 @@
         "generic": "表示并非基于确凿证据，而是凭直觉或内心隐约感觉某种情况似乎成立。",
         "contextual_template": "凭直觉或内心感觉似乎「{antecedent}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "直觉与感觉推测",
+          "generic": "表示并非基于确凿证据，而是凭直觉或内心隐约感觉某种情况似乎成立。",
+          "contextual_template": "凭直觉或内心感觉似乎「{antecedent}」。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "plain",
@@ -8759,7 +9123,20 @@
         "generic": "表示人或事物在性格、表现或结构上带有某一方面的特点或倾向，语气较委婉客观。",
         "contextual_template": "指出对象在某一方面具有「{antecedent}」的特点或倾向。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "具有某方面倾向",
+          "generic": "表示人或事物在性格、表现或结构上带有某一方面的特点或倾向，语气较委婉客观。",
+          "contextual_template": "指出对象在某一方面具有「{antecedent}」的特点或倾向。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "plain",
@@ -9104,7 +9481,20 @@
         "generic": "表示出于个人意志长期坚持的日常习惯、处事原则或自我约定。",
         "contextual_template": "将「{antecedent}」作为个人长期坚持的习惯或原则。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "个人习惯与自我规定",
+          "generic": "表示出于个人意志长期坚持的日常习惯、处事原则或自我约定。",
+          "contextual_template": "将「{antecedent}」作为个人长期坚持的习惯或原则。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "v_dict",
@@ -9211,7 +9601,20 @@
         "generic": "表示由制度、约定、日程或社会常识预先确定下来的规则与既定安排。",
         "contextual_template": "说明按照既定规则或安排应当「{antecedent}」。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "既定规则与安排",
+          "generic": "表示由制度、约定、日程或社会常识预先确定下来的规则与既定安排。",
+          "contextual_template": "说明按照既定规则或安排应当「{antecedent}」。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "v_dict",
@@ -9316,7 +9719,20 @@
         "generic": "明确表示主体完全没有做某事的打算或意愿。",
         "contextual_template": "表明完全没有「{antecedent}」的打算或意愿。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "毫无意愿",
+          "generic": "明确表示主体完全没有做某事的打算或意愿。",
+          "contextual_template": "表明完全没有「{antecedent}」的打算或意愿。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "v_dict",
@@ -9677,6 +10093,177 @@
         }
       ]
     },
+    "construction.ni_sooi_nai": {
+      "id": "construction.ni_sooi_nai",
+      "canonical_form": "〜に相違ない／〜には相違ない",
+      "function_title": "确信无疑",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示说话人依据观察或推理对前项判断确信无疑，相当于「に違いない」。",
+        "contextual_template": "断定「{antecedent}」确实如此、毫无差池。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "确信无疑",
+          "generic": "表示说话人依据观察或推理对前项判断确信无疑，相当于「に違いない」。",
+          "contextual_template": "断定「{antecedent}」确实如此、毫无差池。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "名词／ナ形词干／用言普通形 ＋ に（は）相違ない"
+        }
+      ],
+      "usage_notes": [
+        "「には相違ない」常带先姑且承认再转折（……だが）的语用倾向。"
+      ],
+      "contrast_notes": [
+        "语义同「に違いない」，「に相違ない」偏书面与近代文体。"
+      ],
+      "examples": [
+        {
+          "ja": "誰が見たって猫に相違ない。",
+          "zh": "谁来看都无疑是一只猫。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.niwa_oyobanai": {
+      "id": "construction.niwa_oyobanai",
+      "canonical_form": "〜には及ばない／〜にも及ばない",
+      "function_title": "不必与不及",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "接动词后表示“用不着／不必做某事”；接名词后表示“比不上／达不到”。",
+        "contextual_template": "表示没有必要「{antecedent}」（或尚不及该基准）。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "不必与不及",
+          "generic": "接动词后表示“用不着／不必做某事”；接名词后表示“比不上／达不到”。",
+          "contextual_template": "表示没有必要「{antecedent}」（或尚不及该基准）。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "动词辞书形／名词 ＋ に（は／も）及ばない"
+        }
+      ],
+      "usage_notes": [
+        "近代书面与会话中常见否定形「〜には及ばぬ／及ばん」。"
+      ],
+      "contrast_notes": [
+        "接动词时近于「〜ことはない／〜必要はない」。"
+      ],
+      "examples": [
+        {
+          "ja": "そんなに恐縮するには及ばない。",
+          "zh": "用不着那么惶恐。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.hodo_dewa_nai": {
+      "id": "construction.hodo_dewa_nai",
+      "canonical_form": "〜ほどではない",
+      "function_title": "未及程度",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示程度尚未达到前项所指的水平或地步，常含“谈不上／还不至于”之意。",
+        "contextual_template": "指出实际情况尚未达到「{antecedent}」的程度。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "未及程度",
+          "generic": "表示程度尚未达到前项所指的水平或地步，常含“谈不上／还不至于”之意。",
+          "contextual_template": "指出实际情况尚未达到「{antecedent}」的程度。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "名词／用言普通形 ＋ ほどではない"
+        }
+      ],
+      "usage_notes": [
+        "口语可用「ほどじゃない」，缓和表达可用「ほどでもない」。"
+      ],
+      "contrast_notes": [
+        "「ほどではない」否定达到前项程度；「〜ほど〜ない」以「ほど」为基准比较另一项。"
+      ],
+      "examples": [
+        {
+          "ja": "心配するほどではない。",
+          "zh": "还没到需要担心的程度。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.ni_shiku_wa_nai": {
+      "id": "construction.ni_shiku_wa_nai",
+      "canonical_form": "〜に若くはない／〜にしくはない",
+      "function_title": "莫过于此",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "书面惯用表达，表示“没有比……更好的了”“莫过于……”。",
+        "contextual_template": "表示最好的办法莫过于「{antecedent}」。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "clause",
+          "text": "名词／动词辞书形 ＋ に若くはない"
+        }
+      ],
+      "usage_notes": [
+        "源自文言「に如くはなし」，常用于提出最佳对策。"
+      ],
+      "contrast_notes": [
+        "相当于现代日语的「〜が一番だ」「〜に越したことはない」。"
+      ],
+      "examples": [
+        {
+          "ja": "三十六計逃げるに若くはない。",
+          "zh": "三十六计走为上策。"
+        }
+      ],
+      "inflection_variants": []
+    },
     "construction.kanarazushimo_towa_kagiranai": {
       "id": "construction.kanarazushimo_towa_kagiranai",
       "canonical_form": "必ず（しも）〜とは限らない／〜わけではない",
@@ -10001,7 +10588,20 @@
         "generic": "重复同一用言，先姑且承认该事实存在，随后转入保留或消极转折。",
         "contextual_template": "通过重复「{head}」与「{tail}」，先姑且承认事实存在，随后转入保留或转折。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "重复先认后转",
+          "generic": "重复同一用言，先姑且承认该事实存在，随后转入保留或消极转折。",
+          "contextual_template": "通过重复「{head}」与「{tail}」，先姑且承认事实存在，随后转入保留或转折。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{head}」与「{tail}」按各自句法角色独立理解，不作整体呼应构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "dup_niwa",
@@ -10496,7 +11096,20 @@
         "generic": "以「ほど」设立最高参照基准并搭配否定谓语，表示后者不及前者或前者居最。",
         "contextual_template": "以「{head}」为比较基准，指出后续未达到该程度（{tail}）。"
       },
-      "senses": [],
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "最高比较否定",
+          "generic": "以「ほど」设立最高参照基准并搭配否定谓语，表示后者不及前者或前者居最。",
+          "contextual_template": "以「{head}」为比较基准，指出后续未达到该程度（{tail}）。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
+          "contextual_template": "「{head}」与「{tail}」按各自句法角色独立理解，不作整体呼应构式处理。"
+        }
+      ],
       "connections": [
         {
           "id": "corr",
@@ -15092,6 +15705,54 @@
         {
           "ja": "今日は昨日ほど寒くない。",
           "zh": "今天没有昨天那么冷。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "relation.case.adverbial_ha": {
+      "id": "relation.case.adverbial_ha",
+      "canonical_form": "〜には／〜くは／副词＋は",
+      "function_title": "方式与副词对比焦点",
+      "category_label_override": "助词叠加",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "在方式连用（形容动词に形／形容词く形）或副词性成分后叠加提示助词「は」，限定范围并形成对比聚焦。",
+        "contextual_template": "以「{source}」这一方式或程度为限定范围，叠加「は」聚焦并与后项「{target}」呼应。"
+      },
+      "senses": [
+        {
+          "id": "adverbial_contrast_focus",
+          "title": "副词限定对比",
+          "generic": "将方式、程度或时间副词设为焦点范围，常与否定或限定谓语搭配表示“未必那样……”。",
+          "contextual_template": "限定在「{source}」的方式或副词范围内，展开「{target}」的否定或限定陈述。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "na_ni_ha",
+          "text": "形容动词词干 ＋ に ＋ は"
+        },
+        {
+          "id": "adv_ha",
+          "text": "副词／形容词く形 ＋ は"
+        }
+      ],
+      "usage_notes": [
+        "内层「に」或「く」承担状语修饰功能，外层「は」不作为名词主题，而是限定谓语成立的范围或语气。"
+      ],
+      "contrast_notes": [
+        "名词＋「は」确立句子谈论的主题对象；方式或副词＋「は」则聚焦修饰条件本身。"
+      ],
+      "examples": [
+        {
+          "ja": "そう簡単にはできない。",
+          "zh": "没那么简单就能做到。"
+        },
+        {
+          "ja": "ついには決断を下した。",
+          "zh": "最终还是做出了决断。"
         }
       ],
       "inflection_variants": []
