@@ -63,6 +63,8 @@ ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次�
 | --- | --- | --- |
 | 活用规则编译 / 校验 | `npm run morphology:build` / `npm run morphology:check` | 将 `configs/unidic-nlp/morphology/source/` 编译为 `morphology.json` |
 | L9 构式与关系编译 / 校验 | `npm run constructions:build` / `npm run constructions:check` | 编译 `configs/unidic-nlp/constructions/source/` 并校验文案纯净度 |
+| 大文件资源同步 | `npm run setup:dev` / `npm run setup:worktree` | 从 `resources-v1` 或本机共享缓存硬链接 UniDic / 词典 / 指南快照 |
+| 统一分级校验 | `npm run check:fast` / `npm run check:rust` / `npm run check:full` | 分别为前端+规则快检（~10s）、Rust 库单测+检查、全量集成+WASM |
 | 前端与后端静默测试 | `npm run test:ui:quiet`、`npm run test:backend:quiet` | 通过时仅输出 1 行汇总；CI 兼容入口为 `test:ui` / `test:backend` |
 | Rust 核心测试与编译检查 | `cargo test -p readux-nlp --lib -q`、`cargo check -p readux-core -p tauri-app -q` | 编译或更改规则配置前须先执行对应 `*:build` |
 | 前端类型检查与构建 | `npx vue-tsc --noEmit`、`npm run build` | `build` 自动执行规则编译与静态资源打包 |
@@ -107,16 +109,39 @@ ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次�
 
 ---
 
-## 6. Git Commit 与 Diff 管理规范
+## 6. 分支、Worktree、大文件与 Git 提交合并规范
 
-- **严禁长期堆积大体积跨模块 Diff**：单个任务或阶段完成后即按边界提交，避免数万行改动混杂在一个工作区中。
-- **推荐按职责拆批提交**（与现有历史一致）：
-  1. `feat(l9-catalog)` / `fix(morphology)`：规则、词条与回归用例 JSON 及 compiled 产物；
-  2. `feat(readux-nlp)` / `fix(readux-core)`：Rust 分析引擎、协议与单测；
-  3. `feat(reader-grammar)` / `feat(reader-ui)`：前端投影模型、组件与双端 UI 同步；
-  4. `docs(...)` / `chore(...)`：文档、脚本与配置调整。
-- **Commit Message 格式**：采用 Conventional Commits：`<type>(<scope>): <简明中文说明>`（常用 `feat`、`fix`、`refactor`、`docs`、`test`、`chore`）。
+### 6.1 分支与 `git worktree` 隔离规范
+- **单主题短寿命分支**：每条分支只对应一个 1–3 天可闭环的主题，严禁在文档分支混写业务代码：
+  - `docs/<topic>`：纯文档与设计稿，随时快合；
+  - `feat/<domain>-<topic>` / `fix/<domain>-<topic>`：如 `feat/l9-splittable-construction`、`fix/reader-paged-scroll-sync`；
+  - `chore/<topic>` / `ci/<topic>` / `refactor/<topic>`：工程配置、CI 或局部重构。
+- **多线并行强制使用 `git worktree`**：需要并行推进不同任务时，使用 `git worktree add .worktrees/<name> -b <branch>`（或独立兄弟目录）隔离工作区，禁止在同一脏工作区堆叠多条线的修改。
+- **大文件与跨 worktree 共享规则**：
+  - 仓库禁止提交大于 5 MiB 的二进制、三方词典（`daijirin/shogakukan/crown.kdict`）、指南分析/词典大型快照（`src/grammar-guide/*-{analysis,dictionary}.json`）和章节 bunsetsu 基线（`data/baselines/chapter-*.bunsetsu.json`），以上资源统一托管于 Release `resources-v1`（清单见 `configs/dev-resources-manifest.json`）。
+  - 本机跨 worktree 通过共享缓存（`%LOCALAPPDATA%/ReadUX/resource-cache` 或 `~/.cache/readux/resource-cache`）以硬链接零占用分发；`post-checkout` 钩子自动执行 `--link-only` 同步，Rust 测试与 `ResourcePaths::development` 亦会自动回退到主 worktree 与共享缓存。
+
+### 6.2 本地轻量验证与子阶段原子提交
+- **默认一项任务完成即整理提交（子阶段原子提交）**：
+  - 严禁长期堆积大体积跨模块 Diff 或在任务末尾数秒内连续拆分未经独立编译/测试的 commit。
+  - 每完成一个独立层级并跑通该层轻量校验后立即提交，保证每个 commit 独立可编译：
+    1. `feat(l9-catalog)` / `fix(morphology)`：规则、词条与回归用例 JSON 及 compiled 产物（通过 `constructions:check` / `morphology:check` 后提交）；
+    2. `feat(readux-nlp)` / `fix(readux-core)`：Rust 分析引擎、协议与单测（通过对应 `--lib -q` 或定向单测后提交）；
+    3. `feat(reader-grammar)` / `feat(reader-ui)`：前端投影模型、组件与双端 UI 同步（通过 `vue-tsc` + `test:ui:quiet` 后提交）；
+    4. `docs(...)` / `chore(...)` / `ci(...)`：文档、脚本与配置调整。
+- **本地与云端分工（减少本地重型编译）**：
+  - 本地 `pre-commit`（`lefthook.yml`）仅执行 5 秒内轻量门禁（大文件拦截、规则编译产物一致性、新增/原已规范 `.rs` 文件的 `rustfmt` 棘轮校验）；`commit-msg` 校验 Conventional Commits 格式。
+  - 本地推送前仅按修改路径运行局部快检（`check:fast` 或受影响的 `--lib -q` / `cargo check`），全量跨平台回归（Windows + Linux 集成测试、`wasm:build` / `wasm:verify`、`web:build`）与 Nightly macOS 编译/Clippy 审计移交 GitHub Actions 云端 CI 执行。
+- **Commit Message 格式与 `scope` 白名单**：
+  - 格式：`<type>(<scope>): <简明中文说明>`（`type` 常用 `feat`、`fix`、`refactor`、`docs`、`test`、`ci`、`chore`）。
+  - 允许的 `scope` 白名单（`lefthook` `commit-msg` 强制校验）：`morphology`、`l9-catalog`、`readux-nlp`、`readux-core`、`wasm`、`desktop`、`reader-grammar`、`reader-ui`、`annotation`、`system1`、`dev-tools`、`ci`、`docs`。
 - **提交前核对清单**：
   1. `git status -s`：确认无 `.agents/` 调试文件、临时截图、日志或未跟踪构建产物混入；
   2. `git diff --stat` 与 `python -X utf8 scripts/inspect_json_summary.py --git-diff`：核对改动范围；
-  3. 仅运行与改动范围匹配的静默测试与编译检查，全部通过后再提交。
+  3. 运行与改动范围匹配的快检入口后立即提交。
+
+### 6.3 推送、Draft PR 与合并策略
+- **尽早开启 Draft PR**：新分支首次 `git push` 后即创建 Draft PR，使每次后续 `git push` 自动触发云端 CI 的路径路由并行验证。
+- **合并策略**：
+  - 按子层整理清晰、每个 commit 独立可编译的 PR → **Rebase and Merge**；
+  - 探索性强、包含多次试错或内部重构的 PR → **Squash and Merge**，收口为单个语义完整的主题 commit 后删除源分支。

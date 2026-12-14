@@ -154,8 +154,8 @@ flowchart LR
 
 ### Prerequisites
 
-- **Rust** (`stable`), **Node.js** `20+`, **Python** `3.11+`, and Tauri 2 platform build toolchains (Windows: MSVC + WebView2; Linux: `libwebkit2gtk-4.1-dev`, etc.).
-- **[GitHub CLI (`gh`)](https://cli.github.com/)** authenticated (`gh auth login`) to download prebuilt UniDic Vibrato dictionaries from Release `resources-v1`.
+- **Rust** (`stable`), **Node.js** `22.12+` (see `.nvmrc`), **Python** `3.11+`, and Tauri 2 platform build toolchains (Windows: MSVC + WebView2; Linux: `libwebkit2gtk-4.1-dev`, etc.).
+- Optional **[GitHub CLI (`gh`)](https://cli.github.com/)** (`gh auth login`) if working with private mirrors or release uploads; public `resources-v1` assets are downloaded automatically via HTTPS with SHA-256 verification.
 
 ### Setup & Resource Preparation
 
@@ -167,8 +167,11 @@ cd ReadUX
 # 2. Install frontend dependencies
 npm ci
 
-# 3. Fetch prebuilt UniDic CWJ/CSJ Vibrato dictionaries (from release resources-v1)
+# 3. Fetch large dev assets (UniDic CWJ/CSJ, external .kdict, guide snapshots) from release resources-v1 into shared cache & link
 npm run setup:dev
+
+# Secondary git worktree on the same machine: zero-copy hardlink from shared cache
+npm run setup:worktree
 
 # Optional: create experiments/ginza311 venv with GiNZA (for full dependency parsing)
 python -X utf8 scripts/setup_dev_resources.py --with-ginza

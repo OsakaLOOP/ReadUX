@@ -154,8 +154,8 @@ flowchart LR
 
 ### 前置要求
 
-- **Rust**（`stable`）、**Node.js** `20+`、**Python** `3.11+` 及 Tauri 2 平台编译依赖（Windows 需 MSVC + WebView2；Linux 需 `libwebkit2gtk-4.1-dev` 等）。
-- 安装并登录 **[GitHub CLI (`gh`)](https://cli.github.com/)**（`gh auth login`），用于从仓库 Release `resources-v1` 拉取预编译 UniDic Vibrato 词典。
+- **Rust**（`stable`）、**Node.js** `22.12+`（见 `.nvmrc`）、**Python** `3.11+` 及 Tauri 2 平台编译依赖（Windows 需 MSVC + WebView2；Linux 需 `libwebkit2gtk-4.1-dev` 等）。
+- 可选 **[GitHub CLI (`gh`)](https://cli.github.com/)**（`gh auth login`）；公开仓库的 `resources-v1` 资源支持直接 HTTPS 下载与 SHA-256 校验，并复用本机共享缓存跨 worktree 硬链接。
 
 ### 初始化与资源准备
 
@@ -167,8 +167,11 @@ cd ReadUX
 # 2. 安装前端依赖
 npm ci
 
-# 3. 拉取预编译 UniDic CWJ/CSJ Vibrato 词典（来自 release resources-v1）
+# 3. 从 release resources-v1 拉取大文件资源（UniDic 词典、三方 .kdict 与指南快照）至本机缓存并硬链接
 npm run setup:dev
+
+# 同机新建 git worktree 时：零网络开销直接硬链接共享缓存
+npm run setup:worktree
 
 # 可选：创建 experiments/ginza311 虚拟环境并安装 GiNZA（用于完整句法与依存分析）
 python -X utf8 scripts/setup_dev_resources.py --with-ginza
