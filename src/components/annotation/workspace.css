@@ -9,6 +9,11 @@
 .dataset { border-bottom: 1px solid var(--border-color); max-height: 42vh; overflow: auto; flex-shrink: 0; }
 .dataset .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 20px; }
 .dataset .tools > * { max-width: 100%; overflow-wrap: anywhere; }
+.dataset .split-ratio-box { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dataset .split-ratio-box input[type=number] { width: 52px; }
+.dataset .corpus-stats { font-size: 12px; color: var(--text-secondary); gap: 12px; border-top: 1px dashed var(--border-color); border-bottom: 1px dashed var(--border-color); }
+.dataset .corpus-stats b { color: var(--text-primary); }
+.sample-split-select { font-size: 12px; padding: 2px 6px; }
 .dataset .warn { color: var(--amber); }
 .dataset input[type=number] { width: 66px; }
 .dataset .grid-scroll { overflow: auto; max-height: 22vh; padding: 0 20px; }

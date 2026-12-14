@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { compileReaderDocumentAsync, type ReaderChapter } from "../../reader/document";
-import type { LibraryBook, LibraryBookSummary } from "../../reader/library";
+import type { ReaderChapter } from "../../reader/document";
+import type { LibraryBookSummary } from "../../reader/library";
 import { getConstructionEntry } from "../../reader/construction/config";
 import {
   adjustOptionPercent,
@@ -29,10 +29,16 @@ import {
 } from "./model";
 
 export const layers = { relation: "句法关系", construction: "固定构式", group: "连续活用", voice: "语态", attachment: "依存挂靠" };
+export const splitNames: Record<string, string> = {
+  train: "训练集",
+  calibration: "校准集",
+  blind_test: "盲测集",
+  mixed: "书内切分",
+};
 export const states: Record<Status, string> = {
   pending: "待标注",
-  review: "待审批",
-  doubt: "疑问",
+  review: "待审校",
+  doubt: "存疑",
   confirmed: "已确认",
   skipped: "已跳过",
 };
@@ -118,6 +124,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
 
   let disposed = false;
   let requestId = 0;
+  let overviewSeq = 0;
   let inFlightDetailIds = new Set<number>();
 
   function call<T>(action: string, payload: Record<string, unknown> = {}) {
@@ -185,12 +192,17 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const synthesis = computed(() => queueMode.value === "synthesis");
   const activeBookId = computed(() => current.value?.book_id || book.value);
   const evaluation = computed(() => {
-    const split = overview.value.books.find(b => b.book === activeBookId.value)?.split;
-    return split === "calibration" || split === "blind_test";
+    const activeSplit =
+      current.value?.split ??
+      detail.value?.split ??
+      overview.value.books.find(b => b.book === activeBookId.value)?.split;
+    return activeSplit === "calibration" || activeSplit === "blind_test";
   });
 
   async function updateOverview() {
-    overview.value = await call<Overview>("overview");
+    const seq = ++overviewSeq;
+    const next = await call<Overview>("overview");
+    if (!disposed && seq === overviewSeq) overview.value = next;
   }
 
   function setRows(list: AnnotationRow[], focus = 0) {
@@ -232,13 +244,13 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       if (mode === "pilot") await updateOverview();
       opening.value = false;
       if (!list.length) {
-        message.value = "该组暂无待办";
+        message.value = "该分组暂无待处理样本";
         return;
       }
       queueMode.value = mode;
-      queueTitle.value = [categoryName(entry), plan ? "跨体裁" : genre, split].join(" · ");
+      queueTitle.value = [categoryName(entry), plan ? "跨体裁" : genre, splitNames[split] ?? split].join(" · ");
       category.value = chapter.value = query.value = status.value = layer.value = "";
-      message.value = `已读取 ${list.length} 条`;
+      message.value = `已加载 ${list.length} 条样本`;
       setRows(list);
       if (mode === "synthesis") {
         limit.value = list.length;
@@ -268,15 +280,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       if (row.book_id === book.value) {
         await call("extract", { index: row.unit });
       } else {
-        const source = row.book_id;
-        const data = await invoke<LibraryBook>("annotation_request", { book: source, request: { action: "read" } });
-        const doc = await compileReaderDocumentAsync(data.markdown, { richAst: data.richAst, bookId: source });
-        await invoke("annotation_request", { book: source, request: {
-          action: "refresh_unit", text: doc.analysisText, index: row.unit,
+        await invoke("annotation_request", { book: row.book_id, request: {
+          action: "refresh_unit", index: row.unit,
         } });
       }
       await reloadRows(row.id, false);
-      message.value = "已刷新当前分析单元";
+      message.value = "已重新分析当前文本段";
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -292,7 +301,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     try {
       const count = await call<number>("sync", { category, tier });
       await reloadRows(focus, true);
-      message.value = `已同步规则，更新 ${count} 条`;
+      message.value = `已同步规则，更新 ${count} 条样本`;
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -300,15 +309,41 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  async function exportSets(include_synth: boolean, include_manual: boolean) {
+  async function exportSets(include_synth: boolean, include_manual: boolean, include_manual_eval = false) {
     exporting.value = true;
     try {
-      const result = await call<Record<string, number> | null>("export_sets", { include_synth, include_manual });
-      if (result) message.value = `已导出训练 ${result.train} · 校准 ${result.calibration} · 盲测 ${result.blind_test}`;
+      const result = await call<{
+        train: number;
+        calibration: number;
+        blind_test: number;
+        overlap_dropped?: { calibration: number; train: number };
+        blind_test_scopes?: { in_book: number; same_author: number; cross_author: number };
+      } | null>("export_sets", { include_synth, include_manual, include_manual_eval });
+      if (result) {
+        const dropped = (result.overlap_dropped?.calibration ?? 0) + (result.overlap_dropped?.train ?? 0);
+        const btIn = result.blind_test_scopes?.in_book ?? 0;
+        const btCross = (result.blind_test_scopes?.same_author ?? 0) + (result.blind_test_scopes?.cross_author ?? 0);
+        const scopeSuffix = result.blind_test ? `（盲测含书中 ${btIn} / 跨书 ${btCross}）` : "";
+        const dropSuffix = dropped ? `，自动剔除跨集重复句 ${dropped} 条` : "，跨集句子零重叠";
+        message.value = `已导出数据集：训练集 ${result.train} 条 · 校准集 ${result.calibration} 条 · 盲测集 ${result.blind_test} 条${scopeSuffix}${dropSuffix}`;
+      }
     } catch (e) {
       error.value = String(e);
     } finally {
       exporting.value = false;
+    }
+  }
+
+  async function setSampleSplit(id: number, targetSplit: string | null) {
+    if (busy.value) return;
+    error.value = "";
+    try {
+      const updated = await call<AnnotationDetail>("set_sample_split", { id, split: targetSplit || null });
+      replace(updated);
+      await reloadRows(id, true);
+      message.value = targetSplit ? `已将同句样本归入${splitNames[targetSplit] ?? targetSplit}` : "已恢复继承书籍默认分组";
+    } catch (e) {
+      error.value = String(e);
     }
   }
 
@@ -320,12 +355,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const columnSummary = computed(() => analyzeOptionColumns(visibleDetails.value));
 
   const statusText = computed(() => {
-    if (syncing.value) return "正在同步";
-    if (opening.value) return "正在读取";
-    if (suggesting.value) return message.value || "模型标注";
-    if (savingIds.value.size > 0) return "正在保存";
-    if (exporting.value) return "正在导出";
-    if (extracting.value) return `正在提取 ${done.value.size}/${total.value}`;
+    if (syncing.value) return "正在同步规则…";
+    if (opening.value) return "正在加载…";
+    if (suggesting.value) return message.value || "正在生成模型建议…";
+    if (savingIds.value.size > 0) return "正在保存…";
+    if (exporting.value) return "正在导出…";
+    if (extracting.value) return `正在提取文本段 ${done.value.size}/${total.value}`;
     return message.value;
   });
 
@@ -418,8 +453,10 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     if (!book.value || opening.value || extracting.value || suggesting.value) return;
     opening.value = true;
     error.value = message.value = "";
+    const targetBook = book.value;
+    let openedOk = false;
     try {
-      writePref("readux.annotation.book", book.value);
+      writePref("readux.annotation.book", targetBook);
       queueMode.value = "";
       inFlightDetailIds = new Set();
       loadingDetails.value = false;
@@ -435,23 +472,31 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       total.value = currentId.value = 0;
       detail.value = undefined;
       category.value = chapter.value = query.value = status.value = layer.value = "";
-      const data = await call<LibraryBook>("read");
-      const doc = await compileReaderDocumentAsync(data.markdown, { richAst: data.richAst, bookId: book.value });
-      if (disposed) return;
-      chapters.value = doc.chapters;
-      const result = await call<{ total: number; rows: AnnotationRow[]; done: number[]; migrated?: number }>("open", { text: doc.analysisText });
-      if (disposed) return;
-      await updateOverview();
+      const result = await call<{
+        total: number;
+        rows: AnnotationRow[];
+        done: number[];
+        chapters?: ReaderChapter[];
+        migrated?: number;
+      }>("open");
+      if (disposed || book.value !== targetBook) return;
+      chapters.value = result.chapters ?? [];
       total.value = result.total;
       rows.value = result.rows;
       done.value = new Set(result.done);
-      if (!result.total) message.value = "书中没有可分析的正文";
-      else if (result.migrated) message.value = `已从旧版本迁移 ${result.migrated} 条标注`;
-      void ensureVisibleDetails();
+      if (!result.total) message.value = "该书暂无可分析正文";
+      else if (result.migrated) message.value = `已从旧版迁移 ${result.migrated} 条历史标注`;
+      openedOk = true;
     } catch (e) {
       error.value = String(e);
     } finally {
       opening.value = false;
+    }
+    if (openedOk && !disposed && book.value === targetBook) {
+      void ensureVisibleDetails();
+      void updateOverview().catch((e) => {
+        if (!disposed && !error.value) error.value = String(e);
+      });
     }
   }
 
@@ -481,10 +526,10 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       }
       if (!disposed) await reloadRows(currentId.value, false);
       message.value = stoppingExtract.value
-        ? "提取已暂停"
+        ? "已暂停提取"
         : syntax
-          ? "提取完成"
-          : "部分段落缺少句法分析，挂靠样本可能不完整";
+          ? "文本段提取完成"
+          : "部分段落缺少句法依存结果，挂靠样本可能不完整";
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -497,8 +542,9 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     const prev = rows.value.find(r => r.id === d.id);
     if (prev && !suggesting.value) {
       const source = overview.value.books.find(b => b.book === prev.book_id);
+      const effectiveSplit = d.split ?? prev.split ?? source?.split;
       const group = overview.value.groups.find(g => g.category === prev.category &&
-        g.genre === source?.genre && g.split === source?.split);
+        g.genre === source?.genre && g.split === effectiveSplit);
       if (group) {
         const next = { ...group };
         for (const row of [prev, d]) {
@@ -523,7 +569,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     noteDrafts.delete(d.id);
     rows.value = rows.value.map((r) =>
       r.id === d.id ? { ...r, status: d.status, origin: d.origin, provenance: d.provenance,
-        stale: d.stale, has_scores: Boolean(d.confidence_scores) } : r,
+        split: d.split ?? r.split, stale: d.stale, has_scores: Boolean(d.confidence_scores) } : r,
     );
     cacheDetail(d);
     if (d.id === currentId.value) show(d);
@@ -768,7 +814,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       if (advance && state !== "pending" && id === currentId.value) {
         currentId.value = resolveNextFocusId(filtered.value, id, prevPos, nextIdCandidate);
       }
-      message.value = activeScores ? "已保存置信度分布" : states[state];
+      message.value = activeScores ? "已保存概率分布" : states[state];
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -828,7 +874,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         status.value = result.status;
       }
       currentId.value = snap.id;
-      message.value = "已撤回上一条";
+      message.value = "已撤销上一条操作";
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -899,7 +945,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       let n = 0;
       for (const target of targets) {
         if (disposed || stoppingSuggest.value || book.value !== activeBook) break;
-        message.value = `DeepSeek Flash · ${n + 1} / ${targets.length}`;
+        message.value = `模型标注中 · ${n + 1} / ${targets.length}`;
         const result = await call<AnnotationDetail>("suggest", {
           id: target.id, key: key.value, synthesis: batch.value && synthesis.value && target.status === "pending",
         });
@@ -907,7 +953,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         replace(result);
         n++;
       }
-      message.value = `已生成 ${n} 条建议`;
+      message.value = `已生成 ${n} 条模型建议`;
       if (n && batch.value) {
         status.value = batchTargetStatus === "doubt" ? "doubt" : "review";
         currentId.value = targets[0].id;
@@ -929,7 +975,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       const n = await call<number | null>("export", { status: targetStatus });
       if (n != null) {
         message.value =
-          targetStatus === "doubt" ? `已导出 ${n} 条疑问样本` : `已导出 ${n} 条确认样本`;
+          targetStatus === "doubt" ? `已导出 ${n} 条存疑样本` : `已导出 ${n} 条已确认样本`;
       }
     } catch (e) {
       error.value = String(e);
@@ -997,7 +1043,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       if (!built) return;
       await navigator.clipboard.writeText(built.content);
       llmDialog.value?.close();
-      message.value = `已复制 ${built.count} 条简版样本`;
+      message.value = `已复制 ${built.count} 条精简样本`;
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -1020,7 +1066,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       });
       if (saved) {
         llmDialog.value?.close();
-        message.value = `已保存 ${built.count} 条简版样本`;
+        message.value = `已保存 ${built.count} 条精简样本`;
       }
     } catch (e) {
       error.value = String(e);
@@ -1096,7 +1142,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   return {
-    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, exportSets, evaluation,
+    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, exportSets, setSampleSplit, evaluation,
     book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,
