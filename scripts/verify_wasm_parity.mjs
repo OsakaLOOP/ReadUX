@@ -131,7 +131,7 @@ function makeToken(index, surface, charRange, byteRange, rawFeature) {
 }
 
 // 3. 测试 frozen UniDic + frozen external (SourceArtifact) 端到端 WASM 后处理与词典目标构建
-const sampleSentence = "本を読む。";
+const sampleSentence = "煙草を食べる。";
 const syntheticSource = {
   runs: [
     {
@@ -143,15 +143,15 @@ const syntheticSource = {
         max_grouping_length: 10,
         ignore_space: true,
       },
-      char_range: [0, 5],
+      char_range: [0, 7],
       token_range: [0, 4],
     },
   ],
   tokens: [
-    makeToken(0, "本", [0, 1], [0, 3], "名詞,普通名詞,一般,*,*,*,ホン,本,本,ホン,本,ホン,漢,*,*,*,*,*,*,体,ホン,ホン,ホン,ホン,1,*,*,*,*"),
-    makeToken(1, "を", [1, 2], [3, 6], "助詞,格助詞,*,*,*,*,ヲ,を,を,オ,を,オ,和,*,*,*,*,*,*,格,ヲ,ヲ,ヲ,ヲ,*,*,*,*,*"),
-    makeToken(2, "読む", [2, 4], [6, 12], "動詞,一般,*,*,五段-マ行,終止形-一般,ヨム,読む,読む,ヨム,読む,ヨム,和,*,*,*,*,*,*,用,ヨム,ヨム,ヨム,ヨム,1,*,*,*,*"),
-    makeToken(3, "。", [4, 5], [12, 15], "補助記号,句点,*,*,*,*,*,。,。,*,。,*,記号,*,*,*,*,*,*,補助,*,*,*,*,*,*,*,*,*"),
+    makeToken(0, "煙草", [0, 2], [0, 6], "名詞,普通名詞,一般,*,*,*,タバコ,煙草,煙草,タバコ,煙草,タバコ,外,*,*,*,*,*,*,体,タバコ,タバコ,タバコ,タバコ,0,*,*,*,*"),
+    makeToken(1, "を", [2, 3], [6, 9], "助詞,格助詞,*,*,*,*,ヲ,を,を,オ,を,オ,和,*,*,*,*,*,*,格,ヲ,ヲ,ヲ,ヲ,*,*,*,*,*"),
+    makeToken(2, "食べる", [3, 6], [9, 18], "動詞,一般,*,*,下一段-バ行,終止形-一般,タベル,食べる,食べる,タベル,食べる,タベル,和,*,*,*,*,*,*,用,タベル,タベル,タベル,タベル,2,*,*,*,*"),
+    makeToken(3, "。", [6, 7], [18, 21], "補助記号,句点,*,*,*,*,*,。,。,*,。,*,記号,*,*,*,*,*,*,補助,*,*,*,*,*,*,*,*,*"),
   ],
 };
 
@@ -161,8 +161,8 @@ const analyzed = JSON.parse(
 assert.equal(analyzed.used_frozen_unidic, true);
 assert.equal(analyzed.document.morphemes.length, 4);
 assert.ok(analyzed.lookup.outer_targets.length >= 2, "应生成外层词汇查询目标");
-const readTarget = analyzed.lookup.outer_targets.find((t) => t.surface === "読む");
-assert.ok(readTarget, "应识别『読む』目标");
+const readTarget = analyzed.lookup.outer_targets.find((t) => t.surface === "食べる");
+assert.ok(readTarget, "应识别『食べる』目标");
 
 const lookupResult = JSON.parse(
   wasm.query_lookup_group(JSON.stringify(analyzed.lookup), readTarget.id, null),
@@ -181,8 +181,8 @@ const slimUnitRaw = wasm.analyze_plan_unit(
 const slimUnit = JSON.parse(slimUnitRaw);
 assert.equal(slimUnit.document.structure_graph.entities.length, 0, "裁剪投影应清理 structure_graph");
 assert.equal(slimUnit.lookup.candidate_targets.length, 0, "裁剪投影应清理 candidate_targets");
-const slimReadTarget = slimUnit.lookup.outer_targets.find((t) => t.surface === "読む");
-assert.ok(slimReadTarget, "裁剪后仍应保留『読む』目标");
+const slimReadTarget = slimUnit.lookup.outer_targets.find((t) => t.surface === "食べる");
+assert.ok(slimReadTarget, "裁剪后仍应保留『食べる』目标");
 assert.equal(slimReadTarget.matrix_request.lookup_forms.length, 0, "裁剪后应清理 matrix_request.lookup_forms");
 const cachedLookupResult = JSON.parse(
   wasm.query_plan_unit_lookup(openedPlan.plan_handle, 0, slimReadTarget.id, null, null),
