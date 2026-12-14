@@ -1,12 +1,22 @@
 use super::*;
-use crate::{model::Register, sources::UniDicProvider};
+use crate::{
+    model::Register,
+    sources::{resolve_dev_resource, UniDicProvider},
+};
 use std::path::PathBuf;
 
 #[test]
 fn real_unidic_adverb_connections_and_boundaries() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let provider = UniDicProvider::open(Register::Cwj, &root.join(
-        "experiments/unidic-source/unidic-cwj-202512.vibrato.dic")).unwrap();
+    let cwj_path = resolve_dev_resource(
+        &root,
+        Some("READUX_UNIDIC_CWJ"),
+        &[
+            "experiments/unidic-source/unidic-cwj-202512.vibrato.dic",
+            "release-resources/nlp/cwj.dic",
+        ],
+    );
+    let provider = UniDicProvider::open(Register::Cwj, &cwj_path).unwrap();
     let cases: &[(&str, Option<u8>, &[&str])] = &[
         ("ふわふわしていて。", Some(Capabilities::SURU | Capabilities::NA_DA), &["adverb_suru", "te_connection", "te_iru"]),
         ("はっきりしなかった。", Some(Capabilities::SURU | Capabilities::TO_SURU), &["adverb_suru", "negative", "past"]),
