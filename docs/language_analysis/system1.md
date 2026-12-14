@@ -15,7 +15,7 @@
    - **第一阶段（构式裁决 `select_construction_senses`）**：[construction_relations/mod.rs](../../crates/readux-nlp/src/construction_relations/mod.rs) 通过 `build_relation_explanations_with_dormant` 对构式覆盖/接管的底层关系建立休眠缓冲（不入库、不入句法图、不进 `decisions`），正常路径仅将多义或含 `literal_split` 分支（归入 `fast_local`）的构式送入裁决；
    - **可逆拆分回流**：若某构式裁决达到阈值（`0.85`）且选出 `literal_split`（`applied == true`），则将该实例置为 `superseded_by_occurrence_id = "split:literal"`（从 `morpheme_index`、`category_index`、`grammar_index` 与 `clause_relations` 移除），释放其 `shadowed_l4_operator_ids`，移除其治理关系（跨关联关系仅清除 `related_occurrence_id`），并将休眠缓冲中的底层 `RelationExplanation` 恢复回流；
    - **第二阶段（关系/连续活用/语态裁决 `select_remaining_senses`）**：其余 `L9Relation`（含回流恢复的关系）、`L9MorphologyGroup` 与 L4 被动/可能/尊敬/自发共同裁决，义项概率达到 `0.85` 时更新主选、显示字段和状态；未触发关联构式裁决的从属关系在构式确定时同步复用构式结果。最后生成复句关系和 `grammar_index`。
-3. 剩余候选沿用规则主选。双层引号、无谓语或超过 64 个词素且有并列嵌套的低置信裁决标记为深层推理。初始深层推理项保留候选，暂缓 System 2。
+3. 剩余候选沿用规则主选。非确定性多义条目默认全部归入 `fast_local` 放行推理，通过温度校准与 `0.85` 置信度门控按实例动态分流；`deep_reasoning` 仅作为盲测净收益为负或精确率不达标条目的熔断黑名单（跳过推理并禁止写回）。单句低置信（`< 0.85`）且命中双层引号、无谓语或超过 64 个词素且有并列嵌套的裁决会动态标为深层推理（`DeepReasoning`），保留规则默认主选等待 System 2。
 
 `candidate_pools` 可按规则 ID 缩小可选范围，缺省取词条全部义项。硬判分支独立于模型候选池。例如有谓语的「で」可选场所、手段、原因、范围，无谓语时由规则处理。标注工作台（[AnnotationWorkspace.vue](../../src/components/annotation/AnnotationWorkspace.vue)）与 `DeepSeek` 辅助标注提示词（[src-tauri/src/annotation.rs](../../src-tauri/src/annotation.rs)）及导出格式（[model.ts](../../src/components/annotation/model.ts)）同步标示 `literal_split` 的字面拆分含义；阅读器投影层（[constructions.ts](../../src/reader/construction/constructions.ts)、[unifiedGrammar.ts](../../src/reader/construction/unifiedGrammar.ts)）向用户隐藏 `literal_split` 候选与已拆分实例。修改配置后依次执行 `npm run constructions:build` 和 `npm run constructions:check`。
 

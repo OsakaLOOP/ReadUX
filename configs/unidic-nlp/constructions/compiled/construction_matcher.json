@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "766a70162f6502e0",
+  "catalog_revision": "2b213107b2eb3f65",
   "construction_pos_types": {
     "na_adj": "ナ形容词",
     "i_adj": "イ形容词",
@@ -13328,7 +13328,7 @@
         "allow_bare_stem": false
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "quote_summary",
           "advice"
@@ -14134,7 +14134,7 @@
         "allow_bare_stem": false
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "reminiscence",
           "essence_norm"
@@ -17177,7 +17177,7 @@
         "allow_bare_stem": false
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "believe_self",
           "intention"
@@ -25677,7 +25677,7 @@
         "primary_particle": "は"
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "topic_theme",
           "topic_contrast"
@@ -25721,7 +25721,7 @@
         "primary_particle": "も"
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "focus_additive",
           "focus_limit"
@@ -25774,7 +25774,7 @@
         "primary_particle": "って"
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "colloquial_quote",
           "colloquial_topic"
@@ -26302,7 +26302,7 @@
         "min_layers": 2
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "quote_topic",
           "comitative_contrast"
@@ -26423,7 +26423,7 @@
         "min_layers": 2
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "case_plus_additive",
           "extreme_concessive",
@@ -26476,7 +26476,7 @@
         "stack_surface": "とか"
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "exemplification_listing",
           "hedged_quote"
@@ -26817,7 +26817,7 @@
         "condition": "!stack_has_quotative"
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "simultaneous",
           "concessive"
@@ -26929,7 +26929,7 @@
         "condition": "!stack_has_quotative"
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "adversative",
           "contrast",
@@ -27001,7 +27001,7 @@
         "condition": "!stack_has_quotative"
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "reason_listing",
           "parallel_listing"
@@ -27236,7 +27236,7 @@
         "condition": "!stack_has_quotative"
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "sequential",
           "causal",
@@ -27333,7 +27333,7 @@
         "marker_mode": "exact"
       },
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "colloquial_quote",
           "colloquial_topic"
@@ -28161,7 +28161,7 @@
         }
       ],
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "explanation_context",
           "emphasis_resolve"
@@ -28437,7 +28437,7 @@
         }
       ],
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "past_judgment",
           "recall_confirm"
@@ -28698,7 +28698,7 @@
         }
       ],
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "past_progressive",
           "past_result_state"
@@ -28818,7 +28818,7 @@
         }
       ],
       "disambiguation_pool": {
-        "default_tier": "deep_reasoning",
+        "default_tier": "fast_local",
         "candidate_pool": [
           "regret_unintended",
           "complete_finish"

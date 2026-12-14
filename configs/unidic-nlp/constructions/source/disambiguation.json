@@ -63,9 +63,7 @@
     "construction.ki_ga_suru",
     "construction.tokoro_ga_aru",
     "construction.koto_ni_shiteiru",
-    "construction.koto_ni_natteiru"
-  ],
-  "deep_reasoning": [
+    "construction.koto_ni_natteiru",
     "relation.case.ha",
     "relation.case.mo",
     "relation.stack.to_ha",
@@ -84,6 +82,7 @@
     "mgroup.te_ita",
     "mgroup.te_shimatta"
   ],
+  "deep_reasoning": [],
   "candidate_pools": {
     "r1.case.de": [
       "location_action",
