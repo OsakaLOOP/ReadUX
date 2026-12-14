@@ -2,23 +2,112 @@ name: CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [master]
   pull_request:
+    branches: [master]
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  verify:
-    name: Verify (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-          - os: ubuntu-latest
-    runs-on: ${{ matrix.os }}
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      config: ${{ steps.filter.outputs.config }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      rust: ${{ steps.filter.outputs.rust }}
+      wasm: ${{ steps.filter.outputs.wasm }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            config:
+              - 'configs/**'
+              - 'scripts/build_morphology_config.py'
+              - 'scripts/build_construction_catalog.py'
+              - 'scripts/build_grammar_catalog.py'
+              - 'scripts/check_release_resources.mjs'
+              - 'scripts/check_git_gates.mjs'
+              - '.github/workflows/ci.yml'
+            frontend:
+              - 'src/**'
+              - 'server/**'
+              - 'package*.json'
+              - 'vite.config.ts'
+              - 'tsconfig*.json'
+              - 'configs/**'
+              - 'scripts/grammar_guide_assets.mjs'
+              - 'scripts/run_node_tests.mjs'
+              - '.github/workflows/ci.yml'
+            rust:
+              - 'crates/**'
+              - 'src-tauri/**'
+              - 'Cargo.*'
+              - 'rust-toolchain.toml'
+              - 'configs/**'
+              - '.github/workflows/ci.yml'
+            wasm:
+              - 'crates/readux-nlp/**'
+              - 'crates/readux-core/**'
+              - 'crates/readux-wasm/**'
+              - 'src/services/webWasm/**'
+              - 'src/wasm/**'
+              - 'scripts/*wasm*'
+              - '.github/workflows/ci.yml'
+
+  config-and-lint:
+    name: Config & Static Gates
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.config == 'true' || needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check compiled rules & tracked release contract
+        run: |
+          npm run morphology:check
+          npm run constructions:check
+          python -X utf8 scripts/build_grammar_catalog.py --check
+          npm run verify:release-resources -- --tracked-only
+
+      - name: Check rustfmt on changed Rust files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+        run: node scripts/check_git_gates.mjs --rustfmt-changed "$BASE_SHA"
+
+  frontend-and-backend:
+    name: Frontend & Backend (Linux)
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    env:
+      READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -26,8 +115,47 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: ".nvmrc"
           cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cache & fetch grammar guide snapshots
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/readux-resource-cache
+          key: readux-guides-${{ hashFiles('configs/dev-resources-manifest.json') }}
+
+      - name: Link or fetch CI frontend assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -X utf8 scripts/setup_dev_resources.py --profile ci-frontend --repo ${{ github.repository }}
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run fast checks and build
+        run: |
+          npm run check:fast
+          npm run build
+
+  rust-verify:
+    name: Rust & Tauri (${{ matrix.os }})
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -48,22 +176,82 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
-      - name: Install frontend dependencies
-        run: npm ci
+      - name: Cache & fetch UniDic + baseline resources
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/readux-resource-cache
+          key: readux-rust-${{ hashFiles('configs/dev-resources-manifest.json') }}
 
-      - name: Verify morphology config & frontend tests
-        run: |
-          npm run morphology:check
-          npm run test:ui
-          npm run test:backend
-          npm run build
-
-      - name: Download prebuilt UniDic Vibrato dictionaries
+      - name: Link or fetch CI Rust assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python -X utf8 scripts/setup_dev_resources.py --repo ${{ github.repository }}
+        run: python -X utf8 scripts/setup_dev_resources.py --profile ci-rust --repo ${{ github.repository }}
 
-      - name: Test readux-nlp & check readux-core and tauri-app
+      - name: Run NLP unit tests & Tauri workspace check
         run: |
           cargo test -p readux-nlp --lib
           cargo check -p readux-core -p tauri-app
+
+      - name: Run full Rust integration regressions (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cargo test -p readux-nlp --tests
+          cargo test -p readux-core --lib
+          cargo test -p readux-core --test l9_construction_regression --test l7_foundation --test p4_language --test frozen_inheritance --test wasm_parity --test unidic_flow
+
+  wasm-verify:
+    name: WASM & Web Build (Linux)
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.wasm == 'true'
+    runs-on: ubuntu-latest
+    env:
+      READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Install wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.129
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Cache & fetch grammar guide snapshots
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/readux-resource-cache
+          key: readux-guides-${{ hashFiles('configs/dev-resources-manifest.json') }}
+
+      - name: Link or fetch CI frontend assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -X utf8 scripts/setup_dev_resources.py --profile ci-frontend --repo ${{ github.repository }}
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build & verify WASM and web bundle
+        run: |
+          npm run wasm:build
+          npm run wasm:verify
+          npm run web:build

@@ -31,6 +31,8 @@ jobs:
             nlp_asset: ReadUX-insider-portable-nlp.zip
             python_asset: ReadUX-insider-portable-macos-arm64-python.zip
     runs-on: ${{ matrix.os }}
+    env:
+      READUX_RESOURCE_CACHE: ${{ runner.temp }}/readux-resource-cache
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -38,7 +40,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: ".nvmrc"
           cache: npm
 
       - name: Set up Rust
@@ -59,10 +61,24 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: 检查活用规则编译结果
-        run: npm run morphology:check
+      - name: Check compiled rules & catalogs
+        run: |
+          npm run morphology:check
+          npm run constructions:check
+          python -X utf8 scripts/build_grammar_catalog.py --check
 
-      - name: Verify tracked release resources
+      - name: Cache & fetch release dictionary & guide assets
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/readux-resource-cache
+          key: readux-release-${{ hashFiles('configs/dev-resources-manifest.json') }}
+
+      - name: Fetch release dictionary & guide assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -X utf8 scripts/setup_dev_resources.py --profile release --repo ${{ github.repository }}
+
+      - name: Verify tracked & third-party release resources
         run: npm run verify:release-resources
 
       - name: Download prebuilt NLP resources
