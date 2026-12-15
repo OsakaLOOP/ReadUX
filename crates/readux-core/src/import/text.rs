@@ -55,10 +55,14 @@ pub fn import_txt_from_bytes(
     let mut para_buf = Vec::new();
     let flush_para = |buf: &mut Vec<String>, out: &mut Vec<CanonicalBlock>| {
         if !buf.is_empty() {
-            let text = normalize_paragraph(&normalize_aozora_ruby(&buf.join("\n")));
-            buf.clear();
-            if !text.is_empty() {
-                out.push(CanonicalBlock::Paragraph(text));
+            // 逐行规范化后保留单换行 `\n`，避免 normalize_paragraph 将 `\n` 折叠丢失
+            let lines: Vec<String> = buf
+                .drain(..)
+                .map(|line| normalize_paragraph(&normalize_aozora_ruby(&line)))
+                .filter(|line| !line.is_empty())
+                .collect();
+            if !lines.is_empty() {
+                out.push(CanonicalBlock::Paragraph(lines.join("\n")));
             }
         }
     };
@@ -76,6 +80,12 @@ pub fn import_txt_from_bytes(
                 blocks.push(CanonicalBlock::Heading(normalized));
             }
             continue;
+        }
+        // 日文小说 TXT 常无空行：若上一行以句末/闭合引号结尾，或当前行以全角缩进/开引号开头，则拆分为独立段落
+        if let Some(prev) = para_buf.last() {
+            if is_txt_paragraph_boundary(prev, line) {
+                flush_para(&mut para_buf, &mut blocks);
+            }
         }
         para_buf.push(trimmed.to_string());
     }
@@ -116,10 +126,14 @@ fn parse_markdown_blocks(body: &str) -> Vec<CanonicalBlock> {
     let mut in_fence = false;
     let flush = |lines: &mut Vec<String>, out: &mut Vec<CanonicalBlock>| {
         if !lines.is_empty() {
-            let joined = normalize_paragraph(&lines.join("\n"));
-            lines.clear();
-            if !joined.is_empty() {
-                out.push(CanonicalBlock::Paragraph(joined));
+            // 逐行规范化后保留块内单换行 `\n`，与 compile_analysis_document 保持一致
+            let normalized: Vec<String> = lines
+                .drain(..)
+                .map(|line| normalize_paragraph(&line))
+                .filter(|line| !line.is_empty())
+                .collect();
+            if !normalized.is_empty() {
+                out.push(CanonicalBlock::Paragraph(normalized.join("\n")));
             }
         }
     };
@@ -264,6 +278,22 @@ fn normalize_aozora_ruby(input: &str) -> String {
         .into_owned()
 }
 
+fn is_txt_paragraph_boundary(prev_trimmed: &str, raw_curr_line: &str) -> bool {
+    let prev_ends_sentence = prev_trimmed.chars().next_back().is_some_and(|ch| {
+        matches!(
+            ch,
+            '。' | '！' | '？' | '!' | '?' | '」' | '』' | '）' | ')' | '…' | '―'
+        )
+    });
+    let curr_trimmed = raw_curr_line.trim_start_matches([' ', '\t']);
+    let curr_starts_new = raw_curr_line.starts_with('\u{3000}')
+        || curr_trimmed
+            .chars()
+            .next()
+            .is_some_and(|ch| matches!(ch, '「' | '『' | '（'));
+    prev_ends_sentence || curr_starts_new
+}
+
 fn detect_txt_heading(line: &str) -> Option<&str> {
     if let Some(rest) = line.strip_prefix('#') {
         let trimmed = rest.trim_start_matches('#').trim();
@@ -297,5 +327,21 @@ mod tests {
         assert!(!imported.markdown.contains("底本："));
         let analysis = compile_analysis_text(&imported.markdown);
         validate_ast_coordinates(&imported.rich_ast, &analysis).unwrap();
+    }
+
+    #[test]
+    fn txt_and_markdown_import_preserve_line_breaks_without_blank_lines() {
+        let txt = "「その次にね――」\n細君は妙な顔をした。\n「賞めたんでしょうか」";
+        let imported_txt = import_txt_from_bytes("neko.txt", "neko", txt.as_bytes());
+        let analysis_txt = compile_analysis_text(&imported_txt.markdown);
+        assert!(analysis_txt.contains("「その次にね――」\n\n細君は妙な顔をした。"));
+        assert!(analysis_txt.contains("細君は妙な顔をした。\n\n「賞めたんでしょうか」"));
+        validate_ast_coordinates(&imported_txt.rich_ast, &analysis_txt).unwrap();
+
+        let md = "第一行である。\n第二行である。";
+        let imported_md = import_markdown_from_bytes("sample.md", "sample", md.as_bytes());
+        let analysis_md = compile_analysis_text(&imported_md.markdown);
+        assert!(analysis_md.contains("第一行である。\n第二行である。"));
+        validate_ast_coordinates(&imported_md.rich_ast, &analysis_md).unwrap();
     }
 }

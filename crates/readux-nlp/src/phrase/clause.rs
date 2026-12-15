@@ -51,7 +51,8 @@ pub fn build_quote_scopes(text: &str) -> Vec<QuoteScope> {
     let chars: Vec<char> = text.chars().collect();
     let mut raw_spans: Vec<(QuoteScopeKind, [usize; 2], [usize; 2])> = Vec::new();
     let mut stack: Vec<(QuoteScopeKind, char, usize)> = Vec::new();
-    let mut dash_open: Option<(usize, usize)> = None;
+    // 按引号/括号栈深度隔离破折号状态，禁止跨闭合引号/括号或跨句号配对
+    let mut dash_open_per_depth: Vec<Option<(usize, usize)>> = vec![None];
 
     let mut idx = 0;
     while idx < chars.len() {
@@ -64,7 +65,8 @@ pub fn build_quote_scopes(text: &str) -> Vec<QuoteScope> {
             }
             let len = idx - start;
             if len >= 2 {
-                if let Some((open_start, open_end)) = dash_open {
+                let slot = dash_open_per_depth.last_mut().unwrap();
+                if let Some((open_start, open_end)) = *slot {
                     if start > open_end {
                         raw_spans.push((
                             QuoteScopeKind::DashInsertion,
@@ -72,27 +74,47 @@ pub fn build_quote_scopes(text: &str) -> Vec<QuoteScope> {
                             [open_end, start],
                         ));
                     }
-                    dash_open = None;
+                    *slot = None;
                 } else {
-                    dash_open = Some((start, idx));
+                    *slot = Some((start, idx));
                 }
             }
             continue;
         }
 
-        // 遇到换行时重置未闭合的破折号插入段，避免跨段误配对
+        // 遇到换行时重置所有层级的未闭合破折号，避免跨段误配对
         if ch == '\n' {
-            dash_open = None;
+            for slot in &mut dash_open_per_depth {
+                *slot = None;
+            }
+        } else if ch == '。' {
+            // 同一作用域层内遇到句号，作废当前层未闭合的单侧破折号
+            if let Some(slot) = dash_open_per_depth.last_mut() {
+                *slot = None;
+            }
         }
 
         match ch {
-            '「' => stack.push((QuoteScopeKind::Quote, '」', idx)),
-            '『' => stack.push((QuoteScopeKind::BookQuote, '』', idx)),
-            '（' => stack.push((QuoteScopeKind::Parenthesis, '）', idx)),
-            '(' => stack.push((QuoteScopeKind::Parenthesis, ')', idx)),
+            '「' => {
+                stack.push((QuoteScopeKind::Quote, '」', idx));
+                dash_open_per_depth.push(None);
+            }
+            '『' => {
+                stack.push((QuoteScopeKind::BookQuote, '』', idx));
+                dash_open_per_depth.push(None);
+            }
+            '（' => {
+                stack.push((QuoteScopeKind::Parenthesis, '）', idx));
+                dash_open_per_depth.push(None);
+            }
+            '(' => {
+                stack.push((QuoteScopeKind::Parenthesis, ')', idx));
+                dash_open_per_depth.push(None);
+            }
             '」' | '』' | '）' | ')' => {
                 if let Some(pos) = stack.iter().rposition(|&(_, expected, _)| expected == ch) {
                     let (kind, _, open_idx) = stack.remove(pos);
+                    dash_open_per_depth.truncate(pos + 1);
                     if idx > open_idx + 1 {
                         raw_spans.push((kind, [open_idx, idx + 1], [open_idx + 1, idx]));
                     }
@@ -219,13 +241,35 @@ fn build_logical_sentences(
                 && !is_inside_any_scope(scopes, morphemes[m_idx].char_range[0])
         });
         let ends_closed_dialogue_quote = top_quotes.iter().any(|s| {
-            bunsetsu.char_range[1] == s.char_range[1]
-                && bunsetsu.morpheme_indices.iter().any(|&m_idx| {
-                    let ident = &token_identities[m_idx].identity;
-                    ident.ud_pos == UdPos::Punct
-                        && ident.has_subkind("period")
-                        && morphemes[m_idx].char_range[1] <= s.inner_range[1]
-                })
+            if bunsetsu.char_range[1] != s.char_range[1] {
+                return false;
+            }
+            let ends_with_period = bunsetsu.morpheme_indices.iter().any(|&m_idx| {
+                let ident = &token_identities[m_idx].identity;
+                ident.ud_pos == UdPos::Punct
+                    && ident.has_subkind("period")
+                    && morphemes[m_idx].char_range[1] <= s.inner_range[1]
+            });
+            if ends_with_period {
+                return true;
+            }
+            // 若顶层引号内部已含终结标点且引号后未接引用/格助词或顿号，则视为独立话语结尾
+            let has_inner_period = chars[s.inner_range[0]..s.inner_range[1]]
+                .iter()
+                .any(|&c| matches!(c, '。' | '！' | '？' | '!' | '?'));
+            if !has_inner_period {
+                return false;
+            }
+            let next_non_ws = chars[s.char_range[1]..]
+                .iter()
+                .copied()
+                .find(|c| !c.is_whitespace());
+            next_non_ws.is_some_and(|ch| {
+                !matches!(
+                    ch,
+                    'と' | 'っ' | 'な' | 'に' | 'を' | 'は' | 'が' | 'も' | 'の' | 'や' | 'か' | '、'
+                )
+            })
         });
         if ends_outer_sentence || ends_closed_dialogue_quote {
             raw_groups.push((std::mem::take(&mut current), std::mem::take(&mut current_diags)));
@@ -1817,5 +1861,25 @@ mod tests {
         assert!(clauses.iter().any(|c| c.head_bunsetsu_id == "nb2" && c.kind == ClauseKind::Adverbial));
         assert!(clauses.iter().any(|c| c.head_bunsetsu_id == "nb3" && c.kind == ClauseKind::Main));
         assert!(clauses.iter().any(|c| c.head_bunsetsu_id == "nb6" && c.kind == ClauseKind::Main));
+    }
+
+    #[test]
+    fn dash_scope_does_not_cross_closing_quote_or_outer_period() {
+        let text = "「その次にね――出ずる」細君は笑った。「せんだって――私は坐っていた」";
+        let scopes = build_quote_scopes(text);
+        assert!(
+            !scopes.iter().any(|s| s.kind == QuoteScopeKind::DashInsertion),
+            "单侧破折号不应跨越闭合引号与外层句号配对: {scopes:?}"
+        );
+        // 同一句内成对破折号仍正常识别为 DashInsertion
+        let paired = "彼は――驚くべきことに――成功した。";
+        let paired_scopes = build_quote_scopes(paired);
+        assert_eq!(
+            paired_scopes
+                .iter()
+                .filter(|s| s.kind == QuoteScopeKind::DashInsertion)
+                .count(),
+            1
+        );
     }
 }
