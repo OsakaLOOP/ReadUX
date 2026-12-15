@@ -6,7 +6,9 @@ import {
   applyEqualSplit,
   applyRatioPreset,
   buildSentenceSegments,
+  countLlmExportStatuses,
   dominantOptionId,
+  filterLlmExportRows,
   formatLlmCompactJsonl,
   formatLlmReadableText,
   nextRandomSeed,
@@ -242,5 +244,44 @@ test("sortAnnotationRows supports deterministic random order and normal restorat
   assert.notDeepEqual(
     randA1.map((r) => r.id),
     randB.map((r) => r.id),
+  );
+});
+
+test("filterLlmExportRows and countLlmExportStatuses support scope and status filters", () => {
+  const rows = [
+    { id: 1, status: "pending" },
+    { id: 2, status: "confirmed" },
+    { id: 3, status: "doubt" },
+    { id: 4, status: "review" },
+    { id: 5, status: "skipped" },
+  ];
+  const visible = rows.slice(0, 3);
+  const filteredByScope = rows.slice(0, 4);
+
+  assert.deepEqual(countLlmExportStatuses(rows), {
+    all: 5,
+    annotated: 2,
+    pending: 1,
+    review: 1,
+    doubt: 1,
+    confirmed: 1,
+    skipped: 1,
+  });
+
+  assert.deepEqual(
+    filterLlmExportRows({ scope: "current", status: "confirmed", current: rows[0], visible, filteredByScope, all: rows }).map((r) => r.id),
+    [1],
+  );
+  assert.deepEqual(
+    filterLlmExportRows({ scope: "page", status: "annotated", current: rows[0], visible, filteredByScope, all: rows }).map((r) => r.id),
+    [2, 3],
+  );
+  assert.deepEqual(
+    filterLlmExportRows({ scope: "scope", status: "confirmed", current: rows[0], visible, filteredByScope, all: rows }).map((r) => r.id),
+    [2],
+  );
+  assert.deepEqual(
+    filterLlmExportRows({ scope: "all", status: "skipped", current: rows[0], visible, filteredByScope, all: rows }).map((r) => r.id),
+    [5],
   );
 });

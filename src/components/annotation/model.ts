@@ -492,6 +492,56 @@ export interface LlmExportItem {
   detail: AnnotationDetail;
 }
 
+export type LlmExportScope = "current" | "page" | "scope" | "all";
+export type LlmExportStatus = "all" | "annotated" | Status;
+
+/** 按导出范围与状态筛选简版导出目标行。 */
+export function filterLlmExportRows<T extends { status: Status }>(options: {
+  scope: LlmExportScope;
+  status: LlmExportStatus;
+  current?: T;
+  visible: ReadonlyArray<T>;
+  filteredByScope: ReadonlyArray<T>;
+  all: ReadonlyArray<T>;
+}): T[] {
+  if (options.scope === "current") {
+    return options.current ? [options.current] : [];
+  }
+  const base =
+    options.scope === "page"
+      ? options.visible
+      : options.scope === "scope"
+        ? options.filteredByScope
+        : options.all;
+  if (options.status === "all") return [...base];
+  if (options.status === "annotated") {
+    return base.filter((row) => row.status === "confirmed" || row.status === "doubt");
+  }
+  return base.filter((row) => row.status === options.status);
+}
+
+/** 统计候选集合中各导出状态的数量。 */
+export function countLlmExportStatuses<T extends { status: Status }>(
+  rows: ReadonlyArray<T>,
+): Record<LlmExportStatus, number> {
+  const counts: Record<LlmExportStatus, number> = {
+    all: rows.length,
+    annotated: 0,
+    pending: 0,
+    review: 0,
+    doubt: 0,
+    confirmed: 0,
+    skipped: 0,
+  };
+  for (const row of rows) {
+    counts[row.status]++;
+    if (row.status === "confirmed" || row.status === "doubt") {
+      counts.annotated++;
+    }
+  }
+  return counts;
+}
+
 function localSpanAndText(detail: AnnotationDetail, span: Span): { span: Span; text: string } {
   const chars = Array.from(detail.sentence.sentence_text);
   const start = detail.sentence_start;

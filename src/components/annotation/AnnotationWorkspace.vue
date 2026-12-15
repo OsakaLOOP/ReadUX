@@ -39,13 +39,13 @@ const {
   book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
   opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
-  dialog, llmDialog, llmTargetStatus, llmScope, llmFormat, llmTargetRows, batch, limit, tasks, pending, doubtInScope, doubtCount, current, currentId, currentChapter, detail, detailsMap,
-  position, page, pageSize, visible, columnSummary, scope, filtered, counts, categories, categoryCounts, confirmed,
+  dialog, llmDialog, llmTargetStatus, llmScope, llmStatus, llmStatusCounts, llmTargetRows, batch, limit, tasks, pending, doubtInScope, current, currentId, currentChapter, detail, detailsMap,
+  position, page, pageSize, visible, columnSummary, scope, filtered, counts, categories, categoryCounts,
   note, choice, segments, expandedIds, hoveredOption, undoStack,
   openBook, extract, save, pickDetailOption, pickRowOption, rowChoice, rowSegments,
   isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
   applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
-  setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, download, openLlmDialog, copyLlmExport, saveLlmExport, go,
+  setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, openLlmDialog, copyLlmExport, saveLlmExport, go,
 } = useAnnotation(props.books, props.initialBook);
 
 const panel = ref<"pool" | "guide" | "">("");
@@ -330,27 +330,11 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <Sparkles :size="15" />模型批量辅助
       </button>
       <button
-        :disabled="evaluation || opening || exporting || (!filtered.length && !doubtInScope.length)"
-        title="导出精简上下文文本或 JSONL，便于粘贴至外部大模型复核"
+        :disabled="evaluation || opening || exporting || !rows.length"
+        title="按范围与状态筛选并导出简版纯文本"
         @click="openLlmDialog"
       >
-        <FileText :size="15" />导出可读文本
-      </button>
-      <button
-        v-if="!queueMode && doubtCount"
-        :disabled="opening || exporting"
-        title="导出当前书籍已标记为存疑的样本 (JSONL)"
-        @click="download('doubt')"
-      >
-        <CircleHelp :size="15" />导出存疑 {{ doubtCount }}
-      </button>
-      <button
-        v-if="!queueMode"
-        :disabled="opening || exporting || !confirmed"
-        title="导出当前书籍已确认样本 (JSONL)"
-        @click="download('confirmed')"
-      >
-        <Download :size="15" />导出已确认 {{ confirmed }}
+        <FileText :size="15" />简版导出
       </button>
     </div>
 
@@ -1171,31 +1155,36 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
       </form>
     </dialog>
 
-    <dialog ref="llmDialog" aria-label="导出可读文本">
+    <dialog ref="llmDialog" aria-label="简版导出">
       <form @submit.prevent="copyLlmExport">
-        <h2><FileText :size="17" />导出可读文本（供外部模型分析）</h2>
+        <h2><FileText :size="17" />简版导出（纯文本）</h2>
         <label>
-          导出范围
+          样本范围
           <select v-model="llmScope">
             <option v-if="current" value="current">当前样本（1 条）</option>
             <option v-if="visible.length" value="page">当前页（{{ visible.length }} 条）</option>
-            <option v-if="filtered.length" value="filtered">当前筛选全部（{{ filtered.length }} 条）</option>
-            <option v-if="doubtInScope.length" value="doubt">存疑样本（{{ doubtInScope.length }} 条）</option>
+            <option v-if="scope.length" value="scope">当前筛选条件（{{ scope.length }} 条）</option>
+            <option value="all">全部样本（{{ rows.length }} 条）</option>
           </select>
         </label>
-        <label>
-          输出格式
-          <select v-model="llmFormat">
-            <option value="text">可读文本（含上下文、坐标范围与状态）</option>
-            <option value="jsonl">精简 JSONL（去除分词冗余字段）</option>
+        <label v-if="llmScope !== 'current'">
+          状态筛选
+          <select v-model="llmStatus">
+            <option value="all">全部状态（{{ llmStatusCounts.all }}）</option>
+            <option value="annotated">已标注：已确认 + 存疑（{{ llmStatusCounts.annotated }}）</option>
+            <option value="confirmed">已确认（{{ llmStatusCounts.confirmed }}）</option>
+            <option value="doubt">存疑（{{ llmStatusCounts.doubt }}）</option>
+            <option value="review">待审校（{{ llmStatusCounts.review }}）</option>
+            <option value="pending">待标注（{{ llmStatusCounts.pending }}）</option>
+            <option value="skipped">已跳过（{{ llmStatusCounts.skipped }}）</option>
           </select>
         </label>
-        <p>仅导出前后句上下文、目标/挂靠位置标注、候选项与当前状态，便于直接粘贴给对话模型辅助分析或复核。</p>
+        <p>仅导出上下文、目标/挂靠位置、候选项与当前标注状态（纯文本格式，不含分词冗余字段）。</p>
         <div class="row">
           <button type="button" @click="llmDialog?.close()">关闭</button>
           <span class="grow" />
           <button type="button" :disabled="exporting || !llmTargetRows.length" @click="saveLlmExport">
-            <Download :size="14" />保存文件
+            <Download :size="14" />保存 TXT
           </button>
           <button type="submit" class="primary" :disabled="exporting || !llmTargetRows.length">
             <Copy :size="14" />复制 {{ llmTargetRows.length }} 条
