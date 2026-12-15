@@ -891,11 +891,11 @@ impl Workspace {
         )?;
         let mut stmt_unsynced = tx.prepare(
             "SELECT id,point,status,stale,category FROM samples
-             WHERE rule_id=? AND policy IS NULL AND archived=0 AND stale NOT IN (2,3)",
+             WHERE rule_id=? AND policy IS NULL AND archived=0 AND stale!=2",
         )?;
         let mut stmt_all = tx.prepare(
             "SELECT id,point,status,stale,category FROM samples
-             WHERE rule_id=? AND archived=0 AND stale NOT IN (2,3)",
+             WHERE rule_id=? AND archived=0 AND stale!=2",
         )?;
         let mut stmt_mark_stale = tx.prepare("UPDATE samples SET stale=3 WHERE id=?")?;
         let mut stmt_update_sample = tx.prepare(
@@ -933,9 +933,13 @@ impl Workspace {
             let previous: Option<String> =
                 stmt_cache_get.query_row([id], |r| r.get(0)).optional()?;
             let same = previous.as_deref() == Some(&policy);
-            if pool.is_null() || shape != engine {
+            if pool.is_null() {
                 changed += stmt_drop_stale.execute([id])?;
                 continue;
+            }
+            let shape_mismatch = shape != engine;
+            if shape_mismatch {
+                changed += stmt_drop_stale.execute([id])?;
             }
             if !same {
                 stmt_cache_put.execute(params![id, policy])?;
@@ -950,7 +954,7 @@ impl Workspace {
                 ))
             };
             // 先收集待同步行再执行写回，避免按 sample_rule(rule_id,policy) 扫描时因更新 policy=1 触发重复命中。
-            let matched = if same {
+            let matched = if same && !shape_mismatch {
                 stmt_unsynced
                     .query_map([id], map_row)?
                     .collect::<rusqlite::Result<Vec<_>>>()?
@@ -989,11 +993,17 @@ impl Workspace {
                     })
                     .collect();
                 let after = options(&point);
-                let review = stale == 1 || (before != after && status != "pending");
+                let next_stale = if stale == 3 || shape_mismatch {
+                    3
+                } else if stale == 1 || (before != after && status != "pending") {
+                    1
+                } else {
+                    0
+                };
                 changed += stmt_update_sample.execute(params![
                     rmp_serde::to_vec_named(&point)?,
                     after,
-                    review,
+                    next_stale,
                     sid
                 ])?;
             }

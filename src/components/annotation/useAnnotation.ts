@@ -271,6 +271,26 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     await updateOverview();
   }
 
+  const staleUnits = computed(() => {
+    const map = new Map<string, Set<number>>();
+    for (const r of rows.value) {
+      if (r.stale === 2 || r.stale === 3) {
+        let set = map.get(r.book_id);
+        if (!set) {
+          set = new Set();
+          map.set(r.book_id, set);
+        }
+        set.add(r.unit);
+      }
+    }
+    return map;
+  });
+  const staleUnitCount = computed(() => {
+    let n = 0;
+    for (const set of staleUnits.value.values()) n += set.size;
+    return n;
+  });
+
   async function refreshUnit() {
     const row = current.value;
     if (!row || busy.value) return;
@@ -290,6 +310,61 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       error.value = String(e);
     } finally {
       syncing.value = false;
+    }
+  }
+
+  async function refreshStaleUnits() {
+    if (busy.value || !staleUnitCount.value) return;
+    const focus = currentId.value;
+    syncing.value = true;
+    error.value = "";
+    try {
+      let refreshed = 0;
+      for (const [bId, units] of staleUnits.value.entries()) {
+        const sorted = [...units].sort((a, b) => a - b);
+        for (const index of sorted) {
+          if (disposed) return;
+          if (bId === book.value) {
+            await call("extract", { index });
+          } else {
+            await invoke("annotation_request", { book: bId, request: {
+              action: "refresh_unit", index,
+            } });
+          }
+          refreshed++;
+        }
+      }
+      if (!disposed) await reloadRows(focus, false);
+      message.value = `已刷新 ${refreshed} 个过期文本段`;
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      syncing.value = false;
+    }
+  }
+
+  async function archiveSample(id: number) {
+    if (busy.value) return;
+    const prevPos = filtered.value.findIndex((r) => r.id === id);
+    const nextIdCandidate = prevPos >= 0 ? filtered.value[prevPos + 1]?.id : undefined;
+    const nextSaving = new Set(savingIds.value);
+    nextSaving.add(id);
+    savingIds.value = nextSaving;
+    error.value = "";
+    try {
+      await call("review", { id, status: "archived", choice: null, scores: null, note: "" });
+      if (disposed) return;
+      const focus = id === currentId.value
+        ? resolveNextFocusId(filtered.value, id, prevPos, nextIdCandidate)
+        : currentId.value;
+      await reloadRows(focus, true);
+      message.value = "已归档该不再命中的样本";
+    } catch (e) {
+      error.value = String(e);
+    } finally {
+      const rest = new Set(savingIds.value);
+      rest.delete(id);
+      savingIds.value = rest;
     }
   }
 
@@ -1142,7 +1217,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   return {
-    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, exportSets, setSampleSplit, evaluation,
+    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshStaleUnits, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
     book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,

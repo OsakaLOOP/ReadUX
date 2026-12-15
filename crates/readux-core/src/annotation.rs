@@ -494,6 +494,13 @@ impl Workspace {
             params![book, v, index],
         )?;
         tx.execute(
+            "UPDATE samples
+             SET archived=1, stale=0,
+                 decision_id=coalesce(decision_id,'')||'#archived:'||id
+             WHERE book=? AND version=? AND unit=? AND archived=0 AND stale>=10 AND status='pending'",
+            params![book, v, index],
+        )?;
+        tx.execute(
             "UPDATE samples SET stale=2 WHERE book=? AND version=? AND unit=? AND archived=0 AND stale>=10",
             params![book, v, index],
         )?;
@@ -574,6 +581,20 @@ impl Workspace {
     ) -> Result<Value> {
         let db = self.db()?;
         let sample = Self::sample(&db, book, id)?;
+        if status == "archived" {
+            db.execute(
+                "UPDATE samples
+                 SET archived=1, stale=0,
+                     decision_id=CASE
+                       WHEN decision_id IS NULL OR decision_id NOT LIKE '%#archived:'||id
+                       THEN coalesce(decision_id,'')||'#archived:'||id
+                       ELSE decision_id
+                     END
+                 WHERE id=?1 AND (?2='' OR book=?2) AND archived=0",
+                params![id, book],
+            )?;
+            return Ok(json!({ "id": id, "archived": true }));
+        }
         let (selected, scores_json) = match status {
             "confirmed" => match scores.filter(|m| !m.is_empty()) {
                 Some(raw) => {
@@ -1790,12 +1811,71 @@ mod tests {
         assert_eq!(d_confirmed["stale"], 1);
         assert_eq!(d_confirmed["point"]["options"].as_array().unwrap().len(), 3);
 
-        // 3) 匹配条件 / hard_branches 变化：标记 stale=3 等待重分析
-        let m3 = make_matcher(&["loc", "means", "cause"], &["cause"], "v2");
+        // 3) 匹配条件 / hard_branches 变化：标记 stale=3 等待重分析，但仍同步更新候选选项避免列表选项数不一致
+        let m3 = make_matcher(&["loc", "means", "cause", "scope"], &["cause"], "v2");
         let n3 = tmp.work.sync_catalog(&m3, &m3).unwrap();
         assert!(n3 >= 2);
-        assert_eq!(tmp.work.detail("b1", 1).unwrap()["stale"], 3);
-        assert_eq!(tmp.work.detail("b1", 2).unwrap()["stale"], 3);
+        let d_stale3_pending = tmp.work.detail("b1", 1).unwrap();
+        let d_stale3_confirmed = tmp.work.detail("b1", 2).unwrap();
+        assert_eq!(d_stale3_pending["stale"], 3);
+        assert_eq!(d_stale3_confirmed["stale"], 3);
+        assert_eq!(d_stale3_pending["point"]["options"].as_array().unwrap().len(), 4);
+        assert_eq!(d_stale3_confirmed["point"]["options"].as_array().unwrap().len(), 4);
+    }
+
+    #[test]
+    fn persist_unit_decisions_archives_unmatched_pending_and_supports_manual_archive() {
+        let tmp = TempWorkspace::new("readux_ann_archive_unmatched");
+        tmp.work.open("b1", "家で本を読む。").unwrap();
+        seed_sample_at(&tmp.work, "b1", 1, 1, "d_pending");
+        seed_sample_at(&tmp.work, "b1", 2, 3, "d_confirmed");
+        tmp.work
+            .review("b1", 2, "confirmed", Some("loc".into()), None, "")
+            .unwrap();
+
+        let empty_artifact = readux_nlp::disambiguation::DisambiguationArtifact {
+            schema: "test".into(),
+            sentences: vec![readux_nlp::disambiguation::SentenceInput {
+                logical_sentence_idx: 0,
+                sentence_text: "家で本を読む。".into(),
+                prev_sentence: None,
+                next_sentence: None,
+                previous_tokens: Vec::new(),
+                morpheme_start: 0,
+                pred_absent: false,
+                nested_coordination: false,
+                tokens: Vec::new(),
+            }],
+            decisions: Vec::new(),
+        };
+        let mut db = tmp.work.db().unwrap();
+        let tx = db.transaction().unwrap();
+        let v = version(&tmp.work.plan("b1").unwrap());
+        Workspace::persist_unit_decisions(
+            &tx,
+            "b1",
+            &v,
+            0,
+            0,
+            [0, 7],
+            "家で本を読む。",
+            &empty_artifact,
+            &[0],
+        )
+        .unwrap();
+        tx.commit().unwrap();
+        drop(db);
+
+        // 未标注样本未再次命中时自动归档；已标注样本标 stale=2 并支持手动归档
+        assert!(tmp.work.detail("b1", 1).is_err());
+        let d2 = tmp.work.detail("b1", 2).unwrap();
+        assert_eq!(d2["stale"], 2);
+        let archived = tmp
+            .work
+            .review("b1", 2, "archived", None, None, "")
+            .unwrap();
+        assert_eq!(archived["archived"], true);
+        assert!(tmp.work.detail("b1", 2).is_err());
     }
 
     #[test]

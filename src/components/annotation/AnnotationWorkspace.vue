@@ -35,7 +35,7 @@ import { categoryName, layers, splitNames, states, useAnnotation } from "./useAn
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, exportSets, setSampleSplit, evaluation,
+  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshStaleUnits, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
   book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
   opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
@@ -376,8 +376,21 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <span v-else>{{ registry ? '已入库：' + registry.genre + ' · ' + splitNames[registry.split] : '当前书籍未加入数据集' }}</span>
         <template v-if="current">
           <small>{{ books.find(b => b.id === current?.book_id)?.title }} · {{ current.origin ? originNames[current.origin] : synthesis ? '待模型生成' : '单书自选' }}{{ current.provenance ? ' · ' + labels[current.provenance] : '' }}</small>
-          <strong v-if="current.stale" class="warn">{{ current.stale === 1 ? '候选已更新，请复核' : '规则匹配已变更，请刷新本段' }}
-            {{ detail?.selected_option_id }}</strong>
+          <strong v-if="current.stale" class="warn">{{
+            current.stale === 1
+              ? '候选已更新，请复核'
+              : current.stale === 2
+                ? '当前规则不再命中本样本（可核对后归档）'
+                : '规则匹配已变更，请刷新文本段'
+          }}</strong>
+          <button
+            v-if="current.stale === 2"
+            :disabled="busy"
+            title="将已不再命中当前规则的样本移入归档"
+            @click="archiveSample(current.id)"
+          >
+            归档本条
+          </button>
           <button
             :disabled="busy"
             title="编辑当前语法条目的分类准则与消歧分档"
@@ -393,6 +406,14 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             <RefreshCw :size="14" />刷新本段
           </button>
         </template>
+        <button
+          v-if="staleUnitCount"
+          :disabled="busy"
+          title="批量重新分析所有含过期样本的文本段"
+          @click="refreshStaleUnits"
+        >
+          <RefreshCw :size="14" />刷新过期段 ({{ staleUnitCount }})
+        </button>
         <button
           :disabled="busy || !book"
           title="编译最新规则配置并同步候选项到已提取样本"
