@@ -21,7 +21,9 @@ pub(crate) fn configure_wal_connection(conn: &Connection, foreign_keys: bool) ->
     Ok(())
 }
 
-fn open_readonly_connection(path: &Path) -> Result<Connection, String> {
+type ConnSetup = std::sync::Arc<dyn Fn(&Connection) -> rusqlite::Result<()> + Send + Sync>;
+
+fn open_readonly_connection(path: &Path, setup: Option<&ConnSetup>) -> Result<Connection, String> {
     let conn = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
@@ -32,15 +34,27 @@ fn open_readonly_connection(path: &Path) -> Result<Connection, String> {
     let _ = conn.pragma_update(None, "temp_store", "MEMORY");
     let _ = conn.pragma_update(None, "cache_size", -16000i64);
     let _ = conn.query_row("PRAGMA mmap_size = 134217728", [], |row| row.get::<_, i64>(0));
+    if let Some(init) = setup {
+        init(&conn).map_err(|e| format!("初始化只读 SQLite 连接失败：{e}"))?;
+    }
     Ok(conn)
 }
 
 /// 面向 WAL 模式数据库的多连接并发只读池；借出期间不持有任何互斥锁，支持多核真正并发读。
-#[derive(Debug)]
 pub(crate) struct SqliteReadPool {
     path: PathBuf,
     idle: Mutex<Vec<Connection>>,
     max_idle: usize,
+    setup: Option<ConnSetup>,
+}
+
+impl std::fmt::Debug for SqliteReadPool {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SqliteReadPool")
+            .field("path", &self.path)
+            .field("max_idle", &self.max_idle)
+            .finish()
+    }
 }
 
 pub(crate) struct PooledConnection<'a> {
@@ -69,6 +83,20 @@ impl SqliteReadPool {
             path,
             idle: Mutex::new(Vec::new()),
             max_idle: DEFAULT_MAX_IDLE_READERS,
+            setup: None,
+        }
+    }
+
+    /// 创建带连接初始化钩子的只读池（例如注册确定性标量函数）。
+    pub fn new_with_setup<F>(path: PathBuf, setup: F) -> Self
+    where
+        F: Fn(&Connection) -> rusqlite::Result<()> + Send + Sync + 'static,
+    {
+        Self {
+            path,
+            idle: Mutex::new(Vec::new()),
+            max_idle: DEFAULT_MAX_IDLE_READERS,
+            setup: Some(std::sync::Arc::new(setup)),
         }
     }
 
@@ -84,7 +112,7 @@ impl SqliteReadPool {
             .pop();
         let conn = match existing {
             Some(c) => c,
-            None => open_readonly_connection(&self.path)?,
+            None => open_readonly_connection(&self.path, self.setup.as_ref())?,
         };
         Ok(PooledConnection {
             pool: self,

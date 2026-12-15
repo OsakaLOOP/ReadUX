@@ -20,12 +20,14 @@ import {
   sortAnnotationRows,
   toggleDistributionOption,
   type AnnotationDetail,
+  type AnnotationFacets,
   type Group,
   type LlmExportScope,
   type LlmExportStatus,
   type Overview,
   type AnnotationRow,
   type Layer,
+  type PageQueryResponse,
   type SortMode,
   type Status,
   type ViewMode,
@@ -83,10 +85,22 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const autoConfirm = ref(readPref("readux.annotation.autoConfirm") !== "false");
   const showTableGloss = ref(readPref("readux.annotation.tableGloss") === "true");
 
+  const emptyFacets = (): AnnotationFacets => ({
+    status_counts: { total: 0, pending: 0, review: 0, doubt: 0, confirmed: 0, skipped: 0 },
+    categories: [],
+    stale_unit_count: 0,
+    clearable_stale_count: 0,
+  });
+
   const rows = shallowRef<AnnotationRow[]>([]);
   const chapters = shallowRef<ReaderChapter[]>([]);
   const total = ref(0);
   const done = ref(new Set<number>());
+  const serverPage = ref(0);
+  const serverTotal = ref(0);
+  const serverFacets = shallowRef<AnnotationFacets>(emptyFacets());
+  const bookTotalSamples = ref(0);
+  const knownCategories = shallowRef<string[]>([]);
 
   const opening = ref(false);
   const extracting = ref(false);
@@ -128,6 +142,9 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   let disposed = false;
   let requestId = 0;
   let overviewSeq = 0;
+  let pageSeq = 0;
+  let queryTimer: ReturnType<typeof setTimeout> | null = null;
+  let suppressFilterWatch = false;
   let inFlightDetailIds = new Set<number>();
 
   function call<T>(action: string, payload: Record<string, unknown> = {}) {
@@ -140,49 +157,6 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   watch(autoConfirm, (v) => writePref("readux.annotation.autoConfirm", String(v)));
   watch(showTableGloss, (v) => writePref("readux.annotation.tableGloss", String(v)));
 
-  const byLayer = computed(() => rows.value.filter((r) => !layer.value || r.layer === layer.value));
-  const categoryCounts = computed(() => {
-    const map = new Map<string, number>();
-    for (const r of byLayer.value) {
-      if (!status.value || r.status === status.value) {
-        map.set(r.category, (map.get(r.category) ?? 0) + 1);
-      }
-    }
-    return map;
-  });
-  const categories = computed(() =>
-    [...new Set(byLayer.value.map((r) => r.category))].sort((a, b) => categoryName(a).localeCompare(categoryName(b), "ja")),
-  );
-  const scope = computed(() => {
-    const index = chapters.value.findIndex((c) => c.id === chapter.value);
-    const from = chapters.value[index]?.charOffset ?? 0;
-    const end = index < 0 ? Infinity : chapters.value[index + 1]?.charOffset ?? Infinity;
-    const text = query.value.trim();
-    const list = byLayer.value.filter(
-      (r) =>
-        (!category.value || r.category === category.value) &&
-        r.offset >= from &&
-        r.offset < end &&
-        (!text || r.excerpt.includes(text) || categoryName(r.category).includes(text)),
-    );
-    return queueMode.value ? list : sortAnnotationRows(list, sortMode.value, randomSeed.value);
-  });
-  const counts = computed(() => {
-    const values = { pending: 0, review: 0, doubt: 0, confirmed: 0, skipped: 0 };
-    for (const row of scope.value) values[row.status]++;
-    return values;
-  });
-  const filtered = computed(() => scope.value.filter((r) => !status.value || r.status === status.value));
-  const pending = computed(() => scope.value.filter((r) => r.status === "pending"));
-  const doubtInScope = computed(() => scope.value.filter((r) => r.status === "doubt"));
-  const position = computed(() => filtered.value.findIndex((r) => r.id === currentId.value));
-  const current = computed(() => filtered.value[position.value]);
-  const currentChapter = computed(() => {
-    if (queueMode.value) return books.find(b => b.id === current.value?.book_id)?.title;
-    const offset = current.value?.offset ?? 0;
-    const list = chapters.value.filter((c) => c.charOffset <= offset);
-    return list[list.length - 1]?.title;
-  });
   const queueMode = ref("");
   const syncing = ref(false);
   const noteDrafts = new Map<number, string>();
@@ -200,10 +174,184 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     return activeSplit === "calibration" || activeSplit === "blind_test";
   });
 
+  const byLayer = computed(() => rows.value.filter((r) => !layer.value || r.layer === layer.value));
+  const categoryCounts = computed(() => {
+    if (!queueMode.value) {
+      const map = new Map<string, number>();
+      for (const item of serverFacets.value.categories) {
+        map.set(item.category, item.count);
+      }
+      return map;
+    }
+    const map = new Map<string, number>();
+    for (const r of byLayer.value) {
+      if (!status.value || r.status === status.value) {
+        map.set(r.category, (map.get(r.category) ?? 0) + 1);
+      }
+    }
+    return map;
+  });
+  const categories = computed(() => {
+    if (!queueMode.value) {
+      return serverFacets.value.categories
+        .map((c) => c.category)
+        .sort((a, b) => categoryName(a).localeCompare(categoryName(b), "ja"));
+    }
+    return [...new Set(byLayer.value.map((r) => r.category))].sort((a, b) =>
+      categoryName(a).localeCompare(categoryName(b), "ja"),
+    );
+  });
+  const scope = computed(() => {
+    const index = chapters.value.findIndex((c) => c.id === chapter.value);
+    const from = chapters.value[index]?.charOffset ?? 0;
+    const end = index < 0 ? Infinity : chapters.value[index + 1]?.charOffset ?? Infinity;
+    const text = query.value.trim();
+    const list = byLayer.value.filter(
+      (r) =>
+        (!category.value || r.category === category.value) &&
+        r.offset >= from &&
+        r.offset < end &&
+        (!text || r.excerpt.includes(text) || categoryName(r.category).includes(text)),
+    );
+    return queueMode.value ? list : sortAnnotationRows(list, sortMode.value, randomSeed.value);
+  });
+  const counts = computed(() => {
+    if (!queueMode.value) {
+      const sc = serverFacets.value.status_counts;
+      return {
+        pending: sc.pending,
+        review: sc.review,
+        doubt: sc.doubt,
+        confirmed: sc.confirmed,
+        skipped: sc.skipped,
+      };
+    }
+    const values = { pending: 0, review: 0, doubt: 0, confirmed: 0, skipped: 0 };
+    for (const row of scope.value) values[row.status]++;
+    return values;
+  });
+  const scopeTotal = computed(() =>
+    queueMode.value ? scope.value.length : serverFacets.value.status_counts.total,
+  );
+  const filtered = computed(() =>
+    queueMode.value ? scope.value.filter((r) => !status.value || r.status === status.value) : rows.value,
+  );
+  const filteredTotal = computed(() =>
+    queueMode.value ? filtered.value.length : serverTotal.value,
+  );
+  const hasAnySamples = computed(() =>
+    queueMode.value
+      ? rows.value.length > 0
+      : bookTotalSamples.value > 0 || serverTotal.value > 0 || rows.value.length > 0,
+  );
+  const pendingCount = computed(() => counts.value.pending);
+  const doubtCount = computed(() => counts.value.doubt);
+  const pending = computed(() => filtered.value.filter((r) => r.status === "pending"));
+  const doubtInScope = computed(() => filtered.value.filter((r) => r.status === "doubt"));
+  const position = computed(() => {
+    if (queueMode.value) {
+      return filtered.value.findIndex((r) => r.id === currentId.value);
+    }
+    const idx = rows.value.findIndex((r) => r.id === currentId.value);
+    return idx >= 0 ? serverPage.value * pageSize + idx : 0;
+  });
+  const current = computed(() =>
+    queueMode.value
+      ? filtered.value[position.value]
+      : rows.value.find((r) => r.id === currentId.value),
+  );
+  const currentChapter = computed(() => {
+    if (queueMode.value) return books.find(b => b.id === current.value?.book_id)?.title;
+    const offset = current.value?.offset ?? 0;
+    const list = chapters.value.filter((c) => c.charOffset <= offset);
+    return list[list.length - 1]?.title;
+  });
+
   async function updateOverview() {
     const seq = ++overviewSeq;
     const next = await call<Overview>("overview");
     if (!disposed && seq === overviewSeq) overview.value = next;
+  }
+
+  function buildPageQuery(targetPage: number, overrides: Record<string, unknown> = {}) {
+    const chIdx = chapters.value.findIndex((c) => c.id === chapter.value);
+    const chStart = chIdx >= 0 ? chapters.value[chIdx].charOffset : null;
+    const chEnd = chIdx >= 0 && chIdx + 1 < chapters.value.length ? chapters.value[chIdx + 1].charOffset : null;
+    const qText = query.value.trim();
+    const matchingCategories = qText
+      ? knownCategories.value.filter((id) => categoryName(id).includes(qText))
+      : [];
+    return {
+      layer: layer.value,
+      category: category.value,
+      status: status.value,
+      chapter_start: chStart,
+      chapter_end: chEnd,
+      query: qText,
+      matching_categories: matchingCategories,
+      sort_mode: sortMode.value,
+      random_seed: randomSeed.value,
+      page: targetPage,
+      page_size: pageSize,
+      include_details: true,
+      exclude_stale_2: false,
+      ...overrides,
+    };
+  }
+
+  function applyPageResponse(res: PageQueryResponse, focusId = 0, focusOffsetInPage = 0) {
+    requestId++;
+    inFlightDetailIds = new Set();
+    if (!focusId) {
+      draftChoices.value = new Map();
+      draftPercents.value = new Map();
+      distributionOpenIds.value = new Set();
+      expandedIds.value = new Set();
+    }
+    serverPage.value = res.page;
+    serverTotal.value = res.total;
+    serverFacets.value = res.facets;
+    if (!layer.value && !category.value && !chapter.value && !query.value.trim()) {
+      bookTotalSamples.value = res.facets.status_counts.total;
+      knownCategories.value = res.facets.categories.map((c) => c.category);
+    }
+    const nextDetails = new Map<number, AnnotationDetail>();
+    for (const d of res.details) {
+      nextDetails.set(d.id, d);
+    }
+    detailsMap.value = nextDetails;
+    detail.value = undefined;
+    rows.value = res.rows;
+    const nextId =
+      (focusId && res.rows.some((r) => r.id === focusId) ? focusId : 0) ||
+      res.rows[focusOffsetInPage]?.id ||
+      res.rows[0]?.id ||
+      0;
+    currentId.value = nextId;
+    if (nextId) {
+      const d = nextDetails.get(nextId);
+      if (d) show(d);
+    }
+  }
+
+  async function fetchPage(targetPage: number, focusOffsetInPage = 0, focusId = 0) {
+    if (!book.value || queueMode.value) return;
+    const seq = ++pageSeq;
+    const targetBook = book.value;
+    loadingDetails.value = true;
+    try {
+      const res = await call<PageQueryResponse>("query_page", {
+        ...buildPageQuery(targetPage),
+      });
+      if (disposed || seq !== pageSeq || book.value !== targetBook || queueMode.value) return;
+      applyPageResponse(res, focusId, focusOffsetInPage);
+    } catch (e) {
+      if (!disposed && seq === pageSeq && book.value === targetBook) {
+        error.value = String(e);
+      }
+    } finally {
+      if (seq === pageSeq) loadingDetails.value = false;
+    }
   }
 
   function setRows(list: AnnotationRow[], focus = 0) {
@@ -248,9 +396,11 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         message.value = "该分组暂无待处理样本";
         return;
       }
+      suppressFilterWatch = true;
       queueMode.value = mode;
       queueTitle.value = [categoryName(entry), plan ? "跨体裁" : genre, splitNames[split] ?? split].join(" · ");
       category.value = chapter.value = query.value = status.value = layer.value = "";
+      suppressFilterWatch = false;
       message.value = `已加载 ${list.length} 条样本`;
       setRows(list);
       if (mode === "synthesis") {
@@ -261,14 +411,19 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     } catch (e) {
       error.value = String(e);
     } finally {
+      suppressFilterWatch = false;
       opening.value = false;
     }
   }
 
   async function reloadRows(focus: number, synced: boolean) {
-    const ids = queueMode.value ? rows.value.map(row => row.id) : null;
-    const list = await call<AnnotationRow[]>("reload", { ids, synced });
-    setRows(list, focus);
+    if (queueMode.value) {
+      const ids = rows.value.map(row => row.id);
+      const list = await call<AnnotationRow[]>("reload", { ids, synced });
+      setRows(list, focus);
+    } else {
+      await fetchPage(serverPage.value, 0, focus);
+    }
     await updateOverview();
   }
 
@@ -286,11 +441,16 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
     return map;
   });
-  const staleUnitCount = computed(() => {
-    let n = 0;
-    for (const set of staleUnits.value.values()) n += set.size;
-    return n;
-  });
+  const staleUnitCount = computed(() =>
+    queueMode.value
+      ? [...staleUnits.value.values()].reduce((acc, s) => acc + s.size, 0)
+      : serverFacets.value.stale_unit_count,
+  );
+  const hasClearableStale = computed(() =>
+    queueMode.value
+      ? rows.value.some((r) => r.stale === 1 || r.stale === 3)
+      : serverFacets.value.clearable_stale_count > 0,
+  );
 
   async function refreshUnit() {
     const row = current.value;
@@ -429,7 +589,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     try {
       const updated = await call<AnnotationDetail>("set_sample_split", { id, split: targetSplit || null });
       replace(updated);
-      await reloadRows(id, true);
+      await updateOverview();
       message.value = targetSplit ? `已将同句样本归入${splitNames[targetSplit] ?? targetSplit}` : "已恢复继承书籍默认分组";
     } catch (e) {
       error.value = String(e);
@@ -437,8 +597,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   const pageSize = 40;
-  const page = computed(() => Math.max(0, Math.floor(Math.max(0, position.value) / pageSize)));
-  const visible = computed(() => filtered.value.slice(page.value * pageSize, (page.value + 1) * pageSize));
+  const page = computed(() =>
+    queueMode.value ? Math.max(0, Math.floor(Math.max(0, position.value) / pageSize)) : serverPage.value,
+  );
+  const visible = computed(() =>
+    queueMode.value ? filtered.value.slice(page.value * pageSize, (page.value + 1) * pageSize) : rows.value,
+  );
 
   const visibleDetails = computed(() => visible.value.map((r) => detailsMap.value.get(r.id)));
   const columnSummary = computed(() => analyzeOptionColumns(visibleDetails.value));
@@ -454,9 +618,21 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   function go(index: number) {
-    const clamped = Math.max(0, Math.min(index, filtered.value.length - 1));
-    const row = filtered.value[clamped];
-    if (row) currentId.value = row.id;
+    const totalCount = filteredTotal.value;
+    if (totalCount <= 0) return;
+    const clamped = Math.max(0, Math.min(index, totalCount - 1));
+    if (queueMode.value) {
+      const row = filtered.value[clamped];
+      if (row) currentId.value = row.id;
+      return;
+    }
+    const targetPage = Math.floor(clamped / pageSize);
+    const offsetInPage = clamped % pageSize;
+    if (targetPage === serverPage.value && rows.value[offsetInPage]) {
+      currentId.value = rows.value[offsetInPage].id;
+    } else {
+      void fetchPage(targetPage, offsetInPage);
+    }
   }
 
   function show(d: AnnotationDetail) {
@@ -502,11 +678,34 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   watch(layer, () => {
-    category.value = "";
+    const hadCategory = category.value !== "";
+    if (hadCategory) {
+      suppressFilterWatch = true;
+      category.value = "";
+      suppressFilterWatch = false;
+    }
+    if (!queueMode.value && !opening.value) {
+      void fetchPage(0);
+    }
+  });
+
+  watch([category, chapter, status, sortMode, randomSeed], () => {
+    if (suppressFilterWatch || queueMode.value || opening.value) return;
+    void fetchPage(0);
+  });
+
+  watch(query, () => {
+    if (suppressFilterWatch || queueMode.value || opening.value) return;
+    if (queryTimer) clearTimeout(queryTimer);
+    queryTimer = setTimeout(() => {
+      if (!disposed && !queueMode.value && !opening.value) {
+        void fetchPage(0);
+      }
+    }, 180);
   });
 
   watch(filtered, (list) => {
-    if (!list.some((r) => r.id === currentId.value)) {
+    if (queueMode.value && !list.some((r) => r.id === currentId.value)) {
       currentId.value = list[0]?.id || 0;
     }
   });
@@ -535,7 +734,9 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   watch([viewMode, visible], () => {
-    void ensureVisibleDetails();
+    if (queueMode.value) {
+      void ensureVisibleDetails();
+    }
   });
 
   async function openBook() {
@@ -546,6 +747,11 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     let openedOk = false;
     try {
       writePref("readux.annotation.book", targetBook);
+      suppressFilterWatch = true;
+      if (queryTimer) {
+        clearTimeout(queryTimer);
+        queryTimer = null;
+      }
       queueMode.value = "";
       inFlightDetailIds = new Set();
       loadingDetails.value = false;
@@ -558,31 +764,38 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       distributionOpenIds.value = new Set();
       expandedIds.value = new Set();
       undoStack.value = [];
+      serverPage.value = 0;
+      serverTotal.value = 0;
+      bookTotalSamples.value = 0;
+      knownCategories.value = [];
+      serverFacets.value = emptyFacets();
       total.value = currentId.value = 0;
       detail.value = undefined;
       category.value = chapter.value = query.value = status.value = layer.value = "";
+      suppressFilterWatch = false;
       const result = await call<{
         total: number;
-        rows: AnnotationRow[];
         done: number[];
         chapters?: ReaderChapter[];
         migrated?: number;
+        facets: AnnotationFacets;
+        page: PageQueryResponse;
       }>("open");
       if (disposed || book.value !== targetBook) return;
       chapters.value = result.chapters ?? [];
       total.value = result.total;
-      rows.value = result.rows;
       done.value = new Set(result.done);
+      applyPageResponse(result.page);
       if (!result.total) message.value = "该书暂无可分析正文";
       else if (result.migrated) message.value = `已从旧版迁移 ${result.migrated} 条历史标注`;
       openedOk = true;
     } catch (e) {
       error.value = String(e);
     } finally {
+      suppressFilterWatch = false;
       opening.value = false;
     }
     if (openedOk && !disposed && book.value === targetBook) {
-      void ensureVisibleDetails();
       void updateOverview().catch((e) => {
         if (!disposed && !error.value) error.value = String(e);
       });
@@ -602,16 +815,20 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         const j = Math.floor(Math.random() * (i + 1));
         [indices[i], indices[j]] = [indices[j], indices[i]];
       }
+      let extractedCount = 0;
       for (const index of indices.slice(0, max)) {
         if (stoppingExtract.value || disposed) break;
         if (book.value !== activeBook) break;
         const part = await call<{ rows: AnnotationRow[]; syntax: boolean }>("extract", { index });
         if (disposed || book.value !== activeBook) return;
         syntax &&= part.syntax;
-        rows.value = rows.value.concat(part.rows);
         const nextDone = new Set(done.value);
         nextDone.add(index);
         done.value = nextDone;
+        extractedCount++;
+        if (extractedCount === 1 && rows.value.length === 0) {
+          await fetchPage(0);
+        }
       }
       if (!disposed) await reloadRows(currentId.value, false);
       message.value = stoppingExtract.value
@@ -654,6 +871,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         }
         overview.value = { ...overview.value, groups: overview.value.groups.map(g => g === group ? next : g) };
       }
+    }
+    if (prev && !queueMode.value && prev.status !== d.status) {
+      const sc = { ...serverFacets.value.status_counts };
+      sc[prev.status] = Math.max(0, sc[prev.status] - 1);
+      sc[d.status] += 1;
+      serverFacets.value = { ...serverFacets.value, status_counts: sc };
     }
     noteDrafts.delete(d.id);
     rows.value = rows.value.map((r) =>
@@ -899,9 +1122,30 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       }
       clearDraftChoice(id);
       closeDistribution(id);
+      const statusMismatch = Boolean(status.value && status.value !== result.status);
       replace(result);
       if (advance && state !== "pending" && id === currentId.value) {
-        currentId.value = resolveNextFocusId(filtered.value, id, prevPos, nextIdCandidate);
+        if (!queueMode.value) {
+          if (statusMismatch) {
+            rows.value = rows.value.filter((r) => r.id !== id);
+            serverTotal.value = Math.max(0, serverTotal.value - 1);
+            if (rows.value.length > 0) {
+              const idx = Math.max(0, Math.min(prevPos, rows.value.length - 1));
+              currentId.value = rows.value[idx].id;
+            } else if (serverTotal.value > 0) {
+              const lastPage = Math.max(0, Math.ceil(serverTotal.value / pageSize) - 1);
+              void fetchPage(Math.min(serverPage.value, lastPage), 0);
+            } else {
+              currentId.value = 0;
+            }
+          } else if (prevPos >= 0 && prevPos + 1 < rows.value.length) {
+            currentId.value = rows.value[prevPos + 1].id;
+          } else if ((serverPage.value + 1) * pageSize < serverTotal.value) {
+            void fetchPage(serverPage.value + 1, 0);
+          }
+        } else {
+          currentId.value = resolveNextFocusId(filtered.value, id, prevPos, nextIdCandidate);
+        }
       }
       message.value = activeScores ? "已保存概率分布" : states[state];
     } catch (e) {
@@ -1003,7 +1247,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     batch.value = many;
     if (many) {
       llmTargetStatus.value =
-        status.value === "doubt" || (!pending.value.length && doubtInScope.value.length > 0)
+        status.value === "doubt" || (!pendingCount.value && doubtCount.value > 0)
           ? "doubt"
           : "pending";
     }
@@ -1020,17 +1264,37 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         ? [current.value]
         : [],
   );
+  const taskCount = computed(() => {
+    if (!batch.value) return current.value ? 1 : 0;
+    if (queueMode.value) return tasks.value.length;
+    const avail = llmTargetStatus.value === "doubt" ? doubtCount.value : pendingCount.value;
+    return Math.min(avail, Math.max(1, Math.floor(limit.value || 1)));
+  });
 
   async function suggest() {
     dialog.value?.close();
     if (opening.value || suggesting.value) return;
-    const targets = tasks.value;
     const batchTargetStatus = llmTargetStatus.value;
     suggesting.value = true;
     stoppingSuggest.value = false;
     error.value = message.value = "";
     const activeBook = book.value;
     try {
+      let targets = tasks.value;
+      if (batch.value && !queueMode.value) {
+        const requested = Math.max(1, Math.floor(limit.value || 1));
+        const res = await call<PageQueryResponse>(
+          "query_page",
+          buildPageQuery(0, {
+            status: batchTargetStatus,
+            page_size: requested,
+            include_details: false,
+            exclude_stale_2: true,
+          }),
+        );
+        if (disposed || book.value !== activeBook) return;
+        targets = res.rows;
+      }
       let n = 0;
       for (const target of targets) {
         if (disposed || stoppingSuggest.value || book.value !== activeBook) break;
@@ -1045,7 +1309,11 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       message.value = `已生成 ${n} 条模型建议`;
       if (n && batch.value) {
         status.value = batchTargetStatus === "doubt" ? "doubt" : "review";
-        currentId.value = targets[0].id;
+        if (!queueMode.value) {
+          await fetchPage(0, 0, targets[0].id);
+        } else {
+          currentId.value = targets[0].id;
+        }
       }
     } catch (e) {
       error.value = String(e);
@@ -1057,13 +1325,13 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   function openLlmDialog() {
-    if (!rows.value.length) return;
+    if (!hasAnySamples.value) return;
     llmStatus.value = status.value ? status.value : "all";
     if (status.value) {
-      llmScope.value = scope.value.length ? "scope" : "all";
-    } else if (visible.value.length && filtered.value.length > pageSize) {
+      llmScope.value = scopeTotal.value ? "scope" : "all";
+    } else if (visible.value.length && filteredTotal.value > pageSize) {
       llmScope.value = "page";
-    } else if (scope.value.length) {
+    } else if (scopeTotal.value) {
       llmScope.value = "scope";
     } else {
       llmScope.value = "all";
@@ -1078,7 +1346,44 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     return rows.value;
   });
 
-  const llmStatusCounts = computed(() => countLlmExportStatuses(llmScopeBaseRows.value));
+  const llmStatusCounts = computed(() => {
+    if (!queueMode.value && llmScope.value === "scope") {
+      const sc = serverFacets.value.status_counts;
+      return {
+        all: sc.total,
+        annotated: sc.confirmed + sc.doubt,
+        pending: sc.pending,
+        review: sc.review,
+        doubt: sc.doubt,
+        confirmed: sc.confirmed,
+        skipped: sc.skipped,
+      };
+    }
+    if (!queueMode.value && llmScope.value === "all") {
+      if (!layer.value && !category.value && !chapter.value && !query.value.trim()) {
+        const sc = serverFacets.value.status_counts;
+        return {
+          all: sc.total,
+          annotated: sc.confirmed + sc.doubt,
+          pending: sc.pending,
+          review: sc.review,
+          doubt: sc.doubt,
+          confirmed: sc.confirmed,
+          skipped: sc.skipped,
+        };
+      }
+      return {
+        all: bookTotalSamples.value,
+        annotated: 0,
+        pending: 0,
+        review: 0,
+        doubt: 0,
+        confirmed: 0,
+        skipped: 0,
+      };
+    }
+    return countLlmExportStatuses(llmScopeBaseRows.value);
+  });
 
   const llmTargetRows = computed(() =>
     filterLlmExportRows({
@@ -1091,7 +1396,56 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }),
   );
 
+  const llmTargetCount = computed(() => {
+    if (llmScope.value === "current") return current.value ? 1 : 0;
+    if (llmScope.value === "page" || queueMode.value) return llmTargetRows.value.length;
+    if (llmScope.value === "scope") return llmStatusCounts.value[llmStatus.value];
+    return llmStatus.value === "all" ? bookTotalSamples.value : llmStatusCounts.value[llmStatus.value] || bookTotalSamples.value;
+  });
+
   async function buildLlmExportText(): Promise<{ content: string; count: number } | null> {
+    if (!queueMode.value && (llmScope.value === "scope" || llmScope.value === "all")) {
+      const clearScope = llmScope.value === "all";
+      const statusParam = llmStatus.value === "all" || llmStatus.value === "annotated" ? "" : llmStatus.value;
+      const res = await call<PageQueryResponse>(
+        "query_page",
+        buildPageQuery(0, {
+          ...(clearScope
+            ? {
+                layer: "",
+                category: "",
+                chapter_start: null,
+                chapter_end: null,
+                query: "",
+                matching_categories: [],
+              }
+            : {}),
+          status: statusParam,
+          page_size: 2000,
+          include_details: true,
+        }),
+      );
+      if (disposed) return null;
+      const detailById = new Map(res.details.map((d) => [d.id, d]));
+      const filteredRows =
+        llmStatus.value === "annotated"
+          ? res.rows.filter((r) => r.status === "confirmed" || r.status === "doubt")
+          : res.rows;
+      const items = filteredRows
+        .map((row) => {
+          const d = detailById.get(row.id);
+          return d ? { row, detail: d } : null;
+        })
+        .filter((x): x is { row: AnnotationRow; detail: AnnotationDetail } => Boolean(x));
+      if (!items.length) return null;
+      const content = formatLlmReadableText(items, {
+        category: categoryName,
+        layer: (l) => layers[l],
+        status: (s) => states[s],
+      });
+      return { content, count: items.length };
+    }
+
     const targets = llmTargetRows.value;
     if (!targets.length) return null;
     const missing = targets.map((r) => r.id).filter((id) => !detailsMap.value.has(id));
@@ -1230,12 +1584,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   return {
-    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshStaleUnits, clearStale, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
+    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshStaleUnits, clearStale, staleUnitCount, hasClearableStale, archiveSample, exportSets, setSampleSplit, evaluation,
     book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,
-    dialog, llmDialog, llmTargetStatus, llmScope, llmStatus, llmStatusCounts, llmTargetRows, batch, limit, tasks, pending, doubtInScope, current, currentId, currentChapter, detail, detailsMap,
-    position, page, pageSize, visible, columnSummary, scope, filtered, counts, categories, categoryCounts,
+    dialog, llmDialog, llmTargetStatus, llmScope, llmStatus, llmStatusCounts, llmTargetRows, llmTargetCount, batch, limit, tasks, taskCount, pending, pendingCount, doubtInScope, doubtCount, hasAnySamples, bookTotalSamples, current, currentId, currentChapter, detail, detailsMap,
+    position, page, pageSize, visible, columnSummary, scope, scopeTotal, filtered, filteredTotal, counts, categories, categoryCounts,
     note, choice, segments, expandedIds, hoveredOption, undoStack,
     openBook, extract, save, pickDetailOption, pickRowOption, rowChoice, rowSegments,
     isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
