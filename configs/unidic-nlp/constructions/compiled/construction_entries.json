@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-entries.v3",
-  "catalog_revision": "2b213107b2eb3f65",
+  "catalog_revision": "1cd3b49f5f5ad110",
   "category_labels": {
     "compound_postposition": "复合格助词",
     "clausal_connective": "从句接续",
@@ -120,7 +120,10 @@
       "限定",
       "强调",
       "程度",
-      "省略"
+      "省略",
+      "让步",
+      "否定",
+      "最低"
     ],
     "refined_adnominal": [
       "属性",
@@ -139,7 +142,10 @@
     "subject_agent": "动作主体",
     "subject_state_object": "状态对象",
     "topic_theme": "主题提示",
-    "topic_contrast": "对比提示",
+    "topic_contrast": "对比排他",
+    "lower_bound": "最低限度",
+    "negation_focus": "否定焦点",
+    "predicate_concession": "谓语内让步",
     "focus_additive": "同类追加",
     "focus_limit": "范围限定",
     "direct_object": "动作对象",
@@ -9231,6 +9237,52 @@
         }
       ]
     },
+    "construction.tokoro_wa_nai": {
+      "id": "construction.tokoro_wa_nai",
+      "canonical_form": "〜ところはない",
+      "function_title": "毫无……之处",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示在某一方面没有任何值得指出、不同或欠缺之处，语气较客观委婉。",
+        "contextual_template": "指出对象在「{antecedent}」这一方面并无特殊或不同之处。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "毫无……之处",
+          "generic": "表示在某一方面没有任何值得指出、不同或欠缺之处，语气较客观委婉。",
+          "contextual_template": "指出对象在「{antecedent}」这一方面并无特殊或不同之处。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处「ところ」指具体场所或字面段落，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与「ところはない」按字面处所或段落义组合，不作固定构式处理。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "动词・イ形容词连体形／ナ形容词＋な ＋ ところはない"
+        }
+      ],
+      "usage_notes": [
+        "常接于「異なる」「非難する」「不足する」等词后，表示“没有……的地方／方面”。"
+      ],
+      "contrast_notes": [
+        "「ことはない」多表“没有必要／绝不会”；「ところはない」侧重在性质或方面上“没有可指摘或相异之处”。"
+      ],
+      "examples": [
+        {
+          "ja": "普通の人間と異なるところはない。",
+          "zh": "与普通人没有什么不同之处。"
+        }
+      ],
+      "inflection_variants": []
+    },
     "construction.ka_to_omou": {
       "id": "construction.ka_to_omou",
       "canonical_form": "〜かと思う",
@@ -14729,27 +14781,54 @@
         {
           "id": "topic_theme",
           "title": "主题提示",
-          "generic": "确立全句叙述的话题框架，后文围绕该话题进行说明或评价。",
+          "generic": "确立全句叙述的话题锚点与陈述框架，后文围绕该话题展开说明或评价，不改变句子真值。",
           "contextual_template": "以「{source}」作为陈述主题，后文说明其「{target}」。"
         },
         {
           "id": "topic_contrast",
-          "title": "对比凸显",
-          "generic": "将当前成分与其他潜在项区分对比，常用于否定句或并列分句中。",
+          "title": "对比排他",
+          "generic": "在同类集合中划界，凸显「此项如此而他项不同」，常伴随并列、转折、让步或省略。",
           "contextual_template": "凸显「{source}」与其他项的对比，强调在此项上「{target}」。"
+        },
+        {
+          "id": "lower_bound",
+          "title": "最低限度",
+          "generic": "接于数量词、程度副词或时量词后划定数量、程度或时间的底线（相当于“至少／起码／姑且”），直接影响真值条件。",
+          "contextual_template": "以「{source}」划定最低限度，说明至少达到或维持「{target}」。"
+        },
+        {
+          "id": "negation_focus",
+          "title": "否定焦点",
+          "generic": "与否定谓语呼应，锁定否定算子的作用靶点，构成部分否定或限定否定。",
+          "contextual_template": "将否定焦点锁定在「{source}」上，限定「{target}」仅在该范围内不成立。"
+        },
+        {
+          "id": "predicate_concession",
+          "title": "谓语内让步",
+          "generic": "插入谓语连用形（く形／动词连用形／では）与补助动词（ある／する）之间，先作姑且肯定以铺垫后文转折或限定。",
+          "contextual_template": "在谓语内部嵌入「は」，对「{source}」作让步性肯定，引出后文转折。"
         }
       ],
       "connections": [
         {
           "id": "nom_ha",
           "text": "名词／短语／格成分 ＋ は"
+        },
+        {
+          "id": "adv_ha",
+          "text": "副词／数量词／形容动词に形 ＋ は"
+        },
+        {
+          "id": "pred_ha",
+          "text": "形容词く形／动词连用形／では ＋ は ＋ ある・する"
         }
       ],
       "usage_notes": [
-        "「は」覆盖主格「が」与宾格「を」时省略原格助词；与其他格助词连用时叠置其后，构成「には・では・とは・からは」。"
+        "「は」覆盖主格「が」与宾格「を」时省略原格助词；与其他格助词连用时叠置其后，构成「には・では・とは・からは」。",
+        "接在程度、时量或数量词后可限定最低限度；与否定谓语呼应时常锁定否定焦点；插入连用形与补助动词之间则用于姑且肯定的让步。"
       ],
       "contrast_notes": [
-        "「は」着眼于已知主题与句子陈述框架；「が」着眼于指明新信息或局部小句主语。"
+        "「は」着眼于已知主题、对比划界、最低限度或否定焦点；「が」着眼于指明新信息或局部小句主语。"
       ],
       "examples": [
         {
@@ -14757,8 +14836,20 @@
           "zh": "我每天早上散步。"
         },
         {
-          "ja": "今日は行かない。",
-          "zh": "今天不去。"
+          "ja": "今日は行かないが、明日は行く。",
+          "zh": "今天不去，但明天去。"
+        },
+        {
+          "ja": "少しは寿命が延びるだろう。",
+          "zh": "寿命至少能延长一点吧。"
+        },
+        {
+          "ja": "そう簡単にはできない。",
+          "zh": "没那么简单就能做到。"
+        },
+        {
+          "ja": "高くはあるが、買うことにした。",
+          "zh": "虽然贵是贵，但还是决定买。"
         }
       ],
       "inflection_variants": []
@@ -15705,54 +15796,6 @@
         {
           "ja": "今日は昨日ほど寒くない。",
           "zh": "今天没有昨天那么冷。"
-        }
-      ],
-      "inflection_variants": []
-    },
-    "relation.case.adverbial_ha": {
-      "id": "relation.case.adverbial_ha",
-      "canonical_form": "〜には／〜くは／副词＋は",
-      "function_title": "方式与副词对比焦点",
-      "category_label_override": "助词叠加",
-      "register": "通用",
-      "jlpt": "N4",
-      "composition_pattern": "{source} ＋ {marker} → {target}",
-      "summary": {
-        "generic": "在方式连用（形容动词に形／形容词く形）或副词性成分后叠加提示助词「は」，限定范围并形成对比聚焦。",
-        "contextual_template": "以「{source}」这一方式或程度为限定范围，叠加「は」聚焦并与后项「{target}」呼应。"
-      },
-      "senses": [
-        {
-          "id": "adverbial_contrast_focus",
-          "title": "副词限定对比",
-          "generic": "将方式、程度或时间副词设为焦点范围，常与否定或限定谓语搭配表示“未必那样……”。",
-          "contextual_template": "限定在「{source}」的方式或副词范围内，展开「{target}」的否定或限定陈述。"
-        }
-      ],
-      "connections": [
-        {
-          "id": "na_ni_ha",
-          "text": "形容动词词干 ＋ に ＋ は"
-        },
-        {
-          "id": "adv_ha",
-          "text": "副词／形容词く形 ＋ は"
-        }
-      ],
-      "usage_notes": [
-        "内层「に」或「く」承担状语修饰功能，外层「は」不作为名词主题，而是限定谓语成立的范围或语气。"
-      ],
-      "contrast_notes": [
-        "名词＋「は」确立句子谈论的主题对象；方式或副词＋「は」则聚焦修饰条件本身。"
-      ],
-      "examples": [
-        {
-          "ja": "そう簡単にはできない。",
-          "zh": "没那么简单就能做到。"
-        },
-        {
-          "ja": "ついには決断を下した。",
-          "zh": "最终还是做出了决断。"
         }
       ],
       "inflection_variants": []

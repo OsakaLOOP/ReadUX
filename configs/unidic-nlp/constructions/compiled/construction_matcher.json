@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "2b213107b2eb3f65",
+  "catalog_revision": "1cd3b49f5f5ad110",
   "construction_pos_types": {
     "na_adj": "ナ形容词",
     "i_adj": "イ形容词",
@@ -17926,6 +17926,142 @@
       }
     },
     {
+      "id": "g3.tokoro_wa_nai",
+      "entry_id": "construction.tokoro_wa_nai",
+      "pass": "pass1_local_core",
+      "category": "functional_predicate",
+      "priority": 125,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "ところ",
+            "所"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_tokoro",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ところ",
+                    "所"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_wa",
+            "role": "particle",
+            "label": "提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "adj_nai",
+            "role": "core",
+            "label": "否定形容词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "clause_plain",
+            "verb_dict",
+            "verb_past",
+            "verb_te_iru",
+            "adj_i",
+            "adj_na_attributive",
+            "predicate_any"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "adj_nai",
+        "shadow_l4_inside": false,
+        "clause_folding": true,
+        "refined_role": "毫无之处"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "plain",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "adj_nai",
+        "base_form": "〜ところはない",
+        "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "毫无……之处",
+            "gloss": "表示在某一方面没有任何值得指出、不同或欠缺之处，语气较客观委婉。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处「ところ」指具体场所或字面段落，应按字面句法关系拆分理解。"
+          }
+        }
+      }
+    },
+    {
       "id": "g3.ka_to_omou",
       "entry_id": "construction.ka_to_omou",
       "pass": "pass1_local_core",
@@ -25624,24 +25760,6 @@
       }
     },
     {
-      "id": "r1.case.adverbial_ha",
-      "category": "case_and_stack",
-      "entry_id": "relation.case.adverbial_ha",
-      "target_kind": "case_relation",
-      "short_label": "对比",
-      "refined_role_title": "方式与副词焦点",
-      "preserves_l7_label": false,
-      "priority": 115,
-      "clause_relation_kind": null,
-      "default_sense_id": "adverbial_contrast_focus",
-      "related_l4_ops": [],
-      "sense_branches": [],
-      "match": {
-        "primary_particle": "は",
-        "condition": "arg_adverbial_ni_or_adv"
-      }
-    },
-    {
       "id": "r1.case.ha",
       "category": "case_and_stack",
       "entry_id": "relation.case.ha",
@@ -25655,14 +25773,35 @@
       "related_l4_ops": [],
       "sense_branches": [
         {
-          "when": "pred_negative",
-          "sense_id": "topic_theme",
-          "candidate_sense_ids": [
-            "topic_contrast"
-          ],
-          "short_label": "主题",
-          "refined_role_title": "主题与对比提示",
-          "preserves_l7_label": true,
+          "when": "arg_pred_insertion & pred_negative",
+          "sense_id": "negation_focus",
+          "short_label": "否定",
+          "refined_role_title": "谓语内否定焦点",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "when": "arg_pred_insertion",
+          "sense_id": "predicate_concession",
+          "short_label": "让步",
+          "refined_role_title": "谓语内让步肯定",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "when": "arg_adverbial_ni_or_adv & pred_negative",
+          "sense_id": "negation_focus",
+          "short_label": "否定",
+          "refined_role_title": "状语与否定焦点",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "when": "arg_adverbial_ni_or_adv",
+          "sense_id": "lower_bound",
+          "short_label": "最低",
+          "refined_role_title": "最低限度与副词提示",
+          "preserves_l7_label": false,
           "status": "candidate"
         },
         {
@@ -25680,24 +25819,54 @@
         "default_tier": "fast_local",
         "candidate_pool": [
           "topic_theme",
-          "topic_contrast"
+          "topic_contrast",
+          "lower_bound",
+          "negation_focus",
+          "predicate_concession"
         ],
         "default_sense_id": "topic_theme",
-        "hard_branches": [],
+        "hard_branches": [
+          "arg_pred_insertion & pred_negative",
+          "arg_pred_insertion"
+        ],
         "sense_display_map": {
           "topic_theme": {
             "label": "主题提示",
-            "gloss": "确立全句叙述的话题框架，后文围绕该话题进行说明或评价。",
+            "gloss": "确立全句叙述的话题锚点与陈述框架，后文围绕该话题展开说明或评价，不改变句子真值。",
             "short_label": "主题",
-            "refined_role_title": "主题与对比提示",
+            "refined_role_title": "主题提示",
             "preserves_l7_label": true,
             "clause_relation_kind": null
           },
           "topic_contrast": {
-            "label": "对比凸显",
-            "gloss": "将当前成分与其他潜在项区分对比，常用于否定句或并列分句中。",
-            "short_label": "主题",
-            "refined_role_title": "对比凸显",
+            "label": "对比排他",
+            "gloss": "在同类集合中划界，凸显「此项如此而他项不同」，常伴随并列、转折、让步或省略。",
+            "short_label": "对比",
+            "refined_role_title": "对比排他",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "lower_bound": {
+            "label": "最低限度",
+            "gloss": "接于数量词、程度副词或时量词后划定数量、程度或时间的底线（相当于“至少／起码／姑且”），直接影响真值条件。",
+            "short_label": "最低",
+            "refined_role_title": "最低限度与副词提示",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "negation_focus": {
+            "label": "否定焦点",
+            "gloss": "与否定谓语呼应，锁定否定算子的作用靶点，构成部分否定或限定否定。",
+            "short_label": "否定",
+            "refined_role_title": "谓语内否定焦点",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "predicate_concession": {
+            "label": "谓语内让步",
+            "gloss": "插入谓语连用形（く形／动词连用形／では）与补助动词（ある／する）之间，先作姑且肯定以铺垫后文转折或限定。",
+            "short_label": "让步",
+            "refined_role_title": "谓语内让步肯定",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }
