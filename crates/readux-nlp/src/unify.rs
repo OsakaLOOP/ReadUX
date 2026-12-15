@@ -404,18 +404,6 @@ mod tests {
                 &["relation.mod.conditional_clause"],
             ),
             (
-                "上手には書けない。",
-                &[
-                    ("上手", "名詞", "普通名詞", "形状詞可能", "", "", "上手"),
-                    ("に", "助動詞", "", "", "助動詞-ダ", "連用形-ニ", "だ"),
-                    ("は", "助詞", "係助詞", "", "", "", "は"),
-                    ("書け", "動詞", "一般", "", "下一段-カ行", "未然形-一般", "書く"),
-                    ("ない", "助動詞", "", "", "助動詞-ナイ", "終止形-一般", "ない"),
-                    ("。", "補助記号", "句点", "", "", "", "。"),
-                ],
-                &["relation.case.adverbial_ha"],
-            ),
-            (
                 "若くはない。",
                 &[
                     ("若く", "形容詞", "一般", "", "形容詞", "連用形-一般", "若い"),
@@ -500,6 +488,27 @@ mod tests {
                 );
             }
         }
+
+        let mut engine = crate::disambiguation::NoOpDisambiguationEngine;
+        let adv_ha_doc = run_unify(
+            &[
+                ("上手", "名詞", "普通名詞", "形状詞可能", "", "", "上手"),
+                ("に", "助動詞", "", "", "助動詞-ダ", "連用形-ニ", "だ"),
+                ("は", "助詞", "係助詞", "", "", "", "は"),
+                ("書け", "動詞", "一般", "", "下一段-カ行", "未然形-一般", "書く"),
+                ("ない", "助動詞", "", "", "助動詞-ナイ", "終止形-一般", "ない"),
+                ("。", "補助記号", "句点", "", "", "", "。"),
+            ],
+            &mut engine,
+        );
+        assert!(
+            adv_ha_doc.construction.relation_explanations.iter().any(|r| {
+                r.entry_id == "relation.case.ha"
+                    && r.resolved_sense_id.as_deref() == Some("negation_focus")
+            }),
+            "「上手には書けない。」应收编至 relation.case.ha::negation_focus：{:?}",
+            adv_ha_doc.construction.relation_explanations
+        );
     }
 
     struct LiteralSplitMockEngine;
