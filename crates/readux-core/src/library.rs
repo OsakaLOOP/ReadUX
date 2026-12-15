@@ -254,6 +254,29 @@ impl ReaderLibrary {
         }
     }
 
+    /// 返回书籍 Markdown 文件的 `(修改时间戳纳秒, 字节长度)`，用于工作台 LRU 缓存校验。
+    pub fn book_markdown_stamp(
+        &self,
+        id: &str,
+    ) -> Result<(Option<u128>, u64), Box<dyn std::error::Error>> {
+        validate_book_id(id)?;
+        let path = self.root.join("books").join(id).join("content.md");
+        match std::fs::metadata(&path) {
+            Ok(meta) => {
+                let modified = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_nanos());
+                Ok((modified, meta.len()))
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                Err(format!("书库中不存在书籍：{id}").into())
+            }
+            Err(err) => Err(err.into()),
+        }
+    }
+
     pub fn open_book(&self, id: &str) -> Result<LibraryBook, Box<dyn std::error::Error>> {
         validate_book_id(id)?;
         self.write_conn.lock().unwrap().execute(

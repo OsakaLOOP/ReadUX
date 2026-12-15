@@ -92,6 +92,38 @@ export interface AnnotationRow {
   has_scores?: boolean;
 }
 
+export interface FacetStatusCounts {
+  total: number;
+  pending: number;
+  review: number;
+  doubt: number;
+  confirmed: number;
+  skipped: number;
+}
+
+export interface FacetCategoryItem {
+  category: string;
+  layer: Layer;
+  total: number;
+  count: number;
+}
+
+export interface AnnotationFacets {
+  status_counts: FacetStatusCounts;
+  categories: FacetCategoryItem[];
+  stale_unit_count: number;
+  clearable_stale_count: number;
+}
+
+export interface PageQueryResponse {
+  page: number;
+  page_size: number;
+  total: number;
+  rows: AnnotationRow[];
+  details: AnnotationDetail[];
+  facets: AnnotationFacets;
+}
+
 // 固定配额优先，其余名额在有余量的体裁间轮流分配。
 export function pilotTargets(groups: Group[]) {
   const byEntry = new Map<string, Group[]>();

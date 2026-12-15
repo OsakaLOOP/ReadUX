@@ -10,6 +10,7 @@ use tauri_plugin_dialog::DialogExt;
 pub(crate) enum Action {
     Read,
     Overview,
+    QueryPage(readux_core::annotation::PageQuery),
     Reload { ids: Option<Vec<i64>>, #[serde(default)] synced: bool },
     RefreshUnit { #[serde(default)] text: Option<String>, index: usize },
     RefreshStale { #[serde(default)] book_only: bool },
@@ -108,24 +109,25 @@ pub(crate) async fn annotation_request(
             match request {
                 Action::Read => Ok(serde_json::to_value(reader.library.read_book(&book)?)?),
                 Action::Open { text } => {
-                    let (analysis_text, chapters) = match text {
-                        Some(text) => (text, None),
+                    let _ = sync(work, false)?;
+                    match text {
+                        Some(text) => work.open(&book, &text),
                         None => {
+                            let stamp = reader.library.book_markdown_stamp(&book).ok();
+                            if let Some(s) = stamp {
+                                if let Some(opened) = work.open_cached(&book, s)? {
+                                    return Ok(opened);
+                                }
+                            }
                             let markdown = reader.library.read_book_markdown(&book)?;
                             let doc =
                                 readux_core::reader_markdown::compile_analysis_document(&markdown);
-                            (doc.analysis_text, Some(doc.chapters))
+                            let chapters = serde_json::to_value(doc.chapters)?;
+                            work.open_with_chapters(&book, &doc.analysis_text, chapters, stamp)
                         }
-                    };
-                    let mut opened = work.open(&book, &analysis_text)?;
-                    if sync(work, false)? > 0 {
-                        opened["rows"] = work.current_rows(&book)?;
                     }
-                    if let Some(chapters) = chapters {
-                        opened["chapters"] = serde_json::to_value(chapters)?;
-                    }
-                    Ok(opened)
                 }
+                Action::QueryPage(query) => work.query_page(&book, &query),
                 Action::Reload { ids, synced } => {
                     if !synced { sync(work, false)?; }
                     match ids {

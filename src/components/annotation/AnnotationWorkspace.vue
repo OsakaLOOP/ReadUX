@@ -35,12 +35,12 @@ import { categoryName, layers, splitNames, states, useAnnotation } from "./useAn
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshStaleUnits, clearStale, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
-  book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
+  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshStaleUnits, clearStale, staleUnitCount, hasClearableStale, archiveSample, exportSets, setSampleSplit, evaluation,
+  book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done,
   opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
-  dialog, llmDialog, llmTargetStatus, llmScope, llmStatus, llmStatusCounts, llmTargetRows, batch, limit, tasks, pending, doubtInScope, current, currentId, currentChapter, detail, detailsMap,
-  position, page, pageSize, visible, columnSummary, scope, filtered, counts, categories, categoryCounts,
+  dialog, llmDialog, llmTargetStatus, llmScope, llmStatus, llmStatusCounts, llmTargetCount, batch, limit, taskCount, pendingCount, doubtCount, hasAnySamples, bookTotalSamples, current, currentId, currentChapter, detail, detailsMap,
+  position, page, pageSize, visible, columnSummary, scopeTotal, filteredTotal, counts, categories, categoryCounts,
   note, choice, segments, expandedIds, hoveredOption, undoStack,
   openBook, extract, save, pickDetailOption, pickRowOption, rowChoice, rowSegments,
   isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
@@ -323,14 +323,14 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <Undo2 :size="14" />撤销
       </button>
       <button
-        :disabled="evaluation || opening || suggesting || (!pending.length && !doubtInScope.length)"
+        :disabled="evaluation || opening || suggesting || (!pendingCount && !doubtCount)"
         title="调用 DeepSeek 对待标注或存疑样本生成参考建议"
         @click="ask(true)"
       >
         <Sparkles :size="15" />模型批量辅助
       </button>
       <button
-        :disabled="evaluation || opening || exporting || !rows.length"
+        :disabled="evaluation || opening || exporting || !hasAnySamples"
         title="按范围与状态筛选并导出简版纯文本"
         @click="openLlmDialog"
       >
@@ -399,7 +399,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <RefreshCw :size="14" />刷新过期段 ({{ staleUnitCount }})
         </button>
         <button
-          v-if="rows.some(r => r.stale === 1 || r.stale === 3)"
+          v-if="hasClearableStale"
           :disabled="busy"
           title="保留已同步的候选项并清零待复核/规则变更标记，不阻塞后续标注与合成"
           @click="clearStale"
@@ -539,7 +539,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
       <button title="关闭" @click="error = ''"><X :size="15" /></button>
     </div>
 
-    <div v-if="!rows.length" class="empty">
+    <div v-if="!hasAnySamples" class="empty">
       <BookOpen :size="34" :stroke-width="1.4" />
       <strong>
         {{ !books.length ? '书架中暂无书籍' : opening ? '正在读取书籍…' : extracting ? '正在提取首个文本段…' : (total > done.size ? '尚未提取消歧样本' : '本书暂无可标注的消歧样本') }}
@@ -605,7 +605,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
       </div>
 
       <nav class="tabs" aria-label="标注状态">
-        <button :class="{ active: !status }" @click="status = ''">全部 <b>{{ scope.length }}</b></button>
+        <button :class="{ active: !status }" @click="status = ''">全部 <b>{{ scopeTotal }}</b></button>
         <button v-for="(name, id) in states" :key="id" :class="{ active: status === id }" @click="status = id">
           {{ name }} <b>{{ counts[id] }}</b>
         </button>
@@ -625,12 +625,12 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
               </span>
               <span class="excerpt" lang="ja">{{ r.excerpt }}</span>
             </button>
-            <div v-if="!filtered.length" class="empty">没有符合条件的样本</div>
+            <div v-if="!filteredTotal" class="empty">没有符合条件的样本</div>
           </div>
           <div class="foot">
             <button title="上一页" :disabled="!page" @click="go((page - 1) * pageSize)"><ChevronLeft :size="16" /></button>
-            {{ filtered.length ? page + 1 : 0 }} / {{ Math.ceil(filtered.length / pageSize) }}
-            <button title="下一页" :disabled="(page + 1) * pageSize >= filtered.length" @click="go((page + 1) * pageSize)"><ChevronRight :size="16" /></button>
+            {{ filteredTotal ? page + 1 : 0 }} / {{ Math.ceil(filteredTotal / pageSize) }}
+            <button title="下一页" :disabled="(page + 1) * pageSize >= filteredTotal" @click="go((page + 1) * pageSize)"><ChevronRight :size="16" /></button>
           </div>
         </aside>
 
@@ -654,8 +654,8 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             </select>
             <span class="grow" />
             <button title="上一条 (↑/K)" :disabled="!position" @click="go(position - 1)"><ChevronLeft :size="16" /></button>
-            {{ position + 1 }} / {{ filtered.length }}
-            <button title="下一条 (↓/J)" :disabled="position + 1 >= filtered.length" @click="go(position + 1)"><ChevronRight :size="16" /></button>
+            {{ filteredTotal ? position + 1 : 0 }} / {{ filteredTotal }}
+            <button title="下一条 (↓/J)" :disabled="position + 1 >= filteredTotal" @click="go(position + 1)"><ChevronRight :size="16" /></button>
           </div>
           <div ref="content" class="content">
             <div lang="ja" class="context">
@@ -854,7 +854,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
       <!-- 问卷模式 -->
       <div v-else class="questionnaire">
         <div ref="tableWrap" class="questionnaire-wrap">
-          <div v-if="!filtered.length" class="empty">没有符合条件的样本</div>
+          <div v-if="!filteredTotal" class="empty">没有符合条件的样本</div>
           <table v-else class="q-table">
             <thead>
               <tr>
@@ -1134,8 +1134,8 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </div>
         <div class="foot">
           <button title="上一页" :disabled="!page" @click="go((page - 1) * pageSize)"><ChevronLeft :size="16" /></button>
-          第 {{ filtered.length ? page + 1 : 0 }} / {{ Math.ceil(filtered.length / pageSize) }} 页 · 共 {{ filtered.length }} 条
-          <button title="下一页" :disabled="(page + 1) * pageSize >= filtered.length" @click="go((page + 1) * pageSize)"><ChevronRight :size="16" /></button>
+          第 {{ filteredTotal ? page + 1 : 0 }} / {{ Math.ceil(filteredTotal / pageSize) }} 页 · 共 {{ filteredTotal }} 条
+          <button title="下一页" :disabled="(page + 1) * pageSize >= filteredTotal" @click="go((page + 1) * pageSize)"><ChevronRight :size="16" /></button>
           <span class="q-hints">快捷键：1–9 选义项 · Shift+点击/D 概率配比 · Q 存疑 · S 跳过 · J/K 换行 · V 展开 · Ctrl+Z 撤销</span>
         </div>
       </div>
@@ -1147,18 +1147,18 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <label v-if="batch">
           目标队列
           <select v-model="llmTargetStatus">
-            <option value="pending">待标注样本（{{ pending.length }} 条）</option>
-            <option value="doubt">存疑样本（{{ doubtInScope.length }} 条）</option>
+            <option value="pending">待标注样本（{{ pendingCount }} 条）</option>
+            <option value="doubt">存疑样本（{{ doubtCount }} 条）</option>
           </select>
         </label>
         <label v-if="batch">本次请求数量<input v-model.number="limit" type="number" min="1" required /></label>
         <label>API Key<input v-model="key" type="password" autocomplete="off" placeholder="留空则读取环境变量 DEEPSEEK_API_KEY" /></label>
-        <p v-if="batch && synthesis">将向模型发送 {{ tasks.length }} 条训练样本的上下文、候选及已保存的分类准则，生成结果将写入「待审校」队列。</p>
-        <p v-else>将向模型发送{{ batch ? (llmTargetStatus === 'doubt' ? '存疑样本中前' : '待标注样本中前') : '当前' }} {{ tasks.length }} 条样本的原句、前后句及候选项。{{ batch && llmTargetStatus === 'doubt' ? '建议将附在存疑样本上供人工复核。' : '生成结果将进入「待审校」状态，需人工确认后生效。' }}</p>
+        <p v-if="batch && synthesis">将向模型发送 {{ taskCount }} 条训练样本的上下文、候选及已保存的分类准则，生成结果将写入「待审校」队列。</p>
+        <p v-else>将向模型发送{{ batch ? (llmTargetStatus === 'doubt' ? '存疑样本中前' : '待标注样本中前') : '当前' }} {{ taskCount }} 条样本的原句、前后句及候选项。{{ batch && llmTargetStatus === 'doubt' ? '建议将附在存疑样本上供人工复核。' : '生成结果将进入「待审校」状态，需人工确认后生效。' }}</p>
         <div class="row">
           <span class="grow" />
           <button type="button" @click="dialog?.close()">取消</button>
-          <button type="submit" class="primary" :disabled="!tasks.length">发送 {{ tasks.length }} 条</button>
+          <button type="submit" class="primary" :disabled="!taskCount">发送 {{ taskCount }} 条</button>
         </div>
       </form>
     </dialog>
@@ -1171,8 +1171,8 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <select v-model="llmScope">
             <option v-if="current" value="current">当前样本（1 条）</option>
             <option v-if="visible.length" value="page">当前页（{{ visible.length }} 条）</option>
-            <option v-if="scope.length" value="scope">当前筛选条件（{{ scope.length }} 条）</option>
-            <option value="all">全部样本（{{ rows.length }} 条）</option>
+            <option v-if="scopeTotal" value="scope">当前筛选条件（{{ scopeTotal }} 条）</option>
+            <option value="all">全部样本（{{ queueMode ? visible.length : bookTotalSamples }} 条）</option>
           </select>
         </label>
         <label v-if="llmScope !== 'current'">
@@ -1191,11 +1191,11 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <div class="row">
           <button type="button" @click="llmDialog?.close()">关闭</button>
           <span class="grow" />
-          <button type="button" :disabled="exporting || !llmTargetRows.length" @click="saveLlmExport">
+          <button type="button" :disabled="exporting || !llmTargetCount" @click="saveLlmExport">
             <Download :size="14" />保存 TXT
           </button>
-          <button type="submit" class="primary" :disabled="exporting || !llmTargetRows.length">
-            <Copy :size="14" />复制 {{ llmTargetRows.length }} 条
+          <button type="submit" class="primary" :disabled="exporting || !llmTargetCount">
+            <Copy :size="14" />复制 {{ llmTargetCount }} 条
           </button>
         </div>
       </form>
