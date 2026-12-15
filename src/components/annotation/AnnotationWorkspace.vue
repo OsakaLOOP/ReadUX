@@ -583,7 +583,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         {{ !books.length ? '书架中暂无书籍' : opening ? '正在读取书籍…' : extracting ? '正在提取首个文本段…' : (total > done.size ? '尚未提取消歧样本' : '本书暂无可标注的消歧样本') }}
       </strong>
       <span v-if="!extracting && !opening && total > done.size">
-        {{ registry ? '请点击上方「随机提取 10 段」或「提取全书」生成待标注样本。' : '请先在「数据集与配额」中将本书加入数据集，再点击上方「随机提取 10 段」或「提取全书」。' }}
+        {{ registry ? '请点击上方「抽取 10 段」或「提取全书」生成待标注样本。' : '请先在「数据集与配额」中将本书加入数据集，再点击上方「抽取 10 段」或「提取全书」。' }}
       </span>
       <span v-if="statusText || message">{{ statusText || message }}</span>
       <button v-if="book && !total && !opening && !extracting" @click="openBook"><RotateCcw :size="14" />重新读取</button>
