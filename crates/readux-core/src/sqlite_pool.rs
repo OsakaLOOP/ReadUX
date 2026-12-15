@@ -100,10 +100,6 @@ impl SqliteReadPool {
         }
     }
 
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-
     pub fn checkout(&self) -> Result<PooledConnection<'_>, String> {
         let existing = self
             .idle

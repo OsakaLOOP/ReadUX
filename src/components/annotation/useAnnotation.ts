@@ -439,7 +439,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const staleUnits = computed(() => {
     const map = new Map<string, Set<number>>();
     for (const r of rows.value) {
-      if (r.stale === 2 || r.stale === 3) {
+      if (r.stale === 2) {
         let set = map.get(r.book_id);
         if (!set) {
           set = new Set();
@@ -454,11 +454,6 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     queueMode.value
       ? [...staleUnits.value.values()].reduce((acc, s) => acc + s.size, 0)
       : serverFacets.value.stale_unit_count,
-  );
-  const hasClearableStale = computed(() =>
-    queueMode.value
-      ? rows.value.some((r) => r.stale === 1 || r.stale === 3)
-      : serverFacets.value.clearable_stale_count > 0,
   );
 
   async function refreshUnit() {
@@ -756,9 +751,19 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
+  function validOptionOrEmpty(d: AnnotationDetail, candidate: string | null | undefined): string {
+    if (!candidate) return "";
+    return d.point.options.some((o) => o.option_id === candidate) ? candidate : "";
+  }
+
   function show(d: AnnotationDetail) {
     detail.value = d;
-    choice.value = draftChoices.value.get(d.id) || d.selected_option_id || d.suggestion || "";
+    const draft = draftChoices.value.get(d.id);
+    choice.value =
+      (draft && validOptionOrEmpty(d, draft)) ||
+      validOptionOrEmpty(d, d.selected_option_id) ||
+      validOptionOrEmpty(d, d.suggestion) ||
+      "";
     note.value = noteDrafts.get(d.id) ?? d.note;
   }
 
@@ -985,7 +990,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         for (const row of [prev, d]) {
           const delta = row === prev ? -1 : 1;
           if (row.status === "doubt") next.doubt += delta;
-          if (row.stale) next.stale += delta;
+          if (row.stale === 2) next.stale += delta;
           else if (row.status === "confirmed") {
             next.confirmed += delta;
             if (row.origin === "random" && row.provenance === "human") next.pilot += delta;
@@ -1026,7 +1031,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     const draft = draftChoices.value.get(id);
     if (draft) return draft;
     const d = detailsMap.value.get(id);
-    return d?.selected_option_id || d?.suggestion || "";
+    if (!d) return "";
+    return validOptionOrEmpty(d, d.selected_option_id) || validOptionOrEmpty(d, d.suggestion) || "";
   }
 
   function setDraftChoice(id: number, optionId: string) {
@@ -1254,21 +1260,23 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       closeDistribution(id);
       const statusMismatch = Boolean(status.value && status.value !== result.status);
       replace(result);
-      if (advance && state !== "pending" && id === currentId.value) {
+      if (!queueMode.value && statusMismatch) {
+        rows.value = rows.value.filter((r) => r.id !== id);
+        serverTotal.value = Math.max(0, serverTotal.value - 1);
+        if (rows.value.length > 0) {
+          if (advance && state !== "pending" && id === currentId.value) {
+            const idx = Math.max(0, Math.min(prevPos, rows.value.length - 1));
+            currentId.value = rows.value[idx].id;
+          }
+        } else if (serverTotal.value > 0) {
+          const lastPage = Math.max(0, Math.ceil(serverTotal.value / pageSize) - 1);
+          void fetchPage(Math.min(serverPage.value, lastPage), 0);
+        } else {
+          currentId.value = 0;
+        }
+      } else if (advance && state !== "pending" && id === currentId.value) {
         if (!queueMode.value) {
-          if (statusMismatch) {
-            rows.value = rows.value.filter((r) => r.id !== id);
-            serverTotal.value = Math.max(0, serverTotal.value - 1);
-            if (rows.value.length > 0) {
-              const idx = Math.max(0, Math.min(prevPos, rows.value.length - 1));
-              currentId.value = rows.value[idx].id;
-            } else if (serverTotal.value > 0) {
-              const lastPage = Math.max(0, Math.ceil(serverTotal.value / pageSize) - 1);
-              void fetchPage(Math.min(serverPage.value, lastPage), 0);
-            } else {
-              currentId.value = 0;
-            }
-          } else if (prevPos >= 0 && prevPos + 1 < rows.value.length) {
+          if (prevPos >= 0 && prevPos + 1 < rows.value.length) {
             currentId.value = rows.value[prevPos + 1].id;
           } else if ((serverPage.value + 1) * pageSize < serverTotal.value) {
             void fetchPage(serverPage.value + 1, 0);
@@ -1734,7 +1742,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   return {
-    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, hasClearableStale, archiveSample, exportSets, setSampleSplit, evaluation,
+    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
     book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, syncing, suggesting, exporting, savingIds, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,
