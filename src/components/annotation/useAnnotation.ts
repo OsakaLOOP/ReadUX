@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { ReaderChapter } from "../../reader/document";
 import type { LibraryBookSummary } from "../../reader/library";
 import { getConstructionEntry } from "../../reader/construction/config";
@@ -20,7 +21,11 @@ import {
   sortAnnotationRows,
   toggleDistributionOption,
   type AnnotationDetail,
+  type AnnotationEnvInfo,
   type AnnotationFacets,
+  type AnnotationProgressPayload,
+  type BackgroundTaskState,
+  type BookVersionStatus,
   type Group,
   type LlmExportScope,
   type LlmExportStatus,
@@ -103,13 +108,15 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const knownCategories = shallowRef<string[]>([]);
 
   const opening = ref(false);
-  const extracting = ref(false);
+  const backgroundTask = shallowRef<BackgroundTaskState | null>(null);
+  const extracting = computed(() => backgroundTask.value?.kind === "extract");
   const suggesting = ref(false);
   const exporting = ref(false);
   const savingIds = shallowRef(new Set<number>());
-  const stoppingExtract = ref(false);
   const stoppingSuggest = ref(false);
   const loadingDetails = ref(false);
+  const bookVersionStatus = shallowRef<BookVersionStatus | null>(null);
+  const envInfo = shallowRef<AnnotationEnvInfo | null>(null);
 
   const error = ref("");
   const message = ref("");
@@ -146,6 +153,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   let queryTimer: ReturnType<typeof setTimeout> | null = null;
   let suppressFilterWatch = false;
   let inFlightDetailIds = new Set<number>();
+  let unlistenProgress: UnlistenFn | null = null;
 
   function call<T>(action: string, payload: Record<string, unknown> = {}) {
     const cross = queueMode.value && ["details", "detail", "review", "suggest"].includes(action);
@@ -162,7 +170,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const noteDrafts = new Map<number, string>();
   const queueTitle = ref("");
   const overview = shallowRef<Overview>({ books: [], groups: [] });
-  const busy = computed(() => syncing.value || opening.value || extracting.value || suggesting.value || exporting.value || !!savingIds.value.size);
+  // 仅覆盖切换书籍、全库同步/导出等互斥状态；后台抽取/刷新及单条保存不阻塞日常浏览与标注。
+  const busy = computed(() => syncing.value || opening.value || exporting.value);
   const registry = computed(() => overview.value.books.find(b => b.book === book.value));
   const synthesis = computed(() => queueMode.value === "synthesis");
   const activeBookId = computed(() => current.value?.book_id || book.value);
@@ -375,7 +384,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function runQueue(group: Group, mode: string, amount: number, plan?: Map<Group, number>) {
-    if (busy.value) return;
+    if (opening.value || backgroundTask.value) return;
     error.value = "";
     opening.value = true;
     try {
@@ -454,7 +463,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
 
   async function refreshUnit() {
     const row = current.value;
-    if (!row || busy.value) return;
+    if (!row || opening.value || backgroundTask.value || savingIds.value.has(row.id)) return;
     syncing.value = true;
     error.value = "";
     try {
@@ -471,8 +480,74 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
+  async function cancelBackgroundTask() {
+    if (!backgroundTask.value || backgroundTask.value.cancelling) return;
+    backgroundTask.value = { ...backgroundTask.value, cancelling: true };
+    try {
+      await call("cancel_batch");
+    } catch {
+      // 忽略取消指令传递中的瞬时错误
+    }
+  }
+
+  async function refreshTargeted(scope: "category" | "page" | "stale") {
+    if (!book.value || opening.value || backgroundTask.value) return;
+    if (scope === "stale" && queueMode.value) {
+      await refreshStaleUnits();
+      return;
+    }
+    if (bookVersionStatus.value?.stale) {
+      error.value = "书籍正文已更新，请先点击顶部「重锚坐标至新版正文」";
+      return;
+    }
+    const targetCategory = scope === "category" ? (category.value || current.value?.category || "") : "";
+    const targetLayer = scope === "category" && !targetCategory ? layer.value : scope === "category" && category.value ? "" : layer.value;
+    const pageUnits = scope === "page" ? Array.from(new Set(visible.value.map((r) => r.unit))) : null;
+    if (scope === "category" && !targetCategory && !targetLayer) return;
+    if (scope === "page" && (!pageUnits || pageUnits.length === 0)) return;
+    if (scope === "stale" && !staleUnitCount.value) return;
+
+    const focus = currentId.value;
+    error.value = "";
+    backgroundTask.value = {
+      kind: "refresh",
+      doneUnits: 0,
+      totalUnits: scope === "page" && pageUnits ? pageUnits.length : scope === "stale" ? staleUnitCount.value : 0,
+      decisions: 0,
+      cancelling: false,
+    };
+    const activeBook = book.value;
+    try {
+      const res = await call<{
+        refreshed_units: number;
+        target_units: number;
+        decisions: number;
+        cancelled: boolean;
+      }>("refresh_targeted", {
+        layer: scope === "category" ? targetLayer : "",
+        category: scope === "category" ? targetCategory : "",
+        unit_indices: pageUnits,
+      });
+      if (disposed || book.value !== activeBook) return;
+      await reloadRows(focus, false);
+      message.value = res.cancelled
+        ? `已暂停刷新（完成 ${res.refreshed_units}/${res.target_units} 段）`
+        : `已并行重析 ${res.refreshed_units} 个文本段（产出 ${res.decisions} 条裁决点）`;
+    } catch (e) {
+      if (!disposed) error.value = String(e);
+    } finally {
+      if (backgroundTask.value?.kind === "refresh") {
+        backgroundTask.value = null;
+      }
+    }
+  }
+
   async function refreshStaleUnits() {
-    if (busy.value || !staleUnitCount.value) return;
+    if (opening.value || backgroundTask.value || !staleUnitCount.value) return;
+    if (!queueMode.value) {
+      await refreshTargeted("stale");
+      return;
+    }
     const focus = currentId.value;
     syncing.value = true;
     error.value = "";
@@ -480,7 +555,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     try {
       const res = await invoke<{ refreshed_units: number; books: number }>("annotation_request", {
         book: book.value,
-        request: { action: "refresh_stale", book_only: !queueMode.value },
+        request: { action: "refresh_stale", book_only: false },
       });
       if (!disposed) {
         await reloadRows(focus, false);
@@ -493,8 +568,33 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
+  async function reanchorBook() {
+    if (!book.value || opening.value || backgroundTask.value) return;
+    error.value = "";
+    opening.value = true;
+    try {
+      const res = await call<{
+        version: string;
+        migrated: number;
+        unmatched: number;
+        deleted_pending: number;
+      }>("reanchor");
+      if (disposed) return;
+      opening.value = false;
+      await openBook();
+      if (!disposed) {
+        message.value = `重锚完成：迁移 ${res.migrated} 条已标注样本`
+          + (res.unmatched ? `，未匹配置旧 ${res.unmatched} 条` : "")
+          + (res.deleted_pending ? `，清理旧版待标注 ${res.deleted_pending} 条` : "");
+      }
+    } catch (e) {
+      if (!disposed) error.value = String(e);
+      opening.value = false;
+    }
+  }
+
   async function keepUnmatched(id: number) {
-    if (busy.value) return;
+    if (opening.value || savingIds.value.has(id)) return;
     const nextSaving = new Set(savingIds.value);
     nextSaving.add(id);
     savingIds.value = nextSaving;
@@ -521,7 +621,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function archiveSample(id: number) {
-    if (busy.value) return;
+    if (opening.value || savingIds.value.has(id)) return;
     const prevPos = filtered.value.findIndex((r) => r.id === id);
     const nextIdCandidate = prevPos >= 0 ? filtered.value[prevPos + 1]?.id : undefined;
     const nextSaving = new Set(savingIds.value);
@@ -546,12 +646,17 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function sync(category?: string, tier?: string) {
-    if (busy.value) return;
+    if (opening.value || syncing.value || backgroundTask.value) return;
     const focus = currentId.value;
     syncing.value = true;
     error.value = "";
     try {
-      const res = await call<{ reloaded?: boolean; catalog_revision?: string }>("sync", { category, tier });
+      const res = await call<{
+        reloaded?: boolean;
+        catalog_revision?: string;
+        env?: AnnotationEnvInfo;
+      }>("sync", { category, tier });
+      if (res?.env) envInfo.value = res.env;
       await reloadRows(focus, true);
       message.value = res?.catalog_revision
         ? `已重载规则目录 (${res.catalog_revision.slice(0, 8)})`
@@ -596,7 +701,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function setSampleSplit(id: number, targetSplit: string | null) {
-    if (busy.value) return;
+    if (opening.value || savingIds.value.has(id)) return;
     error.value = "";
     try {
       const updated = await call<AnnotationDetail>("set_sample_split", { id, split: targetSplit || null });
@@ -625,7 +730,11 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     if (suggesting.value) return message.value || "正在生成模型建议…";
     if (savingIds.value.size > 0) return "正在保存…";
     if (exporting.value) return "正在导出…";
-    if (extracting.value) return `正在提取文本段 ${done.value.size}/${total.value}`;
+    if (backgroundTask.value) {
+      const label = backgroundTask.value.kind === "extract" ? "并行抽取" : "并行刷新";
+      const suffix = backgroundTask.value.totalUnits ? `${backgroundTask.value.doneUnits}/${backgroundTask.value.totalUnits} 段` : "准备中";
+      return `正在${label} ${suffix}`;
+    }
     return message.value;
   });
 
@@ -752,7 +861,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   async function openBook() {
-    if (!book.value || opening.value || extracting.value || suggesting.value) return;
+    if (!book.value || opening.value || backgroundTask.value || suggesting.value) return;
     opening.value = true;
     error.value = message.value = "";
     const targetBook = book.value;
@@ -765,6 +874,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         queryTimer = null;
       }
       queueMode.value = "";
+      bookVersionStatus.value = null;
       inFlightDetailIds = new Set();
       loadingDetails.value = false;
       rows.value = [];
@@ -790,6 +900,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         done: number[];
         chapters?: ReaderChapter[];
         migrated?: number;
+        book_version_status?: BookVersionStatus;
+        env?: AnnotationEnvInfo;
         facets: AnnotationFacets;
         page: PageQueryResponse;
       }>("open");
@@ -797,6 +909,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       chapters.value = result.chapters ?? [];
       total.value = result.total;
       done.value = new Set(result.done);
+      bookVersionStatus.value = result.book_version_status ?? null;
+      if (result.env) envInfo.value = result.env;
       applyPageResponse(result.page);
       if (!result.total) message.value = "该书暂无可分析正文";
       else if (result.migrated) message.value = `已从旧版迁移 ${result.migrated} 条历史标注`;
@@ -814,45 +928,48 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  async function extract(max = Infinity) {
-    if (busy.value) return;
-    extracting.value = true;
-    stoppingExtract.value = false;
+  async function extract(max?: number) {
+    if (!book.value || opening.value || backgroundTask.value) return;
+    if (bookVersionStatus.value?.stale) {
+      error.value = "书籍正文已更新，请先点击顶部「重锚坐标至新版正文」";
+      return;
+    }
+    const remainingUnits = Math.max(0, total.value - done.value.size);
+    if (!remainingUnits) return;
+    const targetUnits = max != null ? Math.min(max, remainingUnits) : remainingUnits;
     error.value = message.value = "";
+    backgroundTask.value = {
+      kind: "extract",
+      doneUnits: 0,
+      totalUnits: targetUnits,
+      decisions: 0,
+      cancelling: false,
+    };
     const activeBook = book.value;
     try {
-      let syntax = true;
-      const indices = Array.from({ length: total.value }, (_, i) => i).filter(i => !done.value.has(i));
-      for (let i = indices.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [indices[i], indices[j]] = [indices[j], indices[i]];
-      }
-      let extractedCount = 0;
-      for (const index of indices.slice(0, max)) {
-        if (stoppingExtract.value || disposed) break;
-        if (book.value !== activeBook) break;
-        const part = await call<{ rows: AnnotationRow[]; syntax: boolean }>("extract", { index });
-        if (disposed || book.value !== activeBook) return;
-        syntax &&= part.syntax;
-        const nextDone = new Set(done.value);
-        nextDone.add(index);
-        done.value = nextDone;
-        extractedCount++;
-        if (extractedCount === 1 && rows.value.length === 0) {
-          await fetchPage(0);
-        }
-      }
-      if (!disposed) await reloadRows(currentId.value, false);
-      message.value = stoppingExtract.value
-        ? "已暂停提取"
-        : syntax
-          ? "文本段提取完成"
-          : "部分段落缺少句法依存结果，挂靠样本可能不完整";
+      const res = await call<{
+        done: number[];
+        done_count: number;
+        total: number;
+        processed_units: number;
+        decisions: number;
+        cancelled: boolean;
+      }>("extract_batch", {
+        max_units: max != null && Number.isFinite(max) ? max : null,
+        mode: "pending",
+      });
+      if (disposed || book.value !== activeBook) return;
+      done.value = new Set(res.done);
+      await reloadRows(currentId.value, false);
+      message.value = res.cancelled
+        ? `已暂停提取（本轮处理 ${res.processed_units} 段）`
+        : `已完成 ${res.processed_units} 个文本段提取（产出 ${res.decisions} 条裁决点）`;
     } catch (e) {
-      error.value = String(e);
+      if (!disposed) error.value = String(e);
     } finally {
-      extracting.value = false;
-      stoppingExtract.value = false;
+      if (backgroundTask.value?.kind === "extract") {
+        backgroundTask.value = null;
+      }
     }
   }
 
@@ -1586,20 +1703,40 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  onMounted(() => {
+  onMounted(async () => {
     window.addEventListener("keydown", onKey);
+    try {
+      unlistenProgress = await listen<AnnotationProgressPayload>("annotation:progress", (event) => {
+        if (disposed || event.payload.book !== book.value || !backgroundTask.value) return;
+        const p = event.payload;
+        if (p.kind !== backgroundTask.value.kind) return;
+        backgroundTask.value = {
+          ...backgroundTask.value,
+          doneUnits: p.done_units,
+          totalUnits: p.total_units || backgroundTask.value.totalUnits,
+          decisions: p.decisions,
+        };
+        if (p.kind === "extract" && rows.value.length === 0 && p.decisions > 0) {
+          void fetchPage(0, 0);
+        }
+      });
+    } catch {
+      // 非 Tauri 运行环境下忽略事件订阅
+    }
     void openBook();
   });
   onBeforeUnmount(() => {
     disposed = true;
     window.removeEventListener("keydown", onKey);
+    unlistenProgress?.();
+    unlistenProgress = null;
     if (book.value) void call("close");
   });
 
   return {
-    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshStaleUnits, keepUnmatched, staleUnitCount, hasClearableStale, archiveSample, exportSets, setSampleSplit, evaluation,
+    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, hasClearableStale, archiveSample, exportSets, setSampleSplit, evaluation,
     book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
-    opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
+    opening, extracting, syncing, suggesting, exporting, savingIds, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,
     dialog, llmDialog, llmTargetStatus, llmScope, llmStatus, llmStatusCounts, llmTargetRows, llmTargetCount, batch, limit, tasks, taskCount, pending, pendingCount, doubtInScope, doubtCount, hasAnySamples, bookTotalSamples, current, currentId, currentChapter, detail, detailsMap,
     position, page, pageSize, visible, columnSummary, scope, scopeTotal, filtered, filteredTotal, counts, categories, categoryCounts,

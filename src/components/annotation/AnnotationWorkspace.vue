@@ -35,9 +35,9 @@ import { categoryName, layers, splitNames, states, useAnnotation } from "./useAn
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshStaleUnits, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
+  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
   book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done,
-  opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
+  opening, extracting, syncing, suggesting, exporting, savingIds, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
   dialog, llmDialog, llmTargetStatus, llmScope, llmStatus, llmStatusCounts, llmTargetCount, batch, limit, taskCount, pendingCount, doubtCount, hasAnySamples, bookTotalSamples, current, currentId, currentChapter, detail, detailsMap,
   position, page, pageSize, visible, columnSummary, scopeTotal, filteredTotal, counts, categories, categoryCounts,
@@ -258,29 +258,32 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         v-model="book"
         class="books"
         aria-label="标注书籍"
-        :disabled="busy"
-        :title="extracting || suggesting ? '请先暂停当前任务再切换书籍' : ''"
+        :disabled="opening || Boolean(backgroundTask) || suggesting"
+        :title="backgroundTask || suggesting ? '请先停止当前后台任务再切换书籍' : ''"
         @change="openBook"
       >
         <option v-for="b in books" :key="b.id" :value="b.id">{{ b.title }}</option>
       </select>
-      <button v-if="extracting" :disabled="stoppingExtract" @click="stoppingExtract = true">
-        <Pause :size="15" />{{ stoppingExtract ? '正在暂停' : '暂停提取' }}
-      </button>
-      <button v-else-if="queueMode" :disabled="busy" @click="openBook"><BookOpen :size="14" />返回单书视图</button>
+      <div v-if="backgroundTask" class="progress bg-progress">
+        <span>{{ backgroundTask.kind === 'extract' ? '并行抽取' : '并行刷新' }} {{ backgroundTask.doneUnits }}/{{ backgroundTask.totalUnits || '…' }} 段</span>
+        <button type="button" :disabled="backgroundTask.cancelling" @click="cancelBackgroundTask">
+          <Pause :size="14" />{{ backgroundTask.cancelling ? '正在停止' : '停止' }}
+        </button>
+      </div>
+      <button v-else-if="queueMode" :disabled="opening || Boolean(backgroundTask)" @click="openBook"><BookOpen :size="14" />返回单书视图</button>
       <button
         v-else-if="total > done.size"
-        :disabled="busy"
+        :disabled="opening || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
         class="primary"
-        title="随机抽取 10 个文本段进行语言分析并提取消歧样本"
+        :title="bookVersionStatus?.stale ? '请先重锚坐标至新版正文' : '并行抽取最多 10 个未处理文本段'"
         @click="extract(10)"
       >
-        <Shuffle :size="14" />随机提取 10 段
+        <Shuffle :size="14" />抽取 10 段
       </button>
       <button
-        v-if="!queueMode && !extracting && total > done.size"
-        :disabled="busy"
-        title="提取当前书籍全部剩余文本段的消歧样本"
+        v-if="!queueMode && !backgroundTask && total > done.size"
+        :disabled="opening || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
+        :title="bookVersionStatus?.stale ? '请先重锚坐标至新版正文' : '并行提取当前书籍全部剩余文本段'"
         @click="extract()"
       >
         <Play :size="14" />{{ done.size ? '继续提取' : '提取全书' }}
@@ -349,7 +352,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </button>
         <button
           v-if="nextGroup"
-          :disabled="busy"
+          :disabled="opening || Boolean(backgroundTask)"
           class="primary"
           title="按配额跨书领取待人工标注的样本"
           @click="resumePilot"
@@ -364,14 +367,14 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <strong v-if="current.stale === 2" class="warn">当前规则未命中</strong>
           <template v-if="current.stale === 2">
             <button
-              :disabled="busy"
+              :disabled="opening || savingIds.has(current.id)"
               title="将当前规则未命中的样本移入归档"
               @click="archiveSample(current.id)"
             >
               归档
             </button>
             <button
-              :disabled="busy"
+              :disabled="opening || savingIds.has(current.id)"
               title="保留该人工标注并清除未命中角标"
               @click="keepUnmatched(current.id)"
             >
@@ -379,14 +382,14 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             </button>
           </template>
           <button
-            :disabled="busy"
+            :disabled="opening"
             title="编辑当前语法条目的分类准则与消歧分档"
             @click="panel === 'guide' ? panel = '' : rubric()"
           >
             <BookMarked :size="14" />分类准则
           </button>
           <button
-            :disabled="busy"
+            :disabled="opening || Boolean(backgroundTask) || savingIds.has(current.id) || Boolean(bookVersionStatus?.stale)"
             title="绕过缓存重新分析当前样本所在的文本段"
             @click="refreshUnit"
           >
@@ -394,21 +397,51 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           </button>
         </template>
         <button
+          v-if="!queueMode && (category || current)"
+          :disabled="opening || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
+          title="后台并行重析当前词条或类型涉及的全部文本段"
+          @click="refreshTargeted('category')"
+        >
+          <RefreshCw :size="14" />刷新本词条
+        </button>
+        <button
+          v-if="!queueMode && visible.length"
+          :disabled="opening || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
+          title="后台并行重析当前页样本涉及的文本段"
+          @click="refreshTargeted('page')"
+        >
+          <RefreshCw :size="14" />刷新本页
+        </button>
+        <button
           v-if="staleUnitCount"
-          :disabled="busy"
+          :disabled="opening || Boolean(backgroundTask) || (!queueMode && Boolean(bookVersionStatus?.stale))"
           title="后台并行重析全部含未命中样本的文本段"
           @click="refreshStaleUnits"
         >
           <RefreshCw :size="14" />刷新未命中段 ({{ staleUnitCount }})
         </button>
         <button
-          :disabled="busy || !book"
+          :disabled="opening || syncing || Boolean(backgroundTask) || !book"
           title="编译并热重载最新构式与释义目录（免重启即刻生效）"
           @click="sync()"
         >
           <RefreshCw :size="14" />重载规则
         </button>
-        <small v-if="panel" role="status">{{ statusText }}</small>
+        <span
+          v-if="envInfo"
+          class="env-badge"
+          :title="`数据库: ${envInfo.db_path}\n目录修订: ${envInfo.catalog_revision}`"
+        >
+          规则: {{ envInfo.catalog_source === 'live_file' ? '源码热载' : '内置' }}
+        </span>
+        <span
+          v-if="envInfo?.worktree_global_db"
+          class="env-badge warn"
+          title="当前处于 git worktree 中，标注库位于全局应用目录"
+        >
+          worktree · 全局库
+        </span>
+        <small v-if="panel || statusText" role="status">{{ statusText }}</small>
       </div>
       <div v-if="panel === 'pool'" class="pool">
         <form v-if="book && !queueMode" class="tools" @submit.prevent="register">
@@ -516,18 +549,28 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <div class="tools">
           <strong>{{ categoryName(editing) }} · {{ editing }} · v{{ guide.version }}</strong>
           <button v-if="current && editing !== current.category" @click="rubric()">切换至当前样本条目</button>
-          <button :disabled="busy || savingGuide || draft === guide.prompt" @click="rubric(true)"><Save :size="14" />保存准则 (Ctrl+Enter)</button>
+          <button :disabled="opening || savingGuide || draft === guide.prompt" @click="rubric(true)"><Save :size="14" />保存准则 (Ctrl+Enter)</button>
           <template v-if="guide.tier">
             <select v-model="tier" aria-label="消歧分档">
               <option value="fast_local">本地模型（默认推理）</option><option value="deep_reasoning">深度推理（跳过本地模型）</option>
               <option value="deterministic">规则判定（不经模型）</option>
             </select>
-            <button :disabled="busy || tier === guide.tier" @click="sync(editing, tier).then(() => { if (!error) guide.tier = tier })">更新分档</button>
+            <button :disabled="opening || syncing || Boolean(backgroundTask) || tier === guide.tier" @click="sync(editing, tier).then(() => { if (!error) guide.tier = tier })">更新分档</button>
           </template>
         </div>
         <textarea v-model="draft" :disabled="savingGuide" @keydown.ctrl.enter.prevent="rubric(true)" rows="4" placeholder="输入该条目的判定依据、边界用例与例外说明（供人工对照及模型生成使用，Ctrl+Enter 保存）" aria-label="条目分类准则" />
       </div>
     </section>
+
+    <div v-if="bookVersionStatus?.stale && !queueMode" class="notice version-banner" role="status">
+      <span>
+        正文已更新，当前显示历史版本标注（共 {{ bookVersionStatus.legacy_samples ?? 0 }} 条，已标注 {{ bookVersionStatus.legacy_edited ?? 0 }} 条）。
+      </span>
+      <span class="grow" />
+      <button type="button" class="primary" :disabled="opening || Boolean(backgroundTask)" @click="reanchorBook">
+        <RefreshCw :size="14" />重锚坐标至新版正文
+      </button>
+    </div>
 
     <div v-if="error" role="alert" class="notice">
       {{ error }}
@@ -639,7 +682,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
               v-if="registry"
               class="sample-split-select"
               aria-label="样本所属数据集"
-              :disabled="busy"
+              :disabled="opening || savingIds.has(detail.id)"
               :value="detail.split === detail.book_split ? '' : (detail.split ?? '')"
               title="按句子原子性调整当前样本（含同句其他裁决点）的数据集归属"
               @change="setSampleSplit(detail.id, ($event.target as HTMLSelectElement).value || null)"
