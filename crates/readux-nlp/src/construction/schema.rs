@@ -4,7 +4,10 @@ use crate::phrase::AnalysisStatus;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, HashMap},
-    sync::OnceLock,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, OnceLock, RwLock,
+    },
 };
 
 pub const SCHEMA: &str = "readux.construction-artifact.v3";
@@ -13,9 +16,74 @@ pub const ALGORITHM_REVISION: u32 = 8;
 pub const CATALOG_SOURCE: &str =
     include_str!("../../../../configs/unidic-nlp/constructions/compiled/construction_matcher.json");
 
-/// 返回内置构式匹配目录的内容摘要修订号（用于缓存失效与状态诊断）。
-pub fn catalog_revision() -> &'static str {
-    &catalog().catalog_revision
+static CATALOG_EPOCH: AtomicU64 = AtomicU64::new(0);
+
+/// 返回当前活跃构式匹配目录的内容摘要修订号（用于缓存失效与状态诊断）。
+pub fn catalog_revision() -> String {
+    catalog().catalog_revision.clone()
+}
+
+/// 返回构式目录热重载代数（供运行时判定目录是否更新）。
+pub fn catalog_epoch() -> u64 {
+    CATALOG_EPOCH.load(Ordering::Acquire)
+}
+
+/// 从外部 JSON 文本热重载运行期构式与关系匹配目录（开发态免重编桌面端生效）。
+pub fn reload_catalog_from_str(json_str: &str) -> Result<String, String> {
+    let compiled = Arc::new(compile_catalog(json_str)?);
+    let rev = compiled.catalog_revision.clone();
+    let lock = CATALOG.get_or_init(|| {
+        RwLock::new(Arc::new(
+            compile_catalog(CATALOG_SOURCE)
+                .expect("内置构式编译产物 construction_matcher.json 解析失败"),
+        ))
+    });
+    *lock.write().unwrap() = compiled;
+    CATALOG_EPOCH.fetch_add(1, Ordering::Release);
+    Ok(rev)
+}
+
+/// 按规则 ID 查询当前活跃目录中的消歧候选集与默认分档（供读时实时投影使用）。
+pub fn active_rule_disambiguation(
+    rule_id: &str,
+    entry_id: &str,
+) -> Option<(
+    crate::disambiguation::DecisionTier,
+    Vec<crate::disambiguation::DecisionOption>,
+)> {
+    let cat = catalog();
+    let pool = cat
+        .rules
+        .iter()
+        .filter(|r| r.id == rule_id)
+        .find_map(|r| r.disambiguation_pool.as_ref())
+        .or_else(|| {
+            cat.relation_rules
+                .iter()
+                .filter(|r| r.id == rule_id)
+                .find_map(|r| r.disambiguation_pool.as_ref())
+        })
+        .or_else(|| {
+            cat.morphology_group_rules
+                .iter()
+                .filter(|r| r.id == rule_id)
+                .find_map(|r| r.disambiguation_pool.as_ref())
+        })?;
+    let options = pool
+        .candidate_pool
+        .iter()
+        .filter_map(|id| {
+            let display = pool.sense_display_map.get(id)?;
+            Some(crate::disambiguation::DecisionOption {
+                option_id: id.clone(),
+                global_slot_key: Some(format!("{entry_id}::{id}")),
+                label: display.label.clone(),
+                gloss: display.gloss.clone(),
+                is_fallback: pool.default_sense_id == *id,
+            })
+        })
+        .collect();
+    Some((pool.default_tier, options))
 }
 
 // ============================================================================
@@ -559,7 +627,13 @@ pub(crate) struct RelationRuleSpec {
 /// 返回内置编译完成的 R1/R2 关系规则清单（已按优先级降序排列）。
 #[cfg(test)]
 pub(crate) fn builtin_relation_rules() -> &'static [RelationRuleSpec] {
-    &catalog().relation_rules
+    static BUILTIN: OnceLock<CompiledCatalog> = OnceLock::new();
+    &BUILTIN
+        .get_or_init(|| {
+            compile_catalog(CATALOG_SOURCE)
+                .expect("内置构式编译产物 construction_matcher.json 解析失败")
+        })
+        .relation_rules
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -903,12 +977,16 @@ pub(super) struct CompiledCatalog {
     pub(super) correlative_rules: Vec<usize>,
 }
 
-static CATALOG: OnceLock<CompiledCatalog> = OnceLock::new();
+static CATALOG: OnceLock<RwLock<Arc<CompiledCatalog>>> = OnceLock::new();
 
-pub(super) fn catalog() -> &'static CompiledCatalog {
-    CATALOG.get_or_init(|| {
-        compile_catalog(CATALOG_SOURCE).expect("内置构式编译产物 construction_matcher.json 解析失败")
-    })
+pub(super) fn catalog() -> Arc<CompiledCatalog> {
+    let lock = CATALOG.get_or_init(|| {
+        RwLock::new(Arc::new(
+            compile_catalog(CATALOG_SOURCE)
+                .expect("内置构式编译产物 construction_matcher.json 解析失败"),
+        ))
+    });
+    Arc::clone(&lock.read().unwrap())
 }
 
 fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
