@@ -815,8 +815,82 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }))?
             );
         }
+        Some("refresh-annotations") => {
+            let mut db_path: Option<PathBuf> = None;
+            let mut book_id: Option<String> = None;
+            let mut library_dir = default_library_dir();
+            let mut sync_only = false;
+            let mut only_units: Option<Vec<usize>> = None;
+            let mut i = 1;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--db" => db_path = Some(PathBuf::from(next_arg(&args, &mut i, "--db")?)),
+                    "--book" => book_id = Some(next_arg(&args, &mut i, "--book")?),
+                    "--library" => library_dir = PathBuf::from(next_arg(&args, &mut i, "--library")?),
+                    "--sync-only" => sync_only = true,
+                    "--units" => {
+                        let raw = next_arg(&args, &mut i, "--units")?;
+                        let parsed = raw
+                            .split(',')
+                            .filter(|s| !s.trim().is_empty())
+                            .map(|s| s.trim().parse::<usize>())
+                            .collect::<Result<Vec<_>, _>>()
+                            .map_err(|_| "--units 须为逗号分隔的单元编号")?;
+                        only_units = Some(parsed);
+                    }
+                    other => return Err(format!("未知参数：{other}").into()),
+                }
+                i += 1;
+            }
+            let book_id = book_id.ok_or("用法：readux-nlp refresh-annotations --book <id> [--db <path>] [--library <dir>] [--sync-only] [--units 1,2,3]")?;
+            let path = db_path.unwrap_or_else(default_annotations_db);
+            if !path.is_file() {
+                return Err(format!("找不到标注数据库：{}", path.display()).into());
+            }
+            let library = ReaderLibrary::open(&library_dir)?;
+            let markdown = library.read_book_markdown(&book_id)?;
+            let compiled = readux_core::reader_markdown::compile_analysis_document(&markdown);
+            let work = readux_core::annotation::Workspace::new(path.clone());
+            let opened = work.open(&book_id, &compiled.analysis_text)?;
+            let total_units = opened["total"].as_u64().unwrap_or(0) as usize;
+            let matcher_path = root.join("configs/unidic-nlp/constructions/compiled/construction_matcher.json");
+            let matcher_bytes = fs::read(&matcher_path)?;
+            let matcher: serde_json::Value = serde_json::from_slice(&matcher_bytes)?;
+            let mut hash: u128 = 0x6c62272e07bb0142_62b821756295c58d;
+            for &b in &matcher_bytes {
+                hash ^= b as u128;
+                hash = hash.wrapping_mul(0x0000000001000000_000000000000013b);
+            }
+            let sig = format!("{hash:032x}:{hash:032x}");
+            let mut syntax_ok = 0usize;
+            let mut units_refreshed = 0usize;
+            if !sync_only {
+                let targets: Vec<usize> = match only_units {
+                    Some(list) => list.into_iter().filter(|&u| u < total_units).collect(),
+                    None => (0..total_units).collect(),
+                };
+                for unit_idx in targets {
+                    let res = work.extract(&service, &book_id, unit_idx)?;
+                    if res["syntax"] == true {
+                        syntax_ok += 1;
+                    }
+                    units_refreshed += 1;
+                }
+            }
+            let synced = work.sync_catalog_forced(&matcher, &matcher, &sig)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&json!({
+                    "db": path.to_string_lossy(),
+                    "book_id": book_id,
+                    "units_refreshed": units_refreshed,
+                    "syntax_ok_units": syntax_ok,
+                    "catalog_synced": synced,
+                }))?
+            );
+        }
         _ => {
-            return Err("用法：readux-nlp inspect cwj|csj 文本 | decisions [--ginza] | repl | stdio | import-book | prepare-units | import-frozen | export-frozen | frozen-status | delete-pack | analyze-book | bench-stream | migrate-annotations [--db <path>] [--book <id>]".into());
+            return Err("用法：readux-nlp inspect cwj|csj 文本 | decisions [--ginza] | repl | stdio | import-book | prepare-units | import-frozen | export-frozen | frozen-status | delete-pack | analyze-book | bench-stream | migrate-annotations [--db <path>] [--book <id>] | refresh-annotations --book <id> [--db <path>] [--library <dir>] [--sync-only]".into());
         }
     }
     Ok(())
