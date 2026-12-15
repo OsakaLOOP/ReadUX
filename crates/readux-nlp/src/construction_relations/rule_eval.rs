@@ -397,10 +397,30 @@ impl<'a> RelContext<'a> {
                                 })))
                             || (prev_pos0 == "副詞"
                                 || eval.arg_b.head_identity.ud_pos == UdPos::Adv)
-                            || (prev_pos0 == "形容詞" && prev.surface.ends_with('く'))
+                            || (prev_pos0 == "形容詞"
+                                && prev.surface.ends_with('く')
+                                && !matches!(
+                                    eval.head_lemma.as_str(),
+                                    "ある" | "有る" | "ない" | "無い" | "おる" | "居る" | "ござる"
+                                ))
                     }
                 });
                 preceded_by_adv_ni || eval.arg_b.head_identity.ud_pos == UdPos::Adv
+            }
+            "arg_pred_insertion" => {
+                eval.arg_ops.contains(&"insertion")
+                    && matches!(
+                        eval.head_lemma.as_str(),
+                        "ある"
+                            | "有る"
+                            | "する"
+                            | "為る"
+                            | "おる"
+                            | "居る"
+                            | "ござる"
+                            | "いたす"
+                            | "致す"
+                    )
             }
             "arg_ends_in_continuative" => {
                 let last_non_punct = eval

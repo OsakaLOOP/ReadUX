@@ -161,8 +161,62 @@ pub(super) fn build_basic_case_relations(
         }
 
         let mut marker_indices = arg_b.attachments.case_morpheme_indices.clone();
-        // 已被 L4 insertion 吸收为活用链内部插入语（如「若くはない」「広くはない」「ではない」），不另作独立格关系
+        // 已被 L4 insertion 吸收为活用链内部插入语（如「若くはない」「広くはない」「ではない」），不另作独立格关系；
+        // 但跨文节的谓语内插入让步（如「高くはある」「食べはする」「静かではある」）保留给 L9 `relation.case.ha` 处理。
+        let is_split_predicate_insertion = has_case_markers
+            && marker_indices.len() == 1
+            && morphemes[marker_indices[0]].surface == "は"
+            && l4_insertion_morphemes.contains(&marker_indices[0])
+            && !arg_b
+                .attachments
+                .auxiliary_morpheme_indices
+                .iter()
+                .any(|&m| {
+                    matches!(
+                        morphemes[m].lemma.as_deref(),
+                        Some("ない" | "無い" | "ぬ" | "ず" | "まい")
+                    )
+                })
+            && arg_b
+                .dep_target_bunsetsu_id
+                .as_deref()
+                .and_then(|id| id_to_b_idx.get(id))
+                .copied()
+                .or_else(|| (b_idx + 1 < bunsetsu_list.len()).then_some(b_idx + 1))
+                .is_some_and(|idx| {
+                    bunsetsu_list[idx].head_morpheme_indices.iter().any(|&hm| {
+                        matches!(
+                            morphemes[hm].lemma.as_deref(),
+                            Some(
+                                "ある"
+                                    | "有る"
+                                    | "する"
+                                    | "為る"
+                                    | "おる"
+                                    | "居る"
+                                    | "ござる"
+                                    | "いたす"
+                                    | "致す"
+                            )
+                        )
+                    })
+                });
+        let is_dangling_attributive_insertion = has_case_markers
+            && marker_indices.len() == 1
+            && morphemes[marker_indices[0]].surface == "は"
+            && l4_insertion_morphemes.contains(&marker_indices[0])
+            && marker_indices[0] > 0
+            && morphemes[marker_indices[0] - 1].surface == "ざる"
+            && arg_b
+                .morpheme_indices
+                .iter()
+                .rev()
+                .copied()
+                .find(|&m| !matches!(morphemes[m].pos[0].as_deref(), Some("補助記号" | "記号")))
+                == Some(marker_indices[0]);
         if has_case_markers
+            && !is_split_predicate_insertion
+            && !is_dangling_attributive_insertion
             && marker_indices
                 .iter()
                 .all(|m| l4_insertion_morphemes.contains(m))
@@ -180,8 +234,9 @@ pub(super) fn build_basic_case_relations(
         {
             continue;
         }
-        // 准体助词「の／ん」后接格/焦点助词（如「挑撥するのは」）：若已在修饰通道建立状语/名词化边则跳过；否则将「の／ん」并入标记层供「〜のは」统一解释
-        if has_case_markers {
+        // 准体助词「の／ん」后接格/焦点助词（如「挑撥するのは」）：仅当论元核心为用言/谓语从句时并入「〜のは」叠加层；
+        // 体言省略替代「の＋は」（如「あの男のは」「君のは」）保留「は」作独立格关系。
+        if has_case_markers && (arg_b.head_identity.ud_pos.is_inflectable_predicate() || arg_b.is_predicate) {
             let first_m = marker_indices[0];
             if first_m > 0
                 && !marker_indices.contains(&(first_m - 1))

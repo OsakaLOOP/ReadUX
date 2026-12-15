@@ -673,13 +673,13 @@ fn l9_wagahai_ha_grammaticalized_and_stack_cases_do_not_leak_case_ha() {
     let sentences = [
         ("挑撥するのはよくない。", None),
         ("投げ出されては困る。", None),
-        ("上手には書けない。", Some("relation.case.adverbial_ha")),
         ("若くはない。", None),
         ("取れん事はない。", None),
         ("教師ほどつらいものはない。", Some("construction.hodo_nai")),
         ("猫には相違ない。", None),
         ("人間は食べる為には生きる。", None),
         ("この家では猫が寝ている。", Some("relation.stack.de_ha")),
+        ("普通の人間と異なるところはない。", None),
     ];
 
     for (sent, expect_entry) in sentences {
@@ -721,6 +721,30 @@ fn l9_wagahai_ha_grammaticalized_and_stack_cases_do_not_leak_case_ha() {
                 doc.construction.relation_explanations
             );
         }
+    }
+
+    for (sent, expected_sense, expect_observed) in [
+        ("上手には書けない。", "negation_focus", false),
+        ("少しは延びるだろう。", "lower_bound", false),
+        ("しかしあの男のは吐かなくってすむ。", "topic_theme", false),
+        ("君のはヴァイオリン癲癇だ。", "topic_theme", false),
+        ("未だに発見の端緒をも見出し得ざるは残念の至に存候。", "topic_theme", false),
+        ("そんなわけではあるまい。", "negation_focus", true),
+        ("高くはあるが買う。", "predicate_concession", true),
+        ("食べはするが、多くはない。", "predicate_concession", true),
+        ("静かではあるが、不便だ。", "predicate_concession", true),
+    ] {
+        let doc = analyze(&service, sent);
+        assert!(
+            doc.construction.relation_explanations.iter().any(|r| {
+                r.entry_id == "relation.case.ha"
+                    && r.resolved_sense_id.as_deref() == Some(expected_sense)
+                    && (!expect_observed
+                        || r.status == readux_nlp::phrase::AnalysisStatus::Observed)
+            }),
+            "「{sent}」应命中 relation.case.ha::{expected_sense} (observed={expect_observed})：{:?}",
+            doc.construction.relation_explanations
+        );
     }
 }
 
