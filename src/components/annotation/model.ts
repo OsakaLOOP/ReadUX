@@ -126,6 +126,37 @@ export interface PageQueryResponse {
   facets: AnnotationFacets;
 }
 
+export interface BookVersionStatus {
+  stale: boolean;
+  legacy_version?: string;
+  legacy_samples?: number;
+  legacy_edited?: number;
+}
+
+export interface AnnotationEnvInfo {
+  db_path: string;
+  catalog_source: "live_file" | "bundled" | string;
+  catalog_revision: string;
+  in_worktree: boolean;
+  worktree_global_db: boolean;
+}
+
+export interface BackgroundTaskState {
+  kind: "extract" | "refresh";
+  doneUnits: number;
+  totalUnits: number;
+  decisions: number;
+  cancelling: boolean;
+}
+
+export interface AnnotationProgressPayload {
+  kind: "extract" | "refresh";
+  book: string;
+  done_units: number;
+  total_units: number;
+  decisions: number;
+}
+
 // 固定配额优先，其余名额在有余量的体裁间轮流分配。
 export function pilotTargets(groups: Group[]) {
   const byEntry = new Map<string, Group[]>();

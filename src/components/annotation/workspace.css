@@ -296,6 +296,30 @@ aside { border-right: 1px solid var(--border-color); }
 .q-note { width: 100%; font-size: 12.5px; padding: 4px 8px; }
 .q-hints { margin-left: auto; font-size: 11.5px; color: var(--text-secondary); }
 
+.version-banner {
+  background: color-mix(in srgb, var(--amber) 12%, var(--bg-primary));
+  border-bottom: 1px solid color-mix(in srgb, var(--amber) 35%, var(--border-color));
+  color: var(--text-primary);
+  font-size: 12.5px;
+}
+.bg-progress {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 6px; border: 1px solid var(--border-color); border-radius: 5px;
+  white-space: nowrap;
+}
+.bg-progress button { padding: 2px 7px; font-size: 12px; }
+.env-badge {
+  display: inline-flex; align-items: center;
+  font-size: 11.5px; padding: 2px 8px;
+  border: 1px solid var(--border-color); border-radius: 999px;
+  color: var(--text-secondary); white-space: nowrap; max-width: 100%;
+}
+.env-badge.warn {
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 45%, var(--border-color));
+  background: #efad3212;
+}
+
 dialog { width: min(410px,95vw); margin: auto; background: var(--bg-primary); color: inherit; border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; }
 dialog::backdrop { background: #101a2b55; }
 dialog form,dialog label { display: grid; gap: 12px; }

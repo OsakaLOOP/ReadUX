@@ -2,7 +2,7 @@ use crate::AppState;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{fs::File, io::BufWriter, time::Duration};
-use tauri::State;
+use tauri::{Emitter, State};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Deserialize)]
@@ -14,7 +14,26 @@ pub(crate) enum Action {
     Reload { ids: Option<Vec<i64>>, #[serde(default)] #[allow(dead_code)] synced: bool },
     RefreshUnit { #[serde(default)] text: Option<String>, index: usize },
     RefreshStale { #[serde(default)] book_only: bool },
+    RefreshTargeted {
+        #[serde(default)]
+        layer: String,
+        #[serde(default)]
+        category: String,
+        #[serde(default)]
+        unit_indices: Option<Vec<usize>>,
+    },
     ClearStale { #[serde(default)] book_only: bool },
+    Reanchor {
+        #[serde(default)]
+        text: Option<String>,
+    },
+    ExtractBatch {
+        #[serde(default)]
+        max_units: Option<usize>,
+        #[serde(default)]
+        mode: String,
+    },
+    CancelBatch,
     Quota { category: String, genre: String, split: String, target: Option<usize> },
     Register {
         author: String,
@@ -102,30 +121,123 @@ pub(crate) async fn annotation_request(
     book: String,
     request: Action,
 ) -> Result<Value, String> {
+    if matches!(request, Action::CancelBatch) {
+        state.reader.annotations.cancel_batch();
+        return Ok(json!({ "cancelled": true }));
+    }
     let reader = state.reader.clone();
+    let app_handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let work = &reader.annotations;
         let run = || -> Result<Value, Box<dyn std::error::Error>> {
             let _ = ensure_live_catalog_loaded(false)?;
             match request {
+                Action::CancelBatch => unreachable!(),
                 Action::Read => Ok(serde_json::to_value(reader.library.read_book(&book)?)?),
                 Action::Open { text } => {
-                    match text {
-                        Some(text) => work.open(&book, &text),
+                    let mut opened = match text {
+                        Some(text) => work.open(&book, &text)?,
                         None => {
                             let stamp = reader.library.book_markdown_stamp(&book).ok();
                             if let Some(s) = stamp {
-                                if let Some(opened) = work.open_cached(&book, s)? {
-                                    return Ok(opened);
+                                if let Some(cached) = work.open_cached(&book, s)? {
+                                    cached
+                                } else {
+                                    let markdown = reader.library.read_book_markdown(&book)?;
+                                    let doc = readux_core::reader_markdown::compile_analysis_document(
+                                        &markdown,
+                                    );
+                                    let chapters = serde_json::to_value(doc.chapters)?;
+                                    work.open_with_chapters(
+                                        &book,
+                                        &doc.analysis_text,
+                                        chapters,
+                                        stamp,
+                                    )?
                                 }
+                            } else {
+                                let markdown = reader.library.read_book_markdown(&book)?;
+                                let doc = readux_core::reader_markdown::compile_analysis_document(
+                                    &markdown,
+                                );
+                                let chapters = serde_json::to_value(doc.chapters)?;
+                                work.open_with_chapters(
+                                    &book,
+                                    &doc.analysis_text,
+                                    chapters,
+                                    stamp,
+                                )?
                             }
-                            let markdown = reader.library.read_book_markdown(&book)?;
-                            let doc =
-                                readux_core::reader_markdown::compile_analysis_document(&markdown);
-                            let chapters = serde_json::to_value(doc.chapters)?;
-                            work.open_with_chapters(&book, &doc.analysis_text, chapters, stamp)
                         }
+                    };
+                    if let Some(obj) = opened.as_object_mut() {
+                        obj.insert("env".into(), env_info(work));
                     }
+                    Ok(opened)
+                }
+                Action::Reanchor { text } => {
+                    let analysis_text = match text {
+                        Some(t) => Some(t),
+                        None => {
+                            if work.has_plan(&book) {
+                                None
+                            } else {
+                                let markdown = reader.library.read_book_markdown(&book)?;
+                                Some(readux_core::reader_markdown::compile_analysis_text(
+                                    &markdown,
+                                ))
+                            }
+                        }
+                    };
+                    work.reanchor(&book, analysis_text.as_deref())
+                }
+                Action::ExtractBatch { max_units, mode } => {
+                    let effective_mode = if mode.is_empty() { "pending" } else { mode.as_str() };
+                    let target_book = book.clone();
+                    work.extract_batch(
+                        &reader.analysis,
+                        &book,
+                        max_units,
+                        effective_mode,
+                        |done_units, total_units, decisions| {
+                            let _ = app_handle.emit(
+                                "annotation:progress",
+                                json!({
+                                    "kind": "extract",
+                                    "book": target_book,
+                                    "done_units": done_units,
+                                    "total_units": total_units,
+                                    "decisions": decisions,
+                                }),
+                            );
+                        },
+                    )
+                }
+                Action::RefreshTargeted {
+                    layer,
+                    category,
+                    unit_indices,
+                } => {
+                    let target_book = book.clone();
+                    work.refresh_units_targeted(
+                        &reader.analysis,
+                        &book,
+                        &layer,
+                        &category,
+                        unit_indices.as_deref(),
+                        |done_units, total_units, decisions| {
+                            let _ = app_handle.emit(
+                                "annotation:progress",
+                                json!({
+                                    "kind": "refresh",
+                                    "book": target_book,
+                                    "done_units": done_units,
+                                    "total_units": total_units,
+                                    "decisions": decisions,
+                                }),
+                            );
+                        },
+                    )
                 }
                 Action::QueryPage(query) => work.query_page(&book, &query),
                 Action::Reload { ids, synced: _ } => {
@@ -201,7 +313,11 @@ pub(crate) async fn annotation_request(
                         run_catalog_build_if_source(&root())?;
                     }
                     let rev = ensure_live_catalog_loaded(true)?;
-                    Ok(json!({ "reloaded": true, "catalog_revision": rev }))
+                    Ok(json!({
+                        "reloaded": true,
+                        "catalog_revision": rev,
+                        "env": env_info(work),
+                    }))
                 }
                 Action::ExportSets {
                     include_synth,
@@ -330,6 +446,23 @@ fn root() -> std::path::PathBuf {
         .parent()
         .unwrap()
         .to_owned()
+}
+
+fn env_info(work: &readux_core::annotation::Workspace) -> Value {
+    let repo = root();
+    let live_catalog = repo
+        .join("configs/unidic-nlp/constructions/compiled/construction_matcher.json")
+        .is_file();
+    let in_worktree = repo.join(".git").is_file();
+    let db_path = work.db_path();
+    let worktree_global_db = in_worktree && !db_path.starts_with(&repo);
+    json!({
+        "db_path": db_path.to_string_lossy(),
+        "catalog_source": if live_catalog { "live_file" } else { "bundled" },
+        "catalog_revision": readux_core::annotation::catalog_revision(),
+        "in_worktree": in_worktree,
+        "worktree_global_db": worktree_global_db,
+    })
 }
 
 fn python_candidates() -> Vec<std::ffi::OsString> {
