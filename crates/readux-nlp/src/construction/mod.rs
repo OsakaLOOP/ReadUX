@@ -55,7 +55,7 @@ pub(crate) fn analyze_with_pipeline(
     let mut diagnostics = Vec::new();
 
     // ---------------- Pass 1: 局部紧邻与核心谓语层 ----------------
-    let p1_raw = run_local_pass(&ctx, cat, ExtractionPass::Pass1LocalCore, &HashSet::new(), &mut diagnostics);
+    let p1_raw = run_local_pass(&ctx, &cat, ExtractionPass::Pass1LocalCore, &HashSet::new(), &mut diagnostics);
     let mut occurrences = resolve_same_pass_conflicts(p1_raw, &mut diagnostics);
 
     // 收集 Pass 1 占用的骨架词元与已被 G1 吸收的文节
@@ -83,14 +83,14 @@ pub(crate) fn analyze_with_pipeline(
     // ---------------- Pass 2: 跨文节接续与格框架搭配层 ----------------
     let mut p2_raw = run_local_pass(
         &ctx,
-        cat,
+        &cat,
         ExtractionPass::Pass2CrossBunsetsu,
         &pass1_skeleton_morphemes,
         &mut diagnostics,
     );
     let p2_collocs = run_collocation_pass(
         &ctx,
-        cat,
+        &cat,
         &pass1_g1_bunsetsu,
         &pass1_skeleton_morphemes,
         &mut diagnostics,
@@ -123,7 +123,7 @@ pub(crate) fn analyze_with_pipeline(
     occurrences.extend(p2_resolved);
 
     // ---------------- Pass 3: 跨文节/跨小句非连续呼应框架层 ----------------
-    let p3_raw = run_correlative_pass(&ctx, cat, &occurrences, &mut diagnostics);
+    let p3_raw = run_correlative_pass(&ctx, &cat, &occurrences, &mut diagnostics);
     let p3_resolved = resolve_same_pass_conflicts(p3_raw, &mut diagnostics);
 
     // 反向标注被 Pass 3 升级覆盖的单端构式，以及非覆盖态的双向关联构式（如 決して〜ない <-> わけではない）
