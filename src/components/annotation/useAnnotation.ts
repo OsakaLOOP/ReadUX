@@ -319,26 +319,39 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     const focus = currentId.value;
     syncing.value = true;
     error.value = "";
+    message.value = `正在批量刷新 ${staleUnitCount.value} 个过期文本段…`;
     try {
-      let refreshed = 0;
-      for (const [bId, units] of staleUnits.value.entries()) {
-        const sorted = [...units].sort((a, b) => a - b);
-        for (const index of sorted) {
-          if (disposed) return;
-          if (bId === book.value) {
-            await call("extract", { index });
-          } else {
-            await invoke("annotation_request", { book: bId, request: {
-              action: "refresh_unit", index,
-            } });
-          }
-          refreshed++;
-        }
+      const res = await invoke<{ refreshed_units: number; books: number }>("annotation_request", {
+        book: book.value,
+        request: { action: "refresh_stale", book_only: !queueMode.value },
+      });
+      if (!disposed) {
+        await reloadRows(focus, false);
+        message.value = `已批量刷新 ${res.refreshed_units} 个文本段`;
       }
-      if (!disposed) await reloadRows(focus, false);
-      message.value = `已刷新 ${refreshed} 个过期文本段`;
     } catch (e) {
-      error.value = String(e);
+      if (!disposed) error.value = String(e);
+    } finally {
+      syncing.value = false;
+    }
+  }
+
+  async function clearStale() {
+    if (busy.value) return;
+    const focus = currentId.value;
+    syncing.value = true;
+    error.value = "";
+    try {
+      const res = await invoke<{ cleared: number }>("annotation_request", {
+        book: book.value,
+        request: { action: "clear_stale", book_only: !queueMode.value },
+      });
+      if (!disposed) {
+        await reloadRows(focus, false);
+        message.value = res.cleared > 0 ? `已清零 ${res.cleared} 条过期标记` : "暂无可清零的过期标记";
+      }
+    } catch (e) {
+      if (!disposed) error.value = String(e);
     } finally {
       syncing.value = false;
     }
@@ -1002,7 +1015,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   );
   const tasks = computed(() =>
     batch.value
-      ? batchPool.value.filter(r => !r.stale).slice(0, Math.max(1, Math.floor(limit.value || 1)))
+      ? batchPool.value.filter(r => r.stale !== 2).slice(0, Math.max(1, Math.floor(limit.value || 1)))
       : current.value
         ? [current.value]
         : [],
@@ -1217,7 +1230,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   return {
-    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshStaleUnits, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
+    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshStaleUnits, clearStale, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
     book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,

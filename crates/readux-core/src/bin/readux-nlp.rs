@@ -820,6 +820,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut book_id: Option<String> = None;
             let mut library_dir = default_library_dir();
             let mut sync_only = false;
+            let mut stale_only = false;
             let mut only_units: Option<Vec<usize>> = None;
             let mut i = 1;
             while i < args.len() {
@@ -828,6 +829,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "--book" => book_id = Some(next_arg(&args, &mut i, "--book")?),
                     "--library" => library_dir = PathBuf::from(next_arg(&args, &mut i, "--library")?),
                     "--sync-only" => sync_only = true,
+                    "--stale" => stale_only = true,
                     "--units" => {
                         let raw = next_arg(&args, &mut i, "--units")?;
                         let parsed = raw
@@ -865,16 +867,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut syntax_ok = 0usize;
             let mut units_refreshed = 0usize;
             if !sync_only {
-                let targets: Vec<usize> = match only_units {
-                    Some(list) => list.into_iter().filter(|&u| u < total_units).collect(),
-                    None => (0..total_units).collect(),
-                };
-                for unit_idx in targets {
-                    let res = work.extract(&service, &book_id, unit_idx)?;
-                    if res["syntax"] == true {
-                        syntax_ok += 1;
+                if stale_only && only_units.is_none() {
+                    let res = work.refresh_stale_units(
+                        &service,
+                        Some(&book_id),
+                        |_| Ok(compiled.analysis_text.clone()),
+                    )?;
+                    units_refreshed = res["refreshed_units"].as_u64().unwrap_or(0) as usize;
+                    syntax_ok = units_refreshed;
+                } else {
+                    let targets: Vec<usize> = match only_units {
+                        Some(list) => list.into_iter().filter(|&u| u < total_units).collect(),
+                        None => (0..total_units).collect(),
+                    };
+                    for unit_idx in targets {
+                        let res = work.extract(&service, &book_id, unit_idx)?;
+                        if res["syntax"] == true {
+                            syntax_ok += 1;
+                        }
+                        units_refreshed += 1;
                     }
-                    units_refreshed += 1;
                 }
             }
             let synced = work.sync_catalog_forced(&matcher, &matcher, &sig)?;

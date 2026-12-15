@@ -12,6 +12,8 @@ pub(crate) enum Action {
     Overview,
     Reload { ids: Option<Vec<i64>>, #[serde(default)] synced: bool },
     RefreshUnit { #[serde(default)] text: Option<String>, index: usize },
+    RefreshStale { #[serde(default)] book_only: bool },
+    ClearStale { #[serde(default)] book_only: bool },
     Quota { category: String, genre: String, split: String, target: Option<usize> },
     Register {
         author: String,
@@ -141,6 +143,19 @@ pub(crate) async fn annotation_request(
                     };
                     work.refresh_unit(&reader.analysis, &book, &analysis_text, index)
                 }
+                Action::RefreshStale { book_only } => {
+                    let _ = sync(work, false)?;
+                    let filter = book_only.then_some(book.as_str());
+                    work.refresh_stale_units(&reader.analysis, filter, |target_book| {
+                        let markdown = reader.library.read_book_markdown(target_book)?;
+                        Ok(readux_core::reader_markdown::compile_analysis_text(
+                            &markdown,
+                        ))
+                    })
+                }
+                Action::ClearStale { book_only } => {
+                    work.clear_stale(book_only.then_some(book.as_str()))
+                }
                 Action::Quota { category,genre,split,target } => {
                     work.set_quota(&category,&genre,&split,target)?;
                     Ok(Value::Null)
@@ -214,8 +229,8 @@ pub(crate) async fn annotation_request(
                 } => work.review(&book, id, &status, choice, scores, &note),
                 Action::Suggest { id, key, synthesis } => {
                     let sample = work.detail(&book, id)?;
-                    if sample["stale"] != 0 {
-                        return Err("请先复核候选".into());
+                    if sample["stale"] == 2 {
+                        return Err("当前规则不再命中该样本，请先核对、归档或刷新文本段".into());
                     }
                     if matches!(sample["split"].as_str(), Some("blind_test" | "calibration"))
                         || (synthesis
