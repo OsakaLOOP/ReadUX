@@ -11,7 +11,7 @@ pub(crate) enum Action {
     Read,
     Overview,
     QueryPage(readux_core::annotation::PageQuery),
-    Reload { ids: Option<Vec<i64>>, #[serde(default)] synced: bool },
+    Reload { ids: Option<Vec<i64>>, #[serde(default)] #[allow(dead_code)] synced: bool },
     RefreshUnit { #[serde(default)] text: Option<String>, index: usize },
     RefreshStale { #[serde(default)] book_only: bool },
     ClearStale { #[serde(default)] book_only: bool },
@@ -106,10 +106,10 @@ pub(crate) async fn annotation_request(
     tauri::async_runtime::spawn_blocking(move || {
         let work = &reader.annotations;
         let run = || -> Result<Value, Box<dyn std::error::Error>> {
+            let _ = ensure_live_catalog_loaded(false)?;
             match request {
                 Action::Read => Ok(serde_json::to_value(reader.library.read_book(&book)?)?),
                 Action::Open { text } => {
-                    let _ = sync(work, false)?;
                     match text {
                         Some(text) => work.open(&book, &text),
                         None => {
@@ -128,8 +128,7 @@ pub(crate) async fn annotation_request(
                     }
                 }
                 Action::QueryPage(query) => work.query_page(&book, &query),
-                Action::Reload { ids, synced } => {
-                    if !synced { sync(work, false)?; }
+                Action::Reload { ids, synced: _ } => {
                     match ids {
                         Some(ids) => work.queue_rows(&ids),
                         None => work.current_rows(&book),
@@ -146,7 +145,6 @@ pub(crate) async fn annotation_request(
                     work.refresh_unit(&reader.analysis, &book, &analysis_text, index)
                 }
                 Action::RefreshStale { book_only } => {
-                    let _ = sync(work, false)?;
                     let filter = book_only.then_some(book.as_str());
                     work.refresh_stale_units(&reader.analysis, filter, |target_book| {
                         let markdown = reader.library.read_book_markdown(target_book)?;
@@ -197,8 +195,13 @@ pub(crate) async fn annotation_request(
                 } => work.queue(&category, &genre, &split, &mode, amount),
                 Action::Rubric { category, prompt } => rubric(&category, prompt),
                 Action::Sync { category, tier } => {
-                    run_policy_sync(&root(), category, tier)?;
-                    Ok(json!(sync(work, true)?))
+                    if category.is_some() && tier.is_some() {
+                        run_policy_sync(&root(), category, tier)?;
+                    } else {
+                        run_catalog_build_if_source(&root())?;
+                    }
+                    let rev = ensure_live_catalog_loaded(true)?;
+                    Ok(json!({ "reloaded": true, "catalog_revision": rev }))
                 }
                 Action::ExportSets {
                     include_synth,
@@ -234,17 +237,23 @@ pub(crate) async fn annotation_request(
                     if sample["stale"] == 2 {
                         return Err("当前规则不再命中该样本，请先核对、归档或刷新文本段".into());
                     }
-                    if matches!(sample["split"].as_str(), Some("blind_test" | "calibration"))
-                        || (synthesis
-                            && (sample["split"] != "train"
-                                || (!sample["origin"].is_null() && sample["origin"] != "synthesis")
-                                || sample["status"] != "pending"))
-                    {
-                        return Err("仅训练池可进行批量合成，评估集仅限人工标注".into());
+                    if matches!(sample["split"].as_str(), Some("blind_test" | "calibration")) {
+                        return Err("评估集（校准集/盲测集）仅限人工标注，不支持模型辅助".into());
+                    }
+                    if synthesis {
+                        if sample["split"] != "train" {
+                            return Err("批量合成仅限训练集样本".into());
+                        }
+                        if sample["status"] != "pending" {
+                            return Err("批量合成仅支持待标注状态的样本".into());
+                        }
+                        if !sample["origin"].is_null() && sample["origin"] != "synthesis" {
+                            return Err("该样本已分配至其他人工抽样队列，不可用于批量合成".into());
+                        }
                     }
                     let guide = rubric(sample["category"].as_str().unwrap(), None)?;
                     if synthesis && guide["prompt"] == "" {
-                        return Err("请先保存该条目的分类准则".into());
+                        return Err("请先在「分类准则」中保存该条目的判定依据".into());
                     }
                     let (option, reason, confidence, model) = suggest(&sample, &key, &guide)?;
                     work.record_prediction(
@@ -382,81 +391,84 @@ fn run_policy_sync(
     Err("未找到可用的 Python 解释器（已尝试 python / python3，可设置 READUX_PYTHON）".into())
 }
 
-fn fnv1a_128(bytes: &[u8]) -> u128 {
-    let mut hash: u128 = 0x6c62272e07bb0142_62b821756295c58d;
-    for &b in bytes {
-        hash ^= b as u128;
-        hash = hash.wrapping_mul(0x0000000001000000_000000000000013b);
+fn run_catalog_build_if_source(repo: &std::path::Path) -> Result<(), Box<dyn std::error::Error>> {
+    let script = repo.join("scripts/build_construction_catalog.py");
+    if !script.is_file() {
+        return Ok(());
     }
-    hash
+    for python in python_candidates() {
+        let mut command = std::process::Command::new(&python);
+        command
+            .current_dir(repo)
+            .args(["-X", "utf8", "scripts/build_construction_catalog.py"]);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x08000000);
+        }
+        match command.output() {
+            Ok(result) if result.status.success() => return Ok(()),
+            Ok(result) => {
+                let stderr = String::from_utf8_lossy(&result.stderr).trim().to_owned();
+                let stdout = String::from_utf8_lossy(&result.stdout).trim().to_owned();
+                let detail = if !stderr.is_empty() { stderr } else { stdout };
+                return Err(if detail.is_empty() {
+                    format!("构式目录编译失败（退出码 {:?}）", result.status.code()).into()
+                } else {
+                    detail.into()
+                });
+            }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(err) => {
+                return Err(format!(
+                    "无法启动 Python 解释器 {}：{err}",
+                    python.to_string_lossy()
+                )
+                .into());
+            }
+        }
+    }
+    Ok(())
 }
 
-fn sync(
-    work: &readux_core::annotation::Workspace,
-    force: bool,
-) -> Result<usize, Box<dyn std::error::Error>> {
-    use std::sync::{Arc, Mutex, OnceLock};
+/// 若工作区存在编译后的 `construction_matcher.json` 且发生文件变更（或强制重载），热更新 `readux-nlp` 内存目录。
+fn ensure_live_catalog_loaded(force: bool) -> Result<String, Box<dyn std::error::Error>> {
+    use std::sync::Mutex;
     use std::time::SystemTime;
 
-    struct CachedMatcher {
+    struct LoadedCatalogStamp {
         path: std::path::PathBuf,
         modified: Option<SystemTime>,
         len: u64,
-        matcher: Arc<Value>,
-        hash: u128,
     }
 
-    static ENGINE: OnceLock<(Value, u128)> = OnceLock::new();
-    static LIVE_MATCHER: Mutex<Option<CachedMatcher>> = Mutex::new(None);
+    static LOADED_STAMP: Mutex<Option<LoadedCatalogStamp>> = Mutex::new(None);
 
-    let (engine, engine_hash) = ENGINE.get_or_init(|| {
-        let raw = include_str!(
-            "../../configs/unidic-nlp/constructions/compiled/construction_matcher.json"
-        );
-        (serde_json::from_str(raw).unwrap(), fnv1a_128(raw.as_bytes()))
-    });
     let path = root().join("configs/unidic-nlp/constructions/compiled/construction_matcher.json");
     if let Ok(meta) = std::fs::metadata(&path) {
         if meta.is_file() {
             let modified = meta.modified().ok();
             let len = meta.len();
-            let cached = {
-                let guard = LIVE_MATCHER.lock().unwrap();
+            let unchanged = !force && {
+                let guard = LOADED_STAMP.lock().unwrap();
                 guard
                     .as_ref()
-                    .filter(|c| c.path == path && c.modified == modified && c.len == len)
-                    .map(|c| (Arc::clone(&c.matcher), c.hash))
+                    .is_some_and(|s| s.path == path && s.modified == modified && s.len == len)
             };
-            let (matcher, live_hash) = match cached {
-                Some(pair) => pair,
-                None => {
-                    let bytes = std::fs::read(&path)?;
-                    let hash = fnv1a_128(&bytes);
-                    let parsed = Arc::new(serde_json::from_slice(&bytes)?);
-                    *LIVE_MATCHER.lock().unwrap() = Some(CachedMatcher {
-                        path,
-                        modified,
-                        len,
-                        matcher: Arc::clone(&parsed),
-                        hash,
-                    });
-                    (parsed, hash)
-                }
-            };
-            let sig = format!("{live_hash:032x}:{engine_hash:032x}");
-            return if force {
-                work.sync_catalog_forced(&matcher, engine, &sig)
-            } else {
-                work.sync_catalog_if_needed(&matcher, engine, &sig)
-            };
+            if unchanged {
+                return Ok(readux_core::annotation::catalog_revision());
+            }
+            let raw = std::fs::read_to_string(&path)?;
+            let rev = readux_core::annotation::reload_catalog_from_str(&raw)?;
+            *LOADED_STAMP.lock().unwrap() = Some(LoadedCatalogStamp {
+                path,
+                modified,
+                len,
+            });
+            return Ok(rev);
         }
     }
-    let sig = format!("{engine_hash:032x}:{engine_hash:032x}");
-    if force {
-        work.sync_catalog_forced(engine, engine, &sig)
-    } else {
-        work.sync_catalog_if_needed(engine, engine, &sig)
-    }
+    Ok(readux_core::annotation::catalog_revision())
 }
 
 fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::error::Error>> {

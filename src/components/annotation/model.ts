@@ -81,6 +81,8 @@ export interface AnnotationRow {
   provenance: string | null;
   split?: string | null;
   stale: number;
+  unmatched?: boolean;
+  option_missing?: boolean;
   id: number;
   offset: number;
   unit: number;
@@ -174,6 +176,8 @@ export interface AnnotationDetail {
   split?: string | null;
   book_split?: string | null;
   stale: number;
+  unmatched?: boolean;
+  option_missing?: boolean;
   id: number;
   sentence_start: number;
   status: Status;

@@ -18,7 +18,17 @@ use std::{
 mod dataset;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
-const SCHEMA_VERSION: i64 = 2;
+/// 返回当前活跃构式匹配目录的修订号。
+pub fn catalog_revision() -> String {
+    readux_nlp::construction::catalog_revision()
+}
+
+/// 热重载构式匹配目录（开发态免重启桌面端生效）。
+pub fn reload_catalog_from_str(json_str: &str) -> std::result::Result<String, String> {
+    readux_nlp::construction::reload_catalog_from_str(json_str)
+}
+
+const SCHEMA_VERSION: i64 = 3;
 const DEFAULT_PAGE_SIZE: usize = 40;
 const MAX_PAGE_SIZE: usize = 2000;
 const RECENT_PLANS_LIMIT: usize = 6;
@@ -188,14 +198,6 @@ fn create_fresh_schema(db: &Connection) -> Result<()> {
             genre TEXT,
             split TEXT
         );
-        CREATE TABLE IF NOT EXISTS rule_cache (
-            id TEXT PRIMARY KEY,
-            policy TEXT
-        );
-        CREATE TABLE IF NOT EXISTS rule_shapes (
-            id TEXT PRIMARY KEY,
-            shape TEXT
-        );
         CREATE TABLE IF NOT EXISTS quotas (
             category TEXT,
             genre TEXT,
@@ -223,16 +225,18 @@ fn create_indexes_and_views(db: &Connection) -> Result<()> {
             ON samples(book, version, category, status, origin, provenance, split) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_sentence_hash
             ON samples(book, version, sentence_hash) WHERE archived=0;
-        CREATE INDEX IF NOT EXISTS idx_samples_unsynced
-            ON samples(rule_id) WHERE archived=0 AND stale NOT IN (2, 3) AND policy IS NULL;
         CREATE INDEX IF NOT EXISTS idx_contexts_book_hash
             ON contexts(book, sentence_hash);
+        DROP TABLE IF EXISTS rule_cache;
+        DROP TABLE IF EXISTS rule_shapes;
+        DROP INDEX IF EXISTS idx_samples_unsynced;
+        DROP INDEX IF EXISTS sample_rule;
         DROP VIEW IF EXISTS pool;
         CREATE VIEW pool AS
             SELECT s.id, s.book, s.version, s.unit, s.sentence, s.offset, s.decision_id,
                    s.layer, s.category, s.surface, s.excerpt, s.status,
                    s.suggestion, s.reason, s.selected, s.scores, s.note,
-                   s.policy, s.context_version, s.origin, s.assisted, s.provenance,
+                   s.context_version, s.origin, s.assisted, s.provenance,
                    s.model, s.confidence, s.rubric_version, s.stale, s.rule_id,
                    s.options, s.archived, s.sentence_hash,
                    b.author, b.genre,
@@ -279,6 +283,16 @@ fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Result<()> {
         return create_fresh_schema(db);
     }
 
+    // v2 -> v3 轻量平滑升级：废除 stale=1/3 与规则同步缓存表，无需重建大表。
+    if user_ver == 2 {
+        let tx = db.transaction()?;
+        tx.execute("UPDATE samples SET stale=0 WHERE stale IN (1, 3)", [])?;
+        create_indexes_and_views(&tx)?;
+        tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        tx.commit()?;
+        return Ok(());
+    }
+
     let has_rows: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM samples)", [], |r| r.get(0))?;
     if has_rows {
         backup_v1_database(db, path)?;
@@ -300,8 +314,6 @@ fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Result<()> {
         CREATE TABLE IF NOT EXISTS corpus (
             book TEXT PRIMARY KEY, version TEXT NOT NULL, author TEXT, genre TEXT, split TEXT
         );
-        CREATE TABLE IF NOT EXISTS rule_cache (id TEXT PRIMARY KEY, policy TEXT);
-        CREATE TABLE IF NOT EXISTS rule_shapes (id TEXT PRIMARY KEY, shape TEXT);
         CREATE TABLE IF NOT EXISTS quotas (
             category TEXT, genre TEXT, split TEXT, target INTEGER,
             PRIMARY KEY(category, genre, split)
@@ -473,7 +485,7 @@ fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Result<()> {
                coalesce(s.excerpt,''), coalesce(s.status,'pending'), s.suggestion, s.reason,
                s.selected, s.scores, coalesce(s.note,''), s.policy, s.context_version,
                s.origin, coalesce(s.assisted,0), s.provenance, s.model, s.confidence,
-               s.rubric_version, coalesce(s.stale,0), s.rule_id, s.options,
+               s.rubric_version, CASE WHEN coalesce(s.stale,0) IN (1,3) THEN 0 ELSE coalesce(s.stale,0) END, s.rule_id, s.options,
                coalesce(s.archived,0), s.split,
                CASE WHEN coalesce(s.sentence_hash,0) != 0 THEN s.sentence_hash
                     ELSE coalesce(c.sentence_hash, 0) END
@@ -580,16 +592,15 @@ fn migrate_catalog_suffix_if_needed(tx: &Connection, book: &str, v: &str) -> Res
             )
             .optional()?;
         let point: DecisionPoint = rmp_serde::from_slice(&blob)?;
-        if let Some((new_id, new_blob)) = target {
+        if let Some((new_id, _new_blob)) = target {
             if edited {
-                let new: DecisionPoint = rmp_serde::from_slice(&new_blob)?;
                 count += tx.execute(
                     "UPDATE samples SET (status,suggestion,reason,selected,scores,note)=
                      (SELECT status,suggestion,reason,selected,scores,note FROM samples WHERE id=?),
-                     stale=?,origin='legacy',provenance='legacy'
+                     stale=0,origin='legacy',provenance='legacy'
                      WHERE id=? AND status='pending' AND suggestion IS NULL AND selected IS NULL
                      AND scores IS NULL AND note='' AND reason IS NULL",
-                    params![id, options(&point) != options(&new), new_id],
+                    params![id, new_id],
                 )?;
                 tx.execute(
                     "UPDATE samples
@@ -879,21 +890,123 @@ impl Workspace {
     }
 
     const ROW_COLUMNS: &'static str =
-        "id,unit,offset,layer,category,surface,excerpt,status,scores,book,stale,origin,provenance";
+        "id,unit,offset,layer,category,surface,excerpt,status,scores,book,stale,origin,provenance,selected,rule_id,options";
+
+    fn compute_row_option_missing(
+        layer: &str,
+        category: &str,
+        rule_id: Option<&str>,
+        selected: Option<&str>,
+        options_csv: Option<&str>,
+    ) -> bool {
+        let Some(sel) = selected.filter(|s| !s.is_empty()) else {
+            return false;
+        };
+        if matches!(layer, "relation" | "construction" | "group") {
+            if let Some(rid) = rule_id {
+                if let Some((_, live_opts)) =
+                    readux_nlp::construction::active_rule_disambiguation(rid, category)
+                {
+                    if !live_opts.is_empty() {
+                        return !live_opts.iter().any(|o| o.option_id == sel);
+                    }
+                }
+            }
+        }
+        if let Some(csv) = options_csv {
+            if !csv.is_empty() {
+                return !csv.split(',').any(|o| o == sel);
+            }
+        }
+        false
+    }
+
+    fn overlay_point_from_catalog(point: &mut DecisionPoint) {
+        let Some((rule_id, entry_id)) = (match &point.target {
+            DecisionTarget::L9Construction {
+                rule_id, entry_id, ..
+            }
+            | DecisionTarget::L9Relation {
+                rule_id, entry_id, ..
+            }
+            | DecisionTarget::L9MorphologyGroup {
+                rule_id, entry_id, ..
+            } => Some((rule_id.as_str(), entry_id.as_str())),
+            _ => None,
+        }) else {
+            return;
+        };
+        let Some((live_tier, mut live_options)) =
+            readux_nlp::construction::active_rule_disambiguation(rule_id, entry_id)
+        else {
+            return;
+        };
+        if live_options.is_empty() {
+            return;
+        }
+        if let Some(fb) = point
+            .options
+            .iter()
+            .find(|o| o.is_fallback)
+            .map(|o| o.option_id.clone())
+        {
+            if live_options.iter().any(|o| o.option_id == fb) {
+                for opt in &mut live_options {
+                    opt.is_fallback = opt.option_id == fb;
+                }
+            }
+        }
+        point.initial_tier = live_tier;
+        point.options = live_options;
+    }
+
+    fn compute_detail_option_missing(
+        point: &DecisionPoint,
+        selected: Option<&str>,
+        scores: Option<&Value>,
+    ) -> bool {
+        let valid = |opt_id: &str| point.options.iter().any(|o| o.option_id == opt_id);
+        if let Some(sel) = selected.filter(|s| !s.is_empty()) {
+            if !valid(sel) {
+                return true;
+            }
+        }
+        if let Some(Value::Object(map)) = scores {
+            if map.keys().any(|k| !valid(k)) {
+                return true;
+            }
+        }
+        false
+    }
 
     fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
+        let layer: String = r.get("layer")?;
+        let category: String = r.get("category")?;
+        let stale: i64 = r.get("stale")?;
+        let selected: Option<String> = r.get("selected")?;
+        let rule_id: Option<String> = r.get("rule_id")?;
+        let options_csv: Option<String> = r.get("options")?;
+        let option_missing = Self::compute_row_option_missing(
+            &layer,
+            &category,
+            rule_id.as_deref(),
+            selected.as_deref(),
+            options_csv.as_deref(),
+        );
         Ok(json!({
             "id": r.get::<_, i64>("id")?,
             "unit": r.get::<_, usize>("unit")?,
             "offset": r.get::<_, usize>("offset")?,
-            "layer": r.get::<_, String>("layer")?,
-            "category": r.get::<_, String>("category")?,
+            "layer": layer,
+            "category": category,
             "surface": r.get::<_, String>("surface")?,
             "excerpt": r.get::<_, String>("excerpt")?,
             "status": r.get::<_, String>("status")?,
             "has_scores": r.get::<_, Option<String>>("scores")?.is_some(),
             "book_id": r.get::<_, String>("book")?,
-            "stale": r.get::<_, i64>("stale")?,
+            "stale": stale,
+            "unmatched": stale == 2,
+            "option_missing": option_missing,
             "origin": r.get::<_, Option<String>>("origin")?,
             "provenance": r.get::<_, Option<String>>("provenance")?,
             "split": r.get::<_, Option<String>>("split")?
@@ -901,7 +1014,7 @@ impl Workspace {
     }
 
     fn rows(db: &Connection, book: &str, v: &str, unit: Option<usize>) -> Result<Vec<Value>> {
-        let sql = "SELECT s.id,s.unit,s.offset,s.layer,s.category,s.surface,s.excerpt,s.status,s.scores,s.book,s.stale,s.origin,s.provenance,
+        let sql = "SELECT s.id,s.unit,s.offset,s.layer,s.category,s.surface,s.excerpt,s.status,s.scores,s.book,s.stale,s.origin,s.provenance,s.selected,s.rule_id,s.options,
                           coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS split
                    FROM samples s LEFT JOIN corpus b ON b.book=s.book AND b.version=s.version
                    WHERE s.book=?1 AND s.version=?2 AND (?3 IS NULL OR s.unit=?3)
@@ -1034,10 +1147,10 @@ impl Workspace {
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
 
-        // 3) 整书过期/待刷新统计
-        let (stale_unit_count, clearable_stale_count): (usize, usize) = db.query_row(
-            "SELECT count(DISTINCT CASE WHEN stale IN (2, 3) THEN unit END),
-                    count(*) FILTER (WHERE stale IN (1, 3))
+        // 3) 整书未命中段落统计（仅 stale=2 为当前规则不再命中的已编辑样本）
+        let (stale_unit_count, unmatched_count): (usize, usize) = db.query_row(
+            "SELECT count(DISTINCT CASE WHEN stale=2 THEN unit END),
+                    count(*) FILTER (WHERE stale=2)
              FROM samples WHERE book=?1 AND version=?2 AND archived=0",
             params![book, v],
             |r| Ok((r.get(0)?, r.get(1)?)),
@@ -1072,7 +1185,7 @@ impl Workspace {
 
         let list_sql = format!(
             "SELECT s.id, s.unit, s.offset, s.layer, s.category, s.surface, s.excerpt, s.status, s.scores,
-                    s.book, s.stale, s.origin, s.provenance,
+                    s.book, s.stale, s.origin, s.provenance, s.selected, s.rule_id, s.options,
                     coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS split
              FROM samples s
              LEFT JOIN corpus b ON b.book=s.book AND b.version=s.version
@@ -1113,7 +1226,8 @@ impl Workspace {
                 },
                 "categories": categories,
                 "stale_unit_count": stale_unit_count,
-                "clearable_stale_count": clearable_stale_count,
+                "unmatched_count": unmatched_count,
+                "clearable_stale_count": 0,
             }
         }))
     }
@@ -1145,10 +1259,10 @@ impl Workspace {
         if !exists {
             return Err("正文已更新，请重新打开该书".into());
         }
-        self.extract_unit(service, &plan, index)
+        self.extract_unit_with_mode(service, &plan, index, true)
     }
 
-    /// 批量并行重析存在 `stale IN (2, 3)` 样本的文本段，在单事务中完成更新与待标注物理清理。
+    /// 批量并行重析存在未命中样本（`stale = 2`）的文本段，显式绕过 Layer B 缓存以使用最新规则与分析代码。
     pub fn refresh_stale_units<F>(
         &self,
         service: &AnalysisService,
@@ -1162,7 +1276,7 @@ impl Workspace {
             let rows = db
                 .prepare(
                     "SELECT DISTINCT book, unit FROM samples
-                     WHERE archived=0 AND stale IN (2, 3) AND (?1 IS NULL OR book=?1)
+                     WHERE archived=0 AND stale=2 AND (?1 IS NULL OR book=?1)
                      ORDER BY book, unit",
                 )?
                 .query_map([book_filter], |r| Ok((r.get::<_, String>(0)?, r.get::<_, usize>(1)?)))?
@@ -1236,7 +1350,7 @@ impl Workspace {
                         let (prepared, routing) = plan.unit_input(unit_idx);
                         let item = service
                             .engine()
-                            .analyze_complete(&prepared, routing, range, generation)
+                            .analyze_complete_fresh(&prepared, routing, range, generation)
                             .map(|res| (unit_idx, start, range, res.0));
                         analyzed.lock().unwrap().push(item);
                     });
@@ -1281,12 +1395,12 @@ impl Workspace {
         Ok(json!({ "refreshed_units": total_units, "books": book_count }))
     }
 
-    /// 将当前仍命中规则但挂起 `stale IN (1, 3)` 的样本标记直接归零，保留已同步的最新候选项。
+    /// 清除挂起的未命中/过期标记。
     pub fn clear_stale(&self, book_filter: Option<&str>) -> Result<Value> {
         self.with_write_db(|db| {
             let cleared = db.execute(
                 "UPDATE samples SET stale=0
-                 WHERE archived=0 AND stale IN (1, 3) AND (?1 IS NULL OR book=?1)",
+                 WHERE archived=0 AND stale!=0 AND (?1 IS NULL OR book=?1)",
                 [book_filter],
             )?;
             Ok(json!({ "cleared": cleared }))
@@ -1295,10 +1409,16 @@ impl Workspace {
 
     pub fn extract(&self, service: &AnalysisService, book: &str, index: usize) -> Result<Value> {
         let plan = self.plan(book)?;
-        self.extract_unit(service, &plan, index)
+        self.extract_unit_with_mode(service, &plan, index, false)
     }
 
-    fn extract_unit(&self, service: &AnalysisService, plan: &DocumentPlan, index: usize) -> Result<Value> {
+    fn extract_unit_with_mode(
+        &self,
+        service: &AnalysisService,
+        plan: &DocumentPlan,
+        index: usize,
+        bypass_layer_b: bool,
+    ) -> Result<Value> {
         let book = &plan.id;
         let v = version(plan);
         let unit = plan.units.get(index).ok_or("分析范围超出正文")?;
@@ -1306,10 +1426,17 @@ impl Workspace {
         let range = unit.anchor.char_range.map(|x| x - start);
         let (prepared, routing) = plan.unit_input(index);
         let generation = service.cancellation().load(Ordering::Relaxed);
-        let doc = service
-            .engine()
-            .analyze_complete(&prepared, routing, range, generation)?
-            .0;
+        let doc = if bypass_layer_b {
+            service
+                .engine()
+                .analyze_complete_fresh(&prepared, routing, range, generation)?
+                .0
+        } else {
+            service
+                .engine()
+                .analyze_complete(&prepared, routing, range, generation)?
+                .0
+        };
         let rows = self.with_write_db(|db| {
             let tx = db.transaction()?;
             let sentence_starts: Vec<_> = doc
@@ -1462,8 +1589,7 @@ impl Workspace {
             if let Some(sid) = matched_id {
                 tx.execute(
                     "UPDATE samples SET unit=?1, sentence=?2, excerpt=?3, rule_id=?4,
-                     stale=CASE WHEN (stale=11 OR options IS NOT ?5) AND status!='pending' THEN 1 ELSE 0 END,
-                     options=?5, decision_id=?6, context_version=?7, policy=NULL, sentence_hash=?8
+                     stale=0, options=?5, decision_id=?6, context_version=?7, sentence_hash=?8
                      WHERE id=?9",
                     params![
                         index,
@@ -1562,7 +1688,8 @@ impl Workspace {
     fn row_to_sample(row: &rusqlite::Row<'_>) -> Result<Value> {
         let id: i64 = row.get(0)?;
         let unit: usize = row.get(1)?;
-        let point: DecisionPoint = rmp_serde::from_slice(&row.get::<_, Vec<u8>>(2)?)?;
+        let mut point: DecisionPoint = rmp_serde::from_slice(&row.get::<_, Vec<u8>>(2)?)?;
+        Self::overlay_point_from_catalog(&mut point);
         let sentence: SentenceInput = rmp_serde::from_slice(&row.get::<_, Vec<u8>>(3)?)?;
         let sentence_start: usize = row.get(10)?;
         let context_start = row.get::<_,usize>(9)?.saturating_sub(point.target_char_range[0]);
@@ -1570,17 +1697,25 @@ impl Workspace {
             Some(raw) if !raw.trim().is_empty() => serde_json::from_str::<Value>(&raw)?,
             _ => Value::Null,
         };
+        let selected: Option<String> = row.get(7)?;
+        let stale: i64 = row.get(21)?;
+        let option_missing = Self::compute_detail_option_missing(
+            &point,
+            selected.as_deref(),
+            if scores.is_null() { None } else { Some(&scores) },
+        );
         Ok(
             json!({"id":id,"book_id":row.get::<_,String>(12)?,"text_version":row.get::<_,String>(13)?,"unit":unit,"context_start":context_start,
             "category":row.get::<_,String>(14)?,"layer":row.get::<_,String>(15)?,
             "origin":row.get::<_,Option<String>>(16)?,"provenance":row.get::<_,Option<String>>(17)?,
             "model":row.get::<_,Option<String>>(18)?,"confidence":row.get::<_,Option<f64>>(19)?,
-            "rubric_version":row.get::<_,Option<i64>>(20)?,"stale":row.get::<_,i64>(21)?,
+            "rubric_version":row.get::<_,Option<i64>>(20)?,"stale":stale,
+            "unmatched":stale == 2,"option_missing":option_missing,
             "genre":row.get::<_,Option<String>>(22)?,"split":row.get::<_,Option<String>>(23)?,"author":row.get::<_,Option<String>>(24)?,
             "book_split":row.get::<_,Option<String>>(25)?,
             "offset":row.get::<_,usize>(9)?,"sentence_start":sentence_start,"decision_id":point.decision_id,"point":point,"sentence":sentence,
             "status":row.get::<_,String>(4)?,"suggestion":row.get::<_,Option<String>>(5)?,
-            "reason":row.get::<_,Option<String>>(6)?,"selected_option_id":row.get::<_,Option<String>>(7)?,
+            "reason":row.get::<_,Option<String>>(6)?,"selected_option_id":selected,
             "confidence_scores":scores,"note":row.get::<_,String>(8)?}),
         )
     }
@@ -1635,6 +1770,13 @@ impl Workspace {
                     params![id, book],
                 )?;
                 return Ok(json!({ "id": id, "archived": true }));
+            }
+            if status == "keep_unmatched" {
+                db.execute(
+                    "UPDATE samples SET stale=0 WHERE id=?1 AND (?2='' OR book=?2) AND archived=0",
+                    params![id, book],
+                )?;
+                return Self::sample(db, book, id);
             }
             let (selected, scores_json) = match status {
                 "confirmed" => match scores.filter(|m| !m.is_empty()) {
@@ -1716,6 +1858,21 @@ impl Workspace {
     ) -> Result<Value> {
         self.with_write_db(|db| {
             let sample = Self::sample(db, book, id)?;
+            if sample["stale"] == 2 {
+                return Err("当前规则不再命中该样本，请先核对、归档或刷新文本段".into());
+            }
+            if synthesis {
+                let st = sample["status"].as_str().unwrap_or_default();
+                if st != "pending" {
+                    return Err("批量合成仅支持待标注状态的样本".into());
+                }
+                if sample["split"].as_str() != Some("train") {
+                    return Err("批量合成仅限训练集样本，评估集仅限人工标注".into());
+                }
+                if !sample["origin"].is_null() && sample["origin"] != "synthesis" {
+                    return Err("该样本已分配至其他人工抽样队列，不可用于批量合成".into());
+                }
+            }
             let option = valid_choice(&sample, option)?;
             if db.execute(
                 "UPDATE samples SET suggestion=?1,reason=?2,model=?3,confidence=?4,rubric_version=?5,
@@ -1723,13 +1880,11 @@ impl Workspace {
                  origin=CASE WHEN ?6 THEN 'synthesis' ELSE coalesce(origin,'manual') END,
                  provenance=CASE WHEN ?6 OR origin='synthesis' THEN 'llm_synth' ELSE 'llm_assist' END,assisted=1,
                  selected=CASE WHEN ?6 OR origin='synthesis' THEN ?1 ELSE selected END
-                 WHERE id=?7 AND stale!=2 AND status IN ('pending','review','doubt')
-                 AND (?6=0 OR (status='pending' AND (origin IS NULL OR origin='synthesis') AND id IN
-                  (SELECT id FROM pool WHERE split='train')))",
+                 WHERE id=?7 AND stale!=2 AND status IN ('pending','review','doubt')",
                 params![option, reason, model, confidence, revision, synthesis, id],
             )? == 0
             {
-                return Err("请核对样本状态与所属数据集".into());
+                return Err("仅待标注、待审校或存疑样本支持生成模型建议".into());
             }
             Self::sample(db, book, id)
         })
@@ -2205,7 +2360,8 @@ mod tests {
         let d3 = work.detail("book1", 103).unwrap();
         assert_eq!(d3["status"], "confirmed");
         assert_eq!(d3["selected_option_id"], "obsolete");
-        assert_eq!(d3["stale"], 1);
+        assert_eq!(d3["stale"], 0);
+        assert_eq!(d3["option_missing"], true);
         assert_eq!(d3["note"], "旧备注");
 
         let d4 = work.detail("book1", 104).unwrap();
@@ -2897,66 +3053,134 @@ mod tests {
     }
 
     #[test]
-    fn sync_catalog_marks_stale_1_on_option_change_and_stale_3_on_shape_change() {
-        let tmp = TempWorkspace::new("readux_ann_sync_catalog");
-        tmp.work.open("b1", "家で本を読む。").unwrap();
-        seed_sample_at(&tmp.work, "b1", 1, 1, "d_pending");
-        seed_sample_at(&tmp.work, "b1", 2, 3, "d_confirmed");
-        tmp.work
-            .review("b1", 2, "confirmed", Some("loc".into()), None, "")
-            .unwrap();
-
-        let make_matcher = |candidates: &[&str], hard: &[&str], trigger: &str| {
-            let mut display = serde_json::Map::new();
-            for c in candidates {
-                display.insert((*c).into(), json!({"label": c, "gloss": c}));
+    fn runtime_catalog_overlay_reflects_live_options_and_flags_option_missing_without_db_writes() {
+        struct CatalogReset;
+        impl Drop for CatalogReset {
+            fn drop(&mut self) {
+                let _ = readux_nlp::construction::reload_catalog_from_str(
+                    readux_nlp::construction::CATALOG_SOURCE,
+                );
             }
-            json!({
-                "rules": [],
-                "relation_rules": [{
-                    "id": "rule.de",
-                    "entry_id": "で",
-                    "trigger": trigger,
-                    "disambiguation_pool": {
-                        "default_tier": "fast_local",
-                        "default_sense_id": "loc",
-                        "candidate_pool": candidates,
-                        "hard_branches": hard,
-                        "sense_display_map": display
-                    }
-                }],
-                "morphology_group_rules": []
-            })
+        }
+        let _reset = CatalogReset;
+
+        let base: Value = serde_json::from_str(readux_nlp::construction::CATALOG_SOURCE).unwrap();
+        let make_catalog_with_rule = |candidates: &[&str], loc_label: &str, loc_gloss: &str| {
+            let mut doc = base.clone();
+            let mut display = serde_json::Map::new();
+            for &c in candidates {
+                if c == "loc" {
+                    display.insert(c.into(), json!({"label": loc_label, "gloss": loc_gloss}));
+                } else {
+                    display.insert(c.into(), json!({"label": c, "gloss": format!("{c}_gloss")}));
+                }
+            }
+            let mut synthetic = doc["relation_rules"].as_array().unwrap()[0].clone();
+            synthetic["id"] = json!("rule.test.overlay");
+            synthetic["entry_id"] = json!("で");
+            synthetic["disambiguation_pool"] = json!({
+                "default_tier": "fast_local",
+                "default_sense_id": candidates[0],
+                "candidate_pool": candidates,
+                "hard_branches": [],
+                "sense_display_map": display
+            });
+            doc["relation_rules"].as_array_mut().unwrap().push(synthetic);
+            serde_json::to_string(&doc).unwrap()
         };
 
-        // 1) 初始同步：仅填充 policy 与候选显示，不触发 stale
-        let m1 = make_matcher(&["loc", "means"], &[], "v1");
-        let n1 = tmp.work.sync_catalog(&m1, &m1).unwrap();
-        assert_eq!(n1, 2);
-        assert_eq!(tmp.work.detail("b1", 1).unwrap()["stale"], 0);
-        assert_eq!(tmp.work.detail("b1", 2).unwrap()["stale"], 0);
+        readux_nlp::construction::reload_catalog_from_str(&make_catalog_with_rule(
+            &["loc", "means"],
+            "场所",
+            "旧地点释义",
+        ))
+        .unwrap();
 
-        // 2) 候选池增减：已确认样本标为 stale=1，待标注样本静默更新候选并保持 stale=0
-        let m2 = make_matcher(&["loc", "means", "cause"], &[], "v1");
-        let n2 = tmp.work.sync_catalog(&m2, &m2).unwrap();
-        assert_eq!(n2, 2);
-        let d_pending = tmp.work.detail("b1", 1).unwrap();
-        assert_eq!(d_pending["stale"], 0);
-        assert_eq!(d_pending["point"]["options"].as_array().unwrap().len(), 3);
-        let d_confirmed = tmp.work.detail("b1", 2).unwrap();
-        assert_eq!(d_confirmed["stale"], 1);
-        assert_eq!(d_confirmed["point"]["options"].as_array().unwrap().len(), 3);
+        let tmp = TempWorkspace::new("readux_ann_overlay");
+        tmp.work.open("b1", "家で本を読む。").unwrap();
+        tmp.work.register("b1", "著者", "小説", "train").unwrap();
+        let plan = tmp.work.plan("b1").unwrap();
+        let v = version(&plan);
+        {
+            let db = tmp.work.db().unwrap();
+            let sentence = make_sentence("家で本を読む。");
+            let mut point = make_point("d_overlay", &["loc", "means"]);
+            point.target = DecisionTarget::L9Relation {
+                relation_id: "r1".into(),
+                l7_ref_id: "l1".into(),
+                rule_id: "rule.test.overlay".into(),
+                entry_id: "で".into(),
+            };
+            let sent_hash = dataset::hash_sentence_64(&dataset::normalize_sentence_key("家で本を読む。"));
+            db.execute(
+                "INSERT OR REPLACE INTO contexts(book,version,unit,sentence,payload,origin,sentence_hash)
+                 VALUES(?,?,?,?,?,?,?)",
+                params!["b1", &v, 0usize, 0usize, rmp_serde::to_vec_named(&sentence).unwrap(), 0usize, sent_hash],
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,rule_id,options,sentence_hash)
+                 VALUES(1,'b1',?,0,0,1,'d_overlay','relation','で','で','家で本を読む。','rule.test.overlay','loc,means',?)",
+                params![&v, sent_hash],
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO sample_payloads(sample_id, point) VALUES(1, ?)",
+                params![rmp_serde::to_vec_named(&point).unwrap()],
+            )
+            .unwrap();
+        }
+        tmp.work
+            .review("b1", 1, "confirmed", Some("loc".into()), None, "")
+            .unwrap();
+        {
+            let db = tmp.work.db().unwrap();
+            db.execute("UPDATE samples SET origin='random' WHERE id=1", []).unwrap();
+        }
 
-        // 3) 匹配条件 / hard_branches 变化：标记 stale=3 等待重分析，但仍同步更新候选选项避免列表选项数不一致
-        let m3 = make_matcher(&["loc", "means", "cause", "scope"], &["cause"], "v2");
-        let n3 = tmp.work.sync_catalog(&m3, &m3).unwrap();
-        assert!(n3 >= 2);
-        let d_stale3_pending = tmp.work.detail("b1", 1).unwrap();
-        let d_stale3_confirmed = tmp.work.detail("b1", 2).unwrap();
-        assert_eq!(d_stale3_pending["stale"], 3);
-        assert_eq!(d_stale3_confirmed["stale"], 3);
-        assert_eq!(d_stale3_pending["point"]["options"].as_array().unwrap().len(), 4);
-        assert_eq!(d_stale3_confirmed["point"]["options"].as_array().unwrap().len(), 4);
+        // 1) 修改词条文案与新增候选后，零 DB 写入即可读到最新 label/gloss/options，且 stale 仍为 0
+        readux_nlp::construction::reload_catalog_from_str(&make_catalog_with_rule(
+            &["loc", "means", "cause"],
+            "空间场所",
+            "新版释义",
+        ))
+        .unwrap();
+        let updated_detail = tmp.work.detail("b1", 1).unwrap();
+        assert_eq!(updated_detail["stale"], 0);
+        assert_eq!(updated_detail["option_missing"], false);
+        let opts = updated_detail["point"]["options"].as_array().unwrap();
+        assert_eq!(opts.len(), 3);
+        assert_eq!(opts[0]["label"], "空间场所");
+        assert_eq!(opts[0]["gloss"], "新版释义");
+
+        // 2) 若当前目录移除已选选项 loc，读时计算 option_missing=true，统计不丢失，导出严格拦截并报告
+        readux_nlp::construction::reload_catalog_from_str(&make_catalog_with_rule(
+            &["means", "cause"],
+            "空间场所",
+            "新版释义",
+        ))
+        .unwrap();
+        let missing_detail = tmp.work.detail("b1", 1).unwrap();
+        assert_eq!(missing_detail["option_missing"], true);
+        assert_eq!(missing_detail["stale"], 0);
+        let page = tmp.work.query_page("b1", &PageQuery::default()).unwrap();
+        assert_eq!(page["rows"][0]["option_missing"], true);
+
+        let ov = tmp.work.overview().unwrap();
+        assert_eq!(ov["books"][0]["confirmed"], 1);
+
+        let export_dir = tmp.dir.join("out");
+        std::fs::create_dir_all(&export_dir).unwrap();
+        let exp = tmp.work.export_sets(&export_dir, false, false).unwrap();
+        assert_eq!(exp["train"], 0);
+        assert_eq!(exp["skipped"]["option_missing"], 1);
+
+        // 3) 点击任意新选项即可直接覆写恢复
+        let fixed = tmp
+            .work
+            .review("b1", 1, "confirmed", Some("means".into()), None, "")
+            .unwrap();
+        assert_eq!(fixed["option_missing"], false);
     }
 
     #[test]
@@ -3023,63 +3247,68 @@ mod tests {
     }
 
     #[test]
-    fn sync_catalog_if_needed_skips_unchanged_and_syncs_unsynced_rows() {
-        let tmp = TempWorkspace::new("readux_ann_sync_sig");
-        tmp.work.open("b1", "家で本を読む。").unwrap();
-        seed_sample_at(&tmp.work, "b1", 1, 1, "d1");
+    fn v2_to_v3_migration_clears_legacy_stale_1_3_and_drops_sync_tables() {
+        let tmp = TempWorkspace::new("readux_ann_v2_v3_mig");
+        let text = "家で本を読む。";
+        let plan = DocumentPlan::new(Some("b1".into()), text, Default::default());
+        let cur_v = version(&plan);
+        {
+            let db = tmp.work.db().unwrap();
+            create_fresh_schema(&db).unwrap();
+            db.execute_batch(
+                "CREATE TABLE IF NOT EXISTS rule_cache (id TEXT PRIMARY KEY, policy TEXT);
+                 CREATE TABLE IF NOT EXISTS rule_shapes (id TEXT PRIMARY KEY, shape TEXT);",
+            )
+            .unwrap();
+            db.pragma_update(None, "user_version", 2i64).unwrap();
+        }
+        tmp.work.open("b1", text).unwrap();
+        seed_sample_at(&tmp.work, "b1", 1, 1, "d_s1");
+        seed_sample_at(&tmp.work, "b1", 2, 2, "d_s2");
+        seed_sample_at(&tmp.work, "b1", 3, 3, "d_s3");
+        {
+            let db = tmp.work.db().unwrap();
+            db.execute("UPDATE samples SET stale=1 WHERE id=1", []).unwrap();
+            db.execute("UPDATE samples SET stale=2 WHERE id=2", []).unwrap();
+            db.execute("UPDATE samples SET stale=3 WHERE id=3", []).unwrap();
+            db.pragma_update(None, "user_version", 2i64).unwrap();
+        }
 
-        let matcher = json!({
-            "rules": [],
-            "relation_rules": [{
-                "id": "rule.de",
-                "entry_id": "で",
-                "trigger": "v1",
-                "disambiguation_pool": {
-                    "default_tier": "fast_local",
-                    "default_sense_id": "loc",
-                    "candidate_pool": ["loc", "means"],
-                    "hard_branches": [],
-                    "sense_display_map": {
-                        "loc": {"label": "场所", "gloss": "地点"},
-                        "means": {"label": "手段", "gloss": "方式"}
-                    }
-                }
-            }],
-            "morphology_group_rules": []
-        });
+        // 重建 Workspace 以触发 v2 -> v3 升级
+        let work_v3 = Workspace::new(tmp.dir.join("annotations.sqlite"));
+        let reopened = work_v3.open("b1", text).unwrap();
+        assert_eq!(reopened["page"]["total"], 3);
+        assert_eq!(work_v3.detail("b1", 1).unwrap()["stale"], 0);
+        assert_eq!(work_v3.detail("b1", 2).unwrap()["stale"], 2);
+        assert_eq!(work_v3.detail("b1", 2).unwrap()["unmatched"], true);
+        assert_eq!(work_v3.detail("b1", 3).unwrap()["stale"], 0);
 
-        // 首次带签名同步：写入 policy=1 并记录目录签名
-        assert_eq!(tmp.work.sync_catalog_if_needed(&matcher, &matcher, "sig_v1").unwrap(), 1);
-        // 签名未变且无新增 policy IS NULL 行：直接跳过
-        assert_eq!(tmp.work.sync_catalog_if_needed(&matcher, &matcher, "sig_v1").unwrap(), 0);
-
-        // 模拟提取新增一条 policy IS NULL 的样本：同签名下仍能补齐该行
-        seed_sample_at(&tmp.work, "b1", 2, 3, "d2");
-        assert_eq!(tmp.work.sync_catalog_if_needed(&matcher, &matcher, "sig_v1").unwrap(), 1);
-        assert_eq!(tmp.work.sync_catalog_if_needed(&matcher, &matcher, "sig_v1").unwrap(), 0);
-
-        // 重复打开同书（复用缓存 Plan）结果稳定
-        let reopened = tmp.work.open("b1", "家で本を読む。").unwrap();
-        assert_eq!(reopened["page"]["rows"].as_array().unwrap().len(), 2);
-        assert_eq!(reopened["page"]["total"], 2);
-        assert_eq!(reopened["total"], 1);
+        let db = work_v3.db().unwrap();
+        let ver: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+        assert_eq!(ver, SCHEMA_VERSION);
+        let has_rule_cache: bool = db
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='rule_cache')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(!has_rule_cache);
+        let _ = cur_v;
     }
 
     #[test]
-    fn confirmed_review_and_prediction_do_not_block_on_stale_1_or_3() {
+    fn keep_unmatched_and_prediction_rules_work_without_stale_3_blocking() {
         let tmp = TempWorkspace::new("readux_ann_stale_relax");
         tmp.work.open("b1", "家で本を読む。").unwrap();
         seed_sample_at(&tmp.work, "b1", 1, 1, "d1");
         seed_sample_at(&tmp.work, "b1", 2, 2, "d2");
-        seed_sample_at(&tmp.work, "b1", 3, 3, "d3");
         {
             let db = tmp.work.db().unwrap();
-            db.execute("UPDATE samples SET stale=3 WHERE id=1", []).unwrap();
             db.execute("UPDATE samples SET stale=2 WHERE id=2", []).unwrap();
-            db.execute("UPDATE samples SET stale=3 WHERE id=3", []).unwrap();
         }
 
-        // 1) stale=3 允许写入模型建议，仅 stale=2 禁止
+        // 1) 未命中样本 (stale=2) 禁止写入模型建议，正常样本允许
         let pred = tmp
             .work
             .record_prediction("b1", 1, "loc", "依据", "m1", Some(0.9), 1, false)
@@ -3090,17 +3319,13 @@ mod tests {
             .record_prediction("b1", 2, "loc", "依据", "m1", Some(0.9), 1, false)
             .is_err());
 
-        // 2) 人工确认直接将 stale=3 清零；clear_stale 清空 stale=1/3 但保留 stale=2
-        let confirmed = tmp
+        // 2) keep_unmatched 可将未命中标记清除以保留人工标注
+        let kept = tmp
             .work
-            .review("b1", 1, "confirmed", Some("loc".into()), None, "")
+            .review("b1", 2, "keep_unmatched", None, None, "")
             .unwrap();
-        assert_eq!(confirmed["stale"], 0);
-
-        let cleared = tmp.work.clear_stale(Some("b1")).unwrap();
-        assert_eq!(cleared["cleared"], 1);
-        assert_eq!(tmp.work.detail("b1", 3).unwrap()["stale"], 0);
-        assert_eq!(tmp.work.detail("b1", 2).unwrap()["stale"], 2);
+        assert_eq!(kept["stale"], 0);
+        assert_eq!(kept["unmatched"], false);
     }
 
     #[test]

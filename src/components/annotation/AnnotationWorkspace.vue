@@ -35,7 +35,7 @@ import { categoryName, layers, splitNames, states, useAnnotation } from "./useAn
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshStaleUnits, clearStale, staleUnitCount, hasClearableStale, archiveSample, exportSets, setSampleSplit, evaluation,
+  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshStaleUnits, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
   book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done,
   opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
@@ -360,21 +360,24 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <span v-else>{{ registry ? '已入库：' + registry.genre + ' · ' + splitNames[registry.split] : '当前书籍未加入数据集' }}</span>
         <template v-if="current">
           <small>{{ books.find(b => b.id === current?.book_id)?.title }} · {{ current.origin ? originNames[current.origin] : synthesis ? '待模型生成' : '单书自选' }}{{ current.provenance ? ' · ' + labels[current.provenance] : '' }}</small>
-          <strong v-if="current.stale" class="warn">{{
-            current.stale === 1
-              ? '候选已更新，请复核'
-              : current.stale === 2
-                ? '当前规则不再命中本样本（可核对后归档）'
-                : '规则匹配已变更，请刷新文本段'
-          }}</strong>
-          <button
-            v-if="current.stale === 2"
-            :disabled="busy"
-            title="将已不再命中当前规则的样本移入归档"
-            @click="archiveSample(current.id)"
-          >
-            归档本条
-          </button>
+          <strong v-if="current.option_missing" class="warn" title="原选择已不在当前目录候选中，点选任意新选项即可直接更新">原义项已变更</strong>
+          <strong v-if="current.stale === 2" class="warn">当前规则未命中</strong>
+          <template v-if="current.stale === 2">
+            <button
+              :disabled="busy"
+              title="将当前规则未命中的样本移入归档"
+              @click="archiveSample(current.id)"
+            >
+              归档
+            </button>
+            <button
+              :disabled="busy"
+              title="保留该人工标注并清除未命中角标"
+              @click="keepUnmatched(current.id)"
+            >
+              保留
+            </button>
+          </template>
           <button
             :disabled="busy"
             title="编辑当前语法条目的分类准则与消歧分档"
@@ -384,7 +387,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           </button>
           <button
             :disabled="busy"
-            title="重新分析当前样本所在的文本段以更新裁决点"
+            title="绕过缓存重新分析当前样本所在的文本段"
             @click="refreshUnit"
           >
             <RefreshCw :size="14" />刷新本段
@@ -393,25 +396,17 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <button
           v-if="staleUnitCount"
           :disabled="busy"
-          title="后台并行重析全部含过期样本的文本段"
+          title="后台并行重析全部含未命中样本的文本段"
           @click="refreshStaleUnits"
         >
-          <RefreshCw :size="14" />刷新过期段 ({{ staleUnitCount }})
-        </button>
-        <button
-          v-if="hasClearableStale"
-          :disabled="busy"
-          title="保留已同步的候选项并清零待复核/规则变更标记，不阻塞后续标注与合成"
-          @click="clearStale"
-        >
-          清零过期
+          <RefreshCw :size="14" />刷新未命中段 ({{ staleUnitCount }})
         </button>
         <button
           :disabled="busy || !book"
-          title="编译最新规则配置并同步候选项到已提取样本"
+          title="编译并热重载最新构式与释义目录（免重启即刻生效）"
           @click="sync()"
         >
-          <RefreshCw :size="14" />同步规则
+          <RefreshCw :size="14" />重载规则
         </button>
         <small v-if="panel" role="status">{{ statusText }}</small>
       </div>
@@ -620,6 +615,8 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 <strong lang="ja">{{ r.surface || categoryName(r.category) }}</strong>
                 <small>{{ layers[r.layer] }}</small>
                 <small v-if="r.has_scores" class="dist-tag">分布</small>
+                <small v-if="r.option_missing" class="warn">待改选</small>
+                <small v-else-if="r.stale === 2" class="warn">未命中</small>
                 <span class="grow" />
                 <small :class="r.status">{{ states[r.status] }}</small>
               </span>

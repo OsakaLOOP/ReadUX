@@ -320,11 +320,11 @@ impl Workspace {
             .prepare(
                 "SELECT c.book, coalesce(c.author,''), coalesce(c.genre,''), c.split,
                         count(p.id),
-                        count(*) FILTER (WHERE p.status='confirmed' AND p.stale=0),
-                        count(*) FILTER (WHERE p.status='confirmed' AND p.provenance='human' AND p.stale=0),
-                        count(*) FILTER (WHERE p.status='review' AND p.provenance='llm_synth' AND p.stale=0),
+                        count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2),
+                        count(*) FILTER (WHERE p.status='confirmed' AND p.provenance='human' AND p.stale!=2),
+                        count(*) FILTER (WHERE p.status='review' AND p.provenance='llm_synth' AND p.stale!=2),
                         count(*) FILTER (WHERE p.status='doubt'),
-                        count(*) FILTER (WHERE p.status='confirmed' AND p.scores IS NOT NULL AND p.stale=0),
+                        count(*) FILTER (WHERE p.status='confirmed' AND p.scores IS NOT NULL AND p.stale!=2),
                         count(*) FILTER (WHERE p.split='train'),
                         count(*) FILTER (WHERE p.split='calibration'),
                         count(*) FILTER (WHERE p.split='blind_test')
@@ -355,17 +355,17 @@ impl Workspace {
 
         let groups = db.prepare(
             "SELECT category,genre,split,count(DISTINCT book),count(*),
-             count(*) FILTER (WHERE status='pending' AND stale=0 AND (origin IS NULL OR origin='random')),
-             sum(status='confirmed' AND origin='random' AND provenance='human' AND stale=0),
-             sum(status='doubt'),sum(status='review' AND provenance='llm_synth' AND stale=0),
-             sum(stale!=0),max(target),sum(status='confirmed' AND stale=0),
-             sum(status='pending' AND stale=0 AND (origin IS NULL OR origin='synthesis')),
-             count(*) FILTER (WHERE status='pending' AND origin='random' AND stale=0),
-             count(*) FILTER (WHERE status='confirmed' AND stale=0 AND origin IN ('manual','legacy')),
-             count(*) FILTER (WHERE status='confirmed' AND stale=0 AND provenance='llm_verified'),
-             count(*) FILTER (WHERE status='confirmed' AND stale=0 AND provenance='llm_corrected'),
-             count(*) FILTER (WHERE status='confirmed' AND stale=0 AND scores IS NOT NULL),
-             count(*) FILTER (WHERE status='confirmed' AND stale=0 AND provenance='human')
+             count(*) FILTER (WHERE status='pending' AND stale!=2 AND (origin IS NULL OR origin='random')),
+             sum(status='confirmed' AND origin='random' AND provenance='human' AND stale!=2),
+             sum(status='doubt'),sum(status='review' AND provenance='llm_synth' AND stale!=2),
+             sum(stale=2),max(target),sum(status='confirmed' AND stale!=2),
+             sum(status='pending' AND stale!=2 AND (origin IS NULL OR origin='synthesis')),
+             count(*) FILTER (WHERE status='pending' AND origin='random' AND stale!=2),
+             count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND origin IN ('manual','legacy')),
+             count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND provenance='llm_verified'),
+             count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND provenance='llm_corrected'),
+             count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND scores IS NOT NULL),
+             count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND provenance='human')
              FROM pool LEFT JOIN quotas USING(category,genre,split)
              GROUP BY category,genre,split ORDER BY category,split,genre",
         )?.query_map([], |r| Ok(json!({
@@ -412,7 +412,7 @@ impl Workspace {
                 let (split, book, author, status, provenance, has_scores, stale, sent_hash, id) = item?;
                 let counts = split_totals.entry(split.clone()).or_insert([0; 4]);
                 counts[0] += 1;
-                if status == "confirmed" && stale == 0 {
+                if status == "confirmed" && stale != 2 {
                     counts[1] += 1;
                     if provenance.as_deref() == Some("human") {
                         counts[2] += 1;
@@ -434,7 +434,7 @@ impl Workspace {
                         });
                     }
                 }
-                if stale == 0 {
+                if stale != 2 {
                     let key = if sent_hash != 0 { sent_hash } else { -id };
                     split_sents.entry(split).or_default().insert(key);
                 }
@@ -523,7 +523,7 @@ impl Workspace {
                     // 已完成的独立人工判断计入先导配额。
                     let done: usize = tx.query_row(
                         "SELECT count(*) FROM pool WHERE category=? AND genre=? AND split=?
-                        AND status='confirmed' AND origin='random' AND provenance='human' AND stale=0",
+                        AND status='confirmed' AND origin='random' AND provenance='human' AND stale!=2",
                         group,
                         |r| r.get(0),
                     )?;
@@ -532,17 +532,17 @@ impl Workspace {
                     // 按每本书的已抽取数轮流分配，同书内随机排列。
                     order = "origin IS NULL,
                         row_number() OVER (PARTITION BY book ORDER BY origin IS NULL, random()) + coalesce(done,0), random()";
-                    "status='pending' AND stale=0 AND (origin IS NULL OR origin='random')"
+                    "status='pending' AND stale!=2 AND (origin IS NULL OR origin='random')"
                 }
                 "synthesis" if split == "train" => {
                     order = "row_number() OVER (PARTITION BY book ORDER BY random()) + coalesce(done,0),random()";
-                    "status='pending' AND stale=0 AND (origin IS NULL OR origin='synthesis')"
+                    "status='pending' AND stale!=2 AND (origin IS NULL OR origin='synthesis')"
                 }
                 "uncertain" | "audit" if split == "train" => {
                     if mode == "audit" {
                         let n: usize = tx.query_row(
                             "SELECT count(*) FROM pool WHERE category=? AND genre=? AND split=?
-                            AND status='review' AND provenance='llm_synth' AND stale=0",
+                            AND status='review' AND provenance='llm_synth' AND stale!=2",
                             group,
                             |r| r.get(0),
                         )?;
@@ -550,19 +550,20 @@ impl Workspace {
                     } else {
                         order = "confidence IS NULL,confidence ASC,random()";
                     }
-                    "status='review' AND provenance='llm_synth' AND stale=0"
+                    "status='review' AND provenance='llm_synth' AND stale!=2"
                 }
                 "doubt" => "status='doubt'",
-                "stale" => "stale!=0",
+                "stale" | "unmatched" => "stale=2",
                 "browse" => "1",
                 _ => return Err("请选择适用的抽样方式".into()),
             };
             let sql = format!(
                 "SELECT s.id,s.unit,s.offset,s.layer,s.category,s.surface,s.excerpt,s.status,s.scores,
-                        s.book,s.stale,s.origin,s.provenance,s.split FROM pool s LEFT JOIN (SELECT book,count(*) done FROM pool
-                WHERE category=?1 AND split=?3 AND origin=?4 AND status!='pending' GROUP BY book) USING(book)
-                WHERE category=?1 AND genre=?2 AND split=?3
-                               AND ({selection}) ORDER BY {order} LIMIT ?"
+                        s.book,s.stale,s.origin,s.provenance,s.selected,s.rule_id,s.options,s.split
+                 FROM pool s LEFT JOIN (SELECT book,count(*) done FROM pool
+                 WHERE category=?1 AND split=?3 AND origin=?4 AND status!='pending' GROUP BY book) USING(book)
+                 WHERE category=?1 AND genre=?2 AND split=?3
+                                AND ({selection}) ORDER BY {order} LIMIT ?"
             );
             let mut rows = tx
                 .prepare(&sql)?
@@ -600,9 +601,11 @@ impl Workspace {
     ) -> Result<Value> {
         self.with_read_db(|db| {
             let mut raw_samples: HashMap<&str, Vec<(String, Value)>> = HashMap::new();
+            let mut skipped_option_missing = 0usize;
+            let mut skipped_unmatched = 0usize;
             for split in ["blind_test", "calibration", "train"] {
                 let mut query = db.prepare(
-                    "SELECT id FROM pool WHERE split=?1 AND stale=0 AND selected IS NOT NULL AND (
+                    "SELECT id FROM pool WHERE split=?1 AND selected IS NOT NULL AND (
                      (split IN ('calibration','blind_test') AND status='confirmed' AND provenance='human'
                       AND (origin='random' OR (?4 AND origin IN ('manual','legacy'))))
                      OR (split='train' AND (origin IN ('random','synthesis') OR (?2 AND origin IN ('manual','legacy')))
@@ -616,6 +619,14 @@ impl Workspace {
                     |r| r.get::<_, i64>(0),
                 )? {
                     let sample = Self::sample(db, "", id?)?;
+                    if sample["stale"] == 2 || sample["unmatched"] == true {
+                        skipped_unmatched += 1;
+                        continue;
+                    }
+                    if sample["option_missing"] == true {
+                        skipped_option_missing += 1;
+                        continue;
+                    }
                     let sent_text = sample["sentence"]["sentence_text"]
                         .as_str()
                         .unwrap_or_default();
@@ -744,6 +755,10 @@ impl Workspace {
                 "train": kept_train.len(),
                 "calibration": kept_cal.len(),
                 "blind_test": kept_blind.len(),
+                "skipped": {
+                    "option_missing": skipped_option_missing,
+                    "unmatched": skipped_unmatched
+                },
                 "overlap_dropped": {
                     "calibration": dropped_cal,
                     "train": dropped_train
@@ -760,240 +775,5 @@ impl Workspace {
                 }
             }))
         })
-    }
-
-    // 只更新发生变化的候选池。匹配条件变化留待单元重新分析。
-    pub fn sync_catalog(&self, matcher: &Value, embedded: &Value) -> Result<usize> {
-        self.sync_catalog_with_mode(matcher, embedded, None, true)
-    }
-
-    /// 目录签名未变时仅检查未同步样本，避免打开单书时全库扫描。
-    pub fn sync_catalog_if_needed(
-        &self,
-        matcher: &Value,
-        embedded: &Value,
-        catalog_sig: &str,
-    ) -> Result<usize> {
-        self.sync_catalog_with_mode(matcher, embedded, Some(catalog_sig), false)
-    }
-
-    /// 强制执行全量目录同步并刷新持久化签名。
-    pub fn sync_catalog_forced(
-        &self,
-        matcher: &Value,
-        embedded: &Value,
-        catalog_sig: &str,
-    ) -> Result<usize> {
-        self.sync_catalog_with_mode(matcher, embedded, Some(catalog_sig), true)
-    }
-
-    fn sync_catalog_with_mode(
-        &self,
-        matcher: &Value,
-        embedded: &Value,
-        catalog_sig: Option<&str>,
-        force: bool,
-    ) -> Result<usize> {
-        use rusqlite::OptionalExtension;
-        const CATALOG_SIG_KEY: &str = "__catalog_sig__";
-        self.with_write_db(|db| {
-            let tx = db.transaction()?;
-            let sig_matched = if !force {
-                if let Some(sig) = catalog_sig {
-                    let stored: Option<String> = tx
-                        .query_row(
-                            "SELECT policy FROM rule_cache WHERE id=?",
-                            [CATALOG_SIG_KEY],
-                            |r| r.get(0),
-                        )
-                        .optional()?;
-                    stored.as_deref() == Some(sig)
-                } else {
-                    false
-                }
-            } else {
-                false
-            };
-            let ids = if sig_matched {
-                tx.prepare(
-                    "SELECT DISTINCT rule_id FROM samples
-                     WHERE archived=0 AND stale NOT IN (2,3) AND policy IS NULL AND rule_id IS NOT NULL",
-                )?
-                .query_map([], |r| r.get::<_, String>(0))?
-                .collect::<rusqlite::Result<Vec<_>>>()?
-            } else {
-                tx.prepare(
-                    "SELECT DISTINCT rule_id FROM samples WHERE rule_id IS NOT NULL AND archived=0",
-                )?
-                .query_map([], |r| r.get::<_, String>(0))?
-                .collect::<rusqlite::Result<Vec<_>>>()?
-            };
-            if ids.is_empty() && sig_matched {
-                return Ok(0);
-            }
-            let changed = Self::sync_rules(&tx, matcher, embedded, &ids)?;
-            if let Some(sig) = catalog_sig {
-                if !sig_matched {
-                    tx.execute(
-                        "INSERT OR REPLACE INTO rule_cache VALUES(?,?)",
-                        params![CATALOG_SIG_KEY, sig],
-                    )?;
-                }
-            } else {
-                tx.execute("DELETE FROM rule_cache WHERE id=?", [CATALOG_SIG_KEY])?;
-            }
-            tx.commit()?;
-            Ok(changed)
-        })
-    }
-
-    fn sync_rules(
-        tx: &Connection,
-        matcher: &Value,
-        embedded: &Value,
-        ids: &[String],
-    ) -> Result<usize> {
-        use rusqlite::OptionalExtension;
-        let mut changed = 0;
-        fn rules(doc: &Value) -> BTreeMap<&str, &Value> {
-            ["rules", "relation_rules", "morphology_group_rules"]
-                .iter()
-                .flat_map(|k| doc[*k].as_array().into_iter().flatten())
-                .map(|r| (r["id"].as_str().unwrap(), r))
-                .collect()
-        }
-        let live = rules(matcher);
-        let built = rules(embedded);
-        let mut stmt_shape_get = tx.prepare("SELECT shape FROM rule_shapes WHERE id=?")?;
-        let mut stmt_shape_put = tx.prepare("INSERT OR REPLACE INTO rule_shapes VALUES(?,?)")?;
-        let mut stmt_shape_stale = tx.prepare(
-            "UPDATE samples SET stale=3 WHERE rule_id=? AND policy IS NOT NULL
-             AND stale NOT IN (2,3) AND archived=0",
-        )?;
-        let mut stmt_cache_get = tx.prepare("SELECT policy FROM rule_cache WHERE id=?")?;
-        let mut stmt_cache_put = tx.prepare("INSERT OR REPLACE INTO rule_cache VALUES(?,?)")?;
-        let mut stmt_drop_stale = tx.prepare(
-            "UPDATE samples SET stale=3 WHERE rule_id=? AND stale NOT IN (2,3) AND archived=0",
-        )?;
-        let mut stmt_unsynced = tx.prepare(
-            "SELECT s.id,p.point,s.status,s.stale,s.category FROM samples s
-             JOIN sample_payloads p ON p.sample_id=s.id
-             WHERE s.rule_id=? AND s.policy IS NULL AND s.archived=0 AND s.stale!=2",
-        )?;
-        let mut stmt_all = tx.prepare(
-            "SELECT s.id,p.point,s.status,s.stale,s.category FROM samples s
-             JOIN sample_payloads p ON p.sample_id=s.id
-             WHERE s.rule_id=? AND s.archived=0 AND s.stale!=2",
-        )?;
-        let mut stmt_mark_stale = tx.prepare("UPDATE samples SET stale=3 WHERE id=?")?;
-        let mut stmt_update_sample = tx.prepare(
-            "UPDATE samples SET options=?,stale=?,policy=1 WHERE id=?",
-        )?;
-        let mut stmt_update_payload = tx.prepare(
-            "INSERT OR REPLACE INTO sample_payloads(sample_id, point) VALUES(?, ?)",
-        )?;
-
-        for id in ids {
-            let rule = live.get(id.as_str()).copied().unwrap_or(&Value::Null);
-            let pool = &rule["disambiguation_pool"];
-            let mut shape = rule.clone();
-            let mut engine = built.get(id.as_str()).copied().cloned().unwrap_or_default();
-            for item in [&mut shape, &mut engine] {
-                if let Some(obj) = item.as_object_mut() {
-                    obj.remove("disambiguation_pool");
-                    obj.remove("deterministic");
-                }
-            }
-            if let Some(obj) = shape.as_object_mut() {
-                obj.insert("hard_branches".into(), pool["hard_branches"].clone());
-            }
-            if let Some(obj) = engine.as_object_mut() {
-                let built_pool =
-                    &built.get(id.as_str()).copied().unwrap_or(&Value::Null)["disambiguation_pool"];
-                obj.insert("hard_branches".into(), built_pool["hard_branches"].clone());
-            }
-            let policy = pool.to_string();
-            let signature = shape.to_string();
-            let last: Option<String> = stmt_shape_get.query_row([id], |r| r.get(0)).optional()?;
-            if last.as_ref() != Some(&signature) {
-                if last.is_some() {
-                    changed += stmt_shape_stale.execute([id])?;
-                }
-                stmt_shape_put.execute(params![id, signature])?;
-            }
-            let previous: Option<String> =
-                stmt_cache_get.query_row([id], |r| r.get(0)).optional()?;
-            let same = previous.as_deref() == Some(&policy);
-            if pool.is_null() {
-                changed += stmt_drop_stale.execute([id])?;
-                continue;
-            }
-            let shape_mismatch = shape != engine;
-            if shape_mismatch {
-                changed += stmt_drop_stale.execute([id])?;
-            }
-            if !same {
-                stmt_cache_put.execute(params![id, policy])?;
-            }
-            let map_row = |r: &rusqlite::Row<'_>| {
-                Ok((
-                    r.get::<_, i64>(0)?,
-                    r.get::<_, Vec<u8>>(1)?,
-                    r.get::<_, String>(2)?,
-                    r.get::<_, i64>(3)?,
-                    r.get::<_, String>(4)?,
-                ))
-            };
-            let matched = if same && !shape_mismatch {
-                stmt_unsynced
-                    .query_map([id], map_row)?
-                    .collect::<rusqlite::Result<Vec<_>>>()?
-            } else {
-                stmt_all
-                    .query_map([id], map_row)?
-                    .collect::<rusqlite::Result<Vec<_>>>()?
-            };
-            for (sid, blob, status, stale, category) in matched {
-                if category != rule["entry_id"] {
-                    stmt_mark_stale.execute([sid])?;
-                    continue;
-                }
-                let mut point: DecisionPoint = rmp_serde::from_slice(&blob)?;
-                let before = options(&point);
-                point.initial_tier = serde_json::from_value(pool["default_tier"].clone())?;
-                let fallback = point
-                    .options
-                    .iter()
-                    .find(|o| o.is_fallback)
-                    .map(|o| o.option_id.clone());
-                point.options = pool["candidate_pool"]
-                    .as_array()
-                    .ok_or("缺少候选")?
-                    .iter()
-                    .map(|key| {
-                        let key = key.as_str().unwrap();
-                        let display = &pool["sense_display_map"][key];
-                        readux_nlp::disambiguation::DecisionOption {
-                            option_id: key.to_owned(),
-                            global_slot_key: Some(format!("{category}::{key}")),
-                            label: display["label"].as_str().unwrap_or_default().into(),
-                            gloss: display["gloss"].as_str().unwrap_or_default().into(),
-                            is_fallback: fallback.as_deref() == Some(key),
-                        }
-                    })
-                    .collect();
-                let after = options(&point);
-                let next_stale = if stale == 3 || shape_mismatch {
-                    3
-                } else if stale == 1 || (before != after && status != "pending") {
-                    1
-                } else {
-                    0
-                };
-                stmt_update_payload.execute(params![sid, rmp_serde::to_vec_named(&point)?])?;
-                changed += stmt_update_sample.execute(params![after, next_stale, sid])?;
-            }
-        }
-        Ok(changed)
     }
 }
