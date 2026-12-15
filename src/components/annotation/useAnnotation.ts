@@ -458,15 +458,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     syncing.value = true;
     error.value = "";
     try {
-      if (row.book_id === book.value) {
-        await call("extract", { index: row.unit });
-      } else {
-        await invoke("annotation_request", { book: row.book_id, request: {
-          action: "refresh_unit", index: row.unit,
-        } });
-      }
+      await invoke("annotation_request", {
+        book: row.book_id,
+        request: { action: "refresh_unit", index: row.unit },
+      });
       await reloadRows(row.id, false);
-      message.value = "已重新分析当前文本段";
+      message.value = "已绕过缓存重析当前文本段";
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -479,7 +476,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     const focus = currentId.value;
     syncing.value = true;
     error.value = "";
-    message.value = `正在批量刷新 ${staleUnitCount.value} 个过期文本段…`;
+    message.value = `正在批量重析 ${staleUnitCount.value} 个未命中文本段…`;
     try {
       const res = await invoke<{ refreshed_units: number; books: number }>("annotation_request", {
         book: book.value,
@@ -487,7 +484,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       });
       if (!disposed) {
         await reloadRows(focus, false);
-        message.value = `已批量刷新 ${res.refreshed_units} 个文本段`;
+        message.value = `已批量重析 ${res.refreshed_units} 个文本段`;
       }
     } catch (e) {
       if (!disposed) error.value = String(e);
@@ -496,24 +493,30 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  async function clearStale() {
+  async function keepUnmatched(id: number) {
     if (busy.value) return;
-    const focus = currentId.value;
-    syncing.value = true;
+    const nextSaving = new Set(savingIds.value);
+    nextSaving.add(id);
+    savingIds.value = nextSaving;
     error.value = "";
     try {
-      const res = await invoke<{ cleared: number }>("annotation_request", {
-        book: book.value,
-        request: { action: "clear_stale", book_only: !queueMode.value },
+      const updated = await call<AnnotationDetail>("review", {
+        id,
+        status: "keep_unmatched",
+        choice: null,
+        scores: null,
+        note: "",
       });
-      if (!disposed) {
-        await reloadRows(focus, false);
-        message.value = res.cleared > 0 ? `已清零 ${res.cleared} 条过期标记` : "暂无可清零的过期标记";
-      }
+      if (disposed) return;
+      replace(updated);
+      await reloadRows(id, true);
+      message.value = "已保留该样本标注";
     } catch (e) {
-      if (!disposed) error.value = String(e);
+      error.value = String(e);
     } finally {
-      syncing.value = false;
+      const rest = new Set(savingIds.value);
+      rest.delete(id);
+      savingIds.value = rest;
     }
   }
 
@@ -548,9 +551,11 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     syncing.value = true;
     error.value = "";
     try {
-      const count = await call<number>("sync", { category, tier });
+      const res = await call<{ reloaded?: boolean; catalog_revision?: string }>("sync", { category, tier });
       await reloadRows(focus, true);
-      message.value = `已同步规则，更新 ${count} 条样本`;
+      message.value = res?.catalog_revision
+        ? `已重载规则目录 (${res.catalog_revision.slice(0, 8)})`
+        : "已重载最新规则目录";
     } catch (e) {
       error.value = String(e);
     } finally {
@@ -565,16 +570,23 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         train: number;
         calibration: number;
         blind_test: number;
+        skipped?: { option_missing: number; unmatched: number };
         overlap_dropped?: { calibration: number; train: number };
         blind_test_scopes?: { in_book: number; same_author: number; cross_author: number };
       } | null>("export_sets", { include_synth, include_manual, include_manual_eval });
       if (result) {
         const dropped = (result.overlap_dropped?.calibration ?? 0) + (result.overlap_dropped?.train ?? 0);
+        const optMissing = result.skipped?.option_missing ?? 0;
+        const unmatched = result.skipped?.unmatched ?? 0;
         const btIn = result.blind_test_scopes?.in_book ?? 0;
         const btCross = (result.blind_test_scopes?.same_author ?? 0) + (result.blind_test_scopes?.cross_author ?? 0);
         const scopeSuffix = result.blind_test ? `（盲测含书中 ${btIn} / 跨书 ${btCross}）` : "";
-        const dropSuffix = dropped ? `，自动剔除跨集重复句 ${dropped} 条` : "，跨集句子零重叠";
-        message.value = `已导出数据集：训练集 ${result.train} 条 · 校准集 ${result.calibration} 条 · 盲测集 ${result.blind_test} 条${scopeSuffix}${dropSuffix}`;
+        const dropSuffix = dropped ? `，剔除跨集重复句 ${dropped} 条` : "，跨集句子零重叠";
+        const skipParts: string[] = [];
+        if (optMissing) skipParts.push(`选项失效 ${optMissing} 条`);
+        if (unmatched) skipParts.push(`规则未命中 ${unmatched} 条`);
+        const skipSuffix = skipParts.length ? `，跳过${skipParts.join("、")}` : "";
+        message.value = `已导出数据集：训练集 ${result.train} 条 · 校准集 ${result.calibration} 条 · 盲测集 ${result.blind_test} 条${scopeSuffix}${dropSuffix}${skipSuffix}`;
       }
     } catch (e) {
       error.value = String(e);
@@ -881,7 +893,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     noteDrafts.delete(d.id);
     rows.value = rows.value.map((r) =>
       r.id === d.id ? { ...r, status: d.status, origin: d.origin, provenance: d.provenance,
-        split: d.split ?? r.split, stale: d.stale, has_scores: Boolean(d.confidence_scores) } : r,
+        split: d.split ?? r.split, stale: d.stale, unmatched: d.unmatched, option_missing: d.option_missing,
+        has_scores: Boolean(d.confidence_scores) } : r,
     );
     cacheDetail(d);
     if (d.id === currentId.value) show(d);
@@ -1584,7 +1597,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   return {
-    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshStaleUnits, clearStale, staleUnitCount, hasClearableStale, archiveSample, exportSets, setSampleSplit, evaluation,
+    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshStaleUnits, keepUnmatched, staleUnitCount, hasClearableStale, archiveSample, exportSets, setSampleSplit, evaluation,
     book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,

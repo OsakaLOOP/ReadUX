@@ -408,8 +408,14 @@ impl AnalysisEngine {
         key_hasher.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
         key_hasher.update_str(readux_nlp::construction::SCHEMA);
         key_hasher.update_u64(readux_nlp::construction::ALGORITHM_REVISION as u64);
-        key_hasher.update_str(readux_nlp::construction::catalog_revision());
+        key_hasher.update_str(&readux_nlp::construction::catalog_revision());
         key_hasher.update_str(morphology_config_digest());
+        #[cfg(debug_assertions)]
+        {
+            let (mtime, len) = debug_exe_fingerprint();
+            key_hasher.update_u64(mtime);
+            key_hasher.update_u64(len);
+        }
         let live = settings.source_policy == SourcePolicy::LiveOnly;
         self.system1.update_key(&mut key_hasher, &self.frozen, &prepared.mapping.text_sha256, live);
         key_hasher.update_str(&prepared.mapping.source_sha256);
@@ -686,8 +692,14 @@ impl AnalysisEngine {
         b_hasher.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
         b_hasher.update_str(readux_nlp::construction::SCHEMA);
         b_hasher.update_u64(readux_nlp::construction::ALGORITHM_REVISION as u64);
-        b_hasher.update_str(readux_nlp::construction::catalog_revision());
+        b_hasher.update_str(&readux_nlp::construction::catalog_revision());
         b_hasher.update_str(morphology_config_digest());
+        #[cfg(debug_assertions)]
+        {
+            let (mtime, len) = debug_exe_fingerprint();
+            b_hasher.update_u64(mtime);
+            b_hasher.update_u64(len);
+        }
         self.system1.update_key(&mut b_hasher, &self.frozen, text_sha256, policy == SourcePolicy::LiveOnly);
         b_hasher.update_str(source_sha256);
         b_hasher.update_usize(routing.runs.len());
@@ -1000,25 +1012,70 @@ impl AnalysisEngine {
         ),
         String,
     > {
+        self.analyze_complete_inner(prepared, routing, range, generation, policy, false)
+    }
+
+    /// 显式绕过 Layer B 缓存重新执行 L4/L7/L9 并覆盖写回缓存（复用 Layer A 冻结分词与 GiNZA 来源）。
+    pub fn analyze_complete_fresh(
+        &self,
+        prepared: &PreparedText,
+        routing: RegisterRouting,
+        range: [usize; 2],
+        generation: u64,
+    ) -> Result<
+        (
+            Arc<UnifiedDocument>,
+            Arc<IndexedLookupTargetGroup>,
+            Vec<Value>,
+            bool,
+            bool,
+        ),
+        String,
+    > {
+        let policy = self.settings_snapshot()?.source_policy;
+        self.analyze_complete_inner(prepared, routing, range, generation, policy, true)
+    }
+
+    fn analyze_complete_inner(
+        &self,
+        prepared: &PreparedText,
+        routing: RegisterRouting,
+        range: [usize; 2],
+        generation: u64,
+        policy: SourcePolicy,
+        bypass_layer_b_cache: bool,
+    ) -> Result<
+        (
+            Arc<UnifiedDocument>,
+            Arc<IndexedLookupTargetGroup>,
+            Vec<Value>,
+            bool,
+            bool,
+        ),
+        String,
+    > {
         let started = Instant::now();
         let settings = self.settings_snapshot()?;
         let timing_enabled = settings.analysis_timing_enabled;
         let (b_key, c_key) = self.layered_cache_digests(prepared, &routing, range, policy)?;
         let cache_key = format!("complete:{c_key}");
-        if let Some(unit) = self.complete_units.lock().unwrap().get(&cache_key) {
-            let providers = cached_provider_diagnostics(&unit.document);
-            return Ok((
-                self.document_for_timing(unit.document.clone(), timing_enabled),
-                unit.lookup.clone(),
-                providers,
-                timing_enabled,
-                true,
-            ));
+        if !bypass_layer_b_cache {
+            if let Some(unit) = self.complete_units.lock().unwrap().get(&cache_key) {
+                let providers = cached_provider_diagnostics(&unit.document);
+                return Ok((
+                    self.document_for_timing(unit.document.clone(), timing_enabled),
+                    unit.lookup.clone(),
+                    providers,
+                    timing_enabled,
+                    true,
+                ));
+            }
         }
 
         // 先尝试从 cache-v2.sqlite 读取 Layer B 语言层；若命中但 Layer C 失效（例如词典变更），
         // 跳过 UniDic + GiNZA + Unify 仅重算 Layer C。
-        if let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) {
+        if !bypass_layer_b_cache {
+            if let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) {
             if let Some(layer_c_group) = self.cache_v2.get_layer_c(&c_key) {
                 let lookup = Arc::new(IndexedLookupTargetGroup::new(layer_c_group));
                 let document = Arc::new(layer_b_doc);
@@ -1066,6 +1123,7 @@ impl AnalysisEngine {
                 timing_enabled,
                 false,
             ));
+            }
         }
 
         let unidic_started = Instant::now();
@@ -1543,6 +1601,26 @@ fn stable_resource_identity(path: &Path, expected_sha256: Option<&str>) -> Strin
     let size = fs::metadata(path).ok().map(|m| m.len()).unwrap_or(0);
     let name = path.file_name().and_then(|s| s.to_str()).unwrap_or("");
     format!("{name}:{size}:{}", expected_sha256.unwrap_or(""))
+}
+
+#[cfg(debug_assertions)]
+fn debug_exe_fingerprint() -> (u64, u64) {
+    static FP: std::sync::OnceLock<(u64, u64)> = std::sync::OnceLock::new();
+    *FP.get_or_init(|| {
+        std::env::current_exe()
+            .ok()
+            .and_then(|p| fs::metadata(p).ok())
+            .map(|meta| {
+                let nanos = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_nanos() as u64)
+                    .unwrap_or(0);
+                (nanos, meta.len())
+            })
+            .unwrap_or((0, 0))
+    })
 }
 
 fn append_resource_identity(h: &mut FastHasher128, path: &Path) {

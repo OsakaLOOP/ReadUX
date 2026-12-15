@@ -856,14 +856,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let opened = work.open(&book_id, &compiled.analysis_text)?;
             let total_units = opened["total"].as_u64().unwrap_or(0) as usize;
             let matcher_path = root.join("configs/unidic-nlp/constructions/compiled/construction_matcher.json");
-            let matcher_bytes = fs::read(&matcher_path)?;
-            let matcher: serde_json::Value = serde_json::from_slice(&matcher_bytes)?;
-            let mut hash: u128 = 0x6c62272e07bb0142_62b821756295c58d;
-            for &b in &matcher_bytes {
-                hash ^= b as u128;
-                hash = hash.wrapping_mul(0x0000000001000000_000000000000013b);
-            }
-            let sig = format!("{hash:032x}:{hash:032x}");
+            let matcher_raw = fs::read_to_string(&matcher_path)?;
+            let catalog_rev = readux_nlp::construction::reload_catalog_from_str(&matcher_raw)?;
             let mut syntax_ok = 0usize;
             let mut units_refreshed = 0usize;
             if !sync_only {
@@ -881,7 +875,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         None => (0..total_units).collect(),
                     };
                     for unit_idx in targets {
-                        let res = work.extract(&service, &book_id, unit_idx)?;
+                        let res = work.refresh_unit(&service, &book_id, &compiled.analysis_text, unit_idx)?;
                         if res["syntax"] == true {
                             syntax_ok += 1;
                         }
@@ -889,7 +883,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
-            let synced = work.sync_catalog_forced(&matcher, &matcher, &sig)?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(&json!({
@@ -897,7 +890,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "book_id": book_id,
                     "units_refreshed": units_refreshed,
                     "syntax_ok_units": syntax_ok,
-                    "catalog_synced": synced,
+                    "catalog_revision": catalog_rev,
                 }))?
             );
         }
