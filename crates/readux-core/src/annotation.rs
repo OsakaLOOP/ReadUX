@@ -341,6 +341,149 @@ impl Workspace {
         self.extract_unit(service, &plan, index)
     }
 
+    /// 批量并行重析存在 `stale IN (2, 3)` 样本的文本段，在单事务中完成更新与待标注归档。
+    pub fn refresh_stale_units<F>(
+        &self,
+        service: &AnalysisService,
+        book_filter: Option<&str>,
+        load_text: F,
+    ) -> Result<Value>
+    where
+        F: Fn(&str) -> Result<String>,
+    {
+        let db = self.db()?;
+        self.ensure_schema_once(&db)?;
+        let pairs: Vec<(String, usize)> = db
+            .prepare(
+                "SELECT DISTINCT book, unit FROM samples
+                 WHERE archived=0 AND stale IN (2, 3) AND (?1 IS NULL OR book=?1)
+                 ORDER BY book, unit",
+            )?
+            .query_map([book_filter], |r| Ok((r.get::<_, String>(0)?, r.get::<_, usize>(1)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        drop(db);
+
+        if pairs.is_empty() {
+            return Ok(json!({ "refreshed_units": 0, "books": 0 }));
+        }
+
+        let mut by_book: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (book, unit) in pairs {
+            by_book.entry(book).or_default().push(unit);
+        }
+
+        let mut total_units = 0usize;
+        let book_count = by_book.len();
+        let generation = service.cancellation().load(Ordering::Relaxed);
+
+        for (book, units) in by_book {
+            let plan = if let Ok(existing) = self.plan(&book) {
+                existing
+            } else if let Some(cached) = self
+                .recent_plans
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|p| p.id == book)
+                .cloned()
+            {
+                cached
+            } else {
+                let text = load_text(&book)?;
+                Arc::new(DocumentPlan::new(Some(book.clone()), &text, Default::default()))
+            };
+
+            let targets: Vec<usize> = units
+                .into_iter()
+                .filter(|&u| u < plan.units.len())
+                .collect();
+            if targets.is_empty() {
+                continue;
+            }
+
+            let workers = std::thread::available_parallelism()
+                .map(usize::from)
+                .unwrap_or(4)
+                .clamp(1, 8)
+                .min(targets.len());
+            let cursor = std::sync::atomic::AtomicUsize::new(0);
+            let analyzed: Mutex<
+                Vec<
+                    std::result::Result<
+                        (usize, usize, [usize; 2], Arc<readux_nlp::model::UnifiedDocument>),
+                        String,
+                    >,
+                >,
+            > = Mutex::new(Vec::with_capacity(targets.len()));
+
+            std::thread::scope(|scope| {
+                for _ in 0..workers {
+                    scope.spawn(|| loop {
+                        let pos = cursor.fetch_add(1, Ordering::Relaxed);
+                        let Some(&unit_idx) = targets.get(pos) else {
+                            break;
+                        };
+                        let unit = &plan.units[unit_idx];
+                        let start = unit.context_range[0];
+                        let range = unit.anchor.char_range.map(|x| x - start);
+                        let (prepared, routing) = plan.unit_input(unit_idx);
+                        let item = service
+                            .engine()
+                            .analyze_complete(&prepared, routing, range, generation)
+                            .map(|res| (unit_idx, start, range, res.0));
+                        analyzed.lock().unwrap().push(item);
+                    });
+                }
+            });
+
+            let mut results = Vec::with_capacity(targets.len());
+            for item in analyzed.into_inner().unwrap() {
+                results.push(item.map_err(std::io::Error::other)?);
+            }
+            results.sort_by_key(|(unit_idx, _, _, _)| *unit_idx);
+
+            let v = version(&plan);
+            let mut db = self.db()?;
+            let tx = db.transaction()?;
+            migrate(&tx, &book, &v)?;
+            for (unit_idx, start, range, doc) in results {
+                let sentence_starts: Vec<_> = doc
+                    .phrase
+                    .logical_sentences
+                    .iter()
+                    .map(|s| s.char_range[0])
+                    .collect();
+                Self::persist_unit_decisions(
+                    &tx,
+                    &book,
+                    &v,
+                    unit_idx,
+                    start,
+                    range,
+                    &doc.text,
+                    &doc.disambiguation,
+                    &sentence_starts,
+                )?;
+                total_units += 1;
+            }
+            tx.commit()?;
+        }
+
+        Ok(json!({ "refreshed_units": total_units, "books": book_count }))
+    }
+
+    /// 将当前仍命中规则但挂起 `stale IN (1, 3)` 的样本标记直接归零，保留已同步的最新候选项。
+    pub fn clear_stale(&self, book_filter: Option<&str>) -> Result<Value> {
+        let db = self.db()?;
+        self.ensure_schema_once(&db)?;
+        let cleared = db.execute(
+            "UPDATE samples SET stale=0
+             WHERE archived=0 AND stale IN (1, 3) AND (?1 IS NULL OR book=?1)",
+            [book_filter],
+        )?;
+        Ok(json!({ "cleared": cleared }))
+    }
+
     pub fn extract(&self, service: &AnalysisService, book: &str, index: usize) -> Result<Value> {
         let plan = self.plan(book)?;
         self.extract_unit(service, &plan, index)
@@ -650,7 +793,7 @@ impl Workspace {
                WHEN ?1!='confirmed' AND origin='synthesis' THEN 'llm_synth'
                WHEN ?1!='confirmed' THEN 'llm_assist'
                WHEN ?2=suggestion AND ?3 IS NULL THEN 'llm_verified' ELSE 'llm_corrected' END,
-             stale=CASE WHEN stale=1 AND ?1='confirmed' THEN 0 ELSE stale END WHERE id=?5",
+             stale=CASE WHEN ?1='confirmed' THEN 0 ELSE stale END WHERE id=?5",
             params![status, selected, scores_json, note, id],
         )?;
         Self::sample(&db, book, id)
@@ -671,7 +814,7 @@ impl Workspace {
              origin=CASE WHEN ?6 THEN 'synthesis' ELSE coalesce(origin,'manual') END,
              provenance=CASE WHEN ?6 OR origin='synthesis' THEN 'llm_synth' ELSE 'llm_assist' END,assisted=1,
              selected=CASE WHEN ?6 OR origin='synthesis' THEN ?1 ELSE selected END
-             WHERE id=?7 AND stale=0 AND status IN ('pending','review','doubt')
+             WHERE id=?7 AND stale!=2 AND status IN ('pending','review','doubt')
              AND (?6=0 OR (status='pending' AND (origin IS NULL OR origin='synthesis') AND id IN
               (SELECT id FROM pool WHERE split='train')))",
             params![option,reason,model,confidence,revision,synthesis,id],
@@ -1918,5 +2061,43 @@ mod tests {
         let reopened = tmp.work.open("b1", "家で本を読む。").unwrap();
         assert_eq!(reopened["rows"].as_array().unwrap().len(), 2);
         assert_eq!(reopened["total"], 1);
+    }
+
+    #[test]
+    fn confirmed_review_and_prediction_do_not_block_on_stale_1_or_3() {
+        let tmp = TempWorkspace::new("readux_ann_stale_relax");
+        tmp.work.open("b1", "家で本を読む。").unwrap();
+        seed_sample_at(&tmp.work, "b1", 1, 1, "d1");
+        seed_sample_at(&tmp.work, "b1", 2, 2, "d2");
+        seed_sample_at(&tmp.work, "b1", 3, 3, "d3");
+        {
+            let db = tmp.work.db().unwrap();
+            db.execute("UPDATE samples SET stale=3 WHERE id=1", []).unwrap();
+            db.execute("UPDATE samples SET stale=2 WHERE id=2", []).unwrap();
+            db.execute("UPDATE samples SET stale=3 WHERE id=3", []).unwrap();
+        }
+
+        // 1) stale=3 允许写入模型建议，仅 stale=2 禁止
+        let pred = tmp
+            .work
+            .record_prediction("b1", 1, "loc", "依据", "m1", Some(0.9), 1, false)
+            .unwrap();
+        assert_eq!(pred["status"], "review");
+        assert!(tmp
+            .work
+            .record_prediction("b1", 2, "loc", "依据", "m1", Some(0.9), 1, false)
+            .is_err());
+
+        // 2) 人工确认直接将 stale=3 清零；clear_stale 清空 stale=1/3 但保留 stale=2
+        let confirmed = tmp
+            .work
+            .review("b1", 1, "confirmed", Some("loc".into()), None, "")
+            .unwrap();
+        assert_eq!(confirmed["stale"], 0);
+
+        let cleared = tmp.work.clear_stale(Some("b1")).unwrap();
+        assert_eq!(cleared["cleared"], 1);
+        assert_eq!(tmp.work.detail("b1", 3).unwrap()["stale"], 0);
+        assert_eq!(tmp.work.detail("b1", 2).unwrap()["stale"], 2);
     }
 }

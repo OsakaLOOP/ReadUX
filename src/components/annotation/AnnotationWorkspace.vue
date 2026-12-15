@@ -35,7 +35,7 @@ import { categoryName, layers, splitNames, states, useAnnotation } from "./useAn
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshStaleUnits, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
+  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshStaleUnits, clearStale, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
   book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
   opening, extracting, suggesting, exporting, savingIds, stoppingExtract, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
@@ -393,10 +393,18 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <button
           v-if="staleUnitCount"
           :disabled="busy"
-          title="批量重新分析所有含过期样本的文本段"
+          title="后台并行重析全部含过期样本的文本段"
           @click="refreshStaleUnits"
         >
           <RefreshCw :size="14" />刷新过期段 ({{ staleUnitCount }})
+        </button>
+        <button
+          v-if="rows.some(r => r.stale === 1 || r.stale === 3)"
+          :disabled="busy"
+          title="保留已同步的候选项并清零待复核/规则变更标记，不阻塞后续标注与合成"
+          @click="clearStale"
+        >
+          清零过期
         </button>
         <button
           :disabled="busy || !book"
@@ -689,7 +697,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 <SlidersHorizontal :size="14" />{{ isDistributionOpen(detail.id) ? '切回单选' : '概率配比' }}
               </button>
               <button
-                v-if="!evaluation && !detail.stale && (detail.status === 'pending' || detail.status === 'review' || detail.status === 'doubt')"
+                v-if="!evaluation && detail.stale !== 2 && (detail.status === 'pending' || detail.status === 'review' || detail.status === 'doubt')"
                 :disabled="opening || suggesting || savingIds.has(detail.id)"
                 @click="ask(false)"
               >
@@ -1092,7 +1100,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                         <small :class="r.status">{{ states[r.status] }}</small>
                         <span class="grow" />
                         <button
-                          v-if="!evaluation && !r.stale && (r.status === 'pending' || r.status === 'review' || r.status === 'doubt')"
+                          v-if="!evaluation && r.stale !== 2 && (r.status === 'pending' || r.status === 'review' || r.status === 'doubt')"
                           type="button"
                           :disabled="opening || suggesting || savingIds.has(r.id)"
                           @click="currentId = r.id; ask(false)"
