@@ -62,6 +62,7 @@
     "construction.you_ni_naru",
     "construction.ki_ga_suru",
     "construction.tokoro_ga_aru",
+    "construction.tokoro_wa_nai",
     "construction.koto_ni_shiteiru",
     "construction.koto_ni_natteiru",
     "relation.case.ha",
@@ -92,6 +93,10 @@
     ]
   },
   "hard_branches": {
+    "r1.case.ha": [
+      "arg_pred_insertion & pred_negative",
+      "arg_pred_insertion"
+    ],
     "r1.case.ni": [
       "arg_verb_continuative & pred_motion_purpose"
     ],
@@ -109,6 +114,21 @@
     ]
   },
   "sense_display_map": {
+    "relation.case.ha::topic_theme": {
+      "short_label": "主题"
+    },
+    "relation.case.ha::topic_contrast": {
+      "short_label": "对比"
+    },
+    "relation.case.ha::lower_bound": {
+      "short_label": "最低"
+    },
+    "relation.case.ha::negation_focus": {
+      "short_label": "否定"
+    },
+    "relation.case.ha::predicate_concession": {
+      "short_label": "让步"
+    },
     "relation.case.kara::cause_reason": {
       "short_label": "原因"
     },

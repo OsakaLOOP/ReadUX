@@ -5008,6 +5008,52 @@
       ]
     },
     {
+      "id": "construction.tokoro_wa_nai",
+      "canonical_form": "〜ところはない",
+      "function_title": "毫无……之处",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示在某一方面没有任何值得指出、不同或欠缺之处，语气较客观委婉。",
+        "contextual_template": "指出对象在「{antecedent}」这一方面并无特殊或不同之处。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "毫无……之处",
+          "generic": "表示在某一方面没有任何值得指出、不同或欠缺之处，语气较客观委婉。",
+          "contextual_template": "指出对象在「{antecedent}」这一方面并无特殊或不同之处。"
+        },
+        {
+          "id": "literal_split",
+          "title": "非构式拆分",
+          "generic": "此处「ところ」指具体场所或字面段落，应按字面句法关系拆分理解。",
+          "contextual_template": "「{antecedent}」与「ところはない」按字面处所或段落义组合，不作固定构式处理。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "plain",
+          "text": "动词・イ形容词连体形／ナ形容词＋な ＋ ところはない"
+        }
+      ],
+      "usage_notes": [
+        "常接于「異なる」「非難する」「不足する」等词后，表示“没有……的地方／方面”。"
+      ],
+      "contrast_notes": [
+        "「ことはない」多表“没有必要／绝不会”；「ところはない」侧重在性质或方面上“没有可指摘或相异之处”。"
+      ],
+      "examples": [
+        {
+          "ja": "普通の人間と異なるところはない。",
+          "zh": "与普通人没有什么不同之处。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
       "id": "construction.ka_to_omou",
       "canonical_form": "〜かと思う",
       "function_title": "疑虑与夸张错觉",

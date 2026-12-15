@@ -127,7 +127,10 @@
       "限定",
       "强调",
       "程度",
-      "省略"
+      "省略",
+      "让步",
+      "否定",
+      "最低"
     ],
     "refined_adnominal": [
       "属性",
@@ -146,7 +149,10 @@
     "subject_agent": "动作主体",
     "subject_state_object": "状态对象",
     "topic_theme": "主题提示",
-    "topic_contrast": "对比提示",
+    "topic_contrast": "对比排他",
+    "lower_bound": "最低限度",
+    "negation_focus": "否定焦点",
+    "predicate_concession": "谓语内让步",
     "focus_additive": "同类追加",
     "focus_limit": "范围限定",
     "direct_object": "动作对象",

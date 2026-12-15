@@ -1,39 +1,39 @@
 {
   "schema": "readux.construction-manifest.v3",
-  "catalog_revision": "2b213107b2eb3f65",
+  "catalog_revision": "1cd3b49f5f5ad110",
   "matcher_schema": "readux.construction-matcher.v3",
   "entries_schema": "readux.construction-entries.v3",
-  "matcher_sha256": "c94929a7ef1d42dc0e635c66fd117ab9ba34741f63b58ff649fdcc333911f663",
-  "entries_sha256": "3ba07a7786a5497c9e3b69b3c0e547dc9b9654dca2879eb9abf1c0a3c9324f96",
+  "matcher_sha256": "d04310bb2f1d8d72ce6e0261262cad121e68b45e45c49e4aad34d02bd9290e4d",
+  "entries_sha256": "a38f3c20e7e1f9fe050fd5fc9fdbba07521ece4339bacaa9dc5448469d15c40f",
   "counts": {
-    "rules": 270,
-    "relation_rules": 66,
+    "rules": 271,
+    "relation_rules": 65,
     "morphology_group_rules": 37,
     "entries": 362,
     "regression_cases": 99,
     "by_category": {
       "compound_postposition": 39,
       "clausal_connective": 73,
-      "functional_predicate": 67,
+      "functional_predicate": 68,
       "correlative_frame": 30,
       "adnominal_quotation": 7,
       "discourse_connective": 40,
       "idiomatic_collocation": 14
     },
     "by_pass": {
-      "pass1_local_core": 194,
+      "pass1_local_core": 195,
       "pass2_cross_bunsetsu": 46,
       "pass3_correlative_frame": 30
     },
     "entries_by_category": {
       "compound_postposition": 39,
       "clausal_connective": 73,
-      "functional_predicate": 67,
+      "functional_predicate": 68,
       "correlative_frame": 30,
       "adnominal_quotation": 7,
       "discourse_connective": 40,
       "idiomatic_collocation": 14,
-      "case_and_stack": 32,
+      "case_and_stack": 31,
       "clause_and_mod": 23,
       "morphology_group": 37
     }

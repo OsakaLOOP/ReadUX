@@ -6024,6 +6024,124 @@
       }
     },
     {
+      "id": "g3.tokoro_wa_nai",
+      "entry_id": "construction.tokoro_wa_nai",
+      "pass": "pass1_local_core",
+      "priority": 125,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "ところ",
+            "所"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "fn_tokoro",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ところ",
+                    "所"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_wa",
+            "role": "particle",
+            "label": "提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "additive"
+                }
+              ]
+            ]
+          },
+          {
+            "name": "adj_nai",
+            "role": "core",
+            "label": "否定形容词",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ぬ"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "ん"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "clause_plain",
+            "verb_dict",
+            "verb_past",
+            "verb_te_iru",
+            "adj_i",
+            "adj_na_attributive",
+            "predicate_any"
+          ],
+          "dep_class": "adnominal_or_compound",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "adj_nai",
+        "shadow_l4_inside": false,
+        "clause_folding": true,
+        "refined_role": "毫无之处"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "plain",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [],
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "adj_nai",
+        "base_form": "〜ところはない",
+        "allow_bare_stem": true
+      }
+    },
+    {
       "id": "g3.ka_to_omou",
       "entry_id": "construction.ka_to_omou",
       "pass": "pass1_local_core",
