@@ -61,5 +61,25 @@
 - **启动目录决定运行时准则版本**：桌面端开发模式（`src-tauri/src/annotation.rs`）默认基于编译期 `CARGO_MANIFEST_DIR/..` 读取磁盘规则源文件；从旧分支目录启动应用会看到旧版甚至空白 `rubrics`（如 `v0`），且可能将旧规则写回共享 `annotations.sqlite`。
 - **`cache-v2.sqlite` 与 `phrase::ALGORITHM_REVISION`**：`cache_v2` 的 Layer B 键由各层 `SCHEMA`、`ALGORITHM_REVISION` 与配置摘要构成。未递增 `ALGORITHM_REVISION` 时，全书刷新会继续命中旧缓存，导致 Rust 解析改动在数据库中“看似无效”。
 - **`stale = 3` 与队列更新阻塞**：`sync_rules` 同步新规则时，选项结构变化记录需先于或独立于 `stale = 3` 标记完成 `options`/`point` 写入；否则历史已确认记录会长期停留在旧选项数量上。
+- **`stale` 状态流转与为何“合并重编后仍会要求刷新过期段”**：
+  - `stale = 0`（有效）、`1`（候选选项变更，确认即清零）、`2`（重析未再命中，已确认需人工复核/归档）、`3`（规则匹配骨架/分支或 `hard_branches` 即 `rule_shapes` 发生变更）。
+  - 凡触发 `stale = 3`，仅靠重新编译或重复执行 `sync_rules` **无法清零**，必须经 `persist_unit_decisions`（前端 `刷新过期段` 逐段调用 `extract`，或 CLI `refresh-annotations`）重析对应段落后才会恢复为 `stale = 0`。
+  - 若在专题分支完成离线刷新并写入新版 `rule_shapes` 与 `__catalog_sig__` 后，旧分支进程或未重编主分支曾连同一份 `annotations.sqlite` 打开工作台，`sync()` 会因目录签名不匹配将 `rule_shapes` 写回旧骨架并把变更过的规则（如 `r1.case.ha`、`g3.tokoro_wa_nai`）全量标成 `stale = 3`；此后即便切回新版重编，仍须再刷一次对应过期段。此外工作台 `刷新过期段` 通过 IPC 逐段串行重析，中途切换页面触发销毁会停留在已完成段。
 - **准体助词「の」与体言省略「〜のは」分离**：准体「の」仅当所在论元核心为用言/谓语从句时并入 `relation.stack.no_case`；体言省略（如「君のは」「あの男のは」）保留独立「は」进入 `relation.case.ha`。
 - **L4 `insertion` 与连体助动词后接「は」**：活用链内部插入（如「若くはない」「ではない」）由 L4/连续活用层吸收；而连体形「ざるは」等处于文节末尾且为小句主语的「は」需放行至格关系通道。
+
+## 4. 核心数据库与资源挂载位置对照
+
+桌面端与 CLI 会同时读写多份本地 SQLite，且**分析引擎缓存与标注/阅读状态在开发态并不在同一根目录**（代码依据：`src-tauri/src/lib.rs`、`src-tauri/src/reader_engine.rs`、`crates/readux-core/src/analysis.rs`、`crates/readux-core/src/bin/readux-nlp.rs`）：
+
+| 存储 / 资源 | 桌面 Debug（`npm run dev`） | 桌面 Release / 便携版 | 独立 CLI（`readux-nlp`） | 环境变量覆盖 |
+| --- | --- | --- | --- | --- |
+| `annotations.sqlite` | `%APPDATA%\com.readux.app\` | `%APPDATA%\com.readux.app\` | 优先 `%APPDATA%\com.readux.app\`（Linux 为 `~/.local/share/com.readux.app/`），不存在时回退 `<cwd>/data/` | `READUX_DATA_DIR` |
+| `reader-state.sqlite` | `%APPDATA%\com.readux.app\` | `%APPDATA%\com.readux.app\` | 同桌面数据目录（CLI 一般不写） | `READUX_DATA_DIR` |
+| `cache-v2.sqlite` | **`<repo>/data/`** | `%APPDATA%\com.readux.app\` | **`<repo>/data/`** | `READUX_DATA_DIR` |
+| `frozen-sources.sqlite`（主写入） | **`<repo>/data/`**（若缺失自动只读叠加主 worktree 的 `data/frozen-sources.sqlite`） | `%APPDATA%\com.readux.app\`（只读叠加 exe 同级、`resources/`、`resources/_up_/data/` 及向上 4 级开发工作区 `data/`） | **`<repo>/data/`**（工作树缺失时自动只读叠加主 worktree `data/frozen-sources.sqlite`） | `READUX_FROZEN_STORE`、`READUX_EXTRA_FROZEN_STORES`、`READUX_DATA_DIR` |
+| `dicts/` 与 `dict-sources/` | `<repo>/data/`（`dict-sources/` 若无非 starter 词典则回退到共享开发资源） | `%APPDATA%\com.readux.app\`（`dict-sources/` 另探测 exe / `resources/`） | `<repo>/data/` | `READUX_DATA_DIR` |
+| `ReadUX Library`（书籍正文） | `%USERPROFILE%\Documents\ReadUX Library` | `%USERPROFILE%\Documents\ReadUX Library` | `%USERPROFILE%\Documents\ReadUX Library`（若无环境变量取当前目录 `ReadUX Library`） | `READUX_LIBRARY_DIR`（仅 CLI 支持） |
+| 规则与准则源码（`rubrics.json` / `rules/`） | 桌面标注模块 `root()` 按 `READUX_REPO_ROOT` 或编译期 `CARGO_MANIFEST_DIR/..` 解析 | 内置 `include_str!`（`construction_matcher.json`）为主；源码同步需设 `READUX_REPO_ROOT` | 编译期 `CARGO_MANIFEST_DIR/../..` | `READUX_REPO_ROOT` |
+
+> **实操提示**：桌面 Debug 模式会把**标注库写进 `%APPDATA%\com.readux.app\annotations.sqlite`**，而把**分析缓存写进 `<repo>/data/cache-v2.sqlite`**；相对地，跨工作树切换分支运行桌面端时会共享同一份 `%APPDATA%\com.readux.app\annotations.sqlite`，但各自读取各自 `<worktree>/data/cache-v2.sqlite` 与编译期 `CARGO_MANIFEST_DIR` 规则。隔离测试环境或批处理刷新前，务必显式指定 `READUX_DATA_DIR` 并确认没有旧分支桌面实例同时挂载该库。
