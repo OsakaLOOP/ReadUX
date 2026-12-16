@@ -105,7 +105,11 @@
       "pred_absent"
     ],
     "r1.case.to": [
-      "role_quote_complement"
+      "role_quote_complement",
+      "pred_quote_to",
+      "pred_comparison_to",
+      "arg_quantifier_to & pred_negative | arg_quantifier_to & next_bunsetsu_is_naku",
+      "pred_result_to"
     ],
     "g3.koto_da": [
       "variant:quotative_toiu",

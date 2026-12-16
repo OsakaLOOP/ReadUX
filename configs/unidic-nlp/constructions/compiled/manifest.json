@@ -1,9 +1,9 @@
 {
   "schema": "readux.construction-manifest.v3",
-  "catalog_revision": "a9ea44061bfd358f",
+  "catalog_revision": "eecce70394863620",
   "matcher_schema": "readux.construction-matcher.v3",
   "entries_schema": "readux.construction-entries.v3",
-  "matcher_sha256": "70da0824a606e4e070e526e275f9142b76d7586589eec47b569d2d284daa9ef0",
+  "matcher_sha256": "1d93c5d2544f507a0b58ff10c9fd1f3594aa7cf10a97d1c431d867df25df34a7",
   "entries_sha256": "b0cfffa45a117c26e42746dc59ecd855a7aba250eb62352d0139c09f09f0306f",
   "counts": {
     "rules": 273,

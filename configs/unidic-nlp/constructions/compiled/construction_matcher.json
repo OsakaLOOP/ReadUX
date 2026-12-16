@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "a9ea44061bfd358f",
+  "catalog_revision": "eecce70394863620",
   "construction_pos_types": {
     "na_adj": "ナ形容词",
     "i_adj": "イ形容词",
@@ -26012,7 +26012,11 @@
         ],
         "default_sense_id": "comitative",
         "hard_branches": [
-          "role_quote_complement"
+          "role_quote_complement",
+          "pred_quote_to",
+          "pred_comparison_to",
+          "arg_quantifier_to & pred_negative | arg_quantifier_to & next_bunsetsu_is_naku",
+          "pred_result_to"
         ],
         "sense_display_map": {
           "comitative": {
