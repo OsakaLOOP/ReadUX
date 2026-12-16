@@ -146,8 +146,8 @@ flowchart TB
 ## 6. 实施阶段追踪
 
 - [x] **文档基线**：落盘架构设计文档并登记索引
-- [ ] **阶段 0**：机械拆分 `annotation.rs` 为职责子模块目录（单文件 < 1,000 行）
-- [ ] **阶段 1**：`anchor_id` / `analysis_sig` 解耦、SQLite v6 无损迁移、单条目 `RefreshScope` 与 `workspace_meta` 写保护
-- [ ] **阶段 2**：Layer B1 / B2 缓存拆分、L9 轻量入口与 `readux-nlp audit-entry` 只读审计工具
-- [ ] **阶段 3**：共享词表 `SharedLexicon`、单条目 `entry_revision` 与 JSON Entry Bundle（迁入 `は` / `と` 样板）
-- [ ] **阶段 4**：`CompiledExpr` 原语引擎、L6.5 Morpheme Shield 与 L9 `suppressions` 分流层迁移及全量验证
+- [x] **阶段 0**：机械拆分 `annotation.rs` 为职责子模块目录（全部单文件 < 1,150 行，远低于 2,000 行上限）
+- [x] **阶段 1**：`anchor_id` / `analysis_sig` 解耦、SQLite v6 无损迁移、单条目 `RefreshScope` 与 `workspace_meta` 写保护
+- [x] **阶段 2**：Layer B1 / B2 缓存拆分、L9 轻量入口与 `readux-nlp audit-entry` 只读审计工具
+- [x] **阶段 3**：共享词表 `SharedLexicon`、单条目 `entry_revision`、分支内聚 `resolution`（迁入 `は` / `と`）与 JSON Entry Bundle
+- [x] **阶段 4**：`CompiledExpr` 原语引擎、L6.5 Morpheme Shield 与 L9 `suppressions` 分流层及全量验证

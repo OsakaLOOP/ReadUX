@@ -6,16 +6,16 @@
 
 | 维度 | 关键文件 / 指令 | 职责说明 |
 | --- | --- | --- |
-| 规则与义项源 | `configs/unidic-nlp/constructions/source/rules/` | 关系规则（`r1_*.json` / `r2_*.json`）与构式规则（`g*.json`） |
-| 词条与释义 | `configs/unidic-nlp/constructions/source/entries/` | 义项 `senses`、接续模式、对比与例句（严禁出现内部术语） |
-| 分档与硬判 | `configs/unidic-nlp/constructions/source/disambiguation.json` | `candidate_pools` 与 `hard_branches`（确定性分支不入人工标注队列） |
+| 规则与义项源 | `configs/unidic-nlp/constructions/source/{rules,entries,bundles}/` | 关系规则（`r1`/`r2`）、构式规则（`g*`）、词条及可选单条目自治包（JSON Entry Bundle） |
+| 共享词表与掩码 | `configs/unidic-nlp/lexicons/{orthography_groups,semantic_sets,morpheme_shields}.json` | L7/L9 共享正字法异体、语义谓词集与 L6.5 声明式词法掩码（编译为 `shared_lexicon.json`） |
+| 分档与硬判 | 分支内聚 `id` + `resolution: "hard" \| "candidate"`（兼容 `disambiguation.json`） | 确定性分支不入人工标注队列；支持在规则中直接声明 `suppressions` 拦截/分流 |
 | 判定依据 | `configs/unidic-nlp/constructions/source/rubrics.json` | 人工与模型共用的判定准则、边界用例与排除说明（同步显示版本号） |
-| L7 基础格边界 | `crates/readux-nlp/src/phrase/structure/case_relations.rs` | 决定哪些语法位置进入或跳过格关系通道 |
-| L7 缓存修订号 | `crates/readux-nlp/src/phrase/mod.rs`（`ALGORITHM_REVISION`） | 修改 `phrase/` 逻辑后必须递增，否则 `cache-v2.sqlite` 命中旧 Layer B |
-| L9 规则求值 | `crates/readux-nlp/src/construction_relations/rule_eval.rs`、`crates/readux-nlp/src/construction/schema.rs` | 新增或修改规则条件谓词与 L9 算法修订号 |
-| 标注核心与同步 | `crates/readux-core/src/annotation.rs`、`annotation/dataset.rs` | 队列持久化（`stale` 状态流转、自动归档旧 `pending`、选项同步） |
+| L7 基础格与掩码 | `crates/readux-nlp/src/phrase/{shield.rs,structure/case_relations.rs}` | L6.5 声明式掩码与纯句法格通道 |
+| L7 / L9 缓存分层 | `cache-v2.sqlite`：`layer_b1_units`（L1–L7）与 `linguistic_units`（L9–L10） | 修改 L9 规则或 L9 语义词表时 100% 命中 Layer B1，仅重跑 L9；仅改 L4/L7 或 L7 词表才失效 B1 |
+| L9 规则求值 | `crates/readux-nlp/src/construction/expr.rs`、`construction_relations/rule_eval.rs` | 加载期编译 `CompiledExpr` 正交原语引擎 + Stage 1 `suppressions` 拦截诊断 |
+| 标注核心与同步 | `crates/readux-core/src/annotation/{mod,storage,refresh,reanchor,audit,dataset}.rs` | SQLite v6 稳定 `anchor_id` 确定性对账、单条目 `RefreshScope` 隔离、跨分支 `workspace_meta` 写保护 |
 | 工作台界面 | `src/components/annotation/AnnotationWorkspace.vue`、`useAnnotation.ts` | 问卷审核、判定依据编辑、`归档本条`、`刷新过期段` |
-| 批量重析工具 | `cargo run --release -p readux-core --bin readux-nlp -- refresh-annotations` | 对指定书籍全书或指定段落重析并强制同步目录至 `annotations.sqlite` |
+| 沙盒审计与重析 | `readux-nlp audit-entry`、`readux-nlp refresh-annotations --category <entry_id>` | 写库前只读输出分流 Diff、冲突清单与 `--guard` 跨词条回归检测；支持单条目增量刷新 |
 | 单句诊断 | `python -X utf8 scripts/inspect_l9_sentence.py [--ginza] "例句"` | 低噪音核查分词、L4、L7、L9 实际命中的规则与义项 |
 | 规则编译校验 | `npm run morphology:build` / `constructions:build` / `constructions:check` | 更新源码 JSON 后编译 `compiled/` 并校对引用、回归与文案纯净度 |
 
@@ -34,16 +34,18 @@
 3. **关键易错点**：只要修改了 `crates/readux-nlp/src/phrase/` 或 `construction/` 下的分析代码，必须同步递增对应模块的 `ALGORITHM_REVISION`，确保既有 `cache-v2.sqlite` 缓存失效重建。
 4. 在 `crates/readux-nlp/src/unify.rs` 与 `crates/readux-core/tests/l9_construction_regression.rs` 补充最小回归用例并运行通过。
 
-### 第三阶段：全量刷新 `annotations.sqlite`
-1. 在合并前使用本专题分支代码运行批量刷新（需关闭正在写库的桌面端实例，并事先备份数据库）：
+### 第三阶段：沙盒影响面审计与单条目增量刷新 `annotations.sqlite`
+1. 写库前先执行只读沙盒审计（复用 Layer B1 仅重跑 L9，零写盘），核对分流变化、人工标注冲突与已定型基准词条零回归：
    ```powershell
    $env:READUX_DATA_DIR="C:\Users\WRH\AppData\Roaming\com.readux.app"
    $env:READUX_EXTRA_FROZEN_STORES="<主仓库>\data\frozen-sources.sqlite"
-   $env:READUX_GINZA_PYTHON="<主仓库>\experiments\ginza311\Scripts\python.exe"
-   cargo run --release -p readux-core --bin readux-nlp -- refresh-annotations --book <book_id>
+   cargo run --release -p readux-core --bin readux-nlp -- audit-entry --entry <entry_id> --book <book_id> --guard relation.case.ha,relation.case.to
    ```
-   仅局部调整少数段落时可追加 `--units u1,u2,...`。
-2. `refresh-annotations` 会重析单元（自动归档不再命中的旧 `pending` 记录）并同步 `options`、`point` 与 `rule_shapes`。
+2. 确认审计无误后执行单条目增量刷新（仅对账 `--category` 指定词条，零扰动同段其他词条，且命中 Layer B1 缓存）：
+   ```powershell
+   cargo run --release -p readux-core --bin readux-nlp -- refresh-annotations --book <book_id> --category <entry_id>
+   ```
+   仅局部调整少数段落时可追加 `--units u1,u2,...`；跨分支开发态若数据库已由更新规则目录写入，旧分支进程将自动进入只读保护模式防止污染共享库。
 
 ### 第四阶段：人工标注迁移核查与状态收口
 刷新后必须对目标条目做三项 SQL / 逻辑核查，确认全部收敛：
