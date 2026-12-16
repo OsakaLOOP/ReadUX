@@ -3,6 +3,7 @@ import type {
   GlobalConstructionOccurrence,
   GlobalMorphologyGroup,
   GlobalRelationExplanation,
+  GlobalSuppressedRelation,
 } from "../construction/model.ts";
 import type {
   BasicCaseRelation,
@@ -219,6 +220,7 @@ export interface L7CorpusIndex {
   constructions?: GlobalConstructionOccurrence[];
   clauseRelations?: GlobalClauseRelationRef[];
   relationExplanations?: GlobalRelationExplanation[];
+  suppressedRelations?: GlobalSuppressedRelation[];
   morphologyGroups?: GlobalMorphologyGroup[];
   bunsetsuByKey: Map<string, GlobalBunsetsu>;
   clauseByKey: Map<string, GlobalClause>;
@@ -266,6 +268,7 @@ export interface ParagraphL7Slice {
   constructions?: GlobalConstructionOccurrence[];
   clauseRelations?: GlobalClauseRelationRef[];
   relationExplanations?: GlobalRelationExplanation[];
+  suppressedRelations?: GlobalSuppressedRelation[];
   morphologyGroups?: GlobalMorphologyGroup[];
 }
 
@@ -298,6 +301,8 @@ export interface L7UnitProjection {
   clauseRelations?: GlobalClauseRelationRef[];
   relationExplanations?: GlobalRelationExplanation[];
   allRelationExplanations?: GlobalRelationExplanation[];
+  suppressedRelations?: GlobalSuppressedRelation[];
+  allSuppressedRelations?: GlobalSuppressedRelation[];
   morphologyGroups?: GlobalMorphologyGroup[];
   allMorphologyGroups?: GlobalMorphologyGroup[];
 }

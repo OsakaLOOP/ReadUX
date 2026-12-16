@@ -83,6 +83,8 @@ export interface AnnotationRow {
   stale: number;
   unmatched?: boolean;
   option_missing?: boolean;
+  branch_id?: string | null;
+  suppressed_by?: string | null;
   id: number;
   offset: number;
   unit: number;
@@ -167,12 +169,24 @@ export interface BookVersionStatus {
   legacy_edited?: number;
 }
 
+export type WriteProtectionStatus =
+  | { mode: "writable" }
+  | {
+      mode: "read_only_protected";
+      db_catalog_generated_at: number;
+      current_catalog_generated_at: number;
+      db_catalog_revision: string | null;
+      last_writer_repo: string | null;
+      reason: string;
+    };
+
 export interface AnnotationEnvInfo {
   db_path: string;
   catalog_source: "live_file" | "bundled" | string;
   catalog_revision: string;
   in_worktree: boolean;
   worktree_global_db: boolean;
+  write_protection?: WriteProtectionStatus;
 }
 
 export interface BackgroundTaskState {
@@ -243,6 +257,8 @@ export interface AnnotationDetail {
   stale: number;
   unmatched?: boolean;
   option_missing?: boolean;
+  branch_id?: string | null;
+  suppressed_by?: string | null;
   id: number;
   sentence_start: number;
   status: Status;

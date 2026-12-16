@@ -113,6 +113,16 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const loadingDetails = ref(false);
   const bookVersionStatus = shallowRef<BookVersionStatus | null>(null);
   const envInfo = shallowRef<AnnotationEnvInfo | null>(null);
+  const writeProtection = computed(() => envInfo.value?.write_protection ?? { mode: "writable" as const });
+  const isReadOnlyProtected = computed(() => writeProtection.value.mode === "read_only_protected");
+  const readOnlyReason = computed(() =>
+    writeProtection.value.mode === "read_only_protected" ? writeProtection.value.reason : "",
+  );
+  function guardWritable(): boolean {
+    if (!isReadOnlyProtected.value) return true;
+    error.value = readOnlyReason.value || "当前标注库处于只读保护模式";
+    return false;
+  }
 
   const error = ref("");
   const message = ref("");
@@ -460,7 +470,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
 
   async function refreshUnit() {
     const row = current.value;
-    if (!row || opening.value || backgroundTask.value || savingIds.value.has(row.id)) return;
+    if (!row || opening.value || backgroundTask.value || savingIds.value.has(row.id) || !guardWritable()) return;
     syncing.value = true;
     error.value = "";
     try {
@@ -488,7 +498,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function refreshTargeted(scope: "category" | "page" | "stale" | "all") {
-    if (!book.value || opening.value || backgroundTask.value) return;
+    if (!book.value || opening.value || backgroundTask.value || !guardWritable()) return;
     if (scope === "stale" && queueMode.value) {
       await refreshStaleUnits();
       return;
@@ -549,7 +559,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function refreshStaleUnits() {
-    if (opening.value || backgroundTask.value || !staleUnitCount.value) return;
+    if (opening.value || backgroundTask.value || !staleUnitCount.value || !guardWritable()) return;
     if (!queueMode.value) {
       await refreshTargeted("stale");
       return;
@@ -615,7 +625,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function keepUnmatched(id: number) {
-    if (opening.value || savingIds.value.has(id)) return;
+    if (opening.value || savingIds.value.has(id) || !guardWritable()) return;
     const nextSaving = new Set(savingIds.value);
     nextSaving.add(id);
     savingIds.value = nextSaving;
@@ -642,7 +652,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function archiveSample(id: number) {
-    if (opening.value || savingIds.value.has(id)) return;
+    if (opening.value || savingIds.value.has(id) || !guardWritable()) return;
     const prevPos = filtered.value.findIndex((r) => r.id === id);
     const nextIdCandidate = prevPos >= 0 ? filtered.value[prevPos + 1]?.id : undefined;
     const nextSaving = new Set(savingIds.value);
@@ -722,7 +732,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function setSampleSplit(id: number, targetSplit: string | null) {
-    if (opening.value || savingIds.value.has(id)) return;
+    if (opening.value || savingIds.value.has(id) || !guardWritable()) return;
     error.value = "";
     try {
       const updated = await call<AnnotationDetail>("set_sample_split", { id, split: targetSplit || null });
@@ -1230,7 +1240,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     explicitScores?: Record<string, number> | null,
   ) {
     const id = targetId ?? detail.value?.id;
-    if (!id || opening.value || syncing.value || savingIds.value.has(id)) return;
+    if (!id || opening.value || syncing.value || savingIds.value.has(id) || !guardWritable()) return;
 
     const prevDetail = getDetailById(id);
     if (!prevDetail) return;
@@ -1768,7 +1778,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   return {
-    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
+    queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, writeProtection, isReadOnlyProtected, readOnlyReason, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
     book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, syncing, suggesting, exporting, savingIds, stoppingSuggest, loadingDetails,
     statusText, message, error, status, layer, category, chapter, query, key,

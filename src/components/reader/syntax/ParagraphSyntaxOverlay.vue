@@ -282,6 +282,7 @@ function recompute(settlePass = 0) {
     constructions: constructions ?? [],
     clauseRelations: clauseRelations ?? [],
     relationExplanations: relationExplanations ?? [],
+    suppressedRelations: props.slice.suppressedRelations ?? props.corpus.suppressedRelations ?? [],
     morphologyGroups: props.slice.morphologyGroups ?? [],
     measure,
     constants: SCROLL_LAYOUT_CONSTANTS,

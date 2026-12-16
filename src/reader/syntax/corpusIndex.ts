@@ -4,10 +4,12 @@ import {
   projectUnitConstructions,
   projectUnitMorphologyGroups,
   projectUnitRelationExplanations,
+  projectUnitSuppressedRelations,
   type GlobalClauseRelationRef,
   type GlobalConstructionOccurrence,
   type GlobalMorphologyGroup,
   type GlobalRelationExplanation,
+  type GlobalSuppressedRelation,
 } from "../construction/model.ts";
 import type {
   NormalizedBunsetsu,
@@ -553,6 +555,14 @@ export function projectUnitL7(
   );
   const relationExplanations = projectedRelations.active;
   const allRelationExplanations = projectedRelations.all;
+  const projectedSuppressed = projectUnitSuppressedRelations(
+    uid,
+    anchor,
+    offset,
+    doc?.construction?.suppressed_relations,
+  );
+  const suppressedRelations = projectedSuppressed.active;
+  const allSuppressedRelations = projectedSuppressed.all;
   const projectedMorphGroups = projectUnitMorphologyGroups(
     uid,
     anchor,
@@ -589,6 +599,8 @@ export function projectUnitL7(
       clauseRelations,
       relationExplanations,
       allRelationExplanations,
+      suppressedRelations,
+      allSuppressedRelations,
       morphologyGroups,
       allMorphologyGroups,
     };
@@ -1040,6 +1052,8 @@ export function projectUnitL7(
     clauseRelations,
     relationExplanations,
     allRelationExplanations,
+    suppressedRelations,
+    allSuppressedRelations,
     morphologyGroups,
     allMorphologyGroups,
   };
@@ -1070,6 +1084,7 @@ export function assembleL7CorpusIndex(
   const constructions: GlobalConstructionOccurrence[] = [];
   const clauseRelations: GlobalClauseRelationRef[] = [];
   const relationExplanations: GlobalRelationExplanation[] = [];
+  const suppressedRelations: GlobalSuppressedRelation[] = [];
   const morphologyGroups: GlobalMorphologyGroup[] = [];
 
   const bunsetsuByKey = new Map<string, GlobalBunsetsu>();
@@ -1108,6 +1123,7 @@ export function assembleL7CorpusIndex(
     if (unit.constructions?.length) constructions.push(...unit.constructions);
     if (unit.clauseRelations?.length) clauseRelations.push(...unit.clauseRelations);
     if (unit.relationExplanations?.length) relationExplanations.push(...unit.relationExplanations);
+    if (unit.suppressedRelations?.length) suppressedRelations.push(...unit.suppressedRelations);
     if (unit.morphologyGroups?.length) morphologyGroups.push(...unit.morphologyGroups);
     for (const co of unit.allConstructions ?? []) constructionByKey.set(co.globalKey, co);
     for (const re of unit.allRelationExplanations ?? []) relationByKey.set(re.globalKey, re);
@@ -1163,6 +1179,7 @@ export function assembleL7CorpusIndex(
     constructions,
     clauseRelations,
     relationExplanations,
+    suppressedRelations,
     morphologyGroups,
     bunsetsuByKey,
     clauseByKey,
@@ -1333,6 +1350,9 @@ export function sliceParagraphL7(index: L7CorpusIndex, paraRange: CharRange): Pa
     ),
     relationExplanations: (index.relationExplanations ?? []).filter((re) =>
       overlaps(re.fullSpanRange, paraRange),
+    ),
+    suppressedRelations: (index.suppressedRelations ?? []).filter((sr) =>
+      overlaps(sr.globalRepresentativeRange, paraRange),
     ),
     morphologyGroups: (index.morphologyGroups ?? []).filter((mg) =>
       overlaps(mg.charRange, paraRange),

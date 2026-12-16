@@ -458,6 +458,7 @@ function recompute(settlePass = strutSettleRound) {
     constructions: corpus.constructions ?? [],
     clauseRelations: corpus.clauseRelations ?? [],
     relationExplanations: corpus.relationExplanations ?? [],
+    suppressedRelations: corpus.suppressedRelations ?? [],
     morphologyGroups: corpus.morphologyGroups ?? [],
     measure,
     constants: PAGED_LAYOUT_CONSTANTS,
