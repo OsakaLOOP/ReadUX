@@ -413,6 +413,14 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <RefreshCw :size="14" />刷新本页
         </button>
         <button
+          v-if="!queueMode && total"
+          :disabled="opening || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
+          title="绕过缓存并行重析当前书籍全部文本段"
+          @click="refreshTargeted('all')"
+        >
+          <RefreshCw :size="14" />刷新全书
+        </button>
+        <button
           v-if="staleUnitCount"
           :disabled="opening || Boolean(backgroundTask) || (!queueMode && Boolean(bookVersionStatus?.stale))"
           title="后台并行重析全部含未命中样本的文本段"

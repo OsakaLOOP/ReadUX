@@ -487,7 +487,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  async function refreshTargeted(scope: "category" | "page" | "stale") {
+  async function refreshTargeted(scope: "category" | "page" | "stale" | "all") {
     if (!book.value || opening.value || backgroundTask.value) return;
     if (scope === "stale" && queueMode.value) {
       await refreshStaleUnits();
@@ -503,13 +503,21 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     if (scope === "category" && !targetCategory && !targetLayer) return;
     if (scope === "page" && (!pageUnits || pageUnits.length === 0)) return;
     if (scope === "stale" && !staleUnitCount.value) return;
+    if (scope === "all" && !total.value) return;
 
     const focus = currentId.value;
     error.value = "";
     backgroundTask.value = {
       kind: "refresh",
       doneUnits: 0,
-      totalUnits: scope === "page" && pageUnits ? pageUnits.length : scope === "stale" ? staleUnitCount.value : 0,
+      totalUnits:
+        scope === "all"
+          ? total.value
+          : scope === "page" && pageUnits
+            ? pageUnits.length
+            : scope === "stale"
+              ? staleUnitCount.value
+              : 0,
       decisions: 0,
       cancelling: false,
     };
@@ -524,6 +532,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         layer: scope === "category" ? targetLayer : "",
         category: scope === "category" ? targetCategory : "",
         unit_indices: pageUnits,
+        all_units: scope === "all",
       });
       if (disposed || book.value !== activeBook) return;
       await reloadRows(focus, false);
@@ -546,22 +555,37 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       return;
     }
     const focus = currentId.value;
-    syncing.value = true;
     error.value = "";
-    message.value = `正在批量重析 ${staleUnitCount.value} 个未命中文本段…`;
+    backgroundTask.value = {
+      kind: "refresh",
+      doneUnits: 0,
+      totalUnits: staleUnitCount.value,
+      decisions: 0,
+      cancelling: false,
+    };
     try {
-      const res = await invoke<{ refreshed_units: number; books: number }>("annotation_request", {
+      const res = await invoke<{
+        refreshed_units: number;
+        target_units?: number;
+        books: number;
+        decisions?: number;
+        cancelled?: boolean;
+      }>("annotation_request", {
         book: book.value,
         request: { action: "refresh_stale", book_only: false },
       });
       if (!disposed) {
         await reloadRows(focus, false);
-        message.value = `已批量重析 ${res.refreshed_units} 个文本段`;
+        message.value = res.cancelled
+          ? `已暂停刷新（完成 ${res.refreshed_units}/${res.target_units ?? staleUnitCount.value} 段）`
+          : `已批量重析 ${res.refreshed_units} 个文本段`;
       }
     } catch (e) {
       if (!disposed) error.value = String(e);
     } finally {
-      syncing.value = false;
+      if (backgroundTask.value?.kind === "refresh") {
+        backgroundTask.value = null;
+      }
     }
   }
 

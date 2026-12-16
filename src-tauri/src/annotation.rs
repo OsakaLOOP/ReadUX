@@ -21,6 +21,8 @@ pub(crate) enum Action {
         category: String,
         #[serde(default)]
         unit_indices: Option<Vec<usize>>,
+        #[serde(default)]
+        all_units: bool,
     },
     ClearStale { #[serde(default)] book_only: bool },
     Reanchor {
@@ -217,14 +219,69 @@ pub(crate) async fn annotation_request(
                     layer,
                     category,
                     unit_indices,
+                    all_units,
                 } => {
                     let target_book = book.clone();
-                    work.refresh_units_targeted(
+                    let emit_progress = |done_units, total_units, decisions| {
+                        let _ = app_handle.emit(
+                            "annotation:progress",
+                            json!({
+                                "kind": "refresh",
+                                "book": target_book,
+                                "done_units": done_units,
+                                "total_units": total_units,
+                                "decisions": decisions,
+                            }),
+                        );
+                    };
+                    if all_units {
+                        work.refresh_all_units(&reader.analysis, &book, emit_progress)
+                    } else {
+                        work.refresh_units_targeted(
+                            &reader.analysis,
+                            &book,
+                            &layer,
+                            &category,
+                            unit_indices.as_deref(),
+                            emit_progress,
+                        )
+                    }
+                }
+                Action::QueryPage(query) => work.query_page(&book, &query),
+                Action::Reload { ids, synced: _ } => {
+                    match ids {
+                        Some(ids) => work.queue_rows(&ids),
+                        None => work.current_rows(&book),
+                    }
+                }
+                Action::RefreshUnit { text, index } => {
+                    if let Some(text) = text {
+                        work.refresh_unit(&reader.analysis, &book, &text, index)
+                    } else if reader
+                        .library
+                        .book_markdown_stamp(&book)
+                        .is_ok_and(|stamp| work.has_cached_plan(&book, stamp))
+                    {
+                        work.refresh_unit_cached(&reader.analysis, &book, index)
+                    } else {
+                        let markdown = reader.library.read_book_markdown(&book)?;
+                        let analysis_text =
+                            readux_core::reader_markdown::compile_analysis_text(&markdown);
+                        work.refresh_unit(&reader.analysis, &book, &analysis_text, index)
+                    }
+                }
+                Action::RefreshStale { book_only } => {
+                    let filter = book_only.then_some(book.as_str());
+                    let target_book = book.clone();
+                    work.refresh_stale_units_with_progress(
                         &reader.analysis,
-                        &book,
-                        &layer,
-                        &category,
-                        unit_indices.as_deref(),
+                        filter,
+                        |target_book| {
+                            let markdown = reader.library.read_book_markdown(target_book)?;
+                            Ok(readux_core::reader_markdown::compile_analysis_text(
+                                &markdown,
+                            ))
+                        },
                         |done_units, total_units, decisions| {
                             let _ = app_handle.emit(
                                 "annotation:progress",
@@ -238,32 +295,6 @@ pub(crate) async fn annotation_request(
                             );
                         },
                     )
-                }
-                Action::QueryPage(query) => work.query_page(&book, &query),
-                Action::Reload { ids, synced: _ } => {
-                    match ids {
-                        Some(ids) => work.queue_rows(&ids),
-                        None => work.current_rows(&book),
-                    }
-                }
-                Action::RefreshUnit { text, index } => {
-                    let analysis_text = match text {
-                        Some(text) => text,
-                        None => {
-                            let markdown = reader.library.read_book_markdown(&book)?;
-                            readux_core::reader_markdown::compile_analysis_text(&markdown)
-                        }
-                    };
-                    work.refresh_unit(&reader.analysis, &book, &analysis_text, index)
-                }
-                Action::RefreshStale { book_only } => {
-                    let filter = book_only.then_some(book.as_str());
-                    work.refresh_stale_units(&reader.analysis, filter, |target_book| {
-                        let markdown = reader.library.read_book_markdown(target_book)?;
-                        Ok(readux_core::reader_markdown::compile_analysis_text(
-                            &markdown,
-                        ))
-                    })
                 }
                 Action::ClearStale { book_only } => {
                     work.clear_stale(book_only.then_some(book.as_str()))
