@@ -16,18 +16,25 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 CONSTRUCTIONS_DIR = ROOT / "configs" / "unidic-nlp" / "constructions"
 SOURCE_DIR = CONSTRUCTIONS_DIR / "source"
+BUNDLES_DIR = SOURCE_DIR / "bundles"
 COMPILED_DIR = CONSTRUCTIONS_DIR / "compiled"
+LEXICONS_DIR = ROOT / "configs" / "unidic-nlp" / "lexicons"
+LEXICONS_COMPILED_DIR = LEXICONS_DIR / "compiled"
 
 REGISTRY_SCHEMA = "readux.construction-registry.v3"
 RULES_SOURCE_SCHEMA = "readux.construction-rules-source.v2"
 RELATION_RULES_SOURCE_SCHEMA = "readux.relation-rules-source.v1"
 MORPHOLOGY_GROUP_RULES_SOURCE_SCHEMA = "readux.morphology-group-rules-source.v1"
 ENTRIES_SOURCE_SCHEMA = "readux.construction-entries-source.v2"
+ENTRY_BUNDLE_SCHEMA = "readux.entry-bundle.v1"
 REGRESSION_SCHEMA = "readux.construction-regression.v1"
 
 COMPILED_MATCHER_SCHEMA = "readux.construction-matcher.v3"
 COMPILED_ENTRIES_SCHEMA = "readux.construction-entries.v3"
 COMPILED_MANIFEST_SCHEMA = "readux.construction-manifest.v3"
+COMPILED_LEXICON_SCHEMA = "readux.shared-lexicon.v1"
+
+LEXICON_REF_RE = re.compile(r"@lexicon:([a-zA-Z0-9_]+)")
 
 VALID_PASSES = {"pass1_local_core", "pass2_cross_bunsetsu", "pass3_correlative_frame"}
 VALID_RULE_STATUSES = {"draft", "reviewed", "deprecated"}
@@ -274,8 +281,81 @@ def validate_entry_placeholders(
                 )
 
 
-def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
+def compile_shared_lexicon(errors: list[str]) -> tuple[dict, set[str]]:
+    ortho_path = LEXICONS_DIR / "orthography_groups.json"
+    sem_path = LEXICONS_DIR / "semantic_sets.json"
+    shields_path = LEXICONS_DIR / "morpheme_shields.json"
+
+    ortho_doc = read_json(ortho_path)
+    sem_doc = read_json(sem_path)
+    shields_doc = read_json(shields_path)
+
+    ortho_groups: dict[str, list[str]] = ortho_doc.get("groups", {})
+    sem_sets: dict[str, list[str]] = sem_doc.get("sets", {})
+    shield_rules: list[dict] = shields_doc.get("rules", [])
+    l7_ortho_keys = ortho_doc.get("l7_groups", [])
+    l7_sem_keys = sem_doc.get("l7_sets", [])
+
+    for k in l7_ortho_keys:
+        if k not in ortho_groups:
+            errors.append(f"orthography_groups.json: l7_groups 引用了未定义的组 {k}")
+    for k in l7_sem_keys:
+        if k not in sem_sets:
+            errors.append(f"semantic_sets.json: l7_sets 引用了未定义的集合 {k}")
+
+    seen_shield_ids: set[str] = set()
+    for srule in shield_rules:
+        sid = srule.get("id", "")
+        if not sid or sid in seen_shield_ids:
+            errors.append(f"morpheme_shields.json 存在空或重复规则 id：{sid}")
+            continue
+        seen_shield_ids.add(sid)
+        for pat in srule.get("pattern", []):
+            ref_o = pat.get("surface_in_orthography")
+            if ref_o and ref_o not in ortho_groups:
+                errors.append(f"morpheme_shields.json[{sid}] 引用了未定义的正字法组：{ref_o}")
+            ref_s = pat.get("surface_in_semantic")
+            if ref_s and ref_s not in sem_sets:
+                errors.append(f"morpheme_shields.json[{sid}] 引用了未定义的语义集：{ref_s}")
+
+    l7_bytes = json.dumps(
+        {
+            "orthography": {k: ortho_groups.get(k, []) for k in sorted(l7_ortho_keys)},
+            "semantic": {k: sem_sets.get(k, []) for k in sorted(l7_sem_keys)},
+            "morpheme_shields": shield_rules,
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    l9_bytes = json.dumps(
+        {
+            "orthography": ortho_groups,
+            "semantic": sem_sets,
+        },
+        ensure_ascii=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+
+    l7_digest = hashlib.sha256(l7_bytes).hexdigest()[:16]
+    l9_digest = hashlib.sha256(l9_bytes).hexdigest()[:16]
+
+    compiled = {
+        "schema": COMPILED_LEXICON_SCHEMA,
+        "l7_lexicon_digest": l7_digest,
+        "l9_lexicon_digest": l9_digest,
+        "orthography_groups": ortho_groups,
+        "semantic_sets": sem_sets,
+        "morpheme_shields": shield_rules,
+    }
+    all_names = set(ortho_groups.keys()) | set(sem_sets.keys())
+    return compiled, all_names
+
+
+def compile_catalog() -> tuple[dict, dict, dict, dict, list[str]]:
     errors: list[str] = []
+    compiled_lexicon, known_lexicon_names = compile_shared_lexicon(errors)
 
     # 1. 加载单一词表 schema_registry.json
     registry = read_json(SOURCE_DIR / "schema_registry.json")
@@ -440,6 +520,41 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
                 continue
             relation_rule_ids.add(rid)
             all_relation_rules.append({"category": cat_key, **rule})
+
+    # 3.5 加载可选的单条目自治包（bundles/*.json，JSON 格式，与旧目录互斥去重）
+    bundle_disambiguation_overrides: dict[str, dict] = {}
+    if BUNDLES_DIR.is_dir():
+        for bundle_path in sorted(BUNDLES_DIR.glob("*.json")):
+            bd = read_json(bundle_path)
+            if bd.get("schema") != ENTRY_BUNDLE_SCHEMA:
+                errors.append(f"{bundle_path.name} 的 schema 应为 {ENTRY_BUNDLE_SCHEMA}")
+                continue
+            cat_key = bd.get("category", "")
+            if cat_key not in relation_categories:
+                errors.append(f"{bundle_path.name} 的 category ({cat_key}) 未在 relation_categories 注册")
+                continue
+            entry = bd.get("entry")
+            rule = bd.get("rule")
+            if not isinstance(entry, dict) or not isinstance(rule, dict):
+                errors.append(f"{bundle_path.name} 必须包含 entry 与 rule 对象")
+                continue
+            eid = validate_entry(entry, bundle_path.name, registers, all_entries, errors)
+            if eid:
+                entries_by_category[cat_key] = entries_by_category.get(cat_key, 0) + 1
+                validate_entry_placeholders(
+                    entry,
+                    {"source", "marker", "target", "stack"},
+                    f"bundle_entry[{bundle_path.name}]",
+                    errors,
+                )
+            rid = rule.get("id", "")
+            if not rid or rid in relation_rule_ids:
+                errors.append(f"{bundle_path.name} 存在空或重复的 relation rule.id：{rid}")
+            else:
+                relation_rule_ids.add(rid)
+                all_relation_rules.append({"category": cat_key, **rule})
+            if isinstance(bd.get("disambiguation"), dict) and eid:
+                bundle_disambiguation_overrides[eid] = bd["disambiguation"]
 
     # 4. 加载子域 C（E1）连续活用规则与词条
     all_morphology_group_rules: list[dict] = []
@@ -736,6 +851,19 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
     for rrule in all_relation_rules:
         if rrule.get("status") == "deprecated":
             continue
+        for sup in rrule.get("suppressions", []):
+            when_expr = sup.get("when", "")
+            for ref in LEXICON_REF_RE.findall(when_expr):
+                if ref not in known_lexicon_names:
+                    errors.append(f"{rrule['id']} suppression[{sup.get('id')}] 引用了未定义词表 @lexicon:{ref}")
+        for branch in rrule.get("sense_branches", []):
+            when_expr = branch.get("when") or ""
+            for ref in LEXICON_REF_RE.findall(when_expr):
+                if ref not in known_lexicon_names:
+                    errors.append(f"{rrule['id']} branch[{branch.get('id') or when_expr}] 引用了未定义词表 @lexicon:{ref}")
+            res_mode = branch.get("resolution")
+            if res_mode is not None and res_mode not in ("hard", "candidate"):
+                errors.append(f"{rrule['id']} 的分支 resolution 仅允许 hard / candidate，实际为 {res_mode}")
         compiled_relation_rules.append(
             {
                 "id": rrule["id"],
@@ -749,6 +877,7 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
                 "clause_relation_kind": rrule.get("clause_relation_kind"),
                 "default_sense_id": rrule.get("default_sense_id"),
                 "related_l4_ops": rrule.get("related_l4_ops", []),
+                "suppressions": rrule.get("suppressions", []),
                 "sense_branches": rrule.get("sense_branches", []),
                 "match": rrule.get("match", {}),
             }
@@ -806,6 +935,14 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             if eid in tiers or eid not in all_entries:
                 errors.append(f"消歧档位重复或词条不存在：{eid}")
             tiers[eid] = tier
+    for eid, bdis in bundle_disambiguation_overrides.items():
+        btier = bdis.get("default_tier")
+        if btier not in ("deterministic", "fast_local", "deep_reasoning"):
+            errors.append(f"Entry Bundle {eid} 的 default_tier 无效：{btier}")
+        elif eid in tiers:
+            errors.append(f"Entry Bundle {eid} 与 disambiguation.json 重复声明消歧档位")
+        else:
+            tiers[eid] = btier
 
     for rule in compiled_rules + compiled_relation_rules + compiled_morphology_group_rules:
         eid = rule["entry_id"]
@@ -819,12 +956,14 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             rule["deterministic"] = True
             continue
         rid = rule["id"]
+        bdis = bundle_disambiguation_overrides.get(eid, {})
         branches = rule.get("sense_branches", rule.get("branch_rules", {}).get("senses", []))
-        hard = policy["hard_branches"].get(rid, [])
+        hard = list(policy["hard_branches"].get(rid, []))
+        # 若分支自身声明了 resolution="hard"，不再依赖 disambiguation.json 拷贝 when 表达式字符串。
         if set(hard) - {b.get("when") for b in branches}:
             errors.append(f"硬判条件未定义：{rid}")
-        pool = policy.get("candidate_pools", {}).get(rid, list(senses))
-        default = rule.get("default_sense_id") or next(
+        pool = bdis.get("candidate_pool") or policy.get("candidate_pools", {}).get(rid, list(senses))
+        default = bdis.get("default_sense_id") or rule.get("default_sense_id") or next(
             (b["branch_id"] for b in branches if b.get("when") == "default" and "branch_id" in b),
             next(iter(senses)))
         if len(set(pool)) < 2 or len(set(pool)) != len(pool) or set(pool) - senses.keys() or default not in pool:
@@ -844,12 +983,42 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             if "row_label" in rule:
                 display["row_label"] = rule["row_label"]
             display.update(policy["sense_display_map"].get(f"{eid}::{sid}", {}))
+            display.update(bdis.get("sense_display_map", {}).get(sid, {}))
             displays[sid] = display
         rule["disambiguation_pool"] = dict(default_tier=tiers[eid], candidate_pool=pool,
                                            default_sense_id=default, hard_branches=hard,
                                            sense_display_map=displays)
     if errors:
-        return {}, {}, {}, errors
+        return {}, {}, {}, {}, errors
+
+    # 计算单条目级修订摘要 entry_revisions（仅哈希该条目关联规则与词表版本，实现跨条目修订隔离）
+    rules_by_entry: dict[str, list[dict]] = {}
+    for rule in compiled_rules + compiled_relation_rules + compiled_morphology_group_rules:
+        rules_by_entry.setdefault(rule["entry_id"], []).append(rule)
+    entry_revisions: dict[str, str] = {}
+    for eid in sorted(all_entries.keys()):
+        erules = sorted(rules_by_entry.get(eid, []), key=lambda r: r["id"])
+        referenced_lex: dict[str, list[str]] = {}
+        for r in erules:
+            for item in r.get("suppressions", []) + r.get("sense_branches", []):
+                for ref in LEXICON_REF_RE.findall(item.get("when") or ""):
+                    if ref in compiled_lexicon["semantic_sets"]:
+                        referenced_lex[ref] = compiled_lexicon["semantic_sets"][ref]
+                    elif ref in compiled_lexicon["orthography_groups"]:
+                        referenced_lex[ref] = compiled_lexicon["orthography_groups"][ref]
+        raw_entry_rev = json.dumps(
+            {
+                "entry_id": eid,
+                "rules": erules,
+                "lexicons": referenced_lex,
+            },
+            ensure_ascii=False,
+            separators=(",", ":"),
+            sort_keys=True,
+        ).encode("utf-8")
+        entry_revisions[eid] = hashlib.sha256(raw_entry_rev).hexdigest()[:16]
+
+    catalog_generated_at = int(registry.get("catalog_epoch", 1))
 
     matcher_core_bytes = json.dumps(
         {
@@ -887,6 +1056,8 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
     compiled_matcher = {
         "schema": COMPILED_MATCHER_SCHEMA,
         "catalog_revision": catalog_revision,
+        "catalog_generated_at": catalog_generated_at,
+        "entry_revisions": entry_revisions,
         "construction_pos_types": construction_pos_types,
         "inflection_form_keys": inflection_form_keys,
         "rules": compiled_rules,
@@ -912,6 +1083,9 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
     manifest = {
         "schema": COMPILED_MANIFEST_SCHEMA,
         "catalog_revision": catalog_revision,
+        "catalog_generated_at": catalog_generated_at,
+        "l7_lexicon_digest": compiled_lexicon["l7_lexicon_digest"],
+        "l9_lexicon_digest": compiled_lexicon["l9_lexicon_digest"],
         "matcher_schema": COMPILED_MATCHER_SCHEMA,
         "entries_schema": COMPILED_ENTRIES_SCHEMA,
         "matcher_sha256": matcher_sha256,
@@ -926,9 +1100,10 @@ def compile_catalog() -> tuple[dict, dict, dict, list[str]]:
             "by_pass": rules_by_pass,
             "entries_by_category": entries_by_category,
         },
+        "entry_revisions": entry_revisions,
     }
 
-    return compiled_matcher, compiled_entries, manifest, []
+    return compiled_matcher, compiled_entries, manifest, compiled_lexicon, []
 
 
 def format_json(obj: dict) -> str:
@@ -940,7 +1115,7 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="仅校验源目录与已生成 compiled/ 产物是否一致")
     args = parser.parse_args()
 
-    matcher, entries, manifest, errors = compile_catalog()
+    matcher, entries, manifest, lexicon, errors = compile_catalog()
     if errors:
         print(f"构式目录校验失败（共 {len(errors)} 项错误）：", file=sys.stderr)
         for err in errors:
@@ -951,6 +1126,7 @@ def main() -> int:
         COMPILED_DIR / "construction_matcher.json": format_json(matcher),
         COMPILED_DIR / "construction_entries.json": format_json(entries),
         COMPILED_DIR / "manifest.json": format_json(manifest),
+        LEXICONS_COMPILED_DIR / "shared_lexicon.json": format_json(lexicon),
     }
 
     if args.check:
@@ -976,6 +1152,7 @@ def main() -> int:
         return 0
 
     COMPILED_DIR.mkdir(parents=True, exist_ok=True)
+    LEXICONS_COMPILED_DIR.mkdir(parents=True, exist_ok=True)
     for path, content in outputs.items():
         path.write_bytes(content.encode("utf-8"))
     print(

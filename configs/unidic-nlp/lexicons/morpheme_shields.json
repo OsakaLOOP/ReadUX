@@ -1,0 +1,49 @@
+{
+  "schema": "readux.morpheme-shields.v1",
+  "rules": [
+    {
+      "id": "shield.lex_adverb.pronoun_to_naku",
+      "description": "代词词汇化情态副词「何となく／それとなく／どことなく」（排除「幾世となく」等数量限度）",
+      "pattern": [
+        { "pos0": "代名詞", "surface_in_orthography": "lexicalized_pronoun_to_naku_pronouns" },
+        { "surface": "と", "pos0": "助詞" },
+        { "surface": "なく", "lemma_in": ["ない", "無い"] }
+      ],
+      "shield_offsets": [1],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_adverb.pronoun_to_nashi_ni",
+      "description": "代词词汇化情态副词「なんとなしに／それとなしに」",
+      "pattern": [
+        { "pos0": "代名詞", "surface_in_orthography": "lexicalized_pronoun_to_naku_pronouns" },
+        { "surface": "と", "pos0": "助詞" },
+        { "surface": "なし", "lemma_in": ["ない", "無い", "無し"] },
+        { "surface": "に" }
+      ],
+      "shield_offsets": [1],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.kunyomi.ato_to_ashi",
+      "description": "旧字训读送假名「後と足（あとあし）」中的非格助词「と」",
+      "pattern": [
+        { "surface": "後" },
+        { "surface": "と", "pos0": "助詞" },
+        { "surface": "足" }
+      ],
+      "shield_offsets": [1],
+      "role": "word_formation_okurigana"
+    },
+    {
+      "id": "shield.lex_adverb.literary_to",
+      "description": "文语/近代情态副词词干后接「と」（如「頓と」「一段と」「頑と」「浪々と」「堂と」「つんと」「歴乎と」）",
+      "pattern": [
+        { "surface_in_semantic": "to_adverbial_literary_stems" },
+        { "surface": "と", "pos0": "助詞" }
+      ],
+      "shield_offsets": [1],
+      "role": "lexicalized_particle"
+    }
+  ]
+}
