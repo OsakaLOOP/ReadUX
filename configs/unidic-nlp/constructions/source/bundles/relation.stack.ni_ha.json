@@ -1,0 +1,138 @@
+{
+  "schema": "readux.entry-bundle.v1",
+  "category": "case_and_stack",
+  "entry": {
+    "id": "relation.stack.ni_ha",
+    "canonical_form": "〜には",
+    "function_title": "场所主题、目的与评价",
+    "category_label_override": "助词叠加",
+    "register": "通用",
+    "jlpt": "N4",
+    "composition_pattern": "{source} ＋ {stack} → {target}",
+    "summary": {
+      "generic": "格助词「に」与提示助词「は」叠置，用于将场所或对象确立为话题，或引出目的前提与评价立场。",
+      "contextual_template": "围绕「{source}」确立存在场所、目的前提或评价立场，展开「{target}」。"
+    },
+    "senses": [
+      {
+        "id": "topic_location_target",
+        "title": "场所与对象主题",
+        "generic": "将存在场所、时间点或动作对象提升为话题或对比焦点。",
+        "contextual_template": "将「{source}」作为场所、时间或对象话题，说明「{target}」。"
+      },
+      {
+        "id": "purpose_condition",
+        "title": "目的与前提条件",
+        "generic": "接在动词辞书形或动作性名词后，表示“为了实现前项，就需要后项条件”。",
+        "contextual_template": "为达成「{source}」这一目的，提出必要条件「{target}」。"
+      },
+      {
+        "id": "evaluation_viewpoint",
+        "title": "评价与适用对象",
+        "generic": "标示某种评价、难易度、资格或感受所适用的特定对象与立场。",
+        "contextual_template": "就「{source}」而言，评价其「{target}」。"
+      }
+    ],
+    "connections": [
+      {
+        "id": "nom_ni_ha",
+        "text": "名词／场所词／人物词 ＋ には"
+      },
+      {
+        "id": "v_dict_ni_ha",
+        "text": "动词辞书形 ＋ には ＋ 必要条件／手段"
+      }
+    ],
+    "usage_notes": [
+      "接在动词辞书形后（如「合格するには」）几乎专表目的与必要条件，常与「〜が必要だ」「〜なければならない」呼应。",
+      "表评价立场时（如「私には難しすぎる」），多与「無理だ」「早い」「ちょうどいい」「〜すぎる」等评价谓语搭配。"
+    ],
+    "contrast_notes": [
+      "「東京には人が多い」（场所与对象主题）仅将存在场所话题化；「私にはこの靴は大きい」（评价与适用对象）强调主观或个体适用评价。"
+    ],
+    "examples": [
+      {
+        "ja": "この町には古い寺がたくさんある。",
+        "zh": "这座城镇里有很多古寺。"
+      },
+      {
+        "ja": "試合に勝つには毎日の練習が欠かせない。",
+        "zh": "要想赢得比赛，每天的练习必不可少。"
+      },
+      {
+        "ja": "小学生にはその本はまだ難しい。",
+        "zh": "对小学生来说那本书还太难了。"
+      }
+    ],
+    "review_status": "reviewed"
+  },
+  "rule": {
+    "id": "r1.stack.ni_ha",
+    "entry_id": "relation.stack.ni_ha",
+    "target_kind": "case_relation",
+    "short_label": "对比",
+    "refined_role_title": "场所与对象主题",
+    "preserves_l7_label": false,
+    "priority": 160,
+    "default_sense_id": "topic_location_target",
+    "sense_branches": [
+      {
+        "id": "b.ni_ha.purpose_pred",
+        "resolution": "candidate",
+        "when": "arg.is_inflectable_predicate",
+        "sense_id": "purpose_condition",
+        "candidate_sense_ids": [
+          "topic_location_target",
+          "evaluation_viewpoint"
+        ],
+        "short_label": "目的",
+        "refined_role_title": "目的与前提条件",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ni_ha.default",
+        "resolution": "candidate",
+        "when": "default",
+        "sense_id": "topic_location_target",
+        "candidate_sense_ids": [
+          "purpose_condition",
+          "evaluation_viewpoint"
+        ],
+        "short_label": "对比",
+        "refined_role_title": "场所与对象主题",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      }
+    ],
+    "match": {
+      "stack_surface": "には",
+      "min_layers": 2
+    },
+    "status": "reviewed"
+  },
+  "disambiguation": {
+    "default_tier": "fast_local",
+    "default_sense_id": "topic_location_target",
+    "candidate_pool": [
+      "topic_location_target",
+      "purpose_condition",
+      "evaluation_viewpoint"
+    ],
+    "sense_display_map": {
+      "topic_location_target": {
+        "short_label": "对比"
+      },
+      "purpose_condition": {
+        "short_label": "目的"
+      },
+      "evaluation_viewpoint": {
+        "short_label": "基准"
+      }
+    }
+  },
+  "rubric": {
+    "version": 1,
+    "prompt": "判定助词叠加「には」(relation.stack.ni_ha) 的 3 类语用功能：\n1. topic_location_target（场所与对象主题）：将存在场所、时间点、拥有者或动作对象话题化/对比化（机の上には本がある、彼には才能がある、日曜日には休む、その件には触れない）。\n2. purpose_condition（目的与前提条件）：接在动词辞书形或目标性名词后，表示“为了达到X，需要/必须Y”（合格するには努力が必要だ、ここへ来るには電車が便利だ、健康維持には運動が大切だ）。\n3. evaluation_viewpoint（评价与适用对象）：标示某种难易、适度、过量或价值判断所针对的人物/对象立场（私には難しすぎる、子どもにはまだ早い、一人暮らしには広すぎる）。\n边界说明：「〜には及ばない」「〜には〜が（同词重复让步）」等固定构式由对应构式规则承接。"
+  }
+}

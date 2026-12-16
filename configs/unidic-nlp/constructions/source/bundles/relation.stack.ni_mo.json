@@ -1,0 +1,129 @@
+{
+  "schema": "readux.entry-bundle.v1",
+  "category": "case_and_stack",
+  "entry": {
+    "id": "relation.stack.ni_mo",
+    "canonical_form": "〜にも",
+    "function_title": "对象追加、全称与兼作",
+    "category_label_override": "助词叠加",
+    "register": "通用",
+    "jlpt": "N4",
+    "composition_pattern": "{source} ＋ {stack} → {target}",
+    "summary": {
+      "generic": "格助词「に」与提示助词「も」叠置，用于场所或对象的同类追加、极端全称强调，以及兼作某种用途或结果。",
+      "contextual_template": "围绕「{source}」表达场所与对象追加、极端全称或兼作用途结果。"
+    },
+    "senses": [
+      {
+        "id": "case_plus_additive",
+        "title": "对象与场所追加",
+        "generic": "在既有的场所、时间或动作对象之外，补充同样适用的一方。",
+        "contextual_template": "补充说明「{source}」同样是「{target}」的场所、时间或对象。"
+      },
+      {
+        "id": "extreme_concessive",
+        "title": "极端举例与全称",
+        "generic": "搭配疑问词或极端对象，强调全面覆盖或彻底否定（如“对谁都不”“哪里都没有”）。",
+        "contextual_template": "将「{source}」推至极端或全称范围，强调「{target}」。"
+      },
+      {
+        "id": "purpose_result_addition",
+        "title": "兼作用途与结果",
+        "generic": "搭配「なる」「役立つ」「残る」等谓语，表示同时具有某种附加价值、效果或结果。",
+        "contextual_template": "说明同时起到「{source}」的作用或带来该结果。"
+      }
+    ],
+    "connections": [
+      {
+        "id": "nom_ni_mo",
+        "text": "名词／疑问词 ＋ にも"
+      }
+    ],
+    "usage_notes": [
+      "与疑问词和否定谓语呼应时（「誰にも言えない」「どこにもない」），表达彻底的全称否定。",
+      "「勉強にもなる」「記念にも残る」等组合常用来强调一举两得的附加效果。"
+    ],
+    "contrast_notes": [
+      "「彼にも知らせた」（对象与场所追加）平实补充另一位对象；「勉強にもなる」（兼作用途与结果）强调附带产生的新用途或成效。"
+    ],
+    "examples": [
+      {
+        "ja": "大阪だけでなく京都にも支店がある。",
+        "zh": "不仅在大阪，京都也有分店。"
+      },
+      {
+        "ja": "この秘密は誰にも話していない。",
+        "zh": "这个秘密我对谁都没有说过。"
+      },
+      {
+        "ja": "旅行は気分転換にもなり、よい勉強にもなる。",
+        "zh": "旅行既能转换心情，也是很好的学习。"
+      }
+    ],
+    "review_status": "reviewed"
+  },
+  "rule": {
+    "id": "r1.stack.ni_mo",
+    "entry_id": "relation.stack.ni_mo",
+    "target_kind": "case_relation",
+    "short_label": "追加",
+    "refined_role_title": "格关系与追加提示",
+    "preserves_l7_label": false,
+    "priority": 160,
+    "default_sense_id": "case_plus_additive",
+    "sense_branches": [
+      {
+        "id": "b.ni_mo.wh_concessive",
+        "resolution": "hard",
+        "when": "arg.surface_contains @lexicon:wh_hint_words",
+        "sense_id": "extreme_concessive",
+        "short_label": "让步",
+        "refined_role_title": "极端举例与全称",
+        "preserves_l7_label": false
+      },
+      {
+        "id": "b.ni_mo.default",
+        "resolution": "candidate",
+        "when": "default",
+        "sense_id": "case_plus_additive",
+        "candidate_sense_ids": [
+          "extreme_concessive",
+          "purpose_result_addition"
+        ],
+        "short_label": "追加",
+        "refined_role_title": "对象与场所追加",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      }
+    ],
+    "match": {
+      "stack_surface": "にも",
+      "min_layers": 2
+    },
+    "status": "reviewed"
+  },
+  "disambiguation": {
+    "default_tier": "fast_local",
+    "default_sense_id": "case_plus_additive",
+    "candidate_pool": [
+      "case_plus_additive",
+      "extreme_concessive",
+      "purpose_result_addition"
+    ],
+    "sense_display_map": {
+      "case_plus_additive": {
+        "short_label": "追加"
+      },
+      "extreme_concessive": {
+        "short_label": "让步"
+      },
+      "purpose_result_addition": {
+        "short_label": "用途"
+      }
+    }
+  },
+  "rubric": {
+    "version": 1,
+    "prompt": "判定助词叠加「にも」(relation.stack.ni_mo) 的 3 类语用功能：\n1. case_plus_additive（对象与场所追加）：在既有对象、地点或时间之外平实追加同类项（京都にも支店がある、彼にも伝えた、日曜日にも開いている、壁にも絵が掛かっている）。\n2. extreme_concessive（极端举例与全称）：搭配疑问词（誰にも言えない、どこにもない、何にもならない）或极端情形（プロにも難しい、予想にも反して），强调全称涵盖、彻底否定或意外程度。\n3. purpose_result_addition（兼作用途与结果）：与「なる、役立つ、つながる、残る」等变化/效果谓语搭配，表示同时具备或带来某项附加价值（勉強にもなる、健康にもいい、記念にも残る、参考にもなる）。\n边界说明：「〜にもかかわらず」「〜にもほどがある」「〜にも増して」等固定构式由对应构式规则承接。"
+  }
+}

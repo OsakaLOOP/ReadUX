@@ -1,0 +1,137 @@
+{
+  "schema": "readux.entry-bundle.v1",
+  "category": "case_and_stack",
+  "entry": {
+    "id": "relation.stack.to_ha",
+    "canonical_form": "〜とは",
+    "function_title": "定义主题、对比与感叹",
+    "category_label_override": "助词叠加",
+    "register": "通用",
+    "jlpt": "N3",
+    "composition_pattern": "{source} ＋ {stack} → {target}",
+    "summary": {
+      "generic": "格助词「と」与提示助词「は」叠置，用于引出概念定义与引述话题、凸显共同/比较对象的对比，或表意外感叹。",
+      "contextual_template": "围绕「{source}」展开概念定义、对象对比或意外感叹。"
+    },
+    "senses": [
+      {
+        "id": "quote_topic",
+        "title": "概念定义与引述主题",
+        "generic": "将某词语、概念或引述内容提作主题，用于下定义、解释含义或加以评述。",
+        "contextual_template": "将「{source}」作为定义或引述主题，由「{target}」加以说明。"
+      },
+      {
+        "id": "comitative_contrast",
+        "title": "共同与对照对比",
+        "generic": "在共同对象或比较基准「と」上叠加「は」，凸显该对象与其他对象的差异。",
+        "contextual_template": "凸显与「{source}」之间的互动或比较差异。"
+      },
+      {
+        "id": "surprise_exclamation",
+        "title": "意外与感叹",
+        "generic": "接在简体小句后（常省略「思わなかった／驚いた」），表达对某事实出乎意料的惊讶或感慨。",
+        "contextual_template": "对「{source}」这一出乎意料的事实表达惊讶或感叹。"
+      }
+    ],
+    "connections": [
+      {
+        "id": "nom_to_ha",
+        "text": "名词／概念词语 ＋ とは"
+      },
+      {
+        "id": "clause_to_ha",
+        "text": "用言简体小句 ＋ とは"
+      }
+    ],
+    "usage_notes": [
+      "「AとはBのことだ」「Aとは何か」是书面语中下定义与设问的典型结构。",
+      "用于意外感叹时，常与副词「まさか」呼应，或直接以「〜とは！」收束全句。"
+    ],
+    "contrast_notes": [
+      "「自由とは何か」（概念定义）重在诠释名词概念；「去年とは違う」（共同与对照对比）则是在比较格「と」后叠加对比「は」。"
+    ],
+    "examples": [
+      {
+        "ja": "幸福とは一体何だろうか。",
+        "zh": "幸福究竟是什么呢？"
+      },
+      {
+        "ja": "彼とは以前からよく意見が合わない。",
+        "zh": "我和他以前就常常意见不合。"
+      },
+      {
+        "ja": "まさかここで君に会えるとは思わなかった。",
+        "zh": "真没想到竟然能在这里见到你。"
+      }
+    ],
+    "review_status": "reviewed"
+  },
+  "rule": {
+    "id": "r1.stack.to_ha",
+    "entry_id": "relation.stack.to_ha",
+    "target_kind": "case_relation",
+    "short_label": "主题",
+    "refined_role_title": "引用与定义主题",
+    "preserves_l7_label": false,
+    "priority": 160,
+    "default_sense_id": "quote_topic",
+    "sense_branches": [
+      {
+        "id": "b.to_ha.quote_complement",
+        "resolution": "candidate",
+        "when": "role == 'quote_complement'",
+        "sense_id": "quote_topic",
+        "candidate_sense_ids": [
+          "surprise_exclamation"
+        ],
+        "short_label": "引用",
+        "refined_role_title": "引用与概念主题",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.to_ha.default",
+        "resolution": "candidate",
+        "when": "default",
+        "sense_id": "quote_topic",
+        "candidate_sense_ids": [
+          "comitative_contrast",
+          "surprise_exclamation"
+        ],
+        "short_label": "主题",
+        "refined_role_title": "定义与对比主题",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      }
+    ],
+    "match": {
+      "stack_surface": "とは",
+      "min_layers": 2
+    },
+    "status": "reviewed"
+  },
+  "disambiguation": {
+    "default_tier": "fast_local",
+    "default_sense_id": "quote_topic",
+    "candidate_pool": [
+      "quote_topic",
+      "comitative_contrast",
+      "surprise_exclamation"
+    ],
+    "sense_display_map": {
+      "quote_topic": {
+        "short_label": "主题"
+      },
+      "comitative_contrast": {
+        "short_label": "对比"
+      },
+      "surprise_exclamation": {
+        "short_label": "感叹"
+      }
+    }
+  },
+  "rubric": {
+    "version": 1,
+    "prompt": "判定助词叠加「とは」(relation.stack.to_ha) 的 3 类语用功能：\n1. quote_topic（概念定义与引述主题）：(a) 解释名词/概念含义（幸福とは何か、民主主義とは…のことだ）；(b) 将引述内容话题化并与否定/评论呼应（そうとは限らない、嘘だとは言えない）。\n2. comitative_contrast（共同与对照对比）：共同格或比较格「と」叠加对比「は」，凸显与某人/某参照项之间的差异或否定互动（彼とは話していない、去年とは違って、予想とは反対に）。\n3. surprise_exclamation（意外与感叹）：接在简体小句后表达惊讶、意外或难以置信，常与「思わなかった／知らなかった／驚いた」搭配或句末省略（まさか彼が来るとは思わなかった、こんな結末になるとは！）。\n边界说明：「〜とは言え」「〜とは限らない」等固定构式若已由构式层命中则不重复归入本条目。"
+  }
+}

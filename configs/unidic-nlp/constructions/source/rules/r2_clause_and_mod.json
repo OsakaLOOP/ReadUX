@@ -187,50 +187,6 @@
       "status": "reviewed"
     },
     {
-      "id": "r2.mod.kedo_ga_clause",
-      "entry_id": "relation.mod.kedo_ga_clause",
-      "target_kind": "modification",
-      "short_label": "转折",
-      "refined_role_title": "转折与对比",
-      "preserves_l7_label": false,
-      "priority": 120,
-      "clause_relation_kind": "concessive",
-      "default_sense_id": "adversative",
-      "related_l4_ops": [
-        "kedo_connection",
-        "keredomo_connection",
-        "ga_connection"
-      ],
-      "sense_branches": [
-        {
-          "when": "default",
-          "sense_id": "adversative",
-          "candidate_sense_ids": [
-            "contrast",
-            "background_lead_in"
-          ],
-          "status": "candidate"
-        }
-      ],
-      "match": {
-        "method": "clausal_adverbial",
-        "markers": [
-          "けど",
-          "けれど",
-          "けれども",
-          "が"
-        ],
-        "marker_mode": "exact",
-        "l4_op_kinds": [
-          "kedo_connection",
-          "keredomo_connection",
-          "ga_connection"
-        ],
-        "condition": "!stack.has_role('quotative')"
-      },
-      "status": "reviewed"
-    },
-    {
       "id": "r2.mod.shi_clause",
       "entry_id": "relation.mod.shi_clause",
       "target_kind": "modification",
@@ -294,52 +250,6 @@
       "status": "reviewed"
     },
     {
-      "id": "r2.mod.to_tara_clause",
-      "entry_id": "relation.mod.to_tara_clause",
-      "target_kind": "modification",
-      "short_label": "条件",
-      "refined_role_title": "条件触发",
-      "preserves_l7_label": false,
-      "priority": 117,
-      "clause_relation_kind": "conditional",
-      "default_sense_id": "conditional",
-      "related_l4_ops": [
-        "to_condition",
-        "tara_condition"
-      ],
-      "sense_branches": [
-        {
-          "when": "pred.is_past",
-          "sense_id": "discovery",
-          "short_label": "发现",
-          "refined_role_title": "既定发现",
-          "clause_relation_kind": "discovery"
-        },
-        {
-          "when": "default",
-          "sense_id": "conditional",
-          "short_label": "条件",
-          "refined_role_title": "条件触发",
-          "clause_relation_kind": "conditional"
-        }
-      ],
-      "match": {
-        "method": "clausal_adverbial",
-        "markers": [
-          "と",
-          "たら",
-          "だら"
-        ],
-        "marker_mode": "exact",
-        "l4_op_kinds": [
-          "to_condition",
-          "tara_condition"
-        ],
-        "condition": "!stack.has_role('quotative')"
-      },
-      "status": "reviewed"
-    },
-    {
       "id": "r2.mod.conditional_clause",
       "entry_id": "relation.mod.conditional_clause",
       "target_kind": "modification",
@@ -389,62 +299,6 @@
       "status": "reviewed"
     },
     {
-      "id": "r2.mod.te_clause",
-      "entry_id": "relation.mod.te_clause",
-      "target_kind": "modification",
-      "short_label": "继起",
-      "refined_role_title": "て形继起与方式",
-      "preserves_l7_label": false,
-      "priority": 115,
-      "clause_relation_kind": "temporal",
-      "default_sense_id": "sequential",
-      "related_l4_ops": [
-        "te_connection",
-        "copula_de"
-      ],
-      "sense_branches": [
-        {
-          "when": "arg.pos == 'ADJ' | arg.is_negative",
-          "sense_id": "causal",
-          "candidate_sense_ids": [
-            "parallel",
-            "sequential"
-          ],
-          "short_label": "原因",
-          "refined_role_title": "て形原因或并列",
-          "clause_relation_kind": "causal",
-          "status": "candidate"
-        },
-        {
-          "when": "default",
-          "sense_id": "sequential",
-          "candidate_sense_ids": [
-            "manner",
-            "causal",
-            "parallel"
-          ],
-          "short_label": "继起",
-          "refined_role_title": "て形继起与方式",
-          "clause_relation_kind": "temporal",
-          "status": "candidate"
-        }
-      ],
-      "match": {
-        "method": "clausal_adverbial",
-        "markers": [
-          "て",
-          "で"
-        ],
-        "marker_mode": "exact",
-        "l4_op_kinds": [
-          "te_connection",
-          "copula_de"
-        ],
-        "condition": "!stack.has_role('quotative')"
-      },
-      "status": "reviewed"
-    },
-    {
       "id": "r2.mod.ni_purpose_clause",
       "entry_id": "relation.mod.ni_purpose_clause",
       "target_kind": "modification",
@@ -474,12 +328,16 @@
       "default_sense_id": "colloquial_quote",
       "sense_branches": [
         {
+          "id": "b.mod_tte.default",
+          "resolution": "candidate",
           "when": "default",
           "sense_id": "colloquial_quote",
           "candidate_sense_ids": [
             "colloquial_topic"
           ],
-          "status": "observed"
+          "short_label": "引用",
+          "refined_role_title": "口语引述标记",
+          "status": "candidate"
         }
       ],
       "match": {
@@ -572,16 +430,25 @@
       "default_sense_id": "clause_pause",
       "sense_branches": [
         {
+          "id": "b.renyou.state_change",
+          "resolution": "hard",
           "when": "pred.lemma in @lexicon:change_result & arg.pos == 'ADJ'",
           "sense_id": "state_change",
           "short_label": "变化",
           "refined_role_title": "状态变化结果"
         },
         {
+          "id": "b.renyou.default",
+          "resolution": "candidate",
           "when": "default",
           "sense_id": "clause_pause",
+          "candidate_sense_ids": [
+            "manner_degree",
+            "state_change"
+          ],
           "short_label": "中顿",
-          "refined_role_title": "连用中顿"
+          "refined_role_title": "连用中顿",
+          "status": "candidate"
         }
       ],
       "match": {
@@ -609,66 +476,45 @@
       ],
       "sense_branches": [
         {
+          "id": "b.cont.state_change",
+          "resolution": "candidate",
           "when": "pred.lemma in @lexicon:change_result",
           "sense_id": "state_change",
+          "candidate_sense_ids": [
+            "manner_degree"
+          ],
           "short_label": "变化",
-          "refined_role_title": "状态变化结果"
+          "refined_role_title": "状态变化结果",
+          "status": "candidate"
         },
         {
+          "id": "b.cont.punct_pause",
+          "resolution": "candidate",
           "when": "arg.has_punct in ['、', '，']",
           "sense_id": "clause_pause",
+          "candidate_sense_ids": [
+            "manner_degree"
+          ],
           "short_label": "中顿",
-          "refined_role_title": "分句连用中顿"
+          "refined_role_title": "分句连用中顿",
+          "status": "candidate"
         },
         {
+          "id": "b.cont.default",
+          "resolution": "candidate",
           "when": "default",
           "sense_id": "manner_degree",
+          "candidate_sense_ids": [
+            "state_change",
+            "clause_pause"
+          ],
           "short_label": "方式",
-          "refined_role_title": "连用方式修饰"
+          "refined_role_title": "连用方式修饰",
+          "status": "candidate"
         }
       ],
       "match": {
         "method": "adjectival_continuative"
-      },
-      "status": "reviewed"
-    },
-    {
-      "id": "r2.mod.no_attributive",
-      "entry_id": "relation.mod.no_attributive",
-      "target_kind": "modification",
-      "short_label": "の连体",
-      "refined_role_title": "名词连体修饰",
-      "preserves_l7_label": true,
-      "priority": 100,
-      "default_sense_id": "attribute_possessive",
-      "sense_branches": [
-        {
-          "when": "pred.is_predicate",
-          "sense_id": "clause_subject",
-          "refined_role_title": "连体从句主体"
-        },
-        {
-          "when": "arg.entity_prefix in ['Date', 'Time', 'City', 'Province', 'Country', 'Location'] | arg.surface_ends_with @lexicon:time_noun_hints",
-          "sense_id": "location_time",
-          "refined_role_title": "方位与时间限定"
-        },
-        {
-          "when": "pred.entity_prefix == 'Person'",
-          "sense_id": "appositive",
-          "candidate_sense_ids": [
-            "attribute_possessive"
-          ],
-          "refined_role_title": "同位与身份资格",
-          "status": "candidate"
-        },
-        {
-          "when": "default",
-          "sense_id": "attribute_possessive",
-          "refined_role_title": "所属与属性限定"
-        }
-      ],
-      "match": {
-        "method": "no_attributive"
       },
       "status": "reviewed"
     },
@@ -696,14 +542,28 @@
       "default_sense_id": "inner_relative",
       "sense_branches": [
         {
+          "id": "b.adnom.outer",
+          "resolution": "candidate",
           "when": "pred.lemma in @lexicon:outer_adnominal_head_nouns | pred.surface in @lexicon:outer_adnominal_head_nouns",
           "sense_id": "outer_appositive",
-          "refined_role_title": "外关系同位定语"
+          "candidate_sense_ids": [
+            "inner_relative"
+          ],
+          "short_label": "外关系",
+          "refined_role_title": "外关系同位定语",
+          "status": "candidate"
         },
         {
+          "id": "b.adnom.default",
+          "resolution": "candidate",
           "when": "default",
           "sense_id": "inner_relative",
-          "refined_role_title": "内关系定语从句"
+          "candidate_sense_ids": [
+            "outer_appositive"
+          ],
+          "short_label": "连体句",
+          "refined_role_title": "内关系定语从句",
+          "status": "candidate"
         }
       ],
       "match": {
@@ -852,14 +712,28 @@
       "default_sense_id": "inner_relative",
       "sense_branches": [
         {
+          "id": "b.acl.outer",
+          "resolution": "candidate",
           "when": "pred.lemma in @lexicon:outer_adnominal_head_nouns | pred.surface in @lexicon:outer_adnominal_head_nouns",
           "sense_id": "outer_appositive",
-          "refined_role_title": "外关系同位定语"
+          "candidate_sense_ids": [
+            "inner_relative"
+          ],
+          "short_label": "外关系",
+          "refined_role_title": "外关系同位定语",
+          "status": "candidate"
         },
         {
+          "id": "b.acl.default",
+          "resolution": "candidate",
           "when": "default",
           "sense_id": "inner_relative",
-          "refined_role_title": "内关系定语从句"
+          "candidate_sense_ids": [
+            "outer_appositive"
+          ],
+          "short_label": "连体句",
+          "refined_role_title": "小句定语修饰",
+          "status": "candidate"
         }
       ],
       "match": {

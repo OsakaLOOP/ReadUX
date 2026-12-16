@@ -1,0 +1,153 @@
+{
+  "schema": "readux.entry-bundle.v1",
+  "category": "case_and_stack",
+  "entry": {
+    "id": "relation.case.wo",
+    "canonical_form": "〜を",
+    "function_title": "动作对象、路径与起点",
+    "category_label_override": "格助词",
+    "register": "通用",
+    "jlpt": "N5",
+    "composition_pattern": "{source} ＋ {marker} → {target}",
+    "summary": {
+      "generic": "标示他动词直接作用的对象，也可与移动动词或时间词搭配，表示经过路径、离开起点或历经的时间。",
+      "contextual_template": "说明「{source}」在「{target}」中充当作用对象、经过路径、离开起点或历经时段。"
+    },
+    "senses": [
+      {
+        "id": "direct_object",
+        "title": "动作对象",
+        "generic": "标示他动词所作用、改变、制造、感知或指向的直接宾语。",
+        "contextual_template": "说明动作「{target}」直接作用于「{source}」。"
+      },
+      {
+        "id": "route_traverse",
+        "title": "经过路径",
+        "generic": "搭配移动类自动词，标示穿越、漫步、飞越或沿途经过的空间与路线。",
+        "contextual_template": "说明移动动作「{target}」沿「{source}」经过或穿越。"
+      },
+      {
+        "id": "source_departure",
+        "title": "离开起点",
+        "generic": "搭配脱离、出发或毕业类动词，标示起身、离开或摆脱的起点场所与状态。",
+        "contextual_template": "说明动作「{target}」从「{source}」离开或脱离。"
+      },
+      {
+        "id": "time_elapsed",
+        "title": "历经时间",
+        "generic": "接在时段或人生阶段名词后，与「過ごす」「送る」「経る」等动词搭配，表示度过该段时期。",
+        "contextual_template": "说明在「{source}」这段时间或阶段中「{target}」。"
+      }
+    ],
+    "connections": [
+      {
+        "id": "nom_wo",
+        "text": "名词／名词化短语 ＋ を"
+      }
+    ],
+    "usage_notes": [
+      "「公園を歩く」侧重在空间内移动经过；「公園で歩く」侧重将公园作为动作发生的场所。",
+      "与「出る」「降りる」「卒業する」「離れる」等动词搭配时，「を」表离开的起点，不可与表示目标的「に」混淆。"
+    ],
+    "contrast_notes": [
+      "「部屋を出る」（离开起点）强调整体脱离原空间；「部屋から出る」更侧重移动出发的方向与起点。",
+      "「三年間を過ごす」（历经时间）将整段时期作为度过的对象；「三年間過ごす」则作时间副词修饰。"
+    ],
+    "examples": [
+      {
+        "ja": "毎朝新聞を読む。",
+        "zh": "每天早上看报纸。"
+      },
+      {
+        "ja": "川沿いの道をゆっくり歩いた。",
+        "zh": "沿着河边的小路慢慢散了步。"
+      },
+      {
+        "ja": "朝七時に家を出た。",
+        "zh": "早上七点出了门。"
+      },
+      {
+        "ja": "京都で穏やかな一年を過ごした。",
+        "zh": "在京都度过了平静的一年。"
+      }
+    ],
+    "review_status": "reviewed"
+  },
+  "rule": {
+    "id": "r1.case.wo",
+    "entry_id": "relation.case.wo",
+    "target_kind": "case_relation",
+    "short_label": "直宾",
+    "refined_role_title": "动作对象",
+    "preserves_l7_label": true,
+    "priority": 100,
+    "default_sense_id": "direct_object",
+    "sense_branches": [
+      {
+        "id": "b.wo.source_departure",
+        "resolution": "hard",
+        "when": "pred.lemma in @lexicon:wo_departure",
+        "sense_id": "source_departure",
+        "short_label": "起点",
+        "refined_role_title": "离开起点",
+        "preserves_l7_label": false
+      },
+      {
+        "id": "b.wo.route_traverse",
+        "resolution": "hard",
+        "when": "pred.lemma in @lexicon:wo_traversal",
+        "sense_id": "route_traverse",
+        "short_label": "路径",
+        "refined_role_title": "经过路径",
+        "preserves_l7_label": false
+      },
+      {
+        "id": "b.wo.default",
+        "resolution": "candidate",
+        "when": "default",
+        "sense_id": "direct_object",
+        "candidate_sense_ids": [
+          "route_traverse",
+          "source_departure",
+          "time_elapsed"
+        ],
+        "short_label": "直宾",
+        "refined_role_title": "动作对象",
+        "preserves_l7_label": true,
+        "status": "candidate"
+      }
+    ],
+    "match": {
+      "primary_particle": "を"
+    },
+    "status": "reviewed"
+  },
+  "disambiguation": {
+    "default_tier": "fast_local",
+    "default_sense_id": "direct_object",
+    "candidate_pool": [
+      "direct_object",
+      "route_traverse",
+      "source_departure",
+      "time_elapsed"
+    ],
+    "sense_display_map": {
+      "direct_object": {
+        "short_label": "直宾"
+      },
+      "route_traverse": {
+        "short_label": "路径"
+      },
+      "source_departure": {
+        "short_label": "起点"
+      },
+      "time_elapsed": {
+        "short_label": "时间"
+      }
+    }
+  },
+  "rubric": {
+    "version": 1,
+    "prompt": "判定格助词「を」(relation.case.wo) 的 4 类语义功能：\n1. direct_object（动作对象）：他动词直接作用、创造、改变、消费、认知或情绪指向的对象（本を読む、ご飯を食べる、窓を開ける、成功を喜ぶ、将来を案じる、子供を走らせる）。\n2. route_traverse（经过路径）：搭配移动类自动词（歩く、走る、渡る、通る、飛ぶ、泳ぐ、過ぎる、曲がる、登る、下る 等），标示移动时经过或穿越的路线与空间（橋を渡る、公園を歩く、空を飛ぶ、角を曲がる）。\n3. source_departure（离开起点）：搭配脱离/离开类动词（出る、降りる、去る、離れる、立つ、卒業する、退職する、抜ける 等），标示脱离或出发的起点场所、组织或状态（家を出る、電車を降りる、席を立つ、大学を卒業する）。\n4. time_elapsed（历经时间）：前接时段、岁月或人生阶段名词，搭配「過ごす、送る、経る、迎える、重ねる」等，标示度过或经历的时期（三年間を過ごす、忙しい日々を送る、長い年月を経る）。\n边界说明：「〜をめぐって」「〜を通じて」「〜をはじめ」「〜を問わず」等复合格助词由独立构式承接，不拆分为自由格助词「を」。"
+  }
+}

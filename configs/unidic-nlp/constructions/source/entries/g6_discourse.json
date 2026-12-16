@@ -266,7 +266,7 @@
       "composition_pattern": "{skeleton}",
       "summary": {
         "generic": "承接前句既成事实，以书面语强调后句出现了与之强烈背离的结果。",
-        "contextual_template": "以「{skeleton}」标示后句与前句事实间的强烈反差。"
+        "contextual_template": "承接前文事实，引出与之形成强烈反差的后文结果。"
       },
       "senses": [],
       "connections": [
@@ -747,7 +747,7 @@
       "composition_pattern": "{skeleton}",
       "summary": {
         "generic": "承认前句存在困难或不利因素，但依然坚持后续的行动或状态。",
-        "contextual_template": "以「{skeleton}」标示尽管存在前句阻碍仍不改后续态势。"
+        "contextual_template": "承接前文阻碍或困境，引出依然不变的后文态势。"
       },
       "senses": [],
       "connections": [

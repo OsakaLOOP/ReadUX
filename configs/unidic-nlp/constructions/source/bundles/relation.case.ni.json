@@ -1,0 +1,341 @@
+{
+  "schema": "readux.entry-bundle.v1",
+  "category": "case_and_stack",
+  "entry": {
+    "id": "relation.case.ni",
+    "canonical_form": "〜に",
+    "function_title": "场所、时间与对象",
+    "category_label_override": "格助词",
+    "register": "通用",
+    "jlpt": "N5",
+    "composition_pattern": "{source} ＋ {marker} → {target}",
+    "summary": {
+      "generic": "标示存在场所、时间点、移动终点、动作对象、变化结果、被动施事、移动目的、方式样态或原因基准。",
+      "contextual_template": "说明「{source}」在「{target}」中充当存在场所、时间点、目标对象、变化结果、方式或基准。"
+    },
+    "senses": [
+      {
+        "id": "location_exist",
+        "title": "存在场所",
+        "generic": "搭配存在、居住、停留或静态分布类谓语，标示人或事物所在的地点。",
+        "contextual_template": "说明「{target}」所描述的存在或停留状态位于「{source}」。"
+      },
+      {
+        "id": "time_point",
+        "title": "时间点",
+        "generic": "接在具体时刻、日期、年份或时期后，标示事件发生的时间定位。",
+        "contextual_template": "说明事件「{target}」发生在「{source}」这一时点。"
+      },
+      {
+        "id": "goal_destination",
+        "title": "移动终点",
+        "generic": "搭配移动、到达、进入或附着类动词，标示动作最终抵达的目标地点或位置。",
+        "contextual_template": "说明移动或附着动作「{target}」抵达「{source}」。"
+      },
+      {
+        "id": "target_recipient",
+        "title": "动作对象",
+        "generic": "标示授受、传达、接触、心理指向或人际互动所朝向的接收者与对象。",
+        "contextual_template": "说明「{target}」指向或作用于接收对象「{source}」。"
+      },
+      {
+        "id": "agent_passive",
+        "title": "被动与使役参与者",
+        "generic": "在被动句、使役句或受益表达中，标示实际施事者或被使役执行动作的一方。",
+        "contextual_template": "标明「{source}」是被动或使役句中「{target}」的施事方或执行方。"
+      },
+      {
+        "id": "result_change",
+        "title": "变化结果",
+        "generic": "搭配「なる」「する」「変わる」等变化或决定类谓语，标示转变后的最终状态或身份。",
+        "contextual_template": "说明经由「{target}」最终变化或确定为「{source}」。"
+      },
+      {
+        "id": "purpose",
+        "title": "移动目的",
+        "generic": "接在动词连用形或动作性名词后并与移动动词呼应，标示前往某处所要实施的目的。",
+        "contextual_template": "说明前往「{target}」的目的在于「{source}」。"
+      },
+      {
+        "id": "manner_state",
+        "title": "方式与样态",
+        "generic": "与形容动词词干、拟态词或状态短语结合，描绘动作进行时的状态与方式。",
+        "contextual_template": "说明动作「{target}」以「{source}」的方式或状态展开。"
+      },
+      {
+        "id": "cause_basis",
+        "title": "原因与基准",
+        "generic": "标示引发心理或生理反应的原因契机，或评价、比例、频率所依据的基准。",
+        "contextual_template": "说明「{source}」构成「{target}」的原因契机或衡量基准。"
+      }
+    ],
+    "connections": [
+      {
+        "id": "nom_ni",
+        "text": "名词／时间词／场所词 ＋ に"
+      },
+      {
+        "id": "v_renyou_ni",
+        "text": "动词连用形／动作名词 ＋ に ＋ 移动动词"
+      },
+      {
+        "id": "na_ni",
+        "text": "形容动词词干 ＋ に"
+      }
+    ],
+    "usage_notes": [
+      "静态存在与停留（ある・いる・住む・残る）用「に」，动态动作发生的场所（食べる・働く）通常用「で」。",
+      "「に」接在「一週間」「一日」等周期词后表频率基准（如「週に三回」），接在心理/生理触发源后表原因（如「知らせに驚く」）。"
+    ],
+    "contrast_notes": [
+      "表移动时，「に」侧重最终到达的目标终点，「へ」侧重移动朝向。",
+      "「Aになる」（变化结果）强调状态转变；「Aに会う／渡す」（动作对象）强调动作指向的对方。"
+    ],
+    "examples": [
+      {
+        "ja": "机の上に本がある。",
+        "zh": "桌子上有书。"
+      },
+      {
+        "ja": "明日の八時に駅で会おう。",
+        "zh": "明天八点在车站见吧。"
+      },
+      {
+        "ja": "図書館へ本を借りに行った。",
+        "zh": "去图书馆借书了。"
+      },
+      {
+        "ja": "先生に作文を褒められた。",
+        "zh": "作文受到了老师的表扬。"
+      },
+      {
+        "ja": "春になって暖かくなった。",
+        "zh": "到了春天，天气变暖和了。"
+      },
+      {
+        "ja": "急な知らせに驚いた。",
+        "zh": "对突如其来的消息感到吃惊。"
+      }
+    ],
+    "review_status": "reviewed"
+  },
+  "rule": {
+    "id": "r1.case.ni",
+    "entry_id": "relation.case.ni",
+    "target_kind": "case_relation",
+    "short_label": "对象",
+    "refined_role_title": "场所与对象",
+    "preserves_l7_label": false,
+    "priority": 100,
+    "default_sense_id": "target_recipient",
+    "sense_branches": [
+      {
+        "id": "b.ni.agent_passive",
+        "resolution": "candidate",
+        "when": "(pred.l4_has_op in ['passive_potential', 'passive', 'causative', 'causative_passive'] | pred.lemma in ['もらう', 'いただく']) & (arg.entity_prefix in ['Person', 'Organization'] | arg.pos == 'PRON')",
+        "sense_id": "agent_passive",
+        "candidate_sense_ids": [
+          "target_recipient"
+        ],
+        "short_label": "施事",
+        "refined_role_title": "被动与使役参与者",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ni.time_point",
+        "resolution": "candidate",
+        "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints)",
+        "sense_id": "time_point",
+        "candidate_sense_ids": [
+          "cause_basis",
+          "goal_destination"
+        ],
+        "short_label": "时间",
+        "refined_role_title": "时间点",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ni.purpose",
+        "resolution": "hard",
+        "when": "arg.pos == 'VERB' & arg.head_cform_prefix == '連用形' & pred.lemma in @lexicon:motion_purpose",
+        "sense_id": "purpose",
+        "short_label": "目的",
+        "refined_role_title": "移动目的",
+        "preserves_l7_label": false
+      },
+      {
+        "id": "b.ni.result_change",
+        "resolution": "candidate",
+        "when": "pred.lemma in @lexicon:change_result",
+        "sense_id": "result_change",
+        "candidate_sense_ids": [
+          "target_recipient",
+          "manner_state",
+          "cause_basis"
+        ],
+        "short_label": "变化",
+        "refined_role_title": "变化结果",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ni.location_exist",
+        "resolution": "candidate",
+        "when": "pred.lemma in @lexicon:existential_static",
+        "sense_id": "location_exist",
+        "candidate_sense_ids": [
+          "target_recipient",
+          "cause_basis"
+        ],
+        "short_label": "存在处",
+        "refined_role_title": "存在场所",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ni.goal_destination",
+        "resolution": "candidate",
+        "when": "pred.lemma in @lexicon:motion_goal",
+        "sense_id": "goal_destination",
+        "candidate_sense_ids": [
+          "location_exist",
+          "purpose"
+        ],
+        "short_label": "着点",
+        "refined_role_title": "移动终点",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ni.manner_state",
+        "resolution": "candidate",
+        "when": "arg.pos == 'ADJ' | arg.pos_sub2 == '形状詞可能' | arg.is_manner_ni",
+        "sense_id": "manner_state",
+        "candidate_sense_ids": [
+          "result_change",
+          "cause_basis"
+        ],
+        "short_label": "方式",
+        "refined_role_title": "方式与样态",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ni.target_recipient",
+        "resolution": "candidate",
+        "when": "pred.lemma in @lexicon:interpersonal_target | arg.entity_prefix == 'Person' | arg.pos == 'PRON'",
+        "sense_id": "target_recipient",
+        "candidate_sense_ids": [
+          "agent_passive",
+          "cause_basis"
+        ],
+        "short_label": "对象",
+        "refined_role_title": "动作对象",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ni.location_ambig",
+        "resolution": "candidate",
+        "when": "arg.entity_prefix in ['City', 'Province', 'Country', 'Facility', 'Location']",
+        "sense_id": "goal_destination",
+        "candidate_sense_ids": [
+          "location_exist",
+          "target_recipient"
+        ],
+        "short_label": "着点",
+        "refined_role_title": "场所与终点",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ni.passive_ambig",
+        "resolution": "candidate",
+        "when": "pred.l4_has_op in ['passive_potential', 'passive', 'causative', 'causative_passive'] | pred.lemma in ['もらう', 'いただく']",
+        "sense_id": "target_recipient",
+        "candidate_sense_ids": [
+          "agent_passive",
+          "goal_destination",
+          "location_exist",
+          "cause_basis"
+        ],
+        "short_label": "对象",
+        "refined_role_title": "动作对象",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ni.default",
+        "resolution": "candidate",
+        "when": "default",
+        "sense_id": "target_recipient",
+        "candidate_sense_ids": [
+          "goal_destination",
+          "location_exist",
+          "time_point",
+          "result_change",
+          "manner_state",
+          "cause_basis"
+        ],
+        "short_label": "对象",
+        "refined_role_title": "动作对象",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      }
+    ],
+    "match": {
+      "primary_particle": "に"
+    },
+    "status": "reviewed"
+  },
+  "disambiguation": {
+    "default_tier": "fast_local",
+    "default_sense_id": "target_recipient",
+    "candidate_pool": [
+      "location_exist",
+      "time_point",
+      "goal_destination",
+      "target_recipient",
+      "agent_passive",
+      "result_change",
+      "purpose",
+      "manner_state",
+      "cause_basis"
+    ],
+    "sense_display_map": {
+      "location_exist": {
+        "short_label": "存在处"
+      },
+      "time_point": {
+        "short_label": "时间"
+      },
+      "goal_destination": {
+        "short_label": "着点"
+      },
+      "target_recipient": {
+        "short_label": "对象"
+      },
+      "agent_passive": {
+        "short_label": "施事"
+      },
+      "result_change": {
+        "short_label": "变化"
+      },
+      "purpose": {
+        "short_label": "目的"
+      },
+      "manner_state": {
+        "short_label": "方式"
+      },
+      "cause_basis": {
+        "short_label": "基准"
+      }
+    }
+  },
+  "rubric": {
+    "version": 1,
+    "prompt": "判定格助词「に」(relation.case.ni) 的 9 类语义功能：\n1. location_exist（存在场所）：搭配存在/静态动词（ある、いる、住む、残る、載る、見える、並ぶ 等），标示人或事物所在的静态位置（机の上に本がある、東京に住む）。\n2. time_point（时间点）：前接具体时刻、日期、年份、季节或特定时间节点（八時に、2026年に、春に、その瞬間に）。\n3. goal_destination（移动终点）：搭配移动、进入、附着或放置类动词（行く、来る、着く、入る、乗る、置く、書く、貼る 等），标示最终抵达或落脚的地点/位置（駅に着く、電車に乗る、紙に書く）。\n4. target_recipient（动作对象）：标示授受、传达、接触、方向指向或心理态度的对象（友達に会う、彼に渡す、質問に答える、犬に噛みつく、仕事に専念する）。\n5. agent_passive（被动与使役参与者）：被动句中的施事者（先生に褒められた、雨に降られた）、使役句中被使役者（子供に買いに行かせる）、受益句「もらう／いただく」的动作提供方（友人に助けてもらった）。\n6. result_change（变化结果）：搭配「なる、する、変わる、変える、決める、選ぶ」等，标示变化后的状态、身份或选择结果（医者になる、赤に塗る、議長に選ばれる）。\n7. purpose（移动目的）：动词连用形或动作性名词＋「に」＋移动动词（買いに行く、見に来る、散歩に出かける）。\n8. manner_state（方式与样态）：形容动词词干、拟态词或副词性成分＋「に」修饰谓语方式（静かに話す、丁寧に書く、急に止まる）。\n9. cause_basis（原因与基准）：(a) 引发情绪或生理反应的契机原因（知らせに驚く、暑さに参る、仕事に疲れる）；(b) 评价、适用、比例或频率基准（体にいい、目的に合う、一日に三回、五人に一人）。\n边界说明：「には」「にも」「について」「に対して」「によって」「において」「にとって」等叠加与复合格助词由独立条目承接，不拆入本条目。"
+  }
+}

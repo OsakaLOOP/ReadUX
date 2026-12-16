@@ -18,14 +18,20 @@
         {
           "id": "explanation_context",
           "title": "解释说明与确认",
-          "generic": "结合眼前状况或前文语境，说明背后理由、原因或对事实加以确认。",
-          "contextual_template": "结合上下文对「{stem}」作解释说明或事实确认。"
+          "generic": "结合眼前情景或前文铺垫，向对方解释原因、背景情况或寻求确认。",
+          "contextual_template": "结合上下文以「{stem}」解释原因、说明背景或确认实情。"
         },
         {
           "id": "emphasis_resolve",
           "title": "强调与决心",
-          "generic": "强化语气，表达说话人的主张、叮嘱或主观决心。",
-          "contextual_template": "强化「{stem}」的语气，表达强调或主观决心。"
+          "generic": "加强断定、劝告、责备或表达坚定的个人意志与决心。",
+          "contextual_template": "借「{group}」加强「{stem}」的断言语气或个人决心。"
+        },
+        {
+          "id": "discovery_realization",
+          "title": "恍然发现与感叹",
+          "generic": "对眼前才注意到的事实或突然领悟的情况表达恍然大悟或感慨。",
+          "contextual_template": "表达突然察觉或领悟到「{stem}」时的恍然与感慨。"
         }
       ],
       "connections": [
@@ -42,8 +48,16 @@
       ],
       "examples": [
         {
-          "ja": "頭が痛いので、今日は早く帰るんです。",
-          "zh": "因为头疼，今天要早点回去。"
+          "ja": "雨が降っているから、傘を持っていくんだ。",
+          "zh": "因为在下雨，所以要带伞。"
+        },
+        {
+          "ja": "今度こそ絶対に合格するんだ。",
+          "zh": "这次一定要考上。"
+        },
+        {
+          "ja": "あ、こんなところに鍵があったんだ。",
+          "zh": "啊，原来钥匙在这里呀。"
         }
       ],
       "review_status": "reviewed"
@@ -637,14 +651,20 @@
         {
           "id": "past_progressive",
           "title": "过去进行中",
-          "generic": "标示过去某一时刻动作正在持续展开。",
-          "contextual_template": "表示当时正在进行「{stem}」。"
+          "generic": "表示过去某一时刻动作正在持续进行。",
+          "contextual_template": "表示过去某时「{stem}」正在持续进行。"
         },
         {
           "id": "past_result_state",
           "title": "过去结果存续",
-          "generic": "搭配瞬间变化动词时，标示变化完成后的状态在当时持续存在。",
-          "contextual_template": "表示当时保持着「{stem}」完成后的状态。"
+          "generic": "表示过去某时之前已完成的动作所遗留的状态在当时仍持续着。",
+          "contextual_template": "表示过去某时「{stem}」所形成的结果状态正持续存在。"
+        },
+        {
+          "id": "past_habit",
+          "title": "过去习惯与反复",
+          "generic": "表示过去一段时期内反复进行的习惯、常态或职业经历。",
+          "contextual_template": "表示过去一段时期内经常或一贯「{stem}」。"
         }
       ],
       "connections": [
@@ -661,8 +681,16 @@
       ],
       "examples": [
         {
-          "ja": "そのとき外では雨が降っていた。",
-          "zh": "那时外面正下着雨。"
+          "ja": "電話が鳴ったとき、ちょうど本を読んでいた。",
+          "zh": "电话响的时候，我正在看书。"
+        },
+        {
+          "ja": "部屋に入ると、窓が開いていた。",
+          "zh": "一进房间，窗户正开着。"
+        },
+        {
+          "ja": "学生のころは毎朝公園を走っていた。",
+          "zh": "学生时代每天早上都在公园跑步。"
         }
       ],
       "review_status": "reviewed"
@@ -708,7 +736,7 @@
       "composition_pattern": "{stem} ＋ {group}",
       "summary": {
         "generic": "「て」形连接补助动词「いる」，表示动作正在进行、结果状态持续、习惯反复或经验记录。",
-        "contextual_template": "以「{group}」标示「{stem}」的进行、状态存续或反复习惯。"
+        "contextual_template": "表达「{stem}」正在进行、结果持续存在或习惯性反复。"
       },
       "senses": [],
       "connections": [
@@ -1286,7 +1314,7 @@
       "composition_pattern": "{stem} ＋ {group}",
       "summary": {
         "generic": "对应「ようだ」的口语表达，用于形象比喻、举例相似或基于外观印象的推测。",
-        "contextual_template": "在口语中以「{group}」标示如同「{stem}」般的比况或外观推测。"
+        "contextual_template": "以口语表达如同「{stem}」般的比况或外观推测。"
       },
       "senses": [],
       "connections": [
@@ -1421,7 +1449,7 @@
       "composition_pattern": "{stem} ＋ {group}",
       "summary": {
         "generic": "接词干或动词连用形时表示直观样态或即将发生之势；接普通形时表示听闻转述。",
-        "contextual_template": "以「{group}」标示「{stem}」呈现的外观样态或传闻判断。"
+        "contextual_template": "表达「{stem}」呈现的外观样态或转述听闻。"
       },
       "senses": [],
       "connections": [

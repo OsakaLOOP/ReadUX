@@ -1,0 +1,141 @@
+{
+  "schema": "readux.entry-bundle.v1",
+  "category": "clause_and_mod",
+  "entry": {
+    "id": "relation.mod.kedo_ga_clause",
+    "canonical_form": "〜けど／〜が",
+    "function_title": "转折、对比与铺垫",
+    "category_label_override": "接续助词",
+    "register": "通用",
+    "jlpt": "N5",
+    "composition_pattern": "{source} ＋ {marker} → {target}",
+    "summary": {
+      "generic": "连接前后两个分句，依语义分别表示逆接转折、并行对比，或缓和语气的前提铺垫。",
+      "contextual_template": "承接前项「{source}」，以转折、对比或铺垫的方式引出「{target}」。"
+    },
+    "senses": [
+      {
+        "id": "adversative",
+        "title": "逆接转折",
+        "generic": "后句结果与前句带来的通常预期相反，相当于“虽然……但是……”。",
+        "contextual_template": "虽有「{source}」，后文却转折引出与之相反的「{target}」。"
+      },
+      {
+        "id": "contrast",
+        "title": "并行对比",
+        "generic": "前后分句分述两个不同对象或方面，形成对照或并列，不含强因果反差。",
+        "contextual_template": "将「{source}」与后文「{target}」并置对照。"
+      },
+      {
+        "id": "background_lead_in",
+        "title": "前提铺垫",
+        "generic": "先交代背景情况、身份或由头，再自然引出后文的正题、请求或询问。",
+        "contextual_template": "以「{source}」作为背景铺垫，引出后文「{target}」。"
+      }
+    ],
+    "connections": [
+      {
+        "id": "plain_polite_kedo",
+        "text": "用言简体／敬体 ＋ けど・けれど・けれども・が"
+      }
+    ],
+    "usage_notes": [
+      "「が」偏书面与正式，「けれども」次之，「けれど」「けど」多用于日常口语。",
+      "用于请求、打招呼或自我介绍时（「すみませんが…」「田中と申しますが…」），「が／けど」主要起柔化铺垫作用，并非转折。"
+    ],
+    "contrast_notes": [
+      "「高いが、品質はいい」（逆接转折）存在预期反差；「兄は背が高いが、弟は低い」（并行对比）仅作两项对照；「ちょっと伺いたいんですが、駅はどこですか」（前提铺垫）用于委婉引出正题。"
+    ],
+    "examples": [
+      {
+        "ja": "一生懸命探したけれど、見つからなかった。",
+        "zh": "拼命找了，但还是没找到。"
+      },
+      {
+        "ja": "姉は東京に住んでいるが、妹は大阪にいる。",
+        "zh": "姐姐住在东京，妹妹则在大阪。"
+      },
+      {
+        "ja": "失礼ですが、お名前を伺ってもよろしいですか。",
+        "zh": "打扰一下，请问方便告知您的姓名吗？"
+      }
+    ],
+    "review_status": "reviewed"
+  },
+  "rule": {
+    "id": "r2.mod.kedo_ga_clause",
+    "entry_id": "relation.mod.kedo_ga_clause",
+    "target_kind": "modification",
+    "short_label": "转折",
+    "refined_role_title": "转折、对比与铺垫",
+    "preserves_l7_label": false,
+    "priority": 120,
+    "clause_relation_kind": "concessive",
+    "default_sense_id": "adversative",
+    "related_l4_ops": [
+      "kedo_connection",
+      "keredomo_connection",
+      "ga_connection"
+    ],
+    "sense_branches": [
+      {
+        "id": "b.kedo_ga.default",
+        "resolution": "candidate",
+        "when": "default",
+        "sense_id": "adversative",
+        "candidate_sense_ids": [
+          "contrast",
+          "background_lead_in"
+        ],
+        "short_label": "转折",
+        "refined_role_title": "转折、对比与铺垫",
+        "clause_relation_kind": "concessive",
+        "status": "candidate"
+      }
+    ],
+    "match": {
+      "method": "clausal_adverbial",
+      "markers": [
+        "けど",
+        "けれど",
+        "けれども",
+        "が"
+      ],
+      "marker_mode": "exact",
+      "l4_op_kinds": [
+        "kedo_connection",
+        "keredomo_connection",
+        "ga_connection"
+      ],
+      "condition": "!stack.has_role('quotative')"
+    },
+    "status": "reviewed"
+  },
+  "disambiguation": {
+    "default_tier": "fast_local",
+    "default_sense_id": "adversative",
+    "candidate_pool": [
+      "adversative",
+      "contrast",
+      "background_lead_in"
+    ],
+    "sense_display_map": {
+      "adversative": {
+        "short_label": "转折",
+        "clause_relation_kind": "concessive"
+      },
+      "contrast": {
+        "short_label": "对比",
+        "clause_relation_kind": "contrast_parallel"
+      },
+      "background_lead_in": {
+        "short_label": "铺垫",
+        "clause_relation_kind": null
+      }
+    }
+  },
+  "rubric": {
+    "version": 1,
+    "prompt": "判定接续助词「〜けど／〜けれど／〜けれども／〜が」(relation.mod.kedo_ga_clause) 的 3 类语篇功能：\n1. adversative（逆接转折）：后句与前句形成明显预期反差或让步转折（探したが見つからなかった、高いが品質はいい、雨が降っているけど出かける）。\n2. contrast（并行对比）：前后分句分别描写不同主体或不同侧面，形成对照或并列陈述，无因果反差（兄は東京にいるが弟は大阪にいる、夏は暑いが冬は寒い、日本語も話せるが英語も上手だ）。\n3. background_lead_in（前提铺垫）：前句交代背景、身份、缘由或缓和开场白，自然引出后句的提问、请求或正文（失礼ですが…、田中と申しますが…、昨日電話したんですが…、ちょっと聞きたいんだけど…）。\n边界说明：句首独立接续词「だが」「だけど」「しかし」由话语接续构式处理；主格助词「が」由 relation.case.ga 处理。"
+  }
+}

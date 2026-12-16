@@ -2026,16 +2026,22 @@
       },
       "senses": [
         {
-          "id": "reminiscence",
-          "title": "往昔追忆",
-          "generic": "怀念过去经常发生的习惯或情景。",
-          "contextual_template": "怀念过去常常「{antecedent}」的往事。"
+          "id": "essence_norm",
+          "title": "常理与忠告",
+          "generic": "接在动词辞书形或否定形后，陈述普遍事理、事物本性或社会常识性的劝诫。",
+          "contextual_template": "陈述「{antecedent}」属于普遍常理或应遵循的准则。"
         },
         {
-          "id": "essence_norm",
-          "title": "常理与感叹",
-          "generic": "阐述普遍本质、社会常理或由衷感叹。",
-          "contextual_template": "表达「{antecedent}」乃普遍情理或由衷感慨。"
+          "id": "reminiscence",
+          "title": "往昔追忆",
+          "generic": "接在动词过去形（た形）后，深情回忆过去经常发生的往事。",
+          "contextual_template": "追忆过去常常「{antecedent}」的往昔情景。"
+        },
+        {
+          "id": "strong_emotion",
+          "title": "感叹与愿望",
+          "generic": "接在形容词、状态动词或愿望形「〜たい」后，表达由衷的感叹或强烈向往。",
+          "contextual_template": "对「{antecedent}」流露由衷的感叹或深切愿望。"
         }
       ],
       "connections": [
@@ -2060,8 +2066,16 @@
       ],
       "examples": [
         {
-          "ja": "時間が経つのは本当に早いものだ。",
-          "zh": "时间过得真是快啊。"
+          "ja": "人には親切にするものだ。",
+          "zh": "待人应当亲切。"
+        },
+        {
+          "ja": "子どものころ、よくこの川で泳いだものだ。",
+          "zh": "小时候常在这条河里游泳。"
+        },
+        {
+          "ja": "月日がたつのは本当に早いものだ。",
+          "zh": "光阴流逝得真是太快了。"
         }
       ],
       "review_status": "reviewed",

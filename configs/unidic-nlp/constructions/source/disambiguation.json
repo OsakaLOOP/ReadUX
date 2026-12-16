@@ -13,21 +13,13 @@
     "relation.case.hodo"
   ],
   "fast_local": [
-    "relation.case.ga",
-    "relation.case.wo",
-    "relation.case.ni",
-    "relation.case.de",
     "relation.case.yori",
-    "relation.stack.ni_ha",
-    "relation.stack.ni_mo",
     "relation.stack.dake_de",
     "relation.stack.kara_ha",
     "relation.stack.quote_focus",
-    "relation.mod.no_attributive",
     "relation.mod.adnominal_clause",
     "relation.mod.continuative_mod",
     "relation.mod.noni_clause",
-    "relation.mod.to_tara_clause",
     "construction.tame",
     "construction.shidai",
     "construction.you_to_suru",
@@ -68,12 +60,8 @@
     "construction.tokoro_wa_nai",
     "construction.koto_ni_shiteiru",
     "construction.koto_ni_natteiru",
-    "relation.stack.to_ha",
-    "relation.stack.de_mo",
     "relation.stack.toka",
-    "relation.mod.te_clause",
     "relation.mod.shi_clause",
-    "relation.mod.kedo_ga_clause",
     "relation.mod.nagara_clause",
     "relation.mod.tte_quote",
     "construction.koto_da",
@@ -86,11 +74,43 @@
   ],
   "deep_reasoning": [],
   "candidate_pools": {
-    "relation.case.de": [
-      "location_action",
-      "means_tool",
-      "cause_reason",
-      "scope_limit"
+    "relation.mod.adnominal_clause": [
+      "inner_relative",
+      "outer_appositive"
+    ],
+    "relation.mod.continuative_mod": [
+      "manner_degree",
+      "state_change",
+      "clause_pause"
+    ],
+    "relation.mod.tte_quote": [
+      "colloquial_quote",
+      "colloquial_topic"
+    ],
+    "mgroup.explanatory_nda": [
+      "explanation_context",
+      "emphasis_resolve",
+      "discovery_realization"
+    ],
+    "mgroup.te_ita": [
+      "past_progressive",
+      "past_result_state",
+      "past_habit"
+    ],
+    "construction.toiu_adnominal": [
+      "content",
+      "naming",
+      "definition_category"
+    ],
+    "construction.tame": [
+      "cause",
+      "purpose",
+      "literal_split"
+    ],
+    "construction.mono_da": [
+      "essence_norm",
+      "reminiscence",
+      "strong_emotion"
     ]
   },
   "hard_branches": {},
@@ -101,32 +121,13 @@
     "relation.stack.toka::hedged_quote": {
       "short_label": "转述"
     },
-    "relation.mod.te_clause::causal": {
-      "short_label": "原因",
-      "clause_relation_kind": "causal"
-    },
-    "relation.mod.te_clause::parallel": {
-      "short_label": "并列",
-      "clause_relation_kind": "contrast_parallel"
-    },
     "relation.mod.shi_clause::parallel_listing": {
       "short_label": "并列",
       "clause_relation_kind": "contrast_parallel"
     },
-    "relation.mod.kedo_ga_clause::contrast": {
-      "short_label": "对比",
-      "clause_relation_kind": "contrast_parallel"
-    },
-    "relation.mod.kedo_ga_clause::background_lead_in": {
-      "short_label": "铺垫",
-      "clause_relation_kind": null
-    },
     "relation.mod.tte_quote::colloquial_topic": {
       "short_label": "话题",
       "clause_relation_kind": null
-    },
-    "relation.stack.de_mo::soft_example": {
-      "short_label": "举例"
     },
     "construction.tame::cause": {
       "clause_relation_kind": "causal"
@@ -145,6 +146,27 @@
     },
     "mgroup.te_shimatta::complete_finish": {
       "row_label": "彻底完成"
+    },
+    "relation.mod.adnominal_clause::inner_relative": {
+      "short_label": "内关系"
+    },
+    "relation.mod.adnominal_clause::outer_appositive": {
+      "short_label": "外关系"
+    },
+    "relation.mod.continuative_mod::manner_degree": {
+      "short_label": "方式"
+    },
+    "relation.mod.continuative_mod::state_change": {
+      "short_label": "变化"
+    },
+    "relation.mod.continuative_mod::clause_pause": {
+      "short_label": "中顿"
+    },
+    "mgroup.explanatory_nda::discovery_realization": {
+      "row_label": "发现感叹"
+    },
+    "mgroup.te_ita::past_habit": {
+      "row_label": "过去习惯"
     }
   }
 }

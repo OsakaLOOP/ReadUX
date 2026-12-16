@@ -98,7 +98,8 @@
       "用途",
       "结果",
       "内容",
-      "变化"
+      "变化",
+      "规律"
     ],
     "refined_case": [
       "场所",
@@ -130,7 +131,10 @@
       "省略",
       "让步",
       "否定",
-      "最低"
+      "最低",
+      "目的",
+      "感叹",
+      "用途"
     ],
     "refined_adnominal": [
       "属性",
@@ -179,7 +183,11 @@
     "particle_stack": "助词叠加",
     "zero_temporal_quantity": "时间数量",
     "ellipsis_or_copula": "断定中顿・句末省略",
-    "temporal_or_ellipsis": "时间背景・句末省略"
+    "temporal_or_ellipsis": "时间背景・句末省略",
+    "time_elapsed": "历经时间",
+    "cause_basis": "原因基准",
+    "exhaustive_focus": "排他焦点",
+    "purpose": "移动目的"
   },
   "particle_layer_roles": {
     "case": "格关系",
@@ -436,5 +444,5 @@
       ]
     }
   },
-  "catalog_epoch": 3
+  "catalog_epoch": 5
 }

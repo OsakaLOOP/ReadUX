@@ -4,14 +4,14 @@
   "entry": {
     "id": "relation.case.to",
     "canonical_form": "〜と",
-    "function_title": "共同・对照・引用与结果",
+    "function_title": "共同、引用与结果",
     "category_label_override": "格助词",
     "register": "通用",
     "jlpt": "N5",
     "composition_pattern": "{source} ＋ {marker} → {target}",
     "summary": {
       "generic": "标示共同或相互动作的对象、比较对照的基准、言语思考与称谓的内容、变化或认定的结果，以及搭配数量词的最低限度。",
-      "contextual_template": "通过「と」将「{source}」关联至「{target}」，标示共同对象、对照基准、引述内容、认定结果或数量限度。"
+      "contextual_template": "交代「{source}」在「{target}」中充当共同对象、对照基准、引述内容、认定结果或数量限度。"
     },
     "senses": [
       {

@@ -18,14 +18,20 @@
         {
           "id": "content",
           "title": "内容同位",
-          "generic": "具体展开说明后项抽象名词所承载的命题内容。",
-          "contextual_template": "以「{antecedent}」具体展开说明「{consequent}」所承载的内容。"
+          "generic": "将前项小句或短语作为后项抽象名词的具体内容（如消息、事实、想法）。",
+          "contextual_template": "以「{antecedent}」具体说明「{consequent}」所包含的内容。"
         },
         {
           "id": "naming",
           "title": "称谓同位",
-          "generic": "以前项名称或定义来界定、称谓后项名词。",
-          "contextual_template": "以「{antecedent}」来界定或称谓后项「{consequent}」。"
+          "generic": "引出尚不熟悉或需要点明的具体名称、姓名、地名或专名。",
+          "contextual_template": "点明「{consequent}」的名称或称谓为「{antecedent}」。"
+        },
+        {
+          "id": "definition_category",
+          "title": "概念概括",
+          "generic": "将前项名词归入后项上位类别或引出其本质属性，常见于定义与泛论。",
+          "contextual_template": "将「{antecedent}」概括归类为「{consequent}」这一概念范畴。"
         }
       ],
       "connections": [
@@ -41,15 +47,21 @@
       "usage_notes": [
         "区分于实义言说动词「と言う（说道）」，此处作为连体同位桥连接前项内容与后项被修饰名词。"
       ],
-      "contrast_notes": [],
+      "contrast_notes": [
+        "「彼が合格したという知らせ」（内容同位）展开事件内容；「田中という人」（称谓同位）指明陌生专名；「人間という生き物」（概念概括）归入上位类别。"
+      ],
       "examples": [
         {
-          "ja": "彼女の時間を専有してしまっているという後ろめたさ。",
-          "zh": "觉得自己独占了她的时间的愧疚感。"
+          "ja": "彼が留学するという話を聞いた。",
+          "zh": "听说他要去留学了。"
         },
         {
-          "ja": "開発という新しい試みが始まった。",
-          "zh": "名为开发的新尝试开始了。"
+          "ja": "昨日、佐藤という方から電話がありました。",
+          "zh": "昨天有一位姓佐藤的人打来电话。"
+        },
+        {
+          "ja": "読書という習慣は一生の財産になる。",
+          "zh": "阅读这一习惯会成为一生的财富。"
         }
       ],
       "review_status": "reviewed"

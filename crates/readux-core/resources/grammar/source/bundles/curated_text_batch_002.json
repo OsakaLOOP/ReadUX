@@ -133,7 +133,7 @@
         "spoken"
       ],
       "explanation": {
-        "compact_summary": "口语引用或话题提示候选，必须由构式证据进一步确认",
+        "compact_summary": "口语中用于引用转述或提示话题。",
         "connection": "引用内容或话题＋って；常形成ってのは、ってこと。",
         "formation": "前项＋って（＋の＋は／こと）",
         "usage_notes": [
