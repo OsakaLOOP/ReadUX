@@ -900,3 +900,114 @@ fn l9_non_ha_whole_constructions_prioritized_and_suppress_internal_conflicts() {
         "已命中 g3.hodo_dewa_nai 时不得同位重复生成 g4.hodo_nai"
     );
 }
+
+#[test]
+fn l9_to_disambiguation_and_grammaticalized_routing() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    // 1. 近代「と云う」「と来たら」「さればと云って」由构式拦截，不泄漏 relation.case.to
+    let doc_toiu = analyze(&service, "先日は君の紹介で越智東風と云う人が来たよ。");
+    assert!(
+        doc_toiu
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g5.toiu_adnominal" && o.superseded_by_occurrence_id.is_none()),
+        "と云う 应命中 g5.toiu_adnominal：{:?}",
+        doc_toiu.construction.occurrences
+    );
+    assert!(
+        !doc_toiu
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.case.to"),
+        "と云う 不得泄漏 relation.case.to：{:?}",
+        doc_toiu.construction.relation_explanations
+    );
+
+    let doc_tokitara = analyze(&service, "あの教師と来たら、変人なんだからねえ。");
+    assert!(
+        doc_tokitara
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g1.tokitara" && o.superseded_by_occurrence_id.is_none()),
+        "と来たら 应命中 g1.tokitara：{:?}",
+        doc_tokitara.construction.occurrences
+    );
+    assert!(
+        !doc_tokitara
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.case.to"),
+        "と来たら 不得泄漏 relation.case.to"
+    );
+
+    let doc_sareba = analyze(&service, "さればと云って強過ぎても者にならん。");
+    assert!(
+        doc_sareba
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g6.sareba_toitte" && o.superseded_by_occurrence_id.is_none()),
+        "さればと云って 应命中 g6.sareba_toitte：{:?}",
+        doc_sareba.construction.occurrences
+    );
+    assert!(
+        !doc_sareba
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.case.to"),
+        "さればと云って 不得泄漏 relation.case.to"
+    );
+
+    // 2. タリ型形容动词与副词「と」不误判为 g1.toshite 或 relation.case.to
+    let doc_tari = analyze(
+        &service,
+        "混沌として漠然としている。ふいと立った。",
+    );
+    assert!(
+        !doc_tari
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g1.toshite" && o.superseded_by_occurrence_id.is_none()),
+        "混沌として / 漠然として 不得误判为 g1.toshite：{:?}",
+        doc_tari.construction.occurrences
+    );
+    assert!(
+        !doc_tari
+            .construction
+            .relation_explanations
+            .iter()
+            .any(|r| r.entry_id == "relation.case.to"),
+        "タリ型/副词「と」不得泄漏 relation.case.to：{:?}",
+        doc_tari.construction.relation_explanations
+    );
+
+    // 3. 格助词「と」五分义验证
+    for (sent, expected_sense) in [
+        ("友達と相談した。", "comitative"),
+        ("自分の境遇と比べて見た。", "comparison_base"),
+        ("毛布と称する。", "quote_content"),
+        ("人間と生れたら教師となるに限る。", "result_change"),
+        ("Ｈを鼻の高さとします。", "result_change"),
+        ("一と月とたたねえうちに太れる。", "extent_limit"),
+        ("幾世となく飾り付けられた。", "extent_limit"),
+    ] {
+        let doc = analyze(&service, sent);
+        assert!(
+            doc.construction
+                .relation_explanations
+                .iter()
+                .any(|r| r.entry_id == "relation.case.to"
+                    && r.resolved_sense_id.as_deref() == Some(expected_sense)),
+            "「{sent}」应命中 relation.case.to::{expected_sense}：{:?}",
+            doc.construction.relation_explanations
+        );
+    }
+}
