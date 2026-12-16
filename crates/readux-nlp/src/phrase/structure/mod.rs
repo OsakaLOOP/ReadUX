@@ -4,11 +4,9 @@ use crate::{
     morphology::MorphologyArtifact,
     phrase::{
         clause::{effective_quote_scope, is_compatible_scope_target},
-        is_kunyomi_ichito_okurigana, AnalysisStatus,
-        BasicCaseRelation, ClauseKind, CoordinationLink, GrammaticalIdentity, LogicalSentence,
-        ModificationMethod, ModificationRelation, NormalizedBunsetsu, PhraseKind, PhraseUnit,
-        QuoteScope, SyntacticClause, TokenIdentity, UdPos, WordFormationUnit,
-        is_quote_speech_predicate_lemma,
+        AnalysisStatus, BasicCaseRelation, ClauseKind, CoordinationLink, GrammaticalIdentity,
+        LogicalSentence, ModificationMethod, ModificationRelation, NormalizedBunsetsu, PhraseKind,
+        PhraseUnit, QuoteScope, SyntacticClause, TokenIdentity, UdPos, WordFormationUnit,
     },
     source_alignment::SourceAlignmentIndex,
 };
@@ -805,15 +803,13 @@ pub fn build_phrases_and_relations(
     (phrases, modifications, case_relations, coordinations)
 }
 
-/// 判断带单「と」的文节是否属于副词性／情态修饰用法（非格助词「と」）：
-/// - `dep_label == "advmod"`、L4 `adverb_to` 算子、或主辞为 `UdPos::Adv`／`副詞`／`形状詞-タリ`；
-/// - 词汇化代词副词「〜となく／〜となしに」（如「何となく」「それとなく」「どことなく」）；
-/// - 训读「一(ひと)〜」送假名（如「一と月」「一と通り」「一と口」「一と息」「一としきり」）；
-/// - `形状詞-一般`（如「瀟洒」「清楚」「厳粛」）及 `名詞-形状詞可能`（如「静謐」「荘重」「華麗」）
-///   构成的无「を」宾语情态「〜とした／〜としている／〜として」；以及 `形状詞-一般` 修饰非引述/比较/结果谓语。
+/// 判断带单「と」（或单文节「として」）的文节是否属于纯词法/形态层面的副词性修饰（非格助词「と」）：
+/// - `dep_label == "advmod"`、L4 `adverb_to` 算子、或主辞为 `UdPos::Adv`／`副詞`／`形状詞-タリ`／`接尾辞-形状詞的`；
+/// - L6.5 声明式词法掩码（覆盖词汇化代词副词「〜となく／〜となしに」、文语词干与训读送假名「一と〜」「後と足」等）；
+/// - `形状詞`／`接尾辞-形状詞的`／`乎` 构成的无「を」宾语「〜として」。
+/// 注：`形状詞-一般` / `名詞-形状詞可能` + `と` 修饰非语义谓语（`〜とした` 等）已迁出至 L9 `r1.case.to` Stage 1 `suppressions`。
 pub(super) fn is_adverbial_to_bunsetsu(
     arg_b: &NormalizedBunsetsu,
-    target_b: Option<&NormalizedBunsetsu>,
     morphemes: &[MorphemeToken],
     l4_adverb_to_morphemes: Option<&HashSet<usize>>,
     target_has_wo_object: bool,
@@ -841,12 +837,11 @@ pub(super) fn is_adverbial_to_bunsetsu(
     if morphemes[*m].surface != "と" {
         return false;
     }
-    // 优先消费 L6.5 声明式词法掩码（覆盖「何となく」「後と足」及文学情态副词词干等）
-    if arg_b.dep_label.as_deref() == Some("advmod")
+    // 消费纯结构/词法与 L6.5 声明式词法掩码
+    arg_b.dep_label.as_deref() == Some("advmod")
         || l4_adverb_to_morphemes.is_some_and(|set| set.contains(m))
         || arg_b.head_identity.ud_pos == UdPos::Adv
         || crate::phrase::shield::shielded_at(morphemes, *m).is_some()
-        || is_kunyomi_ichito_okurigana(morphemes, *m, None)
         || arg_b.head_morpheme_indices.iter().any(|&hm| {
             morphemes[hm].pos[0].as_deref() == Some("副詞")
                 || (morphemes[hm].pos[0].as_deref() == Some("形状詞")
@@ -854,48 +849,5 @@ pub(super) fn is_adverbial_to_bunsetsu(
                 || (morphemes[hm].pos[0].as_deref() == Some("接尾辞")
                     && morphemes[hm].pos[1].as_deref() == Some("形状詞的"))
         })
-    {
-        return true;
-    }
-
-    let is_general_keijoushi = arg_b.head_morpheme_indices.iter().any(|&hm| {
-        morphemes[hm].pos[0].as_deref() == Some("形状詞")
-            && morphemes[hm].pos[1].as_deref() == Some("一般")
-    });
-    let is_keijoushi_kanou = arg_b.head_morpheme_indices.iter().any(|&hm| {
-        morphemes[hm].pos[0].as_deref() == Some("名詞")
-            && morphemes[hm].pos[2].as_deref() == Some("形状詞可能")
-    });
-    if !is_general_keijoushi && !is_keijoushi_kanou {
-        return false;
-    }
-
-    if let Some(tb) = target_b {
-        let tb_is_suru = tb.head_morpheme_indices.iter().any(|&hm| {
-            matches!(morphemes[hm].lemma.as_deref(), Some("する" | "為る"))
-        });
-        if tb_is_suru {
-            let tb_is_stative_shita_or_shite = tb.head_morpheme_indices.iter().any(|&hm| {
-                matches!(morphemes[hm].lemma.as_deref(), Some("する" | "為る"))
-                    && morphemes[hm].surface == "し"
-            }) && tb.morpheme_indices.iter().any(|&m_idx| {
-                matches!(morphemes[m_idx].surface.as_str(), "た" | "だ" | "て" | "で")
-            });
-            return !target_has_wo_object && tb_is_stative_shita_or_shite;
-        }
-        if !is_general_keijoushi || arg_b.dep_label.as_deref() == Some("ccomp") {
-            return false;
-        }
-        let tb_is_semantic_to_predicate = tb.head_morpheme_indices.iter().any(|&hm| {
-            let lem = morphemes[hm].lemma.as_deref().unwrap_or(morphemes[hm].surface.as_str());
-            is_quote_speech_predicate_lemma(lem)
-                || crate::lexicon::in_semantic("comparison_base_to", lem)
-                || crate::lexicon::in_semantic("comparison_base_to_adj_hints", lem)
-                || crate::lexicon::in_semantic("result_identity_to", lem)
-        });
-        return !tb_is_semantic_to_predicate;
-    }
-
-    is_general_keijoushi && arg_b.dep_label.as_deref() != Some("ccomp")
 }
 

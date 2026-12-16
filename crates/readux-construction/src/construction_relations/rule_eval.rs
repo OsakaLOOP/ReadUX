@@ -125,10 +125,6 @@ impl<'a> RelContext<'a> {
             if !self.eval_compiled_expr(compiled, eval) {
                 return false;
             }
-        } else if let Some(cond) = m.condition.as_deref() {
-            if !self.eval_condition(cond, eval) {
-                return false;
-            }
         }
 
         true
@@ -141,12 +137,11 @@ impl<'a> RelContext<'a> {
         eval: &RelEvalInput<'_>,
     ) -> Option<&'r RelationSuppressionSpec> {
         for sup in &rule.suppressions {
-            let hit = if let Some(compiled) = &sup.compiled_when {
-                self.eval_compiled_expr(compiled, eval)
-            } else {
-                self.eval_condition(&sup.when, eval)
-            };
-            if hit {
+            if sup
+                .compiled_when
+                .as_ref()
+                .is_some_and(|compiled| self.eval_compiled_expr(compiled, eval))
+            {
                 return Some(sup);
             }
         }
@@ -181,10 +176,83 @@ impl<'a> RelContext<'a> {
 
     fn eval_atom_predicate(&self, atom: &AtomPredicate, eval: &RelEvalInput<'_>) -> bool {
         match atom {
-            AtomPredicate::True => true,
+            AtomPredicate::Role(m) => eval.cr_role.is_some_and(|r| {
+                let rname = match r {
+                    BasicArgumentRole::Subject => "subject",
+                    BasicArgumentRole::Topic => "topic",
+                    BasicArgumentRole::DirectObject => "direct_object",
+                    BasicArgumentRole::IndirectTarget => "indirect_target",
+                    BasicArgumentRole::Oblique => "oblique",
+                    BasicArgumentRole::QuoteComplement => "quote_complement",
+                    BasicArgumentRole::CompoundOblique => "compound_oblique",
+                };
+                Self::match_value(m, rname)
+            }),
+            AtomPredicate::MarkerIsEmpty => eval.eff_marker.is_empty(),
+            AtomPredicate::MarkerKind(m) => eval.marker_kind.is_some_and(|mk| {
+                let kname = match mk {
+                    BasicCaseMarkerKind::ZeroMarked => "zero_marked",
+                    BasicCaseMarkerKind::SimpleCase => "simple_case",
+                    BasicCaseMarkerKind::TopicFocus => "topic_focus",
+                    BasicCaseMarkerKind::CompoundCase => "compound_case",
+                };
+                Self::match_value(m, kname)
+            }),
+            AtomPredicate::MarkerSurface(m) => Self::match_value(m, &eval.eff_marker),
+            AtomPredicate::MarkerSurfaceEndsWith(suf) => eval.eff_marker.ends_with(suf.as_str()),
+            AtomPredicate::MarkerIsToiuAppositive => {
+                let case_surf: String = eval
+                    .arg_b
+                    .attachments
+                    .case_morpheme_indices
+                    .iter()
+                    .map(|&m| self.morphemes[m].surface.as_str())
+                    .collect();
+                crate::phrase::is_toiu_appositive_surface(&case_surf)
+            }
+            AtomPredicate::StackLenEq(n) => eval.stack.len() == *n,
+            AtomPredicate::StackOuterRole(m) => eval
+                .stack
+                .last()
+                .is_some_and(|l| Self::match_value(m, &l.role)),
+            AtomPredicate::StackHasRole(role) => {
+                eval.stack.iter().any(|l| l.role == role.as_str())
+            }
             AtomPredicate::PredLemma(m) => Self::match_value(m, &eval.head_lemma),
+            AtomPredicate::PredSurface(m) => Self::match_value(m, eval.target_surface),
+            AtomPredicate::PredEntityPrefix(m) => {
+                eval.head_entity.is_some_and(|ent| Self::match_prefix(m, ent))
+            }
+            AtomPredicate::PredL4HasOp(m) => eval
+                .pred_ops
+                .iter()
+                .any(|op| Self::match_value(m, op)),
+            AtomPredicate::DepTargetLemma(m) => eval
+                .arg_b
+                .dep_target_bunsetsu_id
+                .as_deref()
+                .and_then(|id| self.bunsetsu_by_id.get(id).copied())
+                .map(|b| self.bunsetsu_head_lemma(b))
+                .is_some_and(|l| Self::match_value(m, &l)),
             AtomPredicate::ArgLemma(m) => Self::match_value(m, &eval.arg_lemma),
+            AtomPredicate::ArgLemmaEndsWithLexicon(name) => {
+                crate::lexicon::ends_with_semantic(name, &eval.arg_lemma)
+                    || eval
+                        .arg_b
+                        .head_morpheme_indices
+                        .iter()
+                        .any(|&idx| crate::lexicon::ends_with_semantic(name, self.lemma(idx)))
+            }
             AtomPredicate::ArgSurface(m) => Self::match_value(m, eval.source_surface),
+            AtomPredicate::ArgSurfaceStartsWith(m) => match m {
+                ValueMatcher::Equals(p) => eval.source_surface.starts_with(p.as_str()),
+                ValueMatcher::InList(list) => {
+                    list.iter().any(|p| eval.source_surface.starts_with(p.as_str()))
+                }
+                ValueMatcher::InLexicon(name) => {
+                    crate::lexicon::in_any_set(name, eval.source_surface)
+                }
+            },
             AtomPredicate::ArgSurfaceEndsWithLexicon(name) => {
                 crate::lexicon::ends_with_semantic(name, eval.source_surface)
             }
@@ -193,7 +261,9 @@ impl<'a> RelContext<'a> {
             }
             AtomPredicate::ArgPos(m) => {
                 let ud = format!("{:?}", eval.arg_b.head_identity.ud_pos);
+                let ud_upper = ud.to_ascii_uppercase();
                 Self::match_value(m, &ud)
+                    || Self::match_value(m, &ud_upper)
                     || eval.arg_b.head_morpheme_indices.iter().any(|&idx| {
                         self.morphemes[idx]
                             .pos[0]
@@ -201,6 +271,12 @@ impl<'a> RelContext<'a> {
                             .is_some_and(|p| Self::match_value(m, p))
                     })
             }
+            AtomPredicate::ArgPosSub1(m) => eval.arg_b.head_morpheme_indices.iter().any(|&idx| {
+                self.morphemes[idx]
+                    .pos[1]
+                    .as_deref()
+                    .is_some_and(|p| Self::match_value(m, p))
+            }),
             AtomPredicate::ArgPosSub2(m) => eval
                 .arg_b
                 .head_morpheme_indices
@@ -212,6 +288,65 @@ impl<'a> RelContext<'a> {
             AtomPredicate::ArgEntityPrefix(m) => {
                 eval.arg_entity.is_some_and(|ent| Self::match_prefix(m, ent))
             }
+            AtomPredicate::ArgEntity(m) => {
+                eval.arg_entity.is_some_and(|ent| Self::match_value(m, ent))
+            }
+            AtomPredicate::ArgHeadCformPrefix(m) => eval
+                .arg_b
+                .head_morpheme_indices
+                .iter()
+                .any(|&idx| Self::match_prefix(m, self.cform(idx))),
+            AtomPredicate::ArgLastCformPrefix(m) => {
+                let last_non_punct = eval
+                    .arg_b
+                    .morpheme_indices
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|&idx| {
+                        !matches!(self.morphemes[idx].pos[0].as_deref(), Some("補助記号" | "記号"))
+                    });
+                last_non_punct.is_some_and(|idx| Self::match_prefix(m, self.cform(idx)))
+            }
+            AtomPredicate::ArgLastPos(m) => {
+                let last_non_punct = eval
+                    .arg_b
+                    .morpheme_indices
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|&idx| {
+                        !matches!(self.morphemes[idx].pos[0].as_deref(), Some("補助記号" | "記号"))
+                    });
+                last_non_punct.is_some_and(|idx| {
+                    self.morphemes[idx]
+                        .pos[0]
+                        .as_deref()
+                        .is_some_and(|p| Self::match_value(m, p))
+                })
+            }
+            AtomPredicate::ArgLastSurfaceEndsWith(suf) => {
+                let last_non_punct = eval
+                    .arg_b
+                    .morpheme_indices
+                    .iter()
+                    .rev()
+                    .copied()
+                    .find(|&idx| {
+                        !matches!(self.morphemes[idx].pos[0].as_deref(), Some("補助記号" | "記号"))
+                    });
+                last_non_punct.is_some_and(|idx| self.morphemes[idx].surface.ends_with(suf.as_str()))
+            }
+            AtomPredicate::ArgEndsContent(m) => eval
+                .arg_b
+                .morpheme_indices
+                .iter()
+                .rev()
+                .find(|&&idx| {
+                    !eval.arg_b.attachments.case_morpheme_indices.contains(&idx)
+                        && !eval.arg_b.attachments.punctuation_indices.contains(&idx)
+                })
+                .is_some_and(|&idx| Self::match_value(m, &self.morphemes[idx].surface)),
             AtomPredicate::ArgL4HasOp(op) => eval.arg_ops.iter().any(|k| *k == op.as_str()),
             AtomPredicate::ArgL4HasInsertion(surf) => {
                 let Some(chain_id) = eval.arg_b.head_chain_id.as_deref() else {
@@ -232,14 +367,179 @@ impl<'a> RelContext<'a> {
                         })
                     })
             }
-            AtomPredicate::ArgIsQuantifier => self.eval_atomic_condition("arg_quantifier_to", eval),
+            AtomPredicate::ArgHasFollowingAux => {
+                let last_case_m = eval.arg_b.attachments.case_morpheme_indices.iter().copied().max();
+                eval.arg_b
+                    .attachments
+                    .auxiliary_morpheme_indices
+                    .iter()
+                    .any(|&am| last_case_m.is_some_and(|cm| am > cm))
+            }
+            AtomPredicate::ArgHasAux => {
+                !eval.arg_b.attachments.auxiliary_morpheme_indices.is_empty()
+            }
+            AtomPredicate::ArgHasFinalParticle => {
+                !eval.arg_b.attachments.final_particle_indices.is_empty()
+            }
+            AtomPredicate::ArgHasAuxSurface(m) => eval
+                .arg_b
+                .attachments
+                .auxiliary_morpheme_indices
+                .iter()
+                .any(|&idx| Self::match_value(m, &self.morphemes[idx].surface)),
+            AtomPredicate::ArgHasPunct(m) => eval
+                .arg_b
+                .attachments
+                .punctuation_indices
+                .iter()
+                .any(|&idx| Self::match_value(m, &self.morphemes[idx].surface)),
+            AtomPredicate::ArgIsQuantifier => {
+                eval.arg_b.head_identity.ud_pos == UdPos::Num
+                    || eval.arg_entity.is_some_and(|e| {
+                        e.starts_with("Numex")
+                            || e.starts_with("Money")
+                            || e.starts_with("Period")
+                            || e.starts_with("N_")
+                            || e == "Frequency"
+                    })
+                    || eval.arg_b.head_morpheme_indices.iter().any(|&m| {
+                        self.morphemes[m].pos[1].as_deref() == Some("数詞")
+                            || self.morphemes[m].pos[2].as_deref() == Some("助数詞可能")
+                    })
+                    || eval.source_surface.starts_with('幾')
+                    || eval.source_surface.starts_with("いく")
+                    || matches!(
+                        eval.source_surface,
+                        "二度" | "二度目" | "二つ" | "一つ" | "一人" | "ひとり"
+                    )
+            }
             AtomPredicate::ArgIsPredicate => eval.arg_b.is_predicate,
+            AtomPredicate::ArgIsInflectablePredicate => {
+                eval.arg_b.head_identity.ud_pos.is_inflectable_predicate()
+            }
+            AtomPredicate::ArgIsNegative => self.bunsetsu_is_negative(eval.arg_b),
+            AtomPredicate::ArgIsMannerNi => is_manner_ni_argument(
+                self,
+                eval.arg_b,
+                eval.source_surface,
+                &eval.arg_lemma,
+                eval.arg_entity,
+                &eval.head_lemma,
+            ),
+            AtomPredicate::ArgIsAdverbialNi => {
+                let first_m = eval
+                    .arg_b
+                    .attachments
+                    .case_morpheme_indices
+                    .first()
+                    .copied();
+                first_m.is_some_and(|fm| {
+                    fm > 0 && {
+                        let prev = &self.morphemes[fm - 1];
+                        let prev_pos0 = prev.pos[0].as_deref().unwrap_or("");
+                        let prev_lemma = prev.lemma.as_deref().unwrap_or("");
+                        (prev.surface == "に"
+                            && prev_pos0 == "助動詞"
+                            && matches!(prev_lemma, "だ" | "ようだ")
+                            && (eval.arg_b.head_identity.ud_pos == UdPos::Adj
+                                || eval.arg_b.head_morpheme_indices.iter().any(|&hm| {
+                                    matches!(
+                                        self.morphemes[hm].pos[0].as_deref(),
+                                        Some("形状詞")
+                                    ) || matches!(
+                                        self.morphemes[hm].pos[2].as_deref(),
+                                        Some("形状詞可能" | "副詞可能")
+                                    ) || matches!(
+                                        self.morphemes[hm].surface.as_str(),
+                                        "よう" | "様" | "そう"
+                                    )
+                                })))
+                            || prev_pos0 == "副詞"
+                            || eval.arg_b.head_identity.ud_pos == UdPos::Adv
+                            || (prev_pos0 == "形容詞"
+                                && prev.surface.ends_with('く')
+                                && !matches!(
+                                    eval.head_lemma.as_str(),
+                                    "ある" | "有る" | "ない" | "無い" | "おる" | "居る" | "ござる"
+                                ))
+                    }
+                })
+            }
             AtomPredicate::PredIsNegative => {
                 eval.head_b.is_some_and(|hb| self.bunsetsu_is_negative(hb))
             }
             AtomPredicate::PredIsPast => eval.head_b.is_some_and(|hb| self.bunsetsu_is_past(hb)),
             AtomPredicate::PredIsPredicate => eval.head_b.is_some_and(|hb| hb.is_predicate),
+            AtomPredicate::PredIsNominal => eval
+                .head_b
+                .is_some_and(|hb| hb.head_identity.ud_pos.is_nominal()),
             AtomPredicate::PredIsAbsent => eval.head_b.is_none(),
+            AtomPredicate::PredIsStativeShitaOrShite => eval.head_b.is_some_and(|hb| {
+                hb.head_morpheme_indices.iter().any(|&hm| {
+                    matches!(self.morphemes[hm].lemma.as_deref(), Some("する" | "為る"))
+                        && self.morphemes[hm].surface == "し"
+                }) && hb.morpheme_indices.iter().any(|&m_idx| {
+                    matches!(
+                        self.morphemes[m_idx].surface.as_str(),
+                        "た" | "だ" | "て" | "で"
+                    )
+                })
+            }),
+            AtomPredicate::PredHasWoObject => {
+                let has_wo_in_b = |b: &crate::phrase::NormalizedBunsetsu| -> bool {
+                    (b.dep_label.as_deref() == Some("obj")
+                        || b.attachments
+                            .case_morpheme_indices
+                            .iter()
+                            .any(|&m| self.morphemes[m].surface == "を"))
+                        && !b.attachments.case_morpheme_indices.iter().any(|&m| {
+                            self.phrase
+                                .token_identities
+                                .get(m)
+                                .is_some_and(|ti| ti.identity.has_subkind("compound_case_head"))
+                        })
+                };
+                let direct_wo = eval.head_b.is_some_and(|hb| {
+                    self.phrase.bunsetsu.iter().any(|b| {
+                        b.dep_target_bunsetsu_id.as_deref() == Some(hb.id.as_str())
+                            && has_wo_in_b(b)
+                    })
+                });
+                if direct_wo {
+                    true
+                } else if let Some(hb) = eval.head_b {
+                    let arg_pos = self
+                        .phrase
+                        .bunsetsu
+                        .iter()
+                        .position(|b| b.id == eval.arg_b.id);
+                    let arg_sent = self.phrase.logical_sentences.iter().position(|ls| {
+                        ls.bunsetsu_ids.iter().any(|id| id == &eval.arg_b.id)
+                    });
+                    let head_sent = self
+                        .phrase
+                        .logical_sentences
+                        .iter()
+                        .position(|ls| ls.bunsetsu_ids.iter().any(|id| id == &hb.id));
+                    arg_sent.is_some()
+                        && arg_sent == head_sent
+                        && arg_pos.is_some_and(|pos| {
+                            (0..pos)
+                                .rev()
+                                .take_while(|&i| {
+                                    let bi = &self.phrase.bunsetsu[i];
+                                    !bi.is_predicate
+                                        && self.phrase.logical_sentences[arg_sent.unwrap()]
+                                            .bunsetsu_ids
+                                            .iter()
+                                            .any(|id| id == &bi.id)
+                                })
+                                .any(|i| has_wo_in_b(&self.phrase.bunsetsu[i]))
+                        })
+                } else {
+                    false
+                }
+            }
             AtomPredicate::NextBunsetsuHeadLemma(m) => self
                 .phrase
                 .bunsetsu
@@ -248,6 +548,16 @@ impl<'a> RelContext<'a> {
                 .is_some_and(|nb| {
                     let hl = self.bunsetsu_head_lemma(nb);
                     Self::match_value(m, &hl)
+                }),
+            AtomPredicate::NextBunsetsuHeadSurface(m) => self
+                .phrase
+                .bunsetsu
+                .iter()
+                .find(|b| b.char_range[0] >= eval.arg_b.char_range[1])
+                .is_some_and(|nb| {
+                    nb.head_morpheme_indices
+                        .iter()
+                        .any(|&idx| Self::match_value(m, &self.morphemes[idx].surface))
                 }),
             AtomPredicate::NextBunsetsuSurface(m) => self
                 .phrase
@@ -275,448 +585,6 @@ impl<'a> RelContext<'a> {
                 .quote_scopes
                 .iter()
                 .any(|q| q.char_range[0] <= eval.arg_b.char_range[0] && eval.arg_b.char_range[1] <= q.char_range[1]),
-            AtomPredicate::Legacy(name) => self.eval_atomic_condition(name, eval),
-        }
-    }
-
-    fn eval_condition(&self, expr: &str, eval: &RelEvalInput<'_>) -> bool {
-        let trimmed = expr.trim();
-        if trimmed.is_empty() || trimmed == "default" {
-            return true;
-        }
-        // 支持 `|` 与 `&` 及 `!` 逻辑组合（`|` 优先级低于 `&`）
-        if trimmed.contains('|') {
-            return trimmed.split('|').any(|part| self.eval_condition(part, eval));
-        }
-        if trimmed.contains('&') {
-            return trimmed.split('&').all(|part| self.eval_condition(part, eval));
-        }
-        if let Some(inner) = trimmed.strip_prefix('!') {
-            return !self.eval_atomic_condition(inner.trim(), eval);
-        }
-        self.eval_atomic_condition(trimmed, eval)
-    }
-
-    fn eval_atomic_condition(&self, cond: &str, eval: &RelEvalInput<'_>) -> bool {
-        match cond {
-            "arg_animate" => {
-                eval.arg_entity
-                    .is_some_and(|e| e.starts_with("Person") || e.starts_with("Organization"))
-                    || eval.arg_b.head_identity.ud_pos == UdPos::Pron
-            }
-            "arg_person_entity" => eval.arg_entity.is_some_and(|e| e.starts_with("Person")),
-            "arg_pron" => eval.arg_b.head_identity.ud_pos == UdPos::Pron,
-            "arg_location_entity" => eval.arg_entity.is_some_and(|e| {
-                e.starts_with("City")
-                    || e.starts_with("Province")
-                    || e.starts_with("Country")
-                    || e.starts_with("Facility")
-                    || e.starts_with("Location")
-            }),
-            "arg_org_entity" => eval.arg_entity.is_some_and(|e| e.starts_with("Organization")),
-            "arg_time_entity_or_hint" => {
-                eval.arg_entity
-                    .is_some_and(|e| e.starts_with("Date") || e.starts_with("Time") || e.starts_with("Era"))
-                    || crate::lexicon::ends_with_semantic("time_noun_hints", eval.source_surface)
-                    || crate::lexicon::in_semantic("time_noun_hints", &eval.arg_lemma)
-                    || eval.arg_b.head_morpheme_indices.iter().any(|&m| {
-                        self.pos_sub2(m) == "副詞可能"
-                            && crate::lexicon::ends_with_semantic("time_noun_hints", self.lemma(m))
-                    })
-            }
-            "arg_time_location_entity" => {
-                eval.arg_entity.is_some_and(|e| {
-                    e.starts_with("Date")
-                        || e.starts_with("Time")
-                        || e.starts_with("City")
-                        || e.starts_with("Province")
-                        || e.starts_with("Country")
-                        || e.starts_with("Location")
-                }) || crate::lexicon::ends_with_semantic("time_noun_hints", eval.source_surface)
-            }
-            "arg_verb_continuative" => {
-                eval.arg_b.head_identity.ud_pos == UdPos::Verb
-                    && eval
-                        .arg_b
-                        .head_morpheme_indices
-                        .iter()
-                        .any(|&m| self.cform(m).starts_with("連用形"))
-            }
-            "arg_continuative_form" => eval
-                .arg_b
-                .head_morpheme_indices
-                .iter()
-                .chain(eval.arg_b.attachments.auxiliary_morpheme_indices.iter())
-                .any(|&m| self.cform(m).starts_with("連用形")),
-            "arg_adj" => eval.arg_b.head_identity.ud_pos == UdPos::Adj,
-            "arg_adj_or_keiyoushi_noun" => {
-                eval.arg_b.head_identity.ud_pos == UdPos::Adj
-                    || eval
-                        .arg_b
-                        .head_morpheme_indices
-                        .iter()
-                        .any(|&m| self.pos_sub2(m) == "形状詞可能")
-            }
-            "arg_adverb_manner" => is_manner_ni_argument(
-                self,
-                eval.arg_b,
-                eval.source_surface,
-                &eval.arg_lemma,
-                eval.arg_entity,
-                &eval.head_lemma,
-            ),
-            "arg_clause_like" => eval.arg_b.head_identity.ud_pos.is_inflectable_predicate(),
-            "arg_has_wh" => crate::lexicon::contains_semantic("wh_hint_words", eval.source_surface),
-            "arg_means_tool" => {
-                eval.arg_entity.is_some_and(|e| {
-                    e.starts_with("Product") || e.starts_with("Vehicle") || e.starts_with("Language")
-                })
-            }
-            "arg_scope_limit" => {
-                eval.arg_entity.is_some_and(|e| {
-                    e.starts_with("Numex") || e.starts_with("Money") || e.starts_with("Period")
-                })
-            }
-            "arg_negative" => self.bunsetsu_is_negative(eval.arg_b),
-            "arg_not_verb" => eval.arg_b.head_identity.ud_pos != UdPos::Verb,
-            "mod_has_comma" => eval
-                .arg_b
-                .attachments
-                .punctuation_indices
-                .iter()
-                .any(|&m| matches!(self.morphemes[m].surface.as_str(), "、" | "，")),
-            "role_quote_complement" => eval.cr_role == Some(BasicArgumentRole::QuoteComplement),
-            "pred_passive_or_causative" => {
-                eval.pred_ops.iter().any(|k| {
-                    matches!(
-                        *k,
-                        "passive_potential" | "passive" | "causative" | "causative_passive"
-                    )
-                }) || matches!(eval.head_lemma.as_str(), "もらう" | "いただく")
-            }
-            "pred_state_object_ga" => {
-                crate::lexicon::in_semantic("state_object_ga", &eval.head_lemma)
-                    || eval
-                        .pred_ops
-                        .iter()
-                        .any(|k| matches!(*k, "passive_potential" | "potential" | "desire_tai"))
-            }
-            "pred_wo_departure" => crate::lexicon::in_semantic("wo_departure", &eval.head_lemma),
-            "pred_wo_traversal" => crate::lexicon::in_semantic("wo_traversal", &eval.head_lemma),
-            "pred_motion_purpose" => crate::lexicon::in_semantic("motion_purpose", &eval.head_lemma),
-            "pred_change_result" => crate::lexicon::in_semantic("change_result", &eval.head_lemma),
-            "pred_comparison_to" => {
-                if crate::lexicon::in_semantic("comparison_base_to", &eval.head_lemma) {
-                    return true;
-                }
-                let direct_target_lemma = eval
-                    .arg_b
-                    .dep_target_bunsetsu_id
-                    .as_deref()
-                    .and_then(|id| self.bunsetsu_by_id.get(id).copied())
-                    .map(|b| self.bunsetsu_head_lemma(b));
-                if direct_target_lemma
-                    .as_deref()
-                    .is_some_and(|l| crate::lexicon::in_semantic("comparison_base_to", l))
-                {
-                    return true;
-                }
-                // 诸如「棚とすれすれの高さ」中直接依存被跳至体言/空目标，顺检紧邻下一文节
-                if eval.head_b.is_none()
-                    || eval
-                        .head_b
-                        .is_some_and(|hb| !hb.is_predicate || hb.head_identity.ud_pos.is_nominal())
-                {
-                    if let Some(next_b) = self
-                        .phrase
-                        .bunsetsu
-                        .iter()
-                        .find(|b| b.char_range[0] >= eval.arg_b.char_range[1])
-                    {
-                        let next_lemma = self.bunsetsu_head_lemma(next_b);
-                        if crate::lexicon::in_semantic("comparison_base_to_adj_hints", &next_lemma) {
-                            return true;
-                        }
-                    }
-                }
-                false
-            }
-            "pred_result_to" => {
-                let hl = eval.head_lemma.as_str();
-                if !crate::lexicon::in_semantic("result_identity_to", hl) {
-                    return false;
-                }
-                if matches!(hl, "する" | "為る") {
-                    if let Some(hb) = eval.head_b {
-                        let has_intervening_wo = self.phrase.bunsetsu.iter().any(|b| {
-                            b.char_range[0] >= eval.arg_b.char_range[1]
-                                && b.char_range[1] <= hb.char_range[0]
-                                && b.attachments
-                                    .case_morpheme_indices
-                                    .iter()
-                                    .any(|&m| self.morphemes[m].surface == "を")
-                        });
-                        if has_intervening_wo {
-                            return false;
-                        }
-                    }
-                }
-                true
-            }
-            "pred_quote_to" => {
-                let hl = eval.head_lemma.as_str();
-                if crate::lexicon::in_semantic("quote_predicate_to", hl) {
-                    return true;
-                }
-                // 句末 CompoundCase（「という」「と云う」「と言う」「と謂う」及其过去形）因整体并入前项附件，
-                // 导致目标谓语缺失（head_b=None）或仅余判断/名词化外包装；由内部引述动词词元直接归入 quote_content。
-                if eval.marker_kind == Some(BasicCaseMarkerKind::CompoundCase)
-                    && (eval.head_b.is_none() || matches!(hl, "だ" | "です" | "である" | "の" | "ん"))
-                {
-                    let case_surf: String = eval
-                        .arg_b
-                        .attachments
-                        .case_morpheme_indices
-                        .iter()
-                        .map(|&m| self.morphemes[m].surface.as_str())
-                        .collect();
-                    if crate::phrase::is_toiu_appositive_surface(&case_surf) {
-                        return true;
-                    }
-                }
-                if matches!(hl, "ある" | "有る") {
-                    let arg_ends_ka_or_sourou = eval
-                        .arg_b
-                        .morpheme_indices
-                        .iter()
-                        .rev()
-                        .find(|&&m| {
-                            !eval.arg_b.attachments.case_morpheme_indices.contains(&m)
-                                && !eval.arg_b.attachments.punctuation_indices.contains(&m)
-                        })
-                        .is_some_and(|&m| {
-                            matches!(self.morphemes[m].surface.as_str(), "か" | "候")
-                        });
-                    return eval.arg_b.is_predicate
-                        || eval.arg_b.head_identity.ud_pos.is_inflectable_predicate()
-                        || arg_ends_ka_or_sourou;
-                }
-                false
-            }
-            "arg_quantifier_to" => {
-                if eval.arg_b.head_identity.ud_pos == UdPos::Num
-                    || eval.arg_entity.is_some_and(|e| {
-                        e.starts_with("Numex")
-                            || e.starts_with("Money")
-                            || e.starts_with("Period")
-                            || e.starts_with("N_")
-                            || e == "Frequency"
-                    })
-                    || eval.arg_b.head_morpheme_indices.iter().any(|&m| {
-                        self.morphemes[m].pos[1].as_deref() == Some("数詞")
-                            || self.morphemes[m].pos[2].as_deref() == Some("助数詞可能")
-                    })
-                    || eval.source_surface.starts_with('幾')
-                    || eval.source_surface.starts_with("いく")
-                    || matches!(
-                        eval.source_surface,
-                        "二度" | "二度目" | "二つ" | "一つ" | "一人" | "ひとり"
-                    )
-                {
-                    return true;
-                }
-                false
-            }
-            "pred_existential_static" => {
-                crate::lexicon::in_semantic("existential_static", &eval.head_lemma)
-            }
-            "pred_motion_goal" => crate::lexicon::in_semantic("motion_goal", &eval.head_lemma),
-            "pred_interpersonal" => {
-                crate::lexicon::in_semantic("interpersonal_target", &eval.head_lemma)
-            }
-            "pred_utility_noni" => crate::lexicon::in_semantic("utility_noni", &eval.head_lemma),
-            "pred_negative" => eval.head_b.is_some_and(|hb| self.bunsetsu_is_negative(hb)),
-            "next_bunsetsu_is_naku" => self
-                .phrase
-                .bunsetsu
-                .iter()
-                .find(|b| b.char_range[0] >= eval.arg_b.char_range[1])
-                .is_some_and(|nb| {
-                    nb.head_morpheme_indices.iter().any(|&m| {
-                        self.morphemes[m].surface == "なく"
-                            && matches!(self.morphemes[m].lemma.as_deref(), Some("ない" | "無い"))
-                    })
-                }),
-            "pred_past" => eval.head_b.is_some_and(|hb| self.bunsetsu_is_past(hb)),
-            "pred_is_predicate" => eval.head_b.is_some_and(|hb| hb.is_predicate),
-            "pred_absent" => eval.head_b.is_none(),
-            "pred_present" => eval.head_b.is_some(),
-            "dep_is_root_or_cop" => matches!(eval.dep_label, Some("root" | "ROOT" | "cop" | "dep")),
-            "marker_is_copula_de" => {
-                eval.eff_marker == "で"
-                    && (eval.arg_ops.contains(&"copula_de")
-                        || eval.arg_b.attachments.auxiliary_morpheme_indices.iter().any(|&m| {
-                            self.morphemes[m].surface == "で"
-                                && self.morphemes[m].pos[0].as_deref() == Some("助動詞")
-                        })
-                        || eval.arg_b.attachments.case_morpheme_indices.iter().any(|&m| {
-                            self.morphemes[m].surface == "で"
-                                && self.morphemes[m].pos[0].as_deref() == Some("助動詞")
-                        }))
-            }
-            "sentence_final" => {
-                let mut cursor = eval
-                    .arg_b
-                    .morpheme_indices
-                    .last()
-                    .copied()
-                    .map(|m| m + 1)
-                    .unwrap_or(self.morphemes.len());
-                let mut at_end = true;
-                while let Some(tok) = self.morphemes.get(cursor) {
-                    let pos0 = tok.pos[0].as_deref().unwrap_or("");
-                    let surf = tok.surface.as_str();
-                    if pos0 == "助詞"
-                        && matches!(surf, "よ" | "ね" | "ねえ" | "ねぇ" | "さ" | "な" | "わ" | "ぞ" | "ぜ" | "か" | "かな")
-                    {
-                        cursor += 1;
-                        continue;
-                    }
-                    at_end = matches!(surf, "。" | "！" | "？" | "!" | "?" | "」" | "』" | "）" | ")");
-                    break;
-                }
-                at_end
-            }
-            "head_person_entity" => eval.head_entity.is_some_and(|e| e.starts_with("Person")),
-            "head_outer_adnominal_noun" => {
-                crate::lexicon::in_semantic("outer_adnominal_head_nouns", &eval.head_lemma)
-                    || crate::lexicon::in_semantic("outer_adnominal_head_nouns", eval.target_surface)
-            }
-            "marker_is_kara" => eval.eff_marker == "から",
-            "marker_is_nara" => eval.eff_marker == "なら",
-            "marker_is_tewa_dewa" => matches!(eval.eff_marker.as_str(), "ては" | "では"),
-            "marker_ends_mo" => eval.eff_marker.ends_with('も'),
-            "stack_inner_kara" => eval
-                .stack
-                .iter()
-                .any(|l| l.role == "case" && l.surface == "から"),
-            "stack_inner_made" => eval
-                .stack
-                .iter()
-                .any(|l| l.role == "case" && l.surface == "まで"),
-            "stack_inner_yori" => eval
-                .stack
-                .iter()
-                .any(|l| l.role == "case" && l.surface == "より"),
-            "stack_inner_he" => eval
-                .stack
-                .iter()
-                .any(|l| l.role == "case" && l.surface == "へ"),
-            "stack_outer_topic" => eval
-                .stack
-                .last()
-                .is_some_and(|l| l.role == "topic_contrast"),
-            "stack_outer_additive" => eval.stack.last().is_some_and(|l| l.role == "additive"),
-            "stack_outer_limitative" => eval.stack.last().is_some_and(|l| l.role == "limitative"),
-            "stack_outer_emphatic" => eval.stack.last().is_some_and(|l| l.role == "emphatic"),
-            "stack_outer_focus" => eval.stack.last().is_some_and(|l| {
-                matches!(
-                    l.role.as_str(),
-                    "topic_contrast" | "additive" | "limitative" | "emphatic"
-                )
-            }),
-            "stack_outer_case_or_focus" => eval.stack.last().is_some_and(|l| {
-                matches!(l.role.as_str(), "case" | "topic_contrast" | "additive")
-            }),
-            "stack_len_eq_2" => eval.stack.len() == 2,
-            "stack_surface_no_ha" => eval.eff_marker == "のは",
-            "stack_surface_no_ga" => eval.eff_marker == "のが",
-            "stack_surface_no_wo" => eval.eff_marker == "のを",
-            "stack_surface_no_mo" => eval.eff_marker == "のも",
-            "stack_has_valid_case_anchor" => eval
-                .stack
-                .iter()
-                .any(|l| matches!(l.role.as_str(), "case" | "nominalizer")),
-            "stack_has_quotative" => eval.stack.iter().any(|l| l.role == "quotative"),
-            "has_marker" => !eval.eff_marker.is_empty(),
-            "arg_has_sentence_ending" => {
-                !eval.arg_b.attachments.final_particle_indices.is_empty()
-                    || eval.arg_b.attachments.auxiliary_morpheme_indices.iter().any(|&m| {
-                        matches!(
-                            self.morphemes[m].surface.as_str(),
-                            "だろ" | "だろう" | "でしょう" | "だ" | "です" | "じゃん"
-                        )
-                    })
-            }
-            "arg_adverbial_ni_or_adv" => {
-                let first_m = eval
-                    .arg_b
-                    .attachments
-                    .case_morpheme_indices
-                    .first()
-                    .copied();
-                let preceded_by_adv_ni = first_m.is_some_and(|fm| {
-                    fm > 0 && {
-                        let prev = &self.morphemes[fm - 1];
-                        let prev_pos0 = prev.pos[0].as_deref().unwrap_or("");
-                        let prev_lemma = prev.lemma.as_deref().unwrap_or("");
-                        (prev.surface == "に"
-                            && prev_pos0 == "助動詞"
-                            && matches!(prev_lemma, "だ" | "ようだ")
-                            && (eval.arg_b.head_identity.ud_pos == UdPos::Adj
-                                || eval.arg_b.head_morpheme_indices.iter().any(|&hm| {
-                                    matches!(
-                                        self.morphemes[hm].pos[0].as_deref(),
-                                        Some("形状詞")
-                                    ) || matches!(
-                                        self.morphemes[hm].pos[2].as_deref(),
-                                        Some("形状詞可能" | "副詞可能")
-                                    ) || matches!(
-                                        self.morphemes[hm].surface.as_str(),
-                                        "よう" | "様" | "そう"
-                                    )
-                                })))
-                            || (prev_pos0 == "副詞"
-                                || eval.arg_b.head_identity.ud_pos == UdPos::Adv)
-                            || (prev_pos0 == "形容詞"
-                                && prev.surface.ends_with('く')
-                                && !matches!(
-                                    eval.head_lemma.as_str(),
-                                    "ある" | "有る" | "ない" | "無い" | "おる" | "居る" | "ござる"
-                                ))
-                    }
-                });
-                preceded_by_adv_ni || eval.arg_b.head_identity.ud_pos == UdPos::Adv
-            }
-            "arg_pred_insertion" => {
-                eval.arg_ops.contains(&"insertion")
-                    && matches!(
-                        eval.head_lemma.as_str(),
-                        "ある"
-                            | "有る"
-                            | "する"
-                            | "為る"
-                            | "おる"
-                            | "居る"
-                            | "ござる"
-                            | "いたす"
-                            | "致す"
-                    )
-            }
-            "arg_ends_in_continuative" => {
-                let last_non_punct = eval
-                    .arg_b
-                    .morpheme_indices
-                    .iter()
-                    .rev()
-                    .copied()
-                    .find(|&m| !matches!(self.morphemes[m].pos[0].as_deref(), Some("補助記号" | "記号")));
-                last_non_punct.is_some_and(|m| {
-                    self.cform(m).starts_with("連用形")
-                        || (self.morphemes[m].pos[0].as_deref() == Some("形容詞")
-                            && self.morphemes[m].surface.ends_with('く'))
-                })
-            }
             _ => false,
         }
     }
@@ -754,14 +622,10 @@ impl<'a> RelContext<'a> {
 
         let mut hard = false;
         for branch in &rule.sense_branches {
-            let cond_ok = if let Some(compiled) = &branch.compiled_when {
-                self.eval_compiled_expr(compiled, eval)
-            } else {
-                branch
-                    .when
-                    .as_deref()
-                    .is_none_or(|c| self.eval_condition(c, eval))
-            };
+            let cond_ok = branch
+                .compiled_when
+                .as_ref()
+                .is_none_or(|compiled| self.eval_compiled_expr(compiled, eval));
             if cond_ok {
                 hard = match branch.resolution {
                     Some(BranchResolution::Hard) => true,

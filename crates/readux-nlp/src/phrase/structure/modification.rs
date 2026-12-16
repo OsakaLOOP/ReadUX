@@ -183,13 +183,7 @@ pub(super) fn classify_modification(
     // 2. 连用修饰：advmod / 副词・タリ・情态形状詞「と」修饰谓语 / 形容词く形・形容动词に形 advcl / 状语小句 advcl
     let is_adverbial_to_head = (head_b.is_predicate
         || head_b.head_identity.ud_pos.is_inflectable_predicate())
-        && super::is_adverbial_to_bunsetsu(
-            mod_b,
-            Some(head_b),
-            morphemes,
-            None,
-            head_has_wo_object,
-        );
+        && super::is_adverbial_to_bunsetsu(mod_b, morphemes, None, head_has_wo_object);
     if dep_label == "advmod" || is_adverbial_to_head {
         let marker = if matches!(case_surface.as_str(), "と" | "として") {
             Some(case_surface)

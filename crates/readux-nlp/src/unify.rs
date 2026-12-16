@@ -158,15 +158,24 @@ pub struct PreL9Assembly {
     pub structure_graph: crate::structure_graph::StructureGraph,
 }
 
-/// 执行 L0–L7 全套纯结构、词法、对齐与词典候选装配，返回 `PreL9Assembly` 与可继续推进的 L7/L10 `Pipeline`。
-pub fn assemble_pre_l9<'a>(
+struct PreL9StructureContext {
+    id: String,
+    characters: usize,
+    morphemes: Vec<MorphemeToken>,
+    gaps: Vec<TextGap>,
+    ruby_validations: Vec<RubyValidation>,
+    structure: crate::structure::StructureArtifact,
+    structure_diagnostics: Vec<crate::syntax::AlignmentDiagnostic>,
+    provider_token_alignments: Vec<crate::alignment::TokenAlignmentArtifact>,
+    structure_graph: crate::structure_graph::StructureGraph,
+}
+
+fn compute_structure_context(
     prepared: &PreparedText,
-    source: SourceAnalysis,
-    routing: RegisterRouting,
+    source: &SourceAnalysis,
     external: &[crate::syntax::SyntaxArtifact],
     complete_sources: &[crate::external::SourceArtifact],
-    engine: &'a mut dyn crate::disambiguation::DisambiguationEngine,
-) -> Result<(PreL9Assembly, crate::disambiguation::Pipeline<'a>), String> {
+) -> Result<PreL9StructureContext, String> {
     let text = &prepared.text;
     let chars: Vec<char> = text.chars().collect();
     let mut id_hasher = crate::external::FastHasher128::new();
@@ -200,7 +209,7 @@ pub fn assemble_pre_l9<'a>(
         structure_diagnostics.extend(diagnostics);
         if complete_sources
             .iter()
-            .any(|source| source.provider.id == artifact.provider.id)
+            .any(|s| s.provider.id == artifact.provider.id)
         {
             provider_token_alignments
                 .push(crate::alignment::align_artifact_without_groups(artifact, &morphemes));
@@ -209,11 +218,11 @@ pub fn assemble_pre_l9<'a>(
         }
     }
     for alignment in &mut provider_token_alignments {
-        if let Some(source) = complete_sources
+        if let Some(src) = complete_sources
             .iter()
-            .find(|source| source.provider.id == alignment.external_provider)
+            .find(|s| s.provider.id == alignment.external_provider)
         {
-            alignment.groups = crate::alignment_group::from_source(source, &morphemes);
+            alignment.groups = crate::alignment_group::from_source(src, &morphemes);
         }
     }
     let precomputed_groups: std::collections::HashMap<
@@ -238,32 +247,39 @@ pub fn assemble_pre_l9<'a>(
     {
         structure_graph.apply_selection(&mut structure);
     }
-    let source_alignment =
-        crate::source_alignment::SourceAlignmentIndex::build(&morphemes, complete_sources);
-    let morphology = crate::morphology::collect_with_alignment(
-        &source.tokens,
-        &morphemes,
-        complete_sources,
-        &source_alignment,
-    )?;
-    let mut pipeline = crate::disambiguation::Pipeline::new(engine);
-    let phrase = crate::phrase::analyze_with_pipeline(
-        text,
-        &source.tokens,
-        &morphemes,
-        &morphology,
-        &source_alignment,
-        &mut pipeline,
-    );
+    Ok(PreL9StructureContext {
+        id,
+        characters: chars.len(),
+        morphemes,
+        gaps,
+        ruby_validations,
+        structure,
+        structure_diagnostics,
+        provider_token_alignments,
+        structure_graph,
+    })
+}
+
+fn build_pre_l9_assembly(
+    ctx: PreL9StructureContext,
+    prepared: &PreparedText,
+    source: SourceAnalysis,
+    routing: RegisterRouting,
+    complete_sources: &[crate::external::SourceArtifact],
+    morphology: crate::morphology::MorphologyArtifact,
+    phrase: crate::phrase::PhraseArtifact,
+    source_alignment: crate::source_alignment::SourceAlignmentIndex,
+) -> Result<PreL9Assembly, String> {
+    let text = &prepared.text;
     let mut formation = crate::formation::collect_formations_with_sources(
         text,
-        &morphemes,
-        &structure,
+        &ctx.morphemes,
+        &ctx.structure,
         complete_sources,
     )?;
     crate::formation::attach_words_with_formations(
         text,
-        &morphemes,
+        &ctx.morphemes,
         &morphology,
         &phrase.word_formations,
         &mut formation,
@@ -273,49 +289,137 @@ pub fn assemble_pre_l9<'a>(
             .iter()
             .all(|s| s.provider.model == "syntax_import");
     let bunsetsu = if is_syntax_import_only {
-        crate::bunsetsu::collect_bunsetsu(text, &morphemes, &structure, &formation)?
+        crate::bunsetsu::collect_bunsetsu(text, &ctx.morphemes, &ctx.structure, &formation)?
     } else {
         crate::bunsetsu::from_phrase_artifact(&phrase, &formation)
     };
     let clause = if is_syntax_import_only {
-        crate::clause::collect_clauses(text, &morphemes, &structure)?
+        crate::clause::collect_clauses(text, &ctx.morphemes, &ctx.structure)?
     } else {
         crate::clause::from_phrase_artifact(&phrase)
     };
     let mut dictionary_candidates =
-        crate::lexical::collect_dictionary_candidates(text, &morphemes, &formation)?;
+        crate::lexical::collect_dictionary_candidates(text, &ctx.morphemes, &formation)?;
     crate::lexical::add_morphology_candidates(&mut dictionary_candidates, &morphology);
-    let grammar = crate::grammar::collect_functional_candidates(&source.tokens, &morphemes)?;
+    let grammar = crate::grammar::collect_functional_candidates(&source.tokens, &ctx.morphemes)?;
     let expression = crate::expression::empty();
     let projection = crate::projection::from_layers(&grammar, &expression);
-    Ok((
-        PreL9Assembly {
-            id,
-            text: text.into(),
-            characters: chars.len(),
-            preparation: prepared.mapping.clone(),
-            author_ruby: prepared.annotations.clone(),
-            source,
-            routing,
-            ruby_validations,
-            morphemes,
-            gaps,
-            structure,
-            formation,
-            bunsetsu,
-            clause,
-            dictionary_candidates,
-            grammar,
-            expression,
-            projection,
-            morphology,
-            phrase,
-            source_alignment,
-            structure_diagnostics,
-            provider_token_alignments,
-            external_sources: complete_sources.to_vec(),
-            structure_graph,
-        },
-        pipeline,
-    ))
+    Ok(PreL9Assembly {
+        id: ctx.id,
+        text: text.into(),
+        characters: ctx.characters,
+        preparation: prepared.mapping.clone(),
+        author_ruby: prepared.annotations.clone(),
+        source,
+        routing,
+        ruby_validations: ctx.ruby_validations,
+        morphemes: ctx.morphemes,
+        gaps: ctx.gaps,
+        structure: ctx.structure,
+        formation,
+        bunsetsu,
+        clause,
+        dictionary_candidates,
+        grammar,
+        expression,
+        projection,
+        morphology,
+        phrase,
+        source_alignment,
+        structure_diagnostics: ctx.structure_diagnostics,
+        provider_token_alignments: ctx.provider_token_alignments,
+        external_sources: complete_sources.to_vec(),
+        structure_graph: ctx.structure_graph,
+    })
+}
+
+impl PreL9Assembly {
+    /// 从尚未执行 L10 `apply_voice` 覆写的 `PreL9Assembly` 提取可缓存的 `LayerB1Base`。
+    pub fn snapshot_layer_b1(
+        &self,
+        l7_sentences: &[crate::disambiguation::SentenceInput],
+        l7_decisions: &[crate::disambiguation::DecisionRecord],
+    ) -> LayerB1Base {
+        LayerB1Base {
+            schema: LAYER_B1_SCHEMA.into(),
+            text: self.text.clone(),
+            source_tokens: self.source.tokens.clone(),
+            morphemes: self.morphemes.clone(),
+            base_morphology: self.morphology.clone(),
+            phrase: self.phrase.clone(),
+            l9_alignment: self.source_alignment.to_l9_compact(),
+            l7_sentences: l7_sentences.to_vec(),
+            l7_decisions: l7_decisions.to_vec(),
+            has_external_sources: !self.external_sources.is_empty(),
+        }
+    }
+}
+
+/// 执行 L0–L7 全套纯结构、词法、对齐与词典候选装配，返回 `PreL9Assembly` 与可继续推进的 L7/L10 `Pipeline`。
+pub fn assemble_pre_l9<'a>(
+    prepared: &PreparedText,
+    source: SourceAnalysis,
+    routing: RegisterRouting,
+    external: &[crate::syntax::SyntaxArtifact],
+    complete_sources: &[crate::external::SourceArtifact],
+    engine: &'a mut dyn crate::disambiguation::DisambiguationEngine,
+) -> Result<(PreL9Assembly, crate::disambiguation::Pipeline<'a>), String> {
+    let ctx = compute_structure_context(prepared, &source, external, complete_sources)?;
+    let source_alignment =
+        crate::source_alignment::SourceAlignmentIndex::build(&ctx.morphemes, complete_sources);
+    let morphology = crate::morphology::collect_with_alignment(
+        &source.tokens,
+        &ctx.morphemes,
+        complete_sources,
+        &source_alignment,
+    )?;
+    let mut pipeline = crate::disambiguation::Pipeline::new(engine);
+    let phrase = crate::phrase::analyze_with_pipeline(
+        &prepared.text,
+        &source.tokens,
+        &ctx.morphemes,
+        &morphology,
+        &source_alignment,
+        &mut pipeline,
+    );
+    let assembly = build_pre_l9_assembly(
+        ctx,
+        prepared,
+        source,
+        routing,
+        complete_sources,
+        morphology,
+        phrase,
+        source_alignment,
+    )?;
+    Ok((assembly, pipeline))
+}
+
+/// 复用已缓存的 `LayerB1Base` 跳过 L4 与 L7，快速装配完整阅读器 `PreL9Assembly`。
+pub fn assemble_pre_l9_from_b1<'a>(
+    prepared: &PreparedText,
+    source: SourceAnalysis,
+    routing: RegisterRouting,
+    external: &[crate::syntax::SyntaxArtifact],
+    complete_sources: &[crate::external::SourceArtifact],
+    b1: &LayerB1Base,
+    engine: &'a mut dyn crate::disambiguation::DisambiguationEngine,
+) -> Result<(PreL9Assembly, crate::disambiguation::Pipeline<'a>), String> {
+    let ctx = compute_structure_context(prepared, &source, external, complete_sources)?;
+    let pipeline = crate::disambiguation::Pipeline::from_l7_snapshot(
+        engine,
+        b1.l7_sentences.clone(),
+        b1.l7_decisions.clone(),
+    );
+    let assembly = build_pre_l9_assembly(
+        ctx,
+        prepared,
+        source,
+        routing,
+        complete_sources,
+        b1.base_morphology.clone(),
+        b1.phrase.clone(),
+        b1.l9_alignment.clone(),
+    )?;
+    Ok((assembly, pipeline))
 }

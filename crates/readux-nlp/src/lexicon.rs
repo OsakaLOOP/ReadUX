@@ -23,6 +23,16 @@ pub struct MorphemeShieldPattern {
     pub pos1: Option<String>,
     #[serde(default)]
     pub lemma_in: Vec<String>,
+    #[serde(default)]
+    pub lemma_not_in_orthography: Option<String>,
+    #[serde(default)]
+    pub cform_prefix: Option<String>,
+    #[serde(default)]
+    pub cform_not_contains: Option<String>,
+    #[serde(default)]
+    pub surface_not_eq_lemma: bool,
+    #[serde(default)]
+    pub surface_not_ends_with: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -30,6 +40,14 @@ pub struct MorphemeShieldPattern {
 pub enum ShieldRole {
     LexicalizedParticle,
     WordFormationOkurigana,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShieldWordFormationKind {
+    CompoundNominal,
+    Adverb,
+    VerbalNoun,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -40,6 +58,16 @@ pub struct MorphemeShieldRule {
     pub pattern: Vec<MorphemeShieldPattern>,
     pub shield_offsets: Vec<usize>,
     pub role: ShieldRole,
+    /// 若为 `true`，则将命中的连续词素区间注册为构词单元并在文节阶段自动合并跨越边界的草稿文节。
+    #[serde(default)]
+    pub merge_bunsetsu: bool,
+    #[serde(default)]
+    pub word_formation_kind: Option<ShieldWordFormationKind>,
+    #[serde(default)]
+    pub word_formation_evidence: Option<String>,
+    /// 当无法获取 `source_tokens` 的活用形字段时，若模式紧邻后继词元命中此列表则回退拦截匹配。
+    #[serde(default)]
+    pub fallback_not_followed_by_surfaces: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -114,22 +114,48 @@ pub fn unify_with_engine(
     assemble(prepared, source, routing, &syntax, external, engine)
 }
 
-fn assemble(
+/// 完整装配 `UnifiedDocument` 并零重复计算同步产出可落盘的 `LayerB1Base` 基座快照。
+pub fn unify_with_engine_and_b1(
     prepared: &PreparedText,
     source: SourceAnalysis,
     routing: RegisterRouting,
-    external: &[readux_nlp::syntax::SyntaxArtifact],
-    complete_sources: &[readux_nlp::external::SourceArtifact],
+    external: &[readux_nlp::external::SourceArtifact],
+    engine: &mut dyn crate::disambiguation::DisambiguationEngine,
+) -> Result<(UnifiedDocument, LayerB1Base), String> {
+    let syntax: Vec<_> = external.iter().map(|artifact| artifact.syntax()).collect();
+    let (pre, pipeline) =
+        readux_nlp::unify::assemble_pre_l9(prepared, source, routing, &syntax, external, engine)?;
+    let b1 = pre.snapshot_layer_b1(&pipeline.artifact.sentences, &pipeline.artifact.decisions);
+    let doc = finish_unify(pre, pipeline);
+    Ok((doc, b1))
+}
+
+/// 基于缓存的 `LayerB1Base` 跳过 L4 与 L7，仅重跑最新 L9、L10 及阅读器结构包装。
+pub fn unify_from_b1(
+    prepared: &PreparedText,
+    source: SourceAnalysis,
+    routing: RegisterRouting,
+    external: &[readux_nlp::external::SourceArtifact],
+    b1: &LayerB1Base,
     engine: &mut dyn crate::disambiguation::DisambiguationEngine,
 ) -> Result<UnifiedDocument, String> {
-    let (mut pre, mut pipeline) = readux_nlp::unify::assemble_pre_l9(
+    let syntax: Vec<_> = external.iter().map(|artifact| artifact.syntax()).collect();
+    let (pre, pipeline) = readux_nlp::unify::assemble_pre_l9_from_b1(
         prepared,
         source,
         routing,
+        &syntax,
         external,
-        complete_sources,
+        b1,
         engine,
     )?;
+    Ok(finish_unify(pre, pipeline))
+}
+
+fn finish_unify(
+    mut pre: readux_nlp::unify::PreL9Assembly,
+    mut pipeline: crate::disambiguation::Pipeline<'_>,
+) -> UnifiedDocument {
     let construction = crate::construction::analyze_with_pipeline(
         &pre.text,
         &pre.source.tokens,
@@ -140,7 +166,7 @@ fn assemble(
         Some(&mut pipeline),
     );
     crate::disambiguation::apply_voice(&pipeline, &mut pre.morphology);
-    Ok(UnifiedDocument {
+    UnifiedDocument {
         schema: SCHEMA.into(),
         id: pre.id,
         text: pre.text,
@@ -171,7 +197,26 @@ fn assemble(
         structure_graph: pre.structure_graph,
         stage_timings: Vec::new(),
         elapsed_ms: 0.0,
-    })
+    }
+}
+
+fn assemble(
+    prepared: &PreparedText,
+    source: SourceAnalysis,
+    routing: RegisterRouting,
+    external: &[readux_nlp::syntax::SyntaxArtifact],
+    complete_sources: &[readux_nlp::external::SourceArtifact],
+    engine: &mut dyn crate::disambiguation::DisambiguationEngine,
+) -> Result<UnifiedDocument, String> {
+    let (pre, pipeline) = readux_nlp::unify::assemble_pre_l9(
+        prepared,
+        source,
+        routing,
+        external,
+        complete_sources,
+        engine,
+    )?;
+    Ok(finish_unify(pre, pipeline))
 }
 
 #[cfg(test)]

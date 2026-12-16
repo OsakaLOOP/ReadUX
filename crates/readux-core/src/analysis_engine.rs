@@ -17,7 +17,7 @@ use readux_construction::{
     construction::{self, ConstructionArtifact},
     disambiguation::DisambiguationArtifact,
     model::UnifiedDocument,
-    unify::{run_l9_disambiguation_only, unify_with_engine},
+    unify::{run_l9_disambiguation_only, unify_from_b1, unify_with_engine, unify_with_engine_and_b1},
 };
 use readux_nlp::{
     external::{fast_digest, FastHasher128, SourceArtifact},
@@ -1263,26 +1263,50 @@ impl AnalysisEngine {
             if let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) {
                 return Ok(Arc::new(layer_b_doc));
             }
+            if let Ok(b1_key) = self.layer_b1_digest(prepared, &routing, policy, &settings) {
+                if let Some(b1) = self.cache_v2.get_layer_b1(&b1_key) {
+                    let (mut value, _, _, _, _) = self.compute_language_document_from_b1(
+                        prepared, routing.clone(), generation, policy, &settings, &b1,
+                    )?;
+                    value.stage_timings.push(StageTiming::new("language", started));
+                    value.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+                    return Ok(Arc::new(value));
+                }
+            }
         }
-        let (mut value, _, _, _, _) =
-            self.compute_language_document(prepared, routing, generation, policy, &settings)?;
+        let (mut value, b1, _, _, _, _) =
+            self.compute_language_document_with_b1(prepared, routing.clone(), generation, policy, &settings)?;
+        if let Ok(b1_key) = self.layer_b1_digest(prepared, &routing, policy, &settings) {
+            self.cache_v2.put_layer_b1_async(b1_key, &b1);
+        }
         value.stage_timings.push(StageTiming::new("language", started));
         value.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
         Ok(Arc::new(value))
     }
 
-    fn compute_language_document(
+    fn resolve_sources_for_document(
         &self,
         prepared: &PreparedText,
-        routing: RegisterRouting,
+        routing: &RegisterRouting,
         generation: u64,
         policy: SourcePolicy,
         settings: &crate::providers::ProviderSettings,
-    ) -> Result<(UnifiedDocument, Vec<Value>, bool, bool, bool), String> {
+    ) -> Result<
+        (
+            SourceAnalysis,
+            Vec<SourceArtifact>,
+            Vec<Value>,
+            bool,
+            bool,
+            StageTiming,
+            StageTiming,
+        ),
+        String,
+    > {
         let unidic_started = Instant::now();
         let (source, unidic_frozen) = self.resolve_unidic_source(
             prepared,
-            &routing,
+            routing,
             policy,
             settings.auto_freeze_sources,
         )?;
@@ -1312,12 +1336,76 @@ impl AnalysisEngine {
             },
             ginza_started,
         );
-        let unify_started = Instant::now();
         if !ginza_frozen {
             for artifact in &sources {
                 artifact.validate_lightweight(prepared.text.chars().count())?;
             }
         }
+        Ok((
+            source,
+            sources,
+            diagnostics,
+            unidic_frozen,
+            ginza_frozen,
+            unidic_timing,
+            ginza_timing,
+        ))
+    }
+
+    fn compute_language_document_with_b1(
+        &self,
+        prepared: &PreparedText,
+        routing: RegisterRouting,
+        generation: u64,
+        policy: SourcePolicy,
+        settings: &crate::providers::ProviderSettings,
+    ) -> Result<
+        (
+            UnifiedDocument,
+            readux_nlp::unify::LayerB1Base,
+            Vec<Value>,
+            bool,
+            bool,
+            bool,
+        ),
+        String,
+    > {
+        let (source, sources, diagnostics, unidic_frozen, ginza_frozen, unidic_timing, ginza_timing) =
+            self.resolve_sources_for_document(prepared, &routing, generation, policy, settings)?;
+        let unify_started = Instant::now();
+        let mut execution = self.system1.start(
+            &self.frozen,
+            &prepared.mapping.text_sha256,
+            policy == SourcePolicy::LiveOnly,
+            settings.auto_freeze_sources,
+        );
+        let (mut value, b1) =
+            unify_with_engine_and_b1(prepared, source, routing, &sources, &mut execution)?;
+        let decisions_frozen = execution.finish();
+        let unify_timing = StageTiming::new("unify", unify_started);
+        value.stage_timings = vec![unidic_timing, ginza_timing, unify_timing];
+        Ok((
+            value,
+            b1,
+            diagnostics,
+            unidic_frozen,
+            ginza_frozen,
+            decisions_frozen,
+        ))
+    }
+
+    fn compute_language_document_from_b1(
+        &self,
+        prepared: &PreparedText,
+        routing: RegisterRouting,
+        generation: u64,
+        policy: SourcePolicy,
+        settings: &crate::providers::ProviderSettings,
+        b1: &readux_nlp::unify::LayerB1Base,
+    ) -> Result<(UnifiedDocument, Vec<Value>, bool, bool, bool), String> {
+        let (source, sources, diagnostics, unidic_frozen, ginza_frozen, unidic_timing, ginza_timing) =
+            self.resolve_sources_for_document(prepared, &routing, generation, policy, settings)?;
+        let b1_started = Instant::now();
         let mut execution = self.system1.start(
             &self.frozen,
             &prepared.mapping.text_sha256,
@@ -1325,10 +1413,10 @@ impl AnalysisEngine {
             settings.auto_freeze_sources,
         );
         let mut value =
-            unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
+            unify_from_b1(prepared, source, routing.clone(), &sources, b1, &mut execution)?;
         let decisions_frozen = execution.finish();
-        let unify_timing = StageTiming::new("unify", unify_started);
-        value.stage_timings = vec![unidic_timing, ginza_timing, unify_timing];
+        let b1_timing = StageTiming::new("b1_reuse", b1_started);
+        value.stage_timings = vec![unidic_timing, ginza_timing, b1_timing];
         Ok((
             value,
             diagnostics,
@@ -1428,8 +1516,34 @@ impl AnalysisEngine {
             }
         }
 
+        let cached_b1 = if !bypass_layer_b_cache {
+            self.layer_b1_digest(prepared, &routing, policy, &settings)
+                .ok()
+                .and_then(|k| self.cache_v2.get_layer_b1(&k))
+        } else {
+            None
+        };
         let (mut value, diagnostics, unidic_frozen, ginza_frozen, decisions_frozen) =
-            self.compute_language_document(prepared, routing, generation, policy, &settings)?;
+            if let Some(b1) = cached_b1 {
+                self.compute_language_document_from_b1(
+                    prepared, routing, generation, policy, &settings, &b1,
+                )?
+            } else {
+                let (doc, b1, diagnostics, unidic_frozen, ginza_frozen, decisions_frozen) = self
+                    .compute_language_document_with_b1(
+                        prepared, routing, generation, policy, &settings,
+                    )?;
+                if let Ok(b1_key) = self.layer_b1_digest(prepared, &doc.routing, policy, &settings) {
+                    self.cache_v2.put_layer_b1_async(b1_key, &b1);
+                }
+                (
+                    doc,
+                    diagnostics,
+                    unidic_frozen,
+                    ginza_frozen,
+                    decisions_frozen,
+                )
+            };
         let lookup_started = Instant::now();
         let lookup = self.lookup_targets_group_for(&value, range, "background")?;
         let lookup_timing = StageTiming::new("lookup", lookup_started);
@@ -1898,5 +2012,92 @@ fn append_resource_identity(h: &mut FastHasher128, path: &Path) {
     } else {
         h.update_u64(0);
         h.update_u64(0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use readux_nlp::{
+        prepare::prepare_text,
+        routing::{route_text, RegisterPolicy},
+    };
+
+    #[test]
+    fn analyze_complete_reuses_layer_b1_when_layer_b_cache_misses() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let tmp = std::env::temp_dir().join(format!(
+            "readux_b1_reuse_{}_{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        let mut paths = ResourcePaths::development(&root);
+        paths.provider_config = tmp.join("providers.local.json");
+        paths.frozen_store = tmp.join("frozen-sources.sqlite");
+        paths.extra_frozen_stores.clear();
+
+        let engine = AnalysisEngine::new(paths);
+        let text = "友達と相談した。瀟洒とした建物が並んでいる。";
+        let prepared = prepare_text(text);
+        let routing = route_text(&prepared.text, RegisterPolicy::Cwj);
+        let range = [0, prepared.text.chars().count()];
+
+        // 1. 首次运行写入完整 Layer B1 / Layer B2 / Layer C
+        let (doc1, _, _, _, cached1) = engine
+            .analyze_complete(&prepared, routing.clone(), range, 0)
+            .unwrap();
+        assert!(!cached1);
+        assert!(
+            doc1.stage_timings.iter().any(|s| s.stage == "unify"),
+            "首次分析应走完整 unify：{:?}",
+            doc1.stage_timings
+        );
+
+        // 等待异步 cache-v2 落盘 B1 后，清除内存单元与数据库 Layer B2（模拟 L9 规则升级导致 B2 失效但 B1 仍命中）
+        let settings = engine.settings_snapshot().unwrap();
+        let b1_key = engine
+            .layer_b1_digest(&prepared, &doc1.routing, settings.source_policy, &settings)
+            .unwrap();
+        for _ in 0..50 {
+            if engine.cache_v2.get_layer_b1(&b1_key).is_some() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(engine.cache_v2.get_layer_b1(&b1_key).is_some(), "Layer B1 应已落盘");
+
+        engine.complete_units.lock().unwrap().clear();
+        let cache_db = rusqlite::Connection::open(tmp.join("cache-v2.sqlite")).unwrap();
+        cache_db.execute("DELETE FROM linguistic_units", []).unwrap();
+        cache_db.execute("DELETE FROM lookup_groups", []).unwrap();
+        drop(cache_db);
+
+        // 2. 再次执行阅读器主入口 analyze_complete：应命中 Layer B1 并产出 b1_reuse 阶段与等价分析结果
+        let (doc2, _, _, _, cached2) = engine
+            .analyze_complete(&prepared, routing, range, 0)
+            .unwrap();
+        assert!(!cached2);
+        assert!(
+            doc2.stage_timings.iter().any(|s| s.stage == "b1_reuse"),
+            "B2 失效且 B1 命中时应复用 Layer B1：{:?}",
+            doc2.stage_timings
+        );
+        assert_eq!(
+            doc1.construction.relation_explanations.len(),
+            doc2.construction.relation_explanations.len(),
+            "B1 复用装配出的 L9 关系解释数应与全量路径一致"
+        );
+        assert_eq!(
+            doc1.construction.suppressed_relations,
+            doc2.construction.suppressed_relations,
+            "B1 复用装配出的 L9 suppressed_relations 应与全量路径一致"
+        );
+        assert_eq!(doc1.bunsetsu.nodes.len(), doc2.bunsetsu.nodes.len());
+
+        drop(engine);
+        let _ = fs::remove_dir_all(&tmp);
     }
 }

@@ -320,7 +320,7 @@ impl Workspace {
     pub(super) const SAMPLE_SELECT: &str = "SELECT s.id,s.unit,p.point,c.payload,s.status,s.suggestion,s.reason,s.selected,s.note,s.offset,c.origin,s.scores,
             s.book,s.version,s.category,s.layer,s.origin,s.provenance,s.model,s.confidence,s.rubric_version,s.stale,b.genre,
             coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS effective_split,
-            b.author,b.split AS book_split
+            b.author,b.split AS book_split,s.branch_id,s.suppressed_by
             FROM samples s
             JOIN sample_payloads p ON p.sample_id=s.id
             JOIN contexts c ON c.book=s.book AND c.version=coalesce(s.context_version,s.version)
@@ -329,7 +329,7 @@ impl Workspace {
     pub(super) const SAMPLE_SQL: &str = "SELECT s.id,s.unit,p.point,c.payload,s.status,s.suggestion,s.reason,s.selected,s.note,s.offset,c.origin,s.scores,
             s.book,s.version,s.category,s.layer,s.origin,s.provenance,s.model,s.confidence,s.rubric_version,s.stale,b.genre,
             coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS effective_split,
-            b.author,b.split AS book_split
+            b.author,b.split AS book_split,s.branch_id,s.suppressed_by
             FROM samples s
             JOIN sample_payloads p ON p.sample_id=s.id
             JOIN contexts c ON c.book=s.book AND c.version=coalesce(s.context_version,s.version)
@@ -370,6 +370,8 @@ impl Workspace {
             "unmatched":stale == 2,"option_missing":option_missing,
             "genre":row.get::<_,Option<String>>(22)?,"split":row.get::<_,Option<String>>(23)?,"author":row.get::<_,Option<String>>(24)?,
             "book_split":row.get::<_,Option<String>>(25)?,
+            "branch_id":row.get::<_,Option<String>>(26)?,
+            "suppressed_by":row.get::<_,Option<String>>(27)?,
             "offset":row.get::<_,usize>(9)?,"sentence_start":sentence_start,"decision_id":point.decision_id,"anchor_id":point.anchor_id,"point":point,"sentence":sentence,
             "status":row.get::<_,String>(4)?,"suggestion":row.get::<_,Option<String>>(5)?,
             "reason":row.get::<_,Option<String>>(6)?,"selected_option_id":selected,

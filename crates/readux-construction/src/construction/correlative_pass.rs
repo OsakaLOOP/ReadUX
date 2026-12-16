@@ -1025,6 +1025,7 @@ fn build_correlative_candidate(
 
     RawCandidate {
         priority: rule.priority,
+        sense_resolution: branch_eval.matched_sense_resolution,
         occurrence: ConstructionOccurrence {
             id: format!("const:{}:{}:{}", rule.id, head_range[0], tail_range[1]),
             rule_id: rule.id.clone(),

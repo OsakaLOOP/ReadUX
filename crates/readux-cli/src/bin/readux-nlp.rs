@@ -951,6 +951,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             if !path.is_file() {
                 return Err(format!("找不到标注数据库：{}", path.display()).into());
             }
+            let lexicon_path = root.join("configs/unidic-nlp/lexicons/compiled/shared_lexicon.json");
+            if lexicon_path.is_file() {
+                let lexicon_raw = fs::read_to_string(&lexicon_path)?;
+                let _ = readux_nlp::lexicon::reload_lexicon_from_str(&lexicon_raw)?;
+            }
             let matcher_path = root.join("configs/unidic-nlp/constructions/compiled/construction_matcher.json");
             let matcher_raw = fs::read_to_string(&matcher_path)?;
             let _ = construction::reload_catalog_from_str(&matcher_raw)?;

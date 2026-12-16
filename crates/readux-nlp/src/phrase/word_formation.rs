@@ -241,48 +241,57 @@ pub fn derive_word_formations(
             }
         }
 
-        // 5c. 训读「一(ひと)＋と＋体言／连用形／副词」（例如「一と月」「一と通り」「一と口」「一と息」「一としきり」）
-        if crate::phrase::is_kunyomi_ichito_okurigana(morphemes, i + 1, Some(source_tokens)) {
-            let members = vec![i, i + 1, i + 2];
-            let range = [morphemes[i].char_range[0], morphemes[i + 2].char_range[1]];
-            if !units_by_range.contains_key(&range) {
-                let next_pos0 = morphemes[i + 2].pos[0].as_deref().unwrap_or("");
-                let overall_identity = if next_pos0 == "副詞" {
-                    GrammaticalIdentity::observed(
-                        UdPos::Adv,
-                        Some("general"),
-                        vec!["kunyomi_ichito_adverb".into()],
-                    )
-                } else if next_pos0 == "動詞" {
-                    GrammaticalIdentity::observed(
-                        UdPos::Noun,
-                        Some("adverbial"),
-                        vec!["kunyomi_ichito_verbal_noun".into()],
-                    )
-                } else {
-                    derive_compound_nominal_identity(
-                        &morphemes[i + 2],
-                        &token_identities[i + 2],
-                        alignment.primary_token_for_morpheme(i + 2),
-                    )
-                };
-                insert_or_merge(
-                    &mut units_by_range,
-                    WordFormationUnit {
-                        id: format!("wf:{}:{}", range[0], range[1]),
-                        kind: WordFormationKind::CompoundNominal,
-                        char_range: range,
-                        morpheme_indices: members,
-                        head_morpheme_index: i + 2,
-                        sub_token_levels: Vec::new(),
-                        overall_identity,
-                        evidence: vec!["unidic_kunyomi_ichito".into(), "compound_nominal".into()],
-                        status: AnalysisStatus::Observed,
-                    },
-                );
-            }
-        }
         i += 1;
+    }
+
+    // 5c. 消费 L6.5 声明式构词合并掩码（如训读「一(ひと)＋と＋体言／连用形／副词」）
+    for span in crate::phrase::shield::collect_merge_spans(morphemes, source_tokens) {
+        let members: Vec<usize> = (span.start_idx..=span.end_idx).collect();
+        let range = [
+            morphemes[span.start_idx].char_range[0],
+            morphemes[span.end_idx].char_range[1],
+        ];
+        if units_by_range.contains_key(&range) {
+            continue;
+        }
+        let overall_identity = match span.word_formation_kind {
+            crate::lexicon::ShieldWordFormationKind::Adverb => GrammaticalIdentity::observed(
+                UdPos::Adv,
+                Some("general"),
+                vec![format!("shield:{}", span.rule_id)],
+            ),
+            crate::lexicon::ShieldWordFormationKind::VerbalNoun => GrammaticalIdentity::observed(
+                UdPos::Noun,
+                Some("adverbial"),
+                vec![format!("shield:{}", span.rule_id)],
+            ),
+            crate::lexicon::ShieldWordFormationKind::CompoundNominal => {
+                derive_compound_nominal_identity(
+                    &morphemes[span.head_idx],
+                    &token_identities[span.head_idx],
+                    alignment.primary_token_for_morpheme(span.head_idx),
+                )
+            }
+        };
+        let mut evidence = vec!["shield_merge".to_string(), format!("shield:{}", span.rule_id)];
+        if let Some(tag) = span.evidence_tag {
+            evidence.push(tag);
+        }
+        evidence.push("compound_nominal".into());
+        insert_or_merge(
+            &mut units_by_range,
+            WordFormationUnit {
+                id: format!("wf:{}:{}", range[0], range[1]),
+                kind: WordFormationKind::CompoundNominal,
+                char_range: range,
+                morpheme_indices: members,
+                head_morpheme_index: span.head_idx,
+                sub_token_levels: Vec::new(),
+                overall_identity,
+                evidence,
+                status: AnalysisStatus::Observed,
+            },
+        );
     }
 
     units_by_range.into_values().collect()
