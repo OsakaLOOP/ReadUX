@@ -606,6 +606,8 @@ pub(crate) struct RelationMatchSpec {
     pub target_kind: Option<String>,
     #[serde(default)]
     pub condition: Option<String>,
+    #[serde(skip)]
+    pub(crate) compiled_condition: Option<super::expr::CompiledExpr>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -621,6 +623,8 @@ pub(crate) struct RelationSuppressionSpec {
     pub when: String,
     #[serde(default)]
     pub divert_to: Option<String>,
+    #[serde(skip)]
+    pub(crate) compiled_when: Option<super::expr::CompiledExpr>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -635,6 +639,8 @@ pub(crate) struct RelationSenseBranchSpec {
     pub candidate_sense_ids: Vec<String>,
     #[serde(default)]
     pub when: Option<String>,
+    #[serde(skip)]
+    pub(crate) compiled_when: Option<super::expr::CompiledExpr>,
     #[serde(default)]
     pub short_label: Option<String>,
     #[serde(default)]
@@ -1085,6 +1091,29 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
         serde_json::from_str(json_str).map_err(|e| format!("构式规则解析错误：{e}"))?;
     let mut sorted_relation_rules = parsed.relation_rules;
     sorted_relation_rules.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| a.id.cmp(&b.id)));
+    for rule in &mut sorted_relation_rules {
+        if let Some(cond) = rule.r#match.condition.as_deref() {
+            rule.r#match.compiled_condition = Some(
+                super::expr::compile_expr(cond)
+                    .map_err(|e| format!("关系规则 {} match.condition 编译失败：{e}", rule.id))?,
+            );
+        }
+        for sup in &mut rule.suppressions {
+            sup.compiled_when = Some(
+                super::expr::compile_expr(&sup.when).map_err(|e| {
+                    format!("关系规则 {} suppression[{}] 编译失败：{e}", rule.id, sup.id)
+                })?,
+            );
+        }
+        for br in &mut rule.sense_branches {
+            if let Some(when) = br.when.as_deref() {
+                br.compiled_when = Some(
+                    super::expr::compile_expr(when)
+                        .map_err(|e| format!("关系规则 {} branch 编译失败：{e}", rule.id))?,
+                );
+            }
+        }
+    }
     let mut cat = CompiledCatalog {
         catalog_revision: parsed.catalog_revision,
         catalog_generated_at: parsed.catalog_generated_at,

@@ -10,7 +10,7 @@
 use crate::{
     construction::{
         ConstructionCategory, ConstructionOccurrence, ParticleStackLayer, RelationExplanation,
-        RelationRuleSpec, RelationTargetKind,
+        RelationRuleSpec, RelationTargetKind, SuppressedRelationDiagnostic,
     },
     model::{MorphemeToken, ProviderToken},
     morphology::MorphologyArtifact,
@@ -19,7 +19,10 @@ use crate::{
         PhraseArtifact, UdPos,
     },
 };
-use std::collections::{HashMap, HashSet};
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+};
 
 
 mod builders;
@@ -41,7 +44,11 @@ pub(crate) fn build_relation_explanations_with_dormant(
     phrase: &PhraseArtifact,
     occurrences: &[ConstructionOccurrence],
     rules: &[RelationRuleSpec],
-) -> (Vec<RelationExplanation>, Vec<(String, RelationExplanation)>) {
+) -> (
+    Vec<RelationExplanation>,
+    Vec<(String, RelationExplanation)>,
+    Vec<SuppressedRelationDiagnostic>,
+) {
     let helper = RelContext::new(text, source_tokens, morphemes, morphology, phrase, occurrences, rules);
     let mut out: Vec<RelationExplanation> = Vec::new();
     let mut dormant: Vec<(String, RelationExplanation)> = Vec::new();
@@ -120,7 +127,8 @@ pub(crate) fn build_relation_explanations_with_dormant(
     }
 
     out.sort_by_key(|r| (r.source_range[0], r.representative_range[0], r.target_range[0]));
-    (out, dormant)
+    let suppressed = helper.suppressed.into_inner();
+    (out, dormant, suppressed)
 }
 
 /// 为 L7 中的所有有意义句法边生成 L9 子域 B/D `RelationExplanation` 列表。
@@ -161,6 +169,7 @@ struct RelContext<'a> {
     bunsetsu_by_id: HashMap<&'a str, &'a NormalizedBunsetsu>,
     chain_by_id: HashMap<&'a str, usize>,
     morpheme_to_l4_ops: HashMap<usize, Vec<(String, String)>>, // morpheme_idx -> [(op_id, op_kind)]
+    suppressed: RefCell<Vec<SuppressedRelationDiagnostic>>,
 }
 
 struct RelEvalInput<'a> {
@@ -228,6 +237,7 @@ impl<'a> RelContext<'a> {
             bunsetsu_by_id,
             chain_by_id,
             morpheme_to_l4_ops,
+            suppressed: RefCell::new(Vec::new()),
         }
     }
 

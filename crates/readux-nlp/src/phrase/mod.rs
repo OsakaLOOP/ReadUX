@@ -2,6 +2,7 @@
 pub mod bunsetsu;
 pub mod clause;
 pub mod identity;
+pub mod shield;
 pub mod structure;
 pub mod word_formation;
 
