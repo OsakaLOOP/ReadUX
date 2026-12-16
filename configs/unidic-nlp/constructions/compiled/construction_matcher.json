@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "cd19a88143d3afbc",
+  "catalog_revision": "f71809b050718ceb",
   "catalog_generated_at": 2,
   "entry_revisions": {
     "construction.aida_ni": "f8eca4acbeafae09",
@@ -48,7 +48,9 @@
     "construction.kanenai": "74602a16081e4cf6",
     "construction.kanji_ga_suru": "4c7f28ca5d2e473f",
     "construction.kara_eto": "dd7e64b450090620",
+    "construction.kara_iu_to": "4d0e5bc656fd0afd",
     "construction.kara_koso": "e4f36e45aae8d253",
+    "construction.kara_lower_bound": "2a9fa37863d203d3",
     "construction.kara_ni_kakete": "ec942cf9966e2324",
     "construction.kara_niwa": "f034d21fa36c1b18",
     "construction.kara_shite": "f7d87ab97083fccb",
@@ -74,6 +76,7 @@
     "construction.koto_ni_shiteiru": "84ce0764139d5036",
     "construction.koto_ni_suru": "aede7d44fb75210d",
     "construction.koto_wa_nai": "78bd11d23ae6a887",
+    "construction.kuchi_kara_demakase": "57968f89de6acea1",
     "construction.kuchi_wo_hiraku": "c547578e8515f26b",
     "construction.kurabemono_ni_naranai": "55d645cf27d798b8",
     "construction.kurai_nara_mashi": "7ae4a66c2818343f",
@@ -171,6 +174,7 @@
     "construction.sore_ni_shitemo": "30192216d45a7ef2",
     "construction.sorede": "1555ee6b6de77c10",
     "construction.soredemo": "7f347015b3072fa0",
+    "construction.sorekara": "051fc0f0b1912a79",
     "construction.soreni": "23429eaed8432666",
     "construction.soshite": "c25fc3f6ab358ada",
     "construction.sou_ieba": "2728fdbb736ba8bd",
@@ -242,6 +246,7 @@
     "construction.tte_topic": "6d5dae30b0c3805b",
     "construction.uchi_ni": "c31b83547b05251e",
     "construction.ueni": "26d18310014c0b59",
+    "construction.verb_te_kara": "bc48db95b342f1fc",
     "construction.wa_oroka": "bec6d0ce77c055b1",
     "construction.wa_sateoki": "9d104b018ae6fe42",
     "construction.wa_tomokaku": "827ca8515e9eca39",
@@ -318,9 +323,9 @@
     "relation.case.ha": "6684514ec8723a8e",
     "relation.case.he": "c0d1480da6c3d7bb",
     "relation.case.hodo": "229aaa979aea3204",
-    "relation.case.kara": "2297ac3c638a75ae",
+    "relation.case.kara": "b990fea978bf5dab",
     "relation.case.made": "320b1adbaffff66e",
-    "relation.case.mo": "6cca9013f963bfde",
+    "relation.case.mo": "2731039a995afc77",
     "relation.case.ni": "3da86b517211ac5c",
     "relation.case.to": "b0e5ae52d1c9fea3",
     "relation.case.wo": "af49f75bc5c8b808",
@@ -11502,6 +11507,258 @@
           {
             "branch_id": "clause",
             "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
+      "id": "g2.verb_te_kara",
+      "entry_id": "construction.verb_te_kara",
+      "pass": "pass1_local_core",
+      "category": "clausal_connective",
+      "priority": 114,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "から"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_kara",
+            "role": "core",
+            "label": "时间起点",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "から"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "verb_te"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        },
+        "refined_role": "动作后的时间起点",
+        "clause_relation_kind": "temporal"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "verb_te",
+            "when": "verb_te"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
+      "id": "g2.kara_iu_to",
+      "entry_id": "construction.kara_iu_to",
+      "pass": "pass1_local_core",
+      "category": "clausal_connective",
+      "priority": 115,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "から"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_kara",
+            "role": "particle",
+            "label": "依据助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "から"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_iu",
+            "role": "core",
+            "label": "判断表达",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "いう",
+                    "云う",
+                    "言う",
+                    "謂う"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "見る",
+                    "みる"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "申し",
+                    "申"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "ます"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "引用助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal",
+            "clause"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        },
+        "refined_role": "判断依据与观察视角"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nominal",
+            "when": "nominal"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
+      "id": "g2.kara_lower_bound",
+      "entry_id": "construction.kara_lower_bound",
+      "pass": "pass1_local_core",
+      "category": "clausal_connective",
+      "priority": 115,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "から"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_kara",
+            "role": "particle",
+            "label": "数量下限",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "から"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "bound",
+            "role": "core",
+            "label": "下限表达",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ある",
+                    "有る"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "する",
+                    "為る"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "の"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "phrase"
+        },
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        },
+        "refined_role": "数量下限"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "quantity",
+            "when": "nominal"
           }
         ],
         "senses": []
@@ -25125,6 +25382,65 @@
       "inflection": null
     },
     {
+      "id": "g6.sorekara",
+      "entry_id": "construction.sorekara",
+      "pass": "pass1_local_core",
+      "category": "discourse_connective",
+      "priority": 116,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "それから",
+            "それ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "顺接连接词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "それから"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "それ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "から"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "顺接追加"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
       "id": "g7.kurabemono_ni_naranai",
       "entry_id": "construction.kurabemono_ni_naranai",
       "pass": "pass2_cross_bunsetsu",
@@ -25691,6 +26007,38 @@
         "base_form": "気になる",
         "allow_bare_stem": true
       }
+    },
+    {
+      "id": "g7.kuchi_kara_demakase",
+      "entry_id": "construction.kuchi_kara_demakase",
+      "pass": "pass2_cross_bunsetsu",
+      "category": "idiomatic_collocation",
+      "priority": 112,
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": [
+          "口"
+        ],
+        "allowed_particles": [
+          "から"
+        ],
+        "pred_lemmas": [
+          "出任せ"
+        ],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "随口编造"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "idiom",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
     }
   ],
   "relation_rules": [
@@ -26216,35 +26564,98 @@
       "preserves_l7_label": false,
       "priority": 100,
       "clause_relation_kind": null,
-      "default_sense_id": "source_origin",
+      "default_sense_id": "spatial_path",
       "related_l4_ops": [],
       "suppressions": [],
-      "sense_branches": [],
+      "sense_branches": [
+        {
+          "id": "b.kara.temporal_start",
+          "resolution": "hard",
+          "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints)",
+          "sense_id": "temporal_sequence",
+          "short_label": "时间",
+          "refined_role_title": "时间与顺序起点",
+          "preserves_l7_label": false
+        },
+        {
+          "id": "b.kara.candidate",
+          "resolution": "candidate",
+          "when": "default",
+          "sense_id": "spatial_path",
+          "candidate_sense_ids": [
+            "temporal_sequence",
+            "agent_source",
+            "material_composition",
+            "cause_reason",
+            "basis_viewpoint"
+          ],
+          "short_label": "起点",
+          "refined_role_title": "起点与来源",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        }
+      ],
       "match": {
         "primary_particle": "から"
       },
       "disambiguation_pool": {
         "default_tier": "fast_local",
         "candidate_pool": [
-          "source_origin",
-          "cause_reason"
+          "spatial_path",
+          "temporal_sequence",
+          "agent_source",
+          "material_composition",
+          "cause_reason",
+          "basis_viewpoint"
         ],
-        "default_sense_id": "source_origin",
+        "default_sense_id": "spatial_path",
         "hard_branches": [],
         "sense_display_map": {
-          "source_origin": {
-            "label": "起点与来源",
-            "gloss": "标示空间出发点、时间起始点或传递行为的发出方。",
-            "short_label": "起点",
+          "spatial_path": {
+            "label": "空间起点与路径",
+            "gloss": "标示移动的空间起点、经过的通道或动作与观察的立足处。",
+            "short_label": "路径",
             "refined_role_title": "起点与来源",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
+          "temporal_sequence": {
+            "label": "时间与顺序起点",
+            "gloss": "标示时间、过程、顺序或状态变化的起始点。",
+            "short_label": "时间",
+            "refined_role_title": "时间与顺序起点",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "agent_source": {
+            "label": "发出方与来源",
+            "gloss": "标示信息、物品、行为或影响的发出者与来源。",
+            "short_label": "施事",
+            "refined_role_title": "发出方与来源",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "material_composition": {
+            "label": "材料与构成",
+            "gloss": "标示制成某物的原料，或构成某事物的组成要素。",
+            "short_label": "构成",
+            "refined_role_title": "材料与构成",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
           "cause_reason": {
-            "label": "出处与原因",
-            "gloss": "标示引发后续状态或推断的根源与依据。",
+            "label": "原因与由来",
+            "gloss": "标示引发某种事态、变化或结果的原因与根源。",
             "short_label": "原因",
-            "refined_role_title": "出处与原因",
+            "refined_role_title": "原因与由来",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "basis_viewpoint": {
+            "label": "依据与视角",
+            "gloss": "标示判断、推理、评价或论述所依据的材料与观察角度。",
+            "short_label": "依据",
+            "refined_role_title": "依据与视角",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }
@@ -26361,7 +26772,23 @@
       "default_sense_id": "focus_additive",
       "related_l4_ops": [],
       "suppressions": [],
-      "sense_branches": [],
+      "sense_branches": [
+        {
+          "id": "b.mo.candidate",
+          "resolution": "candidate",
+          "when": "default",
+          "sense_id": "focus_additive",
+          "candidate_sense_ids": [
+            "focus_limit",
+            "focus_degree_surprise",
+            "focus_softening"
+          ],
+          "short_label": "追加",
+          "refined_role_title": "同类追加",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        }
+      ],
       "match": {
         "primary_particle": "も"
       },
@@ -26369,7 +26796,9 @@
         "default_tier": "fast_local",
         "candidate_pool": [
           "focus_additive",
-          "focus_limit"
+          "focus_limit",
+          "focus_degree_surprise",
+          "focus_softening"
         ],
         "default_sense_id": "focus_additive",
         "hard_branches": [],
@@ -26383,10 +26812,26 @@
             "clause_relation_kind": null
           },
           "focus_limit": {
-            "label": "程度或全面强调",
-            "gloss": "接于数量词后强调数量之多，或接于疑问词后构成全面肯定或否定。",
-            "short_label": "限定",
-            "refined_role_title": "程度或全面强调",
+            "label": "全称全面",
+            "gloss": "与疑问词、极小数量或穷尽并列搭配，表示全称肯定或彻底否定。",
+            "short_label": "全面",
+            "refined_role_title": "全称全面",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "focus_degree_surprise": {
+            "label": "程度意外",
+            "gloss": "突出数量或程度超出预期，常有“连……都”“竟有……之多”的语气。",
+            "short_label": "程度",
+            "refined_role_title": "程度意外",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "focus_softening": {
+            "label": "缓和留白",
+            "gloss": "以不排他、留有余地的方式提出情况，或缓和否定与判断的语气。",
+            "short_label": "缓和",
+            "refined_role_title": "缓和留白",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }

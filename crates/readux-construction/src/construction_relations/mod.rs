@@ -444,11 +444,17 @@ impl<'a> RelContext<'a> {
                 return false;
             }
             Self::contiguous_skeleton_spans(occ).into_iter().any(|sr| {
-                rep_range[0] >= sr[0]
-                    && rep_range[1] <= sr[1]
-                    && pred_b.is_none_or(|pb| {
-                        pb.head_morpheme_range[0] >= sr[0] && pb.head_morpheme_range[1] <= sr[1]
-                    })
+                let marker_is_covered = rep_range[0] >= sr[0] && rep_range[1] <= sr[1];
+                let predicate_is_covered = pred_b.is_none_or(|pb| {
+                    pb.head_morpheme_range[0] >= sr[0] && pb.head_morpheme_range[1] <= sr[1]
+                });
+                marker_is_covered
+                    && (predicate_is_covered
+                        || matches!(
+                            occ.category,
+                            ConstructionCategory::CorrelativeFrame
+                                | ConstructionCategory::DiscourseConnective
+                        ))
             })
         })
     }

@@ -301,7 +301,29 @@
       "refined_role_title": "起点与来源",
       "preserves_l7_label": false,
       "priority": 100,
-      "default_sense_id": "source_origin",
+      "default_sense_id": "spatial_path",
+      "sense_branches": [
+        {
+          "id": "b.kara.temporal_start",
+          "resolution": "hard",
+          "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints)",
+          "sense_id": "temporal_sequence",
+          "short_label": "时间",
+          "refined_role_title": "时间与顺序起点",
+          "preserves_l7_label": false
+        },
+        {
+          "id": "b.kara.candidate",
+          "resolution": "candidate",
+          "when": "default",
+          "sense_id": "spatial_path",
+          "candidate_sense_ids": ["temporal_sequence", "agent_source", "material_composition", "cause_reason", "basis_viewpoint"],
+          "short_label": "起点",
+          "refined_role_title": "起点与来源",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        }
+      ],
       "match": {
         "primary_particle": "から"
       },
@@ -374,6 +396,19 @@
       "preserves_l7_label": false,
       "priority": 100,
       "default_sense_id": "focus_additive",
+      "sense_branches": [
+        {
+          "id": "b.mo.candidate",
+          "resolution": "candidate",
+          "when": "default",
+          "sense_id": "focus_additive",
+          "candidate_sense_ids": ["focus_limit", "focus_degree_surprise", "focus_softening"],
+          "short_label": "追加",
+          "refined_role_title": "同类追加",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        }
+      ],
       "match": {
         "primary_particle": "も"
       },
