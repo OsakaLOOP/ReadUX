@@ -29,6 +29,14 @@ struct FreshPointSummary {
     option_ids: Vec<String>,
 }
 
+#[derive(Debug, Default)]
+struct SuppressionAccumulator {
+    total: usize,
+    by_rule: BTreeMap<String, usize>,
+    by_divert_to: BTreeMap<String, usize>,
+    samples: Vec<Value>,
+}
+
 impl Workspace {
     /// 对指定书籍和目标词条执行只读影响面审计，并校对 `--guard` 基准词条是否出现非预期漂移。
     pub fn audit_entry(
@@ -108,6 +116,8 @@ impl Workspace {
         let b1_hits = std::sync::atomic::AtomicUsize::new(0);
         let fresh_by_cat: Mutex<HashMap<String, HashMap<String, FreshPointSummary>>> =
             Mutex::new(HashMap::new());
+        let suppression_stats: Mutex<SuppressionAccumulator> =
+            Mutex::new(SuppressionAccumulator::default());
         let first_err: Mutex<Option<String>> = Mutex::new(None);
 
         std::thread::scope(|scope| {
@@ -206,6 +216,41 @@ impl Workspace {
                                 .insert(item.anchor_id.clone(), item);
                         }
                     }
+                    let mut local_suppressed: Vec<(&str, Option<&str>, usize, String, String)> =
+                        Vec::new();
+                    for sup in &out.construction.suppressed_relations {
+                        let [sa, sb] = sup.representative_range;
+                        if sup.entry_id != entry_id || !(range[0]..range[1]).contains(&sa) {
+                            continue;
+                        }
+                        let excerpt = slice(sa.saturating_sub(20), (sb + 26).min(chars.len()));
+                        local_suppressed.push((
+                            sup.suppressed_by.as_str(),
+                            sup.divert_to.as_deref(),
+                            start + sa,
+                            sup.representative_surface.clone(),
+                            excerpt,
+                        ));
+                    }
+                    if !local_suppressed.is_empty() {
+                        let mut stats = suppression_stats.lock().unwrap();
+                        for (sup_by, divert, off, surf, exc) in local_suppressed {
+                            stats.total += 1;
+                            *stats.by_rule.entry(sup_by.to_owned()).or_insert(0) += 1;
+                            let dkey = divert.unwrap_or("none").to_owned();
+                            *stats.by_divert_to.entry(dkey).or_insert(0) += 1;
+                            if stats.samples.len() < 20 {
+                                stats.samples.push(json!({
+                                    "unit": unit_idx,
+                                    "offset": off,
+                                    "suppressed_by": sup_by,
+                                    "divert_to": divert,
+                                    "surface": surf,
+                                    "excerpt": exc,
+                                }));
+                            }
+                        }
+                    }
                 });
             }
         });
@@ -213,6 +258,7 @@ impl Workspace {
             return Err(err.into());
         }
         let fresh_by_cat = fresh_by_cat.into_inner().unwrap();
+        let suppression_stats = suppression_stats.into_inner().unwrap();
 
         // 3. 汇总目标词条的详细分流 Diff 与人工标注冲突清单。
         let old_target = stored_by_cat.get(entry_id);
@@ -365,6 +411,12 @@ impl Workspace {
             "stored_count": old_map.len(),
             "fresh_count": new_map.len(),
             "branch_distribution": branch_distribution,
+            "suppression_distribution": {
+                "total": suppression_stats.total,
+                "by_rule": suppression_stats.by_rule,
+                "by_divert_to": suppression_stats.by_divert_to,
+                "samples": suppression_stats.samples,
+            },
             "diff": {
                 "added_count": added_count,
                 "removed_pending_count": removed_pending_count,

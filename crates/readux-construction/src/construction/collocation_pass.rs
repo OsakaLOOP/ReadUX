@@ -325,6 +325,7 @@ pub(super) fn run_collocation_pass(
 
             results.push(RawCandidate {
                 priority: rule.priority,
+                sense_resolution: branch_eval.matched_sense_resolution,
                 occurrence: ConstructionOccurrence {
                     id: format!("const:{}:{}:{}", rule.id, arg_range[0], pred_range[1]),
                     rule_id: rule.id.clone(),

@@ -599,10 +599,50 @@ fn run_catalog_build_if_source(repo: &std::path::Path) -> Result<(), Box<dyn std
     Ok(())
 }
 
-/// 若工作区存在编译后的 `construction_matcher.json` 且发生文件变更（或强制重载），热更新 `readux-nlp` 内存目录。
+fn ensure_live_lexicon_loaded(force: bool) -> Result<(), Box<dyn std::error::Error>> {
+    use std::sync::Mutex;
+    use std::time::SystemTime;
+
+    struct LoadedLexiconStamp {
+        path: std::path::PathBuf,
+        modified: Option<SystemTime>,
+        len: u64,
+    }
+
+    static LOADED_LEXICON_STAMP: Mutex<Option<LoadedLexiconStamp>> = Mutex::new(None);
+
+    let path = root().join("configs/unidic-nlp/lexicons/compiled/shared_lexicon.json");
+    if let Ok(meta) = std::fs::metadata(&path) {
+        if meta.is_file() {
+            let modified = meta.modified().ok();
+            let len = meta.len();
+            let unchanged = !force && {
+                let guard = LOADED_LEXICON_STAMP.lock().unwrap();
+                guard
+                    .as_ref()
+                    .is_some_and(|s| s.path == path && s.modified == modified && s.len == len)
+            };
+            if unchanged {
+                return Ok(());
+            }
+            let raw = std::fs::read_to_string(&path)?;
+            let _ = readux_annotation::reload_lexicon_from_str(&raw)?;
+            *LOADED_LEXICON_STAMP.lock().unwrap() = Some(LoadedLexiconStamp {
+                path,
+                modified,
+                len,
+            });
+        }
+    }
+    Ok(())
+}
+
+/// 若工作区存在编译后的 `shared_lexicon.json` 与 `construction_matcher.json` 且发生变更（或强制重载），热更新内存词表与目录。
 fn ensure_live_catalog_loaded(force: bool) -> Result<String, Box<dyn std::error::Error>> {
     use std::sync::Mutex;
     use std::time::SystemTime;
+
+    ensure_live_lexicon_loaded(force)?;
 
     struct LoadedCatalogStamp {
         path: std::path::PathBuf,
@@ -644,6 +684,18 @@ fn ensure_live_catalog_loaded(force: bool) -> Result<String, Box<dyn std::error:
     Ok(readux_annotation::catalog_revision())
 }
 
+fn embedded_bundle(category: &str) -> Option<&'static str> {
+    match category {
+        "relation.case.ha" => Some(include_str!(
+            "../../configs/unidic-nlp/constructions/source/bundles/relation.case.ha.json"
+        )),
+        "relation.case.to" => Some(include_str!(
+            "../../configs/unidic-nlp/constructions/source/bundles/relation.case.to.json"
+        )),
+        _ => None,
+    }
+}
+
 fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::error::Error>> {
     let source = root().join("configs/unidic-nlp/constructions/source");
     let path = source.join("rubrics.json");
@@ -654,15 +706,32 @@ fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::
             "../../configs/unidic-nlp/constructions/source/rubrics.json"
         ))?
     };
-    let entry = &mut config["entries"][category];
+    let bundle_path = source.join("bundles").join(format!("{category}.json"));
+    let mut bundle_val: Option<Value> = if bundle_path.is_file() {
+        Some(serde_json::from_slice(&std::fs::read(&bundle_path)?)?)
+    } else {
+        embedded_bundle(category)
+            .map(serde_json::from_str)
+            .transpose()?
+    };
+
     if let Some(prompt) = prompt {
-        if !path.is_file() {
+        if bundle_path.is_file() {
+            let mut bd = bundle_val.unwrap_or_else(|| json!({}));
+            let version = bd["rubric"]["version"].as_i64().unwrap_or(0) + 1;
+            bd["rubric"] = json!({"version": version, "prompt": prompt.trim()});
+            std::fs::write(&bundle_path, serde_json::to_string_pretty(&bd)? + "\n")?;
+            bundle_val = Some(bd);
+        } else if path.is_file() {
+            let entry = &mut config["entries"][category];
+            let version = entry["version"].as_i64().unwrap_or(0) + 1;
+            *entry = json!({"version": version, "prompt": prompt.trim()});
+            std::fs::write(&path, serde_json::to_string_pretty(&config)? + "\n")?;
+        } else {
             return Err("仅源码工作区支持写回准则（未找到 configs/unidic-nlp/constructions/source/rubrics.json，可设置 READUX_REPO_ROOT）".into());
         }
-        let version = entry["version"].as_i64().unwrap_or(0) + 1;
-        *entry = json!({"version":version,"prompt":prompt.trim()});
-        std::fs::write(&path, serde_json::to_string_pretty(&config)? + "\n")?;
     }
+
     let policy_path = source.join("disambiguation.json");
     let policy: Value = if policy_path.is_file() {
         serde_json::from_slice(&std::fs::read(&policy_path)?)?
@@ -671,18 +740,31 @@ fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::
             "../../configs/unidic-nlp/constructions/source/disambiguation.json"
         ))?
     };
-    let tier = ["fast_local", "deep_reasoning", "deterministic"]
-        .into_iter()
-        .find(|k| {
-            policy[*k]
-                .as_array()
-                .is_some_and(|a| a.iter().any(|v| v == category))
-        });
-    let entry = &config["entries"][category];
-    Ok(
-        json!({"system":config["system"],"tier":tier,"prompt":entry["prompt"].as_str().unwrap_or(""),
-        "version":entry["version"].as_i64().unwrap_or(0)}),
-    )
+    let bundle_tier = bundle_val
+        .as_ref()
+        .and_then(|bd| bd["disambiguation"]["default_tier"].as_str())
+        .map(str::to_owned);
+    let tier = bundle_tier.or_else(|| {
+        ["fast_local", "deep_reasoning", "deterministic"]
+            .into_iter()
+            .find(|k| {
+                policy[*k]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|v| v == category))
+            })
+            .map(str::to_owned)
+    });
+    let entry = bundle_val
+        .as_ref()
+        .and_then(|bd| bd.get("rubric"))
+        .filter(|v| v.is_object())
+        .unwrap_or(&config["entries"][category]);
+    Ok(json!({
+        "system": config["system"],
+        "tier": tier,
+        "prompt": entry["prompt"].as_str().unwrap_or(""),
+        "version": entry["version"].as_i64().unwrap_or(0)
+    }))
 }
 
 fn suggest(

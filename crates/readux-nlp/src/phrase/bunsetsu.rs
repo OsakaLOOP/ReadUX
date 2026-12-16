@@ -60,7 +60,7 @@ pub fn build_normalized_bunsetsu(
         alignment,
     );
     drafts = apply_compound_function_merge_rule(drafts, token_identities);
-    drafts = apply_kunyomi_ichito_merge_rule(drafts, word_formations);
+    drafts = apply_shield_merge_rule(drafts, word_formations);
     drafts = apply_auxiliary_chain_merge_rule(
         text,
         drafts,
@@ -945,35 +945,36 @@ fn apply_compound_function_merge_rule(
     output
 }
 
-/// 规则 3b：将 GiNZA 拆分出的训读「一＋と」文节并回紧邻后项（如「一と | 月と」->「一と月と」）。
-fn apply_kunyomi_ichito_merge_rule(
+/// 规则 3b：将 GiNZA 拆分出的 L6.5 Shield 构词合并单元（如「一＋と | 月と」->「一と月と」）并回紧邻后项。
+fn apply_shield_merge_rule(
     mut drafts: Vec<DraftBunsetsu>,
     word_formations: &[WordFormationUnit],
 ) -> Vec<DraftBunsetsu> {
-    let ichito_units: Vec<&WordFormationUnit> = word_formations
+    let shield_units: Vec<&WordFormationUnit> = word_formations
         .iter()
-        .filter(|wf| wf.evidence.iter().any(|e| e == "unidic_kunyomi_ichito"))
+        .filter(|wf| wf.evidence.iter().any(|e| e == "shield_merge" || e == "unidic_kunyomi_ichito"))
         .collect();
-    if ichito_units.is_empty() || drafts.len() < 2 {
+    if shield_units.is_empty() || drafts.len() < 2 {
         return drafts;
     }
     let mut idx = 1;
     while idx < drafts.len() {
-        let can_merge = match (
-            drafts[idx - 1].morpheme_indices.as_slice(),
-            drafts[idx].morpheme_indices.first().copied(),
-        ) {
-            ([ichi_m, to_m], Some(next_m)) => ichito_units.iter().any(|wf| {
-                wf.morpheme_indices.as_slice() == [*ichi_m, *to_m, next_m]
-            }),
-            _ => false,
-        };
+        let prev_ms = &drafts[idx - 1].morpheme_indices;
+        let next_ms = &drafts[idx].morpheme_indices;
+        let can_merge = !prev_ms.is_empty()
+            && !next_ms.is_empty()
+            && shield_units.iter().any(|wf| {
+                let split_at = prev_ms.len();
+                wf.morpheme_indices.len() > split_at
+                    && wf.morpheme_indices[..split_at] == prev_ms[..]
+                    && next_ms.starts_with(&wf.morpheme_indices[split_at..])
+            });
         if can_merge {
             let prefix = std::mem::take(&mut drafts[idx - 1].morpheme_indices);
             let mut combined = prefix;
             combined.extend(std::mem::take(&mut drafts[idx].morpheme_indices));
             drafts[idx].morpheme_indices = combined;
-            drafts[idx].adjustments.push("merge_kunyomi_ichito".into());
+            drafts[idx].adjustments.push("merge_shield_word_formation".into());
             drafts.remove(idx - 1);
             continue;
         }
@@ -1115,11 +1116,13 @@ fn select_head_morphemes(
         return vec![first_content];
     }
 
-    // 1.5 若文节包含训读「一＋と＋体言/连用形/副词」构词单元，优先锁定完整词组为主辞，避免 GiNZA BasicPhrase 仅取末词素。
+    // 1.5 若文节包含 L6.5 Shield 构词合并单元（如训读「一＋と＋体言/连用形/副词」），优先锁定完整词组为主辞。
     if let Some(wf) = word_formations
         .iter()
         .filter(|wf| {
-            wf.evidence.iter().any(|e| e == "unidic_kunyomi_ichito")
+            wf.evidence
+                .iter()
+                .any(|e| e == "shield_merge" || e == "unidic_kunyomi_ichito")
                 && wf.char_range[0] >= bunsetsu_range[0]
                 && wf.char_range[1] <= bunsetsu_range[1]
                 && wf.morpheme_indices.iter().all(|m| members.contains(m))

@@ -2,6 +2,7 @@
 
 use super::{
     context::{evaluate_branch_rules, EvalContext, RawCandidate},
+    expr::{AtomPredicate, CompiledExpr},
     inflection::evaluate_construction_inflection,
     schema::*,
 };
@@ -205,7 +206,7 @@ fn try_match_local_rule(
         antecedent,
         consequent,
         tail_inflection_slot,
-        exclusions,
+        compiled_exclusions,
         shadow_l4_inside,
         clause_folding,
         refined_role,
@@ -257,212 +258,31 @@ fn try_match_local_rule(
     let host_is_negative = host_head_b.is_some_and(|bi| ctx.bunsetsu_has_l4_operator(bi, "negative"));
     let host_is_past = host_head_b.is_some_and(|bi| ctx.bunsetsu_has_past(bi));
 
-    // ---------- 负向排除检查（前置） ----------
-    for ex in exclusions {
-        if ex == "require_clause_initial" {
-            let prev_in_same_bunsetsu = actual_start_m > 0
-                && !ctx.is_punct_or_comma(actual_start_m - 1)
-                && ctx.morpheme_to_bunsetsu[actual_start_m - 1].is_some()
-                && ctx.morpheme_to_bunsetsu[actual_start_m - 1]
-                    == ctx.morpheme_to_bunsetsu[actual_start_m];
-            let is_init = actual_start_m == 0
-                || (!prev_in_same_bunsetsu
-                    && (ctx.is_punct_or_comma(actual_start_m - 1)
-                        || ctx.ud_pos(actual_start_m - 1) == Some(UdPos::Cconj)));
-            if !is_init {
+    // ---------- 负向排除检查（前置：通过 CompiledExpr AST 统一求值） ----------
+    let excl_input = LocalExclusionEvalInput {
+        actual_start_m,
+        end_m,
+        skel_morphemes: &skel_morphemes,
+        host_is_negative,
+        host_is_past,
+    };
+    for ex in compiled_exclusions.iter().filter(|e| !e.is_antecedent) {
+        let outcome = eval_local_exclusion_expr(ctx, &excl_input, &ex.expr);
+        if !outcome.passed {
+            if let Some(reason) = outcome.reason {
                 diagnostics.push(ConstructionDiagnostic {
                     rule_id: rule.id.clone(),
                     pass: rule.pass,
                     outcome: "excluded".into(),
                     char_range: skel_char_range,
                     surface: skel_surface,
-                    reason: "非句首或分句首位置（require_clause_initial 拦截）".into(),
+                    reason,
                 });
-                return None;
             }
-            evidence.push("position:clause_initial".into());
-        } else if ex == "require_non_clause_initial" {
-            let is_init = actual_start_m == 0
-                || ctx.is_punct_or_comma(actual_start_m - 1)
-                || ctx.ud_pos(actual_start_m - 1) == Some(UdPos::Cconj);
-            if is_init {
-                return None;
-            }
-        } else if ex == "require_sentence_final" {
-            let next_m = end_m + 1;
-            let is_final = if next_m >= ctx.morphemes.len() || ctx.is_hard_punct(next_m) {
-                true
-            } else {
-                let is_fp = matches!(
-                    ctx.morphemes[next_m].surface.as_str(),
-                    "よ" | "ね" | "ねえ" | "ねぇ" | "さ" | "な" | "わ" | "ぞ" | "ぜ" | "か" | "かな"
-                ) && ctx.pos_major(next_m) == "助詞";
-                is_fp && (next_m + 1 >= ctx.morphemes.len() || ctx.is_hard_punct(next_m + 1))
-            };
-            if !is_final {
-                return None;
-            }
-        } else if ex == "require_non_sentence_final" {
-            let next_m = end_m + 1;
-            let is_final = if next_m >= ctx.morphemes.len() || ctx.is_hard_punct(next_m) {
-                true
-            } else {
-                let is_fp = matches!(
-                    ctx.morphemes[next_m].surface.as_str(),
-                    "よ" | "ね" | "ねえ" | "ねぇ" | "さ" | "な" | "わ" | "ぞ" | "ぜ" | "か" | "かな"
-                ) && ctx.pos_major(next_m) == "助詞";
-                is_fp && (next_m + 1 >= ctx.morphemes.len() || ctx.is_hard_punct(next_m + 1))
-            };
-            if is_final {
-                return None;
-            }
-        } else if ex == "require_host_clause_negative" {
-            if !host_is_negative {
-                return None;
-            }
-        } else if ex == "require_host_clause_past" {
-            if !host_is_past {
-                return None;
-            }
-        } else if ex == "exclude_preceded_by_case_ni" {
-            if actual_start_m > 0 && ctx.morphemes[actual_start_m - 1].surface == "に" {
-                diagnostics.push(ConstructionDiagnostic {
-                    rule_id: rule.id.clone(),
-                    pass: rule.pass,
-                    outcome: "excluded".into(),
-                    char_range: skel_char_range,
-                    surface: skel_surface,
-                    reason: "前接格助词「に」（应属 G1 复合格助词而非 G6 句首接续词）".into(),
-                });
-                return None;
-            }
-        } else if let Some(list_str) = ex.strip_prefix("exclude_preceded_by_surfaces:") {
-            if actual_start_m > 0 {
-                let prev_s = ctx.morphemes[actual_start_m - 1].surface.as_str();
-                if list_str.split(',').any(|x| x == prev_s) {
-                    return None;
-                }
-            }
-        } else if ex == "exclude_skeleton_verb_with_obj" {
-            // 区分「本を手に取る」vs「彼にとっては」：骨架内部动词若存在指向它的独立 obj 宾语则排除
-            if ctx.alignment.has_ginza {
-                let skel_tokens: HashSet<usize> = skel_morphemes
-                    .iter()
-                    .flat_map(|&m| ctx.alignment.morpheme_to_tokens[m].iter().copied())
-                    .collect();
-                for &st in &skel_tokens {
-                    if ctx.alignment.tokens[st].pos.as_deref() == Some("VERB") {
-                        let has_obj = ctx.alignment.tokens[st].incoming_deps.iter().any(|e| {
-                            e.label == "obj" && !skel_tokens.contains(&e.dependent_index)
-                        });
-                        if has_obj {
-                            diagnostics.push(ConstructionDiagnostic {
-                                rule_id: rule.id.clone(),
-                                pass: rule.pass,
-                                outcome: "excluded".into(),
-                                char_range: skel_char_range,
-                                surface: skel_surface,
-                                reason: "骨架内动词带有独立 obj 直接宾语，属字面动宾而非复合格助词".into(),
-                            });
-                            return None;
-                        }
-                    }
-                }
-            }
-        } else if let Some(list_str) = ex.strip_prefix("exclude_trailing_surfaces:") {
-            let next_m = end_m + 1;
-            if next_m < ctx.morphemes.len() {
-                let next_s = ctx.morphemes[next_m].surface.as_str();
-                if list_str.split(',').any(|x| x == next_s) {
-                    diagnostics.push(ConstructionDiagnostic {
-                        rule_id: rule.id.clone(),
-                        pass: rule.pass,
-                        outcome: "excluded".into(),
-                        char_range: skel_char_range,
-                        surface: skel_surface,
-                        reason: format!("后接「{next_s}」，排除本接续形（归属其他谓语构式）"),
-                    });
-                    return None;
-                }
-            }
-        } else if let Some(list_str) = ex.strip_prefix("exclude_followed_by_particle:") {
-            let next_m = end_m + 1;
-            if next_m < ctx.morphemes.len() && ctx.pos_major(next_m) == "助詞" {
-                let next_s = ctx.morphemes[next_m].surface.as_str();
-                if list_str.split(',').any(|x| x == next_s) {
-                    return None;
-                }
-            }
-        } else if ex == "exclude_followed_by_speech_verb" {
-            let ends_with_topic_wa_ba = matches!(
-                ctx.morphemes[end_m].surface.as_str(),
-                "は" | "ば" | "も"
-            );
-            if !ends_with_topic_wa_ba {
-                for probe in (end_m + 1)..=(end_m + 2).min(ctx.morphemes.len().saturating_sub(1)) {
-                    if ctx.is_punct_or_comma(probe) {
-                        break;
-                    }
-                    let lem = ctx.primary_lemma(probe);
-                    let is_demo_iu = matches!(lem.as_str(), "言う" | "いう")
-                        && probe > end_m + 1
-                        && matches!(
-                            ctx.morphemes[probe - 1].surface.as_str(),
-                            "そう" | "こう" | "ああ" | "どう"
-                        );
-                    if !is_demo_iu
-                        && matches!(
-                            lem.as_str(),
-                            "言う" | "いう" | "思う" | "聞く" | "話す" | "考える" | "感じる" | "伝える" | "頼む" | "命じる" | "指示" | "書く" | "呼ぶ" | "決める"
-                        )
-                    {
-                        return None;
-                    }
-                }
-            }
-        } else if ex == "exclude_followed_by_perception_verb" {
-            for probe in (end_m + 1)..=(end_m + 2).min(ctx.morphemes.len().saturating_sub(1)) {
-                if ctx.is_punct_or_comma(probe) {
-                    break;
-                }
-                let lem = ctx.primary_lemma(probe);
-                if matches!(
-                    lem.as_str(),
-                    "見える" | "みえる" | "感じる" | "かんじる" | "思える" | "おもえる" | "聞こえる" | "きこえる" | "映る" | "響く"
-                ) {
-                    return None;
-                }
-            }
-        } else if ex == "exclude_if_followed_by_noun" {
-            let next_m = end_m + 1;
-            if next_m < ctx.morphemes.len()
-                && ctx.ud_pos(next_m).is_some_and(|p| p.is_nominal())
-            {
-                diagnostics.push(ConstructionDiagnostic {
-                    rule_id: rule.id.clone(),
-                    pass: rule.pass,
-                    outcome: "excluded".into(),
-                    char_range: skel_char_range,
-                    surface: skel_surface,
-                    reason: "后紧接体言名词，属连体修饰而非逆接接续".into(),
-                });
-                return None;
-            }
-        } else if ex == "exclude_followed_by_case_wo_ga" {
-            let next_m = end_m + 1;
-            if next_m < ctx.morphemes.len()
-                && matches!(ctx.morphemes[next_m].surface.as_str(), "を" | "が")
-            {
-                diagnostics.push(ConstructionDiagnostic {
-                    rule_id: rule.id.clone(),
-                    pass: rule.pass,
-                    outcome: "excluded".into(),
-                    char_range: skel_char_range,
-                    surface: skel_surface,
-                    reason: "后接格助词「を/が」，属实词名词而非从句接续".into(),
-                });
-                return None;
-            }
+            return None;
+        }
+        if let Some(ev) = outcome.evidence {
+            evidence.push(ev.to_owned());
         }
     }
 
@@ -604,60 +424,21 @@ fn try_match_local_rule(
                     return None;
                 }
             } else {
-                // 检查排除前接词性/词元（如 5人以上 -> NUM）
-                for ex in exclusions {
-                    if let Some(pos_list) = ex.strip_prefix("exclude_antecedent_pos:") {
-                        let ant_b = ctx.morpheme_to_bunsetsu[head_m];
-                        let has_excluded = pos_list.split(',').any(|tag| {
-                            let target_pos = UdPos::from_str_tag(tag);
-                            if target_pos.is_some() && ctx.ud_pos(head_m) == target_pos {
-                                return true;
-                            }
-                            if tag == "NUM" {
-                                if let Some(bi) = ant_b {
-                                    let b = &ctx.phrase.bunsetsu[bi];
-                                    let has_num = b
-                                        .morpheme_indices
-                                        .iter()
-                                        .any(|&m| m <= head_m && ctx.ud_pos(m) == Some(UdPos::Num));
-                                    let is_pred = b.is_predicate;
-                                    if has_num && !is_pred {
-                                        return true;
-                                    }
-                                }
-                            }
-                            false
-                        });
-                        if has_excluded {
+                // 检查排除前接词性/词元（如 5人以上 -> NUM）：通过 CompiledExpr AST 求值
+                for ex in compiled_exclusions.iter().filter(|e| e.is_antecedent) {
+                    let outcome = eval_antecedent_exclusion_expr(ctx, head_m, &ex.raw, &ex.expr);
+                    if !outcome.passed {
+                        if let Some(reason) = outcome.reason {
                             diagnostics.push(ConstructionDiagnostic {
                                 rule_id: rule.id.clone(),
                                 pass: rule.pass,
                                 outcome: "excluded".into(),
                                 char_range: skel_char_range,
                                 surface: skel_surface,
-                                reason: format!("前接成分命中排除词性（{ex}），如数量基准非接续构式"),
+                                reason,
                             });
-                            return None;
                         }
-                    } else if let Some(lem_list) = ex.strip_prefix("exclude_antecedent_lemmas:") {
-                        let cands = ctx.lemma_candidates(head_m);
-                        if lem_list.split(',').any(|l| cands.iter().any(|c| c == l)) {
-                            return None;
-                        }
-                    } else if ex == "exclude_antecedent_volitional" {
-                        if ctx.has_l4_operator(head_m, "volitional")
-                            || ctx.unidic_cform(head_m).starts_with("意志推量形")
-                        {
-                            return None;
-                        }
-                    } else if ex == "exclude_antecedent_adverb_to" {
-                        if ctx.has_l4_operator(head_m, "adverb_to")
-                            || ctx.has_l4_operator(head_m, "adverb_to_suru")
-                            || ctx.pos_major(head_m) == "副詞"
-                            || ctx.pos_major(head_m) == "形状詞"
-                        {
-                            return None;
-                        }
+                        return None;
                     }
                 }
 
@@ -978,6 +759,7 @@ fn try_match_local_rule(
 
     Some(RawCandidate {
         priority: rule.priority,
+        sense_resolution: branch_eval.matched_sense_resolution,
         occurrence: ConstructionOccurrence {
             id: occ_id,
             rule_id: rule.id.clone(),
@@ -1135,5 +917,420 @@ fn classify_antecedent_kind(
         }
     }
     None
+}
+
+struct LocalExclusionEvalInput<'a> {
+    actual_start_m: usize,
+    end_m: usize,
+    skel_morphemes: &'a [usize],
+    host_is_negative: bool,
+    host_is_past: bool,
+}
+
+struct LocalExclusionOutcome {
+    passed: bool,
+    reason: Option<String>,
+    evidence: Option<&'static str>,
+}
+
+impl LocalExclusionOutcome {
+    fn pass() -> Self {
+        Self {
+            passed: true,
+            reason: None,
+            evidence: None,
+        }
+    }
+
+    fn reject(reason: Option<String>) -> Self {
+        Self {
+            passed: false,
+            reason,
+            evidence: None,
+        }
+    }
+}
+
+fn eval_local_exclusion_expr(
+    ctx: &EvalContext,
+    input: &LocalExclusionEvalInput<'_>,
+    expr: &CompiledExpr,
+) -> LocalExclusionOutcome {
+    match expr {
+        CompiledExpr::True => LocalExclusionOutcome::pass(),
+        CompiledExpr::Not(inner) => {
+            let sub = eval_local_exclusion_expr(ctx, input, inner);
+            if sub.passed {
+                LocalExclusionOutcome::reject(None)
+            } else {
+                LocalExclusionOutcome::pass()
+            }
+        }
+        CompiledExpr::And(items) => {
+            let mut ev = None;
+            for item in items {
+                let sub = eval_local_exclusion_expr(ctx, input, item);
+                if !sub.passed {
+                    return sub;
+                }
+                if sub.evidence.is_some() {
+                    ev = sub.evidence;
+                }
+            }
+            LocalExclusionOutcome {
+                passed: true,
+                reason: None,
+                evidence: ev,
+            }
+        }
+        CompiledExpr::Or(items) => {
+            let mut last_reason = None;
+            for item in items {
+                let sub = eval_local_exclusion_expr(ctx, input, item);
+                if sub.passed {
+                    return sub;
+                }
+                if sub.reason.is_some() {
+                    last_reason = sub.reason;
+                }
+            }
+            LocalExclusionOutcome::reject(last_reason)
+        }
+        CompiledExpr::Atom(atom) => eval_local_exclusion_atom(ctx, input, atom),
+    }
+}
+
+fn is_end_sentence_final(ctx: &EvalContext, end_m: usize) -> bool {
+    let next_m = end_m + 1;
+    if next_m >= ctx.morphemes.len() || ctx.is_hard_punct(next_m) {
+        return true;
+    }
+    let is_fp = matches!(
+        ctx.morphemes[next_m].surface.as_str(),
+        "よ" | "ね" | "ねえ" | "ねぇ" | "さ" | "な" | "わ" | "ぞ" | "ぜ" | "か" | "かな"
+    ) && ctx.pos_major(next_m) == "助詞";
+    is_fp && (next_m + 1 >= ctx.morphemes.len() || ctx.is_hard_punct(next_m + 1))
+}
+
+fn eval_local_exclusion_atom(
+    ctx: &EvalContext,
+    input: &LocalExclusionEvalInput<'_>,
+    atom: &AtomPredicate,
+) -> LocalExclusionOutcome {
+    let actual_start_m = input.actual_start_m;
+    let end_m = input.end_m;
+    match atom {
+        AtomPredicate::SkelRequireClauseInitial => {
+            let prev_in_same_bunsetsu = actual_start_m > 0
+                && !ctx.is_punct_or_comma(actual_start_m - 1)
+                && ctx.morpheme_to_bunsetsu[actual_start_m - 1].is_some()
+                && ctx.morpheme_to_bunsetsu[actual_start_m - 1]
+                    == ctx.morpheme_to_bunsetsu[actual_start_m];
+            let is_init = actual_start_m == 0
+                || (!prev_in_same_bunsetsu
+                    && (ctx.is_punct_or_comma(actual_start_m - 1)
+                        || ctx.ud_pos(actual_start_m - 1) == Some(UdPos::Cconj)));
+            if !is_init {
+                LocalExclusionOutcome::reject(Some(
+                    "非句首或分句首位置（require_clause_initial 拦截）".into(),
+                ))
+            } else {
+                LocalExclusionOutcome {
+                    passed: true,
+                    reason: None,
+                    evidence: Some("position:clause_initial"),
+                }
+            }
+        }
+        AtomPredicate::SkelRequireNonClauseInitial => {
+            let is_init = actual_start_m == 0
+                || ctx.is_punct_or_comma(actual_start_m - 1)
+                || ctx.ud_pos(actual_start_m - 1) == Some(UdPos::Cconj);
+            if is_init {
+                LocalExclusionOutcome::reject(None)
+            } else {
+                LocalExclusionOutcome::pass()
+            }
+        }
+        AtomPredicate::SkelRequireSentenceFinal => {
+            if is_end_sentence_final(ctx, end_m) {
+                LocalExclusionOutcome::pass()
+            } else {
+                LocalExclusionOutcome::reject(None)
+            }
+        }
+        AtomPredicate::SkelRequireNonSentenceFinal => {
+            if is_end_sentence_final(ctx, end_m) {
+                LocalExclusionOutcome::reject(None)
+            } else {
+                LocalExclusionOutcome::pass()
+            }
+        }
+        AtomPredicate::SkelRequireHostClauseNegative => {
+            if input.host_is_negative {
+                LocalExclusionOutcome::pass()
+            } else {
+                LocalExclusionOutcome::reject(None)
+            }
+        }
+        AtomPredicate::SkelRequireHostClausePast => {
+            if input.host_is_past {
+                LocalExclusionOutcome::pass()
+            } else {
+                LocalExclusionOutcome::reject(None)
+            }
+        }
+        AtomPredicate::SkelExcludePrecededByCaseNi => {
+            if actual_start_m > 0 && ctx.morphemes[actual_start_m - 1].surface == "に" {
+                LocalExclusionOutcome::reject(Some(
+                    "前接格助词「に」（应属 G1 复合格助词而非 G6 句首接续词）".into(),
+                ))
+            } else {
+                LocalExclusionOutcome::pass()
+            }
+        }
+        AtomPredicate::SkelExcludePrecededBySurfaces(list) => {
+            if actual_start_m > 0 {
+                let prev_s = ctx.morphemes[actual_start_m - 1].surface.as_str();
+                if list.iter().any(|x| x == prev_s) {
+                    return LocalExclusionOutcome::reject(None);
+                }
+            }
+            LocalExclusionOutcome::pass()
+        }
+        AtomPredicate::SkelExcludeVerbWithObj => {
+            if ctx.alignment.has_ginza {
+                let skel_tokens: HashSet<usize> = input
+                    .skel_morphemes
+                    .iter()
+                    .flat_map(|&m| ctx.alignment.morpheme_to_tokens[m].iter().copied())
+                    .collect();
+                for &st in &skel_tokens {
+                    if ctx.alignment.tokens[st].pos.as_deref() == Some("VERB") {
+                        let has_obj = ctx.alignment.tokens[st].incoming_deps.iter().any(|e| {
+                            e.label == "obj" && !skel_tokens.contains(&e.dependent_index)
+                        });
+                        if has_obj {
+                            return LocalExclusionOutcome::reject(Some(
+                                "骨架内动词带有独立 obj 直接宾语，属字面动宾而非复合格助词".into(),
+                            ));
+                        }
+                    }
+                }
+            }
+            LocalExclusionOutcome::pass()
+        }
+        AtomPredicate::SkelExcludeTrailingSurfaces(list) => {
+            let next_m = end_m + 1;
+            if next_m < ctx.morphemes.len() {
+                let next_s = ctx.morphemes[next_m].surface.as_str();
+                if list.iter().any(|x| x == next_s) {
+                    return LocalExclusionOutcome::reject(Some(format!(
+                        "后接「{next_s}」，排除本接续形（归属其他谓语构式）"
+                    )));
+                }
+            }
+            LocalExclusionOutcome::pass()
+        }
+        AtomPredicate::SkelExcludeFollowedByParticle(list) => {
+            let next_m = end_m + 1;
+            if next_m < ctx.morphemes.len() && ctx.pos_major(next_m) == "助詞" {
+                let next_s = ctx.morphemes[next_m].surface.as_str();
+                if list.iter().any(|x| x == next_s) {
+                    return LocalExclusionOutcome::reject(None);
+                }
+            }
+            LocalExclusionOutcome::pass()
+        }
+        AtomPredicate::SkelExcludeFollowedBySpeechVerb => {
+            let ends_with_topic_wa_ba =
+                matches!(ctx.morphemes[end_m].surface.as_str(), "は" | "ば" | "も");
+            if !ends_with_topic_wa_ba {
+                for probe in (end_m + 1)..=(end_m + 2).min(ctx.morphemes.len().saturating_sub(1)) {
+                    if ctx.is_punct_or_comma(probe) {
+                        break;
+                    }
+                    let lem = ctx.primary_lemma(probe);
+                    let is_demo_iu = matches!(lem.as_str(), "言う" | "いう")
+                        && probe > end_m + 1
+                        && matches!(
+                            ctx.morphemes[probe - 1].surface.as_str(),
+                            "そう" | "こう" | "ああ" | "どう"
+                        );
+                    if !is_demo_iu
+                        && matches!(
+                            lem.as_str(),
+                            "言う"
+                                | "いう"
+                                | "思う"
+                                | "聞く"
+                                | "話す"
+                                | "考える"
+                                | "感じる"
+                                | "伝える"
+                                | "頼む"
+                                | "命じる"
+                                | "指示"
+                                | "書く"
+                                | "呼ぶ"
+                                | "決める"
+                        )
+                    {
+                        return LocalExclusionOutcome::reject(None);
+                    }
+                }
+            }
+            LocalExclusionOutcome::pass()
+        }
+        AtomPredicate::SkelExcludeFollowedByPerceptionVerb => {
+            for probe in (end_m + 1)..=(end_m + 2).min(ctx.morphemes.len().saturating_sub(1)) {
+                if ctx.is_punct_or_comma(probe) {
+                    break;
+                }
+                let lem = ctx.primary_lemma(probe);
+                if matches!(
+                    lem.as_str(),
+                    "見える"
+                        | "みえる"
+                        | "感じる"
+                        | "かんじる"
+                        | "思える"
+                        | "おもえる"
+                        | "聞こえる"
+                        | "きこえる"
+                        | "映る"
+                        | "響く"
+                ) {
+                    return LocalExclusionOutcome::reject(None);
+                }
+            }
+            LocalExclusionOutcome::pass()
+        }
+        AtomPredicate::SkelExcludeFollowedByNoun => {
+            let next_m = end_m + 1;
+            if next_m < ctx.morphemes.len()
+                && ctx.ud_pos(next_m).is_some_and(|p| p.is_nominal())
+            {
+                return LocalExclusionOutcome::reject(Some(
+                    "后紧接体言名词，属连体修饰而非逆接接续".into(),
+                ));
+            }
+            LocalExclusionOutcome::pass()
+        }
+        AtomPredicate::SkelExcludeFollowedByCaseWoGa => {
+            let next_m = end_m + 1;
+            if next_m < ctx.morphemes.len()
+                && matches!(ctx.morphemes[next_m].surface.as_str(), "を" | "が")
+            {
+                return LocalExclusionOutcome::reject(Some(
+                    "后接格助词「を/が」，属实词名词而非从句接续".into(),
+                ));
+            }
+            LocalExclusionOutcome::pass()
+        }
+        _ => LocalExclusionOutcome::pass(),
+    }
+}
+
+fn eval_antecedent_exclusion_expr(
+    ctx: &EvalContext,
+    head_m: usize,
+    raw_label: &str,
+    expr: &CompiledExpr,
+) -> LocalExclusionOutcome {
+    match expr {
+        CompiledExpr::True => LocalExclusionOutcome::pass(),
+        CompiledExpr::Not(inner) => {
+            let sub = eval_antecedent_exclusion_expr(ctx, head_m, raw_label, inner);
+            if sub.passed {
+                LocalExclusionOutcome::reject(None)
+            } else {
+                LocalExclusionOutcome::pass()
+            }
+        }
+        CompiledExpr::And(items) => {
+            for item in items {
+                let sub = eval_antecedent_exclusion_expr(ctx, head_m, raw_label, item);
+                if !sub.passed {
+                    return sub;
+                }
+            }
+            LocalExclusionOutcome::pass()
+        }
+        CompiledExpr::Or(items) => {
+            let mut last_reason = None;
+            for item in items {
+                let sub = eval_antecedent_exclusion_expr(ctx, head_m, raw_label, item);
+                if sub.passed {
+                    return sub;
+                }
+                if sub.reason.is_some() {
+                    last_reason = sub.reason;
+                }
+            }
+            LocalExclusionOutcome::reject(last_reason)
+        }
+        CompiledExpr::Atom(atom) => match atom {
+            AtomPredicate::AntExcludePos(pos_list) => {
+                let ant_b = ctx.morpheme_to_bunsetsu[head_m];
+                let has_excluded = pos_list.iter().any(|tag| {
+                    let target_pos = UdPos::from_str_tag(tag);
+                    if target_pos.is_some() && ctx.ud_pos(head_m) == target_pos {
+                        return true;
+                    }
+                    if tag == "NUM" {
+                        if let Some(bi) = ant_b {
+                            let b = &ctx.phrase.bunsetsu[bi];
+                            let has_num = b
+                                .morpheme_indices
+                                .iter()
+                                .any(|&m| m <= head_m && ctx.ud_pos(m) == Some(UdPos::Num));
+                            let is_pred = b.is_predicate;
+                            if has_num && !is_pred {
+                                return true;
+                            }
+                        }
+                    }
+                    false
+                });
+                if has_excluded {
+                    LocalExclusionOutcome::reject(Some(format!(
+                        "前接成分命中排除词性（{raw_label}），如数量基准非接续构式"
+                    )))
+                } else {
+                    LocalExclusionOutcome::pass()
+                }
+            }
+            AtomPredicate::AntExcludeLemmas(lem_list) => {
+                let cands = ctx.lemma_candidates(head_m);
+                if lem_list.iter().any(|l| cands.iter().any(|c| c == l)) {
+                    LocalExclusionOutcome::reject(None)
+                } else {
+                    LocalExclusionOutcome::pass()
+                }
+            }
+            AtomPredicate::AntExcludeVolitional => {
+                if ctx.has_l4_operator(head_m, "volitional")
+                    || ctx.unidic_cform(head_m).starts_with("意志推量形")
+                {
+                    LocalExclusionOutcome::reject(None)
+                } else {
+                    LocalExclusionOutcome::pass()
+                }
+            }
+            AtomPredicate::AntExcludeAdverbTo => {
+                if ctx.has_l4_operator(head_m, "adverb_to")
+                    || ctx.has_l4_operator(head_m, "adverb_to_suru")
+                    || ctx.pos_major(head_m) == "副詞"
+                    || ctx.pos_major(head_m) == "形状詞"
+                {
+                    LocalExclusionOutcome::reject(None)
+                } else {
+                    LocalExclusionOutcome::pass()
+                }
+            }
+            _ => LocalExclusionOutcome::pass(),
+        },
+    }
 }
 

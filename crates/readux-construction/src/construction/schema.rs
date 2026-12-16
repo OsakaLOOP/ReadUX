@@ -11,7 +11,7 @@ use std::{
 };
 
 pub const SCHEMA: &str = "readux.construction-artifact.v3";
-pub const ALGORITHM_REVISION: u32 = 9;
+pub const ALGORITHM_REVISION: u32 = 10;
 
 pub const CATALOG_SOURCE: &str =
     include_str!("../../../../configs/unidic-nlp/constructions/compiled/construction_matcher.json");
@@ -819,10 +819,24 @@ pub(super) struct BranchRulesSpec {
     pub(super) senses: Vec<BranchConditionSpec>,
 }
 
+#[derive(Debug, Clone)]
+pub(super) struct CompiledExclusionSpec {
+    pub(super) raw: String,
+    pub(super) is_antecedent: bool,
+    pub(super) expr: super::expr::CompiledExpr,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub(super) struct BranchConditionSpec {
+    #[serde(default)]
+    #[allow(dead_code)]
+    pub(super) id: Option<String>,
+    #[serde(default)]
+    pub(super) resolution: Option<BranchResolution>,
     pub(super) branch_id: String,
     pub(super) when: String,
+    #[serde(skip)]
+    pub(super) compiled_when: Option<super::expr::CompiledExpr>,
 }
 
 fn default_priority() -> i32 {
@@ -844,6 +858,8 @@ pub(super) enum MatcherSpec {
         tail_inflection_slot: Option<String>,
         #[serde(default)]
         exclusions: Vec<String>,
+        #[serde(skip)]
+        compiled_exclusions: Vec<CompiledExclusionSpec>,
         #[serde(default)]
         shadow_l4_inside: bool,
         #[serde(default)]
@@ -1089,6 +1105,41 @@ fn build_disambiguation_entry(
 fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
     let parsed: CompiledMatcherFile =
         serde_json::from_str(json_str).map_err(|e| format!("构式规则解析错误：{e}"))?;
+    let mut compiled_rules = parsed.rules;
+    for rule in &mut compiled_rules {
+        for cb in &mut rule.branch_rules.connections {
+            cb.compiled_when = Some(
+                super::expr::compile_branch_expr(&cb.when).map_err(|e| {
+                    format!("构式规则 {} branch_rules.connections 编译失败：{e}", rule.id)
+                })?,
+            );
+        }
+        for sb in &mut rule.branch_rules.senses {
+            sb.compiled_when = Some(
+                super::expr::compile_branch_expr(&sb.when).map_err(|e| {
+                    format!("构式规则 {} branch_rules.senses 编译失败：{e}", rule.id)
+                })?,
+            );
+        }
+        if let MatcherSpec::LocalSkeleton {
+            exclusions,
+            compiled_exclusions,
+            ..
+        } = &mut rule.matcher
+        {
+            for ex in exclusions.iter() {
+                let expr = super::expr::compile_exclusion_expr(ex).map_err(|e| {
+                    format!("构式规则 {} exclusion[{}] 编译失败：{e}", rule.id, ex)
+                })?;
+                let is_antecedent = expr.is_antecedent_exclusion();
+                compiled_exclusions.push(CompiledExclusionSpec {
+                    raw: ex.clone(),
+                    is_antecedent,
+                    expr,
+                });
+            }
+        }
+    }
     let mut sorted_relation_rules = parsed.relation_rules;
     sorted_relation_rules.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| a.id.cmp(&b.id)));
     for rule in &mut sorted_relation_rules {
@@ -1120,8 +1171,8 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
         entry_revisions: parsed.entry_revisions.into_iter().collect(),
         construction_pos_types: parsed.construction_pos_types,
         inflection_form_keys: parsed.inflection_form_keys,
-        max_anchor_lookback: Vec::with_capacity(parsed.rules.len()),
-        rules: parsed.rules,
+        max_anchor_lookback: Vec::with_capacity(compiled_rules.len()),
+        rules: compiled_rules,
         relation_rules: sorted_relation_rules,
         morphology_group_rules: parsed.morphology_group_rules,
         disambiguation_by_rule_id: HashMap::new(),

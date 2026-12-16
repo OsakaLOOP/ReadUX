@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "readux.phrase-artifact.v1";
 /// L7 分句、文节合并、名词化从句与修饰范围展开的算法修订号，供分析缓存失效校验使用。
-pub const ALGORITHM_REVISION: u32 = 8;
+pub const ALGORITHM_REVISION: u32 = 9;
 
 /// 判断表面形是否为连体同位引述形式（という／といった 及其汉字异体），统一读取共享词表。
 pub fn is_toiu_appositive_surface(surface: &str) -> bool {
@@ -58,65 +58,6 @@ pub(crate) fn is_lexicalized_pronoun_to_naku(
         && morphemes
             .get(to_idx + 2)
             .is_some_and(|n2| next.char_range[1] == n2.char_range[0] && n2.surface == "に")
-}
-
-/// 判断指定位置「と」是否为训读「一(ひと)〜」送假名（如「一と月」「一と通り」「一と口」「一と息」「一としきり」）。
-/// 排除「一と二」（数词并列）及「一と書く／一と言う／一とする／一と同様」等真实格助词与比较表达。
-pub(crate) fn is_kunyomi_ichito_okurigana(
-    morphemes: &[MorphemeToken],
-    to_idx: usize,
-    source_tokens: Option<&[ProviderToken]>,
-) -> bool {
-    let Some(to) = morphemes.get(to_idx) else {
-        return false;
-    };
-    if to_idx == 0 || to.surface != "と" || to.pos[0].as_deref() != Some("助詞") {
-        return false;
-    }
-    let prev = &morphemes[to_idx - 1];
-    let Some(next) = morphemes.get(to_idx + 1) else {
-        return false;
-    };
-    if prev.char_range[1] != to.char_range[0] || to.char_range[1] != next.char_range[0] {
-        return false;
-    }
-    if prev.surface != "一"
-        || prev.pos[0].as_deref() != Some("名詞")
-        || prev.pos[1].as_deref() != Some("数詞")
-    {
-        return false;
-    }
-    let next_pos0 = next.pos[0].as_deref().unwrap_or("");
-    let next_pos1 = next.pos[1].as_deref().unwrap_or("");
-    let next_lem = next.lemma.as_deref().unwrap_or(next.surface.as_str());
-    match next_pos0 {
-        "名詞" => {
-            next_pos1 == "普通名詞"
-                && !crate::lexicon::in_orthography("ichito_excluded_nouns", next_lem)
-        }
-        "副詞" => crate::lexicon::in_orthography("ichito_adverbs", next.surface.as_str()),
-        "動詞" => {
-            if crate::lexicon::in_orthography("ichito_excluded_verbs", next_lem) {
-                return false;
-            }
-            if next.surface == next_lem || next.surface.ends_with(['っ', 'ん']) {
-                return false;
-            }
-            if let Some(tok) = source_tokens.and_then(|st| st.get(to_idx + 1)) {
-                let cform = tok.fields.get(5).and_then(|f| f.value.as_deref()).unwrap_or("");
-                if !cform.starts_with("連用形") || cform.contains("音便") {
-                    return false;
-                }
-            } else if morphemes.get(to_idx + 2).is_some_and(|n2| {
-                next.char_range[1] == n2.char_range[0]
-                    && matches!(n2.surface.as_str(), "た" | "だ" | "て" | "で" | "ない" | "ます")
-            }) {
-                return false;
-            }
-            true
-        }
-        _ => false,
-    }
 }
 
 /// 判断表面形是否为连体复合助词或「格助词＋の」连体形式（不包含单格助词「の」与同位「という/といった」）。

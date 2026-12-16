@@ -1,6 +1,6 @@
 //! L9 构式识别运行期评估上下文与轻量分支判定。
 
-use super::schema::*;
+use super::{expr::{AtomPredicate, CompiledExpr}, schema::*};
 use crate::{
     model::{MorphemeToken, ProviderToken},
     morphology::MorphologyArtifact,
@@ -1005,14 +1005,108 @@ pub(crate) fn simplify_l4_label(kind: &str, raw_label: &str) -> String {
 
 pub(super) struct RawCandidate {
     pub(super) priority: i32,
+    pub(super) sense_resolution: Option<BranchResolution>,
     pub(super) occurrence: ConstructionOccurrence,
 }
 
 pub(super) struct BranchEvaluation {
     pub(super) matched_connection_id: Option<String>,
     pub(super) resolved_sense_id: Option<String>,
+    pub(super) matched_sense_resolution: Option<BranchResolution>,
     pub(super) candidate_sense_ids: Vec<String>,
     pub(super) status: AnalysisStatus,
+}
+
+fn eval_branch_expr(
+    expr: &CompiledExpr,
+    inflection_form_key: Option<&str>,
+    variant_ids: &[String],
+    matched_antecedent_kind: Option<&str>,
+    antecedent_is_negative: bool,
+    antecedent_is_past: bool,
+    antecedent_is_te_iru: bool,
+    antecedent_is_non_volitional: bool,
+    host_is_past: bool,
+    host_is_negative: bool,
+) -> bool {
+    match expr {
+        CompiledExpr::True => true,
+        CompiledExpr::Not(inner) => !eval_branch_expr(
+            inner,
+            inflection_form_key,
+            variant_ids,
+            matched_antecedent_kind,
+            antecedent_is_negative,
+            antecedent_is_past,
+            antecedent_is_te_iru,
+            antecedent_is_non_volitional,
+            host_is_past,
+            host_is_negative,
+        ),
+        CompiledExpr::And(items) => items.iter().all(|item| {
+            eval_branch_expr(
+                item,
+                inflection_form_key,
+                variant_ids,
+                matched_antecedent_kind,
+                antecedent_is_negative,
+                antecedent_is_past,
+                antecedent_is_te_iru,
+                antecedent_is_non_volitional,
+                host_is_past,
+                host_is_negative,
+            )
+        }),
+        CompiledExpr::Or(items) => items.iter().any(|item| {
+            eval_branch_expr(
+                item,
+                inflection_form_key,
+                variant_ids,
+                matched_antecedent_kind,
+                antecedent_is_negative,
+                antecedent_is_past,
+                antecedent_is_te_iru,
+                antecedent_is_non_volitional,
+                host_is_past,
+                host_is_negative,
+            )
+        }),
+        CompiledExpr::Atom(atom) => match atom {
+            AtomPredicate::BranchForm(freq) => inflection_form_key == Some(freq.as_str()),
+            AtomPredicate::BranchVariant(vreq) => variant_ids.iter().any(|v| v == vreq),
+            AtomPredicate::AntecedentKind(kind) => matched_antecedent_kind == Some(kind.as_str()),
+            AtomPredicate::AntecedentIsClause => matches!(
+                matched_antecedent_kind,
+                Some(
+                    "clause"
+                        | "clause_past"
+                        | "clause_plain"
+                        | "clause_negative"
+                        | "verb_dict"
+                        | "verb_past"
+                        | "verb_te_iru"
+                )
+            ),
+            AtomPredicate::AntecedentIsNegative => {
+                antecedent_is_negative
+                    || matches!(
+                        matched_antecedent_kind,
+                        Some("verb_negative" | "clause_negative")
+                    )
+            }
+            AtomPredicate::AntecedentIsPast => {
+                antecedent_is_past
+                    || matches!(matched_antecedent_kind, Some("verb_past" | "clause_past"))
+            }
+            AtomPredicate::AntecedentIsTeIru => {
+                antecedent_is_te_iru || matched_antecedent_kind == Some("verb_te_iru")
+            }
+            AtomPredicate::AntecedentIsNonVolitional => antecedent_is_non_volitional,
+            AtomPredicate::HostIsPast => host_is_past,
+            AtomPredicate::HostIsNegative => host_is_negative,
+            _ => false,
+        },
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1030,40 +1124,57 @@ pub(super) fn evaluate_branch_rules(
 ) -> BranchEvaluation {
     // 1. 判定命中的接续分支 ID：形态分支（form:* / variant:*）优先级高于通用前接条件
     let mut matched_conn_id: Option<String> = None;
-    if let Some(fk) = inflection_form_key {
+    let eval_conn = |cb: &BranchConditionSpec| {
+        cb.compiled_when.as_ref().is_some_and(|expr| {
+            eval_branch_expr(
+                expr,
+                inflection_form_key,
+                variant_ids,
+                matched_antecedent_kind,
+                antecedent_is_negative,
+                antecedent_is_past,
+                antecedent_is_te_iru,
+                antecedent_is_non_volitional,
+                host_is_past,
+                host_is_negative,
+            )
+        })
+    };
+    if inflection_form_key.is_some() {
         for cb in &branch_rules.connections {
-            if let Some(freq) = cb.when.strip_prefix("form:") {
-                if freq == fk {
-                    matched_conn_id = Some(cb.branch_id.clone());
-                    break;
-                }
+            if cb
+                .compiled_when
+                .as_ref()
+                .is_some_and(CompiledExpr::contains_branch_form)
+                && eval_conn(cb)
+            {
+                matched_conn_id = Some(cb.branch_id.clone());
+                break;
             }
         }
     }
     if matched_conn_id.is_none() {
         for cb in &branch_rules.connections {
-            if let Some(vreq) = cb.when.strip_prefix("variant:") {
-                if variant_ids.iter().any(|v| v == vreq) {
-                    matched_conn_id = Some(cb.branch_id.clone());
-                    break;
-                }
+            if cb
+                .compiled_when
+                .as_ref()
+                .is_some_and(CompiledExpr::contains_branch_variant)
+                && eval_conn(cb)
+            {
+                matched_conn_id = Some(cb.branch_id.clone());
+                break;
             }
         }
     }
     if matched_conn_id.is_none() {
         for cb in &branch_rules.connections {
-            if cb.when.starts_with("variant:") || cb.when.starts_with("form:") {
+            let is_morph = cb.compiled_when.as_ref().is_some_and(|e| {
+                e.contains_branch_form() || e.contains_branch_variant()
+            });
+            if is_morph {
                 continue;
             }
-            let hit = match cb.when.as_str() {
-                "default" => matched_conn_id.is_none(),
-                "antecedent_negative" => antecedent_is_negative,
-                "antecedent_past" => antecedent_is_past,
-                "antecedent_te_iru" => antecedent_is_te_iru,
-                "antecedent_quoted" => matched_antecedent_kind == Some("quoted_span"),
-                other => matched_antecedent_kind == Some(other),
-            };
-            if hit {
+            if eval_conn(cb) {
                 matched_conn_id = Some(cb.branch_id.clone());
                 break;
             }
@@ -1077,38 +1188,28 @@ pub(super) fn evaluate_branch_rules(
 
     // 2. 判定语义分支 ID（Observed vs Candidate）
     let mut resolved_sense_id: Option<String> = None;
+    let mut matched_sense_resolution: Option<BranchResolution> = None;
     let mut candidate_sense_ids: Vec<String> = Vec::new();
     let mut status = AnalysisStatus::Observed;
     if !branch_rules.senses.is_empty() {
         for sb in &branch_rules.senses {
-            let cond_hit = if let Some(vreq) = sb.when.strip_prefix("variant:") {
-                variant_ids.iter().any(|v| v == vreq)
-            } else if let Some(freq) = sb.when.strip_prefix("form:") {
-                inflection_form_key == Some(freq)
-            } else {
-                match sb.when.as_str() {
-                    "antecedent_is_clause" => matches!(
-                        matched_antecedent_kind,
-                        Some("clause" | "clause_past" | "clause_plain" | "clause_negative" | "verb_dict" | "verb_past" | "verb_te_iru")
-                    ),
-                    "antecedent_quoted" => matched_antecedent_kind == Some("quoted_span"),
-                    "antecedent_te_iru" => antecedent_is_te_iru || matched_antecedent_kind == Some("verb_te_iru"),
-                    "antecedent_past" => antecedent_is_past || matched_antecedent_kind == Some("verb_past") || matched_antecedent_kind == Some("clause_past"),
-                    "antecedent_dict" => matched_antecedent_kind == Some("verb_dict"),
-                    "antecedent_negative" => antecedent_is_negative || matched_antecedent_kind == Some("verb_negative") || matched_antecedent_kind == Some("clause_negative"),
-                    "antecedent_past_or_nominal" => {
-                        antecedent_is_past
-                            || matches!(matched_antecedent_kind, Some("nominal" | "nominal_no" | "verb_past" | "clause_past"))
-                    }
-                    "antecedent_non_volitional" => antecedent_is_non_volitional,
-                    "host_past" => host_is_past,
-                    "host_negative" => host_is_negative,
-                    "default" => resolved_sense_id.is_none(),
-                    other => matched_antecedent_kind == Some(other),
-                }
-            };
+            let cond_hit = sb.compiled_when.as_ref().is_some_and(|expr| {
+                eval_branch_expr(
+                    expr,
+                    inflection_form_key,
+                    variant_ids,
+                    matched_antecedent_kind,
+                    antecedent_is_negative,
+                    antecedent_is_past,
+                    antecedent_is_te_iru,
+                    antecedent_is_non_volitional,
+                    host_is_past,
+                    host_is_negative,
+                )
+            });
             if cond_hit && resolved_sense_id.is_none() {
                 resolved_sense_id = Some(sb.branch_id.clone());
+                matched_sense_resolution = sb.resolution;
             } else {
                 candidate_sense_ids.push(sb.branch_id.clone());
             }
@@ -1122,6 +1223,7 @@ pub(super) fn evaluate_branch_rules(
     BranchEvaluation {
         matched_connection_id: matched_conn_id,
         resolved_sense_id,
+        matched_sense_resolution,
         candidate_sense_ids,
         status,
     }

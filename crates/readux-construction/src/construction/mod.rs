@@ -55,8 +55,18 @@ pub(crate) fn analyze_with_pipeline(
     let ctx = EvalContext::build(text, source_tokens, morphemes, morphology, phrase, alignment);
     let mut diagnostics = Vec::new();
 
+    let mut hard_occ_ids: HashSet<String> = HashSet::new();
+    let collect_hard = |cands: &[RawCandidate], set: &mut HashSet<String>| {
+        for c in cands {
+            if c.sense_resolution == Some(BranchResolution::Hard) {
+                set.insert(c.occurrence.id.clone());
+            }
+        }
+    };
+
     // ---------------- Pass 1: 局部紧邻与核心谓语层 ----------------
     let p1_raw = run_local_pass(&ctx, &cat, ExtractionPass::Pass1LocalCore, &HashSet::new(), &mut diagnostics);
+    collect_hard(&p1_raw, &mut hard_occ_ids);
     let mut occurrences = resolve_same_pass_conflicts(p1_raw, &mut diagnostics);
 
     // 收集 Pass 1 占用的骨架词元与已被 G1 吸收的文节
@@ -97,6 +107,7 @@ pub(crate) fn analyze_with_pipeline(
         &mut diagnostics,
     );
     p2_raw.extend(p2_collocs);
+    collect_hard(&p2_raw, &mut hard_occ_ids);
     let mut p2_resolved = resolve_same_pass_conflicts(p2_raw, &mut diagnostics);
 
     // 建立 Pass 2 与 Pass 1 的双向平级关联（如 導入しようとしていた [Pass 1] <-> 矢先に [Pass 2]）
@@ -125,6 +136,7 @@ pub(crate) fn analyze_with_pipeline(
 
     // ---------------- Pass 3: 跨文节/跨小句非连续呼应框架层 ----------------
     let p3_raw = run_correlative_pass(&ctx, &cat, &occurrences, &mut diagnostics);
+    collect_hard(&p3_raw, &mut hard_occ_ids);
     let p3_resolved = resolve_same_pass_conflicts(p3_raw, &mut diagnostics);
 
     // 反向标注被 Pass 3 升级覆盖的单端构式，以及非覆盖态的双向关联构式（如 決して〜ない <-> わけではない）
@@ -160,9 +172,10 @@ pub(crate) fn analyze_with_pipeline(
     // ---------------- 初始化构式候选池并构建子域 B 关系（含可拆分构式的休眠回退） ----------------
     for occ in &mut occurrences {
         let Some(rule) = cat.rules.iter().find(|r| r.id == occ.rule_id) else { continue };
-        let hard = rule.disambiguation_pool.as_ref().is_some_and(|pool|
-            pool.hard_branches.iter().any(|w| w.strip_prefix("variant:")
-                .is_some_and(|v| occ.variant_ids.iter().any(|id| id == v))));
+        let hard = hard_occ_ids.contains(&occ.id)
+            || rule.disambiguation_pool.as_ref().is_some_and(|pool|
+                pool.hard_branches.iter().any(|w| w.strip_prefix("variant:")
+                    .is_some_and(|v| occ.variant_ids.iter().any(|id| id == v))));
         if rule.deterministic || hard {
             occ.status = crate::phrase::AnalysisStatus::Observed;
             occ.candidate_sense_ids.clear();

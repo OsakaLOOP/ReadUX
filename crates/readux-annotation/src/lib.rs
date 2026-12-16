@@ -29,6 +29,7 @@ mod types;
 mod tests;
 
 pub use overlay::{catalog_revision, is_bundled_catalog_source, reload_catalog_from_str};
+pub use readux_nlp::lexicon::reload_lexicon_from_str;
 pub use types::{PageQuery, RefreshScope, WriteProtectionStatus};
 
 #[cfg(test)]

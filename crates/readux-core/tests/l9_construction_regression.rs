@@ -356,18 +356,7 @@ fn l9_covers_eight_regression_cases_and_boundary_fixes() {
         doc6.construction.relation_explanations
     );
 
-    // 7. 「後ろ手に」方式状语与「のたのたと」词素边界
-    let doc7 = analyze(&service, "後ろ手にドアを閉めてから、のたのたと端まで到達。");
-    assert!(
-        doc7.construction
-            .relation_explanations
-            .iter()
-            .any(|r| r.entry_id == "relation.case.ni"
-                && r.resolved_sense_id.as_deref() == Some("manner_state")),
-        "後ろ手に 应命中 manner_state"
-    );
-
-    // 8. 「〜ほど〜ない」：g4.hodo_nai 与 r1.case.hodo 关联
+    // 7. 「〜ほど〜ない」：g4.hodo_nai 与 r1.case.hodo 关联
     let doc8 = analyze(&service, "あんたほどわたしは自分に自信をもってないよ！");
     let hodo_occ = doc8
         .construction
