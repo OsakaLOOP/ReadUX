@@ -2,6 +2,160 @@ use crate::model::*;
 use crate::prepare::PreparedText;
 use crate::ruby::validate_ruby;
 use crate::structure::StructureProvider;
+use serde::{Deserialize, Serialize};
+
+pub const LAYER_B1_SCHEMA: &str = "readux.layer-b1.v1";
+
+/// L1–L7 词法与句法基座快照：完全脱离 L9 构式与关系目录，可跨 L9 规则迭代缓存复用。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LayerB1Base {
+    pub schema: String,
+    pub text: String,
+    pub source_tokens: Vec<ProviderToken>,
+    pub morphemes: Vec<MorphemeToken>,
+    pub base_morphology: crate::morphology::MorphologyArtifact,
+    pub phrase: crate::phrase::PhraseArtifact,
+    pub l9_alignment: crate::source_alignment::SourceAlignmentIndex,
+    pub l7_sentences: Vec<crate::disambiguation::SentenceInput>,
+    pub l7_decisions: Vec<crate::disambiguation::DecisionRecord>,
+    pub has_external_sources: bool,
+}
+
+fn build_morphemes_and_gaps(
+    text: &str,
+    chars: &[char],
+    tokens: &[ProviderToken],
+) -> Result<(Vec<MorphemeToken>, Vec<TextGap>), String> {
+    let mut gaps = Vec::new();
+    let mut morphemes = Vec::with_capacity(tokens.len());
+    let mut end = 0;
+    for token in tokens {
+        let [start, next] = token.char_range;
+        if start < end
+            || next <= start
+            || next > chars.len()
+            || chars[start..next].iter().collect::<String>() != token.surface
+        {
+            return Err(format!("来源 token {} 的字符范围与原文不符", token.index));
+        }
+        if start > end {
+            gaps.push(TextGap {
+                char_range: [end, start],
+                surface: chars[end..start].iter().collect(),
+            });
+        }
+        let value = |index: usize| token.fields[index].value.clone();
+        let mut forms: Vec<QueryForm> = Vec::new();
+        for (kind, form, reading, field) in [
+            ("observed", Some(token.surface.clone()), value(20), "kana"),
+            ("base", value(10), value(21), "kanaBase"),
+            ("lemma", value(7), value(6), "lForm"),
+        ] {
+            if let Some(form) = form.filter(|f| !f.trim().is_empty()) {
+                if !forms.iter().any(|f| f.form == form) {
+                    forms.push(QueryForm {
+                        kind: kind.into(),
+                        form,
+                        reading_field: reading.as_ref().map(|_| field.into()),
+                        reading,
+                    });
+                }
+            }
+        }
+        if let Some(query) = crate::morphology::potential_lemma(token) {
+            forms.retain(|form| form.form != query.form);
+            forms.insert(0, query);
+        }
+        morphemes.push(MorphemeToken {
+            id: format!("m{}", token.index),
+            source_index: token.index,
+            surface: token.surface.clone(),
+            char_range: token.char_range,
+            pos: std::array::from_fn(value),
+            lemma: value(7),
+            reading: value(20),
+            query_forms: forms,
+        });
+        end = next;
+    }
+    if end < chars.len() {
+        gaps.push(TextGap {
+            char_range: [end, chars.len()],
+            surface: chars[end..].iter().collect(),
+        });
+    }
+    let _ = text;
+    Ok((morphemes, gaps))
+}
+
+/// 仅执行 L1–L7（来源对齐、L4 活用状态机、L7 文节/小句/基础格关系与 L7 依附裁决）并产出可缓存的 `LayerB1Base`。
+pub fn build_layer_b1(
+    prepared: &PreparedText,
+    source: &SourceAnalysis,
+    complete_sources: &[crate::external::SourceArtifact],
+    engine: &mut dyn crate::disambiguation::DisambiguationEngine,
+) -> Result<LayerB1Base, String> {
+    let text = &prepared.text;
+    let chars: Vec<char> = text.chars().collect();
+    let (morphemes, _gaps) = build_morphemes_and_gaps(text, &chars, &source.tokens)?;
+    let source_alignment =
+        crate::source_alignment::SourceAlignmentIndex::build(&morphemes, complete_sources);
+    let base_morphology = crate::morphology::collect_with_alignment(
+        &source.tokens,
+        &morphemes,
+        complete_sources,
+        &source_alignment,
+    )?;
+    let mut pipeline = crate::disambiguation::Pipeline::new(engine);
+    let phrase = crate::phrase::analyze_with_pipeline(
+        text,
+        &source.tokens,
+        &morphemes,
+        &base_morphology,
+        &source_alignment,
+        &mut pipeline,
+    );
+    Ok(LayerB1Base {
+        schema: LAYER_B1_SCHEMA.into(),
+        text: text.clone(),
+        source_tokens: source.tokens.clone(),
+        morphemes,
+        base_morphology,
+        phrase,
+        l9_alignment: source_alignment.to_l9_compact(),
+        l7_sentences: pipeline.artifact.sentences,
+        l7_decisions: pipeline.artifact.decisions,
+        has_external_sources: !complete_sources.is_empty(),
+    })
+}
+
+/// 基于缓存的 `LayerB1Base` 仅重跑 L9 构式/关系识别与 L10 消歧裁决（跳过 L4/L7、`formation` 与词典候选构建）。
+pub fn run_l9_disambiguation_only(
+    b1: &LayerB1Base,
+    engine: &mut dyn crate::disambiguation::DisambiguationEngine,
+) -> (
+    crate::construction::ConstructionArtifact,
+    crate::disambiguation::DisambiguationArtifact,
+) {
+    let mut pipeline = crate::disambiguation::Pipeline::from_l7_snapshot(
+        engine,
+        b1.l7_sentences.clone(),
+        b1.l7_decisions.clone(),
+    );
+    let construction = crate::construction::analyze_with_pipeline(
+        &b1.text,
+        &b1.source_tokens,
+        &b1.morphemes,
+        &b1.base_morphology,
+        &b1.phrase,
+        &b1.l9_alignment,
+        Some(&mut pipeline),
+    );
+    // 标注仅需要消歧裁决列表（含 L4 voice 裁决点，不修改 b1 本身）
+    let mut morph_tmp = b1.base_morphology.clone();
+    pipeline.apply_voice(&mut morph_tmp);
+    (construction, pipeline.artifact)
+}
 
 pub fn unify(
     prepared: &PreparedText,
@@ -95,64 +249,7 @@ fn assemble(
     id_hasher.update_str(&prepared.mapping.source_sha256);
     id_hasher.update_str(text);
     let id = id_hasher.finish_hex();
-    let mut gaps = Vec::new();
-    let mut morphemes = Vec::new();
-    let mut end = 0;
-    for token in &source.tokens {
-        let [start, next] = token.char_range;
-        if start < end
-            || next <= start
-            || next > chars.len()
-            || chars[start..next].iter().collect::<String>() != token.surface
-        {
-            return Err(format!("来源 token {} 的字符范围与原文不符", token.index));
-        }
-        if start > end {
-            gaps.push(TextGap {
-                char_range: [end, start],
-                surface: chars[end..start].iter().collect(),
-            });
-        }
-        let value = |index: usize| token.fields[index].value.clone();
-        let mut forms: Vec<QueryForm> = Vec::new();
-        for (kind, form, reading, field) in [
-            ("observed", Some(token.surface.clone()), value(20), "kana"),
-            ("base", value(10), value(21), "kanaBase"),
-            ("lemma", value(7), value(6), "lForm"),
-        ] {
-            if let Some(form) = form.filter(|f| !f.trim().is_empty()) {
-                if !forms.iter().any(|f| f.form == form) {
-                    forms.push(QueryForm {
-                        kind: kind.into(),
-                        form,
-                        reading_field: reading.as_ref().map(|_| field.into()),
-                        reading,
-                    });
-                }
-            }
-        }
-        if let Some(query) = crate::morphology::potential_lemma(token) {
-            forms.retain(|form| form.form != query.form);
-            forms.insert(0, query);
-        }
-        morphemes.push(MorphemeToken {
-            id: format!("m{}", token.index),
-            source_index: token.index,
-            surface: token.surface.clone(),
-            char_range: token.char_range,
-            pos: std::array::from_fn(value),
-            lemma: value(7),
-            reading: value(20),
-            query_forms: forms,
-        });
-        end = next;
-    }
-    if end < chars.len() {
-        gaps.push(TextGap {
-            char_range: [end, chars.len()],
-            surface: chars[end..].iter().collect(),
-        });
-    }
+    let (morphemes, gaps) = build_morphemes_and_gaps(text, &chars, &source.tokens)?;
     let ruby_validations = validate_ruby(
         &chars,
         &source.tokens,
@@ -695,5 +792,52 @@ mod tests {
             )),
             "恢复后的 relation.case.ga 应参与第二阶段消歧"
         );
+    }
+
+    #[test]
+    fn layer_b1_split_matches_full_unify_disambiguation() {
+        let (text, source) = make_unidic_provider_tokens(&[
+            ("猫", "名詞", "普通名詞", "一般", "", "", "猫"),
+            ("は", "助詞", "係助詞", "", "", "", "は"),
+            ("家", "名詞", "普通名詞", "一般", "", "", "家"),
+            ("で", "助詞", "格助詞", "", "", "", "で"),
+            ("本", "名詞", "普通名詞", "一般", "", "", "本"),
+            ("を", "助詞", "格助詞", "", "", "", "を"),
+            ("読む", "動詞", "一般", "", "五段-マ行", "終止形-一般", "読む"),
+            ("。", "補助記号", "句点", "", "", "", "。"),
+        ]);
+        let prepared = crate::prepare::prepare_text(&text);
+        let routing = crate::routing::select_register(&text, Register::Cwj);
+
+        let mut engine_full = crate::disambiguation::NoOpDisambiguationEngine;
+        let full = unify_with_engine(&prepared, source.clone(), routing, &[], &mut engine_full)
+            .expect("完整组装应成功");
+
+        let mut engine_b1 = crate::disambiguation::NoOpDisambiguationEngine;
+        let b1 = build_layer_b1(&prepared, &source, &[], &mut engine_b1).expect("B1 构建应成功");
+        let encoded = serde_json::to_vec(&b1).expect("B1 应可序列化");
+        let decoded: LayerB1Base = serde_json::from_slice(&encoded).expect("B1 应可反序列化");
+
+        let mut engine_l9 = crate::disambiguation::NoOpDisambiguationEngine;
+        let (c_split, d_split) = run_l9_disambiguation_only(&decoded, &mut engine_l9);
+
+        assert_eq!(
+            full.construction.relation_explanations.len(),
+            c_split.relation_explanations.len()
+        );
+        assert_eq!(
+            full.disambiguation.decisions.len(),
+            d_split.decisions.len()
+        );
+        for (a, b) in full
+            .disambiguation
+            .decisions
+            .iter()
+            .zip(d_split.decisions.iter())
+        {
+            assert_eq!(a.point.anchor_id, b.point.anchor_id);
+            assert_eq!(a.point.analysis_sig, b.point.analysis_sig);
+            assert_eq!(a.point.decision_id, b.point.decision_id);
+        }
     }
 }

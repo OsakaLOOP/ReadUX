@@ -5,10 +5,11 @@ use crate::{
     external::{Endpoint, NodeKind, RelationKind, SourceArtifact, SourceNode},
     model::MorphemeToken,
 };
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 
 /// Sudachi A/B 级子词信息。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SubTokenInfo {
     pub surface: String,
     pub lemma: Option<String>,
@@ -20,7 +21,7 @@ pub struct SubTokenInfo {
 }
 
 /// 有向依存边（从属词元 -> 主辞词元）。
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DependencyEdge {
     pub relation_id: String,
     pub dependent_index: usize,
@@ -29,7 +30,7 @@ pub struct DependencyEdge {
 }
 
 /// GiNZA 正式词元的索引视图。
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AlignedGinzaToken {
     pub index: usize,
     pub id: String,
@@ -59,7 +60,7 @@ pub struct AlignedGinzaToken {
 }
 
 /// 原始结构跨度节点的索引视图（支持多段非连续区间）。
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AlignedSpanNode {
     pub id: String,
     pub surface: String,
@@ -71,7 +72,7 @@ pub struct AlignedSpanNode {
 }
 
 /// 面向分析层消费的双向来源对齐索引。
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SourceAlignmentIndex {
     pub has_ginza: bool,
     pub morpheme_count: usize,
@@ -86,6 +87,52 @@ pub struct SourceAlignmentIndex {
 }
 
 impl SourceAlignmentIndex {
+    /// 生成仅保留 L9 上下文读取字段的精简对齐视图，供 Layer B1 缓存序列化复用。
+    pub fn to_l9_compact(&self) -> Self {
+        let tokens = self
+            .tokens
+            .iter()
+            .map(|t| AlignedGinzaToken {
+                index: t.index,
+                id: String::new(),
+                surface: t.surface.clone(),
+                char_range: t.char_range,
+                text_ranges: Vec::new(),
+                pos: t.pos.clone(),
+                tag: t.tag.clone(),
+                lemma: t.lemma.clone(),
+                norm: t.norm.clone(),
+                reading_form: None,
+                inflection: t.inflection.clone(),
+                bunsetu_position: None,
+                bunsetu_bi_label: None,
+                clause_head_id: None,
+                sub_tokens_a: Vec::new(),
+                sub_tokens_b: Vec::new(),
+                morpheme_indices: t.morpheme_indices.clone(),
+                exact_morpheme_coverage: t.exact_morpheme_coverage,
+                bunsetsu_index: t.bunsetsu_index,
+                basic_phrase_index: t.basic_phrase_index,
+                entity_indices: Vec::new(),
+                outgoing_dep: t.outgoing_dep.clone(),
+                incoming_deps: Vec::new(),
+                fixed_head_index: t.fixed_head_index,
+                fixed_member_indices: Vec::new(),
+            })
+            .collect();
+        Self {
+            has_ginza: self.has_ginza,
+            morpheme_count: self.morpheme_count,
+            tokens,
+            token_by_id: HashMap::new(),
+            morpheme_to_tokens: self.morpheme_to_tokens.clone(),
+            bunsetsu: Vec::new(),
+            basic_phrases: Vec::new(),
+            sentences: Vec::new(),
+            clauses: Vec::new(),
+            entities: Vec::new(),
+        }
+    }
     /// 从统一形态素列表与完整外部来源构建双向索引。
     pub fn build(morphemes: &[MorphemeToken], sources: &[SourceArtifact]) -> Self {
         let mut index = Self {

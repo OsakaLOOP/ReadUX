@@ -53,7 +53,6 @@ impl<'a> Pipeline<'a> {
     }
 
     /// 从预构建的 Layer B1 句子与 L7 裁决快照恢复流水线，供 L9 单独重算复用。
-    #[allow(dead_code)]
     pub(crate) fn from_l7_snapshot(
         engine: &'a mut dyn DisambiguationEngine,
         sentences: Vec<SentenceInput>,
