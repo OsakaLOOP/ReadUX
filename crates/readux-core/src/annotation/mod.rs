@@ -17,6 +17,7 @@ use std::{
     },
 };
 
+mod audit;
 mod dataset;
 mod overlay;
 mod query;
@@ -32,9 +33,11 @@ mod tests;
 pub use overlay::{catalog_revision, is_bundled_catalog_source, reload_catalog_from_str};
 pub use types::{PageQuery, RefreshScope, WriteProtectionStatus};
 
+#[cfg(test)]
+use storage::SCHEMA_VERSION;
 use storage::{
     check_write_protection, migrate_catalog_suffix_if_needed, now_epoch_secs, options,
-    record_workspace_meta, register_sqlite_functions, rule_id, SCHEMA_VERSION,
+    record_workspace_meta, register_sqlite_functions, rule_id,
 };
 use types::{CachedBookPlan, FileStamp, MAX_PAGE_SIZE, RECENT_PLANS_LIMIT};
 

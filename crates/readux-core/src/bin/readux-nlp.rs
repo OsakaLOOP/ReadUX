@@ -821,6 +821,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut library_dir = default_library_dir();
             let mut sync_only = false;
             let mut stale_only = false;
+            let mut allow_older = false;
+            let mut filter_layer = String::new();
+            let mut filter_category = String::new();
             let mut only_units: Option<Vec<usize>> = None;
             let mut i = 1;
             while i < args.len() {
@@ -828,8 +831,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "--db" => db_path = Some(PathBuf::from(next_arg(&args, &mut i, "--db")?)),
                     "--book" => book_id = Some(next_arg(&args, &mut i, "--book")?),
                     "--library" => library_dir = PathBuf::from(next_arg(&args, &mut i, "--library")?),
+                    "--layer" => filter_layer = next_arg(&args, &mut i, "--layer")?,
+                    "--category" | "--entry" => filter_category = next_arg(&args, &mut i, "--category")?,
                     "--sync-only" => sync_only = true,
                     "--stale" => stale_only = true,
+                    "--allow-older-catalog" => allow_older = true,
                     "--units" => {
                         let raw = next_arg(&args, &mut i, "--units")?;
                         let parsed = raw
@@ -844,7 +850,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 i += 1;
             }
-            let book_id = book_id.ok_or("用法：readux-nlp refresh-annotations --book <id> [--db <path>] [--library <dir>] [--sync-only] [--units 1,2,3]")?;
+            let book_id = book_id.ok_or("用法：readux-nlp refresh-annotations --book <id> [--db <path>] [--library <dir>] [--category <entry_id>] [--layer <layer>] [--sync-only] [--units 1,2,3]")?;
             let path = db_path.unwrap_or_else(default_annotations_db);
             if !path.is_file() {
                 return Err(format!("找不到标注数据库：{}", path.display()).into());
@@ -853,6 +859,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let markdown = library.read_book_markdown(&book_id)?;
             let compiled = readux_core::reader_markdown::compile_analysis_document(&markdown);
             let work = readux_core::annotation::Workspace::new(path.clone());
+            if allow_older {
+                work.set_allow_older_catalog(true);
+            }
             let opened = work.open(&book_id, &compiled.analysis_text)?;
             let total_units = opened["total"].as_u64().unwrap_or(0) as usize;
             let matcher_path = root.join("configs/unidic-nlp/constructions/compiled/construction_matcher.json");
@@ -862,7 +871,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut units_refreshed = 0usize;
             let mut decisions = 0usize;
             if !sync_only {
-                let res = if stale_only && only_units.is_none() {
+                let res = if stale_only && only_units.is_none() && filter_category.is_empty() {
                     work.refresh_stale_units_with_progress(
                         &service,
                         Some(&book_id),
@@ -871,14 +880,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                             eprintln!("[refresh-annotations] {done}/{total} 段（{dec} 条裁决点）");
                         },
                     )?
-                } else if let Some(list) = only_units {
-                    let targets: Vec<usize> = list.into_iter().filter(|&u| u < total_units).collect();
+                } else if only_units.is_some() || !filter_category.is_empty() || !filter_layer.is_empty() {
+                    let targets_opt: Option<Vec<usize>> = only_units.map(|list| {
+                        list.into_iter().filter(|&u| u < total_units).collect()
+                    });
                     work.refresh_units_targeted(
                         &service,
                         &book_id,
-                        "",
-                        "",
-                        Some(&targets),
+                        &filter_layer,
+                        &filter_category,
+                        targets_opt.as_deref(),
                         |done, total, dec| {
                             eprintln!("[refresh-annotations] {done}/{total} 段（{dec} 条裁决点）");
                         },
@@ -897,6 +908,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 serde_json::to_string_pretty(&json!({
                     "db": path.to_string_lossy(),
                     "book_id": book_id,
+                    "category": if filter_category.is_empty() { serde_json::Value::Null } else { json!(filter_category) },
                     "units_refreshed": units_refreshed,
                     "syntax_ok_units": syntax_ok,
                     "decisions": decisions,
@@ -904,8 +916,59 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }))?
             );
         }
+        Some("audit-entry") => {
+            let mut db_path: Option<PathBuf> = None;
+            let mut book_id: Option<String> = None;
+            let mut entry_id: Option<String> = None;
+            let mut library_dir = default_library_dir();
+            let mut guard_entries: Vec<String> = Vec::new();
+            let mut json_out: Option<PathBuf> = None;
+            let mut bypass_b1 = false;
+            let mut i = 1;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--db" => db_path = Some(PathBuf::from(next_arg(&args, &mut i, "--db")?)),
+                    "--book" => book_id = Some(next_arg(&args, &mut i, "--book")?),
+                    "--entry" | "--category" => entry_id = Some(next_arg(&args, &mut i, "--entry")?),
+                    "--library" => library_dir = PathBuf::from(next_arg(&args, &mut i, "--library")?),
+                    "--guard" => {
+                        let raw = next_arg(&args, &mut i, "--guard")?;
+                        for item in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                            guard_entries.push(item.to_owned());
+                        }
+                    }
+                    "--json-out" => json_out = Some(PathBuf::from(next_arg(&args, &mut i, "--json-out")?)),
+                    "--rebuild-b1" => bypass_b1 = true,
+                    other => return Err(format!("未知参数：{other}").into()),
+                }
+                i += 1;
+            }
+            let book_id = book_id.ok_or("用法：readux-nlp audit-entry --entry <entry_id> --book <id> [--guard <e1,e2>] [--db <path>] [--library <dir>] [--json-out <file>]")?;
+            let entry_id = entry_id.ok_or("缺少 --entry <entry_id>")?;
+            let path = db_path.unwrap_or_else(default_annotations_db);
+            if !path.is_file() {
+                return Err(format!("找不到标注数据库：{}", path.display()).into());
+            }
+            let matcher_path = root.join("configs/unidic-nlp/constructions/compiled/construction_matcher.json");
+            let matcher_raw = fs::read_to_string(&matcher_path)?;
+            let _ = readux_nlp::construction::reload_catalog_from_str(&matcher_raw)?;
+            let library = ReaderLibrary::open(&library_dir)?;
+            let markdown = library.read_book_markdown(&book_id)?;
+            let compiled = readux_core::reader_markdown::compile_analysis_document(&markdown);
+            let work = readux_core::annotation::Workspace::new(path);
+            let _ = work.open(&book_id, &compiled.analysis_text)?;
+            let report = work.audit_entry(&service, &book_id, &entry_id, &guard_entries, bypass_b1)?;
+            let pretty = serde_json::to_string_pretty(&report)?;
+            if let Some(out_path) = json_out {
+                fs::write(&out_path, &pretty)?;
+            }
+            println!("{pretty}");
+            if report["guards_passed"] == json!(false) {
+                return Err("跨词条回归检测未通过（guard_reports 存在样本增删）".into());
+            }
+        }
         _ => {
-            return Err("用法：readux-nlp inspect cwj|csj 文本 | decisions [--ginza] | repl | stdio | import-book | prepare-units | import-frozen | export-frozen | frozen-status | delete-pack | analyze-book | bench-stream | migrate-annotations [--db <path>] [--book <id>] | refresh-annotations --book <id> [--db <path>] [--library <dir>] [--sync-only]".into());
+            return Err("用法：readux-nlp inspect cwj|csj 文本 | decisions [--ginza] | repl | stdio | import-book | prepare-units | import-frozen | export-frozen | frozen-status | delete-pack | analyze-book | bench-stream | migrate-annotations | refresh-annotations | audit-entry".into());
         }
     }
     Ok(())

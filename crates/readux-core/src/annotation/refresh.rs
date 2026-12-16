@@ -146,7 +146,7 @@ impl Workspace {
                             usize,
                             usize,
                             [usize; 2],
-                            Arc<readux_nlp::model::UnifiedDocument>,
+                            crate::analysis_engine::AnnotationL9Output,
                         ),
                         String,
                     >,
@@ -169,14 +169,13 @@ impl Workspace {
                         let (prepared, routing) = plan.unit_input(unit_idx);
                         let item = service
                             .engine()
-                            .analyze_language_for_annotation(
+                            .analyze_l9_for_annotation(
                                 &prepared,
-                                routing,
-                                range,
+                                &routing,
                                 generation,
                                 bypass_layer_b,
                             )
-                            .map(|doc| (unit_idx, start, range, doc));
+                            .map(|out| (unit_idx, start, range, out));
                         analyzed.lock().unwrap().push(item);
                     });
                 }
@@ -197,17 +196,11 @@ impl Workspace {
                     if run_catalog_migrate {
                         migrate_catalog_suffix_if_needed(&tx, book, &v)?;
                     }
-                    for (unit_idx, start, range, doc) in results {
-                        if !doc.external_sources.is_empty() {
+                    for (unit_idx, start, range, out) in results {
+                        if out.has_external_sources {
                             chunk_syntax_ok += 1;
                         }
-                        let sentence_starts: Vec<_> = doc
-                            .phrase
-                            .logical_sentences
-                            .iter()
-                            .map(|s| s.char_range[0])
-                            .collect();
-                        chunk_decisions += doc
+                        chunk_decisions += out
                             .disambiguation
                             .decisions
                             .iter()
@@ -229,9 +222,9 @@ impl Workspace {
                             unit_idx,
                             start,
                             range,
-                            &doc.text,
-                            &doc.disambiguation,
-                            &sentence_starts,
+                            &out.text,
+                            &out.disambiguation,
+                            &out.sentence_starts,
                             scope,
                             None,
                         )?;
@@ -331,8 +324,17 @@ impl Workspace {
     where
         F: FnMut(usize, usize, usize),
     {
+        // L9 刷新优先命中 Layer B1（L1–L7 基座）缓存；L4/L7 改动时 B1 键随 revision 自动失效重建。
         let (refreshed_units, decisions, syntax_ok_units, cancelled) = self
-            .run_parallel_book_units(service, plan, targets, true, true, scope, &mut on_progress)?;
+            .run_parallel_book_units(
+                service,
+                plan,
+                targets,
+                false,
+                true,
+                scope,
+                &mut on_progress,
+            )?;
         Ok(json!({
             "refreshed_units": refreshed_units,
             "target_units": targets.len(),
@@ -491,7 +493,7 @@ impl Workspace {
                 service,
                 &plan,
                 &units,
-                true,
+                false,
                 true,
                 &RefreshScope::All,
                 |book_done, _, book_decisions| {
@@ -540,21 +542,14 @@ impl Workspace {
         let range = unit.anchor.char_range.map(|x| x - start);
         let (prepared, routing) = plan.unit_input(index);
         let generation = service.cancellation().load(Ordering::Relaxed);
-        let doc = service.engine().analyze_language_for_annotation(
+        let out = service.engine().analyze_l9_for_annotation(
             &prepared,
-            routing,
-            range,
+            &routing,
             generation,
             bypass_layer_b,
         )?;
         let rows = self.with_write_db(|db| {
             let tx = db.transaction()?;
-            let sentence_starts: Vec<_> = doc
-                .phrase
-                .logical_sentences
-                .iter()
-                .map(|s| s.char_range[0])
-                .collect();
             Self::persist_unit_decisions(
                 &tx,
                 book,
@@ -562,15 +557,17 @@ impl Workspace {
                 index,
                 start,
                 range,
-                &doc.text,
-                &doc.disambiguation,
-                &sentence_starts,
+                &out.text,
+                &out.disambiguation,
+                &out.sentence_starts,
             )?;
             record_workspace_meta(&tx)?;
             tx.commit()?;
             Self::rows(db, book, &v, Some(index))
         })?;
-        Ok(json!({"rows": rows, "syntax": !doc.external_sources.is_empty()}))
+        Ok(
+            json!({"rows": rows, "syntax": out.has_external_sources, "hit_layer_b1": out.hit_layer_b1}),
+        )
     }
 
     /// 全量持久化单个分析单元的裁决点（向下兼容包装）。
