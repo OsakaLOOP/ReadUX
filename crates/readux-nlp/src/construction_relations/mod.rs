@@ -327,7 +327,15 @@ impl<'a> RelContext<'a> {
 
     fn bunsetsu_is_negative(&self, b: &NormalizedBunsetsu) -> bool {
         let ops = self.bunsetsu_l4_op_kinds(b);
-        ops.iter().any(|k| k.contains("negative"))
+        if ops.iter().any(|k| k.contains("negative")) {
+            return true;
+        }
+        b.morpheme_indices.iter().any(|&m| {
+            matches!(
+                self.morphemes[m].lemma.as_deref(),
+                Some("ない" | "無い" | "ぬ" | "ず" | "まい")
+            )
+        })
     }
 
     fn find_governing_occurrence(

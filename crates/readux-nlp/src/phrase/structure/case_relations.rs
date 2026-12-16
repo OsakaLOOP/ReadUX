@@ -32,12 +32,18 @@ pub(super) fn build_basic_case_relations(
 ) -> Vec<BasicCaseRelation> {
     let mut relations = Vec::new();
     let mut l4_insertion_morphemes: HashSet<usize> = HashSet::new();
+    let mut l4_adverb_to_morphemes: HashSet<usize> = HashSet::new();
     for chain in &morphology.chains {
         for op in &chain.operators {
             if op.kind == "insertion" || op.executor == "insertion" {
                 let [s, e] = op.source_morpheme_range;
                 for m in s..e {
                     l4_insertion_morphemes.insert(m);
+                }
+            } else if op.kind == "adverb_to" {
+                let [s, e] = op.source_morpheme_range;
+                for m in s..e {
+                    l4_adverb_to_morphemes.insert(m);
                 }
             }
         }
@@ -111,7 +117,7 @@ pub(super) fn build_basic_case_relations(
                     || arg_b.attachments.case_morpheme_indices.iter().all(|&m| {
                         matches!(
                             morphemes[m].surface.as_str(),
-                            "の" | "と" | "いっ" | "いう" | "た"
+                            "の" | "と" | "いっ" | "いう" | "言う" | "言っ" | "云う" | "云っ" | "謂う" | "謂っ" | "た"
                         ) || token_identities[m].identity.has_subkind("parallel")
                             || token_identities[m].identity.has_subkind("appositive_tte")
                     })))
@@ -122,6 +128,11 @@ pub(super) fn build_basic_case_relations(
                     )
                     && (is_adnominal_case_combination(arg_b, &case_surf, token_identities)
                         || case_surf == "の"
+                        || (arg_b.dep_label.as_deref() == Some("acl")
+                            && matches!(
+                                case_surf.as_str(),
+                                "という" | "といった" | "と云う" | "と云った" | "と言う" | "と言った" | "と謂う" | "と謂った"
+                            ))
                         || arg_b
                             .attachments
                             .case_morpheme_indices
@@ -132,11 +143,20 @@ pub(super) fn build_basic_case_relations(
         if is_adnominal_case_skip || is_root_adnominal_compound_case {
             continue;
         }
-        // 跳过副词性「〜と」（advmod）
-        if arg_b.dep_label.as_deref() == Some("advmod")
-            && arg_b.attachments.case_morpheme_indices.len() == 1
-            && morphemes[arg_b.attachments.case_morpheme_indices[0]].surface == "と"
-        {
+        // 跳过副词性「〜と」（含 advmod、L4 adverb_to 算子及副詞/形状詞-タリ＋と）
+        let is_adverbial_to_arg = arg_b.attachments.case_morpheme_indices.len() == 1 && {
+            let m = arg_b.attachments.case_morpheme_indices[0];
+            morphemes[m].surface == "と"
+                && (arg_b.dep_label.as_deref() == Some("advmod")
+                    || l4_adverb_to_morphemes.contains(&m)
+                    || arg_b.head_identity.ud_pos == UdPos::Adv
+                    || arg_b.head_morpheme_indices.iter().any(|&hm| {
+                        morphemes[hm].pos[0].as_deref() == Some("副詞")
+                            || (morphemes[hm].pos[0].as_deref() == Some("形状詞")
+                                && morphemes[hm].pos[1].as_deref() == Some("タリ"))
+                    }))
+        };
+        if is_adverbial_to_arg {
             continue;
         }
 
@@ -399,6 +419,11 @@ pub(super) fn build_basic_case_relations(
                 || ends_with_quotative_tte
                 || (is_quote_to_stack && marker_indices.len() >= 2));
 
+        let arg_is_interjection = arg_b.head_identity.ud_pos == UdPos::Intj
+            || arg_b
+                .head_morpheme_indices
+                .iter()
+                .any(|&m| morphemes[m].pos[0].as_deref() == Some("感動詞"));
         let dep_label = arg_b.dep_label.as_deref().unwrap_or("");
         let mut status = AnalysisStatus::Observed;
         let role = if marker_kind == BasicCaseMarkerKind::CompoundCase
@@ -417,6 +442,7 @@ pub(super) fn build_basic_case_relations(
             && (speech_trigger
                 || dep_label == "ccomp"
                 || arg_b.is_predicate
+                || arg_is_interjection
                 || matching_quote_scope.is_some())
         {
             // 引用「と」/「って」及其焦点叠加序列（如「としか」「とは」）归并

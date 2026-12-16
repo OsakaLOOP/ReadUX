@@ -257,6 +257,112 @@ impl<'a> RelContext<'a> {
             "pred_wo_traversal" => WO_TRAVERSAL_PREDICATES.contains(&eval.head_lemma.as_str()),
             "pred_motion_purpose" => MOTION_PURPOSE_PREDICATES.contains(&eval.head_lemma.as_str()),
             "pred_change_result" => CHANGE_RESULT_PREDICATES.contains(&eval.head_lemma.as_str()),
+            "pred_comparison_to" => {
+                if COMPARISON_BASE_TO_PREDICATES.contains(&eval.head_lemma.as_str()) {
+                    return true;
+                }
+                let direct_target_lemma = eval
+                    .arg_b
+                    .dep_target_bunsetsu_id
+                    .as_deref()
+                    .and_then(|id| self.bunsetsu_by_id.get(id).copied())
+                    .map(|b| self.bunsetsu_head_lemma(b));
+                if direct_target_lemma
+                    .as_deref()
+                    .is_some_and(|l| COMPARISON_BASE_TO_PREDICATES.contains(&l))
+                {
+                    return true;
+                }
+                // 诸如「棚とすれすれの高さ」中直接依存被跳至体言/空目标，顺检紧邻下一文节
+                if eval.head_b.is_none()
+                    || eval
+                        .head_b
+                        .is_some_and(|hb| !hb.is_predicate || hb.head_identity.ud_pos.is_nominal())
+                {
+                    if let Some(next_b) = self
+                        .phrase
+                        .bunsetsu
+                        .iter()
+                        .find(|b| b.char_range[0] >= eval.arg_b.char_range[1])
+                    {
+                        let next_lemma = self.bunsetsu_head_lemma(next_b);
+                        if COMPARISON_BASE_TO_ADJ_HINTS.contains(&next_lemma.as_str()) {
+                            return true;
+                        }
+                    }
+                }
+                false
+            }
+            "pred_result_to" => {
+                let hl = eval.head_lemma.as_str();
+                if !RESULT_IDENTITY_TO_PREDICATES.contains(&hl) {
+                    return false;
+                }
+                if matches!(hl, "する" | "為る") {
+                    if let Some(hb) = eval.head_b {
+                        let has_intervening_wo = self.phrase.bunsetsu.iter().any(|b| {
+                            b.char_range[0] >= eval.arg_b.char_range[1]
+                                && b.char_range[1] <= hb.char_range[0]
+                                && b.attachments
+                                    .case_morpheme_indices
+                                    .iter()
+                                    .any(|&m| self.morphemes[m].surface == "を")
+                        });
+                        if has_intervening_wo {
+                            return false;
+                        }
+                    }
+                }
+                true
+            }
+            "pred_quote_to" => {
+                let hl = eval.head_lemma.as_str();
+                if QUOTE_PREDICATE_TO_LEMMAS.contains(&hl) {
+                    return true;
+                }
+                if matches!(hl, "ある" | "有る") {
+                    let arg_ends_ka_or_sourou = eval
+                        .arg_b
+                        .morpheme_indices
+                        .iter()
+                        .rev()
+                        .find(|&&m| {
+                            !eval.arg_b.attachments.case_morpheme_indices.contains(&m)
+                                && !eval.arg_b.attachments.punctuation_indices.contains(&m)
+                        })
+                        .is_some_and(|&m| {
+                            matches!(self.morphemes[m].surface.as_str(), "か" | "候")
+                        });
+                    return eval.arg_b.is_predicate
+                        || eval.arg_b.head_identity.ud_pos.is_inflectable_predicate()
+                        || arg_ends_ka_or_sourou;
+                }
+                false
+            }
+            "arg_quantifier_to" => {
+                if eval.arg_b.head_identity.ud_pos == UdPos::Num
+                    || eval.arg_entity.is_some_and(|e| {
+                        e.starts_with("Numex")
+                            || e.starts_with("Money")
+                            || e.starts_with("Period")
+                            || e.starts_with("N_")
+                            || e == "Frequency"
+                    })
+                    || eval.arg_b.head_morpheme_indices.iter().any(|&m| {
+                        self.morphemes[m].pos[1].as_deref() == Some("数詞")
+                            || self.morphemes[m].pos[2].as_deref() == Some("助数詞可能")
+                    })
+                    || eval.source_surface.starts_with('幾')
+                    || eval.source_surface.starts_with("いく")
+                    || matches!(
+                        eval.source_surface,
+                        "二度" | "二度目" | "二つ" | "一つ" | "一人" | "ひとり"
+                    )
+                {
+                    return true;
+                }
+                false
+            }
             "pred_existential_static" => {
                 EXISTENTIAL_STATIC_PREDICATES.contains(&eval.head_lemma.as_str())
             }
@@ -266,6 +372,17 @@ impl<'a> RelContext<'a> {
             }
             "pred_utility_noni" => UTILITY_NONI_PREDICATES.contains(&eval.head_lemma.as_str()),
             "pred_negative" => eval.head_b.is_some_and(|hb| self.bunsetsu_is_negative(hb)),
+            "next_bunsetsu_is_naku" => self
+                .phrase
+                .bunsetsu
+                .iter()
+                .find(|b| b.char_range[0] >= eval.arg_b.char_range[1])
+                .is_some_and(|nb| {
+                    nb.head_morpheme_indices.iter().any(|&m| {
+                        self.morphemes[m].surface == "なく"
+                            && matches!(self.morphemes[m].lemma.as_deref(), Some("ない" | "無い"))
+                    })
+                }),
             "pred_past" => eval.head_b.is_some_and(|hb| self.bunsetsu_is_past(hb)),
             "pred_is_predicate" => eval.head_b.is_some_and(|hb| hb.is_predicate),
             "pred_absent" => eval.head_b.is_none(),

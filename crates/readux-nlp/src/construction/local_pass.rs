@@ -650,6 +650,15 @@ fn try_match_local_rule(
                         {
                             return None;
                         }
+                    } else if ex == "exclude_antecedent_adverb_to" {
+                        if ctx.has_l4_operator(head_m, "adverb_to")
+                            || ctx.has_l4_operator(head_m, "adverb_to_suru")
+                            || ctx.pos_major(head_m) == "副詞"
+                            || (ctx.pos_major(head_m) == "形状詞"
+                                && ctx.morphemes[head_m].pos[1].as_deref() == Some("タリ"))
+                        {
+                            return None;
+                        }
                     }
                 }
 

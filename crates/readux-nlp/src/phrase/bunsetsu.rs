@@ -187,7 +187,10 @@ pub fn build_normalized_bunsetsu(
             .adjustments
             .iter()
             .any(|a| a == "merge_trailing_quote_compound_case")
-            && matches!(case_surf.as_str(), "といった" | "という");
+            && matches!(
+                case_surf.as_str(),
+                "といった" | "という" | "と云う" | "と云った" | "と言う" | "と言った" | "と謂う" | "と謂った"
+            );
         let is_adnominal_cc = !result[i].is_predicate
             && result[i].dep_label.as_deref() != Some("ROOT")
             && crate::phrase::is_adnominal_compound_case_surface(&case_surf);
@@ -1342,8 +1345,15 @@ fn determine_is_predicate(
             .iter()
             .all(|&m_idx| is_na_attributive_or_ni(m_idx));
 
-    // 2. 主辞为形容词（排除连体词与单纯连体「な」/连用「に」修饰）
+    // 2. 主辞为形容词（排除连体词、单纯连体「な」/连用「に」修饰及名词化接尾辞「さ・み」）
     if head_identity.ud_pos == UdPos::Adj && !head_identity.has_subkind("adnominal") {
+        let has_nominal_suffix = attachments.auxiliary_morpheme_indices.iter().any(|&m_idx| {
+            morphemes[m_idx].pos[0].as_deref() == Some("接尾辞")
+                && morphemes[m_idx].pos[1].as_deref() == Some("名詞的")
+        });
+        if !has_copula_or_tense_aux && has_nominal_suffix {
+            return false;
+        }
         if only_na_attributive_or_ni_adverbial && attachments.connective_morpheme_indices.is_empty() {
             return false;
         }

@@ -1852,3 +1852,145 @@ fn l9_constructions_exclude_internal_and_correlative_advmod_and_govern_g2_compou
         Some("const:g2.toiu_noni:3:8")
     );
 }
+
+#[test]
+fn classifies_to_five_senses_and_skips_adverbial_to_and_suru_intervening_wo() {
+    let text = "友達と話す。去年と違う。高さとする。一月とたたない。鼻と喧嘩をした。";
+    let specs = [
+        ("友達", "名詞", "普通名詞", "友達", UdPos::Noun),
+        ("と", "助詞", "格助詞", "と", UdPos::Adp),
+        ("話す", "動詞", "一般", "話す", UdPos::Verb),
+        ("。", "補助記号", "句点", "。", UdPos::Punct),
+        ("去年", "名詞", "普通名詞", "去年", UdPos::Noun),
+        ("と", "助詞", "格助詞", "と", UdPos::Adp),
+        ("違う", "動詞", "一般", "違う", UdPos::Verb),
+        ("。", "補助記号", "句点", "。", UdPos::Punct),
+        ("高さ", "名詞", "普通名詞", "高さ", UdPos::Noun),
+        ("と", "助詞", "格助詞", "と", UdPos::Adp),
+        ("する", "動詞", "非自立可能", "する", UdPos::Verb),
+        ("。", "補助記号", "句点", "。", UdPos::Punct),
+        ("一月", "名詞", "数詞", "一月", UdPos::Num),
+        ("と", "助詞", "格助詞", "と", UdPos::Adp),
+        ("たた", "動詞", "一般", "経つ", UdPos::Verb),
+        ("ない", "助動詞", "助動詞", "ない", UdPos::Aux),
+        ("。", "補助記号", "句点", "。", UdPos::Punct),
+        ("鼻", "名詞", "普通名詞", "鼻", UdPos::Noun),
+        ("と", "助詞", "格助詞", "と", UdPos::Adp),
+        ("喧嘩", "名詞", "普通名詞", "喧嘩", UdPos::Noun),
+        ("を", "助詞", "格助詞", "を", UdPos::Adp),
+        ("した", "動詞", "非自立可能", "する", UdPos::Verb),
+        ("。", "補助記号", "句点", "。", UdPos::Punct),
+    ];
+    let mut pts = Vec::new();
+    let mut mts = Vec::new();
+    let mut tis = Vec::new();
+    let mut c = 0usize;
+    for (i, (surf, p0, p1, lem, ud)) in specs.iter().enumerate() {
+        let (pt, mt) = tok(i, surf, c, p0, p1, lem);
+        tis.push(TokenIdentity {
+            morpheme_index: i,
+            ginza_token_id: None,
+            char_range: mt.char_range,
+            bunsetu_position: None,
+            bunsetu_bi_label: None,
+            norm_form: None,
+            identity: GrammaticalIdentity::observed(*ud, None, vec![]),
+        });
+        c = mt.char_range[1];
+        pts.push(pt);
+        mts.push(mt);
+    }
+
+    let b = |id: &str, range: [usize; 2], ms: Vec<usize>, h_range: [usize; 2], h_ms: Vec<usize>, ud: UdPos, case_ms: Vec<usize>, is_pred: bool, target: Option<&str>, dep: &str| {
+        NormalizedBunsetsu {
+            id: id.into(),
+            char_range: range,
+            morpheme_indices: ms,
+            ginza_token_ids: vec![],
+            head_morpheme_range: h_range,
+            head_morpheme_indices: h_ms,
+            head_chain_id: None,
+            head_identity: GrammaticalIdentity::observed(ud, None, vec![]),
+            attachments: BunsetsuAttachments {
+                case_morpheme_indices: case_ms,
+                ..Default::default()
+            },
+            is_predicate: is_pred,
+            dep_target_bunsetsu_id: target.map(str::to_string),
+            dep_label: Some(dep.into()),
+            adjustments: vec![],
+            status: AnalysisStatus::Observed,
+        }
+    };
+
+    let bunsetsu = vec![
+        b("b0", mts[0].char_range.map(|_| mts[0].char_range[0]).into(), vec![0, 1], mts[0].char_range, vec![0], UdPos::Noun, vec![1], false, Some("b1"), "obl"),
+        b("b1", [mts[2].char_range[0], mts[3].char_range[1]], vec![2, 3], mts[2].char_range, vec![2], UdPos::Verb, vec![], true, None, "root"),
+        b("b2", [mts[4].char_range[0], mts[5].char_range[1]], vec![4, 5], mts[4].char_range, vec![4], UdPos::Noun, vec![5], false, Some("b3"), "obl"),
+        b("b3", [mts[6].char_range[0], mts[7].char_range[1]], vec![6, 7], mts[6].char_range, vec![6], UdPos::Verb, vec![], true, None, "root"),
+        b("b4", [mts[8].char_range[0], mts[9].char_range[1]], vec![8, 9], mts[8].char_range, vec![8], UdPos::Noun, vec![9], false, Some("b5"), "obl"),
+        b("b5", [mts[10].char_range[0], mts[11].char_range[1]], vec![10, 11], mts[10].char_range, vec![10], UdPos::Verb, vec![], true, None, "root"),
+        b("b6", [mts[12].char_range[0], mts[13].char_range[1]], vec![12, 13], mts[12].char_range, vec![12], UdPos::Num, vec![13], false, Some("b7"), "obl"),
+        b("b7", [mts[14].char_range[0], mts[16].char_range[1]], vec![14, 15, 16], mts[14].char_range, vec![14], UdPos::Verb, vec![], true, None, "root"),
+        b("b8", [mts[17].char_range[0], mts[18].char_range[1]], vec![17, 18], mts[17].char_range, vec![17], UdPos::Noun, vec![18], false, Some("b10"), "obl"),
+        b("b9", [mts[19].char_range[0], mts[20].char_range[1]], vec![19, 20], mts[19].char_range, vec![19], UdPos::Noun, vec![20], false, Some("b10"), "obj"),
+        b("b10", [mts[21].char_range[0], mts[22].char_range[1]], vec![21, 22], mts[21].char_range, vec![21], UdPos::Verb, vec![], true, None, "root"),
+    ];
+    let mut bunsetsu = bunsetsu;
+    bunsetsu[0].char_range = [mts[0].char_range[0], mts[1].char_range[1]];
+
+    let cr = |id: &str, arg: &str, range: [usize; 2], m_idx: usize, pred: &str| BasicCaseRelation {
+        id: id.into(),
+        argument_bunsetsu_id: arg.into(),
+        argument_phrase_id: None,
+        argument_char_range: range,
+        marker_kind: BasicCaseMarkerKind::SimpleCase,
+        marker_surface: "と".into(),
+        marker_morpheme_indices: vec![m_idx],
+        role: BasicArgumentRole::Oblique,
+        predicate_bunsetsu_id: Some(pred.into()),
+        clause_id: None,
+        entity_label: None,
+        evidence: vec![],
+        status: AnalysisStatus::Observed,
+    };
+
+    let phrase = PhraseArtifact {
+        schema: crate::phrase::SCHEMA.into(),
+        token_identities: tis,
+        bunsetsu,
+        case_relations: vec![
+            cr("cr0", "b0", mts[0].char_range, 1, "b1"),
+            cr("cr1", "b2", mts[4].char_range, 5, "b3"),
+            cr("cr2", "b4", mts[8].char_range, 9, "b5"),
+            cr("cr3", "b6", mts[12].char_range, 13, "b7"),
+            cr("cr4", "b8", mts[17].char_range, 18, "b10"),
+        ],
+        ..PhraseArtifact::default()
+    };
+    let morph = MorphologyArtifact {
+        schema: crate::morphology::SCHEMA.into(),
+        chains: vec![],
+        occurrences: vec![],
+        diagnostics: vec![],
+    };
+    let rels = build_relation_explanations(
+        text,
+        &pts,
+        &mts,
+        &morph,
+        &phrase,
+        &[],
+        crate::construction::builtin_relation_rules(),
+    );
+    let sense_of = |id: &str| {
+        rels.iter()
+            .find(|r| r.l7_ref_id == id)
+            .and_then(|r| r.resolved_sense_id.as_deref())
+    };
+    assert_eq!(sense_of("cr0"), Some("comitative"));
+    assert_eq!(sense_of("cr1"), Some("comparison_base"));
+    assert_eq!(sense_of("cr2"), Some("result_change"));
+    assert_eq!(sense_of("cr3"), Some("extent_limit"));
+    assert_eq!(sense_of("cr4"), Some("comitative"));
+}

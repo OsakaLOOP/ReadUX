@@ -115,7 +115,10 @@ pub(super) fn classify_modification(
             ));
         }
         if matches!(dep_label, "nmod" | "amod" | "acl") && !mod_b.is_predicate {
-            if case_surface == "という" || case_surface == "といった" {
+            if matches!(
+                case_surface.as_str(),
+                "という" | "といった" | "と云う" | "と云った" | "と言う" | "と言った" | "と謂う" | "と謂った"
+            ) {
                 return Some((
                     ModificationMethod::AppositiveToiu,
                     Some(case_surface),
@@ -179,17 +182,32 @@ pub(super) fn classify_modification(
         }
     }
 
-    // 2. 连用修饰：advmod / 形容词く形・形容动词に形 advcl / 状语小句 advcl
-    if dep_label == "advmod" {
+    // 2. 连用修饰：advmod / 副词或タリ形容动词＋「と」修饰谓语 / 形容词く形・形容动词に形 advcl / 状语小句 advcl
+    let is_adverbial_to_head = case_surface == "と"
+        && (mod_b.head_identity.ud_pos == UdPos::Adv
+            || mod_b.head_morpheme_indices.iter().any(|&m| {
+                morphemes[m].pos[0].as_deref() == Some("副詞")
+                    || (morphemes[m].pos[0].as_deref() == Some("形状詞")
+                        && morphemes[m].pos[1].as_deref() == Some("タリ"))
+            }));
+    if dep_label == "advmod"
+        || (is_adverbial_to_head
+            && (head_b.is_predicate || head_b.head_identity.ud_pos.is_inflectable_predicate()))
+    {
         let marker = if case_surface == "と" {
             Some("と".into())
         } else {
             None
         };
+        let ev = if dep_label == "advmod" {
+            "ginza_advmod"
+        } else {
+            "adverbial_to_predicate"
+        };
         return Some((
             ModificationMethod::AdverbialDirect,
             marker,
-            vec!["ginza_advmod".into()],
+            vec![ev.into()],
         ));
     }
     if dep_label == "advcl" || (dep_label == "dep" && mod_b.is_predicate) {
