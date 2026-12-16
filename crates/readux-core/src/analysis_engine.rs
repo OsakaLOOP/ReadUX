@@ -2,7 +2,9 @@
 use crate::{
     analysis::ResourcePaths,
     analysis_cache::AnalysisCache,
-    cache_v2::{CacheV2Store, LAYER_B_SCHEMA_VERSION, LAYER_C_SCHEMA_VERSION},
+    cache_v2::{
+        CacheV2Store, LAYER_B1_SCHEMA_VERSION, LAYER_B_SCHEMA_VERSION, LAYER_C_SCHEMA_VERSION,
+    },
     dictionary::lookup::DictionaryEngine,
     document_plan::DocumentPlan,
     frozen_sources::{routing_digest, FrozenSourceStore, SourcePolicy},
@@ -153,6 +155,16 @@ impl DictionaryPool {
             }
         }
     }
+}
+
+/// 标注提取、刷新与只读审计使用的轻量 L9+L10 输出（复用 Layer B1 缓存，跳过 formation 与 Layer C）。
+pub struct AnnotationL9Output {
+    pub text: String,
+    pub sentence_starts: Vec<usize>,
+    pub construction: readux_nlp::construction::ConstructionArtifact,
+    pub disambiguation: readux_nlp::disambiguation::DisambiguationArtifact,
+    pub has_external_sources: bool,
+    pub hit_layer_b1: bool,
 }
 
 pub struct AnalysisEngine {
@@ -1034,6 +1046,191 @@ impl AnalysisEngine {
     > {
         let policy = self.settings_snapshot()?.source_policy;
         self.analyze_complete_inner(prepared, routing, range, generation, policy, true)
+    }
+
+    fn compute_layer_b1_digest(
+        &self,
+        source_sha256: &str,
+        routing: &RegisterRouting,
+        frozen_unidic: Option<&(String, String)>,
+        frozen_ginza: Option<&(String, String, String)>,
+        live_ginza_digest: &str,
+    ) -> String {
+        let cwj_id = self.cwj_identity.get_or_init(|| {
+            stable_resource_identity(
+                &self.paths.cwj,
+                Some(UniDicProvider::expected_sha256(Register::Cwj)),
+            )
+        });
+        let csj_id = self.csj_identity.get_or_init(|| {
+            stable_resource_identity(
+                &self.paths.csj,
+                Some(UniDicProvider::expected_sha256(Register::Csj)),
+            )
+        });
+        let mut h = FastHasher128::new();
+        h.update_str(LAYER_B1_SCHEMA_VERSION);
+        h.update_str(readux_nlp::phrase::SCHEMA);
+        h.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
+        h.update_str(morphology_config_digest());
+        h.update_str(source_sha256);
+        h.update_usize(routing.runs.len());
+        for run in &routing.runs {
+            h.update_usize(run.char_range[0]);
+            h.update_usize(run.char_range[1]);
+            h.update_str(run.selected.name());
+        }
+        if let Some((cwj, csj)) = frozen_unidic {
+            h.update_u64(1);
+            h.update_str(cwj);
+            h.update_str(csj);
+        } else {
+            h.update_u64(0);
+            h.update_str(cwj_id);
+            h.update_str(csj_id);
+        }
+        if let Some((model, res_digest, _)) = frozen_ginza {
+            h.update_u64(1);
+            h.update_str(model);
+            h.update_str(res_digest);
+        } else {
+            h.update_u64(0);
+            h.update_str(live_ginza_digest);
+        }
+        h.finish_hex()
+    }
+
+    fn layer_b1_digest(
+        &self,
+        prepared: &PreparedText,
+        routing: &RegisterRouting,
+        policy: SourcePolicy,
+        settings: &crate::providers::ProviderSettings,
+    ) -> Result<String, String> {
+        let live_ginza = self.live_ginza_digest(settings)?;
+        let r_digest = routing_digest(routing)?;
+        let frozen_unidic = if policy != SourcePolicy::LiveOnly {
+            let hit = self
+                .frozen
+                .unidic_identity(&prepared.mapping.text_sha256, &r_digest)?;
+            if hit.is_none() && policy == SourcePolicy::FrozenOnly {
+                return Err("冻结 UniDic 产物缺失".into());
+            }
+            hit
+        } else {
+            None
+        };
+        let frozen_ginza = if policy != SourcePolicy::LiveOnly {
+            let hit = self.frozen.external_identity(
+                &prepared.mapping.text_sha256,
+                "ginza",
+                &settings.preferred_models,
+            )?;
+            if hit.is_none() && policy == SourcePolicy::FrozenOnly {
+                return Err("冻结 GiNZA 产物缺失".into());
+            }
+            hit
+        } else {
+            None
+        };
+        Ok(self.compute_layer_b1_digest(
+            &prepared.mapping.source_sha256,
+            routing,
+            frozen_unidic.as_ref(),
+            frozen_ginza.as_ref(),
+            &live_ginza,
+        ))
+    }
+
+    /// 标注与审计专用快速入口：优先复用 `layer_b1_units`（L1–L7 基座），仅重跑最新 L9 与消歧裁决。
+    /// 当 L4/L7 未变化时，修改 L9 规则、词表或分支配置后可直接命中 B1，免除 L4/L7 与 `formation` 重算。
+    pub fn analyze_l9_for_annotation(
+        &self,
+        prepared: &PreparedText,
+        routing: &RegisterRouting,
+        generation: u64,
+        bypass_layer_b1: bool,
+    ) -> Result<AnnotationL9Output, String> {
+        let settings = self.settings_snapshot()?;
+        let policy = settings.source_policy;
+        let b1_key = self.layer_b1_digest(prepared, routing, policy, &settings)?;
+
+        let (base, hit_layer_b1) = if !bypass_layer_b1 {
+            if let Some(cached) = self.cache_v2.get_layer_b1(&b1_key) {
+                (cached, true)
+            } else {
+                let built = self.compute_layer_b1_base(prepared, routing, generation, policy, &settings)?;
+                self.cache_v2.put_layer_b1_async(b1_key, &built);
+                (built, false)
+            }
+        } else {
+            let built = self.compute_layer_b1_base(prepared, routing, generation, policy, &settings)?;
+            self.cache_v2.put_layer_b1_async(b1_key, &built);
+            (built, false)
+        };
+
+        let mut execution = self.system1.start(
+            &self.frozen,
+            &prepared.mapping.text_sha256,
+            policy == SourcePolicy::LiveOnly,
+            settings.auto_freeze_sources,
+        );
+        let (construction, disambiguation) =
+            readux_nlp::unify::run_l9_disambiguation_only(&base, &mut execution);
+        let _ = execution.finish();
+        let sentence_starts = base
+            .phrase
+            .logical_sentences
+            .iter()
+            .map(|s| s.char_range[0])
+            .collect();
+        Ok(AnnotationL9Output {
+            text: base.text,
+            sentence_starts,
+            construction,
+            disambiguation,
+            has_external_sources: base.has_external_sources,
+            hit_layer_b1,
+        })
+    }
+
+    fn compute_layer_b1_base(
+        &self,
+        prepared: &PreparedText,
+        routing: &RegisterRouting,
+        generation: u64,
+        policy: SourcePolicy,
+        settings: &crate::providers::ProviderSettings,
+    ) -> Result<readux_nlp::unify::LayerB1Base, String> {
+        let (source, _) = self.resolve_unidic_source(
+            prepared,
+            routing,
+            policy,
+            settings.auto_freeze_sources,
+        )?;
+        let (sources, _, ginza_frozen) = self.resolve_external_sources(
+            &prepared.text,
+            &prepared.mapping.text_sha256,
+            prepared.text.chars().count(),
+            generation,
+            policy,
+            settings.auto_freeze_sources,
+            &settings.preferred_models,
+        )?;
+        if !ginza_frozen {
+            for artifact in &sources {
+                artifact.validate_lightweight(prepared.text.chars().count())?;
+            }
+        }
+        let mut execution = self.system1.start(
+            &self.frozen,
+            &prepared.mapping.text_sha256,
+            policy == SourcePolicy::LiveOnly,
+            settings.auto_freeze_sources,
+        );
+        let base = readux_nlp::unify::build_layer_b1(prepared, &source, &sources, &mut execution)?;
+        let _ = execution.finish();
+        Ok(base)
     }
 
     /// 仅执行语言分析与消歧点生成（跳过 Layer C 词典目标构建与缓存写盘），供标注提取与批量刷新使用。

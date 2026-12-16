@@ -10,7 +10,7 @@
 
 use crate::dictionary::targets::LookupTargetGroup;
 use crate::sqlite_pool::{configure_wal_connection, SqliteReadPool};
-use readux_nlp::model::UnifiedDocument;
+use readux_nlp::{model::UnifiedDocument, unify::LayerB1Base};
 use rusqlite::{params, Connection};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -22,10 +22,15 @@ const WRITE_BATCH_LIMIT: usize = 16;
 const WRITE_BATCH_WAIT_MS: u64 = 40;
 const ZSTD_LEVEL: i32 = 3;
 
+pub(crate) const LAYER_B1_SCHEMA_VERSION: &str = "readux.layer-b1.v1";
 pub(crate) const LAYER_B_SCHEMA_VERSION: &str = "readux.layer-b.v2";
 pub(crate) const LAYER_C_SCHEMA_VERSION: &str = "readux.layer-c.v2";
 
 enum WriteOp {
+    PutLayerB1 {
+        b1_key: String,
+        b1_payload: Vec<u8>,
+    },
     PutPair {
         b_key: String,
         b_payload: Vec<u8>,
@@ -37,6 +42,7 @@ enum WriteOp {
         c_payload: Vec<u8>,
     },
     Touch {
+        b1_key: Option<String>,
         b_key: Option<String>,
         c_key: Option<String>,
     },
@@ -75,7 +81,16 @@ fn open_connection(path: &Path) -> Result<Connection, String> {
 
 fn ensure_schema(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
-        "CREATE TABLE IF NOT EXISTS linguistic_units (
+        "CREATE TABLE IF NOT EXISTS layer_b1_units (
+             key TEXT PRIMARY KEY,
+             payload BLOB NOT NULL,
+             byte_size INTEGER NOT NULL,
+             last_accessed_at INTEGER NOT NULL
+         );
+         CREATE INDEX IF NOT EXISTS idx_layer_b1_lru
+             ON layer_b1_units(last_accessed_at);
+
+         CREATE TABLE IF NOT EXISTS linguistic_units (
              key TEXT PRIMARY KEY,
              payload BLOB NOT NULL,
              byte_size INTEGER NOT NULL,
@@ -101,6 +116,30 @@ fn ensure_schema(conn: &Connection) -> Result<(), String> {
          );",
     )
     .map_err(|e| e.to_string())
+}
+
+/// 写盘前精简 Layer B1 基座：剥离可毫秒重建的 29 列 `fields`。
+pub(crate) fn encode_layer_b1(base: &LayerB1Base) -> Result<Vec<u8>, String> {
+    let mut slim = base.clone();
+    for token in &mut slim.source_tokens {
+        token.fields.clear();
+    }
+    let raw = rmp_serde::to_vec_named(&slim).map_err(|e| e.to_string())?;
+    zstd::stream::encode_all(raw.as_slice(), ZSTD_LEVEL).map_err(|e| e.to_string())
+}
+
+pub(crate) fn decode_layer_b1(compressed: &[u8]) -> Option<LayerB1Base> {
+    let raw = zstd::stream::decode_all(compressed).ok()?;
+    let mut base: LayerB1Base = rmp_serde::from_slice(&raw).ok()?;
+    for token in &mut base.source_tokens {
+        if token.fields.is_empty() && !token.raw_feature.is_empty() {
+            let unknown = token.lexicon_type == "unknown";
+            if let Ok(parsed) = readux_nlp::sources::parse_fields(&token.raw_feature, unknown) {
+                token.fields = parsed;
+            }
+        }
+    }
+    Some(base)
 }
 
 /// 写盘前精简 Layer B 文档：剥离可重建的 29 列中文 `fields`、未消费的 `structure_graph` /
@@ -204,6 +243,17 @@ fn flush_write_batch(conn: &mut Connection, ops: &[WriteOp], now: i64) -> usize 
     let mut inserted = 0usize;
     for op in ops {
         match op {
+            WriteOp::PutLayerB1 { b1_key, b1_payload } => {
+                if let Ok(mut s) = tx.prepare_cached(
+                    "INSERT INTO layer_b1_units(key, payload, byte_size, last_accessed_at) \
+                     VALUES(?1, ?2, ?3, ?4) \
+                     ON CONFLICT(key) DO UPDATE SET payload = excluded.payload, \
+                     byte_size = excluded.byte_size, last_accessed_at = excluded.last_accessed_at",
+                ) {
+                    let _ = s.execute(params![b1_key, b1_payload, b1_payload.len() as i64, now]);
+                }
+                inserted += 1;
+            }
             WriteOp::PutPair {
                 b_key,
                 b_payload,
@@ -239,7 +289,18 @@ fn flush_write_batch(conn: &mut Connection, ops: &[WriteOp], now: i64) -> usize 
                 }
                 inserted += 1;
             }
-            WriteOp::Touch { b_key, c_key } => {
+            WriteOp::Touch {
+                b1_key,
+                b_key,
+                c_key,
+            } => {
+                if let Some(k) = b1_key {
+                    if let Ok(mut s) = tx.prepare_cached(
+                        "UPDATE layer_b1_units SET last_accessed_at = ?2 WHERE key = ?1",
+                    ) {
+                        let _ = s.execute(params![k, now]);
+                    }
+                }
                 if let Some(k) = b_key {
                     if let Ok(mut s) = tx.prepare_cached(
                         "UPDATE linguistic_units SET last_accessed_at = ?2 WHERE key = ?1",
@@ -262,6 +323,13 @@ fn flush_write_batch(conn: &mut Connection, ops: &[WriteOp], now: i64) -> usize 
 }
 
 fn evict_if_needed(conn: &mut Connection, max_bytes: i64) {
+    let total_b1: i64 = conn
+        .query_row(
+            "SELECT COALESCE(SUM(byte_size), 0) FROM layer_b1_units",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap_or(0);
     let total_b: i64 = conn
         .query_row(
             "SELECT COALESCE(SUM(byte_size), 0) FROM linguistic_units",
@@ -276,7 +344,7 @@ fn evict_if_needed(conn: &mut Connection, max_bytes: i64) {
             |r| r.get(0),
         )
         .unwrap_or(0);
-    let total = total_b + total_c;
+    let total = total_b1 + total_b + total_c;
     if total <= max_bytes {
         return;
     }
@@ -285,7 +353,7 @@ fn evict_if_needed(conn: &mut Connection, max_bytes: i64) {
     let Ok(tx) = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate) else {
         return;
     };
-    for table in ["lookup_groups", "linguistic_units"] {
+    for table in ["lookup_groups", "linguistic_units", "layer_b1_units"] {
         if excess <= 0 {
             break;
         }
@@ -373,6 +441,37 @@ impl CacheV2Store {
         }
     }
 
+    /// 读取 Layer B1（L1–L7 词法与句法基座），供 L9 规则变更后免重算 L4/L7 复用。
+    pub fn get_layer_b1(&self, b1_key: &str) -> Option<LayerB1Base> {
+        let compressed: Vec<u8> = {
+            let conn = self.read_pool.as_ref()?.checkout().ok()?;
+            let mut stmt = conn
+                .prepare_cached("SELECT payload FROM layer_b1_units WHERE key = ?1")
+                .ok()?;
+            stmt.query_row([b1_key], |row| row.get::<_, Vec<u8>>(0))
+                .ok()?
+        };
+        let base = decode_layer_b1(&compressed)?;
+        if let Some(tx) = &self.writer_tx {
+            let _ = tx.try_send(WriteOp::Touch {
+                b1_key: Some(b1_key.to_string()),
+                b_key: None,
+                c_key: None,
+            });
+        }
+        Some(base)
+    }
+
+    pub fn put_layer_b1_async(&self, b1_key: String, base: &LayerB1Base) {
+        let Some(tx) = &self.writer_tx else {
+            return;
+        };
+        let Ok(b1_payload) = encode_layer_b1(base) else {
+            return;
+        };
+        let _ = tx.send(WriteOp::PutLayerB1 { b1_key, b1_payload });
+    }
+
     /// 读取 Layer B 语言产物（并发只读连接池读取，解压与反序列化在池连接归还后执行）。
     pub fn get_layer_b(&self, b_key: &str) -> Option<UnifiedDocument> {
         let compressed: Vec<u8> = {
@@ -385,6 +484,7 @@ impl CacheV2Store {
         let doc = decode_layer_b(&compressed)?;
         if let Some(tx) = &self.writer_tx {
             let _ = tx.try_send(WriteOp::Touch {
+                b1_key: None,
                 b_key: Some(b_key.to_string()),
                 c_key: None,
             });
@@ -404,6 +504,7 @@ impl CacheV2Store {
         let group = decode_layer_c(&compressed)?;
         if let Some(tx) = &self.writer_tx {
             let _ = tx.try_send(WriteOp::Touch {
+                b1_key: None,
                 b_key: None,
                 c_key: Some(c_key.to_string()),
             });
