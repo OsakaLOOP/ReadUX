@@ -31,7 +31,12 @@ pub fn reload_catalog_from_str(json_str: &str) -> std::result::Result<String, St
     readux_nlp::construction::reload_catalog_from_str(json_str)
 }
 
-const SCHEMA_VERSION: i64 = 3;
+/// 判断给定构式匹配目录文本是否与编译期内置版本完全一致。
+pub fn is_bundled_catalog_source(json_str: &str) -> bool {
+    json_str == readux_nlp::construction::CATALOG_SOURCE
+}
+
+const SCHEMA_VERSION: i64 = 4;
 const DEFAULT_PAGE_SIZE: usize = 40;
 const MAX_PAGE_SIZE: usize = 2000;
 const RECENT_PLANS_LIMIT: usize = 6;
@@ -229,6 +234,8 @@ fn create_indexes_and_views(db: &Connection) -> Result<()> {
             ON samples(book, version, category, status, origin, provenance, split) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_sentence_hash
             ON samples(book, version, sentence_hash) WHERE archived=0;
+        CREATE INDEX IF NOT EXISTS idx_samples_unmatched
+            ON samples(book, version, unit) WHERE archived=0 AND stale=2;
         CREATE INDEX IF NOT EXISTS idx_contexts_book_hash
             ON contexts(book, sentence_hash);
         DROP TABLE IF EXISTS rule_cache;
@@ -287,7 +294,16 @@ fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Result<()> {
         return create_fresh_schema(db);
     }
 
-    // v2 -> v3 轻量平滑升级：废除 stale=1/3、规则同步缓存表与冗余 policy 列，无需重建大表。
+    // v3 -> v4 轻量索引升级：补充未命中部分索引，消除 57k 级回表扫描。
+    if user_ver == 3 {
+        let tx = db.transaction()?;
+        create_indexes_and_views(&tx)?;
+        tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        tx.commit()?;
+        return Ok(());
+    }
+
+    // v2 -> v4 轻量平滑升级：废除 stale=1/3、规则同步缓存表与冗余 policy 列，无需重建大表。
     if user_ver == 2 {
         let tx = db.transaction()?;
         tx.execute("UPDATE samples SET stale=0 WHERE stale IN (1, 3)", [])?;
@@ -411,17 +427,23 @@ fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Result<()> {
         )?;
     }
 
-    // 先清理所有未被任何活跃或已编辑归档样本引用的死 contexts，再回填 sentence_hash。
-    tx.execute(
-        "DELETE FROM contexts
-         WHERE NOT EXISTS (
-             SELECT 1 FROM samples s
-             WHERE s.book = contexts.book
-               AND coalesce(s.context_version, s.version) = contexts.version
-               AND s.unit = contexts.unit
-               AND s.sentence = contexts.sentence
-         )",
-        [],
+    // 先物化活跃与已编辑归档样本的上下文键并建唯一索引，避免相关子查询全表扫。
+    tx.execute_batch(
+        "
+        CREATE TEMP TABLE _live_ctx AS
+        SELECT DISTINCT book, coalesce(context_version, version) AS version, unit, sentence
+        FROM samples;
+        CREATE UNIQUE INDEX _live_ctx_pk ON _live_ctx(book, version, unit, sentence);
+        DELETE FROM contexts
+        WHERE NOT EXISTS (
+            SELECT 1 FROM _live_ctx l
+            WHERE l.book = contexts.book
+              AND l.version = contexts.version
+              AND l.unit = contexts.unit
+              AND l.sentence = contexts.sentence
+        );
+        DROP TABLE _live_ctx;
+        ",
     )?;
 
     let pending_hashes: Vec<(i64, Vec<u8>)> = {
@@ -839,16 +861,31 @@ impl Workspace {
 
         let book = plan.id.clone();
         let cur_v = version(&plan);
-        let (migrated, display_v, version_status) = self.with_write_db(|db| {
-            let tx = db.transaction()?;
-            let migrated = migrate_catalog_suffix_if_needed(&tx, &book, &cur_v)?;
-            let cur_count: usize = tx.query_row(
-                "SELECT count(*) FROM samples WHERE book=?1 AND version=?2 AND archived=0",
+        let prefix = format!("{cur_v}:");
+        let upper = format!("{cur_v};");
+
+        let fast_result = self.with_read_db(|db| -> Result<Option<(usize, String, Value, Vec<usize>, Value)>> {
+            let migrate_needed: bool = db.query_row(
+                "SELECT EXISTS(
+                    SELECT 1 FROM samples
+                    WHERE book=?1 AND version>=?2 AND version<?3 AND archived=0
+                 ) OR EXISTS(
+                    SELECT 1 FROM units
+                    WHERE book=?1 AND version>=?2 AND version<?3
+                 )",
+                params![book, prefix, upper],
+                |r| r.get(0),
+            )?;
+            if migrate_needed {
+                return Ok(None);
+            }
+            let has_cur: bool = db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM samples WHERE book=?1 AND version=?2 AND archived=0)",
                 params![book, cur_v],
                 |r| r.get(0),
             )?;
-            let legacy: Option<(String, usize, usize)> = if cur_count == 0 {
-                tx.query_row(
+            let legacy: Option<(String, usize, usize)> = if !has_cur {
+                db.query_row(
                     "SELECT version, count(*),
                             count(*) FILTER (WHERE status!='pending' OR selected IS NOT NULL
                                              OR suggestion IS NOT NULL OR scores IS NOT NULL
@@ -864,13 +901,7 @@ impl Workspace {
             } else {
                 None
             };
-
             let (display_v, version_status) = if let Some((old_v, old_count, old_edited)) = legacy {
-                tx.execute(
-                    "INSERT INTO corpus(book, version) VALUES(?1, ?2)
-                     ON CONFLICT(book) DO UPDATE SET version=excluded.version",
-                    params![book, old_v],
-                )?;
                 (
                     old_v.clone(),
                     json!({
@@ -881,31 +912,98 @@ impl Workspace {
                     }),
                 )
             } else {
-                tx.execute(
-                    "INSERT INTO corpus(book, version) VALUES(?, ?)
-                     ON CONFLICT(book) DO UPDATE SET version=excluded.version",
-                    params![book, cur_v],
-                )?;
                 (cur_v.clone(), json!({ "stale": false }))
             };
-            tx.commit()?;
-            Ok((migrated, display_v, version_status))
-        })?;
-
-        self.display_versions
-            .lock()
-            .unwrap()
-            .insert(book.clone(), display_v.clone());
-        self.remember_plan(Arc::clone(&plan), chapters.clone(), stamp);
-
-        let (done, page_data) = self.with_read_db(|db| {
+            let corpus_ver: Option<String> = db
+                .query_row("SELECT version FROM corpus WHERE book=?1", [&book], |r| r.get(0))
+                .optional()?;
+            if corpus_ver.as_deref() != Some(display_v.as_str()) {
+                return Ok(None);
+            }
             let done = db
                 .prepare("SELECT unit FROM units WHERE book=? AND version=?")?
                 .query_map(params![book, display_v], |r| r.get::<_, usize>(0))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
             let page_data = Self::query_page_with_db(db, &book, &display_v, &PageQuery::default())?;
-            Ok((done, page_data))
+            Ok(Some((0, display_v, version_status, done, page_data)))
         })?;
+
+        let (migrated, display_v, version_status, done, page_data) = if let Some(hit) = fast_result {
+            hit
+        } else {
+            let (migrated, display_v, version_status) = self.with_write_db(|db| {
+                let tx = db.transaction()?;
+                let migrated = migrate_catalog_suffix_if_needed(&tx, &book, &cur_v)?;
+                let has_cur: bool = tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM samples WHERE book=?1 AND version=?2 AND archived=0)",
+                    params![book, cur_v],
+                    |r| r.get(0),
+                )?;
+                let legacy: Option<(String, usize, usize)> = if !has_cur {
+                    tx.query_row(
+                        "SELECT version, count(*),
+                                count(*) FILTER (WHERE status!='pending' OR selected IS NOT NULL
+                                                 OR suggestion IS NOT NULL OR scores IS NOT NULL
+                                                 OR coalesce(note,'')!='' OR reason IS NOT NULL)
+                         FROM samples
+                         WHERE book=?1 AND archived=0 AND version!=?2
+                         GROUP BY version
+                         ORDER BY 3 DESC, 2 DESC LIMIT 1",
+                        params![book, cur_v],
+                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                    )
+                    .optional()?
+                } else {
+                    None
+                };
+
+                let (display_v, version_status) =
+                    if let Some((old_v, old_count, old_edited)) = legacy {
+                        tx.execute(
+                            "INSERT INTO corpus(book, version) VALUES(?1, ?2)
+                             ON CONFLICT(book) DO UPDATE SET version=excluded.version
+                             WHERE corpus.version IS NOT excluded.version",
+                            params![book, old_v],
+                        )?;
+                        (
+                            old_v.clone(),
+                            json!({
+                                "stale": true,
+                                "legacy_version": old_v,
+                                "legacy_samples": old_count,
+                                "legacy_edited": old_edited,
+                            }),
+                        )
+                    } else {
+                        tx.execute(
+                            "INSERT INTO corpus(book, version) VALUES(?, ?)
+                             ON CONFLICT(book) DO UPDATE SET version=excluded.version
+                             WHERE corpus.version IS NOT excluded.version",
+                            params![book, cur_v],
+                        )?;
+                        (cur_v.clone(), json!({ "stale": false }))
+                    };
+                tx.commit()?;
+                Ok((migrated, display_v, version_status))
+            })?;
+
+            let (done, page_data) = self.with_read_db(|db| {
+                let done = db
+                    .prepare("SELECT unit FROM units WHERE book=? AND version=?")?
+                    .query_map(params![book, display_v], |r| r.get::<_, usize>(0))?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                let page_data =
+                    Self::query_page_with_db(db, &book, &display_v, &PageQuery::default())?;
+                Ok((done, page_data))
+            })?;
+            (migrated, display_v, version_status, done, page_data)
+        };
+
+        self.display_versions
+            .lock()
+            .unwrap()
+            .insert(book.clone(), display_v);
+        self.remember_plan(Arc::clone(&plan), chapters.clone(), stamp);
 
         let effective_chapters = chapters.or_else(|| {
             self.recent_plans
@@ -974,7 +1072,6 @@ impl Workspace {
 
     fn compute_row_option_missing(
         layer: &str,
-        category: &str,
         rule_id: Option<&str>,
         selected: Option<&str>,
         scores_raw: Option<&str>,
@@ -1001,12 +1098,13 @@ impl Workspace {
         };
         if matches!(layer, "relation" | "construction" | "group") {
             if let Some(rid) = rule_id {
-                if let Some((_, live_opts)) =
-                    readux_nlp::construction::active_rule_disambiguation(rid, category)
-                {
-                    if !live_opts.is_empty() {
-                        return check(&|id| live_opts.iter().any(|o| o.option_id == id));
-                    }
+                let probe_id = sel
+                    .or_else(|| score_keys.first().map(String::as_str))
+                    .unwrap_or("");
+                if readux_nlp::construction::active_rule_has_option(rid, probe_id).is_some() {
+                    return check(&|id| {
+                        readux_nlp::construction::active_rule_has_option(rid, id).unwrap_or(false)
+                    });
                 }
             }
         }
@@ -1086,7 +1184,6 @@ impl Workspace {
         let options_csv: Option<String> = r.get("options")?;
         let option_missing = Self::compute_row_option_missing(
             &layer,
-            &category,
             rule_id.as_deref(),
             selected.as_deref(),
             scores_raw.as_deref(),
@@ -1192,7 +1289,12 @@ impl Workspace {
             scope_sql.push(')');
         }
 
-        // 1) 状态分布统计（当前除 status 外全部筛选条件生效）
+        // 1) 覆盖索引聚合当前对象类型下的全部语法条目与状态计数（免回表、免临时 B-tree）
+        let can_share_facet_scan = q.category.is_empty()
+            && q.chapter_start.is_none()
+            && q.chapter_end.is_none()
+            && !q.exclude_stale_2
+            && !has_search;
         let mut status_counts = BTreeMap::from([
             ("pending", 0usize),
             ("review", 0usize),
@@ -1200,10 +1302,67 @@ impl Workspace {
             ("confirmed", 0usize),
             ("skipped", 0usize),
         ]);
-        let status_sql = format!(
-            "SELECT s.status, count(*) FROM samples s WHERE {scope_sql} GROUP BY s.status"
-        );
+        let mut cat_map: BTreeMap<String, (String, usize, usize)> = BTreeMap::new();
         {
+            let mut cat_stmt = if q.layer.is_empty() {
+                db.prepare_cached(
+                    "SELECT layer, category, status, count(*)
+                     FROM samples
+                     WHERE book=?1 AND version=?2 AND archived=0
+                     GROUP BY layer, category, status",
+                )?
+            } else {
+                db.prepare_cached(
+                    "SELECT ?3, category, status, count(*)
+                     FROM samples
+                     WHERE book=?1 AND version=?2 AND archived=0 AND layer=?3
+                     GROUP BY category, status",
+                )?
+            };
+            let mut rows = if q.layer.is_empty() {
+                cat_stmt.query(params![book, v])?
+            } else {
+                cat_stmt.query(params![book, v, q.layer])?
+            };
+            while let Some(r) = rows.next()? {
+                let row_layer: String = r.get(0)?;
+                let row_cat: String = r.get(1)?;
+                let row_status: String = r.get(2)?;
+                let cnt: usize = r.get(3)?;
+                if can_share_facet_scan {
+                    if let Some(slot) = status_counts.get_mut(row_status.as_str()) {
+                        *slot += cnt;
+                    }
+                }
+                let entry = cat_map
+                    .entry(row_cat)
+                    .or_insert_with(|| (row_layer.clone(), 0, 0));
+                if row_layer < entry.0 {
+                    entry.0 = row_layer;
+                }
+                entry.1 += cnt;
+                if q.status.is_empty() || row_status == q.status {
+                    entry.2 += cnt;
+                }
+            }
+        }
+        let categories: Vec<Value> = cat_map
+            .into_iter()
+            .map(|(cat, (cat_layer, cat_total, cat_count))| {
+                json!({
+                    "category": cat,
+                    "layer": cat_layer,
+                    "total": cat_total,
+                    "count": cat_count,
+                })
+            })
+            .collect();
+
+        // 2) 若存在章节/条目/关键词等细粒度筛选，则按 scope_sql 单独统计状态分布
+        if !can_share_facet_scan {
+            let status_sql = format!(
+                "SELECT s.status, count(*) FROM samples s WHERE {scope_sql} GROUP BY s.status"
+            );
             let mut stmt = db.prepare(&status_sql)?;
             let mut rows = stmt.query(rusqlite::params_from_iter(scope_params.iter()))?;
             while let Some(r) = rows.next()? {
@@ -1216,31 +1375,10 @@ impl Workspace {
         }
         let scope_total: usize = status_counts.values().sum();
 
-        // 2) 当前对象类型下的全部语法条目与计数（供下拉框展示）
-        let mut cat_stmt = db.prepare(
-            "SELECT category, min(layer),
-                    count(*),
-                    count(*) FILTER (WHERE ?3='' OR status=?3)
-             FROM samples
-             WHERE book=?1 AND version=?2 AND archived=0 AND (?4='' OR layer=?4)
-             GROUP BY category",
-        )?;
-        let categories = cat_stmt
-            .query_map(params![book, v, q.status, q.layer], |r| {
-                Ok(json!({
-                    "category": r.get::<_, String>(0)?,
-                    "layer": r.get::<_, String>(1)?,
-                    "total": r.get::<_, usize>(2)?,
-                    "count": r.get::<_, usize>(3)?,
-                }))
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-
-        // 3) 整书未命中段落统计（仅 stale=2 为当前规则不再命中的已编辑样本）
+        // 3) 整书未命中段落统计（命中局部覆盖索引 idx_samples_unmatched，常规书籍近零耗时）
         let (stale_unit_count, unmatched_count): (usize, usize) = db.query_row(
-            "SELECT count(DISTINCT CASE WHEN stale=2 THEN unit END),
-                    count(*) FILTER (WHERE stale=2)
-             FROM samples WHERE book=?1 AND version=?2 AND archived=0",
+            "SELECT count(DISTINCT unit), count(*)
+             FROM samples WHERE book=?1 AND version=?2 AND archived=0 AND stale=2",
             params![book, v],
             |r| Ok((r.get(0)?, r.get(1)?)),
         )?;
@@ -2365,6 +2503,15 @@ impl Workspace {
         Ok(())
     }
 
+    const SAMPLE_SELECT: &str = "SELECT s.id,s.unit,p.point,c.payload,s.status,s.suggestion,s.reason,s.selected,s.note,s.offset,c.origin,s.scores,
+            s.book,s.version,s.category,s.layer,s.origin,s.provenance,s.model,s.confidence,s.rubric_version,s.stale,b.genre,
+            coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS effective_split,
+            b.author,b.split AS book_split
+            FROM samples s
+            JOIN sample_payloads p ON p.sample_id=s.id
+            JOIN contexts c ON c.book=s.book AND c.version=coalesce(s.context_version,s.version)
+            AND c.unit=s.unit AND c.sentence=s.sentence JOIN corpus b ON b.book=s.book AND b.version=s.version";
+
     const SAMPLE_SQL: &str = "SELECT s.id,s.unit,p.point,c.payload,s.status,s.suggestion,s.reason,s.selected,s.note,s.offset,c.origin,s.scores,
             s.book,s.version,s.category,s.layer,s.origin,s.provenance,s.model,s.confidence,s.rubric_version,s.stale,b.genre,
             coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS effective_split,
@@ -2417,15 +2564,35 @@ impl Workspace {
     }
 
     fn details_with_db(db: &Connection, book: &str, ids: &[i64]) -> Result<Vec<Value>> {
-        let mut query = db.prepare_cached(Self::SAMPLE_SQL)?;
-        let mut out = Vec::with_capacity(ids.len());
+        if ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        use rusqlite::types::Value as SqlVal;
+        let placeholders = std::iter::repeat("?")
+            .take(ids.len())
+            .collect::<Vec<_>>()
+            .join(",");
+        let sql = format!(
+            "{} WHERE s.id IN ({placeholders}) AND (?='' OR s.book=?) AND s.archived=0",
+            Self::SAMPLE_SELECT
+        );
+        let mut params_vec: Vec<SqlVal> = Vec::with_capacity(ids.len() + 2);
         for &id in ids {
-            let mut rows = query.query(params![id, book])?;
-            if let Some(row) = rows.next()? {
-                out.push(Self::row_to_sample(row)?);
+            params_vec.push(id.into());
+        }
+        params_vec.push(book.to_owned().into());
+        params_vec.push(book.to_owned().into());
+
+        let mut by_id: HashMap<i64, Value> = HashMap::with_capacity(ids.len());
+        let mut stmt = db.prepare(&sql)?;
+        let mut rows = stmt.query(rusqlite::params_from_iter(params_vec.iter()))?;
+        while let Some(row) = rows.next()? {
+            let item = Self::row_to_sample(row)?;
+            if let Some(id) = item["id"].as_i64() {
+                by_id.insert(id, item);
             }
         }
-        Ok(out)
+        Ok(ids.iter().filter_map(|id| by_id.remove(id)).collect())
     }
 
     pub fn detail(&self, book: &str, id: i64) -> Result<Value> {
@@ -4620,5 +4787,48 @@ mod tests {
             )
             .unwrap();
         assert_eq!(active_count, 1);
+    }
+
+    #[test]
+    fn v3_to_v4_migration_and_readonly_open_work() {
+        let tmp = TempWorkspace::new("readux_ann_v3_v4_mig");
+        let text = "家で本を読む。";
+        tmp.work.open("b1", text).unwrap();
+        seed_sample_at(&tmp.work, "b1", 1, 1, "d_1");
+        seed_sample_at(&tmp.work, "b1", 2, 3, "d_2");
+        tmp.work
+            .review("b1", 2, "confirmed", Some("loc".into()), None, "")
+            .unwrap();
+        {
+            let db = tmp.work.db().unwrap();
+            db.execute("UPDATE samples SET stale=2 WHERE id=2", []).unwrap();
+            db.execute("DROP INDEX IF EXISTS idx_samples_unmatched", []).unwrap();
+            db.pragma_update(None, "user_version", 3i64).unwrap();
+        }
+
+        let work_v4 = Workspace::new(tmp.dir.join("annotations.sqlite"));
+        let opened = work_v4.open("b1", text).unwrap();
+        assert_eq!(opened["page"]["total"], 2);
+        assert_eq!(opened["facets"]["stale_unit_count"], 1);
+        assert_eq!(opened["facets"]["unmatched_count"], 1);
+        assert_eq!(opened["facets"]["status_counts"]["pending"], 1);
+        assert_eq!(opened["facets"]["status_counts"]["confirmed"], 1);
+
+        let db = work_v4.db().unwrap();
+        let ver: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+        assert_eq!(ver, SCHEMA_VERSION);
+        let has_idx: bool = db
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_samples_unmatched')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert!(has_idx);
+
+        // 再次打开应走纯只读快路径且返回一致分页结果
+        let reopened = work_v4.open("b1", text).unwrap();
+        assert_eq!(reopened["page"]["total"], 2);
+        assert_eq!(reopened["page"]["details"].as_array().unwrap().len(), 2);
     }
 }

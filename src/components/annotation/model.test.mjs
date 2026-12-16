@@ -12,6 +12,7 @@ import {
   formatLlmCompactJsonl,
   formatLlmReadableText,
   nextRandomSeed,
+  normalizePageQueryResponse,
   percentsToScores,
   resolveNextFocusId,
   scoresToPercents,
@@ -284,4 +285,22 @@ test("filterLlmExportRows and countLlmExportStatuses support scope and status fi
     filterLlmExportRows({ scope: "all", status: "skipped", current: rows[0], visible, filteredByScope, all: rows }).map((r) => r.id),
     [5],
   );
+});
+
+test("normalizePageQueryResponse merges top-level facets from open response and provides safe fallback", () => {
+  const topFacets = {
+    status_counts: { total: 12, pending: 5, review: 2, doubt: 1, confirmed: 3, skipped: 1 },
+    categories: [{ category: "c1", layer: "construction", total: 12, count: 12 }],
+    stale_unit_count: 2,
+    clearable_stale_count: 0,
+  };
+  const fromOpen = normalizePageQueryResponse(
+    { page: 0, page_size: 40, total: 12, rows: [], details: [] },
+    topFacets,
+  );
+  assert.deepEqual(fromOpen.facets, topFacets);
+
+  const missingAll = normalizePageQueryResponse({ page: 0, page_size: 40, total: 0, rows: [], details: [] });
+  assert.equal(missingAll.facets.status_counts.total, 0);
+  assert.deepEqual(missingAll.facets.categories, []);
 });

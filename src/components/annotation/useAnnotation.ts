@@ -12,9 +12,11 @@ import {
   buildSentenceSegments,
   countLlmExportStatuses,
   dominantOptionId,
+  emptyAnnotationFacets,
   filterLlmExportRows,
   formatLlmReadableText,
   nextRandomSeed,
+  normalizePageQueryResponse,
   percentsToScores,
   resolveNextFocusId,
   scoresToPercents,
@@ -29,6 +31,7 @@ import {
   type Group,
   type LlmExportScope,
   type LlmExportStatus,
+  type OpenPagePayload,
   type Overview,
   type AnnotationRow,
   type Layer,
@@ -90,20 +93,13 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const autoConfirm = ref(readPref("readux.annotation.autoConfirm") !== "false");
   const showTableGloss = ref(readPref("readux.annotation.tableGloss") === "true");
 
-  const emptyFacets = (): AnnotationFacets => ({
-    status_counts: { total: 0, pending: 0, review: 0, doubt: 0, confirmed: 0, skipped: 0 },
-    categories: [],
-    stale_unit_count: 0,
-    clearable_stale_count: 0,
-  });
-
   const rows = shallowRef<AnnotationRow[]>([]);
   const chapters = shallowRef<ReaderChapter[]>([]);
   const total = ref(0);
   const done = ref(new Set<number>());
   const serverPage = ref(0);
   const serverTotal = ref(0);
-  const serverFacets = shallowRef<AnnotationFacets>(emptyFacets());
+  const serverFacets = shallowRef<AnnotationFacets>(emptyAnnotationFacets());
   const bookTotalSamples = ref(0);
   const knownCategories = shallowRef<string[]>([]);
 
@@ -308,7 +304,13 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     };
   }
 
-  function applyPageResponse(res: PageQueryResponse, focusId = 0, focusOffsetInPage = 0) {
+  function applyPageResponse(
+    res: OpenPagePayload,
+    focusId = 0,
+    focusOffsetInPage = 0,
+    fallbackFacets?: AnnotationFacets,
+  ) {
+    const normalized = normalizePageQueryResponse(res, fallbackFacets);
     requestId++;
     inFlightDetailIds = new Set();
     if (!focusId) {
@@ -317,24 +319,24 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       distributionOpenIds.value = new Set();
       expandedIds.value = new Set();
     }
-    serverPage.value = res.page;
-    serverTotal.value = res.total;
-    serverFacets.value = res.facets;
+    serverPage.value = normalized.page;
+    serverTotal.value = normalized.total;
+    serverFacets.value = normalized.facets;
     if (!layer.value && !category.value && !chapter.value && !query.value.trim()) {
-      bookTotalSamples.value = res.facets.status_counts.total;
-      knownCategories.value = res.facets.categories.map((c) => c.category);
+      bookTotalSamples.value = normalized.facets.status_counts.total;
+      knownCategories.value = normalized.facets.categories.map((c) => c.category);
     }
     const nextDetails = new Map<number, AnnotationDetail>();
-    for (const d of res.details) {
+    for (const d of normalized.details) {
       nextDetails.set(d.id, d);
     }
     detailsMap.value = nextDetails;
     detail.value = undefined;
-    rows.value = res.rows;
+    rows.value = normalized.rows;
     const nextId =
-      (focusId && res.rows.some((r) => r.id === focusId) ? focusId : 0) ||
-      res.rows[focusOffsetInPage]?.id ||
-      res.rows[0]?.id ||
+      (focusId && normalized.rows.some((r) => r.id === focusId) ? focusId : 0) ||
+      normalized.rows[focusOffsetInPage]?.id ||
+      normalized.rows[0]?.id ||
       0;
     currentId.value = nextId;
     if (nextId) {
@@ -895,7 +897,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       serverTotal.value = 0;
       bookTotalSamples.value = 0;
       knownCategories.value = [];
-      serverFacets.value = emptyFacets();
+      serverFacets.value = emptyAnnotationFacets();
       total.value = currentId.value = 0;
       detail.value = undefined;
       category.value = chapter.value = query.value = status.value = layer.value = "";
@@ -907,8 +909,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         migrated?: number;
         book_version_status?: BookVersionStatus;
         env?: AnnotationEnvInfo;
-        facets: AnnotationFacets;
-        page: PageQueryResponse;
+        facets?: AnnotationFacets;
+        page: OpenPagePayload;
       }>("open");
       if (disposed || book.value !== targetBook) return;
       chapters.value = result.chapters ?? [];
@@ -916,7 +918,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       done.value = new Set(result.done);
       bookVersionStatus.value = result.book_version_status ?? null;
       if (result.env) envInfo.value = result.env;
-      applyPageResponse(result.page);
+      applyPageResponse(result.page, 0, 0, result.facets);
       if (!result.total) message.value = "该书暂无可分析正文";
       else if (result.migrated) message.value = `已从旧版迁移 ${result.migrated} 条历史标注`;
       openedOk = true;

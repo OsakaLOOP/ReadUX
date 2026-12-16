@@ -591,8 +591,13 @@ fn ensure_live_catalog_loaded(force: bool) -> Result<String, Box<dyn std::error:
             if unchanged {
                 return Ok(readux_core::annotation::catalog_revision());
             }
+            let is_initial = LOADED_STAMP.lock().unwrap().is_none();
             let raw = std::fs::read_to_string(&path)?;
-            let rev = readux_core::annotation::reload_catalog_from_str(&raw)?;
+            let rev = if is_initial && readux_core::annotation::is_bundled_catalog_source(&raw) {
+                readux_core::annotation::catalog_revision()
+            } else {
+                readux_core::annotation::reload_catalog_from_str(&raw)?
+            };
             *LOADED_STAMP.lock().unwrap() = Some(LoadedCatalogStamp {
                 path,
                 modified,

@@ -117,6 +117,40 @@ export interface AnnotationFacets {
   clearable_stale_count: number;
 }
 
+export type OpenPagePayload = Omit<PageQueryResponse, "facets"> & {
+  facets?: AnnotationFacets;
+};
+
+/** 生成空的聚合筛选统计结构，避免页面状态出现未定义字段。 */
+export function emptyAnnotationFacets(): AnnotationFacets {
+  return {
+    status_counts: { total: 0, pending: 0, review: 0, doubt: 0, confirmed: 0, skipped: 0 },
+    categories: [],
+    stale_unit_count: 0,
+    clearable_stale_count: 0,
+  };
+}
+
+/** 将 open 或 query_page 返回的分页负载规范化为完整的 PageQueryResponse。 */
+export function normalizePageQueryResponse(
+  res: OpenPagePayload,
+  fallbackFacets?: AnnotationFacets,
+): PageQueryResponse {
+  const facets = res.facets ?? fallbackFacets ?? emptyAnnotationFacets();
+  const baseCounts = emptyAnnotationFacets().status_counts;
+  return {
+    ...res,
+    rows: res.rows ?? [],
+    details: res.details ?? [],
+    facets: {
+      status_counts: { ...baseCounts, ...facets.status_counts },
+      categories: facets.categories ?? [],
+      stale_unit_count: facets.stale_unit_count ?? 0,
+      clearable_stale_count: facets.clearable_stale_count ?? 0,
+    },
+  };
+}
+
 export interface PageQueryResponse {
   page: number;
   page_size: number;
