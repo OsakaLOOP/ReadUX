@@ -3466,36 +3466,109 @@ dependencies = [
 ]
 
 [[package]]
-name = "readux-core"
+name = "readux-annotation"
 version = "0.1.0"
 dependencies = [
- "aho-corasick",
- "ammonia",
- "chrono",
- "cjclassifier",
- "encoding_rs",
- "flate2",
- "getrandom 0.2.17",
- "html5ever 0.39.0",
- "imagesize",
- "log",
- "ort",
+ "readux-construction",
+ "readux-core",
+ "readux-import",
  "readux-nlp",
- "regex",
+ "readux-storage",
  "rmp-serde",
- "roxmltree",
  "rusqlite",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "readux-cli"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "readux-annotation",
+ "readux-construction",
+ "readux-core",
+ "readux-import",
+ "readux-nlp",
+ "readux-storage",
+ "serde_json",
+ "vibrato",
+]
+
+[[package]]
+name = "readux-construction"
+version = "0.1.0"
+dependencies = [
+ "readux-nlp",
  "serde",
  "serde_json",
  "sha2",
  "thiserror 1.0.69",
- "tokenizers",
+]
+
+[[package]]
+name = "readux-core"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "flate2",
+ "getrandom 0.2.17",
+ "log",
+ "readux-construction",
+ "readux-dictionary",
+ "readux-import",
+ "readux-nlp",
+ "readux-storage",
+ "readux-system1",
+ "rmp-serde",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "unicode-normalization",
+ "windows-sys 0.61.2",
+ "zstd",
+]
+
+[[package]]
+name = "readux-dictionary"
+version = "0.1.0"
+dependencies = [
+ "aho-corasick",
+ "ammonia",
+ "flate2",
+ "log",
+ "readux-import",
+ "readux-nlp",
+ "regex",
+ "rmp-serde",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
+ "unicode-normalization",
+ "zstd",
+]
+
+[[package]]
+name = "readux-import"
+version = "0.1.0"
+dependencies = [
+ "cjclassifier",
+ "encoding_rs",
+ "html5ever 0.39.0",
+ "imagesize",
+ "log",
+ "readux-nlp",
+ "regex",
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 1.0.69",
  "unicode-normalization",
  "unicode-segmentation",
- "vibrato",
- "windows-sys 0.61.2",
  "zip",
- "zstd",
 ]
 
 [[package]]
@@ -3511,12 +3584,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "readux-storage"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "encoding_rs",
+ "imagesize",
+ "log",
+ "readux-import",
+ "readux-nlp",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 1.0.69",
+]
+
+[[package]]
+name = "readux-system1"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "ort",
+ "readux-nlp",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokenizers",
+]
+
+[[package]]
 name = "readux-wasm"
 version = "0.1.0"
 dependencies = [
  "flate2",
  "getrandom 0.2.17",
  "js-sys",
+ "readux-construction",
  "readux-core",
  "readux-nlp",
  "rmp-serde",
@@ -3707,17 +3811,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b838eba278d213a8beaf485bd313fd580ca4505a00d5871caeb1457c55322cae"
 dependencies = [
  "bitflags 2.13.0",
- "chrono",
- "csv",
  "fallible-iterator",
  "fallible-streaming-iterator",
  "hashlink",
  "libsqlite3-sys",
- "serde_json",
  "smallvec 1.15.2",
- "time",
- "url",
- "uuid",
 ]
 
 [[package]]
@@ -4463,6 +4561,7 @@ name = "tauri-app"
 version = "0.1.3"
 dependencies = [
  "flate2",
+ "readux-annotation",
  "readux-core",
  "reqwest",
  "serde",

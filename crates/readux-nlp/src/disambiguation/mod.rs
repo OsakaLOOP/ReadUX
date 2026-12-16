@@ -1,12 +1,11 @@
 mod attachment;
 pub mod schema;
-mod sense;
 use crate::{
     external::FastHasher128,
     model::MorphemeToken,
     phrase::{
-        clause, AnalysisStatus, ClauseKind, LogicalSentence, NormalizedBunsetsu, QuoteScope,
-        SyntacticClause, TokenIdentity, UdPos,
+        clause, ClauseKind, LogicalSentence, NormalizedBunsetsu, QuoteScope, SyntacticClause,
+        TokenIdentity, UdPos,
     },
 };
 pub use schema::*;
@@ -30,7 +29,7 @@ impl DisambiguationEngine for NoOpDisambiguationEngine {
     }
 }
 
-pub(crate) struct Pipeline<'a> {
+pub struct Pipeline<'a> {
     pub engine: &'a mut dyn DisambiguationEngine,
     pub artifact: DisambiguationArtifact,
     /// 按句子索引惰性缓存的规范化句文本，仅在实际存在裁决点时计算。
@@ -53,7 +52,7 @@ impl<'a> Pipeline<'a> {
     }
 
     /// 从预构建的 Layer B1 句子与 L7 裁决快照恢复流水线，供 L9 单独重算复用。
-    pub(crate) fn from_l7_snapshot(
+    pub fn from_l7_snapshot(
         engine: &'a mut dyn DisambiguationEngine,
         sentences: Vec<SentenceInput>,
         l7_decisions: Vec<DecisionRecord>,
@@ -191,7 +190,15 @@ impl<'a> Pipeline<'a> {
         }
     }
 
-    pub fn decide(&mut self, mut points: Vec<DecisionPoint>) -> std::ops::Range<usize> {
+    pub fn decide(&mut self, points: Vec<DecisionPoint>) -> std::ops::Range<usize> {
+        self.decide_with_revisions(points, &|_| String::new())
+    }
+
+    pub fn decide_with_revisions(
+        &mut self,
+        mut points: Vec<DecisionPoint>,
+        resolve_entry_revision: &dyn Fn(&str) -> String,
+    ) -> std::ops::Range<usize> {
         let first = self.artifact.decisions.len();
         points.sort_by_key(|p| p.logical_sentence_idx);
         let mut option_indices: Vec<usize> = Vec::new();
@@ -238,7 +245,7 @@ impl<'a> Pipeline<'a> {
                     format!("{base_anchor}#{}", *seen)
                 };
 
-                let entry_rev = target_entry_revision(&p.target);
+                let entry_rev = target_entry_revision(&p.target, resolve_entry_revision);
                 p.analysis_sig = compute_analysis_sig_with_order(
                     &entry_rev,
                     p,
@@ -378,13 +385,14 @@ fn compute_analysis_sig_with_order(
     h.finish_hex()
 }
 
-fn target_entry_revision(target: &DecisionTarget) -> String {
+fn target_entry_revision(
+    target: &DecisionTarget,
+    resolve_entry_revision: &dyn Fn(&str) -> String,
+) -> String {
     match target {
         DecisionTarget::L9Relation { entry_id, .. }
         | DecisionTarget::L9Construction { entry_id, .. }
-        | DecisionTarget::L9MorphologyGroup { entry_id, .. } => {
-            crate::construction::entry_revision(entry_id)
-        }
+        | DecisionTarget::L9MorphologyGroup { entry_id, .. } => resolve_entry_revision(entry_id),
         DecisionTarget::L7Attachment { pattern, .. } => {
             format!("l7:{}:{}", crate::phrase::ALGORITHM_REVISION, pattern)
         }

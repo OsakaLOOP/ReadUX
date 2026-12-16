@@ -6,7 +6,8 @@ use crate::{
     performance::PerformanceEvent,
     session_projection::{project_lookup_group, project_session_document},
 };
-use readux_nlp::{model::UnifiedDocument, routing::RegisterPolicy};
+use readux_construction::model::UnifiedDocument;
+use readux_nlp::routing::RegisterPolicy;
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{json, Value};
 use std::{
@@ -1663,7 +1664,7 @@ mod tests {
         session.request_range([0, 1]).unwrap();
         let (prepared, routing) = session.plan.unit_input(0);
         let dummy_doc = Arc::new(
-            readux_nlp::unify::unify_with_sources(
+            readux_construction::unify::unify_with_sources(
                 &prepared,
                 readux_nlp::model::SourceAnalysis {
                     runs: Vec::new(),

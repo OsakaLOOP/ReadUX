@@ -10,9 +10,11 @@ import sqlite3
 import subprocess
 import time
 
+from cargo_target import resolve_cargo_target_dir
 from generate_grammar_guide_analysis import request
 
 ROOT = Path(__file__).resolve().parents[1]
+TARGET_DIR = resolve_cargo_target_dir(ROOT)
 PHRASE_CACHE_SCHEMA = "readux.phrase-artifact.v1"
 PHRASE_CACHE_REVISION = 5
 CONSTRUCTION_CACHE_SCHEMA = "readux.construction-artifact.v3"
@@ -78,7 +80,7 @@ def main():
     parser.add_argument("--title", default="わたしが恋人になれるわけないじゃん、ムリムリ！")
     parser.add_argument("--book-id", help="按书库 ID 精确选择图书")
     parser.add_argument("--library", type=Path, default=Path.home() / "Documents/ReadUX Library")
-    parser.add_argument("--service", type=Path, default=ROOT / "target/release/readux-nlp.exe")
+    parser.add_argument("--service", type=Path, default=TARGET_DIR / "release/readux-nlp.exe")
     parser.add_argument("--version", default=time.strftime("%Y%m%d"))
     parser.add_argument("--work-dir", type=Path, default=ROOT / "data/edgeone-cache")
     parser.add_argument("--max-units", type=int, help="仅生成前 N 个单元的静态样例快照（默认全书）")

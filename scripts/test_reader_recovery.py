@@ -8,6 +8,7 @@ import shutil
 import signal
 import subprocess
 import tempfile
+from cargo_target import resolve_cargo_target_dir
 import time
 
 from test_reader_pipeline import ROOT
@@ -59,7 +60,7 @@ def control_fields(update):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--binary", type=Path, default=ROOT / "target/debug/readux-nlp.exe")
+    parser.add_argument("--binary", type=Path, default=resolve_cargo_target_dir(ROOT) / "debug/readux-nlp.exe")
     parser.add_argument("--portable", type=Path, default=ROOT / "packages/ReadUX-insider-portable-win64")
     parser.add_argument("--report", type=Path, default=ROOT / ".agents/analysis/reader-recovery.json")
     args = parser.parse_args()

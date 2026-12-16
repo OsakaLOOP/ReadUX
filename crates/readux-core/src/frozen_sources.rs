@@ -369,6 +369,38 @@ impl FrozenSourceStore {
             tx.commit().map_err(|e|e.to_string())
         })
     }
+}
+
+impl readux_system1::FrozenDisambiguationStore for FrozenSourceStore {
+    fn disambiguation_ids(
+        &self,
+        text: &str,
+        resolver: &str,
+        model: &str,
+    ) -> Result<Vec<String>, String> {
+        self.disambiguation_ids(text, resolver, model)
+    }
+
+    fn disambiguation_outcomes(
+        &self,
+        text: &str,
+        resolver: &str,
+        model: &str,
+    ) -> Result<Vec<readux_nlp::disambiguation::DecisionOutcome>, String> {
+        self.disambiguation_outcomes(text, resolver, model)
+    }
+
+    fn put_disambiguation(
+        &self,
+        text: &str,
+        model: &str,
+        outcomes: &[readux_nlp::disambiguation::DecisionOutcome],
+    ) -> Result<(), String> {
+        self.put_disambiguation(text, model, outcomes)
+    }
+}
+
+impl FrozenSourceStore {
 
     pub fn put_external(
         &self,

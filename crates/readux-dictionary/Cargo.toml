@@ -1,0 +1,25 @@
+[package]
+name = "readux-dictionary"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[features]
+default = ["desktop"]
+desktop = ["dep:rusqlite", "dep:zstd"]
+
+[dependencies]
+aho-corasick = { workspace = true }
+ammonia = { workspace = true }
+flate2 = { workspace = true }
+log = { workspace = true }
+readux-import = { path = "../readux-import" }
+readux-nlp = { path = "../readux-nlp" }
+regex = { workspace = true }
+rmp-serde = { workspace = true }
+rusqlite = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+unicode-normalization = { workspace = true }
+zstd = { workspace = true, optional = true }

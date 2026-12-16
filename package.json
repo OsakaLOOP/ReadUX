@@ -9,7 +9,7 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "acceptance": "npm run morphology:build && npm run constructions:build && cargo build -p readux-core --bin readux-nlp && vite --host 127.0.0.1 --port 1420",
+    "acceptance": "npm run morphology:build && npm run constructions:build && cargo build -p readux-cli --bin readux-nlp && vite --host 127.0.0.1 --port 1420",
     "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run_channel.ps1 -Channel dev",
     "dev:tauri": "npm run morphology:build && npm run constructions:build && tauri dev",
     "setup:dev": "python -X utf8 scripts/setup_dev_resources.py",
@@ -40,8 +40,8 @@
     "test:taskbar-icon": "node scripts/verify_taskbar_icon.mjs",
     "check:fast": "npm run morphology:check && npm run constructions:check && python -X utf8 scripts/build_grammar_catalog.py --check && npx vue-tsc --noEmit && npm run test:ui:quiet && npm run test:backend:quiet",
     "check:tauri": "node scripts/check_tauri.mjs -q",
-    "check:rust": "cargo test -p readux-nlp --lib -q && cargo test -p readux-core --lib -q && cargo check -p readux-core -q && npm run check:tauri",
-    "check:full": "npm run check:fast && cargo test -p readux-nlp -p readux-core --lib -q && cargo test -p readux-core --test l7_foundation --test p4_language --test wasm_parity --test frozen_inheritance -q && cargo test -p readux-core --test l9_construction_regression l9_all_regression_cases_on_real_unidic -q && npm run wasm:build && npm run wasm:verify && npm run web:build",
+    "check:rust": "cargo test -p readux-nlp -p readux-construction -p readux-import -p readux-dictionary -p readux-storage -p readux-core -p readux-annotation --lib -q && cargo check -p readux-cli -p readux-system1 -q && npm run check:tauri",
+    "check:full": "npm run check:fast && cargo test -p readux-nlp -p readux-construction -p readux-import -p readux-dictionary -p readux-storage -p readux-core -p readux-annotation --lib -q && cargo test -p readux-core --test l7_foundation --test p4_language --test wasm_parity --test frozen_inheritance -q && cargo test -p readux-core --test l9_construction_regression l9_all_regression_cases_on_real_unidic -q && npm run wasm:build && npm run wasm:verify && npm run web:build",
     "hooks:install": "node scripts/install_hooks.mjs",
     "prepare": "node scripts/install_hooks.mjs",
     "preview": "vite preview",

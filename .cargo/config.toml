@@ -1,0 +1,13 @@
+# Windows MSVC 启用 Rust 内置 LLD 多线程链接器并关闭 PDB 生成，降低链接耗时与 target 体积。
+[target.x86_64-pc-windows-msvc]
+linker = "rust-lld"
+rustflags = [
+    "-C", "linker-flavor=lld-link",
+    "-C", "link-arg=/DEBUG:NONE",
+]
+
+# WASM 目标默认开启 simd128，与 build_wasm.mjs 保持一致。
+[target.wasm32-unknown-unknown]
+rustflags = [
+    "-C", "target-feature=+simd128",
+]

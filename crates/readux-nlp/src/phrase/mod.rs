@@ -18,7 +18,7 @@ pub const SCHEMA: &str = "readux.phrase-artifact.v1";
 pub const ALGORITHM_REVISION: u32 = 8;
 
 /// 判断表面形是否为连体同位引述形式（という／といった 及其汉字异体），统一读取共享词表。
-pub(crate) fn is_toiu_appositive_surface(surface: &str) -> bool {
+pub fn is_toiu_appositive_surface(surface: &str) -> bool {
     crate::lexicon::in_orthography("toiu_appositive_surfaces", surface)
 }
 
@@ -567,7 +567,7 @@ pub fn analyze(
         &mut crate::disambiguation::Pipeline::new(&mut crate::disambiguation::NoOpDisambiguationEngine))
 }
 
-pub(crate) fn analyze_with_pipeline(
+pub fn analyze_with_pipeline(
     text: &str,
     source_tokens: &[ProviderToken],
     morphemes: &[MorphemeToken],

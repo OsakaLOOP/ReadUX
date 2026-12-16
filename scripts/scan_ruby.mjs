@@ -1,12 +1,18 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { readFile, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveCargoTargetDir } from './cargo_target.mjs';
 
 const [source, output] = process.argv.slice(2);
 if (!source || !output) throw new Error('用法：node scripts/scan_ruby.mjs 正文路径 报告路径');
 const root = fileURLToPath(new URL('../', import.meta.url));
-const executable = fileURLToPath(new URL(`../target/debug/readux-nlp${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url));
+const executable = resolve(
+  resolveCargoTargetDir(root),
+  'debug',
+  `readux-nlp${process.platform === 'win32' ? '.exe' : ''}`,
+);
 const lines = (await readFile(source, 'utf8')).split(/\r?\n/);
 const child = spawn(executable, ['stdio'], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true });
 const responses = createInterface({ input: child.stdout });

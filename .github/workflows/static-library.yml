@@ -99,7 +99,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "morphology:build failed" }
           npm run constructions:build
           if ($LASTEXITCODE -ne 0) { throw "constructions:build failed" }
-          cargo build --release -p readux-core --bin readux-nlp
+          cargo build --release -p readux-cli --bin readux-nlp
           if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
           if (-not (Test-Path "target/release/readux-nlp.exe")) {
             throw "Missing target/release/readux-nlp.exe"

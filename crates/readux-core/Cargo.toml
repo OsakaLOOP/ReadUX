@@ -5,46 +5,42 @@ edition = "2021"
 license = "Apache-2.0"
 
 [lib]
-crate-type = ["lib", "cdylib"]
-
-[[bin]]
-name = "readux-nlp"
-path = "src/bin/readux-nlp.rs"
-required-features = ["desktop"]
+crate-type = ["rlib"]
 
 [features]
 default = ["desktop"]
-desktop = ["dep:rusqlite", "dep:zstd", "dep:chrono", "dep:ort", "dep:tokenizers"]
+desktop = [
+    "dep:readux-storage",
+    "dep:readux-system1",
+    "readux-dictionary/desktop",
+    "dep:rusqlite",
+    "dep:zstd",
+    "dep:chrono",
+    "dep:rmp-serde",
+]
 
 [dependencies]
-ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "load-dynamic"], optional = true }
-tokenizers = { version = "0.22", default-features = false, features = ["fancy-regex"], optional = true }
+chrono = { workspace = true, optional = true }
+flate2 = { workspace = true }
+log = { workspace = true }
+readux-construction = { path = "../readux-construction" }
+readux-dictionary = { path = "../readux-dictionary", default-features = false }
+readux-import = { path = "../readux-import" }
 readux-nlp = { path = "../readux-nlp" }
-vibrato = { path = "../../vendor/vibrato", version = "0.5.2" }
-aho-corasick = "1.1"
-rusqlite = { version = "0.31", features = ["bundled", "bundled-full"], optional = true }
-serde = { version = "1", features = ["derive", "rc"] }
-serde_json = "1"
-rmp-serde = "1.3"
-unicode-segmentation = "1.11"
-unicode-normalization = "0.1"
-log = "0.4"
-thiserror = "1"
-chrono = { version = "0.4", features = ["serde"], optional = true }
-sha2 = "0.10"
-ammonia = "4"
-html5ever = "0.39"
-regex = "1"
-flate2 = "1"
-zstd = { version = "0.13", optional = true }
-roxmltree = "0.21"
-zip = { version = "4", default-features = false, features = ["deflate"] }
-imagesize = "0.14"
-cjclassifier = "0.1"
-encoding_rs = "0.8"
+readux-storage = { path = "../readux-storage", optional = true }
+readux-system1 = { path = "../readux-system1", optional = true }
+rmp-serde = { workspace = true, optional = true }
+rusqlite = { workspace = true, optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+zstd = { workspace = true, optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.2", features = ["js"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security"] }
+windows-sys = { workspace = true }
+
+[dev-dependencies]
+sha2 = { workspace = true }
+unicode-normalization = { workspace = true }

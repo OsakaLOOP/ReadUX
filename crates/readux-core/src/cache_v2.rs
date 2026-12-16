@@ -10,7 +10,8 @@
 
 use crate::dictionary::targets::LookupTargetGroup;
 use crate::sqlite_pool::{configure_wal_connection, SqliteReadPool};
-use readux_nlp::{model::UnifiedDocument, unify::LayerB1Base};
+use readux_construction::model::UnifiedDocument;
+use readux_nlp::unify::LayerB1Base;
 use rusqlite::{params, Connection};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

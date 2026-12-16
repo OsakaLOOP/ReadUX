@@ -10,7 +10,7 @@ mod adverb_acceptance {
     include!("tests.rs");
 }
 
-pub(crate) use probe::{probe_construction_inflection, ProbedInflectionStep};
+pub use probe::{probe_construction_inflection, ProbedInflectionResult, ProbedInflectionStep};
 
 use crate::{
     adverb::Capabilities,

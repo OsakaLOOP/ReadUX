@@ -19,14 +19,17 @@ import subprocess
 import sys
 from typing import Any
 
+from cargo_target import resolve_cargo_target_dir
+
 ROOT = Path(__file__).resolve().parents[1]
-DEBUG_BIN = ROOT / "target" / "debug" / ("readux-nlp.exe" if sys.platform == "win32" else "readux-nlp")
+TARGET_DIR = resolve_cargo_target_dir(ROOT)
+DEBUG_BIN = TARGET_DIR / "debug" / ("readux-nlp.exe" if sys.platform == "win32" else "readux-nlp")
 
 
 def _resolve_cmd(subargs: list[str], force_build: bool) -> list[str]:
     if not force_build and DEBUG_BIN.is_file():
         return [str(DEBUG_BIN), *subargs]
-    return ["cargo", "run", "-q", "-p", "readux-core", "--bin", "readux-nlp", "--", *subargs]
+    return ["cargo", "run", "-q", "-p", "readux-cli", "--bin", "readux-nlp", "--", *subargs]
 
 
 def run_inspect(text: str, mode: str, force_build: bool, use_ginza: bool) -> dict[str, Any]:

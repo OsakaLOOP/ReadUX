@@ -11,21 +11,21 @@ use crate::{
 };
 
 #[derive(Debug, Clone)]
-pub(crate) struct ProbedInflectionStep {
-    pub(crate) operator_id: String,
-    pub(crate) kind: String,
-    pub(crate) label: String,
-    pub(crate) char_range: [usize; 2],
-    pub(crate) morpheme_indices: Vec<usize>,
+pub struct ProbedInflectionStep {
+    pub operator_id: String,
+    pub kind: String,
+    pub label: String,
+    pub char_range: [usize; 2],
+    pub morpheme_indices: Vec<usize>,
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct ProbedInflectionResult {
-    pub(crate) steps: Vec<ProbedInflectionStep>,
-    pub(crate) final_state: MorphologyState,
-    pub(crate) anchor_cform: String,
-    pub(crate) tail_char_range: Option<[usize; 2]>,
-    pub(crate) tail_morpheme_indices: Vec<usize>,
+pub struct ProbedInflectionResult {
+    pub steps: Vec<ProbedInflectionStep>,
+    pub final_state: MorphologyState,
+    pub anchor_cform: String,
+    pub tail_char_range: Option<[usize; 2]>,
+    pub tail_morpheme_indices: Vec<usize>,
 }
 
 fn is_boundary_stop_op(kind: &str, accept_ops: &[String]) -> bool {
@@ -493,7 +493,7 @@ fn simulate_from_pos(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn probe_construction_inflection(
+pub fn probe_construction_inflection(
     source: &[ProviderToken],
     morphemes: &[MorphemeToken],
     morphology: &MorphologyArtifact,

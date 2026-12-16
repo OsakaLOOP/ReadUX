@@ -7,8 +7,10 @@ import time
 from pathlib import Path
 
 
+from cargo_target import resolve_cargo_target_dir
+
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_BINARY = ROOT / "target" / "debug" / "readux-nlp.exe"
+DEFAULT_BINARY = resolve_cargo_target_dir(ROOT) / "debug" / "readux-nlp.exe"
 DEFAULT_REPORT = ROOT / ".agents" / "analysis" / "reader-pipeline-test.json"
 TEXT = "七日は警察署へ向かった。彼女は窓の外を見て、ゆっくり歩いている。\n" * 48
 

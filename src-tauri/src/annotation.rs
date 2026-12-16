@@ -10,7 +10,7 @@ use tauri_plugin_dialog::DialogExt;
 pub(crate) enum Action {
     Read,
     Overview,
-    QueryPage(readux_core::annotation::PageQuery),
+    QueryPage(readux_annotation::PageQuery),
     Reload { ids: Option<Vec<i64>>, #[serde(default)] #[allow(dead_code)] synced: bool },
     RefreshUnit { #[serde(default)] text: Option<String>, index: usize },
     RefreshStale { #[serde(default)] book_only: bool },
@@ -479,7 +479,7 @@ fn root() -> std::path::PathBuf {
         .to_owned()
 }
 
-fn env_info(work: &readux_core::annotation::Workspace) -> Value {
+fn env_info(work: &readux_annotation::Workspace) -> Value {
     let repo = root();
     let live_catalog = repo
         .join("configs/unidic-nlp/constructions/compiled/construction_matcher.json")
@@ -489,11 +489,11 @@ fn env_info(work: &readux_core::annotation::Workspace) -> Value {
     let worktree_global_db = in_worktree && !db_path.starts_with(&repo);
     let write_protection = work
         .write_protection_status()
-        .unwrap_or(readux_core::annotation::WriteProtectionStatus::Writable);
+        .unwrap_or(readux_annotation::WriteProtectionStatus::Writable);
     json!({
         "db_path": db_path.to_string_lossy(),
         "catalog_source": if live_catalog { "live_file" } else { "bundled" },
-        "catalog_revision": readux_core::annotation::catalog_revision(),
+        "catalog_revision": readux_annotation::catalog_revision(),
         "in_worktree": in_worktree,
         "worktree_global_db": worktree_global_db,
         "write_protection": write_protection,
@@ -624,14 +624,14 @@ fn ensure_live_catalog_loaded(force: bool) -> Result<String, Box<dyn std::error:
                     .is_some_and(|s| s.path == path && s.modified == modified && s.len == len)
             };
             if unchanged {
-                return Ok(readux_core::annotation::catalog_revision());
+                return Ok(readux_annotation::catalog_revision());
             }
             let is_initial = LOADED_STAMP.lock().unwrap().is_none();
             let raw = std::fs::read_to_string(&path)?;
-            let rev = if is_initial && readux_core::annotation::is_bundled_catalog_source(&raw) {
-                readux_core::annotation::catalog_revision()
+            let rev = if is_initial && readux_annotation::is_bundled_catalog_source(&raw) {
+                readux_annotation::catalog_revision()
             } else {
-                readux_core::annotation::reload_catalog_from_str(&raw)?
+                readux_annotation::reload_catalog_from_str(&raw)?
             };
             *LOADED_STAMP.lock().unwrap() = Some(LoadedCatalogStamp {
                 path,
@@ -641,7 +641,7 @@ fn ensure_live_catalog_loaded(force: bool) -> Result<String, Box<dyn std::error:
             return Ok(rev);
         }
     }
-    Ok(readux_core::annotation::catalog_revision())
+    Ok(readux_annotation::catalog_revision())
 }
 
 fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::error::Error>> {

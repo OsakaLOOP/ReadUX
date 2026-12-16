@@ -1,9 +1,9 @@
 //! 统一词元、结构证据和语言规则的应用层分析。
+use readux_construction::model::UnifiedDocument;
 use readux_nlp::{
     application::{ApplicationArtifact, Explanation, LexicalDecision, ReadingUnit},
     expression::{ExpressionOccurrence, ExpressionStatus},
     grammar::{GrammarOccurrence, GrammarStatus},
-    model::UnifiedDocument,
     rules::{self, Rule, RuleMatch},
 };
 use std::collections::{BTreeMap, BTreeSet};

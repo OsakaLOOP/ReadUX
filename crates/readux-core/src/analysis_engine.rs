@@ -13,11 +13,16 @@ use crate::{
     providers::ProviderManager,
     rule_store::{RuleSnapshot, RuleStore},
 };
+use readux_construction::{
+    construction::{self, ConstructionArtifact},
+    disambiguation::DisambiguationArtifact,
+    model::UnifiedDocument,
+    unify::{run_l9_disambiguation_only, unify_with_engine},
+};
 use readux_nlp::{
     external::{fast_digest, FastHasher128, SourceArtifact},
     model::{
-        MorphemeToken, QueryForm, Register, RegisterRouting, SourceAnalysis, SourceRun,
-        StageTiming, UnifiedDocument,
+        MorphemeToken, QueryForm, Register, RegisterRouting, SourceAnalysis, SourceRun, StageTiming,
     },
     prepare::PreparedText,
     sources::UniDicProvider,
@@ -161,8 +166,8 @@ impl DictionaryPool {
 pub struct AnnotationL9Output {
     pub text: String,
     pub sentence_starts: Vec<usize>,
-    pub construction: readux_nlp::construction::ConstructionArtifact,
-    pub disambiguation: readux_nlp::disambiguation::DisambiguationArtifact,
+    pub construction: ConstructionArtifact,
+    pub disambiguation: DisambiguationArtifact,
     pub has_external_sources: bool,
     pub hit_layer_b1: bool,
 }
@@ -363,9 +368,9 @@ impl AnalysisEngine {
             "schema": readux_nlp::model::SCHEMA,
             "phrase_schema": readux_nlp::phrase::SCHEMA,
             "phrase_revision": readux_nlp::phrase::ALGORITHM_REVISION,
-            "construction_schema": readux_nlp::construction::SCHEMA,
-            "construction_revision": readux_nlp::construction::ALGORITHM_REVISION,
-            "construction_catalog_revision": readux_nlp::construction::catalog_revision(),
+            "construction_schema": construction::SCHEMA,
+            "construction_revision": construction::ALGORITHM_REVISION,
+            "construction_catalog_revision": construction::catalog_revision(),
             "complete_cache_version": COMPLETE_UNIT_CACHE_VERSION,
             "providers": [
                 {"register":"cwj", "available": self.paths.cwj.is_file(), "loaded": self.cwj_provider.get().is_some()},
@@ -418,9 +423,9 @@ impl AnalysisEngine {
         key_hasher.update_str(readux_nlp::model::SCHEMA);
         key_hasher.update_str(readux_nlp::phrase::SCHEMA);
         key_hasher.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
-        key_hasher.update_str(readux_nlp::construction::SCHEMA);
-        key_hasher.update_u64(readux_nlp::construction::ALGORITHM_REVISION as u64);
-        key_hasher.update_str(&readux_nlp::construction::catalog_revision());
+        key_hasher.update_str(construction::SCHEMA);
+        key_hasher.update_u64(construction::ALGORITHM_REVISION as u64);
+        key_hasher.update_str(&construction::catalog_revision());
         key_hasher.update_str(morphology_config_digest());
         #[cfg(debug_assertions)]
         {
@@ -448,7 +453,7 @@ impl AnalysisEngine {
         let sources = artifacts.iter().map(|a| SourceArtifact::from_syntax(a, &prepared.text))
             .collect::<Result<Vec<_>, _>>()?;
         let mut execution = self.system1.start(&self.frozen, &prepared.mapping.text_sha256, live, settings.auto_freeze_sources);
-        let mut document = readux_nlp::unify::unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
+        let mut document = unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
         execution.finish();
         if let Some(value) = grammar {
             readux_nlp::grammar::validate(&value, &document.text, &document.morphemes)?;
@@ -702,9 +707,9 @@ impl AnalysisEngine {
         b_hasher.update_str(readux_nlp::model::SCHEMA);
         b_hasher.update_str(readux_nlp::phrase::SCHEMA);
         b_hasher.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
-        b_hasher.update_str(readux_nlp::construction::SCHEMA);
-        b_hasher.update_u64(readux_nlp::construction::ALGORITHM_REVISION as u64);
-        b_hasher.update_str(&readux_nlp::construction::catalog_revision());
+        b_hasher.update_str(construction::SCHEMA);
+        b_hasher.update_u64(construction::ALGORITHM_REVISION as u64);
+        b_hasher.update_str(&construction::catalog_revision());
         b_hasher.update_str(&readux_nlp::lexicon::l7_lexicon_digest());
         b_hasher.update_str(&readux_nlp::lexicon::l9_lexicon_digest());
         b_hasher.update_str(morphology_config_digest());
@@ -1179,7 +1184,7 @@ impl AnalysisEngine {
             settings.auto_freeze_sources,
         );
         let (construction, disambiguation) =
-            readux_nlp::unify::run_l9_disambiguation_only(&base, &mut execution);
+            run_l9_disambiguation_only(&base, &mut execution);
         let _ = execution.finish();
         let sentence_starts = base
             .phrase
@@ -1320,7 +1325,7 @@ impl AnalysisEngine {
             settings.auto_freeze_sources,
         );
         let mut value =
-            readux_nlp::unify::unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
+            unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
         let decisions_frozen = execution.finish();
         let unify_timing = StageTiming::new("unify", unify_started);
         value.stage_timings = vec![unidic_timing, ginza_timing, unify_timing];
@@ -1488,7 +1493,7 @@ impl AnalysisEngine {
         let settings = self.settings_snapshot()?;
         let mut execution = self.system1.start(&self.frozen, &prepared.mapping.text_sha256,
             settings.source_policy == SourcePolicy::LiveOnly, settings.auto_freeze_sources);
-        let mut value = readux_nlp::unify::unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
+        let mut value = unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
         execution.finish();
         let unify_timing = StageTiming::new("unify", unify_started);
         let lookup_started = Instant::now();
@@ -1508,7 +1513,7 @@ impl AnalysisEngine {
         let doc = self.cache_v2.get_layer_b(b_key)?;
         if doc.schema != readux_nlp::model::SCHEMA
             || doc.phrase.schema != readux_nlp::phrase::SCHEMA
-            || doc.construction.schema != readux_nlp::construction::SCHEMA
+            || doc.construction.schema != construction::SCHEMA
             || doc.text.len() != prepared.text.len()
             || doc.external_sources.is_empty()
         {
@@ -1598,7 +1603,7 @@ impl AnalysisEngine {
         for artifact in &sources { artifact.validate_lightweight(prepared.text.chars().count())?; }
         let mut execution = self.system1.start(&self.frozen, &prepared.mapping.text_sha256,
             settings.source_policy == SourcePolicy::LiveOnly, settings.auto_freeze_sources);
-        let mut updated = readux_nlp::unify::unify_with_engine(
+        let mut updated = unify_with_engine(
             &prepared,
             document.source.clone(),
             document.routing.clone(),
@@ -1714,8 +1719,12 @@ impl AnalysisEngine {
         }
         let indexed = self.with_dictionary("lookup_targets", actor, |dictionary, event| {
             let build_started = Instant::now();
-            let (group, timing) =
-                crate::dictionary::targets::build_profiled(dictionary, document, range, &[])?;
+            let (group, timing) = crate::dictionary::targets::build_profiled(
+                dictionary,
+                &document.pre_l9_view(),
+                range,
+                &[],
+            )?;
             event.target_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
             event.database_ms = timing.database_ms;
             Ok(Arc::new(IndexedLookupTargetGroup::new(group)))
@@ -1733,7 +1742,7 @@ impl AnalysisEngine {
             let build_started = Instant::now();
             let (group, timing) = crate::dictionary::targets::build_profiled_with_options(
                 dictionary,
-                document,
+                &document.pre_l9_view(),
                 [0, document.characters],
                 &[],
                 true,

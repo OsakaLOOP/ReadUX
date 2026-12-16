@@ -8,6 +8,7 @@ license = "Apache-2.0"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+readux-construction = { path = "../readux-construction" }
 readux-nlp = { path = "../readux-nlp" }
 readux-core = { path = "../readux-core", default-features = false }
 flate2 = "1"

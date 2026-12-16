@@ -7,9 +7,12 @@ import re
 import subprocess
 from pathlib import Path
 
+from cargo_target import resolve_cargo_target_dir
+
 ROOT = Path(__file__).resolve().parents[1]
+TARGET_DIR = resolve_cargo_target_dir(ROOT)
 PARTICLES = ROOT / "configs/grammar/particles.json"
-SERVICE = ROOT / "target/debug/readux-nlp.exe"
+SERVICE = TARGET_DIR / "debug/readux-nlp.exe"
 
 
 def request(process, command, **payload):

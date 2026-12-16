@@ -8,18 +8,22 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from cargo_target import resolve_cargo_target_dir  # noqa: E402
+
+TARGET_DIR = resolve_cargo_target_dir(ROOT)
 
 
 def resolve_service_binary(requested: Path) -> Path:
     candidates = [
         requested,
-        ROOT / "target/release/readux-nlp.exe",
-        ROOT / "target/debug/readux-nlp.exe",
+        TARGET_DIR / "release/readux-nlp.exe",
+        TARGET_DIR / "debug/readux-nlp.exe",
     ]
     existing = [p.resolve() for p in candidates if p.is_file()]
     if not existing:
         raise FileNotFoundError(
-            f"未找到 readux-nlp 可执行文件（请先运行 cargo build --release -p readux-core --bin readux-nlp）"
+            "未找到 readux-nlp 可执行文件（请先运行 cargo build --release -p readux-cli --bin readux-nlp）"
         )
     # 优先选择支持 frozen-status 子命令且修改时间最新的二进制，避免调用旧版 release 产物
     compatible = []
@@ -29,7 +33,7 @@ def resolve_service_binary(requested: Path) -> Path:
             compatible.append((path.stat().st_mtime, path))
     if not compatible:
         raise RuntimeError(
-            "找到的 readux-nlp.exe 版本过旧（不支持 frozen-status / prepare-units），请重新编译：cargo build --release -p readux-core --bin readux-nlp"
+            "找到的 readux-nlp.exe 版本过旧（不支持 frozen-status / prepare-units），请重新编译：cargo build --release -p readux-cli --bin readux-nlp"
         )
     compatible.sort(reverse=True)
     return compatible[0][1]
@@ -159,7 +163,7 @@ def main():
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_prep = sub.add_parser("prepare-colab", help="导入书籍、冻结 UniDic 并导出 Colab 单元包")
-    p_prep.add_argument("--service", type=Path, default=ROOT / "target/release/readux-nlp.exe")
+    p_prep.add_argument("--service", type=Path, default=TARGET_DIR / "release/readux-nlp.exe")
     p_prep.add_argument("--library", type=Path, default=Path.home() / "Documents/ReadUX Library")
     p_prep.add_argument("--aozora-manifest", type=Path, default=ROOT / "data/corpus/aozora/aozora_manifest.json")
     p_prep.add_argument("--bangumi-queue", type=Path, default=ROOT / "data/corpus/bangumi_queue.json")
@@ -170,7 +174,7 @@ def main():
     p_prep.add_argument("--skip-existing-external", action="store_true", default=True)
 
     p_ing = sub.add_parser("ingest-colab", help="导入 Colab 冻结产物并验证纯应用内分析")
-    p_ing.add_argument("--service", type=Path, default=ROOT / "target/release/readux-nlp.exe")
+    p_ing.add_argument("--service", type=Path, default=TARGET_DIR / "release/readux-nlp.exe")
     p_ing.add_argument("--library", type=Path, default=Path.home() / "Documents/ReadUX Library")
     p_ing.add_argument("--bundle", type=Path, required=True)
     p_ing.add_argument("--pack-name", default=None)

@@ -3,10 +3,13 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "no
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 
+import { resolveCargoTargetDir } from "./cargo_target.mjs";
+
 const ROOT = resolve(import.meta.dirname, "..");
-const WASM_PATH = resolve(ROOT, "target/wasm32-unknown-unknown/wasm-release/readux_wasm.wasm");
+const TARGET_DIR = resolveCargoTargetDir(ROOT);
+const WASM_PATH = resolve(TARGET_DIR, "wasm32-unknown-unknown/wasm-release/readux_wasm.wasm");
 const WEB_OUT = resolve(ROOT, "src/wasm/pkg");
-const NODE_OUT = resolve(ROOT, "target/wasm-pkg-node");
+const NODE_OUT = resolve(TARGET_DIR, "wasm-pkg-node");
 
 function run(cmd, args, envExtra = {}) {
   console.log(`> ${cmd} ${args.join(" ")}`);
@@ -26,13 +29,18 @@ function hasCommand(cmd) {
   }
 }
 
-const existingRustflags = process.env.RUSTFLAGS ? `${process.env.RUSTFLAGS} ` : "";
-const rustflags = `${existingRustflags}-C target-feature=+simd128`.trim();
+const extraEnv = process.env.RUSTFLAGS
+  ? {
+      RUSTFLAGS: process.env.RUSTFLAGS.includes("target-feature=+simd128")
+        ? process.env.RUSTFLAGS
+        : `${process.env.RUSTFLAGS} -C target-feature=+simd128`,
+    }
+  : {};
 
 run(
   "cargo",
   ["build", "-p", "readux-wasm", "--target", "wasm32-unknown-unknown", "--profile", "wasm-release"],
-  { RUSTFLAGS: rustflags },
+  extraEnv,
 );
 
 mkdirSync(WEB_OUT, { recursive: true });
