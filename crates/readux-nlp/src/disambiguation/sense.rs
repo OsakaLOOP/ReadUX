@@ -17,6 +17,7 @@ impl Pipeline<'_> {
         head: Option<[usize; 2]>,
         range: [usize; 2],
         fallback: Option<&str>,
+        branch_id: Option<String>,
     ) {
         let Some((i, _)) = self.artifact.sentences.iter().enumerate().find(|(_, s)| {
             dep[0] >= s.morpheme_start && dep[1] <= s.morpheme_start + s.tokens.len()
@@ -69,7 +70,7 @@ impl Pipeline<'_> {
             decision_id: String::new(),
             anchor_id: String::new(),
             analysis_sig: String::new(),
-            branch_id: None,
+            branch_id,
             kind: DecisionKind::SelectSense,
             target,
             initial_tier,
@@ -120,6 +121,7 @@ impl Pipeline<'_> {
                 head,
                 o.full_span_range,
                 o.resolved_sense_id.as_deref(),
+                o.resolved_sense_id.clone(),
             );
         }
 
@@ -209,6 +211,7 @@ impl Pipeline<'_> {
                 span(&r.target_morpheme_indices),
                 r.representative_range,
                 r.resolved_sense_id.as_deref(),
+                r.matched_branch_id.clone(),
             );
         }
         for g in groups.iter().filter(|g| !g.candidate_sense_ids.is_empty()) {
@@ -234,6 +237,7 @@ impl Pipeline<'_> {
                 head,
                 g.char_range,
                 g.resolved_sense_id.as_deref(),
+                g.resolved_sense_id.clone(),
             );
         }
         for c in &morph.chains {
@@ -253,6 +257,7 @@ impl Pipeline<'_> {
                     op.source_morpheme_range,
                     Some([c.anchor_morpheme, c.anchor_morpheme + 1]),
                     op.char_range,
+                    None,
                     None,
                 );
             }

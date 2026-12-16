@@ -16,19 +16,9 @@ pub const SCHEMA: &str = "readux.phrase-artifact.v1";
 /// L7 分句、文节合并、名词化从句与修饰范围展开的算法修订号，供分析缓存失效校验使用。
 pub const ALGORITHM_REVISION: u32 = 8;
 
-/// 判断表面形是否为连体同位引述形式（という／といった 及其汉字异体）。
+/// 判断表面形是否为连体同位引述形式（という／といった 及其汉字异体），统一读取共享词表。
 pub(crate) fn is_toiu_appositive_surface(surface: &str) -> bool {
-    matches!(
-        surface,
-        "といった"
-            | "という"
-            | "と云う"
-            | "と云った"
-            | "と言う"
-            | "と言った"
-            | "と謂う"
-            | "と謂った"
-    )
+    crate::lexicon::in_orthography("toiu_appositive_surfaces", surface)
 }
 
 /// 判断指定位置「と」是否属于代词词汇化情态副词「〜となく／〜となしに」（如「何となく」「それとなく」「どことなく」「なんとなしに」）。
@@ -51,9 +41,9 @@ pub(crate) fn is_lexicalized_pronoun_to_naku(
         return false;
     }
     if prev.pos[0].as_deref() != Some("代名詞")
-        || !matches!(
+        || !crate::lexicon::in_orthography(
+            "lexicalized_pronoun_to_naku_pronouns",
             prev.surface.as_str(),
-            "何" | "なに" | "なん" | "それ" | "其れ" | "どこ" | "何処" | "いつ" | "何時" | "誰" | "だれ" | "どれ"
         )
     {
         return false;
@@ -101,42 +91,11 @@ pub(crate) fn is_kunyomi_ichito_okurigana(
     match next_pos0 {
         "名詞" => {
             next_pos1 == "普通名詞"
-                && !matches!(
-                    next_lem,
-                    "違い" | "同様" | "反対" | "逆" | "一緒" | "別" | "比較" | "一致" | "相違"
-                )
+                && !crate::lexicon::in_orthography("ichito_excluded_nouns", next_lem)
         }
-        "副詞" => matches!(next.surface.as_str(), "しきり" | "まず"),
+        "副詞" => crate::lexicon::in_orthography("ichito_adverbs", next.surface.as_str()),
         "動詞" => {
-            if matches!(
-                next_lem,
-                "言う"
-                    | "いう"
-                    | "云う"
-                    | "謂う"
-                    | "書く"
-                    | "読む"
-                    | "呼ぶ"
-                    | "称する"
-                    | "思う"
-                    | "感じる"
-                    | "知る"
-                    | "聞く"
-                    | "見る"
-                    | "する"
-                    | "為る"
-                    | "なる"
-                    | "成る"
-                    | "違う"
-                    | "異なる"
-                    | "似る"
-                    | "比べる"
-                    | "決める"
-                    | "定める"
-                    | "みなす"
-                    | "見なす"
-                    | "見做す"
-            ) {
+            if crate::lexicon::in_orthography("ichito_excluded_verbs", next_lem) {
                 return false;
             }
             if next.surface == next_lem || next.surface.ends_with(['っ', 'ん']) {
@@ -161,48 +120,13 @@ pub(crate) fn is_kunyomi_ichito_okurigana(
 
 /// 判断表面形是否为连体复合助词或「格助词＋の」连体形式（不包含单格助词「の」与同位「という/といった」）。
 pub(crate) fn is_adnominal_compound_case_surface(surface: &str) -> bool {
-    matches!(
-        surface,
-        "における"
-            | "による"
-            | "に対する"
-            | "にたいする"
-            | "に関する"
-            | "にかんする"
-            | "を通じた"
-            | "を通した"
-            | "をめぐる"
-            | "を巡る"
-            | "としての"
-            | "についての"
-            | "にあたっての"
-            | "に当たっての"
-            | "に対しての"
-            | "にたいしての"
-            | "においての"
-            | "によっての"
-            | "にとっての"
-            | "をめぐっての"
-            | "を通じての"
-            | "を通しての"
-            | "にわたっての"
-            | "との"
-            | "への"
-            | "からの"
-            | "までの"
-            | "での"
-            | "よりの"
-    )
+    crate::lexicon::in_orthography("adnominal_compound_case_surfaces", surface)
 }
 
-pub(crate) const QUOTE_SPEECH_PREDICATE_LEMMAS: &[&str] = &[
-    "言う", "いう", "話す", "はなす", "語る", "述べる", "伝える", "答える", "尋ねる", "聞く",
-    "叫ぶ", "呟く", "つぶやく", "囁く", "口走る", "思う", "おもう", "考える", "かんがえる",
-    "感じる", "気づく", "気付く", "知る", "信じる", "判断", "発表", "主張", "説明", "報告",
-    "指摘", "確認", "認める", "限る", "見える", "聞こえる", "安心", "浮かれる", "笑う", "怒る",
-    "驚く", "慌てる", "頷く", "称する", "呼ぶ", "名付ける", "自白", "朗吟", "記す", "書く",
-    "論断", "断念", "心得る", "評する",
-];
+/// 判断给定词元原型是否为 L7 引述/言语认知谓词（统一读取共享词表）。
+pub(crate) fn is_quote_speech_predicate_lemma(lemma: &str) -> bool {
+    crate::lexicon::in_semantic("quote_speech_l7", lemma)
+}
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "snake_case")]

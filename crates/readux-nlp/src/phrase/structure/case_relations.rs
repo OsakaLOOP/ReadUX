@@ -9,7 +9,7 @@ use crate::{
         is_adnominal_compound_case_surface, AnalysisStatus, BasicArgumentRole,
         BasicCaseMarkerKind, BasicCaseRelation, LogicalSentence, ModificationMethod,
         ModificationRelation, NormalizedBunsetsu, PhraseKind, PhraseUnit, QuoteScope,
-        QuoteScopeKind, SyntacticClause, TokenIdentity, UdPos, QUOTE_SPEECH_PREDICATE_LEMMAS,
+        QuoteScopeKind, SyntacticClause, TokenIdentity, UdPos, is_quote_speech_predicate_lemma,
     },
 };
 use std::collections::{HashMap, HashSet};
@@ -388,7 +388,7 @@ pub(super) fn build_basic_case_relations(
         let target_is_speech = predicate_idx.is_some_and(|p_idx| {
             bunsetsu_list[p_idx].head_morpheme_indices.iter().any(|&m| {
                 let lemma = morphemes[m].lemma.as_deref().unwrap_or(&morphemes[m].surface);
-                QUOTE_SPEECH_PREDICATE_LEMMAS.contains(&lemma)
+                is_quote_speech_predicate_lemma(lemma)
             })
         });
         let target_is_only_hanasu = predicate_idx.is_some_and(|p_idx| {

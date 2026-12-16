@@ -6,7 +6,7 @@ use crate::{
     model::MorphemeToken,
     phrase::{
         AnalysisStatus, ClauseKind, LogicalSentence, NormalizedBunsetsu, QuoteScope,
-        QuoteScopeKind, SyntacticClause, TokenIdentity, UdPos, QUOTE_SPEECH_PREDICATE_LEMMAS,
+        QuoteScopeKind, SyntacticClause, TokenIdentity, UdPos, is_quote_speech_predicate_lemma,
     },
     source_alignment::SourceAlignmentIndex,
 };
@@ -1399,7 +1399,7 @@ fn classify_clause_kind(
     let parent_is_speech = parent_pred_idx.is_some_and(|p_idx| {
         bunsetsu_list[p_idx].head_morpheme_indices.iter().any(|&m| {
             let lemma = morphemes[m].lemma.as_deref().unwrap_or(&morphemes[m].surface);
-            QUOTE_SPEECH_PREDICATE_LEMMAS.contains(&lemma)
+            is_quote_speech_predicate_lemma(lemma)
         })
     });
     let parent_scope_id = parent_pred_idx.and_then(|p_idx| {

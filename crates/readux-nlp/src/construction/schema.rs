@@ -426,6 +426,8 @@ pub struct RelationExplanation {
     #[serde(default)]
     pub resolved_sense_id: Option<String>,
     #[serde(default)]
+    pub matched_branch_id: Option<String>,
+    #[serde(default)]
     pub candidate_sense_ids: Vec<String>,
     pub representative_surface: String,
     pub representative_range: [usize; 2],
@@ -508,6 +510,19 @@ pub struct MorphemeGrammarRef {
     pub short_label: String,
 }
 
+/// L9 阶段一显式抑制/分流诊断记录（供单句诊断、标注审计与前端句法投影过滤使用）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct SuppressedRelationDiagnostic {
+    pub l7_ref_id: String,
+    pub rule_id: String,
+    pub entry_id: String,
+    pub suppressed_by: String,
+    #[serde(default)]
+    pub divert_to: Option<String>,
+    pub representative_range: [usize; 2],
+    pub representative_surface: String,
+}
+
 /// 构式与句级语法解释层完整产物（挂载于 `UnifiedDocument.construction`）。
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ConstructionArtifact {
@@ -518,6 +533,9 @@ pub struct ConstructionArtifact {
     /// 子域 B：有意义句法关系与格助词/叠加栈解释
     #[serde(default)]
     pub relation_explanations: Vec<RelationExplanation>,
+    /// 子域 B 阶段一被显式 `suppressions` 拦截或分流的候选关系诊断
+    #[serde(default)]
+    pub suppressed_relations: Vec<SuppressedRelationDiagnostic>,
     /// 子域 C：连续活用整行分组与整体解释（绑定 L4 chain_id 与 operator_ids，包含而非替代）
     #[serde(default)]
     pub morphology_groups: Vec<MorphologyGroupExplanation>,
@@ -544,6 +562,7 @@ impl Default for ConstructionArtifact {
             schema: SCHEMA.into(),
             occurrences: Vec::new(),
             relation_explanations: Vec::new(),
+            suppressed_relations: Vec::new(),
             morphology_groups: Vec::new(),
             clause_relations: Vec::new(),
             morpheme_index: BTreeMap::new(),
@@ -589,8 +608,27 @@ pub(crate) struct RelationMatchSpec {
     pub condition: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum BranchResolution {
+    Hard,
+    Candidate,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct RelationSuppressionSpec {
+    pub id: String,
+    pub when: String,
+    #[serde(default)]
+    pub divert_to: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct RelationSenseBranchSpec {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub resolution: Option<BranchResolution>,
     #[serde(default)]
     pub sense_id: Option<String>,
     #[serde(default)]
@@ -632,6 +670,8 @@ pub(crate) struct RelationRuleSpec {
     pub default_sense_id: Option<String>,
     #[serde(default)]
     pub related_l4_ops: Vec<String>,
+    #[serde(default)]
+    pub suppressions: Vec<RelationSuppressionSpec>,
     #[serde(default)]
     pub sense_branches: Vec<RelationSenseBranchSpec>,
     #[serde(default)]

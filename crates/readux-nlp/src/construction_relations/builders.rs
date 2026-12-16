@@ -48,6 +48,7 @@ impl<'a> RelContext<'a> {
             preserves_l7_label: false,
             status: eff_occ.status,
             resolved_sense_id: eff_occ.resolved_sense_id.clone(),
+            matched_branch_id: eff_occ.resolved_sense_id.clone(),
             candidate_sense_ids: eff_occ.candidate_sense_ids.clone(),
             representative_surface: occ.actual_surface.clone(),
             representative_range: occ.skeleton_ranges.first().copied().unwrap_or(rep_range),
