@@ -487,12 +487,16 @@ fn env_info(work: &readux_core::annotation::Workspace) -> Value {
     let in_worktree = repo.join(".git").is_file();
     let db_path = work.db_path();
     let worktree_global_db = in_worktree && !db_path.starts_with(&repo);
+    let write_protection = work
+        .write_protection_status()
+        .unwrap_or(readux_core::annotation::WriteProtectionStatus::Writable);
     json!({
         "db_path": db_path.to_string_lossy(),
         "catalog_source": if live_catalog { "live_file" } else { "bundled" },
         "catalog_revision": readux_core::annotation::catalog_revision(),
         "in_worktree": in_worktree,
         "worktree_global_db": worktree_global_db,
+        "write_protection": write_protection,
     })
 }
 

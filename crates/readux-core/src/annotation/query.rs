@@ -3,7 +3,7 @@ use super::*;
 
 impl Workspace {
     pub(super) const ROW_COLUMNS: &'static str =
-        "id,unit,offset,layer,category,surface,excerpt,status,scores,book,stale,origin,provenance,selected,rule_id,options";
+        "id,unit,offset,layer,category,surface,excerpt,status,scores,book,stale,origin,provenance,selected,rule_id,options,anchor_id,branch_id,suppressed_by";
 
     pub(super) fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
         let layer: String = r.get("layer")?;
@@ -34,6 +34,9 @@ impl Workspace {
             "stale": stale,
             "unmatched": stale == 2,
             "option_missing": option_missing,
+            "anchor_id": r.get::<_, Option<String>>("anchor_id").ok().flatten(),
+            "branch_id": r.get::<_, Option<String>>("branch_id").ok().flatten(),
+            "suppressed_by": r.get::<_, Option<String>>("suppressed_by").ok().flatten(),
             "origin": r.get::<_, Option<String>>("origin")?,
             "provenance": r.get::<_, Option<String>>("provenance")?,
             "split": r.get::<_, Option<String>>("split")?
@@ -46,7 +49,7 @@ impl Workspace {
         v: &str,
         unit: Option<usize>,
     ) -> Result<Vec<Value>> {
-        let sql = "SELECT s.id,s.unit,s.offset,s.layer,s.category,s.surface,s.excerpt,s.status,s.scores,s.book,s.stale,s.origin,s.provenance,s.selected,s.rule_id,s.options,
+        let sql = "SELECT s.id,s.unit,s.offset,s.layer,s.category,s.surface,s.excerpt,s.status,s.scores,s.book,s.stale,s.origin,s.provenance,s.selected,s.rule_id,s.options,s.anchor_id,s.branch_id,s.suppressed_by,
                           coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS split
                    FROM samples s LEFT JOIN corpus b ON b.book=s.book AND b.version=s.version
                    WHERE s.book=?1 AND s.version=?2 AND (?3 IS NULL OR s.unit=?3)
@@ -367,7 +370,7 @@ impl Workspace {
             "unmatched":stale == 2,"option_missing":option_missing,
             "genre":row.get::<_,Option<String>>(22)?,"split":row.get::<_,Option<String>>(23)?,"author":row.get::<_,Option<String>>(24)?,
             "book_split":row.get::<_,Option<String>>(25)?,
-            "offset":row.get::<_,usize>(9)?,"sentence_start":sentence_start,"decision_id":point.decision_id,"point":point,"sentence":sentence,
+            "offset":row.get::<_,usize>(9)?,"sentence_start":sentence_start,"decision_id":point.decision_id,"anchor_id":point.anchor_id,"point":point,"sentence":sentence,
             "status":row.get::<_,String>(4)?,"suggestion":row.get::<_,Option<String>>(5)?,
             "reason":row.get::<_,Option<String>>(6)?,"selected_option_id":selected,
             "confidence_scores":scores,"note":row.get::<_,String>(8)?}),

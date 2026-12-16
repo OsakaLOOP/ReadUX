@@ -26,23 +26,21 @@ impl Workspace {
         self.with_write_db(|db| {
             let sample = Self::sample(db, book, id)?;
             if status == "archived" {
+                let now = now_epoch_secs();
                 db.execute(
                     "UPDATE samples
-                     SET archived=1, stale=0,
-                         decision_id=CASE
-                           WHEN decision_id IS NULL OR decision_id NOT LIKE '%#archived:'||id
-                           THEN coalesce(decision_id,'')||'#archived:'||id
-                           ELSE decision_id
-                         END
-                     WHERE id=?1 AND (?2='' OR book=?2) AND archived=0",
-                    params![id, book],
+                     SET archived=1, stale=0, archive_reason='manual', updated_at=?1
+                     WHERE id=?2 AND (?3='' OR book=?3) AND archived=0",
+                    params![now, id, book],
                 )?;
                 return Ok(json!({ "id": id, "archived": true }));
             }
             if status == "keep_unmatched" {
+                let now = now_epoch_secs();
                 db.execute(
-                    "UPDATE samples SET stale=0 WHERE id=?1 AND (?2='' OR book=?2) AND archived=0",
-                    params![id, book],
+                    "UPDATE samples SET stale=0, suppressed_by=NULL, updated_at=?1
+                     WHERE id=?2 AND (?3='' OR book=?3) AND archived=0",
+                    params![now, id, book],
                 )?;
                 return Self::sample(db, book, id);
             }
@@ -102,8 +100,9 @@ impl Workspace {
                    WHEN ?1!='confirmed' AND origin='synthesis' THEN 'llm_synth'
                    WHEN ?1!='confirmed' THEN 'llm_assist'
                    WHEN ?2=suggestion AND ?3 IS NULL THEN 'llm_verified' ELSE 'llm_corrected' END,
-                 stale=CASE WHEN ?1='confirmed' THEN 0 ELSE stale END WHERE id=?5",
-                params![status, selected, scores_json, note, id],
+                 stale=CASE WHEN ?1='confirmed' THEN 0 ELSE stale END,
+                 updated_at=?6 WHERE id=?5",
+                params![status, selected, scores_json, note, id, now_epoch_secs()],
             )?;
             Self::sample(db, book, id)
         })
