@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "1cd3b49f5f5ad110",
+  "catalog_revision": "a9ea44061bfd358f",
   "construction_pos_types": {
     "na_adj": "ナ形容词",
     "i_adj": "イ形容词",
@@ -869,7 +869,8 @@
           "expand": "phrase"
         },
         "exclusions": [
-          "exclude_antecedent_volitional"
+          "exclude_antecedent_volitional",
+          "exclude_antecedent_adverb_to"
         ],
         "shadow_l4_inside": true,
         "refined_role": "身份资格"
@@ -4418,6 +4419,96 @@
       "inflection": null
     },
     {
+      "id": "g1.tokitara",
+      "entry_id": "construction.tokitara",
+      "pass": "pass1_local_core",
+      "category": "compound_postposition",
+      "priority": 106,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "来る",
+            "くる"
+          ],
+          "surfaces": [
+            "来",
+            "き",
+            "来たら",
+            "きたら"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_kuru",
+            "role": "core",
+            "label": "语法化动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "来",
+                    "き"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "たら"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "来たら",
+                    "きたら"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal",
+            "nominal_no",
+            "clause"
+          ],
+          "dep_class": "case_or_fixed",
+          "expand": "phrase"
+        },
+        "exclusions": [
+          "exclude_antecedent_adverb_to"
+        ],
+        "refined_role": "话题评价"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
       "id": "g2.monono",
       "entry_id": "construction.monono",
       "pass": "pass1_local_core",
@@ -5717,7 +5808,9 @@
                 {
                   "surfaces": [
                     "いっ",
-                    "言っ"
+                    "言っ",
+                    "云っ",
+                    "謂っ"
                   ]
                 },
                 {
@@ -5811,7 +5904,9 @@
                 {
                   "surfaces": [
                     "いえ",
-                    "言え"
+                    "言え",
+                    "云え",
+                    "謂え"
                   ]
                 }
               ],
@@ -5819,7 +5914,9 @@
                 {
                   "surfaces": [
                     "いっ",
-                    "言っ"
+                    "言っ",
+                    "云っ",
+                    "謂っ"
                   ]
                 },
                 {
@@ -6274,7 +6371,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 }
               ]
@@ -6378,7 +6477,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 }
               ]
@@ -6482,7 +6583,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 }
               ],
@@ -6495,7 +6598,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -8044,7 +8149,9 @@
                 {
                   "surfaces": [
                     "いっ",
-                    "言っ"
+                    "言っ",
+                    "云っ",
+                    "謂っ"
                   ]
                 },
                 {
@@ -11064,7 +11171,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "quotative_toiu"
                 }
@@ -11083,7 +11192,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -11097,7 +11208,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -11378,7 +11491,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "quotative_toiu"
                 }
@@ -11397,7 +11512,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -11411,7 +11528,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -11682,7 +11801,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "quotative_toiu"
                 }
@@ -11701,7 +11822,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -11715,7 +11838,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -13050,7 +13175,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "quotative_toiu"
                 }
@@ -13069,7 +13196,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -13083,7 +13212,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -13192,7 +13323,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "quotative_toiu"
                 }
@@ -13211,7 +13344,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -13225,7 +13360,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -13381,7 +13518,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "quotative_toiu"
                 }
@@ -13400,7 +13539,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -13414,7 +13555,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -14012,7 +14155,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "quotative_toiu"
                 }
@@ -14031,7 +14176,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -14045,7 +14192,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -14183,7 +14332,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "quotative_toiu"
                 }
@@ -14202,7 +14353,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -14216,7 +14369,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -14483,7 +14638,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "quotative_toiu"
                 }
@@ -14502,7 +14659,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -14516,7 +14675,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ],
                   "variant_id": "colloquial_tteiu"
                 }
@@ -14979,7 +15140,9 @@
                 {
                   "surfaces": [
                     "言わ",
-                    "いわ"
+                    "いわ",
+                    "云わ",
+                    "謂わ"
                   ]
                 },
                 {
@@ -15004,7 +15167,9 @@
                 {
                   "surfaces": [
                     "言わ",
-                    "いわ"
+                    "いわ",
+                    "云わ",
+                    "謂わ"
                   ]
                 },
                 {
@@ -15332,7 +15497,9 @@
                 {
                   "surfaces": [
                     "いっ",
-                    "言っ"
+                    "言っ",
+                    "云っ",
+                    "謂っ"
                   ]
                 },
                 {
@@ -15357,7 +15524,9 @@
                 {
                   "surfaces": [
                     "いっ",
-                    "言っ"
+                    "言っ",
+                    "云っ",
+                    "謂っ"
                   ]
                 },
                 {
@@ -21329,7 +21498,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 }
               ]
@@ -21439,7 +21610,9 @@
                 {
                   "surfaces": [
                     "いっ",
-                    "言っ"
+                    "言っ",
+                    "云っ",
+                    "謂っ"
                   ]
                 },
                 {
@@ -22063,7 +22236,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 }
               ],
@@ -22148,7 +22323,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 }
               ],
@@ -22232,7 +22409,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 },
                 {
@@ -22255,7 +22434,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 },
                 {
@@ -22323,7 +22504,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 },
                 {
@@ -22341,7 +22524,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 },
                 {
@@ -23377,7 +23562,9 @@
                 {
                   "surfaces": [
                     "いっ",
-                    "言っ"
+                    "言っ",
+                    "云っ",
+                    "謂っ"
                   ]
                 },
                 {
@@ -23400,7 +23587,9 @@
                 {
                   "surfaces": [
                     "いっ",
-                    "言っ"
+                    "言っ",
+                    "云っ",
+                    "謂っ"
                   ]
                 },
                 {
@@ -24484,6 +24673,70 @@
           "require_clause_initial"
         ],
         "refined_role": "逆接转折"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
+      "id": "g6.sareba_toitte",
+      "entry_id": "construction.sareba_toitte",
+      "pass": "pass1_local_core",
+      "category": "discourse_connective",
+      "priority": 105,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "されば"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语让步连接",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "されば"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "いっ",
+                    "言っ",
+                    "云っ",
+                    "謂っ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "让步转折"
       },
       "branch_rules": {
         "connections": [
@@ -25688,7 +25941,7 @@
       "entry_id": "relation.case.to",
       "target_kind": "case_relation",
       "short_label": "共同",
-      "refined_role_title": "共同与引用",
+      "refined_role_title": "共同・参照・引用与结果",
       "preserves_l7_label": false,
       "priority": 100,
       "clause_relation_kind": null,
@@ -25699,22 +25952,50 @@
           "when": "role_quote_complement",
           "sense_id": "quote_content",
           "short_label": "引用",
-          "refined_role_title": "引用内容",
+          "refined_role_title": "引用与称谓",
           "preserves_l7_label": true
         },
         {
-          "when": "pred_change_result",
+          "when": "pred_quote_to",
+          "sense_id": "quote_content",
+          "short_label": "引用",
+          "refined_role_title": "引用与称谓",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "pred_comparison_to",
+          "sense_id": "comparison_base",
+          "short_label": "基准",
+          "refined_role_title": "比较与对照",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "arg_quantifier_to & pred_negative | arg_quantifier_to & next_bunsetsu_is_naku",
+          "sense_id": "extent_limit",
+          "short_label": "范围",
+          "refined_role_title": "数量与限度",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "pred_result_to",
           "sense_id": "result_change",
           "short_label": "结果",
-          "refined_role_title": "变化结果",
+          "refined_role_title": "结果与认定",
           "preserves_l7_label": false
         },
         {
           "when": "default",
           "sense_id": "comitative",
+          "candidate_sense_ids": [
+            "comparison_base",
+            "quote_content",
+            "result_change",
+            "extent_limit"
+          ],
           "short_label": "共同",
-          "refined_role_title": "共同对方",
-          "preserves_l7_label": false
+          "refined_role_title": "共同与相互",
+          "preserves_l7_label": false,
+          "status": "candidate"
         }
       ],
       "match": {
@@ -25724,8 +26005,10 @@
         "default_tier": "fast_local",
         "candidate_pool": [
           "comitative",
+          "comparison_base",
           "quote_content",
-          "result_change"
+          "result_change",
+          "extent_limit"
         ],
         "default_sense_id": "comitative",
         "hard_branches": [
@@ -25733,26 +26016,42 @@
         ],
         "sense_display_map": {
           "comitative": {
-            "label": "共同与相互对象",
-            "gloss": "标示一起行动的伙伴或进行对话、比较、相会等双向动作的对方。",
+            "label": "共同与相互",
+            "gloss": "标示一起行动的伙伴，或进行交谈、商量、交锋、会面等双向动作的对方。",
             "short_label": "共同",
-            "refined_role_title": "共同对方",
+            "refined_role_title": "共同与相互",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "comparison_base": {
+            "label": "比较与对照",
+            "gloss": "搭配比较、异同、正反、相似类谓语或性状表达，引出作为对照标准的参照对象。",
+            "short_label": "基准",
+            "refined_role_title": "比较与对照",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "quote_content": {
-            "label": "引用与思考内容",
-            "gloss": "搭配言说、思考、命名或感知类谓语，标示所引述或认知的具体内容。",
+            "label": "引用与称谓",
+            "gloss": "搭配言说、思考、感知、记载或称谓类谓语，标示所引述、想起、写明或命名的具体内容。",
             "short_label": "引用",
-            "refined_role_title": "引用内容",
+            "refined_role_title": "引用与称谓",
             "preserves_l7_label": true,
             "clause_relation_kind": null
           },
           "result_change": {
-            "label": "变化结果",
-            "gloss": "搭配「なる・する」等变化谓语，较书面地标示变化后的新身份或结果。",
+            "label": "结果与认定",
+            "gloss": "搭配变化、设定、认定或身份类谓语，标示变化后的归宿、人为设定的属性或充当的身份资格。",
             "short_label": "结果",
-            "refined_role_title": "变化结果",
+            "refined_role_title": "结果与认定",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "extent_limit": {
+            "label": "数量与限度",
+            "gloss": "接在数量词或极小单位后并常与否定呼应，强调连最低数量或限度都未达到。",
+            "short_label": "范围",
+            "refined_role_title": "数量与限度",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }

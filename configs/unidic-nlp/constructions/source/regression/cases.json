@@ -1096,6 +1096,46 @@
       "forbid_rules": [
         "g1.ni_sotte"
       ]
+    },
+    {
+      "id": "reg.to.toiu_kyujitai",
+      "group": "disambiguation_priority",
+      "title": "近代异体同位：と云う命中内容同位且不退化",
+      "text": "越智東風と云う人が来たよ。",
+      "expect_rules": [
+        "g5.toiu_adnominal"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.to.tokitara",
+      "group": "idiom_logic",
+      "title": "固定评价话题：と来たら命中 g1.tokitara",
+      "text": "あの教師と来たら、変人だ。",
+      "expect_rules": [
+        "g1.tokitara"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.to.sareba_toitte",
+      "group": "idiom_logic",
+      "title": "书面话语让步：さればと云って命中 g6.sareba_toitte",
+      "text": "さればと云って強過ぎても困る。",
+      "expect_rules": [
+        "g6.sareba_toitte"
+      ],
+      "forbid_rules": []
+    },
+    {
+      "id": "reg.to.tari_not_toshite",
+      "group": "disambiguation_priority",
+      "title": "タリ型形容动词＋として不得误判为身份资格 g1.toshite",
+      "text": "混沌として黒眼と白眼が剖判しないくらい漠然としている。",
+      "expect_rules": [],
+      "forbid_rules": [
+        "g1.toshite"
+      ]
     }
   ]
 }

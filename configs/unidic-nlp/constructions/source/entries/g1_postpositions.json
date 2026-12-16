@@ -1375,6 +1375,39 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.tokitara",
+      "canonical_form": "〜ときたら／〜と来たら",
+      "function_title": "话题吐槽与评价",
+      "category_label_override": null,
+      "register": "口语",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "提起某人或某事作为话题，并对其带有惊讶、无奈、吐槽或鲜明评价地展开叙述。",
+        "contextual_template": "提起「{antecedent}」作为评价对象，引出后续惊讶、不满或感叹。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nom",
+          "text": "名词／小句普通形 ＋ ときたら"
+        }
+      ],
+      "usage_notes": [
+        "多用于口语，后句常带有批评、埋怨、吃惊或无可奈何的感情色彩。"
+      ],
+      "contrast_notes": [
+        "「〜とは」偏客观定义或表达意外；「〜ときたら」更突出说话人对特定对象的主观吐槽或抱怨。"
+      ],
+      "examples": [
+        {
+          "ja": "あの教師と来たら、本よりほかに何にも知らない変人だ。",
+          "zh": "说起那位老师啊，真是个除了书以外什么都不懂的怪人。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

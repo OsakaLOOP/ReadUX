@@ -1237,6 +1237,39 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sareba_toitte",
+      "canonical_form": "さればといって／さればと云って",
+      "function_title": "承接让步转折",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前句既成事实或条件，表示“虽然如此，但也不能因此就……”的转折排除。",
+        "contextual_template": "承接前文理由，以「{skeleton}」引出反向制约或不可行之处。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首 ＋ さればといって／さればと云って"
+        }
+      ],
+      "usage_notes": [
+        "常见于近代小说与书面论证，相当于现代日语的「そうかといって」。"
+      ],
+      "contrast_notes": [
+        "「だからといって」承接因果推论予以否定；「さればといって」整体承接前文处境，引出另一侧面的顾虑。"
+      ],
+      "examples": [
+        {
+          "ja": "相手が弱ければ張合いがない。さればと云って強過ぎても困る。",
+          "zh": "对手弱了没劲，但话虽如此，对手太强也令人头疼。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

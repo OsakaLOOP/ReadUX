@@ -303,7 +303,7 @@
       "entry_id": "relation.case.to",
       "target_kind": "case_relation",
       "short_label": "共同",
-      "refined_role_title": "共同与引用",
+      "refined_role_title": "共同・参照・引用与结果",
       "preserves_l7_label": false,
       "priority": 100,
       "default_sense_id": "comitative",
@@ -312,22 +312,50 @@
           "when": "role_quote_complement",
           "sense_id": "quote_content",
           "short_label": "引用",
-          "refined_role_title": "引用内容",
+          "refined_role_title": "引用与称谓",
           "preserves_l7_label": true
         },
         {
-          "when": "pred_change_result",
+          "when": "pred_quote_to",
+          "sense_id": "quote_content",
+          "short_label": "引用",
+          "refined_role_title": "引用与称谓",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "pred_comparison_to",
+          "sense_id": "comparison_base",
+          "short_label": "基准",
+          "refined_role_title": "比较与对照",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "arg_quantifier_to & pred_negative | arg_quantifier_to & next_bunsetsu_is_naku",
+          "sense_id": "extent_limit",
+          "short_label": "范围",
+          "refined_role_title": "数量与限度",
+          "preserves_l7_label": false
+        },
+        {
+          "when": "pred_result_to",
           "sense_id": "result_change",
           "short_label": "结果",
-          "refined_role_title": "变化结果",
+          "refined_role_title": "结果与认定",
           "preserves_l7_label": false
         },
         {
           "when": "default",
           "sense_id": "comitative",
+          "candidate_sense_ids": [
+            "comparison_base",
+            "quote_content",
+            "result_change",
+            "extent_limit"
+          ],
           "short_label": "共同",
-          "refined_role_title": "共同对方",
-          "preserves_l7_label": false
+          "refined_role_title": "共同与相互",
+          "preserves_l7_label": false,
+          "status": "candidate"
         }
       ],
       "match": { "primary_particle": "と" },

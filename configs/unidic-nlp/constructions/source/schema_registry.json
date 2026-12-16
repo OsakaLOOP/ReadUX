@@ -175,6 +175,7 @@
     "comparison_base": "比较基准",
     "comitative": "共同对方",
     "quote_content": "引用内容",
+    "extent_limit": "数量限度",
     "particle_stack": "助词叠加",
     "zero_temporal_quantity": "时间数量",
     "ellipsis_or_copula": "断定中顿・句末省略",
@@ -358,6 +359,7 @@
     "require_host_clause_past",
     "exclude_preceded_by_case_ni",
     "exclude_antecedent_volitional",
+    "exclude_antecedent_adverb_to",
     "exclude_if_followed_by_noun",
     "exclude_followed_by_case_wo_ga",
     "exclude_followed_by_speech_verb",
@@ -372,16 +374,16 @@
       "alternatives": [
         [
           { "surfaces": ["と"] },
-          { "surfaces": ["いう", "言う"], "variant_id": "quotative_toiu" }
+          { "surfaces": ["いう", "言う", "云う", "謂う"], "variant_id": "quotative_toiu" }
         ],
         [
           { "surfaces": ["っ"] },
           { "surfaces": ["て"] },
-          { "surfaces": ["いう", "言う"], "variant_id": "colloquial_tteiu" }
+          { "surfaces": ["いう", "言う", "云う", "謂う"], "variant_id": "colloquial_tteiu" }
         ],
         [
           { "surfaces": ["って"] },
-          { "surfaces": ["いう", "言う"], "variant_id": "colloquial_tteiu" }
+          { "surfaces": ["いう", "言う", "云う", "謂う"], "variant_id": "colloquial_tteiu" }
         ],
         [
           { "surfaces": ["って"], "variant_id": "colloquial_tte" }

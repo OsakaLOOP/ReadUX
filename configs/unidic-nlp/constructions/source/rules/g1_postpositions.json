@@ -830,7 +830,8 @@
           "expand": "phrase"
         },
         "exclusions": [
-          "exclude_antecedent_volitional"
+          "exclude_antecedent_volitional",
+          "exclude_antecedent_adverb_to"
         ],
         "shadow_l4_inside": true,
         "refined_role": "身份资格"
@@ -4372,6 +4373,96 @@
           "expand": "clause_or_phrase"
         },
         "refined_role": "至于论及"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g1.tokitara",
+      "entry_id": "construction.tokitara",
+      "pass": "pass1_local_core",
+      "priority": 106,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "lemmas": [
+            "来る",
+            "くる"
+          ],
+          "surfaces": [
+            "来",
+            "き",
+            "来たら",
+            "きたら"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_to",
+            "role": "particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "v_kuru",
+            "role": "core",
+            "label": "语法化动词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "来",
+                    "き"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "たら"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "来たら",
+                    "きたら"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "nominal",
+            "nominal_no",
+            "clause"
+          ],
+          "dep_class": "case_or_fixed",
+          "expand": "phrase"
+        },
+        "exclusions": [
+          "exclude_antecedent_adverb_to"
+        ],
+        "refined_role": "话题评价"
       },
       "branch_rules": {
         "connections": [

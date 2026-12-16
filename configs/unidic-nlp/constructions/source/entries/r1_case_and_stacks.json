@@ -390,48 +390,67 @@
     {
       "id": "relation.case.to",
       "canonical_form": "〜と",
-      "function_title": "共同对方・引用与结果",
+      "function_title": "共同・对照・引用与结果",
       "category_label_override": "格助词",
       "register": "通用",
       "jlpt": "N5",
       "composition_pattern": "{source} ＋ {marker} → {target}",
       "summary": {
-        "generic": "标示共同动作的对方、相互动作的对象、引述思考的内容或变化的结果。",
-        "contextual_template": "以「{source}」通过「と」作为谓语「{target}」的共同对方、引用内容或结果。"
+        "generic": "标示共同或相互动作的对象、比较对照的基准、言语思考与称谓的内容、变化或认定的结果，以及搭配数量词的最低限度。",
+        "contextual_template": "通过「と」将「{source}」关联至「{target}」，标示共同对象、对照基准、引述内容、认定结果或数量限度。"
       },
       "senses": [
         {
           "id": "comitative",
-          "title": "共同与相互对象",
-          "generic": "标示一起行动的伙伴或进行对话、比较、相会等双向动作的对方。",
-          "contextual_template": "标示「{source}」为与「{target}」共同或相互作用的对象。"
+          "title": "共同与相互",
+          "generic": "标示一起行动的伙伴，或进行交谈、商量、交锋、会面等双向动作的对方。",
+          "contextual_template": "与「{source}」共同开展或相互进行「{target}」。"
+        },
+        {
+          "id": "comparison_base",
+          "title": "比较与对照",
+          "generic": "搭配比较、异同、正反、相似类谓语或性状表达，引出作为对照标准的参照对象。",
+          "contextual_template": "以「{source}」作为对照基准衡量「{target}」的异同或方向。"
         },
         {
           "id": "quote_content",
-          "title": "引用与思考内容",
-          "generic": "搭配言说、思考、命名或感知类谓语，标示所引述或认知的具体内容。",
-          "contextual_template": "标示「{source}」为「{target}」所引述、思考或认定的内容。"
+          "title": "引用与称谓",
+          "generic": "搭配言说、思考、感知、记载或称谓类谓语，标示所引述、想起、写明或命名的具体内容。",
+          "contextual_template": "将「{source}」作为「{target}」所引述、思考或称呼的具体内容。"
         },
         {
           "id": "result_change",
-          "title": "变化结果",
-          "generic": "搭配「なる・する」等变化谓语，较书面地标示变化后的新身份或结果。",
-          "contextual_template": "标示「{source}」为「{target}」所形成的最终结果或状态。"
+          "title": "结果与认定",
+          "generic": "搭配变化、设定、认定或身份类谓语，标示变化后的归宿、人为设定的属性或充当的身份资格。",
+          "contextual_template": "变化、设定或认定为「{source}」的最终归宿与身份。"
+        },
+        {
+          "id": "extent_limit",
+          "title": "数量与限度",
+          "generic": "接在数量词或极小单位后并常与否定呼应，强调连最低数量或限度都未达到。",
+          "contextual_template": "以「{source}」划定最低限度，强调在「{target}」上连该程度都未及。"
         }
       ],
       "connections": [
-        { "id": "nom_to", "text": "名词 ＋ と" },
-        { "id": "clause_to", "text": "引用句／小句 ＋ と ＋ 言说・思考谓语" }
+        { "id": "nom_to", "text": "名词／代词 ＋ と" },
+        { "id": "clause_to", "text": "引用句／小句 ＋ と ＋ 言说・思考・称谓谓语" },
+        { "id": "quant_to", "text": "数量词 ＋ と ＋ 否定谓语" }
       ],
       "usage_notes": [
-        "引用口语对话或内心想法时，口语中常由「って」替代「と」。"
+        "口语引用对话或内心想法时，常以「って」替代「と」。",
+        "表示变化结果或设定认定时，「〜となる」「〜とする」较「〜になる」「〜にする」更具书面与正式色彩。",
+        "前接「一月」「二度」「幾世」等数量词并与否定呼应时，表示“连……都不”“未满……”。"
       ],
       "contrast_notes": [
-        "变化结果用法中「となる」比「になる」更偏书面与正式。"
+        "「友達と話す」（共同与相互）强调双向互动；「去年と違う」（比较与对照）仅作静态参照比较。",
+        "「Aと称する」（引用与称谓）侧重命名或叫法；「Aと仮定する」「AをBとする」（结果与认定）侧重人为设定或归类。"
       ],
       "examples": [
-        { "ja": "友達と映画を見る。", "zh": "和朋友看电影。" },
-        { "ja": "明日行くと伝えた。", "zh": "转告说明天去。" }
+        { "ja": "友達と相談して決めた。", "zh": "和朋友商量后决定了。" },
+        { "ja": "去年とは違って今年は暖かい。", "zh": "与去年不同，今年很暖和。" },
+        { "ja": "明日行くと伝えた。", "zh": "转告说明天去。" },
+        { "ja": "これを基準とする。", "zh": "以此作为基准。" },
+        { "ja": "一月とたたないうちに慣れた。", "zh": "不到一个月就习惯了。" }
       ],
       "review_status": "reviewed"
     },

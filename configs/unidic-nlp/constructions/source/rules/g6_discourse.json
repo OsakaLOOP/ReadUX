@@ -216,7 +216,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 }
               ],
@@ -301,7 +303,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 }
               ],
@@ -385,7 +389,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 },
                 {
@@ -408,7 +414,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 },
                 {
@@ -476,7 +484,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 },
                 {
@@ -494,7 +504,9 @@
                 {
                   "surfaces": [
                     "いう",
-                    "言う"
+                    "言う",
+                    "云う",
+                    "謂う"
                   ]
                 },
                 {
@@ -1530,7 +1542,9 @@
                 {
                   "surfaces": [
                     "いっ",
-                    "言っ"
+                    "言っ",
+                    "云っ",
+                    "謂っ"
                   ]
                 },
                 {
@@ -1553,7 +1567,9 @@
                 {
                   "surfaces": [
                     "いっ",
-                    "言っ"
+                    "言っ",
+                    "云っ",
+                    "謂っ"
                   ]
                 },
                 {
@@ -2637,6 +2653,70 @@
           "require_clause_initial"
         ],
         "refined_role": "逆接转折"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "init",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g6.sareba_toitte",
+      "entry_id": "construction.sareba_toitte",
+      "pass": "pass1_local_core",
+      "priority": 105,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "されば"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "话语让步连接",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "されば"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "いっ",
+                    "言っ",
+                    "云っ",
+                    "謂っ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "て"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "exclusions": [
+          "require_clause_initial"
+        ],
+        "refined_role": "让步转折"
       },
       "branch_rules": {
         "connections": [
