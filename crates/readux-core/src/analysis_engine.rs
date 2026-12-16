@@ -1036,6 +1036,103 @@ impl AnalysisEngine {
         self.analyze_complete_inner(prepared, routing, range, generation, policy, true)
     }
 
+    /// 仅执行语言分析与消歧点生成（跳过 Layer C 词典目标构建与缓存写盘），供标注提取与批量刷新使用。
+    /// 当 `bypass_layer_b_cache` 为 `false` 时，优先复用内存或 `cache-v2` Layer B 缓存。
+    pub fn analyze_language_for_annotation(
+        &self,
+        prepared: &PreparedText,
+        routing: RegisterRouting,
+        range: [usize; 2],
+        generation: u64,
+        bypass_layer_b_cache: bool,
+    ) -> Result<Arc<UnifiedDocument>, String> {
+        let started = Instant::now();
+        let settings = self.settings_snapshot()?;
+        let policy = settings.source_policy;
+        if !bypass_layer_b_cache {
+            let (b_key, c_key) = self.layered_cache_digests(prepared, &routing, range, policy)?;
+            let cache_key = format!("complete:{c_key}");
+            if let Some(unit) = self.complete_units.lock().unwrap().get(&cache_key) {
+                return Ok(unit.document.clone());
+            }
+            if let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) {
+                return Ok(Arc::new(layer_b_doc));
+            }
+        }
+        let (mut value, _, _, _, _) =
+            self.compute_language_document(prepared, routing, generation, policy, &settings)?;
+        value.stage_timings.push(StageTiming::new("language", started));
+        value.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+        Ok(Arc::new(value))
+    }
+
+    fn compute_language_document(
+        &self,
+        prepared: &PreparedText,
+        routing: RegisterRouting,
+        generation: u64,
+        policy: SourcePolicy,
+        settings: &crate::providers::ProviderSettings,
+    ) -> Result<(UnifiedDocument, Vec<Value>, bool, bool, bool), String> {
+        let unidic_started = Instant::now();
+        let (source, unidic_frozen) = self.resolve_unidic_source(
+            prepared,
+            &routing,
+            policy,
+            settings.auto_freeze_sources,
+        )?;
+        let unidic_timing = StageTiming::new(
+            if unidic_frozen {
+                "unidic.frozen"
+            } else {
+                "unidic"
+            },
+            unidic_started,
+        );
+        let ginza_started = Instant::now();
+        let (sources, diagnostics, ginza_frozen) = self.resolve_external_sources(
+            &prepared.text,
+            &prepared.mapping.text_sha256,
+            prepared.text.chars().count(),
+            generation,
+            policy,
+            settings.auto_freeze_sources,
+            &settings.preferred_models,
+        )?;
+        let ginza_timing = StageTiming::new(
+            if ginza_frozen {
+                "ginza.frozen"
+            } else {
+                "ginza"
+            },
+            ginza_started,
+        );
+        let unify_started = Instant::now();
+        if !ginza_frozen {
+            for artifact in &sources {
+                artifact.validate_lightweight(prepared.text.chars().count())?;
+            }
+        }
+        let mut execution = self.system1.start(
+            &self.frozen,
+            &prepared.mapping.text_sha256,
+            policy == SourcePolicy::LiveOnly,
+            settings.auto_freeze_sources,
+        );
+        let mut value =
+            readux_nlp::unify::unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
+        let decisions_frozen = execution.finish();
+        let unify_timing = StageTiming::new("unify", unify_started);
+        value.stage_timings = vec![unidic_timing, ginza_timing, unify_timing];
+        Ok((
+            value,
+            diagnostics,
+            unidic_frozen,
+            ginza_frozen,
+            decisions_frozen,
+        ))
+    }
+
     fn analyze_complete_inner(
         &self,
         prepared: &PreparedText,
@@ -1126,58 +1223,13 @@ impl AnalysisEngine {
             }
         }
 
-        let unidic_started = Instant::now();
-        let (source, unidic_frozen) = self.resolve_unidic_source(
-            prepared,
-            &routing,
-            policy,
-            settings.auto_freeze_sources,
-        )?;
-        let unidic_timing = StageTiming::new(
-            if unidic_frozen {
-                "unidic.frozen"
-            } else {
-                "unidic"
-            },
-            unidic_started,
-        );
-        let ginza_started = Instant::now();
-        let (sources, diagnostics, ginza_frozen) = self.resolve_external_sources(
-            &prepared.text,
-            &prepared.mapping.text_sha256,
-            prepared.text.chars().count(),
-            generation,
-            policy,
-            settings.auto_freeze_sources,
-            &settings.preferred_models,
-        )?;
-        let ginza_timing = StageTiming::new(
-            if ginza_frozen {
-                "ginza.frozen"
-            } else {
-                "ginza"
-            },
-            ginza_started,
-        );
-        let unify_started = Instant::now();
-        if !ginza_frozen {
-            for artifact in &sources { artifact.validate_lightweight(prepared.text.chars().count())?; }
-        }
-        let mut execution = self.system1.start(&self.frozen, &prepared.mapping.text_sha256,
-            policy == SourcePolicy::LiveOnly, settings.auto_freeze_sources);
-        let mut value = readux_nlp::unify::unify_with_engine(prepared, source, routing, &sources, &mut execution)?;
-        let decisions_frozen = execution.finish();
-        let unify_timing = StageTiming::new("unify", unify_started);
+        let (mut value, diagnostics, unidic_frozen, ginza_frozen, decisions_frozen) =
+            self.compute_language_document(prepared, routing, generation, policy, &settings)?;
         let lookup_started = Instant::now();
         let lookup = self.lookup_targets_group_for(&value, range, "background")?;
         let lookup_timing = StageTiming::new("lookup", lookup_started);
-        value.stage_timings = vec![
-            unidic_timing,
-            ginza_timing,
-            unify_timing,
-            lookup_timing,
-            StageTiming::new("complete", started),
-        ];
+        value.stage_timings.push(lookup_timing);
+        value.stage_timings.push(StageTiming::new("complete", started));
         value.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
         let est_bytes = estimate_document_bytes(&value) + lookup.estimated_bytes();
         let document = Arc::new(value);

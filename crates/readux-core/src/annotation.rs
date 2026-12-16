@@ -36,7 +36,7 @@ pub fn is_bundled_catalog_source(json_str: &str) -> bool {
     json_str == readux_nlp::construction::CATALOG_SOURCE
 }
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 const DEFAULT_PAGE_SIZE: usize = 40;
 const MAX_PAGE_SIZE: usize = 2000;
 const RECENT_PLANS_LIMIT: usize = 6;
@@ -236,8 +236,16 @@ fn create_indexes_and_views(db: &Connection) -> Result<()> {
             ON samples(book, version, sentence_hash) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_unmatched
             ON samples(book, version, unit) WHERE archived=0 AND stale=2;
+        CREATE INDEX IF NOT EXISTS idx_samples_book_unit
+            ON samples(book, version, unit) WHERE archived=0;
+        CREATE INDEX IF NOT EXISTS idx_samples_match
+            ON samples(book, version, offset, layer, category) WHERE archived=0;
+        CREATE INDEX IF NOT EXISTS idx_samples_ctx_ref
+            ON samples(book, unit, sentence, coalesce(context_version, version));
         CREATE INDEX IF NOT EXISTS idx_contexts_book_hash
             ON contexts(book, sentence_hash);
+        CREATE INDEX IF NOT EXISTS idx_contexts_book_unit
+            ON contexts(book, unit);
         DROP TABLE IF EXISTS rule_cache;
         DROP TABLE IF EXISTS rule_shapes;
         DROP INDEX IF EXISTS idx_samples_unsynced;
@@ -294,8 +302,8 @@ fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Result<()> {
         return create_fresh_schema(db);
     }
 
-    // v3 -> v4 轻量索引升级：补充未命中部分索引，消除 57k 级回表扫描。
-    if user_ver == 3 {
+    // v3/v4 -> v5 轻量索引升级：补充单元级与上下文引用索引，消除单段刷新全书回表扫描。
+    if user_ver == 3 || user_ver == 4 {
         let tx = db.transaction()?;
         create_indexes_and_views(&tx)?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
@@ -581,6 +589,10 @@ fn migrate_catalog_suffix_if_needed(tx: &Connection, book: &str, v: &str) -> Res
     tx.execute(
         "UPDATE OR IGNORE units SET version=?1 WHERE book=?2 AND version>=?3 AND version<?4",
         params![v, book, prefix, upper],
+    )?;
+    tx.execute(
+        "DELETE FROM units WHERE book=?1 AND version>=?2 AND version<?3",
+        params![book, prefix, upper],
     )?;
     let mut query = tx.prepare(
         "SELECT s.id, s.offset, s.layer, s.category, s.surface, p.point, s.version, s.decision_id,
@@ -1474,22 +1486,61 @@ impl Workspace {
         })
     }
 
-    pub fn refresh_unit(&self, service: &AnalysisService, book: &str, text: &str, index: usize) -> Result<Value> {
-        let plan = DocumentPlan::new(Some(book.to_owned()), text, Default::default());
+    pub fn has_cached_plan(&self, book: &str, stamp: FileStamp) -> bool {
+        self.recent_plans
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|entry| entry.plan.id == book && entry.stamp == Some(stamp))
+    }
+
+    fn verify_book_version_ready(&self, book: &str, text_version: &str) -> Result<()> {
         let display_v = self.display_version_for(book)?;
-        if display_v != plan.text_version {
+        if display_v != text_version {
             return Err("书籍正文已更新，请先重锚坐标至新版正文再刷新".into());
         }
         let exists = self.with_read_db(|db| {
             Ok(db.query_row(
                 "SELECT EXISTS(SELECT 1 FROM corpus WHERE book=? AND version=?)",
-                params![book, plan.text_version],
+                params![book, text_version],
                 |r| r.get::<_, bool>(0),
             )?)
         })?;
         if !exists {
             return Err("书籍正文已更新，请重新打开该书".into());
         }
+        Ok(())
+    }
+
+    pub fn refresh_unit_cached(
+        &self,
+        service: &AnalysisService,
+        book: &str,
+        index: usize,
+    ) -> Result<Value> {
+        let plan = self.plan(book)?;
+        self.verify_book_version_ready(book, &plan.text_version)?;
+        self.extract_unit_with_mode(service, &plan, index, true)
+    }
+
+    pub fn refresh_unit(&self, service: &AnalysisService, book: &str, text: &str, index: usize) -> Result<Value> {
+        let digest = readux_nlp::external::text_digest(text);
+        let cached = self
+            .recent_plans
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|p| p.plan.id == book && p.plan.text_version == digest)
+            .map(|p| Arc::clone(&p.plan));
+        let plan = match cached {
+            Some(existing) => existing,
+            None => Arc::new(DocumentPlan::new(
+                Some(book.to_owned()),
+                text,
+                Default::default(),
+            )),
+        };
+        self.verify_book_version_ready(book, &plan.text_version)?;
         self.extract_unit_with_mode(service, &plan, index, true)
     }
 
@@ -1527,7 +1578,7 @@ impl Workspace {
         bypass_layer_b: bool,
         run_catalog_migrate: bool,
         mut on_progress: F,
-    ) -> Result<(usize, usize, bool)>
+    ) -> Result<(usize, usize, usize, bool)>
     where
         F: FnMut(usize, usize, usize),
     {
@@ -1538,7 +1589,7 @@ impl Workspace {
             .collect();
         let total_units = valid_targets.len();
         if total_units == 0 {
-            return Ok((0, 0, false));
+            return Ok((0, 0, 0, false));
         }
 
         let book = &plan.id;
@@ -1546,6 +1597,7 @@ impl Workspace {
         let generation = service.cancellation().load(Ordering::Relaxed);
         let mut done_units = 0usize;
         let mut processed_decisions = 0usize;
+        let mut syntax_ok_units = 0usize;
         let mut cancelled = false;
         let chunk_size = 16usize;
 
@@ -1583,17 +1635,16 @@ impl Workspace {
                         let start = unit.context_range[0];
                         let range = unit.anchor.char_range.map(|x| x - start);
                         let (prepared, routing) = plan.unit_input(unit_idx);
-                        let item = if bypass_layer_b {
-                            service
-                                .engine()
-                                .analyze_complete_fresh(&prepared, routing, range, generation)
-                                .map(|res| (unit_idx, start, range, res.0))
-                        } else {
-                            service
-                                .engine()
-                                .analyze_complete(&prepared, routing, range, generation)
-                                .map(|res| (unit_idx, start, range, res.0))
-                        };
+                        let item = service
+                            .engine()
+                            .analyze_language_for_annotation(
+                                &prepared,
+                                routing,
+                                range,
+                                generation,
+                                bypass_layer_b,
+                            )
+                            .map(|doc| (unit_idx, start, range, doc));
                         analyzed.lock().unwrap().push(item);
                     });
                 }
@@ -1607,6 +1658,7 @@ impl Workspace {
 
             if !results.is_empty() {
                 let mut chunk_decisions = 0usize;
+                let mut chunk_syntax_ok = 0usize;
                 let batch_count = results.len();
                 self.with_write_db(|db| {
                     let tx = db.transaction()?;
@@ -1614,6 +1666,9 @@ impl Workspace {
                         migrate_catalog_suffix_if_needed(&tx, book, &v)?;
                     }
                     for (unit_idx, start, range, doc) in results {
+                        if !doc.external_sources.is_empty() {
+                            chunk_syntax_ok += 1;
+                        }
                         let sentence_starts: Vec<_> = doc
                             .phrase
                             .logical_sentences
@@ -1643,6 +1698,7 @@ impl Workspace {
                 })?;
                 done_units += batch_count;
                 processed_decisions += chunk_decisions;
+                syntax_ok_units += chunk_syntax_ok;
                 on_progress(done_units, total_units, processed_decisions);
             }
 
@@ -1652,7 +1708,7 @@ impl Workspace {
             }
         }
 
-        Ok((done_units, processed_decisions, cancelled))
+        Ok((done_units, processed_decisions, syntax_ok_units, cancelled))
     }
 
     /// 后端并行分批抽取当前书籍文本段（支持仅待抽取或全书重抽），支持进度回调与取消。
@@ -1691,7 +1747,7 @@ impl Workspace {
             targets.truncate(limit);
         }
 
-        let (processed_units, decisions, cancelled) = self.run_parallel_book_units(
+        let (processed_units, decisions, _, cancelled) = self.run_parallel_book_units(
             service,
             &plan,
             &targets,
@@ -1719,6 +1775,48 @@ impl Workspace {
         }))
     }
 
+    fn refresh_plan_targets<F>(
+        &self,
+        service: &AnalysisService,
+        plan: &Arc<DocumentPlan>,
+        targets: &[usize],
+        mut on_progress: F,
+    ) -> Result<Value>
+    where
+        F: FnMut(usize, usize, usize),
+    {
+        let (refreshed_units, decisions, syntax_ok_units, cancelled) = self
+            .run_parallel_book_units(service, plan, targets, true, true, &mut on_progress)?;
+        Ok(json!({
+            "refreshed_units": refreshed_units,
+            "target_units": targets.len(),
+            "decisions": decisions,
+            "syntax_ok_units": syntax_ok_units,
+            "cancelled": cancelled,
+        }))
+    }
+
+    /// 全书并行重析：绕过 Layer B 缓存重新分析当前书籍的全部文本段。
+    pub fn refresh_all_units<F>(
+        &self,
+        service: &AnalysisService,
+        book: &str,
+        on_progress: F,
+    ) -> Result<Value>
+    where
+        F: FnMut(usize, usize, usize),
+    {
+        self.batch_cancel.store(false, Ordering::SeqCst);
+        let plan = self.plan(book)?;
+        let cur_v = version(&plan);
+        let display_v = self.display_version_for(book)?;
+        if display_v != cur_v {
+            return Err("书籍正文已更新，请先重锚坐标至新版正文再刷新".into());
+        }
+        let targets: Vec<usize> = (0..plan.units.len()).collect();
+        self.refresh_plan_targets(service, &plan, &targets, on_progress)
+    }
+
     /// 定向局部刷新：按词条/层级或当前页涉及文本段并行重析（绕过 Layer B 缓存）。
     pub fn refresh_units_targeted<F>(
         &self,
@@ -1727,7 +1825,7 @@ impl Workspace {
         layer: &str,
         category: &str,
         unit_indices: Option<&[usize]>,
-        mut on_progress: F,
+        on_progress: F,
     ) -> Result<Value>
     where
         F: FnMut(usize, usize, usize),
@@ -1778,20 +1876,7 @@ impl Workspace {
             })?
         };
 
-        let (refreshed_units, decisions, cancelled) = self.run_parallel_book_units(
-            service,
-            &plan,
-            &targets,
-            true,
-            true,
-            &mut on_progress,
-        )?;
-        Ok(json!({
-            "refreshed_units": refreshed_units,
-            "target_units": targets.len(),
-            "decisions": decisions,
-            "cancelled": cancelled,
-        }))
+        self.refresh_plan_targets(service, &plan, &targets, on_progress)
     }
 
     /// 批量并行重析存在未命中样本（`stale = 2`）的文本段，显式绕过 Layer B 缓存以使用最新规则与分析代码。
@@ -1803,6 +1888,21 @@ impl Workspace {
     ) -> Result<Value>
     where
         F: Fn(&str) -> Result<String>,
+    {
+        self.refresh_stale_units_with_progress(service, book_filter, load_text, |_, _, _| {})
+    }
+
+    /// 带进度回调的未命中段并行重析，支持按全库任务汇总进度与中途取消。
+    pub fn refresh_stale_units_with_progress<F, P>(
+        &self,
+        service: &AnalysisService,
+        book_filter: Option<&str>,
+        load_text: F,
+        mut on_progress: P,
+    ) -> Result<Value>
+    where
+        F: Fn(&str) -> Result<String>,
+        P: FnMut(usize, usize, usize),
     {
         self.batch_cancel.store(false, Ordering::SeqCst);
         let pairs: Vec<(String, usize)> = self.with_read_db(|db| {
@@ -1818,33 +1918,55 @@ impl Workspace {
         })?;
 
         if pairs.is_empty() {
-            return Ok(json!({ "refreshed_units": 0, "books": 0 }));
+            return Ok(json!({ "refreshed_units": 0, "books": 0, "decisions": 0, "cancelled": false }));
         }
 
+        let total_units = pairs.len();
         let mut by_book: BTreeMap<String, Vec<usize>> = BTreeMap::new();
         for (book, unit) in pairs {
             by_book.entry(book).or_default().push(unit);
         }
 
-        let mut total_units = 0usize;
+        let mut total_done = 0usize;
+        let mut total_decisions = 0usize;
+        let mut total_syntax_ok = 0usize;
+        let mut cancelled_all = false;
         let book_count = by_book.len();
         for (book, units) in by_book {
             let plan = self.resolve_plan_for_book(&book, &load_text)?;
-            let (done, _, cancelled) = self.run_parallel_book_units(
+            let done_base = total_done;
+            let decisions_base = total_decisions;
+            let (done, decisions, syntax_ok, cancelled) = self.run_parallel_book_units(
                 service,
                 &plan,
                 &units,
                 true,
                 true,
-                |_, _, _| {},
+                |book_done, _, book_decisions| {
+                    on_progress(
+                        done_base + book_done,
+                        total_units,
+                        decisions_base + book_decisions,
+                    );
+                },
             )?;
-            total_units += done;
+            total_done += done;
+            total_decisions += decisions;
+            total_syntax_ok += syntax_ok;
             if cancelled {
+                cancelled_all = true;
                 break;
             }
         }
 
-        Ok(json!({ "refreshed_units": total_units, "books": book_count }))
+        Ok(json!({
+            "refreshed_units": total_done,
+            "target_units": total_units,
+            "books": book_count,
+            "decisions": total_decisions,
+            "syntax_ok_units": total_syntax_ok,
+            "cancelled": cancelled_all,
+        }))
     }
 
     /// 将历史版本的已标注/编辑样本按新正文重锚迁移至当前正文版本，物理清理旧版未编辑 pending 槽位。
@@ -2254,17 +2376,9 @@ impl Workspace {
         let range = unit.anchor.char_range.map(|x| x - start);
         let (prepared, routing) = plan.unit_input(index);
         let generation = service.cancellation().load(Ordering::Relaxed);
-        let doc = if bypass_layer_b {
-            service
-                .engine()
-                .analyze_complete_fresh(&prepared, routing, range, generation)?
-                .0
-        } else {
-            service
-                .engine()
-                .analyze_complete(&prepared, routing, range, generation)?
-                .0
-        };
+        let doc = service
+            .engine()
+            .analyze_language_for_annotation(&prepared, routing, range, generation, bypass_layer_b)?;
         let rows = self.with_write_db(|db| {
             let tx = db.transaction()?;
             let sentence_starts: Vec<_> = doc
@@ -2376,6 +2490,24 @@ impl Workspace {
             inserted_contexts.insert(i, *sent_hash);
         }
 
+        let mut match_stmt = tx.prepare_cached(
+            "SELECT id FROM samples WHERE book=?1 AND version=?2 AND offset=?3
+             AND layer=?4 AND category=?5 AND surface=?6 AND archived=0 AND stale>=10
+             ORDER BY decision_id=?7 DESC, id LIMIT 1",
+        )?;
+        let mut update_sample_stmt = tx.prepare_cached(
+            "UPDATE samples SET unit=?1, sentence=?2, excerpt=?3, rule_id=?4,
+             stale=0, options=?5, decision_id=?6, context_version=?7, sentence_hash=?8
+             WHERE id=?9",
+        )?;
+        let mut insert_sample_stmt = tx.prepare_cached(
+            "INSERT INTO samples(book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,rule_id,options,context_version,sentence_hash)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        )?;
+        let mut upsert_payload_stmt = tx.prepare_cached(
+            "INSERT OR REPLACE INTO sample_payloads(sample_id, point) VALUES(?1, ?2)",
+        )?;
+
         for record in &disambiguation.decisions {
             let point = &record.point;
             let [a, b] = point.target_char_range;
@@ -2396,11 +2528,8 @@ impl Workspace {
             let surface = slice(a, b);
             let excerpt = slice(a.saturating_sub(20), (b + 26).min(chars.len()));
             let point_blob = rmp_serde::to_vec_named(point)?;
-            let matched_id: Option<i64> = tx
+            let matched_id: Option<i64> = match_stmt
                 .query_row(
-                    "SELECT id FROM samples WHERE book=?1 AND version=?2 AND offset=?3
-                     AND layer=?4 AND category=?5 AND surface=?6 AND archived=0 AND stale>=10
-                     ORDER BY decision_id=?7 DESC, id LIMIT 1",
                     params![
                         book,
                         v,
@@ -2415,52 +2544,37 @@ impl Workspace {
                 .optional()?;
 
             if let Some(sid) = matched_id {
-                tx.execute(
-                    "UPDATE samples SET unit=?1, sentence=?2, excerpt=?3, rule_id=?4,
-                     stale=0, options=?5, decision_id=?6, context_version=?7, sentence_hash=?8
-                     WHERE id=?9",
-                    params![
-                        index,
-                        i,
-                        excerpt,
-                        rule_id(point),
-                        options(point),
-                        point.decision_id,
-                        &context_ver,
-                        sent_hash,
-                        sid
-                    ],
-                )?;
-                tx.execute(
-                    "INSERT OR REPLACE INTO sample_payloads(sample_id, point) VALUES(?1, ?2)",
-                    params![sid, point_blob],
-                )?;
+                update_sample_stmt.execute(params![
+                    index,
+                    i,
+                    excerpt,
+                    rule_id(point),
+                    options(point),
+                    point.decision_id,
+                    &context_ver,
+                    sent_hash,
+                    sid
+                ])?;
+                upsert_payload_stmt.execute(params![sid, point_blob])?;
             } else {
-                tx.execute(
-                    "INSERT INTO samples(book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,rule_id,options,context_version,sentence_hash)
-                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    params![
-                        book,
-                        v,
-                        index,
-                        i,
-                        start + a,
-                        point.decision_id,
-                        layer,
-                        category,
-                        surface,
-                        excerpt,
-                        rule_id(point),
-                        options(point),
-                        &context_ver,
-                        sent_hash
-                    ],
-                )?;
+                insert_sample_stmt.execute(params![
+                    book,
+                    v,
+                    index,
+                    i,
+                    start + a,
+                    point.decision_id,
+                    layer,
+                    category,
+                    surface,
+                    excerpt,
+                    rule_id(point),
+                    options(point),
+                    &context_ver,
+                    sent_hash
+                ])?;
                 let sid = tx.last_insert_rowid();
-                tx.execute(
-                    "INSERT OR REPLACE INTO sample_payloads(sample_id, point) VALUES(?1, ?2)",
-                    params![sid, point_blob],
-                )?;
+                upsert_payload_stmt.execute(params![sid, point_blob])?;
             }
         }
         tx.execute(
@@ -4830,5 +4944,62 @@ mod tests {
         let reopened = work_v4.open("b1", text).unwrap();
         assert_eq!(reopened["page"]["total"], 2);
         assert_eq!(reopened["page"]["details"].as_array().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn v4_to_v5_indexes_and_duplicate_suffix_units_cleanup_work() {
+        let tmp = TempWorkspace::new("readux_ann_v4_v5_mig");
+        let text = "家で本を読む。";
+        tmp.work.open("b1", text).unwrap();
+        let cur_v = version(&tmp.work.plan("b1").unwrap());
+        {
+            let db = tmp.work.db().unwrap();
+            db.execute("INSERT OR IGNORE INTO units(book,version,unit) VALUES('b1',?,0)", [&cur_v])
+                .unwrap();
+            db.execute(
+                "INSERT OR IGNORE INTO units(book,version,unit) VALUES('b1',?,0)",
+                [format!("{cur_v}:old_cat")],
+            )
+            .unwrap();
+            for idx in [
+                "idx_samples_book_unit",
+                "idx_samples_match",
+                "idx_samples_ctx_ref",
+                "idx_contexts_book_unit",
+            ] {
+                db.execute(&format!("DROP INDEX IF EXISTS {idx}"), []).unwrap();
+            }
+            db.pragma_update(None, "user_version", 4i64).unwrap();
+        }
+
+        let work_v5 = Workspace::new(tmp.dir.join("annotations.sqlite"));
+        work_v5.open("b1", text).unwrap();
+
+        let db = work_v5.db().unwrap();
+        let ver: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
+        assert_eq!(ver, SCHEMA_VERSION);
+        for idx in [
+            "idx_samples_book_unit",
+            "idx_samples_match",
+            "idx_samples_ctx_ref",
+            "idx_contexts_book_unit",
+        ] {
+            let exists: bool = db
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='index' AND name=?1)",
+                    [idx],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            assert!(exists, "缺少索引 {idx}");
+        }
+        let leftover_suffix_units: i64 = db
+            .query_row(
+                "SELECT count(*) FROM units WHERE book='b1' AND instr(version, ':')>0",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(leftover_suffix_units, 0);
     }
 }

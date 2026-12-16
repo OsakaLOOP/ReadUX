@@ -965,37 +965,84 @@ fn l9_to_disambiguation_and_grammaticalized_routing() {
         "さればと云って 不得泄漏 relation.case.to"
     );
 
-    // 2. タリ型形容动词与副词「と」不误判为 g1.toshite 或 relation.case.to
-    let doc_tari = analyze(
+    // 2. タリ型形容动词、形状詞-一般「〜とした／〜として」、词汇化「〜となく」与训读「一と〜」不误判为 g1.toshite 或泄漏 relation.case.to
+    let doc_non_case_to = analyze(
         &service,
-        "混沌として漠然としている。ふいと立った。",
+        "混沌として漠然としている。ふいと立った。何となく寂しい。なんとなしに笑った。それとなく伝えた。どことなく似ている。一と口食べる。一と息つく。一と通り見た。一としきり泣く。瀟洒とした部屋だ。静謐とした森だ。瀟洒として立つ。",
     );
     assert!(
-        !doc_tari
+        !doc_non_case_to
             .construction
             .occurrences
             .iter()
             .any(|o| o.rule_id == "g1.toshite" && o.superseded_by_occurrence_id.is_none()),
-        "混沌として / 漠然として 不得误判为 g1.toshite：{:?}",
-        doc_tari.construction.occurrences
+        "タリ型/形状詞-一般 不得误判为 g1.toshite：{:?}",
+        doc_non_case_to.construction.occurrences
     );
     assert!(
-        !doc_tari
+        !doc_non_case_to
             .construction
             .relation_explanations
             .iter()
             .any(|r| r.entry_id == "relation.case.to"),
-        "タリ型/副词「と」不得泄漏 relation.case.to：{:?}",
-        doc_tari.construction.relation_explanations
+        "非格助词「と」（タリ型/形状詞-一般/代词となく/一と〜）不得泄漏 relation.case.to：{:?}",
+        doc_non_case_to.construction.relation_explanations
     );
 
-    // 3. 格助词「と」五分义验证
+    // 2b. 句末 CompoundCase（「という／と云う」）命中 pred_quote_to 归入 quote_content
+    for sent in [
+        "彼は来ないという。",
+        "それは夢と云う。",
+        "翌朝の天気予報によると、関東地方では午後から強い北風が吹く見込みだという。",
+        "誰がいるというのか。",
+    ] {
+        let doc = analyze(&service, sent);
+        let to_rels: Vec<_> = doc
+            .construction
+            .relation_explanations
+            .iter()
+            .filter(|r| r.entry_id == "relation.case.to")
+            .collect();
+        assert!(
+            !to_rels.is_empty()
+                && to_rels
+                    .iter()
+                    .all(|r| r.resolved_sense_id.as_deref() == Some("quote_content")),
+            "句末「という／と云う」应命中 pred_quote_to 归入 quote_content：{sent} -> {:?}",
+            to_rels
+        );
+    }
+
+    // 2c. 训读「一と月とたたねえ」仅保留外层「一と月＋と」一条 extent_limit；保留真实反例
+    let doc_ichitotsuki = analyze(&service, "一と月とたたねえうちに太れる。");
+    let ichitotsuki_to: Vec<_> = doc_ichitotsuki
+        .construction
+        .relation_explanations
+        .iter()
+        .filter(|r| r.entry_id == "relation.case.to")
+        .collect();
+    assert_eq!(
+        ichitotsuki_to.len(),
+        1,
+        "一と月とたたねえ 不得拆出「一＋と」两条 relation.case.to：{ichitotsuki_to:?}"
+    );
+    assert_eq!(ichitotsuki_to[0].source_surface, "一と月");
+    assert_eq!(
+        ichitotsuki_to[0].resolved_sense_id.as_deref(),
+        Some("extent_limit")
+    );
+
+    // 3. 格助词「と」五分义与边界反例验证
     for (sent, expected_sense) in [
         ("友達と相談した。", "comitative"),
         ("自分の境遇と比べて見た。", "comparison_base"),
         ("毛布と称する。", "quote_content"),
+        ("一と書く。", "quote_content"),
+        ("綺麗と書く。", "quote_content"),
         ("人間と生れたら教師となるに限る。", "result_change"),
         ("Ｈを鼻の高さとします。", "result_change"),
+        ("有利とする。", "result_change"),
+        ("これを不当とした。", "result_change"),
         ("一と月とたたねえうちに太れる。", "extent_limit"),
         ("幾世となく飾り付けられた。", "extent_limit"),
     ] {

@@ -860,28 +860,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let catalog_rev = readux_nlp::construction::reload_catalog_from_str(&matcher_raw)?;
             let mut syntax_ok = 0usize;
             let mut units_refreshed = 0usize;
+            let mut decisions = 0usize;
             if !sync_only {
-                if stale_only && only_units.is_none() {
-                    let res = work.refresh_stale_units(
+                let res = if stale_only && only_units.is_none() {
+                    work.refresh_stale_units_with_progress(
                         &service,
                         Some(&book_id),
                         |_| Ok(compiled.analysis_text.clone()),
-                    )?;
-                    units_refreshed = res["refreshed_units"].as_u64().unwrap_or(0) as usize;
-                    syntax_ok = units_refreshed;
+                        |done, total, dec| {
+                            eprintln!("[refresh-annotations] {done}/{total} 段（{dec} 条裁决点）");
+                        },
+                    )?
+                } else if let Some(list) = only_units {
+                    let targets: Vec<usize> = list.into_iter().filter(|&u| u < total_units).collect();
+                    work.refresh_units_targeted(
+                        &service,
+                        &book_id,
+                        "",
+                        "",
+                        Some(&targets),
+                        |done, total, dec| {
+                            eprintln!("[refresh-annotations] {done}/{total} 段（{dec} 条裁决点）");
+                        },
+                    )?
                 } else {
-                    let targets: Vec<usize> = match only_units {
-                        Some(list) => list.into_iter().filter(|&u| u < total_units).collect(),
-                        None => (0..total_units).collect(),
-                    };
-                    for unit_idx in targets {
-                        let res = work.refresh_unit(&service, &book_id, &compiled.analysis_text, unit_idx)?;
-                        if res["syntax"] == true {
-                            syntax_ok += 1;
-                        }
-                        units_refreshed += 1;
-                    }
-                }
+                    work.refresh_all_units(&service, &book_id, |done, total, dec| {
+                        eprintln!("[refresh-annotations] {done}/{total} 段（{dec} 条裁决点）");
+                    })?
+                };
+                units_refreshed = res["refreshed_units"].as_u64().unwrap_or(0) as usize;
+                syntax_ok = res["syntax_ok_units"].as_u64().unwrap_or(0) as usize;
+                decisions = res["decisions"].as_u64().unwrap_or(0) as usize;
             }
             println!(
                 "{}",
@@ -890,6 +899,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     "book_id": book_id,
                     "units_refreshed": units_refreshed,
                     "syntax_ok_units": syntax_ok,
+                    "decisions": decisions,
                     "catalog_revision": catalog_rev,
                 }))?
             );
