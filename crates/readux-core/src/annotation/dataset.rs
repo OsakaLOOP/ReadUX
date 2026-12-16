@@ -100,7 +100,10 @@ impl Workspace {
         self.with_write_db(|db| {
             let tx = db.transaction()?;
             tx.execute("UPDATE corpus SET split=NULL WHERE book=?", [book])?;
-            tx.execute("UPDATE samples SET split=NULL WHERE book=? AND archived=0", [book])?;
+            tx.execute(
+                "UPDATE samples SET split=NULL WHERE book=? AND archived=0",
+                [book],
+            )?;
             tx.commit()?;
             Ok(())
         })
@@ -296,19 +299,34 @@ impl Workspace {
                     params![split, target_book, target_version, sent_hash],
                 )?;
             } else {
-                tx.execute("UPDATE samples SET split=?1 WHERE id=?2", params![split, id])?;
+                tx.execute(
+                    "UPDATE samples SET split=?1 WHERE id=?2",
+                    params![split, id],
+                )?;
             }
             tx.commit()?;
             Self::sample(db, book, id)
         })
     }
 
-    pub fn set_quota(&self, category: &str, genre: &str, split: &str, target: Option<usize>) -> Result<()> {
+    pub fn set_quota(
+        &self,
+        category: &str,
+        genre: &str,
+        split: &str,
+        target: Option<usize>,
+    ) -> Result<()> {
         self.with_write_db(|db| {
             if let Some(n) = target {
-                db.execute("INSERT OR REPLACE INTO quotas VALUES(?,?,?,?)", params![category, genre, split, n])?;
+                db.execute(
+                    "INSERT OR REPLACE INTO quotas VALUES(?,?,?,?)",
+                    params![category, genre, split, n],
+                )?;
             } else {
-                db.execute("DELETE FROM quotas WHERE category=? AND genre=? AND split=?", [category, genre, split])?;
+                db.execute(
+                    "DELETE FROM quotas WHERE category=? AND genre=? AND split=?",
+                    [category, genre, split],
+                )?;
             }
             Ok(())
         })
