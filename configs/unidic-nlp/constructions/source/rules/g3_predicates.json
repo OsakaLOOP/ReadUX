@@ -1869,26 +1869,38 @@
         ],
         "senses": [
           {
+            "id": "b.koto_da.quote_toiu",
+            "resolution": "hard",
             "branch_id": "quote_summary",
             "when": "variant:quotative_toiu"
           },
           {
+            "id": "b.koto_da.quote_tteiu",
+            "resolution": "hard",
             "branch_id": "quote_summary",
             "when": "variant:colloquial_tteiu"
           },
           {
+            "id": "b.koto_da.quote_tte",
+            "resolution": "hard",
             "branch_id": "quote_summary",
             "when": "variant:colloquial_tte"
           },
           {
+            "id": "b.koto_da.advice_dict",
+            "resolution": "candidate",
             "branch_id": "advice",
             "when": "verb_dict"
           },
           {
+            "id": "b.koto_da.advice_neg",
+            "resolution": "candidate",
             "branch_id": "advice",
             "when": "verb_negative"
           },
           {
+            "id": "b.koto_da.default",
+            "resolution": "candidate",
             "branch_id": "quote_summary",
             "when": "default"
           }

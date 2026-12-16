@@ -14,7 +14,6 @@
     "relation.case.de",
     "relation.case.kara",
     "relation.case.yori",
-    "relation.case.to",
     "relation.stack.ni_ha",
     "relation.stack.ni_mo",
     "relation.stack.dake_de",
@@ -65,7 +64,6 @@
     "construction.tokoro_wa_nai",
     "construction.koto_ni_shiteiru",
     "construction.koto_ni_natteiru",
-    "relation.case.ha",
     "relation.case.mo",
     "relation.stack.to_ha",
     "relation.stack.de_mo",
@@ -92,36 +90,8 @@
       "scope_limit"
     ]
   },
-  "hard_branches": {
-    "r1.case.ni": [
-      "arg_verb_continuative & pred_motion_purpose"
-    ],
-    "r1.case.de": [
-      "pred_absent & arg_time_entity_or_hint",
-      "pred_absent"
-    ],
-    "g3.koto_da": [
-      "variant:quotative_toiu",
-      "variant:colloquial_tteiu",
-      "variant:colloquial_tte"
-    ]
-  },
+  "hard_branches": {},
   "sense_display_map": {
-    "relation.case.ha::topic_theme": {
-      "short_label": "主题"
-    },
-    "relation.case.ha::topic_contrast": {
-      "short_label": "对比"
-    },
-    "relation.case.ha::lower_bound": {
-      "short_label": "最低"
-    },
-    "relation.case.ha::negation_focus": {
-      "short_label": "否定"
-    },
-    "relation.case.ha::predicate_concession": {
-      "short_label": "让步"
-    },
     "relation.case.kara::cause_reason": {
       "short_label": "原因"
     },

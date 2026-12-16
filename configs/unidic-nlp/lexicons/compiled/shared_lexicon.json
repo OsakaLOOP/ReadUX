@@ -1,7 +1,7 @@
 {
   "schema": "readux.shared-lexicon.v1",
-  "l7_lexicon_digest": "9e4c2bedff35cfd3",
-  "l9_lexicon_digest": "23c617b935d3c7d9",
+  "l7_lexicon_digest": "bf36b052ba7c1203",
+  "l9_lexicon_digest": "f01b82d64ac928cf",
   "orthography_groups": {
     "toiu_appositive_surfaces": [
       "といった",
@@ -293,6 +293,7 @@
       "する",
       "為る",
       "仮定",
+      "仮定する",
       "みなす",
       "見なす",
       "見做す",
@@ -568,6 +569,17 @@
       "堂",
       "つん",
       "歴乎"
+    ],
+    "split_predicate_aux_verbs": [
+      "ある",
+      "有る",
+      "する",
+      "為る",
+      "おる",
+      "居る",
+      "ござる",
+      "いたす",
+      "致す"
     ]
   },
   "morpheme_shields": [
@@ -661,6 +673,100 @@
         1
       ],
       "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.kunyomi.ichito_noun",
+      "description": "训读「一(ひと)＋と＋普通名词」送假名（如「一と月」「一と口」「一と息」），排除「一と違い/同様」等对比名词",
+      "pattern": [
+        {
+          "surface": "一",
+          "pos0": "名詞",
+          "pos1": "数詞"
+        },
+        {
+          "surface": "と",
+          "pos0": "助詞"
+        },
+        {
+          "pos0": "名詞",
+          "pos1": "普通名詞",
+          "lemma_not_in_orthography": "ichito_excluded_nouns"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "word_formation_okurigana",
+      "merge_bunsetsu": true,
+      "word_formation_kind": "compound_nominal",
+      "word_formation_evidence": "unidic_kunyomi_ichito"
+    },
+    {
+      "id": "shield.kunyomi.ichito_adverb",
+      "description": "训读「一(ひと)＋と＋副词」（如「一としきり」「一とまず」）",
+      "pattern": [
+        {
+          "surface": "一",
+          "pos0": "名詞",
+          "pos1": "数詞"
+        },
+        {
+          "surface": "と",
+          "pos0": "助詞"
+        },
+        {
+          "pos0": "副詞",
+          "surface_in_orthography": "ichito_adverbs"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "word_formation_okurigana",
+      "merge_bunsetsu": true,
+      "word_formation_kind": "adverb",
+      "word_formation_evidence": "unidic_kunyomi_ichito"
+    },
+    {
+      "id": "shield.kunyomi.ichito_verb_renyou",
+      "description": "训读「一(ひと)＋と＋动词连用形非音便」（如「一と眠り」「一と走り」），排除引述/比较动词及终止/音便形",
+      "pattern": [
+        {
+          "surface": "一",
+          "pos0": "名詞",
+          "pos1": "数詞"
+        },
+        {
+          "surface": "と",
+          "pos0": "助詞"
+        },
+        {
+          "pos0": "動詞",
+          "lemma_not_in_orthography": "ichito_excluded_verbs",
+          "surface_not_eq_lemma": true,
+          "surface_not_ends_with": [
+            "っ",
+            "ん"
+          ],
+          "cform_prefix": "連用形",
+          "cform_not_contains": "音便"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "word_formation_okurigana",
+      "merge_bunsetsu": true,
+      "word_formation_kind": "verbal_noun",
+      "word_formation_evidence": "unidic_kunyomi_ichito",
+      "fallback_not_followed_by_surfaces": [
+        "た",
+        "だ",
+        "て",
+        "で",
+        "ない",
+        "ます"
+      ]
     }
   ]
 }
