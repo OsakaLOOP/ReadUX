@@ -6,25 +6,17 @@ struct AttachmentCandidateGenerator<'a, 's> {
     ms: &'a [MorphemeToken],
     scopes: &'a [QuoteScope],
     scope_ids: Vec<Option<&'s str>>,
-    index: HashMap<String, usize>,
+    index: HashMap<&'a str, usize>,
+    parents: Vec<Option<usize>>,
     clauses: &'a [SyntacticClause],
 }
 
-fn acyclic(
-    bs: &[NormalizedBunsetsu],
-    index: &HashMap<String, usize>,
-    dep: usize,
-    mut head: usize,
-) -> bool {
-    for _ in 0..bs.len() {
+fn acyclic(parents: &[Option<usize>], dep: usize, mut head: usize) -> bool {
+    for _ in 0..parents.len() {
         if head == dep {
             return false;
         }
-        let Some(&next) = bs[head]
-            .dep_target_bunsetsu_id
-            .as_ref()
-            .and_then(|s| index.get(s))
-        else {
+        let Some(next) = parents[head] else {
             return true;
         };
         head = next;
@@ -38,7 +30,7 @@ impl AttachmentCandidateGenerator<'_, '_> {
         let mut members = sentence
             .bunsetsu_ids
             .iter()
-            .filter_map(|id| self.index.get(id).copied())
+            .filter_map(|id| self.index.get(id.as_str()).copied())
             .collect::<Vec<_>>();
         members.sort_unstable();
         let predicates = members
@@ -63,7 +55,7 @@ impl AttachmentCandidateGenerator<'_, '_> {
             let b = &bs[d];
             let Some(&orig) = b
                 .dep_target_bunsetsu_id
-                .as_ref()
+                .as_deref()
                 .and_then(|id| self.index.get(id))
             else {
                 continue;
@@ -128,7 +120,7 @@ impl AttachmentCandidateGenerator<'_, '_> {
                             .map(|p| &p.head_bunsetsu_id)
                             .or(sentence.root_bunsetsu_id.as_ref());
                         if let Some(&outer) = parent
-                            .and_then(|id| self.index.get(id))
+                            .and_then(|id| self.index.get(id.as_str()))
                             .filter(|&&i| i > near && bs[i].is_predicate)
                         {
                             pairs.push(("cross_clause", near, outer));
@@ -161,7 +153,7 @@ impl AttachmentCandidateGenerator<'_, '_> {
                         self.scope_ids[other],
                         self.scopes,
                     )
-                    && acyclic(bs, &self.index, d, other)
+                    && acyclic(&self.parents, d, other)
                 {
                     if pattern.is_empty() {
                         pattern = name
@@ -178,7 +170,7 @@ impl AttachmentCandidateGenerator<'_, '_> {
                     self.scope_ids[orig],
                     self.scopes,
                 )
-                || !acyclic(bs, &self.index, d, orig)
+                || !acyclic(&self.parents, d, orig)
             {
                 continue;
             }
@@ -249,6 +241,19 @@ impl Pipeline<'_> {
         sentences: &[LogicalSentence],
         clauses: &[SyntacticClause],
     ) -> bool {
+        let index: HashMap<&str, usize> = bs
+            .iter()
+            .enumerate()
+            .map(|(i, b)| (b.id.as_str(), i))
+            .collect();
+        let parents: Vec<Option<usize>> = bs
+            .iter()
+            .map(|b| {
+                b.dep_target_bunsetsu_id
+                    .as_deref()
+                    .and_then(|id| index.get(id).copied())
+            })
+            .collect();
         let generator = AttachmentCandidateGenerator {
             bs,
             ms,
@@ -258,11 +263,8 @@ impl Pipeline<'_> {
                 .iter()
                 .map(|b| clause::effective_quote_scope(b, scopes, ms, ids).map(|q| q.id.as_str()))
                 .collect(),
-            index: bs
-                .iter()
-                .enumerate()
-                .map(|(i, b)| (b.id.clone(), i))
-                .collect(),
+            index,
+            parents,
         };
         let points = sentences
             .iter()
@@ -274,7 +276,9 @@ impl Pipeline<'_> {
             return false;
         }
         let AttachmentCandidateGenerator {
-            index, scope_ids, ..
+            scope_ids,
+            mut parents,
+            ..
         } = generator;
         let mut changed = false;
         for record in &mut self.artifact.decisions[range] {
@@ -300,8 +304,9 @@ impl Pipeline<'_> {
             if members.contains(&bs[d].id)
                 && members.contains(&bs[h].id)
                 && clause::is_compatible_scope_target(scope_ids[d], scope_ids[h], scopes)
-                && acyclic(bs, &index, d, h)
+                && acyclic(&parents, d, h)
             {
+                parents[d] = Some(h);
                 bs[d].dep_target_bunsetsu_id = Some(bs[h].id.clone());
                 bs[d].adjustments.push(format!("l10:{}", p.decision_id));
                 record.applied = true;

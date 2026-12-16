@@ -32,15 +32,26 @@ pub fn catalog_epoch() -> u64 {
 pub fn reload_catalog_from_str(json_str: &str) -> Result<String, String> {
     let compiled = Arc::new(compile_catalog(json_str)?);
     let rev = compiled.catalog_revision.clone();
+    let mut initialized = false;
     let lock = CATALOG.get_or_init(|| {
-        RwLock::new(Arc::new(
-            compile_catalog(CATALOG_SOURCE)
-                .expect("内置构式编译产物 construction_matcher.json 解析失败"),
-        ))
+        initialized = true;
+        RwLock::new(Arc::clone(&compiled))
     });
-    *lock.write().unwrap() = compiled;
+    if !initialized {
+        *lock.write().unwrap() = compiled;
+    }
     CATALOG_EPOCH.fetch_add(1, Ordering::Release);
     Ok(rev)
+}
+
+/// 按规则 ID 查询当前活跃目录中是否存在指定候选项（供列表投影零分配校验）。
+pub fn active_rule_has_option(rule_id: &str, option_id: &str) -> Option<bool> {
+    let cat = catalog();
+    let (_, options) = cat.disambiguation_by_rule_id.get(rule_id)?;
+    if options.is_empty() {
+        return None;
+    }
+    Some(options.iter().any(|o| o.option_id == option_id))
 }
 
 /// 按规则 ID 查询当前活跃目录中的消歧候选集与默认分档（供读时实时投影使用）。
@@ -52,38 +63,18 @@ pub fn active_rule_disambiguation(
     Vec<crate::disambiguation::DecisionOption>,
 )> {
     let cat = catalog();
-    let pool = cat
-        .rules
+    let (tier, items) = cat.disambiguation_by_rule_id.get(rule_id)?;
+    let options = items
         .iter()
-        .filter(|r| r.id == rule_id)
-        .find_map(|r| r.disambiguation_pool.as_ref())
-        .or_else(|| {
-            cat.relation_rules
-                .iter()
-                .filter(|r| r.id == rule_id)
-                .find_map(|r| r.disambiguation_pool.as_ref())
-        })
-        .or_else(|| {
-            cat.morphology_group_rules
-                .iter()
-                .filter(|r| r.id == rule_id)
-                .find_map(|r| r.disambiguation_pool.as_ref())
-        })?;
-    let options = pool
-        .candidate_pool
-        .iter()
-        .filter_map(|id| {
-            let display = pool.sense_display_map.get(id)?;
-            Some(crate::disambiguation::DecisionOption {
-                option_id: id.clone(),
-                global_slot_key: Some(format!("{entry_id}::{id}")),
-                label: display.label.clone(),
-                gloss: display.gloss.clone(),
-                is_fallback: pool.default_sense_id == *id,
-            })
+        .map(|item| crate::disambiguation::DecisionOption {
+            option_id: item.option_id.clone(),
+            global_slot_key: Some(format!("{entry_id}::{}", item.option_id)),
+            label: item.label.clone(),
+            gloss: item.gloss.clone(),
+            is_fallback: item.is_fallback,
         })
         .collect();
-    Some((pool.default_tier, options))
+    Some((*tier, options))
 }
 
 // ============================================================================
@@ -961,6 +952,13 @@ pub(super) struct ExternalSlotSpec {
 // 三、编译期锚点倒排索引
 // ============================================================================
 
+pub(super) struct PrebuiltDisambiguationOption {
+    pub(super) option_id: String,
+    pub(super) label: String,
+    pub(super) gloss: String,
+    pub(super) is_fallback: bool,
+}
+
 pub(super) struct CompiledCatalog {
     pub(super) catalog_revision: String,
     pub(super) construction_pos_types: BTreeMap<String, String>,
@@ -968,6 +966,8 @@ pub(super) struct CompiledCatalog {
     pub(super) rules: Vec<ConstructionRuleSpec>,
     pub(super) relation_rules: Vec<RelationRuleSpec>,
     pub(super) morphology_group_rules: Vec<MorphologyGroupRuleSpec>,
+    pub(super) disambiguation_by_rule_id:
+        HashMap<String, (crate::disambiguation::DecisionTier, Vec<PrebuiltDisambiguationOption>)>,
     pub(super) max_anchor_lookback: Vec<usize>,
     pub(super) by_fixed_surface: HashMap<String, Vec<usize>>,
     pub(super) by_lemma: HashMap<String, Vec<usize>>,
@@ -989,6 +989,28 @@ pub(super) fn catalog() -> Arc<CompiledCatalog> {
     Arc::clone(&lock.read().unwrap())
 }
 
+fn build_disambiguation_entry(
+    pool: &crate::disambiguation::DisambiguationPool,
+) -> (
+    crate::disambiguation::DecisionTier,
+    Vec<PrebuiltDisambiguationOption>,
+) {
+    let options = pool
+        .candidate_pool
+        .iter()
+        .filter_map(|id| {
+            let display = pool.sense_display_map.get(id)?;
+            Some(PrebuiltDisambiguationOption {
+                option_id: id.clone(),
+                label: display.label.clone(),
+                gloss: display.gloss.clone(),
+                is_fallback: pool.default_sense_id == *id,
+            })
+        })
+        .collect();
+    (pool.default_tier, options)
+}
+
 fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
     let parsed: CompiledMatcherFile =
         serde_json::from_str(json_str).map_err(|e| format!("构式规则解析错误：{e}"))?;
@@ -1002,6 +1024,7 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
         rules: parsed.rules,
         relation_rules: sorted_relation_rules,
         morphology_group_rules: parsed.morphology_group_rules,
+        disambiguation_by_rule_id: HashMap::new(),
         by_fixed_surface: HashMap::new(),
         by_lemma: HashMap::new(),
         by_surface: HashMap::new(),
@@ -1009,6 +1032,27 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
         collocation_rules: Vec::new(),
         correlative_rules: Vec::new(),
     };
+    for rule in &cat.rules {
+        if let Some(pool) = &rule.disambiguation_pool {
+            cat.disambiguation_by_rule_id
+                .entry(rule.id.clone())
+                .or_insert_with(|| build_disambiguation_entry(pool));
+        }
+    }
+    for rule in &cat.relation_rules {
+        if let Some(pool) = &rule.disambiguation_pool {
+            cat.disambiguation_by_rule_id
+                .entry(rule.id.clone())
+                .or_insert_with(|| build_disambiguation_entry(pool));
+        }
+    }
+    for rule in &cat.morphology_group_rules {
+        if let Some(pool) = &rule.disambiguation_pool {
+            cat.disambiguation_by_rule_id
+                .entry(rule.id.clone())
+                .or_insert_with(|| build_disambiguation_entry(pool));
+        }
+    }
     for (idx, rule) in cat.rules.iter().enumerate() {
         let mut lookback = 3usize;
         match &rule.matcher {

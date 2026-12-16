@@ -2,6 +2,7 @@ mod attachment;
 pub mod schema;
 mod sense;
 use crate::{
+    external::FastHasher128,
     model::MorphemeToken,
     phrase::{
         clause, AnalysisStatus, ClauseKind, LogicalSentence, NormalizedBunsetsu, QuoteScope,
@@ -9,7 +10,6 @@ use crate::{
     },
 };
 pub use schema::*;
-use sha2::{Digest, Sha256};
 
 /// 每次组装使用独立的推理上下文。两轮裁决共享同一句的编码。
 pub trait DisambiguationEngine {
@@ -33,7 +33,9 @@ impl DisambiguationEngine for NoOpDisambiguationEngine {
 pub(crate) struct Pipeline<'a> {
     pub engine: &'a mut dyn DisambiguationEngine,
     pub artifact: DisambiguationArtifact,
-    keys: Vec<Vec<u8>>,
+    /// 按句子索引惰性缓存的流式指纹状态，仅在实际存在裁决点时计算。
+    keys: Vec<Option<FastHasher128>>,
+    catalog_revision: Option<String>,
 }
 
 impl<'a> Pipeline<'a> {
@@ -45,6 +47,7 @@ impl<'a> Pipeline<'a> {
                 ..Default::default()
             },
             keys: Vec::new(),
+            catalog_revision: None,
         }
     }
 
@@ -147,10 +150,7 @@ impl<'a> Pipeline<'a> {
                     >= 2,
                 tokens,
             };
-            let key =
-                serde_json::to_vec(&(SCHEMA, crate::construction::catalog_revision(), &input))
-                    .unwrap();
-            self.keys.push(Sha256::digest(key).to_vec());
+            self.keys.push(None);
             self.artifact.sentences.push(input);
         }
     }
@@ -158,35 +158,36 @@ impl<'a> Pipeline<'a> {
     pub fn decide(&mut self, mut points: Vec<DecisionPoint>) -> std::ops::Range<usize> {
         let first = self.artifact.decisions.len();
         points.sort_by_key(|p| p.logical_sentence_idx);
+        let mut option_indices: Vec<usize> = Vec::new();
         for batch in points.chunk_by_mut(|a, b| a.logical_sentence_idx == b.logical_sentence_idx) {
             let i = batch[0].logical_sentence_idx;
             let input = &self.artifact.sentences[i];
+            let base_hasher = *self.keys[i].get_or_insert_with(|| {
+                let rev = self
+                    .catalog_revision
+                    .get_or_insert_with(crate::construction::catalog_revision);
+                hash_sentence_input(rev, input)
+            });
             for p in batch.iter_mut() {
                 p.quote_depth = input
                     .tokens
                     .get(p.dep_morpheme_range[0].saturating_sub(input.morpheme_start))
                     .map_or(0, |t| t.quote_depth);
-                let mut keys = p
-                    .options
-                    .iter()
-                    .map(|o| o.option_id.as_str())
-                    .collect::<Vec<_>>();
-                keys.sort_unstable();
-                let mut hash = Sha256::new();
-                hash.update(&self.keys[i]);
-                hash.update(
-                    serde_json::to_vec(&(
-                        &p.target,
-                        p.target_char_range,
-                        p.head_char_range,
-                        p.dep_morpheme_range,
-                        p.head_morpheme_range,
-                        &p.candidate_heads,
-                        keys,
-                    ))
-                    .unwrap(),
-                );
-                p.decision_id = format!("{:x}", hash.finalize());
+                option_indices.clear();
+                option_indices.extend(0..p.options.len());
+                option_indices.sort_by_key(|&idx| p.options[idx].option_id.as_str());
+                let mut hash = base_hasher;
+                hash_decision_target(&mut hash, &p.target);
+                hash_range(&mut hash, p.target_char_range);
+                hash_opt_range(&mut hash, p.head_char_range);
+                hash_range(&mut hash, p.dep_morpheme_range);
+                hash_opt_range(&mut hash, p.head_morpheme_range);
+                hash_candidate_heads(&mut hash, &p.candidate_heads);
+                hash.update_usize(option_indices.len());
+                for &idx in &option_indices {
+                    hash.update_str(&p.options[idx].option_id);
+                }
+                p.decision_id = hash.finish_hex();
             }
             let mut outcomes = self.engine.resolve(input, batch);
             for point in batch.iter() {
@@ -227,5 +228,224 @@ impl<'a> Pipeline<'a> {
             }
         }
         first..self.artifact.decisions.len()
+    }
+}
+
+#[inline]
+fn hash_opt_str(h: &mut FastHasher128, s: Option<&str>) {
+    match s {
+        Some(v) => {
+            h.update(&[1]);
+            h.update_str(v);
+        }
+        None => h.update(&[0]),
+    }
+}
+
+#[inline]
+fn hash_range(h: &mut FastHasher128, r: [usize; 2]) {
+    h.update_usize(r[0]);
+    h.update_usize(r[1]);
+}
+
+#[inline]
+fn hash_opt_range(h: &mut FastHasher128, r: Option<[usize; 2]>) {
+    match r {
+        Some(v) => {
+            h.update(&[1]);
+            hash_range(h, v);
+        }
+        None => h.update(&[0]),
+    }
+}
+
+fn hash_input_tokens(h: &mut FastHasher128, tokens: &[InputToken]) {
+    h.update_usize(tokens.len());
+    for t in tokens {
+        h.update_str(&t.surface);
+        hash_range(h, t.char_range);
+        h.update(&[t.upos, t.deprel, t.quote_depth]);
+    }
+}
+
+fn hash_sentence_input(catalog_revision: &str, input: &SentenceInput) -> FastHasher128 {
+    let mut h = FastHasher128::new();
+    h.update_str(SCHEMA);
+    h.update_str(catalog_revision);
+    h.update_usize(input.logical_sentence_idx);
+    h.update_str(&input.sentence_text);
+    hash_opt_str(&mut h, input.prev_sentence.as_deref());
+    hash_opt_str(&mut h, input.next_sentence.as_deref());
+    hash_input_tokens(&mut h, &input.previous_tokens);
+    h.update_usize(input.morpheme_start);
+    hash_input_tokens(&mut h, &input.tokens);
+    h.update(&[input.pred_absent as u8, input.nested_coordination as u8]);
+    h
+}
+
+fn hash_decision_target(h: &mut FastHasher128, target: &DecisionTarget) {
+    match target {
+        DecisionTarget::L7Attachment {
+            bunsetsu_id,
+            bunsetsu_idx,
+            dep_head_morpheme_idx,
+            current_head_bunsetsu_idx,
+            current_head_morpheme_idx,
+            pattern,
+        } => {
+            h.update(&[0]);
+            h.update_str(bunsetsu_id);
+            h.update_usize(*bunsetsu_idx);
+            h.update_usize(*dep_head_morpheme_idx);
+            h.update_usize(*current_head_bunsetsu_idx);
+            h.update_usize(*current_head_morpheme_idx);
+            h.update_str(pattern);
+        }
+        DecisionTarget::L9Relation {
+            relation_id,
+            l7_ref_id,
+            rule_id,
+            entry_id,
+        } => {
+            h.update(&[1]);
+            h.update_str(relation_id);
+            h.update_str(l7_ref_id);
+            h.update_str(rule_id);
+            h.update_str(entry_id);
+        }
+        DecisionTarget::L9Construction {
+            occurrence_id,
+            rule_id,
+            entry_id,
+        } => {
+            h.update(&[2]);
+            h.update_str(occurrence_id);
+            h.update_str(rule_id);
+            h.update_str(entry_id);
+        }
+        DecisionTarget::L9MorphologyGroup {
+            group_id,
+            chain_id,
+            rule_id,
+            entry_id,
+        } => {
+            h.update(&[3]);
+            h.update_str(group_id);
+            h.update_str(chain_id);
+            h.update_str(rule_id);
+            h.update_str(entry_id);
+        }
+        DecisionTarget::L4Operator {
+            chain_id,
+            operator_id,
+        } => {
+            h.update(&[4]);
+            h.update_str(chain_id);
+            h.update_str(operator_id);
+        }
+    }
+}
+
+fn hash_candidate_heads(h: &mut FastHasher128, heads: &[CandidateHeadOption]) {
+    h.update_usize(heads.len());
+    for head in heads {
+        h.update_str(&head.option_id);
+        h.update_usize(head.target_bunsetsu_idx);
+        h.update_usize(head.head_morpheme_idx);
+        hash_range(h, head.head_char_range);
+        h.update_str(&head.deprel);
+        h.update(&[head.is_original as u8]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_sentence(idx: usize, text: &str) -> SentenceInput {
+        SentenceInput {
+            logical_sentence_idx: idx,
+            sentence_text: text.into(),
+            prev_sentence: None,
+            next_sentence: None,
+            previous_tokens: Vec::new(),
+            morpheme_start: 0,
+            tokens: vec![InputToken {
+                surface: text.into(),
+                char_range: [0, text.chars().count()],
+                upos: 1,
+                deprel: 1,
+                quote_depth: 0,
+            }],
+            pred_absent: false,
+            nested_coordination: false,
+        }
+    }
+
+    fn sample_point(idx: usize, option_order: [&str; 2]) -> DecisionPoint {
+        DecisionPoint {
+            decision_id: String::new(),
+            target: DecisionTarget::L9Relation {
+                relation_id: "rel_1".into(),
+                l7_ref_id: "l7_1".into(),
+                rule_id: "rule_1".into(),
+                entry_id: "entry_1".into(),
+            },
+            kind: DecisionKind::SelectSense,
+            initial_tier: DecisionTier::FastLocal,
+            logical_sentence_idx: idx,
+            dep_morpheme_range: [0, 1],
+            head_morpheme_range: Some([1, 2]),
+            target_char_range: [0, 1],
+            head_char_range: Some([1, 2]),
+            candidate_heads: Vec::new(),
+            quote_depth: 0,
+            options: option_order
+                .into_iter()
+                .map(|id| DecisionOption {
+                    option_id: id.into(),
+                    global_slot_key: None,
+                    label: id.into(),
+                    gloss: String::new(),
+                    is_fallback: false,
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn lazy_sentence_hash_skips_sentences_without_points_and_is_order_invariant() {
+        let mut engine = NoOpDisambiguationEngine;
+        let mut pipeline = Pipeline::new(&mut engine);
+        pipeline.artifact.sentences = vec![
+            sample_sentence(0, "静かな朝。"),
+            sample_sentence(1, "家で読む。"),
+        ];
+        pipeline.keys = vec![None, None];
+
+        // 空裁决列表不触发任何句子哈希计算。
+        let empty = pipeline.decide(Vec::new());
+        assert!(empty.is_empty());
+        assert!(pipeline.keys.iter().all(Option::is_none));
+
+        // 仅对存在裁决点的句子 1 计算指纹，句子 0 保持惰性未计算。
+        let r1 = pipeline.decide(vec![sample_point(1, ["opt_b", "opt_a"])]);
+        assert!(pipeline.keys[0].is_none());
+        assert!(pipeline.keys[1].is_some());
+        let id1 = pipeline.artifact.decisions[r1.start]
+            .point
+            .decision_id
+            .clone();
+        assert_eq!(id1.len(), 32);
+
+        // 选项顺序不同但集合一致时，decision_id 保持确定性一致。
+        let r2 = pipeline.decide(vec![sample_point(1, ["opt_a", "opt_b"])]);
+        let id2 = &pipeline.artifact.decisions[r2.start].point.decision_id;
+        assert_eq!(&id1, id2);
+
+        // 候选选项集合变化时，decision_id 应变化。
+        let r3 = pipeline.decide(vec![sample_point(1, ["opt_a", "opt_c"])]);
+        let id3 = &pipeline.artifact.decisions[r3.start].point.decision_id;
+        assert_ne!(&id1, id3);
     }
 }
