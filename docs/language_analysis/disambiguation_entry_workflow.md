@@ -13,7 +13,7 @@
 | L7 基础格与掩码 | `crates/readux-nlp/src/phrase/{shield.rs,structure/case_relations.rs}` | L6.5 声明式掩码与纯句法格通道 |
 | L7 / L9 缓存分层 | `cache-v2.sqlite`：`layer_b1_units`（L1–L7）与 `linguistic_units`（L9–L10） | 修改 L9 规则或 L9 语义词表时 100% 命中 Layer B1，仅重跑 L9；仅改 L4/L7 或 L7 词表才失效 B1 |
 | L9 规则求值 | `crates/readux-nlp/src/construction/expr.rs`、`construction_relations/rule_eval.rs` | 加载期编译 `CompiledExpr` 正交原语引擎 + Stage 1 `suppressions` 拦截诊断 |
-| 标注核心与同步 | `crates/readux-core/src/annotation/{mod,storage,refresh,reanchor,audit,dataset}.rs` | SQLite v6 稳定 `anchor_id` 确定性对账、单条目 `RefreshScope` 隔离、跨分支 `workspace_meta` 写保护 |
+| 标注核心与同步 | `crates/readux-annotation/src/{mod,storage,refresh,reanchor,audit,dataset}.rs` | SQLite v6 稳定 `anchor_id` 确定性对账、单条目 `RefreshScope` 隔离、跨分支 `workspace_meta` 写保护 |
 | 工作台界面 | `src/components/annotation/AnnotationWorkspace.vue`、`useAnnotation.ts` | 问卷审核、判定依据编辑、`归档本条`、`刷新过期段` |
 | 沙盒审计与重析 | `readux-nlp audit-entry`、`readux-nlp refresh-annotations --category <entry_id>` | 写库前只读输出分流 Diff、冲突清单与 `--guard` 跨词条回归检测；支持单条目增量刷新 |
 | 单句诊断 | `python -X utf8 scripts/inspect_l9_sentence.py [--ginza] "例句"` | 低噪音核查分词、L4、L7、L9 实际命中的规则与义项 |
@@ -40,11 +40,11 @@
    ```powershell
    $env:READUX_DATA_DIR="C:\Users\WRH\AppData\Roaming\com.readux.app"
    $env:READUX_EXTRA_FROZEN_STORES="<主仓库>\data\frozen-sources.sqlite"
-   cargo run --release -p readux-core --bin readux-nlp -- audit-entry --entry <entry_id> --book <book_id> --guard relation.case.ha,relation.case.to
+   cargo run --release -p readux-cli --bin readux-nlp -- audit-entry --entry <entry_id> --book <book_id> --guard relation.case.ha,relation.case.to
    ```
 2. 确认审计无误后执行单条目增量刷新（仅对账 `--category` 指定词条，零扰动同段其他词条，且命中 Layer B1 缓存）：
    ```powershell
-   cargo run --release -p readux-core --bin readux-nlp -- refresh-annotations --book <book_id> --category <entry_id>
+   cargo run --release -p readux-cli --bin readux-nlp -- refresh-annotations --book <book_id> --category <entry_id>
    ```
    仅局部调整少数段落时可追加 `--units u1,u2,...`；跨分支开发态若数据库已由更新规则目录写入，旧分支进程将自动进入只读保护模式防止污染共享库。
 
@@ -76,7 +76,7 @@
 
 ## 4. 核心数据库与资源挂载位置对照
 
-桌面端与 CLI 会同时读写多份本地 SQLite，且**分析引擎缓存与标注/阅读状态在开发态并不在同一根目录**（代码依据：`src-tauri/src/lib.rs`、`src-tauri/src/reader_engine.rs`、`crates/readux-core/src/analysis.rs`、`crates/readux-core/src/bin/readux-nlp.rs`）：
+桌面端与 CLI 会同时读写多份本地 SQLite，且**分析引擎缓存与标注/阅读状态在开发态并不在同一根目录**（代码依据：`src-tauri/src/lib.rs`、`src-tauri/src/reader_engine.rs`、`crates/readux-core/src/analysis.rs`、`crates/readux-cli/src/bin/readux-nlp.rs`）：
 
 | 存储 / 资源 | 桌面 Debug（`npm run dev`） | 桌面 Release / 便携版 | 独立 CLI（`readux-nlp`） | 环境变量覆盖 |
 | --- | --- | --- | --- | --- |
