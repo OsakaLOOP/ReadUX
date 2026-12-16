@@ -705,6 +705,8 @@ impl AnalysisEngine {
         b_hasher.update_str(readux_nlp::construction::SCHEMA);
         b_hasher.update_u64(readux_nlp::construction::ALGORITHM_REVISION as u64);
         b_hasher.update_str(&readux_nlp::construction::catalog_revision());
+        b_hasher.update_str(&readux_nlp::lexicon::l7_lexicon_digest());
+        b_hasher.update_str(&readux_nlp::lexicon::l9_lexicon_digest());
         b_hasher.update_str(morphology_config_digest());
         #[cfg(debug_assertions)]
         {
@@ -1072,6 +1074,7 @@ impl AnalysisEngine {
         h.update_str(LAYER_B1_SCHEMA_VERSION);
         h.update_str(readux_nlp::phrase::SCHEMA);
         h.update_u64(readux_nlp::phrase::ALGORITHM_REVISION as u64);
+        h.update_str(&readux_nlp::lexicon::l7_lexicon_digest());
         h.update_str(morphology_config_digest());
         h.update_str(source_sha256);
         h.update_usize(routing.runs.len());

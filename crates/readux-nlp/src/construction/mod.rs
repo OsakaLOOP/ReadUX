@@ -336,6 +336,7 @@ pub(crate) fn analyze_with_pipeline(
         schema: SCHEMA.into(),
         occurrences,
         relation_explanations,
+        suppressed_relations: Vec::new(),
         morphology_groups,
         clause_relations,
         morpheme_index,

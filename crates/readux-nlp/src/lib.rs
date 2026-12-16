@@ -15,6 +15,7 @@ pub mod formation;
 pub mod grammar;
 pub mod kyujitai;
 pub mod lexical;
+pub mod lexicon;
 pub mod linguistic_context;
 pub mod model;
 pub mod morphology;

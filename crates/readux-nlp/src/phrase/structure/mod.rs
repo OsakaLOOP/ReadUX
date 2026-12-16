@@ -8,7 +8,7 @@ use crate::{
         BasicCaseRelation, ClauseKind, CoordinationLink, GrammaticalIdentity, LogicalSentence,
         ModificationMethod, ModificationRelation, NormalizedBunsetsu, PhraseKind, PhraseUnit,
         QuoteScope, SyntacticClause, TokenIdentity, UdPos, WordFormationUnit,
-        QUOTE_SPEECH_PREDICATE_LEMMAS,
+        is_quote_speech_predicate_lemma,
     },
     source_alignment::SourceAlignmentIndex,
 };
@@ -904,7 +904,7 @@ pub(super) fn is_adverbial_to_bunsetsu(
         }
         let tb_is_semantic_to_predicate = tb.head_morpheme_indices.iter().any(|&hm| {
             let lem = morphemes[hm].lemma.as_deref().unwrap_or(morphemes[hm].surface.as_str());
-            QUOTE_SPEECH_PREDICATE_LEMMAS.contains(&lem)
+            is_quote_speech_predicate_lemma(lem)
                 || matches!(
                     lem,
                     "比べる"

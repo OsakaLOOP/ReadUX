@@ -1,103 +1,10 @@
-//! 句法关系与助词叠加栈使用的通用语言学词表及标签辅助函数。
+//! 句法关系与助词叠加栈使用的语言学辅助函数（词表本体统一托管于 `crate::lexicon`）。
 
 use super::{RelContext, RelEvalInput};
 use crate::phrase::{ModificationMethod, NormalizedBunsetsu, UdPos};
 
 // ============================================================================
-// 一、通用语言学词表（非样本特化，按现代日语教育语法格框分类）
-// ============================================================================
-
-pub(super) const EXISTENTIAL_STATIC_PREDICATES: &[&str] = &[
-    "いる", "居る", "ある", "有る", "在る", "住む", "暮らす", "残る", "立つ", "座る", "並ぶ",
-    "置く", "載る", "乗る", "泊まる", "勤める", "通う", "属する", "含まれる", "位置する",
-];
-
-pub(super) const MOTION_GOAL_PREDICATES: &[&str] = &[
-    "行く", "いく", "来る", "くる", "帰る", "戻る", "着く", "到着", "入る", "向かう", "届く",
-    "近づく", "寄る", "登る", "上がる", "下りる", "落ちる", "乗る", "出かける", "移る", "進む",
-    "入れる", "運ぶ", "送る",
-];
-
-pub(super) const MOTION_PURPOSE_PREDICATES: &[&str] = &[
-    "行く", "いく", "来る", "くる", "帰る", "戻る", "出かける", "寄る", "参る", "伺う", "立ち寄る",
-];
-
-pub(super) const CHANGE_RESULT_PREDICATES: &[&str] = &[
-    "なる", "成る", "変わる", "変える", "する", "為る", "決める", "決まる", "分ける", "分かれる",
-    "選ぶ", "仕立てる", "育つ", "化す", "転じる",
-];
-
-pub(super) const COMPARISON_BASE_TO_PREDICATES: &[&str] = &[
-    "比べる", "くらべる", "比較", "違う", "ちがう", "異なる", "ことなる", "同じ", "おなじ",
-    "等しい", "ひとしい", "似る", "にる", "似ている", "一致", "反する", "はんする",
-    "逆", "反対", "同様", "択ぶ", "すれすれ", "大違い", "相違",
-];
-
-pub(super) const COMPARISON_BASE_TO_ADJ_HINTS: &[&str] = &[
-    "逆", "反対", "同様", "同じ", "おなじ", "すれすれ", "別",
-];
-
-pub(super) const RESULT_IDENTITY_TO_PREDICATES: &[&str] = &[
-    "なる", "成る", "変わる", "変える", "化す", "かす", "転じる", "変じる", "へんじる",
-    "する", "為る", "仮定", "みなす", "見なす", "見做す", "見立てる", "みたてる",
-    "定める", "さだめる", "位置づける", "生まれる", "生れる", "うまれる",
-];
-
-pub(super) const QUOTE_PREDICATE_TO_LEMMAS: &[&str] = &[
-    "言う", "いう", "云う", "聞く", "きく", "語る", "述べる", "伝える",
-    "答える", "尋ねる", "叫ぶ", "呟く", "囁く", "思う", "おもう", "考える", "かんがえる",
-    "信じる", "感じる", "知る", "称する", "しょうする", "呼ぶ", "よぶ", "名付ける", "なづける",
-    "自白", "朗吟", "記す", "書く", "かく", "論断", "判断", "主張", "説明", "報告", "指摘",
-    "確認", "断念", "心得る", "評する", "怒鳴る", "挨拶",
-];
-
-pub(super) const STATE_OBJECT_GA_PREDICATES: &[&str] = &[
-    "好き", "嫌い", "欲しい", "ほしい", "分かる", "わかる", "できる", "出来る",
-];
-
-pub(super) const WO_TRAVERSAL_PREDICATES: &[&str] = &[
-    "歩く", "走る", "渡る", "通る", "飛ぶ", "泳ぐ", "進む", "登る", "下る", "曲がる", "過ぎる",
-    "越える", "巡る", "駆ける", "散歩", "通過", "横断",
-];
-
-pub(super) const WO_DEPARTURE_PREDICATES: &[&str] = &[
-    "出る", "離れる", "降りる", "去る", "抜ける", "卒業", "出発", "退く", "降り",
-];
-
-pub(super) const INTERPERSONAL_TARGET_PREDICATES: &[&str] = &[
-    "言う", "話す", "聞く", "尋ねる", "答える", "教える", "伝える", "渡す", "あげる", "やる",
-    "くれる", "もらう", "いただく", "会う", "頼む", "謝る", "感謝", "連絡", "相談", "対する",
-    "向ける", "勝つ", "負ける", "似る", "慣れる", "従う", "逆らう", "賛成", "反対",
-];
-
-pub(super) const UTILITY_NONI_PREDICATES: &[&str] = &[
-    "使う", "用いる", "利用", "必要", "便利", "不便", "役立つ", "役に立つ", "適する", "向く",
-    "いい", "良い", "よい", "かかる", "掛かる", "十分", "足りる", "欠かせない", "有効",
-];
-
-pub(super) const OUTER_ADNOMINAL_HEAD_NOUNS: &[&str] = &[
-    "こと", "事", "もの", "物", "わけ", "訳", "ところ", "所", "はず", "筈", "つもり", "積もり",
-    "話", "事実", "理由", "原因", "結果", "予定", "計画", "可能性", "記憶", "思い出", "気持ち",
-    "気", "感じ", "感覚", "印象", "噂", "ニュース", "情報", "音", "声", "匂い", "臭い", "味",
-    "姿", "様子", "光景", "場面", "瞬間", "時間", "場合", "状況", "条件", "目的", "方法", "意味",
-    "考え", "意見", "主張", "証拠", "約束", "決意", "自信", "不安", "心配", "恐れ", "疑い",
-];
-
-pub(super) const TIME_NOUN_HINTS: &[&str] = &[
-    "時", "とき", "分", "秒", "日", "月", "年", "週", "朝", "昼", "夜", "晩", "夕方", "深夜",
-    "午前", "午後", "頃", "ころ", "際", "さい", "前", "後", "間", "春", "夏", "秋", "冬",
-    "曜日", "週末", "休日", "平日", "当時", "翌日", "当日", "最初", "最後", "途中", "現在",
-    "将来", "未来", "過去", "今", "昔", "同時", "瞬間",
-];
-
-pub(super) const WH_HINT_WORDS: &[&str] = &["いくら", "どこ", "だれ", "誰", "なに", "何", "いつ", "どんな"];
-
-// ============================================================================
-// 二、公开入口
-// ============================================================================
-
-// ============================================================================
-// 七、辅助判断与助词分层识别
+// 一、辅助判断与助词分层识别
 // ============================================================================
 
 pub(super) fn mod_method_name(method: ModificationMethod) -> &'static str {
@@ -152,9 +59,8 @@ pub(super) fn is_manner_ni_argument(
     }
     let is_time_like = arg_entity
         .is_some_and(|e| e.starts_with("Date") || e.starts_with("Time") || e.starts_with("Era"))
-        || TIME_NOUN_HINTS
-            .iter()
-            .any(|h| arg_surface.ends_with(h) || arg_lemma == *h);
+        || crate::lexicon::ends_with_semantic("time_noun_hints", arg_surface)
+        || crate::lexicon::in_semantic("time_noun_hints", arg_lemma);
     if is_time_like {
         return false;
     }
@@ -174,10 +80,10 @@ pub(super) fn is_manner_ni_argument(
         return true;
     }
     if arg_entity.is_some_and(|e| e.starts_with("Animal_Part") || e.starts_with("Body_Part"))
-        && !EXISTENTIAL_STATIC_PREDICATES.contains(&pred_lemma)
-        && !MOTION_GOAL_PREDICATES.contains(&pred_lemma)
-        && !CHANGE_RESULT_PREDICATES.contains(&pred_lemma)
-        && !INTERPERSONAL_TARGET_PREDICATES.contains(&pred_lemma)
+        && !crate::lexicon::in_semantic("existential_static", pred_lemma)
+        && !crate::lexicon::in_semantic("motion_goal", pred_lemma)
+        && !crate::lexicon::in_semantic("change_result", pred_lemma)
+        && !crate::lexicon::in_semantic("interpersonal_target", pred_lemma)
         && !matches!(
             pred_lemma,
             "取る" | "入る" | "入れる" | "置く" | "触る" | "触れる" | "乗る" | "載る"

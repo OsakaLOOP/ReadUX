@@ -4,7 +4,8 @@ use super::lexicon::*;
 use super::{RelContext, RelEvalInput};
 use crate::{
     construction::{
-        RelationExplanation, RelationMatchSpec, RelationRuleSpec, RelationTargetKind,
+        BranchResolution, RelationExplanation, RelationMatchSpec, RelationRuleSpec,
+        RelationTargetKind,
     },
     phrase::{AnalysisStatus, BasicArgumentRole, BasicCaseMarkerKind, UdPos},
 };
@@ -166,12 +167,11 @@ impl<'a> RelContext<'a> {
             "arg_time_entity_or_hint" => {
                 eval.arg_entity
                     .is_some_and(|e| e.starts_with("Date") || e.starts_with("Time") || e.starts_with("Era"))
-                    || TIME_NOUN_HINTS
-                        .iter()
-                        .any(|h| eval.source_surface.ends_with(h) || eval.arg_lemma == *h)
+                    || crate::lexicon::ends_with_semantic("time_noun_hints", eval.source_surface)
+                    || crate::lexicon::in_semantic("time_noun_hints", &eval.arg_lemma)
                     || eval.arg_b.head_morpheme_indices.iter().any(|&m| {
                         self.pos_sub2(m) == "副詞可能"
-                            && TIME_NOUN_HINTS.iter().any(|h| self.lemma(m).ends_with(h))
+                            && crate::lexicon::ends_with_semantic("time_noun_hints", self.lemma(m))
                     })
             }
             "arg_time_location_entity" => {
@@ -182,9 +182,7 @@ impl<'a> RelContext<'a> {
                         || e.starts_with("Province")
                         || e.starts_with("Country")
                         || e.starts_with("Location")
-                }) || TIME_NOUN_HINTS
-                    .iter()
-                    .any(|h| eval.source_surface.ends_with(h))
+                }) || crate::lexicon::ends_with_semantic("time_noun_hints", eval.source_surface)
             }
             "arg_verb_continuative" => {
                 eval.arg_b.head_identity.ud_pos == UdPos::Verb
@@ -218,7 +216,7 @@ impl<'a> RelContext<'a> {
                 &eval.head_lemma,
             ),
             "arg_clause_like" => eval.arg_b.head_identity.ud_pos.is_inflectable_predicate(),
-            "arg_has_wh" => WH_HINT_WORDS.iter().any(|w| eval.source_surface.contains(w)),
+            "arg_has_wh" => crate::lexicon::contains_semantic("wh_hint_words", eval.source_surface),
             "arg_means_tool" => {
                 eval.arg_entity.is_some_and(|e| {
                     e.starts_with("Product") || e.starts_with("Vehicle") || e.starts_with("Language")
@@ -247,18 +245,18 @@ impl<'a> RelContext<'a> {
                 }) || matches!(eval.head_lemma.as_str(), "もらう" | "いただく")
             }
             "pred_state_object_ga" => {
-                STATE_OBJECT_GA_PREDICATES.contains(&eval.head_lemma.as_str())
+                crate::lexicon::in_semantic("state_object_ga", &eval.head_lemma)
                     || eval
                         .pred_ops
                         .iter()
                         .any(|k| matches!(*k, "passive_potential" | "potential" | "desire_tai"))
             }
-            "pred_wo_departure" => WO_DEPARTURE_PREDICATES.contains(&eval.head_lemma.as_str()),
-            "pred_wo_traversal" => WO_TRAVERSAL_PREDICATES.contains(&eval.head_lemma.as_str()),
-            "pred_motion_purpose" => MOTION_PURPOSE_PREDICATES.contains(&eval.head_lemma.as_str()),
-            "pred_change_result" => CHANGE_RESULT_PREDICATES.contains(&eval.head_lemma.as_str()),
+            "pred_wo_departure" => crate::lexicon::in_semantic("wo_departure", &eval.head_lemma),
+            "pred_wo_traversal" => crate::lexicon::in_semantic("wo_traversal", &eval.head_lemma),
+            "pred_motion_purpose" => crate::lexicon::in_semantic("motion_purpose", &eval.head_lemma),
+            "pred_change_result" => crate::lexicon::in_semantic("change_result", &eval.head_lemma),
             "pred_comparison_to" => {
-                if COMPARISON_BASE_TO_PREDICATES.contains(&eval.head_lemma.as_str()) {
+                if crate::lexicon::in_semantic("comparison_base_to", &eval.head_lemma) {
                     return true;
                 }
                 let direct_target_lemma = eval
@@ -269,7 +267,7 @@ impl<'a> RelContext<'a> {
                     .map(|b| self.bunsetsu_head_lemma(b));
                 if direct_target_lemma
                     .as_deref()
-                    .is_some_and(|l| COMPARISON_BASE_TO_PREDICATES.contains(&l))
+                    .is_some_and(|l| crate::lexicon::in_semantic("comparison_base_to", l))
                 {
                     return true;
                 }
@@ -286,7 +284,7 @@ impl<'a> RelContext<'a> {
                         .find(|b| b.char_range[0] >= eval.arg_b.char_range[1])
                     {
                         let next_lemma = self.bunsetsu_head_lemma(next_b);
-                        if COMPARISON_BASE_TO_ADJ_HINTS.contains(&next_lemma.as_str()) {
+                        if crate::lexicon::in_semantic("comparison_base_to_adj_hints", &next_lemma) {
                             return true;
                         }
                     }
@@ -295,7 +293,7 @@ impl<'a> RelContext<'a> {
             }
             "pred_result_to" => {
                 let hl = eval.head_lemma.as_str();
-                if !RESULT_IDENTITY_TO_PREDICATES.contains(&hl) {
+                if !crate::lexicon::in_semantic("result_identity_to", hl) {
                     return false;
                 }
                 if matches!(hl, "する" | "為る") {
@@ -317,7 +315,7 @@ impl<'a> RelContext<'a> {
             }
             "pred_quote_to" => {
                 let hl = eval.head_lemma.as_str();
-                if QUOTE_PREDICATE_TO_LEMMAS.contains(&hl) {
+                if crate::lexicon::in_semantic("quote_predicate_to", hl) {
                     return true;
                 }
                 // 句末 CompoundCase（「という」「と云う」「と言う」「と謂う」及其过去形）因整体并入前项附件，
@@ -380,13 +378,13 @@ impl<'a> RelContext<'a> {
                 false
             }
             "pred_existential_static" => {
-                EXISTENTIAL_STATIC_PREDICATES.contains(&eval.head_lemma.as_str())
+                crate::lexicon::in_semantic("existential_static", &eval.head_lemma)
             }
-            "pred_motion_goal" => MOTION_GOAL_PREDICATES.contains(&eval.head_lemma.as_str()),
+            "pred_motion_goal" => crate::lexicon::in_semantic("motion_goal", &eval.head_lemma),
             "pred_interpersonal" => {
-                INTERPERSONAL_TARGET_PREDICATES.contains(&eval.head_lemma.as_str())
+                crate::lexicon::in_semantic("interpersonal_target", &eval.head_lemma)
             }
-            "pred_utility_noni" => UTILITY_NONI_PREDICATES.contains(&eval.head_lemma.as_str()),
+            "pred_utility_noni" => crate::lexicon::in_semantic("utility_noni", &eval.head_lemma),
             "pred_negative" => eval.head_b.is_some_and(|hb| self.bunsetsu_is_negative(hb)),
             "next_bunsetsu_is_naku" => self
                 .phrase
@@ -441,8 +439,8 @@ impl<'a> RelContext<'a> {
             }
             "head_person_entity" => eval.head_entity.is_some_and(|e| e.starts_with("Person")),
             "head_outer_adnominal_noun" => {
-                OUTER_ADNOMINAL_HEAD_NOUNS.contains(&eval.head_lemma.as_str())
-                    || OUTER_ADNOMINAL_HEAD_NOUNS.contains(&eval.target_surface)
+                crate::lexicon::in_semantic("outer_adnominal_head_nouns", &eval.head_lemma)
+                    || crate::lexicon::in_semantic("outer_adnominal_head_nouns", eval.target_surface)
             }
             "marker_is_kara" => eval.eff_marker == "から",
             "marker_is_nara" => eval.eff_marker == "なら",
@@ -602,6 +600,7 @@ impl<'a> RelContext<'a> {
         let mut candidate_sense_ids: Vec<String> = Vec::new();
         let mut status = AnalysisStatus::Observed;
         let mut matched_branch_tag: Option<String> = None;
+        let mut matched_branch_id: Option<String> = None;
 
         let mut hard = false;
         for branch in &rule.sense_branches {
@@ -610,8 +609,20 @@ impl<'a> RelContext<'a> {
                 .as_deref()
                 .is_none_or(|c| self.eval_condition(c, eval));
             if cond_ok {
-                hard = rule.disambiguation_pool.as_ref().is_some_and(|pool|
-                    branch.when.as_ref().is_some_and(|w| pool.hard_branches.contains(w)));
+                hard = match branch.resolution {
+                    Some(BranchResolution::Hard) => true,
+                    Some(BranchResolution::Candidate) => false,
+                    None => rule.disambiguation_pool.as_ref().is_some_and(|pool| {
+                        branch
+                            .when
+                            .as_ref()
+                            .is_some_and(|w| pool.hard_branches.contains(w))
+                    }),
+                };
+                matched_branch_id = branch
+                    .id
+                    .clone()
+                    .or_else(|| branch.sense_id.clone());
                 if let Some(dyn_lbl) = branch.dynamic_short_label.as_deref() {
                     if let Some(resolved_lbl) = resolve_dynamic_short_label(dyn_lbl, eval, &rule.short_label) {
                         short_label = resolved_lbl;
@@ -680,6 +691,7 @@ impl<'a> RelContext<'a> {
             preserves_l7_label,
             status,
             resolved_sense_id,
+            matched_branch_id,
             candidate_sense_ids,
             representative_surface,
             representative_range,
