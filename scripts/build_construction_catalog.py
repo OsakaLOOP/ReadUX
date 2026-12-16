@@ -77,6 +77,368 @@ PLACEHOLDER_RE = re.compile(r"\{([a-zA-Z0-9_]+)\}")
 # 日语假名检测（用于拦截 function_title 夹带括号日语重复形）
 KANA_PAREN_RE = re.compile(r"[（(][^）)]*[\u3040-\u30ff〜][^）)]*[）)]")
 
+RELATION_BOOL_PRIMITIVES = {
+    "marker.is_empty",
+    "marker.is_toiu_appositive",
+    "arg.is_quantifier",
+    "arg.is_predicate",
+    "arg.is_inflectable_predicate",
+    "arg.is_negative",
+    "arg.is_manner_ni",
+    "arg.is_adverbial_ni",
+    "arg.has_following_aux",
+    "arg.has_aux",
+    "arg.has_final_particle",
+    "pred.is_negative",
+    "pred.is_past",
+    "pred.is_predicate",
+    "pred.is_nominal",
+    "pred.is_absent",
+    "pred.is_stative_shita_or_shite",
+    "pred.has_wo_object",
+    "in_quote_scope",
+}
+RELATION_CALL_PRIMITIVES = {
+    "arg.l4_has_op",
+    "arg.l4_has_insertion",
+    "pred.l4_has_op",
+    "stack.has_role",
+    "marker.surface_ends_with",
+    "arg.last_surface_ends_with",
+    "clause.has_intervening_particle",
+}
+RELATION_LEXICON_SUFFIX_PRIMITIVES = {
+    "arg.surface_ends_with",
+    "arg.surface_contains",
+    "arg.lemma_ends_with",
+}
+RELATION_BINARY_LHS = {
+    "role",
+    "marker.kind",
+    "marker.surface",
+    "stack.outer_role",
+    "pred.lemma",
+    "pred.surface",
+    "pred.entity_prefix",
+    "pred.l4_has_op",
+    "dep_target.lemma",
+    "arg.lemma",
+    "arg.surface",
+    "arg.surface_starts_with",
+    "arg.pos",
+    "arg.pos_sub1",
+    "arg.pos_sub2",
+    "arg.dep_label",
+    "arg.entity_prefix",
+    "arg.entity",
+    "arg.head_cform_prefix",
+    "arg.last_cform_prefix",
+    "arg.last_pos",
+    "arg.ends_content",
+    "arg.has_aux_surface",
+    "arg.has_punct",
+    "next_bunsetsu.head_lemma",
+    "next_bunsetsu.head_surface",
+    "next_bunsetsu.surface",
+}
+BRANCH_VALID_IDENTIFIERS = {
+    "antecedent_is_clause",
+    "antecedent.is_clause",
+    "antecedent_negative",
+    "antecedent.is_negative",
+    "antecedent_past",
+    "antecedent.is_past",
+    "antecedent_te_iru",
+    "antecedent.is_te_iru",
+    "antecedent_non_volitional",
+    "antecedent.is_non_volitional",
+    "antecedent_quoted",
+    "antecedent.is_quoted",
+    "antecedent_dict",
+    "antecedent_past_or_nominal",
+    "host_past",
+    "host.is_past",
+    "host_negative",
+    "host.is_negative",
+    "clause",
+    "clause_negative",
+    "clause_past",
+    "clause_plain",
+    "nominal",
+    "nominal_no",
+    "quoted_span",
+    "sahen_nominal_no",
+    "verb_continuative",
+    "verb_dict",
+    "verb_irrealis",
+    "verb_negative",
+    "verb_past",
+    "verb_te",
+    "verb_te_iru",
+    "verb_volitional",
+}
+EXCLUSION_UNIT_NAMES = {
+    "require_clause_initial",
+    "require_non_clause_initial",
+    "require_sentence_final",
+    "require_non_sentence_final",
+    "require_host_clause_negative",
+    "require_host_clause_past",
+    "exclude_preceded_by_case_ni",
+    "exclude_skeleton_verb_with_obj",
+    "exclude_followed_by_speech_verb",
+    "exclude_followed_by_perception_verb",
+    "exclude_if_followed_by_noun",
+    "exclude_followed_by_case_wo_ga",
+    "exclude_antecedent_volitional",
+    "exclude_antecedent_adverb_to",
+}
+EXCLUSION_CSV_PREFIXES = (
+    "exclude_preceded_by_surfaces:",
+    "exclude_trailing_surfaces:",
+    "exclude_followed_by_particle:",
+    "exclude_antecedent_pos:",
+    "exclude_antecedent_lemmas:",
+)
+
+
+def _tokenize_compiled_expr(raw: str) -> list[tuple[str, str]]:
+    tokens: list[tuple[str, str]] = []
+    i, n = 0, len(raw)
+    while i < n:
+        ch = raw[i]
+        if ch.isspace():
+            i += 1
+            continue
+        if ch in ("(", ")", "!", "&", "|"):
+            tokens.append((ch, ch))
+            i += 1
+            continue
+        start = i
+        in_quote: str | None = None
+        paren_depth = 0
+        bracket_depth = 0
+        while i < n:
+            c = raw[i]
+            if in_quote is not None:
+                if c == in_quote:
+                    in_quote = None
+                i += 1
+                continue
+            if c in ("'", '"'):
+                in_quote = c
+                i += 1
+            elif c == "[":
+                bracket_depth += 1
+                i += 1
+            elif c == "]":
+                if bracket_depth == 0:
+                    raise ValueError(f"出现未匹配的 ']': {raw}")
+                bracket_depth -= 1
+                i += 1
+            elif c == "(":
+                paren_depth += 1
+                i += 1
+            elif c == ")":
+                if paren_depth > 0:
+                    paren_depth -= 1
+                    i += 1
+                else:
+                    break
+            elif c in ("&", "|", "!") and paren_depth == 0 and bracket_depth == 0:
+                break
+            else:
+                i += 1
+        if in_quote is not None or paren_depth != 0 or bracket_depth != 0:
+            raise ValueError(f"引号或括号未闭合: {raw}")
+        atom = raw[start:i].strip()
+        if atom:
+            tokens.append(("ATOM", atom))
+    return tokens
+
+
+def _unquote_literal(raw: str) -> str:
+    s = raw.strip()
+    if len(s) >= 2 and ((s[0] == "'" and s[-1] == "'") or (s[0] == '"' and s[-1] == '"')):
+        val = s[1:-1]
+    elif s:
+        val = s
+    else:
+        raise ValueError(f"缺少字符串字面量: {raw}")
+    return val
+
+
+def _validate_list_literal(raw: str) -> None:
+    s = raw.strip()
+    if not (s.startswith("[") and s.endswith("]")):
+        raise ValueError(f"期望方括号列表 [...]: {raw}")
+    inner = s[1:-1].strip()
+    if not inner:
+        return
+    in_quote: str | None = None
+    cur: list[str] = []
+    items: list[str] = []
+    for ch in inner:
+        if in_quote is not None:
+            if ch == in_quote:
+                in_quote = None
+            else:
+                cur.append(ch)
+        elif ch in ("'", '"'):
+            in_quote = ch
+        elif ch == ",":
+            t = "".join(cur).strip()
+            if t:
+                items.append(t)
+            cur.clear()
+        else:
+            cur.append(ch)
+    if in_quote is not None:
+        raise ValueError(f"列表内引号未闭合: {raw}")
+    t = "".join(cur).strip()
+    if t:
+        items.append(t)
+    if not items:
+        raise ValueError(f"列表项解析失败: {raw}")
+
+
+def _validate_atom_expr(atom: str, mode: str, known_lexicon_names: set[str]) -> None:
+    s = atom.strip()
+    if s in ("", "default", "true"):
+        return
+    if mode == "branch":
+        if s.startswith("form:"):
+            if not s[5:].strip():
+                raise ValueError("form: 缺少活用形键名")
+            return
+        if s.startswith("variant:"):
+            if not s[8:].strip():
+                raise ValueError("variant: 缺少变体 ID")
+            return
+        if s not in BRANCH_VALID_IDENTIFIERS:
+            raise ValueError(f"未知分支条件标识: {s}")
+        return
+    if mode == "exclusion":
+        if s in EXCLUSION_UNIT_NAMES:
+            return
+        for pref in EXCLUSION_CSV_PREFIXES:
+            if s.startswith(pref):
+                rest = [x.strip() for x in s[len(pref):].split(",") if x.strip()]
+                if not rest:
+                    raise ValueError(f"排除项参数列表不能为空: {s}")
+                return
+        raise ValueError(f"未知本地骨架排除规则: {s}")
+
+    # mode == "relation"
+    if s in RELATION_BOOL_PRIMITIVES:
+        return
+    for fn in RELATION_CALL_PRIMITIVES:
+        if s.startswith(fn):
+            rest = s[len(fn):].strip()
+            if rest.startswith("(") and rest.endswith(")"):
+                _unquote_literal(rest[1:-1])
+                return
+            if fn != "pred.l4_has_op":
+                raise ValueError(f"原语调用语法错误: {s}")
+    for pref in RELATION_LEXICON_SUFFIX_PRIMITIVES:
+        if s.startswith(pref):
+            rhs = s[len(pref):].strip()
+            if not rhs.startswith("@lexicon:"):
+                raise ValueError(f"{pref} 须接 @lexicon:<name>: {s}")
+            lex = rhs[len("@lexicon:"):].strip()
+            if lex not in known_lexicon_names:
+                raise ValueError(f"引用了未定义词表 @lexicon:{lex}")
+            return
+    if "==" in s:
+        lhs, rhs = s.split("==", 1)
+        lhs, rhs = lhs.strip(), rhs.strip()
+        if lhs == "stack.len":
+            if not rhs.isdigit():
+                raise ValueError(f"stack.len 须接整数: {rhs}")
+            return
+        if lhs not in RELATION_BINARY_LHS:
+            raise ValueError(f"未知结构原语属性: {lhs}")
+        _unquote_literal(rhs)
+        return
+    if " in " in s:
+        lhs, rhs = s.split(" in ", 1)
+        lhs, rhs = lhs.strip(), rhs.strip()
+        if lhs not in RELATION_BINARY_LHS:
+            raise ValueError(f"未知结构原语属性: {lhs}")
+        if rhs.startswith("@lexicon:"):
+            lex = rhs[len("@lexicon:"):].strip()
+            if not lex or lex not in known_lexicon_names:
+                raise ValueError(f"引用了未定义词表 @lexicon:{lex}")
+        else:
+            _validate_list_literal(rhs)
+        return
+    raise ValueError(f"未知或已废弃的规则条件表达式（须使用已注册正交原语）: {s}")
+
+
+def validate_compiled_expr(
+    raw: str,
+    mode: str,
+    known_lexicon_names: set[str],
+    where: str,
+    errors: list[str],
+) -> None:
+    trimmed = raw.strip()
+    if not trimmed or trimmed == "default":
+        return
+    try:
+        tokens = _tokenize_compiled_expr(trimmed)
+        if not tokens:
+            return
+        pos = [0]
+
+        def peek() -> tuple[str, str] | None:
+            return tokens[pos[0]] if pos[0] < len(tokens) else None
+
+        def nxt() -> tuple[str, str] | None:
+            t = peek()
+            if t is not None:
+                pos[0] += 1
+            return t
+
+        def parse_or() -> None:
+            parse_and()
+            while peek() is not None and peek()[0] == "|":
+                nxt()
+                parse_and()
+
+        def parse_and() -> None:
+            parse_unary()
+            while peek() is not None and peek()[0] == "&":
+                nxt()
+                parse_unary()
+
+        def parse_unary() -> None:
+            if peek() is not None and peek()[0] == "!":
+                nxt()
+                parse_unary()
+                return
+            parse_primary()
+
+        def parse_primary() -> None:
+            tok = nxt()
+            if tok is None:
+                raise ValueError(f"表达式意外结束: {trimmed}")
+            if tok[0] == "(":
+                parse_or()
+                closing = nxt()
+                if closing is None or closing[0] != ")":
+                    raise ValueError(f"缺少右括号 ')': {trimmed}")
+            elif tok[0] == "ATOM":
+                _validate_atom_expr(tok[1], mode, known_lexicon_names)
+            else:
+                raise ValueError(f"表达式意外记号 {tok[1]}: {trimmed}")
+
+        parse_or()
+        if pos[0] != len(tokens):
+            raise ValueError(f"表达式末尾存在未消费记号: {trimmed}")
+    except ValueError as exc:
+        errors.append(f"{where} 表达式校验失败：{exc}")
+
 
 def unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     result: dict[str, object] = {}
@@ -314,6 +676,9 @@ def compile_shared_lexicon(errors: list[str]) -> tuple[dict, set[str]]:
             ref_o = pat.get("surface_in_orthography")
             if ref_o and ref_o not in ortho_groups:
                 errors.append(f"morpheme_shields.json[{sid}] 引用了未定义的正字法组：{ref_o}")
+            ref_no = pat.get("lemma_not_in_orthography")
+            if ref_no and ref_no not in ortho_groups:
+                errors.append(f"morpheme_shields.json[{sid}] 引用了未定义的正字法排除组：{ref_no}")
             ref_s = pat.get("surface_in_semantic")
             if ref_s and ref_s not in sem_sets:
                 errors.append(f"morpheme_shields.json[{sid}] 引用了未定义的语义集：{ref_s}")
@@ -353,7 +718,7 @@ def compile_shared_lexicon(errors: list[str]) -> tuple[dict, set[str]]:
     return compiled, all_names
 
 
-def compile_catalog() -> tuple[dict, dict, dict, dict, list[str]]:
+def compile_catalog(bump_epoch: bool = False) -> tuple[dict, dict, dict, dict, list[str]]:
     errors: list[str] = []
     compiled_lexicon, known_lexicon_names = compile_shared_lexicon(errors)
 
@@ -522,6 +887,10 @@ def compile_catalog() -> tuple[dict, dict, dict, dict, list[str]]:
             all_relation_rules.append({"category": cat_key, **rule})
 
     # 3.5 加载可选的单条目自治包（bundles/*.json，JSON 格式，与旧目录互斥去重）
+    rubrics_path = SOURCE_DIR / "rubrics.json"
+    rubrics_entries = (
+        read_json(rubrics_path).get("entries", {}) if rubrics_path.is_file() else {}
+    )
     bundle_disambiguation_overrides: dict[str, dict] = {}
     if BUNDLES_DIR.is_dir():
         for bundle_path in sorted(BUNDLES_DIR.glob("*.json")):
@@ -555,6 +924,14 @@ def compile_catalog() -> tuple[dict, dict, dict, dict, list[str]]:
                 all_relation_rules.append({"category": cat_key, **rule})
             if isinstance(bd.get("disambiguation"), dict) and eid:
                 bundle_disambiguation_overrides[eid] = bd["disambiguation"]
+            if "rubric" in bd and bd["rubric"] is not None:
+                rb = bd["rubric"]
+                if not isinstance(rb, dict) or not isinstance(rb.get("prompt"), str):
+                    errors.append(f"{bundle_path.name} 的 rubric 必须为包含字符串 prompt 的对象")
+                elif "version" in rb and not isinstance(rb["version"], int):
+                    errors.append(f"{bundle_path.name} 的 rubric.version 必须为整数")
+                elif eid and eid in rubrics_entries:
+                    errors.append(f"Entry Bundle {eid} 与 rubrics.json 重复声明 rubric")
 
     # 4. 加载子域 C（E1）连续活用规则与词条
     all_morphology_group_rules: list[dict] = []
@@ -678,6 +1055,9 @@ def compile_catalog() -> tuple[dict, dict, dict, dict, list[str]]:
             for excl in matcher.get("exclusions", []):
                 if not check_exclusion_valid(excl, allowed_exclusions):
                     errors.append(f"{where}.exclusions 包含未登记排除项：{excl}")
+                validate_compiled_expr(
+                    excl, "exclusion", known_lexicon_names, f"{where}.exclusions[{excl}]", errors
+                )
             validate_rule_inflection(rule.get("inflection"), where, slot_names)
 
         elif kind == "collocation":
@@ -722,6 +1102,13 @@ def compile_catalog() -> tuple[dict, dict, dict, dict, list[str]]:
                 fid = when[len("form:"):]
                 if fid not in inflection_form_keys:
                     errors.append(f"{where}.branch_rules.connections[{bid}] 引用未登记 inflection_form_key：{fid}")
+            validate_compiled_expr(
+                when,
+                "branch",
+                known_lexicon_names,
+                f"{where}.branch_rules.connections[{bid}].when",
+                errors,
+            )
         for sb in branch_rules.get("senses", []):
             bid = sb.get("branch_id", "")
             swhen = sb.get("when", "")
@@ -731,6 +1118,16 @@ def compile_catalog() -> tuple[dict, dict, dict, dict, list[str]]:
                 fid = swhen[len("form:"):]
                 if fid not in inflection_form_keys:
                     errors.append(f"{where}.branch_rules.senses[{bid}] 引用未登记 inflection_form_key：{fid}")
+            validate_compiled_expr(
+                swhen,
+                "branch",
+                known_lexicon_names,
+                f"{where}.branch_rules.senses[{bid}].when",
+                errors,
+            )
+            res_mode = sb.get("resolution")
+            if res_mode is not None and res_mode not in ("hard", "candidate"):
+                errors.append(f"{where}.branch_rules.senses[{bid}].resolution 仅允许 hard / candidate，实际为 {res_mode}")
 
         declared = declared_slots_for_rule(rule)
         validate_entry_placeholders(entry, declared, where, errors)
@@ -851,16 +1248,34 @@ def compile_catalog() -> tuple[dict, dict, dict, dict, list[str]]:
     for rrule in all_relation_rules:
         if rrule.get("status") == "deprecated":
             continue
+        match_cond = rrule.get("match", {}).get("condition")
+        if match_cond:
+            validate_compiled_expr(
+                match_cond,
+                "relation",
+                known_lexicon_names,
+                f"relation_rule[{rrule['id']}].match.condition",
+                errors,
+            )
         for sup in rrule.get("suppressions", []):
             when_expr = sup.get("when", "")
-            for ref in LEXICON_REF_RE.findall(when_expr):
-                if ref not in known_lexicon_names:
-                    errors.append(f"{rrule['id']} suppression[{sup.get('id')}] 引用了未定义词表 @lexicon:{ref}")
+            validate_compiled_expr(
+                when_expr,
+                "relation",
+                known_lexicon_names,
+                f"relation_rule[{rrule['id']}].suppression[{sup.get('id')}].when",
+                errors,
+            )
         for branch in rrule.get("sense_branches", []):
             when_expr = branch.get("when") or ""
-            for ref in LEXICON_REF_RE.findall(when_expr):
-                if ref not in known_lexicon_names:
-                    errors.append(f"{rrule['id']} branch[{branch.get('id') or when_expr}] 引用了未定义词表 @lexicon:{ref}")
+            if when_expr:
+                validate_compiled_expr(
+                    when_expr,
+                    "relation",
+                    known_lexicon_names,
+                    f"relation_rule[{rrule['id']}].branch[{branch.get('id') or when_expr}].when",
+                    errors,
+                )
             res_mode = branch.get("resolution")
             if res_mode is not None and res_mode not in ("hard", "candidate"):
                 errors.append(f"{rrule['id']} 的分支 resolution 仅允许 hard / candidate，实际为 {res_mode}")
@@ -1053,6 +1468,21 @@ def compile_catalog() -> tuple[dict, dict, dict, dict, list[str]]:
     entries_sha256 = hashlib.sha256(entries_core_bytes).hexdigest()
     catalog_revision = hashlib.sha256(f"{matcher_sha256}:{entries_sha256}".encode("utf-8")).hexdigest()[:16]
 
+    if bump_epoch:
+        manifest_path = COMPILED_DIR / "manifest.json"
+        if manifest_path.is_file():
+            try:
+                prev_manifest = read_json(manifest_path)
+            except Exception:
+                prev_manifest = {}
+            if prev_manifest.get("catalog_revision") != catalog_revision:
+                prev_epoch = int(prev_manifest.get("catalog_generated_at", catalog_generated_at))
+                catalog_generated_at = max(catalog_generated_at, prev_epoch) + 1
+                registry["catalog_epoch"] = catalog_generated_at
+                (SOURCE_DIR / "schema_registry.json").write_text(
+                    format_json(registry), encoding="utf-8", newline="\n"
+                )
+
     compiled_matcher = {
         "schema": COMPILED_MATCHER_SCHEMA,
         "catalog_revision": catalog_revision,
@@ -1115,7 +1545,7 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="仅校验源目录与已生成 compiled/ 产物是否一致")
     args = parser.parse_args()
 
-    matcher, entries, manifest, lexicon, errors = compile_catalog()
+    matcher, entries, manifest, lexicon, errors = compile_catalog(bump_epoch=not args.check)
     if errors:
         print(f"构式目录校验失败（共 {len(errors)} 项错误）：", file=sys.stderr)
         for err in errors:

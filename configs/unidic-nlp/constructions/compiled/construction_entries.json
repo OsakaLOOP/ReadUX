@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-entries.v3",
-  "catalog_revision": "f083406a6cc0e4cd",
+  "catalog_revision": "cd19a88143d3afbc",
   "category_labels": {
     "compound_postposition": "复合格助词",
     "clausal_connective": "从句接续",
@@ -14772,186 +14772,6 @@
       ],
       "inflection_variants": []
     },
-    "relation.case.to": {
-      "id": "relation.case.to",
-      "canonical_form": "〜と",
-      "function_title": "共同・对照・引用与结果",
-      "category_label_override": "格助词",
-      "register": "通用",
-      "jlpt": "N5",
-      "composition_pattern": "{source} ＋ {marker} → {target}",
-      "summary": {
-        "generic": "标示共同或相互动作的对象、比较对照的基准、言语思考与称谓的内容、变化或认定的结果，以及搭配数量词的最低限度。",
-        "contextual_template": "通过「と」将「{source}」关联至「{target}」，标示共同对象、对照基准、引述内容、认定结果或数量限度。"
-      },
-      "senses": [
-        {
-          "id": "comitative",
-          "title": "共同与相互",
-          "generic": "标示一起行动的伙伴，或进行交谈、商量、交锋、会面等双向动作的对方。",
-          "contextual_template": "与「{source}」共同开展或相互进行「{target}」。"
-        },
-        {
-          "id": "comparison_base",
-          "title": "比较与对照",
-          "generic": "搭配比较、异同、正反、相似类谓语或性状表达，引出作为对照标准的参照对象。",
-          "contextual_template": "以「{source}」作为对照基准衡量「{target}」的异同或方向。"
-        },
-        {
-          "id": "quote_content",
-          "title": "引用与称谓",
-          "generic": "搭配言说、思考、感知、记载或称谓类谓语，标示所引述、想起、写明或命名的具体内容。",
-          "contextual_template": "将「{source}」作为「{target}」所引述、思考或称呼的具体内容。"
-        },
-        {
-          "id": "result_change",
-          "title": "结果与认定",
-          "generic": "搭配变化、设定、认定或身份类谓语，标示变化后的归宿、人为设定的属性或充当的身份资格。",
-          "contextual_template": "变化、设定或认定为「{source}」的最终归宿与身份。"
-        },
-        {
-          "id": "extent_limit",
-          "title": "数量与限度",
-          "generic": "接在数量词或极小单位后并常与否定呼应，强调连最低数量或限度都未达到。",
-          "contextual_template": "以「{source}」划定最低限度，强调在「{target}」上连该程度都未及。"
-        }
-      ],
-      "connections": [
-        {
-          "id": "nom_to",
-          "text": "名词／代词 ＋ と"
-        },
-        {
-          "id": "clause_to",
-          "text": "引用句／小句 ＋ と ＋ 言说・思考・称谓谓语"
-        },
-        {
-          "id": "quant_to",
-          "text": "数量词 ＋ と ＋ 否定谓语"
-        }
-      ],
-      "usage_notes": [
-        "口语引用对话或内心想法时，常以「って」替代「と」。",
-        "表示变化结果或设定认定时，「〜となる」「〜とする」较「〜になる」「〜にする」更具书面与正式色彩。",
-        "前接「一月」「二度」「幾世」等数量词并与否定呼应时，表示“连……都不”“未满……”。"
-      ],
-      "contrast_notes": [
-        "「友達と話す」（共同与相互）强调双向互动；「去年と違う」（比较与对照）仅作静态参照比较。",
-        "「Aと称する」（引用与称谓）侧重命名或叫法；「Aと仮定する」「AをBとする」（结果与认定）侧重人为设定或归类。"
-      ],
-      "examples": [
-        {
-          "ja": "友達と相談して決めた。",
-          "zh": "和朋友商量后决定了。"
-        },
-        {
-          "ja": "去年とは違って今年は暖かい。",
-          "zh": "与去年不同，今年很暖和。"
-        },
-        {
-          "ja": "明日行くと伝えた。",
-          "zh": "转告说明天去。"
-        },
-        {
-          "ja": "これを基準とする。",
-          "zh": "以此作为基准。"
-        },
-        {
-          "ja": "一月とたたないうちに慣れた。",
-          "zh": "不到一个月就习惯了。"
-        }
-      ],
-      "inflection_variants": []
-    },
-    "relation.case.ha": {
-      "id": "relation.case.ha",
-      "canonical_form": "〜は",
-      "function_title": "主题与对比提示",
-      "category_label_override": "提示助词",
-      "register": "通用",
-      "jlpt": "N5",
-      "composition_pattern": "{source} ＋ {marker} → {target}",
-      "summary": {
-        "generic": "提出句子所要谈论的主题，或将某成分与其他未明说的对象形成对比。",
-        "contextual_template": "将「{source}」确立为话题或对比焦点，由「{target}」展开陈述。"
-      },
-      "senses": [
-        {
-          "id": "topic_theme",
-          "title": "主题提示",
-          "generic": "确立全句叙述的话题锚点与陈述框架，后文围绕该话题展开说明或评价，不改变句子真值。",
-          "contextual_template": "以「{source}」作为陈述主题，后文说明其「{target}」。"
-        },
-        {
-          "id": "topic_contrast",
-          "title": "对比排他",
-          "generic": "在同类集合中划界，凸显「此项如此而他项不同」，常伴随并列、转折、让步或省略。",
-          "contextual_template": "凸显「{source}」与其他项的对比，强调在此项上「{target}」。"
-        },
-        {
-          "id": "lower_bound",
-          "title": "最低限度",
-          "generic": "接于数量词、程度副词或时量词后划定数量、程度或时间的底线（相当于“至少／起码／姑且”），直接影响真值条件。",
-          "contextual_template": "以「{source}」划定最低限度，说明至少达到或维持「{target}」。"
-        },
-        {
-          "id": "negation_focus",
-          "title": "否定焦点",
-          "generic": "与否定谓语呼应，锁定否定算子的作用靶点，构成部分否定或限定否定。",
-          "contextual_template": "将否定焦点锁定在「{source}」上，限定「{target}」仅在该范围内不成立。"
-        },
-        {
-          "id": "predicate_concession",
-          "title": "谓语内让步",
-          "generic": "插入谓语连用形（く形／动词连用形／では）与补助动词（ある／する）之间，先作姑且肯定以铺垫后文转折或限定。",
-          "contextual_template": "在谓语内部嵌入「は」，对「{source}」作让步性肯定，引出后文转折。"
-        }
-      ],
-      "connections": [
-        {
-          "id": "nom_ha",
-          "text": "名词／短语／格成分 ＋ は"
-        },
-        {
-          "id": "adv_ha",
-          "text": "副词／数量词／形容动词に形 ＋ は"
-        },
-        {
-          "id": "pred_ha",
-          "text": "形容词く形／动词连用形／では ＋ は ＋ ある・する"
-        }
-      ],
-      "usage_notes": [
-        "「は」覆盖主格「が」与宾格「を」时省略原格助词；与其他格助词连用时叠置其后，构成「には・では・とは・からは」。",
-        "接在程度、时量或数量词后可限定最低限度；与否定谓语呼应时常锁定否定焦点；插入连用形与补助动词之间则用于姑且肯定的让步。"
-      ],
-      "contrast_notes": [
-        "「は」着眼于已知主题、对比划界、最低限度或否定焦点；「が」着眼于指明新信息或局部小句主语。"
-      ],
-      "examples": [
-        {
-          "ja": "私は毎朝散歩する。",
-          "zh": "我每天早上散步。"
-        },
-        {
-          "ja": "今日は行かないが、明日は行く。",
-          "zh": "今天不去，但明天去。"
-        },
-        {
-          "ja": "少しは寿命が延びるだろう。",
-          "zh": "寿命至少能延长一点吧。"
-        },
-        {
-          "ja": "そう簡単にはできない。",
-          "zh": "没那么简单就能做到。"
-        },
-        {
-          "ja": "高くはあるが、買うことにした。",
-          "zh": "虽然贵是贵，但还是决定买。"
-        }
-      ],
-      "inflection_variants": []
-    },
     "relation.case.mo": {
       "id": "relation.case.mo",
       "canonical_form": "〜も",
@@ -16903,6 +16723,186 @@
         {
           "ja": "一人で歩くのは楽しい。",
           "zh": "一个人散步很开心。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "relation.case.ha": {
+      "id": "relation.case.ha",
+      "canonical_form": "〜は",
+      "function_title": "主题与对比提示",
+      "category_label_override": "提示助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "提出句子所要谈论的主题，或将某成分与其他未明说的对象形成对比。",
+        "contextual_template": "将「{source}」确立为话题或对比焦点，由「{target}」展开陈述。"
+      },
+      "senses": [
+        {
+          "id": "topic_theme",
+          "title": "主题提示",
+          "generic": "确立全句叙述的话题锚点与陈述框架，后文围绕该话题展开说明或评价，不改变句子真值。",
+          "contextual_template": "以「{source}」作为陈述主题，后文说明其「{target}」。"
+        },
+        {
+          "id": "topic_contrast",
+          "title": "对比排他",
+          "generic": "在同类集合中划界，凸显「此项如此而他项不同」，常伴随并列、转折、让步或省略。",
+          "contextual_template": "凸显「{source}」与其他项的对比，强调在此项上「{target}」。"
+        },
+        {
+          "id": "lower_bound",
+          "title": "最低限度",
+          "generic": "接于数量词、程度副词或时量词后划定数量、程度或时间的底线（相当于“至少／起码／姑且”），直接影响真值条件。",
+          "contextual_template": "以「{source}」划定最低限度，说明至少达到或维持「{target}」。"
+        },
+        {
+          "id": "negation_focus",
+          "title": "否定焦点",
+          "generic": "与否定谓语呼应，锁定否定算子的作用靶点，构成部分否定或限定否定。",
+          "contextual_template": "将否定焦点锁定在「{source}」上，限定「{target}」仅在该范围内不成立。"
+        },
+        {
+          "id": "predicate_concession",
+          "title": "谓语内让步",
+          "generic": "插入谓语连用形（く形／动词连用形／では）与补助动词（ある／する）之间，先作姑且肯定以铺垫后文转折或限定。",
+          "contextual_template": "在谓语内部嵌入「は」，对「{source}」作让步性肯定，引出后文转折。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_ha",
+          "text": "名词／短语／格成分 ＋ は"
+        },
+        {
+          "id": "adv_ha",
+          "text": "副词／数量词／形容动词に形 ＋ は"
+        },
+        {
+          "id": "pred_ha",
+          "text": "形容词く形／动词连用形／では ＋ は ＋ ある・する"
+        }
+      ],
+      "usage_notes": [
+        "「は」覆盖主格「が」与宾格「を」时省略原格助词；与其他格助词连用时叠置其后，构成「には・では・とは・からは」。",
+        "接在程度、时量或数量词后可限定最低限度；与否定谓语呼应时常锁定否定焦点；插入连用形与补助动词之间则用于姑且肯定的让步。"
+      ],
+      "contrast_notes": [
+        "「は」着眼于已知主题、对比划界、最低限度或否定焦点；「が」着眼于指明新信息或局部小句主语。"
+      ],
+      "examples": [
+        {
+          "ja": "私は毎朝散歩する。",
+          "zh": "我每天早上散步。"
+        },
+        {
+          "ja": "今日は行かないが、明日は行く。",
+          "zh": "今天不去，但明天去。"
+        },
+        {
+          "ja": "少しは寿命が延びるだろう。",
+          "zh": "寿命至少能延长一点吧。"
+        },
+        {
+          "ja": "そう簡単にはできない。",
+          "zh": "没那么简单就能做到。"
+        },
+        {
+          "ja": "高くはあるが、買うことにした。",
+          "zh": "虽然贵是贵，但还是决定买。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "relation.case.to": {
+      "id": "relation.case.to",
+      "canonical_form": "〜と",
+      "function_title": "共同・对照・引用与结果",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示共同或相互动作的对象、比较对照的基准、言语思考与称谓的内容、变化或认定的结果，以及搭配数量词的最低限度。",
+        "contextual_template": "通过「と」将「{source}」关联至「{target}」，标示共同对象、对照基准、引述内容、认定结果或数量限度。"
+      },
+      "senses": [
+        {
+          "id": "comitative",
+          "title": "共同与相互",
+          "generic": "标示一起行动的伙伴，或进行交谈、商量、交锋、会面等双向动作的对方。",
+          "contextual_template": "与「{source}」共同开展或相互进行「{target}」。"
+        },
+        {
+          "id": "comparison_base",
+          "title": "比较与对照",
+          "generic": "搭配比较、异同、正反、相似类谓语或性状表达，引出作为对照标准的参照对象。",
+          "contextual_template": "以「{source}」作为对照基准衡量「{target}」的异同或方向。"
+        },
+        {
+          "id": "quote_content",
+          "title": "引用与称谓",
+          "generic": "搭配言说、思考、感知、记载或称谓类谓语，标示所引述、想起、写明或命名的具体内容。",
+          "contextual_template": "将「{source}」作为「{target}」所引述、思考或称呼的具体内容。"
+        },
+        {
+          "id": "result_change",
+          "title": "结果与认定",
+          "generic": "搭配变化、设定、认定或身份类谓语，标示变化后的归宿、人为设定的属性或充当的身份资格。",
+          "contextual_template": "变化、设定或认定为「{source}」的最终归宿与身份。"
+        },
+        {
+          "id": "extent_limit",
+          "title": "数量与限度",
+          "generic": "接在数量词或极小单位后并常与否定呼应，强调连最低数量或限度都未达到。",
+          "contextual_template": "以「{source}」划定最低限度，强调在「{target}」上连该程度都未及。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_to",
+          "text": "名词／代词 ＋ と"
+        },
+        {
+          "id": "clause_to",
+          "text": "引用句／小句 ＋ と ＋ 言说・思考・称谓谓语"
+        },
+        {
+          "id": "quant_to",
+          "text": "数量词 ＋ と ＋ 否定谓语"
+        }
+      ],
+      "usage_notes": [
+        "口语引用对话或内心想法时，常以「って」替代「と」。",
+        "表示变化结果或设定认定时，「〜となる」「〜とする」较「〜になる」「〜にする」更具书面与正式色彩。",
+        "前接「一月」「二度」「幾世」等数量词并与否定呼应时，表示“连……都不”“未满……”。"
+      ],
+      "contrast_notes": [
+        "「友達と話す」（共同与相互）强调双向互动；「去年と違う」（比较与对照）仅作静态参照比较。",
+        "「Aと称する」（引用与称谓）侧重命名或叫法；「Aと仮定する」「AをBとする」（结果与认定）侧重人为设定或归类。"
+      ],
+      "examples": [
+        {
+          "ja": "友達と相談して決めた。",
+          "zh": "和朋友商量后决定了。"
+        },
+        {
+          "ja": "去年とは違って今年は暖かい。",
+          "zh": "与去年不同，今年很暖和。"
+        },
+        {
+          "ja": "明日行くと伝えた。",
+          "zh": "转告说明天去。"
+        },
+        {
+          "ja": "これを基準とする。",
+          "zh": "以此作为基准。"
+        },
+        {
+          "ja": "一月とたたないうちに慣れた。",
+          "zh": "不到一个月就习惯了。"
         }
       ],
       "inflection_variants": []

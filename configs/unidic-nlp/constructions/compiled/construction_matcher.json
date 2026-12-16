@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "f083406a6cc0e4cd",
-  "catalog_generated_at": 1,
+  "catalog_revision": "cd19a88143d3afbc",
+  "catalog_generated_at": 2,
   "entry_revisions": {
     "construction.aida_ni": "f8eca4acbeafae09",
     "construction.amari": "0ee985289bb7dec4",
@@ -65,7 +65,7 @@
     "construction.ki_wo_tsukau": "aff5c1652e01ddcc",
     "construction.kiri": "dea02b0608720740",
     "construction.kkonai": "89ff02de94fd325f",
-    "construction.koto_da": "624f6955f60a06dc",
+    "construction.koto_da": "ec8d811bc323dc99",
     "construction.koto_ga_aru": "6df7bfd404075035",
     "construction.koto_ga_dekiru": "ac409bc678bba20a",
     "construction.koto_naku": "62b6355c4a1eec2c",
@@ -313,58 +313,58 @@
     "mgroup.te_shimatta": "784eabca54206838",
     "mgroup.verb_tense_kedo": "2b938cd994c90ee2",
     "mgroup.you_modality_form": "3682417a0e44cb2d",
-    "relation.case.de": "8de5ed12d979ae52",
-    "relation.case.ga": "3465f94b9667dff9",
-    "relation.case.ha": "77bd15b5c5d7db5e",
+    "relation.case.de": "6543c1e387c90018",
+    "relation.case.ga": "41cee7edaf76fe3c",
+    "relation.case.ha": "6684514ec8723a8e",
     "relation.case.he": "c0d1480da6c3d7bb",
-    "relation.case.hodo": "bf034a5ce975bcf3",
+    "relation.case.hodo": "229aaa979aea3204",
     "relation.case.kara": "2297ac3c638a75ae",
     "relation.case.made": "320b1adbaffff66e",
     "relation.case.mo": "6cca9013f963bfde",
-    "relation.case.ni": "9441c0419960f577",
-    "relation.case.to": "c0eabadfddd92eab",
-    "relation.case.wo": "c4a16779df881215",
+    "relation.case.ni": "3da86b517211ac5c",
+    "relation.case.to": "b0e5ae52d1c9fea3",
+    "relation.case.wo": "af49f75bc5c8b808",
     "relation.case.yori": "e9bbe9580a8911f5",
     "relation.case.zero_temporal": "572b96403a98de1d",
-    "relation.mod.adnominal_clause": "929c715ea7a0c50a",
+    "relation.mod.adnominal_clause": "448dc19b8a30a9b7",
     "relation.mod.adverbial_direct": "2bae8530074118f4",
     "relation.mod.adverbial_to": "01d8374a43b7fd43",
     "relation.mod.case_attributive": "493d9e18835ff99b",
-    "relation.mod.causal_clause": "8bc70ebd5237a501",
-    "relation.mod.concessive_clause": "9a2342ced9116597",
-    "relation.mod.conditional_clause": "d7a10ae84f38daf8",
-    "relation.mod.continuative_mod": "c78bab118ded65a8",
+    "relation.mod.causal_clause": "507346a6b6b0a4e3",
+    "relation.mod.concessive_clause": "c8ea74f3e76edc95",
+    "relation.mod.conditional_clause": "7b19366a0a2691fe",
+    "relation.mod.continuative_mod": "c913f3c647f971e5",
     "relation.mod.coordination": "4bac6b4554b2f0b6",
     "relation.mod.determiner": "cfa2f0a90836259e",
-    "relation.mod.kedo_ga_clause": "988cc320df97ecdd",
+    "relation.mod.kedo_ga_clause": "0a86a3fa2c145e25",
     "relation.mod.na_attributive": "ecc0ba2bb051419d",
-    "relation.mod.nagara_clause": "8b5ae3b5c98d89dd",
-    "relation.mod.negative_manner_clause": "d2fd3f24ee0bac61",
-    "relation.mod.ni_purpose_clause": "3e34fdf361fbf0ab",
-    "relation.mod.no_attributive": "7906a915dbebe04a",
+    "relation.mod.nagara_clause": "7674cbcbd36ef380",
+    "relation.mod.negative_manner_clause": "285dddb2778973bc",
+    "relation.mod.ni_purpose_clause": "0f68a9741446d40f",
+    "relation.mod.no_attributive": "cd5fc319be694e62",
     "relation.mod.nominalized_no": "44ebe35dc3e84b13",
-    "relation.mod.noni_clause": "4cf6735cdf397338",
-    "relation.mod.shi_clause": "d1e47d63ffab836f",
-    "relation.mod.tari_clause": "4dd3fea3e3745685",
-    "relation.mod.te_clause": "572b583487ebbe02",
-    "relation.mod.to_tara_clause": "c485c871e2b04678",
+    "relation.mod.noni_clause": "e400ea733bd85e3e",
+    "relation.mod.shi_clause": "e8896056ba126e11",
+    "relation.mod.tari_clause": "c055a18310d83d89",
+    "relation.mod.te_clause": "cee3c91dc8f155db",
+    "relation.mod.to_tara_clause": "5d713b595e0faf29",
     "relation.mod.tte_quote": "b8947184cfb5a5a2",
     "relation.stack.dake_de": "f12abadb03f664b5",
     "relation.stack.de_ha": "14a44d83dedca161",
-    "relation.stack.de_mo": "a173406de116e91b",
+    "relation.stack.de_mo": "0b6cc93fbd227dfa",
     "relation.stack.ka_mo": "5bcea762f6228d94",
     "relation.stack.kara_ha": "be440d3f2d2ffb13",
     "relation.stack.kara_koso": "5fc631ab6540ebce",
     "relation.stack.made_mo": "a937cc4ab4f0a31e",
     "relation.stack.made_ni_ha": "09fc15cf752f4f8b",
     "relation.stack.nanka_to_ha": "5beaf21b6f8828a6",
-    "relation.stack.ni_ha": "77acc202ca10b0de",
-    "relation.stack.ni_mo": "27783a36aac67824",
+    "relation.stack.ni_ha": "d91884abc30c894b",
+    "relation.stack.ni_mo": "a436fcdfd97caee6",
     "relation.stack.ni_shika": "e69db56bd858a613",
-    "relation.stack.no_case": "50dd7b9f26b97831",
-    "relation.stack.quote_focus": "af6de242cb0804b5",
+    "relation.stack.no_case": "d1304eb732ed4ca1",
+    "relation.stack.quote_focus": "f6aa1ba0f4cf88d6",
     "relation.stack.to_dake_ha": "7a5af7c5fec1787c",
-    "relation.stack.to_ha": "797254d843b9c6b5",
+    "relation.stack.to_ha": "b593f0ae3b1e18c9",
     "relation.stack.toka": "d72b731cc8d31783",
     "relation.stack.yori_mo": "ba20b1f4fee8cfa5"
   },
@@ -13800,26 +13800,38 @@
         ],
         "senses": [
           {
+            "id": "b.koto_da.quote_toiu",
+            "resolution": "hard",
             "branch_id": "quote_summary",
             "when": "variant:quotative_toiu"
           },
           {
+            "id": "b.koto_da.quote_tteiu",
+            "resolution": "hard",
             "branch_id": "quote_summary",
             "when": "variant:colloquial_tteiu"
           },
           {
+            "id": "b.koto_da.quote_tte",
+            "resolution": "hard",
             "branch_id": "quote_summary",
             "when": "variant:colloquial_tte"
           },
           {
+            "id": "b.koto_da.advice_dict",
+            "resolution": "candidate",
             "branch_id": "advice",
             "when": "verb_dict"
           },
           {
+            "id": "b.koto_da.advice_neg",
+            "resolution": "candidate",
             "branch_id": "advice",
             "when": "verb_negative"
           },
           {
+            "id": "b.koto_da.default",
+            "resolution": "candidate",
             "branch_id": "quote_summary",
             "when": "default"
           }
@@ -13838,11 +13850,7 @@
           "advice"
         ],
         "default_sense_id": "quote_summary",
-        "hard_branches": [
-          "variant:quotative_toiu",
-          "variant:colloquial_tteiu",
-          "variant:colloquial_tte"
-        ],
+        "hard_branches": [],
         "sense_display_map": {
           "quote_summary": {
             "label": "传闻与换言",
@@ -25701,7 +25709,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "pred_state_object_ga",
+          "when": "pred.lemma in @lexicon:state_object_ga | pred.l4_has_op in ['passive_potential', 'potential', 'desire_tai']",
           "sense_id": "subject_state_object",
           "short_label": "主语",
           "refined_role_title": "状态对象",
@@ -25761,14 +25769,14 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "pred_wo_departure",
+          "when": "pred.lemma in @lexicon:wo_departure",
           "sense_id": "source_departure",
           "short_label": "起点",
           "refined_role_title": "离开起点",
           "preserves_l7_label": false
         },
         {
-          "when": "pred_wo_traversal",
+          "when": "pred.lemma in @lexicon:wo_traversal",
           "sense_id": "route_traverse",
           "short_label": "路径",
           "refined_role_title": "经过路径",
@@ -25837,63 +25845,81 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "pred_passive_or_causative & arg_animate",
+          "id": "b.ni.agent_passive",
+          "resolution": "candidate",
+          "when": "(pred.l4_has_op in ['passive_potential', 'passive', 'causative', 'causative_passive'] | pred.lemma in ['もらう', 'いただく']) & (arg.entity_prefix in ['Person', 'Organization'] | arg.pos == 'PRON')",
           "sense_id": "agent_passive",
           "short_label": "施事",
           "refined_role_title": "被动与使役参与者",
           "preserves_l7_label": false
         },
         {
-          "when": "arg_time_entity_or_hint",
+          "id": "b.ni.time_point",
+          "resolution": "candidate",
+          "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints)",
           "sense_id": "time_point",
           "short_label": "时间",
           "refined_role_title": "时间点",
           "preserves_l7_label": false
         },
         {
-          "when": "arg_verb_continuative & pred_motion_purpose",
+          "id": "b.ni.purpose",
+          "resolution": "hard",
+          "when": "arg.pos == 'VERB' & arg.head_cform_prefix == '連用形' & pred.lemma in @lexicon:motion_purpose",
           "sense_id": "purpose",
           "short_label": "目的",
           "refined_role_title": "移动目的",
           "preserves_l7_label": false
         },
         {
-          "when": "pred_change_result",
+          "id": "b.ni.result_change",
+          "resolution": "candidate",
+          "when": "pred.lemma in @lexicon:change_result",
           "sense_id": "result_change",
           "short_label": "变化",
           "refined_role_title": "变化结果",
           "preserves_l7_label": false
         },
         {
-          "when": "pred_existential_static",
+          "id": "b.ni.location_exist",
+          "resolution": "candidate",
+          "when": "pred.lemma in @lexicon:existential_static",
           "sense_id": "location_exist",
           "short_label": "存在处",
           "refined_role_title": "存在场所",
           "preserves_l7_label": false
         },
         {
-          "when": "pred_motion_goal",
+          "id": "b.ni.goal_destination",
+          "resolution": "candidate",
+          "when": "pred.lemma in @lexicon:motion_goal",
           "sense_id": "goal_destination",
           "short_label": "着点",
           "refined_role_title": "移动着点",
           "preserves_l7_label": false
         },
         {
-          "when": "arg_adj_or_keiyoushi_noun | arg_adverb_manner",
+          "id": "b.ni.manner_state",
+          "resolution": "candidate",
+          "when": "arg.pos == 'ADJ' | arg.pos_sub2 == '形状詞可能' | arg.is_manner_ni",
           "sense_id": "manner_state",
           "short_label": "方式",
           "refined_role_title": "方式与样态",
           "preserves_l7_label": false
         },
         {
-          "when": "pred_interpersonal | arg_person_entity | arg_pron",
+          "id": "b.ni.target_recipient",
+          "resolution": "candidate",
+          "when": "pred.lemma in @lexicon:interpersonal_target | arg.entity_prefix == 'Person' | arg.pos == 'PRON'",
           "sense_id": "target_recipient",
           "short_label": "对象",
           "refined_role_title": "动作对象",
           "preserves_l7_label": false
         },
         {
-          "when": "arg_location_entity",
+          "id": "b.ni.location_ambig",
+          "resolution": "candidate",
+          "when": "arg.entity_prefix in ['City', 'Province', 'Country', 'Facility', 'Location']",
           "sense_id": "goal_destination",
           "candidate_sense_ids": [
             "location_exist"
@@ -25904,7 +25930,9 @@
           "status": "candidate"
         },
         {
-          "when": "pred_passive_or_causative",
+          "id": "b.ni.passive_ambig",
+          "resolution": "candidate",
+          "when": "pred.l4_has_op in ['passive_potential', 'passive', 'causative', 'causative_passive'] | pred.lemma in ['もらう', 'いただく']",
           "sense_id": "target_recipient",
           "candidate_sense_ids": [
             "agent_passive",
@@ -25918,6 +25946,8 @@
           "status": "candidate"
         },
         {
+          "id": "b.ni.default",
+          "resolution": "candidate",
           "when": "default",
           "sense_id": "target_recipient",
           "candidate_sense_ids": [
@@ -25947,9 +25977,7 @@
           "manner_state"
         ],
         "default_sense_id": "target_recipient",
-        "hard_branches": [
-          "arg_verb_continuative & pred_motion_purpose"
-        ],
+        "hard_branches": [],
         "sense_display_map": {
           "location_exist": {
             "label": "存在场所",
@@ -26033,7 +26061,9 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "pred_absent & arg_time_entity_or_hint",
+          "id": "b.de.temporal_or_ellipsis",
+          "resolution": "hard",
+          "when": "pred.is_absent & (arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints))",
           "sense_id": "temporal_or_ellipsis",
           "short_label": "时间",
           "refined_role_title": "时间背景・句末省略",
@@ -26041,7 +26071,9 @@
           "status": "candidate"
         },
         {
-          "when": "pred_absent",
+          "id": "b.de.ellipsis_or_copula",
+          "resolution": "hard",
+          "when": "pred.is_absent",
           "sense_id": "ellipsis_or_copula",
           "short_label": "省略",
           "refined_role_title": "断定中顿・句末省略",
@@ -26049,27 +26081,35 @@
           "status": "candidate"
         },
         {
-          "when": "arg_location_entity | arg_org_entity",
+          "id": "b.de.location_action",
+          "resolution": "candidate",
+          "when": "arg.entity_prefix in ['City', 'Province', 'Country', 'Facility', 'Location', 'Organization']",
           "sense_id": "location_action",
           "short_label": "场所",
           "refined_role_title": "动作场所",
           "preserves_l7_label": false
         },
         {
-          "when": "arg_means_tool",
+          "id": "b.de.means_tool",
+          "resolution": "candidate",
+          "when": "arg.entity_prefix in ['Product', 'Vehicle', 'Language']",
           "sense_id": "means_tool",
           "short_label": "手段",
           "refined_role_title": "手段与材料",
           "preserves_l7_label": false
         },
         {
-          "when": "arg_scope_limit",
+          "id": "b.de.scope_limit",
+          "resolution": "candidate",
+          "when": "arg.entity_prefix in ['Numex', 'Money', 'Period']",
           "sense_id": "scope_limit",
           "short_label": "范围",
           "refined_role_title": "范围与基准",
           "preserves_l7_label": false
         },
         {
+          "id": "b.de.default",
+          "resolution": "candidate",
           "when": "default",
           "sense_id": "location_action",
           "candidate_sense_ids": [
@@ -26095,10 +26135,7 @@
           "scope_limit"
         ],
         "default_sense_id": "location_action",
-        "hard_branches": [
-          "pred_absent & arg_time_entity_or_hint",
-          "pred_absent"
-        ],
+        "hard_branches": [],
         "sense_display_map": {
           "location_action": {
             "label": "动作场所",
@@ -26292,7 +26329,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "pred_negative",
+          "when": "pred.is_negative",
           "sense_id": "negative_comparison",
           "short_label": "基准",
           "refined_role_title": "否定比较基准",
@@ -26310,262 +26347,6 @@
         "primary_particle": "ほど"
       },
       "deterministic": true
-    },
-    {
-      "id": "r1.case.to",
-      "category": "case_and_stack",
-      "entry_id": "relation.case.to",
-      "target_kind": "case_relation",
-      "short_label": "共同",
-      "refined_role_title": "共同・参照・引用与结果",
-      "preserves_l7_label": false,
-      "priority": 100,
-      "clause_relation_kind": null,
-      "default_sense_id": "comitative",
-      "related_l4_ops": [],
-      "suppressions": [],
-      "sense_branches": [
-        {
-          "id": "b.to.quote_role",
-          "resolution": "hard",
-          "when": "role_quote_complement",
-          "sense_id": "quote_content",
-          "short_label": "引用",
-          "refined_role_title": "引用与称谓",
-          "preserves_l7_label": true
-        },
-        {
-          "id": "b.to.quote_pred",
-          "resolution": "hard",
-          "when": "pred_quote_to",
-          "sense_id": "quote_content",
-          "short_label": "引用",
-          "refined_role_title": "引用与称谓",
-          "preserves_l7_label": false
-        },
-        {
-          "id": "b.to.comparison_base",
-          "resolution": "hard",
-          "when": "pred_comparison_to",
-          "sense_id": "comparison_base",
-          "short_label": "基准",
-          "refined_role_title": "比较与对照",
-          "preserves_l7_label": false
-        },
-        {
-          "id": "b.to.extent_limit",
-          "resolution": "hard",
-          "when": "arg_quantifier_to & pred_negative | arg_quantifier_to & next_bunsetsu_is_naku",
-          "sense_id": "extent_limit",
-          "short_label": "范围",
-          "refined_role_title": "数量与限度",
-          "preserves_l7_label": false
-        },
-        {
-          "id": "b.to.result_change",
-          "resolution": "hard",
-          "when": "pred_result_to",
-          "sense_id": "result_change",
-          "short_label": "结果",
-          "refined_role_title": "结果与认定",
-          "preserves_l7_label": false
-        },
-        {
-          "id": "b.to.default_comitative",
-          "resolution": "candidate",
-          "when": "default",
-          "sense_id": "comitative",
-          "candidate_sense_ids": [
-            "comparison_base",
-            "quote_content",
-            "result_change",
-            "extent_limit"
-          ],
-          "short_label": "共同",
-          "refined_role_title": "共同与相互",
-          "preserves_l7_label": false,
-          "status": "candidate"
-        }
-      ],
-      "match": {
-        "primary_particle": "と"
-      },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "comitative",
-          "comparison_base",
-          "quote_content",
-          "result_change",
-          "extent_limit"
-        ],
-        "default_sense_id": "comitative",
-        "hard_branches": [],
-        "sense_display_map": {
-          "comitative": {
-            "label": "共同与相互",
-            "gloss": "标示一起行动的伙伴，或进行交谈、商量、交锋、会面等双向动作的对方。",
-            "short_label": "共同",
-            "refined_role_title": "共同与相互",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "comparison_base": {
-            "label": "比较与对照",
-            "gloss": "搭配比较、异同、正反、相似类谓语或性状表达，引出作为对照标准的参照对象。",
-            "short_label": "基准",
-            "refined_role_title": "比较与对照",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "quote_content": {
-            "label": "引用与称谓",
-            "gloss": "搭配言说、思考、感知、记载或称谓类谓语，标示所引述、想起、写明或命名的具体内容。",
-            "short_label": "引用",
-            "refined_role_title": "引用与称谓",
-            "preserves_l7_label": true,
-            "clause_relation_kind": null
-          },
-          "result_change": {
-            "label": "结果与认定",
-            "gloss": "搭配变化、设定、认定或身份类谓语，标示变化后的归宿、人为设定的属性或充当的身份资格。",
-            "short_label": "结果",
-            "refined_role_title": "结果与认定",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "extent_limit": {
-            "label": "数量与限度",
-            "gloss": "接在数量词或极小单位后并常与否定呼应，强调连最低数量或限度都未达到。",
-            "short_label": "范围",
-            "refined_role_title": "数量与限度",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
-    },
-    {
-      "id": "r1.case.ha",
-      "category": "case_and_stack",
-      "entry_id": "relation.case.ha",
-      "target_kind": "case_relation",
-      "short_label": "主题",
-      "refined_role_title": "主题提示",
-      "preserves_l7_label": true,
-      "priority": 100,
-      "clause_relation_kind": null,
-      "default_sense_id": "topic_theme",
-      "related_l4_ops": [],
-      "suppressions": [],
-      "sense_branches": [
-        {
-          "id": "b.ha.negation_focus_0",
-          "resolution": "hard",
-          "when": "arg_pred_insertion & pred_negative",
-          "sense_id": "negation_focus",
-          "short_label": "否定",
-          "refined_role_title": "谓语内否定焦点",
-          "preserves_l7_label": false,
-          "status": "candidate"
-        },
-        {
-          "id": "b.ha.predicate_concession_1",
-          "resolution": "hard",
-          "when": "arg_pred_insertion",
-          "sense_id": "predicate_concession",
-          "short_label": "让步",
-          "refined_role_title": "谓语内让步肯定",
-          "preserves_l7_label": false,
-          "status": "candidate"
-        },
-        {
-          "id": "b.ha.negation_focus_2",
-          "resolution": "candidate",
-          "when": "arg_adverbial_ni_or_adv & pred_negative",
-          "sense_id": "negation_focus",
-          "short_label": "否定",
-          "refined_role_title": "状语与否定焦点",
-          "preserves_l7_label": false,
-          "status": "candidate"
-        },
-        {
-          "id": "b.ha.lower_bound_3",
-          "resolution": "candidate",
-          "when": "arg_adverbial_ni_or_adv",
-          "sense_id": "lower_bound",
-          "short_label": "最低",
-          "refined_role_title": "最低限度与副词提示",
-          "preserves_l7_label": false,
-          "status": "candidate"
-        },
-        {
-          "id": "b.ha.topic_theme_4",
-          "resolution": "candidate",
-          "when": "default",
-          "sense_id": "topic_theme",
-          "short_label": "主题",
-          "refined_role_title": "主题提示",
-          "preserves_l7_label": true
-        }
-      ],
-      "match": {
-        "primary_particle": "は"
-      },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "topic_theme",
-          "topic_contrast",
-          "lower_bound",
-          "negation_focus",
-          "predicate_concession"
-        ],
-        "default_sense_id": "topic_theme",
-        "hard_branches": [],
-        "sense_display_map": {
-          "topic_theme": {
-            "label": "主题提示",
-            "gloss": "确立全句叙述的话题锚点与陈述框架，后文围绕该话题展开说明或评价，不改变句子真值。",
-            "short_label": "主题",
-            "refined_role_title": "主题提示",
-            "preserves_l7_label": true,
-            "clause_relation_kind": null
-          },
-          "topic_contrast": {
-            "label": "对比排他",
-            "gloss": "在同类集合中划界，凸显「此项如此而他项不同」，常伴随并列、转折、让步或省略。",
-            "short_label": "对比",
-            "refined_role_title": "对比排他",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "lower_bound": {
-            "label": "最低限度",
-            "gloss": "接于数量词、程度副词或时量词后划定数量、程度或时间的底线（相当于“至少／起码／姑且”），直接影响真值条件。",
-            "short_label": "最低",
-            "refined_role_title": "最低限度与副词提示",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "negation_focus": {
-            "label": "否定焦点",
-            "gloss": "与否定谓语呼应，锁定否定算子的作用靶点，构成部分否定或限定否定。",
-            "short_label": "否定",
-            "refined_role_title": "谓语内否定焦点",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "predicate_concession": {
-            "label": "谓语内让步",
-            "gloss": "插入谓语连用形（く形／动词连用形／では）与补助动词（ある／する）之间，先作姑且肯定以铺垫后文转折或限定。",
-            "short_label": "让步",
-            "refined_role_title": "谓语内让步肯定",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
     },
     {
       "id": "r1.case.mo",
@@ -27081,7 +26862,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "arg_clause_like",
+          "when": "arg.is_inflectable_predicate",
           "sense_id": "purpose_condition",
           "candidate_sense_ids": [
             "topic_location_target"
@@ -27163,7 +26944,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "role_quote_complement",
+          "when": "role == 'quote_complement'",
           "sense_id": "quote_topic",
           "short_label": "引用",
           "refined_role_title": "引用与概念主题"
@@ -27226,7 +27007,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "arg_has_wh",
+          "when": "arg.surface_contains @lexicon:wh_hint_words",
           "sense_id": "extreme_concessive",
           "short_label": "让步",
           "refined_role_title": "极端举例与全称让步"
@@ -27285,7 +27066,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "arg_has_wh",
+          "when": "arg.surface_contains @lexicon:wh_hint_words",
           "sense_id": "extreme_concessive",
           "short_label": "让步",
           "refined_role_title": "全面让步条件"
@@ -27403,25 +27184,25 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "stack_surface_no_ha",
+          "when": "marker.surface == 'のは'",
           "sense_id": "nominalized_topic",
           "short_label": "主题",
           "refined_role_title": "名词化主题"
         },
         {
-          "when": "stack_surface_no_ga",
+          "when": "marker.surface == 'のが'",
           "sense_id": "nominalized_subject",
           "short_label": "主语",
           "refined_role_title": "名词化主语"
         },
         {
-          "when": "stack_surface_no_wo",
+          "when": "marker.surface == 'のを'",
           "sense_id": "nominalized_object",
           "short_label": "直宾",
           "refined_role_title": "名词化宾语"
         },
         {
-          "when": "stack_surface_no_mo",
+          "when": "marker.surface == 'のも'",
           "sense_id": "nominalized_additive",
           "short_label": "追加",
           "refined_role_title": "名词化追加"
@@ -27436,7 +27217,7 @@
       "match": {
         "stack_prefix": "の",
         "min_layers": 2,
-        "condition": "stack_len_eq_2 & stack_outer_case_or_focus & arg_clause_like"
+        "condition": "stack.len == 2 & stack.outer_role in ['case', 'topic_contrast', 'additive'] & arg.is_inflectable_predicate"
       },
       "deterministic": true
     },
@@ -27455,19 +27236,19 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "stack_outer_limitative",
+          "when": "stack.outer_role == 'limitative'",
           "sense_id": "quote_limitative",
           "short_label": "限定",
           "refined_role_title": "引述范围限定"
         },
         {
-          "when": "stack_outer_emphatic",
+          "when": "stack.outer_role == 'emphatic'",
           "sense_id": "quote_emphatic_focus",
           "short_label": "强调",
           "refined_role_title": "引述强调凸显"
         },
         {
-          "when": "stack_outer_additive",
+          "when": "stack.outer_role == 'additive'",
           "sense_id": "quote_additive_focus",
           "short_label": "追加",
           "refined_role_title": "引述追加提示"
@@ -27481,7 +27262,7 @@
       ],
       "match": {
         "min_layers": 2,
-        "condition": "role_quote_complement & stack_has_quotative & stack_outer_focus"
+        "condition": "role == 'quote_complement' & stack.has_role('quotative') & stack.outer_role in ['topic_contrast', 'additive', 'limitative', 'emphatic']"
       },
       "disambiguation_pool": {
         "default_tier": "fast_local",
@@ -27557,7 +27338,7 @@
           "negative_de",
           "negative_zuni"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       }
     },
     {
@@ -27589,7 +27370,7 @@
           "temo_concessive",
           "demo_concessive"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       }
     },
     {
@@ -27609,7 +27390,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "pred_utility_noni",
+          "when": "pred.lemma in @lexicon:utility_noni",
           "sense_id": "utility_purpose",
           "short_label": "用途",
           "refined_role_title": "用途与基准",
@@ -27632,7 +27413,7 @@
         "l4_op_kinds": [
           "noni_connection"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "disambiguation_pool": {
         "default_tier": "fast_local",
@@ -27680,7 +27461,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "marker_ends_mo | arg_not_verb",
+          "when": "marker.surface_ends_with('も') | !(arg.pos == 'VERB')",
           "sense_id": "concessive",
           "short_label": "让步",
           "refined_role_title": "逆接让步",
@@ -27705,7 +27486,7 @@
           "nagara_connection",
           "tsutsu_connection"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "disambiguation_pool": {
         "default_tier": "fast_local",
@@ -27753,7 +27534,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "marker_is_kara",
+          "when": "marker.surface == 'から'",
           "sense_id": "subjective_reason"
         },
         {
@@ -27773,7 +27554,7 @@
           "kara_connection",
           "node_connection"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "deterministic": true
     },
@@ -27819,7 +27600,7 @@
           "keredomo_connection",
           "ga_connection"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "disambiguation_pool": {
         "default_tier": "fast_local",
@@ -27892,7 +27673,7 @@
         "l4_op_kinds": [
           "shi_connection"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "disambiguation_pool": {
         "default_tier": "fast_local",
@@ -27949,7 +27730,7 @@
         "l4_op_kinds": [
           "tari*"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       }
     },
     {
@@ -27970,7 +27751,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "pred_past",
+          "when": "pred.is_past",
           "sense_id": "discovery",
           "short_label": "发现",
           "refined_role_title": "既定发现",
@@ -27996,7 +27777,7 @@
           "to_condition",
           "tara_condition"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "disambiguation_pool": {
         "default_tier": "fast_local",
@@ -28045,11 +27826,11 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "marker_is_nara",
+          "when": "marker.surface == 'なら'",
           "sense_id": "topic_nara"
         },
         {
-          "when": "marker_is_tewa_dewa",
+          "when": "marker.surface in ['ては', 'では']",
           "sense_id": "negative_tewa"
         },
         {
@@ -28073,7 +27854,7 @@
           "negative_ba",
           "negative_tewa"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "deterministic": true
     },
@@ -28095,7 +27876,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "arg_adj | arg_negative",
+          "when": "arg.pos == 'ADJ' | arg.is_negative",
           "sense_id": "causal",
           "candidate_sense_ids": [
             "parallel",
@@ -28131,7 +27912,7 @@
           "te_connection",
           "copula_de"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "disambiguation_pool": {
         "default_tier": "fast_local",
@@ -28199,7 +27980,7 @@
           "に"
         ],
         "marker_mode": "exact",
-        "condition": "pred_motion_purpose"
+        "condition": "pred.lemma in @lexicon:motion_purpose"
       }
     },
     {
@@ -28275,25 +28056,25 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "stack_surface_no_ha",
+          "when": "marker.surface == 'のは'",
           "sense_id": "nominalized_topic",
           "short_label": "主题",
           "refined_role_title": "名词化主题"
         },
         {
-          "when": "stack_surface_no_ga",
+          "when": "marker.surface == 'のが'",
           "sense_id": "nominalized_subject",
           "short_label": "主语",
           "refined_role_title": "名词化主语"
         },
         {
-          "when": "stack_surface_no_wo",
+          "when": "marker.surface == 'のを'",
           "sense_id": "nominalized_object",
           "short_label": "直宾",
           "refined_role_title": "名词化宾语"
         },
         {
-          "when": "stack_surface_no_mo",
+          "when": "marker.surface == 'のも'",
           "sense_id": "nominalized_additive",
           "short_label": "追加",
           "refined_role_title": "名词化追加"
@@ -28312,7 +28093,7 @@
         ],
         "marker_mode": "prefix",
         "min_layers": 2,
-        "condition": "stack_len_eq_2 & stack_outer_case_or_focus & arg_clause_like"
+        "condition": "stack.len == 2 & stack.outer_role in ['case', 'topic_contrast', 'additive'] & arg.is_inflectable_predicate"
       },
       "deterministic": true
     },
@@ -28353,7 +28134,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "pred_change_result & arg_adj",
+          "when": "pred.lemma in @lexicon:change_result & arg.pos == 'ADJ'",
           "sense_id": "state_change",
           "short_label": "变化",
           "refined_role_title": "状态变化结果"
@@ -28367,7 +28148,7 @@
       ],
       "match": {
         "method": "clausal_adverbial",
-        "condition": "!has_marker & !arg_has_sentence_ending & arg_ends_in_continuative"
+        "condition": "marker.is_empty & !(arg.has_final_particle | arg.has_aux_surface in ['だろ', 'だろう', 'でしょう', 'だ', 'です', 'じゃん']) & (arg.last_cform_prefix == '連用形' | arg.last_pos == '形容詞' & arg.last_surface_ends_with('く'))"
       },
       "disambiguation_pool": {
         "default_tier": "fast_local",
@@ -28427,13 +28208,13 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "pred_change_result",
+          "when": "pred.lemma in @lexicon:change_result",
           "sense_id": "state_change",
           "short_label": "变化",
           "refined_role_title": "状态变化结果"
         },
         {
-          "when": "mod_has_comma",
+          "when": "arg.has_punct in ['、', '，']",
           "sense_id": "clause_pause",
           "short_label": "中顿",
           "refined_role_title": "分句连用中顿"
@@ -28500,17 +28281,17 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "pred_is_predicate",
+          "when": "pred.is_predicate",
           "sense_id": "clause_subject",
           "refined_role_title": "连体从句主体"
         },
         {
-          "when": "arg_time_location_entity",
+          "when": "arg.entity_prefix in ['Date', 'Time', 'City', 'Province', 'Country', 'Location'] | arg.surface_ends_with @lexicon:time_noun_hints",
           "sense_id": "location_time",
           "refined_role_title": "方位与时间限定"
         },
         {
-          "when": "head_person_entity",
+          "when": "pred.entity_prefix == 'Person'",
           "sense_id": "appositive",
           "candidate_sense_ids": [
             "attribute_possessive"
@@ -28606,7 +28387,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "head_outer_adnominal_noun",
+          "when": "pred.lemma in @lexicon:outer_adnominal_head_nouns | pred.surface in @lexicon:outer_adnominal_head_nouns",
           "sense_id": "outer_appositive",
           "refined_role_title": "外关系同位定语"
         },
@@ -28863,7 +28644,7 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "when": "head_outer_adnominal_noun",
+          "when": "pred.lemma in @lexicon:outer_adnominal_head_nouns | pred.surface in @lexicon:outer_adnominal_head_nouns",
           "sense_id": "outer_appositive",
           "refined_role_title": "外关系同位定语"
         },
@@ -28877,7 +28658,7 @@
         "dep_labels": [
           "acl"
         ],
-        "condition": "arg_clause_like"
+        "condition": "arg.is_inflectable_predicate"
       },
       "disambiguation_pool": {
         "default_tier": "fast_local",
@@ -28901,6 +28682,281 @@
             "gloss": "中心名词为事实、话语、声音、气味、感觉、理由或形式名词，从句说明其具体内容或附带特征。",
             "short_label": "连体句",
             "refined_role_title": "外关系同位定语",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
+      }
+    },
+    {
+      "id": "r1.case.ha",
+      "category": "case_and_stack",
+      "entry_id": "relation.case.ha",
+      "target_kind": "case_relation",
+      "short_label": "主题",
+      "refined_role_title": "主题提示",
+      "preserves_l7_label": true,
+      "priority": 100,
+      "clause_relation_kind": null,
+      "default_sense_id": "topic_theme",
+      "related_l4_ops": [],
+      "suppressions": [
+        {
+          "id": "suppress.ha.chain_internal_insertion",
+          "when": "arg.l4_has_insertion('は') & arg.has_following_aux",
+          "reason": "活用链内部插入否定「〜くはない／〜ではない」由活用组链吸收，不作独立「は」格关系"
+        }
+      ],
+      "sense_branches": [
+        {
+          "id": "b.ha.negation_focus_0",
+          "resolution": "hard",
+          "when": "arg.l4_has_op('insertion') & pred.lemma in ['ある', '有る', 'する', '為る', 'おる', '居る', 'ござる', 'いたす', '致す'] & pred.is_negative",
+          "sense_id": "negation_focus",
+          "short_label": "否定",
+          "refined_role_title": "谓语内否定焦点",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "id": "b.ha.predicate_concession_1",
+          "resolution": "hard",
+          "when": "arg.l4_has_op('insertion') & pred.lemma in ['ある', '有る', 'する', '為る', 'おる', '居る', 'ござる', 'いたす', '致す']",
+          "sense_id": "predicate_concession",
+          "short_label": "让步",
+          "refined_role_title": "谓语内让步肯定",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "id": "b.ha.negation_focus_2",
+          "resolution": "candidate",
+          "when": "(arg.pos == 'ADV' | arg.is_adverbial_ni) & pred.is_negative",
+          "sense_id": "negation_focus",
+          "short_label": "否定",
+          "refined_role_title": "状语与否定焦点",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "id": "b.ha.lower_bound_3",
+          "resolution": "candidate",
+          "when": "arg.pos == 'ADV' | arg.is_adverbial_ni",
+          "sense_id": "lower_bound",
+          "short_label": "最低",
+          "refined_role_title": "最低限度与副词提示",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
+        {
+          "id": "b.ha.topic_theme_4",
+          "resolution": "candidate",
+          "when": "default",
+          "sense_id": "topic_theme",
+          "short_label": "主题",
+          "refined_role_title": "主题提示",
+          "preserves_l7_label": true
+        }
+      ],
+      "match": {
+        "primary_particle": "は"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "topic_theme",
+          "topic_contrast",
+          "lower_bound",
+          "negation_focus",
+          "predicate_concession"
+        ],
+        "default_sense_id": "topic_theme",
+        "hard_branches": [],
+        "sense_display_map": {
+          "topic_theme": {
+            "label": "主题提示",
+            "gloss": "确立全句叙述的话题锚点与陈述框架，后文围绕该话题展开说明或评价，不改变句子真值。",
+            "short_label": "主题",
+            "refined_role_title": "主题提示",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "topic_contrast": {
+            "label": "对比排他",
+            "gloss": "在同类集合中划界，凸显「此项如此而他项不同」，常伴随并列、转折、让步或省略。",
+            "short_label": "对比",
+            "refined_role_title": "对比排他",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "lower_bound": {
+            "label": "最低限度",
+            "gloss": "接于数量词、程度副词或时量词后划定数量、程度或时间的底线（相当于“至少／起码／姑且”），直接影响真值条件。",
+            "short_label": "最低",
+            "refined_role_title": "最低限度与副词提示",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "negation_focus": {
+            "label": "否定焦点",
+            "gloss": "与否定谓语呼应，锁定否定算子的作用靶点，构成部分否定或限定否定。",
+            "short_label": "否定",
+            "refined_role_title": "谓语内否定焦点",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "predicate_concession": {
+            "label": "谓语内让步",
+            "gloss": "插入谓语连用形（く形／动词连用形／では）与补助动词（ある／する）之间，先作姑且肯定以铺垫后文转折或限定。",
+            "short_label": "让步",
+            "refined_role_title": "谓语内让步肯定",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
+      }
+    },
+    {
+      "id": "r1.case.to",
+      "category": "case_and_stack",
+      "entry_id": "relation.case.to",
+      "target_kind": "case_relation",
+      "short_label": "共同",
+      "refined_role_title": "共同・参照・引用与结果",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "clause_relation_kind": null,
+      "default_sense_id": "comitative",
+      "related_l4_ops": [],
+      "suppressions": [
+        {
+          "id": "suppress.to.keijoushi_stative_suru",
+          "when": "marker.kind == 'simple_case' & !arg.has_aux & !(role == 'quote_complement') & (arg.pos == '形状詞' & arg.pos_sub1 == '一般' | arg.pos_sub2 == '形状詞可能') & pred.lemma in ['する', '為る'] & pred.is_stative_shita_or_shite & !pred.has_wo_object",
+          "divert_to": "modification.adverbial_direct",
+          "reason": "形状詞／形状詞可能名詞＋と＋した／して（无を宾语）属情态修饰，分流至副词直接修饰"
+        },
+        {
+          "id": "suppress.to.keijoushi_manner_non_semantic",
+          "when": "marker.kind == 'simple_case' & !arg.has_aux & !(role == 'quote_complement') & arg.pos == '形状詞' & arg.pos_sub1 == '一般' & !(arg.dep_label == 'ccomp') & !(pred.lemma in ['する', '為る']) & !(pred.lemma in @lexicon:quote_speech_l7) & !(pred.lemma in @lexicon:quote_predicate_to) & !(pred.lemma in @lexicon:comparison_base_to) & !(pred.lemma in @lexicon:comparison_base_to_adj_hints) & !(pred.lemma in @lexicon:result_identity_to)",
+          "divert_to": "modification.adverbial_direct",
+          "reason": "形状詞-一般＋と修饰非引述/比较/结果谓语属情态修饰，分流至副词直接修饰"
+        }
+      ],
+      "sense_branches": [
+        {
+          "id": "b.to.quote_role",
+          "resolution": "hard",
+          "when": "role == 'quote_complement'",
+          "sense_id": "quote_content",
+          "short_label": "引用",
+          "refined_role_title": "引用与称谓",
+          "preserves_l7_label": true
+        },
+        {
+          "id": "b.to.quote_pred",
+          "resolution": "hard",
+          "when": "pred.lemma in @lexicon:quote_predicate_to | (marker.kind == 'compound_case' & (pred.is_absent | pred.lemma in ['だ', 'です', 'である', 'の', 'ん']) & marker.is_toiu_appositive) | (pred.lemma in ['ある', '有る'] & (arg.is_predicate | arg.is_inflectable_predicate | arg.ends_content in ['か', '候']))",
+          "sense_id": "quote_content",
+          "short_label": "引用",
+          "refined_role_title": "引用与称谓",
+          "preserves_l7_label": false
+        },
+        {
+          "id": "b.to.comparison_base",
+          "resolution": "hard",
+          "when": "pred.lemma in @lexicon:comparison_base_to | dep_target.lemma in @lexicon:comparison_base_to | (pred.is_absent | !pred.is_predicate | pred.is_nominal) & next_bunsetsu.head_lemma in @lexicon:comparison_base_to_adj_hints",
+          "sense_id": "comparison_base",
+          "short_label": "基准",
+          "refined_role_title": "比较与对照",
+          "preserves_l7_label": false
+        },
+        {
+          "id": "b.to.extent_limit",
+          "resolution": "hard",
+          "when": "arg.is_quantifier & pred.is_negative | arg.is_quantifier & next_bunsetsu.head_surface == 'なく' & next_bunsetsu.head_lemma in ['ない', '無い']",
+          "sense_id": "extent_limit",
+          "short_label": "范围",
+          "refined_role_title": "数量与限度",
+          "preserves_l7_label": false
+        },
+        {
+          "id": "b.to.result_change",
+          "resolution": "hard",
+          "when": "pred.lemma in @lexicon:result_identity_to & !(pred.lemma in ['する', '為る'] & clause.has_intervening_particle('を'))",
+          "sense_id": "result_change",
+          "short_label": "结果",
+          "refined_role_title": "结果与认定",
+          "preserves_l7_label": false
+        },
+        {
+          "id": "b.to.default_comitative",
+          "resolution": "candidate",
+          "when": "default",
+          "sense_id": "comitative",
+          "candidate_sense_ids": [
+            "comparison_base",
+            "quote_content",
+            "result_change",
+            "extent_limit"
+          ],
+          "short_label": "共同",
+          "refined_role_title": "共同与相互",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        }
+      ],
+      "match": {
+        "primary_particle": "と"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "comitative",
+          "comparison_base",
+          "quote_content",
+          "result_change",
+          "extent_limit"
+        ],
+        "default_sense_id": "comitative",
+        "hard_branches": [],
+        "sense_display_map": {
+          "comitative": {
+            "label": "共同与相互",
+            "gloss": "标示一起行动的伙伴，或进行交谈、商量、交锋、会面等双向动作的对方。",
+            "short_label": "共同",
+            "refined_role_title": "共同与相互",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "comparison_base": {
+            "label": "比较与对照",
+            "gloss": "搭配比较、异同、正反、相似类谓语或性状表达，引出作为对照标准的参照对象。",
+            "short_label": "基准",
+            "refined_role_title": "比较与对照",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "quote_content": {
+            "label": "引用与称谓",
+            "gloss": "搭配言说、思考、感知、记载或称谓类谓语，标示所引述、想起、写明或命名的具体内容。",
+            "short_label": "引用",
+            "refined_role_title": "引用与称谓",
+            "preserves_l7_label": true,
+            "clause_relation_kind": null
+          },
+          "result_change": {
+            "label": "结果与认定",
+            "gloss": "搭配变化、设定、认定或身份类谓语，标示变化后的归宿、人为设定的属性或充当的身份资格。",
+            "short_label": "结果",
+            "refined_role_title": "结果与认定",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "extent_limit": {
+            "label": "数量与限度",
+            "gloss": "接在数量词或极小单位后并常与否定呼应，强调连最低数量或限度都未达到。",
+            "short_label": "范围",
+            "refined_role_title": "数量与限度",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }

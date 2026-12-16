@@ -373,22 +373,68 @@
       "optional": true,
       "alternatives": [
         [
-          { "surfaces": ["と"] },
-          { "surfaces": ["いう", "言う", "云う", "謂う"], "variant_id": "quotative_toiu" }
+          {
+            "surfaces": [
+              "と"
+            ]
+          },
+          {
+            "surfaces": [
+              "いう",
+              "言う",
+              "云う",
+              "謂う"
+            ],
+            "variant_id": "quotative_toiu"
+          }
         ],
         [
-          { "surfaces": ["っ"] },
-          { "surfaces": ["て"] },
-          { "surfaces": ["いう", "言う", "云う", "謂う"], "variant_id": "colloquial_tteiu" }
+          {
+            "surfaces": [
+              "っ"
+            ]
+          },
+          {
+            "surfaces": [
+              "て"
+            ]
+          },
+          {
+            "surfaces": [
+              "いう",
+              "言う",
+              "云う",
+              "謂う"
+            ],
+            "variant_id": "colloquial_tteiu"
+          }
         ],
         [
-          { "surfaces": ["って"] },
-          { "surfaces": ["いう", "言う", "云う", "謂う"], "variant_id": "colloquial_tteiu" }
+          {
+            "surfaces": [
+              "って"
+            ]
+          },
+          {
+            "surfaces": [
+              "いう",
+              "言う",
+              "云う",
+              "謂う"
+            ],
+            "variant_id": "colloquial_tteiu"
+          }
         ],
         [
-          { "surfaces": ["って"], "variant_id": "colloquial_tte" }
+          {
+            "surfaces": [
+              "って"
+            ],
+            "variant_id": "colloquial_tte"
+          }
         ]
       ]
     }
-  }
+  },
+  "catalog_epoch": 2
 }

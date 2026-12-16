@@ -26,7 +26,7 @@
           "negative_de",
           "negative_zuni"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -55,7 +55,7 @@
           "temo_concessive",
           "demo_concessive"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -74,7 +74,7 @@
       ],
       "sense_branches": [
         {
-          "when": "pred_utility_noni",
+          "when": "pred.lemma in @lexicon:utility_noni",
           "sense_id": "utility_purpose",
           "short_label": "用途",
           "refined_role_title": "用途与基准",
@@ -97,7 +97,7 @@
         "l4_op_kinds": [
           "noni_connection"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -117,7 +117,7 @@
       ],
       "sense_branches": [
         {
-          "when": "marker_ends_mo | arg_not_verb",
+          "when": "marker.surface_ends_with('も') | !(arg.pos == 'VERB')",
           "sense_id": "concessive",
           "short_label": "让步",
           "refined_role_title": "逆接让步",
@@ -142,7 +142,7 @@
           "nagara_connection",
           "tsutsu_connection"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -162,7 +162,7 @@
       ],
       "sense_branches": [
         {
-          "when": "marker_is_kara",
+          "when": "marker.surface == 'から'",
           "sense_id": "subjective_reason"
         },
         {
@@ -182,7 +182,7 @@
           "kara_connection",
           "node_connection"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -226,7 +226,7 @@
           "keredomo_connection",
           "ga_connection"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -262,7 +262,7 @@
         "l4_op_kinds": [
           "shi_connection"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -289,7 +289,7 @@
         "l4_op_kinds": [
           "tari*"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -309,7 +309,7 @@
       ],
       "sense_branches": [
         {
-          "when": "pred_past",
+          "when": "pred.is_past",
           "sense_id": "discovery",
           "short_label": "发现",
           "refined_role_title": "既定发现",
@@ -335,7 +335,7 @@
           "to_condition",
           "tara_condition"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -356,11 +356,11 @@
       ],
       "sense_branches": [
         {
-          "when": "marker_is_nara",
+          "when": "marker.surface == 'なら'",
           "sense_id": "topic_nara"
         },
         {
-          "when": "marker_is_tewa_dewa",
+          "when": "marker.surface in ['ては', 'では']",
           "sense_id": "negative_tewa"
         },
         {
@@ -384,7 +384,7 @@
           "negative_ba",
           "negative_tewa"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -404,7 +404,7 @@
       ],
       "sense_branches": [
         {
-          "when": "arg_adj | arg_negative",
+          "when": "arg.pos == 'ADJ' | arg.is_negative",
           "sense_id": "causal",
           "candidate_sense_ids": [
             "parallel",
@@ -440,7 +440,7 @@
           "te_connection",
           "copula_de"
         ],
-        "condition": "!stack_has_quotative"
+        "condition": "!stack.has_role('quotative')"
       },
       "status": "reviewed"
     },
@@ -459,7 +459,7 @@
           "に"
         ],
         "marker_mode": "exact",
-        "condition": "pred_motion_purpose"
+        "condition": "pred.lemma in @lexicon:motion_purpose"
       },
       "status": "reviewed"
     },
@@ -502,25 +502,25 @@
       "default_sense_id": "nominalized_oblique",
       "sense_branches": [
         {
-          "when": "stack_surface_no_ha",
+          "when": "marker.surface == 'のは'",
           "sense_id": "nominalized_topic",
           "short_label": "主题",
           "refined_role_title": "名词化主题"
         },
         {
-          "when": "stack_surface_no_ga",
+          "when": "marker.surface == 'のが'",
           "sense_id": "nominalized_subject",
           "short_label": "主语",
           "refined_role_title": "名词化主语"
         },
         {
-          "when": "stack_surface_no_wo",
+          "when": "marker.surface == 'のを'",
           "sense_id": "nominalized_object",
           "short_label": "直宾",
           "refined_role_title": "名词化宾语"
         },
         {
-          "when": "stack_surface_no_mo",
+          "when": "marker.surface == 'のも'",
           "sense_id": "nominalized_additive",
           "short_label": "追加",
           "refined_role_title": "名词化追加"
@@ -539,7 +539,7 @@
         ],
         "marker_mode": "prefix",
         "min_layers": 2,
-        "condition": "stack_len_eq_2 & stack_outer_case_or_focus & arg_clause_like"
+        "condition": "stack.len == 2 & stack.outer_role in ['case', 'topic_contrast', 'additive'] & arg.is_inflectable_predicate"
       },
       "status": "reviewed"
     },
@@ -572,7 +572,7 @@
       "default_sense_id": "clause_pause",
       "sense_branches": [
         {
-          "when": "pred_change_result & arg_adj",
+          "when": "pred.lemma in @lexicon:change_result & arg.pos == 'ADJ'",
           "sense_id": "state_change",
           "short_label": "变化",
           "refined_role_title": "状态变化结果"
@@ -586,7 +586,7 @@
       ],
       "match": {
         "method": "clausal_adverbial",
-        "condition": "!has_marker & !arg_has_sentence_ending & arg_ends_in_continuative"
+        "condition": "marker.is_empty & !(arg.has_final_particle | arg.has_aux_surface in ['だろ', 'だろう', 'でしょう', 'だ', 'です', 'じゃん']) & (arg.last_cform_prefix == '連用形' | arg.last_pos == '形容詞' & arg.last_surface_ends_with('く'))"
       },
       "status": "reviewed"
     },
@@ -609,13 +609,13 @@
       ],
       "sense_branches": [
         {
-          "when": "pred_change_result",
+          "when": "pred.lemma in @lexicon:change_result",
           "sense_id": "state_change",
           "short_label": "变化",
           "refined_role_title": "状态变化结果"
         },
         {
-          "when": "mod_has_comma",
+          "when": "arg.has_punct in ['、', '，']",
           "sense_id": "clause_pause",
           "short_label": "中顿",
           "refined_role_title": "分句连用中顿"
@@ -643,17 +643,17 @@
       "default_sense_id": "attribute_possessive",
       "sense_branches": [
         {
-          "when": "pred_is_predicate",
+          "when": "pred.is_predicate",
           "sense_id": "clause_subject",
           "refined_role_title": "连体从句主体"
         },
         {
-          "when": "arg_time_location_entity",
+          "when": "arg.entity_prefix in ['Date', 'Time', 'City', 'Province', 'Country', 'Location'] | arg.surface_ends_with @lexicon:time_noun_hints",
           "sense_id": "location_time",
           "refined_role_title": "方位与时间限定"
         },
         {
-          "when": "head_person_entity",
+          "when": "pred.entity_prefix == 'Person'",
           "sense_id": "appositive",
           "candidate_sense_ids": [
             "attribute_possessive"
@@ -696,7 +696,7 @@
       "default_sense_id": "inner_relative",
       "sense_branches": [
         {
-          "when": "head_outer_adnominal_noun",
+          "when": "pred.lemma in @lexicon:outer_adnominal_head_nouns | pred.surface in @lexicon:outer_adnominal_head_nouns",
           "sense_id": "outer_appositive",
           "refined_role_title": "外关系同位定语"
         },
@@ -852,7 +852,7 @@
       "default_sense_id": "inner_relative",
       "sense_branches": [
         {
-          "when": "head_outer_adnominal_noun",
+          "when": "pred.lemma in @lexicon:outer_adnominal_head_nouns | pred.surface in @lexicon:outer_adnominal_head_nouns",
           "sense_id": "outer_appositive",
           "refined_role_title": "外关系同位定语"
         },
@@ -866,7 +866,7 @@
         "dep_labels": [
           "acl"
         ],
-        "condition": "arg_clause_like"
+        "condition": "arg.is_inflectable_predicate"
       },
       "status": "reviewed"
     }

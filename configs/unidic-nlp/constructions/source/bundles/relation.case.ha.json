@@ -1,0 +1,197 @@
+{
+  "schema": "readux.entry-bundle.v1",
+  "category": "case_and_stack",
+  "entry": {
+    "id": "relation.case.ha",
+    "canonical_form": "〜は",
+    "function_title": "主题与对比提示",
+    "category_label_override": "提示助词",
+    "register": "通用",
+    "jlpt": "N5",
+    "composition_pattern": "{source} ＋ {marker} → {target}",
+    "summary": {
+      "generic": "提出句子所要谈论的主题，或将某成分与其他未明说的对象形成对比。",
+      "contextual_template": "将「{source}」确立为话题或对比焦点，由「{target}」展开陈述。"
+    },
+    "senses": [
+      {
+        "id": "topic_theme",
+        "title": "主题提示",
+        "generic": "确立全句叙述的话题锚点与陈述框架，后文围绕该话题展开说明或评价，不改变句子真值。",
+        "contextual_template": "以「{source}」作为陈述主题，后文说明其「{target}」。"
+      },
+      {
+        "id": "topic_contrast",
+        "title": "对比排他",
+        "generic": "在同类集合中划界，凸显「此项如此而他项不同」，常伴随并列、转折、让步或省略。",
+        "contextual_template": "凸显「{source}」与其他项的对比，强调在此项上「{target}」。"
+      },
+      {
+        "id": "lower_bound",
+        "title": "最低限度",
+        "generic": "接于数量词、程度副词或时量词后划定数量、程度或时间的底线（相当于“至少／起码／姑且”），直接影响真值条件。",
+        "contextual_template": "以「{source}」划定最低限度，说明至少达到或维持「{target}」。"
+      },
+      {
+        "id": "negation_focus",
+        "title": "否定焦点",
+        "generic": "与否定谓语呼应，锁定否定算子的作用靶点，构成部分否定或限定否定。",
+        "contextual_template": "将否定焦点锁定在「{source}」上，限定「{target}」仅在该范围内不成立。"
+      },
+      {
+        "id": "predicate_concession",
+        "title": "谓语内让步",
+        "generic": "插入谓语连用形（く形／动词连用形／では）与补助动词（ある／する）之间，先作姑且肯定以铺垫后文转折或限定。",
+        "contextual_template": "在谓语内部嵌入「は」，对「{source}」作让步性肯定，引出后文转折。"
+      }
+    ],
+    "connections": [
+      {
+        "id": "nom_ha",
+        "text": "名词／短语／格成分 ＋ は"
+      },
+      {
+        "id": "adv_ha",
+        "text": "副词／数量词／形容动词に形 ＋ は"
+      },
+      {
+        "id": "pred_ha",
+        "text": "形容词く形／动词连用形／では ＋ は ＋ ある・する"
+      }
+    ],
+    "usage_notes": [
+      "「は」覆盖主格「が」与宾格「を」时省略原格助词；与其他格助词连用时叠置其后，构成「には・では・とは・からは」。",
+      "接在程度、时量或数量词后可限定最低限度；与否定谓语呼应时常锁定否定焦点；插入连用形与补助动词之间则用于姑且肯定的让步。"
+    ],
+    "contrast_notes": [
+      "「は」着眼于已知主题、对比划界、最低限度或否定焦点；「が」着眼于指明新信息或局部小句主语。"
+    ],
+    "examples": [
+      {
+        "ja": "私は毎朝散歩する。",
+        "zh": "我每天早上散步。"
+      },
+      {
+        "ja": "今日は行かないが、明日は行く。",
+        "zh": "今天不去，但明天去。"
+      },
+      {
+        "ja": "少しは寿命が延びるだろう。",
+        "zh": "寿命至少能延长一点吧。"
+      },
+      {
+        "ja": "そう簡単にはできない。",
+        "zh": "没那么简单就能做到。"
+      },
+      {
+        "ja": "高くはあるが、買うことにした。",
+        "zh": "虽然贵是贵，但还是决定买。"
+      }
+    ],
+    "review_status": "reviewed"
+  },
+  "rule": {
+    "id": "r1.case.ha",
+    "entry_id": "relation.case.ha",
+    "target_kind": "case_relation",
+    "short_label": "主题",
+    "refined_role_title": "主题提示",
+    "preserves_l7_label": true,
+    "priority": 100,
+    "default_sense_id": "topic_theme",
+    "suppressions": [
+      {
+        "id": "suppress.ha.chain_internal_insertion",
+        "when": "arg.l4_has_insertion('は') & arg.has_following_aux",
+        "reason": "活用链内部插入否定「〜くはない／〜ではない」由活用组链吸收，不作独立「は」格关系"
+      }
+    ],
+    "sense_branches": [
+      {
+        "id": "b.ha.negation_focus_0",
+        "resolution": "hard",
+        "when": "arg.l4_has_op('insertion') & pred.lemma in ['ある', '有る', 'する', '為る', 'おる', '居る', 'ござる', 'いたす', '致す'] & pred.is_negative",
+        "sense_id": "negation_focus",
+        "short_label": "否定",
+        "refined_role_title": "谓语内否定焦点",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ha.predicate_concession_1",
+        "resolution": "hard",
+        "when": "arg.l4_has_op('insertion') & pred.lemma in ['ある', '有る', 'する', '為る', 'おる', '居る', 'ござる', 'いたす', '致す']",
+        "sense_id": "predicate_concession",
+        "short_label": "让步",
+        "refined_role_title": "谓语内让步肯定",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ha.negation_focus_2",
+        "resolution": "candidate",
+        "when": "(arg.pos == 'ADV' | arg.is_adverbial_ni) & pred.is_negative",
+        "sense_id": "negation_focus",
+        "short_label": "否定",
+        "refined_role_title": "状语与否定焦点",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ha.lower_bound_3",
+        "resolution": "candidate",
+        "when": "arg.pos == 'ADV' | arg.is_adverbial_ni",
+        "sense_id": "lower_bound",
+        "short_label": "最低",
+        "refined_role_title": "最低限度与副词提示",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
+        "id": "b.ha.topic_theme_4",
+        "resolution": "candidate",
+        "when": "default",
+        "sense_id": "topic_theme",
+        "short_label": "主题",
+        "refined_role_title": "主题提示",
+        "preserves_l7_label": true
+      }
+    ],
+    "match": {
+      "primary_particle": "は"
+    },
+    "status": "reviewed"
+  },
+  "disambiguation": {
+    "default_tier": "fast_local",
+    "default_sense_id": "topic_theme",
+    "candidate_pool": [
+      "topic_theme",
+      "topic_contrast",
+      "lower_bound",
+      "negation_focus",
+      "predicate_concession"
+    ],
+    "sense_display_map": {
+      "topic_theme": {
+        "short_label": "主题"
+      },
+      "topic_contrast": {
+        "short_label": "对比"
+      },
+      "lower_bound": {
+        "short_label": "最低"
+      },
+      "negation_focus": {
+        "short_label": "否定"
+      },
+      "predicate_concession": {
+        "short_label": "让步"
+      }
+    }
+  },
+  "rubric": {
+    "version": 2,
+    "prompt": "判定「は」(relation.case.ha) 的 5 类语用与语义功能：\n1. topic_theme（主题提示）：确立全句论述锚点与话题框架（“关于X”），位于主句题述外层，不改变真值。含普通话题（吾輩は猫である、職業は教師だ）、现场直指或回指代词作话题（こいつは長いな、これは…訳ではないが）、无显性对比项的泛指时间框架（今の世は、近頃は、その時は）。\n2. topic_contrast（对比排他）：在同类集合中划界，凸显“X如此、非X不同”，不改变当前子句真值而附加排他预设。判定依据：(a) 并列分述（Aは…Bは…、朝は…夜は…昼は…、金田君は…鈴木君は…、腹は減る寒さは寒し）；(b) 紧邻对称条件句（朝…ときは〜／昼寝をするときは〜）；(c) 省略中心语对比（あの男のは、君のは）；(d) 显性转折或让步引出对比对象（しかし実際は、但し男子は、しかるに彼等人間は、書物は…が）；(e) 列举/累加凸显（読める事は読めるが）。\n3. lower_bound（最低限度）：前接数量词、程度副词或时量词（少し、当分、しばらく、3時間 等），在刻度上划定底线（“至少／起码／姑且”），直接改变真值条件（少しは延びる、当分はいい心持ち、しばらくは坐っておった）。注意区分偶尔表对比的时间副词（如 いつもは vs 今日は）。\n4. negation_focus（否定焦点）：强制与否定谓语（ない／ぬ／ん／まい）呼应，锁定否定算子的精准靶点（部分否定／限定否定），改变逻辑真值条件。含方式状语「〜には／〜くは」配否定（上手にはかけない、そう簡単にはできない、悪いようには見受けない）、前置宾语或限定短语配否定（これほどの行動は取れん）、全称词配否定（全員は来なかった）、以及跨文节谓语内否定插入（わけではあるまい）等。\n5. predicate_concession（谓语内让步）：插入谓语连用形（形容词く形、动词连用形、形容动词では）与补助动词（ある／する／おる）之间的「は」，先作让步性肯定以铺垫后文转折或限定（高くはあるが、寒くはあるが、食べはするが、静かではあるが）。\n边界说明：固定接续「〜ては」（动作反复／条件）与语法化构式「〜ほど〜ものはない」「〜ことはない」「〜ところはない」「〜に相違ない」「〜に若くはない」已由独立规则排除；双层助词「には（格助词に＋は）」「のは（准体助词の＋は）」由对应叠加词条作为整体解释，不混入本条目。"
+  }
+}
