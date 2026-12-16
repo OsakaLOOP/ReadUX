@@ -473,10 +473,20 @@ export interface MorphemeGrammarRef {
   hit_role: GrammarHitRole;
   short_label: string;
 }
+export interface SuppressedRelationDiagnostic {
+  l7_ref_id: string;
+  rule_id: string;
+  entry_id: string;
+  suppressed_by: string;
+  divert_to?: string | null;
+  representative_range: [number, number];
+  representative_surface: string;
+}
 export interface ConstructionArtifact {
   schema: string;
   occurrences: ConstructionOccurrence[];
   relation_explanations?: RelationExplanation[];
+  suppressed_relations?: SuppressedRelationDiagnostic[];
   morphology_groups?: MorphologyGroupExplanation[];
   clause_relations?: ClauseRelationRef[];
   morpheme_index: Record<number, MorphemeConstructionRef[]>;

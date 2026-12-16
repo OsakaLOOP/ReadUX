@@ -3,6 +3,7 @@ import type {
   GlobalConstructionOccurrence,
   GlobalMorphologyGroup,
   GlobalRelationExplanation,
+  GlobalSuppressedRelation,
 } from "../construction/model.ts";
 import { NOMINAL_POS, overlaps } from "./corpusIndex.ts";
 import {
@@ -235,6 +236,7 @@ export function buildUnifiedSyntaxEdges(params: {
   constructions?: GlobalConstructionOccurrence[];
   clauseRelations?: GlobalClauseRelationRef[];
   relationExplanations?: GlobalRelationExplanation[];
+  suppressedRelations?: GlobalSuppressedRelation[];
 }): {
   edges: UnifiedSyntaxEdge[];
   primaryEdgeBySrc: Map<string, UnifiedSyntaxEdge>;
@@ -260,15 +262,58 @@ export function buildUnifiedSyntaxEdges(params: {
   const edges: UnifiedSyntaxEdge[] = [];
   const primaryEdgeBySrc = new Map<string, UnifiedSyntaxEdge>();
   const seenPairs = new Set<string>();
+  const suppressedByRefKey = new Map<string, GlobalSuppressedRelation>();
+  const suppressedSrcKeys = new Set<string>();
+  for (const sup of params.suppressedRelations ?? []) {
+    suppressedByRefKey.set(sup.l7RefGlobalKey, sup);
+  }
 
   for (const cr of params.caseRelations) {
     if (!cr.globalPredicateRange || !cr.predicateBunsetsuGlobalKey) continue;
     const srcKey = cr.argumentBunsetsuGlobalKey;
     const tgtKey = cr.predicateBunsetsuGlobalKey;
     if (srcKey === tgtKey) continue;
+    const sup = suppressedByRefKey.get(cr.globalKey);
+    if (sup && !sup.divert_to) {
+      suppressedSrcKeys.add(srcKey);
+      continue;
+    }
     const pairKey = `${srcKey}->${tgtKey}`;
     if (seenPairs.has(pairKey)) continue;
     const srcBunsetsu = lookupBunsetsu(srcKey);
+    if (sup?.divert_to === "modification.adverbial_direct") {
+      const modMeta = MODIFICATION_META.adverbial_direct;
+      const marker = cr.marker_surface ? ` ${cr.marker_surface}` : "";
+      const divertedEdge: UnifiedSyntaxEdge = {
+        key: `edge-mod-divert:${cr.globalKey}`,
+        kind: "mod",
+        modMethod: "adverbial_direct",
+        srcKey,
+        tgtKey,
+        srcAnchorRange: cr.globalArgumentAnchorRange,
+        fullSourceRanges: cr.fullArgumentRanges,
+        markerRanges: cr.markerRanges,
+        targetRange: cr.globalPredicateRange,
+        srcHeadSurface: srcBunsetsu?.headSurface || srcBunsetsu?.surface || cr.argumentSurface,
+        roleShort: modMeta.short,
+        roleFull: modMeta.label,
+        label: `${modMeta.short}${marker}`,
+        color: modMeta.color,
+        softBg: modMeta.softBg,
+        border: modMeta.border,
+        sourceColor: modMeta.color,
+        sourceSoftBg: modMeta.softBg,
+        sourceBorder: modMeta.border,
+        targetColor: modMeta.color,
+        targetSoftBg: modMeta.softBg,
+        dashed: true,
+        tooltip: `${cr.fullArgumentSurface} → ${cr.predicateSurface}（${modMeta.label}）`,
+      };
+      edges.push(divertedEdge);
+      seenPairs.add(pairKey);
+      if (!primaryEdgeBySrc.has(srcKey)) primaryEdgeBySrc.set(srcKey, divertedEdge);
+      continue;
+    }
     const meta = CASE_ROLE_META[cr.role];
     const marker = cr.marker_surface ? ` ${cr.marker_surface}` : "";
     const markerNote = cr.marker_surface
@@ -310,6 +355,11 @@ export function buildUnifiedSyntaxEdges(params: {
     const srcKey = m.modifierGlobalKey;
     const tgtKey = m.headGlobalKey;
     if (srcKey === tgtKey) continue;
+    const sup = suppressedByRefKey.get(m.globalKey);
+    if (sup && !sup.divert_to) {
+      suppressedSrcKeys.add(srcKey);
+      continue;
+    }
     const pairKey = `${srcKey}->${tgtKey}`;
     if (seenPairs.has(pairKey)) continue;
     const srcBunsetsu = lookupBunsetsu(srcKey);
@@ -458,7 +508,9 @@ export function buildUnifiedSyntaxEdges(params: {
 
   for (const b of params.bunsetsu) {
     if (independentByKey.has(b.globalKey)) continue;
+    if (suppressedSrcKeys.has(b.globalKey)) continue;
     if (!b.targetGlobalKey || !b.dep_label || b.dep_label === "ROOT" || b.dep_label === "punct") continue;
+    if (suppressedByRefKey.has(`${b.unitId}:bdep:${b.id}:${b.targetGlobalKey.split(":").pop()}`)) continue;
     if (b.head_identity.ud_pos === "PUNCT" || b.head_identity.ud_pos === "SYM") continue;
     if (b.globalKey === b.targetGlobalKey) continue;
     if (primaryEdgeBySrc.has(b.globalKey)) continue;

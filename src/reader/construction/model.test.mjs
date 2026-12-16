@@ -15,6 +15,7 @@ import {
   projectUnitConstructions,
   projectUnitMorphologyGroups,
   projectUnitRelationExplanations,
+  projectUnitSuppressedRelations,
   resolveConstructionFocus,
   resolveUnifiedGrammarFocus,
   splitMixedCjkSegments,
@@ -1223,8 +1224,8 @@ test("构式活用档案调度：原形无变形标签、活用形动态高亮�
   assert.ok(view.inflectionDetail?.syntaxRole.includes("ている"));
 });
 
-test("L9 呼应框架替代 L7 副修边并生成自身关系边，且过滤重复/被替代提示", () => {
-  const mkB = (id, s, e, hs, he, surf, udPos, depLabel, tgtId, isPred = false, attRange = null) => ({
+function mkSyntaxBunsetsu(id, s, e, hs, he, surf, udPos, depLabel, tgtId, isPred = false, attRange = null) {
+  return {
     globalKey: `u0:${id}`,
     unitId: "u0",
     unitIndex: 0,
@@ -1260,7 +1261,11 @@ test("L9 呼应框架替代 L7 副修边并生成自身关系边，且过滤重�
     constituentRanges: [[s, e]],
     constituentMarkerRanges: [],
     constituentSurface: surf,
-  });
+  };
+}
+
+test("L9 呼应框架替代 L7 副修边并生成自身关系边，且过滤重复/被替代提示", () => {
+  const mkB = mkSyntaxBunsetsu;
 
   // 1. 「きっと真唯が綺麗すぎるからなのだろう……」：L7 副修应被替换为 G4 推量呼应边；G2 强烈逆接不被旧 格叠加 覆写
   const b0 = mkB("nb0", 0, 8, 0, 2, "同性だというのに", "NOUN", "obl", "nb8", false, [3, 8]);
@@ -1524,4 +1529,103 @@ test("L9 呼应框架替代 L7 副修边并生成自身关系边，且过滤重�
   assert.equal(noDepEdgeRes.edges[0].srcKey, "u0:b20");
   assert.equal(noDepEdgeRes.edges[0].tgtKey, "u0:b21");
   assert.equal(noDepEdgeRes.edges[0].label, "推量呼应");
+});
+
+test("buildUnifiedSyntaxEdges 支持 L9 suppressed_relations 抑制与 divert_to 分流转交", () => {
+  const mkB = mkSyntaxBunsetsu;
+  const b0 = mkB("nb0", 0, 3, 0, 2, "瀟洒と", "ADJ", "obl", "nb1", false);
+  const b1 = mkB("nb1", 3, 5, 3, 5, "した", "VERB", "ROOT", null, true);
+  const b2 = mkB("nb2", 5, 8, 5, 7, "若くは", "ADJ", "obl", "nb3", false);
+  const b3 = mkB("nb3", 8, 10, 8, 10, "ない", "ADJ", "ROOT", null, true);
+  const supProj = projectUnitSuppressedRelations("u0", [0, 12], 0, [
+    {
+      l7_ref_id: "cr0",
+      rule_id: "r1.case.to",
+      entry_id: "relation.case.to",
+      suppressed_by: "suppress.to.keijoushi_stative_suru",
+      divert_to: "modification.adverbial_direct",
+      representative_range: [2, 3],
+      representative_surface: "と",
+    },
+    {
+      l7_ref_id: "cr1",
+      rule_id: "r1.case.ha",
+      entry_id: "relation.case.ha",
+      suppressed_by: "suppress.ha.chain_internal_insertion",
+      divert_to: null,
+      representative_range: [7, 8],
+      representative_surface: "は",
+    },
+  ]);
+  const res = buildUnifiedSyntaxEdges({
+    bunsetsu: [b0, b1, b2, b3],
+    caseRelations: [
+      {
+        globalKey: "u0:cr0",
+        unitId: "u0",
+        unitIndex: 0,
+        id: "cr0",
+        argument_bunsetsu_id: "nb0",
+        argumentBunsetsuGlobalKey: "u0:nb0",
+        argument_phrase_id: null,
+        argumentPhraseGlobalKey: null,
+        argument_char_range: [0, 2],
+        marker_kind: "simple_case",
+        marker_surface: "と",
+        marker_morpheme_indices: [],
+        role: "oblique",
+        predicate_bunsetsu_id: "nb1",
+        predicateBunsetsuGlobalKey: "u0:nb1",
+        clause_id: null,
+        clauseGlobalKey: null,
+        entity_label: null,
+        evidence: [],
+        status: "observed",
+        globalArgumentRange: [0, 2],
+        globalArgumentAnchorRange: [0, 2],
+        fullArgumentRanges: [[0, 2]],
+        markerRanges: [[2, 3]],
+        globalPredicateRange: [3, 5],
+        argumentSurface: "瀟洒",
+        fullArgumentSurface: "瀟洒",
+        predicateSurface: "した",
+      },
+      {
+        globalKey: "u0:cr1",
+        unitId: "u0",
+        unitIndex: 0,
+        id: "cr1",
+        argument_bunsetsu_id: "nb2",
+        argumentBunsetsuGlobalKey: "u0:nb2",
+        argument_phrase_id: null,
+        argumentPhraseGlobalKey: null,
+        argument_char_range: [5, 7],
+        marker_kind: "topic_focus",
+        marker_surface: "は",
+        marker_morpheme_indices: [],
+        role: "topic",
+        predicate_bunsetsu_id: "nb3",
+        predicateBunsetsuGlobalKey: "u0:nb3",
+        clause_id: null,
+        clauseGlobalKey: null,
+        entity_label: null,
+        evidence: [],
+        status: "observed",
+        globalArgumentRange: [5, 7],
+        globalArgumentAnchorRange: [5, 7],
+        fullArgumentRanges: [[5, 7]],
+        markerRanges: [[7, 8]],
+        globalPredicateRange: [8, 10],
+        argumentSurface: "若く",
+        fullArgumentSurface: "若く",
+        predicateSurface: "ない",
+      },
+    ],
+    modifications: [],
+    suppressedRelations: supProj.active,
+  });
+  assert.equal(res.edges.length, 1, "cr1 应被纯抑制（且不退化为 dep 边），cr0 应转交为 副修 边");
+  assert.equal(res.edges[0].kind, "mod");
+  assert.equal(res.edges[0].modMethod, "adverbial_direct");
+  assert.equal(res.edges[0].label, "副修 と");
 });

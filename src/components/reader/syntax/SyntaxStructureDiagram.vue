@@ -175,6 +175,7 @@ const layout = computed(() => {
     constructions: props.corpus.constructions,
     clauseRelations: props.corpus.clauseRelations,
     relationExplanations: props.corpus.relationExplanations,
+    suppressedRelations: props.corpus.suppressedRelations,
   });
 
   const gap = 7;

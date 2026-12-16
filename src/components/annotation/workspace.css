@@ -319,6 +319,19 @@ aside { border-right: 1px solid var(--border-color); }
   border-color: color-mix(in srgb, var(--amber) 45%, var(--border-color));
   background: #efad3212;
 }
+.env-badge.lock {
+  color: var(--danger, #d93025);
+  border-color: color-mix(in srgb, var(--danger, #d93025) 45%, var(--border-color));
+  background: #d9302512;
+  font-weight: 500;
+}
+.ellipsis-badge {
+  display: inline-block;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
 
 dialog { width: min(410px,95vw); margin: auto; background: var(--bg-primary); color: inherit; border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; }
 dialog::backdrop { background: #101a2b55; }

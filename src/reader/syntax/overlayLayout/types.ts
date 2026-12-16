@@ -6,6 +6,7 @@ import type {
   GlobalConstructionOccurrence,
   GlobalMorphologyGroup,
   GlobalRelationExplanation,
+  GlobalSuppressedRelation,
   SimplifiedGrammarDecoration,
 } from "../../construction/model";
 import type { PhysicalRect } from "../../paged/axis";
@@ -222,6 +223,7 @@ export interface OverlaySceneInput {
   constructions: GlobalConstructionOccurrence[];
   clauseRelations: GlobalClauseRelationRef[];
   relationExplanations: GlobalRelationExplanation[];
+  suppressedRelations?: GlobalSuppressedRelation[];
   morphologyGroups: GlobalMorphologyGroup[];
   measure: MeasureSegmentsFn;
   constants: OverlayLayoutConstants;

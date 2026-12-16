@@ -35,7 +35,7 @@ import { categoryName, layers, splitNames, states, useAnnotation } from "./useAn
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
+  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, writeProtection, isReadOnlyProtected, readOnlyReason, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
   book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done,
   opening, extracting, syncing, suggesting, exporting, savingIds, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
@@ -365,16 +365,23 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <small>{{ books.find(b => b.id === current?.book_id)?.title }} · {{ current.origin ? originNames[current.origin] : synthesis ? '待模型生成' : '单书自选' }}{{ current.provenance ? ' · ' + labels[current.provenance] : '' }}</small>
           <strong v-if="current.option_missing" class="warn" title="原选择已不在当前目录候选中，点选任意新选项即可直接更新">原义项已变更</strong>
           <strong v-if="current.stale === 2" class="warn">当前规则未命中</strong>
+          <span
+            v-if="current.stale === 2 && (current.suppressed_by || detail?.suppressed_by)"
+            class="env-badge warn ellipsis-badge"
+            :title="`拦截归因: ${current.suppressed_by || detail?.suppressed_by}`"
+          >
+            拦截: {{ current.suppressed_by || detail?.suppressed_by }}
+          </span>
           <template v-if="current.stale === 2">
             <button
-              :disabled="opening || savingIds.has(current.id)"
+              :disabled="opening || isReadOnlyProtected || savingIds.has(current.id)"
               title="将当前规则未命中的样本移入归档"
               @click="archiveSample(current.id)"
             >
               归档
             </button>
             <button
-              :disabled="opening || savingIds.has(current.id)"
+              :disabled="opening || isReadOnlyProtected || savingIds.has(current.id)"
               title="保留该人工标注并清除未命中角标"
               @click="keepUnmatched(current.id)"
             >
@@ -389,7 +396,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             <BookMarked :size="14" />分类准则
           </button>
           <button
-            :disabled="opening || Boolean(backgroundTask) || savingIds.has(current.id) || Boolean(bookVersionStatus?.stale)"
+            :disabled="opening || isReadOnlyProtected || Boolean(backgroundTask) || savingIds.has(current.id) || Boolean(bookVersionStatus?.stale)"
             title="绕过缓存重新分析当前样本所在的文本段"
             @click="refreshUnit"
           >
@@ -398,7 +405,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </template>
         <button
           v-if="!queueMode && (category || current)"
-          :disabled="opening || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
+          :disabled="opening || isReadOnlyProtected || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
           title="后台并行重析当前词条或类型涉及的全部文本段"
           @click="refreshTargeted('category')"
         >
@@ -406,7 +413,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </button>
         <button
           v-if="!queueMode && visible.length"
-          :disabled="opening || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
+          :disabled="opening || isReadOnlyProtected || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
           title="后台并行重析当前页样本涉及的文本段"
           @click="refreshTargeted('page')"
         >
@@ -414,7 +421,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </button>
         <button
           v-if="!queueMode && total"
-          :disabled="opening || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
+          :disabled="opening || isReadOnlyProtected || Boolean(backgroundTask) || Boolean(bookVersionStatus?.stale)"
           title="绕过缓存并行重析当前书籍全部文本段"
           @click="refreshTargeted('all')"
         >
@@ -422,7 +429,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </button>
         <button
           v-if="staleUnitCount"
-          :disabled="opening || Boolean(backgroundTask) || (!queueMode && Boolean(bookVersionStatus?.stale))"
+          :disabled="opening || isReadOnlyProtected || Boolean(backgroundTask) || (!queueMode && Boolean(bookVersionStatus?.stale))"
           title="后台并行重析全部含未命中样本的文本段"
           @click="refreshStaleUnits"
         >
@@ -448,6 +455,13 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           title="当前处于 git worktree 中，标注库位于全局应用目录"
         >
           worktree · 全局库
+        </span>
+        <span
+          v-if="isReadOnlyProtected"
+          class="env-badge lock"
+          :title="readOnlyReason"
+        >
+          只读保护<template v-if="writeProtection.mode === 'read_only_protected'"> (库 v{{ writeProtection.db_catalog_generated_at }} &gt; 当前 v{{ writeProtection.current_catalog_generated_at }})</template>
         </span>
         <small v-if="panel || statusText" role="status">{{ statusText }}</small>
       </div>
@@ -667,7 +681,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 <small>{{ layers[r.layer] }}</small>
                 <small v-if="r.has_scores" class="dist-tag">分布</small>
                 <small v-if="r.option_missing" class="warn">待改选</small>
-                <small v-else-if="r.stale === 2" class="warn">未命中</small>
+                <small v-else-if="r.stale === 2" class="warn" :title="r.suppressed_by ? `拦截归因: ${r.suppressed_by}` : undefined">未命中</small>
                 <span class="grow" />
                 <small :class="r.status">{{ states[r.status] }}</small>
               </span>
@@ -686,11 +700,25 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <div class="title">
             <strong>{{ layers[current.layer] }} · {{ categoryName(current.category) }}</strong>
             <small class="chapter">{{ currentChapter }} · 第 {{ current.offset + 1 }} 字</small>
+            <span
+              v-if="detail.branch_id"
+              class="env-badge ellipsis-badge"
+              :title="`命中分支: ${detail.branch_id}`"
+            >
+              分支: {{ detail.branch_id }}
+            </span>
+            <span
+              v-if="detail.stale === 2 && detail.suppressed_by"
+              class="env-badge warn ellipsis-badge"
+              :title="`拦截归因: ${detail.suppressed_by}`"
+            >
+              拦截: {{ detail.suppressed_by }}
+            </span>
             <select
               v-if="registry"
               class="sample-split-select"
               aria-label="样本所属数据集"
-              :disabled="opening || savingIds.has(detail.id)"
+              :disabled="opening || isReadOnlyProtected || savingIds.has(detail.id)"
               :value="detail.split === detail.book_split ? '' : (detail.split ?? '')"
               title="按句子原子性调整当前样本（含同句其他裁决点）的数据集归属"
               @change="setSampleSplit(detail.id, ($event.target as HTMLSelectElement).value || null)"
@@ -870,7 +898,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             <small :class="detail.status">{{ states[detail.status] }}</small>
             <button
               v-if="detail.status !== 'pending'"
-              :disabled="opening || savingIds.has(detail.id)"
+              :disabled="opening || isReadOnlyProtected || savingIds.has(detail.id)"
               @click="save('pending')"
             >
               <RotateCcw :size="14" />{{ detail.status === 'review' ? '清除建议并重置' : '重置为待标注' }}
@@ -878,17 +906,17 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             <span class="grow" />
             <button
               :class="{ active: detail.status === 'doubt' }"
-              :disabled="opening || savingIds.has(detail.id)"
+              :disabled="opening || isReadOnlyProtected || savingIds.has(detail.id)"
               @click="save('doubt')"
             >
               <CircleHelp :size="15" />存疑 (Q)
             </button>
-            <button :disabled="opening || savingIds.has(detail.id)" @click="save('skipped')">
+            <button :disabled="opening || isReadOnlyProtected || savingIds.has(detail.id)" @click="save('skipped')">
               <SkipForward :size="15" />跳过 (S)
             </button>
             <button
               class="primary"
-              :disabled="(isDistributionOpen(detail.id) ? !Object.keys(rowPercents(detail.id)).length : !choice) || opening || savingIds.has(detail.id)"
+              :disabled="(isDistributionOpen(detail.id) ? !Object.keys(rowPercents(detail.id)).length : !choice) || opening || isReadOnlyProtected || savingIds.has(detail.id)"
               @click="save('confirmed')"
             >
               <Check :size="16" />
@@ -1036,7 +1064,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                         type="button"
                         class="icon primary-icon"
                         title="确认置信度分布 (Enter)"
-                        :disabled="opening || savingIds.has(r.id) || !Object.keys(rowPercents(r.id)).length"
+                        :disabled="opening || isReadOnlyProtected || savingIds.has(r.id) || !Object.keys(rowPercents(r.id)).length"
                         @click="save('confirmed', r.id)"
                       >
                         <Check :size="14" />
@@ -1046,7 +1074,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                         type="button"
                         class="icon primary-icon"
                         title="确认当前选择 (Enter)"
-                        :disabled="opening || savingIds.has(r.id)"
+                        :disabled="opening || isReadOnlyProtected || savingIds.has(r.id)"
                         @click="save('confirmed', r.id, rowChoice(r.id), undefined, true, null)"
                       >
                         <Check :size="14" />
@@ -1066,7 +1094,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                         class="icon doubt-icon"
                         :class="{ active: r.status === 'doubt' }"
                         title="标记为存疑 (Q)"
-                        :disabled="opening || savingIds.has(r.id)"
+                        :disabled="opening || isReadOnlyProtected || savingIds.has(r.id)"
                         @click="save('doubt', r.id)"
                       >
                         <CircleHelp :size="14" />
@@ -1075,7 +1103,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                         type="button"
                         class="icon"
                         title="跳过 (S)"
-                        :disabled="opening || savingIds.has(r.id)"
+                        :disabled="opening || isReadOnlyProtected || savingIds.has(r.id)"
                         @click="save('skipped', r.id)"
                       >
                         <SkipForward :size="14" />
@@ -1085,7 +1113,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                         type="button"
                         class="icon"
                         :title="r.status === 'review' ? '清除建议并重置' : '重置为待标注'"
-                        :disabled="opening || savingIds.has(r.id)"
+                        :disabled="opening || isReadOnlyProtected || savingIds.has(r.id)"
                         @click="save('pending', r.id)"
                       >
                         <RotateCcw :size="13" />

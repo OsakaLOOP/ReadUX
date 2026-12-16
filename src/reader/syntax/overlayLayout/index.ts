@@ -38,6 +38,7 @@ export function buildOverlayScene(input: OverlaySceneInput): OverlaySceneOutput 
     constructions,
     clauseRelations,
     relationExplanations,
+    suppressedRelations,
     morphologyGroups,
     measure,
     constants,
@@ -72,6 +73,7 @@ export function buildOverlayScene(input: OverlaySceneInput): OverlaySceneOutput 
       constructions,
       clauseRelations,
       relationExplanations,
+      suppressedRelations,
     });
 
   const {

@@ -7,6 +7,7 @@ import type {
   ParticleStackLayer,
   RelationExplanation,
   RelationTargetKind,
+  SuppressedRelationDiagnostic,
 } from "../../types/nlp.ts";
 import {
   getConstructionEntry,
@@ -65,6 +66,14 @@ export interface GlobalRelationExplanation {
   relatedL4OperatorIds: string[];
   relatedOccurrenceGlobalKey: string | null;
   clauseRelationKind: ClauseRelationKind | null;
+}
+
+/** 投影到全文全局坐标的 L9 Stage 1 抑制/分流诊断记录。 */
+export interface GlobalSuppressedRelation extends SuppressedRelationDiagnostic {
+  globalKey: string;
+  unitId: string;
+  l7RefGlobalKey: string;
+  globalRepresentativeRange: CharRange;
 }
 
 /** 投影到全文全局坐标的 L9 子域 C 连续活用整行分组。 */
@@ -201,6 +210,37 @@ export function projectUnitRelationExplanations(
     all.push(item);
     const anchorStart = repRange[0] < repRange[1] ? repRange[0] : srcRange[0];
     if (anchorStart >= anchorRange[0] && anchorStart < anchorRange[1]) {
+      active.push(item);
+    }
+  }
+  return { active, all };
+}
+
+export function projectUnitSuppressedRelations(
+  unitId: string,
+  anchorRange: CharRange,
+  contextOffset: number,
+  suppressed: SuppressedRelationDiagnostic[] | undefined,
+): {
+  active: GlobalSuppressedRelation[];
+  all: GlobalSuppressedRelation[];
+} {
+  if (!suppressed?.length) return { active: [], all: [] };
+  const gKey = (localId: string) => `${unitId}:${localId}`;
+  const active: GlobalSuppressedRelation[] = [];
+  const all: GlobalSuppressedRelation[] = [];
+
+  for (const sup of suppressed) {
+    const repRange = shiftRange(sup.representative_range, contextOffset);
+    const item: GlobalSuppressedRelation = {
+      ...sup,
+      globalKey: gKey(`sup:${sup.l7_ref_id}`),
+      unitId,
+      l7RefGlobalKey: gKey(sup.l7_ref_id),
+      globalRepresentativeRange: repRange,
+    };
+    all.push(item);
+    if (repRange[0] >= anchorRange[0] && repRange[0] < anchorRange[1]) {
       active.push(item);
     }
   }
