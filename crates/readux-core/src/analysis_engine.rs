@@ -2038,6 +2038,9 @@ mod tests {
         paths.provider_config = tmp.join("providers.local.json");
         paths.frozen_store = tmp.join("frozen-sources.sqlite");
         paths.extra_frozen_stores.clear();
+        if !paths.provider_defaults.ginza.python.is_file() {
+            return;
+        }
 
         let engine = AnalysisEngine::new(paths);
         let text = "友達と相談した。瀟洒とした建物が並んでいる。";
