@@ -27,7 +27,9 @@
           "preserves_l7_label": true
         }
       ],
-      "match": { "primary_particle": "が" },
+      "match": {
+        "primary_particle": "が"
+      },
       "status": "reviewed"
     },
     {
@@ -62,7 +64,9 @@
           "preserves_l7_label": true
         }
       ],
-      "match": { "primary_particle": "を" },
+      "match": {
+        "primary_particle": "を"
+      },
       "status": "reviewed"
     },
     {
@@ -134,7 +138,9 @@
         {
           "when": "arg_location_entity",
           "sense_id": "goal_destination",
-          "candidate_sense_ids": ["location_exist"],
+          "candidate_sense_ids": [
+            "location_exist"
+          ],
           "short_label": "着点",
           "refined_role_title": "场所与着点",
           "preserves_l7_label": false,
@@ -143,7 +149,12 @@
         {
           "when": "pred_passive_or_causative",
           "sense_id": "target_recipient",
-          "candidate_sense_ids": ["agent_passive", "goal_destination", "location_exist", "manner_state"],
+          "candidate_sense_ids": [
+            "agent_passive",
+            "goal_destination",
+            "location_exist",
+            "manner_state"
+          ],
           "short_label": "对象",
           "refined_role_title": "动作对象",
           "preserves_l7_label": false,
@@ -152,14 +163,20 @@
         {
           "when": "default",
           "sense_id": "target_recipient",
-          "candidate_sense_ids": ["goal_destination", "location_exist", "manner_state"],
+          "candidate_sense_ids": [
+            "goal_destination",
+            "location_exist",
+            "manner_state"
+          ],
           "short_label": "对象",
           "refined_role_title": "动作对象",
           "preserves_l7_label": false,
           "status": "candidate"
         }
       ],
-      "match": { "primary_particle": "に" },
+      "match": {
+        "primary_particle": "に"
+      },
       "status": "reviewed"
     },
     {
@@ -212,14 +229,20 @@
         {
           "when": "default",
           "sense_id": "location_action",
-          "candidate_sense_ids": ["means_tool", "cause_reason", "scope_limit"],
+          "candidate_sense_ids": [
+            "means_tool",
+            "cause_reason",
+            "scope_limit"
+          ],
           "short_label": "场所",
           "refined_role_title": "动作场所与手段",
           "preserves_l7_label": false,
           "status": "candidate"
         }
       ],
-      "match": { "primary_particle": "で" },
+      "match": {
+        "primary_particle": "で"
+      },
       "status": "reviewed"
     },
     {
@@ -231,7 +254,9 @@
       "preserves_l7_label": false,
       "priority": 100,
       "default_sense_id": "goal_destination",
-      "match": { "primary_particle": "へ" },
+      "match": {
+        "primary_particle": "へ"
+      },
       "status": "reviewed"
     },
     {
@@ -243,7 +268,9 @@
       "preserves_l7_label": false,
       "priority": 100,
       "default_sense_id": "source_origin",
-      "match": { "primary_particle": "から" },
+      "match": {
+        "primary_particle": "から"
+      },
       "status": "reviewed"
     },
     {
@@ -255,7 +282,9 @@
       "preserves_l7_label": false,
       "priority": 100,
       "default_sense_id": "limit_extent",
-      "match": { "primary_particle": "まで" },
+      "match": {
+        "primary_particle": "まで"
+      },
       "status": "reviewed"
     },
     {
@@ -267,7 +296,9 @@
       "preserves_l7_label": false,
       "priority": 100,
       "default_sense_id": "comparison_base",
-      "match": { "primary_particle": "より" },
+      "match": {
+        "primary_particle": "より"
+      },
       "status": "reviewed"
     },
     {
@@ -295,7 +326,9 @@
           "preserves_l7_label": false
         }
       ],
-      "match": { "primary_particle": "ほど" },
+      "match": {
+        "primary_particle": "ほど"
+      },
       "status": "reviewed"
     },
     {
@@ -309,6 +342,8 @@
       "default_sense_id": "comitative",
       "sense_branches": [
         {
+          "id": "b.to.quote_role",
+          "resolution": "hard",
           "when": "role_quote_complement",
           "sense_id": "quote_content",
           "short_label": "引用",
@@ -316,6 +351,8 @@
           "preserves_l7_label": true
         },
         {
+          "id": "b.to.quote_pred",
+          "resolution": "hard",
           "when": "pred_quote_to",
           "sense_id": "quote_content",
           "short_label": "引用",
@@ -323,6 +360,8 @@
           "preserves_l7_label": false
         },
         {
+          "id": "b.to.comparison_base",
+          "resolution": "hard",
           "when": "pred_comparison_to",
           "sense_id": "comparison_base",
           "short_label": "基准",
@@ -330,6 +369,8 @@
           "preserves_l7_label": false
         },
         {
+          "id": "b.to.extent_limit",
+          "resolution": "hard",
           "when": "arg_quantifier_to & pred_negative | arg_quantifier_to & next_bunsetsu_is_naku",
           "sense_id": "extent_limit",
           "short_label": "范围",
@@ -337,6 +378,8 @@
           "preserves_l7_label": false
         },
         {
+          "id": "b.to.result_change",
+          "resolution": "hard",
           "when": "pred_result_to",
           "sense_id": "result_change",
           "short_label": "结果",
@@ -344,6 +387,8 @@
           "preserves_l7_label": false
         },
         {
+          "id": "b.to.default_comitative",
+          "resolution": "candidate",
           "when": "default",
           "sense_id": "comitative",
           "candidate_sense_ids": [
@@ -358,7 +403,9 @@
           "status": "candidate"
         }
       ],
-      "match": { "primary_particle": "と" },
+      "match": {
+        "primary_particle": "と"
+      },
       "status": "reviewed"
     },
     {
@@ -372,6 +419,8 @@
       "default_sense_id": "topic_theme",
       "sense_branches": [
         {
+          "id": "b.ha.negation_focus_0",
+          "resolution": "hard",
           "when": "arg_pred_insertion & pred_negative",
           "sense_id": "negation_focus",
           "short_label": "否定",
@@ -380,6 +429,8 @@
           "status": "candidate"
         },
         {
+          "id": "b.ha.predicate_concession_1",
+          "resolution": "hard",
           "when": "arg_pred_insertion",
           "sense_id": "predicate_concession",
           "short_label": "让步",
@@ -388,6 +439,8 @@
           "status": "candidate"
         },
         {
+          "id": "b.ha.negation_focus_2",
+          "resolution": "candidate",
           "when": "arg_adverbial_ni_or_adv & pred_negative",
           "sense_id": "negation_focus",
           "short_label": "否定",
@@ -396,6 +449,8 @@
           "status": "candidate"
         },
         {
+          "id": "b.ha.lower_bound_3",
+          "resolution": "candidate",
           "when": "arg_adverbial_ni_or_adv",
           "sense_id": "lower_bound",
           "short_label": "最低",
@@ -404,6 +459,8 @@
           "status": "candidate"
         },
         {
+          "id": "b.ha.topic_theme_4",
+          "resolution": "candidate",
           "when": "default",
           "sense_id": "topic_theme",
           "short_label": "主题",
@@ -411,7 +468,9 @@
           "preserves_l7_label": true
         }
       ],
-      "match": { "primary_particle": "は" },
+      "match": {
+        "primary_particle": "は"
+      },
       "status": "reviewed"
     },
     {
@@ -423,7 +482,9 @@
       "preserves_l7_label": false,
       "priority": 100,
       "default_sense_id": "focus_additive",
-      "match": { "primary_particle": "も" },
+      "match": {
+        "primary_particle": "も"
+      },
       "status": "reviewed"
     },
     {
@@ -439,11 +500,15 @@
         {
           "when": "default",
           "sense_id": "colloquial_quote",
-          "candidate_sense_ids": ["colloquial_topic"],
+          "candidate_sense_ids": [
+            "colloquial_topic"
+          ],
           "status": "observed"
         }
       ],
-      "match": { "primary_particle": "って" },
+      "match": {
+        "primary_particle": "って"
+      },
       "status": "reviewed"
     },
     {
@@ -455,7 +520,9 @@
       "preserves_l7_label": false,
       "priority": 130,
       "default_sense_id": "zero_temporal_quantity",
-      "match": { "marker_kind": "zero_marked" },
+      "match": {
+        "marker_kind": "zero_marked"
+      },
       "status": "reviewed"
     },
     {
@@ -467,7 +534,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "exclusive_comitative_topic",
-      "match": { "stack_surface": "とだけは", "min_layers": 2 },
+      "match": {
+        "stack_surface": "とだけは",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -479,7 +549,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "evaluative_contrast_topic",
-      "match": { "stack_surface": "なんかとは", "min_layers": 2 },
+      "match": {
+        "stack_surface": "なんかとは",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -491,7 +564,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "deadline_topic_contrast",
-      "match": { "stack_surface": "までには", "min_layers": 2 },
+      "match": {
+        "stack_surface": "までには",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -503,7 +579,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "emphatic_reason_origin",
-      "match": { "stack_surface": "からこそ", "min_layers": 2 },
+      "match": {
+        "stack_surface": "からこそ",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -515,7 +594,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "limitative_contrast",
-      "match": { "stack_surface": "だけでは", "min_layers": 2 },
+      "match": {
+        "stack_surface": "だけでは",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -527,7 +609,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "limitative_contrast",
-      "match": { "stack_surface": "だけでも", "min_layers": 2 },
+      "match": {
+        "stack_surface": "だけでも",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -539,7 +624,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "limitation_sufficiency",
-      "match": { "stack_surface": "だけで", "min_layers": 2 },
+      "match": {
+        "stack_surface": "だけで",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -551,7 +639,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "extreme_limit_additive",
-      "match": { "stack_surface": "までも", "min_layers": 2 },
+      "match": {
+        "stack_surface": "までも",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -563,7 +654,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "emphatic_comparison",
-      "match": { "stack_surface": "よりも", "min_layers": 2 },
+      "match": {
+        "stack_surface": "よりも",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -575,7 +669,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "origin_topic",
-      "match": { "stack_surface": "からは", "min_layers": 2 },
+      "match": {
+        "stack_surface": "からは",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -587,7 +684,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "origin_additive",
-      "match": { "stack_surface": "からも", "min_layers": 2 },
+      "match": {
+        "stack_surface": "からも",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -599,7 +699,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "exclusive_target_limit",
-      "match": { "stack_surface": "にしか", "min_layers": 2 },
+      "match": {
+        "stack_surface": "にしか",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -611,7 +714,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "indeterminate_additive",
-      "match": { "stack_surface": "かも", "min_layers": 2 },
+      "match": {
+        "stack_surface": "かも",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -627,7 +733,9 @@
         {
           "when": "arg_clause_like",
           "sense_id": "purpose_condition",
-          "candidate_sense_ids": ["topic_location_target"],
+          "candidate_sense_ids": [
+            "topic_location_target"
+          ],
           "short_label": "目的",
           "refined_role_title": "目的与前提对比",
           "status": "candidate"
@@ -639,7 +747,10 @@
           "refined_role_title": "格关系与主题对比"
         }
       ],
-      "match": { "stack_surface": "には", "min_layers": 2 },
+      "match": {
+        "stack_surface": "には",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -651,7 +762,10 @@
       "preserves_l7_label": false,
       "priority": 160,
       "default_sense_id": "scope_contrast",
-      "match": { "stack_surface": "では", "min_layers": 2 },
+      "match": {
+        "stack_surface": "では",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -673,13 +787,18 @@
         {
           "when": "default",
           "sense_id": "quote_topic",
-          "candidate_sense_ids": ["comitative_contrast"],
+          "candidate_sense_ids": [
+            "comitative_contrast"
+          ],
           "short_label": "主题",
           "refined_role_title": "共同与定义主题",
           "status": "candidate"
         }
       ],
-      "match": { "stack_surface": "とは", "min_layers": 2 },
+      "match": {
+        "stack_surface": "とは",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -705,7 +824,10 @@
           "refined_role_title": "格关系与追加提示"
         }
       ],
-      "match": { "stack_surface": "にも", "min_layers": 2 },
+      "match": {
+        "stack_surface": "にも",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -727,13 +849,19 @@
         {
           "when": "default",
           "sense_id": "case_plus_additive",
-          "candidate_sense_ids": ["extreme_concessive", "soft_example"],
+          "candidate_sense_ids": [
+            "extreme_concessive",
+            "soft_example"
+          ],
           "short_label": "追加",
           "refined_role_title": "范围追加与例示",
           "status": "candidate"
         }
       ],
-      "match": { "stack_surface": "でも", "min_layers": 2 },
+      "match": {
+        "stack_surface": "でも",
+        "min_layers": 2
+      },
       "status": "reviewed"
     },
     {
@@ -745,7 +873,9 @@
       "preserves_l7_label": false,
       "priority": 155,
       "default_sense_id": "exemplification_listing",
-      "match": { "stack_surface": "とか" },
+      "match": {
+        "stack_surface": "とか"
+      },
       "status": "reviewed"
     },
     {
