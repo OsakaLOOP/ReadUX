@@ -95,7 +95,7 @@ impl Workspace {
         )))
     }
 
-    /// 并行分批分析指定文本段并按批次提交写入，支持取消标志与进度回调 `(done_units, total_units, processed_decisions)`。
+    /// 并行分批分析指定文本段并按批次提交写入，支持作用域过滤、取消标志与进度回调 `(done_units, total_units, processed_decisions)`。
     pub(super) fn run_parallel_book_units<F>(
         &self,
         service: &AnalysisService,
@@ -103,6 +103,7 @@ impl Workspace {
         targets: &[usize],
         bypass_layer_b: bool,
         run_catalog_migrate: bool,
+        scope: &RefreshScope,
         mut on_progress: F,
     ) -> Result<(usize, usize, usize, bool)>
     where
@@ -211,10 +212,17 @@ impl Workspace {
                             .decisions
                             .iter()
                             .filter(|d| {
-                                (range[0]..range[1]).contains(&d.point.target_char_range[0])
+                                if !(range[0]..range[1]).contains(&d.point.target_char_range[0]) {
+                                    return false;
+                                }
+                                let (layer, category) =
+                                    readux_nlp::disambiguation::target_layer_and_category(
+                                        &d.point.target,
+                                    );
+                                scope.matches(layer, category)
                             })
                             .count();
-                        Self::persist_unit_decisions(
+                        Self::persist_unit_decisions_with_scope(
                             &tx,
                             book,
                             &v,
@@ -224,8 +232,11 @@ impl Workspace {
                             &doc.text,
                             &doc.disambiguation,
                             &sentence_starts,
+                            scope,
+                            None,
                         )?;
                     }
+                    record_workspace_meta(&tx)?;
                     tx.commit()?;
                     Ok(())
                 })?;
@@ -280,8 +291,15 @@ impl Workspace {
             targets.truncate(limit);
         }
 
-        let (processed_units, decisions, _, cancelled) =
-            self.run_parallel_book_units(service, &plan, &targets, false, false, &mut on_progress)?;
+        let (processed_units, decisions, _, cancelled) = self.run_parallel_book_units(
+            service,
+            &plan,
+            &targets,
+            false,
+            false,
+            &RefreshScope::All,
+            &mut on_progress,
+        )?;
 
         let done = self.with_read_db(|db| {
             let mut stmt =
@@ -307,13 +325,14 @@ impl Workspace {
         service: &AnalysisService,
         plan: &Arc<DocumentPlan>,
         targets: &[usize],
+        scope: &RefreshScope,
         mut on_progress: F,
     ) -> Result<Value>
     where
         F: FnMut(usize, usize, usize),
     {
-        let (refreshed_units, decisions, syntax_ok_units, cancelled) =
-            self.run_parallel_book_units(service, plan, targets, true, true, &mut on_progress)?;
+        let (refreshed_units, decisions, syntax_ok_units, cancelled) = self
+            .run_parallel_book_units(service, plan, targets, true, true, scope, &mut on_progress)?;
         Ok(json!({
             "refreshed_units": refreshed_units,
             "target_units": targets.len(),
@@ -341,10 +360,10 @@ impl Workspace {
             return Err("书籍正文已更新，请先重锚坐标至新版正文再刷新".into());
         }
         let targets: Vec<usize> = (0..plan.units.len()).collect();
-        self.refresh_plan_targets(service, &plan, &targets, on_progress)
+        self.refresh_plan_targets(service, &plan, &targets, &RefreshScope::All, on_progress)
     }
 
-    /// 定向局部刷新：按词条/层级或当前页涉及文本段并行重析（绕过 Layer B 缓存）。
+    /// 定向局部刷新：按词条/层级或当前页涉及文本段并行重析；指定词条时仅对账该词条，零扰动其余词条。
     pub fn refresh_units_targeted<F>(
         &self,
         service: &AnalysisService,
@@ -365,6 +384,7 @@ impl Workspace {
             return Err("书籍正文已更新，请先重锚坐标至新版正文再刷新".into());
         }
 
+        let scope = RefreshScope::from_layer_and_category(layer, category);
         let targets: Vec<usize> = if let Some(explicit) = unit_indices {
             let mut set: Vec<usize> = explicit
                 .iter()
@@ -403,7 +423,7 @@ impl Workspace {
             })?
         };
 
-        self.refresh_plan_targets(service, &plan, &targets, on_progress)
+        self.refresh_plan_targets(service, &plan, &targets, &scope, on_progress)
     }
 
     /// 批量并行重析存在未命中样本（`stale = 2`）的文本段，显式绕过 Layer B 缓存以使用最新规则与分析代码。
@@ -473,6 +493,7 @@ impl Workspace {
                 &units,
                 true,
                 true,
+                &RefreshScope::All,
                 |book_done, _, book_decisions| {
                     on_progress(
                         done_base + book_done,
@@ -545,13 +566,14 @@ impl Workspace {
                 &doc.disambiguation,
                 &sentence_starts,
             )?;
+            record_workspace_meta(&tx)?;
             tx.commit()?;
             Self::rows(db, book, &v, Some(index))
         })?;
         Ok(json!({"rows": rows, "syntax": !doc.external_sources.is_empty()}))
     }
 
-    /// 将单个分析单元的裁决点写入事务，分离冷负载并物理清理未编辑的失效待标注行。
+    /// 全量持久化单个分析单元的裁决点（向下兼容包装）。
     pub(super) fn persist_unit_decisions(
         tx: &Connection,
         book: &str,
@@ -563,154 +585,315 @@ impl Workspace {
         disambiguation: &readux_nlp::disambiguation::DisambiguationArtifact,
         sentence_starts: &[usize],
     ) -> Result<()> {
+        Self::persist_unit_decisions_with_scope(
+            tx,
+            book,
+            v,
+            index,
+            start,
+            range,
+            text,
+            disambiguation,
+            sentence_starts,
+            &RefreshScope::All,
+            None,
+        )
+    }
+
+    /// 按稳定 `anchor_id` 执行确定性四路对账：
+    /// - 命中且 `analysis_sig` 未变且 `stale == 0`：零写盘跳过；
+    /// - 命中且快照变化或曾未命中：保留人工字段并刷新元数据与冷负载；
+    /// - 未命中且未人工触碰：物理清理待标注槽位；
+    /// - 未命中且已人工触碰：标为 `stale = 2` 并写入 `suppressed_by` 归因。
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn persist_unit_decisions_with_scope(
+        tx: &Connection,
+        book: &str,
+        v: &str,
+        index: usize,
+        start: usize,
+        range: [usize; 2],
+        text: &str,
+        disambiguation: &readux_nlp::disambiguation::DisambiguationArtifact,
+        sentence_starts: &[usize],
+        scope: &RefreshScope,
+        suppressed_by_anchor: Option<&HashMap<String, String>>,
+    ) -> Result<()> {
         use rusqlite::OptionalExtension;
+        use std::collections::HashSet;
+
+        struct ExistingRow {
+            id: i64,
+            anchor_id: String,
+            analysis_sig: Option<String>,
+            stale: i64,
+            edited: bool,
+            context_version: Option<String>,
+        }
 
         let chars: Vec<_> = text.chars().collect();
         let slice = |a: usize, b: usize| chars[a..b].iter().collect::<String>();
+        let now = now_epoch_secs();
 
-        tx.execute(
-            "UPDATE samples SET stale=stale+10 WHERE book=? AND version=? AND unit=? AND archived=0",
-            params![book, v, index],
-        )?;
+        // 1. 加载本单元当前作用域内的全部活跃记录，以及人工显式归档的 anchor_id 集合。
+        let mut existing_by_anchor: HashMap<String, ExistingRow> = HashMap::new();
+        let mut existing_fallback_keys: HashMap<(usize, String, String, String), String> =
+            HashMap::new();
+        let mut has_edited_existing = false;
+        {
+            let mut stmt = tx.prepare_cached(
+                "SELECT id, anchor_id, analysis_sig, stale, offset, layer, category, surface, context_version,
+                        (status!='pending' OR selected IS NOT NULL OR suggestion IS NOT NULL
+                         OR scores IS NOT NULL OR coalesce(note,'')!='' OR reason IS NOT NULL) AS edited
+                 FROM samples
+                 WHERE book=?1 AND version=?2 AND unit=?3 AND archived=0",
+            )?;
+            let rows = stmt.query_map(params![book, v, index], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, Option<String>>(2)?,
+                    r.get::<_, i64>(3)?,
+                    r.get::<_, usize>(4)?,
+                    r.get::<_, String>(5)?,
+                    r.get::<_, String>(6)?,
+                    r.get::<_, String>(7)?,
+                    r.get::<_, Option<String>>(8)?,
+                    r.get::<_, bool>(9)?,
+                ))
+            })?;
+            for row in rows {
+                let (
+                    id,
+                    anchor_id,
+                    analysis_sig,
+                    stale,
+                    offset,
+                    layer,
+                    category,
+                    surface,
+                    ctx_ver,
+                    edited,
+                ) = row?;
+                if edited {
+                    has_edited_existing = true;
+                }
+                if !scope.matches(&layer, &category) {
+                    continue;
+                }
+                existing_fallback_keys
+                    .insert((offset, layer, category, surface), anchor_id.clone());
+                existing_by_anchor.insert(
+                    anchor_id.clone(),
+                    ExistingRow {
+                        id,
+                        anchor_id,
+                        analysis_sig,
+                        stale,
+                        edited,
+                        context_version: ctx_ver,
+                    },
+                );
+            }
+        }
 
-        // 仅当本段存在人工触碰过的历史样本且旧句子载体发生变化时，才分配独立 context_version，否则直接复用主版本号。
-        let has_edited_existing: bool = tx.query_row(
-            "SELECT EXISTS(
-                SELECT 1 FROM samples
-                WHERE book=?1 AND version=?2 AND unit=?3 AND archived=0
-                  AND (status!='pending' OR selected IS NOT NULL OR suggestion IS NOT NULL
-                       OR scores IS NOT NULL OR coalesce(note,'')!='' OR reason IS NOT NULL)
-            )",
-            params![book, v, index],
-            |r| r.get(0),
-        )?;
+        let manually_archived_anchors: HashSet<String> = {
+            let mut stmt = tx.prepare_cached(
+                "SELECT anchor_id FROM samples
+                 WHERE book=?1 AND version=?2 AND unit=?3 AND archived=1
+                   AND coalesce(anchor_id,'')!='' AND archive_reason='manual'",
+            )?;
+            let set = stmt
+                .query_map(params![book, v, index], |r| r.get::<_, String>(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            set
+        };
 
+        // 2. 准备作用域内新命中的裁决点与对应句子载体，仅当内容变化时分配独立 context_version 并写盘。
         let mut context_ver = v.to_owned();
         let mut allocated_fresh = false;
-        let mut prepared_sentences: HashMap<usize, (Vec<u8>, i64)> = HashMap::new();
+        let mut prepared_sentences: HashMap<usize, (Vec<u8>, i64, bool)> = HashMap::new();
+        let mut in_scope_indices: Vec<usize> = Vec::new();
 
-        for record in &disambiguation.decisions {
+        for (rec_idx, record) in disambiguation.decisions.iter().enumerate() {
             let point = &record.point;
             let [a, _b] = point.target_char_range;
             if !(range[0]..range[1]).contains(&a) {
                 continue;
             }
+            let (layer, category) =
+                readux_nlp::disambiguation::target_layer_and_category(&point.target);
+            if !scope.matches(layer, category) {
+                continue;
+            }
+            in_scope_indices.push(rec_idx);
+
             let i = point.logical_sentence_idx;
-            let sentence = &disambiguation.sentences[i];
             if !prepared_sentences.contains_key(&i) {
+                let sentence = &disambiguation.sentences[i];
                 let payload = rmp_serde::to_vec_named(sentence)?;
                 let sent_hash = dataset::hash_sentence_64(&dataset::normalize_sentence_key(
                     &sentence.sentence_text,
                 ));
-                if has_edited_existing && !allocated_fresh {
-                    let existing: Option<(Vec<u8>, usize)> = tx
-                        .query_row(
-                            "SELECT payload, origin FROM contexts
-                             WHERE book=?1 AND version=?2 AND unit=?3 AND sentence=?4",
-                            params![book, v, index, i],
-                            |r| Ok((r.get(0)?, r.get(1)?)),
-                        )
-                        .optional()?;
-                    if let Some((old_payload, old_origin)) = existing {
-                        if old_payload != payload || old_origin != sentence_starts[i] {
-                            let next_seq: i64 = tx.query_row(
-                                "SELECT coalesce(max(rowid),0)+1 FROM contexts",
-                                [],
-                                |r| r.get(0),
-                            )?;
-                            context_ver = format!("{v}/{next_seq}");
-                            allocated_fresh = true;
-                        }
+                let sent_origin = sentence_starts
+                    .get(i)
+                    .copied()
+                    .unwrap_or(sentence.sentence_char_start);
+                let existing: Option<(Vec<u8>, usize)> = tx
+                    .query_row(
+                        "SELECT payload, origin FROM contexts
+                         WHERE book=?1 AND version=?2 AND unit=?3 AND sentence=?4",
+                        params![book, v, index, i],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                let changed = match existing {
+                    Some((ref old_payload, old_origin)) => {
+                        old_payload != &payload || old_origin != sent_origin
                     }
+                    None => true,
+                };
+                if changed && has_edited_existing && !allocated_fresh && existing.is_some() {
+                    let next_seq: i64 =
+                        tx.query_row("SELECT coalesce(max(rowid),0)+1 FROM contexts", [], |r| {
+                            r.get(0)
+                        })?;
+                    context_ver = format!("{v}/{next_seq}");
+                    allocated_fresh = true;
                 }
-                prepared_sentences.insert(i, (payload, sent_hash));
+                prepared_sentences.insert(i, (payload, sent_hash, changed));
             }
         }
 
         let mut inserted_contexts: HashMap<usize, i64> = HashMap::new();
-        for (&i, (payload, sent_hash)) in &prepared_sentences {
-            tx.execute(
-                "INSERT OR REPLACE INTO contexts(book, version, unit, sentence, payload, origin, sentence_hash)
-                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![book, &context_ver, index, i, payload, sentence_starts[i], *sent_hash],
-            )?;
+        for (&i, (payload, sent_hash, changed)) in &prepared_sentences {
+            if *changed || allocated_fresh {
+                let sent_origin = sentence_starts
+                    .get(i)
+                    .copied()
+                    .unwrap_or(disambiguation.sentences[i].sentence_char_start);
+                tx.execute(
+                    "INSERT OR REPLACE INTO contexts(book, version, unit, sentence, payload, origin, sentence_hash)
+                     VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                    params![book, &context_ver, index, i, payload, sent_origin, *sent_hash],
+                )?;
+            }
             inserted_contexts.insert(i, *sent_hash);
         }
 
-        let mut match_stmt = tx.prepare_cached(
-            "SELECT id FROM samples WHERE book=?1 AND version=?2 AND offset=?3
-             AND layer=?4 AND category=?5 AND surface=?6 AND archived=0 AND stale>=10
-             ORDER BY decision_id=?7 DESC, id LIMIT 1",
-        )?;
+        // 3. 四路确定性对账：命中零写盘跳过 / 命中元数据更新 / 新增插入 / 未命中清理或标记 stale=2。
         let mut update_sample_stmt = tx.prepare_cached(
-            "UPDATE samples SET unit=?1, sentence=?2, excerpt=?3, rule_id=?4,
-             stale=0, options=?5, decision_id=?6, context_version=?7, sentence_hash=?8
-             WHERE id=?9",
+            "UPDATE samples SET unit=?1, sentence=?2, offset=?3, excerpt=?4, rule_id=?5,
+             stale=0, options=?6, decision_id=?7, anchor_id=?8, analysis_sig=?9, branch_id=?10,
+             suppressed_by=NULL, context_version=?11, sentence_hash=?12, updated_at=?13
+             WHERE id=?14",
         )?;
         let mut insert_sample_stmt = tx.prepare_cached(
-            "INSERT INTO samples(book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,rule_id,options,context_version,sentence_hash)
-             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO samples(
+                book, version, unit, sentence, offset, decision_id, anchor_id, analysis_sig,
+                branch_id, layer, category, surface, excerpt, rule_id, options,
+                context_version, sentence_hash, updated_at
+             )
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
         )?;
         let mut upsert_payload_stmt = tx.prepare_cached(
             "INSERT OR REPLACE INTO sample_payloads(sample_id, point) VALUES(?1, ?2)",
         )?;
 
-        for record in &disambiguation.decisions {
-            let point = &record.point;
+        let mut seen_new_anchors: HashSet<String> = HashSet::new();
+        for rec_idx in in_scope_indices {
+            let point = &disambiguation.decisions[rec_idx].point;
             let [a, b] = point.target_char_range;
-            if !(range[0]..range[1]).contains(&a) {
+            let i = point.logical_sentence_idx;
+            let sentence = &disambiguation.sentences[i];
+            let sent_hash = inserted_contexts[&i];
+            let (layer, category) =
+                readux_nlp::disambiguation::target_layer_and_category(&point.target);
+            let sent_origin = sentence_starts
+                .get(i)
+                .copied()
+                .unwrap_or(sentence.sentence_char_start);
+            let anchor_id = if !point.anchor_id.is_empty() {
+                point.anchor_id.clone()
+            } else {
+                readux_nlp::disambiguation::compute_anchor_id(
+                    &sentence.sentence_text,
+                    sent_origin,
+                    point.target_char_range,
+                    layer,
+                    category,
+                )
+            };
+            if !seen_new_anchors.insert(anchor_id.clone()) {
                 continue;
             }
-            let i = point.logical_sentence_idx;
-            let sent_hash = inserted_contexts[&i];
-            let (layer, category) = match &point.target {
-                DecisionTarget::L7Attachment { pattern, .. } => ("attachment", pattern.as_str()),
-                DecisionTarget::L9Relation { entry_id, .. } => ("relation", entry_id.as_str()),
-                DecisionTarget::L9Construction { entry_id, .. } => {
-                    ("construction", entry_id.as_str())
-                }
-                DecisionTarget::L9MorphologyGroup { entry_id, .. } => ("group", entry_id.as_str()),
-                DecisionTarget::L4Operator { .. } => ("voice", "passive_potential"),
+            let analysis_sig = if !point.analysis_sig.is_empty() {
+                point.analysis_sig.clone()
+            } else {
+                readux_nlp::disambiguation::compute_analysis_sig(
+                    &readux_nlp::construction::entry_revision(category),
+                    point,
+                )
             };
             let surface = slice(a, b);
             let excerpt = slice(a.saturating_sub(20), (b + 26).min(chars.len()));
-            let point_blob = rmp_serde::to_vec_named(point)?;
-            let matched_id: Option<i64> = match_stmt
-                .query_row(
-                    params![
-                        book,
-                        v,
-                        start + a,
-                        layer,
-                        category,
-                        &surface,
-                        &point.decision_id
-                    ],
-                    |r| r.get(0),
-                )
-                .optional()?;
+            let global_offset = start + a;
 
-            if let Some(sid) = matched_id {
+            // 先按 anchor_id 精确匹配；兼容极少数尚未对齐的旧行按 (offset, layer, category, surface) 兜底收敛。
+            let existing = existing_by_anchor.remove(&anchor_id).or_else(|| {
+                let fallback_key = (
+                    global_offset,
+                    layer.to_owned(),
+                    category.to_owned(),
+                    surface.clone(),
+                );
+                existing_fallback_keys
+                    .get(&fallback_key)
+                    .and_then(|old_anchor| existing_by_anchor.remove(old_anchor))
+            });
+
+            if let Some(old) = existing {
+                let unchanged = old.anchor_id == anchor_id
+                    && old.stale == 0
+                    && old.analysis_sig.as_deref() == Some(analysis_sig.as_str())
+                    && old.context_version.as_deref().unwrap_or(v) == context_ver.as_str();
+                if unchanged {
+                    continue;
+                }
+                let point_blob = rmp_serde::to_vec_named(point)?;
                 update_sample_stmt.execute(params![
                     index,
                     i,
+                    global_offset,
                     excerpt,
                     rule_id(point),
                     options(point),
                     point.decision_id,
+                    &anchor_id,
+                    &analysis_sig,
+                    point.branch_id.as_deref(),
                     &context_ver,
                     sent_hash,
-                    sid
+                    now,
+                    old.id,
                 ])?;
-                upsert_payload_stmt.execute(params![sid, point_blob])?;
+                upsert_payload_stmt.execute(params![old.id, point_blob])?;
             } else {
+                // 人工显式归档过的同 anchor_id 样本不自动复活。
+                if manually_archived_anchors.contains(&anchor_id) {
+                    continue;
+                }
+                let point_blob = rmp_serde::to_vec_named(point)?;
                 insert_sample_stmt.execute(params![
                     book,
                     v,
                     index,
                     i,
-                    start + a,
+                    global_offset,
                     point.decision_id,
+                    &anchor_id,
+                    &analysis_sig,
+                    point.branch_id.as_deref(),
                     layer,
                     category,
                     surface,
@@ -718,37 +901,42 @@ impl Workspace {
                     rule_id(point),
                     options(point),
                     &context_ver,
-                    sent_hash
+                    sent_hash,
+                    now,
                 ])?;
                 let sid = tx.last_insert_rowid();
                 upsert_payload_stmt.execute(params![sid, point_blob])?;
             }
         }
-        tx.execute(
-            "INSERT OR IGNORE INTO units VALUES(?,?,?)",
-            params![book, v, index],
-        )?;
-        tx.execute(
-            "DELETE FROM sample_payloads
-             WHERE sample_id IN (
-                 SELECT id FROM samples
-                 WHERE book=?1 AND version=?2 AND unit=?3 AND archived=0 AND stale>=10
-                   AND status='pending' AND selected IS NULL AND suggestion IS NULL
-                   AND scores IS NULL AND coalesce(note,'')='' AND reason IS NULL
-             )",
-            params![book, v, index],
-        )?;
-        tx.execute(
-            "DELETE FROM samples
-             WHERE book=?1 AND version=?2 AND unit=?3 AND archived=0 AND stale>=10
-               AND status='pending' AND selected IS NULL AND suggestion IS NULL
-               AND scores IS NULL AND coalesce(note,'')='' AND reason IS NULL",
-            params![book, v, index],
-        )?;
-        tx.execute(
-            "UPDATE samples SET stale=2 WHERE book=? AND version=? AND unit=? AND archived=0 AND stale>=10",
-            params![book, v, index],
-        )?;
+
+        // 4. 作用域内未再命中的旧记录：未编辑 pending 物理清理，已编辑样本保留并标 stale=2（附 suppressed_by）。
+        if !existing_by_anchor.is_empty() {
+            let mut del_payload =
+                tx.prepare_cached("DELETE FROM sample_payloads WHERE sample_id=?1")?;
+            let mut del_sample = tx.prepare_cached("DELETE FROM samples WHERE id=?1")?;
+            let mut mark_unmatched = tx.prepare_cached(
+                "UPDATE samples SET stale=2, suppressed_by=?1, updated_at=?2 WHERE id=?3",
+            )?;
+            for (anchor, old) in existing_by_anchor {
+                if !old.edited {
+                    del_payload.execute([old.id])?;
+                    del_sample.execute([old.id])?;
+                } else {
+                    let suppressed = suppressed_by_anchor
+                        .and_then(|m| m.get(&anchor))
+                        .map(String::as_str);
+                    mark_unmatched.execute(params![suppressed, now, old.id])?;
+                }
+            }
+        }
+
+        if scope.is_all() {
+            tx.execute(
+                "INSERT OR IGNORE INTO units VALUES(?,?,?)",
+                params![book, v, index],
+            )?;
+        }
+
         tx.execute(
             "DELETE FROM contexts AS c
              WHERE c.book=?1 AND c.unit=?2

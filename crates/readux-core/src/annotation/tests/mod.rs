@@ -3,6 +3,8 @@ use super::*;
 use readux_nlp::disambiguation::{DecisionKind, DecisionOption, DecisionTier};
 use rusqlite::params;
 
+pub(super) static CATALOG_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 mod dataset_tests;
 mod refresh_reanchor_tests;
 mod storage_tests;
@@ -14,6 +16,7 @@ fn seed_sample(work: &Workspace, book: &str, id: i64, decision_id: &str) {
     let sentence = SentenceInput {
         logical_sentence_idx: 0,
         sentence_text: "家で本を読む。".into(),
+        sentence_char_start: 0,
         prev_sentence: None,
         next_sentence: None,
         previous_tokens: Vec::new(),
@@ -22,8 +25,12 @@ fn seed_sample(work: &Workspace, book: &str, id: i64, decision_id: &str) {
         pred_absent: false,
         nested_coordination: false,
     };
+    let anchor_id = format!("anchor:{decision_id}");
     let point = DecisionPoint {
         decision_id: decision_id.into(),
+        anchor_id: anchor_id.clone(),
+        analysis_sig: String::new(),
+        branch_id: None,
         target: DecisionTarget::L9Relation {
             relation_id: "r1".into(),
             l7_ref_id: "l1".into(),
@@ -73,8 +80,8 @@ fn seed_sample(work: &Workspace, book: &str, id: i64, decision_id: &str) {
     )
     .unwrap();
     db.execute(
-        "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,sentence_hash)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,anchor_id,layer,category,surface,excerpt,sentence_hash)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
         params![
             id,
             book,
@@ -83,6 +90,7 @@ fn seed_sample(work: &Workspace, book: &str, id: i64, decision_id: &str) {
             0usize,
             1usize,
             decision_id,
+            anchor_id,
             "relation",
             "で",
             "で",
@@ -114,6 +122,7 @@ fn insert_versioned_sample(
     let sentence = SentenceInput {
         logical_sentence_idx: 0,
         sentence_text: "家で本を読む。".into(),
+        sentence_char_start: 0,
         prev_sentence: None,
         next_sentence: None,
         previous_tokens: Vec::new(),
@@ -122,8 +131,12 @@ fn insert_versioned_sample(
         pred_absent: false,
         nested_coordination: false,
     };
+    let anchor_id = format!("anchor:{offset}:{decision_id}");
     let point = DecisionPoint {
         decision_id: decision_id.into(),
+        anchor_id: anchor_id.clone(),
+        analysis_sig: String::new(),
+        branch_id: None,
         target: DecisionTarget::L9Relation {
             relation_id: "r1".into(),
             l7_ref_id: "l1".into(),
@@ -196,29 +209,63 @@ fn insert_versioned_sample(
             params![book, ver, 0usize, 0usize, rmp_serde::to_vec_named(&sentence).unwrap(), 0usize, sent_hash],
         )
         .unwrap();
-        db.execute(
-            "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,status,selected,scores,note,sentence_hash)
-             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            params![
-                id,
-                book,
-                ver,
-                0usize,
-                0usize,
-                offset,
-                decision_id,
-                "relation",
-                "で",
-                "で",
-                "家で本を読む。",
-                status,
-                selected,
-                scores,
-                note,
-                sent_hash
-            ],
-        )
-        .unwrap();
+        let has_anchor_col: bool = db
+            .prepare("PRAGMA table_info(samples)")
+            .unwrap()
+            .query_map([], |r| r.get::<_, String>(1))
+            .unwrap()
+            .filter_map(|r| r.ok())
+            .any(|c| c == "anchor_id");
+        if has_anchor_col {
+            db.execute(
+                "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,anchor_id,layer,category,surface,excerpt,status,selected,scores,note,sentence_hash)
+                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                params![
+                    id,
+                    book,
+                    ver,
+                    0usize,
+                    0usize,
+                    offset,
+                    decision_id,
+                    anchor_id,
+                    "relation",
+                    "で",
+                    "で",
+                    "家で本を読む。",
+                    status,
+                    selected,
+                    scores,
+                    note,
+                    sent_hash
+                ],
+            )
+            .unwrap();
+        } else {
+            db.execute(
+                "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,status,selected,scores,note,sentence_hash)
+                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                params![
+                    id,
+                    book,
+                    ver,
+                    0usize,
+                    0usize,
+                    offset,
+                    decision_id,
+                    "relation",
+                    "で",
+                    "で",
+                    "家で本を読む。",
+                    status,
+                    selected,
+                    scores,
+                    note,
+                    sent_hash
+                ],
+            )
+            .unwrap();
+        }
         db.execute(
             "INSERT OR REPLACE INTO sample_payloads(sample_id, point) VALUES(?, ?)",
             params![id, rmp_serde::to_vec_named(&point).unwrap()],
@@ -231,6 +278,7 @@ fn make_sentence(text: &str) -> SentenceInput {
     SentenceInput {
         logical_sentence_idx: 0,
         sentence_text: text.into(),
+        sentence_char_start: 0,
         prev_sentence: None,
         next_sentence: None,
         previous_tokens: Vec::new(),
@@ -244,6 +292,9 @@ fn make_sentence(text: &str) -> SentenceInput {
 fn make_point(decision_id: &str, options: &[&str]) -> DecisionPoint {
     DecisionPoint {
         decision_id: decision_id.into(),
+        anchor_id: format!("anchor:{decision_id}"),
+        analysis_sig: String::new(),
+        branch_id: None,
         target: DecisionTarget::L9Relation {
             relation_id: "r1".into(),
             l7_ref_id: "l1".into(),
@@ -303,8 +354,8 @@ fn seed_sample_text(
     )
     .unwrap();
     db.execute(
-        "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,rule_id,options,sentence_hash)
-         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,anchor_id,layer,category,surface,excerpt,rule_id,options,sentence_hash)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         params![
             id,
             book,
@@ -313,6 +364,7 @@ fn seed_sample_text(
             0usize,
             offset,
             decision_id,
+            point.anchor_id,
             "relation",
             "で",
             "で",

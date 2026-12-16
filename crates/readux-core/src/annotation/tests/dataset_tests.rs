@@ -325,9 +325,9 @@ fn split_book_and_export_enforce_zero_sentence_overlap_and_eval_scopes() {
         )
         .unwrap();
         db.execute(
-            "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,rule_id,options,sentence_hash)
-             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-            params![id, book, &v, 0usize, sent_idx, offset, did, "relation", "で", "で", sent_text, "rule.de", "loc,means", sent_hash],
+            "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,anchor_id,layer,category,surface,excerpt,rule_id,options,sentence_hash)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            params![id, book, &v, 0usize, sent_idx, offset, did, point.anchor_id, "relation", "で", "で", sent_text, "rule.de", "loc,means", sent_hash],
         )
         .unwrap();
         db.execute(

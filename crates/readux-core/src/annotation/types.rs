@@ -1,7 +1,8 @@
 //! 消歧标注工作台公共参数与缓存结构定义。
 use crate::document_plan::DocumentPlan;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 pub(super) const DEFAULT_PAGE_SIZE: usize = 40;
@@ -14,6 +15,67 @@ pub(super) struct CachedBookPlan {
     pub(super) plan: Arc<DocumentPlan>,
     pub(super) chapters: Option<Value>,
     pub(super) stamp: Option<FileStamp>,
+}
+
+/// 刷新或持久化对账的作用域：全量或限定到特定层级与词条集合。
+#[derive(Debug, Clone, Default)]
+pub enum RefreshScope {
+    #[default]
+    All,
+    Filter {
+        layer: Option<String>,
+        categories: HashSet<String>,
+    },
+}
+
+impl RefreshScope {
+    pub fn from_layer_and_category(layer: &str, category: &str) -> Self {
+        let l = layer.trim();
+        let c = category.trim();
+        if l.is_empty() && c.is_empty() {
+            return Self::All;
+        }
+        let mut categories = HashSet::new();
+        if !c.is_empty() {
+            categories.insert(c.to_owned());
+        }
+        Self::Filter {
+            layer: (!l.is_empty()).then(|| l.to_owned()),
+            categories,
+        }
+    }
+
+    pub fn matches(&self, layer: &str, category: &str) -> bool {
+        match self {
+            Self::All => true,
+            Self::Filter {
+                layer: want_layer,
+                categories,
+            } => {
+                let layer_ok = want_layer.as_deref().is_none_or(|l| l == layer);
+                let cat_ok = categories.is_empty() || categories.contains(category);
+                layer_ok && cat_ok
+            }
+        }
+    }
+
+    pub fn is_all(&self) -> bool {
+        matches!(self, Self::All)
+    }
+}
+
+/// 数据库跨分支/多 worktree 写保护状态。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum WriteProtectionStatus {
+    Writable,
+    ReadOnlyProtected {
+        db_catalog_generated_at: u64,
+        current_catalog_generated_at: u64,
+        db_catalog_revision: Option<String>,
+        last_writer_repo: Option<String>,
+        reason: String,
+    },
 }
 
 /// 服务端分页与筛选查询参数。

@@ -398,8 +398,8 @@ fn archived_rows_avoid_unique_conflict_and_queue_rows_skips_missing() {
     {
         let db = fresh.work.db().unwrap();
         let dup = db.execute(
-            "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt)
-             VALUES(13,'book1',?,0,0,1,'same_d','relation','で','で','家で本を読む。')",
+            "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,anchor_id,layer,category,surface,excerpt)
+             VALUES(13,'book1',?,0,0,1,'same_d','anchor:same_d','relation','で','で','家で本を読む。')",
             [&fv],
         );
         assert!(dup.is_err());
@@ -415,6 +415,7 @@ fn archived_rows_avoid_unique_conflict_and_queue_rows_skips_missing() {
 
 #[test]
 fn runtime_catalog_overlay_reflects_live_options_and_flags_option_missing_without_db_writes() {
+    let _catalog_guard = CATALOG_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     struct CatalogReset;
     impl Drop for CatalogReset {
         fn drop(&mut self) {
@@ -484,8 +485,8 @@ fn runtime_catalog_overlay_reflects_live_options_and_flags_option_missing_withou
         )
         .unwrap();
         db.execute(
-            "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,rule_id,options,sentence_hash)
-             VALUES(1,'b1',?,0,0,1,'d_overlay','relation','で','で','家で本を読む。','rule.test.overlay','loc,means',?)",
+            "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,anchor_id,layer,category,surface,excerpt,rule_id,options,sentence_hash)
+             VALUES(1,'b1',?,0,0,1,'d_overlay','anchor:d_overlay','relation','で','で','家で本を読む。','rule.test.overlay','loc,means',?)",
             params![&v, sent_hash],
         )
         .unwrap();
@@ -998,4 +999,134 @@ fn v4_to_v5_indexes_and_duplicate_suffix_units_cleanup_work() {
         )
         .unwrap();
     assert_eq!(leftover_suffix_units, 0);
+}
+
+#[test]
+fn v5_to_v6_migration_backfills_anchor_id_dedups_and_preserves_edits() {
+    let tmp = TempWorkspace::new("readux_ann_v5_v6_mig");
+    let text = "家で本を読む。";
+    let v = readux_nlp::external::text_digest(text);
+    {
+        let db = Connection::open(tmp.dir.join("annotations.sqlite")).unwrap();
+        // 手动构造 v5 表结构（不含 anchor_id / workspace_meta）并插入两条同位置重复样本（一条已确认，一条待标）
+        db.execute_batch(
+            "CREATE TABLE units (book TEXT NOT NULL, version TEXT NOT NULL, unit INTEGER NOT NULL, PRIMARY KEY(book, version, unit));
+             CREATE TABLE contexts (book TEXT NOT NULL, version TEXT NOT NULL, unit INTEGER NOT NULL, sentence INTEGER NOT NULL, payload BLOB NOT NULL, origin INTEGER NOT NULL, sentence_hash INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(book, version, unit, sentence));
+             CREATE TABLE sample_payloads (sample_id INTEGER PRIMARY KEY, point BLOB NOT NULL);
+             CREATE TABLE samples (id INTEGER PRIMARY KEY, book TEXT NOT NULL, version TEXT NOT NULL, unit INTEGER NOT NULL, sentence INTEGER NOT NULL, offset INTEGER NOT NULL, decision_id TEXT, layer TEXT NOT NULL, category TEXT NOT NULL, surface TEXT NOT NULL, excerpt TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', suggestion TEXT, reason TEXT, selected TEXT, scores TEXT, note TEXT NOT NULL DEFAULT '', context_version TEXT, origin TEXT, assisted INTEGER NOT NULL DEFAULT 0, provenance TEXT, model TEXT, confidence REAL, rubric_version INTEGER, stale INTEGER NOT NULL DEFAULT 0, rule_id TEXT, options TEXT, archived INTEGER NOT NULL DEFAULT 0, split TEXT, sentence_hash INTEGER NOT NULL DEFAULT 0);
+             CREATE TABLE corpus (book TEXT PRIMARY KEY, version TEXT NOT NULL, author TEXT, genre TEXT, split TEXT);
+             CREATE TABLE quotas (category TEXT, genre TEXT, split TEXT, target INTEGER, PRIMARY KEY(category, genre, split));
+             CREATE UNIQUE INDEX sample_active_unique ON samples(book, version, offset, decision_id) WHERE archived=0;",
+        )
+        .unwrap();
+        db.execute("INSERT INTO corpus(book,version) VALUES('b1',?1)", [&v])
+            .unwrap();
+        let sent = make_sentence(text);
+        let sent_hash = dataset::hash_sentence_64(&dataset::normalize_sentence_key(text));
+        db.execute(
+            "INSERT INTO contexts(book,version,unit,sentence,payload,origin,sentence_hash) VALUES('b1',?,0,0,?,0,?)",
+            params![&v, rmp_serde::to_vec_named(&sent).unwrap(), sent_hash],
+        )
+        .unwrap();
+        // 样本 1（未编辑 pending）和样本 2（已人工确认）落在同一句内偏移 [1, 2]，迁移后必须保留已确认样本 2、安全归档重复副本 1
+        for (id, did, status, sel) in [
+            (1i64, "old_did_1", "pending", None),
+            (2i64, "old_did_2", "confirmed", Some("loc")),
+        ] {
+            let mut pt = make_point(did, &["loc", "means"]);
+            pt.anchor_id.clear();
+            db.execute(
+                "INSERT INTO samples(id,book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,status,selected,sentence_hash)
+                 VALUES(?1,'b1',?2,0,0,1,?3,'relation','で','で',?4,?5,?6,?7)",
+                params![id, &v, did, text, status, sel, sent_hash],
+            )
+            .unwrap();
+            db.execute(
+                "INSERT INTO sample_payloads(sample_id,point) VALUES(?1,?2)",
+                params![id, rmp_serde::to_vec_named(&pt).unwrap()],
+            )
+            .unwrap();
+        }
+        db.pragma_update(None, "user_version", 5i64).unwrap();
+    }
+
+    let work_v6 = Workspace::new(tmp.dir.join("annotations.sqlite"));
+    let opened = work_v6.open("b1", text).unwrap();
+    assert_eq!(opened["page"]["total"], 1);
+    assert_eq!(opened["page"]["rows"][0]["id"], 2);
+    assert_eq!(opened["page"]["rows"][0]["status"], "confirmed");
+    assert!(tmp.dir.join("annotations.sqlite.v5.bak").exists());
+
+    let db = work_v6.db().unwrap();
+    let ver: i64 = db
+        .pragma_query_value(None, "user_version", |r| r.get(0))
+        .unwrap();
+    assert_eq!(ver, SCHEMA_VERSION);
+    let reason: Option<String> = db
+        .query_row("SELECT archive_reason FROM samples WHERE id=1", [], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(reason.as_deref(), Some("migration_dedup"));
+}
+
+#[test]
+fn workspace_meta_blocks_older_catalog_writes_and_allows_reads() {
+    let _catalog_guard = CATALOG_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    struct CatalogReset;
+    impl Drop for CatalogReset {
+        fn drop(&mut self) {
+            let _ = readux_nlp::construction::reload_catalog_from_str(
+                readux_nlp::construction::CATALOG_SOURCE,
+            );
+        }
+    }
+    let _reset = CatalogReset;
+
+    let mut doc: Value = serde_json::from_str(readux_nlp::construction::CATALOG_SOURCE).unwrap();
+    doc["catalog_generated_at"] = json!(100u64);
+    readux_nlp::construction::reload_catalog_from_str(&serde_json::to_string(&doc).unwrap())
+        .unwrap();
+
+    let tmp = TempWorkspace::new("readux_ann_write_protect");
+    tmp.work.open("b1", "家で本を読む。").unwrap();
+    seed_sample_at(&tmp.work, "b1", 1, 1, "d_1");
+    {
+        let db = tmp.work.db().unwrap();
+        // 模拟更新的分支曾以 catalog_generated_at = 200 写入过该库
+        db.execute(
+            "INSERT OR REPLACE INTO workspace_meta(key, value, updated_at) VALUES('catalog_generated_at', '200', 1)",
+            [],
+        )
+        .unwrap();
+    }
+
+    // 只读查询与状态检测正常工作，且识别出 ReadOnlyProtected
+    let status = tmp.work.write_protection_status().unwrap();
+    assert!(matches!(
+        status,
+        WriteProtectionStatus::ReadOnlyProtected {
+            db_catalog_generated_at: 200,
+            current_catalog_generated_at: 100,
+            ..
+        }
+    ));
+    assert!(tmp.work.detail("b1", 1).is_ok());
+
+    // 写操作必须被阻断
+    let write_err = tmp
+        .work
+        .review("b1", 1, "confirmed", Some("loc".into()), None, "");
+    assert!(write_err.is_err());
+
+    // 显式允许旧目录后放行
+    tmp.work.set_allow_older_catalog(true);
+    assert_eq!(
+        tmp.work.write_protection_status().unwrap(),
+        WriteProtectionStatus::Writable
+    );
+    assert!(tmp
+        .work
+        .review("b1", 1, "confirmed", Some("loc".into()), None, "")
+        .is_ok());
 }

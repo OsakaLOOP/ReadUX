@@ -1,7 +1,14 @@
 //! SQLite 模式定义、历史版本迁移、连接与读写事务管理。
 use super::*;
 
-pub(super) const SCHEMA_VERSION: i64 = 5;
+pub(super) const SCHEMA_VERSION: i64 = 6;
+
+pub(super) fn now_epoch_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
 
 /// 与前端 `hashRowRank` 保持同分布的确定性行排序哈希，用于随机分页稳定性。
 fn rand_rank(id: i64, seed: i64) -> i64 {
@@ -56,6 +63,12 @@ pub(super) fn create_fresh_schema(db: &Connection) -> Result<()> {
             sentence INTEGER NOT NULL,
             offset INTEGER NOT NULL,
             decision_id TEXT,
+            anchor_id TEXT NOT NULL DEFAULT '',
+            analysis_sig TEXT,
+            branch_id TEXT,
+            suppressed_by TEXT,
+            archive_reason TEXT,
+            updated_at INTEGER NOT NULL DEFAULT 0,
             layer TEXT NOT NULL,
             category TEXT NOT NULL,
             surface TEXT NOT NULL,
@@ -94,6 +107,11 @@ pub(super) fn create_fresh_schema(db: &Connection) -> Result<()> {
             target INTEGER,
             PRIMARY KEY(category, genre, split)
         );
+        CREATE TABLE IF NOT EXISTS workspace_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        );
         ",
     )?;
     create_indexes_and_views(db)?;
@@ -104,12 +122,15 @@ pub(super) fn create_fresh_schema(db: &Connection) -> Result<()> {
 pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
     db.execute_batch(
         "
-        CREATE UNIQUE INDEX IF NOT EXISTS sample_active_unique
-            ON samples(book, version, offset, decision_id) WHERE archived=0;
+        DROP INDEX IF EXISTS sample_active_unique;
+        CREATE UNIQUE INDEX IF NOT EXISTS sample_anchor_active_unique
+            ON samples(book, version, anchor_id) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_book_order
             ON samples(book, version, offset, id) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_book_filter
             ON samples(book, version, layer, category, status, offset, id) WHERE archived=0;
+        CREATE INDEX IF NOT EXISTS idx_samples_book_cat_unit
+            ON samples(book, version, category, unit) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_pool_agg
             ON samples(book, version, category, status, origin, provenance, split) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_sentence_hash
@@ -133,6 +154,7 @@ pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
         DROP VIEW IF EXISTS pool;
         CREATE VIEW pool AS
             SELECT s.id, s.book, s.version, s.unit, s.sentence, s.offset, s.decision_id,
+                   s.anchor_id, s.analysis_sig, s.branch_id, s.suppressed_by,
                    s.layer, s.category, s.surface, s.excerpt, s.status,
                    s.suggestion, s.reason, s.selected, s.scores, s.note,
                    s.context_version, s.origin, s.assisted, s.provenance,
@@ -150,20 +172,306 @@ pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
     Ok(())
 }
 
-fn backup_v1_database(db: &Connection, path: &std::path::Path) -> Result<()> {
+fn backup_database_with_suffix(
+    db: &Connection,
+    path: &std::path::Path,
+    suffix: &str,
+) -> Result<()> {
     if path == std::path::Path::new(":memory:") {
         return Ok(());
     }
     let Some(file_name) = path.file_name().and_then(|s| s.to_str()) else {
         return Ok(());
     };
-    let backup_path = path.with_file_name(format!("{file_name}.v1.bak"));
+    let backup_path = path.with_file_name(format!("{file_name}.{suffix}.bak"));
     if backup_path.exists() {
         return Ok(());
     }
     let mut dst = Connection::open(&backup_path)?;
     let backup = rusqlite::backup::Backup::new(db, &mut dst)?;
     backup.run_to_completion(512, std::time::Duration::ZERO, None)?;
+    Ok(())
+}
+
+fn backup_v1_database(db: &Connection, path: &std::path::Path) -> Result<()> {
+    backup_database_with_suffix(db, path, "v1")
+}
+
+/// 将 v2–v5 结构无损升级至 v6：新增稳定主键 anchor_id、分析指纹与写保护元数据表，并去重极端活跃碰撞。
+fn migrate_to_v6(db: &mut Connection, path: &std::path::Path) -> Result<()> {
+    let has_rows: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM samples)", [], |r| r.get(0))?;
+    if has_rows {
+        backup_database_with_suffix(db, path, "v5")?;
+    }
+
+    let tx = db.transaction()?;
+    let existing_cols: std::collections::HashSet<String> = tx
+        .prepare("PRAGMA table_info(samples)")?
+        .query_map([], |r| r.get::<_, String>(1))?
+        .collect::<rusqlite::Result<_>>()?;
+    for (col, ddl) in [
+        (
+            "anchor_id",
+            "ALTER TABLE samples ADD COLUMN anchor_id TEXT NOT NULL DEFAULT ''",
+        ),
+        (
+            "analysis_sig",
+            "ALTER TABLE samples ADD COLUMN analysis_sig TEXT",
+        ),
+        ("branch_id", "ALTER TABLE samples ADD COLUMN branch_id TEXT"),
+        (
+            "suppressed_by",
+            "ALTER TABLE samples ADD COLUMN suppressed_by TEXT",
+        ),
+        (
+            "archive_reason",
+            "ALTER TABLE samples ADD COLUMN archive_reason TEXT",
+        ),
+        (
+            "updated_at",
+            "ALTER TABLE samples ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0",
+        ),
+    ] {
+        if !existing_cols.contains(col) {
+            tx.execute(ddl, [])?;
+        }
+    }
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS workspace_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        );",
+    )?;
+
+    // 回填历史样本的稳定 anchor_id；先读出后批量更新，保留所有人工标注零丢失。
+    let rows_to_backfill: Vec<(
+        i64,
+        String,
+        String,
+        usize,
+        String,
+        String,
+        Option<Vec<u8>>,
+        Option<Vec<u8>>,
+        Option<usize>,
+        bool,
+        i64,
+    )> = {
+        let mut stmt = tx.prepare(
+            "SELECT s.id, s.book, s.version, s.offset, s.layer, s.category,
+                    p.point, c.payload, c.origin,
+                    (s.status!='pending' OR s.selected IS NOT NULL OR s.suggestion IS NOT NULL
+                     OR s.scores IS NOT NULL OR coalesce(s.note,'')!='' OR s.reason IS NOT NULL) AS edited,
+                    s.archived
+             FROM samples s
+             LEFT JOIN sample_payloads p ON p.sample_id = s.id
+             LEFT JOIN contexts c
+               ON c.book = s.book
+              AND c.version = coalesce(s.context_version, s.version)
+              AND c.unit = s.unit
+              AND c.sentence = s.sentence
+             WHERE coalesce(s.anchor_id, '') = ''
+             ORDER BY edited DESC, s.id DESC",
+        )?;
+        let collected = stmt
+            .query_map([], |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                    r.get(8)?,
+                    r.get(9)?,
+                    r.get(10)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<_>>()?;
+        collected
+    };
+
+    let mut seen_active: std::collections::HashSet<(String, String, String)> =
+        std::collections::HashSet::new();
+    {
+        let mut existing_stmt = tx.prepare(
+            "SELECT book, version, anchor_id FROM samples WHERE archived=0 AND coalesce(anchor_id,'')!=''",
+        )?;
+        for row in existing_stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        })? {
+            seen_active.insert(row?);
+        }
+    }
+
+    let now = now_epoch_secs();
+    {
+        let mut upd_anchor = tx.prepare(
+            "UPDATE samples SET anchor_id=?1, updated_at=CASE WHEN updated_at=0 THEN ?2 ELSE updated_at END WHERE id=?3",
+        )?;
+        let mut upd_dedup = tx.prepare(
+            "UPDATE samples SET anchor_id=?1, archived=1, stale=0, archive_reason='migration_dedup', updated_at=?2 WHERE id=?3",
+        )?;
+        for (
+            id,
+            book,
+            ver,
+            offset,
+            layer,
+            category,
+            pt_blob,
+            ctx_blob,
+            ctx_origin,
+            _edited,
+            archived,
+        ) in rows_to_backfill
+        {
+            let computed = match (pt_blob.as_deref(), ctx_blob.as_deref(), ctx_origin) {
+                (Some(pb), Some(cb), Some(origin)) => {
+                    match (
+                        rmp_serde::from_slice::<DecisionPoint>(pb),
+                        rmp_serde::from_slice::<SentenceInput>(cb),
+                    ) {
+                        (Ok(pt), Ok(sent)) => {
+                            if !pt.anchor_id.is_empty() {
+                                pt.anchor_id
+                            } else {
+                                let sent_start = if sent.sentence_char_start > 0 {
+                                    sent.sentence_char_start
+                                } else {
+                                    origin
+                                };
+                                readux_nlp::disambiguation::compute_anchor_id(
+                                    &sent.sentence_text,
+                                    sent_start,
+                                    pt.target_char_range,
+                                    &layer,
+                                    &category,
+                                )
+                            }
+                        }
+                        _ => format!("legacy:{offset}:{layer}:{category}:{id}"),
+                    }
+                }
+                _ => format!("legacy:{offset}:{layer}:{category}:{id}"),
+            };
+
+            if archived == 0 {
+                let key = (book, ver, computed.clone());
+                if seen_active.insert(key) {
+                    upd_anchor.execute(params![computed, now, id])?;
+                } else {
+                    // 已按 edited DESC, id DESC 排序，较早/未编辑的重复副本安全归档。
+                    upd_dedup.execute(params![computed, now, id])?;
+                }
+            } else {
+                upd_anchor.execute(params![computed, now, id])?;
+            }
+        }
+    }
+
+    create_indexes_and_views(&tx)?;
+    tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+    tx.commit()?;
+    Ok(())
+}
+
+pub(super) fn check_write_protection(
+    db: &Connection,
+    allow_older: bool,
+) -> Result<WriteProtectionStatus> {
+    use rusqlite::OptionalExtension;
+    if allow_older {
+        return Ok(WriteProtectionStatus::Writable);
+    }
+    let has_meta: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='workspace_meta')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !has_meta {
+        return Ok(WriteProtectionStatus::Writable);
+    }
+    let db_gen: u64 = db
+        .query_row(
+            "SELECT value FROM workspace_meta WHERE key='catalog_generated_at'",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()?
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0);
+    let cur_gen = readux_nlp::construction::catalog_generated_at();
+    if db_gen > 0 && cur_gen > 0 && cur_gen < db_gen {
+        let db_rev: Option<String> = db
+            .query_row(
+                "SELECT value FROM workspace_meta WHERE key='catalog_revision'",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let last_repo: Option<String> = db
+            .query_row(
+                "SELECT value FROM workspace_meta WHERE key='last_writer_repo'",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+        return Ok(WriteProtectionStatus::ReadOnlyProtected {
+            db_catalog_generated_at: db_gen,
+            current_catalog_generated_at: cur_gen,
+            db_catalog_revision: db_rev,
+            last_writer_repo: last_repo,
+            reason: format!(
+                "当前进程规则目录版本（{cur_gen}）低于数据库记录版本（{db_gen}），已进入只读保护模式以防止旧分支回写覆盖"
+            ),
+        });
+    }
+    Ok(WriteProtectionStatus::Writable)
+}
+
+pub(super) fn record_workspace_meta(tx: &Connection) -> Result<()> {
+    use rusqlite::OptionalExtension;
+    let cur_gen = readux_nlp::construction::catalog_generated_at();
+    let db_gen: u64 = tx
+        .query_row(
+            "SELECT value FROM workspace_meta WHERE key='catalog_generated_at'",
+            [],
+            |r| r.get::<_, String>(0),
+        )
+        .optional()?
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0);
+    if cur_gen < db_gen && db_gen > 0 {
+        return Ok(());
+    }
+    let now = now_epoch_secs();
+    let rev = readux_nlp::construction::catalog_revision();
+    let repo = std::env::var("READUX_REPO_ROOT")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| env!("CARGO_MANIFEST_DIR").to_owned());
+    let mut stmt = tx.prepare_cached(
+        "INSERT INTO workspace_meta(key, value, updated_at) VALUES(?1, ?2, ?3)
+         ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at",
+    )?;
+    if cur_gen > 0 {
+        stmt.execute(params!["catalog_generated_at", cur_gen.to_string(), now])?;
+    }
+    stmt.execute(params!["catalog_revision", rev, now])?;
+    stmt.execute(params!["last_writer_repo", repo, now])?;
+    stmt.execute(params![
+        "last_writer_schema_version",
+        SCHEMA_VERSION.to_string(),
+        now
+    ])?;
     Ok(())
 }
 
@@ -182,30 +490,31 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
         return create_fresh_schema(db);
     }
 
-    // v3/v4 -> v5 轻量索引升级：补充单元级与上下文引用索引，消除单段刷新全书回表扫描。
-    if user_ver == 3 || user_ver == 4 {
-        let tx = db.transaction()?;
-        create_indexes_and_views(&tx)?;
-        tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
-        tx.commit()?;
-        return Ok(());
+    // v5 -> v6：直接执行无损增量升级。
+    if user_ver == 5 {
+        return migrate_to_v6(db, path);
     }
 
-    // v2 -> v4 轻量平滑升级：废除 stale=1/3、规则同步缓存表与冗余 policy 列，无需重建大表。
+    // v3/v4 -> v6：先补齐索引再执行 v6 升级。
+    if user_ver == 3 || user_ver == 4 {
+        return migrate_to_v6(db, path);
+    }
+
+    // v2 -> v6：清理历史 stale=1/3 与冗余 policy 列后再升级 v6。
     if user_ver == 2 {
-        let tx = db.transaction()?;
-        tx.execute("UPDATE samples SET stale=0 WHERE stale IN (1, 3)", [])?;
-        create_indexes_and_views(&tx)?;
-        let has_policy: bool = tx
-            .prepare("PRAGMA table_info(samples)")?
-            .query_map([], |r| r.get::<_, String>(1))?
-            .any(|name| name.as_deref() == Ok("policy"));
-        if has_policy {
-            tx.execute("ALTER TABLE samples DROP COLUMN policy", [])?;
+        {
+            let tx = db.transaction()?;
+            tx.execute("UPDATE samples SET stale=0 WHERE stale IN (1, 3)", [])?;
+            let has_policy: bool = tx
+                .prepare("PRAGMA table_info(samples)")?
+                .query_map([], |r| r.get::<_, String>(1))?
+                .any(|name| name.as_deref() == Ok("policy"));
+            if has_policy {
+                tx.execute("ALTER TABLE samples DROP COLUMN policy", [])?;
+            }
+            tx.commit()?;
         }
-        tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
-        tx.commit()?;
-        return Ok(());
+        return migrate_to_v6(db, path);
     }
 
     let has_rows: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM samples)", [], |r| r.get(0))?;
@@ -368,6 +677,12 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
             sentence INTEGER NOT NULL,
             offset INTEGER NOT NULL,
             decision_id TEXT,
+            anchor_id TEXT NOT NULL DEFAULT '',
+            analysis_sig TEXT,
+            branch_id TEXT,
+            suppressed_by TEXT,
+            archive_reason TEXT,
+            updated_at INTEGER NOT NULL DEFAULT 0,
             layer TEXT NOT NULL,
             category TEXT NOT NULL,
             surface TEXT NOT NULL,
@@ -419,9 +734,10 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
         ",
     )?;
 
-    create_indexes_and_views(&tx)?;
-    tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+    tx.pragma_update(None, "user_version", 5)?;
     tx.commit()?;
+
+    migrate_to_v6(db, path)?;
 
     if has_rows {
         let _ = db.execute_batch("VACUUM; PRAGMA optimize;");
@@ -587,6 +903,11 @@ impl Workspace {
         }
         let db = guard.as_mut().unwrap();
         self.ensure_schema_once(db)?;
+        if let WriteProtectionStatus::ReadOnlyProtected { reason, .. } =
+            check_write_protection(db, self.allow_older_catalog.load(Ordering::Relaxed))?
+        {
+            return Err(reason.into());
+        }
         action(db)
     }
 
@@ -595,10 +916,20 @@ impl Workspace {
         action: impl FnOnce(&Connection) -> Result<T>,
     ) -> Result<T> {
         if !*self.schema_ready.lock().unwrap() {
-            self.with_write_db(|_| Ok(()))?;
+            let mut guard = self.write_conn.lock().unwrap();
+            if guard.is_none() {
+                let conn = Connection::open(&self.path)?;
+                configure_wal_connection(&conn, false)?;
+                register_sqlite_functions(&conn)?;
+                *guard = Some(conn);
+            }
+            let db = guard.as_mut().unwrap();
+            self.ensure_schema_once(db)?;
         }
         if self.path == std::path::Path::new(":memory:") {
-            return self.with_write_db(|db| action(db));
+            let mut guard = self.write_conn.lock().unwrap();
+            let db = guard.as_mut().unwrap();
+            return action(db);
         }
         let conn = self
             .read_pool

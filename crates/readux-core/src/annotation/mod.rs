@@ -30,10 +30,11 @@ mod types;
 mod tests;
 
 pub use overlay::{catalog_revision, is_bundled_catalog_source, reload_catalog_from_str};
-pub use types::PageQuery;
+pub use types::{PageQuery, RefreshScope, WriteProtectionStatus};
 
 use storage::{
-    migrate_catalog_suffix_if_needed, options, register_sqlite_functions, rule_id, SCHEMA_VERSION,
+    check_write_protection, migrate_catalog_suffix_if_needed, now_epoch_secs, options,
+    record_workspace_meta, register_sqlite_functions, rule_id, SCHEMA_VERSION,
 };
 use types::{CachedBookPlan, FileStamp, MAX_PAGE_SIZE, RECENT_PLANS_LIMIT};
 
@@ -47,6 +48,7 @@ pub struct Workspace {
     recent_plans: Mutex<Vec<CachedBookPlan>>,
     display_versions: Mutex<HashMap<String, String>>,
     batch_cancel: Arc<AtomicBool>,
+    allow_older_catalog: AtomicBool,
     schema_ready: Mutex<bool>,
 }
 
@@ -57,6 +59,9 @@ fn version(plan: &DocumentPlan) -> String {
 impl Workspace {
     pub fn new(path: PathBuf) -> Self {
         let read_pool = SqliteReadPool::new_with_setup(path.clone(), register_sqlite_functions);
+        let allow_older = std::env::var("READUX_ALLOW_OLDER_CATALOG")
+            .ok()
+            .is_some_and(|v| matches!(v.trim(), "1" | "true" | "TRUE"));
         Self {
             path,
             read_pool,
@@ -65,8 +70,21 @@ impl Workspace {
             recent_plans: Mutex::new(Vec::new()),
             display_versions: Mutex::new(HashMap::new()),
             batch_cancel: Arc::new(AtomicBool::new(false)),
+            allow_older_catalog: AtomicBool::new(allow_older),
             schema_ready: Mutex::new(false),
         }
+    }
+
+    /// 显式控制是否允许旧规则目录写入已由更新规则写入的数据库。
+    pub fn set_allow_older_catalog(&self, allow: bool) {
+        self.allow_older_catalog.store(allow, Ordering::SeqCst);
+    }
+
+    /// 查询当前数据库的跨 worktree 写保护状态（只读，不获取写锁）。
+    pub fn write_protection_status(&self) -> Result<WriteProtectionStatus> {
+        self.with_read_db(|db| {
+            check_write_protection(db, self.allow_older_catalog.load(Ordering::Relaxed))
+        })
     }
 
     pub fn db_path(&self) -> &std::path::Path {
@@ -371,11 +389,15 @@ impl Workspace {
                 .find(|p| p.plan.id == book && p.plan.text_version == cur_v)
                 .and_then(|p| p.chapters.clone())
         });
+        let write_protection = self
+            .write_protection_status()
+            .unwrap_or(WriteProtectionStatus::Writable);
         let mut resp = json!({
             "total": plan.units.len(),
             "done": done,
             "migrated": migrated,
             "book_version_status": version_status,
+            "write_protection": write_protection,
             "facets": page_data["facets"],
             "page": {
                 "page": page_data["page"],

@@ -26,7 +26,9 @@ impl Workspace {
             unit: usize,
             sentence: usize,
             offset: usize,
-            decision_id: Option<String>,
+            anchor_id: String,
+            layer: String,
+            category: String,
             surface: String,
             stale: i64,
             ctx_ver: Option<String>,
@@ -37,7 +39,7 @@ impl Workspace {
 
         let legacy_rows: Vec<LegacyRow> = self.with_read_db(|db| {
             let mut stmt = db.prepare(
-                "SELECT s.id, s.version, s.unit, s.sentence, s.offset, s.decision_id, s.surface, s.stale,
+                "SELECT s.id, s.version, s.unit, s.sentence, s.offset, s.anchor_id, s.layer, s.category, s.surface, s.stale,
                         s.context_version, c.origin, c.payload, p.point
                  FROM samples s
                  JOIN sample_payloads p ON p.sample_id=s.id
@@ -56,13 +58,15 @@ impl Workspace {
                         unit: r.get(2)?,
                         sentence: r.get(3)?,
                         offset: r.get(4)?,
-                        decision_id: r.get(5)?,
-                        surface: r.get(6)?,
-                        stale: r.get(7)?,
-                        ctx_ver: r.get(8)?,
-                        ctx_origin: r.get(9)?,
-                        ctx_payload: r.get(10)?,
-                        point_blob: r.get(11)?,
+                        anchor_id: r.get(5)?,
+                        layer: r.get(6)?,
+                        category: r.get(7)?,
+                        surface: r.get(8)?,
+                        stale: r.get(9)?,
+                        ctx_ver: r.get(10)?,
+                        ctx_origin: r.get(11)?,
+                        ctx_payload: r.get(12)?,
+                        point_blob: r.get(13)?,
                     })
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -78,7 +82,7 @@ impl Workspace {
                 old_ctx_ver: String,
                 old_unit: usize,
                 old_sent: usize,
-                decision_id: Option<String>,
+                new_anchor_id: String,
                 new_unit: usize,
                 new_sent_origin: usize,
                 new_sent_hash: i64,
@@ -90,8 +94,7 @@ impl Workspace {
             },
             Unmatched {
                 id: i64,
-                old_offset: usize,
-                decision_id: Option<String>,
+                anchor_id: String,
                 old_ctx_ver: String,
             },
         }
@@ -133,6 +136,15 @@ impl Workspace {
                 if sent.sentence_text != new_sent_text {
                     sent.sentence_text = new_sent_text.clone();
                 }
+                sent.sentence_char_start = new_sent_origin;
+                let new_anchor_id = readux_nlp::disambiguation::compute_anchor_id(
+                    &sent.sentence_text,
+                    new_sent_origin,
+                    point.target_char_range,
+                    &row.layer,
+                    &row.category,
+                );
+                point.anchor_id = new_anchor_id.clone();
                 let surf_len = row.surface.chars().count();
                 let ex_start = new_target_global.saturating_sub(20);
                 let ex_end = (new_target_global + surf_len + 26).min(new_chars.len());
@@ -147,7 +159,7 @@ impl Workspace {
                     old_ctx_ver,
                     old_unit: row.unit,
                     old_sent: row.sentence,
-                    decision_id: row.decision_id,
+                    new_anchor_id,
                     new_unit,
                     new_sent_origin,
                     new_sent_hash,
@@ -160,8 +172,7 @@ impl Workspace {
             } else {
                 outcomes.push(ReanchorOutcome::Unmatched {
                     id: row.id,
-                    old_offset: row.offset,
-                    decision_id: row.decision_id,
+                    anchor_id: row.anchor_id,
                     old_ctx_ver,
                 });
             }
@@ -199,6 +210,7 @@ impl Workspace {
             let mut assigned_ctx_map: HashMap<(usize, String, usize, usize), usize> =
                 HashMap::new();
 
+            let now = now_epoch_secs();
             let mut migrated = 0usize;
             let mut unmatched = 0usize;
             for item in outcomes {
@@ -208,7 +220,7 @@ impl Workspace {
                         old_ctx_ver,
                         old_unit,
                         old_sent,
-                        decision_id,
+                        new_anchor_id,
                         new_unit,
                         new_sent_origin,
                         new_sent_hash,
@@ -218,30 +230,21 @@ impl Workspace {
                         new_point_blob,
                         preserve_stale_2,
                     } => {
-                        let conflict = if let Some(ref did) = decision_id {
-                            tx.query_row(
-                                "SELECT EXISTS(
-                                    SELECT 1 FROM samples
-                                    WHERE book=?1 AND version=?2 AND offset=?3 AND decision_id=?4
-                                      AND archived=0 AND id!=?5
-                                )",
-                                params![book, cur_v, new_offset, did, id],
-                                |r| r.get::<_, bool>(0),
-                            )?
-                        } else {
-                            false
-                        };
+                        let conflict: bool = tx.query_row(
+                            "SELECT EXISTS(
+                                SELECT 1 FROM samples
+                                WHERE book=?1 AND version=?2 AND anchor_id=?3
+                                  AND archived=0 AND id!=?4
+                            )",
+                            params![book, cur_v, new_anchor_id, id],
+                            |r| r.get(0),
+                        )?;
                         if conflict {
                             tx.execute(
                                 "UPDATE samples
-                                 SET archived=1, stale=0,
-                                     decision_id=CASE
-                                       WHEN decision_id IS NULL OR decision_id NOT LIKE '%#archived:'||id
-                                       THEN coalesce(decision_id,'')||'#archived:'||id
-                                       ELSE decision_id
-                                     END
-                                 WHERE id=?1",
-                                [id],
+                                 SET archived=1, stale=0, archive_reason='reanchor_duplicate', updated_at=?1
+                                 WHERE id=?2",
+                                params![now, id],
                             )?;
                             continue;
                         }
@@ -283,16 +286,19 @@ impl Workspace {
                         let new_stale = if preserve_stale_2 { 2 } else { 0 };
                         tx.execute(
                             "UPDATE samples SET version=?1, unit=?2, sentence=?3, offset=?4,
-                             excerpt=?5, context_version=?1, sentence_hash=?6, stale=?7
-                             WHERE id=?8",
+                             anchor_id=?5, excerpt=?6, context_version=?1, sentence_hash=?7,
+                             stale=?8, updated_at=?9
+                             WHERE id=?10",
                             params![
                                 cur_v,
                                 new_unit,
                                 new_sent_idx,
                                 new_offset,
+                                new_anchor_id,
                                 new_excerpt,
                                 new_sent_hash,
                                 new_stale,
+                                now,
                                 id
                             ],
                         )?;
@@ -304,40 +310,30 @@ impl Workspace {
                     }
                     ReanchorOutcome::Unmatched {
                         id,
-                        old_offset,
-                        decision_id,
+                        anchor_id,
                         old_ctx_ver,
                     } => {
-                        let conflict = if let Some(ref did) = decision_id {
-                            tx.query_row(
-                                "SELECT EXISTS(
-                                    SELECT 1 FROM samples
-                                    WHERE book=?1 AND version=?2 AND offset=?3 AND decision_id=?4
-                                      AND archived=0 AND id!=?5
-                                )",
-                                params![book, cur_v, old_offset, did, id],
-                                |r| r.get::<_, bool>(0),
-                            )?
-                        } else {
-                            false
-                        };
+                        let conflict: bool = tx.query_row(
+                            "SELECT EXISTS(
+                                SELECT 1 FROM samples
+                                WHERE book=?1 AND version=?2 AND anchor_id=?3
+                                  AND archived=0 AND id!=?4
+                            )",
+                            params![book, cur_v, anchor_id, id],
+                            |r| r.get(0),
+                        )?;
                         if conflict {
                             tx.execute(
                                 "UPDATE samples
-                                 SET archived=1, stale=0,
-                                     decision_id=CASE
-                                       WHEN decision_id IS NULL OR decision_id NOT LIKE '%#archived:'||id
-                                       THEN coalesce(decision_id,'')||'#archived:'||id
-                                       ELSE decision_id
-                                     END
-                                 WHERE id=?1",
-                                [id],
+                                 SET archived=1, stale=0, archive_reason='reanchor_duplicate', updated_at=?1
+                                 WHERE id=?2",
+                                params![now, id],
                             )?;
                             continue;
                         }
                         tx.execute(
-                            "UPDATE samples SET version=?1, stale=2, context_version=?2 WHERE id=?3",
-                            params![cur_v, old_ctx_ver, id],
+                            "UPDATE samples SET version=?1, stale=2, context_version=?2, updated_at=?3 WHERE id=?4",
+                            params![cur_v, old_ctx_ver, now, id],
                         )?;
                         unmatched += 1;
                     }
