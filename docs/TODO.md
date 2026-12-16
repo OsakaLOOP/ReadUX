@@ -17,6 +17,7 @@
 ## 当前活跃待办
 
 ### 1. Phase 0.5 · 整合清洗、结构解耦与显示收尾
+- [ ] **前置分析管线解耦与消歧标注系统重构**：按[重构方案](language_analysis/pipeline_and_annotation_refactoring.md)推进 `annotation.rs` 模块拆分、`anchor_id`/SQLite v6 与多 worktree 写保护、Layer B1/B2 缓存拆分与 `audit-entry`、共享词表与 Entry Bundle、`CompiledExpr` / L6.5 Shield / L9 `suppressions` 解耦。
 - [ ] **长尾语料清洗**：处理 `v3` 审计中剩余 `relation.stack.general` 高频三元/二元助词叠用与句末悬置 `だけど` 的依存边界。
 - [x] **源码模块化拆解（防双端漏同步）**：完成 Rust 词典共享查询后端抽离（`target_source.rs` + `lookup/`、`kdict/`、`targets/`）、Rust NLP 子模块拆分（`morphology_machine/`、`phrase/structure/`、`construction/`、`construction_relations/`、`tests/morphology_reconstruction/`）、`webWasm/` 服务分模块、滚动/分页双端共用 SVG 句法层（`SyntaxOverlaySvg.vue` + `overlayLayout/`）、共用说明/设置容器（`ReaderExplanationDock.vue`、`ReaderSettingsModals.vue`、`ReaderFindModal.vue`）及双端 composables（`composables/reader/{scroll,paged}/`）与 `L7InspectorApp` 投影分离，全仓源码文件均降至 2,000 行以下。
 - [ ] **显示细节优化**：虚拟化行高重测同步、窄屏抽屉与侧栏去重、B/A 级子词与候选对照展示，以及[显示规范](language_analysis/morphology_display_conventions.md)待修订名称清单。
