@@ -67,6 +67,9 @@ impl Pipeline<'_> {
         };
         points.push(DecisionPoint {
             decision_id: String::new(),
+            anchor_id: String::new(),
+            analysis_sig: String::new(),
+            branch_id: None,
             kind: DecisionKind::SelectSense,
             target,
             initial_tier,

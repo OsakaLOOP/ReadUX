@@ -90,6 +90,8 @@ pub struct InputToken {
 pub struct SentenceInput {
     pub logical_sentence_idx: usize,
     pub sentence_text: String,
+    #[serde(default)]
+    pub sentence_char_start: usize,
     pub prev_sentence: Option<String>,
     pub next_sentence: Option<String>,
     pub previous_tokens: Vec<InputToken>,
@@ -102,6 +104,12 @@ pub struct SentenceInput {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DecisionPoint {
     pub decision_id: String,
+    #[serde(default)]
+    pub anchor_id: String,
+    #[serde(default)]
+    pub analysis_sig: String,
+    #[serde(default)]
+    pub branch_id: Option<String>,
     pub target: DecisionTarget,
     pub kind: DecisionKind,
     pub initial_tier: DecisionTier,

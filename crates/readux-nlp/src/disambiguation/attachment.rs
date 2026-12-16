@@ -203,6 +203,9 @@ impl AttachmentCandidateGenerator<'_, '_> {
             let m = candidate_heads[0].head_morpheme_idx;
             points.push(DecisionPoint {
                 decision_id: String::new(),
+                anchor_id: String::new(),
+                analysis_sig: String::new(),
+                branch_id: None,
                 kind: DecisionKind::RepairAttachment,
                 target: DecisionTarget::L7Attachment {
                     bunsetsu_id: b.id.clone(),

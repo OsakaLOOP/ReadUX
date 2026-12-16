@@ -23,6 +23,29 @@ pub fn catalog_revision() -> String {
     catalog().catalog_revision.clone()
 }
 
+/// 返回指定词条的单条目内容摘要修订号（未找到时回退至条目名占位，不再连坐无关词条）。
+pub fn entry_revision(entry_id: &str) -> String {
+    let cat = catalog();
+    cat.entry_revisions
+        .get(entry_id)
+        .cloned()
+        .unwrap_or_else(|| format!("entry:{entry_id}"))
+}
+
+/// 返回全部词条的单条目修订号快照（用于数据库元数据记录与差异比对）。
+pub fn entry_revisions_snapshot() -> BTreeMap<String, String> {
+    let cat = catalog();
+    cat.entry_revisions
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect()
+}
+
+/// 返回当前构式目录的编译生成序号/时间戳（供跨 worktree 写保护比较）。
+pub fn catalog_generated_at() -> u64 {
+    catalog().catalog_generated_at
+}
+
 /// 返回构式目录热重载代数（供运行时判定目录是否更新）。
 pub fn catalog_epoch() -> u64 {
     CATALOG_EPOCH.load(Ordering::Acquire)
@@ -709,6 +732,10 @@ pub(super) struct CompiledMatcherFile {
     pub(super) schema: String,
     pub(super) catalog_revision: String,
     #[serde(default)]
+    pub(super) catalog_generated_at: u64,
+    #[serde(default)]
+    pub(super) entry_revisions: BTreeMap<String, String>,
+    #[serde(default)]
     pub(super) construction_pos_types: BTreeMap<String, String>,
     #[serde(default)]
     pub(super) inflection_form_keys: BTreeMap<String, String>,
@@ -961,6 +988,8 @@ pub(super) struct PrebuiltDisambiguationOption {
 
 pub(super) struct CompiledCatalog {
     pub(super) catalog_revision: String,
+    pub(super) catalog_generated_at: u64,
+    pub(super) entry_revisions: HashMap<String, String>,
     pub(super) construction_pos_types: BTreeMap<String, String>,
     pub(super) inflection_form_keys: BTreeMap<String, String>,
     pub(super) rules: Vec<ConstructionRuleSpec>,
@@ -1018,6 +1047,8 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
     sorted_relation_rules.sort_by(|a, b| b.priority.cmp(&a.priority).then_with(|| a.id.cmp(&b.id)));
     let mut cat = CompiledCatalog {
         catalog_revision: parsed.catalog_revision,
+        catalog_generated_at: parsed.catalog_generated_at,
+        entry_revisions: parsed.entry_revisions.into_iter().collect(),
         construction_pos_types: parsed.construction_pos_types,
         inflection_form_keys: parsed.inflection_form_keys,
         max_anchor_lookback: Vec::with_capacity(parsed.rules.len()),
@@ -1032,7 +1063,32 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
         collocation_rules: Vec::new(),
         correlative_rules: Vec::new(),
     };
+    let mut fallback_hashers: BTreeMap<String, crate::external::FastHasher128> = BTreeMap::new();
+    let hash_pool = |h: &mut crate::external::FastHasher128,
+                     pool: Option<&crate::disambiguation::DisambiguationPool>| {
+        if let Some(p) = pool {
+            h.update_str(&p.default_sense_id);
+            h.update_usize(p.candidate_pool.len());
+            for c in &p.candidate_pool {
+                h.update_str(c);
+            }
+            h.update_usize(p.hard_branches.len());
+            for hb in &p.hard_branches {
+                h.update_str(hb);
+            }
+        }
+    };
     for rule in &cat.rules {
+        if !cat.entry_revisions.contains_key(&rule.entry_id) {
+            let h = fallback_hashers
+                .entry(rule.entry_id.clone())
+                .or_insert_with(crate::external::FastHasher128::new);
+            h.update_str("c");
+            h.update_str(&rule.id);
+            h.update_str(&rule.entry_id);
+            h.update(&[rule.deterministic as u8]);
+            hash_pool(h, rule.disambiguation_pool.as_ref());
+        }
         if let Some(pool) = &rule.disambiguation_pool {
             cat.disambiguation_by_rule_id
                 .entry(rule.id.clone())
@@ -1040,6 +1096,26 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
         }
     }
     for rule in &cat.relation_rules {
+        if !cat.entry_revisions.contains_key(&rule.entry_id) {
+            let h = fallback_hashers
+                .entry(rule.entry_id.clone())
+                .or_insert_with(crate::external::FastHasher128::new);
+            h.update_str("r");
+            h.update_str(&rule.id);
+            h.update_str(&rule.entry_id);
+            if let Some(def) = &rule.default_sense_id {
+                h.update_str(def);
+            }
+            for b in &rule.sense_branches {
+                if let Some(s) = &b.sense_id {
+                    h.update_str(s);
+                }
+                if let Some(w) = &b.when {
+                    h.update_str(w);
+                }
+            }
+            hash_pool(h, rule.disambiguation_pool.as_ref());
+        }
         if let Some(pool) = &rule.disambiguation_pool {
             cat.disambiguation_by_rule_id
                 .entry(rule.id.clone())
@@ -1047,11 +1123,25 @@ fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
         }
     }
     for rule in &cat.morphology_group_rules {
+        if !cat.entry_revisions.contains_key(&rule.entry_id) {
+            let h = fallback_hashers
+                .entry(rule.entry_id.clone())
+                .or_insert_with(crate::external::FastHasher128::new);
+            h.update_str("g");
+            h.update_str(&rule.id);
+            h.update_str(&rule.entry_id);
+            hash_pool(h, rule.disambiguation_pool.as_ref());
+        }
         if let Some(pool) = &rule.disambiguation_pool {
             cat.disambiguation_by_rule_id
                 .entry(rule.id.clone())
                 .or_insert_with(|| build_disambiguation_entry(pool));
         }
+    }
+    for (entry_id, hasher) in fallback_hashers {
+        cat.entry_revisions
+            .entry(entry_id)
+            .or_insert_with(|| hasher.finish_hex());
     }
     for (idx, rule) in cat.rules.iter().enumerate() {
         let mut lookback = 3usize;
