@@ -1,0 +1,766 @@
+//! 并行文本段提取、定向局部刷新、全书重析与裁决点持久化。
+use super::*;
+
+impl Workspace {
+    pub fn has_cached_plan(&self, book: &str, stamp: FileStamp) -> bool {
+        self.recent_plans
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|entry| entry.plan.id == book && entry.stamp == Some(stamp))
+    }
+
+    pub(super) fn verify_book_version_ready(&self, book: &str, text_version: &str) -> Result<()> {
+        let display_v = self.display_version_for(book)?;
+        if display_v != text_version {
+            return Err("书籍正文已更新，请先重锚坐标至新版正文再刷新".into());
+        }
+        let exists = self.with_read_db(|db| {
+            Ok(db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM corpus WHERE book=? AND version=?)",
+                params![book, text_version],
+                |r| r.get::<_, bool>(0),
+            )?)
+        })?;
+        if !exists {
+            return Err("书籍正文已更新，请重新打开该书".into());
+        }
+        Ok(())
+    }
+
+    pub fn refresh_unit_cached(
+        &self,
+        service: &AnalysisService,
+        book: &str,
+        index: usize,
+    ) -> Result<Value> {
+        let plan = self.plan(book)?;
+        self.verify_book_version_ready(book, &plan.text_version)?;
+        self.extract_unit_with_mode(service, &plan, index, true)
+    }
+
+    pub fn refresh_unit(
+        &self,
+        service: &AnalysisService,
+        book: &str,
+        text: &str,
+        index: usize,
+    ) -> Result<Value> {
+        let digest = readux_nlp::external::text_digest(text);
+        let cached = self
+            .recent_plans
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|p| p.plan.id == book && p.plan.text_version == digest)
+            .map(|p| Arc::clone(&p.plan));
+        let plan = match cached {
+            Some(existing) => existing,
+            None => Arc::new(DocumentPlan::new(
+                Some(book.to_owned()),
+                text,
+                Default::default(),
+            )),
+        };
+        self.verify_book_version_ready(book, &plan.text_version)?;
+        self.extract_unit_with_mode(service, &plan, index, true)
+    }
+
+    pub(super) fn resolve_plan_for_book<F>(
+        &self,
+        book: &str,
+        load_text: &F,
+    ) -> Result<Arc<DocumentPlan>>
+    where
+        F: Fn(&str) -> Result<String>,
+    {
+        if let Ok(existing) = self.plan(book) {
+            return Ok(existing);
+        }
+        if let Some(cached) = self
+            .recent_plans
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|p| p.plan.id == book)
+            .map(|p| Arc::clone(&p.plan))
+        {
+            return Ok(cached);
+        }
+        let text = load_text(book)?;
+        Ok(Arc::new(DocumentPlan::new(
+            Some(book.to_owned()),
+            &text,
+            Default::default(),
+        )))
+    }
+
+    /// 并行分批分析指定文本段并按批次提交写入，支持取消标志与进度回调 `(done_units, total_units, processed_decisions)`。
+    pub(super) fn run_parallel_book_units<F>(
+        &self,
+        service: &AnalysisService,
+        plan: &Arc<DocumentPlan>,
+        targets: &[usize],
+        bypass_layer_b: bool,
+        run_catalog_migrate: bool,
+        mut on_progress: F,
+    ) -> Result<(usize, usize, usize, bool)>
+    where
+        F: FnMut(usize, usize, usize),
+    {
+        let valid_targets: Vec<usize> = targets
+            .iter()
+            .copied()
+            .filter(|&u| u < plan.units.len())
+            .collect();
+        let total_units = valid_targets.len();
+        if total_units == 0 {
+            return Ok((0, 0, 0, false));
+        }
+
+        let book = &plan.id;
+        let v = version(plan);
+        let generation = service.cancellation().load(Ordering::Relaxed);
+        let mut done_units = 0usize;
+        let mut processed_decisions = 0usize;
+        let mut syntax_ok_units = 0usize;
+        let mut cancelled = false;
+        let chunk_size = 16usize;
+
+        for chunk in valid_targets.chunks(chunk_size) {
+            if self.batch_cancel.load(Ordering::Relaxed) {
+                cancelled = true;
+                break;
+            }
+            let workers = std::thread::available_parallelism()
+                .map(usize::from)
+                .unwrap_or(4)
+                .clamp(1, 8)
+                .min(chunk.len());
+            let cursor = std::sync::atomic::AtomicUsize::new(0);
+            let analyzed: Mutex<
+                Vec<
+                    std::result::Result<
+                        (
+                            usize,
+                            usize,
+                            [usize; 2],
+                            Arc<readux_nlp::model::UnifiedDocument>,
+                        ),
+                        String,
+                    >,
+                >,
+            > = Mutex::new(Vec::with_capacity(chunk.len()));
+
+            std::thread::scope(|scope| {
+                for _ in 0..workers {
+                    scope.spawn(|| loop {
+                        if self.batch_cancel.load(Ordering::Relaxed) {
+                            break;
+                        }
+                        let pos = cursor.fetch_add(1, Ordering::Relaxed);
+                        let Some(&unit_idx) = chunk.get(pos) else {
+                            break;
+                        };
+                        let unit = &plan.units[unit_idx];
+                        let start = unit.context_range[0];
+                        let range = unit.anchor.char_range.map(|x| x - start);
+                        let (prepared, routing) = plan.unit_input(unit_idx);
+                        let item = service
+                            .engine()
+                            .analyze_language_for_annotation(
+                                &prepared,
+                                routing,
+                                range,
+                                generation,
+                                bypass_layer_b,
+                            )
+                            .map(|doc| (unit_idx, start, range, doc));
+                        analyzed.lock().unwrap().push(item);
+                    });
+                }
+            });
+
+            let mut results = Vec::with_capacity(chunk.len());
+            for item in analyzed.into_inner().unwrap() {
+                results.push(item.map_err(std::io::Error::other)?);
+            }
+            results.sort_by_key(|(unit_idx, _, _, _)| *unit_idx);
+
+            if !results.is_empty() {
+                let mut chunk_decisions = 0usize;
+                let mut chunk_syntax_ok = 0usize;
+                let batch_count = results.len();
+                self.with_write_db(|db| {
+                    let tx = db.transaction()?;
+                    if run_catalog_migrate {
+                        migrate_catalog_suffix_if_needed(&tx, book, &v)?;
+                    }
+                    for (unit_idx, start, range, doc) in results {
+                        if !doc.external_sources.is_empty() {
+                            chunk_syntax_ok += 1;
+                        }
+                        let sentence_starts: Vec<_> = doc
+                            .phrase
+                            .logical_sentences
+                            .iter()
+                            .map(|s| s.char_range[0])
+                            .collect();
+                        chunk_decisions += doc
+                            .disambiguation
+                            .decisions
+                            .iter()
+                            .filter(|d| {
+                                (range[0]..range[1]).contains(&d.point.target_char_range[0])
+                            })
+                            .count();
+                        Self::persist_unit_decisions(
+                            &tx,
+                            book,
+                            &v,
+                            unit_idx,
+                            start,
+                            range,
+                            &doc.text,
+                            &doc.disambiguation,
+                            &sentence_starts,
+                        )?;
+                    }
+                    tx.commit()?;
+                    Ok(())
+                })?;
+                done_units += batch_count;
+                processed_decisions += chunk_decisions;
+                syntax_ok_units += chunk_syntax_ok;
+                on_progress(done_units, total_units, processed_decisions);
+            }
+
+            if self.batch_cancel.load(Ordering::Relaxed) {
+                cancelled = true;
+                break;
+            }
+        }
+
+        Ok((done_units, processed_decisions, syntax_ok_units, cancelled))
+    }
+
+    /// 后端并行分批抽取当前书籍文本段（支持仅待抽取或全书重抽），支持进度回调与取消。
+    pub fn extract_batch<F>(
+        &self,
+        service: &AnalysisService,
+        book: &str,
+        max_units: Option<usize>,
+        mode: &str,
+        mut on_progress: F,
+    ) -> Result<Value>
+    where
+        F: FnMut(usize, usize, usize),
+    {
+        self.batch_cancel.store(false, Ordering::SeqCst);
+        let plan = self.plan(book)?;
+        let cur_v = version(&plan);
+        let display_v = self.display_version_for(book)?;
+        if display_v != cur_v {
+            return Err("书籍正文已更新，请先重锚坐标至新版正文再抽取".into());
+        }
+
+        let already_done: std::collections::HashSet<usize> = self.with_read_db(|db| {
+            let mut stmt = db.prepare("SELECT unit FROM units WHERE book=?1 AND version=?2")?;
+            let units = stmt
+                .query_map(params![book, cur_v], |r| r.get::<_, usize>(0))?
+                .collect::<rusqlite::Result<std::collections::HashSet<usize>>>()?;
+            Ok(units)
+        })?;
+
+        let include_all = mode == "all";
+        let mut targets: Vec<usize> = (0..plan.units.len())
+            .filter(|u| include_all || !already_done.contains(u))
+            .collect();
+        if let Some(limit) = max_units {
+            targets.truncate(limit);
+        }
+
+        let (processed_units, decisions, _, cancelled) =
+            self.run_parallel_book_units(service, &plan, &targets, false, false, &mut on_progress)?;
+
+        let done = self.with_read_db(|db| {
+            let mut stmt =
+                db.prepare("SELECT unit FROM units WHERE book=?1 AND version=?2 ORDER BY unit")?;
+            let units = stmt
+                .query_map(params![book, cur_v], |r| r.get::<_, usize>(0))?
+                .collect::<rusqlite::Result<Vec<usize>>>()?;
+            Ok(units)
+        })?;
+
+        Ok(json!({
+            "done": done,
+            "done_count": done.len(),
+            "total": plan.units.len(),
+            "processed_units": processed_units,
+            "decisions": decisions,
+            "cancelled": cancelled,
+        }))
+    }
+
+    pub(super) fn refresh_plan_targets<F>(
+        &self,
+        service: &AnalysisService,
+        plan: &Arc<DocumentPlan>,
+        targets: &[usize],
+        mut on_progress: F,
+    ) -> Result<Value>
+    where
+        F: FnMut(usize, usize, usize),
+    {
+        let (refreshed_units, decisions, syntax_ok_units, cancelled) =
+            self.run_parallel_book_units(service, plan, targets, true, true, &mut on_progress)?;
+        Ok(json!({
+            "refreshed_units": refreshed_units,
+            "target_units": targets.len(),
+            "decisions": decisions,
+            "syntax_ok_units": syntax_ok_units,
+            "cancelled": cancelled,
+        }))
+    }
+
+    /// 全书并行重析：绕过 Layer B 缓存重新分析当前书籍的全部文本段。
+    pub fn refresh_all_units<F>(
+        &self,
+        service: &AnalysisService,
+        book: &str,
+        on_progress: F,
+    ) -> Result<Value>
+    where
+        F: FnMut(usize, usize, usize),
+    {
+        self.batch_cancel.store(false, Ordering::SeqCst);
+        let plan = self.plan(book)?;
+        let cur_v = version(&plan);
+        let display_v = self.display_version_for(book)?;
+        if display_v != cur_v {
+            return Err("书籍正文已更新，请先重锚坐标至新版正文再刷新".into());
+        }
+        let targets: Vec<usize> = (0..plan.units.len()).collect();
+        self.refresh_plan_targets(service, &plan, &targets, on_progress)
+    }
+
+    /// 定向局部刷新：按词条/层级或当前页涉及文本段并行重析（绕过 Layer B 缓存）。
+    pub fn refresh_units_targeted<F>(
+        &self,
+        service: &AnalysisService,
+        book: &str,
+        layer: &str,
+        category: &str,
+        unit_indices: Option<&[usize]>,
+        on_progress: F,
+    ) -> Result<Value>
+    where
+        F: FnMut(usize, usize, usize),
+    {
+        self.batch_cancel.store(false, Ordering::SeqCst);
+        let plan = self.plan(book)?;
+        let cur_v = version(&plan);
+        let display_v = self.display_version_for(book)?;
+        if display_v != cur_v {
+            return Err("书籍正文已更新，请先重锚坐标至新版正文再刷新".into());
+        }
+
+        let targets: Vec<usize> = if let Some(explicit) = unit_indices {
+            let mut set: Vec<usize> = explicit
+                .iter()
+                .copied()
+                .filter(|&u| u < plan.units.len())
+                .collect();
+            set.sort_unstable();
+            set.dedup();
+            set
+        } else {
+            self.with_read_db(|db| {
+                if !category.is_empty() || !layer.is_empty() {
+                    let mut stmt = db.prepare(
+                        "SELECT DISTINCT unit FROM samples
+                         WHERE book=?1 AND version=?2 AND archived=0
+                           AND (?3='' OR layer=?3) AND (?4='' OR category=?4)
+                         ORDER BY unit",
+                    )?;
+                    let units = stmt
+                        .query_map(params![book, cur_v, layer, category], |r| {
+                            r.get::<_, usize>(0)
+                        })?
+                        .collect::<rusqlite::Result<Vec<usize>>>()?;
+                    Ok(units)
+                } else {
+                    let mut stmt = db.prepare(
+                        "SELECT DISTINCT unit FROM samples
+                         WHERE book=?1 AND version=?2 AND archived=0 AND stale=2
+                         ORDER BY unit",
+                    )?;
+                    let units = stmt
+                        .query_map(params![book, cur_v], |r| r.get::<_, usize>(0))?
+                        .collect::<rusqlite::Result<Vec<usize>>>()?;
+                    Ok(units)
+                }
+            })?
+        };
+
+        self.refresh_plan_targets(service, &plan, &targets, on_progress)
+    }
+
+    /// 批量并行重析存在未命中样本（`stale = 2`）的文本段，显式绕过 Layer B 缓存以使用最新规则与分析代码。
+    pub fn refresh_stale_units<F>(
+        &self,
+        service: &AnalysisService,
+        book_filter: Option<&str>,
+        load_text: F,
+    ) -> Result<Value>
+    where
+        F: Fn(&str) -> Result<String>,
+    {
+        self.refresh_stale_units_with_progress(service, book_filter, load_text, |_, _, _| {})
+    }
+
+    /// 带进度回调的未命中段并行重析，支持按全库任务汇总进度与中途取消。
+    pub fn refresh_stale_units_with_progress<F, P>(
+        &self,
+        service: &AnalysisService,
+        book_filter: Option<&str>,
+        load_text: F,
+        mut on_progress: P,
+    ) -> Result<Value>
+    where
+        F: Fn(&str) -> Result<String>,
+        P: FnMut(usize, usize, usize),
+    {
+        self.batch_cancel.store(false, Ordering::SeqCst);
+        let pairs: Vec<(String, usize)> = self.with_read_db(|db| {
+            let rows = db
+                .prepare(
+                    "SELECT DISTINCT book, unit FROM samples
+                     WHERE archived=0 AND stale=2 AND (?1 IS NULL OR book=?1)
+                     ORDER BY book, unit",
+                )?
+                .query_map([book_filter], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, usize>(1)?))
+                })?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(rows)
+        })?;
+
+        if pairs.is_empty() {
+            return Ok(
+                json!({ "refreshed_units": 0, "books": 0, "decisions": 0, "cancelled": false }),
+            );
+        }
+
+        let total_units = pairs.len();
+        let mut by_book: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+        for (book, unit) in pairs {
+            by_book.entry(book).or_default().push(unit);
+        }
+
+        let mut total_done = 0usize;
+        let mut total_decisions = 0usize;
+        let mut total_syntax_ok = 0usize;
+        let mut cancelled_all = false;
+        let book_count = by_book.len();
+        for (book, units) in by_book {
+            let plan = self.resolve_plan_for_book(&book, &load_text)?;
+            let done_base = total_done;
+            let decisions_base = total_decisions;
+            let (done, decisions, syntax_ok, cancelled) = self.run_parallel_book_units(
+                service,
+                &plan,
+                &units,
+                true,
+                true,
+                |book_done, _, book_decisions| {
+                    on_progress(
+                        done_base + book_done,
+                        total_units,
+                        decisions_base + book_decisions,
+                    );
+                },
+            )?;
+            total_done += done;
+            total_decisions += decisions;
+            total_syntax_ok += syntax_ok;
+            if cancelled {
+                cancelled_all = true;
+                break;
+            }
+        }
+
+        Ok(json!({
+            "refreshed_units": total_done,
+            "target_units": total_units,
+            "books": book_count,
+            "decisions": total_decisions,
+            "syntax_ok_units": total_syntax_ok,
+            "cancelled": cancelled_all,
+        }))
+    }
+
+    pub fn extract(&self, service: &AnalysisService, book: &str, index: usize) -> Result<Value> {
+        let plan = self.plan(book)?;
+        self.extract_unit_with_mode(service, &plan, index, false)
+    }
+
+    pub(super) fn extract_unit_with_mode(
+        &self,
+        service: &AnalysisService,
+        plan: &DocumentPlan,
+        index: usize,
+        bypass_layer_b: bool,
+    ) -> Result<Value> {
+        let book = &plan.id;
+        let v = version(plan);
+        let unit = plan.units.get(index).ok_or("分析范围超出正文")?;
+        let start = unit.context_range[0];
+        let range = unit.anchor.char_range.map(|x| x - start);
+        let (prepared, routing) = plan.unit_input(index);
+        let generation = service.cancellation().load(Ordering::Relaxed);
+        let doc = service.engine().analyze_language_for_annotation(
+            &prepared,
+            routing,
+            range,
+            generation,
+            bypass_layer_b,
+        )?;
+        let rows = self.with_write_db(|db| {
+            let tx = db.transaction()?;
+            let sentence_starts: Vec<_> = doc
+                .phrase
+                .logical_sentences
+                .iter()
+                .map(|s| s.char_range[0])
+                .collect();
+            Self::persist_unit_decisions(
+                &tx,
+                book,
+                &v,
+                index,
+                start,
+                range,
+                &doc.text,
+                &doc.disambiguation,
+                &sentence_starts,
+            )?;
+            tx.commit()?;
+            Self::rows(db, book, &v, Some(index))
+        })?;
+        Ok(json!({"rows": rows, "syntax": !doc.external_sources.is_empty()}))
+    }
+
+    /// 将单个分析单元的裁决点写入事务，分离冷负载并物理清理未编辑的失效待标注行。
+    pub(super) fn persist_unit_decisions(
+        tx: &Connection,
+        book: &str,
+        v: &str,
+        index: usize,
+        start: usize,
+        range: [usize; 2],
+        text: &str,
+        disambiguation: &readux_nlp::disambiguation::DisambiguationArtifact,
+        sentence_starts: &[usize],
+    ) -> Result<()> {
+        use rusqlite::OptionalExtension;
+
+        let chars: Vec<_> = text.chars().collect();
+        let slice = |a: usize, b: usize| chars[a..b].iter().collect::<String>();
+
+        tx.execute(
+            "UPDATE samples SET stale=stale+10 WHERE book=? AND version=? AND unit=? AND archived=0",
+            params![book, v, index],
+        )?;
+
+        // 仅当本段存在人工触碰过的历史样本且旧句子载体发生变化时，才分配独立 context_version，否则直接复用主版本号。
+        let has_edited_existing: bool = tx.query_row(
+            "SELECT EXISTS(
+                SELECT 1 FROM samples
+                WHERE book=?1 AND version=?2 AND unit=?3 AND archived=0
+                  AND (status!='pending' OR selected IS NOT NULL OR suggestion IS NOT NULL
+                       OR scores IS NOT NULL OR coalesce(note,'')!='' OR reason IS NOT NULL)
+            )",
+            params![book, v, index],
+            |r| r.get(0),
+        )?;
+
+        let mut context_ver = v.to_owned();
+        let mut allocated_fresh = false;
+        let mut prepared_sentences: HashMap<usize, (Vec<u8>, i64)> = HashMap::new();
+
+        for record in &disambiguation.decisions {
+            let point = &record.point;
+            let [a, _b] = point.target_char_range;
+            if !(range[0]..range[1]).contains(&a) {
+                continue;
+            }
+            let i = point.logical_sentence_idx;
+            let sentence = &disambiguation.sentences[i];
+            if !prepared_sentences.contains_key(&i) {
+                let payload = rmp_serde::to_vec_named(sentence)?;
+                let sent_hash = dataset::hash_sentence_64(&dataset::normalize_sentence_key(
+                    &sentence.sentence_text,
+                ));
+                if has_edited_existing && !allocated_fresh {
+                    let existing: Option<(Vec<u8>, usize)> = tx
+                        .query_row(
+                            "SELECT payload, origin FROM contexts
+                             WHERE book=?1 AND version=?2 AND unit=?3 AND sentence=?4",
+                            params![book, v, index, i],
+                            |r| Ok((r.get(0)?, r.get(1)?)),
+                        )
+                        .optional()?;
+                    if let Some((old_payload, old_origin)) = existing {
+                        if old_payload != payload || old_origin != sentence_starts[i] {
+                            let next_seq: i64 = tx.query_row(
+                                "SELECT coalesce(max(rowid),0)+1 FROM contexts",
+                                [],
+                                |r| r.get(0),
+                            )?;
+                            context_ver = format!("{v}/{next_seq}");
+                            allocated_fresh = true;
+                        }
+                    }
+                }
+                prepared_sentences.insert(i, (payload, sent_hash));
+            }
+        }
+
+        let mut inserted_contexts: HashMap<usize, i64> = HashMap::new();
+        for (&i, (payload, sent_hash)) in &prepared_sentences {
+            tx.execute(
+                "INSERT OR REPLACE INTO contexts(book, version, unit, sentence, payload, origin, sentence_hash)
+                 VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![book, &context_ver, index, i, payload, sentence_starts[i], *sent_hash],
+            )?;
+            inserted_contexts.insert(i, *sent_hash);
+        }
+
+        let mut match_stmt = tx.prepare_cached(
+            "SELECT id FROM samples WHERE book=?1 AND version=?2 AND offset=?3
+             AND layer=?4 AND category=?5 AND surface=?6 AND archived=0 AND stale>=10
+             ORDER BY decision_id=?7 DESC, id LIMIT 1",
+        )?;
+        let mut update_sample_stmt = tx.prepare_cached(
+            "UPDATE samples SET unit=?1, sentence=?2, excerpt=?3, rule_id=?4,
+             stale=0, options=?5, decision_id=?6, context_version=?7, sentence_hash=?8
+             WHERE id=?9",
+        )?;
+        let mut insert_sample_stmt = tx.prepare_cached(
+            "INSERT INTO samples(book,version,unit,sentence,offset,decision_id,layer,category,surface,excerpt,rule_id,options,context_version,sentence_hash)
+             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        )?;
+        let mut upsert_payload_stmt = tx.prepare_cached(
+            "INSERT OR REPLACE INTO sample_payloads(sample_id, point) VALUES(?1, ?2)",
+        )?;
+
+        for record in &disambiguation.decisions {
+            let point = &record.point;
+            let [a, b] = point.target_char_range;
+            if !(range[0]..range[1]).contains(&a) {
+                continue;
+            }
+            let i = point.logical_sentence_idx;
+            let sent_hash = inserted_contexts[&i];
+            let (layer, category) = match &point.target {
+                DecisionTarget::L7Attachment { pattern, .. } => ("attachment", pattern.as_str()),
+                DecisionTarget::L9Relation { entry_id, .. } => ("relation", entry_id.as_str()),
+                DecisionTarget::L9Construction { entry_id, .. } => {
+                    ("construction", entry_id.as_str())
+                }
+                DecisionTarget::L9MorphologyGroup { entry_id, .. } => ("group", entry_id.as_str()),
+                DecisionTarget::L4Operator { .. } => ("voice", "passive_potential"),
+            };
+            let surface = slice(a, b);
+            let excerpt = slice(a.saturating_sub(20), (b + 26).min(chars.len()));
+            let point_blob = rmp_serde::to_vec_named(point)?;
+            let matched_id: Option<i64> = match_stmt
+                .query_row(
+                    params![
+                        book,
+                        v,
+                        start + a,
+                        layer,
+                        category,
+                        &surface,
+                        &point.decision_id
+                    ],
+                    |r| r.get(0),
+                )
+                .optional()?;
+
+            if let Some(sid) = matched_id {
+                update_sample_stmt.execute(params![
+                    index,
+                    i,
+                    excerpt,
+                    rule_id(point),
+                    options(point),
+                    point.decision_id,
+                    &context_ver,
+                    sent_hash,
+                    sid
+                ])?;
+                upsert_payload_stmt.execute(params![sid, point_blob])?;
+            } else {
+                insert_sample_stmt.execute(params![
+                    book,
+                    v,
+                    index,
+                    i,
+                    start + a,
+                    point.decision_id,
+                    layer,
+                    category,
+                    surface,
+                    excerpt,
+                    rule_id(point),
+                    options(point),
+                    &context_ver,
+                    sent_hash
+                ])?;
+                let sid = tx.last_insert_rowid();
+                upsert_payload_stmt.execute(params![sid, point_blob])?;
+            }
+        }
+        tx.execute(
+            "INSERT OR IGNORE INTO units VALUES(?,?,?)",
+            params![book, v, index],
+        )?;
+        tx.execute(
+            "DELETE FROM sample_payloads
+             WHERE sample_id IN (
+                 SELECT id FROM samples
+                 WHERE book=?1 AND version=?2 AND unit=?3 AND archived=0 AND stale>=10
+                   AND status='pending' AND selected IS NULL AND suggestion IS NULL
+                   AND scores IS NULL AND coalesce(note,'')='' AND reason IS NULL
+             )",
+            params![book, v, index],
+        )?;
+        tx.execute(
+            "DELETE FROM samples
+             WHERE book=?1 AND version=?2 AND unit=?3 AND archived=0 AND stale>=10
+               AND status='pending' AND selected IS NULL AND suggestion IS NULL
+               AND scores IS NULL AND coalesce(note,'')='' AND reason IS NULL",
+            params![book, v, index],
+        )?;
+        tx.execute(
+            "UPDATE samples SET stale=2 WHERE book=? AND version=? AND unit=? AND archived=0 AND stale>=10",
+            params![book, v, index],
+        )?;
+        tx.execute(
+            "DELETE FROM contexts AS c
+             WHERE c.book=?1 AND c.unit=?2
+               AND NOT EXISTS(
+                   SELECT 1 FROM samples s
+                   WHERE s.book=c.book
+                     AND coalesce(s.context_version, s.version)=c.version
+                     AND s.unit=c.unit
+                     AND s.sentence=c.sentence
+               )",
+            params![book, index],
+        )?;
+        Ok(())
+    }
+}
