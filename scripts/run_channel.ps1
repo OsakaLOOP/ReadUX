@@ -8,7 +8,28 @@ $ErrorActionPreference = "Stop"
 $workspace = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Push-Location $workspace
 $exitCode = 0
-$target = Join-Path $workspace "target"
+function Resolve-SharedCargoTarget([string]$WorkspacePath) {
+    if ($env:CARGO_TARGET_DIR -and $env:CARGO_TARGET_DIR.Trim()) {
+        return [System.IO.Path]::GetFullPath($env:CARGO_TARGET_DIR.Trim())
+    }
+    try {
+        $commonDir = (& git -C $WorkspacePath rev-parse --git-common-dir 2>$null | Out-String).Trim()
+        if ($LASTEXITCODE -eq 0 -and $commonDir) {
+            $resolvedCommon = if ([System.IO.Path]::IsPathRooted($commonDir)) {
+                [System.IO.Path]::GetFullPath($commonDir)
+            } else {
+                [System.IO.Path]::GetFullPath((Join-Path $WorkspacePath $commonDir))
+            }
+            $mainRoot = Split-Path -Path $resolvedCommon -Parent
+            if ($mainRoot -and (Test-Path -LiteralPath $mainRoot)) {
+                return (Join-Path $mainRoot "target")
+            }
+        }
+    } catch { }
+    return (Join-Path $WorkspacePath "target")
+}
+
+$target = Resolve-SharedCargoTarget $workspace
 $targetLimitBytes = 8GB
 
 function Get-DirectoryBytes([string]$Path) {
@@ -70,10 +91,9 @@ function Clear-TargetIfOverLimit {
         throw "target exceeds 8 GiB while a build process is running; cleanup aborted."
     }
 
-    $workspaceRoot = (Resolve-Path $workspace).Path.TrimEnd("\")
     $targetPath = (Resolve-Path $target).Path.TrimEnd("\")
-    if (-not $targetPath.StartsWith($workspaceRoot + "\", [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw "refusing to clean a target path outside the workspace."
+    if (-not $targetPath -or ($targetPath.Length -le 3)) {
+        throw "refusing to clean invalid target path: $targetPath"
     }
 
     # 当前渠道对应的 profile（dev→debug，insider→release）最后清理，其余按最旧优先
@@ -115,10 +135,10 @@ function Stop-PackagedExecutable([string]$ExecutablePath) {
 }
 
 function Create-InsiderPackage {
-    $binary = Join-Path $workspace "target\release\ReadUX.exe"
+    $binary = Join-Path $target "release\ReadUX.exe"
     if (-not (Test-Path -LiteralPath $binary)) { throw "发行程序缺失：$binary" }
     Stop-PackagedExecutable $binary
-    & python -X utf8 "scripts\package_portable.py" --target windows-x64 --binary "target/release/ReadUX.exe" --output "packages" --name "ReadUX-insider-portable-win64"
+    & python -X utf8 "scripts\package_portable.py" --target windows-x64 --binary $binary --output "packages" --name "ReadUX-insider-portable-win64"
     if ($LASTEXITCODE -ne 0) { throw "便携包生成失败：$LASTEXITCODE" }
 }
 
@@ -135,17 +155,18 @@ function Prepare-InstallerResources {
     if ($LASTEXITCODE -ne 0) { throw "安装资源校验失败：$LASTEXITCODE" }
 }
 
+$priorTargetDir = $env:CARGO_TARGET_DIR
 try {
     Clear-TargetIfOverLimit
 
-    $env:CARGO_TARGET_DIR = Join-Path $workspace "target"
+    $env:CARGO_TARGET_DIR = $target
 
     if ($Channel -eq "dev") {
         $env:CARGO_INCREMENTAL = "1"
         Remove-Item Env:VITE_BUILD_CHANNEL -ErrorAction SilentlyContinue
         & npm.cmd run tauri -- dev --config src-tauri/tauri.dev.conf.json
     } else {
-        $env:CARGO_INCREMENTAL = "1"
+        $env:CARGO_INCREMENTAL = "0"
         $env:VITE_BUILD_CHANNEL = "insider"
         Prepare-InstallerResources
         & npm.cmd run tauri -- build --no-bundle
@@ -154,7 +175,11 @@ try {
 
     $exitCode = $LASTEXITCODE
 } finally {
-    Remove-Item Env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue
+    if ($null -ne $priorTargetDir) {
+        $env:CARGO_TARGET_DIR = $priorTargetDir
+    } else {
+        Remove-Item Env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue
+    }
     Remove-Item Env:CARGO_INCREMENTAL -ErrorAction SilentlyContinue
     Remove-Item Env:VITE_BUILD_CHANNEL -ErrorAction SilentlyContinue
     Pop-Location

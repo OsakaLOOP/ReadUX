@@ -1,9 +1,10 @@
 //! L7 基础语言分析综合回归测试（覆盖 L7.0–L7.4 及 targets.rs 联动）。
 //! 包含确定性合成 GiNZA 夹具测试与真实 UniDic 端到端分析测试。
 use readux_core::analysis::{AnalysisService, Request, ResourcePaths};
+use readux_construction::{model::UnifiedDocument, unify::unify_with_sources};
 use readux_nlp::{
     external::{Endpoint, Manifest, NodeKind, RelationKind, SourceArtifact, SourceNode, SourceRelation},
-    model::{Register, UnifiedDocument},
+    model::Register,
     phrase::{
         AnalysisStatus, BasicArgumentRole, BasicCaseMarkerKind, ClauseKind, ModificationMethod,
         PhraseKind, QuoteScopeKind, UdPos, WordFormationKind,
@@ -11,7 +12,6 @@ use readux_nlp::{
     prepare::prepare_text,
     routing::{route_text, RegisterPolicy},
     sources::UniDicProvider,
-    unify::unify_with_sources,
 };
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, path::PathBuf};

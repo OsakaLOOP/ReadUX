@@ -4,9 +4,12 @@ import { createRequire } from "node:module";
 import { performance } from "node:perf_hooks";
 import { resolve } from "node:path";
 
+import { resolveCargoTargetDir } from "./cargo_target.mjs";
+
 const require = createRequire(import.meta.url);
 const ROOT = resolve(import.meta.dirname, "..");
-const wasmPkgPath = resolve(ROOT, "target/wasm-pkg-node/readux_wasm.js");
+const TARGET_DIR = resolveCargoTargetDir(ROOT);
+const wasmPkgPath = resolve(TARGET_DIR, "wasm-pkg-node/readux_wasm.js");
 
 if (!existsSync(wasmPkgPath)) {
   throw new Error(`未找到 WASM Node 包，请先运行 node scripts/build_wasm.mjs (${wasmPkgPath})`);

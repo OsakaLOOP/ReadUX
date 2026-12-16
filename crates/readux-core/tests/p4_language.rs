@@ -1,9 +1,7 @@
 //! 实际 UniDic 活用与 GiNZA 信息变化的定向验收。
 use readux_core::analysis::{AnalysisService, Request, ResourcePaths};
-use readux_nlp::{
-    model::{Register, UnifiedDocument},
-    morphology::MorphologyRole,
-};
+use readux_construction::model::UnifiedDocument;
+use readux_nlp::{model::Register, morphology::MorphologyRole};
 use std::path::PathBuf;
 
 fn analyze(service: &AnalysisService, text: &str) -> UnifiedDocument {

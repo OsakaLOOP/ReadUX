@@ -10,9 +10,12 @@ import sys
 import zipfile
 from pathlib import Path
 
+from cargo_target import resolve_cargo_target_dir
+
 ROOT = Path(__file__).resolve().parents[1]
+TARGET_DIR = resolve_cargo_target_dir(ROOT)
 DEFAULT_LIBRARY = Path(os.environ.get("READUX_LIBRARY_DIR") or (Path.home() / "Documents/ReadUX Library"))
-SERVICE = ROOT / "target/release/readux-nlp.exe"
+SERVICE = TARGET_DIR / ("release/readux-nlp.exe" if sys.platform == "win32" else "release/readux-nlp")
 
 
 def run(label, command):
@@ -79,7 +82,7 @@ def main():
 
     run("活用配置", [sys.executable, "-X", "utf8", "scripts/build_morphology_config.py"])
     if not args.skip_service_build:
-        run("正式分析服务", ["cargo", "build", "--release", "-p", "readux-core", "--bin", "readux-nlp"])
+        run("正式分析服务", ["cargo", "build", "--release", "-p", "readux-cli", "--bin", "readux-nlp"])
     if not SERVICE.is_file():
         raise FileNotFoundError(f"分析服务构建产物不存在：{SERVICE}")
 

@@ -1,0 +1,24 @@
+[package]
+name = "readux-cli"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[[bin]]
+name = "readux-nlp"
+path = "src/bin/readux-nlp.rs"
+
+[[bin]]
+name = "unidic-vibrato-build"
+path = "src/bin/unidic-vibrato-build.rs"
+
+[dependencies]
+flate2 = { workspace = true }
+readux-annotation = { path = "../readux-annotation" }
+readux-construction = { path = "../readux-construction" }
+readux-core = { path = "../readux-core" }
+readux-import = { path = "../readux-import" }
+readux-nlp = { path = "../readux-nlp" }
+readux-storage = { path = "../readux-storage" }
+serde_json = { workspace = true }
+vibrato = { workspace = true }

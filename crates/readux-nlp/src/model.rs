@@ -164,44 +164,14 @@ pub struct RegisterRouting {
     pub runs: Vec<crate::routing::RegisterRun>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct UnifiedDocument {
-    pub schema: String,
-    pub id: String,
-    pub text: String,
-    pub characters: usize,
-    pub preparation: crate::prepare::PreparationMap,
-    pub author_ruby: Vec<crate::prepare::RubyAnnotation>,
-    pub source: SourceAnalysis,
-    pub routing: RegisterRouting,
-    pub ruby_validations: Vec<RubyValidation>,
-    pub morphemes: Vec<MorphemeToken>,
-    pub gaps: Vec<TextGap>,
-    pub structure: crate::structure::StructureArtifact,
-    pub formation: crate::formation::FormationArtifact,
-    pub bunsetsu: crate::bunsetsu::BunsetsuArtifact,
-    pub clause: crate::clause::ClauseArtifact,
-    pub dictionary_candidates: crate::lexical::DictionaryCandidateArtifact,
-    pub grammar: crate::grammar::GrammarArtifact,
-    pub expression: crate::expression::ExpressionArtifact,
-    pub projection: crate::projection::ProjectionArtifact,
-    pub morphology: crate::morphology::MorphologyArtifact,
-    #[serde(default)]
-    pub phrase: crate::phrase::PhraseArtifact,
-    #[serde(default)]
-    pub construction: crate::construction::ConstructionArtifact,
-    #[serde(default)]
-    pub disambiguation: crate::disambiguation::DisambiguationArtifact,
-    #[serde(default)]
-    pub application: crate::application::ApplicationArtifact,
-    #[serde(default)]
-    pub structure_diagnostics: Vec<crate::syntax::AlignmentDiagnostic>,
-    #[serde(default)]
-    pub provider_token_alignments: Vec<crate::alignment::TokenAlignmentArtifact>,
-    #[serde(default)]
-    pub external_sources: Vec<crate::external::SourceArtifact>,
-    pub structure_graph: crate::structure_graph::StructureGraph,
-    #[serde(default)]
-    pub stage_timings: Vec<StageTiming>,
-    pub elapsed_ms: f64,
+/// 供词典查询目标构建消费的 L0–L7 只读视图，隔离 L9 构式与消歧层依赖。
+#[derive(Debug, Clone, Copy)]
+pub struct PreL9DocumentView<'a> {
+    pub id: &'a str,
+    pub text: &'a str,
+    pub morphemes: &'a [MorphemeToken],
+    pub ruby_validations: &'a [RubyValidation],
+    pub formation: &'a crate::formation::FormationArtifact,
+    pub morphology: &'a crate::morphology::MorphologyArtifact,
+    pub phrase: &'a crate::phrase::PhraseArtifact,
 }

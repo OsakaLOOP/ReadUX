@@ -2,7 +2,7 @@
 //! 清理主阅读器未消费的冗余词法列、全量结构图与外部全量节点，降低序列化与传输载荷。
 
 use crate::dictionary::targets::LookupTargetGroup;
-use readux_nlp::model::UnifiedDocument;
+use readux_construction::model::UnifiedDocument;
 
 /// 裁剪 `LookupTargetGroup` 中主阅读器无需直接消费的候选列表、证据链与 `matrix_request` 详情。
 pub fn project_lookup_group(group: &LookupTargetGroup) -> LookupTargetGroup {

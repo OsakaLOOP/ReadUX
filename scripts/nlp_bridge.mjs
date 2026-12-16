@@ -1,13 +1,15 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { resolve } from 'node:path';
+import { resolveCargoTargetDir } from './cargo_target.mjs';
 
 // 本地验收服务器复用一个 Rust 进程，按顺序传递请求及响应。
 export function nlpBridge() {
   return {
     name: 'readux-nlp-bridge',
     configureServer(server) {
-      const executable = resolve('target/debug/readux-nlp.exe');
+      const binName = process.platform === 'win32' ? 'readux-nlp.exe' : 'readux-nlp';
+      const executable = resolve(resolveCargoTargetDir(process.cwd()), 'debug', binName);
       const child = spawn(executable, ['stdio'], { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
       const pending = [];
       let failed;

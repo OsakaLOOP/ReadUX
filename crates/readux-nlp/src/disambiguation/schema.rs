@@ -146,39 +146,3 @@ pub struct DisambiguationArtifact {
     pub sentences: Vec<SentenceInput>,
     pub decisions: Vec<DecisionRecord>,
 }
-
-#[derive(Debug, Clone, Deserialize)]
-pub(crate) struct SenseDisplay {
-    pub label: String,
-    pub gloss: String,
-    pub short_label: Option<String>,
-    pub refined_role_title: Option<String>,
-    pub preserves_l7_label: Option<bool>,
-    pub row_label: Option<String>,
-    pub clause_relation_kind: Option<crate::construction::ClauseRelationKind>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub(crate) struct DisambiguationPool {
-    pub default_tier: DecisionTier,
-    pub default_sense_id: String,
-    pub candidate_pool: Vec<String>,
-    pub hard_branches: Vec<String>,
-    pub sense_display_map: std::collections::BTreeMap<String, SenseDisplay>,
-}
-
-impl DisambiguationPool {
-    pub fn candidates(&self, selected: &mut Option<String>) -> Vec<String> {
-        if !selected
-            .as_ref()
-            .is_some_and(|s| self.candidate_pool.contains(s))
-        {
-            *selected = Some(self.default_sense_id.clone());
-        }
-        self.candidate_pool
-            .iter()
-            .filter(|s| Some(*s) != selected.as_ref())
-            .cloned()
-            .collect()
-    }
-}

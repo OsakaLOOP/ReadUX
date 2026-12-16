@@ -1,0 +1,12 @@
+[package]
+name = "readux-construction"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[dependencies]
+readux-nlp = { path = "../readux-nlp" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }

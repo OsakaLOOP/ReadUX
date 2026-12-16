@@ -25,17 +25,17 @@ use readux_core::{
     reader_markdown,
     session_projection::{project_session_document, project_wasm_lookup_group},
 };
+use readux_construction::{model::UnifiedDocument, unify};
 use readux_nlp::{
     external::{text_digest, SourceArtifact},
     model::{
         FeatureField, ProviderMetadata, ProviderToken, QueryForm, Register, RegisterRouting,
-        SourceAnalysis, SourceRun, UnifiedDocument,
+        SourceAnalysis, SourceRun,
     },
     prepare::{prepare_text, PreparedText},
     routing::{route_text, RegisterPolicy},
     sources::UniDicProvider,
     syntax::SyntaxArtifact,
-    unify,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -698,12 +698,13 @@ impl WasmCoreEngine {
         )?;
 
         let anchor = anchor_range.unwrap_or([0, document.characters]);
+        let view = document.pre_l9_view();
         let (lookup, _) = if !self.mounted_dicts.is_empty() {
-            targets::build_profiled(&self.dict_engine, &document, anchor, &[])?
+            targets::build_profiled(&self.dict_engine, &view, anchor, &[])?
         } else if self.light_target_source.is_configured() {
-            targets::build_profiled(&self.light_target_source, &document, anchor, &[])?
+            targets::build_profiled(&self.light_target_source, &view, anchor, &[])?
         } else {
-            targets::build_profiled(&self.dict_engine, &document, anchor, &[])?
+            targets::build_profiled(&self.dict_engine, &view, anchor, &[])?
         };
 
         Ok(AnalyzedUnitBundle {
@@ -761,7 +762,7 @@ impl WasmCoreEngine {
             frozen_external_bytes,
         )?;
 
-        let prepared_targets = targets::prepare_candidates(&document, anchor)?;
+        let prepared_targets = targets::prepare_candidates(&document.pre_l9_view(), anchor)?;
         if self.mounted_dicts.is_empty() && self.light_target_source.is_configured() {
             let missing = self
                 .light_target_source
@@ -786,8 +787,12 @@ impl WasmCoreEngine {
                     missing_words: missing,
                 });
             }
-            let (lookup, _) =
-                prepared_targets.finish(&self.light_target_source, &document, &[], false)?;
+            let (lookup, _) = prepared_targets.finish(
+                &self.light_target_source,
+                &document.pre_l9_view(),
+                &[],
+                false,
+            )?;
             return Ok(UnitAnalysisStep::Ready {
                 bundle: AnalyzedUnitBundle {
                     document: project_session_document(&document),
@@ -800,7 +805,8 @@ impl WasmCoreEngine {
             });
         }
 
-        let (lookup, _) = prepared_targets.finish(&self.dict_engine, &document, &[], false)?;
+        let (lookup, _) =
+            prepared_targets.finish(&self.dict_engine, &document.pre_l9_view(), &[], false)?;
         self.cache_unit_lookup(plan_handle, unit_index, lookup.clone());
         Ok(UnitAnalysisStep::Ready {
             bundle: AnalyzedUnitBundle {
@@ -831,7 +837,7 @@ impl WasmCoreEngine {
             .ok_or_else(|| format!("未找到挂起的单元分析令牌：{token}"))?;
         let (lookup, _) = pending.prepared_targets.finish(
             &self.light_target_source,
-            &pending.document,
+            &pending.document.pre_l9_view(),
             &[],
             false,
         )?;

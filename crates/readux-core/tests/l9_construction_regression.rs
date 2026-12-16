@@ -1,9 +1,10 @@
 //! L9 构式识别与统一复句关系层真实 UniDic 端到端回归测试。
 use readux_core::analysis::{AnalysisService, Request, ResourcePaths};
-use readux_nlp::{
-    construction::ClauseRelationKind,
-    model::{Register, UnifiedDocument},
+use readux_construction::{
+    construction::{self, ClauseRelationKind},
+    model::UnifiedDocument,
 };
+use readux_nlp::model::Register;
 use std::{collections::HashSet, path::PathBuf};
 
 fn analyze(service: &AnalysisService, text: &str) -> UnifiedDocument {
@@ -175,7 +176,7 @@ fn l9_v3_unified_relations_morphology_groups_and_grammar_index() {
         &service,
         "昨日は静かな日だった。雨が降っていたし、外には出なかった。",
     );
-    assert_eq!(doc.construction.schema, readux_nlp::construction::SCHEMA);
+    assert_eq!(doc.construction.schema, construction::SCHEMA);
 
     // 1. 子域 C：连续活用整行分组应识别「だった」「ていた」「なかった」且绝不屏蔽 L4 算子
     let mg_rules: HashSet<&str> = doc

@@ -285,6 +285,54 @@ def venv_python(venv_dir: Path) -> Path:
     return venv_dir / "bin" / "python"
 
 
+def _is_reparse_or_symlink(path: Path) -> bool:
+    if path.is_symlink():
+        return True
+    if sys.platform == "win32" and path.exists():
+        try:
+            import ctypes
+            FILE_ATTRIBUTE_REPARSE_POINT = 0x0400
+            attrs = ctypes.windll.kernel32.GetFileAttributesW(str(path))
+            return attrs != -1 and bool(attrs & FILE_ATTRIBUTE_REPARSE_POINT)
+        except Exception:
+            return False
+    return False
+
+
+def ensure_shared_cargo_target(
+    repo_root: Path, main_worktree: Path | None, *, quiet: bool
+) -> None:
+    """在二级 worktree 中将 `target/` 链接至主工作区共享目录，避免多份 Gigabytes 重复产物。"""
+    if main_worktree is None or os.environ.get("CARGO_TARGET_DIR"):
+        return
+    shared_target = main_worktree / "target"
+    shared_target.mkdir(parents=True, exist_ok=True)
+    local_target = repo_root / "target"
+    if _is_reparse_or_symlink(local_target):
+        return
+    if local_target.exists():
+        # 若 worktree 本地仅残留空目录则直接替换；非空目录提示清理而不擅自删除。
+        if local_target.is_dir() and not any(local_target.iterdir()):
+            local_target.rmdir()
+        else:
+            if not quiet:
+                print(
+                    f"[提示] 当前 worktree 存在独立 target 目录：{local_target}；"
+                    f"建议清理后执行 `npm run setup:worktree` 以共享 {shared_target}。"
+                )
+            return
+    if sys.platform == "win32":
+        subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(local_target), str(shared_target)],
+            check=True,
+            stdout=subprocess.DEVNULL if quiet else None,
+        )
+    else:
+        os.symlink(shared_target, local_target, target_is_directory=True)
+    if not quiet:
+        print(f"已链接共享 Cargo target：{local_target} -> {shared_target}")
+
+
 def prepare_ginza(main_worktree: Path | None) -> None:
     py = venv_python(GINZA_DIR)
     if py.exists():
@@ -380,6 +428,9 @@ def main() -> int:
 
     if args.with_ginza and not args.link_only:
         prepare_ginza(main_worktree)
+
+    if args.profile in ("dev", "full") or args.link_only:
+        ensure_shared_cargo_target(ROOT, main_worktree, quiet=args.quiet)
 
     if args.link_only:
         if not args.quiet and total_linked:

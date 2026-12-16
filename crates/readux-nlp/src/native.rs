@@ -2,7 +2,6 @@
 //!
 //! provider 读取预处理后的原文，在各自的词法空间中生成结构证据。
 //! UniDic 只在统一层负责字符范围映射和规范查询字段。
-use crate::model::UnifiedDocument;
 use crate::syntax::SyntaxArtifact;
 use serde::{Deserialize, Serialize};
 
@@ -36,11 +35,8 @@ pub struct NativeProviderInput<'a> {
 }
 
 impl<'a> NativeProviderInput<'a> {
-    pub fn from_document(document: &'a UnifiedDocument) -> Self {
-        Self {
-            text: &document.text,
-            characters: document.characters,
-        }
+    pub fn from_parts(text: &'a str, characters: usize) -> Self {
+        Self { text, characters }
     }
 }
 

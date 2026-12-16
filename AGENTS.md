@@ -66,13 +66,13 @@ ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次�
 | 大文件资源同步 | `npm run setup:dev` / `npm run setup:worktree` | 从 `resources-v1` 或本机共享缓存硬链接 UniDic / 词典 / 指南快照 |
 | 统一分级校验 | `npm run check:fast` / `npm run check:rust` / `npm run check:full` | 分别为前端+规则快检（~10s）、Rust 库单测+检查、全量集成+WASM |
 | 前端与后端静默测试 | `npm run test:ui:quiet`、`npm run test:backend:quiet` | 通过时仅输出 1 行汇总；CI 兼容入口为 `test:ui` / `test:backend` |
-| Rust 核心测试与编译检查 | `cargo test -p readux-nlp --lib -q`、`cargo check -p readux-core -q`、`npm run check:tauri` | 编译或更改规则配置前须先执行对应 `*:build` |
+| Rust 核心测试与编译检查 | `cargo test -p readux-nlp -p readux-construction --lib -q`、`cargo check -p readux-core -q`、`npm run check:tauri` | 编译或更改规则配置前须先执行对应 `*:build` |
 | 前端类型检查与构建 | `npx vue-tsc --noEmit`、`npm run build` | `build` 自动执行规则编译与静态资源打包 |
 | WASM 构建与一致性检查 | `npm run wasm:build`、`npm run wasm:verify` | 构建 `readux-wasm` 并核验协议对齐 |
 | 本地预览与调试 | `npm run frontend:dev` / `npm run l7:dev` / `npm run acceptance` / `npm run dev` | 分别为静态前端、L7 观察台、NLP bridge、Windows 桌面开发渠道 |
 | 低噪音单句诊断 | `python -X utf8 scripts/inspect_l9_sentence.py [--ginza] "例句"` | 紧凑打印 Morphemes 与 L4/L7/L9 核心字段（加 `--ginza` 启用 GiNZA 依存；改源码后加 `--build`） |
 | 规则/词条精准查询 | `python -X utf8 scripts/inspect_json_summary.py --id <id>` | 按规则或词条 ID 抽取源 JSON，避免通读大文件 |
-| 原始单句 JSON（按需） | `cargo run -p readux-core --bin readux-nlp -- inspect cwj "例句"` | 仅在需导出全量 `UnifiedDocument` 供脚本读取时使用 |
+| 原始单句 JSON（按需） | `cargo run -p readux-cli --bin readux-nlp -- inspect cwj "例句"` | 仅在需导出全量 `UnifiedDocument` 供脚本读取时使用 |
 
 ---
 
@@ -80,12 +80,12 @@ ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次�
 
 | 领域 | 核心源码与配置路径 |
 | --- | --- |
-| **统一协议与装配** | `crates/readux-nlp/src/model.rs`、`crates/readux-nlp/src/unify.rs`、`src/types/nlp.ts` |
+| **统一协议与装配** | `crates/readux-nlp/src/{model,unify}.rs`、`crates/readux-construction/src/{model,unify}.rs`、`src/types/nlp.ts` |
 | **L4 活用状态机** | `crates/readux-nlp/src/morphology.rs`、`morphology_machine/{mod,state,executors,insertion,paths,tests}.rs`、`morphology_config.rs` |
 | **L7 句法结构** | `crates/readux-nlp/src/phrase/{mod,identity,word_formation,bunsetsu,clause}.rs`、`phrase/structure/` |
-| **L9 句级语法解释 (`v3`)** | `crates/readux-nlp/src/construction/`、`construction_relations/`、`construction_morphology_groups.rs` |
+| **L9 句级语法解释 (`v3`)** | `crates/readux-construction/src/{construction/,construction_relations/,construction_morphology_groups.rs,disambiguation.rs}` |
 | **规则与词条数据源** | `configs/unidic-nlp/morphology/source/`（[README](configs/unidic-nlp/morphology/source/README.md)）、`configs/unidic-nlp/constructions/source/`（[README](configs/unidic-nlp/constructions/source/README.md)） |
-| **核心引擎与词典** | `crates/readux-core/src/{analysis_engine,document_session,document_plan}.rs`、`crates/readux-core/src/dictionary/{target_source,targets/,lookup/,kdict/}` |
+| **核心引擎与子域库** | `crates/readux-core/src/{analysis_engine,document_session,cache_v2,frozen_sources}.rs`、`crates/readux-dictionary/`、`crates/readux-import/`、`crates/readux-storage/`、`crates/readux-system1/`、`crates/readux-annotation/`、`crates/readux-cli/` |
 | **共用阅读器与句法层** | `src/components/reader/{ReaderExplanationDock,ReaderSettingsModals,ReaderFindModal}.vue`、`src/components/reader/syntax/SyntaxOverlaySvg.vue`、`src/reader/syntax/overlayLayout/` |
 | **滚动阅读器端** | `src/components/reader/ReaderDocumentView.vue`、`src/composables/reader/scroll/`、`src/components/reader/syntax/ParagraphSyntaxOverlay.vue` |
 | **分页阅读器端** | `src/components/reader/paged/PagedReaderView.vue`、`src/composables/reader/paged/`、`src/components/reader/paged/PagedSyntaxOverlay.vue` |

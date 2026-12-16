@@ -16,12 +16,12 @@ use readux_core::{
     output,
     reader_markdown::compile_analysis_text,
 };
+use readux_construction::unify;
 use readux_nlp::{
     model::{ProviderMetadata, ProviderToken, QueryForm, SourceAnalysis, SourceRun},
     prepare::prepare_text,
     routing::{route_text, RegisterPolicy},
     sources::parse_fields,
-    unify,
 };
 use std::{
     collections::HashSet,
@@ -172,9 +172,10 @@ fn starter_kdict_engine_matches_desktop_sqlite_engine() {
     let source = synthetic_source_for_starter();
     let doc = unify::unify(&prepared, source, routing).unwrap();
 
-    let (d_group, _) = targets::build_profiled(&desktop, &doc, [0, doc.characters], &[]).unwrap();
+    let (d_group, _) =
+        targets::build_profiled(&desktop, &doc.pre_l9_view(), [0, doc.characters], &[]).unwrap();
     let (w_group, _) =
-        targets::build_profiled(&wasm_kdict, &doc, [0, doc.characters], &[]).unwrap();
+        targets::build_profiled(&wasm_kdict, &doc.pre_l9_view(), [0, doc.characters], &[]).unwrap();
     assert_eq!(d_group.outer_targets.len(), w_group.outer_targets.len());
     for (dt, wt) in d_group.outer_targets.iter().zip(&w_group.outer_targets) {
         assert_eq!(dt.char_range, wt.char_range);
