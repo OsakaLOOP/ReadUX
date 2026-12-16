@@ -128,11 +128,7 @@ pub(super) fn build_basic_case_relations(
                     )
                     && (is_adnominal_case_combination(arg_b, &case_surf, token_identities)
                         || case_surf == "の"
-                        || (arg_b.dep_label.as_deref() == Some("acl")
-                            && matches!(
-                                case_surf.as_str(),
-                                "という" | "といった" | "と云う" | "と云った" | "と言う" | "と言った" | "と謂う" | "と謂った"
-                            ))
+                        || crate::phrase::is_toiu_appositive_surface(&case_surf)
                         || arg_b
                             .attachments
                             .case_morpheme_indices
@@ -141,22 +137,6 @@ pub(super) fn build_basic_case_relations(
         let is_root_adnominal_compound_case = arg_b.dep_label.as_deref() == Some("ROOT")
             && is_adnominal_compound_case_surface(&case_surf);
         if is_adnominal_case_skip || is_root_adnominal_compound_case {
-            continue;
-        }
-        // 跳过副词性「〜と」（含 advmod、L4 adverb_to 算子及副詞/形状詞-タリ＋と）
-        let is_adverbial_to_arg = arg_b.attachments.case_morpheme_indices.len() == 1 && {
-            let m = arg_b.attachments.case_morpheme_indices[0];
-            morphemes[m].surface == "と"
-                && (arg_b.dep_label.as_deref() == Some("advmod")
-                    || l4_adverb_to_morphemes.contains(&m)
-                    || arg_b.head_identity.ud_pos == UdPos::Adv
-                    || arg_b.head_morpheme_indices.iter().any(|&hm| {
-                        morphemes[hm].pos[0].as_deref() == Some("副詞")
-                            || (morphemes[hm].pos[0].as_deref() == Some("形状詞")
-                                && morphemes[hm].pos[1].as_deref() == Some("タリ"))
-                    }))
-        };
-        if is_adverbial_to_arg {
             continue;
         }
 
@@ -347,6 +327,45 @@ pub(super) fn build_basic_case_relations(
                 .max()
                 .is_some_and(|max_aux| marker_indices.iter().all(|&m| m < max_aux))
         {
+            continue;
+        }
+        // 跳过副词性/情态修饰/词汇化/训读送假名「〜と」（结合目标谓语与「を」宾语状态，兼容有/无 GiNZA 模式）
+        let adverb_target_idx = predicate_idx.or_else(|| {
+            arg_b
+                .dep_target_bunsetsu_id
+                .as_deref()
+                .and_then(|id| id_to_b_idx.get(id).copied())
+        });
+        let target_has_wo_object = adverb_target_idx.is_some_and(|idx| {
+            predicates_with_wo_object.contains(&idx)
+                || (b_idx > 0
+                    && bunsetsu_to_sentence.get(&b_idx) == bunsetsu_to_sentence.get(&idx)
+                    && (0..b_idx)
+                        .rev()
+                        .take_while(|&prev_i| {
+                            bunsetsu_to_sentence.get(&prev_i) == bunsetsu_to_sentence.get(&b_idx)
+                                && !bunsetsu_list[prev_i].is_predicate
+                        })
+                        .any(|prev_i| {
+                            bunsetsu_list[prev_i]
+                                .attachments
+                                .case_morpheme_indices
+                                .iter()
+                                .any(|&m| {
+                                    morphemes[m].surface == "を"
+                                        && !token_identities[m]
+                                            .identity
+                                            .has_subkind("compound_case_head")
+                                })
+                        }))
+        });
+        if super::is_adverbial_to_bunsetsu(
+            arg_b,
+            adverb_target_idx.map(|idx| &bunsetsu_list[idx]),
+            morphemes,
+            Some(&l4_adverb_to_morphemes),
+            target_has_wo_object,
+        ) {
             continue;
         }
         if repaired_by_scope

@@ -60,6 +60,7 @@ pub fn build_normalized_bunsetsu(
         alignment,
     );
     drafts = apply_compound_function_merge_rule(drafts, token_identities);
+    drafts = apply_kunyomi_ichito_merge_rule(drafts, word_formations);
     drafts = apply_auxiliary_chain_merge_rule(
         text,
         drafts,
@@ -187,13 +188,11 @@ pub fn build_normalized_bunsetsu(
             .adjustments
             .iter()
             .any(|a| a == "merge_trailing_quote_compound_case")
-            && matches!(
-                case_surf.as_str(),
-                "といった" | "という" | "と云う" | "と云った" | "と言う" | "と言った" | "と謂う" | "と謂った"
-            );
+            && crate::phrase::is_toiu_appositive_surface(&case_surf);
         let is_adnominal_cc = !result[i].is_predicate
             && result[i].dep_label.as_deref() != Some("ROOT")
-            && crate::phrase::is_adnominal_compound_case_surface(&case_surf);
+            && (crate::phrase::is_adnominal_compound_case_surface(&case_surf)
+                || crate::phrase::is_toiu_appositive_surface(&case_surf));
         if !is_quote_toiu && !is_adnominal_cc {
             continue;
         }
@@ -946,6 +945,43 @@ fn apply_compound_function_merge_rule(
     output
 }
 
+/// 规则 3b：将 GiNZA 拆分出的训读「一＋と」文节并回紧邻后项（如「一と | 月と」->「一と月と」）。
+fn apply_kunyomi_ichito_merge_rule(
+    mut drafts: Vec<DraftBunsetsu>,
+    word_formations: &[WordFormationUnit],
+) -> Vec<DraftBunsetsu> {
+    let ichito_units: Vec<&WordFormationUnit> = word_formations
+        .iter()
+        .filter(|wf| wf.evidence.iter().any(|e| e == "unidic_kunyomi_ichito"))
+        .collect();
+    if ichito_units.is_empty() || drafts.len() < 2 {
+        return drafts;
+    }
+    let mut idx = 1;
+    while idx < drafts.len() {
+        let can_merge = match (
+            drafts[idx - 1].morpheme_indices.as_slice(),
+            drafts[idx].morpheme_indices.first().copied(),
+        ) {
+            ([ichi_m, to_m], Some(next_m)) => ichito_units.iter().any(|wf| {
+                wf.morpheme_indices.as_slice() == [*ichi_m, *to_m, next_m]
+            }),
+            _ => false,
+        };
+        if can_merge {
+            let prefix = std::mem::take(&mut drafts[idx - 1].morpheme_indices);
+            let mut combined = prefix;
+            combined.extend(std::mem::take(&mut drafts[idx].morpheme_indices));
+            drafts[idx].morpheme_indices = combined;
+            drafts[idx].adjustments.push("merge_kunyomi_ichito".into());
+            drafts.remove(idx - 1);
+            continue;
+        }
+        idx += 1;
+    }
+    drafts
+}
+
 /// 规则 4：将 GiNZA 误拆为相邻文节的 L4 补助用言子链（如「進んで | ゆく。」、「話しかけて | きて」）
 /// 并回父链所在文节，锁定主谓语为主辞并从最右侧补助用言继承外部句法依存（如 ROOT）。
 fn apply_auxiliary_chain_merge_rule(
@@ -1077,6 +1113,20 @@ fn select_head_morphemes(
             }
         }
         return vec![first_content];
+    }
+
+    // 1.5 若文节包含训读「一＋と＋体言/连用形/副词」构词单元，优先锁定完整词组为主辞，避免 GiNZA BasicPhrase 仅取末词素。
+    if let Some(wf) = word_formations
+        .iter()
+        .filter(|wf| {
+            wf.evidence.iter().any(|e| e == "unidic_kunyomi_ichito")
+                && wf.char_range[0] >= bunsetsu_range[0]
+                && wf.char_range[1] <= bunsetsu_range[1]
+                && wf.morpheme_indices.iter().all(|m| members.contains(m))
+        })
+        .max_by_key(|wf| wf.char_range[1] - wf.char_range[0])
+    {
+        return wf.morpheme_indices.clone();
     }
 
     // 2. 优先对齐自 GiNZA BasicPhrase（bunsetu_phrase_span）且完全落入当前文节内。

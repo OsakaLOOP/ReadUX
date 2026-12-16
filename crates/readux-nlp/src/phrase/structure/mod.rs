@@ -4,10 +4,11 @@ use crate::{
     morphology::MorphologyArtifact,
     phrase::{
         clause::{effective_quote_scope, is_compatible_scope_target},
-        AnalysisStatus, BasicCaseRelation, ClauseKind,
-        CoordinationLink, GrammaticalIdentity, LogicalSentence, ModificationMethod,
-        ModificationRelation, NormalizedBunsetsu, PhraseKind, PhraseUnit, QuoteScope,
-        SyntacticClause, TokenIdentity, UdPos, WordFormationUnit,
+        is_kunyomi_ichito_okurigana, is_lexicalized_pronoun_to_naku, AnalysisStatus,
+        BasicCaseRelation, ClauseKind, CoordinationLink, GrammaticalIdentity, LogicalSentence,
+        ModificationMethod, ModificationRelation, NormalizedBunsetsu, PhraseKind, PhraseUnit,
+        QuoteScope, SyntacticClause, TokenIdentity, UdPos, WordFormationUnit,
+        QUOTE_SPEECH_PREDICATE_LEMMAS,
     },
     source_alignment::SourceAlignmentIndex,
 };
@@ -141,6 +142,15 @@ pub fn build_phrases_and_relations(
             continue;
         }
 
+        let head_has_wo_object = children_by_bunsetsu.get(&head_idx).is_some_and(|children| {
+            children.iter().any(|&c_idx| {
+                bunsetsu_list[c_idx].attachments.case_morpheme_indices.iter().any(|&m| {
+                    morphemes[m].surface == "を"
+                        && !token_identities[m].identity.has_subkind("compound_case_head")
+                })
+            })
+        });
+
         // 分类九类基础修饰方法
         if let Some((method, marker_surface, evidence)) = classify_modification(
             mod_b,
@@ -148,6 +158,7 @@ pub fn build_phrases_and_relations(
             dep_label,
             morphemes,
             token_identities,
+            head_has_wo_object,
         ) {
             if seen_mod_pairs.insert((b_idx, head_idx)) {
                 let is_adnominal = matches!(
@@ -792,5 +803,156 @@ pub fn build_phrases_and_relations(
     }
 
     (phrases, modifications, case_relations, coordinations)
+}
+
+/// 判断带单「と」的文节是否属于副词性／情态修饰用法（非格助词「と」）：
+/// - `dep_label == "advmod"`、L4 `adverb_to` 算子、或主辞为 `UdPos::Adv`／`副詞`／`形状詞-タリ`；
+/// - 词汇化代词副词「〜となく／〜となしに」（如「何となく」「それとなく」「どことなく」）；
+/// - 训读「一(ひと)〜」送假名（如「一と月」「一と通り」「一と口」「一と息」「一としきり」）；
+/// - `形状詞-一般`（如「瀟洒」「清楚」「厳粛」）及 `名詞-形状詞可能`（如「静謐」「荘重」「華麗」）
+///   构成的无「を」宾语情态「〜とした／〜としている／〜として」；以及 `形状詞-一般` 修饰非引述/比较/结果谓语。
+pub(super) fn is_adverbial_to_bunsetsu(
+    arg_b: &NormalizedBunsetsu,
+    target_b: Option<&NormalizedBunsetsu>,
+    morphemes: &[MorphemeToken],
+    l4_adverb_to_morphemes: Option<&HashSet<usize>>,
+    target_has_wo_object: bool,
+) -> bool {
+    let case_ms = &arg_b.attachments.case_morpheme_indices;
+    if case_ms.len() == 3
+        && morphemes[case_ms[0]].surface == "と"
+        && morphemes[case_ms[1]].surface == "し"
+        && morphemes[case_ms[2]].surface == "て"
+        && !target_has_wo_object
+        && (arg_b.head_morpheme_indices.iter().any(|&hm| {
+            morphemes[hm].pos[0].as_deref() == Some("形状詞")
+                || (morphemes[hm].pos[0].as_deref() == Some("接尾辞")
+                    && morphemes[hm].pos[1].as_deref() == Some("形状詞的"))
+        }) || arg_b
+            .head_morpheme_indices
+            .last()
+            .is_some_and(|&hm| morphemes[hm].surface == "乎"))
+    {
+        return true;
+    }
+    let [m] = case_ms.as_slice() else {
+        return false;
+    };
+    if morphemes[*m].surface != "と" {
+        return false;
+    }
+    let arg_head_surface: String = arg_b
+        .head_morpheme_indices
+        .iter()
+        .map(|&hm| morphemes[hm].surface.as_str())
+        .collect();
+    let is_kunyomi_ato_ashi = *m > 0
+        && morphemes[*m - 1].surface == "後"
+        && morphemes.get(*m + 1).is_some_and(|n| {
+            morphemes[*m - 1].char_range[1] == morphemes[*m].char_range[0]
+                && morphemes[*m].char_range[1] == n.char_range[0]
+                && n.surface == "足"
+        });
+    if arg_b.dep_label.as_deref() == Some("advmod")
+        || l4_adverb_to_morphemes.is_some_and(|set| set.contains(m))
+        || arg_b.head_identity.ud_pos == UdPos::Adv
+        || is_lexicalized_pronoun_to_naku(morphemes, *m)
+        || is_kunyomi_ichito_okurigana(morphemes, *m, None)
+        || is_kunyomi_ato_ashi
+        || matches!(
+            arg_head_surface.as_str(),
+            "頓" | "一段" | "頑" | "浪々" | "堂" | "つん" | "歴乎"
+        )
+        || arg_b.head_morpheme_indices.iter().any(|&hm| {
+            morphemes[hm].pos[0].as_deref() == Some("副詞")
+                || (morphemes[hm].pos[0].as_deref() == Some("形状詞")
+                    && morphemes[hm].pos[1].as_deref() == Some("タリ"))
+                || (morphemes[hm].pos[0].as_deref() == Some("接尾辞")
+                    && morphemes[hm].pos[1].as_deref() == Some("形状詞的"))
+        })
+    {
+        return true;
+    }
+
+    let is_general_keijoushi = arg_b.head_morpheme_indices.iter().any(|&hm| {
+        morphemes[hm].pos[0].as_deref() == Some("形状詞")
+            && morphemes[hm].pos[1].as_deref() == Some("一般")
+    });
+    let is_keijoushi_kanou = arg_b.head_morpheme_indices.iter().any(|&hm| {
+        morphemes[hm].pos[0].as_deref() == Some("名詞")
+            && morphemes[hm].pos[2].as_deref() == Some("形状詞可能")
+    });
+    if !is_general_keijoushi && !is_keijoushi_kanou {
+        return false;
+    }
+
+    if let Some(tb) = target_b {
+        let tb_is_suru = tb.head_morpheme_indices.iter().any(|&hm| {
+            matches!(morphemes[hm].lemma.as_deref(), Some("する" | "為る"))
+        });
+        if tb_is_suru {
+            let tb_is_stative_shita_or_shite = tb.head_morpheme_indices.iter().any(|&hm| {
+                matches!(morphemes[hm].lemma.as_deref(), Some("する" | "為る"))
+                    && morphemes[hm].surface == "し"
+            }) && tb.morpheme_indices.iter().any(|&m_idx| {
+                matches!(morphemes[m_idx].surface.as_str(), "た" | "だ" | "て" | "で")
+            });
+            return !target_has_wo_object && tb_is_stative_shita_or_shite;
+        }
+        if !is_general_keijoushi || arg_b.dep_label.as_deref() == Some("ccomp") {
+            return false;
+        }
+        let tb_is_semantic_to_predicate = tb.head_morpheme_indices.iter().any(|&hm| {
+            let lem = morphemes[hm].lemma.as_deref().unwrap_or(morphemes[hm].surface.as_str());
+            QUOTE_SPEECH_PREDICATE_LEMMAS.contains(&lem)
+                || matches!(
+                    lem,
+                    "比べる"
+                        | "くらべる"
+                        | "比較"
+                        | "違う"
+                        | "ちがう"
+                        | "異なる"
+                        | "ことなる"
+                        | "同じ"
+                        | "おなじ"
+                        | "等しい"
+                        | "ひとしい"
+                        | "似る"
+                        | "にる"
+                        | "一致"
+                        | "反する"
+                        | "はんする"
+                        | "逆"
+                        | "反対"
+                        | "同様"
+                        | "択ぶ"
+                        | "すれすれ"
+                        | "大違い"
+                        | "相違"
+                        | "別"
+                        | "なる"
+                        | "成る"
+                        | "変わる"
+                        | "変える"
+                        | "化す"
+                        | "かす"
+                        | "転じる"
+                        | "変じる"
+                        | "仮定"
+                        | "みなす"
+                        | "見なす"
+                        | "見做す"
+                        | "見立てる"
+                        | "定める"
+                        | "位置づける"
+                        | "生まれる"
+                        | "生れる"
+                )
+        });
+        return !tb_is_semantic_to_predicate;
+    }
+
+    is_general_keijoushi && arg_b.dep_label.as_deref() != Some("ccomp")
 }
 

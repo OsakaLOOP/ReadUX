@@ -14,7 +14,150 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "readux.phrase-artifact.v1";
 /// L7 分句、文节合并、名词化从句与修饰范围展开的算法修订号，供分析缓存失效校验使用。
-pub const ALGORITHM_REVISION: u32 = 7;
+pub const ALGORITHM_REVISION: u32 = 8;
+
+/// 判断表面形是否为连体同位引述形式（という／といった 及其汉字异体）。
+pub(crate) fn is_toiu_appositive_surface(surface: &str) -> bool {
+    matches!(
+        surface,
+        "といった"
+            | "という"
+            | "と云う"
+            | "と云った"
+            | "と言う"
+            | "と言った"
+            | "と謂う"
+            | "と謂った"
+    )
+}
+
+/// 判断指定位置「と」是否属于代词词汇化情态副词「〜となく／〜となしに」（如「何となく」「それとなく」「どことなく」「なんとなしに」）。
+/// 不覆盖「幾世となく」「何年となく」等数量限度表达。
+pub(crate) fn is_lexicalized_pronoun_to_naku(
+    morphemes: &[MorphemeToken],
+    to_idx: usize,
+) -> bool {
+    let Some(to) = morphemes.get(to_idx) else {
+        return false;
+    };
+    if to_idx == 0 || to.surface != "と" || to.pos[0].as_deref() != Some("助詞") {
+        return false;
+    }
+    let prev = &morphemes[to_idx - 1];
+    let Some(next) = morphemes.get(to_idx + 1) else {
+        return false;
+    };
+    if prev.char_range[1] != to.char_range[0] || to.char_range[1] != next.char_range[0] {
+        return false;
+    }
+    if prev.pos[0].as_deref() != Some("代名詞")
+        || !matches!(
+            prev.surface.as_str(),
+            "何" | "なに" | "なん" | "それ" | "其れ" | "どこ" | "何処" | "いつ" | "何時" | "誰" | "だれ" | "どれ"
+        )
+    {
+        return false;
+    }
+    let next_lem = next.lemma.as_deref().unwrap_or("");
+    if next.surface == "なく" && matches!(next_lem, "ない" | "無い") {
+        return true;
+    }
+    next.surface == "なし"
+        && matches!(next_lem, "ない" | "無い" | "無し")
+        && morphemes
+            .get(to_idx + 2)
+            .is_some_and(|n2| next.char_range[1] == n2.char_range[0] && n2.surface == "に")
+}
+
+/// 判断指定位置「と」是否为训读「一(ひと)〜」送假名（如「一と月」「一と通り」「一と口」「一と息」「一としきり」）。
+/// 排除「一と二」（数词并列）及「一と書く／一と言う／一とする／一と同様」等真实格助词与比较表达。
+pub(crate) fn is_kunyomi_ichito_okurigana(
+    morphemes: &[MorphemeToken],
+    to_idx: usize,
+    source_tokens: Option<&[ProviderToken]>,
+) -> bool {
+    let Some(to) = morphemes.get(to_idx) else {
+        return false;
+    };
+    if to_idx == 0 || to.surface != "と" || to.pos[0].as_deref() != Some("助詞") {
+        return false;
+    }
+    let prev = &morphemes[to_idx - 1];
+    let Some(next) = morphemes.get(to_idx + 1) else {
+        return false;
+    };
+    if prev.char_range[1] != to.char_range[0] || to.char_range[1] != next.char_range[0] {
+        return false;
+    }
+    if prev.surface != "一"
+        || prev.pos[0].as_deref() != Some("名詞")
+        || prev.pos[1].as_deref() != Some("数詞")
+    {
+        return false;
+    }
+    let next_pos0 = next.pos[0].as_deref().unwrap_or("");
+    let next_pos1 = next.pos[1].as_deref().unwrap_or("");
+    let next_lem = next.lemma.as_deref().unwrap_or(next.surface.as_str());
+    match next_pos0 {
+        "名詞" => {
+            next_pos1 == "普通名詞"
+                && !matches!(
+                    next_lem,
+                    "違い" | "同様" | "反対" | "逆" | "一緒" | "別" | "比較" | "一致" | "相違"
+                )
+        }
+        "副詞" => matches!(next.surface.as_str(), "しきり" | "まず"),
+        "動詞" => {
+            if matches!(
+                next_lem,
+                "言う"
+                    | "いう"
+                    | "云う"
+                    | "謂う"
+                    | "書く"
+                    | "読む"
+                    | "呼ぶ"
+                    | "称する"
+                    | "思う"
+                    | "感じる"
+                    | "知る"
+                    | "聞く"
+                    | "見る"
+                    | "する"
+                    | "為る"
+                    | "なる"
+                    | "成る"
+                    | "違う"
+                    | "異なる"
+                    | "似る"
+                    | "比べる"
+                    | "決める"
+                    | "定める"
+                    | "みなす"
+                    | "見なす"
+                    | "見做す"
+            ) {
+                return false;
+            }
+            if next.surface == next_lem || next.surface.ends_with(['っ', 'ん']) {
+                return false;
+            }
+            if let Some(tok) = source_tokens.and_then(|st| st.get(to_idx + 1)) {
+                let cform = tok.fields.get(5).and_then(|f| f.value.as_deref()).unwrap_or("");
+                if !cform.starts_with("連用形") || cform.contains("音便") {
+                    return false;
+                }
+            } else if morphemes.get(to_idx + 2).is_some_and(|n2| {
+                next.char_range[1] == n2.char_range[0]
+                    && matches!(n2.surface.as_str(), "た" | "だ" | "て" | "で" | "ない" | "ます")
+            }) {
+                return false;
+            }
+            true
+        }
+        _ => false,
+    }
+}
 
 /// 判断表面形是否为连体复合助词或「格助词＋の」连体形式（不包含单格助词「の」与同位「という/といった」）。
 pub(crate) fn is_adnominal_compound_case_surface(surface: &str) -> bool {
@@ -44,12 +187,6 @@ pub(crate) fn is_adnominal_compound_case_surface(surface: &str) -> bool {
             | "を通しての"
             | "にわたっての"
             | "との"
-            | "と云う"
-            | "と云った"
-            | "と言う"
-            | "と言った"
-            | "と謂う"
-            | "と謂った"
             | "への"
             | "からの"
             | "までの"
@@ -64,6 +201,7 @@ pub(crate) const QUOTE_SPEECH_PREDICATE_LEMMAS: &[&str] = &[
     "感じる", "気づく", "気付く", "知る", "信じる", "判断", "発表", "主張", "説明", "報告",
     "指摘", "確認", "認める", "限る", "見える", "聞こえる", "安心", "浮かれる", "笑う", "怒る",
     "驚く", "慌てる", "頷く", "称する", "呼ぶ", "名付ける", "自白", "朗吟", "記す", "書く",
+    "論断", "断念", "心得る", "評する",
 ];
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]

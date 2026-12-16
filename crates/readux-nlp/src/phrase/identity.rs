@@ -1077,11 +1077,14 @@ fn classify_particle(
             );
         }
         // 前接体言且宿主依存为 nmod（例如「知識と経験」「伊豆諸島と静岡県」），排除后接「の/は/も」的复合助词（如「諸国民との協和」）
+        // 以及词汇化代词副词「なんとなしに」中的「なんと＋なし」
+        let is_pron_to_naku = crate::phrase::is_lexicalized_pronoun_to_naku(morphemes, index);
         let followed_by_case_or_topic = morphemes
             .get(index + 1)
             .filter(|next| morpheme.char_range[1] == next.char_range[0])
             .is_some_and(|next| matches!(next.surface.as_str(), "の" | "は" | "も"));
         let host_is_nmod_nominal = !followed_by_case_or_topic
+            && !is_pron_to_naku
             && ginza_token
                 .and_then(|t| t.outgoing_dep.as_ref())
                 .and_then(|edge| edge.head_index)

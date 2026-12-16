@@ -320,6 +320,22 @@ impl<'a> RelContext<'a> {
                 if QUOTE_PREDICATE_TO_LEMMAS.contains(&hl) {
                     return true;
                 }
+                // 句末 CompoundCase（「という」「と云う」「と言う」「と謂う」及其过去形）因整体并入前项附件，
+                // 导致目标谓语缺失（head_b=None）或仅余判断/名词化外包装；由内部引述动词词元直接归入 quote_content。
+                if eval.marker_kind == Some(BasicCaseMarkerKind::CompoundCase)
+                    && (eval.head_b.is_none() || matches!(hl, "だ" | "です" | "である" | "の" | "ん"))
+                {
+                    let case_surf: String = eval
+                        .arg_b
+                        .attachments
+                        .case_morpheme_indices
+                        .iter()
+                        .map(|&m| self.morphemes[m].surface.as_str())
+                        .collect();
+                    if crate::phrase::is_toiu_appositive_surface(&case_surf) {
+                        return true;
+                    }
+                }
                 if matches!(hl, "ある" | "有る") {
                     let arg_ends_ka_or_sourou = eval
                         .arg_b
