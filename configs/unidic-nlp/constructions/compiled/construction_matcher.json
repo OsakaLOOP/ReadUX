@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "f71809b050718ceb",
-  "catalog_generated_at": 2,
+  "catalog_revision": "8dee06415f851fb4",
+  "catalog_generated_at": 3,
   "entry_revisions": {
     "construction.aida_ni": "f8eca4acbeafae09",
     "construction.amari": "0ee985289bb7dec4",
@@ -318,7 +318,7 @@
     "mgroup.te_shimatta": "784eabca54206838",
     "mgroup.verb_tense_kedo": "2b938cd994c90ee2",
     "mgroup.you_modality_form": "3682417a0e44cb2d",
-    "relation.case.de": "6543c1e387c90018",
+    "relation.case.de": "96442d4c98494af9",
     "relation.case.ga": "41cee7edaf76fe3c",
     "relation.case.ha": "6684514ec8723a8e",
     "relation.case.he": "c0d1480da6c3d7bb",
@@ -26480,7 +26480,9 @@
           "location_action",
           "means_tool",
           "cause_reason",
-          "scope_limit"
+          "scope_limit",
+          "temporal_or_ellipsis",
+          "ellipsis_or_copula"
         ],
         "default_sense_id": "location_action",
         "hard_branches": [],
@@ -26552,114 +26554,6 @@
       "sense_branches": [],
       "match": {
         "primary_particle": "へ"
-      }
-    },
-    {
-      "id": "r1.case.kara",
-      "category": "case_and_stack",
-      "entry_id": "relation.case.kara",
-      "target_kind": "case_relation",
-      "short_label": "起点",
-      "refined_role_title": "起点与来源",
-      "preserves_l7_label": false,
-      "priority": 100,
-      "clause_relation_kind": null,
-      "default_sense_id": "spatial_path",
-      "related_l4_ops": [],
-      "suppressions": [],
-      "sense_branches": [
-        {
-          "id": "b.kara.temporal_start",
-          "resolution": "hard",
-          "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints)",
-          "sense_id": "temporal_sequence",
-          "short_label": "时间",
-          "refined_role_title": "时间与顺序起点",
-          "preserves_l7_label": false
-        },
-        {
-          "id": "b.kara.candidate",
-          "resolution": "candidate",
-          "when": "default",
-          "sense_id": "spatial_path",
-          "candidate_sense_ids": [
-            "temporal_sequence",
-            "agent_source",
-            "material_composition",
-            "cause_reason",
-            "basis_viewpoint"
-          ],
-          "short_label": "起点",
-          "refined_role_title": "起点与来源",
-          "preserves_l7_label": false,
-          "status": "candidate"
-        }
-      ],
-      "match": {
-        "primary_particle": "から"
-      },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "spatial_path",
-          "temporal_sequence",
-          "agent_source",
-          "material_composition",
-          "cause_reason",
-          "basis_viewpoint"
-        ],
-        "default_sense_id": "spatial_path",
-        "hard_branches": [],
-        "sense_display_map": {
-          "spatial_path": {
-            "label": "空间起点与路径",
-            "gloss": "标示移动的空间起点、经过的通道或动作与观察的立足处。",
-            "short_label": "路径",
-            "refined_role_title": "起点与来源",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "temporal_sequence": {
-            "label": "时间与顺序起点",
-            "gloss": "标示时间、过程、顺序或状态变化的起始点。",
-            "short_label": "时间",
-            "refined_role_title": "时间与顺序起点",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "agent_source": {
-            "label": "发出方与来源",
-            "gloss": "标示信息、物品、行为或影响的发出者与来源。",
-            "short_label": "施事",
-            "refined_role_title": "发出方与来源",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "material_composition": {
-            "label": "材料与构成",
-            "gloss": "标示制成某物的原料，或构成某事物的组成要素。",
-            "short_label": "构成",
-            "refined_role_title": "材料与构成",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "cause_reason": {
-            "label": "原因与由来",
-            "gloss": "标示引发某种事态、变化或结果的原因与根源。",
-            "short_label": "原因",
-            "refined_role_title": "原因与由来",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "basis_viewpoint": {
-            "label": "依据与视角",
-            "gloss": "标示判断、推理、评价或论述所依据的材料与观察角度。",
-            "short_label": "依据",
-            "refined_role_title": "依据与视角",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
       }
     },
     {
@@ -26758,85 +26652,6 @@
         "primary_particle": "ほど"
       },
       "deterministic": true
-    },
-    {
-      "id": "r1.case.mo",
-      "category": "case_and_stack",
-      "entry_id": "relation.case.mo",
-      "target_kind": "case_relation",
-      "short_label": "追加",
-      "refined_role_title": "同类追加",
-      "preserves_l7_label": false,
-      "priority": 100,
-      "clause_relation_kind": null,
-      "default_sense_id": "focus_additive",
-      "related_l4_ops": [],
-      "suppressions": [],
-      "sense_branches": [
-        {
-          "id": "b.mo.candidate",
-          "resolution": "candidate",
-          "when": "default",
-          "sense_id": "focus_additive",
-          "candidate_sense_ids": [
-            "focus_limit",
-            "focus_degree_surprise",
-            "focus_softening"
-          ],
-          "short_label": "追加",
-          "refined_role_title": "同类追加",
-          "preserves_l7_label": false,
-          "status": "candidate"
-        }
-      ],
-      "match": {
-        "primary_particle": "も"
-      },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "focus_additive",
-          "focus_limit",
-          "focus_degree_surprise",
-          "focus_softening"
-        ],
-        "default_sense_id": "focus_additive",
-        "hard_branches": [],
-        "sense_display_map": {
-          "focus_additive": {
-            "label": "同类追加",
-            "gloss": "表示“也、同样”，补充与既有事项一致的新对象。",
-            "short_label": "追加",
-            "refined_role_title": "同类追加",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "focus_limit": {
-            "label": "全称全面",
-            "gloss": "与疑问词、极小数量或穷尽并列搭配，表示全称肯定或彻底否定。",
-            "short_label": "全面",
-            "refined_role_title": "全称全面",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "focus_degree_surprise": {
-            "label": "程度意外",
-            "gloss": "突出数量或程度超出预期，常有“连……都”“竟有……之多”的语气。",
-            "short_label": "程度",
-            "refined_role_title": "程度意外",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "focus_softening": {
-            "label": "缓和留白",
-            "gloss": "以不排他、留有余地的方式提出情况，或缓和否定与判断的语气。",
-            "short_label": "缓和",
-            "refined_role_title": "缓和留白",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
     },
     {
       "id": "r1.case.tte",
@@ -29255,6 +29070,193 @@
             "gloss": "插入谓语连用形（く形／动词连用形／では）与补助动词（ある／する）之间，先作姑且肯定以铺垫后文转折或限定。",
             "short_label": "让步",
             "refined_role_title": "谓语内让步肯定",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
+      }
+    },
+    {
+      "id": "r1.case.kara",
+      "category": "case_and_stack",
+      "entry_id": "relation.case.kara",
+      "target_kind": "case_relation",
+      "short_label": "起点",
+      "refined_role_title": "起点与来源",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "clause_relation_kind": null,
+      "default_sense_id": "spatial_path",
+      "related_l4_ops": [],
+      "suppressions": [],
+      "sense_branches": [
+        {
+          "id": "b.kara.temporal_start",
+          "resolution": "hard",
+          "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints)",
+          "sense_id": "temporal_sequence",
+          "short_label": "时间",
+          "refined_role_title": "时间与顺序起点",
+          "preserves_l7_label": false
+        },
+        {
+          "id": "b.kara.candidate",
+          "resolution": "candidate",
+          "when": "default",
+          "sense_id": "spatial_path",
+          "candidate_sense_ids": [
+            "temporal_sequence",
+            "agent_source",
+            "material_composition",
+            "cause_reason",
+            "basis_viewpoint"
+          ],
+          "short_label": "起点",
+          "refined_role_title": "起点与来源",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        }
+      ],
+      "match": {
+        "primary_particle": "から"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "spatial_path",
+          "temporal_sequence",
+          "agent_source",
+          "material_composition",
+          "cause_reason",
+          "basis_viewpoint"
+        ],
+        "default_sense_id": "spatial_path",
+        "hard_branches": [],
+        "sense_display_map": {
+          "spatial_path": {
+            "label": "空间起点与路径",
+            "gloss": "标示移动的空间起点、经过的通道或动作与观察的立足处。",
+            "short_label": "路径",
+            "refined_role_title": "起点与来源",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "temporal_sequence": {
+            "label": "时间与顺序起点",
+            "gloss": "标示时间、过程、顺序或状态变化的起始点。",
+            "short_label": "时间",
+            "refined_role_title": "时间与顺序起点",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "agent_source": {
+            "label": "发出方与来源",
+            "gloss": "标示信息、物品、行为或影响的发出者与来源。",
+            "short_label": "施事",
+            "refined_role_title": "发出方与来源",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "material_composition": {
+            "label": "材料与构成",
+            "gloss": "标示制成某物的原料，或构成某事物的组成要素。",
+            "short_label": "构成",
+            "refined_role_title": "材料与构成",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "cause_reason": {
+            "label": "原因与由来",
+            "gloss": "标示引发某种事态、变化或结果的原因与根源。",
+            "short_label": "原因",
+            "refined_role_title": "原因与由来",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "basis_viewpoint": {
+            "label": "依据与视角",
+            "gloss": "标示判断、推理、评价或论述所依据的材料与观察角度。",
+            "short_label": "依据",
+            "refined_role_title": "依据与视角",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
+      }
+    },
+    {
+      "id": "r1.case.mo",
+      "category": "case_and_stack",
+      "entry_id": "relation.case.mo",
+      "target_kind": "case_relation",
+      "short_label": "追加",
+      "refined_role_title": "同类追加",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "clause_relation_kind": null,
+      "default_sense_id": "focus_additive",
+      "related_l4_ops": [],
+      "suppressions": [],
+      "sense_branches": [
+        {
+          "id": "b.mo.candidate",
+          "resolution": "candidate",
+          "when": "default",
+          "sense_id": "focus_additive",
+          "candidate_sense_ids": [
+            "focus_limit",
+            "focus_degree_surprise",
+            "focus_softening"
+          ],
+          "short_label": "追加",
+          "refined_role_title": "同类追加",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        }
+      ],
+      "match": {
+        "primary_particle": "も"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "focus_additive",
+          "focus_limit",
+          "focus_degree_surprise",
+          "focus_softening"
+        ],
+        "default_sense_id": "focus_additive",
+        "hard_branches": [],
+        "sense_display_map": {
+          "focus_additive": {
+            "label": "同类追加",
+            "gloss": "表示“也、同样”，补充与既有事项一致的新对象。",
+            "short_label": "追加",
+            "refined_role_title": "同类追加",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "focus_limit": {
+            "label": "全称全面",
+            "gloss": "与疑问词、极小数量或穷尽并列搭配，表示全称肯定或彻底否定。",
+            "short_label": "全面",
+            "refined_role_title": "全称全面",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "focus_degree_surprise": {
+            "label": "程度意外",
+            "gloss": "突出数量或程度超出预期，常有“连……都”“竟有……之多”的语气。",
+            "short_label": "程度",
+            "refined_role_title": "程度意外",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "focus_softening": {
+            "label": "缓和留白",
+            "gloss": "以不排他、留有余地的方式提出情况，或缓和否定与判断的语气。",
+            "short_label": "缓和",
+            "refined_role_title": "缓和留白",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }
