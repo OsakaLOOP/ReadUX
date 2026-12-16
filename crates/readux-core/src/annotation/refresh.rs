@@ -613,7 +613,8 @@ impl Workspace {
         map
     }
 
-    /// 全量持久化单个分析单元的裁决点（向下兼容包装）。
+    /// 全量持久化单个分析单元的裁决点（向下兼容包装，供单测调用）。
+    #[cfg(test)]
     pub(super) fn persist_unit_decisions(
         tx: &Connection,
         book: &str,
