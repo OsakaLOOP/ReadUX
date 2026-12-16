@@ -11,6 +11,7 @@ mod clause_relations;
 mod collocation_pass;
 mod context;
 mod correlative_pass;
+pub(crate) mod expr;
 pub(crate) mod inflection;
 mod local_pass;
 
@@ -170,7 +171,7 @@ pub(crate) fn analyze_with_pipeline(
             occ.status = crate::phrase::AnalysisStatus::Candidate;
         }
     }
-    let (mut relation_explanations, dormant_relations) =
+    let (mut relation_explanations, dormant_relations, suppressed_relations) =
         crate::construction_relations::build_relation_explanations_with_dormant(
             text,
             source_tokens,
@@ -336,7 +337,7 @@ pub(crate) fn analyze_with_pipeline(
         schema: SCHEMA.into(),
         occurrences,
         relation_explanations,
-        suppressed_relations: Vec::new(),
+        suppressed_relations,
         morphology_groups,
         clause_relations,
         morpheme_index,

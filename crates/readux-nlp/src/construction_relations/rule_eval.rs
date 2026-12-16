@@ -4,8 +4,9 @@ use super::lexicon::*;
 use super::{RelContext, RelEvalInput};
 use crate::{
     construction::{
+        expr::{AtomPredicate, CompiledExpr, ValueMatcher},
         BranchResolution, RelationExplanation, RelationMatchSpec, RelationRuleSpec,
-        RelationTargetKind,
+        RelationSuppressionSpec, RelationTargetKind,
     },
     phrase::{AnalysisStatus, BasicArgumentRole, BasicCaseMarkerKind, UdPos},
 };
@@ -120,13 +121,162 @@ impl<'a> RelContext<'a> {
             }
         }
 
-        if let Some(cond) = m.condition.as_deref() {
+        if let Some(compiled) = &m.compiled_condition {
+            if !self.eval_compiled_expr(compiled, eval) {
+                return false;
+            }
+        } else if let Some(cond) = m.condition.as_deref() {
             if !self.eval_condition(cond, eval) {
                 return false;
             }
         }
 
         true
+    }
+
+    /// L9 阶段一：求值规则声明的 `suppressions`，命中首条时返回对应抑制规格（含 `id` 与可选 `divert_to`）。
+    pub(super) fn check_suppressions<'r>(
+        &self,
+        rule: &'r RelationRuleSpec,
+        eval: &RelEvalInput<'_>,
+    ) -> Option<&'r RelationSuppressionSpec> {
+        for sup in &rule.suppressions {
+            let hit = if let Some(compiled) = &sup.compiled_when {
+                self.eval_compiled_expr(compiled, eval)
+            } else {
+                self.eval_condition(&sup.when, eval)
+            };
+            if hit {
+                return Some(sup);
+            }
+        }
+        None
+    }
+
+    fn match_value(matcher: &ValueMatcher, value: &str) -> bool {
+        match matcher {
+            ValueMatcher::Equals(expected) => value == expected,
+            ValueMatcher::InList(list) => list.iter().any(|x| x == value),
+            ValueMatcher::InLexicon(name) => crate::lexicon::in_any_set(name, value),
+        }
+    }
+
+    fn match_prefix(matcher: &ValueMatcher, value: &str) -> bool {
+        match matcher {
+            ValueMatcher::Equals(expected) => value.starts_with(expected.as_str()),
+            ValueMatcher::InList(list) => list.iter().any(|x| value.starts_with(x.as_str())),
+            ValueMatcher::InLexicon(name) => crate::lexicon::in_any_set(name, value),
+        }
+    }
+
+    pub(super) fn eval_compiled_expr(&self, expr: &CompiledExpr, eval: &RelEvalInput<'_>) -> bool {
+        match expr {
+            CompiledExpr::True => true,
+            CompiledExpr::Not(inner) => !self.eval_compiled_expr(inner, eval),
+            CompiledExpr::And(items) => items.iter().all(|e| self.eval_compiled_expr(e, eval)),
+            CompiledExpr::Or(items) => items.iter().any(|e| self.eval_compiled_expr(e, eval)),
+            CompiledExpr::Atom(atom) => self.eval_atom_predicate(atom, eval),
+        }
+    }
+
+    fn eval_atom_predicate(&self, atom: &AtomPredicate, eval: &RelEvalInput<'_>) -> bool {
+        match atom {
+            AtomPredicate::True => true,
+            AtomPredicate::PredLemma(m) => Self::match_value(m, &eval.head_lemma),
+            AtomPredicate::ArgLemma(m) => Self::match_value(m, &eval.arg_lemma),
+            AtomPredicate::ArgSurface(m) => Self::match_value(m, eval.source_surface),
+            AtomPredicate::ArgSurfaceEndsWithLexicon(name) => {
+                crate::lexicon::ends_with_semantic(name, eval.source_surface)
+            }
+            AtomPredicate::ArgSurfaceContainsLexicon(name) => {
+                crate::lexicon::contains_semantic(name, eval.source_surface)
+            }
+            AtomPredicate::ArgPos(m) => {
+                let ud = format!("{:?}", eval.arg_b.head_identity.ud_pos);
+                Self::match_value(m, &ud)
+                    || eval.arg_b.head_morpheme_indices.iter().any(|&idx| {
+                        self.morphemes[idx]
+                            .pos[0]
+                            .as_deref()
+                            .is_some_and(|p| Self::match_value(m, p))
+                    })
+            }
+            AtomPredicate::ArgPosSub2(m) => eval
+                .arg_b
+                .head_morpheme_indices
+                .iter()
+                .any(|&idx| Self::match_value(m, self.pos_sub2(idx))),
+            AtomPredicate::ArgDepLabel(m) => {
+                eval.dep_label.is_some_and(|dl| Self::match_value(m, dl))
+            }
+            AtomPredicate::ArgEntityPrefix(m) => {
+                eval.arg_entity.is_some_and(|ent| Self::match_prefix(m, ent))
+            }
+            AtomPredicate::ArgL4HasOp(op) => eval.arg_ops.iter().any(|k| *k == op.as_str()),
+            AtomPredicate::ArgL4HasInsertion(surf) => {
+                let Some(chain_id) = eval.arg_b.head_chain_id.as_deref() else {
+                    return false;
+                };
+                self.chain_by_id
+                    .get(chain_id)
+                    .and_then(|&idx| self.morphology.chains.get(idx))
+                    .is_some_and(|ch| {
+                        ch.operators.iter().any(|op| {
+                            (op.kind == "insertion" || op.executor == "insertion")
+                                && (op.source_morpheme_range[0]..op.source_morpheme_range[1])
+                                    .any(|m| {
+                                        self.morphemes
+                                            .get(m)
+                                            .is_some_and(|tok| tok.surface == *surf)
+                                    })
+                        })
+                    })
+            }
+            AtomPredicate::ArgIsQuantifier => self.eval_atomic_condition("arg_quantifier_to", eval),
+            AtomPredicate::ArgIsPredicate => eval.arg_b.is_predicate,
+            AtomPredicate::PredIsNegative => {
+                eval.head_b.is_some_and(|hb| self.bunsetsu_is_negative(hb))
+            }
+            AtomPredicate::PredIsPast => eval.head_b.is_some_and(|hb| self.bunsetsu_is_past(hb)),
+            AtomPredicate::PredIsPredicate => eval.head_b.is_some_and(|hb| hb.is_predicate),
+            AtomPredicate::PredIsAbsent => eval.head_b.is_none(),
+            AtomPredicate::NextBunsetsuHeadLemma(m) => self
+                .phrase
+                .bunsetsu
+                .iter()
+                .find(|b| b.char_range[0] >= eval.arg_b.char_range[1])
+                .is_some_and(|nb| {
+                    let hl = self.bunsetsu_head_lemma(nb);
+                    Self::match_value(m, &hl)
+                }),
+            AtomPredicate::NextBunsetsuSurface(m) => self
+                .phrase
+                .bunsetsu
+                .iter()
+                .find(|b| b.char_range[0] >= eval.arg_b.char_range[1])
+                .is_some_and(|nb| {
+                    let s = self.slice(nb.char_range);
+                    Self::match_value(m, &s)
+                }),
+            AtomPredicate::ClauseHasInterveningParticle(particle) => {
+                eval.head_b.is_some_and(|hb| {
+                    self.phrase.bunsetsu.iter().any(|b| {
+                        b.char_range[0] >= eval.arg_b.char_range[1]
+                            && b.char_range[1] <= hb.char_range[0]
+                            && b.attachments
+                                .case_morpheme_indices
+                                .iter()
+                                .any(|&m| self.morphemes[m].surface == *particle)
+                    })
+                })
+            }
+            AtomPredicate::InQuoteScope => self
+                .phrase
+                .quote_scopes
+                .iter()
+                .any(|q| q.char_range[0] <= eval.arg_b.char_range[0] && eval.arg_b.char_range[1] <= q.char_range[1]),
+            AtomPredicate::Legacy(name) => self.eval_atomic_condition(name, eval),
+        }
     }
 
     fn eval_condition(&self, expr: &str, eval: &RelEvalInput<'_>) -> bool {
@@ -604,10 +754,14 @@ impl<'a> RelContext<'a> {
 
         let mut hard = false;
         for branch in &rule.sense_branches {
-            let cond_ok = branch
-                .when
-                .as_deref()
-                .is_none_or(|c| self.eval_condition(c, eval));
+            let cond_ok = if let Some(compiled) = &branch.compiled_when {
+                self.eval_compiled_expr(compiled, eval)
+            } else {
+                branch
+                    .when
+                    .as_deref()
+                    .is_none_or(|c| self.eval_condition(c, eval))
+            };
             if cond_ok {
                 hard = match branch.resolution {
                     Some(BranchResolution::Hard) => true,

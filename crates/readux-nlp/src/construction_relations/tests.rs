@@ -2131,3 +2131,134 @@ fn sentence_final_toiu_compound_case_resolves_to_quote_content_without_candidate
         );
     }
 }
+
+#[test]
+fn suppressions_and_compiled_expr_primitives_work_end_to_end() {
+    let text = "猫と歩く。";
+    let specs: &[(&str, &str, &str, &str, UdPos)] = &[
+        ("猫", "名詞", "普通名詞", "猫", UdPos::Noun),
+        ("と", "助詞", "格助詞", "と", UdPos::Adp),
+        ("歩く", "動詞", "一般", "歩く", UdPos::Verb),
+        ("。", "補助記号", "句点", "。", UdPos::Punct),
+    ];
+    let mut pts = Vec::new();
+    let mut mts = Vec::new();
+    let mut tis = Vec::new();
+    let mut c = 0usize;
+    for (i, (surf, p0, p1, lem, ud)) in specs.iter().enumerate() {
+        let (pt, mt) = tok(i, surf, c, p0, p1, lem);
+        tis.push(TokenIdentity {
+            morpheme_index: i,
+            ginza_token_id: None,
+            char_range: mt.char_range,
+            bunsetu_position: None,
+            bunsetu_bi_label: None,
+            norm_form: None,
+            identity: GrammaticalIdentity::observed(*ud, None, vec![]),
+        });
+        c = mt.char_range[1];
+        pts.push(pt);
+        mts.push(mt);
+    }
+    let b0 = NormalizedBunsetsu {
+        id: "b0".into(),
+        char_range: [0, 2],
+        morpheme_indices: vec![0, 1],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [0, 1],
+        head_morpheme_indices: vec![0],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Noun, None, vec![]),
+        attachments: BunsetsuAttachments {
+            case_morpheme_indices: vec![1],
+            ..Default::default()
+        },
+        is_predicate: false,
+        dep_target_bunsetsu_id: Some("b1".into()),
+        dep_label: Some("obl".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let b1 = NormalizedBunsetsu {
+        id: "b1".into(),
+        char_range: [2, 5],
+        morpheme_indices: vec![2, 3],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [2, 4],
+        head_morpheme_indices: vec![2],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+        attachments: BunsetsuAttachments {
+            punctuation_indices: vec![3],
+            ..Default::default()
+        },
+        is_predicate: true,
+        dep_target_bunsetsu_id: None,
+        dep_label: Some("root".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let cr = BasicCaseRelation {
+        id: "cr_test_sup".into(),
+        argument_bunsetsu_id: "b0".into(),
+        argument_phrase_id: None,
+        argument_char_range: [0, 1],
+        marker_surface: "と".into(),
+        marker_morpheme_indices: vec![1],
+        marker_kind: BasicCaseMarkerKind::SimpleCase,
+        role: BasicArgumentRole::Oblique,
+        predicate_bunsetsu_id: Some("b1".into()),
+        clause_id: None,
+        entity_label: None,
+        evidence: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let phrase = PhraseArtifact {
+        schema: crate::phrase::SCHEMA.into(),
+        token_identities: tis,
+        bunsetsu: vec![b0, b1],
+        case_relations: vec![cr],
+        ..PhraseArtifact::default()
+    };
+    let morph = MorphologyArtifact {
+        schema: crate::morphology::SCHEMA.into(),
+        chains: vec![],
+        occurrences: vec![],
+        diagnostics: vec![],
+    };
+
+    // 克隆 r1.case.to 并挂载基于 CompiledExpr 原语的 suppression 规则，验证拦截与诊断输出
+    let mut custom_rule = crate::construction::builtin_relation_rules()
+        .iter()
+        .find(|r| r.id == "r1.case.to")
+        .cloned()
+        .unwrap();
+    let sup_expr =
+        "arg.pos in ['名詞'] & pred.lemma in @lexicon:wo_traversal & !(pred.lemma in @lexicon:quote_predicate_to)";
+    custom_rule.suppressions.push(crate::construction::RelationSuppressionSpec {
+        id: "suppress.test.walk_with_cat".into(),
+        when: sup_expr.into(),
+        divert_to: Some("modification.adverbial_direct".into()),
+        compiled_when: Some(crate::construction::expr::compile_expr(sup_expr).unwrap()),
+    });
+
+    let (rels, _dormant, suppressed) = build_relation_explanations_with_dormant(
+        text,
+        &pts,
+        &mts,
+        &morph,
+        &phrase,
+        &[],
+        &[custom_rule],
+    );
+    assert!(
+        rels.is_empty(),
+        "命中 Stage 1 suppression 后不得输出格关系解释：{rels:?}"
+    );
+    assert_eq!(suppressed.len(), 1);
+    assert_eq!(suppressed[0].suppressed_by, "suppress.test.walk_with_cat");
+    assert_eq!(
+        suppressed[0].divert_to.as_deref(),
+        Some("modification.adverbial_direct")
+    );
+}

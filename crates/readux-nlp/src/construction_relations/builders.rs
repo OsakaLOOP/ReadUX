@@ -401,6 +401,21 @@ impl<'a> RelContext<'a> {
         };
 
         if let Some(rule) = self.select_rule(&eval) {
+            // Stage 1: 显式声明式抑制/分流检查，命中则记录诊断并跳过格关系与消歧队列输出
+            if let Some(sup) = self.check_suppressions(rule, &eval) {
+                self.suppressed
+                    .borrow_mut()
+                    .push(crate::construction::SuppressedRelationDiagnostic {
+                        l7_ref_id: cr.id.clone(),
+                        rule_id: rule.id.clone(),
+                        entry_id: rule.entry_id.clone(),
+                        suppressed_by: sup.id.clone(),
+                        divert_to: sup.divert_to.clone(),
+                        representative_range: rep_range,
+                        representative_surface: rep_surface,
+                    });
+                return (None, None);
+            }
             let mut rel = self.build_explanation_from_rule(
                 rule,
                 &eval,
@@ -745,6 +760,20 @@ impl<'a> RelContext<'a> {
         };
 
         if let Some(rule) = self.select_rule(&eval) {
+            if let Some(sup) = self.check_suppressions(rule, &eval) {
+                self.suppressed
+                    .borrow_mut()
+                    .push(crate::construction::SuppressedRelationDiagnostic {
+                        l7_ref_id: mr.id.clone(),
+                        rule_id: rule.id.clone(),
+                        entry_id: rule.entry_id.clone(),
+                        suppressed_by: sup.id.clone(),
+                        divert_to: sup.divert_to.clone(),
+                        representative_range: eff_rep_range,
+                        representative_surface: eff_rep_surface,
+                    });
+                return (None, None);
+            }
             return (
                 Some(self.build_explanation_from_rule(
                     rule,
@@ -837,6 +866,20 @@ impl<'a> RelContext<'a> {
         };
 
         if let Some(rule) = self.select_rule(&eval) {
+            if let Some(sup) = self.check_suppressions(rule, &eval) {
+                self.suppressed
+                    .borrow_mut()
+                    .push(crate::construction::SuppressedRelationDiagnostic {
+                        l7_ref_id: co.id.clone(),
+                        rule_id: rule.id.clone(),
+                        entry_id: rule.entry_id.clone(),
+                        suppressed_by: sup.id.clone(),
+                        divert_to: sup.divert_to.clone(),
+                        representative_range: rep_range,
+                        representative_surface: rep_surface,
+                    });
+                return (None, None);
+            }
             let mut rel = self.build_explanation_from_rule(
                 rule,
                 &eval,
@@ -998,6 +1041,20 @@ impl<'a> RelContext<'a> {
         };
 
         if let Some(rule) = self.select_rule(&eval) {
+            if let Some(sup) = self.check_suppressions(rule, &eval) {
+                self.suppressed
+                    .borrow_mut()
+                    .push(crate::construction::SuppressedRelationDiagnostic {
+                        l7_ref_id: format!("bdep:{}->{}", src_b.id, tgt_b.id),
+                        rule_id: rule.id.clone(),
+                        entry_id: rule.entry_id.clone(),
+                        suppressed_by: sup.id.clone(),
+                        divert_to: sup.divert_to.clone(),
+                        representative_range: source_range,
+                        representative_surface: source_surface,
+                    });
+                return (None, None);
+            }
             return (
                 Some(self.build_explanation_from_rule(
                     rule,

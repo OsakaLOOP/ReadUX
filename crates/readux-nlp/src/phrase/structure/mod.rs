@@ -4,7 +4,7 @@ use crate::{
     morphology::MorphologyArtifact,
     phrase::{
         clause::{effective_quote_scope, is_compatible_scope_target},
-        is_kunyomi_ichito_okurigana, is_lexicalized_pronoun_to_naku, AnalysisStatus,
+        is_kunyomi_ichito_okurigana, AnalysisStatus,
         BasicCaseRelation, ClauseKind, CoordinationLink, GrammaticalIdentity, LogicalSentence,
         ModificationMethod, ModificationRelation, NormalizedBunsetsu, PhraseKind, PhraseUnit,
         QuoteScope, SyntacticClause, TokenIdentity, UdPos, WordFormationUnit,
@@ -841,28 +841,12 @@ pub(super) fn is_adverbial_to_bunsetsu(
     if morphemes[*m].surface != "と" {
         return false;
     }
-    let arg_head_surface: String = arg_b
-        .head_morpheme_indices
-        .iter()
-        .map(|&hm| morphemes[hm].surface.as_str())
-        .collect();
-    let is_kunyomi_ato_ashi = *m > 0
-        && morphemes[*m - 1].surface == "後"
-        && morphemes.get(*m + 1).is_some_and(|n| {
-            morphemes[*m - 1].char_range[1] == morphemes[*m].char_range[0]
-                && morphemes[*m].char_range[1] == n.char_range[0]
-                && n.surface == "足"
-        });
+    // 优先消费 L6.5 声明式词法掩码（覆盖「何となく」「後と足」及文学情态副词词干等）
     if arg_b.dep_label.as_deref() == Some("advmod")
         || l4_adverb_to_morphemes.is_some_and(|set| set.contains(m))
         || arg_b.head_identity.ud_pos == UdPos::Adv
-        || is_lexicalized_pronoun_to_naku(morphemes, *m)
+        || crate::phrase::shield::shielded_at(morphemes, *m).is_some()
         || is_kunyomi_ichito_okurigana(morphemes, *m, None)
-        || is_kunyomi_ato_ashi
-        || matches!(
-            arg_head_surface.as_str(),
-            "頓" | "一段" | "頑" | "浪々" | "堂" | "つん" | "歴乎"
-        )
         || arg_b.head_morpheme_indices.iter().any(|&hm| {
             morphemes[hm].pos[0].as_deref() == Some("副詞")
                 || (morphemes[hm].pos[0].as_deref() == Some("形状詞")
@@ -905,50 +889,9 @@ pub(super) fn is_adverbial_to_bunsetsu(
         let tb_is_semantic_to_predicate = tb.head_morpheme_indices.iter().any(|&hm| {
             let lem = morphemes[hm].lemma.as_deref().unwrap_or(morphemes[hm].surface.as_str());
             is_quote_speech_predicate_lemma(lem)
-                || matches!(
-                    lem,
-                    "比べる"
-                        | "くらべる"
-                        | "比較"
-                        | "違う"
-                        | "ちがう"
-                        | "異なる"
-                        | "ことなる"
-                        | "同じ"
-                        | "おなじ"
-                        | "等しい"
-                        | "ひとしい"
-                        | "似る"
-                        | "にる"
-                        | "一致"
-                        | "反する"
-                        | "はんする"
-                        | "逆"
-                        | "反対"
-                        | "同様"
-                        | "択ぶ"
-                        | "すれすれ"
-                        | "大違い"
-                        | "相違"
-                        | "別"
-                        | "なる"
-                        | "成る"
-                        | "変わる"
-                        | "変える"
-                        | "化す"
-                        | "かす"
-                        | "転じる"
-                        | "変じる"
-                        | "仮定"
-                        | "みなす"
-                        | "見なす"
-                        | "見做す"
-                        | "見立てる"
-                        | "定める"
-                        | "位置づける"
-                        | "生まれる"
-                        | "生れる"
-                )
+                || crate::lexicon::in_semantic("comparison_base_to", lem)
+                || crate::lexicon::in_semantic("comparison_base_to_adj_hints", lem)
+                || crate::lexicon::in_semantic("result_identity_to", lem)
         });
         return !tb_is_semantic_to_predicate;
     }
