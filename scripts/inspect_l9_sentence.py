@@ -214,6 +214,16 @@ def print_summary(data: dict[str, Any], sections: set[str]) -> None:
                 f"sub={cr.get('sub_range')} host={cr.get('host_range')}"
             )
 
+        sups = construction.get("suppressed_relations") or []
+        if sups:
+            print(f"\n[L9 SuppressedRelations ({len(sups)})]")
+            for sp in sups:
+                divert = f" divert_to={sp.get('divert_to')}" if sp.get("divert_to") else ""
+                print(
+                    f"  {sp.get('l7_ref_id')} entry={sp.get('entry_id')} rule={sp.get('rule_id')} "
+                    f"suppressed_by={sp.get('suppressed_by')} '{sp.get('representative_surface')}'{sp.get('representative_range')}{divert}"
+                )
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="低噪音单句 L4/L7/L9 诊断摘要工具")
