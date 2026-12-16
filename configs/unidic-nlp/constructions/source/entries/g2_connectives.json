@@ -2668,6 +2668,81 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.verb_te_kara",
+      "canonical_form": "〜てから／〜でから",
+      "function_title": "动作后的时间起点",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ から → {consequent}",
+      "summary": {
+        "generic": "以前项动作完成为时间起点，说明后项发生在该动作之后。",
+        "contextual_template": "以前项动作完成为起点，说明后项「{consequent}」随后发生。"
+      },
+      "senses": [],
+      "connections": [
+        {"id": "verb_te", "text": "动词て形／で形 ＋ から"}
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "整体表示先后关系，前项动作结束后才发生后项。"
+      ],
+      "examples": [
+        {"ja": "駅に着いてから電話した。", "zh": "到车站后打了电话。"}
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kara_iu_to",
+      "canonical_form": "〜から言うと／申しますと／見ると",
+      "function_title": "判断依据与观察视角",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以前项作为判断、评价或论述的依据与观察角度。",
+        "contextual_template": "从前项「{antecedent}」这一依据或角度进行判断。"
+      },
+      "senses": [],
+      "connections": [
+        {"id": "nominal", "text": "名词／名词短语 ＋ から言うと／見ると／すると"}
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "整体表达判断视角；表示事态起因时仍由原因与由来类判断。"
+      ],
+      "examples": [
+        {"ja": "経験から言うと、その方法が確実だ。", "zh": "从经验来看，那种方法更可靠。"}
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.kara_lower_bound",
+      "canonical_form": "数量词＋からある／する／の",
+      "function_title": "数量下限",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以数量词表示不低于该数值，常用于强调数量或价格。",
+        "contextual_template": "表示数量、价格或规模至少达到「{antecedent}」所示数值。"
+      },
+      "senses": [],
+      "connections": [
+        {"id": "quantity", "text": "数量词 ＋ からある／する／の"}
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "此处的「から」表示数量下限，不表示空间、时间或因果起点。"
+      ],
+      "examples": [
+        {"ja": "百人からの客が集まった。", "zh": "来了至少一百名客人。"}
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

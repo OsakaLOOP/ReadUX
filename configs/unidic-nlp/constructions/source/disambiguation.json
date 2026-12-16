@@ -1,5 +1,10 @@
 {
   "deterministic": [
+    "construction.sorekara",
+    "construction.verb_te_kara",
+    "construction.kara_iu_to",
+    "construction.kara_lower_bound",
+    "construction.kuchi_kara_demakase",
     "relation.stack.no_case",
     "relation.mod.conditional_clause",
     "relation.mod.causal_clause",
@@ -88,6 +93,20 @@
       "means_tool",
       "cause_reason",
       "scope_limit"
+    ],
+    "relation.case.mo": [
+      "focus_additive",
+      "focus_limit",
+      "focus_degree_surprise",
+      "focus_softening"
+    ],
+    "relation.case.kara": [
+      "spatial_path",
+      "temporal_sequence",
+      "agent_source",
+      "material_composition",
+      "cause_reason",
+      "basis_viewpoint"
     ]
   },
   "hard_branches": {},
@@ -95,11 +114,32 @@
     "relation.case.kara::cause_reason": {
       "short_label": "原因"
     },
+    "relation.case.kara::spatial_path": {
+      "short_label": "路径"
+    },
+    "relation.case.kara::temporal_sequence": {
+      "short_label": "时间"
+    },
+    "relation.case.kara::agent_source": {
+      "short_label": "施事"
+    },
+    "relation.case.kara::material_composition": {
+      "short_label": "构成"
+    },
+    "relation.case.kara::basis_viewpoint": {
+      "short_label": "依据"
+    },
     "relation.case.yori::source_origin": {
       "short_label": "起点"
     },
     "relation.case.mo::focus_limit": {
-      "short_label": "限定"
+      "short_label": "全面"
+    },
+    "relation.case.mo::focus_degree_surprise": {
+      "short_label": "程度"
+    },
+    "relation.case.mo::focus_softening": {
+      "short_label": "缓和"
     },
     "relation.stack.toka::hedged_quote": {
       "short_label": "转述"

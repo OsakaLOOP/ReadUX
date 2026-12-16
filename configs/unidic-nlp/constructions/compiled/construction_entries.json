@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-entries.v3",
-  "catalog_revision": "cd19a88143d3afbc",
+  "catalog_revision": "f71809b050718ceb",
   "category_labels": {
     "compound_postposition": "复合格助词",
     "clausal_connective": "从句接续",
@@ -4314,6 +4314,99 @@
         {
           "ja": "以前お話ししたように、来週から新しい計画が始まります。",
           "zh": "正如之前谈过的那样，下周起将启动新计划。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.verb_te_kara": {
+      "id": "construction.verb_te_kara",
+      "canonical_form": "〜てから／〜でから",
+      "function_title": "动作后的时间起点",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ から → {consequent}",
+      "summary": {
+        "generic": "以前项动作完成为时间起点，说明后项发生在该动作之后。",
+        "contextual_template": "以前项动作完成为起点，说明后项「{consequent}」随后发生。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "verb_te",
+          "text": "动词て形／で形 ＋ から"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "整体表示先后关系，前项动作结束后才发生后项。"
+      ],
+      "examples": [
+        {
+          "ja": "駅に着いてから電話した。",
+          "zh": "到车站后打了电话。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.kara_iu_to": {
+      "id": "construction.kara_iu_to",
+      "canonical_form": "〜から言うと／申しますと／見ると",
+      "function_title": "判断依据与观察视角",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N3",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以前项作为判断、评价或论述的依据与观察角度。",
+        "contextual_template": "从前项「{antecedent}」这一依据或角度进行判断。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "nominal",
+          "text": "名词／名词短语 ＋ から言うと／見ると／すると"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "整体表达判断视角；表示事态起因时仍由原因与由来类判断。"
+      ],
+      "examples": [
+        {
+          "ja": "経験から言うと、その方法が確実だ。",
+          "zh": "从经验来看，那种方法更可靠。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.kara_lower_bound": {
+      "id": "construction.kara_lower_bound",
+      "canonical_form": "数量词＋からある／する／の",
+      "function_title": "数量下限",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以数量词表示不低于该数值，常用于强调数量或价格。",
+        "contextual_template": "表示数量、价格或规模至少达到「{antecedent}」所示数值。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "quantity",
+          "text": "数量词 ＋ からある／する／の"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "此处的「から」表示数量下限，不表示空间、时间或因果起点。"
+      ],
+      "examples": [
+        {
+          "ja": "百人からの客が集まった。",
+          "zh": "来了至少一百名客人。"
         }
       ],
       "inflection_variants": []
@@ -12896,6 +12989,37 @@
       ],
       "inflection_variants": []
     },
+    "construction.sorekara": {
+      "id": "construction.sorekara",
+      "canonical_form": "それから",
+      "function_title": "顺接与追加",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文的时间、步骤或话题，表示随后发生或补充的内容。",
+        "contextual_template": "承接前文，继续说明后续时间、步骤或补充事项。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ それから"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "作为接续表达时整体承接前文；表示从某处出发时，「それ」仍指代具体地点。"
+      ],
+      "examples": [
+        {
+          "ja": "それから、次の議題に移ります。",
+          "zh": "接下来，进入下一个议题。"
+        }
+      ],
+      "inflection_variants": []
+    },
     "construction.kurabemono_ni_naranai": {
       "id": "construction.kurabemono_ni_naranai",
       "canonical_form": "比べ物にならない",
@@ -14324,6 +14448,35 @@
         }
       ]
     },
+    "construction.kuchi_kara_demakase": {
+      "id": "construction.kuchi_kara_demakase",
+      "canonical_form": "口から出任せ",
+      "function_title": "随口编造",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "表示未经思考或核实便随口说出的内容。",
+        "contextual_template": "「{skeleton}」表示随口说出、缺乏根据的内容。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "idiom",
+          "text": "口 ＋ から ＋ 出任せ"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "口から出任せを言う。",
+          "zh": "随口编造。"
+        }
+      ],
+      "inflection_variants": []
+    },
     "relation.case.ga": {
       "id": "relation.case.ga",
       "canonical_form": "〜が",
@@ -14643,27 +14796,51 @@
     "relation.case.kara": {
       "id": "relation.case.kara",
       "canonical_form": "〜から",
-      "function_title": "起点与来源",
+      "function_title": "起点、来源与理由",
       "category_label_override": "格助词",
       "register": "通用",
       "jlpt": "N5",
       "composition_pattern": "{source} ＋ {marker} → {target}",
       "summary": {
-        "generic": "标示时间、空间的起点，事物的出处、原料、动作的发出方或判断依据。",
-        "contextual_template": "标示「{source}」为「{target}」的起点、来源或依据。"
+        "generic": "标示空间、时间和过程的起点，以及动作来源、构成材料、原因或判断视角。",
+        "contextual_template": "说明「{source}」与「{target}」之间的起点、来源、构成、因果或依据关系。"
       },
       "senses": [
         {
-          "id": "source_origin",
-          "title": "起点与来源",
-          "generic": "标示空间出发点、时间起始点或传递行为的发出方。",
-          "contextual_template": "标示「{source}」为「{target}」的起始点或来源。"
+          "id": "spatial_path",
+          "title": "空间起点与路径",
+          "generic": "标示移动的空间起点、经过的通道或动作与观察的立足处。",
+          "contextual_template": "说明动作从「{source}」出发、经过该处或以该处为立足点。"
+        },
+        {
+          "id": "temporal_sequence",
+          "title": "时间与顺序起点",
+          "generic": "标示时间、过程、顺序或状态变化的起始点。",
+          "contextual_template": "说明「{target}」从「{source}」这一时点或阶段开始。"
+        },
+        {
+          "id": "agent_source",
+          "title": "发出方与来源",
+          "generic": "标示信息、物品、行为或影响的发出者与来源。",
+          "contextual_template": "说明「{source}」是信息、物品、行为或影响的发出方。"
+        },
+        {
+          "id": "material_composition",
+          "title": "材料与构成",
+          "generic": "标示制成某物的原料，或构成某事物的组成要素。",
+          "contextual_template": "说明「{source}」构成或制成「{target}」。"
         },
         {
           "id": "cause_reason",
-          "title": "出处与原因",
-          "generic": "标示引发后续状态或推断的根源与依据。",
-          "contextual_template": "标示由「{source}」出发引出「{target}」。"
+          "title": "原因与由来",
+          "generic": "标示引发某种事态、变化或结果的原因与根源。",
+          "contextual_template": "说明「{source}」引发或促成「{target}」。"
+        },
+        {
+          "id": "basis_viewpoint",
+          "title": "依据与视角",
+          "generic": "标示判断、推理、评价或论述所依据的材料与观察角度。",
+          "contextual_template": "以「{source}」为依据或视角说明「{target}」。"
         }
       ],
       "connections": [
@@ -14676,7 +14853,8 @@
         "常与「まで」呼应构成「〜から〜まで」，标示连续的时间或空间区间。"
       ],
       "contrast_notes": [
-        "体言后接「から」表起点或来源；小句谓语后接「から」表因果理由。"
+        "物理处所、时间、施事者、材料、原因和判断依据需结合谓语及上下文判断。",
+        "「それから」「だから」等词汇化表达及「Vてから」「〜から言うと」等固定表达由对应接续或构式条目处理。"
       ],
       "examples": [
         {
@@ -14775,14 +14953,14 @@
     "relation.case.mo": {
       "id": "relation.case.mo",
       "canonical_form": "〜も",
-      "function_title": "同类追加与全面强调",
+      "function_title": "同类追加、全称全面、程度意外与缓和留白",
       "category_label_override": "提示助词",
       "register": "通用",
       "jlpt": "N5",
       "composition_pattern": "{source} ＋ {marker} → {target}",
       "summary": {
-        "generic": "标示当前对象与前文或语境中的同类事项具有相同性质；搭配数量词或疑问词时表示程度强调或全面涵盖。",
-        "contextual_template": "将「{source}」纳入与同类事项并列的范围，说明其同样「{target}」。"
+        "generic": "表示同类追加、全称涵盖、超出预期的程度，或以缓和语气提出一种情况。",
+        "contextual_template": "结合「{source}」及上下文，判断「も」表示追加、全面涵盖、程度突出或缓和表达。"
       },
       "senses": [
         {
@@ -14793,9 +14971,21 @@
         },
         {
           "id": "focus_limit",
-          "title": "程度或全面强调",
-          "generic": "接于数量词后强调数量之多，或接于疑问词后构成全面肯定或否定。",
-          "contextual_template": "借助「も」对「{source}」的数量程度或全称范围加以强调。"
+          "title": "全称全面",
+          "generic": "与疑问词、极小数量或穷尽并列搭配，表示全称肯定或彻底否定。",
+          "contextual_template": "将「{source}」纳入完整范围，表示全部涉及或一个也不例外。"
+        },
+        {
+          "id": "focus_degree_surprise",
+          "title": "程度意外",
+          "generic": "突出数量或程度超出预期，常有“连……都”“竟有……之多”的语气。",
+          "contextual_template": "强调「{source}」的程度或数量出乎预期。"
+        },
+        {
+          "id": "focus_softening",
+          "title": "缓和留白",
+          "generic": "以不排他、留有余地的方式提出情况，或缓和否定与判断的语气。",
+          "contextual_template": "以「も」缓和对「{source}」的断定，或将其作为一种可能情况提出。"
         }
       ],
       "connections": [
@@ -14808,7 +14998,9 @@
         "与「は」相同，「も」替代主格「が」和宾格「を」，叠置于其他格助词之后形成「にも・でも・とも」。"
       ],
       "contrast_notes": [
-        "「は」侧重区分排他，「も」侧重同类纳入与叠加。"
+        "疑问词、极小数量词或穷尽并列搭配否定时优先判断为全称涵盖；一般抽象名词或「そう」搭配否定时判断是否为缓和表达。",
+        "有明确同类参照且平实补充时属于同类追加；缺少同类参照而突出反常程度时属于程度强调。",
+        "「どうも」「間もなく」「紛れもない」等词汇化表达，以及「ども」「でも」「ても」等接续表达不作为独立「も」标注。"
       ],
       "examples": [
         {

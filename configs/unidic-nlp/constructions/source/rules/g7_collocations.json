@@ -583,6 +583,27 @@
         "base_form": "気になる",
         "allow_bare_stem": true
       }
+    },
+    {
+      "id": "g7.kuchi_kara_demakase",
+      "entry_id": "construction.kuchi_kara_demakase",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 112,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": ["口"],
+        "allowed_particles": ["から"],
+        "pred_lemmas": ["出任せ"],
+        "predicate_polarity": "any",
+        "dep_class": "argument_to_predicate",
+        "refined_role": "随口编造"
+      },
+      "branch_rules": {
+        "connections": [{"branch_id": "idiom", "when": "default"}],
+        "senses": []
+      },
+      "dev_notes": []
     }
   ]
 }

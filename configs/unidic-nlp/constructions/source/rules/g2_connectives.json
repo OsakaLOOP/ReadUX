@@ -6411,6 +6411,70 @@
         "senses": []
       },
       "dev_notes": []
+    },
+    {
+      "id": "g2.verb_te_kara",
+      "entry_id": "construction.verb_te_kara",
+      "pass": "pass1_local_core",
+      "priority": 114,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {"surfaces": ["から"]},
+        "skeleton": [
+          {"name": "pt_kara", "role": "core", "label": "时间起点", "alternatives": [[{"surfaces": ["から"]}]]}
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {"accept": ["verb_te"], "dep_class": "any_connected", "expand": "clause"},
+        "consequent": {"accept": ["host_clause"], "optional": true},
+        "refined_role": "动作后的时间起点",
+        "clause_relation_kind": "temporal"
+      },
+      "branch_rules": {"connections": [{"branch_id": "verb_te", "when": "verb_te"}], "senses": []},
+      "dev_notes": []
+    },
+    {
+      "id": "g2.kara_iu_to",
+      "entry_id": "construction.kara_iu_to",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {"surfaces": ["から"]},
+        "skeleton": [
+          {"name": "pt_kara", "role": "particle", "label": "依据助词", "alternatives": [[{"surfaces": ["から"]}]]},
+          {"name": "v_iu", "role": "core", "label": "判断表达", "alternatives": [[{"surfaces": ["いう", "云う", "言う", "謂う"]}], [{"surfaces": ["見る", "みる"]}], [{"surfaces": ["申し", "申"]}, {"surfaces": ["ます"]}]]},
+          {"name": "pt_to", "role": "particle", "label": "引用助词", "alternatives": [[{"surfaces": ["と"]}]]}
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {"accept": ["nominal", "clause"], "dep_class": "any_connected", "expand": "clause_or_phrase"},
+        "consequent": {"accept": ["host_clause"], "optional": true},
+        "refined_role": "判断依据与观察视角"
+      },
+      "branch_rules": {"connections": [{"branch_id": "nominal", "when": "nominal"}], "senses": []},
+      "dev_notes": []
+    },
+    {
+      "id": "g2.kara_lower_bound",
+      "entry_id": "construction.kara_lower_bound",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {"surfaces": ["から"]},
+        "skeleton": [
+          {"name": "pt_kara", "role": "particle", "label": "数量下限", "alternatives": [[{"surfaces": ["から"]}]]},
+          {"name": "bound", "role": "core", "label": "下限表达", "alternatives": [[{"surfaces": ["ある", "有る"]}], [{"surfaces": ["する", "為る"]}], [{"surfaces": ["の"]}]]}
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {"accept": ["nominal"], "dep_class": "any_connected", "expand": "phrase"},
+        "consequent": {"accept": ["host_clause"], "optional": true},
+        "refined_role": "数量下限"
+      },
+      "branch_rules": {"connections": [{"branch_id": "quantity", "when": "nominal"}], "senses": []},
+      "dev_notes": []
     }
   ]
 }

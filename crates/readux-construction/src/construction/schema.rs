@@ -11,7 +11,7 @@ use std::{
 };
 
 pub const SCHEMA: &str = "readux.construction-artifact.v3";
-pub const ALGORITHM_REVISION: u32 = 10;
+pub const ALGORITHM_REVISION: u32 = 11;
 
 pub const CATALOG_SOURCE: &str =
     include_str!("../../../../configs/unidic-nlp/constructions/compiled/construction_matcher.json");

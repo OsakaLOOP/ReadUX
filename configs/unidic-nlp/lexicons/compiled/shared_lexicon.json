@@ -1,6 +1,6 @@
 {
   "schema": "readux.shared-lexicon.v1",
-  "l7_lexicon_digest": "bf36b052ba7c1203",
+  "l7_lexicon_digest": "df33c5a1759c5a01",
   "l9_lexicon_digest": "f01b82d64ac928cf",
   "orthography_groups": {
     "toiu_appositive_surfaces": [
@@ -583,6 +583,226 @@
     ]
   },
   "morpheme_shields": [
+    {
+      "id": "shield.lex_adverb.doumo",
+      "description": "词汇化副词「どうも」中的「も」不单独标注",
+      "pattern": [
+        {
+          "surface": "どう",
+          "pos0": "副詞"
+        },
+        {
+          "surface": "も",
+          "pos0": "助詞"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_adverb.itsumo",
+      "description": "时间副词「いつも」中的「も」不单独标注",
+      "pattern": [
+        {
+          "surface": "いつ",
+          "pos0": "代名詞"
+        },
+        {
+          "surface": "も",
+          "pos0": "助詞"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_adverb.sukunakutomo",
+      "description": "固定副词「少なくとも」中的「とも」由整体表达承接",
+      "pattern": [
+        {
+          "surface": "少なく",
+          "pos0": "形容詞"
+        },
+        {
+          "surface": "とも",
+          "pos0": "助詞"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_adverb.maimonaku",
+      "description": "时间副词「間もなく」中的「も」不单独标注",
+      "pattern": [
+        {
+          "surface": "間",
+          "pos0": "名詞"
+        },
+        {
+          "surface": "も",
+          "pos0": "助詞"
+        },
+        {
+          "surface": "なく",
+          "lemma_in": [
+            "ない",
+            "無い"
+          ]
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_fixed.magirenaimo_nai",
+      "description": "固定表达「紛れもない」中的「も」不单独标注",
+      "pattern": [
+        {
+          "surface": "紛れ",
+          "pos0": "名詞"
+        },
+        {
+          "surface": "も",
+          "pos0": "助詞"
+        },
+        {
+          "surface": "ない",
+          "lemma_in": [
+            "ない",
+            "無い"
+          ]
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_adverb.tomokakumo",
+      "description": "词汇化副词「ともかくも」中的「も」不单独标注",
+      "pattern": [
+        {
+          "surface": "ともかく",
+          "pos0": "副詞"
+        },
+        {
+          "surface": "も",
+          "pos0": "助詞"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_adverb.orikara",
+      "description": "词汇化副词「折から／おりから」中的「から」不单独标注",
+      "pattern": [
+        {
+          "surface": "折",
+          "pos0": "名詞"
+        },
+        {
+          "surface": "から",
+          "pos0": "助詞"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_adverb.kokoro_kara",
+      "description": "词汇化副词「心から」中的「から」不单独标注起点关系",
+      "pattern": [
+        {
+          "surface": "心",
+          "pos0": "名詞"
+        },
+        {
+          "surface": "から",
+          "pos0": "助詞"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_idiom.kuchi_kara_demakase",
+      "description": "惯用语「口から出任せ」整体解释，不单独标注起点助词「から」",
+      "pattern": [
+        {
+          "surface": "口",
+          "pos0": "名詞"
+        },
+        {
+          "surface": "から",
+          "pos0": "助詞"
+        },
+        {
+          "surface": "出任せ",
+          "pos0": "名詞"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_adverb.orikara_hiragana",
+      "description": "词汇化副词「おりから」中的「から」不单独标注",
+      "pattern": [
+        {
+          "surface": "おり",
+          "pos0": "名詞"
+        },
+        {
+          "surface": "から",
+          "pos0": "助詞"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.lex_connective.domo_classical",
+      "description": "文语逆接「候えども」中的「も」由接续表达承接",
+      "pattern": [
+        {
+          "surface": "候",
+          "pos0": "名詞"
+        },
+        {
+          "surface": "えど",
+          "pos0": "名詞"
+        },
+        {
+          "surface": "も",
+          "pos0": "助詞"
+        }
+      ],
+      "shield_offsets": [
+        2
+      ],
+      "role": "lexicalized_particle"
+    },
     {
       "id": "shield.lex_adverb.pronoun_to_naku",
       "description": "代词词汇化情态副词「何となく／それとなく／どことなく」（排除「幾世となく」等数量限度）",

@@ -234,6 +234,7 @@ impl<'a> EvalContext<'a> {
         matches!(
             self.morphemes[m_idx].surface.as_str(),
             "。" | "！" | "？" | "!" | "?" | "「" | "」" | "『" | "』" | "（" | "）"
+                | "―" | "—" | "–"
         )
     }
 

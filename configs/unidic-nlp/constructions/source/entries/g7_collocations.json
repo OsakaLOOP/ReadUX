@@ -1443,6 +1443,29 @@
           "syntax_role": "以推量形表示委婉推测。"
         }
       ]
+    },
+    {
+      "id": "construction.kuchi_kara_demakase",
+      "canonical_form": "口から出任せ",
+      "function_title": "随口编造",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "表示未经思考或核实便随口说出的内容。",
+        "contextual_template": "「{skeleton}」表示随口说出、缺乏根据的内容。"
+      },
+      "senses": [],
+      "connections": [
+        {"id": "idiom", "text": "口 ＋ から ＋ 出任せ"}
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {"ja": "口から出任せを言う。", "zh": "随口编造。"}
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

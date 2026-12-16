@@ -1270,6 +1270,37 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.sorekara",
+      "canonical_form": "それから",
+      "function_title": "顺接与追加",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{skeleton}",
+      "summary": {
+        "generic": "承接前文的时间、步骤或话题，表示随后发生或补充的内容。",
+        "contextual_template": "承接前文，继续说明后续时间、步骤或补充事项。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "init",
+          "text": "句首／分句首 ＋ それから"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [
+        "作为接续表达时整体承接前文；表示从某处出发时，「それ」仍指代具体地点。"
+      ],
+      "examples": [
+        {
+          "ja": "それから、次の議題に移ります。",
+          "zh": "接下来，进入下一个议题。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

@@ -2728,6 +2728,40 @@
         "senses": []
       },
       "dev_notes": []
+    },
+    {
+      "id": "g6.sorekara",
+      "entry_id": "construction.sorekara",
+      "pass": "pass1_local_core",
+      "priority": 116,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": ["それから", "それ"]
+        },
+        "skeleton": [
+          {
+            "name": "core",
+            "role": "core",
+            "label": "顺接连接词",
+            "alternatives": [
+              [{"surfaces": ["それから"]}],
+              [{"surfaces": ["それ"]}, {"surfaces": ["から"]}]
+            ]
+          }
+        ],
+        "shadow_l4_inside": true,
+        "exclusions": ["require_clause_initial"],
+        "refined_role": "顺接追加"
+      },
+      "branch_rules": {
+        "connections": [
+          {"branch_id": "init", "when": "default"}
+        ],
+        "senses": []
+      },
+      "dev_notes": []
     }
   ]
 }

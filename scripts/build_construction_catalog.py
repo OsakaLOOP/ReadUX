@@ -1224,7 +1224,7 @@ def compile_catalog(bump_epoch: bool = False) -> tuple[dict, dict, dict, dict, l
                     errors.append(f"regression.cases[{cid}].{ref_field} 引用不存在的规则：{ref_id}")
 
     if errors:
-        return {}, {}, {}, errors
+        return {}, {}, {}, {}, errors
 
     # 9. 构建运行编译产物与内容摘要哈希
     compiled_rules = []

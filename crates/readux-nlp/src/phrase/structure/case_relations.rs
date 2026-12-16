@@ -161,6 +161,15 @@ pub(super) fn build_basic_case_relations(
         }
 
         let mut marker_indices = arg_b.attachments.case_morpheme_indices.clone();
+        if has_case_markers {
+            marker_indices.retain(|&m| {
+                crate::phrase::shield::shielded_at(morphemes, m)
+                    != Some(crate::lexicon::ShieldRole::LexicalizedParticle)
+            });
+            if marker_indices.is_empty() {
+                continue;
+            }
+        }
         // 已被 L4 insertion 吸收为活用链内部插入语（如「も」「まで」）不另作独立格关系；
         // 单「は」插入放行至 L9 `r1.case.ha` Stage 1 suppressions 区分链内否定（如「若くはない」）与跨文节让步/悬空连体。
         let is_single_ha =
