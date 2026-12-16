@@ -1,5 +1,6 @@
 import { createApp } from "vue";
 import { isTauri } from "@tauri-apps/api/core";
+import { installGlobalErrorHandlers } from "./services/runtimeErrors";
 
 (window as any).__main_loaded_time = Date.now();
 console.log(
@@ -14,7 +15,9 @@ const application = import.meta.env.MODE === "frontend" && !isTauri()
   : import("./App.vue");
 
 void application.then(({ default: Application }) => {
-  createApp(Application).mount("#app");
+  const app = createApp(Application);
+  installGlobalErrorHandlers(app);
+  app.mount("#app");
   document.querySelector(".boot-screen")?.remove();
 })
   .catch((error: unknown) => {

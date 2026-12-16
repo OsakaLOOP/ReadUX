@@ -7,6 +7,7 @@ import { BookMarked, ListChecks } from "@lucide/vue";
 import AnnotationWorkspace from "./components/annotation/AnnotationWorkspace.vue";
 import AnalysisProgressPanel from "./components/AnalysisProgressPanel.vue";
 import AppHeader from "./components/common/AppHeader.vue";
+import RuntimeErrorBoundary from "./components/common/RuntimeErrorBoundary.vue";
 import LibraryHome from "./components/reader/LibraryHome.vue";
 import ReaderHost, { type SelectionDraft } from "./components/reader/ReaderHost.vue";
 import GrammarGuidePanel from "./components/grammar/GrammarGuidePanel.vue";
@@ -598,6 +599,11 @@ onBeforeUnmount(() => {
       style="display: none"
       @change="void handleWebBookUpload($event)"
     />
+    <RuntimeErrorBoundary
+      :reset-key="view"
+      :can-return-home="view !== 'library'"
+      @return-home="view === 'annotation' ? (view = 'library') : void leaveReader()"
+    >
     <AnnotationWorkspace v-if="view === 'annotation'" :books="books" :initial-book="annotationBook" />
     <LibraryHome
       v-if="view === 'library'"
@@ -680,6 +686,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </main>
+    </RuntimeErrorBoundary>
 
     <ReaderSurface :show="textInputOpen" variant="modal" title="打开文本" @close="textInputOpen = false">
       <div class="text-input-panel">
