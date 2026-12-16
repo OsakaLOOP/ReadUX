@@ -215,6 +215,7 @@ impl Workspace {
                                 scope.matches(layer, category)
                             })
                             .count();
+                        let suppressed_map = Self::build_suppressed_anchor_map(&out);
                         Self::persist_unit_decisions_with_scope(
                             &tx,
                             book,
@@ -226,7 +227,7 @@ impl Workspace {
                             &out.disambiguation,
                             &out.sentence_starts,
                             scope,
-                            None,
+                            (!suppressed_map.is_empty()).then_some(&suppressed_map),
                         )?;
                     }
                     record_workspace_meta(&tx)?;
@@ -550,7 +551,8 @@ impl Workspace {
         )?;
         let rows = self.with_write_db(|db| {
             let tx = db.transaction()?;
-            Self::persist_unit_decisions(
+            let suppressed_map = Self::build_suppressed_anchor_map(&out);
+            Self::persist_unit_decisions_with_scope(
                 &tx,
                 book,
                 &v,
@@ -560,6 +562,8 @@ impl Workspace {
                 &out.text,
                 &out.disambiguation,
                 &out.sentence_starts,
+                &RefreshScope::All,
+                (!suppressed_map.is_empty()).then_some(&suppressed_map),
             )?;
             record_workspace_meta(&tx)?;
             tx.commit()?;
@@ -568,6 +572,45 @@ impl Workspace {
         Ok(
             json!({"rows": rows, "syntax": out.has_external_sources, "hit_layer_b1": out.hit_layer_b1}),
         )
+    }
+
+    /// 从 L9 `suppressed_relations` 诊断计算 `anchor_id -> suppressed_by` 映射，供对账标记 `stale=2` 归因。
+    fn build_suppressed_anchor_map(
+        out: &crate::analysis_engine::AnnotationL9Output,
+    ) -> HashMap<String, String> {
+        let mut map = HashMap::new();
+        for sup in &out.construction.suppressed_relations {
+            let sent = out
+                .disambiguation
+                .sentences
+                .iter()
+                .enumerate()
+                .find(|(idx, s)| {
+                    let s_start = out
+                        .sentence_starts
+                        .get(*idx)
+                        .copied()
+                        .unwrap_or(s.sentence_char_start);
+                    let s_end = s_start + s.sentence_text.chars().count();
+                    sup.representative_range[0] >= s_start && sup.representative_range[0] < s_end
+                });
+            if let Some((idx, s)) = sent {
+                let s_start = out
+                    .sentence_starts
+                    .get(idx)
+                    .copied()
+                    .unwrap_or(s.sentence_char_start);
+                let anchor = readux_nlp::disambiguation::compute_anchor_id(
+                    &s.sentence_text,
+                    s_start,
+                    sup.representative_range,
+                    "relation",
+                    &sup.entry_id,
+                );
+                map.insert(anchor, sup.suppressed_by.clone());
+            }
+        }
+        map
     }
 
     /// 全量持久化单个分析单元的裁决点（向下兼容包装）。
