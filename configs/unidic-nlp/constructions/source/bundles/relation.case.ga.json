@@ -78,6 +78,20 @@
     "default_sense_id": "subject_agent",
     "sense_branches": [
       {
+        "id": "b.ga.adnominal",
+        "resolution": "candidate",
+        "when": "role == 'oblique'",
+        "sense_id": "adnominal_ga",
+        "candidate_sense_ids": [
+          "subject_agent",
+          "subject_state_object"
+        ],
+        "short_label": "所属",
+        "refined_role_title": "文语连体修饰",
+        "preserves_l7_label": false,
+        "status": "candidate"
+      },
+      {
         "id": "b.ga.state_object",
         "resolution": "candidate",
         "when": "pred.lemma in @lexicon:state_object_ga | pred.l4_has_op in ['passive_potential', 'potential', 'desire_tai']",

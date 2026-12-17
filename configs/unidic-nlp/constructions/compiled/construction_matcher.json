@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "d274677522a5b0fc",
-  "catalog_generated_at": 12,
+  "catalog_revision": "d2b633c668248193",
+  "catalog_generated_at": 13,
   "entry_revisions": {
     "construction.aida_ni": "f8eca4acbeafae09",
     "construction.amari": "0ee985289bb7dec4",
@@ -326,7 +326,7 @@
     "mgroup.verb_tense_kedo": "2b938cd994c90ee2",
     "mgroup.you_modality_form": "3682417a0e44cb2d",
     "relation.case.de": "517f761edf35329e",
-    "relation.case.ga": "84441ef362a0b7ea",
+    "relation.case.ga": "b3fd7a68f337fc99",
     "relation.case.ha": "6684514ec8723a8e",
     "relation.case.he": "c0d1480da6c3d7bb",
     "relation.case.hodo": "229aaa979aea3204",
@@ -28996,6 +28996,20 @@
       "related_l4_ops": [],
       "suppressions": [],
       "sense_branches": [
+        {
+          "id": "b.ga.adnominal",
+          "resolution": "candidate",
+          "when": "role == 'oblique'",
+          "sense_id": "adnominal_ga",
+          "candidate_sense_ids": [
+            "subject_agent",
+            "subject_state_object"
+          ],
+          "short_label": "所属",
+          "refined_role_title": "文语连体修饰",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        },
         {
           "id": "b.ga.state_object",
           "resolution": "candidate",
