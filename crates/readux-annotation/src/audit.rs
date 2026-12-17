@@ -95,13 +95,13 @@ impl Workspace {
             Ok(rows)
         })?;
 
-        let mut stored_by_cat: HashMap<String, HashMap<String, StoredSampleSummary>> =
+        let mut stored_by_cat: HashMap<String, HashMap<(usize, String), StoredSampleSummary>> =
             HashMap::new();
         for row in stored_rows {
             stored_by_cat
                 .entry(row.category.clone())
                 .or_default()
-                .insert(row.anchor_id.clone(), row);
+                .insert((row.unit, row.anchor_id.clone()), row);
         }
 
         // 2. 并行复用 Layer B1 仅重跑 L9，全过程零数据库写入。
@@ -114,7 +114,7 @@ impl Workspace {
             .min(total_units.max(1));
         let cursor = std::sync::atomic::AtomicUsize::new(0);
         let b1_hits = std::sync::atomic::AtomicUsize::new(0);
-        let fresh_by_cat: Mutex<HashMap<String, HashMap<String, FreshPointSummary>>> =
+        let fresh_by_cat: Mutex<HashMap<String, HashMap<(usize, String), FreshPointSummary>>> =
             Mutex::new(HashMap::new());
         let suppression_stats: Mutex<SuppressionAccumulator> =
             Mutex::new(SuppressionAccumulator::default());
@@ -213,7 +213,7 @@ impl Workspace {
                         for (cat, item) in local_points {
                             map.entry(cat)
                                 .or_default()
-                                .insert(item.anchor_id.clone(), item);
+                                .insert((item.unit, item.anchor_id.clone()), item);
                         }
                     }
                     let mut local_suppressed: Vec<(&str, Option<&str>, usize, String, String)> =

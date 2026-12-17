@@ -1,7 +1,7 @@
 //! SQLite 模式定义、历史版本迁移、连接与读写事务管理。
 use super::*;
 
-pub(super) const SCHEMA_VERSION: i64 = 6;
+pub(super) const SCHEMA_VERSION: i64 = 7;
 
 pub(super) fn now_epoch_secs() -> i64 {
     std::time::SystemTime::now()
@@ -124,7 +124,7 @@ pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
         "
         DROP INDEX IF EXISTS sample_active_unique;
         CREATE UNIQUE INDEX IF NOT EXISTS sample_anchor_active_unique
-            ON samples(book, version, anchor_id) WHERE archived=0;
+            ON samples(book, version, unit, anchor_id) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_book_order
             ON samples(book, version, offset, id) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_book_filter
@@ -257,13 +257,14 @@ fn migrate_to_v6(db: &mut Connection, path: &std::path::Path) -> Result<()> {
         Option<usize>,
         bool,
         i64,
+        usize,
     )> = {
         let mut stmt = tx.prepare(
             "SELECT s.id, s.book, s.version, s.offset, s.layer, s.category,
                     p.point, c.payload, c.origin,
                     (s.status!='pending' OR s.selected IS NOT NULL OR s.suggestion IS NOT NULL
                      OR s.scores IS NOT NULL OR coalesce(s.note,'')!='' OR s.reason IS NOT NULL) AS edited,
-                    s.archived
+                    s.archived, s.unit
              FROM samples s
              LEFT JOIN sample_payloads p ON p.sample_id = s.id
              LEFT JOIN contexts c
@@ -288,23 +289,25 @@ fn migrate_to_v6(db: &mut Connection, path: &std::path::Path) -> Result<()> {
                     r.get(8)?,
                     r.get(9)?,
                     r.get(10)?,
+                    r.get(11)?,
                 ))
             })?
             .collect::<rusqlite::Result<_>>()?;
         collected
     };
 
-    let mut seen_active: std::collections::HashSet<(String, String, String)> =
+    let mut seen_active: std::collections::HashSet<(String, String, String, usize)> =
         std::collections::HashSet::new();
     {
         let mut existing_stmt = tx.prepare(
-            "SELECT book, version, anchor_id FROM samples WHERE archived=0 AND coalesce(anchor_id,'')!=''",
+            "SELECT book, version, anchor_id, unit FROM samples WHERE archived=0 AND coalesce(anchor_id,'')!=''",
         )?;
         for row in existing_stmt.query_map([], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
                 r.get::<_, String>(2)?,
+                r.get::<_, usize>(3)?,
             ))
         })? {
             seen_active.insert(row?);
@@ -331,6 +334,7 @@ fn migrate_to_v6(db: &mut Connection, path: &std::path::Path) -> Result<()> {
             ctx_origin,
             _edited,
             archived,
+            unit,
         ) in rows_to_backfill
         {
             let computed = match (pt_blob.as_deref(), ctx_blob.as_deref(), ctx_origin) {
@@ -364,7 +368,7 @@ fn migrate_to_v6(db: &mut Connection, path: &std::path::Path) -> Result<()> {
             };
 
             if archived == 0 {
-                let key = (book, ver, computed.clone());
+                let key = (book, ver, computed.clone(), unit);
                 if seen_active.insert(key) {
                     upd_anchor.execute(params![computed, now, id])?;
                 } else {
@@ -478,6 +482,16 @@ pub(super) fn record_workspace_meta(tx: &Connection) -> Result<()> {
 pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Result<()> {
     let user_ver: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
     if user_ver == SCHEMA_VERSION {
+        return Ok(());
+    }
+
+    if user_ver == 6 {
+        // 同一句可在书中多次出现，标注位置在各段内独立编号。
+        let tx = db.transaction()?;
+        tx.execute_batch("DROP INDEX IF EXISTS sample_anchor_active_unique;")?;
+        create_indexes_and_views(&tx)?;
+        tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        tx.commit()?;
         return Ok(());
     }
 
