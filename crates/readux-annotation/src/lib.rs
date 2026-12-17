@@ -16,6 +16,7 @@ use std::{
 };
 
 mod audit;
+mod chat;
 mod dataset;
 mod overlay;
 mod query;

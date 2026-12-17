@@ -10,6 +10,10 @@ use tauri_plugin_dialog::DialogExt;
 pub(crate) enum Action {
     Read,
     Overview,
+    TrainingStats { books: Vec<String> },
+    TrainingDraw { draw: Value },
+    ChatBatch { id: i64, category: String, operation: String, text: String },
+    SaveChat { id: i64, text: String },
     QueryPage(readux_annotation::PageQuery),
     Reload { ids: Option<Vec<i64>>, #[serde(default)] #[allow(dead_code)] synced: bool },
     RefreshUnit { #[serde(default)] text: Option<String>, index: usize },
@@ -38,6 +42,8 @@ pub(crate) enum Action {
     CancelBatch,
     Quota { category: String, genre: String, split: String, target: Option<usize> },
     Register {
+        #[serde(default)]
+        period: Option<String>,
         author: String,
         genre: String,
         split: String,
@@ -304,13 +310,36 @@ pub(crate) async fn annotation_request(
                     Ok(Value::Null)
                 }
                 Action::Overview => work.overview(),
+                Action::TrainingStats { books } => work.training_stats(&books),
+                Action::TrainingDraw { draw } => {
+                    let category = draw["category"].as_str().ok_or("请选择条目")?;
+                    let guide = rubric(category, None)?;
+                    if draw["mode"] == "chat" && category != "passive_potential" && guide["tier"] != "fast_local" {
+                        return Err("该条目已移出首轮训练范围".into());
+                    }
+                    work.training_draw(&draw, &guide)
+                }
+                Action::ChatBatch { id, category, operation, text } => {
+                    let mut guide = if operation == "release" { json!({}) } else { rubric(&category, None)? };
+                    guide["category"] = json!(category);
+                    work.chat_batch(id, &guide, &operation, &text)
+                }
+                Action::SaveChat { id, text } => {
+                    let Some(file) = app.dialog().file().set_file_name(format!("readux-{id}.md")).blocking_save_file() else {
+                        return Ok(Value::Null);
+                    };
+                    std::fs::write(file.into_path()?, text)?;
+                    Ok(json!(true))
+                }
                 Action::Register {
+                    period,
                     author,
                     genre,
                     split,
                     reset_samples,
                 } => {
                     work.register_with_options(&book, &author, &genre, &split, reset_samples)?;
+                    if let Some(value) = period { work.set_period(&book, &value)?; }
                     work.overview()
                 }
                 Action::Unregister => {

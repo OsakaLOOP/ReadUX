@@ -1,6 +1,30 @@
 use super::*;
 
 #[test]
+fn chat_batch_import_is_atomic_and_resumable() {
+    let tmp = TempWorkspace::new("readux_chat");
+    let work = &tmp.work;
+    work.open("b", "家で本を読む。").unwrap();
+    work.register("b", "作者", "现代小说", "train").unwrap();
+    seed_sample(work, "b", 1, "one");
+    seed_sample(work, "b", 2, "two");
+    let category = work.detail("b", 1).unwrap()["category"].clone();
+    let guide = json!({"version":1,"category":category,"prompt":"选择义项"});
+    let draw = json!({"books":["b"],"mode":"chat","amount":2,"category":category,"model":"local"});
+    let id = work.training_draw(&draw, &guide).unwrap().as_i64().unwrap();
+    let row = format!("{id}-001\tloc\t0.9\t场所");
+    let duplicate = format!("{row}\n{row}");
+    assert!(work.chat_batch(id, &guide, "import", &duplicate).is_err());
+    assert_eq!(work.training_stats(&[]).unwrap()["batches"][0]["remaining"], 2);
+    assert_eq!(work.chat_batch(id, &guide, "import", &row).unwrap(), 1);
+    let rest = work.chat_batch(id, &guide, "open", "").unwrap();
+    assert_eq!(rest["items"][0]["number"], 2);
+    let second = format!("{id}-002\tX\t1\t规则误匹配");
+    assert_eq!(work.chat_batch(id, &guide, "import", &second).unwrap(), 0);
+    assert!(work.training_stats(&[]).unwrap()["batches"].as_array().unwrap().is_empty());
+}
+
+#[test]
 fn register_allows_updating_and_cross_split_author_while_blocking_duplicate_text() {
     let tmp = TempWorkspace::new("readux_ann_register");
     tmp.work.open("b1", "家で本を読む。").unwrap();

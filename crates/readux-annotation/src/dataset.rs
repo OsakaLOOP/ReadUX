@@ -175,7 +175,7 @@ impl Workspace {
             let mut groups: Vec<SentenceGroup> = Vec::new();
             for (id, sent_hash, origin, provenance) in rows {
                 let key = if sent_hash != 0 { sent_hash } else { id };
-                let llm_touched = origin.as_deref() == Some("synthesis")
+                let llm_touched = matches!(origin.as_deref(), Some("synthesis" | "chat_reserved"))
                     || matches!(
                         provenance.as_deref(),
                         Some("llm_synth" | "llm_assist" | "assisted" | "llm_verified" | "llm_corrected")
@@ -345,7 +345,8 @@ impl Workspace {
                         count(*) FILTER (WHERE p.status='confirmed' AND p.scores IS NOT NULL AND p.stale!=2),
                         count(*) FILTER (WHERE p.split='train'),
                         count(*) FILTER (WHERE p.split='calibration'),
-                        count(*) FILTER (WHERE p.split='blind_test')
+                        count(*) FILTER (WHERE p.split='blind_test'),
+                        (SELECT period FROM corpus_periods WHERE book=c.book)
                  FROM corpus c
                  LEFT JOIN pool p ON p.book=c.book AND p.version=c.version
                  WHERE c.split IS NOT NULL
@@ -367,6 +368,7 @@ impl Workspace {
                     "train_count": r.get::<_, usize>(10)?,
                     "cal_count": r.get::<_, usize>(11)?,
                     "blind_count": r.get::<_, usize>(12)?,
+                    "period": r.get::<_, Option<String>>(13)?,
                 }))
             })?
             .collect::<rusqlite::Result<Vec<_>>>()?;
