@@ -2,7 +2,7 @@
 import { computed, ref, watch } from "vue";
 import type { LibraryBookSummary } from "../../reader/library";
 import { getConstructionEntry } from "../../reader/construction/config";
-import { categoryName } from "./useAnnotation";
+import { categoryName, TRAINING_WEIGHTS, VOICE_SENSES } from "./constants";
 import type { AnnotationRow, OverviewBook, AnnotationDetail, Status } from "./model";
 
 interface Count { category: string; sense: string; kind: string; status: string; channel: string; n: number }
@@ -22,19 +22,8 @@ const emit = defineEmits<{
   book: [];
 }>();
 
-const weights: Record<string, number> = { passive_potential: 700 };
-function group(prefix: string, values: Record<string, number>) {
-  for (const [name, weight] of Object.entries(values)) weights[prefix + "." + name] = weight;
-}
-group("relation.case", { ni: 1100, de: 800, kara: 600, ha: 800, to: 650, mo: 550, ga: 500, yori: 250 });
-group("relation.stack", { de_mo: 350, ni_ha: 350, ni_mo: 350, to_ha: 300, toka: 250 });
-group("relation.mod", { no_attributive: 550, te_clause: 550, kedo_ga_clause: 350, to_tara_clause: 350,
-  continuative_mod: 350, adnominal_clause: 250, nagara_clause: 250, noni_clause: 250, shi_clause: 250, tte_quote: 250 });
-group("mgroup", { explanatory_nda: 450, te_ita: 400, te_shimatta: 300, copula_past: 250 });
-group("construction", { tame: 350, toiu_adnominal: 350, you_to_suru: 250, tsumori_da: 250 });
-
-const voice = Object.entries({ passive: "被动", potential: "可能", honorific: "尊敬", spontaneous: "自发" })
-  .map(([id, title]) => ({ id, title }));
+const weights = TRAINING_WEIGHTS;
+const voice = VOICE_SENSES;
 const total = ref(Number(localStorage.getItem("readux.training.total")) || 4000);
 const stats = ref<Stats>({ counts: [], batches: [] });
 const genres = ref<string[]>([]);
@@ -42,10 +31,17 @@ const periods = ref<string[]>([]);
 const selectedBooks = ref<string[]>([]);
 const genreOf = (b: OverviewBook) => b.genre.replace(/\d{4}-\d{4}$/, "");
 const periodOf = (b: OverviewBook) => b.period ?? b.genre.match(/\d{4}-\d{4}$/)?.[0] ?? "";
+const hasBookFilter = computed(() =>
+  genres.value.length > 0 || periods.value.length > 0 || selectedBooks.value.length > 0,
+);
 const pool = computed(() => props.registry.filter(b =>
   (!genres.value.length || genres.value.includes(genreOf(b))) &&
   (!periods.value.length || periods.value.includes(periodOf(b))) &&
   (!selectedBooks.value.length || selectedBooks.value.includes(b.book))).map(b => b.book));
+// 未设置书目筛选时传空数组 [] 触发后端全库短路，避免 overview 尚未就绪时传 [""] 查出 0 条。
+const bookFilterPayload = computed(() =>
+  !hasBookFilter.value ? [] : pool.value.length ? pool.value : [""],
+);
 const split = ref("train");
 const entry = ref("relation.case.de");
 const sense = ref("");
@@ -59,7 +55,7 @@ const more = ref<HTMLDialogElement>();
 const history = ref<HTMLDialogElement>();
 const method = ref("chat");
 const filters = computed(() => ({
-  books: pool.value.length ? pool.value : [""], split: split.value, focus: focus.value, rule: rule.value,
+  books: bookFilterPayload.value, split: split.value, focus: focus.value, rule: rule.value,
   sense: sense.value, source: source.value, modelFilter: modelFilter.value, confidence: confidence.value, kind: kind.value,
 }));
 function browse(id = props.category, state = props.status, index = 0) {
@@ -145,7 +141,7 @@ const plans = computed(() => {
       apiReview: counts.filter(c => c.channel === "api" && c.status === "review").reduce((n,c)=>n+c.n,0) };
   });
 });
-const current = computed(() => plans.value.find(p => p.category === entry.value)!);
+const current = computed(() => plans.value.find(p => p.category === entry.value) ?? plans.value[0]);
 const selected = computed(() => plans.value.find(p => p.category === props.category));
 function showStats(dialog: HTMLDialogElement | undefined) {
   dialog?.showModal();
@@ -159,7 +155,7 @@ async function refresh() {
     if (seq === serial) stats.value.batches = batches;
     return;
   }
-  const data = await props.call<Stats>("training_stats", { books: pool.value.length ? pool.value : [""] });
+  const data = await props.call<Stats>("training_stats", { books: bookFilterPayload.value });
   if (seq === serial) stats.value = data;
 }
 async function perform(fn: () => Promise<void>) {
@@ -176,7 +172,7 @@ async function batchCall<T>(b: Batch, operation: string, text = "") {
 let opened: Opened | undefined;
 async function open(b: Batch, data?: Opened) {
   const { items, prompt, rows, details } = data ?? await batchCall<Opened>(b, "open");
-  opened = { items, prompt, rows };
+  opened = { items, prompt, rows, details };
   remember();
   history.value?.close();
   const numbers = new Map(items.map(i => [i.id, i.number]));
@@ -231,14 +227,22 @@ async function finish(b: Batch, release = false) {
   answer.value = "";
   if (remaining && opened) {
     const keep = new Set(numbers);
+    const keptRows = opened.rows.filter(r => keep.has(r.number!));
+    const keptIds = new Set(keptRows.map(r => r.id));
     await open({ ...b, remaining }, {
-      prompt: opened.prompt, items: opened.items.filter(i => keep.has(i.number)),
-      rows: opened.rows.filter(r => keep.has(r.number!)),
+      prompt: opened.prompt,
+      items: opened.items.filter(i => keep.has(i.number)),
+      rows: keptRows,
+      details: opened.details?.filter(d => keptIds.has(d.id)),
     });
   } else opened = undefined;
   editor.value?.close();
   if (!remaining && props.mode === "chat") back();
-  if (history.value?.open) stats.value.batches = stats.value.batches.filter(item => item.id !== b.id);
+  if (history.value?.open) {
+    stats.value.batches = remaining
+      ? stats.value.batches.map(item => (item.id === b.id ? { ...item, remaining } : item))
+      : stats.value.batches.filter(item => item.id !== b.id);
+  }
   message.value = release ? "已释放未回填的样本" :
     `已导入 ${imported} 条，跳过 ${skipped} 条，剩余 ${remaining} 条` +
     (invalid.length ? `。请核对 ${invalid.length} 行的编号、义项或置信度` : "");

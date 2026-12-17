@@ -32,12 +32,13 @@ import {
 } from "@lucide/vue";
 import type { LibraryBookSummary } from "../../reader/library";
 import { RATIO_PRESETS } from "./model";
+import { originNames, provenanceLabels, splitDescriptions } from "./constants";
 import { categoryName, layers, splitNames, states, useAnnotation } from "./useAnnotation";
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
   browsing, showDataset, queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, writeProtection, isReadOnlyProtected, readOnlyReason, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
-  book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done,
+  book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
   opening, extracting, syncing, suggesting, exporting, savingIds, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
   dialog, llmDialog, llmTargetStatus, llmScope, llmStatus, llmStatusCounts, llmTargetCount, batch, limit, taskCount, pendingCount, doubtCount, hasAnySamples, bookTotalSamples, current, currentId, currentChapter, detail, detailsMap,
@@ -61,28 +62,7 @@ const trainPct = ref(80);
 const calPct = ref(10);
 const blindPct = ref(10);
 const includeManualEval = ref(false);
-const splitDescriptions: Record<string, string> = {
-  train: "训练集（整书，支持人工标注与模型生成）",
-  calibration: "校准集（整书，仅限人工标注）",
-  blind_test: "盲测集（整书，仅限人工标注）",
-  mixed: "书内切分（按句子划分训练/校准/盲测）",
-};
-const originNames: Record<string, string> = {
-  manual: "单书自选",
-  random: "配额抽样",
-  legacy: "旧版迁移",
-  synthesis: "批量生成",
-  chat_reserved: "对话批次已领取",
-};
-const labels: Record<string, string> = {
-  human: "人工标注",
-  assisted: "参考过模型",
-  llm_assist: "模型辅助待审",
-  llm_synth: "模型生成待审",
-  llm_verified: "人工已采纳",
-  llm_corrected: "人工已修正",
-  legacy: "旧版保留",
-};
+const labels = provenanceLabels;
 const entryFilter = ref("");
 const splitFilter = ref("");
 const targets = computed(() => pilotTargets(overview.value.groups));
@@ -1233,7 +1213,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             <option v-if="current" value="current">当前样本（1 条）</option>
             <option v-if="visible.length" value="page">当前页（{{ visible.length }} 条）</option>
             <option v-if="scopeTotal" value="scope">当前筛选条件（{{ scopeTotal }} 条）</option>
-            <option value="all">全部样本（{{ queueMode ? visible.length : bookTotalSamples }} 条）</option>
+            <option value="all">全部样本（{{ queueMode ? (browsing ? scopeTotal : rows.length) : bookTotalSamples }} 条）</option>
           </select>
         </label>
         <label v-if="llmScope !== 'current'">

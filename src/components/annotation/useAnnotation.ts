@@ -3,12 +3,11 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { ReaderChapter } from "../../reader/document";
 import type { LibraryBookSummary } from "../../reader/library";
-import { getConstructionEntry } from "../../reader/construction/config";
+import { categoryName, layers, splitNames, states } from "./constants";
+import { useDistribution } from "./useDistribution";
+import { useNoteDrafts } from "./useNoteDrafts";
 import {
-  adjustOptionPercent,
   analyzeOptionColumns,
-  applyEqualSplit,
-  applyRatioPreset,
   buildSentenceSegments,
   countLlmExportStatuses,
   dominantOptionId,
@@ -19,9 +18,7 @@ import {
   normalizePageQueryResponse,
   percentsToScores,
   resolveNextFocusId,
-  scoresToPercents,
   sortAnnotationRows,
-  toggleDistributionOption,
   type AnnotationDetail,
   type AnnotationEnvInfo,
   type AnnotationFacets,
@@ -41,24 +38,7 @@ import {
   type ViewMode,
 } from "./model";
 
-export const layers = { relation: "句法关系", construction: "固定构式", group: "连续活用", voice: "语态", attachment: "依存挂靠" };
-export const splitNames: Record<string, string> = {
-  train: "训练集",
-  calibration: "校准集",
-  blind_test: "盲测集",
-  mixed: "书内切分",
-};
-export const states: Record<Status, string> = {
-  pending: "待标注",
-  review: "待审校",
-  doubt: "存疑",
-  confirmed: "已确认",
-  skipped: "已跳过",
-};
-const patterns: Record<string, string> = { adnominal_no: "连体修饰", cross_clause: "跨分句论元", coordination: "并列中顿", quote: "引号内外", passive_potential: "れる・られる" };
-export function categoryName(id: string) {
-  return patterns[id] || getConstructionEntry(id)?.canonical_form || id;
-}
+export { categoryName, layers, splitNames, states };
 
 interface UndoSnapshot {
   id: number;
@@ -135,8 +115,6 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const detail = shallowRef<AnnotationDetail>();
   const detailsMap = shallowRef<Map<number, AnnotationDetail>>(new Map());
   const draftChoices = shallowRef<Map<number, string>>(new Map());
-  const draftPercents = shallowRef<Map<number, Record<string, number>>>(new Map());
-  const distributionOpenIds = shallowRef<Set<number>>(new Set());
   const expandedIds = shallowRef<Set<number>>(new Set());
   const hoveredOption = ref<{ id: number; optionId: string } | null>(null);
   const undoStack = shallowRef<UndoSnapshot[]>([]);
@@ -162,7 +140,9 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   let unlistenProgress: UnlistenFn | null = null;
 
   function call<T>(action: string, payload: Record<string, unknown> = {}) {
-    const cross = queueMode.value && ["details", "detail", "review", "suggest"].includes(action);
+    const cross =
+      queueMode.value &&
+      ["details", "detail", "review", "suggest", "set_sample_split"].includes(action);
     return invoke<T>("annotation_request", { book: cross ? "" : book.value, request: { action, ...payload } });
   }
 
@@ -177,24 +157,48 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const datasetCounts = ref({ pending: 0, confirmed: 0, review: 0, doubt: 0, skipped: 0 });
   const datasetPage = ref(0);
   let browseSeq = 0;
-  let browseTimer: ReturnType<typeof setTimeout>;
-  async function browse(index = 0) {
+  let browseTimer: ReturnType<typeof setTimeout> | null = null;
+  async function browse(
+    index = 0,
+    opts: { focusId?: number; focusOffset?: number; preserveUndo?: boolean } = {},
+  ) {
     const seq = ++browseSeq;
-    const draw = { ...dataset.value, mode: "browse", amount: pageSize, offset: index * pageSize,
-      status: status.value, category: category.value, keyword: query.value.trim(), layer: layer.value };
+    const draw = {
+      ...dataset.value,
+      mode: "browse",
+      amount: pageSize,
+      offset: index * pageSize,
+      status: status.value,
+      category: category.value,
+      keyword: query.value.trim(),
+      layer: layer.value,
+      includeDetails: true,
+    };
+    loadingDetails.value = true;
     try {
-      const result = await call<{ rows: AnnotationRow[]; counts: typeof datasetCounts.value }>("training_draw", { draw });
+      const result = await call<{
+        rows: AnnotationRow[];
+        details?: AnnotationDetail[];
+        counts: typeof datasetCounts.value;
+      }>("training_draw", { draw });
       if (disposed || !browsing.value || seq !== browseSeq) return;
       datasetCounts.value = result.counts;
       datasetPage.value = index;
-      if (!result.rows.length && index) return void browse(index - 1);
-      setRows(result.rows);
-    } catch (e) { if (seq === browseSeq) error.value = String(e); }
+      if (!result.rows.length && index > 0) return void browse(index - 1, opts);
+      setRows(result.rows, opts.focusId ?? 0, result.details ?? [], {
+        preserveUndo: opts.preserveUndo,
+        focusOffset: opts.focusOffset,
+      });
+    } catch (e) {
+      if (seq === browseSeq) error.value = String(e);
+    } finally {
+      if (seq === browseSeq) loadingDetails.value = false;
+    }
   }
   function showDataset(filters: Record<string, unknown>, entry: string, state: Status | "", index = 0) {
     queueMode.value = "browse";
     queueTitle.value = splitNames[String(filters.split)] ?? "全部数据集";
-    dataset.value = filters;
+    dataset.value = { ...filters };
     category.value = entry;
     chapter.value = "";
     status.value = state;
@@ -203,17 +207,23 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   watch([dataset, category, query, status, layer], ([next], [prev]) => {
     if (!browsing.value) return;
     ++browseSeq;
-    clearTimeout(browseTimer);
+    if (browseTimer) clearTimeout(browseTimer);
     browseTimer = setTimeout(() => void browse(next !== prev ? datasetPage.value : 0), query.value ? 160 : 0);
   });
   const syncing = ref(false);
-  const noteDrafts = ref(new Map<number, string>()).value;
-  const noteKey = (d: AnnotationDetail) => `readux.note.${d.book_id}.${d.id}`;
-  const noteTimers = new Map<number, ReturnType<typeof setTimeout>>();
-  const writingNotes = new Set<number>();
-  function noteFor(d?: AnnotationDetail) {
-    return d ? noteDrafts.get(d.id) ?? localStorage.getItem(noteKey(d)) ?? d.note : "";
-  }
+  const {
+    noteFor,
+    rememberDraft,
+    cancelPendingNote,
+    clearSavedNoteDraft,
+    saveExpandedNote,
+    flushAllNotes,
+  } = useNoteDrafts({
+    detail,
+    note,
+    error,
+    getDetailById,
+  });
   const queueTitle = ref("");
   const overview = shallowRef<Overview>({ books: [], groups: [] });
   // 仅覆盖切换书籍、全库同步/导出等互斥状态；后台抽取/刷新及单条保存不阻塞日常浏览与标注。
@@ -257,6 +267,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     );
   });
   const scope = computed(() => {
+    if (browsing.value) return rows.value;
     const index = chapters.value.findIndex((c) => c.id === chapter.value);
     const from = chapters.value[index]?.charOffset ?? 0;
     const end = index < 0 ? Infinity : chapters.value[index + 1]?.charOffset ?? Infinity;
@@ -291,7 +302,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     queueMode.value ? scope.value.length : serverFacets.value.status_counts.total,
   );
   const filtered = computed(() =>
-    queueMode.value ? scope.value.filter((r) => !status.value || r.status === status.value) : rows.value,
+    queueMode.value && !browsing.value ? scope.value.filter((r) => !status.value || r.status === status.value) : rows.value,
   );
   const filteredTotal = computed(() =>
     browsing.value ? (status.value ? datasetCounts.value[status.value] : scopeTotal.value) :
@@ -369,8 +380,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     inFlightDetailIds = new Set();
     if (!focusId) {
       draftChoices.value = new Map();
-      draftPercents.value = new Map();
-      distributionOpenIds.value = new Set();
+      resetDistributionState();
       expandedIds.value = new Set();
     }
     serverPage.value = normalized.page;
@@ -419,23 +429,37 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  function setRows(list: AnnotationRow[], focus = 0, details: AnnotationDetail[] = []) {
+  function setRows(
+    list: AnnotationRow[],
+    focus = 0,
+    details: AnnotationDetail[] = [],
+    opts: { preserveUndo?: boolean; focusOffset?: number } = {},
+  ) {
     requestId++;
     inFlightDetailIds = new Set();
     if (!focus) {
       draftChoices.value = new Map();
-      draftPercents.value = new Map();
-      distributionOpenIds.value = new Set();
+      resetDistributionState();
       expandedIds.value = new Set();
     } else {
       const old = detailsMap.value.get(focus);
-      if (old && note.value !== old.note) noteDrafts.set(focus, note.value);
+      if (old && note.value !== old.note) rememberDraft(focus, note.value);
     }
-    detailsMap.value = new Map(details.map(d => [d.id, d]));
+    const nextDetails = new Map(details.map((d) => [d.id, d]));
+    detailsMap.value = nextDetails;
     detail.value = undefined;
-    undoStack.value = [];
+    if (!opts.preserveUndo) undoStack.value = [];
     rows.value = list;
-    currentId.value = list.some(r => r.id === focus) ? focus : list[0]?.id || 0;
+    const nextId =
+      (focus && list.some((r) => r.id === focus) ? focus : 0) ||
+      (opts.focusOffset != null ? list[Math.max(0, Math.min(opts.focusOffset, list.length - 1))]?.id : 0) ||
+      list[0]?.id ||
+      0;
+    currentId.value = nextId;
+    if (nextId) {
+      const cached = nextDetails.get(nextId);
+      if (cached) show(cached);
+    }
     void ensureVisibleDetails();
   }
 
@@ -483,10 +507,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   async function reloadRows(focus: number, synced: boolean) {
-    if (queueMode.value) {
+    if (browsing.value) {
+      await browse(datasetPage.value, { focusId: focus, preserveUndo: true });
+    } else if (queueMode.value) {
       const ids = rows.value.map(row => row.id);
       const list = await call<AnnotationRow[]>("reload", { ids, synced });
-      setRows(list, focus);
+      setRows(list, focus, [], { preserveUndo: true });
     } else {
       await fetchPage(serverPage.value, 0, focus);
     }
@@ -821,8 +847,9 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     const clamped = Math.max(0, Math.min(index, totalCount - 1));
     if (browsing.value) {
       const target = Math.floor(clamped / pageSize);
-      if (target === datasetPage.value) currentId.value = rows.value[clamped % pageSize]?.id ?? 0;
-      else void browse(target);
+      const offsetInPage = clamped % pageSize;
+      if (target === datasetPage.value) currentId.value = rows.value[offsetInPage]?.id ?? 0;
+      else void browse(target, { focusOffset: offsetInPage, preserveUndo: true });
       return;
     }
     if (queueMode.value) {
@@ -925,7 +952,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   watch(currentId, async (id) => {
-    if (detail.value && detail.value.note !== note.value) noteDrafts.set(detail.value.id, note.value);
+    if (detail.value && detail.value.note !== note.value) rememberDraft(detail.value.id, note.value);
     const token = ++requestId;
     if (!id) {
       detail.value = undefined;
@@ -960,11 +987,16 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     const targetBook = book.value;
     let openedOk = false;
     try {
+      flushAllNotes();
       writePref("readux.annotation.book", targetBook);
       suppressFilterWatch = true;
       if (queryTimer) {
         clearTimeout(queryTimer);
         queryTimer = null;
+      }
+      if (browseTimer) {
+        clearTimeout(browseTimer);
+        browseTimer = null;
       }
       queueMode.value = "";
       bookVersionStatus.value = null;
@@ -975,8 +1007,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       done.value = new Set();
       detailsMap.value = new Map();
       draftChoices.value = new Map();
-      draftPercents.value = new Map();
-      distributionOpenIds.value = new Set();
+      resetDistributionState();
       expandedIds.value = new Set();
       undoStack.value = [];
       serverPage.value = 0;
@@ -1095,12 +1126,11 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       }
     }
     if (prev && browsing.value && prev.status !== d.status) {
-      datasetCounts.value[prev.status]--;
-      datasetCounts.value[d.status]++;
-      if (status.value && !suggesting.value) {
-        clearTimeout(browseTimer);
-        browseTimer = setTimeout(() => { if (browsing.value) void browse(datasetPage.value); }, 120);
-      }
+      datasetCounts.value = {
+        ...datasetCounts.value,
+        [prev.status]: Math.max(0, datasetCounts.value[prev.status] - 1),
+        [d.status]: datasetCounts.value[d.status] + 1,
+      };
     }
     if (prev && !queueMode.value && prev.status !== d.status) {
       const sc = { ...serverFacets.value.status_counts };
@@ -1108,7 +1138,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       sc[d.status] += 1;
       serverFacets.value = { ...serverFacets.value, status_counts: sc };
     }
-    if (localStorage.getItem(noteKey(d)) === d.note) localStorage.removeItem(noteKey(d));
+    clearSavedNoteDraft(d);
     rows.value = rows.value.map((r) =>
       r.id === d.id ? { ...r, status: d.status, origin: d.origin, provenance: d.provenance,
         split: d.split ?? r.split, stale: d.stale, unmatched: d.unmatched, option_missing: d.option_missing,
@@ -1145,151 +1175,26 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     draftChoices.value = next;
   }
 
-  function isDistributionOpen(id: number): boolean {
-    return distributionOpenIds.value.has(id);
-  }
-
-  function rowPercents(id: number): Record<string, number> {
-    const draft = draftPercents.value.get(id);
-    if (draft) return draft;
-    const d = getDetailById(id);
-    if (!d?.confidence_scores) return {};
-    return scoresToPercents(
-      d.confidence_scores,
-      d.point.options.map((o) => o.option_id),
-    );
-  }
-
-  function setRowPercents(id: number, percents: Record<string, number>) {
-    const d = getDetailById(id);
-    const nextMap = new Map(draftPercents.value);
-    nextMap.set(id, percents);
-    draftPercents.value = nextMap;
-    if (d) {
-      const primary = dominantOptionId(
-        percents,
-        d.point.options.map((o) => o.option_id),
-        rowChoice(id),
-      );
-      if (primary) setDraftChoice(id, primary);
-    }
-  }
-
-  function openDistribution(id: number, seedPercents?: Record<string, number>) {
-    const d = getDetailById(id);
-    if (!d) return;
-    const optionIds = d.point.options.map((o) => o.option_id);
-    const initial =
-      seedPercents ||
-      draftPercents.value.get(id) ||
-      (d.confidence_scores ? scoresToPercents(d.confidence_scores, optionIds) : undefined);
-
-    if (initial && Object.keys(initial).length > 0) {
-      setRowPercents(id, initial);
-    } else {
-      const hint =
-        rowChoice(id) ||
-        d.suggestion ||
-        d.point.options.find((o) => o.is_fallback)?.option_id ||
-        optionIds[0];
-      setRowPercents(id, hint ? { [hint]: 100 } : {});
-    }
-    const nextOpen = new Set(distributionOpenIds.value);
-    nextOpen.add(id);
-    distributionOpenIds.value = nextOpen;
-  }
-
-  function closeDistribution(id: number) {
-    if (distributionOpenIds.value.has(id)) {
-      const nextOpen = new Set(distributionOpenIds.value);
-      nextOpen.delete(id);
-      distributionOpenIds.value = nextOpen;
-    }
-    if (draftPercents.value.has(id)) {
-      const nextMap = new Map(draftPercents.value);
-      nextMap.delete(id);
-      draftPercents.value = nextMap;
-    }
-  }
-
-  function toggleDistributionMode(id: number) {
-    currentId.value = id;
-    if (isDistributionOpen(id)) {
-      closeDistribution(id);
-    } else {
-      openDistribution(id);
-    }
-  }
-
-  function applyPresetToRow(id: number, primaryRatio: number) {
-    const d = getDetailById(id);
-    if (!d) return;
-    currentId.value = id;
-    const optionIds = d.point.options.map((o) => o.option_id);
-    const primaryHint =
-      rowChoice(id) ||
-      d.suggestion ||
-      d.point.options.find((o) => o.is_fallback)?.option_id ||
-      optionIds[0];
-    const secondaryHint =
-      (d.suggestion && d.suggestion !== primaryHint ? d.suggestion : undefined) ||
-      optionIds.find((oid) => oid !== primaryHint);
-    const currentMap = isDistributionOpen(id) ? rowPercents(id) : scoresToPercents(d.confidence_scores, optionIds);
-    const next = applyRatioPreset(currentMap, optionIds, primaryRatio, primaryHint, secondaryHint);
-    openDistribution(id, next);
-  }
-
-  function applyEqualToRow(id: number) {
-    const d = getDetailById(id);
-    if (!d) return;
-    currentId.value = id;
-    const optionIds = d.point.options.map((o) => o.option_id);
-    const currentMap = isDistributionOpen(id) ? rowPercents(id) : scoresToPercents(d.confidence_scores, optionIds);
-    openDistribution(id, applyEqualSplit(currentMap, optionIds));
-  }
-
-  function shiftPickOption(id: number, optionId: string) {
-    const d = getDetailById(id);
-    if (!d) return;
-    currentId.value = id;
-    const optionIds = d.point.options.map((o) => o.option_id);
-    const currentMap = isDistributionOpen(id)
-      ? rowPercents(id)
-      : d.confidence_scores
-        ? scoresToPercents(d.confidence_scores, optionIds)
-        : undefined;
-    const primaryHint =
-      rowChoice(id) ||
-      d.suggestion ||
-      d.point.options.find((o) => o.is_fallback)?.option_id;
-    const next = toggleDistributionOption(currentMap, optionIds, optionId, primaryHint);
-    openDistribution(id, next);
-  }
-
-  function adjustRowOptionPercent(id: number, optionId: string, nextValue: number) {
-    const d = getDetailById(id);
-    if (!d) return;
-    currentId.value = id;
-    const optionIds = d.point.options.map((o) => o.option_id);
-    const currentMap = isDistributionOpen(id)
-      ? rowPercents(id)
-      : d.confidence_scores
-        ? scoresToPercents(d.confidence_scores, optionIds)
-        : {
-            [rowChoice(id) || d.suggestion || d.point.options.find((o) => o.is_fallback)?.option_id || optionIds[0]]: 100,
-          };
-    const partnerHint =
-      (rowChoice(id) && rowChoice(id) !== optionId ? rowChoice(id) : undefined) ||
-      (d.suggestion && d.suggestion !== optionId ? d.suggestion : undefined) ||
-      optionIds.find((oid) => oid !== optionId);
-    const next = adjustOptionPercent(currentMap, optionIds, optionId, nextValue, partnerHint);
-    openDistribution(id, next);
-  }
-
-  function nudgeRowOptionPercent(id: number, optionId: string, delta: number) {
-    const cur = rowPercents(id)[optionId] ?? 0;
-    adjustRowOptionPercent(id, optionId, cur + delta);
-  }
+  const {
+    draftPercents,
+    isDistributionOpen,
+    rowPercents,
+    closeDistribution,
+    resetDistributionState,
+    toggleDistributionMode,
+    applyPresetToRow,
+    applyEqualToRow,
+    shiftPickOption,
+    adjustRowOptionPercent,
+    nudgeRowOptionPercent,
+  } = useDistribution({
+    currentId,
+    visible,
+    detailsMap,
+    getDetailById,
+    rowChoice,
+    setDraftChoice,
+  });
 
   async function save(
     state: Status,
@@ -1324,6 +1229,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     if (state === "confirmed" && !chosen && !activeScores) return;
 
     const noteText = explicitNote ?? noteFor(prevDetail);
+    cancelPendingNote(id);
     const prevPos = filtered.value.findIndex((r) => r.id === id);
     const nextIdCandidate = prevPos >= 0 ? filtered.value[prevPos + 1]?.id : undefined;
 
@@ -1356,26 +1262,43 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       closeDistribution(id);
       const statusMismatch = Boolean(status.value && status.value !== result.status);
       replace(result);
-      if (!queueMode.value && statusMismatch) {
+      if ((!queueMode.value || browsing.value) && statusMismatch) {
         rows.value = rows.value.filter((r) => r.id !== id);
-        serverTotal.value = Math.max(0, serverTotal.value - 1);
+        if (!browsing.value) {
+          serverTotal.value = Math.max(0, serverTotal.value - 1);
+        }
+        const remainingTotal = browsing.value ? filteredTotal.value : serverTotal.value;
         if (rows.value.length > 0) {
           if (advance && state !== "pending" && id === currentId.value) {
             const idx = Math.max(0, Math.min(prevPos, rows.value.length - 1));
             currentId.value = rows.value[idx].id;
           }
-        } else if (serverTotal.value > 0) {
-          const lastPage = Math.max(0, Math.ceil(serverTotal.value / pageSize) - 1);
-          void fetchPage(Math.min(serverPage.value, lastPage), 0);
+        } else if (remainingTotal > 0) {
+          const curPage = browsing.value ? datasetPage.value : serverPage.value;
+          const lastPage = Math.max(0, Math.ceil(remainingTotal / pageSize) - 1);
+          const nextPage = Math.min(curPage, lastPage);
+          if (browsing.value) {
+            void browse(nextPage, { focusOffset: 0, preserveUndo: true });
+          } else {
+            void fetchPage(nextPage, 0);
+          }
         } else {
           currentId.value = 0;
         }
       } else if (advance && state !== "pending" && id === currentId.value) {
-        if (!queueMode.value) {
+        if (!queueMode.value || browsing.value) {
           if (prevPos >= 0 && prevPos + 1 < rows.value.length) {
             currentId.value = rows.value[prevPos + 1].id;
-          } else if ((serverPage.value + 1) * pageSize < serverTotal.value) {
-            void fetchPage(serverPage.value + 1, 0);
+          } else {
+            const curPage = browsing.value ? datasetPage.value : serverPage.value;
+            const totalItems = browsing.value ? filteredTotal.value : serverTotal.value;
+            if ((curPage + 1) * pageSize < totalItems) {
+              if (browsing.value) {
+                void browse(curPage + 1, { focusOffset: 0, preserveUndo: true });
+              } else {
+                void fetchPage(curPage + 1, 0);
+              }
+            }
           }
         } else {
           currentId.value = resolveNextFocusId(filtered.value, id, prevPos, nextIdCandidate);
@@ -1420,6 +1343,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   async function undoLast() {
     const snap = undoStack.value[undoStack.value.length - 1];
     if (!snap || opening.value || savingIds.value.has(snap.id)) return;
+    cancelPendingNote(snap.id);
     const nextSaving = new Set(savingIds.value);
     nextSaving.add(snap.id);
     savingIds.value = nextSaving;
@@ -1458,39 +1382,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     expandedIds.value = next;
   }
 
-  function saveExpandedNote(id: number, text: string) {
-    const d = getDetailById(id);
-    if (!d) return;
-    if (detail.value?.id === id) note.value = text;
-    noteDrafts.set(id, text);
-    localStorage.setItem(noteKey(d), text);
-    clearTimeout(noteTimers.get(id));
-    noteTimers.set(id, setTimeout(() => void flushNote(d), 350));
-  }
 
-  async function flushNote(d: AnnotationDetail) {
-    const id = d.id;
-    noteTimers.delete(id);
-    const text = noteDrafts.get(id);
-    if (text === undefined || writingNotes.has(id)) return;
-    writingNotes.add(id);
-    try {
-      const saved = await invoke<boolean>("annotation_request", {
-        book: d.book_id, request: { action: "save_note", id, note: text },
-      });
-      if (saved && noteDrafts.get(id) === text) {
-        const cached = getDetailById(id);
-        if (cached) cached.note = text;
-        if (detail.value?.id === id) detail.value.note = text;
-        if (localStorage.getItem(noteKey(d)) === text) localStorage.removeItem(noteKey(d));
-      }
-    } catch (e) {
-      error.value = "备注已保留在本机，写入失败 " + String(e);
-    } finally {
-      writingNotes.delete(id);
-      if (noteDrafts.has(id) && noteDrafts.get(id) !== text && !noteTimers.has(id)) void flushNote(d);
-    }
-  }
 
   function setSortMode(mode: SortMode) {
     if (mode === "random" && sortMode.value !== "random") {
@@ -1665,6 +1557,42 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   async function buildLlmExportText(): Promise<{ content: string; count: number } | null> {
+    if (browsing.value && (llmScope.value === "scope" || llmScope.value === "all")) {
+      const statusParam = llmStatus.value === "all" || llmStatus.value === "annotated" ? "" : llmStatus.value;
+      const res = await call<{ rows: AnnotationRow[]; details?: AnnotationDetail[] }>("training_draw", {
+        draw: {
+          ...dataset.value,
+          mode: "browse",
+          amount: 2000,
+          offset: 0,
+          status: statusParam,
+          category: llmScope.value === "all" ? "" : category.value,
+          keyword: llmScope.value === "all" ? "" : query.value.trim(),
+          layer: llmScope.value === "all" ? "" : layer.value,
+          includeDetails: true,
+        },
+      });
+      if (disposed) return null;
+      const detailById = new Map((res.details ?? []).map((d) => [d.id, d]));
+      const filteredRows =
+        llmStatus.value === "annotated"
+          ? res.rows.filter((r) => r.status === "confirmed" || r.status === "doubt")
+          : res.rows;
+      const items = filteredRows
+        .map((row) => {
+          const d = detailById.get(row.id);
+          return d ? { row, detail: d } : null;
+        })
+        .filter((x): x is { row: AnnotationRow; detail: AnnotationDetail } => Boolean(x));
+      if (!items.length) return null;
+      const content = formatLlmReadableText(items, {
+        category: categoryName,
+        layer: (l) => layers[l],
+        status: (s) => states[s],
+      });
+      return { content, count: items.length };
+    }
+
     if (!queueMode.value && (llmScope.value === "scope" || llmScope.value === "all")) {
       const clearScope = llmScope.value === "all";
       const statusParam = llmStatus.value === "all" || llmStatus.value === "annotated" ? "" : llmStatus.value;
@@ -1783,13 +1711,36 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     return d ? buildSentenceSegments(d, choice.value) : [];
   });
 
+  // 缓存当前页所有行的静态句段切分；仅在鼠标悬停单行选项时即时重算该行，避免全表重切分。
+  const rowSegmentsMap = computed(() => {
+    const map = new Map<number, ReturnType<typeof buildSentenceSegments>>();
+    const details = detailsMap.value;
+    for (const r of visible.value) {
+      const d = details.get(r.id);
+      if (d) map.set(r.id, buildSentenceSegments(d, rowChoice(r.id)));
+    }
+    return map;
+  });
+
   function rowSegments(d: AnnotationDetail) {
-    const hovered = hoveredOption.value?.id === d.id ? hoveredOption.value.optionId : undefined;
-    return buildSentenceSegments(d, hovered || rowChoice(d.id));
+    if (hoveredOption.value?.id === d.id) {
+      return buildSentenceSegments(d, hoveredOption.value.optionId || rowChoice(d.id));
+    }
+    return rowSegmentsMap.value.get(d.id) ?? buildSentenceSegments(d, rowChoice(d.id));
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.isComposing || e.altKey || opening.value || syncing.value || dialog.value?.open || llmDialog.value?.open) return;
+    if (
+      e.isComposing ||
+      e.altKey ||
+      opening.value ||
+      syncing.value ||
+      dialog.value?.open ||
+      llmDialog.value?.open ||
+      Boolean(document.querySelector("dialog[open]"))
+    ) {
+      return;
+    }
     if ((e.target as HTMLElement)?.closest("input,textarea,select")) return;
 
     if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
@@ -1858,6 +1809,15 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
   onBeforeUnmount(() => {
     disposed = true;
+    if (queryTimer) {
+      clearTimeout(queryTimer);
+      queryTimer = null;
+    }
+    if (browseTimer) {
+      clearTimeout(browseTimer);
+      browseTimer = null;
+    }
+    flushAllNotes();
     window.removeEventListener("keydown", onKey);
     unlistenProgress?.();
     unlistenProgress = null;
