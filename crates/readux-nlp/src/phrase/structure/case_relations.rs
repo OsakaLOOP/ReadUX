@@ -292,8 +292,29 @@ pub(super) fn build_basic_case_relations(
             logical_sentences,
             quote_scopes,
         );
-        // 「人が英語を知らないと思って…」中，宾语的依存关系标明了引文内的谓语。
         let mut predicate_idx = predicate_idx;
+        let mut adnominal_ga = false;
+        // 文语代词可由多个词素组成，按完整文节判断所属关系。
+        if let Some([modifier, head]) = bunsetsu_list.get(b_idx + 1..b_idx + 3) {
+            if marker_surface == "が"
+                && arg_b.morpheme_indices.first().is_some_and(|&m| {
+                    morphemes[m].pos[0].as_deref() == Some("代名詞")
+                })
+                && modifier.dep_label.as_deref() == Some("nmod")
+                && modifier.dep_target_bunsetsu_id.as_ref() == Some(&head.id)
+                && modifier.morpheme_indices.last().is_some_and(|&m| morphemes[m].surface == "の")
+                && head.morpheme_indices.windows(3).any(|ms| {
+                    morphemes[ms[0]].surface == "中"
+                        && morphemes[ms[1]].surface == "に"
+                        && morphemes[ms[2]].surface == "も"
+                })
+            {
+                predicate_idx = Some(b_idx + 2);
+                adnominal_ga = true;
+                evidence.push("adnominal_ga".into());
+            }
+        }
+        // 引文内的宾语指向从句谓语，如「人が英語を知らないと思って…」。
         if let Some([obj, quoted, thought]) = bunsetsu_list.get(b_idx + 1..b_idx + 4) {
             if marker_surface == "が"
                 && predicate_idx.is_some_and(|idx| idx >= b_idx + 3)
@@ -307,6 +328,19 @@ pub(super) fn build_basic_case_relations(
             {
                 predicate_idx = Some(b_idx + 2);
                 evidence.push("quoted_predicate_with_object".into());
+            }
+        }
+        // 比喻从句中的主语优先依存于「がごとく」前的用言。
+        if marker_surface == "が" && predicate_idx.is_some_and(|idx| idx > b_idx + 1) {
+            let next = &bunsetsu_list[b_idx + 1];
+            if next.head_identity.ud_pos.is_inflectable_predicate()
+                && next.morpheme_indices.iter().any(|&m| {
+                    morphemes[m].surface == "が"
+                        && morphemes.get(m + 1).is_some_and(|t| t.lemma.as_deref() == Some("ごとし"))
+                })
+            {
+                predicate_idx = Some(b_idx + 1);
+                evidence.push("simile_clause_subject".into());
             }
         }
         if is_zero_marked_bare_nominal && predicate_idx.is_none() {
@@ -442,7 +476,9 @@ pub(super) fn build_basic_case_relations(
                 .any(|&m| morphemes[m].pos[0].as_deref() == Some("感動詞"));
         let dep_label = arg_b.dep_label.as_deref().unwrap_or("");
         let mut status = AnalysisStatus::Observed;
-        let role = if marker_kind == BasicCaseMarkerKind::CompoundCase
+        let role = if adnominal_ga {
+            BasicArgumentRole::Oblique
+        } else if marker_kind == BasicCaseMarkerKind::CompoundCase
             && !(ends_with_quotative_tte
                 && (speech_trigger
                     || dep_label == "ccomp"
