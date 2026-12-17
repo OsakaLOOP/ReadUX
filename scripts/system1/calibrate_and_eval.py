@@ -101,7 +101,7 @@ def metrics(data, temperature):
 
 def report(data, temperature, slots):
     scores = {"all": metrics(data, temperature)}
-    for scope in ("cross_author", "cross_book", "in_book"):
+    for scope in ("cross_author", "same_author", "in_book"):
         scores[scope] = metrics([x for x in data if x[0].eval_scope == scope], temperature)
     entries = {k: metrics([x for x in data if x[0].category == k], temperature) for k in slots}
     scores["entries"] = entries
