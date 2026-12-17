@@ -23,7 +23,7 @@ class Block(nn.Module):
         self.up_gate = nn.Linear(256, 1280, bias=False)
         self.down = nn.Linear(640, 256, bias=False)
 
-    def forward(self, x, cos, sin):
+    def forward(self, x, cos, sin, attn_mask=None):
         def rotate(t):
             a, b = t.chunk(2, dim=-1)
             return torch.cat((a * cos - b * sin, a * sin + b * cos), dim=-1)
@@ -31,6 +31,8 @@ class Block(nn.Module):
         batch, length = x.shape[:2]
         q, k, v = self.qkv(self.pre(x)).reshape(batch, length, 3, 4, 64).permute(2, 0, 3, 1, 4).unbind(0)
         scores = rotate(q) @ rotate(k).transpose(-1, -2) / 8.0
+        if attn_mask is not None:
+            scores = scores.masked_fill(~attn_mask[:, None, None, :], float("-inf"))
         h = scores.softmax(-1) @ v
         x = x + self.output(h.transpose(1, 2).reshape(batch, length, 256))
         up, gate = self.up_gate(self.post(x)).chunk(2, -1)
@@ -52,13 +54,13 @@ class Encoder(nn.Module):
         self.register_buffer("cos", angles.cos())
         self.register_buffer("sin", angles.sin())
 
-    def forward(self, tokens):
+    def forward(self, tokens, attn_mask=None):
         word, pos, dep, depth = tokens.unbind(-1)
         features = torch.cat((self.pos(pos), self.dep(dep), self.depth(depth)), dim=-1)
         x = self.project(self.word(word)) + self.structure(features)
         length = x.shape[1]
         for layer in self.layers:
-            x = layer(x, self.cos[:length], self.sin[:length])
+            x = layer(x, self.cos[:length], self.sin[:length], attn_mask)
         return self.norm(x)
 
 
