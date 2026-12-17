@@ -1,7 +1,7 @@
 //! SQLite 模式定义、历史版本迁移、连接与读写事务管理。
 use super::*;
 
-pub(super) const SCHEMA_VERSION: i64 = 7;
+pub(super) const SCHEMA_VERSION: i64 = 8;
 
 pub(super) fn now_epoch_secs() -> i64 {
     std::time::SystemTime::now()
@@ -122,6 +122,11 @@ pub(super) fn create_fresh_schema(db: &Connection) -> Result<()> {
 pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
     db.execute_batch(
         "
+        CREATE TABLE IF NOT EXISTS chat_batches (
+            id INTEGER PRIMARY KEY, category TEXT NOT NULL, revision INTEGER NOT NULL,
+            model TEXT NOT NULL, items TEXT NOT NULL, remaining INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS corpus_periods (book TEXT PRIMARY KEY, period TEXT NOT NULL);
         DROP INDEX IF EXISTS sample_active_unique;
         CREATE UNIQUE INDEX IF NOT EXISTS sample_anchor_active_unique
             ON samples(book, version, unit, anchor_id) WHERE archived=0;
@@ -485,7 +490,7 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
         return Ok(());
     }
 
-    if user_ver == 6 {
+    if matches!(user_ver, 6 | 7) {
         // 同一句可在书中多次出现，标注位置在各段内独立编号。
         let tx = db.transaction()?;
         tx.execute_batch("DROP INDEX IF EXISTS sample_anchor_active_unique;")?;

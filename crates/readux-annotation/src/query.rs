@@ -366,6 +366,7 @@ impl Workspace {
             "category":row.get::<_,String>(14)?,"layer":row.get::<_,String>(15)?,
             "origin":row.get::<_,Option<String>>(16)?,"provenance":row.get::<_,Option<String>>(17)?,
             "model":row.get::<_,Option<String>>(18)?,"confidence":row.get::<_,Option<f64>>(19)?,
+            "channel":row.get::<_,Option<String>>(18)?.map(|m| if m.starts_with("chat:") { "chat" } else { "api" }),
             "rubric_version":row.get::<_,Option<i64>>(20)?,"stale":stale,
             "unmatched":stale == 2,"option_missing":option_missing,
             "genre":row.get::<_,Option<String>>(22)?,"split":row.get::<_,Option<String>>(23)?,"author":row.get::<_,Option<String>>(24)?,
