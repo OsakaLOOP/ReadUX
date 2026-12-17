@@ -105,7 +105,7 @@
       {
         "id": "b.kara.temporal_start",
         "resolution": "hard",
-        "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints)",
+        "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints & !(arg.lemma in ['所', 'ところ']))",
         "sense_id": "temporal_sequence",
         "short_label": "时间",
         "refined_role_title": "时间与顺序起点",
