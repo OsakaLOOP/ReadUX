@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
 import { Database, Save, RefreshCw, BookMarked } from "@lucide/vue";
+import TrainingPool from "./TrainingPool.vue";
 import { pilotTargets, type Group } from "./model";
 import {
   BookOpen,
@@ -35,7 +36,7 @@ import { categoryName, layers, splitNames, states, useAnnotation } from "./useAn
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, writeProtection, isReadOnlyProtected, readOnlyReason, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
+  queueMode, queueTitle, runQueue, updateOverview, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, writeProtection, isReadOnlyProtected, readOnlyReason, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
   book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done,
   opening, extracting, syncing, suggesting, exporting, savingIds, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
@@ -49,7 +50,8 @@ const {
 } = useAnnotation(props.books, props.initialBook);
 
 const panel = ref<"pool" | "guide" | "">("");
-const poolTab = ref<"groups" | "books">("groups");
+const poolTab = ref<"groups" | "books" | "training">("groups");
+const period = ref("");
 const genre = ref("");
 const author = ref("");
 const split = ref("train");
@@ -68,6 +70,7 @@ const originNames: Record<string, string> = {
   random: "配额抽样",
   legacy: "旧版迁移",
   synthesis: "批量生成",
+  chat_reserved: "对话批次已领取",
 };
 const labels: Record<string, string> = {
   human: "人工标注",
@@ -123,11 +126,14 @@ async function resumePilot() {
 watch([book, registry], ([id, reg]) => {
   if (reg) {
     author.value = reg.author;
-    genre.value = reg.genre;
+    const legacy = reg.genre.match(/^(.+?)(\d{4}-\d{4})$/);
+    genre.value = legacy?.[1] ?? reg.genre;
+    period.value = reg.period ?? legacy?.[2] ?? "";
     split.value = reg.split;
   } else {
     author.value = props.books.find(b => b.id === id)?.author || "";
     genre.value = "";
+    period.value = "";
     split.value = "train";
   }
 }, { immediate: true });
@@ -138,7 +144,7 @@ async function register() {
     const hadReg = Boolean(registry.value);
     const resetSamples = Boolean(registry.value?.split === "mixed" && split.value !== "mixed");
     overview.value = await call<typeof overview.value>("register", {
-      genre: genre.value, author: author.value, split: split.value, reset_samples: resetSamples,
+      genre: genre.value, period: period.value, author: author.value, split: split.value, reset_samples: resetSamples,
     });
     message.value = hadReg ? "已更新书籍分组" : "已加入数据集";
   } catch (e) {
@@ -163,8 +169,8 @@ async function splitBookByRatio() {
   }
   try {
     error.value = "";
-    if (!registry.value || registry.value.author !== author.value.trim() || registry.value.genre !== genre.value.trim()) {
-      await call("register", { genre: genre.value, author: author.value, split: "mixed", reset_samples: false });
+    if (!registry.value || registry.value.author !== author.value.trim() || registry.value.genre !== genre.value.trim() || registry.value.period !== period.value) {
+      await call("register", { genre: genre.value, period: period.value, author: author.value, split: "mixed", reset_samples: false });
     }
     const res = await call<{
       counts: { train: number; calibration: number; blind_test: number; sentences: number };
@@ -469,7 +475,8 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <form v-if="book && !queueMode" class="tools" @submit.prevent="register">
           <input required v-model.trim="author" aria-label="作者或来源组" placeholder="作者 / 来源组" />
           <input required v-model.trim="genre" aria-label="体裁" placeholder="体裁（如：现代小说）" list="genres" />
-          <datalist id="genres"><option v-for="g in new Set(overview.books.map(b => b.genre))" :key="g">{{ g }}</option></datalist>
+          <input v-model.trim="period" aria-label="年代" placeholder="年代（1900-1910）" />
+          <datalist id="genres"><option v-for="g in new Set(['现代小说','轻小说','推理小说','散文','随笔','说明文','戏剧','法律条文',...overview.books.map(b => b.genre)])" :key="g">{{ g }}</option></datalist>
           <select v-model="split" aria-label="所属数据集">
             <option v-for="(name, id) in splitDescriptions" :value="id" :key="id">{{ name }}</option>
           </select>
@@ -501,6 +508,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </div>
         <div class="tools">
           <div class="mode-switch" role="group" aria-label="统计视图">
+            <button type="button" :class="{ active: poolTab === 'training' }" @click="poolTab = 'training'">训练配额与对话标注</button>
             <button type="button" :class="{ active: poolTab === 'groups' }" @click="poolTab = 'groups'">条目配额与队列</button>
             <button type="button" :class="{ active: poolTab === 'books' }" @click="poolTab = 'books'">书籍明细 ({{ overview.books.length }})</button>
           </div>
@@ -515,7 +523,10 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             <label>抽检比例 <input v-model.number="percent" type="number" min="1" max="100" /> %</label>
           </template>
         </div>
-        <div v-if="poolTab === 'groups'" class="grid-scroll">
+        <TrainingPool v-if="poolTab === 'training'" :call="call" :registry="overview.books" :books="books"
+          :busy="busy || isReadOnlyProtected" @changed="updateOverview()"
+          @queue="async (entry, mode, list) => { if (await runQueue({ category: entry, genre: '混合池', split: 'train' }, mode, list.length, undefined, list)) panel = '' }" />
+        <div v-else-if="poolTab === 'groups'" class="grid-scroll">
           <table>
             <thead><tr><th>语法条目</th><th>体裁</th><th>数据集</th><th>书数</th><th>已确认 / 总量</th><th>自选与旧版</th><th>软分布</th><th>剩余待抽</th>
               <th>抽样人工 / 配额</th><th>人工队列</th><th>训练集生成与复核</th><th>采纳 / 修正</th></tr></thead>
@@ -547,7 +558,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             <tbody><tr v-for="b in overview.books" :key="b.book">
               <td>{{ books.find(item => item.id === b.book)?.title || b.book }}</td>
               <td>{{ b.author }}</td>
-              <td>{{ b.genre }}</td>
+              <td>{{ b.genre }} {{ b.period }}</td>
               <td>{{ splitNames[b.split] ?? b.split }}</td>
               <td>{{ b.total ?? 0 }}</td>
               <td>{{ b.confirmed ?? 0 }}</td>

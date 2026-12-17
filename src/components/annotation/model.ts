@@ -5,6 +5,7 @@ export type ViewMode = "detail" | "questionnaire";
 export type SortMode = "normal" | "random";
 
 export interface OverviewBook {
+  period?: string | null;
   book: string;
   author: string;
   genre: string;
