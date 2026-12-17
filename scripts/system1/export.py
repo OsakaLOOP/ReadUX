@@ -10,14 +10,14 @@ from tokenizers import Tokenizer, models, trainers, decoders
 from model import Student
 
 
-def catalog_slots(previous=()):
-    path = Path(__file__).resolve().parents[2] / "configs/unidic-nlp/constructions/compiled/construction_matcher.json"
+def catalog_slots(previous=(), path=None):
+    path = path or Path(__file__).resolve().parents[2] / "configs/unidic-nlp/constructions/compiled/construction_matcher.json"
     matcher = json.loads(path.read_text(encoding="utf-8"))
     keys = {"L4.passive_potential::" + v for v in ("passive", "potential", "honorific", "spontaneous")}
     for group in ("rules", "relation_rules", "morphology_group_rules"):
         for rule in matcher[group]:
             pool = rule.get("disambiguation_pool")
-            if pool:
+            if pool and pool["default_tier"] == "fast_local":
                 keys.update(rule["entry_id"] + "::" + sid for sid in pool["sense_display_map"])
     slots = list(previous) + sorted(keys.difference(previous))
     if len(slots) > 256 or len(set(slots)) != len(slots):
@@ -40,7 +40,7 @@ def train_tokenizer(surfaces):
     return tokenizer
 
 
-def encode(tokenizer, sentence):
+def encode(tokenizer, sentence, *, with_context=False):
     def pieces(t):
         return [[i, t["upos"], t["deprel"], t["quote_depth"]]
                 for i in tokenizer.encode(t["surface"], add_special_tokens=False).ids]
@@ -53,13 +53,16 @@ def encode(tokenizer, sentence):
         spans.append((len(rows), len(rows) + len(ids)))
         rows.extend(ids)
     previous = []
+    context = []
     for token in reversed(sentence["previous_tokens"]):
         ids = pieces(token)
         if len(previous) + len(ids) > min(32, 127 - len(rows)):
             break
         previous = ids + previous
+        context.append(token["surface"])
     offset = 1 + len(previous)
-    return torch.tensor([[[1, 0, 0, 0]] + previous + rows]), [(a + offset, b + offset) for a, b in spans]
+    result = torch.tensor([[[1, 0, 0, 0]] + previous + rows]), [(a + offset, b + offset) for a, b in spans]
+    return (*result, context[::-1]) if with_context else result
 
 
 def export(student, tokenizer, slots, temperatures, resolver, directory):
