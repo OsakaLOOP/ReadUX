@@ -2,7 +2,7 @@
   "schema": "readux.construction-manifest.v3",
   "catalog_revision": "4e0c89e0cf888744",
   "catalog_generated_at": 7,
-  "l7_lexicon_digest": "c989a244ad631324",
+  "l7_lexicon_digest": "0819ba79c40f0bfe",
   "l9_lexicon_digest": "f01b82d64ac928cf",
   "matcher_schema": "readux.construction-matcher.v3",
   "entries_schema": "readux.construction-entries.v3",

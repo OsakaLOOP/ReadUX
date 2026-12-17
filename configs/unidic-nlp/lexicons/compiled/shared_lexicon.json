@@ -1,6 +1,6 @@
 {
   "schema": "readux.shared-lexicon.v1",
-  "l7_lexicon_digest": "c989a244ad631324",
+  "l7_lexicon_digest": "0819ba79c40f0bfe",
   "l9_lexicon_digest": "f01b82d64ac928cf",
   "orthography_groups": {
     "toiu_appositive_surfaces": [
@@ -1125,6 +1125,52 @@
       ],
       "shield_offsets": [
         2
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.fixed.yorihokani_wa",
+      "description": "「よりほかには」中的限定成分随排他表达解释",
+      "pattern": [
+        {
+          "surface": "より"
+        },
+        {
+          "surface": "ほか"
+        },
+        {
+          "surface": "に"
+        },
+        {
+          "surface": "は"
+        }
+      ],
+      "shield_offsets": [
+        2,
+        3
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.fixed.yoritani_wa",
+      "description": "「よりほかには」中的限定成分随排他表达解释",
+      "pattern": [
+        {
+          "surface": "より"
+        },
+        {
+          "surface": "他"
+        },
+        {
+          "surface": "に"
+        },
+        {
+          "surface": "は"
+        }
+      ],
+      "shield_offsets": [
+        2,
+        3
       ],
       "role": "lexicalized_particle"
     }
