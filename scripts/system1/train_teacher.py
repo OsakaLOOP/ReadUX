@@ -38,6 +38,7 @@ def arguments(student=False):
     parser.add_argument("--lr", type=float, default=3e-4 if student else 2e-5)
     parser.add_argument("--batch", type=int, default=32)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--validation", action="store_true", help="使用导出包中的独立验证集")
     if not student:
         parser.add_argument("--backbone", default="tohoku-nlp/bert-base-japanese-v3")
         parser.add_argument("--matcher", type=Path)
@@ -60,7 +61,7 @@ def validate(model, teacher, validation, tokenizer, slots, batch):
             gold.append(option(row, row.label))
             pred.append(option(row, logits.argmax().item()))
     if not gold:
-        raise ValueError("校准集没有可用的义项样本")
+        raise ValueError("验证或校准集没有可用的义项样本")
     return float(f1_score(gold, pred, average="macro"))
 
 
@@ -87,7 +88,7 @@ def train(args, model, state, student_loss=None):
     slots = index_slots(state["slots"])
     tokenizer = Tokenizer.from_str(state["tokenizer"])
     train_set = list(rows(args.data, "train", slots))
-    validation = list(rows(args.data, "calibration", slots))
+    validation = list(rows(args.data, "validation" if args.validation else "calibration", slots))
     if not train_set:
         raise ValueError("训练集为空")
     counts = Counter(option(r, r.label) for r in train_set)

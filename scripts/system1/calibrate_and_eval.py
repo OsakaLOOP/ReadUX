@@ -117,6 +117,7 @@ def main():
     parser.add_argument("data", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--resolver", required=True)
+    parser.add_argument("--validation", action="store_true", help="仅报告首轮验证结果")
     args = parser.parse_args()
     state = torch.load(args.out / "student_best.pt", map_location="cpu", weights_only=True)
     student = Student()
@@ -134,7 +135,7 @@ def main():
     encoder, sense = session("encoder"), session("sense")
     def infer(split):
         return list(predict(rows(args.data, split, slots), tokenizer, slots, encoder, sense))
-    cal = infer("calibration")
+    cal = infer("validation" if args.validation else "calibration")
     temperature = fit(cal)
     manifest = package / "manifest.json"
     meta = json.loads(manifest.read_text(encoding="utf-8"))
@@ -142,6 +143,12 @@ def main():
     write(manifest, meta)
     state.update(temperatures=(temperature, 1.), resolver_id=resolver)
     torch.save(state, args.out / "calibrated.pt")
+    if args.validation:
+        result = report(cal, temperature, {r.category for r, _, _ in cal})
+        result["sense_temperature"] = temperature
+        write(args.out / "validation_report.json", result)
+        print(result["all"])
+        return
     blind = infer("blind_test")
     if not blind:
         raise ValueError("盲测集为空")
