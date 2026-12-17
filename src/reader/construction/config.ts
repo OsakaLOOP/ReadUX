@@ -27,6 +27,7 @@ export interface ConstructionInflectionVariantEntry {
 }
 
 export interface ConstructionStaticEntry {
+  sense_display_mode?: "resolved" | "parallel";
   id: string;
   canonical_form: string;
   function_title: string;

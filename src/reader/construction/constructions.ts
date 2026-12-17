@@ -98,6 +98,16 @@ export interface ConstructionConnectionItem {
   matched: boolean;
 }
 
+export function parallelPresentation(entry: ConstructionStaticEntry, resolved: string | null) {
+  const parallelSenses = entry.sense_display_mode === "parallel"
+    ? entry.senses.filter(s => s.id !== "literal_split")
+      .map(s => ({ id: s.id, title: s.title, summary: s.generic }))
+    : [];
+  const index = parallelSenses.findIndex(s => s.id === resolved);
+  if (index > 0) parallelSenses.unshift(...parallelSenses.splice(index, 1));
+  return { parallelSenses, highlightedSenseId: index >= 0 ? resolved : null };
+}
+
 export interface ConstructionCandidateSense {
   id: string;
   title: string;
@@ -126,7 +136,7 @@ export interface GrammarInflectionDisplay {
 }
 
 /** 正式阅读器「构式」分区与悬浮气泡的纯净渲染视图（不含任何内部术语与字段重复）。 */
-export interface ConstructionPresentationView {
+export interface ConstructionPresentationView extends ReturnType<typeof parallelPresentation> {
   globalKey: string;
   ruleId: string;
   entryId: string;
@@ -568,6 +578,7 @@ export function buildConstructionPresentationView(
     inflectionDetail,
     contextualUsage: inflectionDetail?.contextualUsage ?? "",
     compositionTokens: buildCompositionTokens(occ, entry),
+    ...parallelPresentation(entry, occ.resolvedSenseId),
     summaryText,
     isAmbiguous,
     candidateSenses,

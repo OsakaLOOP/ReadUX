@@ -745,7 +745,7 @@ fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::
         .and_then(|bd| bd["disambiguation"]["default_tier"].as_str())
         .map(str::to_owned);
     let tier = bundle_tier.or_else(|| {
-        ["fast_local", "deep_reasoning", "deterministic"]
+        ["fast_local", "deep_reasoning", "deterministic", "static_parallel"]
             .into_iter()
             .find(|k| {
                 policy[*k]
