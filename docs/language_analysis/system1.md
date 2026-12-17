@@ -1,5 +1,7 @@
 # L10 联合消歧与局部挂靠修复
 
+第一轮只训练义项，详见[条目、语料配额和 Colab 操作](system1_round1.md)。挂靠标注与训练安排在第二轮。
+
 ## 应用入口
 
 桌面端在创建 `AnalysisEngine` 时读取 `READUX_SYSTEM1_DIR`。该目录应包含 `manifest.json`、`tokenizer.json`、`encoder.onnx`、`sense.onnx` 和 `attachment.onnx`。ONNX Runtime 动态库可放在同一目录，或由 `ORT_DYLIB_PATH` 指定绝对路径。重启后可从状态字段 `system1` 查看加载结果、模型摘要、挂靠开关和加载错误。
@@ -46,10 +48,10 @@
 | 图 | 输入 | 输出 |
 | --- | --- | --- |
 | encoder | int64 [1, L, 4]，依次为子词 ID、UPOS、粗依存标签、引号深度 | float32 [1, L, 256] |
-| sense | float32 [N, 1024]，依次为依存项、中心项、逐元素乘积、起始符向量 | float32 [N, 192] |
+| sense | float32 [N, 1024]，依次为依存项、中心项、逐元素乘积、起始符向量 | float32 [N, 256] |
 | attachment | float32 [M, 512]，依存项与候选中心项拼接 | float32 [M, 1] |
 
-[导出脚本](../../scripts/system1/export.py)提供 `train_tokenizer`、`encode` 和 `catalog_slots`。义项键为 `entry_id::sense_id`（含可拆分构式的 `::idiomatic` 与 `::literal_split` 槽位），四个语态键采用 `L4.passive_potential::` 前缀。当前共 172 个槽位，默认上限为 `SLOT_COUNT = 256`（已预留扩展空间）。增量训练传入原槽位列表以保留既有编号。推理按候选取出对应 logits，分别除以两头校准温度后归一化。
+[导出脚本](../../scripts/system1/export.py)提供 `train_tokenizer`、`encode` 和 `catalog_slots`。义项键为 `entry_id::sense_id`（含 `construction.tame::literal_split`），四个语态键采用 `L4.passive_potential::` 前缀。首轮共 109 个槽位，默认上限为 `SLOT_COUNT = 256`（已预留扩展空间）。增量训练传入原槽位列表以保留既有编号。推理按候选取出对应 logits，分别除以两头校准温度后归一化。
 
 检查点字段为 `student`（模型 state_dict）、`tokenizer`（分词器 JSON 字符串）、`slots`（有序键列表）、`temperatures`（义项、挂靠两个正数）及 `resolver_id`（以 `sys1:` 开头）。使用 `python -X utf8 scripts/system1/export.py checkpoint.pt model_dir` 导出动态 INT8 模型。版本标识为 `readux.system1.rope8.v1`。
 
