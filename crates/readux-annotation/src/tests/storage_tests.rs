@@ -1101,7 +1101,8 @@ fn workspace_meta_blocks_older_catalog_writes_and_allows_reads() {
         .unwrap();
     }
 
-    // 只读查询与状态检测正常工作，且识别出 ReadOnlyProtected
+    // 显式启用跨版本写保护时，旧目录仅可读取。
+    tmp.work.set_allow_older_catalog(false);
     let status = tmp.work.write_protection_status().unwrap();
     assert!(matches!(
         status,
