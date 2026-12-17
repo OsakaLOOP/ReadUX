@@ -185,7 +185,8 @@ impl Workspace {
         self.with_read_db(|db| {
             let sql = format!(
                 "{EVAL_HASHES_CTE}
-                 SELECT pool.category, pool.selected, {KIND} AS kind, count(*), pool.provenance, {CHANNEL} AS channel, pool.status
+                 SELECT pool.category, pool.selected, {KIND} AS kind, count(*), pool.provenance, {CHANNEL} AS channel, pool.status,
+                        sum(pool.book='synthetic')
                  FROM pool
                  LEFT JOIN eval_hashes eh ON eh.sentence_hash = pool.sentence_hash
                  WHERE {TRAIN_NO_EVAL_OVERLAP}
@@ -202,7 +203,8 @@ impl Workspace {
                         "n": r.get::<_, usize>(3)?,
                         "provenance": r.get::<_, Option<String>>(4)?,
                         "channel": r.get::<_, String>(5)?,
-                        "status": r.get::<_, String>(6)?
+                        "status": r.get::<_, String>(6)?,
+                        "synthetic": r.get::<_, usize>(7)?
                     }))
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -263,6 +265,9 @@ impl Workspace {
                 extra_filter.push_str(clause);
                 args.push(value.to_owned());
             }
+        }
+        if field("textSource") == "synthetic" {
+            extra_filter.push_str(" AND pool.book='synthetic'");
         }
         if !focus.is_empty() {
             extra_filter.push_str(

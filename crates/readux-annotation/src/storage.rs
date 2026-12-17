@@ -1,7 +1,10 @@
 //! SQLite 模式定义、历史版本迁移、连接与读写事务管理。
 use super::*;
 
-pub(super) const SCHEMA_VERSION: i64 = 11;
+pub(super) const SCHEMA_VERSION: i64 = 12;
+const EXAMPLES: &str = "CREATE TABLE IF NOT EXISTS synthetic_examples(
+    unit INTEGER PRIMARY KEY, batch INTEGER, method TEXT, model TEXT, original TEXT, sense TEXT
+)";
 
 pub(super) fn fallback_option_of(point: &DecisionPoint) -> Option<String> {
     point.options.iter().find(|o| o.is_fallback).map(|o| o.option_id.clone())
@@ -135,6 +138,7 @@ pub(super) fn create_fresh_schema(db: &Connection) -> Result<()> {
 }
 
 pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
+    db.execute_batch(EXAMPLES)?;
     db.execute_batch(
         "
         CREATE TABLE IF NOT EXISTS chat_batches (
@@ -512,6 +516,13 @@ pub(super) fn record_workspace_meta(tx: &Connection) -> Result<()> {
 pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Result<()> {
     let user_ver: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
     if user_ver == SCHEMA_VERSION {
+        return Ok(());
+    }
+    if user_ver == 11 {
+        let tx = db.transaction()?;
+        tx.execute_batch(EXAMPLES)?;
+        tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
+        tx.commit()?;
         return Ok(());
     }
 

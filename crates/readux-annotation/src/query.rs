@@ -31,6 +31,7 @@ impl Workspace {
             "status": r.get::<_, String>("status")?,
             "has_scores": scores_raw.is_some(),
             "book_id": r.get::<_, String>("book")?,
+            "text_source": if r.get::<_, String>("book")? == "synthetic" { "synthetic" } else { "book" },
             "stale": stale,
             "unmatched": stale == 2,
             "option_missing": option_missing,
@@ -322,6 +323,7 @@ impl Workspace {
             s.book,s.version,s.category,s.layer,s.origin,s.provenance,s.model,s.confidence,s.rubric_version,s.stale,b.genre,
             coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS effective_split,
             b.author,b.split AS book_split,s.branch_id,s.suppressed_by
+            ,CASE WHEN s.book='synthetic' THEN (SELECT json_object('batch',batch,'method',method,'model',model,'original',original,'sense',sense) FROM synthetic_examples WHERE unit=s.unit) END
             FROM samples s
             JOIN sample_payloads p ON p.sample_id=s.id
             JOIN contexts c ON c.book=s.book AND c.version=coalesce(s.context_version,s.version)
@@ -331,6 +333,7 @@ impl Workspace {
             s.book,s.version,s.category,s.layer,s.origin,s.provenance,s.model,s.confidence,s.rubric_version,s.stale,b.genre,
             coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS effective_split,
             b.author,b.split AS book_split,s.branch_id,s.suppressed_by
+            ,CASE WHEN s.book='synthetic' THEN (SELECT json_object('batch',batch,'method',method,'model',model,'original',original,'sense',sense) FROM synthetic_examples WHERE unit=s.unit) END
             FROM samples s
             JOIN sample_payloads p ON p.sample_id=s.id
             JOIN contexts c ON c.book=s.book AND c.version=coalesce(s.context_version,s.version)
@@ -375,6 +378,8 @@ impl Workspace {
             "unmatched":stale == 2,"option_missing":option_missing,
             "genre":row.get::<_,Option<String>>(22)?,"split":row.get::<_,Option<String>>(23)?,"author":row.get::<_,Option<String>>(24)?,
             "book_split":row.get::<_,Option<String>>(25)?,
+            "text_source":if row.get::<_,String>(12)? == "synthetic" { "synthetic" } else { "book" },
+            "generation":row.get::<_,Option<String>>(28)?.map(|v| serde_json::from_str::<Value>(&v)).transpose()?,
             "branch_id":row.get::<_,Option<String>>(26)?,
             "suppressed_by":row.get::<_,Option<String>>(27)?,
             "offset":row.get::<_,usize>(9)?,"sentence_start":sentence_start,"decision_id":point.decision_id,"anchor_id":point.anchor_id,"point":point,"sentence":sentence,

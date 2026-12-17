@@ -485,7 +485,20 @@ impl Workspace {
         let mut total_syntax_ok = 0usize;
         let mut cancelled_all = false;
         let book_count = by_book.len();
+        let mut example_errors = Value::Null;
         for (book, units) in by_book {
+            if book == "synthetic" {
+                match self.refresh_examples(service, &units) {
+                    Ok(result) => {
+                        total_decisions += result["decisions"].as_u64().unwrap_or_default() as usize;
+                        example_errors = result["errors"].clone();
+                    }
+                    Err(e) => example_errors = json!([e.to_string()]),
+                }
+                total_done += units.len();
+                on_progress(total_done, total_units, total_decisions);
+                continue;
+            }
             let plan = self.resolve_plan_for_book(&book, &load_text)?;
             let done_base = total_done;
             let decisions_base = total_decisions;
@@ -515,6 +528,7 @@ impl Workspace {
 
         Ok(json!({
             "refreshed_units": total_done,
+            "example_errors": example_errors,
             "target_units": total_units,
             "books": book_count,
             "decisions": total_decisions,

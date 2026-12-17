@@ -44,6 +44,7 @@ mod reanchor;
 mod refresh;
 mod review;
 mod storage;
+mod synthetic;
 mod types;
 
 #[cfg(test)]
