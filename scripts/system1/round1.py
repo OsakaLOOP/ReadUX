@@ -1,5 +1,4 @@
 """从仓库根目录运行 python scripts/system1/round1.py，导出端依赖 msgpack。"""
-import base64
 from collections import Counter, defaultdict
 import json
 import os
@@ -107,26 +106,32 @@ def main():
         for name in ("train_teacher", "train_student", "infer_teacher_soft", "dataset",
                      "model", "export", "calibrate_and_eval"):
             z.write(Path(__file__).with_name(name + ".py"), name + ".py")
-    notebook(archive)
+    notebook()
 
 
-def notebook(archive):
+def notebook():
     cells = []
     def code(source):
         cells.append(dict(cell_type="code", metadata={}, execution_count=None, outputs=[],
                           source=source.splitlines(keepends=True)))
 
-    code("""import base64, io, zipfile, sys, subprocess, os, shutil
+    code("""import zipfile, sys, subprocess, os
 from pathlib import Path
+from google.colab import drive
+
+drive.mount("/content/drive")
+archive = Path("/content/drive/MyDrive/round1.zip")
+if not archive.is_file():
+    raise FileNotFoundError("请将 round1.zip 上传到 Google Drive 的「我的云端硬盘」根目录后重新运行。")
+with zipfile.ZipFile(archive) as z:
+    z.extractall("/content/readux")
+os.chdir("/content/readux")
+""")
+    code("""
 os.environ["USE_TF"] = "0"
 def run(*args):
     subprocess.run([sys.executable, "-u", *args], check=True)
 run("-m", "pip", "install", "-q", "transformers==4.57.6", "onnx", "onnxruntime", "scikit-learn", "scipy")
-""")
-    code(f"""# 内含首轮语料与脚本
-with zipfile.ZipFile(io.BytesIO(base64.b64decode('{base64.b64encode(archive.read_bytes()).decode()}'))) as z:
-    z.extractall("readux")
-os.chdir("readux")
 """)
     code('run("train_teacher.py", "data", "out", "--validation", "--matcher", "construction_matcher.json", "--batch", "16")')
     code('run("train_student.py", "data", "out", "--validation", "--batch", "16")')
