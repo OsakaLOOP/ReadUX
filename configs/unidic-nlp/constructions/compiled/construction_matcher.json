@@ -1,9 +1,9 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "d2b633c668248193",
-  "catalog_generated_at": 13,
+  "catalog_revision": "afc749fcf331ec52",
+  "catalog_generated_at": 14,
   "entry_revisions": {
-    "construction.aida_ni": "f8eca4acbeafae09",
+    "construction.aida_ni": "88ccd6d1e1552c52",
     "construction.amari": "0ee985289bb7dec4",
     "construction.atama_wo_sageru": "7f0e3c2b54d7f20b",
     "construction.ba_hodo_same_lemma": "2e45d2d733191747",
@@ -25,7 +25,7 @@
     "construction.datte": "92c30963d42ad55e",
     "construction.datte_concessive": "5d0406cdd4f23a38",
     "construction.demo": "114212e8c1a39561",
-    "construction.dokoro_dewa_nai": "6e782025a6155ce3",
+    "construction.dokoro_dewa_nai": "8c750bc7eef7d48a",
     "construction.dokoroka": "5c08d9901106d71e",
     "construction.donna_youto": "2fc3e8e06671cb45",
     "construction.ga_gotoku": "e3331d12f49c932a",
@@ -37,50 +37,50 @@
     "construction.hara_wo_tateru": "12b0d807ca527f28",
     "construction.hazu_ga_nai": "710cdc0ed53f2284",
     "construction.hodo": "5a2f54c015507e31",
-    "construction.hodo_dewa_nai": "20573c2d06f75e63",
-    "construction.hodo_nai": "44e9fc00c8399e8b",
+    "construction.hodo_dewa_nai": "4a52ea62ea4ade71",
+    "construction.hodo_nai": "0d4323d324d16d1b",
     "construction.ijou": "4e2bd28ca0999482",
     "construction.ikkou_ni_nai": "f038149b77bbf1a4",
     "construction.ippou_de": "f1c7f32cb86276ab",
     "construction.jaa": "7006cfec1db05a62",
     "construction.ka_no_you_da": "f35fea1c21cf8973",
     "construction.ka_to_omoeba": "b7e5522dc137ff3c",
-    "construction.ka_to_omou": "920f3c136a0ccfb5",
+    "construction.ka_to_omou": "3a74f9e204311bce",
     "construction.ka_to_omou_to": "8c85c94c8fdb4640",
     "construction.kamo_da": "94561344ca9230b1",
     "construction.kanarazushimo_towa_kagiranai": "b7d4d330342adab5",
     "construction.kanenai": "74602a16081e4cf6",
     "construction.kanji_ga_suru": "4c7f28ca5d2e473f",
     "construction.kara_eto": "dd7e64b450090620",
-    "construction.kara_iu_to": "4d0e5bc656fd0afd",
+    "construction.kara_iu_to": "8f3bf928493eb97d",
     "construction.kara_koso": "e4f36e45aae8d253",
-    "construction.kara_lower_bound": "2a9fa37863d203d3",
+    "construction.kara_lower_bound": "a927535a31a7839e",
     "construction.kara_ni_kakete": "ec942cf9966e2324",
     "construction.kara_niwa": "f034d21fa36c1b18",
     "construction.kara_shite": "f7d87ab97083fccb",
     "construction.kara_to_itte": "0c65860e18d86ab5",
     "construction.kara_to_itte_wake_dewa_nai": "5a623d2d06cdc32a",
-    "construction.kawari_ni": "463b5c2ca2c1f363",
+    "construction.kawari_ni": "33abc1cc0639f7e8",
     "construction.kedo": "8f60eeafebfeef9f",
     "construction.kesshite_nai": "635bf7e978efd9d6",
-    "construction.ki_ga_suru": "862f908cb240b599",
+    "construction.ki_ga_suru": "83c19cfb95022673",
     "construction.ki_ni_iru": "1e22ed99dd2bec49",
     "construction.ki_ni_naru": "183e73a113bc6bcb",
     "construction.ki_ni_suru": "463f061aa2ff7cde",
-    "construction.ki_wa_nai": "015abf6d2e876785",
+    "construction.ki_wa_nai": "d3afdc8d966eeb4c",
     "construction.ki_wo_tsukau": "aff5c1652e01ddcc",
     "construction.kiri": "dea02b0608720740",
     "construction.kkonai": "89ff02de94fd325f",
-    "construction.koto_da": "ec8d811bc323dc99",
+    "construction.koto_da": "792093a81294d62a",
     "construction.koto_ga_aru": "6df7bfd404075035",
     "construction.koto_ga_dekiru": "ac409bc678bba20a",
     "construction.koto_naku": "62b6355c4a1eec2c",
-    "construction.koto_ni_naru": "fa8e9eecdaa616d2",
-    "construction.koto_ni_natteiru": "6a236e54374e61ff",
-    "construction.koto_ni_shiteiru": "84ce0764139d5036",
-    "construction.koto_ni_suru": "aede7d44fb75210d",
-    "construction.koto_wa_nai": "78bd11d23ae6a887",
-    "construction.kuchi_kara_demakase": "57968f89de6acea1",
+    "construction.koto_ni_naru": "8c522d1270860bcf",
+    "construction.koto_ni_natteiru": "b7846afa37137ea6",
+    "construction.koto_ni_shiteiru": "24d6403791f84233",
+    "construction.koto_ni_suru": "37fab6e7a4afb6d1",
+    "construction.koto_wa_nai": "5674ec521d347bde",
+    "construction.kuchi_kara_demakase": "ab8ef5822eeccebb",
     "construction.kuchi_wo_hiraku": "c547578e8515f26b",
     "construction.kurabemono_ni_naranai": "55d645cf27d798b8",
     "construction.kurai_nara_mashi": "7ae4a66c2818343f",
@@ -94,15 +94,15 @@
     "construction.mimi_wo_katamukeru": "bcc8ad5b101ae50d",
     "construction.mo_ba_mo": "ed5cee5a26c0dc43",
     "construction.mo_ii_tokoro_da": "c3d6259f7a6f7e3c",
-    "construction.mono_da": "32ea829b0a2e374d",
+    "construction.mono_da": "e847d84e191e18fd",
     "construction.mono_dakara": "4673595fad91c810",
-    "construction.mono_dewa_nai": "67a2a9f8b04de92c",
+    "construction.mono_dewa_nai": "8ac14a89a09b5bc9",
     "construction.mono_ka": "c89e3c6ece76e5f5",
     "construction.monono": "02f42d0f979722e6",
     "construction.moshi_conditional": "ad7b556eded1135b",
     "construction.mottomo": "2ef68d8e36425aa9",
     "construction.nai_kagiri": "c305a758c508a6eb",
-    "construction.nai_koto_mo_nai": "fa00b0a20574bba7",
+    "construction.nai_koto_mo_nai": "e99ef5c9e9db9353",
     "construction.nai_koto_niwa_nai": "4d01873afb7227da",
     "construction.nanoni": "429986921288de96",
     "construction.nante_adnominal": "527dfdc982592119",
@@ -120,7 +120,7 @@
     "construction.ni_kakete": "356c74121731e333",
     "construction.ni_kansuru": "52cae3d1e0e5e1ed",
     "construction.ni_kawatte": "3c56248f8ec34ff0",
-    "construction.ni_kimatteiru": "af4f681f1fd064db",
+    "construction.ni_kimatteiru": "b129b0fc8ba124b5",
     "construction.ni_kurabete": "fd4708ab72b32e75",
     "construction.ni_mo_kakawarazu": "28a29441915c951c",
     "construction.ni_motozuite": "95334c26b3222513",
@@ -132,11 +132,11 @@
     "construction.ni_sakidatte": "873db785bd6ed38a",
     "construction.ni_shiku_wa_nai": "70d0379fc4b097c4",
     "construction.ni_shitagatte": "f5081e2776790cb0",
-    "construction.ni_shitemo": "d479150bbde8e463",
-    "construction.ni_shitewa": "95a3b9bcbb266764",
-    "construction.ni_sooi_nai": "0b6bd57433f73fcf",
+    "construction.ni_shitemo": "776c875bf8849bab",
+    "construction.ni_shitewa": "edb029551d0daf56",
+    "construction.ni_sooi_nai": "e26fc3c192da35dd",
     "construction.ni_sotte": "60de080f9080d89e",
-    "construction.ni_suginai": "1ac922e47c767fe8",
+    "construction.ni_suginai": "63bb5fa25f303aed",
     "construction.ni_taishite": "9b4ebd6de84aa6d8",
     "construction.ni_tomonatte": "67562048e68f1553",
     "construction.ni_totte": "840cac100f3b9e0f",
@@ -146,8 +146,8 @@
     "construction.ni_yotte": "dad31f0698166b9a",
     "construction.niseyo": "ef43342012b976af",
     "construction.niseyo_niseyo": "7ee7301610424b18",
-    "construction.niwa_ga_same_lemma": "24b4b9e44c236b3a",
-    "construction.niwa_oyobanai": "f9bde7ace0ce8056",
+    "construction.niwa_ga_same_lemma": "44744aedf15237cc",
+    "construction.niwa_oyobanai": "d248bfa73cd7d439",
     "construction.no_ni_taishite": "59e46d0d77a0004f",
     "construction.nomi_narazu": "efe472d057105449",
     "construction.nowa_kara_da": "2c74ed0227098bef",
@@ -160,7 +160,7 @@
     "construction.okagede": "2f2bb630c32fef60",
     "construction.omoi_ga_suru": "48e35a0949f63681",
     "construction.omoidoori_ni_naru": "5779ffd89a852323",
-    "construction.osore_ga_aru": "1853d8022f8d8263",
+    "construction.osore_ga_aru": "58910eceb2ec4351",
     "construction.polarity_adv_nai": "ad6a1ddf163e0eda",
     "construction.sae_ba": "d57e961d7127182e",
     "construction.sarani": "2696810ce747897c",
@@ -169,7 +169,7 @@
     "construction.sei_da": "0333fd9b9bc3781b",
     "construction.seide": "7c197ee7dc4842fb",
     "construction.shi_shi": "90b49fbe76b0a90e",
-    "construction.shidai": "defc7232ee42c67b",
+    "construction.shidai": "9537c88978756840",
     "construction.shika_nai": "e5460cd35aecf210",
     "construction.shikamo": "3f73a668e06056a0",
     "construction.shikashi": "9983413a32a4fa63",
@@ -181,7 +181,7 @@
     "construction.sore_ni_shitemo": "30192216d45a7ef2",
     "construction.sorede": "1555ee6b6de77c10",
     "construction.soredemo": "7f347015b3072fa0",
-    "construction.sorekara": "051fc0f0b1912a79",
+    "construction.sorekara": "8c24834feb771e97",
     "construction.soreni": "23429eaed8432666",
     "construction.soshite": "c25fc3f6ab358ada",
     "construction.sou_ieba": "2728fdbb736ba8bd",
@@ -191,9 +191,9 @@
     "construction.ta_hou_ga_ii": "b981be2b737b46f1",
     "construction.ta_kekka": "4498024c6bbd740a",
     "construction.ta_sue_ni": "d9f1412ead564101",
-    "construction.ta_tokoro_de": "c04855f7da574c53",
+    "construction.ta_tokoro_de": "0feffed1206cd7ee",
     "construction.ta_totan": "7b791f1e6b549176",
-    "construction.ta_uede": "a4bd965aad8e72d1",
+    "construction.ta_uede": "55ea01d4a871f0a0",
     "construction.tabi_ni": "d98d376b110b0a27",
     "construction.tabun_conjecture": "acb6887311aec5d2",
     "construction.tada": "ad89bee72e79c55a",
@@ -220,7 +220,7 @@
     "construction.to_naruto_discourse": "92e6d060e9a2b79d",
     "construction.to_sareteiru": "a6005f787e9f6d47",
     "construction.to_shitara": "7cf675edad87dace",
-    "construction.to_shitemo": "d96d777c5737db83",
+    "construction.to_shitemo": "25c9a89d953fbc42",
     "construction.to_tomo_ni": "494648d364b2e4f4",
     "construction.toitta_adnominal": "f9b26af2a89fe1e2",
     "construction.toiu_adnominal": "5260ea8e2ab82dcb",
@@ -233,13 +233,13 @@
     "construction.toiu_yori": "1014540053b60444",
     "construction.tokitara": "0cb06cf44e530552",
     "construction.tokoro_da": "beef27f2cfd48206",
-    "construction.tokoro_ga_aru": "e1a0e0d6c6b7d55b",
-    "construction.tokoro_wa_nai": "4be5141c5eeba452",
+    "construction.tokoro_ga_aru": "42c1b1a218ef9def",
+    "construction.tokoro_wa_nai": "9690d134016dd8fa",
     "construction.tokorode": "06192722d704640e",
     "construction.tokoroga": "a479c2b5252925bb",
     "construction.tono_adnominal": "81fad78d717fad66",
     "construction.tono_koto_da": "be836c75905f18e7",
-    "construction.toori_ni": "bbbe0a15178aa85f",
+    "construction.toori_ni": "40d1766e44b876a8",
     "construction.toshite": "361bbc0d3ca2811a",
     "construction.towa_ie": "8b5c2dae85df5c7d",
     "construction.towa_kagiranai": "a6f909b49f10bf6e",
@@ -251,16 +251,16 @@
     "construction.tte_adnominal": "4634da27b5c14842",
     "construction.tte_hearsay": "c1e1748c680c5303",
     "construction.tte_topic": "6d5dae30b0c3805b",
-    "construction.uchi_ni": "c31b83547b05251e",
-    "construction.ueni": "26d18310014c0b59",
-    "construction.verb_te_kara": "bc48db95b342f1fc",
+    "construction.uchi_ni": "3d28ff14a7ea0f60",
+    "construction.ueni": "22d2a281572f9488",
+    "construction.verb_te_kara": "b1d055307c4a6e4b",
     "construction.wa_oroka": "bec6d0ce77c055b1",
     "construction.wa_sateoki": "9d104b018ae6fe42",
     "construction.wa_tomokaku": "827ca8515e9eca39",
     "construction.wake_da": "44284cb85aface88",
-    "construction.wake_dewa_nai": "ccd73a6f4d559536",
-    "construction.wake_ga_nai": "0f07a5c8e2d07aa0",
-    "construction.wake_niwa_ikanai": "4314fdbdd2dbf4bd",
+    "construction.wake_dewa_nai": "226a73c89134ed03",
+    "construction.wake_ga_nai": "d8d37f140a530dd3",
+    "construction.wake_niwa_ikanai": "9060c60b7dead72f",
     "construction.warini": "ed5538b3680f61db",
     "construction.wo_hajime": "56b23b767ee23096",
     "construction.wo_kawakiri_ni": "7fe95422923adb16",
@@ -278,10 +278,10 @@
     "construction.yori_hou_ga": "571589874d9b449e",
     "construction.you_ni_appearance": "d00654f55a462415",
     "construction.you_ni_directive": "93fb68d780ff798f",
-    "construction.you_ni_naru": "af67f4124697da39",
+    "construction.you_ni_naru": "615f062bf3363645",
     "construction.you_ni_purpose": "04cfd35586c30288",
     "construction.you_ni_simile": "50c7fb37bad1232d",
-    "construction.you_ni_suru": "46f61f714a32b521",
+    "construction.you_ni_suru": "dfc4216fb84737aa",
     "construction.you_to_suru": "b76f84b706af0736",
     "construction.yousuru_ni": "450f0a173822b67e",
     "construction.yueni": "22eca0de95d3084d",
@@ -335,7 +335,7 @@
     "relation.case.mo": "2731039a995afc77",
     "relation.case.ni": "167d872014d35079",
     "relation.case.to": "b0e5ae52d1c9fea3",
-    "relation.case.wo": "ec01ea3376c36380",
+    "relation.case.wo": "62a75f7044e0b644",
     "relation.case.yori": "84e378ccbd8ab4f9",
     "relation.case.zero_temporal": "572b96403a98de1d",
     "relation.mod.adnominal_clause": "b2aa2fcf88460338",
@@ -361,11 +361,11 @@
     "relation.mod.te_clause": "b1901774137fca21",
     "relation.mod.to_tara_clause": "e3e10d2773a24127",
     "relation.mod.tte_quote": "e1ba0834aad70f4d",
-    "relation.stack.dake_de": "f12abadb03f664b5",
+    "relation.stack.dake_de": "223144beb0ac3709",
     "relation.stack.de_ha": "14a44d83dedca161",
     "relation.stack.de_mo": "6c59899ae9661c87",
     "relation.stack.ka_mo": "5bcea762f6228d94",
-    "relation.stack.kara_ha": "be440d3f2d2ffb13",
+    "relation.stack.kara_ha": "a654280252f50e29",
     "relation.stack.kara_koso": "5fc631ab6540ebce",
     "relation.stack.made_mo": "a937cc4ab4f0a31e",
     "relation.stack.made_ni_ha": "09fc15cf752f4f8b",
@@ -374,7 +374,7 @@
     "relation.stack.ni_mo": "9e6bef41fd7eb3c9",
     "relation.stack.ni_shika": "e69db56bd858a613",
     "relation.stack.no_case": "d1304eb732ed4ca1",
-    "relation.stack.quote_focus": "f6aa1ba0f4cf88d6",
+    "relation.stack.quote_focus": "4fa5a0790f2a5a23",
     "relation.stack.to_dake_ha": "7a5af7c5fec1787c",
     "relation.stack.to_ha": "a5423b93685e1a85",
     "relation.stack.toka": "d72b731cc8d31783",
@@ -5828,25 +5828,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "同向叠加",
-            "gloss": "在前项基础之上，进一步叠加同一评价方向的特征或事件。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g2.niseyo",
@@ -6171,25 +6153,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "前提继起",
-            "gloss": "在完成前项准备步骤的基础上，再进行后续动作。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g2.yasakini",
@@ -8647,25 +8611,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "假定让步",
-            "gloss": "即使姑且假定前项成立，后项的结论或判断也依然不会改变。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g2.ni_shitemo",
@@ -8752,25 +8698,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "容认让步",
-            "gloss": "姑且承认前项事实或假设，但随即指出后项的限制、质疑或不变结论。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g2.ni_shitewa",
@@ -8857,25 +8785,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "标准落差",
-            "gloss": "以从前项身份或条件所推测的一般水准为参照，指出实际表现超出或低于预期。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g2.ta_tokoro_de",
@@ -8954,25 +8864,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "徒劳让步",
-            "gloss": "表示即使尝试实施前项行为，也无济于事或收效甚微。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g2.kara_to_itte",
@@ -9149,25 +9041,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "趁时与渐变",
-            "gloss": "表示趁着前项状态尚未改变之前实施动作，或在持续过程中不知不觉发生渐变。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g2.tabi_ni",
@@ -9344,25 +9218,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "期间范围",
-            "gloss": "标示某一持续状态的时间段：不带「に」表全程并行，带「に」表期间内某时刻发生。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g2.ta_totan",
@@ -9545,25 +9401,7 @@
         ]
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "as_soon_as",
-          "depends_on"
-        ],
-        "default_sense_id": "as_soon_as",
-        "hard_branches": [],
-        "sense_display_map": {
-          "as_soon_as": {
-            "label": "随即立即",
-            "gloss": "表示前项一完成便立即采取后续行动。"
-          },
-          "depends_on": {
-            "label": "取决于",
-            "gloss": "表示结果完全取决于前项条件。"
-          }
-        }
-      }
+      "display_mode": "parallel"
     },
     {
       "id": "g2.ta_ageku",
@@ -10509,25 +10347,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "替代与补偿",
-            "gloss": "表示以另一行为替代前项行为，或作为对前项条件/付出的补偿交换。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g2.bakari_ka",
@@ -11174,25 +10994,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "依照一致",
-            "gloss": "表示与前项所述、所料、所听或既有范例完全一致地进行。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g2.tsuide_ni",
@@ -12073,7 +11875,8 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "deterministic": true
     },
     {
       "id": "g2.kara_iu_to",
@@ -12182,7 +11985,8 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "deterministic": true
     },
     {
       "id": "g2.kara_lower_bound",
@@ -12268,7 +12072,8 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "deterministic": true
     },
     {
       "id": "g3.you_wake_ga_nai",
@@ -12392,25 +12197,7 @@
         "base_form": "〜わけがない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "断然否定",
-            "gloss": "依据常识或理由断定前项绝无可能成立。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.hazu_ga_nai",
@@ -12864,25 +12651,7 @@
         "base_form": "〜わけではない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "部分否定",
-            "gloss": "对前接命题作部分否定或委婉澄清，避免绝对化推论。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.wake_niwa_ikanai",
@@ -13174,25 +12943,7 @@
         "base_form": "〜わけにはいかない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "情理不可",
-            "gloss": "受限于责任、常识、心理或社会情理，不能实施前项动作。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.wake_ga_nai",
@@ -13370,25 +13121,7 @@
         "base_form": "〜わけがない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "断然否定",
-            "gloss": "依据常识或理由断定前项绝无可能成立。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.towa_kagiranai",
@@ -14134,25 +13867,7 @@
         "base_form": "〜ようにする",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "努力促成",
-            "gloss": "表示主体有意识地努力做到或避免某一行为，强调主观努力与习惯维持。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.osore_ga_aru",
@@ -14255,25 +13970,7 @@
         "base_form": "〜恐れがある",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "风险预警",
-            "gloss": "客观提示存在发生不利或危险事态的风险。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.o_ni_naru",
@@ -14899,25 +14596,7 @@
         "base_form": "〜ことだ",
         "allow_bare_stem": false
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "quote_summary",
-          "advice"
-        ],
-        "default_sense_id": "quote_summary",
-        "hard_branches": [],
-        "sense_display_map": {
-          "quote_summary": {
-            "label": "传闻与换言",
-            "gloss": "转述听闻的消息，或将前文内容归纳换言。"
-          },
-          "advice": {
-            "label": "忠告与要诀",
-            "gloss": "提示达成目标最关键的行动忠告。"
-          }
-        }
-      }
+      "display_mode": "parallel"
     },
     {
       "id": "g3.koto_ni_naru",
@@ -15090,25 +14769,7 @@
         "base_form": "〜ことになる",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "客观决定与推论",
-            "gloss": "表示经由团体决定、既定规则或客观情势推导而形成的决定、制度或逻辑结论。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.koto_ni_suru",
@@ -15199,25 +14860,7 @@
         "base_form": "〜ことにする",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "主观决定与习惯",
-            "gloss": "表示主体凭借自身意志作出的决定，或持续践行的个人习惯。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.koto_ga_aru",
@@ -15536,25 +15179,7 @@
         "base_form": "〜ことはない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "无需与绝无",
-            "gloss": "表示没有必要特意做某事，或绝不会发生某种情况。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.mono_da",
@@ -15713,30 +15338,7 @@
         "base_form": "〜ものだ",
         "allow_bare_stem": false
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "essence_norm",
-          "reminiscence",
-          "strong_emotion"
-        ],
-        "default_sense_id": "essence_norm",
-        "hard_branches": [],
-        "sense_display_map": {
-          "essence_norm": {
-            "label": "常理与忠告",
-            "gloss": "接在动词辞书形或否定形后，陈述普遍事理、事物本性或社会常识性的劝诫。"
-          },
-          "reminiscence": {
-            "label": "往昔追忆",
-            "gloss": "接在动词过去形（た形）后，深情回忆过去经常发生的往事。"
-          },
-          "strong_emotion": {
-            "label": "感叹与愿望",
-            "gloss": "接在形容词、状态动词或愿望形「〜たい」后，表达由衷的感叹或强烈向往。"
-          }
-        }
-      }
+      "display_mode": "parallel"
     },
     {
       "id": "g3.mono_dewa_nai",
@@ -16024,25 +15626,7 @@
         "base_form": "〜ものではない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "规范劝诫与否定本质",
-            "gloss": "从社会常理或事物本质出发，劝诫不应做某事，或否定将其简单等同于前项。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.tokoro_da",
@@ -17229,25 +16813,7 @@
         "base_form": "〜に決まっている",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "主观断定",
-            "gloss": "以斩钉截铁的口语语气主观断定必然如此、绝无他可能。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.ni_suginai",
@@ -17341,25 +16907,7 @@
         "base_form": "〜にすぎない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "仅此而已",
-            "gloss": "指出某事物的程度、范围或地位仅止于此，并无更高或更深的分量。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.you_ni_naru",
@@ -17450,25 +16998,7 @@
         "base_form": "〜ようになる",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "能力与习惯转变",
-            "gloss": "表示随着时间推移，从原本不能或不习惯的状态转变为能够、开始或养成习惯。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.ta_hou_ga_ii",
@@ -18126,25 +17656,7 @@
         "base_form": "〜どころではない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "远非其时",
-            "gloss": "表示当前处境极其紧张、忙碌或严重，根本无暇顾及或远非处于前项那种轻松状态。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.nai_koto_mo_nai",
@@ -18345,25 +17857,7 @@
         "base_form": "〜ないこともない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "双重否定委婉",
-            "gloss": "通过双重否定委婉地表示“也不是完全不能／并非毫无可能”，语气保留余地。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.made_mo_nai",
@@ -19104,25 +18598,7 @@
         "base_form": "〜気がする",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "直觉与感觉推测",
-            "gloss": "表示并非基于确凿证据，而是凭直觉或内心隐约感觉某种情况似乎成立。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.kanji_ga_suru",
@@ -19510,25 +18986,7 @@
         "base_form": "〜ところがある",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "具有某方面倾向",
-            "gloss": "表示人或事物在性格、表现或结构上带有某一方面的特点或倾向，语气较委婉客观。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.tokoro_wa_nai",
@@ -19646,25 +19104,7 @@
         "base_form": "〜ところはない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "毫无……之处",
-            "gloss": "表示在某一方面没有任何值得指出、不同或欠缺之处，语气较客观委婉。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处「ところ」指具体场所或字面段落，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.ka_to_omou",
@@ -19772,25 +19212,7 @@
         "base_form": "〜かと思う",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "tentative_thought",
-          "almost_thought"
-        ],
-        "default_sense_id": "tentative_thought",
-        "hard_branches": [],
-        "sense_display_map": {
-          "tentative_thought": {
-            "label": "委婉揣测",
-            "gloss": "以不确定口吻提出个人推测或想法。"
-          },
-          "almost_thought": {
-            "label": "险些以为",
-            "gloss": "以「かと思った」形容惊险、强烈冲击下的瞬间错觉。"
-          }
-        }
-      }
+      "display_mode": "parallel"
     },
     {
       "id": "g3.ka_no_you_da",
@@ -20024,25 +19446,7 @@
         "base_form": "〜ことにしている",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "个人习惯与自我规定",
-            "gloss": "表示出于个人意志长期坚持的日常习惯、处事原则或自我约定。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.koto_ni_natteiru",
@@ -20162,25 +19566,7 @@
         "base_form": "〜ことになっている",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "既定规则与安排",
-            "gloss": "表示由制度、约定、日程或社会常识预先确定下来的规则与既定安排。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.ki_wa_nai",
@@ -20374,25 +19760,7 @@
         "base_form": "〜気はない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "毫无意愿",
-            "gloss": "明确表示主体完全没有做某事的打算或意愿。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.sei_da",
@@ -20946,25 +20314,7 @@
         "base_form": "〜に相違ない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "确信无疑",
-            "gloss": "表示说话人依据观察或推理对前项判断确信无疑，相当于「に違いない」。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.niwa_oyobanai",
@@ -21114,25 +20464,7 @@
         "base_form": "〜には及ばない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "不必与不及",
-            "gloss": "接动词后表示“用不着／不必做某事”；接名词后表示“比不上／达不到”。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.hodo_dewa_nai",
@@ -21301,25 +20633,7 @@
         "base_form": "〜ほどではない",
         "allow_bare_stem": true
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "未及程度",
-            "gloss": "表示程度尚未达到前项所指的水平或地步，常含“谈不上／还不至于”之意。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g3.ni_shiku_wa_nai",
@@ -21949,25 +21263,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "重复先认后转",
-            "gloss": "重复同一用言，先姑且承认该事实存在，随后转入保留或消极转折。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g4.kara_to_itte_wake_dewa_nai",
@@ -22748,25 +22044,7 @@
         "senses": []
       },
       "inflection": null,
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "idiomatic",
-          "literal_split"
-        ],
-        "default_sense_id": "idiomatic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "idiomatic": {
-            "label": "最高比较否定",
-            "gloss": "以「ほど」设立最高参照基准并搭配否定谓语，表示后者不及前者或前者居最。"
-          },
-          "literal_split": {
-            "label": "非构式拆分",
-            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "g4.kurai_nara_mashi",
@@ -26380,7 +25658,8 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "deterministic": true
     },
     {
       "id": "g7.kurabemono_ni_naranai",
@@ -26980,7 +26259,8 @@
         ],
         "senses": []
       },
-      "inflection": null
+      "inflection": null,
+      "deterministic": true
     }
   ],
   "relation_rules": [
@@ -27224,33 +26504,7 @@
         "stack_surface": "だけでは",
         "min_layers": 2
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "limitation_sufficiency",
-          "limitative_contrast"
-        ],
-        "default_sense_id": "limitative_contrast",
-        "hard_branches": [],
-        "sense_display_map": {
-          "limitation_sufficiency": {
-            "label": "仅凭此即可",
-            "gloss": "表示只需要这一有限手段或条件就已足够引发后项。",
-            "short_label": "限定",
-            "refined_role_title": "仅凭此即可",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "limitative_contrast": {
-            "label": "限定对比与最低限度",
-            "gloss": "「だけでは」常接否定表示“光靠……还不够”；「だけでも」表示哪怕仅此一项也很有价值。",
-            "short_label": "限定",
-            "refined_role_title": "范围限定与对比",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "r1.stack.dake_de_mo",
@@ -27270,33 +26524,7 @@
         "stack_surface": "だけでも",
         "min_layers": 2
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "limitation_sufficiency",
-          "limitative_contrast"
-        ],
-        "default_sense_id": "limitative_contrast",
-        "hard_branches": [],
-        "sense_display_map": {
-          "limitation_sufficiency": {
-            "label": "仅凭此即可",
-            "gloss": "表示只需要这一有限手段或条件就已足够引发后项。",
-            "short_label": "限定",
-            "refined_role_title": "仅凭此即可",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "limitative_contrast": {
-            "label": "限定对比与最低限度",
-            "gloss": "「だけでは」常接否定表示“光靠……还不够”；「だけでも」表示哪怕仅此一项也很有价值。",
-            "short_label": "限定",
-            "refined_role_title": "最低范围追加",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "r1.stack.dake_de",
@@ -27316,33 +26544,7 @@
         "stack_surface": "だけで",
         "min_layers": 2
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "limitation_sufficiency",
-          "limitative_contrast"
-        ],
-        "default_sense_id": "limitation_sufficiency",
-        "hard_branches": [],
-        "sense_display_map": {
-          "limitation_sufficiency": {
-            "label": "仅凭此即可",
-            "gloss": "表示只需要这一有限手段或条件就已足够引发后项。",
-            "short_label": "限定",
-            "refined_role_title": "范围限定手段",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "limitative_contrast": {
-            "label": "限定对比与最低限度",
-            "gloss": "「だけでは」常接否定表示“光靠……还不够”；「だけでも」表示哪怕仅此一项也很有价值。",
-            "short_label": "限定",
-            "refined_role_title": "限定对比与最低限度",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "r1.stack.made_mo",
@@ -27400,33 +26602,7 @@
         "stack_surface": "からは",
         "min_layers": 2
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "origin_topic",
-          "origin_additive"
-        ],
-        "default_sense_id": "origin_topic",
-        "hard_branches": [],
-        "sense_display_map": {
-          "origin_topic": {
-            "label": "视角与起点对比",
-            "gloss": "「からは」多标示观察角度、发出方或时点起点，并与他处对比。",
-            "short_label": "起点",
-            "refined_role_title": "视角与起点对比",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "origin_additive": {
-            "label": "来源与依据追加",
-            "gloss": "「からも」标示同样来自另一处或另一依据的补充来源。",
-            "short_label": "起点",
-            "refined_role_title": "来源与依据追加",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "r1.stack.kara_mo",
@@ -27446,33 +26622,7 @@
         "stack_surface": "からも",
         "min_layers": 2
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "origin_topic",
-          "origin_additive"
-        ],
-        "default_sense_id": "origin_additive",
-        "hard_branches": [],
-        "sense_display_map": {
-          "origin_topic": {
-            "label": "视角与起点对比",
-            "gloss": "「からは」多标示观察角度、发出方或时点起点，并与他处对比。",
-            "short_label": "起点",
-            "refined_role_title": "视角与起点对比",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "origin_additive": {
-            "label": "来源与依据追加",
-            "gloss": "「からも」标示同样来自另一处或另一依据的补充来源。",
-            "short_label": "起点",
-            "refined_role_title": "来源与依据追加",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "r1.stack.ni_shika",
@@ -27671,51 +26821,7 @@
         "min_layers": 2,
         "condition": "role == 'quote_complement' & stack.has_role('quotative') & stack.outer_role in ['topic_contrast', 'additive', 'limitative', 'emphatic']"
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "quote_limitative",
-          "quote_topic_focus",
-          "quote_additive_focus",
-          "quote_emphatic_focus"
-        ],
-        "default_sense_id": "quote_topic_focus",
-        "hard_branches": [],
-        "sense_display_map": {
-          "quote_limitative": {
-            "label": "引述范围限定",
-            "gloss": "在引述内容后叠加「しか・だけ」等限定助词，常呼应否定或排他谓语表示“只能作此想法／只得如此表达”。",
-            "short_label": "限定",
-            "refined_role_title": "引述范围限定",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "quote_topic_focus": {
-            "label": "引述提示对比",
-            "gloss": "在引述助词「と」或「って」后叠加「は」等对比提示助词，凸显该引述内容与其他情况的对比。",
-            "short_label": "对比",
-            "refined_role_title": "引述提示对比",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "quote_additive_focus": {
-            "label": "引述追加提示",
-            "gloss": "在引述助词「と」或「って」后叠加「も」等追加助词，表示“连……也这样认为／甚至没说……”。",
-            "short_label": "追加",
-            "refined_role_title": "引述追加提示",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "quote_emphatic_focus": {
-            "label": "引述强调凸显",
-            "gloss": "在引述助词「と」后叠加「こそ・さえ」等强调助词，凸显说话人对引述内容的强烈认定或极端举隅。",
-            "short_label": "强调",
-            "refined_role_title": "引述强调凸显",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
+      "deterministic": true
     },
     {
       "id": "r2.mod.negative_manner_clause",
@@ -29910,51 +29016,7 @@
       "match": {
         "primary_particle": "を"
       },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "direct_object",
-          "route_traverse",
-          "source_departure",
-          "time_elapsed"
-        ],
-        "default_sense_id": "direct_object",
-        "hard_branches": [],
-        "sense_display_map": {
-          "direct_object": {
-            "label": "动作对象",
-            "gloss": "标示他动词所作用、改变、制造、感知或指向的直接宾语。",
-            "short_label": "直宾",
-            "refined_role_title": "动作对象",
-            "preserves_l7_label": true,
-            "clause_relation_kind": null
-          },
-          "route_traverse": {
-            "label": "经过路径",
-            "gloss": "搭配移动类自动词，标示穿越、漫步、飞越或沿途经过的空间与路线。",
-            "short_label": "路径",
-            "refined_role_title": "经过路径",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "source_departure": {
-            "label": "离开起点",
-            "gloss": "搭配脱离、出发或毕业类动词，标示起身、离开或摆脱的起点场所与状态。",
-            "short_label": "起点",
-            "refined_role_title": "离开起点",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "time_elapsed": {
-            "label": "历经时间",
-            "gloss": "接在时段或人生阶段名词后，与「過ごす」「送る」「経る」等动词搭配，表示度过该段时期。",
-            "short_label": "时间",
-            "refined_role_title": "历经时间",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
+      "display_mode": "parallel"
     },
     {
       "id": "r1.case.yori",

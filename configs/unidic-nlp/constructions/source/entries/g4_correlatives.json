@@ -332,12 +332,6 @@
           "title": "重复先认后转",
           "generic": "重复同一用言，先姑且承认该事实存在，随后转入保留或消极转折。",
           "contextual_template": "通过重复「{head}」与「{tail}」，先姑且承认事实存在，随后转入保留或转折。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{head}」与「{tail}」按各自句法角色独立理解，不作整体呼应构式处理。"
         }
       ],
       "connections": [
@@ -841,12 +835,6 @@
           "title": "最高比较否定",
           "generic": "以「ほど」设立最高参照基准并搭配否定谓语，表示后者不及前者或前者居最。",
           "contextual_template": "以「{head}」为比较基准，指出后续未达到该程度（{tail}）。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{head}」与「{tail}」按各自句法角色独立理解，不作整体呼应构式处理。"
         }
       ],
       "connections": [

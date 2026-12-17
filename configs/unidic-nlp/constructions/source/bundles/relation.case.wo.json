@@ -123,7 +123,7 @@
     "status": "reviewed"
   },
   "disambiguation": {
-    "default_tier": "fast_local",
+    "default_tier": "static_parallel",
     "default_sense_id": "direct_object",
     "candidate_pool": [
       "direct_object",

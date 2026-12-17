@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-entries.v3",
-  "catalog_revision": "d2b633c668248193",
+  "catalog_revision": "afc749fcf331ec52",
   "category_labels": {
     "compound_postposition": "复合格助词",
     "clausal_connective": "从句接续",
@@ -289,7 +289,8 @@
           "zh": "就环境问题面向市民开展了调查。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_totte": {
       "id": "construction.ni_totte",
@@ -327,7 +328,8 @@
           "zh": "对他来说，通过那次经历开阔了视野。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_tsuujite": {
       "id": "construction.wo_tsuujite",
@@ -364,7 +366,8 @@
           "zh": "通过那次经历开阔了视野。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_taishite": {
       "id": "construction.ni_taishite",
@@ -403,7 +406,8 @@
           "zh": "面向市民开展了调查。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_moto_ni": {
       "id": "construction.wo_moto_ni",
@@ -436,7 +440,8 @@
           "zh": "根据该结果整理了报告书。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_atatte": {
       "id": "construction.ni_atatte",
@@ -471,7 +476,8 @@
           "zh": "在新产品发售之际重新确认了安全标准。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toshite": {
       "id": "construction.toshite",
@@ -506,7 +512,8 @@
           "zh": "作为线状降水带的半日前预测予以发布。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_towazu": {
       "id": "construction.wo_towazu",
@@ -539,7 +546,8 @@
           "zh": "不分年龄与性别，任何人都可以报名。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_kakawarazu": {
       "id": "construction.ni_kakawarazu",
@@ -574,7 +582,8 @@
           "zh": "无论有无经验，任何人都可以报名。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_nozoite": {
       "id": "construction.wo_nozoite",
@@ -605,7 +614,8 @@
           "zh": "除周日例会外全员参加。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_kakete": {
       "id": "construction.ni_kakete",
@@ -641,7 +651,8 @@
           "zh": "有可能从21日中午前一直持续到傍晚至夜初发生。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_shitagatte": {
       "id": "construction.ni_shitagatte",
@@ -676,7 +687,8 @@
           "zh": "请按照指示冷静避难。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_oite": {
       "id": "construction.ni_oite",
@@ -713,7 +725,8 @@
           "zh": "在现代社会中，信息管理不可或缺。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_yotte": {
       "id": "construction.ni_yotte",
@@ -750,7 +763,8 @@
           "zh": "通过努力可以开辟道路。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_kansuru": {
       "id": "construction.ni_kansuru",
@@ -787,7 +801,8 @@
           "zh": "要求就此事作出详细说明。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_megutte": {
       "id": "construction.wo_megutte",
@@ -824,7 +839,8 @@
           "zh": "围绕再开发计划，居民意见产生了对立。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_motozuite": {
       "id": "construction.ni_motozuite",
@@ -861,7 +877,8 @@
           "zh": "根据调查结果修正了计划。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_oujite": {
       "id": "construction.ni_oujite",
@@ -898,7 +915,8 @@
           "zh": "根据能力调整工作内容。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_sotte": {
       "id": "construction.ni_sotte",
@@ -935,7 +953,8 @@
           "zh": "沿着基本方针推进了讨论。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_watatte": {
       "id": "construction.ni_watatte",
@@ -972,7 +991,8 @@
           "zh": "会议持续召开了三天。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_saishite": {
       "id": "construction.ni_saishite",
@@ -1009,7 +1029,8 @@
           "zh": "出发之际，再次确认了注意事项。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_sakidatte": {
       "id": "construction.ni_sakidatte",
@@ -1046,7 +1067,8 @@
           "zh": "在正式开始之前举行了说明会。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_mukete": {
       "id": "construction.ni_mukete",
@@ -1083,7 +1105,8 @@
           "zh": "为了下个月的大赛每天都在练习。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_hajime": {
       "id": "construction.wo_hajime",
@@ -1120,7 +1143,8 @@
           "zh": "以东京为首，将在全国主要城市举办展览会。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_kikkake_ni": {
       "id": "construction.wo_kikkake_ni",
@@ -1157,7 +1181,8 @@
           "zh": "以留学为契机，对跨文化研究产生了兴趣。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_kawakiri_ni": {
       "id": "construction.wo_kawakiri_ni",
@@ -1190,7 +1215,8 @@
           "zh": "以东京演出为开端，全国巡演即将拉开帷幕。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_komete": {
       "id": "construction.wo_komete",
@@ -1225,7 +1251,8 @@
           "zh": "怀着感激之情写了这封信。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_yoso_ni": {
       "id": "construction.wo_yoso_ni",
@@ -1258,7 +1285,8 @@
           "zh": "他全然不顾周围人的担心，独自出发了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wo_motte": {
       "id": "construction.wo_motte",
@@ -1291,7 +1319,8 @@
           "zh": "申请于今日截止。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wa_tomokaku": {
       "id": "construction.wa_tomokaku",
@@ -1324,7 +1353,8 @@
           "zh": "结果暂且不论，倾尽全力这一点最为重要。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wa_sateoki": {
       "id": "construction.wa_sateoki",
@@ -1357,7 +1387,8 @@
           "zh": "细节步骤先放一边，首先确定基本方针吧。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wa_oroka": {
       "id": "construction.wa_oroka",
@@ -1390,7 +1421,8 @@
           "zh": "汉字更不用说，连平假名都写不好。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_kurabete": {
       "id": "construction.ni_kurabete",
@@ -1423,7 +1455,8 @@
           "zh": "与去年相比，今年冬天很暖和。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_kawatte": {
       "id": "construction.ni_kawatte",
@@ -1456,7 +1489,8 @@
           "zh": "由副社长代替社长致了辞。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kara_shite": {
       "id": "construction.kara_shite",
@@ -1489,7 +1523,8 @@
           "zh": "他光从态度上就与其他应聘者截然不同。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.towa_topic": {
       "id": "construction.towa_topic",
@@ -1522,7 +1557,8 @@
           "zh": "重新思考了何谓自由。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tte_topic": {
       "id": "construction.tte_topic",
@@ -1555,7 +1591,8 @@
           "zh": "那是指什么事？"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.datte_concessive": {
       "id": "construction.datte_concessive",
@@ -1592,7 +1629,8 @@
           "zh": "就算一个人也不要紧。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_itattewa": {
       "id": "construction.ni_itattewa",
@@ -1625,7 +1663,8 @@
           "zh": "至于小孩子之类，更是荒唐透顶。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tokitara": {
       "id": "construction.tokitara",
@@ -1658,7 +1697,8 @@
           "zh": "说起那位老师啊，真是个除了书以外什么都不懂的怪人。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_iwaseru_to": {
       "id": "construction.ni_iwaseru_to",
@@ -1696,7 +1736,8 @@
           "zh": "依我看，他是对的。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ga_mama": {
       "id": "construction.ga_mama",
@@ -1725,7 +1766,8 @@
           "zh": "人家怎么说，我就怎么签了字。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ga_gotoku": {
       "id": "construction.ga_gotoku",
@@ -1754,7 +1796,8 @@
           "zh": "跑起来仿佛在空中飞翔。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.monono": {
       "id": "construction.monono",
@@ -1787,7 +1830,8 @@
           "zh": "虽然被迫中止，但团队没有放弃。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.warini": {
       "id": "construction.warini",
@@ -1822,7 +1866,8 @@
           "zh": "相对于准备时间很短而言，发表却很顺利。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.dokoroka": {
       "id": "construction.dokoroka",
@@ -1857,7 +1902,8 @@
           "zh": "计划非但没有顺利推进，反而被迫中止了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.dakedenaku": {
       "id": "construction.dakedenaku",
@@ -1892,7 +1938,8 @@
           "zh": "这家店不仅好吃，价格也便宜。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ueni": {
       "id": "construction.ueni",
@@ -1912,12 +1959,6 @@
           "title": "同向叠加",
           "generic": "在前项基础之上，进一步叠加同一评价方向的特征或事件。",
           "contextual_template": "在「{antecedent}」的基础上，进一步叠加同一评价方向的特征或事件。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -1936,7 +1977,8 @@
           "zh": "价格便宜，而且店员服务也很周到。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.niseyo": {
       "id": "construction.niseyo",
@@ -1971,7 +2013,8 @@
           "zh": "无论选择A方案还是采用B方案，都必须得出结论。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_tsurete": {
       "id": "construction.ni_tsurete",
@@ -2006,7 +2049,8 @@
           "zh": "随着季节从秋入冬，早晚的寒意也越来越重。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.seide": {
       "id": "construction.seide",
@@ -2041,7 +2085,8 @@
           "zh": "因为昨晚没睡好，头昏沉沉的。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ta_uede": {
       "id": "construction.ta_uede",
@@ -2061,12 +2106,6 @@
           "title": "前提继起",
           "generic": "在完成前项准备步骤的基础上，再进行后续动作。",
           "contextual_template": "在完成「{antecedent}」这一准备步骤的基础上，再进行后续动作。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -2089,7 +2128,8 @@
           "zh": "在充分研读资料的基础上，重新确认了安全标准。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.yasakini": {
       "id": "construction.yasakini",
@@ -2120,7 +2160,8 @@
           "zh": "正当准备引入自动翻译系统的节骨眼上，发生了意外故障。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tame": {
       "id": "construction.tame",
@@ -2185,7 +2226,8 @@
           "zh": "这是为你做的菜。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ijou": {
       "id": "construction.ijou",
@@ -2220,7 +2262,8 @@
           "zh": "既然预算和人员有限，就必须先明确优先级。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ta_kekka": {
       "id": "construction.ta_kekka",
@@ -2255,7 +2298,8 @@
           "zh": "全员坚持到底不放弃努力的结果，终于取得了重大成果。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.hodo": {
       "id": "construction.hodo",
@@ -2286,7 +2330,8 @@
           "zh": "珍贵到完全不是我这种人能相提并论的程度的时间。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.nai_kagiri": {
       "id": "construction.nai_kagiri",
@@ -2317,7 +2362,8 @@
           "zh": "除非有特殊情况，否则全员参加。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_ittemo": {
       "id": "construction.to_ittemo",
@@ -2350,7 +2396,8 @@
           "zh": "虽说会做菜，也不过是会煎鸡蛋的程度。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.towa_ie": {
       "id": "construction.towa_ie",
@@ -2383,7 +2430,8 @@
           "zh": "虽说已经到了春天，早晚依然很冷。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_shitara": {
       "id": "construction.to_shitara",
@@ -2416,7 +2464,8 @@
           "zh": "如果假设能够重来，你会选择什么？"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_naruto": {
       "id": "construction.to_naruto",
@@ -2449,7 +2498,8 @@
           "zh": "真到了要移居这一步，需要准备的事情有很多。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_atte": {
       "id": "construction.to_atte",
@@ -2482,7 +2532,8 @@
           "zh": "正因是时隔十年的访日演出，门票瞬间售罄。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_areba": {
       "id": "construction.to_areba",
@@ -2515,7 +2566,8 @@
           "zh": "只要是为了孩子的将来，再多辛苦也在所不辞。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toiu_noni": {
       "id": "construction.toiu_noni",
@@ -2548,7 +2600,8 @@
           "zh": "明明马上就要截止了，却连一半都还没完成。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toiu_yori": {
       "id": "construction.toiu_yori",
@@ -2581,7 +2634,8 @@
           "zh": "与其说他是教师，不如说更接近研究者。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toiu_koto_de": {
       "id": "construction.toiu_koto_de",
@@ -2614,7 +2668,8 @@
           "zh": "因人手不足这一缘由，决定推迟日程。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_iwan_bakari": {
       "id": "construction.to_iwan_bakari",
@@ -2645,7 +2700,8 @@
           "zh": "他不停看表，仿佛在催人快点回去。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.okagede": {
       "id": "construction.okagede",
@@ -2682,7 +2738,8 @@
           "zh": "多亏大家的协助，活动顺利结束了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.amari": {
       "id": "construction.amari",
@@ -2719,7 +2776,8 @@
           "zh": "由于过度紧张，把准备好的讲稿给忘了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.bakari_ni": {
       "id": "construction.bakari_ni",
@@ -2752,7 +2810,8 @@
           "zh": "只因多说了一句话就遭到了误解。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.dake_ni": {
       "id": "construction.dake_ni",
@@ -2785,7 +2844,8 @@
           "zh": "正因为是人气名店，连工作日中午都排起了长队。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.dake_atte": {
       "id": "construction.dake_atte",
@@ -2818,7 +2878,8 @@
           "zh": "不愧修行了十年，手艺确实过硬。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.mono_dakara": {
       "id": "construction.mono_dakara",
@@ -2851,7 +2912,8 @@
           "zh": "因为临时来了工作，所以联系晚了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kara_niwa": {
       "id": "construction.kara_niwa",
@@ -2884,7 +2946,8 @@
           "zh": "既然接手了，就要负责到底完成任务。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.yueni": {
       "id": "construction.yueni",
@@ -2921,7 +2984,8 @@
           "zh": "为年少轻狂所致之过感到悔恨。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kuseni": {
       "id": "construction.kuseni",
@@ -2958,7 +3022,8 @@
           "zh": "明明什么都不懂，别摆出一副了不起的样子插嘴。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_mo_kakawarazu": {
       "id": "construction.ni_mo_kakawarazu",
@@ -2991,7 +3056,8 @@
           "zh": "尽管下起了大雨，比赛依然按计划举行。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_shitemo": {
       "id": "construction.to_shitemo",
@@ -3011,12 +3077,6 @@
           "title": "假定让步",
           "generic": "即使姑且假定前项成立，后项的结论或判断也依然不会改变。",
           "contextual_template": "即便假定「{antecedent}」，后续结论也依然成立。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -3037,7 +3097,8 @@
           "zh": "即便假设失败了，也会成为宝贵的经验。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_shitemo": {
       "id": "construction.ni_shitemo",
@@ -3057,12 +3118,6 @@
           "title": "容认让步",
           "generic": "姑且承认前项事实或假设，但随即指出后项的限制、质疑或不变结论。",
           "contextual_template": "即便承认「{antecedent}」，后续问题或判断依然存在。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -3083,7 +3138,8 @@
           "zh": "就算是开玩笑，刚才那种说法也太过分了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_shitewa": {
       "id": "construction.ni_shitewa",
@@ -3103,12 +3159,6 @@
           "title": "标准落差",
           "generic": "以从前项身份或条件所推测的一般水准为参照，指出实际表现超出或低于预期。",
           "contextual_template": "就「{antecedent}」这一标准而言，后续表现与常理预期存在明显落差。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -3129,7 +3179,8 @@
           "zh": "作为初学者来说，弹得非常出色。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ta_tokoro_de": {
       "id": "construction.ta_tokoro_de",
@@ -3149,12 +3200,6 @@
           "title": "徒劳让步",
           "generic": "表示即使尝试实施前项行为，也无济于事或收效甚微。",
           "contextual_template": "即便尝试「{antecedent}」，也难以产生理想效果。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -3175,7 +3220,8 @@
           "zh": "事到如今就算赶时间，也赶不上首班车了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kara_to_itte": {
       "id": "construction.kara_to_itte",
@@ -3208,7 +3254,8 @@
           "zh": "不能因为便宜就断定质量不好。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.uchi_ni": {
       "id": "construction.uchi_ni",
@@ -3228,12 +3275,6 @@
           "title": "趁时与渐变",
           "generic": "表示趁着前项状态尚未改变之前实施动作，或在持续过程中不知不觉发生渐变。",
           "contextual_template": "在「{antecedent}」这一状态持续期间完成动作或自然发生变化。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -3258,7 +3299,8 @@
           "zh": "请趁热享用。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tabi_ni": {
       "id": "construction.tabi_ni",
@@ -3295,7 +3337,8 @@
           "zh": "每当听到这首曲子，就会想起学生时代。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.aida_ni": {
       "id": "construction.aida_ni",
@@ -3315,12 +3358,6 @@
           "title": "期间范围",
           "generic": "标示某一持续状态的时间段：不带「に」表全程并行，带「に」表期间内某时刻发生。",
           "contextual_template": "在「{antecedent}」所持续的时间段内发生或持续后续事件。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -3345,7 +3382,8 @@
           "zh": "不在家期间包裹送到了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ta_totan": {
       "id": "construction.ta_totan",
@@ -3378,7 +3416,8 @@
           "zh": "刚一猛地站起来，就感到一阵头晕。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.shidai": {
       "id": "construction.shidai",
@@ -3428,7 +3467,8 @@
           "zh": "准备一就绪，便立即再次与您联系。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "parallel"
     },
     "construction.ta_ageku": {
       "id": "construction.ta_ageku",
@@ -3465,7 +3505,8 @@
           "zh": "苦苦烦恼了一番之后，最终还是决定拒绝了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ta_sue_ni": {
       "id": "construction.ta_sue_ni",
@@ -3502,7 +3543,8 @@
           "zh": "经过漫长讨论之后，终于达成了共识。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.te_irai": {
       "id": "construction.te_irai",
@@ -3539,7 +3581,8 @@
           "zh": "毕业以来，一次也没有回过故乡。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ka_to_omou_to": {
       "id": "construction.ka_to_omou_to",
@@ -3572,7 +3615,8 @@
           "zh": "刚还以为一直晴着，转眼就突然下起雨来。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ga_hayai_ka": {
       "id": "construction.ga_hayai_ka",
@@ -3605,7 +3649,8 @@
           "zh": "铃声刚一响，学生们便冲出了教室。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.soba_kara": {
       "id": "construction.soba_kara",
@@ -3638,7 +3683,8 @@
           "zh": "新单词刚背完转眼就忘了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ippou_de": {
       "id": "construction.ippou_de",
@@ -3675,7 +3721,8 @@
           "zh": "在便利度提升的同时，新的课题也在不断产生。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.hanmen": {
       "id": "construction.hanmen",
@@ -3712,7 +3759,8 @@
           "zh": "大城市虽然便利，反面生活成本也很高。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.no_ni_taishite": {
       "id": "construction.no_ni_taishite",
@@ -3745,7 +3793,8 @@
           "zh": "与哥哥文静相对，弟弟非常活泼。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kawari_ni": {
       "id": "construction.kawari_ni",
@@ -3765,12 +3814,6 @@
           "title": "替代与补偿",
           "generic": "表示以另一行为替代前项行为，或作为对前项条件/付出的补偿交换。",
           "contextual_template": "替代「{antecedent}」，或作为其补偿与交换条件引出后续事项。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -3795,7 +3838,8 @@
           "zh": "房租虽然便宜，但相应地离车站稍远。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.bakari_ka": {
       "id": "construction.bakari_ka",
@@ -3828,7 +3872,8 @@
           "zh": "不仅认识汉字，甚至还能用毛笔写得非常漂亮。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.nomi_narazu": {
       "id": "construction.nomi_narazu",
@@ -3861,7 +3906,8 @@
           "zh": "不仅在国内，在海外也获得了高度评价。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_tomo_ni": {
       "id": "construction.to_tomo_ni",
@@ -3898,7 +3944,8 @@
           "zh": "随着时代变迁，工作方式也在日趋多样化。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_tomonatte": {
       "id": "construction.ni_tomonatte",
@@ -3935,7 +3982,8 @@
           "zh": "伴随着人口减少，地方交通网正在被重新审视。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.mama": {
       "id": "construction.mama",
@@ -3972,7 +4020,8 @@
           "zh": "开着灯就睡着了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kiri": {
       "id": "construction.kiri",
@@ -4005,7 +4054,8 @@
           "zh": "十年前见过一面之后，就再也没有联系过。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toori_ni": {
       "id": "construction.toori_ni",
@@ -4025,12 +4075,6 @@
           "title": "依照一致",
           "generic": "表示与前项所述、所料、所听或既有范例完全一致地进行。",
           "contextual_template": "完全依照「{antecedent}」所指的方式或预期一致地实施。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -4055,7 +4099,8 @@
           "zh": "按照说明书那样组装就能完成。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tsuide_ni": {
       "id": "construction.tsuide_ni",
@@ -4092,7 +4137,8 @@
           "zh": "去买东西时，顺便绕去了邮局。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.koto_naku": {
       "id": "construction.koto_naku",
@@ -4125,7 +4171,8 @@
           "zh": "他一次也没有休息，持续开展研究。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.te_hajimete": {
       "id": "construction.te_hajimete",
@@ -4158,7 +4205,8 @@
           "zh": "生了病之后才第一次体会到健康的可贵。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.te_koso": {
       "id": "construction.te_koso",
@@ -4191,7 +4239,8 @@
           "zh": "唯有经历过辛苦，才能体会成功的喜悦。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kara_koso": {
       "id": "construction.kara_koso",
@@ -4224,7 +4273,8 @@
           "zh": "正是因为信任对方，才能够说出严厉的话。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.you_ni_purpose": {
       "id": "construction.you_ni_purpose",
@@ -4257,7 +4307,8 @@
           "zh": "为了不忘记而记了笔记。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.beku": {
       "id": "construction.beku",
@@ -4290,7 +4341,8 @@
           "zh": "为达成目标，整备了新的体制。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ka_to_omoeba": {
       "id": "construction.ka_to_omoeba",
@@ -4323,7 +4375,8 @@
           "zh": "刚才还觉得放晴了，转眼就突然下起雨来。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.you_ni_directive": {
       "id": "construction.you_ni_directive",
@@ -4356,7 +4409,8 @@
           "zh": "交代了明天早点来。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.you_ni_appearance": {
       "id": "construction.you_ni_appearance",
@@ -4387,7 +4441,8 @@
           "zh": "远处的山峦宛如梦境般显现。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.you_ni_simile": {
       "id": "construction.you_ni_simile",
@@ -4428,7 +4483,8 @@
           "zh": "正如之前谈过的那样，下周起将启动新计划。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.verb_te_kara": {
       "id": "construction.verb_te_kara",
@@ -4459,7 +4515,8 @@
           "zh": "到车站后打了电话。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kara_iu_to": {
       "id": "construction.kara_iu_to",
@@ -4490,7 +4547,8 @@
           "zh": "从经验来看，那种方法更可靠。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kara_lower_bound": {
       "id": "construction.kara_lower_bound",
@@ -4521,7 +4579,8 @@
           "zh": "来了至少一百名客人。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.hazu_ga_nai": {
       "id": "construction.hazu_ga_nai",
@@ -4550,7 +4609,8 @@
           "zh": "他不可能忘记。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ga_yoi": {
       "id": "construction.ga_yoi",
@@ -4579,7 +4639,8 @@
           "zh": "快接着往下说吧。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.wake_dewa_nai": {
       "id": "construction.wake_dewa_nai",
@@ -4599,12 +4660,6 @@
           "title": "部分否定",
           "generic": "对前接命题作部分否定或委婉澄清，避免绝对化推论。",
           "contextual_template": "对「{antecedent}」作部分否定或委婉澄清，避免绝对化推论。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -4668,7 +4723,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.wake_niwa_ikanai": {
       "id": "construction.wake_niwa_ikanai",
@@ -4688,12 +4744,6 @@
           "title": "情理不可",
           "generic": "受限于责任、常识、心理或社会情理，不能实施前项动作。",
           "contextual_template": "受限于责任、常识或社会情理，不能实施「{antecedent}」。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -4757,7 +4807,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.wake_ga_nai": {
       "id": "construction.wake_ga_nai",
@@ -4777,12 +4828,6 @@
           "title": "断然否定",
           "generic": "依据常识或理由断定前项绝无可能成立。",
           "contextual_template": "依据常识或理由断定「{antecedent}」绝无可能成立。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -4842,7 +4887,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.towa_kagiranai": {
       "id": "construction.towa_kagiranai",
@@ -4918,7 +4964,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_hoka_naranai": {
       "id": "construction.ni_hoka_naranai",
@@ -4994,7 +5041,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.zaru_wo_enai": {
       "id": "construction.zaru_wo_enai",
@@ -5066,7 +5114,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.koto_ga_dekiru": {
       "id": "construction.koto_ga_dekiru",
@@ -5173,7 +5222,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.kanenai": {
       "id": "construction.kanenai",
@@ -5247,7 +5297,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.you_to_suru": {
       "id": "construction.you_to_suru",
@@ -5372,7 +5423,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.you_ni_suru": {
       "id": "construction.you_ni_suru",
@@ -5392,12 +5444,6 @@
           "title": "努力促成",
           "generic": "表示主体有意识地努力做到或避免某一行为，强调主观努力与习惯维持。",
           "contextual_template": "表示主体有意识地努力做到或维持「{antecedent}」。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -5494,7 +5540,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.osore_ga_aru": {
       "id": "construction.osore_ga_aru",
@@ -5514,12 +5561,6 @@
           "title": "风险预警",
           "generic": "客观提示存在发生不利或危险事态的风险。",
           "contextual_template": "客观提示存在发生「{antecedent}」这一不利或危险事态的风险。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -5618,7 +5659,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.o_ni_naru": {
       "id": "construction.o_ni_naru",
@@ -5727,7 +5769,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.o_go_kudasai": {
       "id": "construction.o_go_kudasai",
@@ -5838,7 +5881,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.o_go_suru": {
       "id": "construction.o_go_suru",
@@ -5949,7 +5993,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.wake_da": {
       "id": "construction.wake_da",
@@ -6033,7 +6078,8 @@
           "form_title": "推量形",
           "syntax_role": "以「〜わけだろう」对归结内容作推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.koto_da": {
       "id": "construction.koto_da",
@@ -6104,7 +6150,8 @@
           "form_title": "否定形",
           "syntax_role": "以「〜ことではない」否定其必要性或成立范围。"
         }
-      ]
+      ],
+      "sense_display_mode": "parallel"
     },
     "construction.koto_ni_naru": {
       "id": "construction.koto_ni_naru",
@@ -6124,12 +6171,6 @@
           "title": "客观决定与推论",
           "generic": "表示经由团体决定、既定规则或客观情势推导而形成的决定、制度或逻辑结论。",
           "contextual_template": "客观决定、既定安排或逻辑推演为「{antecedent}」。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -6230,7 +6271,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.koto_ni_suru": {
       "id": "construction.koto_ni_suru",
@@ -6250,12 +6292,6 @@
           "title": "主观决定与习惯",
           "generic": "表示主体凭借自身意志作出的决定，或持续践行的个人习惯。",
           "contextual_template": "主体主动决定实施或坚持「{antecedent}」。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -6352,7 +6388,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.koto_ga_aru": {
       "id": "construction.koto_ga_aru",
@@ -6482,7 +6519,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.koto_wa_nai": {
       "id": "construction.koto_wa_nai",
@@ -6502,12 +6540,6 @@
           "title": "无需与绝无",
           "generic": "表示没有必要特意做某事，或绝不会发生某种情况。",
           "contextual_template": "没有必要「{antecedent}」（或不会出现该情形）。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -6569,7 +6601,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.mono_da": {
       "id": "construction.mono_da",
@@ -6654,7 +6687,8 @@
           "form_title": "敬体",
           "syntax_role": "以「〜ものです」礼貌陈述常理或感叹。"
         }
-      ]
+      ],
+      "sense_display_mode": "parallel"
     },
     "construction.mono_dewa_nai": {
       "id": "construction.mono_dewa_nai",
@@ -6674,12 +6708,6 @@
           "title": "规范劝诫与否定本质",
           "generic": "从社会常理或事物本质出发，劝诫不应做某事，或否定将其简单等同于前项。",
           "contextual_template": "从常理或本质而言，不应或并非「{antecedent}」。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -6745,7 +6773,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.tokoro_da": {
       "id": "construction.tokoro_da",
@@ -6836,7 +6865,8 @@
           "form_title": "连用中顿",
           "syntax_role": "以「〜ところで」中顿引出后续情状。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ta_bakari_da": {
       "id": "construction.ta_bakari_da",
@@ -6895,7 +6925,8 @@
           "form_title": "连体形",
           "syntax_role": "以「〜たばかりな」修饰体言（日常修饰亦常用「〜たばかりの」）。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.te_bakari_iru": {
       "id": "construction.te_bakari_iru",
@@ -7004,7 +7035,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.bakari_da": {
       "id": "construction.bakari_da",
@@ -7058,7 +7090,8 @@
           "form_title": "连用中顿",
           "syntax_role": "以「〜ばかりで」中顿承接单向趋势并引出后续影响。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.tono_koto_da": {
       "id": "construction.tono_koto_da",
@@ -7112,7 +7145,8 @@
           "form_title": "敬体过去",
           "syntax_role": "以「〜とのことでした」礼貌转述此前接获的通知。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.tte_hearsay": {
       "id": "construction.tte_hearsay",
@@ -7145,7 +7179,8 @@
           "zh": "听说从明天早上开始会下雨。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_iwareteiru": {
       "id": "construction.to_iwareteiru",
@@ -7254,7 +7289,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.to_sareteiru": {
       "id": "construction.to_sareteiru",
@@ -7363,7 +7399,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.to_kangaerareru": {
       "id": "construction.to_kangaerareru",
@@ -7472,7 +7509,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.to_mo_ieru": {
       "id": "construction.to_mo_ieru",
@@ -7579,7 +7617,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_chigainai": {
       "id": "construction.ni_chigainai",
@@ -7653,7 +7692,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_kimatteiru": {
       "id": "construction.ni_kimatteiru",
@@ -7673,12 +7713,6 @@
           "title": "主观断定",
           "generic": "以斩钉截铁的口语语气主观断定必然如此、绝无他可能。",
           "contextual_template": "主观断定必定「{antecedent}」。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -7775,7 +7809,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_suginai": {
       "id": "construction.ni_suginai",
@@ -7795,12 +7830,6 @@
           "title": "仅此而已",
           "generic": "指出某事物的程度、范围或地位仅止于此，并无更高或更深的分量。",
           "contextual_template": "不过仅仅是「{antecedent}」而已。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -7862,7 +7891,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.you_ni_naru": {
       "id": "construction.you_ni_naru",
@@ -7882,12 +7912,6 @@
           "title": "能力与习惯转变",
           "generic": "表示随着时间推移，从原本不能或不习惯的状态转变为能够、开始或养成习惯。",
           "contextual_template": "逐渐转变为「{antecedent}」的新状态或能力。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -7984,7 +8008,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ta_hou_ga_ii": {
       "id": "construction.ta_hou_ga_ii",
@@ -8062,7 +8087,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.te_shikata_ga_nai": {
       "id": "construction.te_shikata_ga_nai",
@@ -8136,7 +8162,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.zu_ni_irarenai": {
       "id": "construction.zu_ni_irarenai",
@@ -8210,7 +8237,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.tewa_irarenai": {
       "id": "construction.tewa_irarenai",
@@ -8284,7 +8312,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.dokoro_dewa_nai": {
       "id": "construction.dokoro_dewa_nai",
@@ -8304,12 +8333,6 @@
           "title": "远非其时",
           "generic": "表示当前处境极其紧张、忙碌或严重，根本无暇顾及或远非处于前项那种轻松状态。",
           "contextual_template": "处境紧迫，根本谈不上或无暇「{antecedent}」。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -8371,7 +8394,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.nai_koto_mo_nai": {
       "id": "construction.nai_koto_mo_nai",
@@ -8391,12 +8415,6 @@
           "title": "双重否定委婉",
           "generic": "通过双重否定委婉地表示“也不是完全不能／并非毫无可能”，语气保留余地。",
           "contextual_template": "委婉肯定并非完全「{antecedent}」。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -8458,7 +8476,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.made_mo_nai": {
       "id": "construction.made_mo_nai",
@@ -8532,7 +8551,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.mono_ka": {
       "id": "construction.mono_ka",
@@ -8565,7 +8585,8 @@
           "zh": "那种店我才不会再去第二次！"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kkonai": {
       "id": "construction.kkonai",
@@ -8639,7 +8660,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.zu_ni_sumu": {
       "id": "construction.zu_ni_sumu",
@@ -8746,7 +8768,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.tsumori_da": {
       "id": "construction.tsumori_da",
@@ -8829,7 +8852,8 @@
           "syntax_role": "以「〜つもりで」表示“抱着……的打算／心态”进行后续动作。",
           "contextual_usage": "「〜つもりで」在句中作状语中顿，说明主语怀着某种主观心态或打算去完成后续动作。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.o_go_itadaku": {
       "id": "construction.o_go_itadaku",
@@ -8938,7 +8962,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.sasete_itadaku": {
       "id": "construction.sasete_itadaku",
@@ -9047,7 +9072,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ki_ga_suru": {
       "id": "construction.ki_ga_suru",
@@ -9067,12 +9093,6 @@
           "title": "直觉与感觉推测",
           "generic": "表示并非基于确凿证据，而是凭直觉或内心隐约感觉某种情况似乎成立。",
           "contextual_template": "凭直觉或内心感觉似乎「{antecedent}」。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -9169,7 +9189,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.kanji_ga_suru": {
       "id": "construction.kanji_ga_suru",
@@ -9274,7 +9295,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.omoi_ga_suru": {
       "id": "construction.omoi_ga_suru",
@@ -9379,7 +9401,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.mo_ii_tokoro_da": {
       "id": "construction.mo_ii_tokoro_da",
@@ -9426,7 +9449,8 @@
           "form_title": "敬体",
           "syntax_role": "以「〜もいいところです」礼貌语境下强调程度之甚。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.tokoro_ga_aru": {
       "id": "construction.tokoro_ga_aru",
@@ -9446,12 +9470,6 @@
           "title": "具有某方面倾向",
           "generic": "表示人或事物在性格、表现或结构上带有某一方面的特点或倾向，语气较委婉客观。",
           "contextual_template": "指出对象在某一方面具有「{antecedent}」的特点或倾向。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -9546,7 +9564,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.tokoro_wa_nai": {
       "id": "construction.tokoro_wa_nai",
@@ -9566,12 +9585,6 @@
           "title": "毫无……之处",
           "generic": "表示在某一方面没有任何值得指出、不同或欠缺之处，语气较客观委婉。",
           "contextual_template": "指出对象在「{antecedent}」这一方面并无特殊或不同之处。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处「ところ」指具体场所或字面段落，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与「ところはない」按字面处所或段落义组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -9592,7 +9605,8 @@
           "zh": "与普通人没有什么不同之处。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ka_to_omou": {
       "id": "construction.ka_to_omou",
@@ -9712,7 +9726,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "parallel"
     },
     "construction.ka_no_you_da": {
       "id": "construction.ka_no_you_da",
@@ -9830,7 +9845,8 @@
           "syntax_role": "以「かのように」修饰后项用言。",
           "connection_id": "adv"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.koto_ni_shiteiru": {
       "id": "construction.koto_ni_shiteiru",
@@ -9850,12 +9866,6 @@
           "title": "个人习惯与自我规定",
           "generic": "表示出于个人意志长期坚持的日常习惯、处事原则或自我约定。",
           "contextual_template": "将「{antecedent}」作为个人长期坚持的习惯或原则。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -9950,7 +9960,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.koto_ni_natteiru": {
       "id": "construction.koto_ni_natteiru",
@@ -9970,12 +9981,6 @@
           "title": "既定规则与安排",
           "generic": "表示由制度、约定、日程或社会常识预先确定下来的规则与既定安排。",
           "contextual_template": "说明按照既定规则或安排应当「{antecedent}」。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -10068,7 +10073,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ki_wa_nai": {
       "id": "construction.ki_wa_nai",
@@ -10088,12 +10094,6 @@
           "title": "毫无意愿",
           "generic": "明确表示主体完全没有做某事的打算或意愿。",
           "contextual_template": "表明完全没有「{antecedent}」的打算或意愿。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -10151,7 +10151,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形式表达说话人的推测语气。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.sei_da": {
       "id": "construction.sei_da",
@@ -10240,7 +10241,8 @@
           "syntax_role": "以「〜せいだろう」推测可能是由该因素造成。",
           "connection_id": "pred"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.okage_da": {
       "id": "construction.okage_da",
@@ -10310,7 +10312,8 @@
           "syntax_role": "以「〜おかげだろう」推测多亏了该因素。",
           "connection_id": "pred"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.kamo_da": {
       "id": "construction.kamo_da",
@@ -10347,7 +10350,8 @@
           "zh": "确实也许是那样呢。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.omoidoori_ni_naru": {
       "id": "construction.omoidoori_ni_naru",
@@ -10454,7 +10458,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_sooi_nai": {
       "id": "construction.ni_sooi_nai",
@@ -10474,12 +10479,6 @@
           "title": "确信无疑",
           "generic": "表示说话人依据观察或推理对前项判断确信无疑，相当于「に違いない」。",
           "contextual_template": "断定「{antecedent}」确实如此、毫无差池。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -10500,7 +10499,8 @@
           "zh": "谁来看都无疑是一只猫。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.niwa_oyobanai": {
       "id": "construction.niwa_oyobanai",
@@ -10520,12 +10520,6 @@
           "title": "不必与不及",
           "generic": "接动词后表示“用不着／不必做某事”；接名词后表示“比不上／达不到”。",
           "contextual_template": "表示没有必要「{antecedent}」（或尚不及该基准）。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -10546,7 +10540,8 @@
           "zh": "用不着那么惶恐。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.hodo_dewa_nai": {
       "id": "construction.hodo_dewa_nai",
@@ -10566,12 +10561,6 @@
           "title": "未及程度",
           "generic": "表示程度尚未达到前项所指的水平或地步，常含“谈不上／还不至于”之意。",
           "contextual_template": "指出实际情况尚未达到「{antecedent}」的程度。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{antecedent}」与后续成分按字面结构各自组合，不作固定构式处理。"
         }
       ],
       "connections": [
@@ -10592,7 +10581,8 @@
           "zh": "还没到需要担心的程度。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_shiku_wa_nai": {
       "id": "construction.ni_shiku_wa_nai",
@@ -10625,7 +10615,8 @@
           "zh": "三十六计走为上策。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_kagiru": {
       "id": "construction.ni_kagiru",
@@ -10663,7 +10654,8 @@
           "zh": "累了最好睡一觉。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ni_repeat": {
       "id": "construction.ni_repeat",
@@ -10701,7 +10693,8 @@
           "zh": "盼望已久的春天来了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kanarazushimo_towa_kagiranai": {
       "id": "construction.kanarazushimo_towa_kagiranai",
@@ -10732,7 +10725,8 @@
           "zh": "使用昂贵的工具，未必就能得到好结果。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kesshite_nai": {
       "id": "construction.kesshite_nai",
@@ -10763,7 +10757,8 @@
           "zh": "他绝不是要撒谎。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ikkou_ni_nai": {
       "id": "construction.ikkou_ni_nai",
@@ -10794,7 +10789,8 @@
           "zh": "他对那种事丝毫不在意。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.shika_nai": {
       "id": "construction.shika_nai",
@@ -10825,7 +10821,8 @@
           "zh": "会议只有三个人出席。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.donna_youto": {
       "id": "construction.donna_youto",
@@ -10860,7 +10857,8 @@
           "zh": "无论沉浸在何种思索中，他对那种事都丝毫不在意。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.dakedenaku_mo": {
       "id": "construction.dakedenaku_mo",
@@ -10889,7 +10887,8 @@
           "zh": "这家店不仅好吃，价格也便宜。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.niseyo_niseyo": {
       "id": "construction.niseyo_niseyo",
@@ -10918,7 +10917,8 @@
           "zh": "无论选择A方案还是采用B方案，本周末前都必须得出结论。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kara_ni_kakete": {
       "id": "construction.kara_ni_kakete",
@@ -10949,7 +10949,8 @@
           "zh": "从21日中午前到傍晚乃至夜初一带，有可能形成线状降水带。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kara_eto": {
       "id": "construction.kara_eto",
@@ -10978,7 +10979,8 @@
           "zh": "随着季节从秋向冬推移，寒意也越来越重。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.ba_hodo_same_lemma": {
       "id": "construction.ba_hodo_same_lemma",
@@ -11013,7 +11015,8 @@
           "zh": "这本小说越读越有趣。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.niwa_ga_same_lemma": {
       "id": "construction.niwa_ga_same_lemma",
@@ -11033,12 +11036,6 @@
           "title": "重复先认后转",
           "generic": "重复同一用言，先姑且承认该事实存在，随后转入保留或消极转折。",
           "contextual_template": "通过重复「{head}」与「{tail}」，先姑且承认事实存在，随后转入保留或转折。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{head}」与「{tail}」按各自句法角色独立理解，不作整体呼应构式处理。"
         }
       ],
       "connections": [
@@ -11059,7 +11056,8 @@
           "zh": "会场去倒是去了，但人太多没能进去。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kara_to_itte_wake_dewa_nai": {
       "id": "construction.kara_to_itte_wake_dewa_nai",
@@ -11090,7 +11088,8 @@
           "zh": "不能因为价格高，就认为一定耐用。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_ittemo_wake_dewa_nai": {
       "id": "construction.to_ittemo_wake_dewa_nai",
@@ -11121,7 +11120,8 @@
           "zh": "虽说很忙，但也不是完全没有休息时间。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.nowa_kara_da": {
       "id": "construction.nowa_kara_da",
@@ -11152,7 +11152,8 @@
           "zh": "他之所以成功，是因为每天脚踏实地努力。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.towa_no_koto_da": {
       "id": "construction.towa_no_koto_da",
@@ -11183,7 +11184,8 @@
           "zh": "所谓自立，就是自己作出判断并承担责任。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.nai_koto_niwa_nai": {
       "id": "construction.nai_koto_niwa_nai",
@@ -11216,7 +11218,8 @@
           "zh": "不实际试一试的话，结果是不会明白的。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.te_kara_de_naito_nai": {
       "id": "construction.te_kara_de_naito_nai",
@@ -11249,7 +11252,8 @@
           "zh": "不先与本人确认的话，手续就无法推进。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.sae_ba": {
       "id": "construction.sae_ba",
@@ -11280,7 +11284,8 @@
           "zh": "只要拥有健康，什么都可以挑战。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.moshi_conditional": {
       "id": "construction.moshi_conditional",
@@ -11311,7 +11316,8 @@
           "zh": "如果下雨的话，郊游就取消。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tatoe_concessive": {
       "id": "construction.tatoe_concessive",
@@ -11342,7 +11348,8 @@
           "zh": "哪怕遇到困难，也绝不放弃到底。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.marude_youda": {
       "id": "construction.marude_youda",
@@ -11428,7 +11435,8 @@
           "syntax_role": "以词干形式作为呼应尾项核心。",
           "connection_id": "corr"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.tabun_conjecture": {
       "id": "construction.tabun_conjecture",
@@ -11459,7 +11467,8 @@
           "zh": "明天大概会放晴吧。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.polarity_adv_nai": {
       "id": "construction.polarity_adv_nai",
@@ -11490,7 +11499,8 @@
           "zh": "这一带极少下雪。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.yori_hou_ga": {
       "id": "construction.yori_hou_ga",
@@ -11521,7 +11531,8 @@
           "zh": "比起公交车，电车的时间更准确。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.hodo_nai": {
       "id": "construction.hodo_nai",
@@ -11541,12 +11552,6 @@
           "title": "最高比较否定",
           "generic": "以「ほど」设立最高参照基准并搭配否定谓语，表示后者不及前者或前者居最。",
           "contextual_template": "以「{head}」为比较基准，指出后续未达到该程度（{tail}）。"
-        },
-        {
-          "id": "literal_split",
-          "title": "非构式拆分",
-          "generic": "此处并非固定构式，应按字面句法关系拆分理解。",
-          "contextual_template": "「{head}」与「{tail}」按各自句法角色独立理解，不作整体呼应构式处理。"
         }
       ],
       "connections": [
@@ -11565,7 +11570,8 @@
           "zh": "今年夏天没有去年那么热。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kurai_nara_mashi": {
       "id": "construction.kurai_nara_mashi",
@@ -11596,7 +11602,8 @@
           "zh": "与其放弃，哪怕失败也宁可去挑战一下。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.bakarika_mo": {
       "id": "construction.bakarika_mo",
@@ -11627,7 +11634,8 @@
           "zh": "他不仅会英语，连法语也说得很流利。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.shi_shi": {
       "id": "construction.shi_shi",
@@ -11658,7 +11666,8 @@
           "zh": "这间房既采光好又离车站近，非常舒适。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.mo_ba_mo": {
       "id": "construction.mo_ba_mo",
@@ -11689,7 +11698,8 @@
           "zh": "人生中既有开心的事，也有艰辛的事。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.nowa_koto_da": {
       "id": "construction.nowa_koto_da",
@@ -11722,7 +11732,8 @@
           "zh": "眼下最需要的，是冷静把握局势。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toiu_adnominal": {
       "id": "construction.toiu_adnominal",
@@ -11786,7 +11797,8 @@
           "zh": "阅读这一习惯会成为一生的财富。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toitta_adnominal": {
       "id": "construction.toitta_adnominal",
@@ -11817,7 +11829,8 @@
           "zh": "使用 Python、Rust 之类语言的开发。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tte_adnominal": {
       "id": "construction.tte_adnominal",
@@ -11858,7 +11871,8 @@
           "zh": "听说了明天要搬家的消息。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tono_adnominal": {
       "id": "construction.tono_adnominal",
@@ -11891,7 +11905,8 @@
           "zh": "发布了下个月起调整资费的通告。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.nante_adnominal": {
       "id": "construction.nante_adnominal",
@@ -11928,7 +11943,8 @@
           "zh": "他居然有那种才能这种事，我还是头一回听说。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.naradewa": {
       "id": "construction.naradewa",
@@ -11959,7 +11975,8 @@
           "zh": "品尝了唯有当地才有的新鲜食材。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.naru_adnominal": {
       "id": "construction.naru_adnominal",
@@ -11990,7 +12007,8 @@
           "zh": "追寻名为“自由”这一概念的轮廓。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.shikashinagara": {
       "id": "construction.shikashinagara",
@@ -12021,7 +12039,8 @@
           "zh": "实验以失败告终。然而，从中获得了宝贵数据。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.shitagatte": {
       "id": "construction.shitagatte",
@@ -12052,7 +12071,8 @@
           "zh": "原料费大幅上涨。因此调整价格。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.mottomo": {
       "id": "construction.mottomo",
@@ -12083,7 +12103,8 @@
           "zh": "虽然会调整价格，不过品质将予以维持。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toiu_wakede": {
       "id": "construction.toiu_wakede",
@@ -12116,7 +12137,8 @@
           "zh": "准备工作已全部就绪。因此，现在宣布开会。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toiu_koto_wa": {
       "id": "construction.toiu_koto_wa",
@@ -12147,7 +12169,8 @@
           "zh": "电车停运了。这么说来，会议可能会迟到。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toiu_nowa": {
       "id": "construction.toiu_nowa",
@@ -12180,7 +12203,8 @@
           "zh": "修改了计划。那是因为预算不足。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.toiu_ka": {
       "id": "construction.toiu_ka",
@@ -12211,7 +12235,8 @@
           "zh": "有点微凉。不如说，已经是冬天的气息了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.sore_ni_shitemo": {
       "id": "construction.sore_ni_shitemo",
@@ -12244,7 +12269,8 @@
           "zh": "夏天热是理所当然的。即便如此，今天也热得太反常了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.sore_ni_mo_kakawarazu": {
       "id": "construction.sore_ni_mo_kakawarazu",
@@ -12277,7 +12303,8 @@
           "zh": "多次发出警示。尽管如此，事故依然没有减少。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tokoroga": {
       "id": "construction.tokoroga",
@@ -12310,7 +12337,8 @@
           "zh": "原以为很快就能结束。不料却发现了意外故障。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tadashi": {
       "id": "construction.tadashi",
@@ -12343,7 +12371,8 @@
           "zh": "入场免费。不过需要提前预约。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.nao": {
       "id": "construction.nao",
@@ -12376,7 +12405,8 @@
           "zh": "会议将于下午两点召开。另，资料将于当日发放。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.sono_ue": {
       "id": "construction.sono_ue",
@@ -12407,7 +12437,8 @@
           "zh": "这本词典收录词条丰富。而且例句也通俗易懂。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.shikamo": {
       "id": "construction.shikamo",
@@ -12440,7 +12471,8 @@
           "zh": "距车站步行三分钟。而且房租也很实惠。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tsumari": {
       "id": "construction.tsumari",
@@ -12471,7 +12503,8 @@
           "zh": "全员都赞成了。也就是说，就按这个方案定了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.yousuru_ni": {
       "id": "construction.yousuru_ni",
@@ -12504,7 +12537,8 @@
           "zh": "简而言之，准备不足才是最大原因。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.nazenara": {
       "id": "construction.nazenara",
@@ -12535,7 +12569,8 @@
           "zh": "必须立即采取对策。因为损失正在扩大。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tokorode": {
       "id": "construction.tokorode",
@@ -12566,7 +12601,8 @@
           "zh": "话说回来，下周的日程已经定好了吗？"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.chinamini": {
       "id": "construction.chinamini",
@@ -12599,7 +12635,8 @@
           "zh": "报名费一千日元。顺便一提，学生半价。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.sou_ieba": {
       "id": "construction.sou_ieba",
@@ -12632,7 +12669,8 @@
           "zh": "说起来，昨天托我带的书还没还呢。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.da_to_shitara": {
       "id": "construction.da_to_shitara",
@@ -12663,7 +12701,8 @@
           "zh": "他当时不在场。如果真是那样，会是谁锁的门呢？"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.to_naruto_discourse": {
       "id": "construction.to_naruto_discourse",
@@ -12694,7 +12733,8 @@
           "zh": "预算减半了。这样一来，就必须从根本上重新审视计划。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.dakara_to_itte": {
       "id": "construction.dakara_to_itte",
@@ -12725,7 +12765,8 @@
           "zh": "谁都会犯错。但即便如此，也并不意味着可以疏于确认。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.soredemo": {
       "id": "construction.soredemo",
@@ -12758,7 +12799,8 @@
           "zh": "屡次碰壁。即便如此，他依然坚持研究。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.dakedo": {
       "id": "construction.dakedo",
@@ -12787,7 +12829,8 @@
           "zh": "不过，还不能就此放弃。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.demo": {
       "id": "construction.demo",
@@ -12816,7 +12859,8 @@
           "zh": "明天可能会下雨。不过，还是按计划出发。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.shikashi": {
       "id": "construction.shikashi",
@@ -12845,7 +12889,8 @@
           "zh": "计划顺利推进了。然而，意想不到的课题仍然存在。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.dakara": {
       "id": "construction.dakara",
@@ -12874,7 +12919,8 @@
           "zh": "时间不够。因此，有必要确定优先级。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.sorede": {
       "id": "construction.sorede",
@@ -12903,7 +12949,8 @@
           "zh": "电车晚点了。因此，没能赶上会议。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.soreni": {
       "id": "construction.soreni",
@@ -12932,7 +12979,8 @@
           "zh": "这家店味道好。而且离车站近很方便。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.datte": {
       "id": "construction.datte",
@@ -12961,7 +13009,8 @@
           "zh": "可是，谁也没有告诉我呀。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.tada": {
       "id": "construction.tada",
@@ -12990,7 +13039,8 @@
           "zh": "提案本身我赞成。只是在预算方面需要调整。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.soshite": {
       "id": "construction.soshite",
@@ -13019,7 +13069,8 @@
           "zh": "做好了准备。然后，终于迎来了出发的日子。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.mata": {
       "id": "construction.mata",
@@ -13048,7 +13099,8 @@
           "zh": "当天将发放资料。此外，还将安排提问环节。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.sarani": {
       "id": "construction.sarani",
@@ -13077,7 +13129,8 @@
           "zh": "风势加强了。而且连雨也下起来了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.suruto": {
       "id": "construction.suruto",
@@ -13106,7 +13159,8 @@
           "zh": "轻轻推开门。随即，里面传来了熟悉的声音。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.dattara": {
       "id": "construction.dattara",
@@ -13135,7 +13189,8 @@
           "zh": "今天很忙吗？那样的话，周末再重新谈吧。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.jaa": {
       "id": "construction.jaa",
@@ -13164,7 +13219,8 @@
           "zh": "准备好了吧。那么，差不多开始吧。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.nanoni": {
       "id": "construction.nanoni",
@@ -13193,7 +13249,8 @@
           "zh": "明明那样细致地说明了。然而，误解依然存在。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kedo": {
       "id": "construction.kedo",
@@ -13226,7 +13283,8 @@
           "zh": "努力过了。但是，没能取得预想的结果。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.sareba_toitte": {
       "id": "construction.sareba_toitte",
@@ -13259,7 +13317,8 @@
           "zh": "对手弱了没劲，但话虽如此，对手太强也令人头疼。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.sorekara": {
       "id": "construction.sorekara",
@@ -13290,7 +13349,8 @@
           "zh": "接下来，进入下一个议题。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "construction.kurabemono_ni_naranai": {
       "id": "construction.kurabemono_ni_naranai",
@@ -13337,7 +13397,8 @@
           "form_title": "敬体否定",
           "syntax_role": "以「〜になりません」礼貌陈述差距悬殊。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.mimi_wo_katamukeru": {
       "id": "construction.mimi_wo_katamukeru",
@@ -13444,7 +13505,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.me_wo_awaseru": {
       "id": "construction.me_wo_awaseru",
@@ -13552,7 +13614,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ki_wo_tsukau": {
       "id": "construction.ki_wo_tsukau",
@@ -13657,7 +13720,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ki_ni_suru": {
       "id": "construction.ki_ni_suru",
@@ -13766,7 +13830,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ki_ni_iru": {
       "id": "construction.ki_ni_iru",
@@ -13871,7 +13936,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.te_wo_hiku": {
       "id": "construction.te_wo_hiku",
@@ -13976,7 +14042,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.kuchi_wo_hiraku": {
       "id": "construction.kuchi_wo_hiraku",
@@ -14081,7 +14148,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.hara_wo_tateru": {
       "id": "construction.hara_wo_tateru",
@@ -14186,7 +14254,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.yaku_ni_tatsu": {
       "id": "construction.yaku_ni_tatsu",
@@ -14291,7 +14360,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.atama_wo_sageru": {
       "id": "construction.atama_wo_sageru",
@@ -14396,7 +14466,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ha_ga_tatanai": {
       "id": "construction.ha_ga_tatanai",
@@ -14501,7 +14572,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.me_mo_kurezu": {
       "id": "construction.me_mo_kurezu",
@@ -14606,7 +14678,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.ki_ni_naru": {
       "id": "construction.ki_ni_naru",
@@ -14718,7 +14791,8 @@
           "form_title": "推量形",
           "syntax_role": "以推量形表示委婉推测。"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "construction.kuchi_kara_demakase": {
       "id": "construction.kuchi_kara_demakase",
@@ -14747,7 +14821,8 @@
           "zh": "随口编造。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.he": {
       "id": "relation.case.he",
@@ -14787,7 +14862,8 @@
           "zh": "前往京都。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.made": {
       "id": "relation.case.made",
@@ -14827,7 +14903,8 @@
           "zh": "在图书馆待到傍晚。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.zero_temporal": {
       "id": "relation.case.zero_temporal",
@@ -14865,7 +14942,8 @@
           "zh": "昨天学习了三个小时。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.de_ha": {
       "id": "relation.stack.de_ha",
@@ -14905,7 +14983,8 @@
           "zh": "用这种方法无法解决。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.no_case": {
       "id": "relation.stack.no_case",
@@ -14977,7 +15056,8 @@
           "zh": "忘了曾约定过的事。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.toka": {
       "id": "relation.stack.toka",
@@ -15023,7 +15103,8 @@
           "zh": "看看电影、读读书之类的。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.to_dake_ha": {
       "id": "relation.stack.to_dake_ha",
@@ -15061,7 +15142,8 @@
           "zh": "唯独不想和他说话。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.nanka_to_ha": {
       "id": "relation.stack.nanka_to_ha",
@@ -15099,7 +15181,8 @@
           "zh": "像那样的人我再也不想交往。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.made_ni_ha": {
       "id": "relation.stack.made_ni_ha",
@@ -15139,7 +15222,8 @@
           "zh": "请务必在周五之前提交。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.kara_koso": {
       "id": "relation.stack.kara_koso",
@@ -15177,7 +15261,8 @@
           "zh": "正因为有失败的经验，才有现在的自己。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.dake_de": {
       "id": "relation.stack.dake_de",
@@ -15225,7 +15310,8 @@
           "zh": "光靠语言无法传达。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.made_mo": {
       "id": "relation.stack.made_mo",
@@ -15263,7 +15349,8 @@
           "zh": "连细微之处也精雕细琢地完成了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.yori_mo": {
       "id": "relation.stack.yori_mo",
@@ -15301,7 +15388,8 @@
           "zh": "健康比什么都重要。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.kara_ha": {
       "id": "relation.stack.kara_ha",
@@ -15343,7 +15431,8 @@
           "zh": "从这一结果中可以读出重要趋势。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.ni_shika": {
       "id": "relation.stack.ni_shika",
@@ -15383,7 +15472,8 @@
           "zh": "这把钥匙只能交给本人。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.ka_mo": {
       "id": "relation.stack.ka_mo",
@@ -15421,7 +15511,8 @@
           "zh": "好像也有人说过同样的话。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.quote_focus": {
       "id": "relation.stack.quote_focus",
@@ -15485,7 +15576,8 @@
           "zh": "甚至曾经那样认为过。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.hodo": {
       "id": "relation.case.hodo",
@@ -15535,7 +15627,8 @@
           "zh": "今天没有昨天那么冷。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.shi_clause": {
       "id": "relation.mod.shi_clause",
@@ -15581,7 +15674,8 @@
           "zh": "天气也不错，去散步吧。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.tari_clause": {
       "id": "relation.mod.tari_clause",
@@ -15612,7 +15706,8 @@
           "zh": "休息日听听音乐、读读书。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.noni_clause": {
       "id": "relation.mod.noni_clause",
@@ -15662,7 +15757,8 @@
           "zh": "这个工具用来锯木头。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.nagara_clause": {
       "id": "relation.mod.nagara_clause",
@@ -15714,7 +15810,8 @@
           "zh": "明知不对却保持了沉默。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.causal_clause": {
       "id": "relation.mod.causal_clause",
@@ -15768,7 +15865,8 @@
           "zh": "因为身体不舒服，我先回去了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.conditional_clause": {
       "id": "relation.mod.conditional_clause",
@@ -15832,7 +15930,8 @@
           "zh": "要是去京都的话，秋天最好。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.concessive_clause": {
       "id": "relation.mod.concessive_clause",
@@ -15865,7 +15964,8 @@
           "zh": "即使下雨，比赛也照常举行。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.negative_manner_clause": {
       "id": "relation.mod.negative_manner_clause",
@@ -15898,7 +15998,8 @@
           "zh": "没带伞就出门了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.ni_purpose_clause": {
       "id": "relation.mod.ni_purpose_clause",
@@ -15929,7 +16030,8 @@
           "zh": "去和朋友玩。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.continuative_mod": {
       "id": "relation.mod.continuative_mod",
@@ -15998,7 +16100,8 @@
           "zh": "下起了雨，大风也刮了起来。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.case_attributive": {
       "id": "relation.mod.case_attributive",
@@ -16029,7 +16132,8 @@
           "zh": "读了来自朋友的信。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.adnominal_clause": {
       "id": "relation.mod.adnominal_clause",
@@ -16084,7 +16188,8 @@
           "zh": "下个月出差的计划突然变了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.na_attributive": {
       "id": "relation.mod.na_attributive",
@@ -16115,7 +16220,8 @@
           "zh": "在安静的公园里散步。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.determiner": {
       "id": "relation.mod.determiner",
@@ -16146,7 +16252,8 @@
           "zh": "这本书非常有趣。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.adverbial_to": {
       "id": "relation.mod.adverbial_to",
@@ -16183,7 +16290,8 @@
           "zh": "天空一片蔚蓝开阔。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.adverbial_direct": {
       "id": "relation.mod.adverbial_direct",
@@ -16214,7 +16322,8 @@
           "zh": "请慢慢走。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.coordination": {
       "id": "relation.mod.coordination",
@@ -16245,7 +16354,8 @@
           "zh": "买了苹果和橘子。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.tte_quote": {
       "id": "relation.mod.tte_quote",
@@ -16296,7 +16406,8 @@
           "zh": "那部电影真的那么好看吗？"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.nominalized_no": {
       "id": "relation.mod.nominalized_no",
@@ -16327,7 +16438,8 @@
           "zh": "一个人散步很开心。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.de": {
       "id": "relation.case.de",
@@ -16433,7 +16545,8 @@
           "zh": "哥哥是学生，妹妹是公司职员。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.ga": {
       "id": "relation.case.ga",
@@ -16499,7 +16612,8 @@
           "zh": "反省自身。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.ha": {
       "id": "relation.case.ha",
@@ -16588,7 +16702,8 @@
           "zh": "虽然贵是贵，但还是决定买。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.kara": {
       "id": "relation.case.kara",
@@ -16679,7 +16794,8 @@
           "zh": "从脸色来看，似乎身体不太舒服。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.mo": {
       "id": "relation.case.mo",
@@ -16751,7 +16867,8 @@
           "zh": "也没出什么特别的事就结束了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.ni": {
       "id": "relation.case.ni",
@@ -16889,7 +17006,8 @@
           "zh": "每天服用三次。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.to": {
       "id": "relation.case.to",
@@ -16980,7 +17098,8 @@
           "zh": "不到一个月就习惯了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.case.wo": {
       "id": "relation.case.wo",
@@ -17052,7 +17171,8 @@
           "zh": "在京都度过了平静的一年。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "parallel"
     },
     "relation.case.yori": {
       "id": "relation.case.yori",
@@ -17114,7 +17234,8 @@
           "zh": "现由事务局通知大家。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.kedo_ga_clause": {
       "id": "relation.mod.kedo_ga_clause",
@@ -17175,7 +17296,8 @@
           "zh": "打扰一下，请问方便告知您的姓名吗？"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.no_attributive": {
       "id": "relation.mod.no_attributive",
@@ -17261,7 +17383,8 @@
           "zh": "窗外能看到飘雪的景色。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.te_clause": {
       "id": "relation.mod.te_clause",
@@ -17347,7 +17470,8 @@
           "zh": "明明知道情况却什么也没说。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.mod.to_tara_clause": {
       "id": "relation.mod.to_tara_clause",
@@ -17413,7 +17537,8 @@
           "zh": "一打开窗户，外面已是白雪皑皑。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.de_mo": {
       "id": "relation.stack.de_mo",
@@ -17474,7 +17599,8 @@
           "zh": "有点累了，喝杯咖啡什么的吧。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.ni_ha": {
       "id": "relation.stack.ni_ha",
@@ -17539,7 +17665,8 @@
           "zh": "对小学生来说那本书还太难了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.ni_mo": {
       "id": "relation.stack.ni_mo",
@@ -17600,7 +17727,8 @@
           "zh": "旅行既能转换心情，也是很好的学习。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "relation.stack.to_ha": {
       "id": "relation.stack.to_ha",
@@ -17665,7 +17793,8 @@
           "zh": "真没想到竟然能在这里见到你。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.explanatory_nda": {
       "id": "mgroup.explanatory_nda",
@@ -17725,7 +17854,8 @@
           "zh": "啊，原来钥匙在这里呀。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.explanatory_ndatta": {
       "id": "mgroup.explanatory_ndatta",
@@ -17756,7 +17886,8 @@
           "zh": "其实当时他也在那里。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.explanatory_ndakara": {
       "id": "mgroup.explanatory_ndakara",
@@ -17787,7 +17918,8 @@
           "zh": "既然已经是大人了，自己决定吧。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.explanatory_ndakedo": {
       "id": "mgroup.explanatory_ndakedo",
@@ -17818,7 +17950,8 @@
           "zh": "有点事想商量一下，您现在有时间吗？"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.past_explanatory": {
       "id": "mgroup.past_explanatory",
@@ -17849,7 +17982,8 @@
           "zh": "昨天熬夜到很晚呢。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.copula_past": {
       "id": "mgroup.copula_past",
@@ -17893,7 +18027,8 @@
           "zh": "昨天是非常安静的一天。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.copula_negative": {
       "id": "mgroup.copula_negative",
@@ -17924,7 +18059,8 @@
           "zh": "那并非偶然。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.copula_negative_past": {
       "id": "mgroup.copula_negative_past",
@@ -17955,7 +18091,8 @@
           "zh": "绝非不可能。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.copula_kara": {
       "id": "mgroup.copula_kara",
@@ -17986,7 +18123,8 @@
           "zh": "因为今天是休息日，路上很堵。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.copula_kedo": {
       "id": "mgroup.copula_kedo",
@@ -18017,7 +18155,8 @@
           "zh": "虽然方便，但价格稍贵。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.copula_past_kedo": {
       "id": "mgroup.copula_past_kedo",
@@ -18046,7 +18185,8 @@
           "zh": "起初很辛苦，但渐渐习惯了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.copula_nanode": {
       "id": "mgroup.copula_nanode",
@@ -18077,7 +18217,8 @@
           "zh": "因为是安静的地方，容易集中注意力。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.copula_nanoni": {
       "id": "mgroup.copula_nanoni",
@@ -18106,7 +18247,8 @@
           "zh": "明明还是春天，却热得像盛夏一样。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.causative_passive_teiru": {
       "id": "mgroup.causative_passive_teiru",
@@ -18137,7 +18279,8 @@
           "zh": "每天都被迫加班到很晚。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.causative_passive": {
       "id": "mgroup.causative_passive",
@@ -18168,7 +18311,8 @@
           "zh": "听了那番话，不禁陷入了深思。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.causative_te": {
       "id": "mgroup.causative_te",
@@ -18199,7 +18343,8 @@
           "zh": "请让我稍微考虑一下。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.passive_teiru": {
       "id": "mgroup.passive_teiru",
@@ -18230,7 +18375,8 @@
           "zh": "这座建筑在一百多年前就已建成。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.passive_past": {
       "id": "mgroup.passive_past",
@@ -18267,7 +18413,8 @@
           "zh": "那是被漂亮挡下的一击。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.passive_te": {
       "id": "mgroup.passive_te",
@@ -18298,7 +18445,8 @@
           "zh": "受到老师表扬很开心。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.te_ita": {
       "id": "mgroup.te_ita",
@@ -18358,7 +18506,8 @@
           "zh": "学生时代每天早上都在公园跑步。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.te_inai": {
       "id": "mgroup.te_inai",
@@ -18389,7 +18538,8 @@
           "zh": "回复还没有送到。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.te_iru": {
       "id": "mgroup.te_iru",
@@ -18418,7 +18568,8 @@
           "zh": "窗户开着。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.te_shimatta": {
       "id": "mgroup.te_shimatta",
@@ -18462,7 +18613,8 @@
           "zh": "把重要的钥匙给忘了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.te_kuru_tense": {
       "id": "mgroup.te_kuru_tense",
@@ -18495,7 +18647,8 @@
           "zh": "渐渐暖和起来了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.te_iku_tense": {
       "id": "mgroup.te_iku_tense",
@@ -18524,7 +18677,8 @@
           "zh": "今后也会继续努力下去。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.te_oku_tense": {
       "id": "mgroup.te_oku_tense",
@@ -18555,7 +18709,8 @@
           "zh": "开会前提前把资料读完了。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.te_miru_tense": {
       "id": "mgroup.te_miru_tense",
@@ -18584,7 +18739,8 @@
           "zh": "试着走进了那家新店。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.te_aru_tense": {
       "id": "mgroup.te_aru_tense",
@@ -18615,7 +18771,8 @@
           "zh": "桌子上放着一张便条。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.negative_past": {
       "id": "mgroup.negative_past",
@@ -18644,7 +18801,8 @@
           "zh": "昨天一次也没出门。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.desire_compound": {
       "id": "mgroup.desire_compound",
@@ -18752,7 +18910,8 @@
           "contextual_usage": "接「そうだ」变为「〜たそうだ」，可用于描述第三人称看起来想做某事。",
           "connection_id": "base"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "mgroup.obligation_nakereba": {
       "id": "mgroup.obligation_nakereba",
@@ -18832,7 +18991,8 @@
           "syntax_role": "以「〜なければならなければ／なったら」设定必要条件。",
           "connection_id": "base"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "mgroup.you_modality_form": {
       "id": "mgroup.you_modality_form",
@@ -18964,7 +19124,8 @@
           "syntax_role": "以「ようだろう／でしょう」作进一步推测。",
           "connection_id": "pred"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "mgroup.mitai_modality_form": {
       "id": "mgroup.mitai_modality_form",
@@ -19098,7 +19259,8 @@
           "syntax_role": "以「みたいだろう／でしょう」作进一步推测。",
           "connection_id": "pred"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "mgroup.sou_modality_form": {
       "id": "mgroup.sou_modality_form",
@@ -19230,7 +19392,8 @@
           "syntax_role": "以「そうだろう／でしょう」作进一步推测。",
           "connection_id": "pred"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "mgroup.conditional_ba": {
       "id": "mgroup.conditional_ba",
@@ -19259,7 +19422,8 @@
           "zh": "如果有时间的话想参加。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     },
     "mgroup.hazu_modality": {
       "id": "mgroup.hazu_modality",
@@ -19347,7 +19511,8 @@
           "syntax_role": "以「〜はず」作连体/格成分基础（如「〜はずの」）。",
           "connection_id": "pred"
         }
-      ]
+      ],
+      "sense_display_mode": "resolved"
     },
     "mgroup.verb_tense_kedo": {
       "id": "mgroup.verb_tense_kedo",
@@ -19378,7 +19543,8 @@
           "zh": "昨天学习了很多，但还是有些不安。"
         }
       ],
-      "inflection_variants": []
+      "inflection_variants": [],
+      "sense_display_mode": "resolved"
     }
   }
 }

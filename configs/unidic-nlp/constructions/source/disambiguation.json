@@ -10,20 +10,10 @@
     "relation.mod.causal_clause",
     "construction.koto_ga_aru",
     "construction.tokoro_da",
-    "relation.case.hodo"
-  ],
-  "fast_local": [
+    "relation.case.hodo",
     "relation.stack.dake_de",
     "relation.stack.kara_ha",
     "relation.stack.quote_focus",
-    "relation.mod.adnominal_clause",
-    "relation.mod.continuative_mod",
-    "relation.mod.noni_clause",
-    "construction.tame",
-    "construction.shidai",
-    "construction.you_to_suru",
-    "construction.toiu_adnominal",
-    "construction.ka_to_omou",
     "construction.wake_dewa_nai",
     "construction.koto_wa_nai",
     "construction.mono_dewa_nai",
@@ -58,13 +48,19 @@
     "construction.tokoro_ga_aru",
     "construction.tokoro_wa_nai",
     "construction.koto_ni_shiteiru",
-    "construction.koto_ni_natteiru",
+    "construction.koto_ni_natteiru"
+  ],
+  "fast_local": [
+    "relation.mod.adnominal_clause",
+    "relation.mod.continuative_mod",
+    "relation.mod.noni_clause",
+    "construction.tame",
+    "construction.you_to_suru",
+    "construction.toiu_adnominal",
     "relation.stack.toka",
     "relation.mod.shi_clause",
     "relation.mod.nagara_clause",
     "relation.mod.tte_quote",
-    "construction.koto_da",
-    "construction.mono_da",
     "construction.tsumori_da",
     "mgroup.explanatory_nda",
     "mgroup.copula_past",
@@ -105,11 +101,6 @@
       "cause",
       "purpose",
       "literal_split"
-    ],
-    "construction.mono_da": [
-      "essence_norm",
-      "reminiscence",
-      "strong_emotion"
     ]
   },
   "hard_branches": {},
@@ -164,5 +155,11 @@
     "mgroup.te_ita::past_habit": {
       "row_label": "过去习惯"
     }
-  }
+  },
+  "static_parallel": [
+    "construction.mono_da",
+    "construction.koto_da",
+    "construction.ka_to_omou",
+    "construction.shidai"
+  ]
 }
