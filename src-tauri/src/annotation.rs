@@ -97,6 +97,10 @@ pub(crate) enum Action {
     Details {
         ids: Vec<i64>,
     },
+    SaveNote {
+        id: i64,
+        note: String,
+    },
     Review {
         id: i64,
         status: String,
@@ -401,6 +405,7 @@ pub(crate) async fn annotation_request(
                 Action::Extract { index } => work.extract(&reader.analysis, &book, index),
                 Action::Detail { id } => work.detail(&book, id),
                 Action::Details { ids } => Ok(json!(work.details(&book, &ids)?)),
+                Action::SaveNote { id, note } => work.save_note(&book, id, &note),
                 Action::Review {
                     id,
                     status,

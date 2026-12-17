@@ -248,6 +248,7 @@ export interface CandidateHeadView {
 }
 
 export interface AnnotationDetail {
+  book_id: string;
   model: string | null;
   rubric_version: number | null;
   confidence: number | null;

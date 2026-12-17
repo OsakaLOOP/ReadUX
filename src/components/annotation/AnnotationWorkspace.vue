@@ -42,7 +42,7 @@ const {
   statusText, message, error, status, layer, category, chapter, query, key,
   dialog, llmDialog, llmTargetStatus, llmScope, llmStatus, llmStatusCounts, llmTargetCount, batch, limit, taskCount, pendingCount, doubtCount, hasAnySamples, bookTotalSamples, current, currentId, currentChapter, detail, detailsMap,
   position, page, pageSize, visible, columnSummary, scopeTotal, filteredTotal, counts, categories, categoryCounts,
-  note, choice, segments, expandedIds, hoveredOption, undoStack,
+  note, noteFor, choice, segments, expandedIds, hoveredOption, undoStack,
   openBook, extract, save, pickDetailOption, pickRowOption, rowChoice, rowSegments,
   isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
   applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
@@ -904,7 +904,8 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 </div>
               </div>
             </div>
-            <input v-model="note" class="note" placeholder="备注（可选）" aria-label="标注备注" />
+            <input :value="note" class="note" placeholder="备注（自动保存）" aria-label="标注备注"
+              @input="saveExpandedNote(detail.id, ($event.target as HTMLInputElement).value)" />
           </div>
           <div class="foot actions">
             <small :class="detail.status">{{ states[detail.status] }}</small>
@@ -1207,11 +1208,11 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                       </p>
                       <input
                         class="q-note"
-                        :value="detailsMap.get(r.id)?.note"
-                        placeholder="备注（回车或失焦保存）"
+                        :value="noteFor(detailsMap.get(r.id))"
+                        placeholder="备注（自动保存）"
                         aria-label="行内标注备注"
                         @keydown.enter="($event.target as HTMLInputElement).blur()"
-                        @blur="saveExpandedNote(r.id, ($event.target as HTMLInputElement).value)"
+                        @input="saveExpandedNote(r.id, ($event.target as HTMLInputElement).value)"
                       />
                     </div>
                   </td>

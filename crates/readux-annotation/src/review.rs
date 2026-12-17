@@ -14,6 +14,16 @@ impl Workspace {
         })
     }
 
+    pub fn save_note(&self, book: &str, id: i64, note: &str) -> Result<Value> {
+        self.with_write_db(|db| {
+            let changed = db.execute(
+                "UPDATE samples SET note=?1, updated_at=?2 WHERE book=?3 AND id=?4 AND archived=0",
+                params![note, now_epoch_secs(), book, id],
+            )?;
+            Ok(json!(changed == 1))
+        })
+    }
+
     pub fn review(
         &self,
         book: &str,
