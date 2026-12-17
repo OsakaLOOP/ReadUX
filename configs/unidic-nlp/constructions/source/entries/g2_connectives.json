@@ -3,6 +3,64 @@
   "category": "clausal_connective",
   "entries": [
     {
+      "id": "construction.ga_mama",
+      "canonical_form": "〜がまま（に）",
+      "function_title": "听任与顺从",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示顺着某人的意愿行事，或任由某种行为继续。",
+        "contextual_template": "表示顺着某人的意愿行事，或任由某种行为继续。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "base",
+          "text": "动词连体形 ＋ がまま（に）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "言われるがままに署名した。",
+          "zh": "人家怎么说，我就怎么签了字。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ga_gotoku",
+      "canonical_form": "〜がごとし／がごとく／がごとき",
+      "function_title": "比喻",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以先前描述的情景作比，表示仿佛如此。「ごとく」修饰用言，「ごとき」修饰名词。",
+        "contextual_template": "以先前描述的情景作比，表示仿佛如此。「ごとく」修饰用言，「ごとき」修饰名词。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "base",
+          "text": "用言连体形 ＋ がごとし／がごとく／がごとき"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "空を飛ぶがごとく走った。",
+          "zh": "跑起来仿佛在空中飞翔。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
       "id": "construction.monono",
       "canonical_form": "〜ものの",
       "function_title": "书面让步",
@@ -403,7 +461,7 @@
       "connections": [
         {
           "id": "clause",
-          "text": "用言连体形 ＋ ため（に）"
+          "text": "用言连体形 ＋ ため（に）／がため（に）"
         },
         {
           "id": "nom",

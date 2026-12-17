@@ -3,6 +3,64 @@
   "category": "functional_predicate",
   "entries": [
     {
+      "id": "construction.hazu_ga_nai",
+      "canonical_form": "〜はずがない",
+      "function_title": "否定推断",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "根据事实或常理断定某种情况不可能发生。",
+        "contextual_template": "根据事实或常理断定某种情况不可能发生。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "base",
+          "text": "普通形（名词接の、ナ形容词接な） ＋ はずがない"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼が忘れるはずがない。",
+          "zh": "他不可能忘记。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ga_yoi",
+      "canonical_form": "〜がよい／がいい",
+      "function_title": "劝告与放任",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "建议对方采取某种行动，有时带有命令或听凭对方决定的语气。",
+        "contextual_template": "建议对方采取某种行动，有时带有命令或听凭对方决定的语气。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "base",
+          "text": "动词辞书形 ＋ がよい／がいい"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "早くあとを云うが好い。",
+          "zh": "快接着往下说吧。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
       "id": "construction.wake_dewa_nai",
       "canonical_form": "〜わけではない",
       "function_title": "部分否定",

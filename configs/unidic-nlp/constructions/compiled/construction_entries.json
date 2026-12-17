@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-entries.v3",
-  "catalog_revision": "4e0c89e0cf888744",
+  "catalog_revision": "a9d0f78f8a1dbd8d",
   "category_labels": {
     "compound_postposition": "复合格助词",
     "clausal_connective": "从句接续",
@@ -127,7 +127,8 @@
       "最低",
       "目的",
       "感叹",
-      "用途"
+      "用途",
+      "所属"
     ],
     "refined_adnominal": [
       "属性",
@@ -143,8 +144,8 @@
     ]
   },
   "case_subtypes": {
-    "subject_agent": "动作主体",
-    "subject_state_object": "状态对象",
+    "subject_agent": "陈述主体",
+    "subject_state_object": "心理与能力对象",
     "topic_theme": "主题提示",
     "topic_contrast": "对比排他",
     "lower_bound": "最低限度",
@@ -179,8 +180,8 @@
     "temporal_or_ellipsis": "时间背景・句末省略",
     "time_elapsed": "历经时间",
     "cause_basis": "原因基准",
-    "exhaustive_focus": "排他焦点",
-    "purpose": "移动目的"
+    "purpose": "移动目的",
+    "adnominal_ga": "文语连体修饰"
   },
   "particle_layer_roles": {
     "case": "格关系",
@@ -1697,6 +1698,64 @@
       ],
       "inflection_variants": []
     },
+    "construction.ga_mama": {
+      "id": "construction.ga_mama",
+      "canonical_form": "〜がまま（に）",
+      "function_title": "听任与顺从",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "表示顺着某人的意愿行事，或任由某种行为继续。",
+        "contextual_template": "表示顺着某人的意愿行事，或任由某种行为继续。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "base",
+          "text": "动词连体形 ＋ がまま（に）"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "言われるがままに署名した。",
+          "zh": "人家怎么说，我就怎么签了字。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.ga_gotoku": {
+      "id": "construction.ga_gotoku",
+      "canonical_form": "〜がごとし／がごとく／がごとき",
+      "function_title": "比喻",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "以先前描述的情景作比，表示仿佛如此。「ごとく」修饰用言，「ごとき」修饰名词。",
+        "contextual_template": "以先前描述的情景作比，表示仿佛如此。「ごとく」修饰用言，「ごとき」修饰名词。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "base",
+          "text": "用言连体形 ＋ がごとし／がごとく／がごとき"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "空を飛ぶがごとく走った。",
+          "zh": "跑起来仿佛在空中飞翔。"
+        }
+      ],
+      "inflection_variants": []
+    },
     "construction.monono": {
       "id": "construction.monono",
       "canonical_form": "〜ものの",
@@ -2098,7 +2157,7 @@
       "connections": [
         {
           "id": "clause",
-          "text": "用言连体形 ＋ ため（に）"
+          "text": "用言连体形 ＋ ため（に）／がため（に）"
         },
         {
           "id": "nom",
@@ -4460,6 +4519,64 @@
         {
           "ja": "百人からの客が集まった。",
           "zh": "来了至少一百名客人。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.hazu_ga_nai": {
+      "id": "construction.hazu_ga_nai",
+      "canonical_form": "〜はずがない",
+      "function_title": "否定推断",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "根据事实或常理断定某种情况不可能发生。",
+        "contextual_template": "根据事实或常理断定某种情况不可能发生。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "base",
+          "text": "普通形（名词接の、ナ形容词接な） ＋ はずがない"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "彼が忘れるはずがない。",
+          "zh": "他不可能忘记。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.ga_yoi": {
+      "id": "construction.ga_yoi",
+      "canonical_form": "〜がよい／がいい",
+      "function_title": "劝告与放任",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "建议对方采取某种行动，有时带有命令或听凭对方决定的语气。",
+        "contextual_template": "建议对方采取某种行动，有时带有命令或听凭对方决定的语气。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "base",
+          "text": "动词辞书形 ＋ がよい／がいい"
+        }
+      ],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "早くあとを云うが好い。",
+          "zh": "快接着往下说吧。"
         }
       ],
       "inflection_variants": []
@@ -16321,61 +16438,65 @@
     "relation.case.ga": {
       "id": "relation.case.ga",
       "canonical_form": "〜が",
-      "function_title": "主语、对象与焦点",
+      "function_title": "陈述主体、对象与文语连体修饰",
       "category_label_override": "格助词",
       "register": "通用",
       "jlpt": "N5",
       "composition_pattern": "{source} ＋ {marker} → {target}",
       "summary": {
-        "generic": "标示句中动作或存在的主体，在能力、好恶与愿望谓语前标示对象，或在语境中凸显排他性新信息焦点。",
-        "contextual_template": "说明「{source}」在「{target}」中充当动作主体、状态对象或排他焦点。"
+        "generic": "「が」标示谓语所陈述的主体，或感情、能力、知觉与需求等所指的对象。文语中也可连接两个名词，表示所属。",
+        "contextual_template": "根据上下文判断「{source}」与后文的关系。"
       },
       "senses": [
         {
           "id": "subject_agent",
-          "title": "动作或存在主体",
-          "generic": "中立陈述自然现象、事件发生、存在状态或从句内部主语。",
-          "contextual_template": "陈述「{source}」是「{target}」的动作、状态或存在主体。"
+          "title": "陈述主体",
+          "generic": "标示动作、变化、存在、性质或判断的主体，包括被动句中承受动作的人或事物。",
+          "contextual_template": "「{target}」陈述的是「{source}」。"
         },
         {
           "id": "subject_state_object",
-          "title": "能力与情感对象",
-          "generic": "搭配能力、可能形、好恶、愿望（〜たい／欲しい）或感知类谓语，标示所指向的对象。",
-          "contextual_template": "在能力、愿望或好恶表达「{target}」中指出对象「{source}」。"
+          "title": "心理与能力对象",
+          "generic": "标示体验者喜欢、害怕、希望、感知、理解、能够做到或需要的事物。",
+          "contextual_template": "「{source}」是「{target}」所指向的对象。"
         },
         {
-          "id": "exhaustive_focus",
-          "title": "排他焦点与新信息",
-          "generic": "回答疑问或从候选中唯一指认，强调“正是这一项而非他项”。",
-          "contextual_template": "将「{source}」凸显为「{target}」的唯一焦点或新信息。"
+          "id": "adnominal_ga",
+          "title": "文语连体修饰",
+          "generic": "相当于现代日语的「の」，表示所属或关联。",
+          "contextual_template": "「{source}」通过「が」修饰后面的名词，相当于「{source}の」。"
         }
       ],
       "connections": [
         {
           "id": "nom_ga",
           "text": "名词／代词／名词化短语 ＋ が"
+        },
+        {
+          "id": "genitive_ga",
+          "text": "名词／代词 ＋ が ＋ 名词（文语）"
         }
       ],
       "usage_notes": [
-        "自然现象描写（如「雨が降っている」）与从句主语通常用「が」而非「は」。",
-        "疑问词作主语时（如「誰が来ましたか」）以及对应的回答句（如「田中さんが来ました」）固定使用「が」表排他焦点。"
+        "「誰が来たか」「私が来た」中的「が」突出主语。焦点随语境改变，格关系仍按谓语判断。",
+        "「彼が書いた本」中，「彼」是「書いた」的主语。文语「己が身」中，「己」直接修饰「身」。"
       ],
       "contrast_notes": [
-        "「水が飲みたい」（能力与情感对象）中的「が」标示愿望对象，口语中也可用「を」替代。",
-        "「私がやります」（排他焦点）强调“由我来做而非别人”；「私はやります」（主题对比）则侧重交代我的态度。"
+        "「店ができた」说店开张了，「英語ができる」说某人会英语。",
+        "「顔が怖い」形容长相凶，「蛇が怖い」表示怕蛇。"
       ],
       "examples": [
         {
-          "ja": "外では強い風が吹いている。",
-          "zh": "外面正刮着大风。"
+          "ja": "歯が欠けた。",
+          "zh": "牙齿缺了一块。"
         },
         {
-          "ja": "彼は英語がよく分かる。",
-          "zh": "他很懂英语。"
+          "ja": "私には遠くの声が聞こえる。",
+          "zh": "我能听到远处的声音。"
         },
         {
-          "ja": "この仕事は私が担当します。",
-          "zh": "这项工作由我来负责。"
+          "ja": "己が身を省みる。",
+          "zh": "反省自身。"
         }
       ],
       "inflection_variants": []

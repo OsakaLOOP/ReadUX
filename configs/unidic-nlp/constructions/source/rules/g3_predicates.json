@@ -3,6 +3,282 @@
   "category": "functional_predicate",
   "rules": [
     {
+      "id": "g3.you_wake_ga_nai",
+      "entry_id": "construction.wake_ga_nai",
+      "pass": "pass1_local_core",
+      "priority": 115,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "ありよう",
+            "有りよう"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "possibility",
+            "role": "auxiliary",
+            "label": "可能性",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ありよう",
+                    "有りよう"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "fn_wake",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "わけ",
+                    "訳"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ga",
+            "role": "particle",
+            "label": "格/提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ],
+                  "variant_id": "emphatic"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "total_negation"
+                }
+              ]
+            ],
+            "optional": true
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定谓语",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal",
+            "nominal_no"
+          ],
+          "optional": true,
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "shadow_l4_inside": true,
+        "clause_folding": true,
+        "refined_role": "断然否定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": [],
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜わけがない",
+        "allow_bare_stem": true
+      }
+    },
+    {
+      "id": "g3.hazu_ga_nai",
+      "entry_id": "construction.hazu_ga_nai",
+      "pass": "pass1_local_core",
+      "priority": 118,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "はず",
+            "筈"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "part_0",
+            "role": "core",
+            "label": "否定推断",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "はず",
+                    "筈"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_1",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_2",
+            "role": "core",
+            "label": "否定推断",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal_no",
+            "adj_na_attributive"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause",
+          "optional": true
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "否定推断"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.ga_yoi",
+      "entry_id": "construction.ga_yoi",
+      "pass": "pass1_local_core",
+      "priority": 118,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "が"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "part_0",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_1",
+            "role": "core",
+            "label": "劝告与放任",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "よい",
+                    "いい",
+                    "好い",
+                    "良い",
+                    "宜い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "verb_dict"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "劝告与放任"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
       "id": "g3.wake_dewa_nai",
       "entry_id": "construction.wake_dewa_nai",
       "pass": "pass1_local_core",
