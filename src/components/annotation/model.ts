@@ -77,6 +77,7 @@ export interface Group {
 }
 
 export interface AnnotationRow {
+  number?: number;
   book_id: string;
   origin: string | null;
   provenance: string | null;

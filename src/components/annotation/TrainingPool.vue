@@ -3,17 +3,24 @@ import { computed, ref, watch } from "vue";
 import type { LibraryBookSummary } from "../../reader/library";
 import { getConstructionEntry } from "../../reader/construction/config";
 import { categoryName } from "./useAnnotation";
-import type { AnnotationRow, OverviewBook } from "./model";
+import type { AnnotationRow, OverviewBook, AnnotationDetail, Status } from "./model";
 
-interface Count { category: string; sense: string; kind: string; n: number }
+interface Count { category: string; sense: string; kind: string; status: string; channel: string; n: number }
 interface Batch { id: number; category: string; model: string; remaining: number; revision: number }
-interface Item { number: number; choices: Record<string, string[]>; prev: string; text: string; next: string; head: string }
+interface Item { id: number; number: number; choices: Record<string, string[]>; prev: string; text: string; next: string; head: string }
 interface Stats { counts: Count[]; batches: Batch[] }
 const props = defineProps<{
   call: <T>(action: string, payload?: Record<string, unknown>) => Promise<T>;
   books: LibraryBookSummary[]; registry: OverviewBook[]; busy: boolean;
+  mode: string; category: string; status: Status | ""; layer: string; query: string; page: number;
 }>();
-const emit = defineEmits<{ changed: []; queue: [entry: string, mode: string, list: AnnotationRow[]] }>();
+type Opened = { items: Item[]; prompt: string; rows: AnnotationRow[]; details?: AnnotationDetail[] };
+const emit = defineEmits<{
+  browse: [filters: Record<string,unknown>, category: string, state: Status | "", page: number];
+  queue: [entry: string, mode: string, list: AnnotationRow[], details?: AnnotationDetail[]];
+  restore: [query: string, layer: string];
+  book: [];
+}>();
 
 const weights: Record<string, number> = { passive_potential: 700 };
 function group(prefix: string, values: Record<string, number>) {
@@ -39,11 +46,67 @@ const pool = computed(() => props.registry.filter(b =>
   (!genres.value.length || genres.value.includes(genreOf(b))) &&
   (!periods.value.length || periods.value.includes(periodOf(b))) &&
   (!selectedBooks.value.length || selectedBooks.value.includes(b.book))).map(b => b.book));
-const entry = ref("relation.case.ni");
+const split = ref("train");
+const entry = ref("relation.case.de");
+const sense = ref("");
+const source = ref("");
+const modelFilter = ref("");
+const confidence = ref("");
+const kind = ref("");
+const quota = ref<HTMLDialogElement>();
+const editor = ref<HTMLDialogElement>();
+const more = ref<HTMLDialogElement>();
+const history = ref<HTMLDialogElement>();
+const method = ref("chat");
+const filters = computed(() => ({
+  books: pool.value.length ? pool.value : [""], split: split.value, focus: focus.value, rule: rule.value,
+  sense: sense.value, source: source.value, modelFilter: modelFilter.value, confidence: confidence.value, kind: kind.value,
+}));
+function browse(id = props.category, state = props.status, index = 0) {
+  emit("browse", filters.value, id, state, index);
+}
+function reset() {
+  sense.value = source.value = modelFilter.value = confidence.value = kind.value = rule.value = focus.value = "";
+  genres.value = []; periods.value = []; selectedBooks.value = [];
+  emit("restore","","");
+}
+function select(id: string, state: Status | "" = "", group = "", option = "", channel = "") {
+  quota.value?.close();
+  split.value = "train";
+  emit("restore","","");
+  focus.value = rule.value = modelFilter.value = confidence.value = "";
+  kind.value = group; sense.value = option; source.value = channel;
+  if (weights[id]) entry.value = id;
+  browse(id, state);
+}
+let saved = { id: "", status: "" as Status | "", layer: "", query: "", page: 0 };
+function remember() {
+  if (props.mode === "browse") saved = { id: props.category, status: props.status, layer: props.layer, query: props.query, page: props.page };
+}
+function back() {
+  active.value = undefined;
+  emit("restore",saved.query,saved.layer);
+  browse(saved.id, saved.status, saved.page);
+}
+watch(() => props.mode, mode => { if (mode !== "chat") active.value = undefined; });
+watch(() => props.category, id => {
+  if (props.mode !== "browse") return;
+  if (weights[id]) entry.value = id;
+});
+function clearFilters() {
+  reset();
+  browse("", "");
+}
+function groupView(id: string, genre: string, set: string, state: Status | "") {
+  reset();
+  split.value = set;
+  selectedBooks.value = props.registry.filter(b => b.genre === genre).map(b => b.book);
+  browse(id, state);
+}
+defineExpose({ clearFilters, groupView });
 const focus = ref("");
-const keyword = ref("");
 const rule = ref("");
-const amount = ref(25);
+const amount = ref(Number(localStorage.getItem("readux.training.amount")) || 100);
 const model = ref(localStorage.getItem("readux.training.model") || "");
 const message = ref("");
 const working = ref(false);
@@ -74,14 +137,20 @@ const plans = computed(() => {
       const done = human + chat + api + other;
       return { id, title, goal, human, chat, api, other, done, gap: Math.max(0, goal - done) };
     });
-    const done = slots.reduce((n, s) => n + s.done, 0);
+    const done = counts.reduce((n,c) => n + (c.status === "confirmed" ? c.n : 0), 0);
     const reserved = count("reserved"), review = count("review"), available = count("available");
-    const gap = Math.max(0, target - done - reserved - review);
-    return { category, target, slots, done, reserved, review, available, gap, ready: Math.min(gap, available) };
+    const gap = Math.max(0, target - done, slots.reduce((n,s) => n + s.gap, 0));
+    return { category, target, slots, done, reserved, review, available, gap,
+      chatReview: counts.filter(c => c.channel === "chat" && c.status === "review").reduce((n,c)=>n+c.n,0),
+      apiReview: counts.filter(c => c.channel === "api" && c.status === "review").reduce((n,c)=>n+c.n,0) };
   });
 });
 const current = computed(() => plans.value.find(p => p.category === entry.value)!);
-const directed = computed(() => !!(focus.value || keyword.value || rule.value));
+const selected = computed(() => plans.value.find(p => p.category === props.category));
+function showStats(dialog: HTMLDialogElement | undefined) {
+  dialog?.showModal();
+  void perform(refresh);
+}
 let serial = 0;
 async function refresh() {
   const seq = ++serial;
@@ -94,17 +163,18 @@ async function perform(fn: () => Promise<void>) {
   try { await fn(); } catch (e) { message.value = String(e); }
   finally { working.value = false; }
 }
-watch(pool, () => void refresh().catch(e => message.value = String(e)), { immediate: true });
 watch(total, n => localStorage.setItem("readux.training.total", String(n)));
-watch(entry, () => {
-  focus.value = keyword.value = rule.value = "";
-  amount.value = current.value.slots.length > 4 ? 25 : current.value.slots.length === 2 ? 50 : 35;
-});
+watch(amount, n => { if (n > 0) localStorage.setItem("readux.training.amount", String(n)); });
 async function batchCall<T>(b: Batch, operation: string, text = "") {
   return props.call<T>("chat_batch", { id: b.id, category: b.category, operation, text });
 }
-async function open(b: Batch) {
-  const { items, prompt } = await batchCall<{ items: Item[]; prompt: string }>(b, "open");
+async function open(b: Batch, data?: Opened) {
+  const { items, prompt, rows, details } = data ?? await batchCall<Opened>(b, "open");
+  remember();
+  history.value?.close();
+  const numbers = new Map(items.map(i => [i.id, i.number]));
+  rows.forEach(r => { r.number = numbers.get(r.id); });
+  emit("queue", b.category, "chat", rows, details);
   const choices = Object.assign({}, ...items.map(i => i.choices)) as Item["choices"];
   const lines = [
     "# 日语义项标注 · " + categoryName(b.category) + " · 批次 " + b.id + " · 准则 v" + b.revision,
@@ -128,19 +198,20 @@ async function open(b: Batch) {
 }
 function draw(mode: string) {
   return perform(async () => {
-    const review = ["uncertain", "audit", "doubt", "exclude"].includes(mode);
-    const n = Math.floor(review || directed.value ? amount.value : Math.min(amount.value, current.value.ready));
-    if (!n || !pool.value.length) throw Error("请选择有余量的书目和条目");
-    const draw = { mode, amount: n, books: pool.value, category: entry.value, focus: focus.value,
-      keyword: keyword.value, rule: rule.value, model: model.value };
-    const result = await props.call<number | AnnotationRow[]>("training_draw", { draw });
-    await refresh();
-    emit("changed");
-    if (typeof result === "number") {
+    const n = Number(amount.value);
+    if (!Number.isInteger(n) || n < 1) throw Error("请填写正整数");
+    if (!props.category) throw Error("请选择条目");
+    const draw = { ...filters.value, mode, amount: n, category: props.category, layer: props.layer,
+      keyword: props.query.trim(), model: model.value, includeRows: true };
+    const result = await props.call<(Opened & Batch) | AnnotationRow[]>("training_draw", { draw });
+    const size = Array.isArray(result) ? result.length : result.remaining;
+    if (Array.isArray(result)) {
+      if (size) { remember(); emit("queue", draw.category, mode, result); }
+    } else {
       localStorage.setItem("readux.training.model", model.value);
-      await open(stats.value.batches.find(b => b.id === result)!);
-    } else if (result.length) emit("queue", entry.value, mode, result);
-    else message.value = "没有符合筛选条件的样本";
+      await open(result, result);
+    }
+    message.value = size < n ? "符合条件 " + size + " 条，申请 " + n + " 条" : "";
   });
 }
 async function finish(b: Batch, release = false) {
@@ -152,8 +223,9 @@ async function finish(b: Batch, release = false) {
   active.value = undefined;
   answer.value = "";
   if (remaining) await open({ ...b, remaining });
-  await refresh();
-  emit("changed");
+  editor.value?.close();
+  if (!remaining && props.mode === "chat") back();
+  if (history.value?.open) await refresh();
   message.value = release ? "已释放未回填的样本" :
     `已导入 ${imported} 条，跳过 ${skipped} 条，剩余 ${remaining} 条` +
     (invalid.length ? `。请核对 ${invalid.length} 行的编号、义项或置信度` : "");
@@ -173,11 +245,51 @@ async function readFile() {
 <template>
   <section class="training">
     <div class="tools">
-      <button @click="total = 4000">先导 4,000</button>
-      <button @click="total = 13000">正式 13,000</button>
-      <label>总目标 <input type="number" min="1" v-model.number="total" /></label>
-      <details>
-        <summary>筛选书目（{{ pool.length }} 本）</summary>
+      <button v-if="mode && mode !== 'browse'" @click="back">返回筛选结果</button>
+      <button v-if="!mode" @click="browse(category,'')">浏览训练集</button>
+      <template v-if="mode === 'browse'">
+        <select v-model="split" aria-label="数据集" @change="reset(); browse('', '')">
+          <option value="all">全部数据集</option><option value="train">训练集</option>
+          <option value="calibration">校准集</option><option value="blind_test">盲测集</option>
+        </select>
+        <button @click="more?.showModal()">更多筛选 · {{ pool.length }} 本</button>
+        <button v-if="kind || sense || source" @click="kind = sense = source = ''; browse()">
+          {{ kind === 'available' ? '可领取' : kind === 'reserved' ? '已领取' : '' }} {{ sense }} {{ source }} ×
+        </button>
+        <template v-if="split === 'train'">
+          <label>每批 <input type="number" min="1" v-model.number="amount" /></label>
+          <select v-model="method" aria-label="领取方式">
+            <option value="chat">对话标注</option><option value="pilot">人工标注</option>
+            <option value="synthesis">API 生成</option><option value="uncertain">低置信复核</option>
+            <option value="audit">随机抽检</option><option value="doubt">疑难复核</option><option value="exclude">规则排查</option>
+          </select>
+          <input v-if="method === 'chat'" v-model.trim="model" placeholder="对话模型名" />
+          <button class="primary" :disabled="locked || !category || (method === 'chat' && !model)" @click="draw(method)">领取</button>
+          <small v-if="!category">选择条目后领取</small>
+          <small v-else-if="selected && stats.counts.length && amount > selected.gap">超过确认缺口 {{ selected.gap }}，按填写数量领取</small>
+        </template>
+      </template>
+      <button @click="showStats(quota)">条目配额</button>
+      <button v-if="!active" @click="showStats(history)">继续批次</button>
+      <template v-if="active">
+        <strong>#{{ active.id }} · {{ active.model }} · 剩余 {{ active.remaining }}</strong>
+        <button :disabled="locked" @click="perform(copy)">复制任务</button>
+        <button :disabled="locked" @click="perform(async () => { await call('save_chat', { id: active?.id, text: task }) })">导出 Markdown</button>
+        <button class="primary" @click="editor?.showModal()">预览与导入</button>
+        <button :disabled="locked" @click="perform(() => finish(active!, true))">释放余量</button>
+      </template>
+      <span role="status">{{ working ? '处理中…' : message }}</span>
+    </div>
+    <dialog ref="more">
+      <div class="tools"><strong>筛选样本</strong>
+        <select v-model="source"><option value="">全部来源</option><option value="human">人工</option><option value="chat">对话</option><option value="api">API</option></select>
+        <select v-model="kind"><option value="">全部领取状态</option><option value="available">可领取</option><option value="reserved">已领取</option></select>
+        <select v-model="focus"><option value="">全部规则主选</option><option v-for="s in selected?.slots" :key="s.id" :value="s.id">{{ s.title }}</option></select>
+        <select v-model="sense"><option value="">全部已选义项</option><option v-for="s in selected?.slots" :key="s.id" :value="s.id">{{ s.title }}</option></select>
+        <input v-model.trim="rule" placeholder="规则 ID" /><input v-model.trim="modelFilter" placeholder="模型" />
+        <input v-model="confidence" placeholder="置信度上限" />
+      </div>
+      <strong>筛选书目（{{ pool.length }} 本）</strong>
         <div class="tools">
           <label v-for="g in new Set(registry.map(genreOf))" :key="g"><input type="checkbox" v-model="genres" :value="g" />{{ g }}</label>
         </div>
@@ -188,78 +300,86 @@ async function readFile() {
           <label v-for="b in registry" :key="b.book"><input type="checkbox" v-model="selectedBooks" :value="b.book" />{{ books.find(v => v.id === b.book)?.title ?? b.book }}</label>
         </div>
         <button @click="genres = []; periods = []; selectedBooks = []">全部书目</button>
-      </details>
-      <button :disabled="locked" @click="perform(refresh)">刷新</button>
-      <span>已确认 {{ plans.reduce((n,p) => n + p.done, 0) }} · 可领取 {{ plans.reduce((n,p) => n + p.ready, 0) }}</span>
+      <div class="tools"><button @click="reset()">重置</button><button class="primary" @click="more?.close(); browse()">应用</button></div>
+    </dialog>
+    <dialog ref="history">
+      <div class="tools"><strong>未完成批次</strong><button @click="history?.close()">关闭</button></div>
+      <div v-for="b in stats.batches" :key="b.id" class="tools">
+        <button :disabled="locked" @click="perform(() => open(b))">继续 #{{ b.id }} · {{ categoryName(b.category) }} · {{ b.model }} · 余 {{ b.remaining }}</button>
+        <button :disabled="locked" @click="perform(() => finish(b,true))">释放余量</button>
+      </div>
+      {{ working ? '读取中…' : message || (!stats.batches.length ? '暂无未完成批次' : '') }}
+    </dialog>
+    <dialog ref="quota">
+    <div class="tools">
+      <strong>训练集配额</strong><label>总目标 <input type="number" min="1" v-model.number="total" /></label>
+      <button @click="total = 4000">先导 4,000</button><button @click="total = 13000">正式 13,000</button>
+      <button @click="quota?.close()">关闭</button>
+      <small>{{ working ? '统计中…' : message || '总量和各义项均按已确认数判断达标。点击数字查看样本。' }}</small>
     </div>
     <div class="grids">
       <div class="grid-scroll">
         <table>
-          <thead><tr><th>条目</th><th>目标</th><th>可用</th><th>已确认</th><th>已领</th><th>待审</th><th>待补</th><th>覆盖</th></tr></thead>
+          <thead><tr><th>条目</th><th>目标</th><th>可用</th><th>已确认</th><th>已领</th><th>待审</th><th>确认缺口</th><th>义项达标</th></tr></thead>
           <tbody><tr v-for="p in plans" :key="p.category" :class="{ chosen: entry === p.category }">
-            <td><button :title="p.category" @click="entry = p.category">{{ categoryName(p.category) }}</button></td>
-            <td>{{ p.target }}</td><td>{{ p.available }}</td><td>{{ p.done }}</td><td>{{ p.reserved }}</td><td>{{ p.review }}</td>
-            <td :class="{ warn: p.available < p.gap }">{{ p.gap }}</td>
-            <td>{{ p.slots.filter(s => s.done).length }}/{{ p.slots.length }}</td>
+            <td><button @click="select(p.category)">{{ categoryName(p.category) }}</button><button @click="entry = p.category">义项</button></td>
+            <td>{{ p.target }}</td><td><button @click="select(p.category,'','available')">{{ p.available }}</button></td>
+            <td><button @click="select(p.category,'confirmed')">{{ p.done }}</button></td>
+            <td><button @click="select(p.category,'','reserved')">{{ p.reserved }}</button></td>
+            <td><button @click="select(p.category,'review')">{{ p.review }}</button></td>
+            <td :class="{ warn: p.available < p.gap }">{{ p.gap || '已达标' }}</td>
+            <td>{{ p.slots.filter(s => s.gap === 0).length }}/{{ p.slots.length }}</td>
           </tr></tbody>
         </table>
       </div>
       <div class="grid-scroll">
+        <div class="tools"><strong>{{ categoryName(entry) }} · 已确认</strong>
+          <button @click="select(entry,'review','','','chat')">对话待审 {{ current.chatReview }}</button>
+          <button @click="select(entry,'review','','','api')">API 待审 {{ current.apiReview }}</button></div>
         <table>
-          <thead><tr><th>{{ categoryName(entry) }} · 义项</th><th>人工</th><th>对话</th><th>API</th><th>其他</th><th>参考量</th><th>缺口</th></tr></thead>
+          <thead><tr><th>{{ categoryName(entry) }} · 义项</th><th>人工</th><th>对话</th><th>API</th><th>其他</th><th>目标</th><th>缺口</th></tr></thead>
           <tbody><tr v-for="s in current.slots" :key="s.id">
-            <td :title="s.id">{{ s.title }}</td><td>{{ s.human }}</td><td>{{ s.chat }}</td><td>{{ s.api }}</td><td>{{ s.other }}</td><td>{{ s.goal }}</td><td>{{ s.gap }}</td>
+            <td><button @click="select(entry,'confirmed','',s.id)">{{ s.title }}</button></td>
+            <td v-for="channel in (['human','chat','api','other'] as const)" :key="channel"><button @click="select(entry,'confirmed','',s.id,channel)">{{ s[channel] }}</button></td>
+            <td>{{ s.goal }}</td><td>{{ s.gap }}</td>
           </tr></tbody>
         </table>
       </div>
     </div>
-    <div class="tools">
-      <strong>{{ categoryName(entry) }}</strong>
-      <label>每批 <input type="number" min="1" v-model.number="amount" /></label>
-      <select v-model="focus" aria-label="规则主选"><option value="">全部规则主选</option>
-        <option v-for="s in current.slots" :key="s.id" :value="s.id">{{ s.title }}</option>
-      </select>
-      <input v-model.trim="keyword" placeholder="上下文关键词" />
-      <input v-model.trim="rule" placeholder="规则 ID" />
-      <input v-model.trim="model" placeholder="对话模型名" />
-      <button :disabled="locked || !model || !!active" @click="draw('chat')">领取对话任务</button>
-      <button :disabled="locked" @click="draw('pilot')">人工标注</button>
-      <button :disabled="locked" @click="draw('synthesis')">API 生成</button>
-      <small>{{ directed ? '定向补样按批量领取，允许超过条目配额' : '按体裁和书目轮流抽样，待补量已扣除待审和已领取数' }}</small>
-    </div>
-    <div class="tools">
-      <button :disabled="locked" @click="draw('uncertain')">低置信复核</button>
-      <button :disabled="locked" @click="draw('audit')">随机抽检</button>
-      <button :disabled="locked" @click="draw('doubt')">疑难复核</button>
-      <button :disabled="locked" @click="draw('exclude')">规则排查</button>
-      <small>义项参考量按条目配额均分。各渠道仅统计已确认项。</small>
-    </div>
-    <div v-if="!active && stats.batches.length" class="tools">
-      <span v-for="b in stats.batches" :key="b.id">
-        <button :disabled="locked" @click="perform(() => open(b))">继续 #{{ b.id }} · {{ categoryName(b.category) }} · {{ b.model }} · 余 {{ b.remaining }}</button>
-        <button :disabled="locked" @click="perform(() => finish(b, true))">释放余量</button>
-      </span>
-    </div>
-    <template v-if="active">
+    </dialog>
+    <dialog ref="editor">
       <div class="tools">
-        <strong>#{{ active.id }} · {{ categoryName(active.category) }} · {{ active.model }} · 剩余 {{ active.remaining }}</strong>
-        <button :disabled="locked" @click="perform(copy)">复制标注任务</button>
-        <button :disabled="locked" @click="perform(async () => { await call('save_chat', { id: active?.id, text: task }) })">导出 Markdown</button>
-        <button :disabled="locked" @click="perform(paste)">粘贴结果</button>
+        <strong>批次 #{{ active?.id }}</strong><button @click="editor?.close()">关闭</button>
+        <button @click="perform(paste)">粘贴结果</button>
         <input ref="file" hidden type="file" accept=".tsv,.txt" @change="perform(readFile)" />
-        <button :disabled="locked" @click="file?.click()">读取文件</button>
-        <button :disabled="locked || !answer.trim()" @click="perform(() => finish(active!))">导入结果</button>
-        <button :disabled="locked" @click="active = undefined">稍后继续</button>
+        <button @click="file?.click()">读取文件</button>
+        <button class="primary" :disabled="locked || !answer.trim()" @click="perform(() => finish(active!))">导入结果</button>
+        {{ message }}
       </div>
-      <textarea readonly :value="task" rows="4" aria-label="对话标注任务" />
-      <textarea v-model="answer" :readonly="working" rows="5" placeholder="粘贴 TSV，填写编号和义项 ID，置信度和依据可留空。支持分次导入。" />
-    </template>
-    <div v-if="message" class="tools" role="status">{{ message }}</div>
+      <textarea readonly :value="task" rows="10" aria-label="任务预览" />
+      <textarea v-model="answer" rows="12" placeholder="粘贴 TSV，支持分次导入" />
+    </dialog>
   </section>
 </template>
 
 <style scoped>
 .grids { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 490px), 1fr)); }
+.training { flex: none; font-size: 12px; color: var(--text-primary); border-bottom: 1px solid var(--border-color); }
+.tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 20px; }
+button,input,select,textarea,dialog { font:inherit; color:inherit; border:1px solid var(--border-color); background:var(--bg-primary); border-radius:6px; padding:5px 9px; max-width:100%; }
+button,select { cursor:pointer; }
+button:disabled { opacity:.5; cursor:default; }
+button:hover { color:var(--accent-color); background:var(--accent-light); }
+button.primary { background:var(--accent-color); color:white; }
+dialog { width:min(1160px,94vw); max-height:84vh; padding:16px; margin:auto; overflow:auto; }
+dialog::backdrop { background:#15243d45; }
+textarea { display:block; width:100%; margin-top:12px; box-sizing:border-box; }
+.grid-scroll { max-height:65vh; overflow:auto; }
+table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+td,th { padding:5px; border-bottom:1px solid var(--border-color); text-align:right; white-space:nowrap; }
+th { position:sticky; top:0; background:var(--bg-primary); }
+td:first-child, th:first-child { text-align:left; }
+td button { border:none; background:transparent; color:var(--accent-color); padding:3px; }
 .grids .grid-scroll { min-width: 0; }
 .chosen { background: color-mix(in srgb, var(--green) 12%, transparent); }
 .training input[type=number] { width: 84px; }

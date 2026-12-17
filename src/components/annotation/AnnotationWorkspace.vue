@@ -36,7 +36,7 @@ import { categoryName, layers, splitNames, states, useAnnotation } from "./useAn
 
 const props = defineProps<{ books: LibraryBookSummary[]; initialBook: string }>();
 const {
-  queueMode, queueTitle, runQueue, updateOverview, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, writeProtection, isReadOnlyProtected, readOnlyReason, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
+  browsing, showDataset, queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, writeProtection, isReadOnlyProtected, readOnlyReason, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
   book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done,
   opening, extracting, syncing, suggesting, exporting, savingIds, stoppingSuggest, loadingDetails,
   statusText, message, error, status, layer, category, chapter, query, key,
@@ -50,7 +50,9 @@ const {
 } = useAnnotation(props.books, props.initialBook);
 
 const panel = ref<"pool" | "guide" | "">("");
-const poolTab = ref<"groups" | "books" | "training">("groups");
+const poolTab = ref<"groups" | "books">("books");
+const training = ref<InstanceType<typeof TrainingPool>>();
+const datasetEntries = computed(() => [...new Set(overview.value.groups.map(g => g.category))].sort((a,b) => categoryName(a).localeCompare(categoryName(b),"ja")));
 const period = ref("");
 const genre = ref("");
 const author = ref("");
@@ -84,8 +86,6 @@ const labels: Record<string, string> = {
 const entryFilter = ref("");
 const splitFilter = ref("");
 const targets = computed(() => pilotTargets(overview.value.groups));
-const amount = ref(50);
-const percent = ref(10);
 const manual = ref(true);
 const unverified = ref(false);
 const entries = computed(() => [...new Set(overview.value.groups.map(g => g.category))]);
@@ -95,9 +95,6 @@ const keyFor = (g: Group) => JSON.stringify([g.category, g.genre, g.split]);
 const target = (g: Group) => targets.value.get(g) ?? 0;
 const ready = (g: Group) => Math.min(g.todo, Math.max(0, target(g) - g.pilot));
 const remaining = computed(() => groups.value.reduce((n, g) => n + ready(g), 0));
-const nextGroup = computed(() => groups.value.filter(g => ready(g)).sort((a, b) =>
-  Number(b.reserved > 0) - Number(a.reserved > 0) || Number(b.split === "train") - Number(a.split === "train")
-    || b.pilot - a.pilot)[0]);
 
 async function setQuota(g: Group, n: number | null) {
   const value = n === null ? null : Math.max(0, Math.floor(n));
@@ -115,13 +112,6 @@ async function setQuota(g: Group, n: number | null) {
   }
 }
 
-async function resumePilot() {
-  const g = nextGroup.value;
-  if (!g) return;
-  const plan = new Map(groups.value.filter(other => other.category === g.category &&
-    other.split === g.split && ready(other)).map(other => [other, target(other)]));
-  if (await runQueue(g, "pilot", target(g), plan)) panel.value = "";
-}
 
 watch([book, registry], ([id, reg]) => {
   if (reg) {
@@ -189,16 +179,12 @@ async function splitBookByRatio() {
 }
 
 async function start(g: Group, mode: string) {
-  const n = mode === "pilot" ? target(g) : mode === "audit" ? Math.min(100, percent.value) : amount.value;
-  if (mode === "synthesis") {
-    const saved = await rubric(false, g.category, false);
-    if (!saved?.prompt || saved.prompt !== draft.value) {
-      panel.value = "guide";
-      message.value = "请先保存该条目的分类准则";
-      return;
-    }
+  if (mode === "pilot" || mode === "stale") {
+    if (await runQueue(g, mode, mode === "pilot" ? target(g) : g.stale)) panel.value = "";
+  } else {
+    panel.value = "";
+    training.value?.groupView(g.category, g.genre, g.split, mode === "doubt" ? "doubt" : "");
   }
-  if (await runQueue(g, mode, Math.max(1, Math.floor(n || 1)))) panel.value = "";
 }
 
 const guide = ref({ prompt: "", version: 0, tier: "" });
@@ -351,19 +337,10 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
       <div class="tools">
         <button
           :class="{ active: panel === 'pool' }"
-          title="管理书籍分组、人工抽样配额、批量生成与数据集导出"
+          title="书目、分组与导出"
           @click="panel = panel === 'pool' ? '' : 'pool'"
         >
-          <Database :size="15" />数据集与配额 · {{ overview.books.length }} 本 · 待标 {{ remaining }}
-        </button>
-        <button
-          v-if="nextGroup"
-          :disabled="opening || Boolean(backgroundTask)"
-          class="primary"
-          title="按配额跨书领取待人工标注的样本"
-          @click="resumePilot"
-        >
-          <Play :size="14" />领取{{ splitNames[nextGroup.split] }} · {{ categoryName(nextGroup.category) }}
+          <Database :size="15" />数据集管理 · {{ overview.books.length }} 本 · 待标 {{ remaining }}
         </button>
         <span v-if="queueMode">{{ queueTitle }}</span>
         <span v-else>{{ registry ? '已入库：' + registry.genre + ' · ' + splitNames[registry.split] : '当前书籍未加入数据集' }}</span>
@@ -471,7 +448,8 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </span>
         <small v-if="panel || statusText" role="status">{{ statusText }}</small>
       </div>
-      <div v-if="panel === 'pool'" class="pool">
+      <div v-if="panel === 'pool'" class="pool" role="dialog" aria-label="数据集管理">
+        <div class="tools"><strong>数据集管理</strong><button @click="panel = ''">关闭</button></div>
         <form v-if="book && !queueMode" class="tools" @submit.prevent="register">
           <input required v-model.trim="author" aria-label="作者或来源组" placeholder="作者 / 来源组" />
           <input required v-model.trim="genre" aria-label="体裁" placeholder="体裁（如：现代小说）" list="genres" />
@@ -508,8 +486,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </div>
         <div class="tools">
           <div class="mode-switch" role="group" aria-label="统计视图">
-            <button type="button" :class="{ active: poolTab === 'training' }" @click="poolTab = 'training'">训练配额与对话标注</button>
-            <button type="button" :class="{ active: poolTab === 'groups' }" @click="poolTab = 'groups'">条目配额与队列</button>
+            <button type="button" :class="{ active: poolTab === 'groups' }" @click="poolTab = 'groups'">分组配额</button>
             <button type="button" :class="{ active: poolTab === 'books' }" @click="poolTab = 'books'">书籍明细 ({{ overview.books.length }})</button>
           </div>
           <template v-if="poolTab === 'groups'">
@@ -519,17 +496,12 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             <select v-model="splitFilter" aria-label="筛选数据集"><option value="">全部数据集</option>
               <option v-for="id in ['train', 'calibration', 'blind_test']" :value="id" :key="id">{{ splitNames[id] }}</option>
             </select>
-            <label>单次生成 <input v-model.number="amount" type="number" min="1" /> 条</label>
-            <label>抽检比例 <input v-model.number="percent" type="number" min="1" max="100" /> %</label>
           </template>
         </div>
-        <TrainingPool v-if="poolTab === 'training'" :call="call" :registry="overview.books" :books="books"
-          :busy="busy || isReadOnlyProtected" @changed="updateOverview()"
-          @queue="async (entry, mode, list) => { if (await runQueue({ category: entry, genre: '混合池', split: 'train' }, mode, list.length, undefined, list)) panel = '' }" />
-        <div v-else-if="poolTab === 'groups'" class="grid-scroll">
+        <div v-if="poolTab === 'groups'" class="grid-scroll">
           <table>
             <thead><tr><th>语法条目</th><th>体裁</th><th>数据集</th><th>书数</th><th>已确认 / 总量</th><th>自选与旧版</th><th>软分布</th><th>剩余待抽</th>
-              <th>抽样人工 / 配额</th><th>人工队列</th><th>训练集生成与复核</th><th>采纳 / 修正</th></tr></thead>
+              <th>抽样人工 / 配额</th><th>人工队列</th><th>采纳 / 修正</th></tr></thead>
             <tbody><tr v-for="g in groups" :key="keyFor(g)">
               <td :title="g.category">{{ categoryName(g.category) }}</td><td>{{ g.genre }}</td><td>{{ splitNames[g.split] }}</td>
               <td>{{ g.books }}</td><td>{{ g.confirmed }} / {{ g.total }}</td><td>{{ g.manual }}</td><td>{{ g.soft ?? 0 }}</td><td>{{ g.todo }}</td>
@@ -543,11 +515,6 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 <button v-if="g.doubt" :disabled="busy" @click="start(g, 'doubt')">存疑 {{ g.doubt }}</button>
                 <button v-if="g.stale" :disabled="busy" @click="start(g, 'stale')">复核 {{ g.stale }}</button>
               </td>
-              <td><template v-if="g.split === 'train'">
-                <button :disabled="busy || !g.available" title="按已保存的分类准则调用模型批量生成训练样本" @click="start(g, 'synthesis')"><Sparkles :size="13" />批量生成 {{ g.available }}</button>
-                <button :disabled="busy || !g.review" title="按置信度从低到高审校模型生成样本" @click="start(g, 'uncertain')">低置信审校 {{ g.review }}</button>
-                <button :disabled="busy || !g.review" title="按设定比例随机抽检模型生成样本" @click="start(g, 'audit')">随机抽检</button>
-              </template></td>
               <td>{{ g.verified }} / {{ g.corrected }}</td>
             </tr></tbody>
           </table>
@@ -611,13 +578,17 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
       <button title="关闭" @click="error = ''"><X :size="15" /></button>
     </div>
 
+    <TrainingPool ref="training" :call="call" :registry="overview.books" :books="books"
+      :busy="busy || isReadOnlyProtected" :category="category" :mode="queueMode" :status="status" :layer="layer" :query="query" :page="page"
+      @browse="showDataset" @restore="(text, type) => { query = text; layer = type as typeof layer }"
+      @queue="(entry, mode, list, details) => runQueue({ category: entry, genre: '跨书', split: 'train' }, mode, list.length, undefined, list, details)" />
     <div v-if="!hasAnySamples" class="empty">
       <BookOpen :size="34" :stroke-width="1.4" />
       <strong>
         {{ !books.length ? '书架中暂无书籍' : opening ? '正在读取书籍…' : extracting ? '正在提取首个文本段…' : (total > done.size ? '尚未提取消歧样本' : '本书暂无可标注的消歧样本') }}
       </strong>
       <span v-if="!extracting && !opening && total > done.size">
-        {{ registry ? '请点击上方「抽取 10 段」或「提取全书」生成待标注样本。' : '请先在「数据集与配额」中将本书加入数据集，再点击上方「抽取 10 段」或「提取全书」。' }}
+        {{ registry ? '请点击上方「抽取 10 段」或「提取全书」生成待标注样本。' : '请先在「数据集管理」中将本书加入数据集，再点击上方「抽取 10 段」或「提取全书」。' }}
       </span>
       <span v-if="statusText || message">{{ statusText || message }}</span>
       <button v-if="book && !total && !opening && !extracting" @click="openBook"><RotateCcw :size="14" />重新读取</button>
@@ -631,8 +602,8 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </select>
         <select v-model="category" aria-label="词条或挂靠类型">
           <option value="">全部对象</option>
-          <option v-for="id in categories" :key="id" :value="id">
-            {{ categoryName(id) }} ({{ categoryCounts.get(id) ?? 0 }})
+          <option v-for="id in (browsing ? datasetEntries : categories)" :key="id" :value="id">
+            {{ categoryName(id) }} {{ browsing ? '' : '(' + (categoryCounts.get(id) ?? 0) + ')' }}
           </option>
         </select>
         <select v-if="!queueMode" v-model="chapter" aria-label="章节">
@@ -640,7 +611,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <option v-for="c in chapters" :key="c.id" :value="c.id">{{ c.title }}</option>
         </select>
         <label class="search"><Search :size="15" /><input v-model="query" type="search" placeholder="搜索原文或词条" /></label>
-        <button class="icon" title="清除筛选" @click="layer = category = chapter = status = query = ''"><RotateCcw :size="14" /></button>
+        <button class="icon" title="清除筛选" @click="layer = category = chapter = status = query = ''; if (browsing) { training?.clearFilters() }"><RotateCcw :size="14" /></button>
         <div v-if="!queueMode" class="mode-switch sort-switch" role="group" aria-label="排序方式">
           <button
             type="button"
@@ -982,6 +953,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                     :title="layers[r.layer] + ' · ' + categoryName(r.category) + ' · ' + states[r.status]"
                   >
                     <template v-if="detailsMap.get(r.id)">
+                    <small v-if="r.number">#{{ String(r.number).padStart(3, '0') }} · </small>
                       <span
                         v-for="(seg, idx) in rowSegments(detailsMap.get(r.id)!)"
                         :key="idx"

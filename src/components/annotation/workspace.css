@@ -7,6 +7,8 @@
 }
 .annotation * { box-sizing: border-box; }
 .dataset { border-bottom: 1px solid var(--border-color); max-height: 42vh; overflow: auto; flex-shrink: 0; }
+.dataset .pool { position:fixed; inset:8vh 5vw; z-index:20; overflow:auto; background:var(--bg-primary); border:1px solid var(--border-color); border-radius:12px; box-shadow:0 0 0 100vmax #14203a40; padding:12px; }
+.dataset .pool .grid-scroll { max-height:48vh; }
 .dataset .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 20px; }
 .dataset .tools > * { max-width: 100%; overflow-wrap: anywhere; }
 .dataset .split-ratio-box { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }

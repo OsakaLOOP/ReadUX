@@ -172,6 +172,40 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   watch(showTableGloss, (v) => writePref("readux.annotation.tableGloss", String(v)));
 
   const queueMode = ref("");
+  const browsing = computed(() => queueMode.value === "browse");
+  const dataset = ref<Record<string, unknown>>({});
+  const datasetCounts = ref({ pending: 0, confirmed: 0, review: 0, doubt: 0, skipped: 0 });
+  const datasetPage = ref(0);
+  let browseSeq = 0;
+  let browseTimer: ReturnType<typeof setTimeout>;
+  async function browse(index = 0) {
+    const seq = ++browseSeq;
+    const draw = { ...dataset.value, mode: "browse", amount: pageSize, offset: index * pageSize,
+      status: status.value, category: category.value, keyword: query.value.trim(), layer: layer.value };
+    try {
+      const result = await call<{ rows: AnnotationRow[]; counts: typeof datasetCounts.value }>("training_draw", { draw });
+      if (disposed || !browsing.value || seq !== browseSeq) return;
+      datasetCounts.value = result.counts;
+      datasetPage.value = index;
+      if (!result.rows.length && index) return void browse(index - 1);
+      setRows(result.rows);
+    } catch (e) { if (seq === browseSeq) error.value = String(e); }
+  }
+  function showDataset(filters: Record<string, unknown>, entry: string, state: Status | "", index = 0) {
+    queueMode.value = "browse";
+    queueTitle.value = splitNames[String(filters.split)] ?? "全部数据集";
+    dataset.value = filters;
+    category.value = entry;
+    chapter.value = "";
+    status.value = state;
+    datasetPage.value = index;
+  }
+  watch([dataset, category, query, status, layer], ([next], [prev]) => {
+    if (!browsing.value) return;
+    ++browseSeq;
+    clearTimeout(browseTimer);
+    browseTimer = setTimeout(() => void browse(next !== prev ? datasetPage.value : 0), query.value ? 160 : 0);
+  });
   const syncing = ref(false);
   const noteDrafts = ref(new Map<number, string>()).value;
   const noteKey = (d: AnnotationDetail) => `readux.note.${d.book_id}.${d.id}`;
@@ -237,6 +271,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     return queueMode.value ? list : sortAnnotationRows(list, sortMode.value, randomSeed.value);
   });
   const counts = computed(() => {
+    if (browsing.value) return datasetCounts.value;
     if (!queueMode.value) {
       const sc = serverFacets.value.status_counts;
       return {
@@ -252,16 +287,18 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     return values;
   });
   const scopeTotal = computed(() =>
+    browsing.value ? Object.values(datasetCounts.value).reduce((a,b) => a+b,0) :
     queueMode.value ? scope.value.length : serverFacets.value.status_counts.total,
   );
   const filtered = computed(() =>
     queueMode.value ? scope.value.filter((r) => !status.value || r.status === status.value) : rows.value,
   );
   const filteredTotal = computed(() =>
+    browsing.value ? (status.value ? datasetCounts.value[status.value] : scopeTotal.value) :
     queueMode.value ? filtered.value.length : serverTotal.value,
   );
   const hasAnySamples = computed(() =>
-    queueMode.value
+    browsing.value ? true : queueMode.value
       ? rows.value.length > 0
       : bookTotalSamples.value > 0 || serverTotal.value > 0 || rows.value.length > 0,
   );
@@ -270,6 +307,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const pending = computed(() => filtered.value.filter((r) => r.status === "pending"));
   const doubtInScope = computed(() => filtered.value.filter((r) => r.status === "doubt"));
   const position = computed(() => {
+    if (browsing.value) return datasetPage.value * pageSize + Math.max(0, rows.value.findIndex(r => r.id === currentId.value));
     if (queueMode.value) {
       return filtered.value.findIndex((r) => r.id === currentId.value);
     }
@@ -277,7 +315,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     return idx >= 0 ? serverPage.value * pageSize + idx : 0;
   });
   const current = computed(() =>
-    queueMode.value
+    queueMode.value && !browsing.value
       ? filtered.value[position.value]
       : rows.value.find((r) => r.id === currentId.value),
   );
@@ -381,7 +419,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  function setRows(list: AnnotationRow[], focus = 0) {
+  function setRows(list: AnnotationRow[], focus = 0, details: AnnotationDetail[] = []) {
     requestId++;
     inFlightDetailIds = new Set();
     if (!focus) {
@@ -393,7 +431,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       const old = detailsMap.value.get(focus);
       if (old && note.value !== old.note) noteDrafts.set(focus, note.value);
     }
-    detailsMap.value = new Map();
+    detailsMap.value = new Map(details.map(d => [d.id, d]));
     detail.value = undefined;
     undoStack.value = [];
     rows.value = list;
@@ -401,7 +439,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     void ensureVisibleDetails();
   }
 
-  async function runQueue(group: Pick<Group, "category" | "genre" | "split">, mode: string, amount: number, plan?: Map<Group, number>, prepared?: AnnotationRow[]) {
+  async function runQueue(group: Pick<Group, "category" | "genre" | "split">, mode: string, amount: number, plan?: Map<Group, number>, prepared?: AnnotationRow[], details?: AnnotationDetail[]) {
     if (opening.value || backgroundTask.value) return;
     error.value = "";
     opening.value = true;
@@ -418,19 +456,19 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       for (let i = 0; batches.some(b => i < b.length); i++) {
         for (const b of batches) if (i < b.length) list.push(b[i]);
       }
-      if (mode === "pilot") await updateOverview();
+      if (mode === "pilot" && !prepared) await updateOverview();
       opening.value = false;
       if (!list.length) {
         message.value = "该分组暂无待处理样本";
         return;
       }
       suppressFilterWatch = true;
-      queueMode.value = mode;
+      queueMode.value = mode === "browse" ? "queue" : mode;
       queueTitle.value = [categoryName(entry), plan ? "跨体裁" : genre, splitNames[split] ?? split].join(" · ");
       category.value = chapter.value = query.value = status.value = layer.value = "";
       suppressFilterWatch = false;
       message.value = `已加载 ${list.length} 条样本`;
-      setRows(list);
+      setRows(list, 0, details);
       if (mode === "synthesis") {
         limit.value = list.length;
         ask(true);
@@ -753,10 +791,11 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
 
   const pageSize = 40;
   const page = computed(() =>
+    browsing.value ? datasetPage.value :
     queueMode.value ? Math.max(0, Math.floor(Math.max(0, position.value) / pageSize)) : serverPage.value,
   );
   const visible = computed(() =>
-    queueMode.value ? filtered.value.slice(page.value * pageSize, (page.value + 1) * pageSize) : rows.value,
+    queueMode.value && !browsing.value ? filtered.value.slice(page.value * pageSize, (page.value + 1) * pageSize) : rows.value,
   );
 
   const visibleDetails = computed(() => visible.value.map((r) => detailsMap.value.get(r.id)));
@@ -780,6 +819,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     const totalCount = filteredTotal.value;
     if (totalCount <= 0) return;
     const clamped = Math.max(0, Math.min(index, totalCount - 1));
+    if (browsing.value) {
+      const target = Math.floor(clamped / pageSize);
+      if (target === datasetPage.value) currentId.value = rows.value[clamped % pageSize]?.id ?? 0;
+      else void browse(target);
+      return;
+    }
     if (queueMode.value) {
       const row = filtered.value[clamped];
       if (row) currentId.value = row.id;
@@ -847,7 +892,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
   watch(layer, () => {
-    const hadCategory = category.value !== "";
+    const hadCategory = !browsing.value && category.value !== "";
     if (hadCategory) {
       suppressFilterWatch = true;
       category.value = "";
@@ -1048,6 +1093,11 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         }
         overview.value = { ...overview.value, groups: overview.value.groups.map(g => g === group ? next : g) };
       }
+    }
+    if (prev && browsing.value && prev.status !== d.status) {
+      datasetCounts.value[prev.status]--;
+      datasetCounts.value[d.status]++;
+      if (status.value) void browse(datasetPage.value);
     }
     if (prev && !queueMode.value && prev.status !== d.status) {
       const sc = { ...serverFacets.value.status_counts };
@@ -1813,6 +1863,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   });
 
   return {
+    browsing, showDataset, datasetPage,
     queueMode, queueTitle, runQueue, busy, registry, synthesis, overview, updateOverview, call, sync, refreshUnit, refreshTargeted, refreshStaleUnits, reanchorBook, bookVersionStatus, envInfo, writeProtection, isReadOnlyProtected, readOnlyReason, backgroundTask, cancelBackgroundTask, keepUnmatched, staleUnitCount, archiveSample, exportSets, setSampleSplit, evaluation,
     book, viewMode, sortMode, autoConfirm, showTableGloss, chapters, total, done, rows,
     opening, extracting, syncing, suggesting, exporting, savingIds, stoppingSuggest, loadingDetails,
