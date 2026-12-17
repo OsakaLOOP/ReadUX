@@ -452,17 +452,27 @@ pub fn run() {
             }
 
             let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+            let data = std::env::var_os("READUX_DATA_DIR")
+                .map(PathBuf::from)
+                .unwrap_or(app.path().app_data_dir()?);
             let paths = if cfg!(debug_assertions) {
-                ResourcePaths::development(&root)
+                let mut dev = ResourcePaths::development(&root);
+                dev.provider_config = data.join("providers.local.json");
+                dev.dictionaries = data.join("dicts");
+                if std::env::var_os("READUX_FROZEN_STORE").is_none() {
+                    let store = data.join("frozen-sources.sqlite");
+                    if dev.frozen_store != store && dev.frozen_store.is_file() {
+                        dev.extra_frozen_stores.push(dev.frozen_store);
+                    }
+                    dev.frozen_store = store;
+                }
+                dev
             } else {
                 let resources = app.path().resource_dir()?;
                 let portable = std::env::current_exe()?
                     .parent()
                     .ok_or("程序目录无效")?
                     .to_path_buf();
-                let data = std::env::var_os("READUX_DATA_DIR")
-                    .map(PathBuf::from)
-                    .unwrap_or(app.path().app_data_dir()?);
                 let bundled = |relative: &str| {
                     let local = portable.join(relative);
                     if local.exists() {
@@ -531,9 +541,6 @@ pub fn run() {
                         ),
                 }
             };
-            let data = std::env::var_os("READUX_DATA_DIR")
-                .map(PathBuf::from)
-                .unwrap_or(app.path().app_data_dir()?);
             let library = app.path().document_dir()?.join("ReadUX Library");
             let reader =
                 Arc::new(ReaderEngine::new(paths, library, data).map_err(std::io::Error::other)?);

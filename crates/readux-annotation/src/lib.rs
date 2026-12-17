@@ -64,7 +64,7 @@ impl Workspace {
         let read_pool = SqliteReadPool::new_with_setup(path.clone(), register_sqlite_functions);
         let allow_older = std::env::var("READUX_ALLOW_OLDER_CATALOG")
             .ok()
-            .is_some_and(|v| matches!(v.trim(), "1" | "true" | "TRUE"));
+            .is_none_or(|v| !matches!(v.trim(), "0" | "false" | "FALSE"));
         Self {
             path,
             read_pool,
