@@ -165,7 +165,9 @@ pub(super) fn run_collocation_pass(
             {
                 pred_ms.pop();
             }
-            let mut pred_end_m = *pred_ms.last().unwrap();
+            let Some(mut pred_end_m) = pred_ms.last().copied() else {
+                continue;
+            };
             let mut pred_range = [ctx.morphemes[pred_m].char_range[0], ctx.morphemes[pred_end_m].char_range[1]];
 
             let mut evaluated_inflection = None;
