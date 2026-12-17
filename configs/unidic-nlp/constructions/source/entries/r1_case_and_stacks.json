@@ -82,52 +82,7 @@
       ],
       "review_status": "reviewed"
     },
-    {
-      "id": "relation.case.yori",
-      "canonical_form": "〜より",
-      "function_title": "比较基准",
-      "category_label_override": "格助词",
-      "register": "通用",
-      "jlpt": "N4",
-      "composition_pattern": "{source} ＋ {marker} → {target}",
-      "summary": {
-        "generic": "标示比较的参照基准；在书面语中亦可标示时间或空间的起点。",
-        "contextual_template": "以「{source}」作为比较参照基准来衡量「{target}」。"
-      },
-      "senses": [
-        {
-          "id": "comparison_base",
-          "title": "比较基准",
-          "generic": "引出作为对比标准的参照项。",
-          "contextual_template": "将「{source}」设为比较基准，说明相对其而言「{target}」。"
-        },
-        {
-          "id": "source_origin",
-          "title": "书面起点",
-          "generic": "在正式通知或书面语中替代「から」标示时间、地点或发件人起点。",
-          "contextual_template": "在书面语中说明「{target}」以「{source}」为起点。"
-        }
-      ],
-      "connections": [
-        {
-          "id": "nom_yori",
-          "text": "名词／小句 ＋ より"
-        }
-      ],
-      "usage_notes": [
-        "常与「ほうが」呼应构成比较句「AよりBのほうが〜」。"
-      ],
-      "contrast_notes": [
-        "表比较时「より」标示参照标准；「ほど」多用于否定比较表示程度不及。"
-      ],
-      "examples": [
-        {
-          "ja": "昨日より今日は涼しい。",
-          "zh": "今天比昨天凉快。"
-        }
-      ],
-      "review_status": "reviewed"
-    },
+
     {
       "id": "relation.case.zero_temporal",
       "canonical_form": "无标记时间・数量状语",

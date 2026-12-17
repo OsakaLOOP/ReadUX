@@ -4,73 +4,76 @@
   "entry": {
     "id": "relation.case.de",
     "canonical_form": "〜で",
-    "function_title": "场所、手段与原因",
-    "category_label_override": "格助词",
+    "function_title": "格助词与断定中顿",
+    "category_label_override": "格助词・助动词",
     "register": "通用",
     "jlpt": "N5",
     "composition_pattern": "{source} ＋ {marker} → {target}",
     "summary": {
-      "generic": "标示动作发生的场所、手段材料、伴随方式、原因理由或限定范围；无后续谓语时表时间背景或断定中顿省略。",
-      "contextual_template": "说明「{source}」在「{target}」中充当动作场所、手段材料、方式状态、原因或限定范围。"
+      "generic": "说明动作的场合、手段、状态、参与者、原因或限度，也用于连接两个判断。",
+      "contextual_template": "结合上下文判断「{source}」在句中的作用。"
     },
     "senses": [
       {
         "id": "location_action",
-        "title": "动作场所",
-        "generic": "标示动态行为、事件或活动发生的具体地点与空间场景。",
-        "contextual_template": "说明「{target}」发生在「{source}」这一场所。"
+        "title": "场所与场合",
+        "generic": "表示动作或事件发生的地点、情境或过程中的某个阶段。",
+        "contextual_template": "「{target}」发生在「{source}」。"
       },
       {
         "id": "means_tool",
         "title": "手段与材料",
-        "generic": "标示实施动作所借助的工具、交通方式、语言媒介、方法或制作原料。",
-        "contextual_template": "说明借助「{source}」这一手段、工具或材料完成「{target}」。"
+        "generic": "表示工具、交通方式、语言、媒介、策略或原料。",
+        "contextual_template": "借助「{source}」完成「{target}」。"
       },
       {
         "id": "manner_state",
-        "title": "方式与伴随状态",
-        "generic": "标示动作实施时主体的状态、人数形态、装束或动作方式。",
-        "contextual_template": "说明以「{source}」的状态或形态进行「{target}」。"
+        "title": "方式与状态",
+        "generic": "描写动作发生时的装束、神态、声音、心态或费力程度。",
+        "contextual_template": "以「{source}」所描述的状态进行「{target}」。"
+      },
+      {
+        "id": "acting_party",
+        "title": "实施主体与人数",
+        "generic": "指明负责行动的一方、组织或共同参与的人数。",
+        "contextual_template": "「{source}」说明谁参与「{target}」或有几人参与。"
       },
       {
         "id": "cause_reason",
-        "title": "原因理由",
-        "generic": "标示引发某事态、变化或结果的客观原因与自然因素。",
-        "contextual_template": "说明「{target}」是由「{source}」这一原因引发的。"
+        "title": "原因与理由",
+        "generic": "表示引发事件、变化或感受的原因。",
+        "contextual_template": "「{source}」引发了「{target}」。"
       },
       {
         "id": "scope_limit",
-        "title": "范围与基准",
-        "generic": "标示时间期限、数量总计、价格额度、组织群体或比较范围的边界。",
-        "contextual_template": "将「{target}」限定在「{source}」的范围、期限或额度内。"
-      },
-      {
-        "id": "temporal_or_ellipsis",
-        "title": "时间背景・句末省略",
-        "generic": "接在时间词后且无后续谓语，交代时间背景或构成口语句末留白。",
-        "contextual_template": "以「{source}」交代时间背景并留白收尾。"
+        "title": "范围、限度与基准",
+        "generic": "限定比较范围、时间、金额或数量，也可给出计价或判断的标准。",
+        "contextual_template": "「{source}」给出范围、限度或判断标准。"
       },
       {
         "id": "ellipsis_or_copula",
-        "title": "断定中顿・句末省略",
-        "generic": "充当名词或形容动词的断定连用形「で」，在句末或停顿处省略后续陈述。",
-        "contextual_template": "对「{source}」作断定中顿并省略后续陈述。"
+        "title": "断定中顿",
+        "generic": "「だ」的连用形，表示前一判断暂告一段落，随后接另一分句或省略下文。",
+        "contextual_template": "用「{source}」作判断，话语在此停顿或转入下句。"
       }
     ],
     "connections": [
       {
         "id": "nom_de",
         "text": "名词／场所词／数量词 ＋ で"
+      },
+      {
+        "id": "copula_de",
+        "text": "名词／形容动词词干 ＋ で（断定中顿）"
       }
     ],
     "usage_notes": [
-      "动态行为发生的场所用「で」（図書館で勉強する），静态存在的位置用「に」（図書館に本がある）；但「パーティーがある」「地震がある」等事件发生场所用「で」。",
-      "表原料时，外观保留原料形态常用「で」（木で机を作る），发生质变常改用「から」（ブドウからワインを作る）。",
-      "句末以「〜で。」收束且无目标谓语时，多为断定中顿留白或交代背景。"
+      "「図書館で勉強する」说明动作发生的地点。「図書館に本がある」说明物品所在的位置。",
+      "「彼は教師で、妻は医師だ」中，前半句可以独立说成「彼は教師だ」。"
     ],
     "contrast_notes": [
-      "「電車で行く」（手段与材料）侧重借助工具；「一人で行く」「裸足で歩く」（方式与伴随状态）侧重主体的伴随形态。",
-      "「病気で休む」（原因理由）多接客观事件或状态名词，后项通常不带强烈主观意志命令。"
+      "「電車で行く」说明交通工具，「裸足で行く」描写状态，「一人で行く」说明人数。",
+      "「学校で会う」指见面的地点，「学校で決める」在校方负责决定时指实施主体。"
     ],
     "examples": [
       {
@@ -92,6 +95,14 @@
       {
         "ja": "この仕事は三日で終わる。",
         "zh": "这项工作三天就能完成。"
+      },
+      {
+        "ja": "二人で荷物を運んだ。",
+        "zh": "两个人一起搬了行李。"
+      },
+      {
+        "ja": "兄は学生で、妹は会社員だ。",
+        "zh": "哥哥是学生，妹妹是公司职员。"
       }
     ],
     "review_status": "reviewed"
@@ -101,42 +112,26 @@
     "entry_id": "relation.case.de",
     "target_kind": "case_relation",
     "short_label": "场所",
-    "refined_role_title": "场所与手段",
+    "refined_role_title": "场所与场合",
     "preserves_l7_label": false,
     "priority": 100,
     "default_sense_id": "location_action",
     "sense_branches": [
-      {
-        "id": "b.de.temporal_or_ellipsis",
-        "resolution": "hard",
-        "when": "pred.is_absent & (arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints))",
-        "sense_id": "temporal_or_ellipsis",
-        "short_label": "时间",
-        "refined_role_title": "时间背景・句末省略",
-        "preserves_l7_label": false,
-        "status": "candidate"
-      },
-      {
-        "id": "b.de.ellipsis_or_copula",
-        "resolution": "hard",
-        "when": "pred.is_absent",
-        "sense_id": "ellipsis_or_copula",
-        "short_label": "省略",
-        "refined_role_title": "断定中顿・句末省略",
-        "preserves_l7_label": false,
-        "status": "candidate"
-      },
       {
         "id": "b.de.location_action",
         "resolution": "candidate",
         "when": "arg.entity_prefix in ['City', 'Province', 'Country', 'Facility', 'Location', 'Organization']",
         "sense_id": "location_action",
         "candidate_sense_ids": [
+          "means_tool",
+          "manner_state",
+          "acting_party",
+          "cause_reason",
           "scope_limit",
-          "means_tool"
+          "ellipsis_or_copula"
         ],
         "short_label": "场所",
-        "refined_role_title": "动作场所",
+        "refined_role_title": "场所与场合",
         "preserves_l7_label": false,
         "status": "candidate"
       },
@@ -146,8 +141,12 @@
         "when": "arg.entity_prefix in ['Product', 'Vehicle', 'Language']",
         "sense_id": "means_tool",
         "candidate_sense_ids": [
+          "location_action",
           "manner_state",
-          "cause_reason"
+          "acting_party",
+          "cause_reason",
+          "scope_limit",
+          "ellipsis_or_copula"
         ],
         "short_label": "手段",
         "refined_role_title": "手段与材料",
@@ -160,11 +159,15 @@
         "when": "arg.entity_prefix in ['Numex', 'Money', 'Period']",
         "sense_id": "scope_limit",
         "candidate_sense_ids": [
+          "location_action",
+          "means_tool",
           "manner_state",
-          "means_tool"
+          "acting_party",
+          "cause_reason",
+          "ellipsis_or_copula"
         ],
         "short_label": "范围",
-        "refined_role_title": "范围与基准",
+        "refined_role_title": "范围、限度与基准",
         "preserves_l7_label": false,
         "status": "candidate"
       },
@@ -176,11 +179,13 @@
         "candidate_sense_ids": [
           "means_tool",
           "manner_state",
+          "acting_party",
           "cause_reason",
-          "scope_limit"
+          "scope_limit",
+          "ellipsis_or_copula"
         ],
         "short_label": "场所",
-        "refined_role_title": "动作场所与手段",
+        "refined_role_title": "场所与场合",
         "preserves_l7_label": false,
         "status": "candidate"
       }
@@ -197,8 +202,10 @@
       "location_action",
       "means_tool",
       "manner_state",
+      "acting_party",
       "cause_reason",
-      "scope_limit"
+      "scope_limit",
+      "ellipsis_or_copula"
     ],
     "sense_display_map": {
       "location_action": {
@@ -210,22 +217,22 @@
       "manner_state": {
         "short_label": "方式"
       },
+      "acting_party": {
+        "short_label": "主体"
+      },
       "cause_reason": {
         "short_label": "原因"
       },
       "scope_limit": {
         "short_label": "范围"
       },
-      "temporal_or_ellipsis": {
-        "short_label": "时间"
-      },
       "ellipsis_or_copula": {
-        "short_label": "省略"
+        "short_label": "断定"
       }
     }
   },
   "rubric": {
-    "version": 1,
-    "prompt": "判定格助词「で」(relation.case.de) 的核心语义功能：\n1. location_action（动作场所）：动态行为或事件发生的地点/场景（図書館で勉強する、公園で遊ぶ、会場で式が行われる、海で泳ぐ）。\n2. means_tool（手段与材料）：工具、交通方式、语言媒介、方法或原料（ペンで書く、電車で行く、日本語で話す、木で作る、メールで連絡する）。\n3. manner_state（方式与伴随状态）：主体实施动作时的姿态、情绪、着装、人数或方式（笑顔で迎える、一人で暮らす、全員で協力する、裸足で歩く、大声で叫ぶ、そのままの格好で出る）。\n4. cause_reason（原因理由）：导致事件、变化或结果的客观因素（台風で中止になった、病気で休む、過労で倒れる、ちょっとした誤解で喧嘩した）。\n5. scope_limit（范围与基准）：时间期限、价格额度、数量限度或比较范围（三日で終わる、五百円で買う、クラスで一番、日本で最も高い、これくらいで十分だ）。\n6. temporal_or_ellipsis / ellipsis_or_copula：仅在句末省略后续谓语时由确定性分支承接，常规有谓语单句在以上 5 项中选择。\n边界说明：形容动词/名词断定连用形接后续分句（「静かで過ごしやすい」）归 relation.mod.te_clause；叠加「では」「でも」「だけで」由对应叠加条目处理。"
+    "version": 2,
+    "prompt": "场所与场合（location_action）表示动作或事件发生的地点、情境或过程中的某个阶段。\n手段与材料（means_tool）表示工具、交通方式、语言、媒介、策略或原料。\n方式与状态（manner_state）描写动作发生时的装束、神态、声音、心态或费力程度。\n实施主体与人数（acting_party）指明负责行动的一方、组织或共同参与的人数。\n原因与理由（cause_reason）表示引发事件、变化或感受的原因。\n范围、限度与基准（scope_limit）限定比较范围、时间、金额或数量，也可给出计价或判断的标准。\n断定中顿（ellipsis_or_copula）「だ」的连用形，表示前一判断暂告一段落，随后接另一分句或省略下文。\n先判断前项能否独立作谓语。「僕は隊長で」「非常に不評判で」「間口が十間で蔵が五つ」「質でね」归断定中顿，包括省略和暗含因果的判断。停顿、逗号和远处的谓语只作参考。直接修饰动作时，区分场合「途中で出逢う」、工具或原料「枝で作る」、伴随状态「裸足で」「大声で」「ようやくの思いで」。组织负责行动或表示参与人数时选实施主体，如「警察で調べる」「主人の方で」「一人で」。引起结果或感受的「風邪で休む」「袷一枚で寒い」归原因。比较范围、耗时、价格、判断条件如「世界で一番」「三日で」「千円で買う」「云いようで」归范围、限度与基准。区分指地点的「そこで」与表顺承的接续词。排除接续词、固定词「碌でなし」、断定敬语「何でいらっしゃいますか」及已独立解释的复合表达。"
   }
 }

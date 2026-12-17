@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-entries.v3",
-  "catalog_revision": "bfbf1d06c1e76536",
+  "catalog_revision": "a4f198ba325351ec",
   "category_labels": {
     "compound_postposition": "复合格助词",
     "clausal_connective": "从句接续",
@@ -14598,52 +14598,6 @@
       ],
       "inflection_variants": []
     },
-    "relation.case.yori": {
-      "id": "relation.case.yori",
-      "canonical_form": "〜より",
-      "function_title": "比较基准",
-      "category_label_override": "格助词",
-      "register": "通用",
-      "jlpt": "N4",
-      "composition_pattern": "{source} ＋ {marker} → {target}",
-      "summary": {
-        "generic": "标示比较的参照基准；在书面语中亦可标示时间或空间的起点。",
-        "contextual_template": "以「{source}」作为比较参照基准来衡量「{target}」。"
-      },
-      "senses": [
-        {
-          "id": "comparison_base",
-          "title": "比较基准",
-          "generic": "引出作为对比标准的参照项。",
-          "contextual_template": "将「{source}」设为比较基准，说明相对其而言「{target}」。"
-        },
-        {
-          "id": "source_origin",
-          "title": "书面起点",
-          "generic": "在正式通知或书面语中替代「から」标示时间、地点或发件人起点。",
-          "contextual_template": "在书面语中说明「{target}」以「{source}」为起点。"
-        }
-      ],
-      "connections": [
-        {
-          "id": "nom_yori",
-          "text": "名词／小句 ＋ より"
-        }
-      ],
-      "usage_notes": [
-        "常与「ほうが」呼应构成比较句「AよりBのほうが〜」。"
-      ],
-      "contrast_notes": [
-        "表比较时「より」标示参照标准；「ほど」多用于否定比较表示程度不及。"
-      ],
-      "examples": [
-        {
-          "ja": "昨日より今日は涼しい。",
-          "zh": "今天比昨天凉快。"
-        }
-      ],
-      "inflection_variants": []
-    },
     "relation.case.zero_temporal": {
       "id": "relation.case.zero_temporal",
       "canonical_form": "无标记时间・数量状语",
@@ -16147,73 +16101,76 @@
     "relation.case.de": {
       "id": "relation.case.de",
       "canonical_form": "〜で",
-      "function_title": "场所、手段与原因",
-      "category_label_override": "格助词",
+      "function_title": "格助词与断定中顿",
+      "category_label_override": "格助词・助动词",
       "register": "通用",
       "jlpt": "N5",
       "composition_pattern": "{source} ＋ {marker} → {target}",
       "summary": {
-        "generic": "标示动作发生的场所、手段材料、伴随方式、原因理由或限定范围；无后续谓语时表时间背景或断定中顿省略。",
-        "contextual_template": "说明「{source}」在「{target}」中充当动作场所、手段材料、方式状态、原因或限定范围。"
+        "generic": "说明动作的场合、手段、状态、参与者、原因或限度，也用于连接两个判断。",
+        "contextual_template": "结合上下文判断「{source}」在句中的作用。"
       },
       "senses": [
         {
           "id": "location_action",
-          "title": "动作场所",
-          "generic": "标示动态行为、事件或活动发生的具体地点与空间场景。",
-          "contextual_template": "说明「{target}」发生在「{source}」这一场所。"
+          "title": "场所与场合",
+          "generic": "表示动作或事件发生的地点、情境或过程中的某个阶段。",
+          "contextual_template": "「{target}」发生在「{source}」。"
         },
         {
           "id": "means_tool",
           "title": "手段与材料",
-          "generic": "标示实施动作所借助的工具、交通方式、语言媒介、方法或制作原料。",
-          "contextual_template": "说明借助「{source}」这一手段、工具或材料完成「{target}」。"
+          "generic": "表示工具、交通方式、语言、媒介、策略或原料。",
+          "contextual_template": "借助「{source}」完成「{target}」。"
         },
         {
           "id": "manner_state",
-          "title": "方式与伴随状态",
-          "generic": "标示动作实施时主体的状态、人数形态、装束或动作方式。",
-          "contextual_template": "说明以「{source}」的状态或形态进行「{target}」。"
+          "title": "方式与状态",
+          "generic": "描写动作发生时的装束、神态、声音、心态或费力程度。",
+          "contextual_template": "以「{source}」所描述的状态进行「{target}」。"
+        },
+        {
+          "id": "acting_party",
+          "title": "实施主体与人数",
+          "generic": "指明负责行动的一方、组织或共同参与的人数。",
+          "contextual_template": "「{source}」说明谁参与「{target}」或有几人参与。"
         },
         {
           "id": "cause_reason",
-          "title": "原因理由",
-          "generic": "标示引发某事态、变化或结果的客观原因与自然因素。",
-          "contextual_template": "说明「{target}」是由「{source}」这一原因引发的。"
+          "title": "原因与理由",
+          "generic": "表示引发事件、变化或感受的原因。",
+          "contextual_template": "「{source}」引发了「{target}」。"
         },
         {
           "id": "scope_limit",
-          "title": "范围与基准",
-          "generic": "标示时间期限、数量总计、价格额度、组织群体或比较范围的边界。",
-          "contextual_template": "将「{target}」限定在「{source}」的范围、期限或额度内。"
-        },
-        {
-          "id": "temporal_or_ellipsis",
-          "title": "时间背景・句末省略",
-          "generic": "接在时间词后且无后续谓语，交代时间背景或构成口语句末留白。",
-          "contextual_template": "以「{source}」交代时间背景并留白收尾。"
+          "title": "范围、限度与基准",
+          "generic": "限定比较范围、时间、金额或数量，也可给出计价或判断的标准。",
+          "contextual_template": "「{source}」给出范围、限度或判断标准。"
         },
         {
           "id": "ellipsis_or_copula",
-          "title": "断定中顿・句末省略",
-          "generic": "充当名词或形容动词的断定连用形「で」，在句末或停顿处省略后续陈述。",
-          "contextual_template": "对「{source}」作断定中顿并省略后续陈述。"
+          "title": "断定中顿",
+          "generic": "「だ」的连用形，表示前一判断暂告一段落，随后接另一分句或省略下文。",
+          "contextual_template": "用「{source}」作判断，话语在此停顿或转入下句。"
         }
       ],
       "connections": [
         {
           "id": "nom_de",
           "text": "名词／场所词／数量词 ＋ で"
+        },
+        {
+          "id": "copula_de",
+          "text": "名词／形容动词词干 ＋ で（断定中顿）"
         }
       ],
       "usage_notes": [
-        "动态行为发生的场所用「で」（図書館で勉強する），静态存在的位置用「に」（図書館に本がある）；但「パーティーがある」「地震がある」等事件发生场所用「で」。",
-        "表原料时，外观保留原料形态常用「で」（木で机を作る），发生质变常改用「から」（ブドウからワインを作る）。",
-        "句末以「〜で。」收束且无目标谓语时，多为断定中顿留白或交代背景。"
+        "「図書館で勉強する」说明动作发生的地点。「図書館に本がある」说明物品所在的位置。",
+        "「彼は教師で、妻は医師だ」中，前半句可以独立说成「彼は教師だ」。"
       ],
       "contrast_notes": [
-        "「電車で行く」（手段与材料）侧重借助工具；「一人で行く」「裸足で歩く」（方式与伴随状态）侧重主体的伴随形态。",
-        "「病気で休む」（原因理由）多接客观事件或状态名词，后项通常不带强烈主观意志命令。"
+        "「電車で行く」说明交通工具，「裸足で行く」描写状态，「一人で行く」说明人数。",
+        "「学校で会う」指见面的地点，「学校で決める」在校方负责决定时指实施主体。"
       ],
       "examples": [
         {
@@ -16235,6 +16192,14 @@
         {
           "ja": "この仕事は三日で終わる。",
           "zh": "这项工作三天就能完成。"
+        },
+        {
+          "ja": "二人で荷物を運んだ。",
+          "zh": "两个人一起搬了行李。"
+        },
+        {
+          "ja": "兄は学生で、妹は会社員だ。",
+          "zh": "哥哥是学生，妹妹是公司职员。"
         }
       ],
       "inflection_variants": []
@@ -16562,63 +16527,63 @@
       "jlpt": "N5",
       "composition_pattern": "{source} ＋ {marker} → {target}",
       "summary": {
-        "generic": "标示存在场所、时间点、移动终点、动作对象、变化结果、被动施事、移动目的、方式样态或原因基准。",
-        "contextual_template": "说明「{source}」在「{target}」中充当存在场所、时间点、目标对象、变化结果、方式或基准。"
+        "generic": "表示所在、着点、时间、对象、主体、结果、目的、方式、诱因或比例。",
+        "contextual_template": "结合上下文判断「{source}」在句中的作用。"
       },
       "senses": [
         {
           "id": "location_exist",
-          "title": "存在场所",
-          "generic": "搭配存在、居住、停留或静态分布类谓语，标示人或事物所在的地点。",
-          "contextual_template": "说明「{target}」所描述的存在或停留状态位于「{source}」。"
+          "title": "存在与停留场所",
+          "generic": "表示人或事物存在、停留、居住或被发现的位置。",
+          "contextual_template": "「{source}」是存在或停留的地点。"
         },
         {
           "id": "time_point",
-          "title": "时间点",
-          "generic": "接在具体时刻、日期、年份或时期后，标示事件发生的时间定位。",
-          "contextual_template": "说明事件「{target}」发生在「{source}」这一时点。"
+          "title": "时间与顺序",
+          "generic": "表示发生的时点、反复出现的时间节点或先后次序。",
+          "contextual_template": "「{source}」说明「{target}」的时间或次序。"
         },
         {
           "id": "goal_destination",
-          "title": "移动终点",
-          "generic": "搭配移动、到达、进入或附着类动词，标示动作最终抵达的目标地点或位置。",
-          "contextual_template": "说明移动或附着动作「{target}」抵达「{source}」。"
+          "title": "终点与附着点",
+          "generic": "表示移动的方向、到达点或放置、接触、附着的位置。",
+          "contextual_template": "「{source}」是移动、放置或接触的目标位置。"
         },
         {
           "id": "target_recipient",
-          "title": "动作对象",
-          "generic": "标示授受、传达、接触、心理指向或人际互动所朝向的接收者与对象。",
-          "contextual_template": "说明「{target}」指向或作用于接收对象「{source}」。"
+          "title": "动作与评价对象",
+          "generic": "表示动作指向的对象、授受或交往的另一方，以及评价或比较的对象。",
+          "contextual_template": "「{source}」是动作或评价所指向的对象。"
         },
         {
           "id": "agent_passive",
-          "title": "被动与使役参与者",
-          "generic": "在被动句、使役句或受益表达中，标示实际施事者或被使役执行动作的一方。",
-          "contextual_template": "标明「{source}」是被动或使役句中「{target}」的施事方或执行方。"
+          "title": "施事与能力主体",
+          "generic": "表示被动句的施事者、使役句的执行者，或具有能力、认知和所有权的一方。",
+          "contextual_template": "「{source}」是动作的执行者或能力、认知、持有关系的主体。"
         },
         {
           "id": "result_change",
-          "title": "变化结果",
-          "generic": "搭配「なる」「する」「変わる」等变化或决定类谓语，标示转变后的最终状态或身份。",
-          "contextual_template": "说明经由「{target}」最终变化或确定为「{source}」。"
+          "title": "变化结果与定位",
+          "generic": "表示变化后的状态、身份或人为选定的角色。",
+          "contextual_template": "「{source}」是变化的结果或指定的角色。"
         },
         {
           "id": "purpose",
-          "title": "移动目的",
-          "generic": "接在动词连用形或动作性名词后并与移动动词呼应，标示前往某处所要实施的目的。",
-          "contextual_template": "说明前往「{target}」的目的在于「{source}」。"
+          "title": "目的与用途",
+          "generic": "表示行动的目的或事物的用途。",
+          "contextual_template": "「{source}」说明行动的目的或用途。"
         },
         {
           "id": "manner_state",
           "title": "方式与样态",
-          "generic": "与形容动词词干、拟态词或状态短语结合，描绘动作进行时的状态与方式。",
-          "contextual_template": "说明动作「{target}」以「{source}」的方式或状态展开。"
+          "generic": "表示动作进行时的方式、姿态或所经媒介。",
+          "contextual_template": "以「{source}」所示的方式进行「{target}」。"
         },
         {
           "id": "cause_basis",
-          "title": "原因与基准",
-          "generic": "标示引发心理或生理反应的原因契机，或评价、比例、频率所依据的基准。",
-          "contextual_template": "说明「{source}」构成「{target}」的原因契机或衡量基准。"
+          "title": "原因与比例基准",
+          "generic": "表示触发反应的原因，或计算频率、比例和分配数量的单位。",
+          "contextual_template": "「{source}」是反应的诱因或计算比例的单位。"
         }
       ],
       "connections": [
@@ -16667,6 +16632,26 @@
         {
           "ja": "急な知らせに驚いた。",
           "zh": "对突如其来的消息感到吃惊。"
+        },
+        {
+          "ja": "壁に写真を貼る。",
+          "zh": "把照片贴在墙上。"
+        },
+        {
+          "ja": "体にいい。",
+          "zh": "对身体有益。"
+        },
+        {
+          "ja": "静かに歩く。",
+          "zh": "轻轻地走。"
+        },
+        {
+          "ja": "記念に写真を撮った。",
+          "zh": "拍照留念。"
+        },
+        {
+          "ja": "一日に三回飲む。",
+          "zh": "每天服用三次。"
         }
       ],
       "inflection_variants": []
@@ -16830,6 +16815,68 @@
         {
           "ja": "京都で穏やかな一年を過ごした。",
           "zh": "在京都度过了平静的一年。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "relation.case.yori": {
+      "id": "relation.case.yori",
+      "canonical_form": "〜より",
+      "function_title": "比较、限定与来源",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{source} ＋ {marker} → {target}",
+      "summary": {
+        "generic": "标示比较、排他限定或书面起点与来源关系。",
+        "contextual_template": "说明「{source}」与「{target}」之间的比较、排他或起点来源关系。"
+      },
+      "senses": [
+        {
+          "id": "comparison_base",
+          "title": "比较基准",
+          "generic": "引出衡量程度、差量或先后的参照项，也用于对照两种选择。",
+          "contextual_template": "以「{source}」为参照，说明差异或取舍。"
+        },
+        {
+          "id": "exclusive_limit",
+          "title": "排他限定",
+          "generic": "与否定呼应，表示除此以外没有别的对象或选择。",
+          "contextual_template": "只有「{source}」这一项符合条件。"
+        },
+        {
+          "id": "source_origin",
+          "title": "起点与来源",
+          "generic": "在书面语中相当于「から」，表示时间、空间或范围的起点、发出方或判断依据。",
+          "contextual_template": "说明「{source}」是起点、来源或判断依据。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "nom_yori",
+          "text": "名词／小句 ＋ より"
+        }
+      ],
+      "usage_notes": [
+        "「AよりB」可以比较两者的程度，也可以表示更愿意选择 B。",
+        "「よりほかに〜ない」「より仕方がない」表示只有这一种可能或做法。"
+      ],
+      "contrast_notes": [
+        "「昔より悪くない」比较今昔。「待つよりほかない」表示只能等待。",
+        "「九時より開始」相当于「九時から開始」。「九時より早い」以九点为比较基准。"
+      ],
+      "examples": [
+        {
+          "ja": "昨日より今日は涼しい。",
+          "zh": "今天比昨天凉快。"
+        },
+        {
+          "ja": "返事を待つより仕方がない。",
+          "zh": "只好等候答复。"
+        },
+        {
+          "ja": "事務局よりお知らせします。",
+          "zh": "现由事务局通知大家。"
         }
       ],
       "inflection_variants": []
