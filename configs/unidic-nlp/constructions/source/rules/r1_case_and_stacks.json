@@ -30,20 +30,7 @@
       },
       "status": "reviewed"
     },
-    {
-      "id": "r1.case.yori",
-      "entry_id": "relation.case.yori",
-      "target_kind": "case_relation",
-      "short_label": "基准",
-      "refined_role_title": "比较基准",
-      "preserves_l7_label": false,
-      "priority": 100,
-      "default_sense_id": "comparison_base",
-      "match": {
-        "primary_particle": "より"
-      },
-      "status": "reviewed"
-    },
+
     {
       "id": "r1.case.hodo",
       "entry_id": "relation.case.hodo",

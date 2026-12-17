@@ -13,7 +13,6 @@
     "relation.case.hodo"
   ],
   "fast_local": [
-    "relation.case.yori",
     "relation.stack.dake_de",
     "relation.stack.kara_ha",
     "relation.stack.quote_focus",
@@ -115,9 +114,6 @@
   },
   "hard_branches": {},
   "sense_display_map": {
-    "relation.case.yori::source_origin": {
-      "short_label": "起点"
-    },
     "relation.stack.toka::hedged_quote": {
       "short_label": "转述"
     },

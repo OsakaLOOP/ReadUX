@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "bfbf1d06c1e76536",
-  "catalog_generated_at": 5,
+  "catalog_revision": "a4f198ba325351ec",
+  "catalog_generated_at": 6,
   "entry_revisions": {
     "construction.aida_ni": "f8eca4acbeafae09",
     "construction.amari": "0ee985289bb7dec4",
@@ -318,7 +318,7 @@
     "mgroup.te_shimatta": "784eabca54206838",
     "mgroup.verb_tense_kedo": "2b938cd994c90ee2",
     "mgroup.you_modality_form": "3682417a0e44cb2d",
-    "relation.case.de": "93a412caeac0484e",
+    "relation.case.de": "517f761edf35329e",
     "relation.case.ga": "f84d7a0791e1a083",
     "relation.case.ha": "6684514ec8723a8e",
     "relation.case.he": "c0d1480da6c3d7bb",
@@ -326,10 +326,10 @@
     "relation.case.kara": "b990fea978bf5dab",
     "relation.case.made": "320b1adbaffff66e",
     "relation.case.mo": "2731039a995afc77",
-    "relation.case.ni": "02c2c802f9b0f3a9",
+    "relation.case.ni": "167d872014d35079",
     "relation.case.to": "b0e5ae52d1c9fea3",
     "relation.case.wo": "ec01ea3376c36380",
-    "relation.case.yori": "e9bbe9580a8911f5",
+    "relation.case.yori": "84e378ccbd8ab4f9",
     "relation.case.zero_temporal": "572b96403a98de1d",
     "relation.mod.adnominal_clause": "b2aa2fcf88460338",
     "relation.mod.adverbial_direct": "2bae8530074118f4",
@@ -26089,51 +26089,6 @@
       }
     },
     {
-      "id": "r1.case.yori",
-      "category": "case_and_stack",
-      "entry_id": "relation.case.yori",
-      "target_kind": "case_relation",
-      "short_label": "基准",
-      "refined_role_title": "比较基准",
-      "preserves_l7_label": false,
-      "priority": 100,
-      "clause_relation_kind": null,
-      "default_sense_id": "comparison_base",
-      "related_l4_ops": [],
-      "suppressions": [],
-      "sense_branches": [],
-      "match": {
-        "primary_particle": "より"
-      },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "comparison_base",
-          "source_origin"
-        ],
-        "default_sense_id": "comparison_base",
-        "hard_branches": [],
-        "sense_display_map": {
-          "comparison_base": {
-            "label": "比较基准",
-            "gloss": "引出作为对比标准的参照项。",
-            "short_label": "基准",
-            "refined_role_title": "比较基准",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "source_origin": {
-            "label": "书面起点",
-            "gloss": "在正式通知或书面语中替代「から」标示时间、地点或发件人起点。",
-            "short_label": "起点",
-            "refined_role_title": "书面起点",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
-    },
-    {
       "id": "r1.case.hodo",
       "category": "case_and_stack",
       "entry_id": "relation.case.hodo",
@@ -27938,7 +27893,7 @@
       "entry_id": "relation.case.de",
       "target_kind": "case_relation",
       "short_label": "场所",
-      "refined_role_title": "场所与手段",
+      "refined_role_title": "场所与场合",
       "preserves_l7_label": false,
       "priority": 100,
       "clause_relation_kind": null,
@@ -27947,36 +27902,20 @@
       "suppressions": [],
       "sense_branches": [
         {
-          "id": "b.de.temporal_or_ellipsis",
-          "resolution": "hard",
-          "when": "pred.is_absent & (arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints))",
-          "sense_id": "temporal_or_ellipsis",
-          "short_label": "时间",
-          "refined_role_title": "时间背景・句末省略",
-          "preserves_l7_label": false,
-          "status": "candidate"
-        },
-        {
-          "id": "b.de.ellipsis_or_copula",
-          "resolution": "hard",
-          "when": "pred.is_absent",
-          "sense_id": "ellipsis_or_copula",
-          "short_label": "省略",
-          "refined_role_title": "断定中顿・句末省略",
-          "preserves_l7_label": false,
-          "status": "candidate"
-        },
-        {
           "id": "b.de.location_action",
           "resolution": "candidate",
           "when": "arg.entity_prefix in ['City', 'Province', 'Country', 'Facility', 'Location', 'Organization']",
           "sense_id": "location_action",
           "candidate_sense_ids": [
+            "means_tool",
+            "manner_state",
+            "acting_party",
+            "cause_reason",
             "scope_limit",
-            "means_tool"
+            "ellipsis_or_copula"
           ],
           "short_label": "场所",
-          "refined_role_title": "动作场所",
+          "refined_role_title": "场所与场合",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -27986,8 +27925,12 @@
           "when": "arg.entity_prefix in ['Product', 'Vehicle', 'Language']",
           "sense_id": "means_tool",
           "candidate_sense_ids": [
+            "location_action",
             "manner_state",
-            "cause_reason"
+            "acting_party",
+            "cause_reason",
+            "scope_limit",
+            "ellipsis_or_copula"
           ],
           "short_label": "手段",
           "refined_role_title": "手段与材料",
@@ -28000,11 +27943,15 @@
           "when": "arg.entity_prefix in ['Numex', 'Money', 'Period']",
           "sense_id": "scope_limit",
           "candidate_sense_ids": [
+            "location_action",
+            "means_tool",
             "manner_state",
-            "means_tool"
+            "acting_party",
+            "cause_reason",
+            "ellipsis_or_copula"
           ],
           "short_label": "范围",
-          "refined_role_title": "范围与基准",
+          "refined_role_title": "范围、限度与基准",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -28016,11 +27963,13 @@
           "candidate_sense_ids": [
             "means_tool",
             "manner_state",
+            "acting_party",
             "cause_reason",
-            "scope_limit"
+            "scope_limit",
+            "ellipsis_or_copula"
           ],
           "short_label": "场所",
-          "refined_role_title": "动作场所与手段",
+          "refined_role_title": "场所与场合",
           "preserves_l7_label": false,
           "status": "candidate"
         }
@@ -28034,65 +27983,67 @@
           "location_action",
           "means_tool",
           "manner_state",
+          "acting_party",
           "cause_reason",
-          "scope_limit"
+          "scope_limit",
+          "ellipsis_or_copula"
         ],
         "default_sense_id": "location_action",
         "hard_branches": [],
         "sense_display_map": {
           "location_action": {
-            "label": "动作场所",
-            "gloss": "标示动态行为、事件或活动发生的具体地点与空间场景。",
+            "label": "场所与场合",
+            "gloss": "表示动作或事件发生的地点、情境或过程中的某个阶段。",
             "short_label": "场所",
-            "refined_role_title": "动作场所",
+            "refined_role_title": "场所与场合",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "means_tool": {
             "label": "手段与材料",
-            "gloss": "标示实施动作所借助的工具、交通方式、语言媒介、方法或制作原料。",
+            "gloss": "表示工具、交通方式、语言、媒介、策略或原料。",
             "short_label": "手段",
             "refined_role_title": "手段与材料",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "manner_state": {
-            "label": "方式与伴随状态",
-            "gloss": "标示动作实施时主体的状态、人数形态、装束或动作方式。",
+            "label": "方式与状态",
+            "gloss": "描写动作发生时的装束、神态、声音、心态或费力程度。",
             "short_label": "方式",
-            "refined_role_title": "方式与伴随状态",
+            "refined_role_title": "方式与状态",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "acting_party": {
+            "label": "实施主体与人数",
+            "gloss": "指明负责行动的一方、组织或共同参与的人数。",
+            "short_label": "主体",
+            "refined_role_title": "实施主体与人数",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "cause_reason": {
-            "label": "原因理由",
-            "gloss": "标示引发某事态、变化或结果的客观原因与自然因素。",
+            "label": "原因与理由",
+            "gloss": "表示引发事件、变化或感受的原因。",
             "short_label": "原因",
-            "refined_role_title": "原因理由",
+            "refined_role_title": "原因与理由",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "scope_limit": {
-            "label": "范围与基准",
-            "gloss": "标示时间期限、数量总计、价格额度、组织群体或比较范围的边界。",
+            "label": "范围、限度与基准",
+            "gloss": "限定比较范围、时间、金额或数量，也可给出计价或判断的标准。",
             "short_label": "范围",
-            "refined_role_title": "范围与基准",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "temporal_or_ellipsis": {
-            "label": "时间背景・句末省略",
-            "gloss": "接在时间词后且无后续谓语，交代时间背景或构成口语句末留白。",
-            "short_label": "时间",
-            "refined_role_title": "时间背景・句末省略",
+            "refined_role_title": "范围、限度与基准",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "ellipsis_or_copula": {
-            "label": "断定中顿・句末省略",
-            "gloss": "充当名词或形容动词的断定连用形「で」，在句末或停顿处省略后续陈述。",
-            "short_label": "省略",
-            "refined_role_title": "断定中顿・句末省略",
+            "label": "断定中顿",
+            "gloss": "「だ」的连用形，表示前一判断暂告一段落，随后接另一分句或省略下文。",
+            "short_label": "断定",
+            "refined_role_title": "断定中顿",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }
@@ -28503,7 +28454,7 @@
       "entry_id": "relation.case.ni",
       "target_kind": "case_relation",
       "short_label": "对象",
-      "refined_role_title": "场所与对象",
+      "refined_role_title": "动作与评价对象",
       "preserves_l7_label": false,
       "priority": 100,
       "clause_relation_kind": null,
@@ -28517,10 +28468,17 @@
           "when": "(pred.l4_has_op in ['passive_potential', 'passive', 'causative', 'causative_passive'] | pred.lemma in ['もらう', 'いただく']) & (arg.entity_prefix in ['Person', 'Organization'] | arg.pos == 'PRON')",
           "sense_id": "agent_passive",
           "candidate_sense_ids": [
-            "target_recipient"
+            "location_exist",
+            "time_point",
+            "goal_destination",
+            "target_recipient",
+            "result_change",
+            "purpose",
+            "manner_state",
+            "cause_basis"
           ],
-          "short_label": "施事",
-          "refined_role_title": "被动与使役参与者",
+          "short_label": "主体",
+          "refined_role_title": "施事与能力主体",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -28530,11 +28488,17 @@
           "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints)",
           "sense_id": "time_point",
           "candidate_sense_ids": [
-            "cause_basis",
-            "goal_destination"
+            "location_exist",
+            "goal_destination",
+            "target_recipient",
+            "agent_passive",
+            "result_change",
+            "purpose",
+            "manner_state",
+            "cause_basis"
           ],
           "short_label": "时间",
-          "refined_role_title": "时间点",
+          "refined_role_title": "时间与顺序",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -28544,7 +28508,7 @@
           "when": "arg.pos == 'VERB' & arg.head_cform_prefix == '連用形' & pred.lemma in @lexicon:motion_purpose",
           "sense_id": "purpose",
           "short_label": "目的",
-          "refined_role_title": "移动目的",
+          "refined_role_title": "目的与用途",
           "preserves_l7_label": false
         },
         {
@@ -28553,12 +28517,17 @@
           "when": "pred.lemma in @lexicon:change_result",
           "sense_id": "result_change",
           "candidate_sense_ids": [
+            "location_exist",
+            "time_point",
+            "goal_destination",
             "target_recipient",
+            "agent_passive",
+            "purpose",
             "manner_state",
             "cause_basis"
           ],
-          "short_label": "变化",
-          "refined_role_title": "变化结果",
+          "short_label": "结果",
+          "refined_role_title": "变化结果与定位",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -28568,11 +28537,17 @@
           "when": "pred.lemma in @lexicon:existential_static",
           "sense_id": "location_exist",
           "candidate_sense_ids": [
+            "time_point",
+            "goal_destination",
             "target_recipient",
+            "agent_passive",
+            "result_change",
+            "purpose",
+            "manner_state",
             "cause_basis"
           ],
           "short_label": "存在处",
-          "refined_role_title": "存在场所",
+          "refined_role_title": "存在与停留场所",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -28583,10 +28558,16 @@
           "sense_id": "goal_destination",
           "candidate_sense_ids": [
             "location_exist",
-            "purpose"
+            "time_point",
+            "target_recipient",
+            "agent_passive",
+            "result_change",
+            "purpose",
+            "manner_state",
+            "cause_basis"
           ],
           "short_label": "着点",
-          "refined_role_title": "移动终点",
+          "refined_role_title": "终点与附着点",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -28596,7 +28577,13 @@
           "when": "arg.pos == 'ADJ' | arg.pos_sub2 == '形状詞可能' | arg.is_manner_ni",
           "sense_id": "manner_state",
           "candidate_sense_ids": [
+            "location_exist",
+            "time_point",
+            "goal_destination",
+            "target_recipient",
+            "agent_passive",
             "result_change",
+            "purpose",
             "cause_basis"
           ],
           "short_label": "方式",
@@ -28610,11 +28597,17 @@
           "when": "pred.lemma in @lexicon:interpersonal_target | arg.entity_prefix == 'Person' | arg.pos == 'PRON'",
           "sense_id": "target_recipient",
           "candidate_sense_ids": [
+            "location_exist",
+            "time_point",
+            "goal_destination",
             "agent_passive",
+            "result_change",
+            "purpose",
+            "manner_state",
             "cause_basis"
           ],
           "short_label": "对象",
-          "refined_role_title": "动作对象",
+          "refined_role_title": "动作与评价对象",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -28625,10 +28618,16 @@
           "sense_id": "goal_destination",
           "candidate_sense_ids": [
             "location_exist",
-            "target_recipient"
+            "time_point",
+            "target_recipient",
+            "agent_passive",
+            "result_change",
+            "purpose",
+            "manner_state",
+            "cause_basis"
           ],
           "short_label": "着点",
-          "refined_role_title": "场所与终点",
+          "refined_role_title": "终点与附着点",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -28638,13 +28637,17 @@
           "when": "pred.l4_has_op in ['passive_potential', 'passive', 'causative', 'causative_passive'] | pred.lemma in ['もらう', 'いただく']",
           "sense_id": "target_recipient",
           "candidate_sense_ids": [
-            "agent_passive",
-            "goal_destination",
             "location_exist",
+            "time_point",
+            "goal_destination",
+            "agent_passive",
+            "result_change",
+            "purpose",
+            "manner_state",
             "cause_basis"
           ],
           "short_label": "对象",
-          "refined_role_title": "动作对象",
+          "refined_role_title": "动作与评价对象",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -28654,15 +28657,17 @@
           "when": "default",
           "sense_id": "target_recipient",
           "candidate_sense_ids": [
-            "goal_destination",
             "location_exist",
             "time_point",
+            "goal_destination",
+            "agent_passive",
             "result_change",
+            "purpose",
             "manner_state",
             "cause_basis"
           ],
           "short_label": "对象",
-          "refined_role_title": "动作对象",
+          "refined_role_title": "动作与评价对象",
           "preserves_l7_label": false,
           "status": "candidate"
         }
@@ -28687,74 +28692,74 @@
         "hard_branches": [],
         "sense_display_map": {
           "location_exist": {
-            "label": "存在场所",
-            "gloss": "搭配存在、居住、停留或静态分布类谓语，标示人或事物所在的地点。",
+            "label": "存在与停留场所",
+            "gloss": "表示人或事物存在、停留、居住或被发现的位置。",
             "short_label": "存在处",
-            "refined_role_title": "存在场所",
+            "refined_role_title": "存在与停留场所",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "time_point": {
-            "label": "时间点",
-            "gloss": "接在具体时刻、日期、年份或时期后，标示事件发生的时间定位。",
+            "label": "时间与顺序",
+            "gloss": "表示发生的时点、反复出现的时间节点或先后次序。",
             "short_label": "时间",
-            "refined_role_title": "时间点",
+            "refined_role_title": "时间与顺序",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "goal_destination": {
-            "label": "移动终点",
-            "gloss": "搭配移动、到达、进入或附着类动词，标示动作最终抵达的目标地点或位置。",
+            "label": "终点与附着点",
+            "gloss": "表示移动的方向、到达点或放置、接触、附着的位置。",
             "short_label": "着点",
-            "refined_role_title": "移动终点",
+            "refined_role_title": "终点与附着点",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "target_recipient": {
-            "label": "动作对象",
-            "gloss": "标示授受、传达、接触、心理指向或人际互动所朝向的接收者与对象。",
+            "label": "动作与评价对象",
+            "gloss": "表示动作指向的对象、授受或交往的另一方，以及评价或比较的对象。",
             "short_label": "对象",
-            "refined_role_title": "动作对象",
+            "refined_role_title": "动作与评价对象",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "agent_passive": {
-            "label": "被动与使役参与者",
-            "gloss": "在被动句、使役句或受益表达中，标示实际施事者或被使役执行动作的一方。",
-            "short_label": "施事",
-            "refined_role_title": "被动与使役参与者",
+            "label": "施事与能力主体",
+            "gloss": "表示被动句的施事者、使役句的执行者，或具有能力、认知和所有权的一方。",
+            "short_label": "主体",
+            "refined_role_title": "施事与能力主体",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "result_change": {
-            "label": "变化结果",
-            "gloss": "搭配「なる」「する」「変わる」等变化或决定类谓语，标示转变后的最终状态或身份。",
-            "short_label": "变化",
-            "refined_role_title": "变化结果",
+            "label": "变化结果与定位",
+            "gloss": "表示变化后的状态、身份或人为选定的角色。",
+            "short_label": "结果",
+            "refined_role_title": "变化结果与定位",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "purpose": {
-            "label": "移动目的",
-            "gloss": "接在动词连用形或动作性名词后并与移动动词呼应，标示前往某处所要实施的目的。",
+            "label": "目的与用途",
+            "gloss": "表示行动的目的或事物的用途。",
             "short_label": "目的",
-            "refined_role_title": "移动目的",
+            "refined_role_title": "目的与用途",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "manner_state": {
             "label": "方式与样态",
-            "gloss": "与形容动词词干、拟态词或状态短语结合，描绘动作进行时的状态与方式。",
+            "gloss": "表示动作进行时的方式、姿态或所经媒介。",
             "short_label": "方式",
             "refined_role_title": "方式与样态",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
           "cause_basis": {
-            "label": "原因与基准",
-            "gloss": "标示引发心理或生理反应的原因契机，或评价、比例、频率所依据的基准。",
-            "short_label": "基准",
-            "refined_role_title": "原因与基准",
+            "label": "原因与比例基准",
+            "gloss": "表示触发反应的原因，或计算频率、比例和分配数量的单位。",
+            "short_label": "诱因或比例",
+            "refined_role_title": "原因与比例基准",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }
@@ -28999,6 +29004,75 @@
             "gloss": "接在时段或人生阶段名词后，与「過ごす」「送る」「経る」等动词搭配，表示度过该段时期。",
             "short_label": "时间",
             "refined_role_title": "历经时间",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
+      }
+    },
+    {
+      "id": "r1.case.yori",
+      "category": "case_and_stack",
+      "entry_id": "relation.case.yori",
+      "target_kind": "case_relation",
+      "short_label": "基准",
+      "refined_role_title": "比较基准",
+      "preserves_l7_label": false,
+      "priority": 100,
+      "clause_relation_kind": null,
+      "default_sense_id": "comparison_base",
+      "related_l4_ops": [],
+      "suppressions": [],
+      "sense_branches": [
+        {
+          "id": "b.yori.candidate",
+          "resolution": "candidate",
+          "when": "default",
+          "sense_id": "comparison_base",
+          "candidate_sense_ids": [
+            "exclusive_limit",
+            "source_origin"
+          ],
+          "short_label": "基准",
+          "refined_role_title": "比较基准",
+          "preserves_l7_label": false,
+          "status": "candidate"
+        }
+      ],
+      "match": {
+        "primary_particle": "より"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "comparison_base",
+          "exclusive_limit",
+          "source_origin"
+        ],
+        "default_sense_id": "comparison_base",
+        "hard_branches": [],
+        "sense_display_map": {
+          "comparison_base": {
+            "label": "比较基准",
+            "gloss": "引出衡量程度、差量或先后的参照项，也用于对照两种选择。",
+            "short_label": "基准",
+            "refined_role_title": "比较基准",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "exclusive_limit": {
+            "label": "排他限定",
+            "gloss": "与否定呼应，表示除此以外没有别的对象或选择。",
+            "short_label": "排他",
+            "refined_role_title": "排他限定",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "source_origin": {
+            "label": "起点与来源",
+            "gloss": "在书面语中相当于「から」，表示时间、空间或范围的起点、发出方或判断依据。",
+            "short_label": "来源",
+            "refined_role_title": "起点与来源",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }
