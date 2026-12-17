@@ -1,6 +1,6 @@
 //! 训练集抽样与对话标注批次。
 use super::*;
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 
 const EVAL_HASHES_CTE: &str = "WITH eval_hashes AS MATERIALIZED (
     SELECT DISTINCT e.sentence_hash
@@ -369,66 +369,54 @@ impl Workspace {
                 let rows = q.query_map(rusqlite::params_from_iter(&args), |r| r.get::<_, i64>(0))?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()?
             } else {
-                // 先按书目/体裁归桶，再按批排除评估集同句，并用 Rust 侧 SplitMix64 原地随机抽样。
+                // 每本书按分析段数加权，体裁份额自然等于所属书籍份额之和。
                 let sql = format!(
-                    "SELECT pool.id, pool.genre, pool.book FROM pool WHERE {TRAIN_BASE} AND {extra_filter}"
+                    "SELECT pool.id, pool.book FROM pool WHERE {TRAIN_BASE} AND {extra_filter}"
                 );
                 let mut q = tx.prepare(&sql)?;
                 let mut cursor = q.query(rusqlite::params_from_iter(&args))?;
-                let mut buckets: HashMap<String, HashMap<String, Vec<i64>>> = HashMap::new();
-                let mut previous: Option<(String, String)> = None;
-                let mut ids_for_book = Vec::new();
+                let mut buckets: HashMap<String, Vec<i64>> = HashMap::new();
                 while let Some(row) = cursor.next()? {
-                    let genre = row.get_ref(1)?.as_str().unwrap_or_default();
-                    let book = row.get_ref(2)?.as_str()?;
-                    if previous.as_ref().is_none_or(|(g, b)| g != genre || b != book) {
-                        if let Some((g, b)) = previous.take() {
-                            buckets
-                                .entry(g)
-                                .or_default()
-                                .entry(b)
-                                .or_default()
-                                .append(&mut ids_for_book);
-                        }
-                        previous = Some((genre.to_owned(), book.to_owned()));
-                    }
-                    ids_for_book.push(row.get::<_, i64>(0)?);
-                }
-                if let Some((g, b)) = previous {
-                    buckets
-                        .entry(g)
-                        .or_default()
-                        .entry(b)
-                        .or_default()
-                        .append(&mut ids_for_book);
+                    buckets.entry(row.get(1)?).or_default().push(row.get(0)?);
                 }
                 drop(cursor);
                 drop(q);
 
+                let mut books = Vec::new();
+                let mut counts = tx.prepare(
+                    "SELECT c.book, (SELECT count(*) FROM units u WHERE u.book=c.book AND u.version=c.version),
+                     (SELECT count(*) FROM samples s WHERE s.book=c.book AND s.version=c.version
+                      AND s.category=? AND s.archived=0 AND s.stale=0 AND coalesce(s.split,c.split)='train'
+                      AND (s.origin IS NOT NULL OR s.status!='pending'))
+                     FROM corpus c",
+                )?;
+                let mut rows = counts.query([category])?;
+                while let Some(row) = rows.next()? {
+                    if let Some(ids) = buckets.remove(&row.get::<_, String>(0)?) {
+                        let weight = row.get::<_, f64>(1)?.max(1.0).powf(0.7);
+                        books.push((ids, weight, row.get::<_, f64>(2)?));
+                    }
+                }
+                drop(rows);
+                drop(counts);
                 let seed = tx.query_row("SELECT random()", [], |r| r.get::<_, i64>(0))? as u64;
                 let mut rng = FastRng::new(seed);
-                let mut groups: VecDeque<VecDeque<Vec<i64>>> = buckets
-                    .into_values()
-                    .map(|books| books.into_values().collect::<VecDeque<_>>())
-                    .collect();
                 let mut ids = Vec::with_capacity(total_limit);
                 let mut check = tx.prepare(&format!(
                     "SELECT id FROM pool WHERE id IN (SELECT value FROM json_each(?)) AND {TRAIN}"
                 ))?;
-                while !groups.is_empty() && ids.len() < total_limit {
+                while !books.is_empty() && ids.len() < total_limit {
                     let mut batch = Vec::with_capacity(total_limit - ids.len());
-                    while batch.len() < total_limit - ids.len() {
-                        let Some(mut group) = groups.pop_front() else {
-                            break;
-                        };
-                        let mut book = group.pop_front().unwrap();
+                    while !books.is_empty() && batch.len() < total_limit - ids.len() {
+                        let i = books.iter().enumerate().min_by(|(_, a), (_, b)| {
+                            ((a.2 + 0.5) / a.1).total_cmp(&((b.2 + 0.5) / b.1))
+                        }).unwrap().0;
+                        let (book, _, done) = &mut books[i];
                         let n = rng.next_index(book.len());
                         batch.push(book.swap_remove(n));
-                        if !book.is_empty() {
-                            group.push_back(book);
-                        }
-                        if !group.is_empty() {
-                            groups.push_back(group);
+                        *done += 1.0;
+                        if book.is_empty() {
+                            books.swap_remove(i);
                         }
                     }
                     let valid: HashSet<i64> = check
