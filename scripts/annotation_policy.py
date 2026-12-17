@@ -4,7 +4,7 @@ from build_construction_catalog import SOURCE_DIR, format_json, main, read_json
 
 
 def update(category, tier):
-    levels = ("deterministic", "fast_local", "deep_reasoning")
+    levels = ("deterministic", "static_parallel", "fast_local", "deep_reasoning")
     if tier not in levels:
         raise ValueError("分档无效")
     bundle_path = SOURCE_DIR / "bundles" / f"{category}.json"

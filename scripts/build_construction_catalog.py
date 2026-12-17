@@ -1346,30 +1346,37 @@ def compile_catalog(bump_epoch: bool = False) -> tuple[dict, dict, dict, dict, l
 
     policy = read_json(SOURCE_DIR / "disambiguation.json")
     tiers = {}
-    for tier in ("deterministic", "fast_local", "deep_reasoning"):
+    levels = ("deterministic", "static_parallel", "fast_local", "deep_reasoning")
+    for tier in levels:
         for eid in policy[tier]:
             if eid in tiers or eid not in all_entries:
                 errors.append(f"消歧档位重复或词条不存在：{eid}")
             tiers[eid] = tier
     for eid, bdis in bundle_disambiguation_overrides.items():
         btier = bdis.get("default_tier")
-        if btier not in ("deterministic", "fast_local", "deep_reasoning"):
+        if btier not in levels:
             errors.append(f"Entry Bundle {eid} 的 default_tier 无效：{btier}")
         elif eid in tiers:
             errors.append(f"Entry Bundle {eid} 与 disambiguation.json 重复声明消歧档位")
         else:
             tiers[eid] = btier
 
+    for eid, entry in compiled_entries_map.items():
+        entry["sense_display_mode"] = "parallel" if tiers.get(eid) == "static_parallel" else "resolved"
+
     for rule in compiled_rules + compiled_relation_rules + compiled_morphology_group_rules:
         eid = rule["entry_id"]
         senses = {s["id"]: s for s in all_entries[eid].get("senses", [])}
+        if tiers.get(eid) == "static_parallel":
+            rule["display_mode"] = "parallel"
+            continue
+        if tiers.get(eid) == "deterministic":
+            rule["deterministic"] = True
+            continue
         if len(senses) < 2:
             continue
         if eid not in tiers:
             errors.append(f"多义词条缺少消歧档位：{eid}")
-            continue
-        if tiers[eid] == "deterministic":
-            rule["deterministic"] = True
             continue
         rid = rule["id"]
         bdis = bundle_disambiguation_overrides.get(eid, {})
