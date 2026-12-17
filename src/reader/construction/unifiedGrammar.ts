@@ -17,6 +17,7 @@ import {
 } from "./config.ts";
 import {
   buildConstructionPresentationView,
+  parallelPresentation,
   formatInflectionMorphologyLine,
   interpolateTemplate,
   rangesOverlap,
@@ -125,6 +126,8 @@ export interface GrammarFullPresentation {
   summaryText: string;
   isAmbiguous: boolean;
   candidateSenses: ConstructionCandidateSense[];
+  parallelSenses: ConstructionCandidateSense[];
+  highlightedSenseId: string | null;
   connections: ConstructionConnectionItem[];
   usageNotes: string[];
   contrastNotes: string[];
@@ -354,6 +357,8 @@ export function buildConstructionFullPresentation(
     compositionTokens: base.compositionTokens,
     particleStack: [],
     summaryText: base.summaryText,
+    parallelSenses: base.parallelSenses,
+    highlightedSenseId: base.highlightedSenseId,
     isAmbiguous: base.isAmbiguous,
     candidateSenses: base.candidateSenses,
     connections: base.connections,
@@ -439,6 +444,7 @@ export function buildRelationPresentationView(
     contextualUsage: "",
     compositionTokens: tokens,
     particleStack: rel.particleStack,
+    ...parallelPresentation(entry, rel.resolvedSenseId),
     summaryText,
     isAmbiguous,
     candidateSenses,
@@ -513,6 +519,7 @@ export function buildMorphologyGroupPresentationView(
     contextualUsage: inflectionDetail?.contextualUsage ?? "",
     compositionTokens: tokens,
     particleStack: [],
+    ...parallelPresentation(entry, group.resolvedSenseId),
     summaryText,
     isAmbiguous,
     candidateSenses,

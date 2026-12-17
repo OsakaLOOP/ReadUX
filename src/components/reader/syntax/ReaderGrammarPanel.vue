@@ -193,7 +193,14 @@ function handleHintClick(hint: GrammarBriefHint) {
       </div>
 
       <!-- 本句语境释义 -->
-      <p v-if="resolution.full.summaryText" class="grammar-full__summary">
+      <ol v-if="resolution.full.parallelSenses.length" class="grammar-full__parallel">
+        <li v-for="sense in resolution.full.parallelSenses" :key="sense.id"
+          :class="{ 'is-highlighted': sense.id === resolution.full.highlightedSenseId }">
+          <strong>{{ sense.title }}</strong>
+          <span v-for="(seg, idx) in segmentsForFull(sense.summary)" :key="idx" :lang="seg.lang">{{ seg.text }}</span>
+        </li>
+      </ol>
+      <p v-else-if="resolution.full.summaryText" class="grammar-full__summary">
         <span
           v-for="(seg, idx) in segmentsForFull(resolution.full.summaryText)"
           :key="`sum:${idx}`"
@@ -202,7 +209,7 @@ function handleHintClick(hint: GrammarBriefHint) {
       </p>
 
       <!-- 多义候选折叠区 -->
-      <template v-if="resolution.full.isAmbiguous">
+      <template v-if="resolution.full.isAmbiguous && !resolution.full.parallelSenses.length">
         <p class="grammar-full__status">候选</p>
         <details v-if="resolution.full.candidateSenses.length" class="grammar-full__candidates">
           <summary>其他可能义项</summary>
@@ -526,6 +533,19 @@ function handleHintClick(hint: GrammarBriefHint) {
 
 .grammar-stack__chip:hover {
   border-color: var(--accent-color);
+}
+
+.grammar-full__parallel {
+  padding-inline-start: 1.6em;
+  margin: 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.grammar-full__parallel li { padding: 0.3em; }
+.grammar-full__parallel strong { display: block; }
+.grammar-full__parallel .is-highlighted {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: 4px;
 }
 
 .grammar-full__summary {

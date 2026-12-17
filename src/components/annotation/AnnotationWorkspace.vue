@@ -574,6 +574,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <button :disabled="opening || savingGuide || draft === guide.prompt" @click="rubric(true)"><Save :size="14" />保存准则 (Ctrl+Enter)</button>
           <template v-if="guide.tier">
             <select v-model="tier" aria-label="消歧分档">
+              <option value="static_parallel">静态并列展示</option>
               <option value="fast_local">本地模型（默认推理）</option><option value="deep_reasoning">深度推理（跳过本地模型）</option>
               <option value="deterministic">规则判定（不经模型）</option>
             </select>
