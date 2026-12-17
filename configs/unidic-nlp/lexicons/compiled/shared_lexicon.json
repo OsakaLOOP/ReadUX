@@ -1,6 +1,6 @@
 {
   "schema": "readux.shared-lexicon.v1",
-  "l7_lexicon_digest": "df33c5a1759c5a01",
+  "l7_lexicon_digest": "c989a244ad631324",
   "l9_lexicon_digest": "f01b82d64ac928cf",
   "orthography_groups": {
     "toiu_appositive_surfaces": [
@@ -987,6 +987,146 @@
         "ない",
         "ます"
       ]
+    },
+    {
+      "id": "shield.fixed.rokudenashi",
+      "description": "「碌でなし」内部的助词随整体解释",
+      "pattern": [
+        {
+          "surface": "碌"
+        },
+        {
+          "surface": "で"
+        },
+        {
+          "surface": "なし"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.fixed.rokudenashi_kana",
+      "description": "「ろくでなし」内部的助词随整体解释",
+      "pattern": [
+        {
+          "surface": "ろく"
+        },
+        {
+          "surface": "で"
+        },
+        {
+          "surface": "なし"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.fixed.dounika",
+      "description": "「どうにか」内部的助词随整体解释",
+      "pattern": [
+        {
+          "surface": "どう"
+        },
+        {
+          "surface": "に"
+        },
+        {
+          "surface": "か"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.fixed.kounika",
+      "description": "「こうにか」内部的助词随整体解释",
+      "pattern": [
+        {
+          "surface": "こう"
+        },
+        {
+          "surface": "に"
+        },
+        {
+          "surface": "か"
+        }
+      ],
+      "shield_offsets": [
+        1
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.fixed.dounikakounika",
+      "description": "「どうにかこうにか」内部的助词随整体解释",
+      "pattern": [
+        {
+          "surface": "どう"
+        },
+        {
+          "surface": "に"
+        },
+        {
+          "surface": "かこう"
+        },
+        {
+          "surface": "に"
+        },
+        {
+          "surface": "か"
+        }
+      ],
+      "shield_offsets": [
+        1,
+        3
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.fixed.yorihokani",
+      "description": "「よりほかに」内部的助词随整体解释",
+      "pattern": [
+        {
+          "surface": "より"
+        },
+        {
+          "surface": "ほか"
+        },
+        {
+          "surface": "に"
+        }
+      ],
+      "shield_offsets": [
+        2
+      ],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.fixed.yoritani",
+      "description": "「より他に」内部的助词随整体解释",
+      "pattern": [
+        {
+          "surface": "より"
+        },
+        {
+          "surface": "他"
+        },
+        {
+          "surface": "に"
+        }
+      ],
+      "shield_offsets": [
+        2
+      ],
+      "role": "lexicalized_particle"
     }
   ]
 }

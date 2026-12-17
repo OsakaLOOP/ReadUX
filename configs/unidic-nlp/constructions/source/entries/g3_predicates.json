@@ -6107,6 +6107,82 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_kagiru",
+      "canonical_form": "〜に限る",
+      "function_title": "最佳选择",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "说话人认为在当前情形下，采取这一做法最好。",
+        "contextual_template": "说话人认为在当前情形下，采取这一做法最好。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "最佳选择",
+          "generic": "说话人认为在当前情形下，采取这一做法最好。",
+          "contextual_template": "说话人认为在当前情形下，采取这一做法最好。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "base",
+          "text": "动词原形 ＋ に限る"
+        }
+      ],
+      "usage_notes": [
+        "说话人认为在当前情形下，采取这一做法最好。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "疲れた時は寝るに限る。",
+          "zh": "累了最好睡一觉。"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_repeat",
+      "canonical_form": "〜に〜",
+      "function_title": "反复强调",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "重复同一个动词，强调动作持续之久或程度之深。",
+        "contextual_template": "重复同一个动词，强调动作持续之久或程度之深。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "反复强调",
+          "generic": "重复同一个动词，强调动作持续之久或程度之深。",
+          "contextual_template": "重复同一个动词，强调动作持续之久或程度之深。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "base",
+          "text": "动词连用形 ＋ に同一动词"
+        }
+      ],
+      "usage_notes": [
+        "重复同一个动词，强调动作持续之久或程度之深。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "待ちに待った春が来た。",
+          "zh": "盼望已久的春天来了。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "schema": "readux.construction-entries.v3",
-  "catalog_revision": "a4f198ba325351ec",
+  "catalog_revision": "4e0c89e0cf888744",
   "category_labels": {
     "compound_postposition": "复合格助词",
     "clausal_connective": "从句接续",
@@ -1655,6 +1655,44 @@
         {
           "ja": "あの教師と来たら、本よりほかに何にも知らない変人だ。",
           "zh": "说起那位老师啊，真是个除了书以外什么都不懂的怪人。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.ni_iwaseru_to": {
+      "id": "construction.ni_iwaseru_to",
+      "canonical_form": "〜に言わせると",
+      "function_title": "引述观点",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "引出某人对后文所述事情的看法。",
+        "contextual_template": "引出某人对后文所述事情的看法。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "引述观点",
+          "generic": "引出某人对后文所述事情的看法。",
+          "contextual_template": "引出某人对后文所述事情的看法。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "base",
+          "text": "名词 ＋ に言わせると"
+        }
+      ],
+      "usage_notes": [
+        "引出某人对后文所述事情的看法。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "私に言わせると、彼は正しい。",
+          "zh": "依我看，他是对的。"
         }
       ],
       "inflection_variants": []
@@ -10468,6 +10506,82 @@
         {
           "ja": "三十六計逃げるに若くはない。",
           "zh": "三十六计走为上策。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.ni_kagiru": {
+      "id": "construction.ni_kagiru",
+      "canonical_form": "〜に限る",
+      "function_title": "最佳选择",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "说话人认为在当前情形下，采取这一做法最好。",
+        "contextual_template": "说话人认为在当前情形下，采取这一做法最好。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "最佳选择",
+          "generic": "说话人认为在当前情形下，采取这一做法最好。",
+          "contextual_template": "说话人认为在当前情形下，采取这一做法最好。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "base",
+          "text": "动词原形 ＋ に限る"
+        }
+      ],
+      "usage_notes": [
+        "说话人认为在当前情形下，采取这一做法最好。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "疲れた時は寝るに限る。",
+          "zh": "累了最好睡一觉。"
+        }
+      ],
+      "inflection_variants": []
+    },
+    "construction.ni_repeat": {
+      "id": "construction.ni_repeat",
+      "canonical_form": "〜に〜",
+      "function_title": "反复强调",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "重复同一个动词，强调动作持续之久或程度之深。",
+        "contextual_template": "重复同一个动词，强调动作持续之久或程度之深。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "反复强调",
+          "generic": "重复同一个动词，强调动作持续之久或程度之深。",
+          "contextual_template": "重复同一个动词，强调动作持续之久或程度之深。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "base",
+          "text": "动词连用形 ＋ に同一动词"
+        }
+      ],
+      "usage_notes": [
+        "重复同一个动词，强调动作持续之久或程度之深。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "待ちに待った春が来た。",
+          "zh": "盼望已久的春天来了。"
         }
       ],
       "inflection_variants": []

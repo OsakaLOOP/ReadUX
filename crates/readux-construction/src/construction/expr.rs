@@ -85,6 +85,7 @@ pub(crate) enum AtomPredicate {
     HostIsPast,
     HostIsNegative,
     // --- 子域 A：本地骨架排除（前段 & 前接引数）---
+    SkelRequireRepeatedVerb,
     SkelRequireClauseInitial,
     SkelRequireNonClauseInitial,
     SkelRequireSentenceFinal,
@@ -449,6 +450,7 @@ fn parse_branch_atom_expr(s: &str) -> Result<CompiledExpr, String> {
 
 fn parse_exclusion_atom_expr(s: &str) -> Result<CompiledExpr, String> {
     let atom = match s {
+        "require_repeated_verb" => AtomPredicate::SkelRequireRepeatedVerb,
         "require_clause_initial" => AtomPredicate::SkelRequireClauseInitial,
         "require_non_clause_initial" => AtomPredicate::SkelRequireNonClauseInitial,
         "require_sentence_final" => AtomPredicate::SkelRequireSentenceFinal,

@@ -4474,6 +4474,84 @@
         "senses": []
       },
       "dev_notes": []
+    },
+    {
+      "id": "g1.ni_iwaseru_to",
+      "entry_id": "construction.ni_iwaseru_to",
+      "pass": "pass1_local_core",
+      "priority": 110,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "言わ",
+            "云わ",
+            "いわ"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "core",
+            "role": "core",
+            "label": "引述观点",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "言わ",
+                    "云わ",
+                    "いわ"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "せる"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "と"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "引述观点"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
     }
   ]
 }

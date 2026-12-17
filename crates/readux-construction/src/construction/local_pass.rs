@@ -1020,6 +1020,19 @@ fn eval_local_exclusion_atom(
     let actual_start_m = input.actual_start_m;
     let end_m = input.end_m;
     match atom {
+        AtomPredicate::SkelRequireRepeatedVerb => {
+            // 两侧采用同一分词来源，避免「待ち」被另一个词典按名词解释。
+            let repeated = actual_start_m.checked_sub(1).is_some_and(|left| {
+                let first = &ctx.morphemes[left];
+                let last = &ctx.morphemes[end_m];
+                first.lemma.is_some() && first.lemma == last.lemma
+            });
+            if repeated {
+                LocalExclusionOutcome::pass()
+            } else {
+                LocalExclusionOutcome::reject(Some("前后动词的词元不同".into()))
+            }
+        }
         AtomPredicate::SkelRequireClauseInitial => {
             let prev_in_same_bunsetsu = actual_start_m > 0
                 && !ctx.is_punct_or_comma(actual_start_m - 1)

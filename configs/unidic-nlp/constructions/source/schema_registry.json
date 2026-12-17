@@ -367,6 +367,7 @@
     "require_host_clause_past",
     "exclude_preceded_by_case_ni",
     "exclude_antecedent_volitional",
+    "require_repeated_verb",
     "exclude_antecedent_adverb_to",
     "exclude_if_followed_by_noun",
     "exclude_followed_by_case_wo_ga",
@@ -444,5 +445,5 @@
       ]
     }
   },
-  "catalog_epoch": 6
+  "catalog_epoch": 7
 }

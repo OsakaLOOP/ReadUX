@@ -37,6 +37,10 @@ const DISCOURSE_CONJUNCTION_SEQUENCES: &[&[&str]] = &[
     &["ところ", "が"],
     &["それ", "に"],
     &["それ", "で"],
+    &["しかる", "に"],
+    &["然る", "に"],
+    &["その", "癖", "に"],
+    &["その", "くせ", "に"],
 ];
 
 const DISCOURSE_SINGLE_CONJUNCTIONS: &[&str] = &[
@@ -161,8 +165,6 @@ const COMPOUND_CONNECTIVE_SEQUENCES: &[&[&str]] = &[
     &["に", "かかわら", "ず"],
     &["に", "関わら", "ず"],
     &["だけ", "で", "なく"],
-    &["うえ", "に"],
-    &["上", "に"],
     &["もの", "の"],
     &["わり", "に"],
     &["割", "に"],
@@ -487,7 +489,12 @@ fn collect_fixed_groups(
         // 仅在句首或标点/空白后匹配话语接续词序列，避免误伤「そうだから」等有宿主的判断接续。
         let at_clause_start = is_clause_start_position(morphemes, cursor);
         if at_clause_start {
-            if let Some(len) = match_contiguous_sequence(morphemes, cursor, DISCOURSE_CONJUNCTION_SEQUENCES) {
+            // 句首「そこで、」有明确停顿。无停顿时保留地点回指的可能。
+            let sokode = match_contiguous_sequence(morphemes, cursor, &[&["そこ", "で"]])
+                .filter(|_| morphemes.get(cursor + 2).is_some_and(|t| t.surface == "、"));
+            if let Some(len) = sokode.or_else(|| {
+                match_contiguous_sequence(morphemes, cursor, DISCOURSE_CONJUNCTION_SEQUENCES)
+            }) {
                 let members: Vec<usize> = (cursor..cursor + len).collect();
                 let surface: String = members.iter().map(|&i| morphemes[i].surface.as_str()).collect();
                 let assignment = FixedAssignment {
@@ -544,7 +551,14 @@ fn collect_fixed_groups(
                 cursor += len;
                 continue;
             }
-            if let Some(len) = match_contiguous_sequence(morphemes, cursor, COMPOUND_CONNECTIVE_SEQUENCES) {
+            // 接续「上に」要求前接分句。「机の上に」保留方位名词和格助词。
+            let prev = &morphemes[cursor - 1];
+            let additive = matches!(prev.pos[0].as_deref(), Some("動詞" | "形容詞" | "助動詞"))
+                && matches!(morphemes[cursor].surface.as_str(), "上" | "うえ")
+                && morphemes.get(cursor + 1).is_some_and(|t| t.surface == "に");
+            if let Some(len) = additive.then_some(2).or_else(|| {
+                match_contiguous_sequence(morphemes, cursor, COMPOUND_CONNECTIVE_SEQUENCES)
+            }) {
                 let members: Vec<usize> = (cursor..cursor + len).collect();
                 let surface: String = members.iter().map(|&i| morphemes[i].surface.as_str()).collect();
                 let assignment = FixedAssignment {
@@ -627,6 +641,22 @@ fn arbitrate_single_morpheme(
     // 第 0 步：符号与空白前置固定，忽略 GiNZA 词性与主辞输出。
     if let Some(punct_identity) = classify_punct_or_symbol(morpheme) {
         return punct_identity;
+    }
+
+    // 文语存在句「庭に木あり」中的「あり」可被切成名词「有り」。
+    if surface == "あり"
+        && pos0 == "名詞"
+        && index > 0
+        && matches!(morphemes[index - 1].pos[0].as_deref(), Some("名詞" | "接頭辞"))
+        && morphemes.get(index + 1).is_none_or(|t| matches!(t.surface.as_str(), "。" | "！" | "」"))
+        && morphemes[..index - 1].iter().rev().take_while(|t| !is_punct_or_space(t))
+            .any(|t| t.surface == "に" && t.pos[0].as_deref() == Some("助詞"))
+    {
+        return GrammaticalIdentity::observed(
+            UdPos::Verb,
+            Some("main"),
+            vec!["classical_existential_ari".into()],
+        );
     }
 
     // 第 1 步：L4 活用状态机已确认项优先（若成员已归入固定接续/功能群组则交由第 2 步统一判定）。
