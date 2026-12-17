@@ -450,6 +450,10 @@ impl<'a> RelContext<'a> {
                 });
                 marker_is_covered
                     && (predicate_is_covered
+                        // 接续构式开头的助词属于构式，其依存目标常在后续主句。
+                        || (occ.category == ConstructionCategory::ClausalConnective
+                            && rep_range[0] == sr[0]
+                            && rep_range[1] < sr[1])
                         || matches!(
                             occ.category,
                             ConstructionCategory::CorrelativeFrame

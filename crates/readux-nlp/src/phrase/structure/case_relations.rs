@@ -292,6 +292,23 @@ pub(super) fn build_basic_case_relations(
             logical_sentences,
             quote_scopes,
         );
+        // 「人が英語を知らないと思って…」中，宾语的依存关系标明了引文内的谓语。
+        let mut predicate_idx = predicate_idx;
+        if let Some([obj, quoted, thought]) = bunsetsu_list.get(b_idx + 1..b_idx + 4) {
+            if marker_surface == "が"
+                && predicate_idx.is_some_and(|idx| idx >= b_idx + 3)
+                && obj.dep_target_bunsetsu_id.as_ref() == Some(&quoted.id)
+                && obj.morpheme_indices.last().is_some_and(|&m| morphemes[m].surface == "を")
+                && quoted.is_predicate
+                && quoted.morpheme_indices.last().is_some_and(|&m| morphemes[m].surface == "と")
+                && thought.head_morpheme_indices.iter().any(|&m| {
+                    matches!(morphemes[m].lemma.as_deref(), Some("思う" | "考える"))
+                })
+            {
+                predicate_idx = Some(b_idx + 2);
+                evidence.push("quoted_predicate_with_object".into());
+            }
+        }
         if is_zero_marked_bare_nominal && predicate_idx.is_none() {
             continue;
         }
