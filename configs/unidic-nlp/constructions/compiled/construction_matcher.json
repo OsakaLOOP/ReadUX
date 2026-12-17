@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "a9d0f78f8a1dbd8d",
-  "catalog_generated_at": 11,
+  "catalog_revision": "d274677522a5b0fc",
+  "catalog_generated_at": 12,
   "entry_revisions": {
     "construction.aida_ni": "f8eca4acbeafae09",
     "construction.amari": "0ee985289bb7dec4",
@@ -330,7 +330,7 @@
     "relation.case.ha": "6684514ec8723a8e",
     "relation.case.he": "c0d1480da6c3d7bb",
     "relation.case.hodo": "229aaa979aea3204",
-    "relation.case.kara": "b990fea978bf5dab",
+    "relation.case.kara": "2df28159a8dfedb0",
     "relation.case.made": "320b1adbaffff66e",
     "relation.case.mo": "2731039a995afc77",
     "relation.case.ni": "167d872014d35079",
@@ -29210,7 +29210,7 @@
         {
           "id": "b.kara.temporal_start",
           "resolution": "hard",
-          "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.surface_ends_with @lexicon:time_noun_hints | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints)",
+          "when": "arg.entity_prefix in ['Date', 'Time', 'Era'] | arg.lemma in @lexicon:time_noun_hints | (arg.pos_sub2 == '副詞可能' & arg.lemma_ends_with @lexicon:time_noun_hints & !(arg.lemma in ['所', 'ところ']))",
           "sense_id": "temporal_sequence",
           "short_label": "时间",
           "refined_role_title": "时间与顺序起点",
