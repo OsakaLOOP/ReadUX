@@ -257,7 +257,22 @@ impl Workspace {
         if let Some(err) = first_err.into_inner().unwrap() {
             return Err(err.into());
         }
-        let fresh_by_cat = fresh_by_cat.into_inner().unwrap();
+        let mut fresh_by_cat = fresh_by_cat.into_inner().unwrap();
+        // 与刷新保持一致，人工归档的同段同位置不再计为新增候选。
+        self.with_read_db(|db| {
+            let mut stmt = db.prepare(
+                "SELECT category, unit, anchor_id FROM samples
+                 WHERE book=?1 AND version=?2 AND archived=1 AND archive_reason='manual'
+                   AND coalesce(anchor_id,'')!=''",
+            )?;
+            let mut rows = stmt.query(params![book, &query_v])?;
+            while let Some(row) = rows.next()? {
+                if let Some(points) = fresh_by_cat.get_mut(&row.get::<_, String>(0)?) {
+                    points.remove(&(row.get(1)?, row.get(2)?));
+                }
+            }
+            Ok(())
+        })?;
         let suppression_stats = suppression_stats.into_inner().unwrap();
 
         // 3. 汇总目标词条的详细分流 Diff 与人工标注冲突清单。
