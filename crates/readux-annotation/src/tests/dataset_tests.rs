@@ -1,7 +1,7 @@
 use super::*;
 
 #[test]
-fn chat_batch_import_is_atomic_and_resumable() {
+fn chat_batch_import_is_partial_and_resumable() {
     let tmp = TempWorkspace::new("readux_chat");
     let work = &tmp.work;
     work.open("b", "家で本を読む。").unwrap();
@@ -9,18 +9,22 @@ fn chat_batch_import_is_atomic_and_resumable() {
     seed_sample(work, "b", 1, "one");
     seed_sample(work, "b", 2, "two");
     let category = work.detail("b", 1).unwrap()["category"].clone();
-    let guide = json!({"version":1,"category":category,"prompt":"选择义项"});
+    let mut guide = json!({"version":1,"category":category,"prompt":""});
     let draw = json!({"books":["b"],"mode":"chat","amount":2,"category":category,"model":"local"});
     let id = work.training_draw(&draw, &guide).unwrap().as_i64().unwrap();
-    let row = format!("{id}-001\tloc\t0.9\t场所");
-    let duplicate = format!("{row}\n{row}");
-    assert!(work.chat_batch(id, &guide, "import", &duplicate).is_err());
-    assert_eq!(work.training_stats(&[]).unwrap()["batches"][0]["remaining"], 2);
-    assert_eq!(work.chat_batch(id, &guide, "import", &row).unwrap(), 1);
+    guide["version"] = json!(2);
+    let row = format!("{id}-001\tloc\t92%");
+    let bad = format!("{id}-002\tunknown");
+    let text = format!("编号\t义项\n{row}\n{row}\n{bad}");
+    let result = work.chat_batch(id, &guide, "import", &text).unwrap();
+    assert_eq!(result["invalid"], json!([bad]));
+    assert_eq!(result["imported"], 1);
+    assert_eq!(result["skipped"], 1);
     let rest = work.chat_batch(id, &guide, "open", "").unwrap();
     assert_eq!(rest["items"][0]["number"], 2);
-    let second = format!("{id}-002\tX\t1\t规则误匹配");
-    assert_eq!(work.chat_batch(id, &guide, "import", &second).unwrap(), 0);
+    let second = format!("{id}-002\tX");
+    let result = work.chat_batch(id, &guide, "import", &second).unwrap();
+    assert_eq!(result["remaining"], 0);
     assert!(work.training_stats(&[]).unwrap()["batches"].as_array().unwrap().is_empty());
 }
 

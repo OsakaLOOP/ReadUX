@@ -149,11 +149,11 @@ impl Workspace {
  drop(query);
  if mode!="chat"{tx.commit()?;return Ok(json!(rows))}
  if items.is_empty(){return Err("没有符合条件的待标注样本".into())}
- if model.is_empty() || guide["prompt"].as_str().unwrap_or("").is_empty(){return Err("请填写模型名并保存条目准则".into())}
+ if model.is_empty(){return Err("请填写模型名".into())}
  for item in &items{
  tx.execute("UPDATE samples SET origin='chat_reserved' WHERE id=?",[item["id"].as_i64().unwrap()])?;
  }
- tx.execute("INSERT INTO chat_batches(category,revision,model,items,remaining) VALUES(?,?,?,?,?)",params![category,guide["version"].as_i64(),model,serde_json::to_string(&items)?,items.len()])?;
+ tx.execute("INSERT INTO chat_batches(category,revision,model,items,remaining) VALUES(?,?,?,?,?)",params![category,guide["version"].as_i64().unwrap_or_default(),model,serde_json::to_string(&items)?,items.len()])?;
  let batch=tx.last_insert_rowid();
  tx.commit()?;
  Ok(json!(batch))
@@ -165,41 +165,59 @@ impl Workspace {
  let tx=db.transaction()?;
  let (category,revision,model,raw)=tx.query_row("SELECT category,revision,model,items FROM chat_batches WHERE id=?",[id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?)))?;
  let mut items:Vec<Value>=serde_json::from_str(&raw)?;
+ let mut invalid=Vec::new();
+ let (mut imported,mut skipped)=(0,0);
  if action=="release"{
  for item in &items{
  tx.execute("UPDATE samples SET origin=NULL WHERE id=? AND book=? AND anchor_id=? AND origin='chat_reserved' AND status='pending'",params![item["id"].as_i64(),item["book"].as_str(),item["anchor"].as_str()])?;
  }
  items.clear();
  }else{
- if guide["version"]!=revision || guide["category"]!=category{return Err("准则或条目已变更，请释放剩余样本后重新领取".into())}
- for item in &items{
- let sid=item["id"].as_i64().unwrap();
- let active:bool=tx.query_row(&format!("SELECT EXISTS(SELECT 1 FROM pool WHERE {TRAIN} AND id=? AND origin='chat_reserved')"),[sid],|r|r.get(0))?;
- let mut original=item.clone();
- original.as_object_mut().unwrap().remove("number");
- if !active || snapshot(&tx,sid)?!=original{return Err(format!("样本 {sid} 已变更，请释放剩余样本后重新领取").into())}
- }
  if action=="open"{return Ok(json!({"items":items,"prompt":guide["prompt"],"category":category,"model":model,"revision":revision}))}
- if action!="import" || text.trim().is_empty(){return Err("请粘贴标注结果".into())}
- for line in text.trim().lines().map(str::trim).filter(|l|!l.is_empty()&&!l.starts_with("~~~")&&!l.starts_with("```")){
+ if action!="import"{return Err("未知批次操作".into())}
+ let mut eligible=tx.prepare(&format!("SELECT EXISTS(SELECT 1 FROM pool WHERE {TRAIN} AND id=? AND book=? AND version=? AND anchor_id=? AND category=? AND origin='chat_reserved' AND status='pending')"))?;
+ for line in text.lines().map(str::trim).filter(|l|!l.is_empty()&&!l.starts_with("~~~")&&!l.starts_with("```")){
  let mut cols=line.splitn(4,'\t').map(str::trim);
- let key=cols.next().unwrap();
- let pos=items.iter().position(|v|key==format!("{id}-{:03}",v["number"].as_u64().unwrap())).ok_or_else(||format!("编号 {key} 不属于本批剩余任务或重复出现"))?;
- let item=items.remove(pos);
- let choice=cols.next().ok_or("缺少义项")?;
- let confidence=cols.next().and_then(|v|v.parse::<f64>().ok()).filter(|v|(0.0..=1.0).contains(v)).ok_or_else(||format!("{key} 置信度应为 0 到 1"))?;
- let reason=cols.next().filter(|s|!s.is_empty()).ok_or_else(||format!("{key} 缺少判断依据"))?;
+ let key=cols.next().unwrap().trim_start_matches('\u{feff}');
+ if matches!(key,"编号"|"完整编号"|"序号") || key.eq_ignore_ascii_case("id"){continue}
+ let Some(pos)=items.iter().position(|v|key==format!("{id}-{:03}",v["number"].as_u64().unwrap())) else {
+ if key.strip_prefix(&format!("{id}-")).is_some_and(|n|n.len()==3 && n.parse::<u32>().is_ok()){skipped+=1}else{invalid.push(line)}
+ continue
+ };
+ let item=&items[pos];
+ let sid=item["id"].as_i64().unwrap();
+ let active:bool=eligible.query_row(params![sid,item["book"].as_str(),item["version"].as_str(),item["anchor"].as_str(),category],|r|r.get(0))?;
+ let choice=cols.next().unwrap_or("");
  let doubt=matches!(choice,"?"|"X");
- if !doubt && item["choices"].get(choice).is_none(){return Err(format!("{key} 的义项 {choice} 无效").into())}
+ let current=if active{snapshot(&tx,sid).ok()}else{None};
+ if current.as_ref().is_none_or(|s|s["text"]!=item["text"] || (!doubt && item["choices"].get(choice).is_some() && s["choices"].get(choice).is_none())){
+ tx.execute("UPDATE samples SET origin=NULL WHERE id=? AND book=? AND anchor_id=? AND status='pending' AND origin='chat_reserved'",params![sid,item["book"].as_str(),item["anchor"].as_str()])?;
+ items.remove(pos);
+ skipped+=1;
+ continue
+ }
+ let raw=cols.next().unwrap_or("");
+ let score=match raw {
+ ""=>Some(0.5),
+ v=>match v.strip_suffix(['%','％']) {
+ Some(p)=>p.trim().parse::<f64>().ok().map(|n|n/100.0),
+ None=>v.parse::<f64>().ok()
+ }
+ };
+ let Some(confidence)=score.filter(|v|(0.0..=1.0).contains(v)) else{invalid.push(line);continue};
+ if !doubt && item["choices"].get(choice).is_none(){invalid.push(line);continue}
+ let reason=cols.next().unwrap_or("");
  let selected=(!doubt).then_some(choice);
  let reason=if doubt{format!("{choice}：{reason}")}else{reason.to_string()};
  tx.execute("UPDATE samples SET origin='synthesis',assisted=1,provenance='llm_synth',status=?1,model=?2,confidence=?3,reason=?4,selected=?5,suggestion=?5,rubric_version=?6,updated_at=?7 WHERE id=?8",
  params![if doubt{"doubt"}else{"review"},format!("chat:{model}"),confidence,reason,selected,revision,now_epoch_secs(),item["id"].as_i64()])?;
+ items.remove(pos);
+ imported+=1;
  }
  }
  tx.execute("UPDATE chat_batches SET items=?,remaining=? WHERE id=?",params![serde_json::to_string(&items)?,items.len(),id])?;
  tx.commit()?;
- Ok(json!(items.len()))
+ Ok(json!({"remaining":items.len(),"invalid":invalid,"imported":imported,"skipped":skipped}))
  })
     }
 }
