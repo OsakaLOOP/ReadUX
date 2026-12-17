@@ -41,7 +41,7 @@ impl Workspace {
     /// 对指定书籍和目标词条执行只读影响面审计，并校对 `--guard` 基准词条是否出现非预期漂移。
     pub fn audit_entry(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         book: &str,
         entry_id: &str,
         guard_entries: &[String],
@@ -106,7 +106,7 @@ impl Workspace {
 
         // 2. 并行复用 Layer B1 仅重跑 L9，全过程零数据库写入。
         let total_units = plan.units.len();
-        let generation = service.cancellation().load(Ordering::Relaxed);
+        let generation = service.cancellation_generation();
         let workers = std::thread::available_parallelism()
             .map(usize::from)
             .unwrap_or(4)
@@ -134,7 +134,7 @@ impl Workspace {
                     let start = unit.context_range[0];
                     let range = unit.anchor.char_range.map(|x| x - start);
                     let (prepared, routing) = plan.unit_input(unit_idx);
-                    let out = match service.engine().analyze_l9_for_annotation(
+                    let out = match service.analyze_l9_for_annotation(
                         &prepared,
                         &routing,
                         generation,

@@ -13,8 +13,30 @@ use std::{
 pub const SCHEMA: &str = "readux.construction-artifact.v3";
 pub const ALGORITHM_REVISION: u32 = 13;
 
-pub const CATALOG_SOURCE: &str =
-    include_str!("../../../../configs/unidic-nlp/constructions/compiled/construction_matcher.json");
+/// 返回构式匹配目录原始文本：Release/WASM 编译期内嵌，原生 Debug 运行时读盘以避免改规则触发多 crate 重编。
+pub fn catalog_source() -> &'static str {
+    #[cfg(any(not(debug_assertions), target_arch = "wasm32"))]
+    {
+        include_str!("../../../../configs/unidic-nlp/constructions/compiled/construction_matcher.json")
+    }
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    {
+        static SOURCE: OnceLock<String> = OnceLock::new();
+        SOURCE.get_or_init(|| {
+            let rel = "configs/unidic-nlp/constructions/compiled/construction_matcher.json";
+            let path = std::env::var_os("READUX_REPO_ROOT")
+                .map(|root| std::path::PathBuf::from(root).join(rel))
+                .filter(|p| p.is_file())
+                .unwrap_or_else(|| {
+                    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("../..")
+                        .join(rel)
+                });
+            std::fs::read_to_string(&path)
+                .unwrap_or_else(|err| panic!("无法读取开发态构式目录 {}: {err}", path.display()))
+        })
+    }
+}
 
 static CATALOG_EPOCH: AtomicU64 = AtomicU64::new(0);
 
@@ -694,7 +716,7 @@ pub(crate) fn builtin_relation_rules() -> &'static [RelationRuleSpec] {
     static BUILTIN: OnceLock<CompiledCatalog> = OnceLock::new();
     &BUILTIN
         .get_or_init(|| {
-            compile_catalog(CATALOG_SOURCE)
+            compile_catalog(catalog_source())
                 .expect("内置构式编译产物 construction_matcher.json 解析失败")
         })
         .relation_rules
@@ -1079,7 +1101,7 @@ static CATALOG: OnceLock<RwLock<Arc<CompiledCatalog>>> = OnceLock::new();
 pub(super) fn catalog() -> Arc<CompiledCatalog> {
     let lock = CATALOG.get_or_init(|| {
         RwLock::new(Arc::new(
-            compile_catalog(CATALOG_SOURCE)
+            compile_catalog(catalog_source())
                 .expect("内置构式编译产物 construction_matcher.json 解析失败"),
         ))
     });

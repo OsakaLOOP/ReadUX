@@ -420,13 +420,13 @@ fn runtime_catalog_overlay_reflects_live_options_and_flags_option_missing_withou
     impl Drop for CatalogReset {
         fn drop(&mut self) {
             let _ = readux_construction::construction::reload_catalog_from_str(
-                readux_construction::construction::CATALOG_SOURCE,
+                readux_construction::construction::catalog_source(),
             );
         }
     }
     let _reset = CatalogReset;
 
-    let base: Value = serde_json::from_str(readux_construction::construction::CATALOG_SOURCE).unwrap();
+    let base: Value = serde_json::from_str(readux_construction::construction::catalog_source()).unwrap();
     let make_catalog_with_rule = |candidates: &[&str], loc_label: &str, loc_gloss: &str| {
         let mut doc = base.clone();
         let mut display = serde_json::Map::new();
@@ -1077,13 +1077,13 @@ fn workspace_meta_blocks_older_catalog_writes_and_allows_reads() {
     impl Drop for CatalogReset {
         fn drop(&mut self) {
             let _ = readux_construction::construction::reload_catalog_from_str(
-                readux_construction::construction::CATALOG_SOURCE,
+                readux_construction::construction::catalog_source(),
             );
         }
     }
     let _reset = CatalogReset;
 
-    let mut doc: Value = serde_json::from_str(readux_construction::construction::CATALOG_SOURCE).unwrap();
+    let mut doc: Value = serde_json::from_str(readux_construction::construction::catalog_source()).unwrap();
     doc["catalog_generated_at"] = json!(100u64);
     readux_construction::construction::reload_catalog_from_str(&serde_json::to_string(&doc).unwrap())
         .unwrap();

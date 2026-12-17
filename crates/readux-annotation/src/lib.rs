@@ -1,5 +1,25 @@
 //! 按书和正文版本保存消歧样本。相邻分析窗口只收录各自正文范围内起始的目标。
-use readux_core::analysis::AnalysisService;
+/// 标注提取、刷新与只读审计使用的轻量 L9+L10 输出（复用 Layer B1 缓存，跳过 formation 与 Layer C）。
+pub struct AnnotationL9Output {
+    pub text: String,
+    pub sentence_starts: Vec<usize>,
+    pub construction: readux_construction::construction::ConstructionArtifact,
+    pub disambiguation: readux_nlp::disambiguation::DisambiguationArtifact,
+    pub has_external_sources: bool,
+    pub hit_layer_b1: bool,
+}
+
+/// 标注工作区对分析引擎的最小抽象边界：避免 `readux-annotation` 编译期强依赖 `readux-core`。
+pub trait AnnotationAnalyzer: Sync {
+    fn cancellation_generation(&self) -> u64;
+    fn analyze_l9_for_annotation(
+        &self,
+        prepared: &readux_nlp::prepare::PreparedText,
+        routing: &readux_nlp::model::RegisterRouting,
+        generation: u64,
+        bypass_layer_b1: bool,
+    ) -> std::result::Result<AnnotationL9Output, String>;
+}
 use readux_import::document_plan::DocumentPlan;
 use readux_nlp::disambiguation::{DecisionPoint, DecisionTarget, SentenceInput};
 use readux_storage::sqlite_pool::{configure_wal_connection, SqliteReadPool};
@@ -30,7 +50,7 @@ mod types;
 mod tests;
 
 pub use overlay::{catalog_revision, is_bundled_catalog_source, reload_catalog_from_str};
-pub use readux_nlp::lexicon::reload_lexicon_from_str;
+pub use readux_nlp::{lexicon::reload_lexicon_from_str, model::RegisterRouting, prepare::PreparedText};
 pub use types::{PageQuery, RefreshScope, WriteProtectionStatus};
 
 #[cfg(test)]

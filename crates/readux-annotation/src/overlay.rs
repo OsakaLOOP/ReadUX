@@ -13,7 +13,7 @@ pub fn reload_catalog_from_str(json_str: &str) -> std::result::Result<String, St
 
 /// 判断给定构式匹配目录文本是否与编译期内置版本完全一致。
 pub fn is_bundled_catalog_source(json_str: &str) -> bool {
-    json_str == readux_construction::construction::CATALOG_SOURCE
+    json_str == readux_construction::construction::catalog_source()
 }
 
 impl Workspace {

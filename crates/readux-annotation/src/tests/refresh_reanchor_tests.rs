@@ -222,15 +222,25 @@ fn extract_batch_and_targeted_refresh_enforce_reanchor_and_run_units() {
 
     // 若正文发生改动但未重锚，定向刷新应明确拦截提示重锚
     tmp.work.open("b1", "追記。\n家で本を読む。").unwrap();
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap();
-    let service = AnalysisService::new(readux_core::analysis::ResourcePaths::development(root));
+    struct DummyAnalyzer;
+    impl AnnotationAnalyzer for DummyAnalyzer {
+        fn cancellation_generation(&self) -> u64 {
+            0
+        }
+        fn analyze_l9_for_annotation(
+            &self,
+            _prepared: &readux_nlp::prepare::PreparedText,
+            _routing: &readux_nlp::model::RegisterRouting,
+            _generation: u64,
+            _bypass_layer_b1: bool,
+        ) -> std::result::Result<AnnotationL9Output, String> {
+            Err("unexpected analyze call in guard/noop test".into())
+        }
+    }
+    let analyzer = DummyAnalyzer;
     let blocked = tmp
         .work
-        .refresh_units_targeted(&service, "b1", "", "", None, |_, _, _| {});
+        .refresh_units_targeted(&analyzer, "b1", "", "", None, |_, _, _| {});
     assert!(blocked.is_err());
 
     // 重锚并准备可实际分析时验证 extract_batch / refresh_units_targeted / cancel_batch
@@ -239,7 +249,7 @@ fn extract_batch_and_targeted_refresh_enforce_reanchor_and_run_units() {
     // 目标为空时也应安全返回且重置取消状态
     let noop = tmp
         .work
-        .refresh_units_targeted(&service, "b1", "", "not_existing_cat", None, |_, _, _| {})
+        .refresh_units_targeted(&analyzer, "b1", "", "not_existing_cat", None, |_, _, _| {})
         .unwrap();
     assert_eq!(noop["refreshed_units"], 0);
     assert_eq!(noop["target_units"], 0);

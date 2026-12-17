@@ -30,7 +30,7 @@ impl Workspace {
 
     pub fn refresh_unit_cached(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         book: &str,
         index: usize,
     ) -> Result<Value> {
@@ -41,7 +41,7 @@ impl Workspace {
 
     pub fn refresh_unit(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         book: &str,
         text: &str,
         index: usize,
@@ -98,7 +98,7 @@ impl Workspace {
     /// 并行分批分析指定文本段并按批次提交写入，支持作用域过滤、取消标志与进度回调 `(done_units, total_units, processed_decisions)`。
     pub(super) fn run_parallel_book_units<F>(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         plan: &Arc<DocumentPlan>,
         targets: &[usize],
         bypass_layer_b: bool,
@@ -121,7 +121,7 @@ impl Workspace {
 
         let book = &plan.id;
         let v = version(plan);
-        let generation = service.cancellation().load(Ordering::Relaxed);
+        let generation = service.cancellation_generation();
         let mut done_units = 0usize;
         let mut processed_decisions = 0usize;
         let mut syntax_ok_units = 0usize;
@@ -146,7 +146,7 @@ impl Workspace {
                             usize,
                             usize,
                             [usize; 2],
-                            readux_core::analysis_engine::AnnotationL9Output,
+                            AnnotationL9Output,
                         ),
                         String,
                     >,
@@ -168,7 +168,6 @@ impl Workspace {
                         let range = unit.anchor.char_range.map(|x| x - start);
                         let (prepared, routing) = plan.unit_input(unit_idx);
                         let item = service
-                            .engine()
                             .analyze_l9_for_annotation(
                                 &prepared,
                                 &routing,
@@ -252,7 +251,7 @@ impl Workspace {
     /// 后端并行分批抽取当前书籍文本段（支持仅待抽取或全书重抽），支持进度回调与取消。
     pub fn extract_batch<F>(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         book: &str,
         max_units: Option<usize>,
         mode: &str,
@@ -316,7 +315,7 @@ impl Workspace {
 
     pub(super) fn refresh_plan_targets<F>(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         plan: &Arc<DocumentPlan>,
         targets: &[usize],
         scope: &RefreshScope,
@@ -348,7 +347,7 @@ impl Workspace {
     /// 全书并行重析：绕过 Layer B 缓存重新分析当前书籍的全部文本段。
     pub fn refresh_all_units<F>(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         book: &str,
         on_progress: F,
     ) -> Result<Value>
@@ -369,7 +368,7 @@ impl Workspace {
     /// 定向局部刷新：按词条/层级或当前页涉及文本段并行重析；指定词条时仅对账该词条，零扰动其余词条。
     pub fn refresh_units_targeted<F>(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         book: &str,
         layer: &str,
         category: &str,
@@ -432,7 +431,7 @@ impl Workspace {
     /// 批量并行重析存在未命中样本（`stale = 2`）的文本段，显式绕过 Layer B 缓存以使用最新规则与分析代码。
     pub fn refresh_stale_units<F>(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         book_filter: Option<&str>,
         load_text: F,
     ) -> Result<Value>
@@ -445,7 +444,7 @@ impl Workspace {
     /// 带进度回调的未命中段并行重析，支持按全库任务汇总进度与中途取消。
     pub fn refresh_stale_units_with_progress<F, P>(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         book_filter: Option<&str>,
         load_text: F,
         mut on_progress: P,
@@ -524,14 +523,14 @@ impl Workspace {
         }))
     }
 
-    pub fn extract(&self, service: &AnalysisService, book: &str, index: usize) -> Result<Value> {
+    pub fn extract(&self, service: &dyn AnnotationAnalyzer, book: &str, index: usize) -> Result<Value> {
         let plan = self.plan(book)?;
         self.extract_unit_with_mode(service, &plan, index, false)
     }
 
     pub(super) fn extract_unit_with_mode(
         &self,
-        service: &AnalysisService,
+        service: &dyn AnnotationAnalyzer,
         plan: &DocumentPlan,
         index: usize,
         bypass_layer_b: bool,
@@ -542,8 +541,8 @@ impl Workspace {
         let start = unit.context_range[0];
         let range = unit.anchor.char_range.map(|x| x - start);
         let (prepared, routing) = plan.unit_input(index);
-        let generation = service.cancellation().load(Ordering::Relaxed);
-        let out = service.engine().analyze_l9_for_annotation(
+        let generation = service.cancellation_generation();
+        let out = service.analyze_l9_for_annotation(
             &prepared,
             &routing,
             generation,
@@ -576,7 +575,7 @@ impl Workspace {
 
     /// 从 L9 `suppressed_relations` 诊断计算 `anchor_id -> suppressed_by` 映射，供对账标记 `stale=2` 归因。
     fn build_suppressed_anchor_map(
-        out: &readux_core::analysis_engine::AnnotationL9Output,
+        out: &AnnotationL9Output,
     ) -> HashMap<String, String> {
         let mut map = HashMap::new();
         for sup in &out.construction.suppressed_relations {

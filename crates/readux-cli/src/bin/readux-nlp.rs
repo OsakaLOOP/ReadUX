@@ -76,6 +76,39 @@ fn default_annotations_db() -> PathBuf {
     PathBuf::from("data/annotations.sqlite")
 }
 
+struct CoreAnalyzer<'a>(&'a AnalysisService);
+
+impl annotation::AnnotationAnalyzer for CoreAnalyzer<'_> {
+    fn cancellation_generation(&self) -> u64 {
+        self.0
+            .cancellation()
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn analyze_l9_for_annotation(
+        &self,
+        prepared: &readux_nlp::prepare::PreparedText,
+        routing: &readux_nlp::model::RegisterRouting,
+        generation: u64,
+        bypass_layer_b1: bool,
+    ) -> Result<annotation::AnnotationL9Output, String> {
+        let out = self.0.engine().analyze_l9_for_annotation(
+            prepared,
+            routing,
+            generation,
+            bypass_layer_b1,
+        )?;
+        Ok(annotation::AnnotationL9Output {
+            text: out.text,
+            sentence_starts: out.sentence_starts,
+            construction: out.construction,
+            disambiguation: out.disambiguation,
+            has_external_sources: out.has_external_sources,
+            hit_layer_b1: out.hit_layer_b1,
+        })
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(String::as_str) == Some("migrate-annotations") {
@@ -873,9 +906,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let mut units_refreshed = 0usize;
             let mut decisions = 0usize;
             if !sync_only {
+                let analyzer = CoreAnalyzer(&service);
                 let res = if stale_only && only_units.is_none() && filter_category.is_empty() {
                     work.refresh_stale_units_with_progress(
-                        &service,
+                        &analyzer,
                         Some(&book_id),
                         |_| Ok(compiled.analysis_text.clone()),
                         |done, total, dec| {
@@ -887,7 +921,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         list.into_iter().filter(|&u| u < total_units).collect()
                     });
                     work.refresh_units_targeted(
-                        &service,
+                        &analyzer,
                         &book_id,
                         &filter_layer,
                         &filter_category,
@@ -897,7 +931,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         },
                     )?
                 } else {
-                    work.refresh_all_units(&service, &book_id, |done, total, dec| {
+                    work.refresh_all_units(&analyzer, &book_id, |done, total, dec| {
                         eprintln!("[refresh-annotations] {done}/{total} 段（{dec} 条裁决点）");
                     })?
                 };
@@ -964,7 +998,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let compiled = readux_core::reader_markdown::compile_analysis_document(&markdown);
             let work = annotation::Workspace::new(path);
             let _ = work.open(&book_id, &compiled.analysis_text)?;
-            let report = work.audit_entry(&service, &book_id, &entry_id, &guard_entries, bypass_b1)?;
+            let report = work.audit_entry(&CoreAnalyzer(&service), &book_id, &entry_id, &guard_entries, bypass_b1)?;
             let pretty = serde_json::to_string_pretty(&report)?;
             if let Some(out_path) = json_out {
                 fs::write(&out_path, &pretty)?;

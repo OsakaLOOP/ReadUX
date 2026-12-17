@@ -207,7 +207,7 @@ pub(crate) async fn annotation_request(
                     let effective_mode = if mode.is_empty() { "pending" } else { mode.as_str() };
                     let target_book = book.clone();
                     work.extract_batch(
-                        &reader.analysis,
+                        &CoreAnalyzer(&reader.analysis),
                         &book,
                         max_units,
                         effective_mode,
@@ -245,10 +245,10 @@ pub(crate) async fn annotation_request(
                         );
                     };
                     if all_units {
-                        work.refresh_all_units(&reader.analysis, &book, emit_progress)
+                        work.refresh_all_units(&CoreAnalyzer(&reader.analysis), &book, emit_progress)
                     } else {
                         work.refresh_units_targeted(
-                            &reader.analysis,
+                            &CoreAnalyzer(&reader.analysis),
                             &book,
                             &layer,
                             &category,
@@ -266,25 +266,25 @@ pub(crate) async fn annotation_request(
                 }
                 Action::RefreshUnit { text, index } => {
                     if let Some(text) = text {
-                        work.refresh_unit(&reader.analysis, &book, &text, index)
+                        work.refresh_unit(&CoreAnalyzer(&reader.analysis), &book, &text, index)
                     } else if reader
                         .library
                         .book_markdown_stamp(&book)
                         .is_ok_and(|stamp| work.has_cached_plan(&book, stamp))
                     {
-                        work.refresh_unit_cached(&reader.analysis, &book, index)
+                        work.refresh_unit_cached(&CoreAnalyzer(&reader.analysis), &book, index)
                     } else {
                         let markdown = reader.library.read_book_markdown(&book)?;
                         let analysis_text =
                             readux_core::reader_markdown::compile_analysis_text(&markdown);
-                        work.refresh_unit(&reader.analysis, &book, &analysis_text, index)
+                        work.refresh_unit(&CoreAnalyzer(&reader.analysis), &book, &analysis_text, index)
                     }
                 }
                 Action::RefreshStale { book_only } => {
                     let filter = book_only.then_some(book.as_str());
                     let target_book = book.clone();
                     work.refresh_stale_units_with_progress(
-                        &reader.analysis,
+                        &CoreAnalyzer(&reader.analysis),
                         filter,
                         |target_book| {
                             let markdown = reader.library.read_book_markdown(target_book)?;
@@ -408,7 +408,7 @@ pub(crate) async fn annotation_request(
                     work.close(&book);
                     Ok(Value::Null)
                 }
-                Action::Extract { index } => work.extract(&reader.analysis, &book, index),
+                Action::Extract { index } => work.extract(&CoreAnalyzer(&reader.analysis), &book, index),
                 Action::Detail { id } => work.detail(&book, id),
                 Action::Details { ids } => Ok(json!(work.details(&book, &ids)?)),
                 Action::SaveNote { id, note } => work.save_note(&book, id, &note),
@@ -724,15 +724,56 @@ fn ensure_live_catalog_loaded(force: bool) -> Result<String, Box<dyn std::error:
     Ok(readux_annotation::catalog_revision())
 }
 
+struct CoreAnalyzer<'a>(&'a readux_core::analysis::AnalysisService);
+
+impl readux_annotation::AnnotationAnalyzer for CoreAnalyzer<'_> {
+    fn cancellation_generation(&self) -> u64 {
+        self.0
+            .cancellation()
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn analyze_l9_for_annotation(
+        &self,
+        prepared: &readux_annotation::PreparedText,
+        routing: &readux_annotation::RegisterRouting,
+        generation: u64,
+        bypass_layer_b1: bool,
+    ) -> Result<readux_annotation::AnnotationL9Output, String> {
+        let out = self.0.engine().analyze_l9_for_annotation(
+            prepared,
+            routing,
+            generation,
+            bypass_layer_b1,
+        )?;
+        Ok(readux_annotation::AnnotationL9Output {
+            text: out.text,
+            sentence_starts: out.sentence_starts,
+            construction: out.construction,
+            disambiguation: out.disambiguation,
+            has_external_sources: out.has_external_sources,
+            hit_layer_b1: out.hit_layer_b1,
+        })
+    }
+}
+
 fn embedded_bundle(category: &str) -> Option<&'static str> {
-    match category {
-        "relation.case.ha" => Some(include_str!(
-            "../../configs/unidic-nlp/constructions/source/bundles/relation.case.ha.json"
-        )),
-        "relation.case.to" => Some(include_str!(
-            "../../configs/unidic-nlp/constructions/source/bundles/relation.case.to.json"
-        )),
-        _ => None,
+    #[cfg(not(debug_assertions))]
+    {
+        match category {
+            "relation.case.ha" => Some(include_str!(
+                "../../configs/unidic-nlp/constructions/source/bundles/relation.case.ha.json"
+            )),
+            "relation.case.to" => Some(include_str!(
+                "../../configs/unidic-nlp/constructions/source/bundles/relation.case.to.json"
+            )),
+            _ => None,
+        }
+    }
+    #[cfg(debug_assertions)]
+    {
+        let _ = category;
+        None
     }
 }
 
@@ -742,9 +783,16 @@ fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::
     let mut config: Value = if path.is_file() {
         serde_json::from_slice(&std::fs::read(&path)?)?
     } else {
-        serde_json::from_str(include_str!(
-            "../../configs/unidic-nlp/constructions/source/rubrics.json"
-        ))?
+        #[cfg(not(debug_assertions))]
+        {
+            serde_json::from_str(include_str!(
+                "../../configs/unidic-nlp/constructions/source/rubrics.json"
+            ))?
+        }
+        #[cfg(debug_assertions)]
+        {
+            return Err(format!("开发态未找到准则文件 {}（可设置 READUX_REPO_ROOT）", path.display()).into());
+        }
     };
     let bundle_path = source.join("bundles").join(format!("{category}.json"));
     let mut bundle_val: Option<Value> = if bundle_path.is_file() {
@@ -776,9 +824,16 @@ fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::
     let policy: Value = if policy_path.is_file() {
         serde_json::from_slice(&std::fs::read(&policy_path)?)?
     } else {
-        serde_json::from_str(include_str!(
-            "../../configs/unidic-nlp/constructions/source/disambiguation.json"
-        ))?
+        #[cfg(not(debug_assertions))]
+        {
+            serde_json::from_str(include_str!(
+                "../../configs/unidic-nlp/constructions/source/disambiguation.json"
+            ))?
+        }
+        #[cfg(debug_assertions)]
+        {
+            return Err(format!("开发态未找到消歧策略文件 {}（可设置 READUX_REPO_ROOT）", policy_path.display()).into());
+        }
     };
     let bundle_tier = bundle_val
         .as_ref()
