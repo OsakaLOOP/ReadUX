@@ -674,7 +674,14 @@ impl<'a> RelContext<'a> {
             }
         }
 
-        if let Some(pool) = &rule.disambiguation_pool {
+        let parallel = rule.display_mode.as_deref() == Some("parallel");
+        if parallel && !hard {
+            resolved_sense_id = None;
+        }
+        if parallel || rule.deterministic {
+            candidate_sense_ids.clear();
+            status = AnalysisStatus::Observed;
+        } else if let Some(pool) = &rule.disambiguation_pool {
             if hard {
                 candidate_sense_ids.clear();
                 status = AnalysisStatus::Observed;

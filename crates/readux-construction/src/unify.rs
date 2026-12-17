@@ -223,7 +223,7 @@ fn assemble(
 mod tests {
     use super::*;
     use crate::disambiguation::{
-        DecisionOutcome, DecisionPoint, DecisionTarget, DisambiguationEngine, SentenceInput,
+        DecisionTarget, DisambiguationEngine,
     };
 
     fn make_unidic_provider_tokens(
@@ -428,35 +428,8 @@ mod tests {
         );
     }
 
-    struct LiteralSplitMockEngine;
-    impl DisambiguationEngine for LiteralSplitMockEngine {
-        fn resolve(
-            &mut self,
-            _sentence: &SentenceInput,
-            points: &[DecisionPoint],
-        ) -> Vec<DecisionOutcome> {
-            points
-                .iter()
-                .filter_map(|p| match &p.target {
-                    DecisionTarget::L9Construction { .. }
-                        if p.options.iter().any(|o| o.option_id == "literal_split") =>
-                    {
-                        Some(DecisionOutcome {
-                            decision_id: p.decision_id.clone(),
-                            selected_option_id: "literal_split".into(),
-                            confidence: 0.95,
-                            option_scores: Vec::new(),
-                            resolved_by: "mock_split".into(),
-                        })
-                    }
-                    _ => None,
-                })
-                .collect()
-        }
-    }
-
     #[test]
-    fn literal_split_disambiguation_hides_construction_unshadows_l4_and_restores_relations() {
+    fn static_ni_sooi_nai_shadows_l4_and_stack() {
         let specs: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
             ("猫", "名詞", "普通名詞", "一般", "", "", "猫"),
             ("に", "助詞", "格助詞", "", "", "", "に"),
@@ -466,7 +439,7 @@ mod tests {
             ("。", "補助記号", "句点", "", "", "", "。"),
         ];
 
-        // 1. 默认通道：构式存活、屏蔽内部 L4、抑制底层 relation.stack.ni_ha 且仅构式入队
+        // 1. 默认通道：构式存活、屏蔽内部 L4、抑制底层 relation.stack.ni_ha 
         let mut noop = crate::disambiguation::NoOpDisambiguationEngine;
         let doc_default = run_unify(specs, &mut noop);
         let occ_default = doc_default
@@ -479,7 +452,7 @@ mod tests {
         assert!(!doc_default.construction.shadowed_l4_operator_ids.is_empty());
         assert!(
             doc_default.construction.relation_explanations.is_empty(),
-            "构式生效时底层 relation.stack.ni_ha 应处于休眠缓冲：{:?}",
+            "构式生效时底层 relation.stack.ni_ha 应处于抑制状态：{:?}",
             doc_default.construction.relation_explanations
         );
         assert!(
@@ -490,60 +463,13 @@ mod tests {
             "构式生效时底层 relation.stack.ni_ha 不应提前进入消歧队列"
         );
 
-        // 2. 拆分通道：模型以 >= 0.85 置信度选出 literal_split -> 构式隐藏、L4 去屏蔽、底层关系与消歧点恢复
-        let mut split_engine = LiteralSplitMockEngine;
-        let doc_split = run_unify(specs, &mut split_engine);
-        let occ_split = doc_split
-            .construction
-            .occurrences
-            .iter()
-            .find(|o| o.rule_id == "g3.ni_sooi_nai")
-            .expect("拆分后原始 occurrence 保留审计标记");
-        assert_eq!(
-            occ_split.superseded_by_occurrence_id.as_deref(),
-            Some("split:literal")
-        );
-        assert_eq!(
-            occ_split.resolved_sense_id.as_deref(),
-            Some("literal_split")
-        );
-        assert!(
-            doc_split.construction.shadowed_l4_operator_ids.is_empty(),
-            "拆分后必须释放 shadowed_l4_operator_ids：{:?}",
-            doc_split.construction.shadowed_l4_operator_ids
-        );
-        assert!(
-            doc_split.construction.grammar_index.values().all(|refs| {
-                refs.iter().all(|r| r.target_id != occ_split.id)
-            }),
-            "拆分后构式不得进入 grammar_index"
-        );
-        assert!(
-            doc_split.construction.morpheme_index.values().all(|refs| {
-                refs.iter().all(|r| r.occurrence_id != occ_split.id)
-            }),
-            "拆分后构式不得进入 morpheme_index"
-        );
-        assert!(
-            doc_split
-                .construction
-                .relation_explanations
-                .iter()
-                .any(|r| r.entry_id == "relation.stack.ni_ha"),
-            "拆分后应从休眠缓冲恢复 relation.stack.ni_ha：{:?}",
-            doc_split.construction.relation_explanations
-        );
-        assert!(
-            doc_split.disambiguation.decisions.iter().any(|d| matches!(
-                &d.point.target,
-                DecisionTarget::L9Relation { entry_id, .. } if entry_id == "relation.stack.ni_ha"
-            )),
-            "拆分后恢复的关系应参与第二段消歧队列"
-        );
+        assert!(!doc_default.disambiguation.decisions.iter().any(|d| {
+            matches!(&d.point.target, DecisionTarget::L9Construction { .. })
+        }));
     }
 
     #[test]
-    fn literal_split_non_ha_suppresses_and_restores_inbound_adnominal_modification() {
+    fn static_osore_ga_aru_suppresses_internal_case() {
         let real_specs: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
             ("降る", "動詞", "一般", "", "五段-ラ行", "連体形-一般", "降る"),
             ("恐れ", "名詞", "普通名詞", "一般", "", "", "恐れ"),
@@ -552,7 +478,7 @@ mod tests {
             ("。", "補助記号", "句点", "", "", "", "。"),
         ];
 
-        // 1. 默认通道：g3.osore_ga_aru 生效时，内部 relation.case.ga 被抑制进休眠缓冲
+        // 1. 默认通道：g3.osore_ga_aru 生效时，内部 relation.case.ga 被抑制进抑制状态
         let mut noop = crate::disambiguation::NoOpDisambiguationEngine;
         let doc_default = run_unify(real_specs, &mut noop);
         assert!(
@@ -582,36 +508,9 @@ mod tests {
             "构式生效时内部 relation.case.ga 不得进入消歧队列"
         );
 
-        // 2. 拆分通道：选出 literal_split 后，g3.osore_ga_aru 隐藏且底层 relation.case.ga 恢复并进入第二阶段消歧
-        let mut split_engine = LiteralSplitMockEngine;
-        let doc_split = run_unify(real_specs, &mut split_engine);
-        let occ_split = doc_split
-            .construction
-            .occurrences
-            .iter()
-            .find(|o| o.rule_id == "g3.osore_ga_aru")
-            .expect("拆分后应保留 g3.osore_ga_aru 审计记录");
-        assert_eq!(
-            occ_split.superseded_by_occurrence_id.as_deref(),
-            Some("split:literal")
-        );
-        assert!(
-            doc_split
-                .construction
-                .relation_explanations
-                .iter()
-                .any(|r| r.entry_id == "relation.case.ga"),
-            "拆分后应从休眠缓冲恢复 relation.case.ga：{:?}",
-            doc_split.construction.relation_explanations
-        );
-        assert!(
-            doc_split.disambiguation.decisions.iter().any(|d| matches!(
-                &d.point.target,
-                DecisionTarget::L9Relation { entry_id, .. }
-                    if entry_id == "relation.case.ga"
-            )),
-            "恢复后的 relation.case.ga 应参与第二阶段消歧"
-        );
+        assert!(!doc_default.disambiguation.decisions.iter().any(|d| {
+            matches!(&d.point.target, DecisionTarget::L9Construction { .. })
+        }));
     }
 
     #[test]

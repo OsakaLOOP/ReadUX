@@ -658,6 +658,10 @@ pub(crate) struct RelationSenseBranchSpec {
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct RelationRuleSpec {
     #[serde(default)]
+    pub display_mode: Option<String>,
+    #[serde(default)]
+    pub deterministic: bool,
+    #[serde(default)]
     pub disambiguation_pool: Option<crate::disambiguation::DisambiguationPool>,
     pub id: String,
     #[allow(dead_code)]
@@ -794,6 +798,8 @@ pub(super) struct CompiledMatcherFile {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(super) struct ConstructionRuleSpec {
+    #[serde(default)]
+    pub(super) display_mode: Option<String>,
     #[serde(default)]
     pub disambiguation_pool: Option<crate::disambiguation::DisambiguationPool>,
     #[serde(default)]

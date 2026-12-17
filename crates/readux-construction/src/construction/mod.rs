@@ -176,7 +176,11 @@ pub(crate) fn analyze_with_pipeline(
             || rule.disambiguation_pool.as_ref().is_some_and(|pool|
                 pool.hard_branches.iter().any(|w| w.strip_prefix("variant:")
                     .is_some_and(|v| occ.variant_ids.iter().any(|id| id == v))));
-        if rule.deterministic || hard {
+        let parallel = rule.display_mode.as_deref() == Some("parallel");
+        if parallel && !hard {
+            occ.resolved_sense_id = None;
+        }
+        if parallel || rule.deterministic || hard {
             occ.status = crate::phrase::AnalysisStatus::Observed;
             occ.candidate_sense_ids.clear();
         } else if let Some(pool) = &rule.disambiguation_pool {
