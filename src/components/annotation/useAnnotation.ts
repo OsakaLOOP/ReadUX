@@ -173,7 +173,13 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
 
   const queueMode = ref("");
   const syncing = ref(false);
-  const noteDrafts = new Map<number, string>();
+  const noteDrafts = ref(new Map<number, string>()).value;
+  const noteKey = (d: AnnotationDetail) => `readux.note.${d.book_id}.${d.id}`;
+  const noteTimers = new Map<number, ReturnType<typeof setTimeout>>();
+  const writingNotes = new Set<number>();
+  function noteFor(d?: AnnotationDetail) {
+    return d ? noteDrafts.get(d.id) ?? localStorage.getItem(noteKey(d)) ?? d.note : "";
+  }
   const queueTitle = ref("");
   const overview = shallowRef<Overview>({ books: [], groups: [] });
   // 仅覆盖切换书籍、全库同步/导出等互斥状态；后台抽取/刷新及单条保存不阻塞日常浏览与标注。
@@ -801,7 +807,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       validOptionOrEmpty(d, d.selected_option_id) ||
       validOptionOrEmpty(d, d.suggestion) ||
       "";
-    note.value = noteDrafts.get(d.id) ?? d.note;
+    note.value = noteFor(d);
   }
 
   function cacheDetail(d: AnnotationDetail) {
@@ -1049,7 +1055,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       sc[d.status] += 1;
       serverFacets.value = { ...serverFacets.value, status_counts: sc };
     }
-    noteDrafts.delete(d.id);
+    if (localStorage.getItem(noteKey(d)) === d.note) localStorage.removeItem(noteKey(d));
     rows.value = rows.value.map((r) =>
       r.id === d.id ? { ...r, status: d.status, origin: d.origin, provenance: d.provenance,
         split: d.split ?? r.split, stale: d.stale, unmatched: d.unmatched, option_missing: d.option_missing,
@@ -1264,7 +1270,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
           : rowChoice(id));
     if (state === "confirmed" && !chosen && !activeScores) return;
 
-    const noteText = (explicitNote ?? (id === currentId.value ? note.value : prevDetail?.note ?? "")).trim();
+    const noteText = explicitNote ?? noteFor(prevDetail);
     const prevPos = filtered.value.findIndex((r) => r.id === id);
     const nextIdCandidate = prevPos >= 0 ? filtered.value[prevPos + 1]?.id : undefined;
 
@@ -1399,10 +1405,38 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     expandedIds.value = next;
   }
 
-  function saveExpandedNote(id: number, noteText: string) {
-    const d = detailsMap.value.get(id);
+  function saveExpandedNote(id: number, text: string) {
+    const d = getDetailById(id);
     if (!d) return;
-    void save(d.status, id, d.selected_option_id ?? undefined, noteText, false, d.confidence_scores ?? null);
+    if (detail.value?.id === id) note.value = text;
+    noteDrafts.set(id, text);
+    localStorage.setItem(noteKey(d), text);
+    clearTimeout(noteTimers.get(id));
+    noteTimers.set(id, setTimeout(() => void flushNote(d), 350));
+  }
+
+  async function flushNote(d: AnnotationDetail) {
+    const id = d.id;
+    noteTimers.delete(id);
+    const text = noteDrafts.get(id);
+    if (text === undefined || writingNotes.has(id)) return;
+    writingNotes.add(id);
+    try {
+      const saved = await invoke<boolean>("annotation_request", {
+        book: d.book_id, request: { action: "save_note", id, note: text },
+      });
+      if (saved && noteDrafts.get(id) === text) {
+        const cached = getDetailById(id);
+        if (cached) cached.note = text;
+        if (detail.value?.id === id) detail.value.note = text;
+        if (localStorage.getItem(noteKey(d)) === text) localStorage.removeItem(noteKey(d));
+      }
+    } catch (e) {
+      error.value = "备注已保留在本机，写入失败 " + String(e);
+    } finally {
+      writingNotes.delete(id);
+      if (noteDrafts.has(id) && noteDrafts.get(id) !== text && !noteTimers.has(id)) void flushNote(d);
+    }
   }
 
   function setSortMode(mode: SortMode) {
@@ -1785,7 +1819,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     statusText, message, error, status, layer, category, chapter, query, key,
     dialog, llmDialog, llmTargetStatus, llmScope, llmStatus, llmStatusCounts, llmTargetRows, llmTargetCount, batch, limit, tasks, taskCount, pending, pendingCount, doubtInScope, doubtCount, hasAnySamples, bookTotalSamples, current, currentId, currentChapter, detail, detailsMap,
     position, page, pageSize, visible, columnSummary, scope, scopeTotal, filtered, filteredTotal, counts, categories, categoryCounts,
-    note, choice, segments, expandedIds, hoveredOption, undoStack,
+    note, noteFor, choice, segments, expandedIds, hoveredOption, undoStack,
     openBook, extract, save, pickDetailOption, pickRowOption, rowChoice, rowSegments,
     isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
     applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
