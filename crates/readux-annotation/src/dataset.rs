@@ -398,96 +398,107 @@ impl Workspace {
             "soft":r.get::<_,usize>(17)?, "human_confirmed":r.get::<_,usize>(18)?
         })))?.collect::<rusqlite::Result<Vec<_>>>()?;
 
-        // 统计句子级唯一数、跨集交集预警及同书/同作者/跨作者评估分布（纯整型句哈希，免 BLOB 读取）。
-        let mut split_sents: HashMap<String, HashSet<i64>> = HashMap::new();
+        // 纯 SQL 按 (split, book, author) 聚合统计与句子去重，避免把全库所有样本逐行拉入 Rust 内存。
         let mut split_totals: HashMap<String, [usize; 4]> = HashMap::new();
         let mut train_books: HashSet<String> = HashSet::new();
         let mut train_authors: HashSet<String> = HashSet::new();
-        struct EvalRow {
+        struct EvalBookAgg {
             split: String,
             book: String,
             author: String,
+            human_confirmed: usize,
         }
-        let mut eval_confirmed_human = Vec::new();
+        let mut eval_book_aggs = Vec::new();
         {
             let mut stmt = db.prepare(
-                "SELECT p.split, p.book, coalesce(p.author,''), p.status, CASE WHEN p.split='train' AND coalesce(p.model,'') NOT LIKE 'chat:%' AND coalesce(p.model,'') NOT LIKE 'api:%' THEN 'human' ELSE p.provenance END,
-                        p.scores IS NOT NULL, p.stale, p.sentence_hash, p.id
-                 FROM pool p",
+                "SELECT p.split, p.book, coalesce(p.author,''),
+                        count(*),
+                        count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2),
+                        count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2 AND (p.provenance='human' OR (p.split='train' AND coalesce(p.model,'') NOT LIKE 'chat:%' AND coalesce(p.model,'') NOT LIKE 'api:%'))),
+                        count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2 AND p.scores IS NOT NULL)
+                 FROM pool p
+                 GROUP BY p.split, p.book, coalesce(p.author,'')",
             )?;
             let iter = stmt.query_map([], |r| {
                 Ok((
                     r.get::<_, String>(0)?,
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
-                    r.get::<_, String>(3)?,
-                    r.get::<_, Option<String>>(4)?,
-                    r.get::<_, bool>(5)?,
-                    r.get::<_, i64>(6)?,
-                    r.get::<_, i64>(7)?,
-                    r.get::<_, i64>(8)?,
+                    r.get::<_, usize>(3)?,
+                    r.get::<_, usize>(4)?,
+                    r.get::<_, usize>(5)?,
+                    r.get::<_, usize>(6)?,
                 ))
             })?;
             for item in iter {
-                let (split, book, author, status, provenance, has_scores, stale, sent_hash, id) = item?;
+                let (split, book, author, total, confirmed, human, soft) = item?;
                 let counts = split_totals.entry(split.clone()).or_insert([0; 4]);
-                counts[0] += 1;
-                if status == "confirmed" && stale != 2 {
-                    counts[1] += 1;
-                    if provenance.as_deref() == Some("human") {
-                        counts[2] += 1;
+                counts[0] += total;
+                counts[1] += confirmed;
+                counts[2] += human;
+                counts[3] += soft;
+                if split == "train" && confirmed > 0 {
+                    train_books.insert(book.clone());
+                    let norm_author = author.trim().to_lowercase();
+                    if !norm_author.is_empty() {
+                        train_authors.insert(norm_author);
                     }
-                    if has_scores {
-                        counts[3] += 1;
-                    }
-                    if split == "train" {
-                        train_books.insert(book.clone());
-                        let norm_author = author.trim().to_lowercase();
-                        if !norm_author.is_empty() {
-                            train_authors.insert(norm_author);
-                        }
-                    } else if provenance.as_deref() == Some("human") {
-                        eval_confirmed_human.push(EvalRow {
-                            split: split.clone(),
-                            book: book.clone(),
-                            author: author.clone(),
-                        });
-                    }
-                }
-                if stale != 2 {
-                    let key = if sent_hash != 0 { sent_hash } else { -id };
-                    split_sents.entry(split).or_default().insert(key);
+                } else if split != "train" && human > 0 {
+                    eval_book_aggs.push(EvalBookAgg {
+                        split,
+                        book,
+                        author,
+                        human_confirmed: human,
+                    });
                 }
             }
         }
 
-        let mut sent_presence: HashMap<i64, usize> = HashMap::new();
-        for set in split_sents.values() {
-            for &key in set {
-                *sent_presence.entry(key).or_insert(0) += 1;
+        let mut split_sent_counts: HashMap<String, usize> = HashMap::new();
+        {
+            let mut stmt = db.prepare(
+                "SELECT p.split, count(DISTINCT CASE WHEN p.sentence_hash!=0 THEN p.sentence_hash ELSE -p.id END)
+                 FROM pool p
+                 WHERE p.stale!=2
+                 GROUP BY p.split",
+            )?;
+            for item in stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, usize>(1)?)))? {
+                let (split, cnt) = item?;
+                split_sent_counts.insert(split, cnt);
             }
         }
-        let overlap_sentences = sent_presence.values().filter(|&&c| c > 1).count();
+
+        let overlap_sentences: usize = db.query_row(
+            "SELECT count(*) FROM (
+                 SELECT p.sentence_hash
+                 FROM pool p
+                 WHERE p.stale!=2 AND p.sentence_hash!=0
+                 GROUP BY p.sentence_hash
+                 HAVING count(DISTINCT p.split) > 1
+             )",
+            [],
+            |r| r.get(0),
+        )?;
 
         let mut eval_breakdown: HashMap<&str, [usize; 3]> = HashMap::from([
             ("calibration", [0; 3]),
             ("blind_test", [0; 3]),
         ]);
-        for item in eval_confirmed_human {
+        for item in eval_book_aggs {
             if let Some(arr) = eval_breakdown.get_mut(item.split.as_str()) {
                 if train_books.contains(&item.book) {
-                    arr[0] += 1;
+                    arr[0] += item.human_confirmed;
                 } else if train_authors.contains(&item.author.trim().to_lowercase()) {
-                    arr[1] += 1;
+                    arr[1] += item.human_confirmed;
                 } else {
-                    arr[2] += 1;
+                    arr[2] += item.human_confirmed;
                 }
             }
         }
 
         let split_summary = |name: &str| {
             let arr = split_totals.get(name).copied().unwrap_or([0; 4]);
-            let sents = split_sents.get(name).map_or(0, HashSet::len);
+            let sents = split_sent_counts.get(name).copied().unwrap_or(0);
             json!({
                 "total": arr[0],
                 "confirmed": arr[1],

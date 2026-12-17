@@ -36,7 +36,7 @@ pub use types::{PageQuery, RefreshScope, WriteProtectionStatus};
 #[cfg(test)]
 use storage::SCHEMA_VERSION;
 use storage::{
-    check_write_protection, migrate_catalog_suffix_if_needed, now_epoch_secs, options,
+    check_write_protection, fallback_option_of, migrate_catalog_suffix_if_needed, now_epoch_secs, options,
     record_workspace_meta, register_sqlite_functions, rule_id,
 };
 use types::{CachedBookPlan, FileStamp, MAX_PAGE_SIZE, RECENT_PLANS_LIMIT};

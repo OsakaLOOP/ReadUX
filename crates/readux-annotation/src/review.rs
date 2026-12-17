@@ -98,7 +98,7 @@ impl Workspace {
                 "UPDATE samples SET status=?1,
                  selected=CASE WHEN ?1='review' AND origin='synthesis' THEN suggestion ELSE ?2 END,
                  scores=?3,note=?4,
-                 origin=CASE WHEN origin='chat_reserved' THEN 'manual' ELSE coalesce(origin,'manual') END,
+                 origin=CASE WHEN ?1='pending' AND origin IN ('synthesis','chat_reserved') THEN NULL WHEN origin='chat_reserved' THEN 'manual' ELSE coalesce(origin,'manual') END,
                  suggestion=CASE WHEN ?1='pending' THEN NULL ELSE suggestion END,
                  reason=CASE WHEN ?1='pending' THEN NULL ELSE reason END,
                  confidence=CASE WHEN ?1='pending' THEN NULL ELSE confidence END,

@@ -501,3 +501,111 @@ fn split_book_and_export_enforce_zero_sentence_overlap_and_eval_scopes() {
     assert_eq!(bt_cross_book.len(), 1);
     assert_eq!(bt_cross_book[0]["eval_scope"], "cross_author");
 }
+
+#[test]
+fn browse_returns_details_and_fallback_filter_and_pending_reset_releases_reserved() {
+    let tmp = TempWorkspace::new("readux_browse_details");
+    let work = &tmp.work;
+    work.open("book_a", "学校で学ぶ。家で休む。").unwrap();
+    work.register("book_a", "作者甲", "小说", "train").unwrap();
+    seed_sample(work, "book_a", 1, "dec_1");
+    seed_sample(work, "book_a", 2, "dec_2");
+    let category = work.detail("book_a", 1).unwrap()["category"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let db = work.db().unwrap();
+    db.execute(
+        "UPDATE samples SET fallback_option='loc', branch_id='b_loc', suppressed_by='rule_x' WHERE id=1",
+        [],
+    )
+    .unwrap();
+    db.execute("UPDATE samples SET fallback_option='ins' WHERE id=2", [])
+        .unwrap();
+    drop(db);
+
+    // 1) browse 一次往返直接返回当页 details，且支持物化 fallback_option 筛选
+    let browsed = work
+        .training_draw(
+            &json!({
+                "mode": "browse",
+                "split": "train",
+                "category": category,
+                "books": [],
+                "focus": "loc",
+                "amount": 10,
+                "offset": 0,
+                "includeDetails": true
+            }),
+            &Value::Null,
+        )
+        .unwrap();
+    assert_eq!(browsed["total"], 1);
+    assert_eq!(browsed["rows"].as_array().unwrap().len(), 1);
+    assert_eq!(browsed["details"].as_array().unwrap().len(), 1);
+    assert_eq!(browsed["rows"][0]["id"], 1);
+    assert_eq!(browsed["details"][0]["id"], 1);
+
+    // 2) 单书 query_page 返回 anchor_id / branch_id / suppressed_by
+    let page = work
+        .query_page(
+            "book_a",
+            &PageQuery {
+                page: 0,
+                page_size: 10,
+                include_details: false,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let r1 = page["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == 1)
+        .unwrap();
+    assert_eq!(r1["branch_id"], "b_loc");
+    assert_eq!(r1["suppressed_by"], "rule_x");
+    assert!(r1["anchor_id"].as_str().is_some_and(|s| !s.is_empty()));
+
+    // 3) 对话批次领取后，若未受模型辅助且人工重置为 pending，origin 应释放回 NULL 以允许重新抽样
+    let drawn = work
+        .training_draw(
+            &json!({
+                "mode": "chat",
+                "category": category,
+                "books": [],
+                "amount": 1,
+                "model": "gpt-test",
+                "includeRows": true
+            }),
+            &json!({"version": 1, "prompt": "准则"}),
+        )
+        .unwrap();
+    let reserved_id = drawn["items"][0]["id"].as_i64().unwrap();
+    let reset = work
+        .review("book_a", reserved_id, "pending", None, None, "")
+        .unwrap();
+    assert!(
+        reset["origin"].is_null(),
+        "resetting unassisted chat_reserved sample to pending should clear origin"
+    );
+
+    // 4) training_stats 将非 human/chat/api 的已确认样本归入 other 而非混入 human
+    let db = work.db().unwrap();
+    db.execute(
+        "UPDATE samples SET status='confirmed', selected='loc', provenance='assisted', model=NULL WHERE id=2",
+        [],
+    )
+    .unwrap();
+    drop(db);
+    let stats = work.training_stats(&[]).unwrap();
+    let other_count: usize = stats["counts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c["category"] == category && c["kind"] == "other")
+        .map(|c| c["n"].as_u64().unwrap() as usize)
+        .sum();
+    assert_eq!(other_count, 1);
+}

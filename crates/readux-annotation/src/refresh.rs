@@ -825,17 +825,17 @@ impl Workspace {
         // 3. 四路确定性对账：命中零写盘跳过 / 命中元数据更新 / 新增插入 / 未命中清理或标记 stale=2。
         let mut update_sample_stmt = tx.prepare_cached(
             "UPDATE samples SET unit=?1, sentence=?2, offset=?3, excerpt=?4, rule_id=?5,
-             stale=0, options=?6, decision_id=?7, anchor_id=?8, analysis_sig=?9, branch_id=?10,
-             suppressed_by=NULL, context_version=?11, sentence_hash=?12, updated_at=?13
-             WHERE id=?14",
+             stale=0, options=?6, fallback_option=?7, decision_id=?8, anchor_id=?9, analysis_sig=?10, branch_id=?11,
+             suppressed_by=NULL, context_version=?12, sentence_hash=?13, updated_at=?14
+             WHERE id=?15",
         )?;
         let mut insert_sample_stmt = tx.prepare_cached(
             "INSERT INTO samples(
                 book, version, unit, sentence, offset, decision_id, anchor_id, analysis_sig,
-                branch_id, layer, category, surface, excerpt, rule_id, options,
+                branch_id, layer, category, surface, excerpt, rule_id, options, fallback_option,
                 context_version, sentence_hash, updated_at
              )
-             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+             VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
         )?;
         let mut upsert_payload_stmt = tx.prepare_cached(
             "INSERT OR REPLACE INTO sample_payloads(sample_id, point) VALUES(?1, ?2)",
@@ -902,6 +902,7 @@ impl Workspace {
                     continue;
                 }
                 let point_blob = rmp_serde::to_vec_named(point)?;
+                let fb_opt = fallback_option_of(point);
                 update_sample_stmt.execute(params![
                     index,
                     i,
@@ -909,6 +910,7 @@ impl Workspace {
                     excerpt,
                     rule_id(point),
                     options(point),
+                    fb_opt.as_deref(),
                     point.decision_id,
                     &anchor_id,
                     &analysis_sig,
@@ -925,6 +927,7 @@ impl Workspace {
                     continue;
                 }
                 let point_blob = rmp_serde::to_vec_named(point)?;
+                let fb_opt = fallback_option_of(point);
                 insert_sample_stmt.execute(params![
                     book,
                     v,
@@ -941,6 +944,7 @@ impl Workspace {
                     excerpt,
                     rule_id(point),
                     options(point),
+                    fb_opt.as_deref(),
                     &context_ver,
                     sent_hash,
                     now,

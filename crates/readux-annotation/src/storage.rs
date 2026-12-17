@@ -1,7 +1,11 @@
 //! SQLite 模式定义、历史版本迁移、连接与读写事务管理。
 use super::*;
 
-pub(super) const SCHEMA_VERSION: i64 = 9;
+pub(super) const SCHEMA_VERSION: i64 = 10;
+
+pub(super) fn fallback_option_of(point: &DecisionPoint) -> Option<String> {
+    point.options.iter().find(|o| o.is_fallback).map(|o| o.option_id.clone())
+}
 
 pub(super) fn now_epoch_secs() -> i64 {
     std::time::SystemTime::now()
@@ -99,6 +103,7 @@ pub(super) fn create_fresh_schema(db: &Connection) -> Result<()> {
             stale INTEGER NOT NULL DEFAULT 0,
             rule_id TEXT,
             options TEXT,
+            fallback_option TEXT,
             archived INTEGER NOT NULL DEFAULT 0,
             split TEXT,
             sentence_hash INTEGER NOT NULL DEFAULT 0
@@ -148,6 +153,8 @@ pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
             ON samples(book, version, category, unit) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_training
             ON samples(category,status,book,version,origin,assisted,stale,split,layer,sentence_hash,note) WHERE archived=0;
+        CREATE INDEX IF NOT EXISTS idx_samples_fallback
+            ON samples(category,fallback_option,status) WHERE archived=0 AND fallback_option IS NOT NULL;
         CREATE INDEX IF NOT EXISTS idx_samples_eval_sentence
             ON samples(sentence_hash,book,version,split) WHERE archived=0 AND (split IS NULL OR split IN ('calibration','blind_test'));
         CREATE INDEX IF NOT EXISTS idx_samples_pool_agg
@@ -178,7 +185,7 @@ pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
                    s.suggestion, s.reason, s.selected, s.scores, s.note,
                    s.context_version, s.origin, s.assisted, s.provenance,
                    s.model, s.confidence, s.rubric_version, s.stale, s.rule_id,
-                   s.options, s.archived, s.sentence_hash,
+                   s.options, s.fallback_option, s.archived, s.sentence_hash,
                    b.author, b.genre,
                    coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS split,
                    b.split AS book_split
@@ -249,6 +256,10 @@ fn migrate_to_v6(db: &mut Connection, path: &std::path::Path) -> Result<()> {
         (
             "updated_at",
             "ALTER TABLE samples ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0",
+        ),
+        (
+            "fallback_option",
+            "ALTER TABLE samples ADD COLUMN fallback_option TEXT",
         ),
     ] {
         if !existing_cols.contains(col) {
@@ -504,9 +515,36 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
         return Ok(());
     }
 
-    if matches!(user_ver, 6 | 7 | 8) {
-        // 同一句可在书中多次出现，标注位置在各段内独立编号。
+    if matches!(user_ver, 6 | 7 | 8 | 9) {
+        // 同一句可在书中多次出现，标注位置在各段内独立编号；v10 物化 fallback_option 列消除查询期 BLOB 反序列化。
         let tx = db.transaction()?;
+        let has_fallback: bool = tx
+            .prepare("PRAGMA table_info(samples)")?
+            .query_map([], |r| r.get::<_, String>(1))?
+            .any(|name| name.as_deref() == Ok("fallback_option"));
+        if !has_fallback {
+            tx.execute("ALTER TABLE samples ADD COLUMN fallback_option TEXT", [])?;
+        }
+        if user_ver < 10 {
+            let mut sel = tx.prepare(
+                "SELECT s.id, p.point FROM samples s
+                 JOIN sample_payloads p ON p.sample_id = s.id
+                 WHERE s.archived=0 AND s.fallback_option IS NULL",
+            )?;
+            let pairs = sel
+                .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Vec<u8>>(1)?)))?
+                .collect::<rusqlite::Result<Vec<_>>>()?;
+            drop(sel);
+            let mut upd = tx.prepare("UPDATE samples SET fallback_option=?1 WHERE id=?2")?;
+            for (id, blob) in pairs {
+                if let Ok(mut pt) = rmp_serde::from_slice::<DecisionPoint>(&blob) {
+                    Workspace::overlay_point_from_catalog(&mut pt);
+                    if let Some(fb) = fallback_option_of(&pt) {
+                        upd.execute(params![fb, id])?;
+                    }
+                }
+            }
+        }
         tx.execute_batch("DROP INDEX IF EXISTS sample_anchor_active_unique;")?;
         create_indexes_and_views(&tx)?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;

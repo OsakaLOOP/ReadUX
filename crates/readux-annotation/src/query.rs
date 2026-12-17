@@ -255,6 +255,7 @@ impl Workspace {
         let list_sql = format!(
             "SELECT s.id, s.unit, s.offset, s.layer, s.category, s.surface, s.excerpt, s.status, s.scores,
                     s.book, s.stale, s.origin, s.provenance, s.selected, s.rule_id, s.options,
+                    s.anchor_id, s.branch_id, s.suppressed_by,
                     coalesce(s.split, CASE WHEN b.split IN ('train','calibration','blind_test') THEN b.split END) AS split
              FROM samples s
              LEFT JOIN corpus b ON b.book=s.book AND b.version=s.version
@@ -365,7 +366,7 @@ impl Workspace {
             json!({"id":id,"book_id":row.get::<_,String>(12)?,"text_version":row.get::<_,String>(13)?,"unit":unit,"context_start":context_start,
             "category":row.get::<_,String>(14)?,"layer":row.get::<_,String>(15)?,
             "origin":row.get::<_,Option<String>>(16)?,"provenance":row.get::<_,Option<String>>(17)?,
-            "model":row.get::<_,Option<String>>(18)?.map(|m| m.strip_prefix("api:").unwrap_or(&m).to_owned()),"confidence":row.get::<_,Option<f64>>(19)?,
+            "model":row.get::<_,Option<String>>(18)?.map(|m| m.strip_prefix("api:").or_else(|| m.strip_prefix("chat:")).unwrap_or(&m).to_owned()),"confidence":row.get::<_,Option<f64>>(19)?,
             "channel":row.get::<_,Option<String>>(18)?.and_then(|m| {
                 if m.starts_with("chat:") { Some("chat") }
                 else if m.starts_with("api:") { Some("api") } else { None }
