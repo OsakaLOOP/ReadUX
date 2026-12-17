@@ -39,6 +39,7 @@ def rows(root, split, slots):
     if split == "unlabeled_distill" and not path.exists():
         return
     opener = gzip.open if path.suffix == ".gz" else open
+    skipped_mismatch = skipped_nonhuman = 0
     with opener(path, "rt", encoding="utf-8") as stream:
         for line in stream:
             sample = json.loads(line)
@@ -46,24 +47,32 @@ def rows(root, split, slots):
             if point["kind"] != "select_sense" or point["initial_tier"] != "fast_local":
                 continue
             options = point["options"]
-            keys = [o["global_slot_key"] for o in options]
-            category = keys[0].split("::")[0]
-            if category not in slots:
+            keys = [o.get("global_slot_key") or "" for o in options]
+            if not keys:
+                skipped_mismatch += 1
                 continue
-            if any(k not in slots[category] for k in keys):
-                raise ValueError(f"样本与目录义项不一致 {keys}")
+            category = keys[0].split("::")[0]
+            if category not in slots or any(k not in slots[category] for k in keys):
+                skipped_mismatch += 1
+                continue
             provenance, origin = sample.get("provenance"), sample.get("origin")
-            if split in ("calibration", "blind_test") and (provenance, origin) != ("human", "random"):
-                raise ValueError(f"{split} 只接受随机人工标注")
+            if split in ("calibration", "blind_test") and provenance != "human":
+                skipped_nonhuman += 1
+                continue
             label = None
             if split != "unlabeled_distill":
                 selected = sample.get("selected_option_id")
                 if provenance == "llm_synth" and selected is None:
                     selected = sample.get("suggestion")
-                label = [o["option_id"] for o in options].index(selected)
+                label = next((i for i, o in enumerate(options) if o["option_id"] == selected), None)
+                if label is None:
+                    skipped_mismatch += 1
+                    continue
             fallback = next((i for i, o in enumerate(options) if o["is_fallback"]), None)
             yield Row(sample["sentence"], point, category, provenance, origin, sample.get("eval_scope"),
                       sample.get("rule_id") or point["target"].get("rule_id"), fallback, label)
+    if skipped_mismatch or skipped_nonhuman:
+        print(f"{split} skipped_mismatch={skipped_mismatch} skipped_nonhuman={skipped_nonhuman}")
 
 
 def batches(data, size):

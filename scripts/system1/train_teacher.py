@@ -76,6 +76,14 @@ def mixture(labelled, unlabelled):
 def train(args, model, state, student_loss=None):
     student = student_loss is not None
     name = "student" if student else "teacher"
+    last = args.out / f"{name}_last.pt"
+    if args.resume:
+        saved = torch.load(last, map_location="cpu", weights_only=True)
+        state.update(slots=saved["slots"], tokenizer=saved["tokenizer"])
+        if "backbone" in saved:
+            state["backbone"] = saved["backbone"]
+    if not student:
+        model = Teacher(state["backbone"])
     slots = index_slots(state["slots"])
     tokenizer = Tokenizer.from_str(state["tokenizer"])
     train_set = list(rows(args.data, "train", slots))
@@ -96,12 +104,8 @@ def train(args, model, state, student_loss=None):
     model.to(DEVICE)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, args.epochs)
-    last = args.out / f"{name}_last.pt"
     start, best = 0, -1.
     if args.resume:
-        saved = torch.load(last, map_location="cpu", weights_only=True)
-        if saved["slots"] != state["slots"] or saved["tokenizer"] != state["tokenizer"]:
-            raise ValueError("断点词表或槽位与本轮不一致")
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         scheduler.load_state_dict(saved["scheduler"])
@@ -142,19 +146,19 @@ def train(args, model, state, student_loss=None):
             state[name] = model.state_dict()
             torch.save(state, args.out / f"{name}_best.pt")
             write(args.out / f"{name}_eval.json", dict(epoch=epoch + 1, macro_f1=score))
+        pending = last.with_suffix(".tmp")
         torch.save(dict(model=model.state_dict(), optimizer=optimizer.state_dict(),
                         scheduler=scheduler.state_dict(), best=best, epoch=epoch + 1,
-                        slots=state["slots"], tokenizer=state["tokenizer"]), last)
+                        backbone=state["backbone"], slots=state["slots"], tokenizer=state["tokenizer"]), pending)
+        pending.replace(last)
 
 
 if __name__ == "__main__":
     args = arguments()
-    keys = catalog_slots(path=args.matcher)
-    slots = index_slots(keys)
-    path = args.out / "tokenizer.json"
-    if args.resume:
-        tokenizer = Tokenizer.from_file(str(path))
-    else:
+    state = dict(backbone=args.backbone)
+    if not args.resume:
+        keys = catalog_slots(path=args.matcher)
+        slots = index_slots(keys)
         surfaces = args.data / "surfaces.txt"
         if surfaces.exists():
             with surfaces.open(encoding="utf-8") as stream:
@@ -162,5 +166,6 @@ if __name__ == "__main__":
         else:
             data = chain(rows(args.data, "train", slots), rows(args.data, "unlabeled_distill", slots))
             tokenizer = train_tokenizer(islice((t["surface"] for r in data for t in r.sentence["tokens"]), 1000000))
-        tokenizer.save(str(path))
-    train(args, Teacher(args.backbone), dict(backbone=args.backbone, slots=keys, tokenizer=tokenizer.to_str()))
+        tokenizer.save(str(args.out / "tokenizer.json"))
+        state.update(slots=keys, tokenizer=tokenizer.to_str())
+    train(args, None, state)
