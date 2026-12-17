@@ -11,6 +11,8 @@ pub(crate) enum Action {
     Read,
     Overview,
     TrainingStats { books: Vec<String> },
+    ImportExamples { data: Value },
+    GenerateExamples { prompt: String, key: String },
     TrainingDraw { draw: Value },
     ChatBatch { id: i64, category: String, operation: String, text: String },
     SaveChat { id: i64, text: String },
@@ -265,7 +267,9 @@ pub(crate) async fn annotation_request(
                     }
                 }
                 Action::RefreshUnit { text, index } => {
-                    if let Some(text) = text {
+                    if book == "synthetic" {
+                        work.refresh_examples(&CoreAnalyzer(&reader.analysis), &[index])
+                    } else if let Some(text) = text {
                         work.refresh_unit(&CoreAnalyzer(&reader.analysis), &book, &text, index)
                     } else if reader
                         .library
@@ -314,6 +318,15 @@ pub(crate) async fn annotation_request(
                     Ok(Value::Null)
                 }
                 Action::Overview => work.overview(),
+                Action::ImportExamples { data } => work.import_examples(&CoreAnalyzer(&reader.analysis), &data),
+                Action::GenerateExamples { prompt, key } => {
+                    let response = completion(&key, json!({
+                        "messages":[{"role":"user","content":prompt}]
+                    }))?;
+                    let text = response.pointer("/choices/0/message/content")
+                        .and_then(Value::as_str).ok_or("DeepSeek 未返回例句")?;
+                    Ok(json!({"text":text,"model":response["model"]}))
+                }
                 Action::TrainingStats { books } => work.training_stats(&books),
                 Action::TrainingDraw { draw } => {
                     if draw["mode"] == "batches" {
@@ -862,11 +875,7 @@ fn rubric(category: &str, prompt: Option<String>) -> Result<Value, Box<dyn std::
     }))
 }
 
-fn suggest(
-    sample: &Value,
-    key: &str,
-    guide: &Value,
-) -> Result<(String, String, f64, String), Box<dyn std::error::Error>> {
+fn completion(key: &str, mut body: Value) -> Result<Value, Box<dyn std::error::Error>> {
     let key = if key.trim().is_empty() {
         std::env::var("DEEPSEEK_API_KEY").unwrap_or_default()
     } else {
@@ -875,6 +884,22 @@ fn suggest(
     if key.is_empty() {
         return Err("请填写 DeepSeek API Key，或设置 DEEPSEEK_API_KEY".into());
     }
+    body["model"] = json!("deepseek-flash");
+    body["thinking"] = json!({"type":"disabled"});
+    let response = reqwest::blocking::Client::builder().timeout(Duration::from_secs(90)).build()?
+        .post("https://api.deepseek.com/chat/completions").bearer_auth(key)
+        .json(&body).send()?;
+    if !response.status().is_success() {
+        return Err(format!("DeepSeek 请求失败，HTTP {}", response.status().as_u16()).into());
+    }
+    Ok(response.json()?)
+}
+
+fn suggest(
+    sample: &Value,
+    key: &str,
+    guide: &Value,
+) -> Result<(String, String, f64, String), Box<dyn std::error::Error>> {
     let point = &sample["point"];
     let sentence = &sample["sentence"];
     let start = sample["sentence_start"].as_u64().unwrap();
@@ -892,16 +917,10 @@ fn suggest(
     let input = json!({"previous":sentence["prev_sentence"],"sentence":sentence["sentence_text"],"next":sentence["next_sentence"],
         "task":point["kind"],"entry":point["target"]["entry_id"],"target":local(&point["target_char_range"]),
         "head":local(&point["head_char_range"]),"options":candidates});
-    let response=reqwest::blocking::Client::builder().timeout(Duration::from_secs(90)).build()?
-        .post("https://api.deepseek.com/chat/completions").bearer_auth(key)
-        .json(&json!({"model":"deepseek-flash","thinking":{"type":"disabled"},"response_format":{"type":"json_object"},
+    let response = completion(key, json!({"response_format":{"type":"json_object"},
             "messages":[{"role":"system","content":format!("{}\n{}",
                 guide["system"].as_str().unwrap(),guide["prompt"].as_str().unwrap())},
-            {"role":"user","content":input.to_string()}]})).send()?;
-    if !response.status().is_success() {
-        return Err(format!("DeepSeek 请求失败，HTTP {}", response.status().as_u16()).into());
-    }
-    let response: Value = response.json()?;
+            {"role":"user","content":input.to_string()}]}))?;
     let answer: Value = serde_json::from_str(
         response
             .pointer("/choices/0/message/content")

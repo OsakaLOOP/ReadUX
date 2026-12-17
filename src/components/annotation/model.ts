@@ -77,6 +77,7 @@ export interface Group {
 }
 
 export interface AnnotationRow {
+  text_source?: "book" | "synthetic";
   number?: number;
   book_id: string;
   origin: string | null;
@@ -249,6 +250,8 @@ export interface CandidateHeadView {
 }
 
 export interface AnnotationDetail {
+  text_source?: "book" | "synthetic";
+  generation?: { method:string; model:string; batch:number; original:string; sense:string };
   book_id: string;
   model: string | null;
   rubric_version: number | null;

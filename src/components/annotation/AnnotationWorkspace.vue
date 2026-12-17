@@ -325,7 +325,11 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <span v-if="queueMode">{{ queueTitle }}</span>
         <span v-else>{{ registry ? '已入库：' + registry.genre + ' · ' + splitNames[registry.split] : '当前书籍未加入数据集' }}</span>
         <template v-if="current">
-          <small>{{ books.find(b => b.id === current?.book_id)?.title }} · {{ current.origin ? originNames[current.origin] : synthesis ? '待模型生成' : '单书自选' }}{{ current.provenance ? ' · ' + labels[current.provenance] : '' }}</small>
+          <template v-if="current.text_source === 'synthetic'">
+            <small :title="detail?.generation?.original">合成 · {{ detail?.generation?.method === 'manual' ? '手工' : detail?.generation?.method === 'api' ? 'API' : '对话' }} {{ detail?.generation?.model }} · 批次 {{ detail?.generation?.batch }}</small>
+            <button v-if="current.stale !== 2" :disabled="opening || isReadOnlyProtected || savingIds.has(current.id)" @click="archiveSample(current.id)">移入归档</button>
+          </template>
+          <small v-else>{{ books.find(b => b.id === current?.book_id)?.title }} · {{ current.origin ? originNames[current.origin] : synthesis ? '待模型生成' : '单书自选' }}{{ current.provenance ? ' · ' + labels[current.provenance] : '' }}</small>
           <strong v-if="current.option_missing" class="warn" title="原选择已不在当前目录候选中，点选任意新选项即可直接更新">原义项已变更</strong>
           <strong v-if="current.stale === 2" class="warn">当前规则未命中</strong>
           <span
@@ -559,6 +563,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
     </div>
 
     <TrainingPool ref="training" :call="call" :registry="overview.books" :books="books"
+      :api-key="key"
       :busy="busy || isReadOnlyProtected" :category="category" :mode="queueMode" :status="status" :layer="layer" :query="query" :page="page"
       @browse="showDataset" @restore="(text, type) => { query = text; layer = type as typeof layer }"
       @queue="(entry, mode, list, details) => runQueue({ category: entry, genre: '跨书', split: 'train' }, mode, list.length, undefined, list, details)" />
@@ -648,6 +653,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 <span class="grow" />
                 <small :class="r.status">{{ states[r.status] }}</small>
               </span>
+              <small v-if="r.text_source === 'synthetic'">合成</small>
               <span class="excerpt" lang="ja">{{ r.excerpt }}</span>
             </button>
             <div v-if="!filteredTotal" class="empty">没有符合条件的样本</div>
@@ -932,6 +938,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                     lang="ja"
                     :title="layers[r.layer] + ' · ' + categoryName(r.category) + ' · ' + states[r.status]"
                   >
+                    <small v-if="r.text_source === 'synthetic'">合成 · </small>
                     <template v-if="detailsMap.get(r.id)">
                     <small v-if="r.number">#{{ String(r.number).padStart(3, '0') }} · </small>
                       <span

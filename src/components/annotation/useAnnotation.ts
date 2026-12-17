@@ -737,7 +737,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
         ? resolveNextFocusId(filtered.value, id, prevPos, nextIdCandidate)
         : currentId.value;
       await reloadRows(focus, true);
-      message.value = "已归档该不再命中的样本";
+      message.value = "已归档该样本";
     } catch (e) {
       error.value = String(e);
     } finally {

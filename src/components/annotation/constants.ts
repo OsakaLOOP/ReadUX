@@ -23,8 +23,9 @@ export const splitDescriptions: Record<string, string> = {
   mixed: "书内切分（按句子划分训练/校准/盲测）",
 };
 
-export const states: Record<string, string> = {
+export const states: Record<Status, string> = {
   pending: "待标注",
+  review: "待审",
   confirmed: "已确认",
   doubt: "存疑",
   skipped: "已跳过",

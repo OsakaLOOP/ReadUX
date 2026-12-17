@@ -5,11 +5,12 @@ import { getConstructionEntry } from "../../reader/construction/config";
 import { categoryName, TRAINING_WEIGHTS, VOICE_SENSES } from "./constants";
 import type { AnnotationRow, OverviewBook, AnnotationDetail, Status } from "./model";
 
-interface Count { category: string; sense: string; kind: string; status: string; channel: string; n: number }
+interface Count { category: string; sense: string; kind: string; status: string; channel: string; n: number; synthetic: number }
 interface Batch { id: number; category: string; model: string; remaining: number; revision: number }
 interface Item { id: number; number: number; choices: Record<string, string[]>; prev: string; text: string; next: string; head: string }
 interface Stats { counts: Count[]; batches: Batch[] }
 const props = defineProps<{
+  apiKey: string;
   call: <T>(action: string, payload?: Record<string, unknown>) => Promise<T>;
   books: LibraryBookSummary[]; registry: OverviewBook[]; busy: boolean;
   mode: string; category: string; status: Status | ""; layer: string; query: string; page: number;
@@ -23,6 +24,11 @@ const emit = defineEmits<{
 }>();
 
 const weights = TRAINING_WEIGHTS;
+const paused = ref<string[]>(JSON.parse(localStorage.getItem("readux.training.paused") || "[]"));
+function togglePause(id: string) {
+  paused.value = paused.value.includes(id) ? paused.value.filter(x => x !== id) : [...paused.value,id];
+  localStorage.setItem("readux.training.paused", JSON.stringify(paused.value));
+}
 const voice = VOICE_SENSES;
 const total = ref(Number(localStorage.getItem("readux.training.total")) || 4000);
 const stats = ref<Stats>({ counts: [], batches: [] });
@@ -46,6 +52,7 @@ const split = ref("train");
 const entry = ref("relation.case.de");
 const sense = ref("");
 const source = ref("");
+const textSource = ref("");
 const modelFilter = ref("");
 const confidence = ref("");
 const kind = ref("");
@@ -55,6 +62,7 @@ const more = ref<HTMLDialogElement>();
 const history = ref<HTMLDialogElement>();
 const method = ref("chat");
 const filters = computed(() => ({
+  textSource: textSource.value,
   books: bookFilterPayload.value, split: split.value, focus: focus.value, rule: rule.value,
   sense: sense.value, source: source.value, modelFilter: modelFilter.value, confidence: confidence.value, kind: kind.value,
 }));
@@ -62,11 +70,13 @@ function browse(id = props.category, state = props.status, index = 0) {
   emit("browse", filters.value, id, state, index);
 }
 function reset() {
+  textSource.value = "";
   sense.value = source.value = modelFilter.value = confidence.value = kind.value = rule.value = focus.value = "";
   genres.value = []; periods.value = []; selectedBooks.value = [];
   emit("restore","","");
 }
-function select(id: string, state: Status | "" = "", group = "", option = "", channel = "") {
+function select(id: string, state: Status | "" = "", group = "", option = "", channel = "", origin = "") {
+  textSource.value = origin;
   quota.value?.close();
   split.value = "train";
   emit("restore","","");
@@ -156,16 +166,89 @@ const plans = computed(() => {
       const goal = Math.floor(target / senses.length) + Number(i < target % senses.length);
       const human = count("human", id), chat = count("chat", id), api = count("api", id), other = count("other", id);
       const done = human + chat + api + other;
-      return { id, title, goal, human, chat, api, other, done, gap: Math.max(0, goal - done) };
+      const synthetic = counts.reduce((n,c) => n + (c.sense === id && c.status === "confirmed" ? c.synthetic : 0), 0);
+      return { id, title, goal, human, chat, api, other, done, synthetic, gap: Math.max(0, goal - done) };
     });
     const done = counts.reduce((n,c) => n + (c.status === "confirmed" ? c.n : 0), 0);
     const reserved = count("reserved"), available = count("available");
     const humanDone = count("human"), chatDone = count("chat"), apiDone = count("api");
     const gap = Math.max(0, target - done, slots.reduce((n,s) => n + s.gap, 0));
-    return { category, target, slots, done, reserved, available, humanDone, chatDone, apiDone, gap };
+    const review = counts.reduce((n,c) => n + (c.status === "review" ? c.synthetic : 0), 0);
+    const started = counts.some(c => c.status !== "pending" || c.kind === "reserved");
+    return { category, target, slots, done, reserved, available, humanDone, chatDone, apiDone, gap, review, started };
   });
 });
 const current = computed(() => plans.value.find(p => p.category === entry.value) ?? plans.value[0]);
+const period = computed(() => plans.value.filter(p => !paused.value.includes(p.category))
+  .reduce((a,p) => ({ target:a.target+p.target, gap:a.gap+p.gap }), {target:0,gap:0}));
+const examples = ref<HTMLDialogElement>();
+const sampleSense = ref("");
+const sampleAmount = ref(10);
+const sampleStyle = ref("叙述、说明和日常对话");
+const extra = ref("");
+const guide = ref({ prompt:"", version:0 });
+const methodName = ref("chat");
+const generator = ref("");
+const draft = ref("");
+const draftId = computed(() => "readux.examples." + entry.value + "." + sampleSense.value);
+const targetSlot = computed(() => current.value.slots.find(s => s.id === sampleSense.value));
+const prompt = computed(() => {
+  const senses = getConstructionEntry(entry.value)?.senses;
+  return [
+    "编写 " + sampleAmount.value + " 个自然的日语例句。目标为 " + categoryName(entry.value) + " · " + targetSlot.value?.title,
+    "文体：" + sampleStyle.value, extra.value,
+    "分类准则（仅供判断义项）", guide.value.prompt,
+    "请区分以下义项，确保上下文能明确排除其他解释。",
+    ...current.value.slots.map(s => (s.id === sampleSense.value ? "目标 " : "对照 ") + s.title + " " +
+      (senses?.find(o => o.id === s.id)?.generic || "")),
+    "变换谓语、句式和场景。避免仅替换名词，难以自然表达时可少写。",
+    "只返回 TSV，每行四列，依次为前句、本句、后句、中文判断依据。使用制表符分隔，前后句可留空。各句带句末标点。",
+    "仅在本句用【】标出目标表达的完整范围一次。省略表头、编号和代码围栏。",
+  ].filter(Boolean).join("\n");
+});
+function saveDraft() {
+  if (!sampleSense.value) return;
+  localStorage.setItem(draftId.value, JSON.stringify({ text:draft.value, method:methodName.value, model:generator.value, message:message.value }));
+}
+async function compose(id: string) {
+  sampleSense.value = id;
+  const saved = JSON.parse(localStorage.getItem(draftId.value) || "{}");
+  draft.value = saved.text ?? "";
+  generator.value = saved.model ?? model.value;
+  methodName.value = saved.method ?? "chat";
+  message.value = saved.message ?? "";
+  guide.value = await props.call("rubric", { category:entry.value, prompt:null });
+  examples.value?.showModal();
+}
+async function copyPrompt() {
+  await navigator.clipboard.writeText(prompt.value);
+  message.value = "已复制提示词";
+}
+async function pasteExamples() {
+  draft.value += (draft.value ? "\n" : "") + await navigator.clipboard.readText();
+  saveDraft();
+}
+async function generate() {
+  const result = await props.call<{text:string;model:string}>("generate_examples", { prompt:prompt.value, key:props.apiKey });
+  methodName.value = "api";
+  generator.value = result.model || "deepseek-flash";
+  draft.value = result.text;
+  saveDraft();
+}
+async function importExamples() {
+  const data = { category:entry.value, sense:sampleSense.value, method:methodName.value, revision:guide.value.version,
+    model:methodName.value === "manual" ? "" : generator.value, text:draft.value };
+  const result = await props.call<{ count:number; errors:{line:string;number:number;error:string}[] }>("import_examples", { data });
+  draft.value = result.errors.map(e => e.line).join("\n");
+  message.value = "已加入待审 " + result.count + " 条。" + result.errors.map(e => "原第 " + e.number + " 行：" + e.error).join("；");
+  saveDraft();
+  if (result.count) void refreshStatsSilent();
+}
+function reviewExamples() {
+  examples.value?.close();
+  genres.value = []; periods.value = []; selectedBooks.value = [];
+  select(entry.value, "review", "", sampleSense.value, "", "synthetic");
+}
 const selected = computed(() => plans.value.find(p => p.category === (active.value?.category || props.category)));
 const unmetSenses = computed(() => selected.value?.slots.filter(s => s.gap > 0) ?? []);
 function showStats(dialog: HTMLDialogElement | undefined) {
@@ -270,7 +353,7 @@ function draw(mode: string, opts?: { batches?: number; category?: string; model?
       return;
     }
     localStorage.setItem("readux.training.model", targetModel);
-    if ("batches" in result && Array.isArray(result.batches)) {
+    if ("batches" in result) {
       upsertBatches(result.batches);
       if (result.first) await open(result.first, result.first);
       const idList = result.batches.map(b => "#" + b.id).join("、");
@@ -397,7 +480,8 @@ async function readAutoFile() {
           <option value="calibration">校准集</option><option value="blind_test">盲测集</option>
         </select>
         <button @click="more?.showModal()">更多筛选 · {{ pool.length }} 本</button>
-        <button v-if="kind || sense || source" @click="kind = sense = source = ''; browse()">
+        <button v-if="kind || sense || source || textSource" @click="kind = sense = source = textSource = ''; browse()">
+          {{ textSource === 'synthetic' ? '合成例句' : '' }}
           {{ kind === 'available' ? '可领取' : kind === 'reserved' ? '已领取' : '' }} {{ sense }} {{ source }} ×
         </button>
         <template v-if="split === 'train'">
@@ -453,6 +537,7 @@ async function readAutoFile() {
     </div>
     <dialog ref="more">
       <div class="tools"><strong>筛选样本</strong>
+        <select v-model="textSource"><option value="">全部文本</option><option value="synthetic">合成例句</option></select>
         <select v-model="source"><option value="">全部来源</option><option value="human">人工</option><option value="chat">对话</option><option value="api">API</option></select>
         <select v-model="kind"><option value="">全部领取状态</option><option value="available">可领取</option><option value="reserved">已领取</option></select>
         <select v-model="focus"><option value="">全部规则主选</option><option v-for="s in selected?.slots" :key="s.id" :value="s.id">{{ s.title }}</option></select>
@@ -507,6 +592,7 @@ async function readAutoFile() {
     </dialog>
     <dialog ref="quota">
     <div class="tools">
+      <span>本期目标 {{ period.target }} · 义项缺口 {{ period.gap }} · 暂缓 {{ paused.length }}</span>
       <strong>训练集配额</strong><label>总目标 <input type="number" min="1" v-model.number="total" /></label>
       <button @click="total = 4000">先导 4,000</button><button @click="total = 13000">正式 13,000</button>
       <button @click="quota?.close()">关闭</button>
@@ -524,26 +610,58 @@ async function readAutoFile() {
             <td><button @click="select(p.category,'confirmed','','','chat')">{{ p.chatDone }}</button></td>
             <td><button @click="select(p.category,'confirmed','','','api')">{{ p.apiDone }}</button></td>
             <td><button @click="select(p.category,'','reserved')">{{ p.reserved }}</button></td>
-            <td :class="{ warn: p.available < p.gap }">{{ p.gap || '已达标' }}</td>
+            <td :class="{ warn: p.available < p.gap }">{{ paused.includes(p.category) ? '暂缓' : !p.started ? '未开始' : p.gap || '已达标' }}</td>
             <td>{{ p.slots.filter(s => s.gap === 0).length }}/{{ p.slots.length }}</td>
           </tr></tbody>
         </table>
       </div>
       <div class="grid-scroll">
         <div class="tools"><strong>{{ categoryName(entry) }} · 按来源分布</strong>
+          <button @click="togglePause(entry)">{{ paused.includes(entry) ? '恢复本期' : '暂缓' }}</button>
+          <button @click="select(entry,'review','','','','synthetic')">合成待审 {{ current.review }}</button>
           <button @click="select(entry,'confirmed','','','human')">人工 {{ current.humanDone }}</button>
           <button @click="select(entry,'confirmed','','','chat')">对话 {{ current.chatDone }}</button>
           <button @click="select(entry,'confirmed','','','api')">API {{ current.apiDone }}</button></div>
         <table>
-          <thead><tr><th>{{ categoryName(entry) }} · 义项</th><th>人工</th><th>对话</th><th>API</th><th>其他</th><th>目标</th><th>缺口</th></tr></thead>
+          <thead><tr><th>义项</th><th>人工</th><th>对话</th><th>API</th><th>其他</th><th>其中合成</th><th>目标</th><th>缺口</th><th>操作</th></tr></thead>
           <tbody><tr v-for="s in current.slots" :key="s.id">
             <td><button @click="select(entry,'confirmed','',s.id)">{{ s.title }}</button></td>
             <td v-for="channel in (['human','chat','api','other'] as const)" :key="channel"><button @click="select(entry,'confirmed','',s.id,channel)">{{ s[channel] }}</button></td>
+            <td><button @click="select(entry,'confirmed','',s.id,'','synthetic')">{{ s.synthetic }}</button></td>
             <td>{{ s.goal }}</td><td>{{ s.gap }}</td>
+            <td><button :disabled="locked" @click="perform(() => compose(s.id))">合成</button></td>
           </tr></tbody>
         </table>
       </div>
     </div>
+    </dialog>
+    <dialog ref="examples" @close="saveDraft" @cancel="working && $event.preventDefault()">
+      <div class="tools">
+        <strong>{{ categoryName(entry) }} · {{ targetSlot?.title }} · 合成例句</strong>
+        <button :disabled="working" @click="examples?.close()">关闭</button>
+      </div>
+      <fieldset :disabled="locked">
+        <div class="tools">
+          <label>数量 <input type="number" min="1" v-model.number="sampleAmount" /></label>
+          <label>文体 <input v-model="sampleStyle" /></label>
+          <input v-model="extra" placeholder="补充要求" />
+          <button @click="perform(copyPrompt)">复制提示词</button>
+          <button :disabled="!!draft.trim()" @click="perform(generate)">API 生成</button>
+        </div>
+        <details><summary>提示词 · 分类准则 v{{ guide.version }}</summary><textarea readonly rows="8" :value="prompt" /></details>
+        <div class="tools">
+          <label>文本来源 <select v-model="methodName"><option value="chat">对话</option><option value="api">API</option><option value="manual">手工录入</option></select></label>
+          <input v-if="methodName !== 'manual'" v-model="generator" placeholder="模型名称" />
+          <button @click="perform(pasteExamples)">粘贴结果</button>
+        </div>
+        <textarea rows="9" v-model="draft" @change="saveDraft" placeholder="每行填写前句、本句、后句、依据，以制表符分隔。也可直接输入本句，例如 大豆【から】豆腐を作る。" />
+        <div class="tools">
+          <button class="primary" :disabled="!draft.trim()" @click="perform(importExamples)">分析并加入待审</button>
+          <button @click="reviewExamples">查看该义项合成待审</button>
+          <small>未匹配的行保留在编辑框中，可修改后继续导入。</small>
+        </div>
+      </fieldset>
+      <p>{{ working ? '处理中…' : message }}</p>
     </dialog>
     <dialog ref="editor">
       <div class="tools">
@@ -589,6 +707,8 @@ th { position:sticky; top:0; background:var(--bg-primary); }
 td:first-child, th:first-child { text-align:left; }
 td button { border:none; background:transparent; color:var(--accent-color); padding:3px; }
 .grids .grid-scroll { min-width: 0; }
+fieldset { min-width:0; padding:0; border:0; }
+fieldset input { max-width:100%; }
 .chosen { background: color-mix(in srgb, var(--green) 12%, transparent); }
 .training input[type=number] { width: 84px; }
 .training summary { cursor: pointer; }
