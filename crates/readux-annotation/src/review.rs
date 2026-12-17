@@ -158,7 +158,7 @@ impl Workspace {
                  provenance=CASE WHEN ?6 OR origin='synthesis' THEN 'llm_synth' ELSE 'llm_assist' END,assisted=1,
                  selected=CASE WHEN ?6 OR origin='synthesis' THEN ?1 ELSE selected END
                  WHERE id=?7 AND stale!=2 AND status IN ('pending','review','doubt')",
-                params![option, reason, model, confidence, revision, synthesis, id],
+                params![option, reason, format!("api:{model}"), confidence, revision, synthesis, id],
             )? == 0
             {
                 return Err("仅待标注、待审校或存疑样本支持生成模型建议".into());

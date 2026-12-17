@@ -339,7 +339,7 @@ impl Workspace {
                 "SELECT c.book, coalesce(c.author,''), coalesce(c.genre,''), c.split,
                         count(p.id),
                         count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2),
-                        count(*) FILTER (WHERE p.status='confirmed' AND p.provenance='human' AND p.stale!=2),
+                        count(*) FILTER (WHERE p.status='confirmed' AND (p.split='train' AND coalesce(p.model,'') NOT LIKE 'chat:%' AND coalesce(p.model,'') NOT LIKE 'api:%' OR p.provenance='human') AND p.stale!=2),
                         count(*) FILTER (WHERE p.status='review' AND p.provenance='llm_synth' AND p.stale!=2),
                         count(*) FILTER (WHERE p.status='doubt'),
                         count(*) FILTER (WHERE p.status='confirmed' AND p.scores IS NOT NULL AND p.stale!=2),
@@ -376,7 +376,7 @@ impl Workspace {
         let groups = db.prepare(
             "SELECT category,genre,split,count(DISTINCT book),count(*),
              count(*) FILTER (WHERE status='pending' AND stale!=2 AND (origin IS NULL OR origin='random')),
-             sum(status='confirmed' AND origin='random' AND provenance='human' AND stale!=2),
+             sum(status='confirmed' AND origin='random' AND (provenance='human' OR (split='train' AND coalesce(model,'') NOT LIKE 'chat:%' AND coalesce(model,'') NOT LIKE 'api:%')) AND stale!=2),
              sum(status='doubt'),sum(status='review' AND provenance='llm_synth' AND stale!=2),
              sum(stale=2),max(target),sum(status='confirmed' AND stale!=2),
              sum(status='pending' AND stale!=2 AND (origin IS NULL OR origin='synthesis')),
@@ -385,7 +385,7 @@ impl Workspace {
              count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND provenance='llm_verified'),
              count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND provenance='llm_corrected'),
              count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND scores IS NOT NULL),
-             count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND provenance='human')
+             count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND (provenance='human' OR (split='train' AND coalesce(model,'') NOT LIKE 'chat:%' AND coalesce(model,'') NOT LIKE 'api:%')))
              FROM pool LEFT JOIN quotas USING(category,genre,split)
              GROUP BY category,genre,split ORDER BY category,split,genre",
         )?.query_map([], |r| Ok(json!({
@@ -411,7 +411,7 @@ impl Workspace {
         let mut eval_confirmed_human = Vec::new();
         {
             let mut stmt = db.prepare(
-                "SELECT p.split, p.book, coalesce(p.author,''), p.status, p.provenance,
+                "SELECT p.split, p.book, coalesce(p.author,''), p.status, CASE WHEN p.split='train' AND coalesce(p.model,'') NOT LIKE 'chat:%' AND coalesce(p.model,'') NOT LIKE 'api:%' THEN 'human' ELSE p.provenance END,
                         p.scores IS NOT NULL, p.stale, p.sentence_hash, p.id
                  FROM pool p",
             )?;

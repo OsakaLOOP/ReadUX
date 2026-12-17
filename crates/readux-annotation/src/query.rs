@@ -365,8 +365,11 @@ impl Workspace {
             json!({"id":id,"book_id":row.get::<_,String>(12)?,"text_version":row.get::<_,String>(13)?,"unit":unit,"context_start":context_start,
             "category":row.get::<_,String>(14)?,"layer":row.get::<_,String>(15)?,
             "origin":row.get::<_,Option<String>>(16)?,"provenance":row.get::<_,Option<String>>(17)?,
-            "model":row.get::<_,Option<String>>(18)?,"confidence":row.get::<_,Option<f64>>(19)?,
-            "channel":row.get::<_,Option<String>>(18)?.map(|m| if m.starts_with("chat:") { "chat" } else { "api" }),
+            "model":row.get::<_,Option<String>>(18)?.map(|m| m.strip_prefix("api:").unwrap_or(&m).to_owned()),"confidence":row.get::<_,Option<f64>>(19)?,
+            "channel":row.get::<_,Option<String>>(18)?.and_then(|m| {
+                if m.starts_with("chat:") { Some("chat") }
+                else if m.starts_with("api:") { Some("api") } else { None }
+            }),
             "rubric_version":row.get::<_,Option<i64>>(20)?,"stale":stale,
             "unmatched":stale == 2,"option_missing":option_missing,
             "genre":row.get::<_,Option<String>>(22)?,"split":row.get::<_,Option<String>>(23)?,"author":row.get::<_,Option<String>>(24)?,

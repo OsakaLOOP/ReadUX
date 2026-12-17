@@ -2,15 +2,47 @@
 use super::*;
 
 const TRAIN: &str = "split='train' AND stale=0 AND layer!='attachment'
- AND (sentence_hash=0 OR sentence_hash NOT IN
- (SELECT sentence_hash FROM pool WHERE split IN ('calibration','blind_test') AND sentence_hash!=0))";
+ AND (sentence_hash=0 OR NOT EXISTS (
+ SELECT 1 FROM samples e JOIN corpus c ON c.book=e.book AND c.version=e.version
+ WHERE e.archived=0 AND e.sentence_hash=pool.sentence_hash
+ AND (e.split IS NULL OR e.split IN ('calibration','blind_test'))
+ AND coalesce(e.split,c.split) IN ('calibration','blind_test')))";
+const AVAILABLE: &str = "status='pending' AND origin IS NULL AND assisted=0 AND note=''";
+const KIND: &str = "CASE
+ WHEN status='pending' AND origin IS NULL AND assisted=0 AND note='' THEN 'available'
+ WHEN status='pending' AND origin IN ('manual','random','chat_reserved') THEN 'reserved'
+ WHEN status='review' AND provenance='llm_synth' THEN 'review'
+ WHEN status='confirmed' THEN CASE
+ WHEN provenance='human' THEN 'human'
+ WHEN model LIKE 'chat:%' THEN 'chat'
+ WHEN model LIKE 'api:%' THEN 'api'
+ ELSE 'human' END END";
+const CHANNEL: &str = "CASE WHEN model LIKE 'chat:%' OR origin='chat_reserved' THEN 'chat'
+ WHEN model LIKE 'api:%' THEN 'api' WHEN status='confirmed' THEN 'human' ELSE 'other' END";
+
+fn batch_rows(db: &Connection, items: &[Value]) -> Result<Vec<Value>> {
+    let sql = format!("SELECT {},split FROM pool WHERE id IN
+        (SELECT json_extract(value,'$.id') FROM json_each(?))", Workspace::ROW_COLUMNS);
+    let mut stmt = db.prepare(&sql)?;
+    let mut rows = HashMap::new();
+    for row in stmt.query_map([serde_json::to_string(items)?], Workspace::row)? {
+        let row = row?;
+        rows.insert(row["id"].as_i64().unwrap(), row);
+    }
+    Ok(items.iter().filter_map(|item| {
+        let mut row = rows.remove(&item["id"].as_i64()?)?;
+        if row["book_id"] != item["book"] || row["anchor_id"] != item["anchor"] { return None; }
+        row["number"] = item["number"].clone();
+        Some(row)
+    }).collect())
+}
 
 fn scope() -> String {
     format!("{TRAIN} AND (json_array_length(?1)=0 OR book IN (SELECT value FROM json_each(?1)))")
 }
 
-fn snapshot(db: &Connection, id: i64) -> Result<Value> {
-    let s = Workspace::sample(db, "", id)?;
+fn snapshot(s: &Value) -> Result<Value> {
+    let id = &s["id"];
     if s["status"] != "pending"
         || s["split"] != "train"
         || s["stale"] != 0
@@ -77,18 +109,10 @@ impl Workspace {
 
     pub fn training_stats(&self, books: &[String]) -> Result<Value> {
         self.with_read_db(|db|{
- let sql=format!("SELECT category,selected,
- CASE WHEN status='pending' AND origin IS NULL AND assisted=0 AND note='' THEN 'available'
- WHEN status='pending' AND origin IN ('random','chat_reserved') THEN 'reserved'
- WHEN status='review' AND provenance='llm_synth' THEN 'review'
- WHEN status='confirmed' AND selected IS NOT NULL AND origin IN ('manual','random','synthesis','legacy')
- AND provenance IN ('human','assisted','llm_verified','llm_corrected','legacy')
- AND (coalesce(options,'')='' OR instr(','||options||',',','||selected||',')>0) THEN
- CASE WHEN provenance='human' THEN 'human' WHEN model LIKE 'chat:%' THEN 'chat'
- WHEN model IS NOT NULL THEN 'api' ELSE 'other' END END AS kind,count(*)
- FROM pool WHERE {} GROUP BY category,selected,kind",scope());
+ let sql=format!("SELECT category,selected,{KIND} AS kind,count(*),provenance,{CHANNEL} AS channel,status
+ FROM pool WHERE {} GROUP BY category,selected,kind,provenance,channel,status",scope());
  let mut q=db.prepare(&sql)?;
- let counts=q.query_map([serde_json::to_string(books)?],|r|Ok(json!({"category":r.get::<_,String>(0)?,"sense":r.get::<_,Option<String>>(1)?,"kind":r.get::<_,Option<String>>(2)?,"n":r.get::<_,usize>(3)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
+ let counts=q.query_map([serde_json::to_string(books)?],|r|Ok(json!({"category":r.get::<_,String>(0)?,"sense":r.get::<_,Option<String>>(1)?,"kind":r.get::<_,Option<String>>(2)?,"n":r.get::<_,usize>(3)?,"provenance":r.get::<_,Option<String>>(4)?,"channel":r.get::<_,String>(5)?,"status":r.get::<_,String>(6)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
  let mut q=db.prepare("SELECT id,category,model,remaining,revision FROM chat_batches WHERE remaining>0 ORDER BY id DESC")?;
  let batches=q.query_map([],|r|Ok(json!({"id":r.get::<_,i64>(0)?,"category":r.get::<_,String>(1)?,"model":r.get::<_,String>(2)?,"remaining":r.get::<_,usize>(3)?,"revision":r.get::<_,i64>(4)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
  Ok(json!({"counts":counts,"batches":batches}))
@@ -96,71 +120,160 @@ impl Workspace {
     }
 
     pub fn training_draw(&self, req: &Value, guide: &Value) -> Result<Value> {
-        self.with_write_db(|db|{
- let tx=db.transaction()?;
- let mode=req["mode"].as_str().ok_or("缺少抽样方式")?;
- let category=req["category"].as_str().ok_or("缺少条目")?;
- let model=req["model"].as_str().unwrap_or_default().trim();
- let limit=req["amount"].as_u64().filter(|n|*n>0).ok_or("请填写正整数")? as usize;
- let books=serde_json::to_string(&req["books"])?;
- let focus=req["focus"].as_str().unwrap_or("");
- let keyword=req["keyword"].as_str().unwrap_or("");
- let rule=req["rule"].as_str().unwrap_or("");
- let condition=match mode{
- "chat"|"pilot"|"synthesis"=>"status='pending' AND origin IS NULL AND assisted=0 AND note=''",
- "audit"|"uncertain"=>"status='review' AND provenance='llm_synth'",
- "doubt"=>"status='doubt' AND model LIKE 'chat:%' AND reason NOT LIKE 'X：%'",
- "exclude"=>"status='doubt' AND model LIKE 'chat:%' AND reason LIKE 'X：%'",
- _=>return Err("未知队列".into())
- };
- let order=if mode=="uncertain"{"confidence IS NULL,confidence,random()"}else if mode=="audit"{"random()"}else{"genre_rank,random()"};
- let sql=format!("WITH candidates AS (
- SELECT id,genre,confidence,row_number() OVER(PARTITION BY book ORDER BY random()) book_rank
- FROM pool WHERE {} AND category=?2 AND ({condition}) AND instr(excerpt,?3)>0
- AND instr(coalesce(rule_id,''),?4)>0),
- ranked AS (SELECT id,confidence,row_number() OVER(PARTITION BY genre ORDER BY book_rank,random()) genre_rank FROM candidates)
- SELECT id FROM ranked ORDER BY {order}",scope());
- let mut items=Vec::new();
- let mut rows=Vec::new();
- let mut query=tx.prepare_cached(&format!("SELECT {},split FROM pool WHERE id=?",Self::ROW_COLUMNS))?;
- let mut q=tx.prepare(&sql)?;
- for id in q.query_map(params![books,category,keyword,rule],|r|r.get::<_,i64>(0))?{
- let id=id?;
- if !focus.is_empty(){
- let p=Self::sample(&tx,"",id)?;
- if !p["point"]["options"].as_array().is_some_and(|opts|opts.iter().any(|o|o["is_fallback"]==true && o["option_id"]==focus)){continue}
- }
- if mode=="chat"{
- let mut item=snapshot(&tx,id)?;
- item["number"]=json!(items.len()+1);
- items.push(item);
- }else{
- let mut row=query.query_row([id],Self::row)?;
- if mode=="pilot"{
- let origin=if focus.is_empty() && keyword.is_empty() && rule.is_empty(){"random"}else{"manual"};
- tx.execute("UPDATE samples SET origin=? WHERE id=?",params![origin,id])?;
- row["origin"]=json!(origin);
- }
- rows.push(row);
- }
- if items.len()+rows.len()>=limit{break}
- }
- drop(q);
- drop(query);
- if mode!="chat"{tx.commit()?;return Ok(json!(rows))}
- if items.is_empty(){return Err("没有符合条件的待标注样本".into())}
- if model.is_empty(){return Err("请填写模型名".into())}
- for item in &items{
- tx.execute("UPDATE samples SET origin='chat_reserved' WHERE id=?",[item["id"].as_i64().unwrap()])?;
- }
- tx.execute("INSERT INTO chat_batches(category,revision,model,items,remaining) VALUES(?,?,?,?,?)",params![category,guide["version"].as_i64().unwrap_or_default(),model,serde_json::to_string(&items)?,items.len()])?;
- let batch=tx.last_insert_rowid();
- tx.commit()?;
- Ok(json!(batch))
- })
+        let mode = req["mode"].as_str().ok_or("缺少抽样方式")?;
+        let category = req["category"].as_str().ok_or("缺少条目")?;
+        let model = req["model"].as_str().unwrap_or_default().trim();
+        let limit = req["amount"].as_u64().filter(|n| *n > 0).ok_or("请填写正整数")?;
+        let books = serde_json::to_string(&req["books"])?;
+        let field = |key: &str| req[key].as_str().unwrap_or("");
+        let focus = field("focus");
+        let keyword = field("keyword");
+        let rule = field("rule");
+        let condition = match mode {
+            "browse" => "1",
+            "chat" | "pilot" | "synthesis" => AVAILABLE,
+            "audit" | "uncertain" => "status='review' AND provenance='llm_synth'",
+            "doubt" => "status='doubt' AND model LIKE 'chat:%' AND reason NOT LIKE 'X：%'",
+            "exclude" => "status='doubt' AND model LIKE 'chat:%' AND reason LIKE 'X：%'",
+            _ => return Err("未知队列".into()),
+        };
+        let base = match (mode, field("split")) {
+            ("browse", "calibration") => "split='calibration'",
+            ("browse", "blind_test") => "split='blind_test'",
+            ("browse", "all") => "1",
+            _ => TRAIN,
+        };
+        let mut filter = format!("{base} AND ({condition}) AND (json_array_length(?1)=0 OR book IN (SELECT value FROM json_each(?1)))");
+        let mut args = vec![books];
+        for (value, clause) in [
+            (category, "category=?"), (keyword, "instr(excerpt,?)>0"),
+            (rule, "instr(rule_id,?)>0"), (field("layer"), "layer=?"),
+            (field("sense"), "selected=?"),
+            (field("source"), &format!("({CHANNEL})=?")),
+            (field("kind"), &format!("({KIND})=?")),
+            (field("modelFilter"), "instr(model,?)>0"),
+            (field("confidence"), "confidence<=cast(? as real)"),
+            (focus, "EXISTS(SELECT 1 FROM sample_payloads p WHERE p.sample_id=pool.id AND fallback_option(p.point)=?)"),
+        ] {
+            if !value.is_empty() {
+                filter.push_str(" AND ");
+                filter.push_str(clause);
+                args.push(value.to_owned());
+            }
+        }
+        if mode == "browse" {
+            return self.with_read_db(|db| {
+                let offset = req["offset"].as_u64().unwrap_or(0);
+                let status = match field("status") {
+                    "pending"|"confirmed"|"doubt"|"skipped"|"review" => format!(" AND status='{}'",field("status")),
+                    _ => String::new(),
+                };
+                let sql = format!("SELECT {},split FROM pool WHERE {filter}{status} ORDER BY id LIMIT {limit} OFFSET {offset}", Self::ROW_COLUMNS);
+                let mut q = db.prepare(&sql)?;
+                let rows = q.query_map(rusqlite::params_from_iter(&args), Self::row)?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                let mut counts=json!({"pending":0,"review":0,"confirmed":0,"skipped":0,"doubt":0});
+                let mut total: usize=0;
+                let mut stats=db.prepare(&format!("SELECT status,count(*) FROM pool WHERE {filter} GROUP BY status"))?;
+                let mut groups=stats.query(rusqlite::params_from_iter(&args))?;
+                while let Some(row)=groups.next()? {
+                    let n: usize=row.get(1)?;
+                    total+=n;
+                    counts[row.get::<_,String>(0)?]=json!(n);
+                }
+                Ok(json!({"total":total,"rows":rows,"counts":counts}))
+            });
+        }
+        if mode == "chat" && model.is_empty() { return Err("请填写模型名".into()); }
+        self.with_write_db(|db| {
+            let tx = db.transaction()?;
+            let ids = if matches!(mode, "audit" | "uncertain") {
+                let order = if mode == "audit" { "random()" } else { "confidence IS NULL,confidence,random()" };
+                let sql = format!("SELECT id FROM pool WHERE {filter} ORDER BY {order} LIMIT {limit}");
+                let mut q = tx.prepare(&sql)?;
+                let rows = q.query_map(rusqlite::params_from_iter(&args), |r| r.get::<_,i64>(0))?;
+                rows.collect::<rusqlite::Result<Vec<_>>>()?
+            } else {
+                // 先按书目打乱候选，轮流从每个体裁、书目取样。按批排除评估集同句。
+                let candidates = filter.strip_prefix(TRAIN).unwrap();
+                let candidates = format!("split='train' AND stale=0 AND layer!='attachment'{candidates}");
+                let sql = format!("SELECT id,genre,book FROM pool WHERE {candidates} ORDER BY random()");
+                let mut q = tx.prepare(&sql)?;
+                let mut cursor = q.query(rusqlite::params_from_iter(&args))?;
+                let mut buckets: HashMap<String,HashMap<String,Vec<i64>>> = HashMap::new();
+                while let Some(row) = cursor.next()? {
+                    let genre = row.get::<_,Option<String>>(1)?.unwrap_or_default();
+                    buckets.entry(genre).or_default().entry(row.get(2)?).or_default().push(row.get(0)?);
+                }
+                use std::collections::VecDeque;
+                let mut groups = buckets.into_values().map(|books| books.into_values().collect::<VecDeque<_>>()).collect::<VecDeque<_>>();
+                let mut ids = Vec::new();
+                let mut check = tx.prepare(&format!("SELECT id FROM pool WHERE id IN (SELECT value FROM json_each(?)) AND {TRAIN}"))?;
+                while !groups.is_empty() && ids.len() < limit as usize {
+                    let mut batch = Vec::new();
+                    while batch.len() < limit as usize - ids.len() {
+                        let Some(mut group) = groups.pop_front() else { break };
+                        let mut book = group.pop_front().unwrap();
+                        batch.push(book.pop().unwrap());
+                        if !book.is_empty() { group.push_back(book); }
+                        if !group.is_empty() { groups.push_back(group); }
+                    }
+                    let valid = check.query_map([serde_json::to_string(&batch)?], |r| r.get::<_,i64>(0))?
+                        .collect::<rusqlite::Result<std::collections::HashSet<_>>>()?;
+                    ids.extend(batch.into_iter().filter(|id| valid.contains(id)));
+                }
+                ids
+            };
+            let keys = serde_json::to_string(&ids)?;
+            if matches!(mode,"pilot"|"chat") {
+                let origin = if mode=="chat" { "chat_reserved" }
+                    else if focus.is_empty() && keyword.is_empty() && rule.is_empty() { "random" } else { "manual" };
+                tx.execute("UPDATE samples SET origin=? WHERE id IN (SELECT value FROM json_each(?))",params![origin,keys])?;
+            }
+            let rows = || -> Result<Vec<Value>> {
+                let mut q = tx.prepare(&format!("SELECT {},split FROM pool WHERE id IN (SELECT value FROM json_each(?))",Self::ROW_COLUMNS))?;
+                let mut map = HashMap::new();
+                for row in q.query_map([&keys],Self::row)? {
+                    let row = row?;
+                    map.insert(row["id"].as_i64().unwrap(),row);
+                }
+                Ok(ids.iter().filter_map(|id| map.remove(id)).collect())
+            };
+            if mode!="chat" {
+                let result = rows()?;
+                tx.commit()?;
+                return Ok(json!(result));
+            }
+            if ids.is_empty() { return Err("没有符合条件的待标注样本".into()); }
+            let details = Self::details_with_db(&tx,"",&ids)?;
+            if details.len()!=ids.len() { return Err("样本详情缺失".into()); }
+            let mut items = Vec::with_capacity(ids.len());
+            for detail in &details {
+                let mut item = snapshot(detail)?;
+                item["number"]=json!(items.len()+1);
+                items.push(item);
+            }
+            let revision = guide["version"].as_i64().unwrap_or_default();
+            tx.execute("INSERT INTO chat_batches(category,revision,model,items,remaining) VALUES(?,?,?,?,?)",
+                params![category,revision,model,serde_json::to_string(&items)?,items.len()])?;
+            let id = tx.last_insert_rowid();
+            let result = if req["includeRows"]==true {
+                json!({"id":id,"revision":revision,"model":model,"category":category,"remaining":items.len(),
+                       "items":items,"rows":rows()?,"prompt":guide["prompt"],"details":&details[..details.len().min(40)]})
+            } else { json!(id) };
+            tx.commit()?;
+            Ok(result)
+        })
     }
 
     pub fn chat_batch(&self, id: i64, guide: &Value, action: &str, text: &str) -> Result<Value> {
+        if action == "open" {
+            return self.with_read_db(|db| {
+                let raw:String=db.query_row("SELECT items FROM chat_batches WHERE id=?",[id],|r|r.get(0))?;
+                let items:Vec<Value>=serde_json::from_str(&raw)?;
+                Ok(json!({"items":items,"rows":batch_rows(db,&items)?,"prompt":guide["prompt"]}))
+            });
+        }
         self.with_write_db(|db|{
  let tx=db.transaction()?;
  let (category,revision,model,raw)=tx.query_row("SELECT category,revision,model,items FROM chat_batches WHERE id=?",[id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?)))?;
@@ -173,9 +286,15 @@ impl Workspace {
  }
  items.clear();
  }else{
- if action=="open"{return Ok(json!({"items":items,"prompt":guide["prompt"],"category":category,"model":model,"revision":revision}))}
  if action!="import"{return Err("未知批次操作".into())}
- let mut eligible=tx.prepare(&format!("SELECT EXISTS(SELECT 1 FROM pool WHERE {TRAIN} AND id=? AND book=? AND version=? AND anchor_id=? AND category=? AND origin='chat_reserved' AND status='pending')"))?;
+ let mut current_items=HashMap::new();
+ let ids=items.iter().filter_map(|i|i["id"].as_i64()).collect::<Vec<_>>();
+ let mut valid=tx.prepare(&format!("SELECT id,anchor_id FROM pool WHERE {TRAIN} AND category=? AND origin='chat_reserved' AND status='pending' AND id IN (SELECT value FROM json_each(?))"))?;
+ let valid_ids=valid.query_map(params![category,serde_json::to_string(&ids)?],|r|r.get::<_,i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+ drop(valid);
+ for detail in Self::details_with_db(&tx,"",&valid_ids)?{
+ if let Ok(s)=snapshot(&detail){current_items.insert(s["id"].as_i64().unwrap(),s);}
+ }
  for line in text.lines().map(str::trim).filter(|l|!l.is_empty()&&!l.starts_with("~~~")&&!l.starts_with("```")){
  let mut cols=line.splitn(4,'\t').map(str::trim);
  let key=cols.next().unwrap().trim_start_matches('\u{feff}');
@@ -186,10 +305,9 @@ impl Workspace {
  };
  let item=&items[pos];
  let sid=item["id"].as_i64().unwrap();
- let active:bool=eligible.query_row(params![sid,item["book"].as_str(),item["version"].as_str(),item["anchor"].as_str(),category],|r|r.get(0))?;
  let choice=cols.next().unwrap_or("");
  let doubt=matches!(choice,"?"|"X");
- let current=if active{snapshot(&tx,sid).ok()}else{None};
+ let current=current_items.get(&sid).filter(|s|s["book"]==item["book"] && s["version"]==item["version"] && s["anchor"]==item["anchor"]);
  if current.as_ref().is_none_or(|s|s["text"]!=item["text"] || (!doubt && item["choices"].get(choice).is_some() && s["choices"].get(choice).is_none())){
  tx.execute("UPDATE samples SET origin=NULL WHERE id=? AND book=? AND anchor_id=? AND status='pending' AND origin='chat_reserved'",params![sid,item["book"].as_str(),item["anchor"].as_str()])?;
  items.remove(pos);

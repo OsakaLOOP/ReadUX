@@ -1,7 +1,7 @@
 //! SQLite 模式定义、历史版本迁移、连接与读写事务管理。
 use super::*;
 
-pub(super) const SCHEMA_VERSION: i64 = 8;
+pub(super) const SCHEMA_VERSION: i64 = 9;
 
 pub(super) fn now_epoch_secs() -> i64 {
     std::time::SystemTime::now()
@@ -19,6 +19,15 @@ fn rand_rank(id: i64, seed: i64) -> i64 {
 }
 
 pub(super) fn register_sqlite_functions(db: &Connection) -> rusqlite::Result<()> {
+    // 跨书抽样会随机访问分散的句子和候选页，使用 SQLite 的只读页映射。
+    db.pragma_update(None, "mmap_size", 2_147_483_648_i64)?;
+    db.create_scalar_function("fallback_option", 1, rusqlite::functions::FunctionFlags::SQLITE_UTF8, |ctx| {
+        let bytes: Vec<u8> = ctx.get(0)?;
+        let mut point: DecisionPoint = rmp_serde::from_slice(&bytes)
+            .map_err(|e| rusqlite::Error::UserFunctionError(Box::new(e)))?;
+        Workspace::overlay_point_from_catalog(&mut point);
+        Ok(point.options.into_iter().find(|o| o.is_fallback).map(|o| o.option_id))
+    })?;
     use rusqlite::functions::FunctionFlags;
     db.create_scalar_function(
         "rand_rank",
@@ -136,6 +145,10 @@ pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
             ON samples(book, version, layer, category, status, offset, id) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_book_cat_unit
             ON samples(book, version, category, unit) WHERE archived=0;
+        CREATE INDEX IF NOT EXISTS idx_samples_training
+            ON samples(category,status,book,version,origin,assisted,stale,split,layer,sentence_hash,note) WHERE archived=0;
+        CREATE INDEX IF NOT EXISTS idx_samples_eval_sentence
+            ON samples(sentence_hash,book,version,split) WHERE archived=0 AND (split IS NULL OR split IN ('calibration','blind_test'));
         CREATE INDEX IF NOT EXISTS idx_samples_pool_agg
             ON samples(book, version, category, status, origin, provenance, split) WHERE archived=0;
         CREATE INDEX IF NOT EXISTS idx_samples_sentence_hash
@@ -490,7 +503,7 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
         return Ok(());
     }
 
-    if matches!(user_ver, 6 | 7) {
+    if matches!(user_ver, 6 | 7 | 8) {
         // 同一句可在书中多次出现，标注位置在各段内独立编号。
         let tx = db.transaction()?;
         tx.execute_batch("DROP INDEX IF EXISTS sample_anchor_active_unique;")?;
