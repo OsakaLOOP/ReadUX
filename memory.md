@@ -9,6 +9,6 @@
 - **本机运行与数据目录约定**：
   - 桌面书库：`文档/ReadUX Library/library.sqlite` 与 `books/<id>/content.md`；
   - 本机开发、批量标注与 portable 共用 `%APPDATA%/com.readux.app/annotations.sqlite`。按[首轮清单](docs/language_analysis/system1_round1.md)更新书籍分组时直接写入此库，CLI 可用 `--db` 指定。工作台「训练配额与对话标注」按总量和条目权重计算训练目标，所选总量保存在各端的 localStorage。
-  - 桌面阅读状态位于 `%APPDATA%/com.readux.app/reader-state.sqlite`。分析缓存 `cache-v2.sqlite` 在 portable 使用同一目录，在开发模式默认使用仓库 `data/`。
+  - 桌面开发版和便携版共用 `%APPDATA%/com.readux.app/` 下的阅读状态、分析缓存和冻结库。工作区 `data/frozen-sources.sqlite` 作为只读来源。
   - 开发资源：CWJ/CSJ Vibrato 词典与可选 GiNZA venv 位于 `experiments/`（`npm run setup:dev` 拉取）；
   - Vite 仅忽略 `unidic-cwj-*` / `unidic-csj-*`，`configs/unidic-nlp/` 参与监听热更新。

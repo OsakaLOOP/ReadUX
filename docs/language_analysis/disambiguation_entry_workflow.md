@@ -82,10 +82,10 @@
 | --- | --- | --- | --- | --- |
 | `annotations.sqlite` | `%APPDATA%\com.readux.app\` | `%APPDATA%\com.readux.app\` | 优先 `%APPDATA%\com.readux.app\`（Linux 为 `~/.local/share/com.readux.app/`），不存在时回退 `<cwd>/data/` | `READUX_DATA_DIR` |
 | `reader-state.sqlite` | `%APPDATA%\com.readux.app\` | `%APPDATA%\com.readux.app\` | 同桌面数据目录（CLI 一般不写） | `READUX_DATA_DIR` |
-| `cache-v2.sqlite` | **`<repo>/data/`** | `%APPDATA%\com.readux.app\` | **`<repo>/data/`** | `READUX_DATA_DIR` |
-| `frozen-sources.sqlite`（主写入） | **`<repo>/data/`**（若缺失自动只读叠加主 worktree 的 `data/frozen-sources.sqlite`） | `%APPDATA%\com.readux.app\`（只读叠加 exe 同级、`resources/`、`resources/_up_/data/` 及向上 4 级开发工作区 `data/`） | **`<repo>/data/`**（工作树缺失时自动只读叠加主 worktree `data/frozen-sources.sqlite`） | `READUX_FROZEN_STORE`、`READUX_EXTRA_FROZEN_STORES`、`READUX_DATA_DIR` |
-| `dicts/` 与 `dict-sources/` | `<repo>/data/`（`dict-sources/` 若无非 starter 词典则回退到共享开发资源） | `%APPDATA%\com.readux.app\`（`dict-sources/` 另探测 exe / `resources/`） | `<repo>/data/` | `READUX_DATA_DIR` |
+| `cache-v2.sqlite` | `%APPDATA%\com.readux.app\` | 同开发版 | `<repo>/data/` | `READUX_DATA_DIR` |
+| `frozen-sources.sqlite`（主写入） | `%APPDATA%\com.readux.app\`，只读叠加工作区冻结库 | 同开发版，另读取随包冻结库 | `<repo>/data/` | `READUX_FROZEN_STORE`、`READUX_EXTRA_FROZEN_STORES`、`READUX_DATA_DIR` |
+| `dicts/` 与 `dict-sources/` | 词典缓存位于桌面数据目录，源文件取开发资源 | 词典缓存位于桌面数据目录，源文件取发行资源 | `<repo>/data/` | `READUX_DATA_DIR` |
 | `ReadUX Library`（书籍正文） | `%USERPROFILE%\Documents\ReadUX Library` | `%USERPROFILE%\Documents\ReadUX Library` | `%USERPROFILE%\Documents\ReadUX Library`（若无环境变量取当前目录 `ReadUX Library`） | `READUX_LIBRARY_DIR`（仅 CLI 支持） |
 | 规则与准则源码（`rubrics.json` / `rules/`） | 桌面标注模块 `root()` 按 `READUX_REPO_ROOT` 或编译期 `CARGO_MANIFEST_DIR/..` 解析 | 内置 `include_str!`（`construction_matcher.json`）为主；源码同步需设 `READUX_REPO_ROOT` | 编译期 `CARGO_MANIFEST_DIR/../..` | `READUX_REPO_ROOT` |
 
-> **实操提示**：桌面 Debug 模式会把**标注库写进 `%APPDATA%\com.readux.app\annotations.sqlite`**，而把**分析缓存写进 `<repo>/data/cache-v2.sqlite`**；相对地，跨工作树切换分支运行桌面端时会共享同一份 `%APPDATA%\com.readux.app\annotations.sqlite`，但各自读取各自 `<worktree>/data/cache-v2.sqlite` 与编译期 `CARGO_MANIFEST_DIR` 规则。隔离测试环境或批处理刷新前，务必显式指定 `READUX_DATA_DIR` 并确认没有旧分支桌面实例同时挂载该库。
+> 开发版与便携版共用桌面数据目录。规则时间戳仅作记录，显式设置 `READUX_ALLOW_OLDER_CATALOG=0` 可启用旧版本写保护。按条目刷新时，仅对所选范围内的样本重新核对匹配结果。
