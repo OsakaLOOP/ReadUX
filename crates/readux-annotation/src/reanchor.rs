@@ -234,9 +234,9 @@ impl Workspace {
                             "SELECT EXISTS(
                                 SELECT 1 FROM samples
                                 WHERE book=?1 AND version=?2 AND anchor_id=?3
-                                  AND archived=0 AND id!=?4
+                                  AND archived=0 AND id!=?4 AND unit=?5
                             )",
-                            params![book, cur_v, new_anchor_id, id],
+                            params![book, cur_v, new_anchor_id, id, new_unit],
                             |r| r.get(0),
                         )?;
                         if conflict {
@@ -318,6 +318,7 @@ impl Workspace {
                                 SELECT 1 FROM samples
                                 WHERE book=?1 AND version=?2 AND anchor_id=?3
                                   AND archived=0 AND id!=?4
+                                  AND unit=(SELECT unit FROM samples WHERE id=?4)
                             )",
                             params![book, cur_v, anchor_id, id],
                             |r| r.get(0),
