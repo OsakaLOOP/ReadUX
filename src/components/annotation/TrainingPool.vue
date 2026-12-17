@@ -51,6 +51,10 @@ const locked = computed(() => working.value || props.busy);
 const active = ref<Batch>();
 const task = ref("");
 const answer = ref("");
+const draftKey = (id: number) => "readux.training.draft." + id;
+watch(answer, value => {
+  if (active.value) localStorage.setItem(draftKey(active.value.id), value);
+}, { flush: "sync" });
 const file = ref<HTMLInputElement>();
 const plans = computed(() => {
   const sum = Object.values(weights).reduce((a, b) => a + b, 0);
@@ -120,7 +124,7 @@ async function open(b: Batch) {
   }
   task.value = lines.join("\n");
   active.value = b;
-  answer.value = "";
+  answer.value = localStorage.getItem(draftKey(b.id)) ?? "";
 }
 function draw(mode: string) {
   return perform(async () => {
@@ -140,13 +144,19 @@ function draw(mode: string) {
   });
 }
 async function finish(b: Batch, release = false) {
-  const left = await batchCall<number>(b, release ? "release" : "import", answer.value);
+  const { remaining, imported, invalid, skipped } = await batchCall<{
+    remaining: number; imported: number; invalid: string[]; skipped: number;
+  }>(b, release ? "release" : "import", answer.value);
+  if (invalid.length) localStorage.setItem(draftKey(b.id), invalid.join("\n"));
+  else localStorage.removeItem(draftKey(b.id));
   active.value = undefined;
   answer.value = "";
+  if (remaining) await open({ ...b, remaining });
   await refresh();
   emit("changed");
-  if (left) await open({ ...b, remaining: left });
-  message.value = release ? "已释放未回填的样本" : "已导入 " + (b.remaining - left) + " 条，剩余 " + left + " 条";
+  message.value = release ? "已释放未回填的样本" :
+    `已导入 ${imported} 条，跳过 ${skipped} 条，剩余 ${remaining} 条` +
+    (invalid.length ? `。请核对 ${invalid.length} 行的编号、义项或置信度` : "");
 }
 async function copy() {
   await navigator.clipboard.writeText(task.value);
@@ -242,7 +252,7 @@ async function readFile() {
         <button :disabled="locked" @click="active = undefined">稍后继续</button>
       </div>
       <textarea readonly :value="task" rows="4" aria-label="对话标注任务" />
-      <textarea v-model="answer" rows="5" placeholder="粘贴 TSV，每行依次填写完整编号、义项 ID、置信度和依据。可分次导入。" />
+      <textarea v-model="answer" :readonly="working" rows="5" placeholder="粘贴 TSV，填写编号和义项 ID，置信度和依据可留空。支持分次导入。" />
     </template>
     <div v-if="message" class="tools" role="status">{{ message }}</div>
   </section>
