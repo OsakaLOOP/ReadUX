@@ -60,93 +60,6 @@
       "status": "reviewed"
     },
     {
-      "id": "r2.mod.noni_clause",
-      "entry_id": "relation.mod.noni_clause",
-      "target_kind": "modification",
-      "short_label": "让步",
-      "refined_role_title": "逆接落差",
-      "preserves_l7_label": false,
-      "priority": 123,
-      "clause_relation_kind": "concessive",
-      "default_sense_id": "concessive_gap",
-      "related_l4_ops": [
-        "noni_connection"
-      ],
-      "sense_branches": [
-        {
-          "when": "pred.lemma in @lexicon:utility_noni",
-          "sense_id": "utility_purpose",
-          "short_label": "用途",
-          "refined_role_title": "用途与基准",
-          "clause_relation_kind": "purpose"
-        },
-        {
-          "when": "default",
-          "sense_id": "concessive_gap",
-          "short_label": "让步",
-          "refined_role_title": "逆接落差",
-          "clause_relation_kind": "concessive"
-        }
-      ],
-      "match": {
-        "method": "clausal_adverbial",
-        "markers": [
-          "のに"
-        ],
-        "marker_mode": "exact",
-        "l4_op_kinds": [
-          "noni_connection"
-        ],
-        "condition": "!stack.has_role('quotative')"
-      },
-      "status": "reviewed"
-    },
-    {
-      "id": "r2.mod.nagara_clause",
-      "entry_id": "relation.mod.nagara_clause",
-      "target_kind": "modification",
-      "short_label": "伴随",
-      "refined_role_title": "同时伴随",
-      "preserves_l7_label": false,
-      "priority": 122,
-      "clause_relation_kind": "proportional_concomitant",
-      "default_sense_id": "simultaneous",
-      "related_l4_ops": [
-        "nagara_connection",
-        "tsutsu_connection"
-      ],
-      "sense_branches": [
-        {
-          "when": "marker.surface_ends_with('も') | !(arg.pos == 'VERB')",
-          "sense_id": "concessive",
-          "short_label": "让步",
-          "refined_role_title": "逆接让步",
-          "clause_relation_kind": "concessive"
-        },
-        {
-          "when": "default",
-          "sense_id": "simultaneous",
-          "short_label": "伴随",
-          "refined_role_title": "同时伴随",
-          "clause_relation_kind": "proportional_concomitant"
-        }
-      ],
-      "match": {
-        "method": "clausal_adverbial",
-        "markers": [
-          "ながら",
-          "つつ"
-        ],
-        "marker_mode": "contains",
-        "l4_op_kinds": [
-          "nagara_connection",
-          "tsutsu_connection"
-        ],
-        "condition": "!stack.has_role('quotative')"
-      },
-      "status": "reviewed"
-    },
-    {
       "id": "r2.mod.causal_clause",
       "entry_id": "relation.mod.causal_clause",
       "target_kind": "modification",
@@ -181,42 +94,6 @@
         "l4_op_kinds": [
           "kara_connection",
           "node_connection"
-        ],
-        "condition": "!stack.has_role('quotative')"
-      },
-      "status": "reviewed"
-    },
-    {
-      "id": "r2.mod.shi_clause",
-      "entry_id": "relation.mod.shi_clause",
-      "target_kind": "modification",
-      "short_label": "列举",
-      "refined_role_title": "理由列举与并列",
-      "preserves_l7_label": false,
-      "priority": 119,
-      "clause_relation_kind": "causal",
-      "default_sense_id": "reason_listing",
-      "related_l4_ops": [
-        "shi_connection"
-      ],
-      "sense_branches": [
-        {
-          "when": "default",
-          "sense_id": "reason_listing",
-          "candidate_sense_ids": [
-            "parallel_listing"
-          ],
-          "status": "candidate"
-        }
-      ],
-      "match": {
-        "method": "clausal_adverbial",
-        "markers": [
-          "し"
-        ],
-        "marker_mode": "exact",
-        "l4_op_kinds": [
-          "shi_connection"
         ],
         "condition": "!stack.has_role('quotative')"
       },

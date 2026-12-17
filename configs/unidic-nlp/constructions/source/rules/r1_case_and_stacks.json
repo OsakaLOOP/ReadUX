@@ -314,20 +314,6 @@
       "status": "reviewed"
     },
     {
-      "id": "r1.stack.toka",
-      "entry_id": "relation.stack.toka",
-      "target_kind": "case_relation",
-      "short_label": "列举",
-      "refined_role_title": "举例列举",
-      "preserves_l7_label": false,
-      "priority": 155,
-      "default_sense_id": "exemplification_listing",
-      "match": {
-        "stack_surface": "とか"
-      },
-      "status": "reviewed"
-    },
-    {
       "id": "r1.stack.no_case",
       "entry_id": "relation.stack.no_case",
       "target_kind": "case_relation",

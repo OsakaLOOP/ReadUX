@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "afc749fcf331ec52",
-  "catalog_generated_at": 14,
+  "catalog_revision": "45bfbf1b916cc0e0",
+  "catalog_generated_at": 15,
   "entry_revisions": {
     "construction.aida_ni": "88ccd6d1e1552c52",
     "construction.amari": "0ee985289bb7dec4",
@@ -26682,51 +26682,6 @@
       }
     },
     {
-      "id": "r1.stack.toka",
-      "category": "case_and_stack",
-      "entry_id": "relation.stack.toka",
-      "target_kind": "case_relation",
-      "short_label": "列举",
-      "refined_role_title": "举例列举",
-      "preserves_l7_label": false,
-      "priority": 155,
-      "clause_relation_kind": null,
-      "default_sense_id": "exemplification_listing",
-      "related_l4_ops": [],
-      "suppressions": [],
-      "sense_branches": [],
-      "match": {
-        "stack_surface": "とか"
-      },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "exemplification_listing",
-          "hedged_quote"
-        ],
-        "default_sense_id": "exemplification_listing",
-        "hard_branches": [],
-        "sense_display_map": {
-          "exemplification_listing": {
-            "label": "举例列举",
-            "gloss": "举出一个或若干代表性例子，暗示尚有同类其他情况。",
-            "short_label": "列举",
-            "refined_role_title": "举例列举",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          },
-          "hedged_quote": {
-            "label": "模糊引述",
-            "gloss": "在口语中以不确定或留有余地的语气提及听说或猜测的内容。",
-            "short_label": "转述",
-            "refined_role_title": "模糊引述",
-            "preserves_l7_label": false,
-            "clause_relation_kind": null
-          }
-        }
-      }
-    },
-    {
       "id": "r1.stack.no_case",
       "category": "case_and_stack",
       "entry_id": "relation.stack.no_case",
@@ -26887,149 +26842,6 @@
       }
     },
     {
-      "id": "r2.mod.noni_clause",
-      "category": "clause_and_mod",
-      "entry_id": "relation.mod.noni_clause",
-      "target_kind": "modification",
-      "short_label": "让步",
-      "refined_role_title": "逆接落差",
-      "preserves_l7_label": false,
-      "priority": 123,
-      "clause_relation_kind": "concessive",
-      "default_sense_id": "concessive_gap",
-      "related_l4_ops": [
-        "noni_connection"
-      ],
-      "suppressions": [],
-      "sense_branches": [
-        {
-          "when": "pred.lemma in @lexicon:utility_noni",
-          "sense_id": "utility_purpose",
-          "short_label": "用途",
-          "refined_role_title": "用途与基准",
-          "clause_relation_kind": "purpose"
-        },
-        {
-          "when": "default",
-          "sense_id": "concessive_gap",
-          "short_label": "让步",
-          "refined_role_title": "逆接落差",
-          "clause_relation_kind": "concessive"
-        }
-      ],
-      "match": {
-        "method": "clausal_adverbial",
-        "markers": [
-          "のに"
-        ],
-        "marker_mode": "exact",
-        "l4_op_kinds": [
-          "noni_connection"
-        ],
-        "condition": "!stack.has_role('quotative')"
-      },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "concessive_gap",
-          "utility_purpose"
-        ],
-        "default_sense_id": "concessive_gap",
-        "hard_branches": [],
-        "sense_display_map": {
-          "concessive_gap": {
-            "label": "逆接落差",
-            "gloss": "前项本应导致某种预期，结果却相反，带有意外、惋惜或不满语气。",
-            "short_label": "让步",
-            "refined_role_title": "逆接落差",
-            "preserves_l7_label": false,
-            "clause_relation_kind": "concessive"
-          },
-          "utility_purpose": {
-            "label": "用途与基准",
-            "gloss": "搭配「使う・必要だ・便利だ・かかる」等谓语，标示用于达成前项目的。",
-            "short_label": "用途",
-            "refined_role_title": "用途与基准",
-            "preserves_l7_label": false,
-            "clause_relation_kind": "purpose"
-          }
-        }
-      }
-    },
-    {
-      "id": "r2.mod.nagara_clause",
-      "category": "clause_and_mod",
-      "entry_id": "relation.mod.nagara_clause",
-      "target_kind": "modification",
-      "short_label": "伴随",
-      "refined_role_title": "同时伴随",
-      "preserves_l7_label": false,
-      "priority": 122,
-      "clause_relation_kind": "proportional_concomitant",
-      "default_sense_id": "simultaneous",
-      "related_l4_ops": [
-        "nagara_connection",
-        "tsutsu_connection"
-      ],
-      "suppressions": [],
-      "sense_branches": [
-        {
-          "when": "marker.surface_ends_with('も') | !(arg.pos == 'VERB')",
-          "sense_id": "concessive",
-          "short_label": "让步",
-          "refined_role_title": "逆接让步",
-          "clause_relation_kind": "concessive"
-        },
-        {
-          "when": "default",
-          "sense_id": "simultaneous",
-          "short_label": "伴随",
-          "refined_role_title": "同时伴随",
-          "clause_relation_kind": "proportional_concomitant"
-        }
-      ],
-      "match": {
-        "method": "clausal_adverbial",
-        "markers": [
-          "ながら",
-          "つつ"
-        ],
-        "marker_mode": "contains",
-        "l4_op_kinds": [
-          "nagara_connection",
-          "tsutsu_connection"
-        ],
-        "condition": "!stack.has_role('quotative')"
-      },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "simultaneous",
-          "concessive"
-        ],
-        "default_sense_id": "simultaneous",
-        "hard_branches": [],
-        "sense_display_map": {
-          "simultaneous": {
-            "label": "同时伴随",
-            "gloss": "同一主语一边进行前项次要动作，一边进行后项主要动作。",
-            "short_label": "伴随",
-            "refined_role_title": "同时伴随",
-            "preserves_l7_label": false,
-            "clause_relation_kind": "proportional_concomitant"
-          },
-          "concessive": {
-            "label": "逆接让步",
-            "gloss": "尽管处于前项状态或认识，仍发生与之相反的后项情况。",
-            "short_label": "让步",
-            "refined_role_title": "逆接让步",
-            "preserves_l7_label": false,
-            "clause_relation_kind": "concessive"
-          }
-        }
-      }
-    },
-    {
       "id": "r2.mod.causal_clause",
       "category": "clause_and_mod",
       "entry_id": "relation.mod.causal_clause",
@@ -27070,70 +26882,6 @@
         "condition": "!stack.has_role('quotative')"
       },
       "deterministic": true
-    },
-    {
-      "id": "r2.mod.shi_clause",
-      "category": "clause_and_mod",
-      "entry_id": "relation.mod.shi_clause",
-      "target_kind": "modification",
-      "short_label": "列举",
-      "refined_role_title": "理由列举与并列",
-      "preserves_l7_label": false,
-      "priority": 119,
-      "clause_relation_kind": "causal",
-      "default_sense_id": "reason_listing",
-      "related_l4_ops": [
-        "shi_connection"
-      ],
-      "suppressions": [],
-      "sense_branches": [
-        {
-          "when": "default",
-          "sense_id": "reason_listing",
-          "candidate_sense_ids": [
-            "parallel_listing"
-          ],
-          "status": "candidate"
-        }
-      ],
-      "match": {
-        "method": "clausal_adverbial",
-        "markers": [
-          "し"
-        ],
-        "marker_mode": "exact",
-        "l4_op_kinds": [
-          "shi_connection"
-        ],
-        "condition": "!stack.has_role('quotative')"
-      },
-      "disambiguation_pool": {
-        "default_tier": "fast_local",
-        "candidate_pool": [
-          "reason_listing",
-          "parallel_listing"
-        ],
-        "default_sense_id": "reason_listing",
-        "hard_branches": [],
-        "sense_display_map": {
-          "reason_listing": {
-            "label": "理由列举",
-            "gloss": "提出一个或多个支撑后项判断、行动的理由，语气比「から」更委婉留白。",
-            "short_label": "列举",
-            "refined_role_title": "理由列举与并列",
-            "preserves_l7_label": false,
-            "clause_relation_kind": "causal"
-          },
-          "parallel_listing": {
-            "label": "特征并列",
-            "gloss": "从同一评价方向并列举出事物的多项特点。",
-            "short_label": "并列",
-            "refined_role_title": "特征并列",
-            "preserves_l7_label": false,
-            "clause_relation_kind": "contrast_parallel"
-          }
-        }
-      }
     },
     {
       "id": "r2.mod.tari_clause",
@@ -29174,6 +28922,79 @@
       }
     },
     {
+      "id": "r2.mod.nagara_clause",
+      "category": "clause_and_mod",
+      "entry_id": "relation.mod.nagara_clause",
+      "target_kind": "modification",
+      "short_label": "伴随",
+      "refined_role_title": "同时伴随",
+      "preserves_l7_label": false,
+      "priority": 122,
+      "clause_relation_kind": "proportional_concomitant",
+      "default_sense_id": "simultaneous",
+      "related_l4_ops": [
+        "nagara_connection",
+        "tsutsu_connection"
+      ],
+      "suppressions": [],
+      "sense_branches": [
+        {
+          "when": "marker.surface_ends_with('も') | !(arg.pos == 'VERB')",
+          "sense_id": "concessive",
+          "short_label": "让步",
+          "refined_role_title": "逆接让步",
+          "clause_relation_kind": "concessive"
+        },
+        {
+          "when": "default",
+          "sense_id": "simultaneous",
+          "short_label": "伴随",
+          "refined_role_title": "同时伴随",
+          "clause_relation_kind": "proportional_concomitant"
+        }
+      ],
+      "match": {
+        "method": "clausal_adverbial",
+        "markers": [
+          "ながら",
+          "つつ"
+        ],
+        "marker_mode": "contains",
+        "l4_op_kinds": [
+          "nagara_connection",
+          "tsutsu_connection"
+        ],
+        "condition": "!stack.has_role('quotative')"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "simultaneous",
+          "concessive"
+        ],
+        "default_sense_id": "simultaneous",
+        "hard_branches": [],
+        "sense_display_map": {
+          "simultaneous": {
+            "label": "同时伴随",
+            "gloss": "同一主语一边进行前项次要动作，一边进行后项主要动作。",
+            "short_label": "伴随",
+            "refined_role_title": "同时伴随",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "proportional_concomitant"
+          },
+          "concessive": {
+            "label": "逆接让步",
+            "gloss": "尽管处于前项状态或认识，仍发生与之相反的后项情况。",
+            "short_label": "让步",
+            "refined_role_title": "逆接让步",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "concessive"
+          }
+        }
+      }
+    },
+    {
       "id": "r2.mod.no_attributive",
       "category": "clause_and_mod",
       "entry_id": "relation.mod.no_attributive",
@@ -29295,6 +29116,140 @@
             "refined_role_title": "连体从句主体",
             "preserves_l7_label": false,
             "clause_relation_kind": null
+          }
+        }
+      }
+    },
+    {
+      "id": "r2.mod.noni_clause",
+      "category": "clause_and_mod",
+      "entry_id": "relation.mod.noni_clause",
+      "target_kind": "modification",
+      "short_label": "让步",
+      "refined_role_title": "逆接落差",
+      "preserves_l7_label": false,
+      "priority": 123,
+      "clause_relation_kind": "concessive",
+      "default_sense_id": "concessive_gap",
+      "related_l4_ops": [
+        "noni_connection"
+      ],
+      "suppressions": [],
+      "sense_branches": [
+        {
+          "when": "pred.lemma in @lexicon:utility_noni",
+          "sense_id": "utility_purpose",
+          "short_label": "用途",
+          "refined_role_title": "用途与基准",
+          "clause_relation_kind": "purpose"
+        },
+        {
+          "when": "default",
+          "sense_id": "concessive_gap",
+          "short_label": "让步",
+          "refined_role_title": "逆接落差",
+          "clause_relation_kind": "concessive"
+        }
+      ],
+      "match": {
+        "method": "clausal_adverbial",
+        "markers": [
+          "のに"
+        ],
+        "marker_mode": "exact",
+        "l4_op_kinds": [
+          "noni_connection"
+        ],
+        "condition": "!stack.has_role('quotative')"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "concessive_gap",
+          "utility_purpose"
+        ],
+        "default_sense_id": "concessive_gap",
+        "hard_branches": [],
+        "sense_display_map": {
+          "concessive_gap": {
+            "label": "逆接落差",
+            "gloss": "前项本应导致某种预期，结果却相反，带有意外、惋惜或不满语气。",
+            "short_label": "让步",
+            "refined_role_title": "逆接落差",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "concessive"
+          },
+          "utility_purpose": {
+            "label": "用途与基准",
+            "gloss": "搭配「使う・必要だ・便利だ・かかる」等谓语，标示用于达成前项目的。",
+            "short_label": "用途",
+            "refined_role_title": "用途与基准",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "purpose"
+          }
+        }
+      }
+    },
+    {
+      "id": "r2.mod.shi_clause",
+      "category": "clause_and_mod",
+      "entry_id": "relation.mod.shi_clause",
+      "target_kind": "modification",
+      "short_label": "列举",
+      "refined_role_title": "理由列举与并列",
+      "preserves_l7_label": false,
+      "priority": 119,
+      "clause_relation_kind": "causal",
+      "default_sense_id": "reason_listing",
+      "related_l4_ops": [
+        "shi_connection"
+      ],
+      "suppressions": [],
+      "sense_branches": [
+        {
+          "when": "default",
+          "sense_id": "reason_listing",
+          "candidate_sense_ids": [
+            "parallel_listing"
+          ],
+          "status": "candidate"
+        }
+      ],
+      "match": {
+        "method": "clausal_adverbial",
+        "markers": [
+          "し"
+        ],
+        "marker_mode": "exact",
+        "l4_op_kinds": [
+          "shi_connection"
+        ],
+        "condition": "!stack.has_role('quotative')"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "reason_listing",
+          "parallel_listing"
+        ],
+        "default_sense_id": "reason_listing",
+        "hard_branches": [],
+        "sense_display_map": {
+          "reason_listing": {
+            "label": "理由列举",
+            "gloss": "提出一个或多个支撑后项判断、行动的理由，语气比「から」更委婉留白。",
+            "short_label": "列举",
+            "refined_role_title": "理由列举与并列",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "causal"
+          },
+          "parallel_listing": {
+            "label": "特征并列",
+            "gloss": "从同一评价方向并列举出事物的多项特点。",
+            "short_label": "并列",
+            "refined_role_title": "特征并列",
+            "preserves_l7_label": false,
+            "clause_relation_kind": "contrast_parallel"
           }
         }
       }
@@ -29833,6 +29788,51 @@
             "gloss": "接在简体小句后（常省略「思わなかった／驚いた」），表达对某事实出乎意料的惊讶或感慨。",
             "short_label": "感叹",
             "refined_role_title": "意外与感叹",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          }
+        }
+      }
+    },
+    {
+      "id": "r1.stack.toka",
+      "category": "case_and_stack",
+      "entry_id": "relation.stack.toka",
+      "target_kind": "case_relation",
+      "short_label": "列举",
+      "refined_role_title": "举例列举",
+      "preserves_l7_label": false,
+      "priority": 155,
+      "clause_relation_kind": null,
+      "default_sense_id": "exemplification_listing",
+      "related_l4_ops": [],
+      "suppressions": [],
+      "sense_branches": [],
+      "match": {
+        "stack_surface": "とか"
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "exemplification_listing",
+          "hedged_quote"
+        ],
+        "default_sense_id": "exemplification_listing",
+        "hard_branches": [],
+        "sense_display_map": {
+          "exemplification_listing": {
+            "label": "举例列举",
+            "gloss": "举出一个或若干代表性例子，暗示尚有同类其他情况。",
+            "short_label": "列举",
+            "refined_role_title": "举例列举",
+            "preserves_l7_label": false,
+            "clause_relation_kind": null
+          },
+          "hedged_quote": {
+            "label": "模糊引述",
+            "gloss": "在口语中以不确定或留有余地的语气提及听说或猜测的内容。",
+            "short_label": "转述",
+            "refined_role_title": "模糊引述",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }
