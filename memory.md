@@ -8,6 +8,7 @@
   - **Web / WASM 原型与阅读器**：`crates/readux-wasm`、`server/` 原型与分页阅读器（`PagedReaderView.vue` / `PagedSyntaxOverlay.vue`）已合入，待推进 Phase 0.5 长尾清洗、大文件拆分与显示细节收尾（见 [docs/TODO.md](docs/TODO.md)）。
 - **本机运行与数据目录约定**：
   - 桌面书库：`文档/ReadUX Library/library.sqlite` 与 `books/<id>/content.md`；
-  - 桌面用户状态与分析缓存：`%APPDATA%/com.readux.app/reader-state.sqlite` 与 `analysis-cache/*.msgpack`（底层 CLI 数据目录默认为仓库 `data/`，`READUX_DATA_DIR` 可覆盖）；
+  - 本机开发、批量标注与 portable 共用 `%APPDATA%/com.readux.app/annotations.sqlite`。按[首轮清单](docs/language_analysis/system1_round1.md)更新书籍分组时直接写入此库，CLI 可用 `--db` 指定。工作台「训练配额与对话标注」按总量和条目权重计算训练目标，所选总量保存在各端的 localStorage。
+  - 桌面阅读状态位于 `%APPDATA%/com.readux.app/reader-state.sqlite`。分析缓存 `cache-v2.sqlite` 在 portable 使用同一目录，在开发模式默认使用仓库 `data/`。
   - 开发资源：CWJ/CSJ Vibrato 词典与可选 GiNZA venv 位于 `experiments/`（`npm run setup:dev` 拉取）；
   - Vite 仅忽略 `unidic-cwj-*` / `unidic-csj-*`，`configs/unidic-nlp/` 参与监听热更新。
