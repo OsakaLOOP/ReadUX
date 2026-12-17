@@ -395,14 +395,15 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     void ensureVisibleDetails();
   }
 
-  async function runQueue(group: Group, mode: string, amount: number, plan?: Map<Group, number>) {
+  async function runQueue(group: Pick<Group, "category" | "genre" | "split">, mode: string, amount: number, plan?: Map<Group, number>, prepared?: AnnotationRow[]) {
     if (opening.value || backgroundTask.value) return;
     error.value = "";
     opening.value = true;
     try {
       const { category: entry, genre, split } = group;
       const batches: AnnotationRow[][] = [];
-      for (const [g, n] of plan ?? new Map([[group, amount]])) {
+      if (prepared) batches.push(prepared);
+      else for (const [g, n] of plan ?? new Map([[group, amount]])) {
         batches.push(await call<AnnotationRow[]>("queue", {
           category: g.category, genre: g.genre, split: g.split, mode, amount: n,
         }));
