@@ -22,10 +22,11 @@ const CHANNEL: &str = "CASE WHEN model LIKE 'chat:%' OR origin='chat_reserved' T
 
 fn batch_rows(db: &Connection, items: &[Value]) -> Result<Vec<Value>> {
     let sql = format!("SELECT {},split FROM pool WHERE id IN
-        (SELECT json_extract(value,'$.id') FROM json_each(?))", Workspace::ROW_COLUMNS);
+        (SELECT value FROM json_each(?))", Workspace::ROW_COLUMNS);
+    let ids = items.iter().filter_map(|item| item["id"].as_i64()).collect::<Vec<_>>();
     let mut stmt = db.prepare(&sql)?;
     let mut rows = HashMap::new();
-    for row in stmt.query_map([serde_json::to_string(items)?], Workspace::row)? {
+    for row in stmt.query_map([serde_json::to_string(&ids)?], Workspace::row)? {
         let row = row?;
         rows.insert(row["id"].as_i64().unwrap(), row);
     }
@@ -107,6 +108,18 @@ impl Workspace {
         })
     }
 
+    pub fn pending_batches(&self) -> Result<Value> {
+        self.with_read_db(|db| {
+            let mut q = db.prepare("SELECT id,category,model,remaining,revision FROM chat_batches WHERE remaining>0 ORDER BY id DESC")?;
+            let batches = q.query_map([], |r| Ok(json!({
+                "id": r.get::<_,i64>(0)?, "category": r.get::<_,String>(1)?,
+                "model": r.get::<_,String>(2)?, "remaining": r.get::<_,usize>(3)?,
+                "revision": r.get::<_,i64>(4)?
+            })))?.collect::<rusqlite::Result<Vec<_>>>()?;
+            Ok(Value::Array(batches))
+        })
+    }
+
     pub fn training_stats(&self, books: &[String]) -> Result<Value> {
         self.with_read_db(|db|{
  let sql=format!("SELECT category,selected,{KIND} AS kind,count(*),provenance,{CHANNEL} AS channel,status
@@ -168,7 +181,8 @@ impl Workspace {
                     "pending"|"confirmed"|"doubt"|"skipped"|"review" => format!(" AND status='{}'",field("status")),
                     _ => String::new(),
                 };
-                let sql = format!("SELECT {},split FROM pool WHERE {filter}{status} ORDER BY id LIMIT {limit} OFFSET {offset}", Self::ROW_COLUMNS);
+                let sql = format!("SELECT {},split FROM pool WHERE id IN
+                    (SELECT id FROM pool WHERE {filter}{status} ORDER BY id LIMIT {limit} OFFSET {offset}) ORDER BY id", Self::ROW_COLUMNS);
                 let mut q = db.prepare(&sql)?;
                 let rows = q.query_map(rusqlite::params_from_iter(&args), Self::row)?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -197,16 +211,29 @@ impl Workspace {
                 // 先按书目打乱候选，轮流从每个体裁、书目取样。按批排除评估集同句。
                 let candidates = filter.strip_prefix(TRAIN).unwrap();
                 let candidates = format!("split='train' AND stale=0 AND layer!='attachment'{candidates}");
-                let sql = format!("SELECT id,genre,book FROM pool WHERE {candidates} ORDER BY random()");
+                let sql = format!("SELECT id,genre,book FROM pool WHERE {candidates}");
                 let mut q = tx.prepare(&sql)?;
                 let mut cursor = q.query(rusqlite::params_from_iter(&args))?;
-                let mut buckets: HashMap<String,HashMap<String,Vec<i64>>> = HashMap::new();
-                while let Some(row) = cursor.next()? {
-                    let genre = row.get::<_,Option<String>>(1)?.unwrap_or_default();
-                    buckets.entry(genre).or_default().entry(row.get(2)?).or_default().push(row.get(0)?);
-                }
                 use std::collections::VecDeque;
+                let mut buckets: HashMap<String,HashMap<String,Vec<i64>>> = HashMap::new();
+                let mut previous: Option<(String, String)> = None;
+                let mut ids_for_book = Vec::new();
+                while let Some(row) = cursor.next()? {
+                    let genre = row.get_ref(1)?.as_str().unwrap_or_default();
+                    let book = row.get_ref(2)?.as_str()?;
+                    if previous.as_ref().is_none_or(|(g,b)| g != genre || b != book) {
+                        if let Some((g,b)) = previous.take() {
+                            buckets.entry(g).or_default().entry(b).or_default().append(&mut ids_for_book);
+                        }
+                        previous = Some((genre.to_owned(), book.to_owned()));
+                    }
+                    ids_for_book.push(row.get::<_,i64>(0)?);
+                }
+                if let Some((g,b)) = previous {
+                    buckets.entry(g).or_default().entry(b).or_default().append(&mut ids_for_book);
+                }
                 let mut groups = buckets.into_values().map(|books| books.into_values().collect::<VecDeque<_>>()).collect::<VecDeque<_>>();
+                let mut random = tx.prepare_cached("SELECT random()")?;
                 let mut ids = Vec::new();
                 let mut check = tx.prepare(&format!("SELECT id FROM pool WHERE id IN (SELECT value FROM json_each(?)) AND {TRAIN}"))?;
                 while !groups.is_empty() && ids.len() < limit as usize {
@@ -214,7 +241,8 @@ impl Workspace {
                     while batch.len() < limit as usize - ids.len() {
                         let Some(mut group) = groups.pop_front() else { break };
                         let mut book = group.pop_front().unwrap();
-                        batch.push(book.pop().unwrap());
+                        let n = random.query_row([], |r| r.get::<_,i64>(0))? as usize % book.len();
+                        batch.push(book.swap_remove(n));
                         if !book.is_empty() { group.push_back(book); }
                         if !group.is_empty() { groups.push_back(group); }
                     }
@@ -258,8 +286,12 @@ impl Workspace {
                 params![category,revision,model,serde_json::to_string(&items)?,items.len()])?;
             let id = tx.last_insert_rowid();
             let result = if req["includeRows"]==true {
-                json!({"id":id,"revision":revision,"model":model,"category":category,"remaining":items.len(),
-                       "items":items,"rows":rows()?,"prompt":guide["prompt"],"details":&details[..details.len().min(40)]})
+                let mut result = json!({"id":id,"revision":revision,"model":model,"category":category,"remaining":items.len(),
+                       "prompt":guide["prompt"]});
+                result["items"] = Value::Array(items);
+                result["rows"] = Value::Array(rows()?);
+                result["details"] = Value::Array(details.into_iter().take(40).collect());
+                result
             } else { json!(id) };
             tx.commit()?;
             Ok(result)
@@ -271,35 +303,50 @@ impl Workspace {
             return self.with_read_db(|db| {
                 let raw:String=db.query_row("SELECT items FROM chat_batches WHERE id=?",[id],|r|r.get(0))?;
                 let items:Vec<Value>=serde_json::from_str(&raw)?;
-                Ok(json!({"items":items,"rows":batch_rows(db,&items)?,"prompt":guide["prompt"]}))
+                let mut result = json!({"prompt":guide["prompt"]});
+                result["rows"] = Value::Array(batch_rows(db,&items)?);
+                result["items"] = Value::Array(items);
+                Ok(result)
             });
         }
         self.with_write_db(|db|{
  let tx=db.transaction()?;
  let (category,revision,model,raw)=tx.query_row("SELECT category,revision,model,items FROM chat_batches WHERE id=?",[id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,i64>(1)?,r.get::<_,String>(2)?,r.get::<_,String>(3)?)))?;
  let mut items:Vec<Value>=serde_json::from_str(&raw)?;
+ let original_len = items.len();
  let mut invalid=Vec::new();
  let (mut imported,mut skipped)=(0,0);
  if action=="release"{
- for item in &items{
- tx.execute("UPDATE samples SET origin=NULL WHERE id=? AND book=? AND anchor_id=? AND origin='chat_reserved' AND status='pending'",params![item["id"].as_i64(),item["book"].as_str(),item["anchor"].as_str()])?;
- }
+ let keys=items.iter().map(|v|json!([v["id"],v["book"],v["anchor"]])).collect::<Vec<_>>();
+ tx.execute("UPDATE samples SET origin=NULL WHERE origin='chat_reserved' AND status='pending'
+     AND (id,book,anchor_id) IN (SELECT value->>0,value->>1,value->>2 FROM json_each(?))",
+     [serde_json::to_string(&keys)?])?;
  items.clear();
  }else{
  if action!="import"{return Err("未知批次操作".into())}
+ let mut positions = items.iter().enumerate().map(|(pos,v)|
+     (format!("{id}-{:03}",v["number"].as_u64().unwrap()),pos)
+ ).collect::<HashMap<_,_>>();
+ let ids = text.lines().filter_map(|line| {
+     let key = line.split('\t').next()?.trim().trim_start_matches('\u{feff}');
+     items[*positions.get(key)?]["id"].as_i64()
+ }).collect::<Vec<_>>();
  let mut current_items=HashMap::new();
- let ids=items.iter().filter_map(|i|i["id"].as_i64()).collect::<Vec<_>>();
- let mut valid=tx.prepare(&format!("SELECT id,anchor_id FROM pool WHERE {TRAIN} AND category=? AND origin='chat_reserved' AND status='pending' AND id IN (SELECT value FROM json_each(?))"))?;
- let valid_ids=valid.query_map(params![category,serde_json::to_string(&ids)?],|r|r.get::<_,i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
- drop(valid);
+ let mut valid=tx.prepare_cached(&format!("SELECT id FROM pool WHERE id IN (SELECT value FROM json_each(?))
+     AND {TRAIN} AND category=? AND origin='chat_reserved' AND status='pending'"))?;
+ let valid_ids=valid.query_map(params![serde_json::to_string(&ids)?,category],|r|r.get::<_,i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
  for detail in Self::details_with_db(&tx,"",&valid_ids)?{
- if let Ok(s)=snapshot(&detail){current_items.insert(s["id"].as_i64().unwrap(),s);}
+     if let Ok(s)=snapshot(&detail){current_items.insert(s["id"].as_i64().unwrap(),s);}
  }
+ let mut update=tx.prepare_cached("UPDATE samples SET origin='synthesis',assisted=1,provenance='llm_synth',
+     status=?1,model=?2,confidence=?3,reason=?4,selected=?5,suggestion=?5,rubric_version=?6,updated_at=?7 WHERE id=?8")?;
+ let stamp = now_epoch_secs();
+ let channel = format!("chat:{model}");
  for line in text.lines().map(str::trim).filter(|l|!l.is_empty()&&!l.starts_with("~~~")&&!l.starts_with("```")){
  let mut cols=line.splitn(4,'\t').map(str::trim);
  let key=cols.next().unwrap().trim_start_matches('\u{feff}');
  if matches!(key,"编号"|"完整编号"|"序号") || key.eq_ignore_ascii_case("id"){continue}
- let Some(pos)=items.iter().position(|v|key==format!("{id}-{:03}",v["number"].as_u64().unwrap())) else {
+ let Some(&pos)=positions.get(key) else {
  if key.strip_prefix(&format!("{id}-")).is_some_and(|n|n.len()==3 && n.parse::<u32>().is_ok()){skipped+=1}else{invalid.push(line)}
  continue
  };
@@ -310,7 +357,8 @@ impl Workspace {
  let current=current_items.get(&sid).filter(|s|s["book"]==item["book"] && s["version"]==item["version"] && s["anchor"]==item["anchor"]);
  if current.as_ref().is_none_or(|s|s["text"]!=item["text"] || (!doubt && item["choices"].get(choice).is_some() && s["choices"].get(choice).is_none())){
  tx.execute("UPDATE samples SET origin=NULL WHERE id=? AND book=? AND anchor_id=? AND status='pending' AND origin='chat_reserved'",params![sid,item["book"].as_str(),item["anchor"].as_str()])?;
- items.remove(pos);
+ positions.remove(key);
+ items[pos] = Value::Null;
  skipped+=1;
  continue
  }
@@ -327,15 +375,19 @@ impl Workspace {
  let reason=cols.next().unwrap_or("");
  let selected=(!doubt).then_some(choice);
  let reason=if doubt{format!("{choice}：{reason}")}else{reason.to_string()};
- tx.execute("UPDATE samples SET origin='synthesis',assisted=1,provenance='llm_synth',status=?1,model=?2,confidence=?3,reason=?4,selected=?5,suggestion=?5,rubric_version=?6,updated_at=?7 WHERE id=?8",
- params![if doubt{"doubt"}else{"review"},format!("chat:{model}"),confidence,reason,selected,revision,now_epoch_secs(),item["id"].as_i64()])?;
- items.remove(pos);
+ update.execute(params![if doubt{"doubt"}else{"review"},channel,confidence,reason,selected,revision,stamp,sid])?;
+ positions.remove(key);
+ items[pos] = Value::Null;
  imported+=1;
  }
  }
+ items.retain(|item| !item.is_null());
+ if action=="release" || items.len() != original_len {
  tx.execute("UPDATE chat_batches SET items=?,remaining=? WHERE id=?",params![serde_json::to_string(&items)?,items.len(),id])?;
+ }
  tx.commit()?;
- Ok(json!({"remaining":items.len(),"invalid":invalid,"imported":imported,"skipped":skipped}))
+ let numbers=items.iter().map(|v|&v["number"]).collect::<Vec<_>>();
+ Ok(json!({"remaining":items.len(),"numbers":numbers,"invalid":invalid,"imported":imported,"skipped":skipped}))
  })
     }
 }

@@ -94,7 +94,7 @@ impl Workspace {
                 "pending" | "skipped" => (None, None),
                 _ => return Err("无效的标注状态".into()),
             };
-            db.execute(
+            db.prepare_cached(
                 "UPDATE samples SET status=?1,
                  selected=CASE WHEN ?1='review' AND origin='synthesis' THEN suggestion ELSE ?2 END,
                  scores=?3,note=?4,
@@ -112,8 +112,7 @@ impl Workspace {
                    WHEN ?2=suggestion AND ?3 IS NULL THEN 'llm_verified' ELSE 'llm_corrected' END,
                  stale=CASE WHEN ?1='confirmed' THEN 0 ELSE stale END,
                  updated_at=?6 WHERE id=?5",
-                params![status, selected, scores_json, note, id, now_epoch_secs()],
-            )?;
+            )?.execute(params![status, selected, scores_json, note, id, now_epoch_secs()])?;
             Self::sample(db, book, id)
         })
     }
@@ -151,14 +150,14 @@ impl Workspace {
                 }
             }
             let option = valid_choice(&sample, option)?;
-            if db.execute(
+            if db.prepare_cached(
                 "UPDATE samples SET suggestion=?1,reason=?2,model=?3,confidence=?4,rubric_version=?5,
                  status=CASE WHEN status='doubt' THEN 'doubt' ELSE 'review' END,
                  origin=CASE WHEN ?6 THEN 'synthesis' ELSE coalesce(origin,'manual') END,
                  provenance=CASE WHEN ?6 OR origin='synthesis' THEN 'llm_synth' ELSE 'llm_assist' END,assisted=1,
                  selected=CASE WHEN ?6 OR origin='synthesis' THEN ?1 ELSE selected END
                  WHERE id=?7 AND stale!=2 AND status IN ('pending','review','doubt')",
-                params![option, reason, format!("api:{model}"), confidence, revision, synthesis, id],
+            )?.execute(params![option, reason, format!("api:{model}"), confidence, revision, synthesis, id]
             )? == 0
             {
                 return Err("仅待标注、待审校或存疑样本支持生成模型建议".into());

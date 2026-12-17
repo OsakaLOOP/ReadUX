@@ -21,6 +21,7 @@ fn rand_rank(id: i64, seed: i64) -> i64 {
 pub(super) fn register_sqlite_functions(db: &Connection) -> rusqlite::Result<()> {
     // 跨书抽样会随机访问分散的句子和候选页，使用 SQLite 的只读页映射。
     db.pragma_update(None, "mmap_size", 2_147_483_648_i64)?;
+    db.pragma_update(None, "cache_size", -65536_i64)?;
     db.create_scalar_function("fallback_option", 1, rusqlite::functions::FunctionFlags::SQLITE_UTF8, |ctx| {
         let bytes: Vec<u8> = ctx.get(0)?;
         let mut point: DecisionPoint = rmp_serde::from_slice(&bytes)

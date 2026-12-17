@@ -316,6 +316,12 @@ pub(crate) async fn annotation_request(
                 Action::Overview => work.overview(),
                 Action::TrainingStats { books } => work.training_stats(&books),
                 Action::TrainingDraw { draw } => {
+                    if draw["mode"] == "batches" {
+                        return work.pending_batches();
+                    }
+                    if draw["mode"] == "browse" {
+                        return work.training_draw(&draw, &Value::Null);
+                    }
                     let category = draw["category"].as_str().ok_or("请选择条目")?;
                     let guide = rubric(category, None)?;
                     if draw["mode"] == "chat" && category != "passive_potential" && guide["tier"] != "fast_local" {
