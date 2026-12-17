@@ -1097,7 +1097,10 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     if (prev && browsing.value && prev.status !== d.status) {
       datasetCounts.value[prev.status]--;
       datasetCounts.value[d.status]++;
-      if (status.value) void browse(datasetPage.value);
+      if (status.value && !suggesting.value) {
+        clearTimeout(browseTimer);
+        browseTimer = setTimeout(() => { if (browsing.value) void browse(datasetPage.value); }, 120);
+      }
     }
     if (prev && !queueMode.value && prev.status !== d.status) {
       const sc = { ...serverFacets.value.status_counts };
@@ -1579,7 +1582,6 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     } finally {
       suggesting.value = false;
       stoppingSuggest.value = false;
-      await updateOverview();
     }
   }
 

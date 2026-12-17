@@ -154,6 +154,11 @@ function showStats(dialog: HTMLDialogElement | undefined) {
 let serial = 0;
 async function refresh() {
   const seq = ++serial;
+  if (history.value?.open) {
+    const batches = await props.call<Batch[]>("training_draw", { draw: { mode: "batches" } });
+    if (seq === serial) stats.value.batches = batches;
+    return;
+  }
   const data = await props.call<Stats>("training_stats", { books: pool.value.length ? pool.value : [""] });
   if (seq === serial) stats.value = data;
 }
@@ -168,8 +173,10 @@ watch(amount, n => { if (n > 0) localStorage.setItem("readux.training.amount", S
 async function batchCall<T>(b: Batch, operation: string, text = "") {
   return props.call<T>("chat_batch", { id: b.id, category: b.category, operation, text });
 }
+let opened: Opened | undefined;
 async function open(b: Batch, data?: Opened) {
   const { items, prompt, rows, details } = data ?? await batchCall<Opened>(b, "open");
+  opened = { items, prompt, rows };
   remember();
   history.value?.close();
   const numbers = new Map(items.map(i => [i.id, i.number]));
@@ -215,17 +222,23 @@ function draw(mode: string) {
   });
 }
 async function finish(b: Batch, release = false) {
-  const { remaining, imported, invalid, skipped } = await batchCall<{
-    remaining: number; imported: number; invalid: string[]; skipped: number;
+  const { remaining, numbers, imported, invalid, skipped } = await batchCall<{
+    remaining: number; numbers: number[]; imported: number; invalid: string[]; skipped: number;
   }>(b, release ? "release" : "import", answer.value);
   if (invalid.length) localStorage.setItem(draftKey(b.id), invalid.join("\n"));
   else localStorage.removeItem(draftKey(b.id));
   active.value = undefined;
   answer.value = "";
-  if (remaining) await open({ ...b, remaining });
+  if (remaining && opened) {
+    const keep = new Set(numbers);
+    await open({ ...b, remaining }, {
+      prompt: opened.prompt, items: opened.items.filter(i => keep.has(i.number)),
+      rows: opened.rows.filter(r => keep.has(r.number!)),
+    });
+  } else opened = undefined;
   editor.value?.close();
   if (!remaining && props.mode === "chat") back();
-  if (history.value?.open) await refresh();
+  if (history.value?.open) stats.value.batches = stats.value.batches.filter(item => item.id !== b.id);
   message.value = release ? "已释放未回填的样本" :
     `已导入 ${imported} 条，跳过 ${skipped} 条，剩余 ${remaining} 条` +
     (invalid.length ? `。请核对 ${invalid.length} 行的编号、义项或置信度` : "");
