@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "4e0c89e0cf888744",
-  "catalog_generated_at": 7,
+  "catalog_revision": "a9d0f78f8a1dbd8d",
+  "catalog_generated_at": 11,
   "entry_revisions": {
     "construction.aida_ni": "f8eca4acbeafae09",
     "construction.amari": "0ee985289bb7dec4",
@@ -28,10 +28,14 @@
     "construction.dokoro_dewa_nai": "6e782025a6155ce3",
     "construction.dokoroka": "5c08d9901106d71e",
     "construction.donna_youto": "2fc3e8e06671cb45",
+    "construction.ga_gotoku": "e3331d12f49c932a",
     "construction.ga_hayai_ka": "38b1035cf36dec1a",
+    "construction.ga_mama": "ad117ed28dab3718",
+    "construction.ga_yoi": "f37fedba50a0ef46",
     "construction.ha_ga_tatanai": "7da75c6141191d11",
     "construction.hanmen": "581d38acfc15a742",
     "construction.hara_wo_tateru": "12b0d807ca527f28",
+    "construction.hazu_ga_nai": "710cdc0ed53f2284",
     "construction.hodo": "5a2f54c015507e31",
     "construction.hodo_dewa_nai": "20573c2d06f75e63",
     "construction.hodo_nai": "44e9fc00c8399e8b",
@@ -194,7 +198,7 @@
     "construction.tabun_conjecture": "acb6887311aec5d2",
     "construction.tada": "ad89bee72e79c55a",
     "construction.tadashi": "b05a97fd177709aa",
-    "construction.tame": "d13e213e89cd7c78",
+    "construction.tame": "9df30320381eaa46",
     "construction.tatoe_concessive": "b7533169f746cbd3",
     "construction.te_bakari_iru": "0c355a4e7746bece",
     "construction.te_hajimete": "b2cf0bac3acbbd4c",
@@ -255,7 +259,7 @@
     "construction.wa_tomokaku": "827ca8515e9eca39",
     "construction.wake_da": "44284cb85aface88",
     "construction.wake_dewa_nai": "ccd73a6f4d559536",
-    "construction.wake_ga_nai": "ef2e23cdc5fc24c2",
+    "construction.wake_ga_nai": "0f07a5c8e2d07aa0",
     "construction.wake_niwa_ikanai": "4314fdbdd2dbf4bd",
     "construction.warini": "ed5538b3680f61db",
     "construction.wo_hajime": "56b23b767ee23096",
@@ -280,7 +284,7 @@
     "construction.you_ni_suru": "46f61f714a32b521",
     "construction.you_to_suru": "b76f84b706af0736",
     "construction.yousuru_ni": "450f0a173822b67e",
-    "construction.yueni": "c2aee83f8f167682",
+    "construction.yueni": "22eca0de95d3084d",
     "construction.zaru_wo_enai": "dffe6594d06de33e",
     "construction.zu_ni_irarenai": "52667950a54a7b4a",
     "construction.zu_ni_sumu": "5eb1f0ccbed1a5d8",
@@ -322,7 +326,7 @@
     "mgroup.verb_tense_kedo": "2b938cd994c90ee2",
     "mgroup.you_modality_form": "3682417a0e44cb2d",
     "relation.case.de": "517f761edf35329e",
-    "relation.case.ga": "f84d7a0791e1a083",
+    "relation.case.ga": "84441ef362a0b7ea",
     "relation.case.ha": "6684514ec8723a8e",
     "relation.case.he": "c0d1480da6c3d7bb",
     "relation.case.hodo": "229aaa979aea3204",
@@ -4949,6 +4953,426 @@
         },
         "shadow_l4_inside": true,
         "refined_role": "引述观点"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
+      "id": "g2.ga_yueni",
+      "entry_id": "construction.yueni",
+      "pass": "pass2_cross_bunsetsu",
+      "category": "clausal_connective",
+      "priority": 118,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "が"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "part_0",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "fn_yue",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ゆえ",
+                    "故"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "opt_ni",
+            "role": "optional_particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ],
+                  "variant_id": "particle_ni"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "の"
+                  ],
+                  "variant_id": "adnominal"
+                }
+              ]
+            ],
+            "optional": true
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        },
+        "refined_role": "书面原因",
+        "clause_relation_kind": "causal"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "nominal_no"
+          },
+          {
+            "branch_id": "nom",
+            "when": "nominal"
+          },
+          {
+            "branch_id": "clause",
+            "when": "clause"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
+      "id": "g2.ga_tame",
+      "entry_id": "construction.tame",
+      "pass": "pass1_local_core",
+      "category": "clausal_connective",
+      "priority": 118,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "が"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "part_0",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "fn_tame",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ため",
+                    "為"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "optional_particle",
+            "label": "助词",
+            "optional": true,
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "の"
+                  ],
+                  "variant_id": "adnominal"
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "原因目的",
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        },
+        "clause_relation_kind": "causal"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": [
+          {
+            "branch_id": "cause",
+            "when": "antecedent_past_or_nominal"
+          },
+          {
+            "branch_id": "purpose",
+            "when": "default"
+          }
+        ]
+      },
+      "inflection": null,
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "cause",
+          "purpose",
+          "literal_split"
+        ],
+        "default_sense_id": "purpose",
+        "hard_branches": [],
+        "sense_display_map": {
+          "cause": {
+            "label": "客观原因",
+            "gloss": "标示引发后项结果的客观原因或理由。",
+            "clause_relation_kind": "causal"
+          },
+          "purpose": {
+            "label": "行为目的",
+            "gloss": "标示后项意志行为所要达成的目标或受益对象。",
+            "clause_relation_kind": "purpose"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
+    },
+    {
+      "id": "g2.ga_mama",
+      "entry_id": "construction.ga_mama",
+      "pass": "pass1_local_core",
+      "category": "clausal_connective",
+      "priority": 118,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "が",
+            "ら"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "classical_passive",
+            "role": "auxiliary",
+            "label": "文语被动",
+            "optional": true,
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ら"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "るる"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_0",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_1",
+            "role": "core",
+            "label": "听任与顺从",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "まま",
+                    "儘"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "optional_particle",
+            "label": "助词",
+            "optional": true,
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "verb_continuative"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "听任",
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        }
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
+      "id": "g2.ga_gotoku",
+      "entry_id": "construction.ga_gotoku",
+      "pass": "pass1_local_core",
+      "category": "clausal_connective",
+      "priority": 118,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "が"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "part_0",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_1",
+            "role": "core",
+            "label": "比喻",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ごとく",
+                    "ごとき",
+                    "ごとし",
+                    "如く",
+                    "如き",
+                    "如し"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "比喻",
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        }
       },
       "branch_rules": {
         "connections": [
@@ -11840,6 +12264,300 @@
           {
             "branch_id": "quantity",
             "when": "nominal"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
+      "id": "g3.you_wake_ga_nai",
+      "entry_id": "construction.wake_ga_nai",
+      "pass": "pass1_local_core",
+      "category": "functional_predicate",
+      "priority": 115,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "ありよう",
+            "有りよう"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "possibility",
+            "role": "auxiliary",
+            "label": "可能性",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ありよう",
+                    "有りよう"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "fn_wake",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "わけ",
+                    "訳"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ga",
+            "role": "particle",
+            "label": "格/提示助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "は"
+                  ],
+                  "variant_id": "emphatic"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "も"
+                  ],
+                  "variant_id": "total_negation"
+                }
+              ]
+            ],
+            "optional": true
+          },
+          {
+            "name": "neg_tail",
+            "role": "auxiliary",
+            "label": "否定谓语",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal",
+            "nominal_no"
+          ],
+          "optional": true,
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "tail_inflection_slot": "neg_tail",
+        "shadow_l4_inside": true,
+        "clause_folding": true,
+        "refined_role": "断然否定"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": {
+        "pos": "i_adj",
+        "anchor_slot": "neg_tail",
+        "base_form": "〜わけがない",
+        "allow_bare_stem": true
+      },
+      "disambiguation_pool": {
+        "default_tier": "fast_local",
+        "candidate_pool": [
+          "idiomatic",
+          "literal_split"
+        ],
+        "default_sense_id": "idiomatic",
+        "hard_branches": [],
+        "sense_display_map": {
+          "idiomatic": {
+            "label": "断然否定",
+            "gloss": "依据常识或理由断定前项绝无可能成立。"
+          },
+          "literal_split": {
+            "label": "非构式拆分",
+            "gloss": "此处并非固定构式，应按字面句法关系拆分理解。"
+          }
+        }
+      }
+    },
+    {
+      "id": "g3.hazu_ga_nai",
+      "entry_id": "construction.hazu_ga_nai",
+      "pass": "pass1_local_core",
+      "category": "functional_predicate",
+      "priority": 118,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "はず",
+            "筈"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "part_0",
+            "role": "core",
+            "label": "否定推断",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "はず",
+                    "筈"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_1",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_2",
+            "role": "core",
+            "label": "否定推断",
+            "alternatives": [
+              [
+                {
+                  "lemmas": [
+                    "ない",
+                    "無い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal_no",
+            "adj_na_attributive"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause",
+          "optional": true
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "否定推断"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "inflection": null
+    },
+    {
+      "id": "g3.ga_yoi",
+      "entry_id": "construction.ga_yoi",
+      "pass": "pass1_local_core",
+      "category": "functional_predicate",
+      "priority": 118,
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "が"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "part_0",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_1",
+            "role": "core",
+            "label": "劝告与放任",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "よい",
+                    "いい",
+                    "好い",
+                    "良い",
+                    "宜い"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "verb_dict"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "劝告与放任"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
           }
         ],
         "senses": []
@@ -28270,7 +28988,7 @@
       "entry_id": "relation.case.ga",
       "target_kind": "case_relation",
       "short_label": "主语",
-      "refined_role_title": "动作主体",
+      "refined_role_title": "陈述主体",
       "preserves_l7_label": true,
       "priority": 100,
       "clause_relation_kind": null,
@@ -28285,10 +29003,10 @@
           "sense_id": "subject_state_object",
           "candidate_sense_ids": [
             "subject_agent",
-            "exhaustive_focus"
+            "adnominal_ga"
           ],
           "short_label": "对象",
-          "refined_role_title": "能力与情感对象",
+          "refined_role_title": "心理与能力对象",
           "preserves_l7_label": false,
           "status": "candidate"
         },
@@ -28299,10 +29017,10 @@
           "sense_id": "subject_agent",
           "candidate_sense_ids": [
             "subject_state_object",
-            "exhaustive_focus"
+            "adnominal_ga"
           ],
           "short_label": "主语",
-          "refined_role_title": "动作主体",
+          "refined_role_title": "陈述主体",
           "preserves_l7_label": true,
           "status": "candidate"
         }
@@ -28315,32 +29033,32 @@
         "candidate_pool": [
           "subject_agent",
           "subject_state_object",
-          "exhaustive_focus"
+          "adnominal_ga"
         ],
         "default_sense_id": "subject_agent",
         "hard_branches": [],
         "sense_display_map": {
           "subject_agent": {
-            "label": "动作或存在主体",
-            "gloss": "中立陈述自然现象、事件发生、存在状态或从句内部主语。",
+            "label": "陈述主体",
+            "gloss": "标示动作、变化、存在、性质或判断的主体，包括被动句中承受动作的人或事物。",
             "short_label": "主语",
-            "refined_role_title": "动作主体",
+            "refined_role_title": "陈述主体",
             "preserves_l7_label": true,
             "clause_relation_kind": null
           },
           "subject_state_object": {
-            "label": "能力与情感对象",
-            "gloss": "搭配能力、可能形、好恶、愿望（〜たい／欲しい）或感知类谓语，标示所指向的对象。",
+            "label": "心理与能力对象",
+            "gloss": "标示体验者喜欢、害怕、希望、感知、理解、能够做到或需要的事物。",
             "short_label": "对象",
-            "refined_role_title": "能力与情感对象",
+            "refined_role_title": "心理与能力对象",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           },
-          "exhaustive_focus": {
-            "label": "排他焦点与新信息",
-            "gloss": "回答疑问或从候选中唯一指认，强调“正是这一项而非他项”。",
-            "short_label": "强调",
-            "refined_role_title": "排他焦点与新信息",
+          "adnominal_ga": {
+            "label": "文语连体修饰",
+            "gloss": "相当于现代日语的「の」，表示所属或关联。",
+            "short_label": "所属",
+            "refined_role_title": "文语连体修饰",
             "preserves_l7_label": false,
             "clause_relation_kind": null
           }

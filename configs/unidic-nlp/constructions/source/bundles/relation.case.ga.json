@@ -4,61 +4,65 @@
   "entry": {
     "id": "relation.case.ga",
     "canonical_form": "〜が",
-    "function_title": "主语、对象与焦点",
+    "function_title": "陈述主体、对象与文语连体修饰",
     "category_label_override": "格助词",
     "register": "通用",
     "jlpt": "N5",
     "composition_pattern": "{source} ＋ {marker} → {target}",
     "summary": {
-      "generic": "标示句中动作或存在的主体，在能力、好恶与愿望谓语前标示对象，或在语境中凸显排他性新信息焦点。",
-      "contextual_template": "说明「{source}」在「{target}」中充当动作主体、状态对象或排他焦点。"
+      "generic": "「が」标示谓语所陈述的主体，或感情、能力、知觉与需求等所指的对象。文语中也可连接两个名词，表示所属。",
+      "contextual_template": "根据上下文判断「{source}」与后文的关系。"
     },
     "senses": [
       {
         "id": "subject_agent",
-        "title": "动作或存在主体",
-        "generic": "中立陈述自然现象、事件发生、存在状态或从句内部主语。",
-        "contextual_template": "陈述「{source}」是「{target}」的动作、状态或存在主体。"
+        "title": "陈述主体",
+        "generic": "标示动作、变化、存在、性质或判断的主体，包括被动句中承受动作的人或事物。",
+        "contextual_template": "「{target}」陈述的是「{source}」。"
       },
       {
         "id": "subject_state_object",
-        "title": "能力与情感对象",
-        "generic": "搭配能力、可能形、好恶、愿望（〜たい／欲しい）或感知类谓语，标示所指向的对象。",
-        "contextual_template": "在能力、愿望或好恶表达「{target}」中指出对象「{source}」。"
+        "title": "心理与能力对象",
+        "generic": "标示体验者喜欢、害怕、希望、感知、理解、能够做到或需要的事物。",
+        "contextual_template": "「{source}」是「{target}」所指向的对象。"
       },
       {
-        "id": "exhaustive_focus",
-        "title": "排他焦点与新信息",
-        "generic": "回答疑问或从候选中唯一指认，强调“正是这一项而非他项”。",
-        "contextual_template": "将「{source}」凸显为「{target}」的唯一焦点或新信息。"
+        "id": "adnominal_ga",
+        "title": "文语连体修饰",
+        "generic": "相当于现代日语的「の」，表示所属或关联。",
+        "contextual_template": "「{source}」通过「が」修饰后面的名词，相当于「{source}の」。"
       }
     ],
     "connections": [
       {
         "id": "nom_ga",
         "text": "名词／代词／名词化短语 ＋ が"
+      },
+      {
+        "id": "genitive_ga",
+        "text": "名词／代词 ＋ が ＋ 名词（文语）"
       }
     ],
     "usage_notes": [
-      "自然现象描写（如「雨が降っている」）与从句主语通常用「が」而非「は」。",
-      "疑问词作主语时（如「誰が来ましたか」）以及对应的回答句（如「田中さんが来ました」）固定使用「が」表排他焦点。"
+      "「誰が来たか」「私が来た」中的「が」突出主语。焦点随语境改变，格关系仍按谓语判断。",
+      "「彼が書いた本」中，「彼」是「書いた」的主语。文语「己が身」中，「己」直接修饰「身」。"
     ],
     "contrast_notes": [
-      "「水が飲みたい」（能力与情感对象）中的「が」标示愿望对象，口语中也可用「を」替代。",
-      "「私がやります」（排他焦点）强调“由我来做而非别人”；「私はやります」（主题对比）则侧重交代我的态度。"
+      "「店ができた」说店开张了，「英語ができる」说某人会英语。",
+      "「顔が怖い」形容长相凶，「蛇が怖い」表示怕蛇。"
     ],
     "examples": [
       {
-        "ja": "外では強い風が吹いている。",
-        "zh": "外面正刮着大风。"
+        "ja": "歯が欠けた。",
+        "zh": "牙齿缺了一块。"
       },
       {
-        "ja": "彼は英語がよく分かる。",
-        "zh": "他很懂英语。"
+        "ja": "私には遠くの声が聞こえる。",
+        "zh": "我能听到远处的声音。"
       },
       {
-        "ja": "この仕事は私が担当します。",
-        "zh": "这项工作由我来负责。"
+        "ja": "己が身を省みる。",
+        "zh": "反省自身。"
       }
     ],
     "review_status": "reviewed"
@@ -68,7 +72,7 @@
     "entry_id": "relation.case.ga",
     "target_kind": "case_relation",
     "short_label": "主语",
-    "refined_role_title": "动作主体",
+    "refined_role_title": "陈述主体",
     "preserves_l7_label": true,
     "priority": 100,
     "default_sense_id": "subject_agent",
@@ -80,10 +84,10 @@
         "sense_id": "subject_state_object",
         "candidate_sense_ids": [
           "subject_agent",
-          "exhaustive_focus"
+          "adnominal_ga"
         ],
         "short_label": "对象",
-        "refined_role_title": "能力与情感对象",
+        "refined_role_title": "心理与能力对象",
         "preserves_l7_label": false,
         "status": "candidate"
       },
@@ -94,10 +98,10 @@
         "sense_id": "subject_agent",
         "candidate_sense_ids": [
           "subject_state_object",
-          "exhaustive_focus"
+          "adnominal_ga"
         ],
         "short_label": "主语",
-        "refined_role_title": "动作主体",
+        "refined_role_title": "陈述主体",
         "preserves_l7_label": true,
         "status": "candidate"
       }
@@ -113,7 +117,7 @@
     "candidate_pool": [
       "subject_agent",
       "subject_state_object",
-      "exhaustive_focus"
+      "adnominal_ga"
     ],
     "sense_display_map": {
       "subject_agent": {
@@ -122,13 +126,13 @@
       "subject_state_object": {
         "short_label": "对象"
       },
-      "exhaustive_focus": {
-        "short_label": "强调"
+      "adnominal_ga": {
+        "short_label": "所属"
       }
     }
   },
   "rubric": {
-    "version": 1,
-    "prompt": "判定格助词「が」(relation.case.ga) 的 3 类语用与语义功能：\n1. subject_agent（动作或存在主体）：中立描写事件、自然现象、存在句（雨が降る、猫がいる、ドアが開いた）以及定语/状语从句内部主语（母が作った料理、雨が降れば中止する）。\n2. subject_state_object（能力与情感对象）：搭配可能动词/可能态（英語が話せる、字が読める）、知觉理解（分かる、聞こえる、見える）、好恶能力（好きだ、嫌いだ、上手だ、得意だ、必要だ）、愿望（水が飲みたい、時間が欲しい）等谓语，标示所指向的对象。\n3. exhaustive_focus（排他焦点与新信息）：特指识别或排他性回答，凸显“正是X（而非他人/他物）”（誰が来たのか→田中さんが来た、私が責任を取る、これが一番いい）。当语境中谓语为已知背景、主语为关键新信息时归本项。\n边界说明：接续助词「〜が」（转折/铺垫）由 relation.mod.kedo_ga_clause 处理；固定谓语「〜気がする」「〜わけがない」「〜恐れがある」「〜ことがある」中的「が」由对应构式承接。"
+    "version": 2,
+    "prompt": "先划定「が」所在的小句，找出实际谓语和体验者。引语、定语从句各有自己的主语。依存提示与原句冲突时，以原句为准。\n1. subject_agent（陈述主体）：谓语陈述谁做了什么、发生了何种变化、处于何种状态或具有什么性质、身份。包括「装飾がととのった」「歯が欠けた」「言葉が卑しい」「猫が噛まれた」。存在、所有一律归此类，如「夢がある」「自分がいる」。大话题下的属性和评价如「象は鼻が長い」「切るのが一番都合がいい」中的两个「が」都标主体。强调、疑问和排他焦点不改变格关系。惯用语「気が済む」、现象「音がする」按主体处理。\n2. subject_state_object（心理与能力对象）：找出明示或省略的体验者，判断其喜欢、害怕、想要、感知、理解、擅长、能做或需要什么。如「己れの醜悪な事が怖くなる」「水瓜が食いたい」「声が聞こえる」「意味が分かる」「料理が上手だ」「英語が話せる」「勇気が要る」「時間が必要だ」。体验者本人作主语时仍选主体。\n对照：「顔が怖い」说长相凶，选主体；「蛇が怖い」说人怕蛇，选对象。「想像が出来る」「即答が出来ない」指能力，选对象；「店ができた」「時間ができる」指形成或出现，选主体。区分需要的「要る」与存在的「居る」、可能与被动，结合上下文判断。\n3. adnominal_ga（文语连体修饰）：「が」直接连接名词，前项表示所属或关联，如「彼等が日常の談笑中」「己が身」。先确认后项名词的归属。「彼が書いた本」即使可以换成「彼の書いた本」，「彼」仍是「書いた」的主语。\n排除：转折、铺垫的接续助词和整体构式内部的「が」（如「応ずるがため」「無きがごとし」「はずがない」）。保留相邻的独立格关系，如「彼が来るはずがない」中的「彼が」。"
   }
 }

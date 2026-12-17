@@ -3,6 +3,400 @@
   "category": "clausal_connective",
   "rules": [
     {
+      "id": "g2.ga_yueni",
+      "entry_id": "construction.yueni",
+      "pass": "pass2_cross_bunsetsu",
+      "priority": 118,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "が"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "part_0",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "fn_yue",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ゆえ",
+                    "故"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "opt_ni",
+            "role": "optional_particle",
+            "label": "格助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ],
+                  "variant_id": "particle_ni"
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "の"
+                  ],
+                  "variant_id": "adnominal"
+                }
+              ]
+            ],
+            "optional": true
+          }
+        ],
+        "shadow_l4_inside": true,
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        },
+        "refined_role": "书面原因",
+        "clause_relation_kind": "causal"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "nom",
+            "when": "nominal_no"
+          },
+          {
+            "branch_id": "nom",
+            "when": "nominal"
+          },
+          {
+            "branch_id": "clause",
+            "when": "clause"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g2.ga_tame",
+      "entry_id": "construction.tame",
+      "pass": "pass1_local_core",
+      "priority": 118,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "が"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "part_0",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "fn_tame",
+            "role": "formal_noun",
+            "label": "形式名词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ため",
+                    "為"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "optional_particle",
+            "label": "助词",
+            "optional": true,
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ],
+              [
+                {
+                  "surfaces": [
+                    "の"
+                  ],
+                  "variant_id": "adnominal"
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "原因目的",
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        },
+        "clause_relation_kind": "causal"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "clause",
+            "when": "default"
+          }
+        ],
+        "senses": [
+          {
+            "branch_id": "cause",
+            "when": "antecedent_past_or_nominal"
+          },
+          {
+            "branch_id": "purpose",
+            "when": "default"
+          }
+        ]
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g2.ga_mama",
+      "entry_id": "construction.ga_mama",
+      "pass": "pass1_local_core",
+      "priority": 118,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "が",
+            "ら"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "classical_passive",
+            "role": "auxiliary",
+            "label": "文语被动",
+            "optional": true,
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ら"
+                  ]
+                },
+                {
+                  "surfaces": [
+                    "るる"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_0",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_1",
+            "role": "core",
+            "label": "听任与顺从",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "まま",
+                    "儘"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "pt_ni",
+            "role": "optional_particle",
+            "label": "助词",
+            "optional": true,
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "verb_continuative"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "听任",
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        }
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g2.ga_gotoku",
+      "entry_id": "construction.ga_gotoku",
+      "pass": "pass1_local_core",
+      "priority": 118,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "が"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "part_0",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "が"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "part_1",
+            "role": "core",
+            "label": "比喻",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "ごとく",
+                    "ごとき",
+                    "ごとし",
+                    "如く",
+                    "如き",
+                    "如し"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "clause",
+            "nominal"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "比喻",
+        "consequent": {
+          "accept": [
+            "host_clause"
+          ],
+          "optional": true
+        }
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
       "id": "g2.monono",
       "entry_id": "construction.monono",
       "pass": "pass1_local_core",

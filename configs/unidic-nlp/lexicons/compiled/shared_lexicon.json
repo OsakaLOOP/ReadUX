@@ -1,7 +1,7 @@
 {
   "schema": "readux.shared-lexicon.v1",
   "l7_lexicon_digest": "0819ba79c40f0bfe",
-  "l9_lexicon_digest": "f01b82d64ac928cf",
+  "l9_lexicon_digest": "0108c060859ed06e",
   "orthography_groups": {
     "toiu_appositive_surfaces": [
       "といった",
@@ -360,7 +360,21 @@
       "分かる",
       "わかる",
       "できる",
-      "出来る"
+      "出来る",
+      "怖い",
+      "羨ましい",
+      "恋しい",
+      "懐かしい",
+      "心配",
+      "得意",
+      "苦手",
+      "上手",
+      "下手",
+      "見える",
+      "聞こえる",
+      "聞える",
+      "要る",
+      "必要"
     ],
     "wo_traversal": [
       "歩く",

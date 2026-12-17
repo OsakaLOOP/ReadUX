@@ -134,7 +134,8 @@
       "最低",
       "目的",
       "感叹",
-      "用途"
+      "用途",
+      "所属"
     ],
     "refined_adnominal": [
       "属性",
@@ -150,8 +151,8 @@
     ]
   },
   "case_subtypes": {
-    "subject_agent": "动作主体",
-    "subject_state_object": "状态对象",
+    "subject_agent": "陈述主体",
+    "subject_state_object": "心理与能力对象",
     "topic_theme": "主题提示",
     "topic_contrast": "对比排他",
     "lower_bound": "最低限度",
@@ -186,8 +187,8 @@
     "temporal_or_ellipsis": "时间背景・句末省略",
     "time_elapsed": "历经时间",
     "cause_basis": "原因基准",
-    "exhaustive_focus": "排他焦点",
-    "purpose": "移动目的"
+    "purpose": "移动目的",
+    "adnominal_ga": "文语连体修饰"
   },
   "particle_layer_roles": {
     "case": "格关系",
@@ -445,5 +446,5 @@
       ]
     }
   },
-  "catalog_epoch": 7
+  "catalog_epoch": 11
 }
