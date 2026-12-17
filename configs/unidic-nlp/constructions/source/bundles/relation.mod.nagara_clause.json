@@ -1,0 +1,109 @@
+{
+  "schema": "readux.entry-bundle.v1",
+  "category": "clause_and_mod",
+  "entry": {
+    "id": "relation.mod.nagara_clause",
+    "canonical_form": "〜ながら／〜つつ",
+    "function_title": "同时伴随与逆接让步",
+    "category_label_override": "从句关系",
+    "register": "通用",
+    "jlpt": "N4",
+    "composition_pattern": "{source} ＋ {marker} → {target}",
+    "summary": {
+      "generic": "表示同一主体同时进行两项动作；前接状态谓语、体言或后缀「も」时表示逆接让步。",
+      "contextual_template": "以「{source}」通过「{marker}」与「{target}」构成同时伴随或逆接让步。"
+    },
+    "senses": [
+      {
+        "id": "simultaneous",
+        "title": "同时伴随",
+        "generic": "同一主语一边进行前项次要动作，一边进行后项主要动作。",
+        "contextual_template": "一边「{source}」，一边进行主要动作「{target}」。"
+      },
+      {
+        "id": "concessive",
+        "title": "逆接让步",
+        "generic": "尽管处于前项状态或认识，仍发生与之相反的后项情况。",
+        "contextual_template": "尽管「{source}」，却仍然「{target}」。"
+      }
+    ],
+    "connections": [
+      {
+        "id": "v_nagara",
+        "text": "动词连用形 ＋ ながら／つつ（も）"
+      },
+      {
+        "id": "state_nagara",
+        "text": "形容词・名词 ＋ ながら（も）"
+      }
+    ],
+    "usage_notes": [
+      "「つつ」比「ながら」更偏书面语；后接「も」时几乎均表示逆接让步。"
+    ],
+    "contrast_notes": [],
+    "examples": [
+      {
+        "ja": "音楽を聴きながら歩く。",
+        "zh": "一边听音乐一边走。"
+      },
+      {
+        "ja": "悪いと知りながら黙っていた。",
+        "zh": "明知不对却保持了沉默。"
+      }
+    ],
+    "review_status": "reviewed"
+  },
+  "rule": {
+    "id": "r2.mod.nagara_clause",
+    "entry_id": "relation.mod.nagara_clause",
+    "target_kind": "modification",
+    "short_label": "伴随",
+    "refined_role_title": "同时伴随",
+    "preserves_l7_label": false,
+    "priority": 122,
+    "clause_relation_kind": "proportional_concomitant",
+    "default_sense_id": "simultaneous",
+    "related_l4_ops": [
+      "nagara_connection",
+      "tsutsu_connection"
+    ],
+    "sense_branches": [
+      {
+        "when": "marker.surface_ends_with('も') | !(arg.pos == 'VERB')",
+        "sense_id": "concessive",
+        "short_label": "让步",
+        "refined_role_title": "逆接让步",
+        "clause_relation_kind": "concessive"
+      },
+      {
+        "when": "default",
+        "sense_id": "simultaneous",
+        "short_label": "伴随",
+        "refined_role_title": "同时伴随",
+        "clause_relation_kind": "proportional_concomitant"
+      }
+    ],
+    "match": {
+      "method": "clausal_adverbial",
+      "markers": [
+        "ながら",
+        "つつ"
+      ],
+      "marker_mode": "contains",
+      "l4_op_kinds": [
+        "nagara_connection",
+        "tsutsu_connection"
+      ],
+      "condition": "!stack.has_role('quotative')"
+    },
+    "status": "reviewed"
+  },
+  "disambiguation": {
+    "default_tier": "fast_local",
+    "sense_display_map": {}
+  },
+  "rubric": {
+    "version": 1,
+    "prompt": "同一主体的两项活动在时间上重叠，前项交代伴随动作，选 simultaneous（音楽を聞きながら歩く）。前项引出预期，后项违背该预期，选 concessive（知りながら黙っていた、子供ながら立派だ）。同时成立且有明确反预期时优先让步。排除「昔ながら」等固定名词修饰。"
+  }
+}

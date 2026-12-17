@@ -53,13 +53,9 @@
   "fast_local": [
     "relation.mod.adnominal_clause",
     "relation.mod.continuative_mod",
-    "relation.mod.noni_clause",
     "construction.tame",
     "construction.you_to_suru",
     "construction.toiu_adnominal",
-    "relation.stack.toka",
-    "relation.mod.shi_clause",
-    "relation.mod.nagara_clause",
     "relation.mod.tte_quote",
     "construction.tsumori_da",
     "mgroup.explanatory_nda",
@@ -105,13 +101,6 @@
   },
   "hard_branches": {},
   "sense_display_map": {
-    "relation.stack.toka::hedged_quote": {
-      "short_label": "转述"
-    },
-    "relation.mod.shi_clause::parallel_listing": {
-      "short_label": "并列",
-      "clause_relation_kind": "contrast_parallel"
-    },
     "relation.mod.tte_quote::colloquial_topic": {
       "short_label": "话题",
       "clause_relation_kind": null

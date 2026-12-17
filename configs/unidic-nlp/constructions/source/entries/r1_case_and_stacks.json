@@ -234,52 +234,6 @@
       "review_status": "reviewed"
     },
     {
-      "id": "relation.stack.toka",
-      "canonical_form": "〜とか",
-      "function_title": "举例列举与缓和引述",
-      "category_label_override": "助词叠加",
-      "register": "口语",
-      "jlpt": "N4",
-      "composition_pattern": "{source} ＋ {marker} → {target}",
-      "summary": {
-        "generic": "用于不完全列举若干代表项，或以不确定的口吻缓和提及某事物或传闻内容。",
-        "contextual_template": "以「{source}」作为举例项或模糊引述内容，关联后项「{target}」。"
-      },
-      "senses": [
-        {
-          "id": "exemplification_listing",
-          "title": "举例列举",
-          "generic": "举出一个或若干代表性例子，暗示尚有同类其他情况。",
-          "contextual_template": "以「{source}」为例展开同类列举，关联后项「{target}」。"
-        },
-        {
-          "id": "hedged_quote",
-          "title": "模糊引述",
-          "generic": "在口语中以不确定或留有余地的语气提及听说或猜测的内容。",
-          "contextual_template": "以缓和举述方式提及「{source}」，对接「{target}」。"
-        }
-      ],
-      "connections": [
-        {
-          "id": "nom_toka",
-          "text": "名词／小句 ＋ とか（＋ 格助词／提示助词）"
-        }
-      ],
-      "usage_notes": [
-        "可单次出现表“……之类的”，亦可重复并列构成「AとかBとか」。"
-      ],
-      "contrast_notes": [
-        "与「や〜など」相比，「とか」更口语化且可直接连接小句。"
-      ],
-      "examples": [
-        {
-          "ja": "映画を見るとか、本を読むとかしている。",
-          "zh": "看看电影、读读书之类的。"
-        }
-      ],
-      "review_status": "reviewed"
-    },
-    {
       "id": "relation.stack.to_dake_ha",
       "canonical_form": "〜とだけは",
       "function_title": "排他共同主题",
