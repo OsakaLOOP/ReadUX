@@ -192,6 +192,7 @@ EXCLUSION_UNIT_NAMES = {
     "exclude_followed_by_case_wo_ga",
     "exclude_antecedent_volitional",
     "exclude_antecedent_adverb_to",
+    "require_repeated_verb",
 }
 EXCLUSION_CSV_PREFIXES = (
     "exclude_preceded_by_surfaces:",

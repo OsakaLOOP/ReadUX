@@ -1408,6 +1408,44 @@
         }
       ],
       "review_status": "reviewed"
+    },
+    {
+      "id": "construction.ni_iwaseru_to",
+      "canonical_form": "〜に言わせると",
+      "function_title": "引述观点",
+      "category_label_override": null,
+      "register": "通用",
+      "jlpt": "N2",
+      "composition_pattern": "{antecedent} ＋ {skeleton}",
+      "summary": {
+        "generic": "引出某人对后文所述事情的看法。",
+        "contextual_template": "引出某人对后文所述事情的看法。"
+      },
+      "senses": [
+        {
+          "id": "idiomatic",
+          "title": "引述观点",
+          "generic": "引出某人对后文所述事情的看法。",
+          "contextual_template": "引出某人对后文所述事情的看法。"
+        }
+      ],
+      "connections": [
+        {
+          "id": "base",
+          "text": "名词 ＋ に言わせると"
+        }
+      ],
+      "usage_notes": [
+        "引出某人对后文所述事情的看法。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "私に言わせると、彼は正しい。",
+          "zh": "依我看，他是对的。"
+        }
+      ],
+      "review_status": "reviewed"
     }
   ]
 }

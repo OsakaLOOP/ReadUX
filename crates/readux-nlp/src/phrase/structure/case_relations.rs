@@ -170,6 +170,28 @@ pub(super) fn build_basic_case_relations(
                 continue;
             }
         }
+        if let [m] = marker_indices.as_slice() {
+            let i = *m;
+            let prev = i.checked_sub(1).map(|j| &morphemes[j]);
+            let next = morphemes.get(i + 1);
+            // 程度副词「実に」与带定语的实义名词「木の実に」分开。
+            if morphemes[i].surface == "に"
+                && prev.is_some_and(|t| t.surface == "実")
+                && (i == 1 || matches!(morphemes[i - 2].pos[0].as_deref(), Some("補助記号" | "助詞"))
+                    && morphemes[i - 2].surface != "の")
+                && next.is_some_and(|t| !matches!(t.surface.as_str(), "なる" | "成る"))
+            {
+                continue;
+            }
+            // 「たくはない」「恐くはない」中，否定紧接连用形和提示助词。
+            if morphemes[i].surface == "は"
+                && prev.is_some_and(|t| t.surface.ends_with('く')
+                    && matches!(t.pos[0].as_deref(), Some("形容詞" | "助動詞")))
+                && next.is_some_and(|t| matches!(t.surface.as_str(), "ない" | "なかっ" | "なく" | "無い"))
+            {
+                continue;
+            }
+        }
         // 已被 L4 insertion 吸收为活用链内部插入语（如「も」「まで」）不另作独立格关系；
         // 单「は」插入放行至 L9 `r1.case.ha` Stage 1 suppressions 区分链内否定（如「若くはない」）与跨文节让步/悬空连体。
         let is_single_ha =

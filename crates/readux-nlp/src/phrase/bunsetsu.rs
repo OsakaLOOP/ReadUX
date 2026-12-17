@@ -105,13 +105,19 @@ pub fn build_normalized_bunsetsu(
             }
         }
 
-        let head_morpheme_indices = select_head_morphemes(
+        let mut head_morpheme_indices = select_head_morphemes(
             draft,
             morphemes,
             token_identities,
             word_formations,
             alignment,
         );
+        // 同一文节内的「星辰あり」以存在动词为主辞。
+        if let Some(&last) = head_morpheme_indices.last() {
+            if morphemes[last].surface == "あり" && token_identities[last].identity.ud_pos == UdPos::Verb {
+                head_morpheme_indices = vec![last];
+            }
+        }
         let head_first = *head_morpheme_indices.first().unwrap_or(&first_m);
         let head_last = *head_morpheme_indices.last().unwrap_or(&first_m);
         let head_morpheme_range = [

@@ -7815,6 +7815,139 @@
         "base_form": "〜に若くはない",
         "allow_bare_stem": true
       }
+    },
+    {
+      "id": "g3.ni_kagiru",
+      "entry_id": "construction.ni_kagiru",
+      "pass": "pass1_local_core",
+      "priority": 110,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "限る",
+            "かぎる"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "core",
+            "role": "core",
+            "label": "最佳选择",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "限る",
+                    "かぎる"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "verb_dict"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "最佳选择"
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
+    },
+    {
+      "id": "g3.ni_repeat",
+      "entry_id": "construction.ni_repeat",
+      "pass": "pass1_local_core",
+      "priority": 110,
+      "status": "reviewed",
+      "matcher": {
+        "kind": "local_skeleton",
+        "anchors": {
+          "surfaces": [
+            "に"
+          ]
+        },
+        "skeleton": [
+          {
+            "name": "pt_ni",
+            "role": "particle",
+            "label": "助词",
+            "alternatives": [
+              [
+                {
+                  "surfaces": [
+                    "に"
+                  ]
+                }
+              ]
+            ]
+          },
+          {
+            "name": "core",
+            "role": "core",
+            "label": "反复强调",
+            "alternatives": [
+              [
+                {
+                  "pos_major": [
+                    "動詞"
+                  ]
+                }
+              ]
+            ]
+          }
+        ],
+        "antecedent": {
+          "accept": [
+            "verb_continuative"
+          ],
+          "dep_class": "any_connected",
+          "expand": "clause_or_phrase"
+        },
+        "shadow_l4_inside": true,
+        "refined_role": "反复强调",
+        "exclusions": [
+          "require_repeated_verb"
+        ]
+      },
+      "branch_rules": {
+        "connections": [
+          {
+            "branch_id": "base",
+            "when": "default"
+          }
+        ],
+        "senses": []
+      },
+      "dev_notes": []
     }
   ]
 }
