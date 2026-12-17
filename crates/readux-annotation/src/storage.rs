@@ -1,7 +1,7 @@
 //! SQLite 模式定义、历史版本迁移、连接与读写事务管理。
 use super::*;
 
-pub(super) const SCHEMA_VERSION: i64 = 10;
+pub(super) const SCHEMA_VERSION: i64 = 11;
 
 pub(super) fn fallback_option_of(point: &DecisionPoint) -> Option<String> {
     point.options.iter().find(|o| o.is_fallback).map(|o| o.option_id.clone())
@@ -515,7 +515,7 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
         return Ok(());
     }
 
-    if matches!(user_ver, 6 | 7 | 8 | 9) {
+    if matches!(user_ver, 6 | 7 | 8 | 9 | 10) {
         // 同一句可在书中多次出现，标注位置在各段内独立编号；v10 物化 fallback_option 列消除查询期 BLOB 反序列化。
         let tx = db.transaction()?;
         let has_fallback: bool = tx
@@ -544,6 +544,17 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
                     }
                 }
             }
+        }
+        if user_ver < 11 {
+            // 取消独立「待审校」流程：将历史 status='review' 样本直接固定为 confirmed，保留 origin/provenance/model 溯源。
+            tx.execute(
+                "UPDATE samples
+                 SET selected = coalesce(selected, suggestion),
+                     status = CASE WHEN coalesce(selected, suggestion) IS NOT NULL THEN 'confirmed' ELSE 'pending' END,
+                     stale = CASE WHEN coalesce(selected, suggestion) IS NOT NULL THEN 0 ELSE stale END
+                 WHERE status = 'review'",
+                [],
+            )?;
         }
         tx.execute_batch("DROP INDEX IF EXISTS sample_anchor_active_unique;")?;
         create_indexes_and_views(&tx)?;

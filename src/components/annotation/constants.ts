@@ -23,11 +23,10 @@ export const splitDescriptions: Record<string, string> = {
   mixed: "书内切分（按句子划分训练/校准/盲测）",
 };
 
-export const states: Record<Status, string> = {
+export const states: Record<string, string> = {
   pending: "待标注",
-  review: "待审校",
-  doubt: "存疑",
   confirmed: "已确认",
+  doubt: "存疑",
   skipped: "已跳过",
 };
 
@@ -42,8 +41,8 @@ export const originNames: Record<string, string> = {
 export const provenanceLabels: Record<string, string> = {
   human: "人工标注",
   assisted: "参考过模型",
-  llm_assist: "模型辅助待审",
-  llm_synth: "模型生成待审",
+  llm_assist: "模型辅助",
+  llm_synth: "模型生成",
   llm_verified: "人工已采纳",
   llm_corrected: "人工已修正",
   legacy: "旧版保留",

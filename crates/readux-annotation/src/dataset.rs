@@ -340,7 +340,7 @@ impl Workspace {
                         count(p.id),
                         count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2),
                         count(*) FILTER (WHERE p.status='confirmed' AND (p.split='train' AND coalesce(p.model,'') NOT LIKE 'chat:%' AND coalesce(p.model,'') NOT LIKE 'api:%' OR p.provenance='human') AND p.stale!=2),
-                        count(*) FILTER (WHERE p.status='review' AND p.provenance='llm_synth' AND p.stale!=2),
+                        count(*) FILTER (WHERE p.status='confirmed' AND p.provenance='llm_synth' AND p.stale!=2),
                         count(*) FILTER (WHERE p.status='doubt'),
                         count(*) FILTER (WHERE p.status='confirmed' AND p.scores IS NOT NULL AND p.stale!=2),
                         count(*) FILTER (WHERE p.split='train'),
@@ -377,7 +377,7 @@ impl Workspace {
             "SELECT category,genre,split,count(DISTINCT book),count(*),
              count(*) FILTER (WHERE status='pending' AND stale!=2 AND (origin IS NULL OR origin='random')),
              sum(status='confirmed' AND origin='random' AND (provenance='human' OR (split='train' AND coalesce(model,'') NOT LIKE 'chat:%' AND coalesce(model,'') NOT LIKE 'api:%')) AND stale!=2),
-             sum(status='doubt'),sum(status='review' AND provenance='llm_synth' AND stale!=2),
+             sum(status='doubt'),sum(status='confirmed' AND provenance='llm_synth' AND stale!=2),
              sum(stale=2),max(target),sum(status='confirmed' AND stale!=2),
              sum(status='pending' AND stale!=2 AND (origin IS NULL OR origin='synthesis')),
              count(*) FILTER (WHERE status='pending' AND origin='random' AND stale!=2),
@@ -573,7 +573,7 @@ impl Workspace {
                     if mode == "audit" {
                         let n: usize = tx.query_row(
                             "SELECT count(*) FROM pool WHERE category=? AND genre=? AND split=?
-                            AND status='review' AND provenance='llm_synth' AND stale!=2",
+                            AND status='confirmed' AND provenance='llm_synth' AND stale!=2",
                             group,
                             |r| r.get(0),
                         )?;
@@ -581,7 +581,7 @@ impl Workspace {
                     } else {
                         order = "confidence IS NULL,confidence ASC,random()";
                     }
-                    "status='review' AND provenance='llm_synth' AND stale!=2"
+                    "status='confirmed' AND provenance='llm_synth' AND stale!=2"
                 }
                 "doubt" => "status='doubt'",
                 "stale" | "unmatched" => "stale=2",
@@ -640,8 +640,9 @@ impl Workspace {
                      (split IN ('calibration','blind_test') AND status='confirmed' AND provenance='human'
                       AND (origin='random' OR (?4 AND origin IN ('manual','legacy'))))
                      OR (split='train' AND (origin IN ('random','synthesis') OR (?2 AND origin IN ('manual','legacy')))
-                     AND ((status='confirmed' AND provenance IN ('human','assisted','llm_verified','llm_corrected','legacy'))
-                        OR (?3 AND origin='synthesis' AND status='review' AND provenance='llm_synth'))))
+                     AND status='confirmed'
+                     AND (provenance IN ('human','assisted','llm_verified','llm_corrected','llm_assist','legacy')
+                        OR (?3 AND origin='synthesis' AND provenance='llm_synth'))))
                      ORDER BY category,book,offset,id",
                 )?;
                 let mut list = Vec::new();

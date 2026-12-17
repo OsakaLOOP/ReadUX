@@ -330,7 +330,7 @@ pub(crate) async fn annotation_request(
                     work.training_draw(&draw, &guide)
                 }
                 Action::ChatBatch { id, category, operation, text } => {
-                    let mut guide = if operation == "release" { json!({}) } else { rubric(&category, None)? };
+                    let mut guide = if matches!(operation.as_str(), "release" | "import_auto") { json!({}) } else { rubric(&category, None)? };
                     guide["category"] = json!(category);
                     work.chat_batch(id, &guide, &operation, &text)
                 }

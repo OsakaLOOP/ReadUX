@@ -1462,7 +1462,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       }
       message.value = `已生成 ${n} 条模型建议`;
       if (n && batch.value) {
-        status.value = batchTargetStatus === "doubt" ? "doubt" : "review";
+        status.value = batchTargetStatus === "doubt" ? "doubt" : "confirmed";
         if (!queueMode.value) {
           await fetchPage(0, 0, targets[0].id);
         } else {

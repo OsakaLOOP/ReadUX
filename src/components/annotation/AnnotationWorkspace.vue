@@ -1194,8 +1194,8 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </label>
         <label v-if="batch">本次请求数量<input v-model.number="limit" type="number" min="1" required /></label>
         <label>API Key<input v-model="key" type="password" autocomplete="off" placeholder="留空则读取环境变量 DEEPSEEK_API_KEY" /></label>
-        <p v-if="batch && synthesis">将向模型发送 {{ taskCount }} 条训练样本的上下文、候选及已保存的分类准则，生成结果将写入「待审校」队列。</p>
-        <p v-else>将向模型发送{{ batch ? (llmTargetStatus === 'doubt' ? '存疑样本中前' : '待标注样本中前') : '当前' }} {{ taskCount }} 条样本的原句、前后句及候选项。{{ batch && llmTargetStatus === 'doubt' ? '建议将附在存疑样本上供人工复核。' : '生成结果将进入「待审校」状态，需人工确认后生效。' }}</p>
+        <p v-if="batch && synthesis">将向模型发送 {{ taskCount }} 条训练样本的上下文、候选及已保存的分类准则，生成结果将直接记为「已确认」并保留模型来源。</p>
+        <p v-else>将向模型发送{{ batch ? (llmTargetStatus === 'doubt' ? '存疑样本中前' : '待标注样本中前') : '当前' }} {{ taskCount }} 条样本的原句、前后句及候选项。{{ batch && llmTargetStatus === 'doubt' ? '模型结果将附在存疑样本上供复核。' : '生成结果将直接记为「已确认」并记录模型来源。' }}</p>
         <div class="row">
           <span class="grow" />
           <button type="button" @click="dialog?.close()">取消</button>
@@ -1223,7 +1223,6 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             <option value="annotated">已标注：已确认 + 存疑（{{ llmStatusCounts.annotated }}）</option>
             <option value="confirmed">已确认（{{ llmStatusCounts.confirmed }}）</option>
             <option value="doubt">存疑（{{ llmStatusCounts.doubt }}）</option>
-            <option value="review">待审校（{{ llmStatusCounts.review }}）</option>
             <option value="pending">待标注（{{ llmStatusCounts.pending }}）</option>
             <option value="skipped">已跳过（{{ llmStatusCounts.skipped }}）</option>
           </select>

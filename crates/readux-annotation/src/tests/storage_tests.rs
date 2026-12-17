@@ -655,7 +655,7 @@ fn keep_unmatched_and_prediction_rules_work_without_stale_3_blocking() {
         .work
         .record_prediction("b1", 1, "loc", "依据", "m1", Some(0.9), 1, false)
         .unwrap();
-    assert_eq!(pred["status"], "review");
+    assert_eq!(pred["status"], "confirmed");
     assert!(tmp
         .work
         .record_prediction("b1", 2, "loc", "依据", "m1", Some(0.9), 1, false)
@@ -1130,4 +1130,43 @@ fn workspace_meta_blocks_older_catalog_writes_and_allows_reads() {
         .work
         .review("b1", 1, "confirmed", Some("loc".into()), None, "")
         .is_ok());
+}
+
+
+#[test]
+fn v10_to_v11_migration_promotes_legacy_review_rows_to_confirmed_preserving_source() {
+    let tmp = TempWorkspace::new("readux_ann_v10_to_v11");
+    let work = &tmp.work;
+    work.open("book_m", "家で本を読む。外で走る。").unwrap();
+    work.register("book_m", "author_m", "novel", "train").unwrap();
+    seed_sample(work, "book_m", 1, "dec_m1");
+    seed_sample(work, "book_m", 2, "dec_m2");
+    {
+        let db = work.db().unwrap();
+        db.execute(
+            "UPDATE samples SET status='review', origin='synthesis', provenance='llm_synth',
+             model='chat:gpt-5', suggestion='loc', selected=NULL, stale=1 WHERE id=1",
+            [],
+        )
+        .unwrap();
+        db.execute(
+            "UPDATE samples SET status='review', origin='synthesis', provenance='llm_synth',
+             model='chat:gpt-5', suggestion=NULL, selected=NULL WHERE id=2",
+            [],
+        )
+        .unwrap();
+        db.pragma_update(None, "user_version", 10).unwrap();
+    }
+
+    let reopened = Workspace::new(tmp.work.path.clone());
+    let d1 = reopened.detail("book_m", 1).unwrap();
+    assert_eq!(d1["status"], "confirmed");
+    assert_eq!(d1["selected_option_id"], "loc");
+    assert_eq!(d1["origin"], "synthesis");
+    assert_eq!(d1["provenance"], "llm_synth");
+    assert_eq!(d1["model"], "gpt-5");
+    assert_eq!(d1["stale"], 0);
+
+    let d2 = reopened.detail("book_m", 2).unwrap();
+    assert_eq!(d2["status"], "pending");
 }

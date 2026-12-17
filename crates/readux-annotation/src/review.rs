@@ -152,15 +152,16 @@ impl Workspace {
             let option = valid_choice(&sample, option)?;
             if db.prepare_cached(
                 "UPDATE samples SET suggestion=?1,reason=?2,model=?3,confidence=?4,rubric_version=?5,
-                 status=CASE WHEN status='doubt' THEN 'doubt' ELSE 'review' END,
+                 status=CASE WHEN status='doubt' THEN 'doubt' ELSE 'confirmed' END,
                  origin=CASE WHEN ?6 THEN 'synthesis' ELSE coalesce(origin,'manual') END,
                  provenance=CASE WHEN ?6 OR origin='synthesis' THEN 'llm_synth' ELSE 'llm_assist' END,assisted=1,
-                 selected=CASE WHEN ?6 OR origin='synthesis' THEN ?1 ELSE selected END
+                 selected=CASE WHEN status='doubt' THEN selected ELSE ?1 END,
+                 stale=CASE WHEN status='doubt' THEN stale ELSE 0 END
                  WHERE id=?7 AND stale!=2 AND status IN ('pending','review','doubt')",
             )?.execute(params![option, reason, format!("api:{model}"), confidence, revision, synthesis, id]
             )? == 0
             {
-                return Err("仅待标注、待审校或存疑样本支持生成模型建议".into());
+                return Err("仅待标注或存疑样本支持生成模型标注".into());
             }
             Self::sample(db, book, id)
         })

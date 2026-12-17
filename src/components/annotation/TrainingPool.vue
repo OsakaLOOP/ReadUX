@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import type { LibraryBookSummary } from "../../reader/library";
 import { getConstructionEntry } from "../../reader/construction/config";
 import { categoryName, TRAINING_WEIGHTS, VOICE_SENSES } from "./constants";
@@ -81,10 +81,16 @@ function remember() {
 }
 function back() {
   active.value = undefined;
+  confirmReleaseId.value = null;
   emit("restore",saved.query,saved.layer);
   browse(saved.id, saved.status, saved.page);
 }
-watch(() => props.mode, mode => { if (mode !== "chat") active.value = undefined; });
+watch(() => props.mode, mode => {
+  if (mode !== "chat") {
+    active.value = undefined;
+    confirmReleaseId.value = null;
+  }
+});
 watch(() => props.category, id => {
   if (props.mode !== "browse") return;
   if (weights[id]) entry.value = id;
@@ -103,18 +109,37 @@ defineExpose({ clearFilters, groupView });
 const focus = ref("");
 const rule = ref("");
 const amount = ref(Number(localStorage.getItem("readux.training.amount")) || 100);
+const batchCount = ref(Math.max(1, Math.min(20, Number(localStorage.getItem("readux.training.batches")) || 1)));
 const model = ref(localStorage.getItem("readux.training.model") || "");
 const message = ref("");
 const working = ref(false);
 const locked = computed(() => working.value || props.busy);
 const active = ref<Batch>();
+const confirmReleaseId = ref<number | null>(null);
 const task = ref("");
 const answer = ref("");
+const autoAnswer = ref("");
 const draftKey = (id: number) => "readux.training.draft." + id;
 watch(answer, value => {
   if (active.value) localStorage.setItem(draftKey(active.value.id), value);
 }, { flush: "sync" });
 const file = ref<HTMLInputElement>();
+const autoFile = ref<HTMLInputElement>();
+let statsLoaded = ref(false);
+async function refreshStatsSilent() {
+  const seq = ++serial;
+  try {
+    const data = await props.call<Stats>("training_stats", { books: bookFilterPayload.value });
+    if (seq === serial) {
+      stats.value = data;
+      statsLoaded.value = true;
+    }
+  } catch { /* 初始静默加载 */ }
+}
+onMounted(() => { void refreshStatsSilent(); });
+watch(bookFilterPayload, () => {
+  if (statsLoaded.value) void refreshStatsSilent();
+});
 const plans = computed(() => {
   const sum = Object.values(weights).reduce((a, b) => a + b, 0);
   let prefix = 0;
@@ -134,15 +159,15 @@ const plans = computed(() => {
       return { id, title, goal, human, chat, api, other, done, gap: Math.max(0, goal - done) };
     });
     const done = counts.reduce((n,c) => n + (c.status === "confirmed" ? c.n : 0), 0);
-    const reserved = count("reserved"), review = count("review"), available = count("available");
+    const reserved = count("reserved"), available = count("available");
+    const humanDone = count("human"), chatDone = count("chat"), apiDone = count("api");
     const gap = Math.max(0, target - done, slots.reduce((n,s) => n + s.gap, 0));
-    return { category, target, slots, done, reserved, review, available, gap,
-      chatReview: counts.filter(c => c.channel === "chat" && c.status === "review").reduce((n,c)=>n+c.n,0),
-      apiReview: counts.filter(c => c.channel === "api" && c.status === "review").reduce((n,c)=>n+c.n,0) };
+    return { category, target, slots, done, reserved, available, humanDone, chatDone, apiDone, gap };
   });
 });
 const current = computed(() => plans.value.find(p => p.category === entry.value) ?? plans.value[0]);
-const selected = computed(() => plans.value.find(p => p.category === props.category));
+const selected = computed(() => plans.value.find(p => p.category === (active.value?.category || props.category)));
+const unmetSenses = computed(() => selected.value?.slots.filter(s => s.gap > 0) ?? []);
 function showStats(dialog: HTMLDialogElement | undefined) {
   dialog?.showModal();
   void perform(refresh);
@@ -166,18 +191,12 @@ async function perform(fn: () => Promise<void>) {
 }
 watch(total, n => localStorage.setItem("readux.training.total", String(n)));
 watch(amount, n => { if (n > 0) localStorage.setItem("readux.training.amount", String(n)); });
+watch(batchCount, n => { if (n >= 1 && n <= 20) localStorage.setItem("readux.training.batches", String(n)); });
 async function batchCall<T>(b: Batch, operation: string, text = "") {
   return props.call<T>("chat_batch", { id: b.id, category: b.category, operation, text });
 }
 let opened: Opened | undefined;
-async function open(b: Batch, data?: Opened) {
-  const { items, prompt, rows, details } = data ?? await batchCall<Opened>(b, "open");
-  opened = { items, prompt, rows, details };
-  remember();
-  history.value?.close();
-  const numbers = new Map(items.map(i => [i.id, i.number]));
-  rows.forEach(r => { r.number = numbers.get(r.id); });
-  emit("queue", b.category, "chat", rows, details);
+function buildTaskPrompt(b: Batch, items: Item[], prompt: string) {
   const choices = Object.assign({}, ...items.map(i => i.choices)) as Item["choices"];
   const lines = [
     "# 日语义项标注 · " + categoryName(b.category) + " · 批次 " + b.id + " · 准则 v" + b.revision,
@@ -195,66 +214,174 @@ async function open(b: Batch, data?: Opened) {
     if (i.head) lines.push("关联成分 " + i.head);
     if (i.next) lines.push("后句 " + i.next);
   }
-  task.value = lines.join("\n");
+  return lines.join("\n");
+}
+function upsertBatches(created: Batch[]) {
+  const ids = new Set(created.map(b => b.id));
+  stats.value.batches = [...created.slice().reverse(), ...stats.value.batches.filter(b => !ids.has(b.id))];
+}
+async function open(b: Batch, data?: Opened) {
+  const { items, prompt, rows, details } = data ?? await batchCall<Opened>(b, "open");
+  opened = { items, prompt, rows, details };
+  confirmReleaseId.value = null;
+  remember();
+  history.value?.close();
+  const numbers = new Map(items.map(i => [i.id, i.number]));
+  rows.forEach(r => { r.number = numbers.get(r.id); });
+  emit("queue", b.category, "chat", rows, details);
+  task.value = buildTaskPrompt(b, items, prompt);
   active.value = b;
   answer.value = localStorage.getItem(draftKey(b.id)) ?? "";
 }
-function draw(mode: string) {
+async function copyBatch(b: Batch) {
+  if (active.value?.id === b.id && task.value) {
+    await navigator.clipboard.writeText(task.value);
+  } else {
+    const data = await batchCall<Opened>(b, "open");
+    await navigator.clipboard.writeText(buildTaskPrompt(b, data.items, data.prompt));
+  }
+  message.value = `已复制批次 #${b.id} 任务（${b.remaining} 条）`;
+}
+type MultiDrawResult = { batches: Batch[]; first?: Opened & Batch; total_items: number };
+function draw(mode: string, opts?: { batches?: number; category?: string; model?: string }) {
   return perform(async () => {
     const n = Number(amount.value);
     if (!Number.isInteger(n) || n < 1) throw Error("请填写正整数");
-    if (!props.category) throw Error("请选择条目");
-    const draw = { ...filters.value, mode, amount: n, category: props.category, layer: props.layer,
-      keyword: props.query.trim(), model: model.value, includeRows: true };
-    const result = await props.call<(Opened & Batch) | AnnotationRow[]>("training_draw", { draw });
-    const size = Array.isArray(result) ? result.length : result.remaining;
+    const targetCategory = opts?.category ?? props.category;
+    if (!targetCategory) throw Error("请选择条目");
+    const targetModel = (opts?.model ?? model.value).trim();
+    const count = mode === "chat" ? Math.max(1, Math.min(20, Math.floor(Number(opts?.batches ?? batchCount.value) || 1))) : 1;
+    const drawPayload = {
+      ...filters.value,
+      mode,
+      amount: n,
+      batches: count,
+      category: targetCategory,
+      layer: props.layer,
+      keyword: props.query.trim(),
+      model: targetModel,
+      includeRows: true,
+    };
+    const result = await props.call<(Opened & Batch) | MultiDrawResult | AnnotationRow[]>("training_draw", { draw: drawPayload });
     if (Array.isArray(result)) {
-      if (size) { remember(); emit("queue", draw.category, mode, result); }
-    } else {
-      localStorage.setItem("readux.training.model", model.value);
-      await open(result, result);
+      const size = result.length;
+      if (size) { remember(); emit("queue", targetCategory, mode, result); }
+      message.value = size < n ? "符合条件 " + size + " 条，申请 " + n + " 条" : "";
+      return;
     }
-    message.value = size < n ? "符合条件 " + size + " 条，申请 " + n + " 条" : "";
+    localStorage.setItem("readux.training.model", targetModel);
+    if ("batches" in result && Array.isArray(result.batches)) {
+      upsertBatches(result.batches);
+      if (result.first) await open(result.first, result.first);
+      const idList = result.batches.map(b => "#" + b.id).join("、");
+      const wanted = n * count;
+      const shortage = result.total_items < wanted ? `（申请 ${wanted} 条）` : "";
+      message.value = `已并行领取 ${result.batches.length} 批（${idList}，共 ${result.total_items} 条）${shortage}`;
+      return;
+    }
+    upsertBatches([{ id: result.id, category: result.category, model: result.model, remaining: result.remaining, revision: result.revision }]);
+    await open(result, result);
+    message.value = result.remaining < n ? "符合条件 " + result.remaining + " 条，申请 " + n + " 条" : `已领取批次 #${result.id}（${result.remaining} 条）`;
   });
 }
+function drawOneMore() {
+  if (!active.value) return;
+  return draw("chat", { batches: 1, category: active.value.category, model: active.value.model || model.value });
+}
 async function finish(b: Batch, release = false) {
+  confirmReleaseId.value = null;
   const { remaining, numbers, imported, invalid, skipped } = await batchCall<{
     remaining: number; numbers: number[]; imported: number; invalid: string[]; skipped: number;
   }>(b, release ? "release" : "import", answer.value);
   if (invalid.length) localStorage.setItem(draftKey(b.id), invalid.join("\n"));
   else localStorage.removeItem(draftKey(b.id));
-  active.value = undefined;
-  answer.value = "";
-  if (remaining && opened) {
-    const keep = new Set(numbers);
-    const keptRows = opened.rows.filter(r => keep.has(r.number!));
-    const keptIds = new Set(keptRows.map(r => r.id));
-    await open({ ...b, remaining }, {
-      prompt: opened.prompt,
-      items: opened.items.filter(i => keep.has(i.number)),
-      rows: keptRows,
-      details: opened.details?.filter(d => keptIds.has(d.id)),
-    });
-  } else opened = undefined;
-  editor.value?.close();
-  if (!remaining && props.mode === "chat") back();
-  if (history.value?.open) {
-    stats.value.batches = remaining
-      ? stats.value.batches.map(item => (item.id === b.id ? { ...item, remaining } : item))
-      : stats.value.batches.filter(item => item.id !== b.id);
+  const wasActive = active.value?.id === b.id;
+  if (wasActive) {
+    active.value = undefined;
+    answer.value = "";
+    if (remaining && opened) {
+      const keep = new Set(numbers);
+      const keptRows = opened.rows.filter(r => keep.has(r.number!));
+      const keptIds = new Set(keptRows.map(r => r.id));
+      await open({ ...b, remaining }, {
+        prompt: opened.prompt,
+        items: opened.items.filter(i => keep.has(i.number)),
+        rows: keptRows,
+        details: opened.details?.filter(d => keptIds.has(d.id)),
+      });
+    } else opened = undefined;
+    editor.value?.close();
+    if (!remaining && props.mode === "chat") back();
   }
-  message.value = release ? "已释放未回填的样本" :
+  stats.value.batches = remaining
+    ? stats.value.batches.map(item => (item.id === b.id ? { ...item, remaining } : item))
+    : stats.value.batches.filter(item => item.id !== b.id);
+  message.value = release ? `已释放批次 #${b.id} 未回填样本` :
     `已导入 ${imported} 条，跳过 ${skipped} 条，剩余 ${remaining} 条` +
     (invalid.length ? `。请核对 ${invalid.length} 行的编号、义项或置信度` : "");
+  void refreshStatsSilent();
+}
+async function autoImport(source: "history" | "editor") {
+  const raw = source === "history" ? autoAnswer.value : answer.value;
+  if (!raw.trim()) return;
+  const res = await props.call<{
+    imported: number;
+    skipped: number;
+    invalid: string[];
+    batches: { id: number; imported: number; skipped: number; remaining: number; numbers: number[] }[];
+  }>("chat_batch", { id: 0, category: "", operation: "import_auto", text: raw });
+  const updatedMap = new Map(res.batches.map(b => [b.id, b]));
+  stats.value.batches = stats.value.batches
+    .map(item => {
+      const hit = updatedMap.get(item.id);
+      return hit ? { ...item, remaining: hit.remaining } : item;
+    })
+    .filter(item => item.remaining > 0);
+  if (source === "history") {
+    autoAnswer.value = res.invalid.length ? res.invalid.join("\n") : "";
+  } else {
+    answer.value = res.invalid.length ? res.invalid.join("\n") : "";
+  }
+  if (active.value && updatedMap.has(active.value.id)) {
+    const hit = updatedMap.get(active.value.id)!;
+    if (!hit.remaining) {
+      localStorage.removeItem(draftKey(active.value.id));
+      active.value = undefined;
+      opened = undefined;
+      editor.value?.close();
+      if (props.mode === "chat") back();
+    } else if (opened) {
+      const keep = new Set(hit.numbers);
+      const keptRows = opened.rows.filter(r => keep.has(r.number!));
+      const keptIds = new Set(keptRows.map(r => r.id));
+      await open({ ...active.value, remaining: hit.remaining }, {
+        prompt: opened.prompt,
+        items: opened.items.filter(i => keep.has(i.number)),
+        rows: keptRows,
+        details: opened.details?.filter(d => keptIds.has(d.id)),
+      });
+    }
+  }
+  const summary = res.batches.map(b => `#${b.id}(+${b.imported},余${b.remaining})`).join(" ");
+  message.value = `自动分流导入 ${res.imported} 条，跳过 ${res.skipped} 条` +
+    (summary ? `：${summary}` : "") +
+    (res.invalid.length ? `。${res.invalid.length} 行未识别` : "");
+  void refreshStatsSilent();
 }
 async function copy() {
   await navigator.clipboard.writeText(task.value);
-  message.value = "任务已复制";
+  message.value = active.value ? `批次 #${active.value.id} 任务已复制` : "任务已复制";
 }
 async function paste() { answer.value = await navigator.clipboard.readText(); }
+async function pasteAuto() { autoAnswer.value = await navigator.clipboard.readText(); }
 async function readFile() {
   const input = file.value!;
   if (input.files?.length) answer.value = await input.files[0].text();
+  input.value = "";
+}
+async function readAutoFile() {
+  const input = autoFile.value!;
+  if (input.files?.length) autoAnswer.value = await input.files[0].text();
   input.value = "";
 }
 </script>
@@ -275,27 +402,54 @@ async function readFile() {
         </button>
         <template v-if="split === 'train'">
           <label>每批 <input type="number" min="1" v-model.number="amount" /></label>
+          <label v-if="method === 'chat'">× <input type="number" min="1" max="20" class="batches-input" v-model.number="batchCount" /> 批</label>
           <select v-model="method" aria-label="领取方式">
             <option value="chat">对话标注</option><option value="pilot">人工标注</option>
             <option value="synthesis">API 生成</option><option value="uncertain">低置信复核</option>
             <option value="audit">随机抽检</option><option value="doubt">疑难复核</option><option value="exclude">规则排查</option>
           </select>
           <input v-if="method === 'chat'" v-model.trim="model" placeholder="对话模型名" />
-          <button class="primary" :disabled="locked || !category || (method === 'chat' && !model)" @click="draw(method)">领取</button>
+          <button class="primary" :disabled="locked || !category || (method === 'chat' && !model)" @click="draw(method)">
+            {{ method === 'chat' && batchCount > 1 ? `并行领取 ${batchCount} 批` : '领取' }}
+          </button>
           <small v-if="!category">选择条目后领取</small>
-          <small v-else-if="selected && stats.counts.length && amount > selected.gap">超过确认缺口 {{ selected.gap }}，按填写数量领取</small>
+          <small v-else-if="selected && stats.counts.length && amount * (method === 'chat' ? batchCount : 1) > selected.gap">超过确认缺口 {{ selected.gap }}，按填写数量领取</small>
         </template>
       </template>
       <button @click="showStats(quota)">条目配额</button>
-      <button v-if="!active" @click="showStats(history)">继续批次</button>
+      <button @click="confirmReleaseId = null; showStats(history)">
+        待完成批次{{ stats.batches.length ? ` (${stats.batches.length})` : '' }}
+      </button>
       <template v-if="active">
         <strong>#{{ active.id }} · {{ active.model }} · 剩余 {{ active.remaining }}</strong>
         <button :disabled="locked" @click="perform(copy)">复制任务</button>
+        <button :disabled="locked" @click="drawOneMore()">再领一批</button>
         <button :disabled="locked" @click="perform(async () => { await call('save_chat', { id: active?.id, text: task }) })">导出 Markdown</button>
         <button class="primary" @click="editor?.showModal()">预览与导入</button>
-        <button :disabled="locked" @click="perform(() => finish(active!, true))">释放余量</button>
+        <template v-if="confirmReleaseId === active.id">
+          <button class="danger" :disabled="locked" @click="perform(() => finish(active!, true))">确认释放 #{{ active.id }}？</button>
+          <button :disabled="locked" @click="confirmReleaseId = null">取消</button>
+        </template>
+        <button v-else :disabled="locked" @click="confirmReleaseId = active.id">释放余量</button>
       </template>
       <span role="status">{{ working ? '处理中…' : message }}</span>
+    </div>
+    <div v-if="selected && statsLoaded" class="summary-strip">
+      <strong>{{ categoryName(selected.category) }}</strong>
+      <span>已确认 <b>{{ selected.done }}</b> / {{ selected.target }}</span>
+      <span :class="{ ok: !selected.gap, warn: selected.gap > 0 && selected.available < selected.gap }">
+        {{ selected.gap ? `缺口 ${selected.gap}` : '已达标' }}
+      </span>
+      <span>义项达标 <b>{{ selected.slots.length - unmetSenses.length }}/{{ selected.slots.length }}</b></span>
+      <span class="sep">·</span>
+      <button class="chip" @click="select(selected.category,'confirmed','','','human')">人工 {{ selected.humanDone }}</button>
+      <button class="chip" @click="select(selected.category,'confirmed','','','chat')">对话 {{ selected.chatDone }}</button>
+      <button class="chip" @click="select(selected.category,'confirmed','','','api')">API {{ selected.apiDone }}</button>
+      <button class="chip" @click="select(selected.category,'','available')">可用 {{ selected.available }}</button>
+      <button v-if="selected.reserved" class="chip" @click="select(selected.category,'','reserved')">已领 {{ selected.reserved }}</button>
+      <small v-if="unmetSenses.length" class="unmet">
+        未达标：{{ unmetSenses.map(s => `${s.title}(-${s.gap})`).join('、') }}
+      </small>
     </div>
     <dialog ref="more">
       <div class="tools"><strong>筛选样本</strong>
@@ -320,12 +474,36 @@ async function readFile() {
       <div class="tools"><button @click="reset()">重置</button><button class="primary" @click="more?.close(); browse()">应用</button></div>
     </dialog>
     <dialog ref="history">
-      <div class="tools"><strong>未完成批次</strong><button @click="history?.close()">关闭</button></div>
-      <div v-for="b in stats.batches" :key="b.id" class="tools">
-        <button :disabled="locked" @click="perform(() => open(b))">继续 #{{ b.id }} · {{ categoryName(b.category) }} · {{ b.model }} · 余 {{ b.remaining }}</button>
-        <button :disabled="locked" @click="perform(() => finish(b,true))">释放余量</button>
+      <div class="tools">
+        <strong>待完成批次（{{ stats.batches.length }}）</strong>
+        <small>可同时领取多批并行对话；释放后对应批次号作废，未完成前请勿释放。</small>
+        <button @click="confirmReleaseId = null; history?.close()">关闭</button>
       </div>
-      {{ working ? '读取中…' : message || (!stats.batches.length ? '暂无未完成批次' : '') }}
+      <div v-for="b in stats.batches" :key="b.id" class="tools batch-row" :class="{ chosen: active?.id === b.id }">
+        <button :disabled="locked" @click="perform(() => open(b))">
+          {{ active?.id === b.id ? '当前 ' : '打开 ' }}#{{ b.id }} · {{ categoryName(b.category) }} · {{ b.model }} · 余 {{ b.remaining }}
+        </button>
+        <button :disabled="locked" @click="perform(() => copyBatch(b))">复制任务</button>
+        <template v-if="confirmReleaseId === b.id">
+          <button class="danger" :disabled="locked" @click="perform(() => finish(b, true))">确认释放 #{{ b.id }}？</button>
+          <button :disabled="locked" @click="confirmReleaseId = null">取消</button>
+        </template>
+        <button v-else :disabled="locked" @click="confirmReleaseId = b.id">释放余量</button>
+      </div>
+      <div class="tools" v-if="working || message || !stats.batches.length">
+        {{ working ? '读取中…' : message || '暂无未完成批次' }}
+      </div>
+      <div class="auto-import-box" v-if="stats.batches.length">
+        <div class="tools">
+          <strong>多批自动导入</strong>
+          <small>直接粘贴任意一个或多个批次的 TSV，按「批次号-序号」自动分流写入</small>
+          <button :disabled="locked" @click="perform(pasteAuto)">粘贴结果</button>
+          <input ref="autoFile" hidden type="file" accept=".tsv,.txt" @change="perform(readAutoFile)" />
+          <button :disabled="locked" @click="autoFile?.click()">读取文件</button>
+          <button class="primary" :disabled="locked || !autoAnswer.trim()" @click="perform(() => autoImport('history'))">自动分流导入</button>
+        </div>
+        <textarea v-model="autoAnswer" rows="8" placeholder="粘贴一个或多个批次的 TSV（如 12-001 和 13-001 可混贴），自动按批次号导入" />
+      </div>
     </dialog>
     <dialog ref="quota">
     <div class="tools">
@@ -337,22 +515,25 @@ async function readFile() {
     <div class="grids">
       <div class="grid-scroll">
         <table>
-          <thead><tr><th>条目</th><th>目标</th><th>可用</th><th>已确认</th><th>已领</th><th>待审</th><th>确认缺口</th><th>义项达标</th></tr></thead>
+          <thead><tr><th>条目</th><th>目标</th><th>可用</th><th>已确认</th><th>人工</th><th>对话</th><th>API</th><th>已领</th><th>缺口</th><th>义项达标</th></tr></thead>
           <tbody><tr v-for="p in plans" :key="p.category" :class="{ chosen: entry === p.category }">
             <td><button @click="select(p.category)">{{ categoryName(p.category) }}</button><button @click="entry = p.category">义项</button></td>
             <td>{{ p.target }}</td><td><button @click="select(p.category,'','available')">{{ p.available }}</button></td>
             <td><button @click="select(p.category,'confirmed')">{{ p.done }}</button></td>
+            <td><button @click="select(p.category,'confirmed','','','human')">{{ p.humanDone }}</button></td>
+            <td><button @click="select(p.category,'confirmed','','','chat')">{{ p.chatDone }}</button></td>
+            <td><button @click="select(p.category,'confirmed','','','api')">{{ p.apiDone }}</button></td>
             <td><button @click="select(p.category,'','reserved')">{{ p.reserved }}</button></td>
-            <td><button @click="select(p.category,'review')">{{ p.review }}</button></td>
             <td :class="{ warn: p.available < p.gap }">{{ p.gap || '已达标' }}</td>
             <td>{{ p.slots.filter(s => s.gap === 0).length }}/{{ p.slots.length }}</td>
           </tr></tbody>
         </table>
       </div>
       <div class="grid-scroll">
-        <div class="tools"><strong>{{ categoryName(entry) }} · 已确认</strong>
-          <button @click="select(entry,'review','','','chat')">对话待审 {{ current.chatReview }}</button>
-          <button @click="select(entry,'review','','','api')">API 待审 {{ current.apiReview }}</button></div>
+        <div class="tools"><strong>{{ categoryName(entry) }} · 按来源分布</strong>
+          <button @click="select(entry,'confirmed','','','human')">人工 {{ current.humanDone }}</button>
+          <button @click="select(entry,'confirmed','','','chat')">对话 {{ current.chatDone }}</button>
+          <button @click="select(entry,'confirmed','','','api')">API {{ current.apiDone }}</button></div>
         <table>
           <thead><tr><th>{{ categoryName(entry) }} · 义项</th><th>人工</th><th>对话</th><th>API</th><th>其他</th><th>目标</th><th>缺口</th></tr></thead>
           <tbody><tr v-for="s in current.slots" :key="s.id">
@@ -370,7 +551,8 @@ async function readFile() {
         <button @click="perform(paste)">粘贴结果</button>
         <input ref="file" hidden type="file" accept=".tsv,.txt" @change="perform(readFile)" />
         <button @click="file?.click()">读取文件</button>
-        <button class="primary" :disabled="locked || !answer.trim()" @click="perform(() => finish(active!))">导入结果</button>
+        <button class="primary" :disabled="locked || !answer.trim()" @click="perform(() => finish(active!))">导入当前批次</button>
+        <button :disabled="locked || !answer.trim()" @click="perform(() => autoImport('editor'))">按批次号自动导入</button>
         {{ message }}
       </div>
       <textarea readonly :value="task" rows="10" aria-label="任务预览" />
@@ -388,6 +570,15 @@ button,select { cursor:pointer; }
 button:disabled { opacity:.5; cursor:default; }
 button:hover { color:var(--accent-color); background:var(--accent-light); }
 button.primary { background:var(--accent-color); color:white; }
+button.danger { background:#c62828; color:white; border-color:#c62828; }
+.batches-input { width: 54px !important; }
+.auto-import-box { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-color); }
+.summary-strip { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:4px 20px 6px; border-top:1px dashed var(--border-color); background:color-mix(in srgb, var(--bg-primary) 94%, var(--accent-color) 6%); }
+.summary-strip .ok { color: var(--green); font-weight: 600; }
+.summary-strip .warn { color: #c62828; font-weight: 600; }
+.summary-strip .sep { color: var(--text-secondary); }
+.summary-strip button.chip { padding: 2px 7px; font-size: 11px; }
+.summary-strip .unmet { color: var(--text-secondary); }
 dialog { width:min(1160px,94vw); max-height:84vh; padding:16px; margin:auto; overflow:auto; }
 dialog::backdrop { background:#15243d45; }
 textarea { display:block; width:100%; margin-top:12px; box-sizing:border-box; }

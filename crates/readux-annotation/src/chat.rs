@@ -28,7 +28,6 @@ const AVAILABLE: &str = "pool.status='pending' AND pool.origin IS NULL AND pool.
 const KIND: &str = "CASE
  WHEN pool.status='pending' AND pool.origin IS NULL AND pool.assisted=0 AND pool.note='' THEN 'available'
  WHEN pool.status='pending' AND pool.origin IN ('manual','random','chat_reserved') THEN 'reserved'
- WHEN pool.status='review' AND pool.provenance='llm_synth' THEN 'review'
  WHEN pool.status='confirmed' THEN CASE
    WHEN pool.provenance='human' THEN 'human'
    WHEN pool.model LIKE 'chat:%' THEN 'chat'
@@ -238,7 +237,7 @@ impl Workspace {
         let condition = match mode {
             "browse" => "1",
             "chat" | "pilot" | "synthesis" => AVAILABLE,
-            "audit" | "uncertain" => "pool.status='review' AND pool.provenance='llm_synth'",
+            "audit" | "uncertain" => "pool.status='confirmed' AND pool.provenance='llm_synth'",
             "doubt" => "pool.status='doubt' AND pool.model LIKE 'chat:%' AND pool.reason NOT LIKE 'X：%'",
             "exclude" => "pool.status='doubt' AND pool.model LIKE 'chat:%' AND pool.reason LIKE 'X：%'",
             _ => return Err("未知队列".into()),
@@ -344,6 +343,12 @@ impl Workspace {
         if mode == "chat" && model.is_empty() {
             return Err("请填写模型名".into());
         }
+        let batch_count = if mode == "chat" {
+            req["batches"].as_u64().unwrap_or(1).clamp(1, 20) as usize
+        } else {
+            1usize
+        };
+        let total_limit = (limit as usize).saturating_mul(batch_count);
 
         self.with_write_db(|db| {
             let tx = db.transaction()?;
@@ -406,13 +411,13 @@ impl Workspace {
                     .into_values()
                     .map(|books| books.into_values().collect::<VecDeque<_>>())
                     .collect();
-                let mut ids = Vec::with_capacity(limit as usize);
+                let mut ids = Vec::with_capacity(total_limit);
                 let mut check = tx.prepare(&format!(
                     "SELECT id FROM pool WHERE id IN (SELECT value FROM json_each(?)) AND {TRAIN}"
                 ))?;
-                while !groups.is_empty() && ids.len() < limit as usize {
-                    let mut batch = Vec::with_capacity(limit as usize - ids.len());
-                    while batch.len() < limit as usize - ids.len() {
+                while !groups.is_empty() && ids.len() < total_limit {
+                    let mut batch = Vec::with_capacity(total_limit - ids.len());
+                    while batch.len() < total_limit - ids.len() {
                         let Some(mut group) = groups.pop_front() else {
                             break;
                         };
@@ -472,46 +477,309 @@ impl Workspace {
             if details.len() != ids.len() {
                 return Err("样本详情缺失".into());
             }
-            let mut items = Vec::with_capacity(ids.len());
-            for detail in &details {
-                let mut item = snapshot(detail)?;
-                item["number"] = json!(items.len() + 1);
-                items.push(item);
-            }
             let revision = guide["version"].as_i64().unwrap_or_default();
-            tx.execute(
-                "INSERT INTO chat_batches(category,revision,model,items,remaining) VALUES(?,?,?,?,?)",
-                params![
-                    category,
-                    revision,
-                    model,
-                    serde_json::to_string(&items)?,
-                    items.len()
-                ],
-            )?;
-            let id = tx.last_insert_rowid();
-            let result = if req["includeRows"] == true {
-                let mut result = json!({
+            let chunk_size = (limit as usize).max(1);
+            let mut created = Vec::new();
+            let mut first_opened: Option<Value> = None;
+            let all_rows = if req["includeRows"] == true {
+                Some(rows()?)
+            } else {
+                None
+            };
+            let mut offset = 0usize;
+            for chunk in details.chunks(chunk_size) {
+                let mut items = Vec::with_capacity(chunk.len());
+                for detail in chunk {
+                    let mut item = snapshot(detail)?;
+                    item["number"] = json!(items.len() + 1);
+                    items.push(item);
+                }
+                tx.execute(
+                    "INSERT INTO chat_batches(category,revision,model,items,remaining) VALUES(?,?,?,?,?)",
+                    params![
+                        category,
+                        revision,
+                        model,
+                        serde_json::to_string(&items)?,
+                        items.len()
+                    ],
+                )?;
+                let id = tx.last_insert_rowid();
+                let summary = json!({
                     "id": id,
                     "revision": revision,
                     "model": model,
                     "category": category,
                     "remaining": items.len(),
-                    "prompt": guide["prompt"]
                 });
-                result["items"] = Value::Array(items);
-                result["rows"] = Value::Array(rows()?);
-                result["details"] = Value::Array(details.into_iter().take(40).collect());
-                result
-            } else {
-                json!(id)
-            };
+                if first_opened.is_none() && req["includeRows"] == true {
+                    let mut opened = summary.clone();
+                    opened["prompt"] = guide["prompt"].clone();
+                    opened["items"] = Value::Array(items);
+                    let chunk_rows = all_rows
+                        .as_ref()
+                        .map(|r| r[offset..offset + chunk.len()].to_vec())
+                        .unwrap_or_default();
+                    opened["rows"] = Value::Array(chunk_rows);
+                    opened["details"] = Value::Array(chunk.iter().take(40).cloned().collect());
+                    first_opened = Some(opened);
+                }
+                created.push(summary);
+                offset += chunk.len();
+            }
             tx.commit()?;
+            let result = if batch_count == 1 {
+                if let Some(opened) = first_opened {
+                    opened
+                } else {
+                    created[0]["id"].clone()
+                }
+            } else {
+                json!({
+                    "batches": created,
+                    "first": first_opened,
+                    "total_items": ids.len(),
+                })
+            };
             Ok(result)
         })
     }
 
+    /// 按每行第一列 `<batch_id>-<nnn>` 自动分流导入多个并行对话批次。
+    pub fn import_chat_batches(&self, text: &str) -> Result<Value> {
+        let mut grouped: BTreeMap<i64, Vec<&str>> = BTreeMap::new();
+        let mut invalid: Vec<&str> = Vec::new();
+        for line in text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with("~~~") && !l.starts_with("```"))
+        {
+            let key = line
+                .split('\t')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .trim_start_matches('\u{feff}');
+            if matches!(key, "编号" | "完整编号" | "序号") || key.eq_ignore_ascii_case("id") {
+                continue;
+            }
+            if let Some((bid_raw, seq_raw)) = key.split_once('-') {
+                if let (Ok(bid), true) = (
+                    bid_raw.parse::<i64>(),
+                    seq_raw.len() == 3 && seq_raw.chars().all(|c| c.is_ascii_digit()),
+                ) {
+                    grouped.entry(bid).or_default().push(line);
+                    continue;
+                }
+            }
+            invalid.push(line);
+        }
+
+        self.with_write_db(|db| {
+            let tx = db.transaction()?;
+            let mut total_imported = 0usize;
+            let mut total_skipped = 0usize;
+            let mut batches_out = Vec::new();
+            for (bid, lines) in grouped {
+                let exists: Option<usize> = tx
+                    .query_row(
+                        "SELECT remaining FROM chat_batches WHERE id=?",
+                        [bid],
+                        |r| r.get(0),
+                    )
+                    .ok();
+                if exists.is_none() {
+                    invalid.extend(lines);
+                    continue;
+                }
+                let joined = lines.join("\n");
+                let res = Self::import_into_batch_tx(&tx, bid, &joined)?;
+                total_imported += res["imported"].as_u64().unwrap_or(0) as usize;
+                total_skipped += res["skipped"].as_u64().unwrap_or(0) as usize;
+                batches_out.push(json!({
+                    "id": bid,
+                    "imported": res["imported"],
+                    "skipped": res["skipped"],
+                    "remaining": res["remaining"],
+                    "numbers": res["numbers"],
+                    "invalid": res["invalid"],
+                }));
+            }
+            tx.commit()?;
+            let mut all_invalid: Vec<String> = invalid.into_iter().map(str::to_owned).collect();
+            for b in &batches_out {
+                if let Some(arr) = b["invalid"].as_array() {
+                    for v in arr {
+                        if let Some(s) = v.as_str() {
+                            all_invalid.push(s.to_owned());
+                        }
+                    }
+                }
+            }
+            Ok(json!({
+                "imported": total_imported,
+                "skipped": total_skipped,
+                "invalid": all_invalid,
+                "batches": batches_out,
+            }))
+        })
+    }
+
+    fn import_into_batch_tx(tx: &Connection, id: i64, text: &str) -> Result<Value> {
+        let (category, revision, model, raw) = tx.query_row(
+            "SELECT category,revision,model,items FROM chat_batches WHERE id=?",
+            [id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, i64>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                ))
+            },
+        )?;
+        let mut items: Vec<Value> = serde_json::from_str(&raw)?;
+        let original_len = items.len();
+        let mut invalid = Vec::new();
+        let (mut imported, mut skipped) = (0, 0);
+        let mut positions = items
+            .iter()
+            .enumerate()
+            .map(|(pos, v)| (format!("{id}-{:03}", v["number"].as_u64().unwrap()), pos))
+            .collect::<HashMap<_, _>>();
+        let mut seen_ids = HashSet::new();
+        let ids = text
+            .lines()
+            .filter_map(|line| {
+                let key = line.split('\t').next()?.trim().trim_start_matches('\u{feff}');
+                let sid = items[*positions.get(key)?]["id"].as_i64()?;
+                seen_ids.insert(sid).then_some(sid)
+            })
+            .collect::<Vec<_>>();
+        let mut current_items = HashMap::new();
+        let mut valid = tx.prepare_cached(&format!(
+            "SELECT id FROM pool WHERE id IN (SELECT value FROM json_each(?))
+             AND {TRAIN} AND category=? AND origin='chat_reserved' AND status='pending'"
+        ))?;
+        let valid_ids = valid
+            .query_map(params![serde_json::to_string(&ids)?, category], |r| {
+                r.get::<_, i64>(0)
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        for detail in Self::details_with_db(tx, "", &valid_ids)? {
+            if let Ok(s) = snapshot(&detail) {
+                current_items.insert(s["id"].as_i64().unwrap(), s);
+            }
+        }
+        let mut update = tx.prepare_cached(
+            "UPDATE samples SET origin='synthesis',assisted=1,provenance='llm_synth',
+             status=?1,model=?2,confidence=?3,reason=?4,selected=?5,suggestion=?5,rubric_version=?6,updated_at=?7 WHERE id=?8",
+        )?;
+        let stamp = now_epoch_secs();
+        let channel = format!("chat:{model}");
+        for line in text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with("~~~") && !l.starts_with("```"))
+        {
+            let mut cols = line.splitn(4, '\t').map(str::trim);
+            let key = cols.next().unwrap().trim_start_matches('\u{feff}');
+            if matches!(key, "编号" | "完整编号" | "序号") || key.eq_ignore_ascii_case("id") {
+                continue;
+            }
+            let Some(&pos) = positions.get(key) else {
+                if key
+                    .strip_prefix(&format!("{id}-"))
+                    .is_some_and(|n| n.len() == 3 && n.parse::<u32>().is_ok())
+                {
+                    skipped += 1;
+                } else {
+                    invalid.push(line);
+                }
+                continue;
+            };
+            let item = &items[pos];
+            let sid = item["id"].as_i64().unwrap();
+            let choice = cols.next().unwrap_or("");
+            let doubt = matches!(choice, "?" | "X");
+            let current = current_items.get(&sid).filter(|s| {
+                s["book"] == item["book"]
+                    && s["version"] == item["version"]
+                    && s["anchor"] == item["anchor"]
+            });
+            if current.as_ref().is_none_or(|s| {
+                s["text"] != item["text"]
+                    || (!doubt
+                        && item["choices"].get(choice).is_some()
+                        && s["choices"].get(choice).is_none())
+            }) {
+                tx.execute(
+                    "UPDATE samples SET origin=NULL WHERE id=? AND book=? AND anchor_id=? AND status='pending' AND origin='chat_reserved'",
+                    params![sid, item["book"].as_str(), item["anchor"].as_str()],
+                )?;
+                positions.remove(key);
+                items[pos] = Value::Null;
+                skipped += 1;
+                continue;
+            }
+            let raw = cols.next().unwrap_or("");
+            let score = match raw {
+                "" => Some(0.5),
+                v => match v.strip_suffix(['%', '％']) {
+                    Some(p) => p.trim().parse::<f64>().ok().map(|n| n / 100.0),
+                    None => v.parse::<f64>().ok(),
+                },
+            };
+            let Some(confidence) = score.filter(|v| (0.0..=1.0).contains(v)) else {
+                invalid.push(line);
+                continue;
+            };
+            if !doubt && item["choices"].get(choice).is_none() {
+                invalid.push(line);
+                continue;
+            }
+            let reason = cols.next().unwrap_or("");
+            let selected = (!doubt).then_some(choice);
+            let reason = if doubt {
+                format!("{choice}：{reason}")
+            } else {
+                reason.to_string()
+            };
+            update.execute(params![
+                if doubt { "doubt" } else { "confirmed" },
+                channel,
+                confidence,
+                reason,
+                selected,
+                revision,
+                stamp,
+                sid
+            ])?;
+            positions.remove(key);
+            items[pos] = Value::Null;
+            imported += 1;
+        }
+        items.retain(|item| !item.is_null());
+        if items.len() != original_len {
+            tx.execute(
+                "UPDATE chat_batches SET items=?,remaining=? WHERE id=?",
+                params![serde_json::to_string(&items)?, items.len(), id],
+            )?;
+        }
+        let numbers = items.iter().map(|v| &v["number"]).collect::<Vec<_>>();
+        Ok(json!({
+            "imported": imported,
+            "skipped": skipped,
+            "invalid": invalid,
+            "remaining": items.len(),
+            "numbers": numbers,
+        }))
+    }
+
     pub fn chat_batch(&self, id: i64, guide: &Value, action: &str, text: &str) -> Result<Value> {
+        if action == "import_auto" {
+            return self.import_chat_batches(text);
+        }
         if action == "open" {
             return self.with_read_db(|db| {
                 let raw: String =
@@ -534,23 +802,12 @@ impl Workspace {
         }
         self.with_write_db(|db| {
             let tx = db.transaction()?;
-            let (category, revision, model, raw) = tx.query_row(
-                "SELECT category,revision,model,items FROM chat_batches WHERE id=?",
-                [id],
-                |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, i64>(1)?,
-                        r.get::<_, String>(2)?,
-                        r.get::<_, String>(3)?,
-                    ))
-                },
-            )?;
-            let mut items: Vec<Value> = serde_json::from_str(&raw)?;
-            let original_len = items.len();
-            let mut invalid = Vec::new();
-            let (mut imported, mut skipped) = (0, 0);
-            if action == "release" {
+            let result = if action == "release" {
+                let raw: String =
+                    tx.query_row("SELECT items FROM chat_batches WHERE id=?", [id], |r| {
+                        r.get(0)
+                    })?;
+                let items: Vec<Value> = serde_json::from_str(&raw)?;
                 let keys = items
                     .iter()
                     .map(|v| json!([v["id"], v["book"], v["anchor"]]))
@@ -560,145 +817,21 @@ impl Workspace {
                      AND (id,book,anchor_id) IN (SELECT value->>0,value->>1,value->>2 FROM json_each(?))",
                     [serde_json::to_string(&keys)?],
                 )?;
-                items.clear();
+                tx.execute("UPDATE chat_batches SET items='[]',remaining=0 WHERE id=?", [id])?;
+                json!({
+                    "imported": 0,
+                    "skipped": 0,
+                    "invalid": [],
+                    "remaining": 0,
+                    "numbers": [],
+                })
+            } else if action == "import" {
+                Self::import_into_batch_tx(&tx, id, text)?
             } else {
-                if action != "import" {
-                    return Err("未知批次操作".into());
-                }
-                let mut positions = items
-                    .iter()
-                    .enumerate()
-                    .map(|(pos, v)| (format!("{id}-{:03}", v["number"].as_u64().unwrap()), pos))
-                    .collect::<HashMap<_, _>>();
-                let mut seen_ids = HashSet::new();
-                let ids = text
-                    .lines()
-                    .filter_map(|line| {
-                        let key = line.split('\t').next()?.trim().trim_start_matches('\u{feff}');
-                        let sid = items[*positions.get(key)?]["id"].as_i64()?;
-                        seen_ids.insert(sid).then_some(sid)
-                    })
-                    .collect::<Vec<_>>();
-                let mut current_items = HashMap::new();
-                let mut valid = tx.prepare_cached(&format!(
-                    "SELECT id FROM pool WHERE id IN (SELECT value FROM json_each(?))
-                     AND {TRAIN} AND category=? AND origin='chat_reserved' AND status='pending'"
-                ))?;
-                let valid_ids = valid
-                    .query_map(params![serde_json::to_string(&ids)?, category], |r| {
-                        r.get::<_, i64>(0)
-                    })?
-                    .collect::<rusqlite::Result<Vec<_>>>()?;
-                for detail in Self::details_with_db(&tx, "", &valid_ids)? {
-                    if let Ok(s) = snapshot(&detail) {
-                        current_items.insert(s["id"].as_i64().unwrap(), s);
-                    }
-                }
-                let mut update = tx.prepare_cached(
-                    "UPDATE samples SET origin='synthesis',assisted=1,provenance='llm_synth',
-                     status=?1,model=?2,confidence=?3,reason=?4,selected=?5,suggestion=?5,rubric_version=?6,updated_at=?7 WHERE id=?8",
-                )?;
-                let stamp = now_epoch_secs();
-                let channel = format!("chat:{model}");
-                for line in text
-                    .lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty() && !l.starts_with("~~~") && !l.starts_with("```"))
-                {
-                    let mut cols = line.splitn(4, '\t').map(str::trim);
-                    let key = cols.next().unwrap().trim_start_matches('\u{feff}');
-                    if matches!(key, "编号" | "完整编号" | "序号") || key.eq_ignore_ascii_case("id") {
-                        continue;
-                    }
-                    let Some(&pos) = positions.get(key) else {
-                        if key
-                            .strip_prefix(&format!("{id}-"))
-                            .is_some_and(|n| n.len() == 3 && n.parse::<u32>().is_ok())
-                        {
-                            skipped += 1;
-                        } else {
-                            invalid.push(line);
-                        }
-                        continue;
-                    };
-                    let item = &items[pos];
-                    let sid = item["id"].as_i64().unwrap();
-                    let choice = cols.next().unwrap_or("");
-                    let doubt = matches!(choice, "?" | "X");
-                    let current = current_items.get(&sid).filter(|s| {
-                        s["book"] == item["book"]
-                            && s["version"] == item["version"]
-                            && s["anchor"] == item["anchor"]
-                    });
-                    if current.as_ref().is_none_or(|s| {
-                        s["text"] != item["text"]
-                            || (!doubt
-                                && item["choices"].get(choice).is_some()
-                                && s["choices"].get(choice).is_none())
-                    }) {
-                        tx.execute(
-                            "UPDATE samples SET origin=NULL WHERE id=? AND book=? AND anchor_id=? AND status='pending' AND origin='chat_reserved'",
-                            params![sid, item["book"].as_str(), item["anchor"].as_str()],
-                        )?;
-                        positions.remove(key);
-                        items[pos] = Value::Null;
-                        skipped += 1;
-                        continue;
-                    }
-                    let raw = cols.next().unwrap_or("");
-                    let score = match raw {
-                        "" => Some(0.5),
-                        v => match v.strip_suffix(['%', '％']) {
-                            Some(p) => p.trim().parse::<f64>().ok().map(|n| n / 100.0),
-                            None => v.parse::<f64>().ok(),
-                        },
-                    };
-                    let Some(confidence) = score.filter(|v| (0.0..=1.0).contains(v)) else {
-                        invalid.push(line);
-                        continue;
-                    };
-                    if !doubt && item["choices"].get(choice).is_none() {
-                        invalid.push(line);
-                        continue;
-                    }
-                    let reason = cols.next().unwrap_or("");
-                    let selected = (!doubt).then_some(choice);
-                    let reason = if doubt {
-                        format!("{choice}：{reason}")
-                    } else {
-                        reason.to_string()
-                    };
-                    update.execute(params![
-                        if doubt { "doubt" } else { "review" },
-                        channel,
-                        confidence,
-                        reason,
-                        selected,
-                        revision,
-                        stamp,
-                        sid
-                    ])?;
-                    positions.remove(key);
-                    items[pos] = Value::Null;
-                    imported += 1;
-                }
-            }
-            items.retain(|item| !item.is_null());
-            if action == "release" || items.len() != original_len {
-                tx.execute(
-                    "UPDATE chat_batches SET items=?,remaining=? WHERE id=?",
-                    params![serde_json::to_string(&items)?, items.len(), id],
-                )?;
-            }
+                return Err("未知批次操作".into());
+            };
             tx.commit()?;
-            let numbers = items.iter().map(|v| &v["number"]).collect::<Vec<_>>();
-            Ok(json!({
-                "remaining": items.len(),
-                "numbers": numbers,
-                "invalid": invalid,
-                "imported": imported,
-                "skipped": skipped
-            }))
+            Ok(result)
         })
     }
 }

@@ -609,3 +609,82 @@ fn browse_returns_details_and_fallback_filter_and_pending_reset_releases_reserve
         .sum();
     assert_eq!(other_count, 1);
 }
+
+
+#[test]
+fn parallel_chat_batches_draw_disjoint_and_auto_import_routes_by_batch_id() {
+    let tmp = TempWorkspace::new("readux_ann_parallel_batches");
+    let work = &tmp.work;
+    work.open("book_p", "家で本を読む。外で走る。学校で学ぶ。公園で遊ぶ。駅で待つ。店で食べる。").unwrap();
+    work.register("book_p", "author_p", "novel", "train").unwrap();
+    for id in 1..=6i64 {
+        seed_sample(work, "book_p", id, &format!("dec_{id}"));
+    }
+    let detail = work.detail("book_p", 1).unwrap();
+    let category = detail["category"].as_str().unwrap().to_owned();
+
+    let guide = json!({"version": 1, "prompt": "测试准则"});
+    let drawn = work
+        .training_draw(
+            &json!({
+                "mode": "chat",
+                "category": category,
+                "amount": 2,
+                "batches": 3,
+                "model": "gpt-test",
+                "includeRows": true
+            }),
+            &guide,
+        )
+        .unwrap();
+    let choice = drawn["first"]["items"][0]["choices"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .next()
+        .unwrap()
+        .clone();
+    let batches = drawn["batches"].as_array().unwrap();
+    assert_eq!(batches.len(), 3);
+    assert_eq!(drawn["total_items"], 6);
+    let b1 = batches[0]["id"].as_i64().unwrap();
+    let b2 = batches[1]["id"].as_i64().unwrap();
+    let b3 = batches[2]["id"].as_i64().unwrap();
+    assert_ne!(b1, b2);
+    assert_ne!(b2, b3);
+
+    // 验证 3 个批次样本完全互斥
+    let mut seen_ids = std::collections::HashSet::new();
+    for bid in [b1, b2, b3] {
+        let opened = work.chat_batch(bid, &guide, "open", "").unwrap();
+        let items = opened["items"].as_array().unwrap();
+        assert_eq!(items.len(), 2);
+        for item in items {
+            assert!(seen_ids.insert(item["id"].as_i64().unwrap()));
+        }
+    }
+    assert_eq!(seen_ids.len(), 6);
+
+    // 跨批次混贴 TSV，通过 import_auto 自动分流导入 b1 的 2 条与 b2 的 1 条，并保留非法行
+    let tsv = format!(
+        "{b1}-001\t{choice}\t0.9\t地点\n{b2}-001\t{choice}\t0.8\t手段\n{b1}-002\t{choice}\t0.95\t地点2\nbad-line\t{choice}\t0.5\t坏行\n"
+    );
+    let res = work
+        .chat_batch(0, &json!({}), "import_auto", &tsv)
+        .unwrap();
+    assert_eq!(res["imported"], 3);
+    assert_eq!(res["skipped"], 0);
+    assert_eq!(res["invalid"].as_array().unwrap().len(), 1);
+
+    let pending = work.pending_batches().unwrap();
+    let pending_arr = pending.as_array().unwrap();
+    // b1 已完成(remaining=0)，仅剩 b2(remaining=1) 与 b3(remaining=2)
+    assert_eq!(pending_arr.len(), 2);
+    let rem_map: std::collections::HashMap<i64, usize> = pending_arr
+        .iter()
+        .map(|v| (v["id"].as_i64().unwrap(), v["remaining"].as_u64().unwrap() as usize))
+        .collect();
+    assert_eq!(rem_map.get(&b1), None);
+    assert_eq!(rem_map.get(&b2), Some(&1));
+    assert_eq!(rem_map.get(&b3), Some(&2));
+}
