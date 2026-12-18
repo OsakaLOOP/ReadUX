@@ -54,7 +54,7 @@
 
 在桌面标注工作台的「数据集与配额」选择先导验证或正式训练，点击「导出 Colab 训练包」。本机 Python 需要 msgpack，可用 READUX_PYTHON 指定解释器。先导验证按书籍和义项从已审阅的训练样本中划分约 18%。正式训练使用工作台的训练、随机校准和独立盲测集合。人工、AI 和 API 标注经审阅后权重均为 1。
 
-将 round1.zip 上传至 Google Drive 根目录，在 Colab L4 打开 round1.ipynb 并依次执行。默认 B 使用八层 RoPE，选择 A 则裁剪日语 ModernBERT。Notebook 在本地磁盘训练，实时显示进度，完成后复制结果包到 Drive。手动执行时，在解压目录使用以下命令。先导验证在预处理和评测时添加 --validation。
+将 round1.zip 上传至 Google Drive 根目录，在 Colab L4 打开 round1.ipynb 并依次执行。默认并行训练 A（裁剪日语 ModernBERT）和 B（八层 RoPE 预蒸馏）。两条路线共用切分、候选、教师与软标签，按各自分词器编码。单卡共享显存，多卡各用一张卡。结果包中 out/A 保存 A，out 保存 B，comparison.json 汇总比较。Notebook 在本地磁盘训练，实时显示进度，完成后复制结果包到 Drive。手动单独训练 B 时，在解压目录使用以下命令。先导验证在预处理和评测时添加 --validation。
 
 ```bash
 pip install 'transformers==4.57.6' onnx onnxruntime scikit-learn scipy orjson sentencepiece

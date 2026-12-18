@@ -130,9 +130,10 @@ def train(name):
     args,meta = arguments(name)
     teacher,pre = name=="teacher",name=="pretrain"
     out = args.out
+    shared = out.parent if meta.get("shared") else out
     stats = meta["stats"]
     pool = stats["pool"]["files"] if not teacher else []
-    compact = not teacher and (out/"cache_mode.txt").read_text("utf8")=="point_span"
+    compact = not teacher and (shared/"cache_mode.txt").read_text("utf8")=="point_span"
     if pre and (not pool or compact or meta["modern"]):
         print("当前配置直接进入任务蒸馏")
         return
@@ -141,16 +142,21 @@ def train(name):
     def read(files,cached=False):
         result = []
         for f in files:
-            path = out/(("soft-" if cached else "")+f)
+            path = shared/(("soft-" if cached else "")+f)
             if path not in shards:
-                shards[path] = load(path)
+                items = load(path)
+                if meta.get("shared"):
+                    items = [(r[-2],r[-1][:len(r[1])],*r[2:-2]) for r in items]
+                else:
+                    items = [r[:7 if cached else 5] for r in items]
+                shards[path] = items
             result.extend(shards[path])
         return result
     labelled = read(stats["train"]["files"],not teacher)
     val = read(stats["val"]["files"])
     if not labelled or not val:
         raise ValueError("训练和校准均需有效裁决点，先导数据请使用先导验证模式")
-    audit = json.loads((out/"audit_rows.json").read_text("utf8"))
+    audit = json.loads((shared/"audit_rows.json").read_text("utf8"))
     rows = audit[:stats["train"]["points"]]
     class_map = weights(rows,meta["slots"])
     classes = torch.tensor([class_map[r["gold"]] for r in rows],device=DEVICE)

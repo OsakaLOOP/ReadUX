@@ -17,7 +17,7 @@ def main():
     p.add_argument("--validation", action="store_true")
     p.add_argument("--matcher", type=Path)
     p.add_argument("--backbone", default="tohoku-nlp/bert-base-japanese-v3")
-    p.add_argument("--route", choices=["A","B"], default="B")
+    p.add_argument("--route", choices=["A","B","AB"], default="B")
     p.add_argument("--vocab", type=int, default=24000, choices=[24000,32000])
     args = p.parse_args()
     out = args.out
@@ -42,6 +42,15 @@ def main():
         tokenizer = prune(surfaces(), args.vocab, meta, out)
     else:
         tokenizer = train_tokenizer(surfaces())
+    if args.route=="AB":
+        from prune_modernbert import prune
+        alt = out/"A"
+        alt.mkdir(exist_ok=True)
+        other = dict(meta,route="A")
+        tok_a = prune(surfaces(),args.vocab,other,alt)
+        tok_a.save(str(alt/"tokenizer.json"))
+        other["size"] = tok_a.get_vocab_size()
+        meta["route"] = "B"
     tokenizer.save(str(out/"tokenizer.json"))
     meta["size"] = tokenizer.get_vocab_size()
     print("词表", meta["size"], "教师", args.backbone, flush=True)
@@ -61,6 +70,12 @@ def main():
         for group in stream:
             sent = group[0].sentence
             tokens, spans, prev = encode(tokenizer, sent, with_context=True, cls_id=meta["cls_id"])
+            extra = ()
+            if args.route=="AB":
+                ta,sa,pa = encode(tok_a,sent,with_context=True,cls_id=other["cls_id"])
+                spans = spans[:len(sa)]
+                prev = prev[-min(len(prev),len(pa)):] if prev and pa else []
+                extra = (ta[0].int(),torch.tensor(sa[:len(spans)],dtype=torch.int16))
             counts["sentences"] += 1
             counts["truncated"] += len(spans) < len(sent["tokens"])
             counts["tokens"] += tokens.size(1)-1
@@ -101,7 +116,7 @@ def main():
                 counts["points"] += len(pts)
                 shard.append((tokens[0].int(),torch.tensor(spans[:len(ts)],dtype=torch.int16),
                               torch.tensor(ids,dtype=torch.int32),torch.tensor(ts,dtype=torch.int16),
-                              torch.tensor(pts,dtype=torch.int32)))
+                              torch.tensor(pts,dtype=torch.int32),*extra))
             if len(shard) == 4096:
                 files.append(f"{name}-{len(files)}.pt")
                 torch.save(shard,out/files[-1])
@@ -115,6 +130,8 @@ def main():
         print(name,stats[name],flush=True)
     write(out/"audit_rows.json",audit)
     write(out/"corpus.json",dict(meta,stats=stats))
+    if args.route=="AB":
+        write(alt/"corpus.json",dict(other,stats=stats,shared=True))
 
 
 if __name__ == "__main__":

@@ -201,18 +201,19 @@ def run(*args):
 run("-m","pip","install","transformers==4.57.6","onnx","onnxruntime","scikit-learn","scipy","orjson","sentencepiece")
 """)
     code(f"""mode = {[] if formal else ["--validation"]}
-route = "B"
-run("prep_corpus.py","data","out","--matcher","construction_matcher.json","--route",route,*mode)
+run("prep_corpus.py","data","out","--matcher","construction_matcher.json","--route","AB",*mode)
 """)
     code('run("train_teacher.py","data","out")')
     code('run("extract_teacher_cache.py","data","out")')
-    code('if route == "B": run("pretrain_student.py","data","out")')
-    code('run("train_student.py","data","out","--compile")')
-    code("""run("calibrate_and_eval.py","data","out","--resolver","round1-"+route,*mode)
-with zipfile.ZipFile("round1-result.zip","w",zipfile.ZIP_DEFLATED) as z:
-    for p in [*Path("out").glob("*.json*"), *Path("out/system1_v1").iterdir(), Path("summary.json"), Path("run.log")]:
-        z.write(p)
-shutil.copy2("round1-result.zip", root / ("round1-"+route+"-result.zip"))
+    code('run("parallel_ab.py","data","out",*mode)')
+    code("""with zipfile.ZipFile("round1-result.zip","w",zipfile.ZIP_DEFLATED) as z:
+    for folder in [Path("out"),Path("out/A")]:
+        for p in [*folder.glob("*.json*"), *(folder/"system1_v1").iterdir()]:
+            if p.name != "audit_rows.json":
+                z.write(p)
+    z.write("summary.json")
+    z.write("run.log")
+shutil.copy2("round1-result.zip", root / "round1-AB-result.zip")
 from google.colab import files
 files.download("round1-result.zip")""")
     doc = dict(nbformat=4, nbformat_minor=0, cells=cells,

@@ -35,7 +35,7 @@ def collate(rows, teacher):
     p[:,:4] += (lengths.cumsum(0)-lengths)[pi,None]
     result = dict(x=x, mask=torch.arange(x.size(1)) < torch.tensor(list(map(len,tokens)))[:,None],
                   spans=torch.cat(spans).long(), wi=wi, pi=pi, p=p, lengths=lengths)
-    if len(rows[0]) > 5:
+    if not teacher and len(rows[0]) > 5:
         result["soft"] = torch.cat([r[5] for r in rows])
         result["target"] = torch.cat([r[6] for r in rows])
     return result

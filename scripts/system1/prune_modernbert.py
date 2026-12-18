@@ -34,6 +34,7 @@ def prune(surfaces,size,meta,out):
     model = spec["model"]
     vocab = model["vocab"]
     keep = set(tok.all_special_ids)|{model["unk_id"]}
+    keep.update(t["id"] for t in spec["added_tokens"] if t["special"])
     keep.update(i for i,(piece,_) in enumerate(vocab) if piece.startswith("<0x"))
     counts = Counter()
     for word,n in Counter(surfaces).items():

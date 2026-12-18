@@ -39,7 +39,7 @@ def main():
                 targets = w.half().cpu().split(counts if compact else b["lengths"].tolist())
                 for soft,target in zip(scores.half().cpu().split(counts),targets):
                     row = rows[len(cache)]
-                    cache.append((*row[:2],None,None,row[4],soft,target))
+                    cache.append((*row[:2],None,None,row[4],soft,target,*row[5:]))
             torch.save(cache,out/("soft-"+file))
             print("教师缓存",file,len(rows),"句",flush=True)
     write(out/"teacher_review.json",sorted(suspects,key=lambda x:-x["margin"])[:50])
