@@ -34,6 +34,8 @@ class Row:
     fallback: int | None
     label: int | None
     sample_id: int | None
+    text_source: str = "book"
+    channel: str | None = None
 
 
 def rows(root, split, slots):
@@ -59,7 +61,7 @@ def rows(root, split, slots):
                     skipped_mismatch += 1
                     continue
                 provenance, origin = sample.get("provenance"), sample.get("origin")
-                if split in ("calibration", "blind_test", "validation") and provenance == "llm_synth":
+                if split in ("calibration", "blind_test", "validation", "val") and provenance == "llm_synth":
                     pending += 1
                     continue
                 label = None
@@ -72,11 +74,25 @@ def rows(root, split, slots):
                         skipped_mismatch += 1
                         continue
                 fallback = next((i for i, o in enumerate(options) if o["is_fallback"]), None)
-                yield Row(sample["sentence"], point, category, provenance, origin, sample.get("eval_scope"),
-                          sample.get("rule_id") or point["target"].get("rule_id"), fallback, label, sample.get('id'))
+                text_source = sample.get("text_source") or (
+                    "synthetic" if sample.get("book_id") == "synthetic" else "book"
+                )
+                yield Row(
+                    sample["sentence"],
+                    point,
+                    category,
+                    provenance,
+                    origin,
+                    sample.get("eval_scope"),
+                    sample.get("rule_id") or point["target"].get("rule_id"),
+                    fallback,
+                    label,
+                    sample.get("id"),
+                    text_source,
+                    sample.get("channel"),
+                )
     if skipped_mismatch or pending:
         print(f"{split} skipped_mismatch={skipped_mismatch} pending={pending}")
-
 
 
 def groups(root, split, slots):

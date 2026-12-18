@@ -8,130 +8,341 @@ import random
 import sqlite3
 import zipfile
 
-import msgpack
-
 COMPILED = Path("configs/unidic-nlp/constructions/compiled")
 OUTPUT = Path("target/system1-round1")
-SQL = """SELECT s.id,s.category,s.selected,s.provenance,s.origin,c.payload,p.point,s.book,s.author
+FALLBACK_SQL = """SELECT s.id,s.category,s.selected,s.provenance,s.origin,c.payload,p.point,s.book,s.author,s.model
 FROM pool s JOIN contexts c ON c.book=s.book AND c.version=coalesce(s.context_version,s.version)
  AND c.unit=s.unit AND c.sentence=s.sentence
 JOIN sample_payloads p ON p.sample_id=s.id
-WHERE s.split='train' AND s.status='confirmed' AND s.stale!=2 AND s.provenance!='llm_synth' AND s.layer!='attachment'
-AND (s.sentence_hash=0 OR s.sentence_hash NOT IN
- (SELECT sentence_hash FROM pool WHERE split IN ('calibration','blind_test') AND sentence_hash!=0))
+WHERE s.split='train' AND s.status='confirmed' AND s.selected IS NOT NULL
+  AND s.stale!=2 AND s.layer!='attachment'
+  AND (s.origin IN ('random','synthesis') OR (?1 AND s.origin IN ('manual','legacy')))
+  AND (s.provenance IN ('human','assisted','llm_verified','llm_corrected','llm_assist','legacy')
+       OR (?2 AND s.origin='synthesis' AND s.provenance='llm_synth'))
+  AND (s.sentence_hash=0 OR s.sentence_hash NOT IN
+       (SELECT sentence_hash FROM pool WHERE split IN ('calibration','blind_test') AND sentence_hash!=0))
 ORDER BY s.id"""
 
 
-
 def key(text):
-    return " ".join(text.split())
+    return " ".join((text or "").split())
 
 
-def split(db):
+def is_train_only(r):
+    return (
+        r.get("book_id") == "synthetic"
+        or r.get("text_source") == "synthetic"
+        or r.get("provenance") == "llm_synth"
+        or r.get("origin") == "manual"
+    )
+
+
+def source_bucket(r):
+    if r.get("book_id") == "synthetic" or r.get("text_source") == "synthetic":
+        return "synthetic"
+    prov = r.get("provenance") or ""
+    if prov == "llm_synth":
+        return "unverified"
+    if prov == "llm_verified":
+        return "verified"
+    if prov == "llm_corrected":
+        return "corrected"
+    return "human"
+
+
+def sample_slot(r):
+    cat = r.get("category")
+    selected = r.get("selected_option_id")
+    if not cat or not selected:
+        point = r.get("point") or {}
+        options = point.get("options") or []
+        opt = next((o for o in options if o.get("option_id") == selected), None)
+        if opt and opt.get("global_slot_key"):
+            parts = opt["global_slot_key"].split("::", 1)
+            if len(parts) == 2:
+                return parts[0], parts[1]
+    return cat or "", selected or ""
+
+
+def load_pilot_pool_jsonl(path):
+    rows = []
+    with Path(path).open("r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            r = json.loads(line)
+            if "text_source" not in r:
+                r["text_source"] = "synthetic" if r.get("book_id") == "synthetic" else "book"
+            if not r.get("channel"):
+                r["channel"] = "chat" if r.get("origin") == "chat_reserved" else "human"
+            rows.append(r)
+    return rows
+
+
+def load_pilot_pool_sqlite(db, include_synth=False, include_manual=False):
+    import msgpack
+    rows = []
+    for sid, category, label, source, origin, sentence, point, book, author, model in db.execute(
+        FALLBACK_SQL, (int(include_manual), int(include_synth))
+    ):
+        model_str = model or ""
+        if model_str.startswith("chat:") or origin == "chat_reserved":
+            channel = "chat"
+        elif model_str.startswith("api:"):
+            channel = "api"
+        else:
+            channel = "human"
+        rows.append(dict(
+            id=sid,
+            category=category,
+            provenance=source,
+            origin=origin,
+            book_id=book,
+            author=author,
+            text_source="synthetic" if book == "synthetic" else "book",
+            channel=channel,
+            selected_option_id=label,
+            sentence=msgpack.unpackb(sentence),
+            point=msgpack.unpackb(point),
+        ))
+    return rows
+
+
+def summarize_slots(split_map):
+    stats = {}
+    for split_name, rows in split_map.items():
+        for r in rows:
+            cat, sid = sample_slot(r)
+            slot_key = f"{cat}::{sid}"
+            entry = stats.setdefault(
+                slot_key,
+                dict(
+                    total=0,
+                    splits={},
+                    sources=dict(human=0, verified=0, corrected=0, unverified=0, synthetic=0),
+                ),
+            )
+            entry["total"] += 1
+            entry["splits"][split_name] = entry["splits"].get(split_name, 0) + 1
+            entry["sources"][source_bucket(r)] += 1
+    return dict(sorted(stats.items()))
+
+
+def split(records):
     groups = defaultdict(list)
     totals = Counter()
-    for sid, category, label, source, origin, sentence, point, book, author in db.execute(SQL):
-        row = dict(id=sid, provenance=source, origin=origin, book_id=book, author=author,
-                   selected_option_id=label, sentence=msgpack.unpackb(sentence), point=msgpack.unpackb(point))
-        slot = category, label
-        groups[key(row["sentence"]["sentence_text"])].append((slot, row))
+    eligible_totals = Counter()
+    for row in records:
+        slot = sample_slot(row)
+        sent_key = key(row["sentence"]["sentence_text"])
+        groups[sent_key].append((slot, row))
         totals[slot] += 1
-    goals = {k: round(n * .18) for k, n in totals.items()}
+
+    # 任何包含 synthetic / llm_synth / manual 的句子组强制锁定在 train，绝不进入 val/validation。
+    pinned_sents = {
+        sent_key for sent_key, items in groups.items() if any(is_train_only(r) for _, r in items)
+    }
+    for sent_key, items in groups.items():
+        if sent_key not in pinned_sents:
+            for slot, _ in items:
+                eligible_totals[slot] += 1
+
+    # 预留约 20% 样本用于先导切分（后续按句二分为 val ~10% 与 validation ~10%）。
+    goals = {}
+    for slot, total_n in totals.items():
+        elig_n = eligible_totals[slot]
+        max_hold = max(0, elig_n - 1) if total_n == elig_n else elig_n
+        goals[slot] = min(round(total_n * 0.20), max_hold)
+
     remaining = Counter(goals)
     rng = random.Random(42)
-    order = list(groups)
+    order = [s for s in groups if s not in pinned_sents]
     rng.shuffle(order)
     held = set()
 
     def take(ids):
         counts = Counter(k for i in ids for k, _ in groups[i])
-        if all(n <= remaining[k] for k, n in counts.items()):
+        if counts and all(n <= remaining[k] for k, n in counts.items()):
             held.update(ids)
             remaining.subtract(counts)
 
     for field in ("author", "book_id"):
         buckets = defaultdict(list)
         for i in order:
-            values = {r[field] for _, r in groups[i]}
-            if i not in held and len(values) == 1 and next(iter(values)):
-                buckets[next(iter(values))].append(i)
+            values = {(r.get(field) or "").strip() for _, r in groups[i]}
+            val = next(iter(values)) if len(values) == 1 else ""
+            if i not in held and val:
+                buckets[val].append(i)
         for ids in buckets.values():
             take(ids)
     for i in sorted(order, key=lambda i: min(totals[k] for k, _ in groups[i])):
         if i not in held:
             take([i])
-    result = {"train": [], "validation": []}
-    for i, group in groups.items():
-        result["validation" if i in held else "train"].extend(r for _, r in group)
-    books = {r["book_id"] for r in result["train"]}
-    authors = {(r["author"] or "").strip().casefold() for r in result["train"]}
-    for r in result["validation"]:
-        r["eval_scope"] = ("in_book" if r["book_id"] in books else "same_author"
-                           if (r["author"] or "").strip().casefold() in authors else "cross_author")
-    return result, {f"{k}::{s}": dict(total=n, target=goals[k, s], validation=goals[k, s]-remaining[k, s])
-                    for (k, s), n in totals.items()}
+
+    # 将 held 句子组按槽位平衡二分为 val (~10%, 早停选优) 与 validation (~10%, OOF 校准评估)。
+    held_list = sorted(held, key=lambda i: (min(totals[k] for k, _ in groups[i]), i))
+    val_sents, validation_sents = set(), set()
+    val_counts, validation_counts = Counter(), Counter()
+    for sent_key in held_list:
+        slots_in_sent = [k for k, _ in groups[sent_key]]
+        val_score = sum(val_counts[k] for k in slots_in_sent)
+        eval_score = sum(validation_counts[k] for k in slots_in_sent)
+        if eval_score <= val_score:
+            validation_sents.add(sent_key)
+            validation_counts.update(slots_in_sent)
+        else:
+            val_sents.add(sent_key)
+            val_counts.update(slots_in_sent)
+
+    # 若样本极少导致 val 为空，将 validation 设为兼容回退。
+    if not val_sents and len(validation_sents) >= 2:
+        move_sent = next(iter(validation_sents))
+        validation_sents.remove(move_sent)
+        val_sents.add(move_sent)
+
+    result = {"train": [], "val": [], "validation": []}
+    for sent_key, group in groups.items():
+        if sent_key in val_sents:
+            target_split = "val"
+        elif sent_key in validation_sents:
+            target_split = "validation"
+        else:
+            target_split = "train"
+        result[target_split].extend(r for _, r in group)
+
+    books = {
+        r["book_id"]
+        for r in result["train"]
+        if r.get("book_id") and r.get("book_id") != "synthetic"
+    }
+    authors = {
+        (r.get("author") or "").strip().casefold()
+        for r in result["train"]
+        if (r.get("author") or "").strip()
+    }
+    for split_name in ("val", "validation"):
+        for r in result[split_name]:
+            author_key = (r.get("author") or "").strip().casefold()
+            r["eval_scope"] = (
+                "in_book"
+                if r.get("book_id") in books
+                else "same_author"
+                if author_key and author_key in authors
+                else "cross_author"
+            )
+
+    slot_summary = summarize_slots(result)
+    for (k, s), n in totals.items():
+        slot_key = f"{k}::{s}"
+        if slot_key in slot_summary:
+            slot_summary[slot_key]["target_held"] = goals[k, s]
+            slot_summary[slot_key]["val"] = slot_summary[slot_key]["splits"].get("val", 0)
+            slot_summary[slot_key]["validation"] = slot_summary[slot_key]["splits"].get("validation", 0)
+    return result, slot_summary
 
 
 def distillation(db, archive, excluded, target):
     # 按书籍、单元、逻辑句顺序读取，同句多个裁决点共享一份上下文。
     from itertools import groupby
-    genres = [("轻小说 网络小说", .38), ("现代小说 推理小说 历史小说", .25),
-              ("百科 说明文 法律条文 行政说明 新闻 旅行指南 博客", .20), ("散文 随笔 传记", .17)]
+    import msgpack
+
+    genres = [
+        ("轻小说 网络小说", 0.36),
+        ("现代小说 推理小说 历史小说", 0.24),
+        ("百科 说明文 法律条文 行政说明 新闻 旅行指南 博客", 0.19),
+        ("散文 随笔 传记", 0.16),
+    ]
+    known_genres = [g for names, _ in genres for g in names.split()]
     blocked = {h for h, in db.execute("SELECT DISTINCT sentence_hash FROM pool WHERE split!='train'")}
-    query = """SELECT s.book,coalesce(s.context_version,s.version),s.unit,s.sentence,s.sentence_hash,s.id
-               FROM pool s WHERE s.split='train' AND s.status='pending' AND s.layer!='attachment'
-               AND s.genre IN ({}) AND s.book NOT IN (SELECT book FROM corpus WHERE split!='train')
+    base_where = """FROM pool s WHERE s.split='train' AND s.status='pending'
+               AND s.stale!=2 AND s.layer!='attachment' AND s.book!='synthetic'
+               AND s.book NOT IN (SELECT book FROM corpus WHERE split!='train')
                AND lower(trim(coalesce(s.author,''))) NOT IN
-               (SELECT lower(trim(author)) FROM corpus WHERE split!='train' AND trim(author)!='')
-               ORDER BY 1,2,3,4"""
+               (SELECT lower(trim(author)) FROM corpus WHERE split!='train' AND trim(author)!='')"""
+    query_in = (
+        "SELECT s.book,coalesce(s.context_version,s.version),s.unit,s.sentence,s.sentence_hash,s.id "
+        + base_where
+        + " AND s.genre IN ({}) ORDER BY 1,2,3,4"
+    )
+    query_other = (
+        "SELECT s.book,coalesce(s.context_version,s.version),s.unit,s.sentence,s.sentence_hash,s.id "
+        + base_where
+        + " AND (s.genre IS NULL OR s.genre NOT IN ({})) ORDER BY 1,2,3,4"
+    )
+
     surfaces = bytearray()
     stats = {}
+    by_category = Counter()
     count = 0
+    total_points = 0
+
+    buckets = [(names, round(target * share), query_in, names.split()) for names, share in genres]
+    buckets.append(("其他体裁", None, query_other, known_genres))
+
     with archive.open("data/unlabeled_distill.jsonl", "w") as stream:
-        for names, share in genres:
-            args = names.split()
-            groups = [list(g) for _, g in groupby(db.execute(query.format(",".join("?"*len(args))), args),
-                                                  lambda r: r[:4])]
+        for names, quota, sql_tpl, args in buckets:
+            if quota is None:
+                quota = max(round(target * 0.05), max(0, target - total_points))
+            groups = [
+                list(g)
+                for _, g in groupby(
+                    db.execute(sql_tpl.format(",".join("?" * len(args))), args),
+                    lambda r: r[:4],
+                )
+            ]
             random.Random(42).shuffle(groups)
             n = sentences = 0
             for group in groups:
-                if n >= round(target * share) and count >= 700000:
+                if n >= quota and count >= 700000:
                     break
                 book, version, unit, idx, h, _ = group[0]
                 if h and h in blocked:
                     continue
-                payload = db.execute("SELECT payload FROM contexts WHERE book=? AND version=? AND unit=? AND sentence=?",
-                                     (book, version, unit, idx)).fetchone()
+                payload = db.execute(
+                    "SELECT payload FROM contexts WHERE book=? AND version=? AND unit=? AND sentence=?",
+                    (book, version, unit, idx),
+                ).fetchone()
                 if not payload:
                     continue
                 sentence = msgpack.unpackb(payload[0])
                 text = key(sentence["sentence_text"])
                 if text in excluded:
                     continue
-                if n >= round(target * share):
+                if n >= quota:
                     for token in sentence["tokens"]:
-                        surfaces.extend((token["surface"]+"\n").encode())
+                        surfaces.extend((token["surface"] + "\n").encode())
                         count += 1
                     continue
-                points = [msgpack.unpackb(p) for p, in db.execute(
-                    "SELECT point FROM sample_payloads WHERE sample_id IN (" + ",".join("?"*len(group)) + ")",
-                    [r[-1] for r in group])]
+                points = [
+                    msgpack.unpackb(p)
+                    for p, in db.execute(
+                        "SELECT point FROM sample_payloads WHERE sample_id IN (" + ",".join("?" * len(group)) + ")",
+                        [r[-1] for r in group],
+                    )
+                ]
                 points = [p for p in points if p["kind"] == "select_sense" and p["initial_tier"] == "fast_local"]
                 if not points:
                     continue
                 excluded.add(text)
-                stream.write((json.dumps(dict(sentence=sentence, points=points), ensure_ascii=False,
-                                         separators=(",", ":"))+"\n").encode())
+                stream.write(
+                    (json.dumps(dict(sentence=sentence, points=points), ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+                )
+                for p in points:
+                    opts = p.get("options") or []
+                    if opts and opts[0].get("global_slot_key"):
+                        by_category[opts[0]["global_slot_key"].split("::", 1)[0]] += 1
                 for token in sentence["tokens"]:
                     if count < 2000000:
-                        surfaces.extend((token["surface"]+"\n").encode())
+                        surfaces.extend((token["surface"] + "\n").encode())
                         count += 1
                 sentences += 1
                 n += len(points)
+            total_points += n
             stats[names] = dict(sentences=sentences, points=n)
             print(names, stats[names], flush=True)
     archive.writestr("data/surfaces.txt", surfaces)
-    return dict(genres=stats, surfaces=count)
+    return dict(genres=stats, by_category=dict(sorted(by_category.items())), total_points=total_points, surfaces=count)
 
 
 def main():
@@ -140,31 +351,50 @@ def main():
     parser.add_argument("--db", type=Path)
     parser.add_argument("--out", type=Path, default=OUTPUT)
     parser.add_argument("--sets", type=Path, help="工作台正式导出目录")
+    parser.add_argument("--pilot-pool", type=Path, help="Rust 侧导出的先导候选池 JSONL")
+    parser.add_argument("--include-synth", action="store_true", help="无 --pilot-pool 时的 SQLite 回退参数")
+    parser.add_argument("--include-manual", action="store_true", help="无 --pilot-pool 时的 SQLite 回退参数")
     parser.add_argument("--points", type=int, default=200000)
     args = parser.parse_args()
     OUTPUT = args.out
     path = args.db or Path(os.environ["APPDATA"]) / "com.readux.app/annotations.sqlite"
-    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)
+    db = sqlite3.connect(path.as_uri() + "?mode=ro", uri=True) if path.exists() else None
     OUTPUT.mkdir(parents=True, exist_ok=True)
     excluded = set()
-    summary = {}
+    summary = {"mode": "formal" if args.sets else "pilot"}
     with zipfile.ZipFile(OUTPUT / "round1.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
         if args.sets:
+            formal_splits = {}
             for split_name in ("train", "calibration", "blind_test"):
                 file = args.sets / (split_name + ".jsonl")
-                with file.open("rb") as src, z.open("data/"+file.name, "w") as dest:
+                rows = []
+                with file.open("rb") as src, z.open("data/" + file.name, "w") as dest:
                     for line in src:
-                        excluded.add(key(json.loads(line)["sentence"]["sentence_text"]))
+                        if not line.strip():
+                            continue
+                        obj = json.loads(line)
+                        excluded.add(key(obj["sentence"]["sentence_text"]))
+                        rows.append(obj)
                         dest.write(line)
+                formal_splits[split_name] = rows
+            summary["splits"] = {k: len(v) for k, v in formal_splits.items()}
+            summary["slots"] = summarize_slots(formal_splits)
         else:
-            data, summary["slots"] = split(db)
+            if args.pilot_pool:
+                records = load_pilot_pool_jsonl(args.pilot_pool)
+            elif db is not None:
+                records = load_pilot_pool_sqlite(db, args.include_synth, args.include_manual)
+            else:
+                raise FileNotFoundError("需要提供 --pilot-pool 或可访问的 --db")
+            data, summary["slots"] = split(records)
+            summary["splits"] = {k: len(v) for k, v in data.items()}
             for name, samples in data.items():
                 print(name, len(samples), flush=True)
                 with z.open(f"data/{name}.jsonl", "w") as dest:
                     for r in samples:
                         excluded.add(key(r["sentence"]["sentence_text"]))
-                        dest.write((json.dumps(r, ensure_ascii=False)+"\n").encode())
-        if args.points:
+                        dest.write((json.dumps(r, ensure_ascii=False) + "\n").encode())
+        if args.points and db is not None:
             summary["pool"] = distillation(db, z, excluded, args.points)
         z.writestr("summary.json", json.dumps(summary, ensure_ascii=False, indent=2).encode())
         z.write(COMPILED / "construction_matcher.json", "construction_matcher.json")
@@ -176,9 +406,35 @@ def main():
 
 def notebook(formal=False):
     cells = []
+
     def code(source):
-        cells.append(dict(cell_type="code", metadata={}, execution_count=None, outputs=[],
-                          source=source.splitlines(keepends=True)))
+        cells.append(dict(
+            cell_type="code",
+            metadata={},
+            execution_count=None,
+            outputs=[],
+            source=source.splitlines(keepends=True),
+        ))
+
+    code(f"""# === 实验配置（可直接修改，无需重新打包上传 ZIP） ===
+FORMAL_MODE = {formal}
+TEACHER_BACKBONES = [
+    "sbintuitions/modernbert-ja-310m",
+    "tohoku-nlp/bert-large-japanese-v2",
+]
+TEACHER_STRUCTURE = False      # 是否给教师注入 upos/deprel/quote_depth 残差
+TEACHER_EPOCHS = 12
+TEACHER_BATCH = 32
+TEACHER_TOKENS = 4096
+TEACHER_PATIENCE = 3
+
+ROUTES = "AB"                  # "AB" / "A" / "B"
+VOCAB_SIZE = 24000             # 24000 / 32000
+STUDENT_EPOCHS = 18
+STUDENT_A_LAYERS = None        # None 保留 10 层；可设 8 做剪层延迟对照
+STUDENT_A_LR = 2.5e-5
+STUDENT_A_WARMUP_EPOCHS = 2
+""")
 
     code("""import zipfile, sys, subprocess, os, shutil, tempfile
 from pathlib import Path
@@ -198,26 +454,70 @@ def run(*args):
             log.write(line)
         if proc.wait():
             raise subprocess.CalledProcessError(proc.returncode, args)
-run("-m","pip","install","transformers==4.57.6","onnx","onnxruntime","scikit-learn","scipy","orjson")
+run("-m","pip","install","transformers==4.57.6","sentencepiece","onnx","onnxruntime","scikit-learn","scipy","orjson")
 """)
-    code(f"""mode = {[] if formal else ["--validation"]}
-run("prep_corpus.py","data","out","--matcher","construction_matcher.json","--route","AB",*mode)
+
+    code("""mode = [] if FORMAL_MODE else ["--validation"]
+teacher_extra = ["--teacher-structure"] if TEACHER_STRUCTURE else []
+layer_extra = ["--layers", str(STUDENT_A_LAYERS)] if STUDENT_A_LAYERS else []
+
+if len(TEACHER_BACKBONES) > 1:
+    run("compare_teachers.py", "data", "out",
+        "--matcher", "construction_matcher.json",
+        "--route", ROUTES, "--vocab", str(VOCAB_SIZE),
+        "--epochs", str(TEACHER_EPOCHS), "--batch", str(TEACHER_BATCH),
+        "--tokens", str(TEACHER_TOKENS), "--patience", str(TEACHER_PATIENCE),
+        "--backbones", *TEACHER_BACKBONES,
+        "--finalize", *teacher_extra, *layer_extra, *mode)
+else:
+    run("prep_corpus.py", "data", "out",
+        "--matcher", "construction_matcher.json",
+        "--backbone", TEACHER_BACKBONES[0],
+        "--route", ROUTES, "--vocab", str(VOCAB_SIZE),
+        *layer_extra, *mode)
+    run("train_teacher.py", "data", "out",
+        "--epochs", str(TEACHER_EPOCHS), "--batch", str(TEACHER_BATCH),
+        "--tokens", str(TEACHER_TOKENS), "--patience", str(TEACHER_PATIENCE),
+        *teacher_extra)
 """)
-    code('run("train_teacher.py","data","out")')
-    code('run("extract_teacher_cache.py","data","out")')
-    code('run("parallel_ab.py","data","out",*mode)')
+
+    code('run("extract_teacher_cache.py", "data", "out")')
+
+    code("""ab_args = [
+    "--routes", ROUTES,
+    "--epochs", str(STUDENT_EPOCHS),
+    "--a-lr", str(STUDENT_A_LR),
+    "--a-warmup-epochs", str(STUDENT_A_WARMUP_EPOCHS),
+]
+run("parallel_ab.py", "data", "out", *ab_args, *mode)
+""")
+
     code("""with zipfile.ZipFile("round1-result.zip","w",zipfile.ZIP_DEFLATED) as z:
-    for folder in [Path("out"),Path("out/A")]:
-        for p in [*folder.glob("*.json*"), *(folder/"system1_v1").iterdir()]:
+    folders = [Path("out")]
+    if (Path("out/A")).exists():
+        folders.append(Path("out/A"))
+    for folder in folders:
+        for p in folder.glob("*.json*"):
             if p.name != "audit_rows.json":
                 z.write(p)
-    z.write("summary.json")
-    z.write("run.log")
+        pkg = folder / "system1_v1"
+        if pkg.exists():
+            for p in pkg.iterdir():
+                z.write(p)
+    if Path("summary.json").exists():
+        z.write("summary.json")
+    if Path("run.log").exists():
+        z.write("run.log")
 shutil.copy2("round1-result.zip", root / "round1-AB-result.zip")
 from google.colab import files
 files.download("round1-result.zip")""")
-    doc = dict(nbformat=4, nbformat_minor=0, cells=cells,
-               metadata=dict(accelerator="GPU", kernelspec=dict(name="python3", display_name="Python 3")))
+
+    doc = dict(
+        nbformat=4,
+        nbformat_minor=0,
+        cells=cells,
+        metadata=dict(accelerator="GPU", kernelspec=dict(name="python3", display_name="Python 3")),
+    )
     (OUTPUT / "round1.ipynb").write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
 
 

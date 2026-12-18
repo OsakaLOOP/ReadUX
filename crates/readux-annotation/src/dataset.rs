@@ -35,6 +35,23 @@ fn is_valid_single_split(split: &str) -> bool {
     matches!(split, "train" | "calibration" | "blind_test")
 }
 
+fn enrich_export_sample(sample: &mut Value) {
+    let is_synth_book = sample["book_id"].as_str() == Some("synthetic");
+    sample["text_source"] = json!(if is_synth_book { "synthetic" } else { "book" });
+    let ch = match sample["channel"].as_str() {
+        Some("chat") => "chat",
+        Some("api") => "api",
+        _ => {
+            if sample["origin"].as_str() == Some("chat_reserved") {
+                "chat"
+            } else {
+                "human"
+            }
+        }
+    };
+    sample["channel"] = json!(ch);
+}
+
 impl Workspace {
     /// 新增或更新书籍的作者、体裁与数据集归属（支持 train/calibration/blind_test/mixed）。
     pub fn register(&self, book: &str, author: &str, genre: &str, split: &str) -> Result<()> {
@@ -633,7 +650,7 @@ impl Workspace {
             let mut skipped_unmatched = 0usize;
             for split in ["blind_test", "calibration", "train"] {
                 let mut query = db.prepare(
-                    "SELECT id FROM pool WHERE split=?1 AND selected IS NOT NULL AND (
+                    "SELECT id FROM pool WHERE split=?1 AND selected IS NOT NULL AND layer!='attachment' AND (
                      (split IN ('calibration','blind_test') AND status='confirmed' AND provenance!='llm_synth'
                       AND (origin='random' OR (?4 AND origin IN ('manual','legacy'))))
                      OR (split='train' AND (origin IN ('random','synthesis') OR (?2 AND origin IN ('manual','legacy')))
@@ -647,7 +664,7 @@ impl Workspace {
                     params![split, include_manual, include_synth, include_manual_eval],
                     |r| r.get::<_, i64>(0),
                 )? {
-                    let sample = Self::sample(db, "", id?)?;
+                    let mut sample = Self::sample(db, "", id?)?;
                     if sample["stale"] == 2 || sample["unmatched"] == true {
                         skipped_unmatched += 1;
                         continue;
@@ -656,6 +673,7 @@ impl Workspace {
                         skipped_option_missing += 1;
                         continue;
                     }
+                    enrich_export_sample(&mut sample);
                     let sent_text = sample["sentence"]["sentence_text"]
                         .as_str()
                         .unwrap_or_default();
@@ -802,6 +820,93 @@ impl Workspace {
                     "same_author": blind_scopes[1],
                     "cross_author": blind_scopes[2]
                 }
+            }))
+        })
+    }
+
+    /// 导出先导模式候选池（复用目录叠加、stale/option_missing/attachment 校验与跨集句子隔离）。
+    pub fn export_pilot_pool(
+        &self,
+        dir: &Path,
+        include_synth: bool,
+        include_manual: bool,
+    ) -> Result<Value> {
+        fs::create_dir_all(dir)?;
+        self.with_read_db(|db| {
+            let mut eval_sents = HashSet::new();
+            {
+                let mut eval_stmt = db.prepare(
+                    "SELECT id FROM pool
+                     WHERE split IN ('calibration','blind_test')
+                       AND status='confirmed' AND stale!=2 AND layer!='attachment'",
+                )?;
+                for id in eval_stmt.query_map([], |r| r.get::<_, i64>(0))? {
+                    if let Ok(sample) = Self::sample(db, "", id?) {
+                        let sent_text = sample["sentence"]["sentence_text"]
+                            .as_str()
+                            .unwrap_or_default();
+                        if !sent_text.is_empty() {
+                            eval_sents.insert(normalize_sentence_key(sent_text));
+                        }
+                    }
+                }
+            }
+
+            let mut query = db.prepare(
+                "SELECT id FROM pool
+                 WHERE split='train' AND status='confirmed' AND selected IS NOT NULL
+                   AND stale!=2 AND layer!='attachment'
+                   AND (origin IN ('random','synthesis') OR (?1 AND origin IN ('manual','legacy')))
+                   AND (provenance IN ('human','assisted','llm_verified','llm_corrected','llm_assist','legacy')
+                        OR (?2 AND origin='synthesis' AND provenance='llm_synth'))
+                   AND (sentence_hash=0 OR sentence_hash NOT IN (
+                        SELECT sentence_hash FROM pool
+                        WHERE split IN ('calibration','blind_test') AND sentence_hash!=0))
+                 ORDER BY category,book,offset,id",
+            )?;
+
+            let mut kept = Vec::new();
+            let mut skipped_option_missing = 0usize;
+            let mut skipped_unmatched = 0usize;
+            let mut overlap_dropped = 0usize;
+
+            for id in query.query_map(params![include_manual, include_synth], |r| r.get::<_, i64>(0))? {
+                let mut sample = Self::sample(db, "", id?)?;
+                if sample["stale"] == 2 || sample["unmatched"] == true {
+                    skipped_unmatched += 1;
+                    continue;
+                }
+                if sample["option_missing"] == true {
+                    skipped_option_missing += 1;
+                    continue;
+                }
+                let sent_text = sample["sentence"]["sentence_text"]
+                    .as_str()
+                    .unwrap_or_default();
+                if eval_sents.contains(&normalize_sentence_key(sent_text)) {
+                    overlap_dropped += 1;
+                    continue;
+                }
+                enrich_export_sample(&mut sample);
+                kept.push(sample);
+            }
+
+            let path = dir.join("pilot_pool.jsonl");
+            let mut out = BufWriter::new(File::create(&path)?);
+            for item in &kept {
+                serde_json::to_writer(&mut out, item)?;
+                writeln!(out)?;
+            }
+            out.flush()?;
+
+            Ok(json!({
+                "count": kept.len(),
+                "path": path.to_string_lossy(),
+                "skipped": {
+                    "option_missing": skipped_option_missing,
+                    "unmatched": skipped_unmatched
+                },
+                "overlap_dropped": overlap_dropped
             }))
         })
     }

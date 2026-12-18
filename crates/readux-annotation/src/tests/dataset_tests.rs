@@ -700,3 +700,62 @@ fn parallel_chat_batches_draw_disjoint_and_auto_import_routes_by_batch_id() {
     assert_eq!(rem_map.get(&b2), Some(&1));
     assert_eq!(rem_map.get(&b3), Some(&2));
 }
+
+
+#[test]
+fn export_pilot_pool_respects_flags_excludes_attachment_and_enriches_metadata() {
+    let tmp = TempWorkspace::new("readux_ann_pilot_pool");
+    let work = &tmp.work;
+    work.open("book_train", "家で本を読む。外で走る。学校で学ぶ。公園で遊ぶ。").unwrap();
+    work.register("book_train", "author_a", "novel", "train").unwrap();
+    for id in 1..=4i64 {
+        seed_sample(work, "book_train", id, &format!("dec_t_{id}"));
+    }
+
+    // 1: human random, 2: unverified chat llm_synth, 3: manual human, 4: attachment (must be excluded)
+    let db = work.db().unwrap();
+    db.execute(
+        "UPDATE samples SET status='confirmed', selected='loc', origin='random', provenance='human' WHERE id=1",
+        [],
+    ).unwrap();
+    db.execute(
+        "UPDATE samples SET status='confirmed', selected='loc', origin='synthesis', provenance='llm_synth', model='chat:gpt-test' WHERE id=2",
+        [],
+    ).unwrap();
+    db.execute(
+        "UPDATE samples SET status='confirmed', selected='loc', origin='manual', provenance='human' WHERE id=3",
+        [],
+    ).unwrap();
+    db.execute(
+        "UPDATE samples SET status='confirmed', selected='loc', origin='random', provenance='human', layer='attachment' WHERE id=4",
+        [],
+    ).unwrap();
+    drop(db);
+
+    let out_strict = tmp.dir.join("pilot_strict");
+    let res_strict = work.export_pilot_pool(&out_strict, false, false).unwrap();
+    assert_eq!(res_strict["count"], 1, "strict pilot pool should only include reviewed random non-attachment sample");
+
+    let out_all = tmp.dir.join("pilot_all");
+    let res_all = work.export_pilot_pool(&out_all, true, true).unwrap();
+    assert_eq!(res_all["count"], 3, "pilot pool with synth+manual should include 3 non-attachment samples");
+
+    let lines: Vec<Value> = std::fs::read_to_string(out_all.join("pilot_pool.jsonl"))
+        .unwrap()
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap())
+        .collect();
+    assert_eq!(lines.len(), 3);
+    assert!(lines.iter().all(|r| r["layer"] != "attachment"));
+    assert!(lines.iter().all(|r| r["text_source"] == "book"));
+    let chat_row = lines.iter().find(|r| r["id"] == 2).unwrap();
+    assert_eq!(chat_row["channel"], "chat");
+    let human_row = lines.iter().find(|r| r["id"] == 1).unwrap();
+    assert_eq!(human_row["channel"], "human");
+
+    // 正式导出同样排除 attachment 并补齐 text_source/channel
+    let out_formal = tmp.dir.join("formal");
+    std::fs::create_dir_all(&out_formal).unwrap();
+    let res_formal = work.export_sets_with_options(&out_formal, true, true, false).unwrap();
+    assert_eq!(res_formal["train"], 3, "formal export should also exclude attachment layer");
+}

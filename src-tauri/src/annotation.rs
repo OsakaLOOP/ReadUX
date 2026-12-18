@@ -417,9 +417,11 @@ pub(crate) async fn annotation_request(
                     if let Some(mode) = colab {
                         let formal = mode == "formal";
                         let sets = dir.join("data");
+                        std::fs::create_dir_all(&sets)?;
                         if formal {
-                            std::fs::create_dir_all(&sets)?;
                             work.export_sets_with_options(&sets, include_synth, include_manual, false)?;
+                        } else {
+                            work.export_pilot_pool(&sets, include_synth, include_manual)?;
                         }
                         let mut repo = root();
                         if !repo.join("scripts/system1/round1.py").is_file() {
@@ -433,6 +435,8 @@ pub(crate) async fn annotation_request(
                                 .arg(work.db_path()).arg("--out").arg(&dir);
                             if formal {
                                 command.arg("--sets").arg(&sets);
+                            } else {
+                                command.arg("--pilot-pool").arg(sets.join("pilot_pool.jsonl"));
                             }
                             #[cfg(windows)]
                             {

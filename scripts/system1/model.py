@@ -86,16 +86,26 @@ class Attachment(nn.Module):
 class Heads(nn.Module):
     def __init__(self, width=256):
         super().__init__()
-        self.sense = nn.Sequential(nn.Linear(width * 4, 256), nn.SiLU(), nn.Linear(256, 256))
+        self.sense = nn.Sequential(
+            nn.LayerNorm(width * 4),
+            nn.Linear(width * 4, 256),
+            nn.SiLU(),
+            nn.Dropout(0.1),
+            nn.Linear(256, 256),
+        )
         self.attachment = Attachment(width)
 
 
 class Student(nn.Module):
-    def __init__(self, size=24000, modern=None):
+    def __init__(self, size=24000, modern=None, *, eager=False, dropout=0.05):
         super().__init__()
         if modern:
             from prune_modernbert import ModernEncoder
-            self.encoder = ModernEncoder(modern)
+            self.encoder = ModernEncoder(
+                modern,
+                attn_implementation="eager" if eager else "sdpa",
+                dropout=0.0 if eager else dropout,
+            )
         else:
             self.encoder = Encoder(size)
         self.heads = Heads()

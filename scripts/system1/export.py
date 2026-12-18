@@ -34,16 +34,16 @@ def train_tokenizer(surfaces):
     from collections import Counter
     import math
     counts = Counter(surfaces)
-    tokenizer.train_from_iterator((w for w,n in counts.items() for _ in range(n)), trainer)
+    tokenizer.train_from_iterator((w for w, n in counts.items() for _ in range(n)), trainer)
     spec = json.loads(tokenizer.to_str())
     vocab = spec["model"]["vocab"]
-    used = {w for w,_ in vocab}
+    used = {w for w, _ in vocab}
     total = sum(counts.values())
-    for word,n in counts.most_common():
-        if len(vocab)>=24000:
+    for word, n in counts.most_common():
+        if len(vocab) >= 24000:
             break
         if word and word not in used:
-            vocab.append([word,math.log(n/total)])
+            vocab.append([word, math.log(n / total)])
     spec["model"]["byte_fallback"] = True
     # 字节槽仅用于未登录字符。原文中的字面量应按普通文本切分。
     spec["added_tokens"] = []
@@ -121,7 +121,7 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    student = Student(state.get("size", 24000), state.get("modern"))
+    student = Student(state.get("size", 24000), state.get("modern"), eager=True)
     student.load_state_dict(state["student"])
     export(student, Tokenizer.from_str(state["tokenizer"]), state["slots"],
            state["temperatures"], state["resolver_id"], args.directory, state.get("calibration"))
