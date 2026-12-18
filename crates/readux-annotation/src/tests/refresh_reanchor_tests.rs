@@ -101,6 +101,7 @@ fn open_plan_tolerates_book_edit_and_reanchor_migrates_edited_samples() {
             "np_to_vp",
         );
         let point = DecisionPoint {
+            routing: Default::default(),
             decision_id: format!("d_{id}"),
             anchor_id: anchor_id.clone(),
             analysis_sig: String::new(),
@@ -331,6 +332,7 @@ fn anchor_id_reconcile_skips_unchanged_and_preserves_manual_edits_across_option_
     let build_artifact = |opts: &[&str], head: [usize; 2], branch: Option<&str>| {
         let mut engine = readux_nlp::disambiguation::NoOpDisambiguationEngine;
         let mut point = DecisionPoint {
+            routing: Default::default(),
             decision_id: String::new(),
             anchor_id: String::new(),
             analysis_sig: String::new(),

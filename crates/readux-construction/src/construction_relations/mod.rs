@@ -44,12 +44,17 @@ pub(crate) fn build_relation_explanations_with_dormant(
     phrase: &PhraseArtifact,
     occurrences: &[ConstructionOccurrence],
     rules: &[RelationRuleSpec],
+    policies: &HashMap<&str, &crate::construction::InternalRelationPolicy>,
 ) -> (
     Vec<RelationExplanation>,
     Vec<(String, RelationExplanation)>,
     Vec<SuppressedRelationDiagnostic>,
+    Vec<(String, RelationExplanation)>,
 ) {
-    let helper = RelContext::new(text, source_tokens, morphemes, morphology, phrase, occurrences, rules);
+    let mut helper = RelContext::new(text, source_tokens, morphemes, morphology, phrase, occurrences, rules);
+    helper.internal_owners.extend(occurrences.iter()
+        .filter(|o| policies.contains_key(o.rule_id.as_str()))
+        .map(|o| o.id.as_str()));
     let mut out: Vec<RelationExplanation> = Vec::new();
     let mut dormant: Vec<(String, RelationExplanation)> = Vec::new();
     let mut covered_bunsetsu_edges: HashSet<(String, String)> = HashSet::new();
@@ -128,7 +133,23 @@ pub(crate) fn build_relation_explanations_with_dormant(
 
     out.sort_by_key(|r| (r.source_range[0], r.representative_range[0], r.target_range[0]));
     let suppressed = helper.suppressed.into_inner();
-    (out, dormant, suppressed)
+    let mut internal = helper.chain_internal.into_inner();
+    dormant.retain(|(id, rel)| {
+        let Some(owner) = occurrences.iter().find(|o| o.id == *id) else { return false };
+        if let Some(policy) = policies.get(owner.rule_id.as_str()) {
+            if policy.entry_ids.is_empty() || policy.entry_ids.contains(&rel.entry_id) {
+                let mut inner = rel.clone();
+                if let Some(sense) = policy.sense_overrides.get(&rel.entry_id) {
+                    inner.resolved_sense_id = Some(sense.clone());
+                } else if !inner.candidate_sense_ids.is_empty() {
+                    inner.resolved_sense_id = None;
+                }
+                internal.push((id.clone(), inner));
+            }
+        }
+        RelContext::is_splittable_occurrence(owner)
+    });
+    (out, dormant, suppressed, internal)
 }
 
 /// 为 L7 中的所有有意义句法边生成 L9 子域 B/D `RelationExplanation` 列表。
@@ -150,6 +171,7 @@ pub(crate) fn build_relation_explanations(
         phrase,
         occurrences,
         rules,
+        &HashMap::new(),
     )
     .0
 }
@@ -159,6 +181,8 @@ pub(crate) fn build_relation_explanations(
 // ============================================================================
 
 struct RelContext<'a> {
+    chain_internal: RefCell<Vec<(String, RelationExplanation)>>,
+    internal_owners: HashSet<&'a str>,
     chars: Vec<char>,
     source_tokens: &'a [ProviderToken],
     morphemes: &'a [MorphemeToken],
@@ -237,6 +261,8 @@ impl<'a> RelContext<'a> {
             bunsetsu_by_id,
             chain_by_id,
             morpheme_to_l4_ops,
+            internal_owners: HashSet::new(),
+            chain_internal: RefCell::new(Vec::new()),
             suppressed: RefCell::new(Vec::new()),
         }
     }

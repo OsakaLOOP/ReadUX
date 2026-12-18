@@ -263,8 +263,34 @@ impl<'a> Pipeline<'a> {
                 }
                 p.decision_id = hash.finish_hex();
             }
-            let mut outcomes = self.engine.resolve(input, batch);
+            batch.sort_by_key(|p| p.routing != DecisionRouting::RuntimeDisambiguate);
+            let runtime = batch.partition_point(|p| p.routing == DecisionRouting::RuntimeDisambiguate);
+            let mut outcomes = if runtime == 0 {
+                Vec::new()
+            } else {
+                self.engine.resolve(input, &batch[..runtime])
+            };
             for point in batch.iter() {
+                if point.routing != DecisionRouting::RuntimeDisambiguate {
+                    let outcome = point.options.iter().find(|o| o.is_fallback).map(|o| DecisionOutcome {
+                        decision_id: point.decision_id.clone(),
+                        selected_option_id: o.option_id.clone(),
+                        confidence: 1.0,
+                        option_scores: Vec::new(),
+                        resolved_by: if point.routing == DecisionRouting::RuleObserved {
+                            "l9_rule"
+                        } else {
+                            "l9_construction"
+                        }.into(),
+                    });
+                    self.artifact.decisions.push(DecisionRecord {
+                        point: point.clone(),
+                        tier: point.initial_tier,
+                        outcome,
+                        applied: false,
+                    });
+                    continue;
+                }
                 let outcome = outcomes
                     .iter()
                     .position(|o| {
@@ -467,6 +493,7 @@ mod tests {
 
     fn sample_point(idx: usize, option_order: [&str; 2]) -> DecisionPoint {
         DecisionPoint {
+            routing: Default::default(),
             decision_id: String::new(),
             anchor_id: String::new(),
             analysis_sig: String::new(),

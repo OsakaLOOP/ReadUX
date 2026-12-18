@@ -1,56 +1,4 @@
 use super::*;
-use readux_nlp::disambiguation::{DecisionKind, DecisionRecord};
-
-/// 谓语内部的「は」有时没有独立的格关系。沿用人工标记和实际词素，义项留给审核决定。
-fn marked_ha(out: &AnnotationL9Output, range: [usize; 2]) -> Result<DecisionRecord> {
-    let entry = "relation.case.ha";
-    let rule = "r1.case.ha";
-    let (tier, options) =
-        readux_construction::construction::active_rule_disambiguation(rule, entry)
-            .ok_or("当前目录缺少「は」的义项")?;
-    let (i, sentence, index) = out
-        .disambiguation
-        .sentences
-        .iter()
-        .enumerate()
-        .find_map(|(i, s)| {
-            s.tokens
-                .iter()
-                .position(|t| t.char_range == range && t.surface == "は")
-                .map(|index| (i, s, index))
-        })
-        .ok_or("标记位置没有独立的「は」词素")?;
-    let dep = sentence.morpheme_start + index;
-    let id = format!("marked:{entry}:{}", range[0]);
-    let point = DecisionPoint {
-        decision_id: id.clone(),
-        anchor_id: String::new(),
-        analysis_sig: String::new(),
-        branch_id: None,
-        target: DecisionTarget::L9Relation {
-            relation_id: id,
-            l7_ref_id: String::new(),
-            rule_id: rule.into(),
-            entry_id: entry.into(),
-        },
-        kind: DecisionKind::SelectSense,
-        initial_tier: tier,
-        logical_sentence_idx: i,
-        dep_morpheme_range: [dep, dep + 1],
-        head_morpheme_range: None,
-        target_char_range: range,
-        head_char_range: None,
-        candidate_heads: Vec::new(),
-        quote_depth: sentence.tokens[index].quote_depth,
-        options,
-    };
-    Ok(DecisionRecord {
-        point,
-        outcome: None,
-        tier,
-        applied: false,
-    })
-}
 
 fn analyze_example(
     service: &dyn AnnotationAnalyzer,
@@ -67,10 +15,7 @@ fn analyze_example(
     let (before, rest) = sentence.split_once('【').ok_or("缺少【目标】")?;
     let (target, after) = rest.split_once('】').ok_or("缺少右括号】")?;
     let start = prev.chars().count() + before.chars().count();
-    let mut range = [start, start + target.chars().count()];
-    if category == "relation.case.ha" && target.ends_with('は') {
-        range[0] = range[1] - 1;
-    }
+    let range = [start, start + target.chars().count()];
     let text = format!("{prev}{before}{target}{after}{next}");
     let input = readux_nlp::prepare::prepare_text(&text);
     let routing = readux_nlp::routing::route_text(&input.text, Default::default());
@@ -91,10 +36,7 @@ fn analyze_example(
     if decisions.len() > 1 && decisions.iter().any(|d| d.point.target_char_range == range) {
         decisions.retain(|d| d.point.target_char_range == range);
     }
-    if decisions.is_empty() && category == "relation.case.ha" {
-        let record = marked_ha(&out, range)?;
-        out.disambiguation.decisions.push(record);
-    } else if let [record] = decisions.as_mut_slice() {
+    if let [record] = decisions.as_mut_slice() {
         Workspace::overlay_point_from_catalog(&mut record.point);
     } else if decisions.is_empty() {
         return Err(format!("标记「{target}」内未识别到条目 {category}").into());

@@ -101,6 +101,15 @@ pub struct SentenceInput {
     pub nested_coordination: bool,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum DecisionRouting {
+    #[default]
+    RuntimeDisambiguate,
+    RuleObserved,
+    ConstructionInternal,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DecisionPoint {
     pub decision_id: String,
@@ -121,6 +130,8 @@ pub struct DecisionPoint {
     pub candidate_heads: Vec<CandidateHeadOption>,
     pub quote_depth: u8,
     pub options: Vec<DecisionOption>,
+    #[serde(default)]
+    pub routing: DecisionRouting,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

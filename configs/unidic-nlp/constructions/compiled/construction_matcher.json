@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "4b390925242016c1",
-  "catalog_generated_at": 16,
+  "catalog_revision": "40165c4504beae57",
+  "catalog_generated_at": 17,
   "entry_revisions": {
     "construction.aida_ni": "88ccd6d1e1552c52",
     "construction.amari": "0ee985289bb7dec4",
@@ -79,7 +79,7 @@
     "construction.koto_ni_natteiru": "b7846afa37137ea6",
     "construction.koto_ni_shiteiru": "24d6403791f84233",
     "construction.koto_ni_suru": "37fab6e7a4afb6d1",
-    "construction.koto_wa_nai": "5674ec521d347bde",
+    "construction.koto_wa_nai": "28718e3cf65c6e51",
     "construction.kuchi_kara_demakase": "ab8ef5822eeccebb",
     "construction.kuchi_wo_hiraku": "c547578e8515f26b",
     "construction.kurabemono_ni_naranai": "55d645cf27d798b8",
@@ -327,7 +327,7 @@
     "mgroup.you_modality_form": "3682417a0e44cb2d",
     "relation.case.de": "517f761edf35329e",
     "relation.case.ga": "b3fd7a68f337fc99",
-    "relation.case.ha": "6684514ec8723a8e",
+    "relation.case.ha": "d2c26c92c8576244",
     "relation.case.he": "c0d1480da6c3d7bb",
     "relation.case.hodo": "229aaa979aea3204",
     "relation.case.kara": "2df28159a8dfedb0",
@@ -15191,6 +15191,15 @@
         "clause_folding": true,
         "refined_role": "无需不必"
       },
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.case.ha"
+        ],
+        "sense_overrides": {
+          "relation.case.ha": "negation_focus"
+        }
+      },
       "branch_rules": {
         "connections": [
           {
@@ -27983,6 +27992,7 @@
       "suppressions": [
         {
           "id": "suppress.ha.chain_internal_insertion",
+          "expose_internal": true,
           "when": "arg.l4_has_insertion('は') & arg.has_following_aux",
           "reason": "活用链内部插入否定「〜くはない／〜ではない」由活用组链吸收，不作独立「は」格关系"
         }

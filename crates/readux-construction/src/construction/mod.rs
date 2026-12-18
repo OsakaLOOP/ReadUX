@@ -188,7 +188,11 @@ pub(crate) fn analyze_with_pipeline(
             occ.status = crate::phrase::AnalysisStatus::Candidate;
         }
     }
-    let (mut relation_explanations, dormant_relations, mut suppressed_relations) =
+    let policies: HashMap<_, _> = cat.rules.iter().filter_map(|rule| {
+        let policy = rule.internal_relations.as_ref()?;
+        policy.expose_underlying_relations.then_some((rule.id.as_str(), policy))
+    }).collect();
+    let (mut relation_explanations, dormant_relations, mut suppressed_relations, mut internal) =
         crate::construction_relations::build_relation_explanations_with_dormant(
             text,
             source_tokens,
@@ -197,6 +201,7 @@ pub(crate) fn analyze_with_pipeline(
             phrase,
             &occurrences,
             &cat.relation_rules,
+            &policies,
         );
     let pools: HashMap<&str, &crate::disambiguation::DisambiguationPool> = cat
         .rules
@@ -362,6 +367,9 @@ pub(crate) fn analyze_with_pipeline(
             });
             false
         });
+        internal.retain(|(_, inner)| !relation_explanations.iter().any(|r|
+            r.entry_id == inner.entry_id && r.representative_range == inner.representative_range
+        ));
         crate::disambiguation::select_remaining_senses(
             pipeline,
             morphemes,
@@ -369,6 +377,7 @@ pub(crate) fn analyze_with_pipeline(
             &pools,
             &mut relation_explanations,
             &mut morphology_groups,
+            &internal,
         );
     }
     let clause_relations = build_clause_relations(&ctx, &occurrences);

@@ -11,7 +11,7 @@ use std::{
 };
 
 pub const SCHEMA: &str = "readux.construction-artifact.v3";
-pub const ALGORITHM_REVISION: u32 = 14;
+pub const ALGORITHM_REVISION: u32 = 15;
 
 /// 返回构式匹配目录原始文本：Release/WASM 编译期内嵌，原生 Debug 运行时读盘以避免改规则触发多 crate 重编。
 pub fn catalog_source() -> &'static str {
@@ -641,6 +641,8 @@ pub(crate) enum BranchResolution {
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct RelationSuppressionSpec {
+    #[serde(default)]
+    pub expose_internal: bool,
     pub id: String,
     pub when: String,
     #[serde(default)]
@@ -818,8 +820,18 @@ pub(super) struct CompiledMatcherFile {
     pub(super) morphology_group_rules: Vec<MorphologyGroupRuleSpec>,
 }
 
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default)]
+pub(crate) struct InternalRelationPolicy {
+    pub expose_underlying_relations: bool,
+    pub entry_ids: Vec<String>,
+    pub sense_overrides: std::collections::BTreeMap<String, String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub(super) struct ConstructionRuleSpec {
+    #[serde(default)]
+    pub(super) internal_relations: Option<InternalRelationPolicy>,
     #[serde(default)]
     pub(super) display_mode: Option<String>,
     #[serde(default)]

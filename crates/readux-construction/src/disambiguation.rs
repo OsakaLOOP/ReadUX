@@ -62,6 +62,7 @@ fn push_decision_point(
     range: [usize; 2],
     fallback: Option<&str>,
     branch_id: Option<String>,
+    routing: DecisionRouting,
 ) {
     let Some((i, _)) = pipeline.artifact.sentences.iter().enumerate().find(|(_, s)| {
         dep[0] >= s.morpheme_start && dep[1] <= s.morpheme_start + s.tokens.len()
@@ -78,7 +79,12 @@ fn push_decision_point(
             | DecisionTarget::L9MorphologyGroup {
                 entry_id, rule_id, ..
             } => {
-                let pool = pools[rule_id.as_str()];
+                let Some(pool) = pools.get(rule_id.as_str()) else { return };
+                if routing == DecisionRouting::RuleObserved
+                    && !pool.candidate_pool.iter().any(|id| Some(id.as_str()) == fallback)
+                {
+                    return;
+                }
                 let choices = pool
                     .candidate_pool
                     .iter()
@@ -111,6 +117,7 @@ fn push_decision_point(
             _ => return,
         };
         points.push(DecisionPoint {
+            routing,
             decision_id: String::new(),
             anchor_id: String::new(),
             analysis_sig: String::new(),
@@ -139,7 +146,7 @@ fn push_decision_point(
         let mut points = Vec::new();
         for o in occ.iter().filter(|o| {
             o.superseded_by_occurrence_id.is_none()
-                && !o.candidate_sense_ids.is_empty()
+                && (!o.candidate_sense_ids.is_empty() || o.status == AnalysisStatus::Observed)
                 && pools.contains_key(o.rule_id.as_str())
         }) {
             let Some(dep) = span(
@@ -167,6 +174,7 @@ fn push_decision_point(
                 o.full_span_range,
                 o.resolved_sense_id.as_deref(),
                 o.resolved_sense_id.clone(),
+                if o.candidate_sense_ids.is_empty() { DecisionRouting::RuleObserved } else { DecisionRouting::RuntimeDisambiguate },
             );
         }
 
@@ -223,11 +231,22 @@ fn push_decision_point(
         pools: &HashMap<&str, &DisambiguationPool>,
         rels: &mut [RelationExplanation],
         groups: &mut [MorphologyGroupExplanation],
+        internal: &[(String, RelationExplanation)],
     ) {
         let mut points = Vec::new();
-        for r in rels
+        for (r, routing) in rels
             .iter()
-            .filter(|r| r.related_occurrence_id.is_none() && !r.candidate_sense_ids.is_empty())
+            .filter(|r| r.related_occurrence_id.is_none())
+            .filter_map(|r| {
+                if !r.candidate_sense_ids.is_empty() {
+                    Some((r, DecisionRouting::RuntimeDisambiguate))
+                } else if r.status == AnalysisStatus::Observed {
+                    Some((r, DecisionRouting::RuleObserved))
+                } else {
+                    None
+                }
+            })
+            .chain(internal.iter().map(|(_, r)| (r, DecisionRouting::ConstructionInternal)))
         {
             let Some(rule_id) = r
                 .evidence
@@ -258,9 +277,10 @@ fn push_decision_point(
                 r.representative_range,
                 r.resolved_sense_id.as_deref(),
                 r.matched_branch_id.clone(),
+                routing,
             );
         }
-        for g in groups.iter().filter(|g| !g.candidate_sense_ids.is_empty()) {
+        for g in groups.iter().filter(|g| !g.candidate_sense_ids.is_empty() || g.status == AnalysisStatus::Observed) {
             let Some(dep) = span(&g.morpheme_indices) else {
                 continue;
             };
@@ -285,6 +305,7 @@ fn push_decision_point(
                 g.char_range,
                 g.resolved_sense_id.as_deref(),
                 g.resolved_sense_id.clone(),
+                if g.candidate_sense_ids.is_empty() { DecisionRouting::RuleObserved } else { DecisionRouting::RuntimeDisambiguate },
             );
         }
         for c in &morph.chains {
@@ -307,6 +328,7 @@ fn push_decision_point(
                     op.char_range,
                     None,
                     None,
+                    DecisionRouting::RuntimeDisambiguate,
                 );
             }
         }

@@ -102,6 +102,7 @@
     "suppressions": [
       {
         "id": "suppress.ha.chain_internal_insertion",
+        "expose_internal": true,
         "when": "arg.l4_has_insertion('は') & arg.has_following_aux",
         "reason": "活用链内部插入否定「〜くはない／〜ではない」由活用组链吸收，不作独立「は」格关系"
       }

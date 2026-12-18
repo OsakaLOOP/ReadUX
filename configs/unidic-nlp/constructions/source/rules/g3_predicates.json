@@ -2513,6 +2513,11 @@
     },
     {
       "id": "g3.koto_wa_nai",
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": ["relation.case.ha"],
+        "sense_overrides": {"relation.case.ha": "negation_focus"}
+      },
       "entry_id": "construction.koto_wa_nai",
       "pass": "pass1_local_core",
       "priority": 122,

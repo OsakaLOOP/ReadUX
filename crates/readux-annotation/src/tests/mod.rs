@@ -27,6 +27,7 @@ fn seed_sample(work: &Workspace, book: &str, id: i64, decision_id: &str) {
     };
     let anchor_id = format!("anchor:{decision_id}");
     let point = DecisionPoint {
+        routing: Default::default(),
         decision_id: decision_id.into(),
         anchor_id: anchor_id.clone(),
         analysis_sig: String::new(),
@@ -133,6 +134,7 @@ fn insert_versioned_sample(
     };
     let anchor_id = format!("anchor:{offset}:{decision_id}");
     let point = DecisionPoint {
+        routing: Default::default(),
         decision_id: decision_id.into(),
         anchor_id: anchor_id.clone(),
         analysis_sig: String::new(),
@@ -291,6 +293,7 @@ fn make_sentence(text: &str) -> SentenceInput {
 
 fn make_point(decision_id: &str, options: &[&str]) -> DecisionPoint {
     DecisionPoint {
+        routing: Default::default(),
         decision_id: decision_id.into(),
         anchor_id: format!("anchor:{decision_id}"),
         analysis_sig: String::new(),
