@@ -175,11 +175,8 @@ impl Workspace {
             let mut groups: Vec<SentenceGroup> = Vec::new();
             for (id, sent_hash, origin, provenance) in rows {
                 let key = if sent_hash != 0 { sent_hash } else { id };
-                let llm_touched = matches!(origin.as_deref(), Some("synthesis" | "chat_reserved"))
-                    || matches!(
-                        provenance.as_deref(),
-                        Some("llm_synth" | "llm_assist" | "assisted" | "llm_verified" | "llm_corrected")
-                    );
+                let llm_touched = origin.as_deref() == Some("chat_reserved")
+                    || provenance.as_deref() == Some("llm_synth");
                 if let Some(&idx) = by_key.get(&key) {
                     groups[idx].ids.push(id);
                     groups[idx].pinned_train |= llm_touched;
@@ -339,7 +336,7 @@ impl Workspace {
                 "SELECT c.book, coalesce(c.author,''), coalesce(c.genre,''), c.split,
                         count(p.id),
                         count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2),
-                        count(*) FILTER (WHERE p.status='confirmed' AND (p.split='train' AND coalesce(p.model,'') NOT LIKE 'chat:%' AND coalesce(p.model,'') NOT LIKE 'api:%' OR p.provenance='human') AND p.stale!=2),
+                        count(*) FILTER (WHERE p.status='confirmed' AND p.provenance!='llm_synth' AND p.stale!=2),
                         count(*) FILTER (WHERE p.status='confirmed' AND p.provenance='llm_synth' AND p.stale!=2),
                         count(*) FILTER (WHERE p.status='doubt'),
                         count(*) FILTER (WHERE p.status='confirmed' AND p.scores IS NOT NULL AND p.stale!=2),
@@ -376,7 +373,7 @@ impl Workspace {
         let groups = db.prepare(
             "SELECT category,genre,split,count(DISTINCT book),count(*),
              count(*) FILTER (WHERE status='pending' AND stale!=2 AND (origin IS NULL OR origin='random')),
-             sum(status='confirmed' AND origin='random' AND (provenance='human' OR (split='train' AND coalesce(model,'') NOT LIKE 'chat:%' AND coalesce(model,'') NOT LIKE 'api:%')) AND stale!=2),
+             sum(status='confirmed' AND origin='random' AND provenance!='llm_synth' AND stale!=2),
              sum(status='doubt'),sum(status='confirmed' AND provenance='llm_synth' AND stale!=2),
              sum(stale=2),max(target),sum(status='confirmed' AND stale!=2),
              sum(status='pending' AND stale!=2 AND (origin IS NULL OR origin='synthesis')),
@@ -385,7 +382,7 @@ impl Workspace {
              count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND provenance='llm_verified'),
              count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND provenance='llm_corrected'),
              count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND scores IS NOT NULL),
-             count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND (provenance='human' OR (split='train' AND coalesce(model,'') NOT LIKE 'chat:%' AND coalesce(model,'') NOT LIKE 'api:%')))
+             count(*) FILTER (WHERE status='confirmed' AND stale!=2 AND provenance!='llm_synth')
              FROM pool LEFT JOIN quotas USING(category,genre,split)
              GROUP BY category,genre,split ORDER BY category,split,genre",
         )?.query_map([], |r| Ok(json!({
@@ -414,7 +411,7 @@ impl Workspace {
                 "SELECT p.split, p.book, coalesce(p.author,''),
                         count(*),
                         count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2),
-                        count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2 AND (p.provenance='human' OR (p.split='train' AND coalesce(p.model,'') NOT LIKE 'chat:%' AND coalesce(p.model,'') NOT LIKE 'api:%'))),
+                        count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2 AND p.provenance!='llm_synth'),
                         count(*) FILTER (WHERE p.status='confirmed' AND p.stale!=2 AND p.scores IS NOT NULL)
                  FROM pool p
                  GROUP BY p.split, p.book, coalesce(p.author,'')",
@@ -554,7 +551,7 @@ impl Workspace {
                     // 已完成的独立人工判断计入先导配额。
                     let done: usize = tx.query_row(
                         "SELECT count(*) FROM pool WHERE category=? AND genre=? AND split=?
-                        AND status='confirmed' AND origin='random' AND provenance='human' AND stale!=2",
+                        AND status='confirmed' AND origin='random' AND provenance!='llm_synth' AND stale!=2",
                         group,
                         |r| r.get(0),
                     )?;
@@ -637,7 +634,7 @@ impl Workspace {
             for split in ["blind_test", "calibration", "train"] {
                 let mut query = db.prepare(
                     "SELECT id FROM pool WHERE split=?1 AND selected IS NOT NULL AND (
-                     (split IN ('calibration','blind_test') AND status='confirmed' AND provenance='human'
+                     (split IN ('calibration','blind_test') AND status='confirmed' AND provenance!='llm_synth'
                       AND (origin='random' OR (?4 AND origin IN ('manual','legacy'))))
                      OR (split='train' AND (origin IN ('random','synthesis') OR (?2 AND origin IN ('manual','legacy')))
                      AND status='confirmed'

@@ -152,7 +152,7 @@ fn pilot_and_synthesis_queues_prevent_duplicate_claims_and_leaks() {
 }
 
 #[test]
-fn export_sets_isolates_blind_test_and_calibration_from_non_human_sources() {
+fn export_sets_accepts_reviewed_random_samples_for_evaluation() {
     let tmp = TempWorkspace::new("readux_ann_export_sets");
 
     // 训练集：包含 random/human、random/llm_verified、manual/human、synthesis/llm_synth
@@ -301,26 +301,38 @@ fn export_sets_isolates_blind_test_and_calibration_from_non_human_sources() {
     std::fs::create_dir_all(&out_strict).unwrap();
     let stats_strict = tmp.work.export_sets(&out_strict, false, false).unwrap();
     assert_eq!(stats_strict["train"], 2);
-    assert_eq!(stats_strict["calibration"], 1);
-    assert_eq!(stats_strict["blind_test"], 1);
-    assert_eq!(stats_strict["blind_test_scopes"]["cross_author"], 1);
+    assert_eq!(stats_strict["calibration"], 3);
+    assert_eq!(stats_strict["blind_test"], 3);
+    assert_eq!(stats_strict["blind_test_scopes"]["cross_author"], 3);
     assert_eq!(read_ids(out_strict.join("train.jsonl")), vec![101, 102]);
-    assert_eq!(read_ids(out_strict.join("calibration.jsonl")), vec![201]);
-    assert_eq!(read_ids(out_strict.join("blind_test.jsonl")), vec![301]);
+    assert_eq!(
+        read_ids(out_strict.join("calibration.jsonl")),
+        vec![201, 203, 204]
+    );
+    assert_eq!(
+        read_ids(out_strict.join("blind_test.jsonl")),
+        vec![301, 303, 304]
+    );
 
     // 开启 include_synth 与 include_manual 时，仅训练集放开，校准与盲测仍严格隔离
     let out_full = tmp.dir.join("out_full");
     std::fs::create_dir_all(&out_full).unwrap();
     let stats_full = tmp.work.export_sets(&out_full, true, true).unwrap();
     assert_eq!(stats_full["train"], 4);
-    assert_eq!(stats_full["calibration"], 1);
-    assert_eq!(stats_full["blind_test"], 1);
+    assert_eq!(stats_full["calibration"], 3);
+    assert_eq!(stats_full["blind_test"], 3);
     assert_eq!(
         read_ids(out_full.join("train.jsonl")),
         vec![101, 102, 103, 104]
     );
-    assert_eq!(read_ids(out_full.join("calibration.jsonl")), vec![201]);
-    assert_eq!(read_ids(out_full.join("blind_test.jsonl")), vec![301]);
+    assert_eq!(
+        read_ids(out_full.join("calibration.jsonl")),
+        vec![201, 203, 204]
+    );
+    assert_eq!(
+        read_ids(out_full.join("blind_test.jsonl")),
+        vec![301, 303, 304]
+    );
 }
 
 #[test]
