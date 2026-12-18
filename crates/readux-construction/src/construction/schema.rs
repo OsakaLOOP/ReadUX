@@ -11,7 +11,7 @@ use std::{
 };
 
 pub const SCHEMA: &str = "readux.construction-artifact.v3";
-pub const ALGORITHM_REVISION: u32 = 13;
+pub const ALGORITHM_REVISION: u32 = 14;
 
 /// 返回构式匹配目录原始文本：Release/WASM 编译期内嵌，原生 Debug 运行时读盘以避免改规则触发多 crate 重编。
 pub fn catalog_source() -> &'static str {

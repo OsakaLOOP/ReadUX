@@ -8,6 +8,9 @@ pub use readux_nlp::disambiguation::*;
 use serde::Deserialize;
 use std::collections::HashMap;
 
+mod case;
+pub(crate) use case::case_suppression;
+
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct SenseDisplay {
     pub label: String,

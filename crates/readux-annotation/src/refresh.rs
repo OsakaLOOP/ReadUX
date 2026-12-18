@@ -587,8 +587,8 @@ impl Workspace {
         )
     }
 
-    /// 从 L9 `suppressed_relations` 诊断计算 `anchor_id -> suppressed_by` 映射，供对账标记 `stale=2` 归因。
-    fn build_suppressed_anchor_map(
+    /// 审计和刷新按相同的句内坐标识别已分流的锚点。
+    pub(super) fn build_suppressed_anchor_map(
         out: &AnnotationL9Output,
     ) -> HashMap<String, String> {
         let mut map = HashMap::new();
@@ -658,7 +658,7 @@ impl Workspace {
     /// - 命中且 `analysis_sig` 未变且 `stale == 0`：零写盘跳过；
     /// - 命中且快照变化或曾未命中：保留人工字段并刷新元数据与冷负载；
     /// - 未命中且未人工触碰：物理清理待标注槽位；
-    /// - 未命中且已人工触碰：标为 `stale = 2` 并写入 `suppressed_by` 归因。
+    /// - 已编辑样本按锚点记录分流原因，无法定位时标记为 `stale = 2`。
     #[allow(clippy::too_many_arguments)]
     pub(super) fn persist_unit_decisions_with_scope(
         tx: &Connection,
@@ -696,7 +696,8 @@ impl Workspace {
         let mut has_edited_existing = false;
         {
             let mut stmt = tx.prepare_cached(
-                "SELECT id, anchor_id, analysis_sig, stale, offset, layer, category, surface, context_version,
+                "SELECT id, anchor_id, CASE WHEN suppressed_by IS NULL THEN analysis_sig END,
+                        stale, offset, layer, category, surface, context_version,
                         (status!='pending' OR selected IS NOT NULL OR suggestion IS NOT NULL
                          OR scores IS NOT NULL OR coalesce(note,'')!='' OR reason IS NOT NULL) AS edited
                  FROM samples
@@ -967,13 +968,15 @@ impl Workspace {
             }
         }
 
-        // 4. 作用域内未再命中的旧记录：未编辑 pending 物理清理，已编辑样本保留并标 stale=2（附 suppressed_by）。
+        // 分流诊断精确命中时保留原标注和上下文，只有失去锚点才需要重新定位。
         if !existing_by_anchor.is_empty() {
             let mut del_payload =
                 tx.prepare_cached("DELETE FROM sample_payloads WHERE sample_id=?1")?;
             let mut del_sample = tx.prepare_cached("DELETE FROM samples WHERE id=?1")?;
             let mut mark_unmatched = tx.prepare_cached(
-                "UPDATE samples SET stale=2, suppressed_by=?1, updated_at=?2 WHERE id=?3",
+                "UPDATE samples SET stale=CASE WHEN ?1 IS NULL THEN 2 ELSE stale END,
+                 suppressed_by=?1, updated_at=?2 WHERE id=?3
+                 AND (suppressed_by IS NOT ?1 OR (?1 IS NULL AND stale!=2))",
             )?;
             for (anchor, old) in existing_by_anchor {
                 if !old.edited {

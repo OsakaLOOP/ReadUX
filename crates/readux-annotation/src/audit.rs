@@ -31,6 +31,7 @@ struct FreshPointSummary {
 
 #[derive(Debug, Default)]
 struct SuppressionAccumulator {
+    anchors: HashMap<(usize, String), String>,
     total: usize,
     by_rule: BTreeMap<String, usize>,
     by_divert_to: BTreeMap<String, usize>,
@@ -233,7 +234,11 @@ impl Workspace {
                         ));
                     }
                     if !local_suppressed.is_empty() {
+                        let anchors = Self::build_suppressed_anchor_map(&out);
                         let mut stats = suppression_stats.lock().unwrap();
+                        stats.anchors.extend(
+                            anchors.into_iter().map(|(a, reason)| ((unit_idx, a), reason)),
+                        );
                         for (sup_by, divert, off, surf, exc) in local_suppressed {
                             stats.total += 1;
                             *stats.by_rule.entry(sup_by.to_owned()).or_insert(0) += 1;
@@ -330,9 +335,18 @@ impl Workspace {
 
         let mut removed_pending_count = 0usize;
         let mut confirmed_unmatched_conflicts: Vec<Value> = Vec::new();
+        let mut suppressed_edits = Vec::new();
         for (anchor, old) in &old_map {
             if !new_map.contains_key(anchor) {
                 if old.edited {
+                    if let Some(reason) = suppression_stats.anchors.get(anchor) {
+                        suppressed_edits.push(json!({
+                            "id": old.id, "unit": old.unit, "anchor_id": old.anchor_id,
+                            "status": old.status, "selected": old.selected,
+                            "excerpt": old.excerpt, "suppressed_by": reason,
+                        }));
+                        continue;
+                    }
                     confirmed_unmatched_conflicts.push(json!({
                         "id": old.id,
                         "unit": old.unit,
@@ -437,6 +451,8 @@ impl Workspace {
                 "removed_pending_count": removed_pending_count,
                 "sig_changed_count": sig_changed_count,
                 "confirmed_unmatched_count": confirmed_unmatched_conflicts.len(),
+                "suppressed_edited_count": suppressed_edits.len(),
+                "suppressed_edits": suppressed_edits,
                 "option_missing_count": option_missing_conflicts.len(),
                 "added_samples": added_samples,
                 "confirmed_unmatched_conflicts": confirmed_unmatched_conflicts,
