@@ -1,8 +1,11 @@
 //! SQLite 模式定义、历史版本迁移、连接与读写事务管理。
 use super::*;
 
-pub(super) const SCHEMA_VERSION: i64 = 12;
-const EXAMPLES: &str = "CREATE TABLE IF NOT EXISTS synthetic_examples(
+pub(super) const SCHEMA_VERSION: i64 = 13;
+const EXAMPLES: &str = "CREATE TABLE IF NOT EXISTS rule_additions(
+    sample_id INTEGER PRIMARY KEY REFERENCES samples(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS synthetic_examples(
     unit INTEGER PRIMARY KEY, batch INTEGER, method TEXT, model TEXT, original TEXT, sense TEXT
 )";
 
@@ -518,7 +521,7 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
     if user_ver == SCHEMA_VERSION {
         return Ok(());
     }
-    if user_ver == 11 {
+    if matches!(user_ver, 11 | 12) {
         let tx = db.transaction()?;
         tx.execute_batch(EXAMPLES)?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;

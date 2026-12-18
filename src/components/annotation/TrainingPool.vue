@@ -481,7 +481,7 @@ async function readAutoFile() {
         </select>
         <button @click="more?.showModal()">更多筛选 · {{ pool.length }} 本</button>
         <button v-if="kind || sense || source || textSource" @click="kind = sense = source = textSource = ''; browse()">
-          {{ textSource === 'synthetic' ? '合成例句' : '' }}
+          {{ textSource === 'synthetic' ? '合成例句' : textSource === 'rule_addition' ? '规则新增' : '' }}
           {{ kind === 'available' ? '可领取' : kind === 'reserved' ? '已领取' : '' }} {{ sense }} {{ source }} ×
         </button>
         <template v-if="split === 'train'">
@@ -537,7 +537,7 @@ async function readAutoFile() {
     </div>
     <dialog ref="more">
       <div class="tools"><strong>筛选样本</strong>
-        <select v-model="textSource"><option value="">全部文本</option><option value="synthetic">合成例句</option></select>
+        <select v-model="textSource"><option value="">全部文本</option><option value="rule_addition">规则新增</option><option value="synthetic">合成例句</option></select>
         <select v-model="source"><option value="">全部来源</option><option value="human">人工</option><option value="chat">对话</option><option value="api">API</option></select>
         <select v-model="kind"><option value="">全部领取状态</option><option value="available">可领取</option><option value="reserved">已领取</option></select>
         <select v-model="focus"><option value="">全部规则主选</option><option v-for="s in selected?.slots" :key="s.id" :value="s.id">{{ s.title }}</option></select>

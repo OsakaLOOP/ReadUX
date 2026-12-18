@@ -858,6 +858,11 @@ impl Workspace {
         )?;
 
         let mut seen_new_anchors: HashSet<String> = HashSet::new();
+        let previously_analyzed = book != "synthetic" && tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM units WHERE book=? AND version=? AND unit=?)",
+            params![book, v, index],
+            |r| r.get::<_, bool>(0),
+        )?;
         for rec_idx in in_scope_indices {
             let point = &disambiguation.decisions[rec_idx].point;
             let [a, b] = point.target_char_range;
@@ -966,6 +971,10 @@ impl Workspace {
                     now,
                 ])?;
                 let sid = tx.last_insert_rowid();
+                if previously_analyzed {
+                    tx.prepare_cached("INSERT OR IGNORE INTO rule_additions(sample_id) VALUES(?)")?
+                        .execute([sid])?;
+                }
                 upsert_payload_stmt.execute(params![sid, point_blob])?;
             }
         }

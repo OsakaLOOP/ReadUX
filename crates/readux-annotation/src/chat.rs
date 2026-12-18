@@ -266,6 +266,9 @@ impl Workspace {
                 args.push(value.to_owned());
             }
         }
+        if field("textSource") == "rule_addition" {
+            extra_filter.push_str(" AND pool.id IN (SELECT sample_id FROM rule_additions)");
+        }
         if field("textSource") == "synthetic" {
             extra_filter.push_str(" AND pool.book='synthetic'");
         }
