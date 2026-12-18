@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "readux.phrase-artifact.v1";
 /// L7 分句、文节合并、名词化从句与修饰范围展开的算法修订号，供分析缓存失效校验使用。
-pub const ALGORITHM_REVISION: u32 = 13;
+pub const ALGORITHM_REVISION: u32 = 15;
 
 /// 判断表面形是否为连体同位引述形式（という／といった 及其汉字异体），统一读取共享词表。
 pub fn is_toiu_appositive_surface(surface: &str) -> bool {

@@ -101,6 +101,18 @@ pub(super) fn classify_modification(
         .map(|&m| morphemes[m].surface.as_str())
         .collect();
 
+    if case_surface == "の"
+        && matches!(dep_label, "nsubj" | "obl" | "nmod")
+        && head_b.is_predicate
+        && head_b.dep_label.as_deref() == Some("acl")
+    {
+        return Some((
+            ModificationMethod::NoAttributive,
+            Some(case_surface),
+            vec![format!("ginza_{dep_label}_no")],
+        ));
+    }
+
     // 1. 连体修饰：の / 复合连体助词(における・による・との等) / という・といった / な・である / 动词・イ形容词连体小句 / det・amod
     if head_b.head_identity.ud_pos.is_nominal() {
         let is_appositive_tte = mod_b
@@ -268,11 +280,23 @@ pub(super) fn add_local_fallback_modifications(
         }
         let left = &bunsetsu_list[b_idx];
         let right = &bunsetsu_list[next_idx];
-        if !right.head_identity.ud_pos.is_nominal() {
+        let nominal = right.head_identity.ud_pos.is_nominal();
+        // 「私の書いた手紙」中，格助词「の」引出连体谓语的主体。
+        let clause_subject = right.is_predicate
+            && right.attachments.punctuation_indices.is_empty()
+            && right.attachments.connective_morpheme_indices.is_empty()
+            && right.attachments.case_morpheme_indices.is_empty()
+            && left.attachments.punctuation_indices.is_empty()
+            && bunsetsu_to_sentence.get(&next_idx) == bunsetsu_to_sentence.get(&(next_idx + 1))
+            && bunsetsu_list
+                .get(next_idx + 1)
+                .is_some_and(|head| head.head_identity.ud_pos.is_nominal());
+        if !nominal && !clause_subject {
             continue;
         }
-        if left.head_identity.ud_pos == UdPos::Det
-            || left.head_identity.has_subkind("adnominal")
+        if nominal
+            && (left.head_identity.ud_pos == UdPos::Det
+                || left.head_identity.has_subkind("adnominal"))
         {
             if seen_mod_pairs.insert((b_idx, next_idx)) {
                 adnominal_modifiers_by_head
@@ -301,10 +325,12 @@ pub(super) fn add_local_fallback_modifications(
             .any(|&m| morphemes[m].surface == "の" && token_identities[m].identity.has_subkind("case"))
         {
             if seen_mod_pairs.insert((b_idx, next_idx)) {
-                adnominal_modifiers_by_head
-                    .entry(next_idx)
-                    .or_default()
-                    .push(b_idx);
+                if nominal {
+                    adnominal_modifiers_by_head
+                        .entry(next_idx)
+                        .or_default()
+                        .push(b_idx);
+                }
                 modifications.push(ModificationRelation {
                     id: format!("mod{}", modifications.len()),
                     modifier_id: left.id.clone(),
@@ -318,6 +344,9 @@ pub(super) fn add_local_fallback_modifications(
                     status: AnalysisStatus::Observed,
                 });
             }
+            continue;
+        }
+        if !nominal {
             continue;
         }
         if left
