@@ -701,7 +701,8 @@ impl Workspace {
                         (status!='pending' OR selected IS NOT NULL OR suggestion IS NOT NULL
                          OR scores IS NOT NULL OR coalesce(note,'')!='' OR reason IS NOT NULL) AS edited
                  FROM samples
-                 WHERE book=?1 AND version=?2 AND unit=?3 AND archived=0",
+                 WHERE book=?1 AND version=?2 AND unit=?3
+                   AND (archived=0 OR archive_reason='suppressed')",
             )?;
             let rows = stmt.query_map(params![book, v, index], |r| {
                 Ok((
@@ -840,7 +841,8 @@ impl Workspace {
         let mut update_sample_stmt = tx.prepare_cached(
             "UPDATE samples SET unit=?1, sentence=?2, offset=?3, excerpt=?4, rule_id=?5,
              stale=0, options=?6, fallback_option=?7, decision_id=?8, anchor_id=?9, analysis_sig=?10, branch_id=?11,
-             suppressed_by=NULL, context_version=?12, sentence_hash=?13, updated_at=?14
+             archived=0, archive_reason=NULL, suppressed_by=NULL,
+             context_version=?12, sentence_hash=?13, updated_at=?14
              WHERE id=?15",
         )?;
         let mut insert_sample_stmt = tx.prepare_cached(
@@ -973,10 +975,14 @@ impl Workspace {
             let mut del_payload =
                 tx.prepare_cached("DELETE FROM sample_payloads WHERE sample_id=?1")?;
             let mut del_sample = tx.prepare_cached("DELETE FROM samples WHERE id=?1")?;
+            // 已分流的疑问退出复核队列。规则重新命中时沿用原记录，恢复疑问状态。
             let mut mark_unmatched = tx.prepare_cached(
                 "UPDATE samples SET stale=CASE WHEN ?1 IS NULL THEN 2 ELSE stale END,
+                 archived=(status='doubt' AND ?1 IS NOT NULL),
+                 archive_reason=CASE WHEN status='doubt' AND ?1 IS NOT NULL THEN 'suppressed' END,
                  suppressed_by=?1, updated_at=?2 WHERE id=?3
-                 AND (suppressed_by IS NOT ?1 OR (?1 IS NULL AND stale!=2))",
+                 AND (suppressed_by IS NOT ?1 OR (?1 IS NULL AND stale!=2)
+                      OR (status='doubt' AND ?1 IS NOT NULL AND archived=0))",
             )?;
             for (anchor, old) in existing_by_anchor {
                 if !old.edited {
