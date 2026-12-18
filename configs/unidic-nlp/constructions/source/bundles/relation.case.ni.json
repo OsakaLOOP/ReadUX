@@ -191,7 +191,7 @@
       },
       {
         "id": "b.ni.purpose",
-        "resolution": "hard",
+        "resolution": "candidate",
         "when": "arg.pos == 'VERB' & arg.head_cform_prefix == '連用形' & pred.lemma in @lexicon:motion_purpose",
         "sense_id": "purpose",
         "short_label": "目的",

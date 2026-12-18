@@ -99,7 +99,7 @@
     "sense_branches": [
       {
         "id": "b.no.clause_subject",
-        "resolution": "hard",
+        "resolution": "candidate",
         "when": "pred.is_predicate",
         "sense_id": "clause_subject",
         "short_label": "主体",
