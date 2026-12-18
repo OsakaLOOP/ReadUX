@@ -12,34 +12,48 @@ from sklearn.metrics import f1_score
 import torch
 from tokenizers import Tokenizer
 
-from dataset import rows
-from export import export
-from infer_teacher_soft import prepare
+from scipy.optimize import minimize
+from collections import Counter
+from dataset import groups, index_slots, option, write
+from export import export, encode
 from model import Student
-from train_teacher import index_slots, option, write
+from audit_errors import audit
 
 
-def predict(stream, tokenizer, slots, encoder, sense):
-    for row in stream:
-        start_time = perf_counter()
-        items = prepare([row], tokenizer)
-        if not items:
-            yield row, None, None
-            continue
-        _, tokens, spans = items[0]
-        hidden = encoder.run(None, {"input": tokens[None].numpy()})[0][0]
-        words = np.stack([hidden[a:b].mean(0) for a, b in spans])
-        start = row.sentence["morpheme_start"]
-
-        def pool(span):
-            return words[span[0] - start:span[1] - start].mean(0) if span else hidden[0]
-
-        d = pool(row.point["dep_morpheme_range"])
-        h = pool(row.point["head_morpheme_range"])
-        features = np.concatenate((d, h, d * h, hidden[0]))[None]
-        scores = sense.run(None, {"input": features})[0][0]
-        legal = [slots[row.category][o["global_slot_key"]] for o in row.point["options"]]
-        yield row, scores[legal].astype(float), (perf_counter() - start_time) * 1000
+def predict(stream, tokenizer, slots, encoder, sense, cls_id):
+    data = []
+    enc = scoring = sentences = points = 0
+    for group in stream:
+        sent = group[0].sentence
+        start = sent["morpheme_start"]
+        begin = perf_counter()
+        tokens, spans = encode(tokenizer,sent,cls_id=cls_id)
+        hidden = encoder.run(None,{"input":tokens.numpy()})[0][0]
+        words = np.array([hidden[a:b].mean(0) for a,b in spans])
+        mid = perf_counter()
+        enc += mid-begin
+        sentences += 1
+        features,valid = [],[]
+        for r in group:
+            dep,head = r.point["dep_morpheme_range"],r.point["head_morpheme_range"]
+            if any(x and not start<=x[0]<x[1]<=start+len(words) for x in (dep,head)):
+                data.append((r,None,None))
+                continue
+            def pool(x):
+                return words[x[0]-start:x[1]-start].mean(0) if x else hidden[0]
+            d,h = pool(dep),pool(head)
+            features.append(np.concatenate((d,h,d*h,hidden[0])))
+            valid.append(r)
+        if valid:
+            logits = sense.run(None,{"input":np.stack(features)})[0]
+            for r,row in zip(valid,logits):
+                legal = [slots[r.category][o["global_slot_key"]] for o in r.point["options"]]
+                data.append((r,row[legal].astype(float),legal))
+            points += len(valid)
+        scoring += perf_counter()-mid
+    return data,dict(encode_ms_per_sentence=1000*enc/max(1,sentences),
+                     score_ms_per_point=1000*scoring/max(1,points),
+                     amortized_ms_per_point=1000*(enc+scoring)/max(1,points),sentences=sentences)
 
 
 def fit(cal):
@@ -64,20 +78,72 @@ def baseline(data):
                 macro_f1=float(f1_score(gold, pred, average="macro")))
 
 
-def metrics(data, temperature):
-    gold, pred, times = [], [], []
+
+def calibrate(cal,out,slots):
+    temp = fit(cal)
+    train,natural = Counter(),Counter()
+    weights = json.loads((out/"weights.json").read_text("utf8"))["classes"]
+    for row in json.loads((out/"audit_rows.json").read_text("utf8"))[:json.loads((out/"corpus.json").read_text("utf8"))["stats"]["train"]["points"]]:
+        key = row["gold"]
+        train[key] += weights[key]*(.6 if row["provenance"]=="llm_synth" else 1.)
+        if row["origin"]=="random":
+            natural[key] += 1
+    for r,_,_ in cal:
+        if r.origin=="random":
+            natural[option(r,r.label)] += 1
+    temps,bias = {},np.zeros(sum(map(len,slots.values())))
+    for cat,keys in slots.items():
+        rows = [(r,s,ids) for r,s,ids in cal if r.category==cat and s is not None]
+        if not rows:
+            continue
+        def prior(counts):
+            a = np.array([counts[k]+1. for k in keys])
+            return a/a.sum()
+        delta = np.zeros_like(bias)
+        if sum(natural[k] for k in keys):
+            delta[list(keys.values())] = np.log(prior(natural)/prior(train))
+        z = np.full((len(rows),len(keys)),-np.inf)
+        adj = np.zeros_like(z)
+        for i,(r,s,ids) in enumerate(rows):
+            z[i,:len(s)] = s
+            adj[i,:len(s)] = delta[ids]
+        labels = [r.label for r,_,_ in rows]
+        def objective(x):
+            logits = (z+x[1]*adj)/(temp*np.exp(x[0]))
+            return (logsumexp(logits,axis=1)-logits[np.arange(len(rows)),labels]).sum()+5*x[0]**2+3*x[1]**2
+        scale,tau = minimize(objective,[0.,0.],bounds=[(-2,2),(0,1)]).x
+        temps[cat] = float(temp*np.exp(scale))
+        bias += tau*delta
+    return dict(sense_temperature=temp,entry_temperatures=temps,slot_biases=bias.tolist())
+
+
+def probabilities(data,meta):
+    bias = np.array(meta["slot_biases"])
+    for r,s,ids in data:
+        t = meta["entry_temperatures"].get(r.category,meta["sense_temperature"])
+        yield r,None if s is None else softmax((s+bias[ids])/t),ids
+
+
+def metrics(data, keys):
+    gold, pred, curve = [], [], {str(t):[0,0] for t in (.8,.85,.9)}
+    nll = brier = 0.
     covered = correct = fixes = errors = comparable = paired_correct = 0
     bins = np.zeros(10)
     for r, scores, ms in data:
         if scores is None:
             continue
-        prob = softmax(scores / temperature)
+        prob = scores
         idx = int(prob.argmax())
         confidence = float(prob[idx])
         hit = idx == r.label
         gold.append(option(r, r.label))
         pred.append(option(r, idx))
-        times.append(ms)
+        nll -= np.log(max(prob[r.label],1e-30))
+        brier += (prob**2).sum()-2*prob[r.label]+1
+        for t,v in curve.items():
+            if confidence>=float(t):
+                v[0] += 1
+                v[1] += hit
         bins[min(9, int(confidence * 10))] += confidence - hit
         if confidence >= .85:
             covered += 1
@@ -92,23 +158,33 @@ def metrics(data, temperature):
     base = baseline([x for x in data if x[1] is not None])
     return dict(total=len(data), evaluated=n, rule=base, accuracy=sum(a == b for a, b in zip(gold, pred)) / n if n else None,
                 accuracy_gain=paired_correct / comparable - base["accuracy"] if comparable else None,
-                macro_f1=float(f1_score(gold, pred, average="macro")) if n else None,
+                macro_f1_all=float(f1_score(gold, pred, average="macro")) if n else None,
                 ece=float(abs(bins).sum() / n) if n else None,
-                mean_ms=float(np.mean(times)) if n else None, covered=covered,
+                macro_f1_supported=float(f1_score(gold,pred,labels=sorted(set(gold)),average="macro")) if n else None,
+                supported_slots=len(set(gold)),total_slots=len(keys),zero_support_slots=sorted(set(keys)-set(gold)),
+                brier=float(brier/n) if n else None,nll=float(nll/n) if n else None,
+                thresholds={t:dict(covered=c,coverage=c/max(1,len(data)),precision=h/c if c else None)
+                            for t,(c,h) in curve.items()}, covered=covered,
                 coverage=covered / len(data) if data else None, precision=correct / covered if covered else None,
                 fixes=fixes, errors=errors, net=fixes - errors if comparable else None)
 
 
-def report(data, temperature, slots):
-    scores = {"all": metrics(data, temperature)}
-    for scope in ("cross_author", "same_author", "in_book"):
-        scores[scope] = metrics([x for x in data if x[0].eval_scope == scope], temperature)
-    entries = {k: metrics([x for x in data if x[0].category == k], temperature) for k in slots}
-    scores["entries"] = entries
-    scores["deep_reasoning"] = [k for k, v in entries.items()
-                                if (v["net"] is not None and v["net"] <= 0)
-                                or (v["precision"] is not None and v["precision"] < .85)]
-    scores["insufficient"] = [k for k, v in entries.items() if not v["covered"]]
+
+def report(data,slots):
+    keys = [k for group in slots.values() for k in group]
+    scores = dict(all=metrics(data,keys),entries={},insufficient=[],deep_reasoning=[],fast_local_watch=[])
+    for scope in ("cross_author","same_author","in_book"):
+        scores[scope] = metrics([x for x in data if x[0].eval_scope==scope],keys)
+    for cat,options in slots.items():
+        v = metrics([x for x in data if x[0].category==cat],options)
+        scores["entries"][cat] = v
+        if v["evaluated"]<25 or v["covered"]<8 or v["supported_slots"]<2:
+            scores["insufficient"].append(cat)
+        elif ((v["net"] or 0)<0 or v["errors"]/v["evaluated"]>.01 or v["precision"]<.85 or
+              (v["fixes"]==v["errors"]==0 and v["accuracy_gain"] is not None and v["accuracy_gain"]<=0)):
+            scores["deep_reasoning"].append(cat)
+        elif v["errors"]==0 and v["net"]==0 and v["accuracy_gain"]>0:
+            scores["fast_local_watch"].append(cat)
     return scores
 
 
@@ -120,7 +196,7 @@ def main():
     parser.add_argument("--validation", action="store_true", help="仅报告首轮验证结果")
     args = parser.parse_args()
     state = torch.load(args.out / "student_best.pt", map_location="cpu", weights_only=True)
-    student = Student()
+    student = Student(state["size"],state["modern"])
     state["student"] = {k: v for k, v in state["student"].items() if not k.startswith("projection.")}
     student.load_state_dict(state["student"])
     tokenizer = Tokenizer.from_str(state["tokenizer"])
@@ -134,33 +210,36 @@ def main():
         return ort.InferenceSession(str(package / (name + ".onnx")), options, providers=["CPUExecutionProvider"])
     encoder, sense = session("encoder"), session("sense")
     def infer(split):
-        return list(predict(rows(args.data, split, slots), tokenizer, slots, encoder, sense))
-    cal = infer("validation" if args.validation else "calibration")
-    temperature = fit(cal)
-    manifest = package / "manifest.json"
-    meta = json.loads(manifest.read_text(encoding="utf-8"))
-    meta["sense_temperature"] = temperature
-    write(manifest, meta)
-    state.update(temperatures=(temperature, 1.), resolver_id=resolver)
-    torch.save(state, args.out / "calibrated.pt")
-    if args.validation:
-        result = report(cal, temperature, {r.category for r, _, _ in cal})
-        result["sense_temperature"] = temperature
-        write(args.out / "validation_report.json", result)
-        print(result["all"])
-        return
-    blind = infer("blind_test")
-    if not blind:
-        raise ValueError("盲测集为空")
-    write(args.out / "baseline_metrics.json", dict(calibration=baseline(cal), blind_test=baseline(blind)))
-    result = report(blind, temperature, slots)
-    result["calibration"] = metrics(cal, temperature)
-    result["core_particles"] = metrics([x for x in blind if x[0].category.startswith("relation.case.")], temperature)
-    result["sense_temperature"] = temperature
-    result["package_bytes"] = sum(f.stat().st_size for f in package.iterdir())
-    write(args.out / "blind_eval_report.json", result)
-    print(result["all"], result["deep_reasoning"])
+
+        return predict(groups(args.data,split,slots),tokenizer,slots,encoder,sense,state["cls_id"])
+    cal,timing = infer(state["validation"])
+    meta = calibrate(cal,args.out,slots)
+    if state["modern"]:
+        meta.update(schema="readux.system1.modernbert.v2",cls_id=state["cls_id"])
+    manifest = package/"manifest.json"
+    write(manifest,dict(json.loads(manifest.read_text("utf8")),**meta))
+    state.update(temperatures=(meta["sense_temperature"],1.),resolver_id=resolver,calibration=meta)
+    torch.save(state,args.out/"calibrated.pt")
+    args.validation = args.validation or state["validation"]=="validation"
+    raw = cal
+    if state["validation"]=="calibration" and not args.validation:
+        raw,timing = infer("blind_test")
+        if not raw:
+            raise ValueError("盲测集为空")
+        write(args.out/"baseline_metrics.json",dict(calibration=baseline(cal),blind_test=baseline(raw)))
+    data = list(probabilities(raw,meta))
+    result = report(data,slots)
+    result.update(timing,**meta,route=state["route"],corpus=state["stats"],
+                  package_bytes=sum(f.stat().st_size for f in package.iterdir()))
+    result["calibration"] = metrics(list(probabilities(cal,meta)),state["slots"])
+    result["core_particles"] = metrics([x for x in data if x[0].category.startswith("relation.case.")],
+                                       [k for k in state["slots"] if k.startswith("relation.case.")])
+    result["training"] = {p.stem:[json.loads(line) for line in p.read_text("utf8").splitlines()]
+                          for p in args.out.glob("*_trace.jsonl")}
+    audit(args.out,data,result)
+    write(args.out/("validation_report.json" if args.validation else "blind_eval_report.json"),result)
+    print({k:result["all"][k] for k in ("accuracy","macro_f1_supported","coverage","precision","ece","net")},timing)
 
 
-if __name__ == "__main__":
+if __name__=="__main__":
     main()

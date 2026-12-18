@@ -1,9 +1,12 @@
 """按标注工作台的集合读取样本，标签索引与 System 1 分类头顺序一致。"""
 import json
 import gzip
-import random
+from collections import defaultdict
+try:
+    from orjson import loads
+except ImportError:
+    from json import loads
 from dataclasses import dataclass
-from itertools import islice
 from pathlib import Path
 
 
@@ -30,6 +33,7 @@ class Row:
     rule_id: str | None
     fallback: int | None
     label: int | None
+    sample_id: int | None
 
 
 def rows(root, split, slots):
@@ -39,48 +43,67 @@ def rows(root, split, slots):
     if split == "unlabeled_distill" and not path.exists():
         return
     opener = gzip.open if path.suffix == ".gz" else open
-    skipped_mismatch = skipped_nonhuman = 0
-    with opener(path, "rt", encoding="utf-8") as stream:
-        for line in stream:
-            sample = json.loads(line)
-            point = sample["point"]
-            if point["kind"] != "select_sense" or point["initial_tier"] != "fast_local":
-                continue
-            options = point["options"]
-            keys = [o.get("global_slot_key") or "" for o in options]
-            if not keys:
-                skipped_mismatch += 1
-                continue
-            category = keys[0].split("::")[0]
-            if category not in slots or any(k not in slots[category] for k in keys):
-                skipped_mismatch += 1
-                continue
-            provenance, origin = sample.get("provenance"), sample.get("origin")
-            if split in ("calibration", "blind_test") and provenance != "human":
-                skipped_nonhuman += 1
-                continue
-            label = None
-            if split != "unlabeled_distill":
-                selected = sample.get("selected_option_id")
-                if provenance == "llm_synth" and selected is None:
-                    selected = sample.get("suggestion")
-                label = next((i for i, o in enumerate(options) if o["option_id"] == selected), None)
-                if label is None:
+    skipped_mismatch = pending = 0
+    with opener(path, "rb") as stream:
+        for sample in map(loads, stream):
+            for point in sample.get("points") or [sample["point"]]:
+                if point["kind"] != "select_sense" or point["initial_tier"] != "fast_local":
+                    continue
+                options = point["options"]
+                keys = [o.get("global_slot_key") or "" for o in options]
+                if not keys:
                     skipped_mismatch += 1
                     continue
-            fallback = next((i for i, o in enumerate(options) if o["is_fallback"]), None)
-            yield Row(sample["sentence"], point, category, provenance, origin, sample.get("eval_scope"),
-                      sample.get("rule_id") or point["target"].get("rule_id"), fallback, label)
-    if skipped_mismatch or skipped_nonhuman:
-        print(f"{split} skipped_mismatch={skipped_mismatch} skipped_nonhuman={skipped_nonhuman}")
+                category = keys[0].split("::")[0]
+                if category not in slots or any(k not in slots[category] for k in keys):
+                    skipped_mismatch += 1
+                    continue
+                provenance, origin = sample.get("provenance"), sample.get("origin")
+                if split in ("calibration", "blind_test", "validation") and provenance == "llm_synth":
+                    pending += 1
+                    continue
+                label = None
+                if split != "unlabeled_distill":
+                    selected = sample.get("selected_option_id")
+                    if provenance == "llm_synth" and selected is None:
+                        selected = sample.get("suggestion")
+                    label = next((i for i, o in enumerate(options) if o["option_id"] == selected), None)
+                    if label is None:
+                        skipped_mismatch += 1
+                        continue
+                fallback = next((i for i, o in enumerate(options) if o["is_fallback"]), None)
+                yield Row(sample["sentence"], point, category, provenance, origin, sample.get("eval_scope"),
+                          sample.get("rule_id") or point["target"].get("rule_id"), fallback, label, sample.get('id'))
+    if skipped_mismatch or pending:
+        print(f"{split} skipped_mismatch={skipped_mismatch} pending={pending}")
 
 
-def batches(data, size):
-    # 分块按长度组批，控制未标注池的内存占用。
-    stream = iter(data)
-    while chunk := list(islice(stream, size * 32)):
-        chunk.sort(key=lambda r: len(r.sentence["tokens"]))
-        offsets = list(range(0, len(chunk), size))
-        random.shuffle(offsets)
-        for start in offsets:
-            yield chunk[start:start + size]
+
+def groups(root, split, slots):
+    pending = defaultdict(list)
+    for r in rows(root, split, slots):
+        s = r.sentence
+        key = s["sentence_text"], s["morpheme_start"], s.get("prev_sentence")
+        if pending[key]:
+            r.sentence = pending[key][0].sentence
+        pending[key].append(r)
+        if split == "unlabeled_distill" and len(pending) > 4096:
+            last = pending.pop(key)
+            yield from pending.values()
+            pending = defaultdict(list, {key: last})
+    yield from pending.values()
+
+
+def index_slots(keys):
+    result = {}
+    for i, key in enumerate(keys):
+        result.setdefault(key.split("::")[0], {})[key] = i
+    return result
+
+
+def option(row, idx):
+    return row.point["options"][idx]["global_slot_key"]
+
+
+def write(path, value):
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
