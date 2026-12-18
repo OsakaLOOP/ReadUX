@@ -198,7 +198,7 @@ def run(*args):
             log.write(line)
         if proc.wait():
             raise subprocess.CalledProcessError(proc.returncode, args)
-run("-m","pip","install","transformers==4.57.6","onnx","onnxruntime","scikit-learn","scipy","orjson","sentencepiece")
+run("-m","pip","install","transformers==4.57.6","onnx","onnxruntime","scikit-learn","scipy","orjson")
 """)
     code(f"""mode = {[] if formal else ["--validation"]}
 run("prep_corpus.py","data","out","--matcher","construction_matcher.json","--route","AB",*mode)

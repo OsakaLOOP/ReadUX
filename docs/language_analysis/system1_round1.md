@@ -57,7 +57,7 @@
 将 round1.zip 上传至 Google Drive 根目录，在 Colab L4 打开 round1.ipynb 并依次执行。默认并行训练 A（裁剪日语 ModernBERT）和 B（八层 RoPE 预蒸馏）。两条路线共用切分、候选、教师与软标签，按各自分词器编码。单卡共享显存，多卡各用一张卡。结果包中 out/A 保存 A，out 保存 B，comparison.json 汇总比较。Notebook 在本地磁盘训练，实时显示进度，完成后复制结果包到 Drive。手动单独训练 B 时，在解压目录使用以下命令。先导验证在预处理和评测时添加 --validation。
 
 ```bash
-pip install 'transformers==4.57.6' onnx onnxruntime scikit-learn scipy orjson sentencepiece
+pip install 'transformers==4.57.6' onnx onnxruntime scikit-learn scipy orjson
 python prep_corpus.py data out --matcher construction_matcher.json
 python train_teacher.py data out
 python extract_teacher_cache.py data out

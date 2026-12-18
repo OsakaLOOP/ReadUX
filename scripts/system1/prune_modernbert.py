@@ -4,7 +4,8 @@ import json
 import torch
 from torch import nn
 from tokenizers import Tokenizer
-from transformers import AutoModel,AutoTokenizer,ModernBertConfig,ModernBertModel
+from huggingface_hub import hf_hub_download
+from transformers import AutoModel,ModernBertConfig,ModernBertModel
 
 
 class ModernEncoder(nn.Module):
@@ -29,16 +30,18 @@ class ModernEncoder(nn.Module):
 
 def prune(surfaces,size,meta,out):
     name = "sbintuitions/modernbert-ja-30m"
-    tok = AutoTokenizer.from_pretrained(name)
-    spec = json.loads(tok.backend_tokenizer.to_str())
+    # 直接使用发布的 Unigram 词表，保留原始编号和分词规则。
+    tok = Tokenizer.from_file(hf_hub_download(name, "tokenizer.json"))
+    spec = json.loads(tok.to_str())
     model = spec["model"]
     vocab = model["vocab"]
-    keep = set(tok.all_special_ids)|{model["unk_id"]}
+    cls_id, pad_id = tok.token_to_id("<cls>"), tok.token_to_id("<pad>")
+    keep = {cls_id, pad_id, model["unk_id"]}
     keep.update(t["id"] for t in spec["added_tokens"] if t["special"])
     keep.update(i for i,(piece,_) in enumerate(vocab) if piece.startswith("<0x"))
     counts = Counter()
     for word,n in Counter(surfaces).items():
-        for i in tok.backend_tokenizer.encode(word,add_special_tokens=False).ids:
+        for i in tok.encode(word,add_special_tokens=False).ids:
             counts[i] += n
     for i in sorted(range(len(vocab)),key=lambda i:-counts[i]):
         if len(keep)>=size:
@@ -52,8 +55,8 @@ def prune(surfaces,size,meta,out):
     tokenizer = Tokenizer.from_str(json.dumps(spec))
     base = AutoModel.from_pretrained(name,attn_implementation="eager")
     config = base.config.to_dict()
-    config.update(vocab_size=len(order),pad_token_id=remap[tok.pad_token_id])
-    meta.update(cls_id=remap[tok.cls_token_id],modern=config)
+    config.update(vocab_size=len(order),pad_token_id=remap[pad_id])
+    meta.update(cls_id=remap[cls_id],modern=config)
     enc = ModernEncoder(config)
     params = base.state_dict()
     params["embeddings.tok_embeddings.weight"] = base.get_input_embeddings().weight.detach()[order]
