@@ -35,8 +35,9 @@ def arguments(name):
     p.add_argument("--patience", type=int, default=3 if teacher else 0, help="验证集早停容忍轮数（0 关闭）")
     p.add_argument("--teacher-structure", action="store_true", help="给教师启用 upos/deprel/quote_depth 残差")
     p.add_argument("--dropout", type=float, default=None, help="覆盖编码器 dropout")
-    p.add_argument("--select", choices=["val_loss", "composite", "macro_f1_supported"], default="val_loss")
+    p.add_argument("--select", choices=["val_loss", "composite", "macro_f1_supported"], default="composite")
     p.add_argument("--focal-gamma", type=float, default=0.0)
+    p.add_argument("--label-smoothing", type=float, default=0.05 if teacher else 0.0)
     p.add_argument("--temperature", type=float, default=2.0)
     p.add_argument("--kl", type=float, default=1.0)
     p.add_argument("--align", type=float, default=0.2)
@@ -227,9 +228,19 @@ def objective(model, b, args, name, quality, classes, compact, active_mask=None,
     scores, w = forward(model, b, name == "teacher", anchors=use_anchors, compact=compact)
     p = b["p"]
     y = p[:, 5]
-    ce = F.cross_entropy(scores, y, ignore_index=-1, reduction="none")
     if name == "teacher":
+        if args.label_smoothing > 0.0:
+            valid = p[:, 7:] >= 0
+            log_p = scores.masked_fill(~valid, -1e4).log_softmax(dim=1)
+            nll = -log_p.gather(1, y.clamp_min(0)[:, None]).squeeze(1)
+            smooth = -(log_p * valid.float()).sum(dim=1) / valid.float().sum(dim=1).clamp_min(1)
+            ce = (1.0 - args.label_smoothing) * nll + args.label_smoothing * smooth
+            if (y < 0).any():
+                ce = ce.masked_fill(y < 0, 0.0)
+        else:
+            ce = F.cross_entropy(scores, y, ignore_index=-1, reduction="none")
         return {"ce": (ce * (1.0 - (-ce).exp()).pow(args.focal_gamma) * classes[p[:, 6]] * quality[p[:, 6]]).mean()}
+    ce = F.cross_entropy(scores, y, ignore_index=-1, reduction="none")
     t = args.temperature
     if active_mask is not None:
         legal = p[:, 7:]
@@ -364,7 +375,7 @@ def train(name):
             return optimizer(model, head_lr, head_lr, llrd=1.0)
         if is_route_a:
             model.encoder.base.requires_grad_(True)
-            lr = args.lr or 2.5e-5
+            lr = args.lr or 4e-5
             head_lr = args.head_lr or 2.5e-4
             llrd = 0.90 if args.llrd is None else args.llrd
             return optimizer(model, lr, head_lr, llrd=llrd)

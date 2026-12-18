@@ -37,7 +37,7 @@ def main():
     p.add_argument("--tokens", type=int, default=4096)
     p.add_argument("--patience", type=int, default=3)
     p.add_argument("--teacher-structure", action="store_true")
-    p.add_argument("--select", choices=["val_loss", "composite", "macro_f1_supported"], default="val_loss")
+    p.add_argument("--select", choices=["val_loss", "composite", "macro_f1_supported"], default="composite")
     p.add_argument("--validation", action="store_true")
     p.add_argument("--finalize", action="store_true", help="选优后直接为胜出教师准备完整语料并复用其权重")
     args = p.parse_args()

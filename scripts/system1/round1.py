@@ -427,12 +427,13 @@ TEACHER_EPOCHS = 12
 TEACHER_BATCH = 32
 TEACHER_TOKENS = 4096
 TEACHER_PATIENCE = 3
+TEACHER_SELECT = "composite"   # "composite" / "val_loss" / "macro_f1_supported"
 
 ROUTES = "AB"                  # "AB" / "A" / "B"
 VOCAB_SIZE = 24000             # 24000 / 32000
 STUDENT_EPOCHS = 18
 STUDENT_A_LAYERS = None        # None 保留 10 层；可设 8 做剪层延迟对照
-STUDENT_A_LR = 2.5e-5
+STUDENT_A_LR = 4e-5
 STUDENT_A_WARMUP_EPOCHS = 2
 """)
 
@@ -454,7 +455,7 @@ def run(*args):
             log.write(line)
         if proc.wait():
             raise subprocess.CalledProcessError(proc.returncode, args)
-run("-m","pip","install","transformers==4.57.6","sentencepiece","onnx","onnxruntime","scikit-learn","scipy","orjson")
+run("-m","pip","install","transformers==4.57.6","sentencepiece","protobuf>=7.36.1","onnx","onnxruntime","scikit-learn","scipy","orjson")
 """)
 
     code("""mode = [] if FORMAL_MODE else ["--validation"]
@@ -467,6 +468,7 @@ if len(TEACHER_BACKBONES) > 1:
         "--route", ROUTES, "--vocab", str(VOCAB_SIZE),
         "--epochs", str(TEACHER_EPOCHS), "--batch", str(TEACHER_BATCH),
         "--tokens", str(TEACHER_TOKENS), "--patience", str(TEACHER_PATIENCE),
+        "--select", TEACHER_SELECT,
         "--backbones", *TEACHER_BACKBONES,
         "--finalize", *teacher_extra, *layer_extra, *mode)
 else:
@@ -478,6 +480,7 @@ else:
     run("train_teacher.py", "data", "out",
         "--epochs", str(TEACHER_EPOCHS), "--batch", str(TEACHER_BATCH),
         "--tokens", str(TEACHER_TOKENS), "--patience", str(TEACHER_PATIENCE),
+        "--select", TEACHER_SELECT,
         *teacher_extra)
 """)
 

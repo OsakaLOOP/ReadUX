@@ -18,7 +18,7 @@ def main():
     p.add_argument("--epochs", type=int, default=18)
     p.add_argument("--batch", type=int, default=192)
     p.add_argument("--tokens", type=int, default=16384)
-    p.add_argument("--a-lr", type=float, default=2.5e-5)
+    p.add_argument("--a-lr", type=float, default=4e-5)
     p.add_argument("--a-warmup-epochs", type=int, default=2)
     p.add_argument("--validation", action="store_true")
     args = p.parse_args()
