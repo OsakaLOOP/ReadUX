@@ -6829,6 +6829,15 @@
     },
     {
       "id": "g2.kara_iu_to",
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.case.kara"
+        ],
+        "sense_overrides": {
+          "relation.case.kara": "basis_viewpoint"
+        }
+      },
       "entry_id": "construction.kara_iu_to",
       "pass": "pass1_local_core",
       "priority": 115,

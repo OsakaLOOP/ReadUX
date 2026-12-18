@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "45bfbf1b916cc0e0",
-  "catalog_generated_at": 15,
+  "catalog_revision": "4b390925242016c1",
+  "catalog_generated_at": 16,
   "entry_revisions": {
     "construction.aida_ni": "88ccd6d1e1552c52",
     "construction.amari": "0ee985289bb7dec4",
@@ -19,7 +19,7 @@
     "construction.dake_atte": "ae5306feff9eaa82",
     "construction.dake_ni": "934ff7dfceea8806",
     "construction.dakedenaku": "7e2b5c11e5b438e7",
-    "construction.dakedenaku_mo": "f6dfc71eccb51ed7",
+    "construction.dakedenaku_mo": "a4fa657fe467c511",
     "construction.dakedo": "f5ab5476e0f201c3",
     "construction.dattara": "09c721e33ed62663",
     "construction.datte": "92c30963d42ad55e",
@@ -52,7 +52,7 @@
     "construction.kanenai": "74602a16081e4cf6",
     "construction.kanji_ga_suru": "4c7f28ca5d2e473f",
     "construction.kara_eto": "dd7e64b450090620",
-    "construction.kara_iu_to": "8f3bf928493eb97d",
+    "construction.kara_iu_to": "1f45d7c78586b672",
     "construction.kara_koso": "e4f36e45aae8d253",
     "construction.kara_lower_bound": "a927535a31a7839e",
     "construction.kara_ni_kakete": "ec942cf9966e2324",
@@ -240,17 +240,17 @@
     "construction.tono_adnominal": "81fad78d717fad66",
     "construction.tono_koto_da": "be836c75905f18e7",
     "construction.toori_ni": "40d1766e44b876a8",
-    "construction.toshite": "361bbc0d3ca2811a",
+    "construction.toshite": "5da971c4a919d274",
     "construction.towa_ie": "8b5c2dae85df5c7d",
     "construction.towa_kagiranai": "a6f909b49f10bf6e",
     "construction.towa_no_koto_da": "46e2d7bdf8e832a0",
-    "construction.towa_topic": "61de93d5ac407bff",
+    "construction.towa_topic": "fead604deb770cc4",
     "construction.tsuide_ni": "d970c6cd8e4361a8",
     "construction.tsumari": "0393be171aa57bdc",
     "construction.tsumori_da": "77a73f0765814a77",
     "construction.tte_adnominal": "4634da27b5c14842",
     "construction.tte_hearsay": "c1e1748c680c5303",
-    "construction.tte_topic": "6d5dae30b0c3805b",
+    "construction.tte_topic": "d54e8fee8d5b8102",
     "construction.uchi_ni": "3d28ff14a7ea0f60",
     "construction.ueni": "22d2a281572f9488",
     "construction.verb_te_kara": "b1d055307c4a6e4b",
@@ -1253,6 +1253,12 @@
         ],
         "shadow_l4_inside": true,
         "refined_role": "身份资格"
+      },
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.case.to"
+        ]
       },
       "branch_rules": {
         "connections": [
@@ -4497,6 +4503,12 @@
         ],
         "refined_role": "定义话题"
       },
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.stack.to_ha"
+        ]
+      },
       "branch_rules": {
         "connections": [
           {
@@ -4609,6 +4621,12 @@
           "exclude_followed_by_speech_verb"
         ],
         "refined_role": "口语话题"
+      },
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.mod.tte_quote"
+        ]
       },
       "branch_rules": {
         "connections": [
@@ -11975,6 +11993,15 @@
           "optional": true
         },
         "refined_role": "判断依据与观察视角"
+      },
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.case.kara"
+        ],
+        "sense_overrides": {
+          "relation.case.kara": "basis_viewpoint"
+        }
       },
       "branch_rules": {
         "connections": [
@@ -21080,6 +21107,14 @@
         "supersedes_head": true,
         "refined_role": "递进并列呼应",
         "clause_relation_kind": "additive_progressive"
+      },
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.stack.de_mo",
+          "relation.stack.ni_mo",
+          "relation.case.mo"
+        ]
       },
       "branch_rules": {
         "connections": [

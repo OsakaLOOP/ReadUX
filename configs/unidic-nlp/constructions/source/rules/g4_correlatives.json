@@ -180,6 +180,14 @@
     },
     {
       "id": "g4.dakedenaku_mo",
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.stack.de_mo",
+          "relation.stack.ni_mo",
+          "relation.case.mo"
+        ]
+      },
       "entry_id": "construction.dakedenaku_mo",
       "pass": "pass3_correlative_frame",
       "priority": 135,

@@ -740,6 +740,12 @@
     },
     {
       "id": "g1.toshite",
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.case.to"
+        ]
+      },
       "entry_id": "construction.toshite",
       "pass": "pass1_local_core",
       "priority": 98,
@@ -4028,6 +4034,12 @@
     },
     {
       "id": "g1.towa_topic",
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.stack.to_ha"
+        ]
+      },
       "entry_id": "construction.towa_topic",
       "pass": "pass1_local_core",
       "priority": 82,
@@ -4098,6 +4110,12 @@
     },
     {
       "id": "g1.tte_topic",
+      "internal_relations": {
+        "expose_underlying_relations": true,
+        "entry_ids": [
+          "relation.mod.tte_quote"
+        ]
+      },
       "entry_id": "construction.tte_topic",
       "pass": "pass1_local_core",
       "priority": 80,
