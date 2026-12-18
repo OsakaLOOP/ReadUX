@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "498e4ca47e13a707",
-  "catalog_generated_at": 17,
+  "catalog_revision": "45bfbf1b916cc0e0",
+  "catalog_generated_at": 15,
   "entry_revisions": {
     "construction.aida_ni": "88ccd6d1e1552c52",
     "construction.amari": "0ee985289bb7dec4",
@@ -333,8 +333,8 @@
     "relation.case.kara": "2df28159a8dfedb0",
     "relation.case.made": "320b1adbaffff66e",
     "relation.case.mo": "2731039a995afc77",
-    "relation.case.ni": "6d2e2444c6fde168",
-    "relation.case.to": "6718309dd3b6f236",
+    "relation.case.ni": "167d872014d35079",
+    "relation.case.to": "b0e5ae52d1c9fea3",
     "relation.case.wo": "62a75f7044e0b644",
     "relation.case.yori": "84e378ccbd8ab4f9",
     "relation.case.zero_temporal": "572b96403a98de1d",
@@ -345,7 +345,7 @@
     "relation.mod.causal_clause": "507346a6b6b0a4e3",
     "relation.mod.concessive_clause": "c8ea74f3e76edc95",
     "relation.mod.conditional_clause": "7b19366a0a2691fe",
-    "relation.mod.continuative_mod": "892ad39f016597ab",
+    "relation.mod.continuative_mod": "96ddcbf733fd6e22",
     "relation.mod.coordination": "4bac6b4554b2f0b6",
     "relation.mod.determiner": "cfa2f0a90836259e",
     "relation.mod.kedo_ga_clause": "190d0ffa7457ffb9",
@@ -353,7 +353,7 @@
     "relation.mod.nagara_clause": "7674cbcbd36ef380",
     "relation.mod.negative_manner_clause": "285dddb2778973bc",
     "relation.mod.ni_purpose_clause": "0f68a9741446d40f",
-    "relation.mod.no_attributive": "f895012406ac5930",
+    "relation.mod.no_attributive": "a61d813923b54826",
     "relation.mod.nominalized_no": "44ebe35dc3e84b13",
     "relation.mod.noni_clause": "e400ea733bd85e3e",
     "relation.mod.shi_clause": "e8896056ba126e11",
@@ -371,7 +371,7 @@
     "relation.stack.made_ni_ha": "09fc15cf752f4f8b",
     "relation.stack.nanka_to_ha": "5beaf21b6f8828a6",
     "relation.stack.ni_ha": "ce73ddac4a11774e",
-    "relation.stack.ni_mo": "934eb80192b41664",
+    "relation.stack.ni_mo": "9e6bef41fd7eb3c9",
     "relation.stack.ni_shika": "e69db56bd858a613",
     "relation.stack.no_case": "d1304eb732ed4ca1",
     "relation.stack.quote_focus": "4fa5a0790f2a5a23",
@@ -27143,7 +27143,7 @@
       "sense_branches": [
         {
           "id": "b.renyou.state_change",
-          "resolution": "candidate",
+          "resolution": "hard",
           "when": "pred.lemma in @lexicon:change_result & arg.pos == 'ADJ'",
           "sense_id": "state_change",
           "short_label": "变化",
@@ -28304,7 +28304,7 @@
         },
         {
           "id": "b.ni.purpose",
-          "resolution": "candidate",
+          "resolution": "hard",
           "when": "arg.pos == 'VERB' & arg.head_cform_prefix == '連用形' & pred.lemma in @lexicon:motion_purpose",
           "sense_id": "purpose",
           "short_label": "目的",
@@ -28622,7 +28622,7 @@
         },
         {
           "id": "b.to.extent_limit",
-          "resolution": "candidate",
+          "resolution": "hard",
           "when": "arg.is_quantifier & pred.is_negative | arg.is_quantifier & next_bunsetsu.head_surface == 'なく' & next_bunsetsu.head_lemma in ['ない', '無い']",
           "sense_id": "extent_limit",
           "short_label": "范围",
@@ -29010,7 +29010,7 @@
       "sense_branches": [
         {
           "id": "b.no.clause_subject",
-          "resolution": "candidate",
+          "resolution": "hard",
           "when": "pred.is_predicate",
           "sense_id": "clause_subject",
           "short_label": "主体",
@@ -29648,7 +29648,7 @@
       "sense_branches": [
         {
           "id": "b.ni_mo.wh_concessive",
-          "resolution": "candidate",
+          "resolution": "hard",
           "when": "arg.surface_contains @lexicon:wh_hint_words",
           "sense_id": "extreme_concessive",
           "short_label": "让步",

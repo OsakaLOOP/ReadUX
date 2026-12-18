@@ -74,7 +74,7 @@
     "sense_branches": [
       {
         "id": "b.ni_mo.wh_concessive",
-        "resolution": "candidate",
+        "resolution": "hard",
         "when": "arg.surface_contains @lexicon:wh_hint_words",
         "sense_id": "extreme_concessive",
         "short_label": "让步",

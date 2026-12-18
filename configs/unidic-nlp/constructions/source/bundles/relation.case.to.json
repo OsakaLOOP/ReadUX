@@ -145,7 +145,7 @@
       },
       {
         "id": "b.to.extent_limit",
-        "resolution": "candidate",
+        "resolution": "hard",
         "when": "arg.is_quantifier & pred.is_negative | arg.is_quantifier & next_bunsetsu.head_surface == 'なく' & next_bunsetsu.head_lemma in ['ない', '無い']",
         "sense_id": "extent_limit",
         "short_label": "范围",

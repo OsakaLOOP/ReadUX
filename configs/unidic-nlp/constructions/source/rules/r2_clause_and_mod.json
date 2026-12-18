@@ -308,7 +308,7 @@
       "sense_branches": [
         {
           "id": "b.renyou.state_change",
-          "resolution": "candidate",
+          "resolution": "hard",
           "when": "pred.lemma in @lexicon:change_result & arg.pos == 'ADJ'",
           "sense_id": "state_change",
           "short_label": "变化",
