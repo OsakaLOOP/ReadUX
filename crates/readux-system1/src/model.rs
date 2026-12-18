@@ -17,6 +17,12 @@ struct Manifest {
     slots: Vec<String>,
     sense_temperature: f32,
     attachment_temperature: f32,
+    #[serde(default)]
+    entry_temperatures: HashMap<String, f32>,
+    #[serde(default)]
+    slot_biases: Vec<f32>,
+    #[serde(default)]
+    cls_id: Option<i64>,
 }
 
 pub struct Model {
@@ -26,6 +32,9 @@ pub struct Model {
     tokenizer: Tokenizer,
     slots: HashMap<String, usize>,
     temperatures: [f32; 2],
+    entry_temperatures: HashMap<String, f32>,
+    slot_biases: Vec<f32>,
+    cls_id: i64,
     encoder: Session,
     sense: Session,
     attachment: Session,
@@ -72,17 +81,24 @@ impl Model {
             .enumerate()
             .map(|(i, k)| (k, i))
             .collect();
-        if manifest.schema != "readux.system1.rope8.v1"
+        let modern = manifest.schema == "readux.system1.modernbert.v2";
+        if (!modern && manifest.schema != "readux.system1.rope8.v1")
+            || (!manifest.slot_biases.is_empty() && manifest.slot_biases.len() != count)
             || !manifest.resolver_id.starts_with("sys1:")
             || count == 0
             || count > SLOT_COUNT
             || slots.len() != count
-            || temperatures.iter().any(|t| !t.is_finite() || *t <= 0.)
+            || temperatures.iter().chain(manifest.entry_temperatures.values()).any(|t| !t.is_finite() || *t <= 0.)
         {
             return Err("System 1 模型协议、槽位或温度参数无效".into());
         }
         let tokenizer = Tokenizer::from_bytes(read("tokenizer.json")?).map_err(err)?;
-        if tokenizer.get_vocab_size(true) > 24000 || tokenizer.token_to_id("[CLS]") != Some(1) {
+        let cls_id = manifest.cls_id.unwrap_or(1);
+        let limit = if modern { 32000 } else { 24000 };
+        if tokenizer.get_vocab_size(true) > limit
+            || tokenizer.id_to_token(cls_id as u32).is_none()
+            || (!modern && (cls_id != 1 || tokenizer.token_to_id("[CLS]") != Some(1)))
+        {
             return Err("System 1 分词器词表或起始符无效".into());
         }
         let lib = std::env::var_os("ORT_DYLIB_PATH")
@@ -118,6 +134,9 @@ impl Model {
             repair,
             slots,
             temperatures,
+            entry_temperatures: manifest.entry_temperatures,
+            slot_biases: manifest.slot_biases,
+            cls_id,
             tokenizer,
             encoder,
             sense,
@@ -164,7 +183,7 @@ impl Model {
             prefix.extend(ids.into_iter().rev());
         }
         let offset = prefix.len() + 1;
-        let input: Vec<i64> = std::iter::once([1, 0, 0, 0])
+        let input: Vec<i64> = std::iter::once([self.cls_id, 0, 0, 0])
             .chain(prefix.into_iter().rev())
             .chain(pieces)
             .flatten()
@@ -271,6 +290,21 @@ impl Model {
         Ok(rows
             .into_iter()
             .filter_map(|(p, row_idx, slots)| {
+                let temperature = if attachment {
+                    temperature
+                } else {
+                    p.options.first()?.global_slot_key.as_ref()?.split_once("::")
+                        .and_then(|(entry, _)| self.entry_temperatures.get(entry))
+                        .copied()
+                        .unwrap_or(temperature)
+                };
+                let logit = |j: usize| {
+                    if attachment || self.slot_biases.is_empty() {
+                        logits[j]
+                    } else {
+                        logits[j] + self.slot_biases[j % cols]
+                    }
+                };
                 let indices: Vec<usize> = match row_idx {
                     Some(ri) => slots.into_iter().map(|slot| ri * cols + slot).collect(),
                     None => slots,
@@ -278,13 +312,13 @@ impl Model {
                 // 仅取合法槽位，减去局部最大值后归一化。
                 let max = indices
                     .iter()
-                    .map(|&j| logits[j])
+                    .map(|&j| logit(j))
                     .fold(f32::NEG_INFINITY, f32::max);
                 let mut scores: Vec<_> = p
                     .options
                     .iter()
                     .zip(indices)
-                    .map(|(v, j)| (v.option_id.clone(), ((logits[j] - max) / temperature).exp()))
+                    .map(|(v, j)| (v.option_id.clone(), ((logit(j) - max) / temperature).exp()))
                     .collect();
                 let sum = scores.iter().map(|x| x.1).sum::<f32>();
                 if !sum.is_finite() {
