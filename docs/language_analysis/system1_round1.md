@@ -38,7 +38,7 @@
 1. 按章节均匀随机选取冻结单元，记录书号和单元号。先从《吾輩は猫である》和一部轻小说各取每项 30–50 例，核对准则与硬判边界。按[条目工作流](disambiguation_entry_workflow.md)处理误匹配，准则修订后再扩大标注。以条目配额为准，按缺口增加同体裁训练单元。
 2. 训练集约 11900 条，人工约 2700 条。稀有义项可定向补至 30–50 条，记为 manual。DeepSeek 按条目附最新版准则，最低置信度的 20%–25% 全审，其余随机复核 10%。一致率达到 92% 放行，90% 至 92% 扩大抽检，低于 90% 修订后重新合成。确认、改选、放行分别对应 llm_verified、llm_corrected、llm_synth。
 3. 校准约 1200 条、盲测约 1420 条，均采用 random 与 human，关闭辅助。导出允许训练集包含 manual 和已放行的合成数据，关闭 include_manual_eval。核对句子交集为零、跨作者集合无重叠。mixed 的书内对照按句隔离。
-4. 蒸馏池从其他冻结书中按体裁抽取 3000–5000 个单元，排除评测作者及重复句。每行保存原始 sentence 和 point 对象，目标 15 万至 25 万条。分词器另备 50 万至 100 万个训练语料词素，每行一个表层串。
+4. 蒸馏池从训练书目待标样本中按体裁抽取，排除评测书目、作者和重复句。训练包按句保存 sentence 和 points，另附 surfaces.txt 用于词表训练。
 
 ## 对话标注
 
@@ -52,17 +52,22 @@
 
 ## Colab L4
 
-上传 scripts/system1 目录和编译产物 construction_matcher.json。在 data 目录放置 train.jsonl、calibration.jsonl、blind_test.jsonl，可选 unlabeled_distill.jsonl.gz 和 surfaces.txt。缺少后者时按训练集和蒸馏池顺序取前一百万个词素。以下命令从上传目录执行，使用 Colab 自带的 PyTorch。
+在桌面标注工作台的「数据集与配额」选择先导验证或正式训练，点击「导出 Colab 训练包」。本机 Python 需要 msgpack，可用 READUX_PYTHON 指定解释器。先导验证按书籍和义项从已审阅的训练样本中划分约 18%。正式训练使用工作台的训练、随机校准和独立盲测集合。人工、AI 和 API 标注经审阅后权重均为 1。
+
+将 round1.zip 上传至 Google Drive 根目录，在 Colab L4 打开 round1.ipynb 并依次执行。默认 B 使用八层 RoPE，选择 A 则裁剪日语 ModernBERT。Notebook 在本地磁盘训练，实时显示进度，完成后复制结果包到 Drive。手动执行时，在解压目录使用以下命令。先导验证在预处理和评测时添加 --validation。
 
 ```bash
-pip install 'transformers>=4.50,<5' onnx onnxruntime scikit-learn scipy
-python scripts/system1/train_teacher.py data out --matcher construction_matcher.json
-python scripts/system1/train_student.py data out
-python scripts/system1/calibrate_and_eval.py data out --resolver round1-v1
+pip install 'transformers==4.57.6' onnx onnxruntime scikit-learn scipy orjson sentencepiece
+python prep_corpus.py data out --matcher construction_matcher.json
+python train_teacher.py data out
+python extract_teacher_cache.py data out
+python pretrain_student.py data out
+python train_student.py data out
+python calibrate_and_eval.py data out --resolver round1-v1
 ```
 
-教师按 UniDic 词界执行 WordPiece。学生使用 24k Unigram 和八层 RoPE。每轮以校准集宏平均 F1 选优，断点保存在 out 下的 *_last.pt，同一配置追加 --resume 恢复。在线蒸馏使用温度 3，KL、词素余弦距离、监督损失系数分别为 0.7、0.1、0.3。人工和改选权重为 1，确认合成为 0.9，未逐条复核的合成为 0.6。
+教师按 UniDic 词界分词，按句缓存半精度词素向量和候选分数。磁盘空间有限时可向提取脚本传入 --align-mode point_span，学生直接进入任务蒸馏。训练脚本通过 --save-resume N 每 N 轮保存断点，使用 --resume 恢复。
 
-检查 baseline_metrics.json 和 blind_eval_report.json。温度只用校准集拟合。盲测按全部、跨作者、书内及逐条目汇报。规则增益仅统计存在默认项的样本，语态单看模型表现。阈值 0.85，目标精确率 90%，核心助词 92%，ECE 至多 0.04。高置信净改对数不大于零或精确率低于 85% 时列入 deep_reasoning 建议，先核查 insufficient 中的无覆盖项，再通过工作台调整分档。盲测用于选档后，下一轮另留独立评测集。
+validation_report.json 记录先导验证，blind_eval_report.json 记录正式盲测。training 包含训练轨迹，run.log 保留控制台输出。teacher_review.json 按教师预测与标注的概率差列出复核建议。audit_errors.json 记录高置信错误和准确率下降条目的混淆情况。insufficient 表示证据不足，fast_local_watch 表示值得观察，deep_reasoning 列出建议改用深度推理的条目。
 
-将 READUX_SYSTEM1_DIR 指向下载的 out/system1_v1，设置 READUX_SYSTEM1_REPAIR=0。挂靠头仅用于协议兼容。用同一输入核对桌面端与 ONNX Runtime 的候选顺序、概率和写回结果。正式模型目标为 25 MB 以内、桌面 CPU 每句 8 ms 以内。报告中的 mean_ms 按单个裁决点独立编码计时。
+将 READUX_SYSTEM1_DIR 指向下载的 out/system1_v1，设置 READUX_SYSTEM1_REPAIR=0。挂靠头仅用于协议兼容。用同一输入核对桌面端与 ONNX Runtime 的候选顺序、概率和写回结果。正式模型目标为 25 MB 以内、桌面 CPU 每句 8 ms 以内。报告分别给出每句编码、每点分类和每点摊销耗时。

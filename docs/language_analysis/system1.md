@@ -29,7 +29,7 @@
 2. 在训练集开展先导标注，参照 50 至 100 条人工样本整理判例。用「疑问」和备注记录边界情况，在「条目准则」编辑纯文本。切换条目时保留本次会话的草稿，按 Ctrl+Enter 保存。同步规则和刷新当前单元时保留跨书队列与当前样本。保存后，[准则文件](../../configs/unidic-nlp/constructions/source/rubrics.json) 中对应条目的版本递增。单条辅助和批量合成都在请求时读取通用指令及该条目的准则。将准则文件随规则一同提交可保留修改历史。
 3. 在源码工作区内通过「应用分档」调整条目，或编辑规则源文件后点击「同步规则」。工作台调用 [分档脚本](../../scripts/annotation_policy.py) 编译目录，同步分档、候选和释义。候选变化时原判断留待复核。匹配条件、硬判分支的变化需要重新编译桌面程序，再用「刷新本段」分析目标单元。单书已确认和疑问导出保留待复核样本。旧库首次打开书籍时按正文版本迁入，旧规则版本的重复记录保存在原库。
 4. 从训练集选择「合成」，按当前准则生成待审样本，可暂停并继续。低置信度队列按模型自报的置信度升序排列，随机抽检比例按该组剩余待审数计算。确认原建议记为 `llm_verified`，改选或调整分布记为 `llm_corrected`。模型成功返回后，批量合成样本记为 `llm_synth`，单条辅助建议记为 `llm_assist`。取消发送时，未处理样本仍可参与人工抽样。
-5. 选择导出目录后写入 `train.jsonl`、`calibration.jsonl` 和 `blind_test.jsonl`，同名文件会被覆盖。所有集合排除待复核、疑问和跳过的样本。训练集默认包含人工确认的自选和历史标注，未审批量合成需单独勾选。校准和盲测只接收 `origin=random` 且 `provenance=human` 的已确认样本。
+5. 选择导出目录后写入 `train.jsonl`、`calibration.jsonl` 和 `blind_test.jsonl`，同名文件会被覆盖。所有集合排除待复核、疑问和跳过的样本。训练集默认包含人工确认的自选和历史标注，未审批量合成需单独勾选。校准和盲测只接收 `origin=random` 且已审阅的样本，人工、AI 和 API 标注同等计入。
 
 [数据读取接口](../../scripts/system1/dataset.py) 的 `examples(directory, split)` 依次返回原句输入、裁决点、标签索引和可选软目标。义项按 `options` 排列，挂靠按 `candidate_heads` 排列。样本的 `book_id`、`text_version` 和 `offset` 用于定位原文，`origin` 记录抽样来源，`provenance` 记录标注来源和复核结果。模型建议保留 `model`、`rubric_version`、`confidence`、`suggestion` 和 `reason`。
 
@@ -39,7 +39,7 @@
 
 [协议定义](../../crates/readux-nlp/src/disambiguation/schema.rs)中，`sentences` 按逻辑句存储原文、相邻句和词素输入。`decisions[].point.logical_sentence_idx` 引用对应句子。字符、词素范围均为分析单元内左闭右开区间，字符按 Unicode 标量计数。句内词素行号等于全局下标减去 `morpheme_start`。每个裁决点包含目标、候选、默认项和池化区间。`outcome` 保存校准概率、选择和模型来源，`applied` 表示实际写回。阅读器会话只传递消费后的各层结果。
 
-标注数据按 `decision_id` 关联 `selected_option_id`。教师软目标按同一裁决点的 `options` 顺序排列，挂靠头与 `candidate_heads` 顺序一致。训练、校准和盲测按原文来源分组隔离。教师和学生分别按 UniDic 边界平均池化，隐藏层用可训练的 768 到 256 维投影对齐。蒸馏温度为 3，软目标、监督分类、表征对齐的权重分别为 0.7、0.3、0.1。义项使用类别加权 Focal Loss，挂靠使用交叉熵。
+标注数据按 `decision_id` 关联 `selected_option_id`。教师软目标按同一裁决点的 `options` 顺序排列，挂靠头与 `candidate_heads` 顺序一致。训练、校准和盲测按原文来源分组隔离。教师和学生分别按 UniDic 边界平均池化，隐藏层用可训练的 768 到 256 维投影对齐。蒸馏温度为 2，软目标、监督分类和表征对齐的权重分别为 1、0.8、0.2。详见[训练流程](system1_round1.md)。
 
 ## 模型与导出
 
@@ -51,7 +51,7 @@
 | sense | float32 [N, 1024]，依次为依存项、中心项、逐元素乘积、起始符向量 | float32 [N, 256] |
 | attachment | float32 [M, 512]，依存项与候选中心项拼接 | float32 [M, 1] |
 
-[导出脚本](../../scripts/system1/export.py)提供 `train_tokenizer`、`encode` 和 `catalog_slots`。义项键为 `entry_id::sense_id`（含 `construction.tame::literal_split`），四个语态键采用 `L4.passive_potential::` 前缀。首轮共 109 个槽位，默认上限为 `SLOT_COUNT = 256`（已预留扩展空间）。增量训练传入原槽位列表以保留既有编号。推理按候选取出对应 logits，分别除以两头校准温度后归一化。
+[导出脚本](../../scripts/system1/export.py)提供 `train_tokenizer`、`encode` 和 `catalog_slots`。义项键为 `entry_id::sense_id`（含 `construction.tame::literal_split`），四个语态键采用 `L4.passive_potential::` 前缀。首轮共 109 个槽位，默认上限为 `SLOT_COUNT = 256`（已预留扩展空间）。增量训练传入原槽位列表以保留既有编号。推理按候选取出对应 logits，义项先加槽位偏置，再按条目温度归一化，缺省采用全局温度。
 
 检查点字段为 `student`（模型 state_dict）、`tokenizer`（分词器 JSON 字符串）、`slots`（有序键列表）、`temperatures`（义项、挂靠两个正数）及 `resolver_id`（以 `sys1:` 开头）。使用 `python -X utf8 scripts/system1/export.py checkpoint.pt model_dir` 导出动态 INT8 模型。版本标识为 `readux.system1.rope8.v1`。
 
