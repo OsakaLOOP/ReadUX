@@ -770,9 +770,14 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
-  async function exportSets(include_synth: boolean, include_manual: boolean, include_manual_eval = false) {
+  async function exportSets(include_synth: boolean, include_manual: boolean, include_manual_eval = false, colab?: string) {
     exporting.value = true;
     try {
+      if (colab) {
+        const output = await call<{ path: string } | null>("export_sets", { include_synth, include_manual, include_manual_eval, colab });
+        if (output) message.value = `已导出 round1.zip 和 round1.ipynb 至 ${output.path}`;
+        return;
+      }
       const result = await call<{
         train: number;
         calibration: number;

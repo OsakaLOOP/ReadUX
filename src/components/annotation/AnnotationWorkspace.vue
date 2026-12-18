@@ -62,6 +62,7 @@ const trainPct = ref(80);
 const calPct = ref(10);
 const blindPct = ref(10);
 const includeManualEval = ref(false);
+const trainingMode = ref("pilot");
 const labels = provenanceLabels;
 const entryFilter = ref("");
 const splitFilter = ref("");
@@ -455,7 +456,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </form>
         <div v-if="overview.summary" class="tools corpus-stats">
           <span>
-            训练集 <b>{{ overview.summary.splits.train.confirmed }}</b> 确认（纯人工 {{ overview.summary.splits.train.human }} · 软分布 {{ overview.summary.splits.train.soft }} · {{ overview.summary.splits.train.sentences }} 句）
+            训练集 <b>{{ overview.summary.splits.train.confirmed }}</b> 确认（已审阅 {{ overview.summary.splits.train.human }} · 软分布 {{ overview.summary.splits.train.soft }} · {{ overview.summary.splits.train.sentences }} 句）
           </span>
           <span>
             校准集 <b>{{ overview.summary.splits.calibration.confirmed }}</b>（书中 {{ overview.summary.eval_breakdown.calibration.in_book }} / 同作者 {{ overview.summary.eval_breakdown.calibration.same_author }} / 跨作者 {{ overview.summary.eval_breakdown.calibration.cross_author }}）
@@ -505,7 +506,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         </div>
         <div v-else class="grid-scroll">
           <table>
-            <thead><tr><th>书名</th><th>作者 / 来源组</th><th>体裁</th><th>分组模式</th><th>已提取</th><th>已确认</th><th>纯人工</th><th>软分布</th><th>存疑</th><th>训练 / 校准 / 盲测</th></tr></thead>
+            <thead><tr><th>书名</th><th>作者 / 来源组</th><th>体裁</th><th>分组模式</th><th>已提取</th><th>已确认</th><th>已审阅</th><th>软分布</th><th>存疑</th><th>训练 / 校准 / 盲测</th></tr></thead>
             <tbody><tr v-for="b in overview.books" :key="b.book">
               <td>{{ books.find(item => item.id === b.book)?.title || b.book }}</td>
               <td>{{ b.author }}</td>
@@ -523,9 +524,16 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <div class="tools">
           <label><input type="checkbox" v-model="manual" /> 训练集含单书自选与旧版迁移</label>
           <label><input type="checkbox" v-model="unverified" /> 训练集含未审校模型生成</label>
-          <label><input type="checkbox" v-model="includeManualEval" /> 评估集含单书自选（仅纯人工）</label>
+          <label><input type="checkbox" v-model="includeManualEval" /> 评估集含已审阅的单书自选</label>
           <button :disabled="busy || !overview.books.length" @click="exportSets(unverified, manual, includeManualEval)">
             <Download :size="14" />导出数据集（含书中 / 跨书评估子集）
+          </button>
+          <select v-model="trainingMode" aria-label="Colab 训练模式">
+            <option value="pilot">先导验证（已审阅训练样本）</option>
+            <option value="formal">正式训练（随机校准与盲测）</option>
+          </select>
+          <button :disabled="busy || !overview.books.length" @click="exportSets(unverified, manual, false, trainingMode)">
+            <Download :size="14" />导出 Colab 训练包
           </button>
         </div>
       </div>

@@ -84,6 +84,8 @@ pub(crate) enum Action {
         include_manual: bool,
         #[serde(default)]
         include_manual_eval: bool,
+        #[serde(default)]
+        colab: Option<String>,
     },
     Open {
         #[serde(default)]
@@ -406,12 +408,48 @@ pub(crate) async fn annotation_request(
                     include_synth,
                     include_manual,
                     include_manual_eval,
+                    colab,
                 } => {
                     let Some(dir) = app.dialog().file().blocking_pick_folder() else {
                         return Ok(Value::Null);
                     };
+                    let dir = dir.into_path()?;
+                    if let Some(mode) = colab {
+                        let formal = mode == "formal";
+                        let sets = dir.join("data");
+                        if formal {
+                            std::fs::create_dir_all(&sets)?;
+                            work.export_sets_with_options(&sets, include_synth, include_manual, false)?;
+                        }
+                        let mut repo = root();
+                        if !repo.join("scripts/system1/round1.py").is_file() {
+                            use tauri::Manager;
+                            repo = app.path().resource_dir()?;
+                        }
+                        for python in python_candidates() {
+                            let mut command = std::process::Command::new(python);
+                            command.current_dir(&repo)
+                                .args(["-X", "utf8", "scripts/system1/round1.py", "--db"])
+                                .arg(work.db_path()).arg("--out").arg(&dir);
+                            if formal {
+                                command.arg("--sets").arg(&sets);
+                            }
+                            #[cfg(windows)]
+                            {
+                                use std::os::windows::process::CommandExt;
+                                command.creation_flags(0x08000000);
+                            }
+                            match command.output() {
+                                Ok(out) if out.status.success() => return Ok(json!({"path": dir})),
+                                Ok(out) => return Err(String::from_utf8_lossy(&out.stderr).into_owned().into()),
+                                Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+                                Err(e) => return Err(e.into()),
+                            }
+                        }
+                        return Err("导出训练包需要安装 Python 和 msgpack，可设置 READUX_PYTHON".into());
+                    }
                     work.export_sets_with_options(
-                        &dir.into_path()?,
+                        &dir,
                         include_synth,
                         include_manual,
                         include_manual_eval,
