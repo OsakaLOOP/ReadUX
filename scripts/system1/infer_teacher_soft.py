@@ -14,7 +14,7 @@ if DEVICE == "cuda":
 
 
 class Teacher(nn.Module):
-    def __init__(self, name, use_structure=False, dropout=None):
+    def __init__(self, name, use_structure=False, dropout=None, sense_head="mlp"):
         super().__init__()
         from transformers import AutoConfig, AutoModel
         cfg = AutoConfig.from_pretrained(name)
@@ -40,7 +40,7 @@ class Teacher(nn.Module):
             self.depth = nn.Embedding(5, 8)
             self.structure = nn.Linear(72, cfg.hidden_size, bias=False)
             nn.init.zeros_(self.structure.weight)
-        self.heads = Heads(cfg.hidden_size)
+        self.heads = Heads(cfg.hidden_size, sense_head=sense_head)
 
 
 def collate(rows, teacher, pad_id=0):
@@ -85,14 +85,18 @@ def collate(rows, teacher, pad_id=0):
     return result
 
 
-def batches(data, args, teacher=False, labelled=None, shuffle=True, pre=False, pad_id=0):
+def batches(data, args, teacher=False, labelled=None, shuffle=True, pre=False, pad_id=0, pool_repeats=None):
     if not pre and not teacher and len(data[0]) > 5 and data[0][6].ndim == 3 and labelled and labelled[0][6].ndim == 2:
         data = [(*r[:6], r[6][:, -1]) for r in data]
     size = args.batch
     budget = args.tokens
     offset = 2 if teacher else 0
+    if pool_repeats is not None:
+        base_indices = [i for i, rep in enumerate(pool_repeats) for _ in range(rep)]
+    else:
+        base_indices = list(range(len(data)))
     indices = sorted(
-        range(len(data)),
+        base_indices,
         key=lambda i: len(data[i][offset]) + (random.uniform(-4, 4) if shuffle else 0),
     )
 

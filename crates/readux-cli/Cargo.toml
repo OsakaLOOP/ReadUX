@@ -12,6 +12,10 @@ path = "src/bin/readux-nlp.rs"
 name = "unidic-vibrato-build"
 path = "src/bin/unidic-vibrato-build.rs"
 
+[[bin]]
+name = "system1-export"
+path = "src/bin/system1-export.rs"
+
 [dependencies]
 flate2 = { workspace = true }
 readux-annotation = { path = "../readux-annotation" }

@@ -1,6 +1,7 @@
 """教师、表征预训练和任务蒸馏共用训练调度与轨迹记录。"""
 import argparse
 from collections import Counter
+import copy
 import json
 import math
 from pathlib import Path
@@ -9,6 +10,8 @@ import re
 from time import perf_counter
 
 import numpy as np
+from scipy.optimize import minimize_scalar
+from scipy.special import logsumexp
 import torch
 import torch.nn.functional as F
 from sklearn.metrics import f1_score
@@ -19,6 +22,42 @@ from model import Student
 LAYER_RE = re.compile(r"(?:^|\.)(?:layers|layer)\.(\d+)\.")
 
 
+class ModelEMA:
+    """维护学生模型参数的指数滑动平均，消除 epoch 间验证震荡。"""
+
+    def __init__(self, model, decay=0.996):
+        self.decay = float(decay)
+        self.shadow = {
+            k: v.detach().float().clone()
+            for k, v in model.state_dict().items()
+            if not k.startswith("projections.") and v.is_floating_point()
+        }
+        self.updates = 0
+
+    @torch.no_grad()
+    def update(self, model):
+        self.updates += 1
+        d = min(self.decay, (1.0 + self.updates) / (10.0 + self.updates))
+        for k, v in model.state_dict().items():
+            if k in self.shadow:
+                self.shadow[k].mul_(d).add_(v.detach().float(), alpha=1.0 - d)
+
+    def apply_to(self, model):
+        backup = {}
+        state = model.state_dict()
+        for k, sv in self.shadow.items():
+            if k in state:
+                backup[k] = state[k].detach().clone()
+                state[k].copy_(sv.to(dtype=state[k].dtype, device=state[k].device))
+        return backup
+
+    @staticmethod
+    def restore(model, backup):
+        state = model.state_dict()
+        for k, bv in backup.items():
+            state[k].copy_(bv)
+
+
 def arguments(name):
     teacher = name == "teacher"
     p = argparse.ArgumentParser()
@@ -27,18 +66,29 @@ def arguments(name):
     p.add_argument("--batch", type=int, default=32 if teacher else 192)
     p.add_argument("--tokens", type=int, default=4096 if teacher else 16384)
     p.add_argument("--workers", type=int, default=0)
-    p.add_argument("--epochs", type=int, default={"teacher": 12, "student": 18, "pretrain": 3, "cache": 1}[name])
+    p.add_argument("--epochs", type=int, default={"teacher": 12, "student": 22, "pretrain": 3, "cache": 1}[name])
     p.add_argument("--lr", type=float)
     p.add_argument("--head-lr", type=float)
-    p.add_argument("--llrd", type=float, default=None, help="分层学习率衰减系数（教师默认 0.92，路线 A 默认 0.90）")
+    p.add_argument("--llrd", type=float, default=None, help="分层学习率衰减系数（教师默认 0.92，路线 A 默认 0.92）")
     p.add_argument("--warmup-epochs", type=int, default=2, help="路线 A 阶段一冻结主干预热轮数")
+    p.add_argument("--polish-epochs", type=int, default=0 if teacher else 2, help="阶段三低 LR 校准精修轮数")
+    p.add_argument("--polish-lr", type=float, default=1.5e-5, help="阶段三主干学习率")
+    p.add_argument("--polish-kl", type=float, default=0.2, help="阶段三无标池防遗忘 KL 系数")
+    p.add_argument("--ema-decay", type=float, default=0.0 if teacher else 0.996, help="学生权重 EMA 衰减（0 关闭）")
     p.add_argument("--patience", type=int, default=3 if teacher else 0, help="验证集早停容忍轮数（0 关闭）")
     p.add_argument("--teacher-structure", action="store_true", help="给教师启用 upos/deprel/quote_depth 残差")
+    p.add_argument("--sense-head", choices=["mlp", "swiglu"], default="mlp" if teacher else "swiglu")
     p.add_argument("--dropout", type=float, default=None, help="覆盖编码器 dropout")
     p.add_argument("--select", choices=["val_loss", "composite", "macro_f1_supported"], default="composite")
     p.add_argument("--focal-gamma", type=float, default=0.0)
-    p.add_argument("--label-smoothing", type=float, default=0.05 if teacher else 0.0)
+    p.add_argument("--label-smoothing", type=float, default=0.05 if teacher else 0.03)
     p.add_argument("--temperature", type=float, default=2.0)
+    p.add_argument("--kd-mode", choices=["kl", "dkd"], default="dkd")
+    p.add_argument("--dkd-alpha", type=float, default=1.0)
+    p.add_argument("--dkd-beta", type=float, default=2.5)
+    p.add_argument("--no-conf-weight", action="store_true", help="关闭无标池教师熵置信度加权")
+    p.add_argument("--labelled-kl-weight", type=float, default=0.3, help="有标样本上的 KL 权重缩放")
+    p.add_argument("--pool-balance", action="store_true", help="对无标池稀有活跃类别做轻度过采样")
     p.add_argument("--kl", type=float, default=1.0)
     p.add_argument("--align", type=float, default=0.2)
     p.add_argument("--supervision", type=float, default=0.8)
@@ -47,6 +97,7 @@ def arguments(name):
     p.add_argument("--save-resume", type=int, default=0)
     p.add_argument("--log-every", type=int, default=10)
     p.add_argument("--align-mode", choices=["full_words", "point_span"], default="full_words")
+    p.add_argument("--ensemble", action="store_true", help="extract_teacher_cache 使用多教师集成软标签")
     args = p.parse_args()
     torch.manual_seed(42)
     meta = json.loads((args.out / "corpus.json").read_text("utf8"))
@@ -58,7 +109,7 @@ def load(path):
 
 
 def is_head_or_structure_param(name):
-    if name.startswith(("heads.", "projection.", "pos.", "dep.", "depth.", "structure.")):
+    if name.startswith(("heads.", "projection.", "projections.", "pos.", "dep.", "depth.", "structure.")):
         return True
     return any(tok in name for tok in (".pos.", ".dep.", ".depth.", ".structure."))
 
@@ -159,11 +210,30 @@ def compute_split_metrics(gold, pred, loss, min_stable_support=5):
     )
 
 
+def fit_scalar_temperature(logits_list, labels_list):
+    """在验证集上拟合教师单标量温度，供多教师集成对齐尺度。"""
+    if not logits_list:
+        return 1.0
+    max_k = max(len(x) for x in logits_list)
+    mat = np.full((len(logits_list), max_k), -np.inf, dtype=np.float64)
+    for i, arr in enumerate(logits_list):
+        mat[i, : len(arr)] = arr
+    y = np.array(labels_list, dtype=np.int64)
+    sel = mat[np.arange(len(y)), y]
+
+    def nll(t):
+        return float((logsumexp(mat / t, axis=1) - sel / t).mean())
+
+    return float(minimize_scalar(nll, bounds=(0.1, 10.0), method="bounded").x)
+
+
 @torch.no_grad()
-def validate(model, data, args, teacher, pad_id=0, audit=None):
+def validate(model, data, args, teacher, pad_id=0, audit=None, fit_temp=False):
     model.eval()
     results = []
     audit_ids = []
+    raw_logits = []
+    raw_labels = []
     for batch in batches(data, args, teacher, shuffle=False, pad_id=pad_id):
         b = move(batch)
         with torch.autocast(DEVICE, dtype=torch.bfloat16, enabled=BF16):
@@ -178,8 +248,19 @@ def validate(model, data, args, teacher, pad_id=0, audit=None):
             1,
         ))
         audit_ids.append(p[:, 6].cpu())
+        if fit_temp:
+            valid = (legal >= 0).cpu()
+            sc_cpu = scores.float().cpu()
+            y_cpu = y.cpu().tolist()
+            for row_s, row_v, yi in zip(sc_cpu, valid, y_cpu):
+                n_v = int(row_v.sum().item())
+                if n_v >= 2 and 0 <= yi < n_v:
+                    raw_logits.append(row_s[:n_v].numpy())
+                    raw_labels.append(yi)
     gold, pred, loss = torch.cat(results).cpu().numpy().T
     metrics = compute_split_metrics(gold, pred, loss)
+    if fit_temp:
+        metrics["val_temperature"] = fit_scalar_temperature(raw_logits, raw_labels)
     if audit is not None:
         ids = torch.cat(audit_ids).numpy().astype(int)
         cross_mask = np.array([
@@ -196,11 +277,30 @@ def validate(model, data, args, teacher, pad_id=0, audit=None):
     return metrics
 
 
+def project_anchors(model, target):
+    """为 3 个不同深度的锚点层分别应用独立投影，避免子空间冲突。"""
+    if hasattr(model, "projections"):
+        if target.ndim == 3 and target.size(1) == len(model.projections):
+            return torch.stack(
+                [proj(target[:, idx]).float() for idx, proj in enumerate(model.projections)],
+                dim=1,
+            )
+        return model.projections[-1](target).float()
+    return model.projection(target).float()
+
+
 def alignment(model, w, b, compact):
     target = b["target"].float()
     if not compact and target.ndim == 3 and w.ndim == 2:
         target = target[:, -1]
-    loss = 1.0 - F.cosine_similarity(w, model.projection(target).float(), dim=-1)
+    proj_t = project_anchors(model, target)
+    cos_loss = 1.0 - F.cosine_similarity(w, proj_t, dim=-1)
+    l1_loss = F.smooth_l1_loss(
+        F.normalize(w, dim=-1),
+        F.normalize(proj_t, dim=-1),
+        reduction="none",
+    ).mean(-1)
+    loss = cos_loss + 0.2 * l1_loss
     if compact:
         loss = loss.mean(1)
         index = b["pi"]
@@ -213,64 +313,167 @@ def alignment(model, w, b, compact):
     return (loss / counts[index]).sum() / len(counts)
 
 
-def objective(model, b, args, name, quality, classes, compact, active_mask=None, student_anchors=False):
+def masked_ce_loss(scores, y, valid_mask, label_smoothing=0.0):
+    """在合法候选槽位掩码内计算 CE（支持安全 label smoothing，不向 -1e4 填充位泄漏概率）。"""
+    if label_smoothing > 0.0:
+        log_p = scores.masked_fill(~valid_mask, -1e4).log_softmax(dim=1)
+        nll = -log_p.gather(1, y.clamp_min(0)[:, None]).squeeze(1)
+        smooth = -(log_p * valid_mask.float()).sum(dim=1) / valid_mask.float().sum(dim=1).clamp_min(1)
+        ce = (1.0 - label_smoothing) * nll + label_smoothing * smooth
+        if (y < 0).any():
+            ce = ce.masked_fill(y < 0, 0.0)
+        return ce
+    return F.cross_entropy(scores, y, ignore_index=-1, reduction="none")
+
+
+def compute_kd_per_point(s_logits, t_logits, active_pos, t, kd_mode="dkd", alpha=1.0, beta=2.5):
+    """在合法活跃槽位掩码内计算 KL 或解耦知识蒸馏 DKD（TCKD + NCKD）。"""
+    s_masked = s_logits.masked_fill(~active_pos, -1e4)
+    t_masked = t_logits.masked_fill(~active_pos, -1e4)
+    if kd_mode != "dkd":
+        return F.kl_div(
+            (s_masked / t).log_softmax(1),
+            (t_masked / t).softmax(1),
+            reduction="none",
+        ).sum(dim=1)
+
+    p_t = (t_masked / t).softmax(dim=1)
+    p_s = (s_masked / t).softmax(dim=1)
+    gt = t_masked.argmax(dim=1)
+    pt_gt = p_t.gather(1, gt[:, None]).squeeze(1).clamp(1e-6, 1.0 - 1e-6)
+    ps_gt = p_s.gather(1, gt[:, None]).squeeze(1).clamp(1e-6, 1.0 - 1e-6)
+    tckd = pt_gt * (pt_gt.log() - ps_gt.log()) + (1.0 - pt_gt) * ((1.0 - pt_gt).log() - (1.0 - ps_gt).log())
+
+    non_gt = active_pos.clone()
+    non_gt.scatter_(1, gt[:, None], False)
+    has_multi_nt = non_gt.sum(dim=1) >= 2
+    if has_multi_nt.any():
+        s_nt = s_logits.masked_fill(~non_gt, -1e4)
+        t_nt = t_logits.masked_fill(~non_gt, -1e4)
+        nckd = F.kl_div(
+            (s_nt / t).log_softmax(1),
+            (t_nt / t).softmax(1),
+            reduction="none",
+        ).sum(dim=1) * has_multi_nt.float()
+    else:
+        nckd = torch.zeros_like(tckd)
+    return alpha * tckd + beta * nckd
+
+
+def objective(
+    model,
+    b,
+    args,
+    name,
+    quality,
+    classes,
+    compact,
+    active_mask=None,
+    student_anchors=False,
+    kl_scale_override=None,
+):
     if name == "pretrain":
         states = model.encoder(b["x"], b["mask"], anchors=True)
         target = b["target"].float()
         pairs = zip(states, target.unbind(1)) if target.ndim == 3 else [(states[-1], target)]
         losses = []
-        for h, t in pairs:
-            a, z = words(h, b), model.projection(t).float()
+        for idx, (h, t) in enumerate(pairs):
+            a = words(h, b)
+            z = model.projections[min(idx, len(model.projections) - 1)](t).float()
             loss = 1.0 - F.cosine_similarity(a, z) + F.smooth_l1_loss(a, z, reduction="none").mean(1)
             losses.append((loss / b["lengths"][b["wi"]]).sum() / len(b["lengths"]))
         return {"representation": torch.stack(losses).mean()}
+
     use_anchors = (name == "student") and student_anchors and (not compact) and ("target" in b) and (b["target"].ndim == 3)
     scores, w = forward(model, b, name == "teacher", anchors=use_anchors, compact=compact)
     p = b["p"]
     y = p[:, 5]
+    legal = p[:, 7:]
+    valid_pos = legal >= 0
+
     if name == "teacher":
-        if args.label_smoothing > 0.0:
-            valid = p[:, 7:] >= 0
-            log_p = scores.masked_fill(~valid, -1e4).log_softmax(dim=1)
-            nll = -log_p.gather(1, y.clamp_min(0)[:, None]).squeeze(1)
-            smooth = -(log_p * valid.float()).sum(dim=1) / valid.float().sum(dim=1).clamp_min(1)
-            ce = (1.0 - args.label_smoothing) * nll + args.label_smoothing * smooth
-            if (y < 0).any():
-                ce = ce.masked_fill(y < 0, 0.0)
-        else:
-            ce = F.cross_entropy(scores, y, ignore_index=-1, reduction="none")
+        ce = masked_ce_loss(scores, y, valid_pos, label_smoothing=args.label_smoothing)
         return {"ce": (ce * (1.0 - (-ce).exp()).pow(args.focal_gamma) * classes[p[:, 6]] * quality[p[:, 6]]).mean()}
-    ce = F.cross_entropy(scores, y, ignore_index=-1, reduction="none")
+
+    ce = masked_ce_loss(scores, y, valid_pos, label_smoothing=args.label_smoothing)
+    idx_safe = p[:, 6].clamp_min(0)
+    sup_weights = classes[idx_safe] * quality[idx_safe]
+    sup_mask = (y >= 0).float()
+    sup_loss = (ce * sup_weights * sup_mask).sum() / sup_mask.sum().clamp_min(1.0)
+
     t = args.temperature
     if active_mask is not None:
-        legal = p[:, 7:]
-        valid_pos = legal >= 0
         active_pos = valid_pos & active_mask[legal.clamp_min(0)]
-        # 至少包含 2 个活跃候选槽位的裁决点才参与 KL 蒸馏；未训练的稀有候选槽位在 KL 分布内屏蔽，
-        # 既彻底阻断未训练类别的随机教师头噪声，又避免单个稀缺义项误杀整个高频词条的蒸馏点。
-        kl_mask = active_pos.sum(dim=1) >= 2
-        if kl_mask.any():
-            s_kl = scores.masked_fill(~active_pos, -1e4)
-            t_kl = b["soft"].float().masked_fill(~active_pos, -1e4)
-            kl_per_point = F.kl_div(
-                (s_kl / t).log_softmax(1),
-                (t_kl / t).softmax(1),
-                reduction="none",
-            ).sum(dim=1)
-            kl = (kl_per_point * kl_mask.float()).sum() / kl_mask.float().sum()
-        else:
-            kl = scores.sum() * 0.0
     else:
-        kl = F.kl_div(
-            (scores / t).log_softmax(1),
-            (b["soft"].float() / t).softmax(1),
-            reduction="batchmean",
+        active_pos = valid_pos
+    kl_mask = active_pos.sum(dim=1) >= 2
+    if kl_mask.any():
+        t_soft = b["soft"].float()
+        kd_per_point = compute_kd_per_point(
+            scores,
+            t_soft,
+            active_pos,
+            t,
+            kd_mode=args.kd_mode,
+            alpha=args.dkd_alpha,
+            beta=args.dkd_beta,
         )
+        point_w = kl_mask.float()
+        if not args.no_conf_weight:
+            t_prob1 = t_soft.masked_fill(~active_pos, -1e4).softmax(dim=1)
+            ent = -(t_prob1 * t_prob1.clamp_min(1e-8).log()).sum(dim=1)
+            max_ent = active_pos.sum(dim=1).float().clamp_min(2.0).log()
+            conf = (1.0 - ent / max_ent).clamp(0.25, 1.0)
+            # 无标池按教师置信度加权；有标样本按 labelled_kl_weight 缩放，避免与硬标签 CE 冲突
+            point_w = point_w * torch.where(y >= 0, torch.full_like(conf, args.labelled_kl_weight), conf)
+        else:
+            point_w = point_w * torch.where(y >= 0, torch.full_like(point_w, args.labelled_kl_weight), torch.ones_like(point_w))
+        kl = (kd_per_point * point_w).sum() / point_w.sum().clamp_min(1e-6)
+    else:
+        kl = scores.sum() * 0.0
+
+    kl_coef = args.kl if kl_scale_override is None else kl_scale_override
     return dict(
-        kl=args.kl * t * t * kl,
+        kl=kl_coef * t * t * kl,
         align=args.align * alignment(model, w, b, compact),
-        supervision=args.supervision * (ce * quality[p[:, 6].clamp_min(0)]).sum() / (y >= 0).sum().clamp_min(1),
+        supervision=args.supervision * sup_loss,
     )
+
+
+def compute_pool_repeats(shard_rows, active_mask, slot_counts, slots):
+    """按句内最稀有活跃类别计算轻度重复次数（1~3），缓解无标池多数助词淹没稀有类。"""
+    if not shard_rows or active_mask is None:
+        return None
+    active_ids = set(torch.nonzero(active_mask, as_tuple=False).flatten().tolist())
+    if not active_ids:
+        return None
+    cat_counts = Counter()
+    for k, n in slot_counts.items():
+        cat_counts[k.split("::", 1)[0]] += n
+    if not cat_counts:
+        return None
+    median_cat = float(np.median(list(cat_counts.values())))
+    slot_to_cat = [k.split("::", 1)[0] for k in slots]
+
+    repeats = []
+    for row in shard_rows:
+        pts = row[4]
+        legal = pts[:, 7:].tolist()
+        min_count = None
+        for opts in legal:
+            act = [o for o in opts if o >= 0 and o in active_ids]
+            if len(act) >= 2:
+                c = cat_counts.get(slot_to_cat[act[0]], median_cat)
+                min_count = c if min_count is None else min(min_count, c)
+        if min_count is None:
+            repeats.append(1)
+        elif min_count < 0.35 * median_cat:
+            repeats.append(3)
+        elif min_count < 0.70 * median_cat:
+            repeats.append(2)
+        else:
+            repeats.append(1)
+    return repeats
 
 
 def select_score(metrics, pre, criterion):
@@ -290,6 +493,13 @@ def lr_schedule(progress, warmup_frac=0.09, min_ratio=0.10):
     return min_ratio + (1.0 - min_ratio) * cosine
 
 
+def strip_training_only_weights(state_dict):
+    return {
+        k: v for k, v in state_dict.items()
+        if not k.startswith("projection.") and not k.startswith("projections.")
+    }
+
+
 def train(name):
     args, meta = arguments(name)
     teacher, pre = name == "teacher", name == "pretrain"
@@ -306,7 +516,6 @@ def train(name):
     teacher_dim = int(meta.get("teacher_hidden_size", 768))
     same_family_modern = bool(meta.get("modern")) and ("modernbert" in meta.get("backbone", "").lower())
 
-    # 复用分片索引，词素向量由操作系统按需映射。
     shards = {}
 
     def read(files, cached=False):
@@ -340,7 +549,7 @@ def train(name):
         active_mask = None
 
     if teacher:
-        model = Teacher(meta["backbone"], use_structure=args.teacher_structure, dropout=args.dropout)
+        model = Teacher(meta["backbone"], use_structure=args.teacher_structure, dropout=args.dropout, sense_head=args.sense_head)
         meta["teacher_structure"] = bool(args.teacher_structure)
         write(out / "corpus.json", meta)
         write(out / "weights.json", dict(
@@ -349,17 +558,19 @@ def train(name):
         ))
     else:
         student_dropout = 0.05 if args.dropout is None else args.dropout
-        model = Student(meta["size"], meta["modern"], eager=False, dropout=student_dropout)
-        model.projection = torch.nn.Linear(teacher_dim, 256)
+        model = Student(meta["size"], meta["modern"], eager=False, dropout=student_dropout, sense_head=args.sense_head)
+        model.projections = torch.nn.ModuleList([torch.nn.Linear(teacher_dim, 256) for _ in range(3)])
         if meta["modern"]:
             model.encoder.load_state_dict(load(out / "modern.pt"))
         elif not pre and pool and not compact and (out / "pretrain_best.pt").exists():
-            model.load_state_dict(load(out / "pretrain_best.pt")["pretrain"])
+            model.load_state_dict(load(out / "pretrain_best.pt")["pretrain"], strict=False)
     model.heads.attachment.requires_grad_(False)
     model.to(DEVICE)
 
     is_route_a = (not teacher) and (not pre) and bool(meta["modern"])
     warmup_epochs = min(max(0, args.warmup_epochs), max(0, args.epochs - 1)) if is_route_a else 0
+    polish_epochs = max(0, args.polish_epochs) if (not teacher and not pre) else 0
+    total_epochs = args.epochs + polish_epochs
 
     def build_optimizer(stage):
         if teacher:
@@ -373,11 +584,18 @@ def train(name):
             model.encoder.base.requires_grad_(False)
             head_lr = args.head_lr or 5e-4
             return optimizer(model, head_lr, head_lr, llrd=1.0)
+        if stage == "polish":
+            if is_route_a:
+                model.encoder.base.requires_grad_(True)
+            lr = args.polish_lr
+            head_lr = args.polish_lr * 3.0
+            llrd = 0.95 if is_route_a else 1.0
+            return optimizer(model, lr, head_lr, llrd=llrd)
         if is_route_a:
             model.encoder.base.requires_grad_(True)
-            lr = args.lr or 4e-5
-            head_lr = args.head_lr or 2.5e-4
-            llrd = 0.90 if args.llrd is None else args.llrd
+            lr = args.lr or 8e-5
+            head_lr = args.head_lr or 3e-4
+            llrd = 0.92 if args.llrd is None else args.llrd
             return optimizer(model, lr, head_lr, llrd=llrd)
         lr = args.lr or 2e-4
         head_lr = args.head_lr or 5e-4
@@ -386,12 +604,16 @@ def train(name):
 
     stage = "warmup" if warmup_epochs > 0 else "main"
     opt = build_optimizer(stage)
+    ema = ModelEMA(model, decay=args.ema_decay) if (not teacher and not pre and args.ema_decay > 0) else None
     last = out / f"{name}_last.pt"
     start, best = 0, -float("inf")
     if args.resume:
         saved = load(last)
         start, best = saved["epoch"], saved["best"]
-        if is_route_a and start >= warmup_epochs:
+        if start >= args.epochs and polish_epochs > 0:
+            stage = "polish"
+            opt = build_optimizer(stage)
+        elif is_route_a and start >= warmup_epochs:
             stage = "main"
             opt = build_optimizer(stage)
         model.load_state_dict(saved["model"])
@@ -406,11 +628,12 @@ def train(name):
         return rs
 
     rates = init_rates(opt)
+    args_snapshot = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}
     print(
         name, DEVICE, "BF16", BF16,
         "参数", sum(p.numel() for p in model.parameters()),
         "active_slots", int(active_mask.sum()) if active_mask is not None else "all",
-        vars(args),
+        args_snapshot,
         flush=True,
     )
     trace = out / f"{name}_trace.jsonl"
@@ -424,12 +647,26 @@ def train(name):
             )
             print(json.dumps(event), file=log, flush=True)
 
-        for epoch in range(start, args.epochs):
+        for epoch in range(start, total_epochs):
             if is_route_a and stage == "warmup" and epoch >= warmup_epochs:
                 stage = "main"
                 opt = build_optimizer(stage)
                 rates = init_rates(opt)
+                if ema is not None:
+                    ema = ModelEMA(model, decay=args.ema_decay)
                 print(f"路线 A 切换至阶段 2（解冻主干 LLRD，epoch={epoch + 1}）", flush=True)
+            elif stage != "polish" and polish_epochs > 0 and epoch >= args.epochs:
+                stage = "polish"
+                # 阶段三从当前最优权重起步做低 LR 校准精修
+                best_ckpt = out / f"{name}_best.pt"
+                if best_ckpt.exists():
+                    best_state = load(best_ckpt)[name]
+                    model.load_state_dict(best_state, strict=False)
+                opt = build_optimizer(stage)
+                rates = init_rates(opt)
+                if ema is not None:
+                    ema = ModelEMA(model, decay=args.ema_decay)
+                print(f"进入阶段 3（低 LR 长尾校准精修，epoch={epoch + 1}）", flush=True)
 
             random.seed(42 + epoch)
             torch.manual_seed(42 + epoch)
@@ -439,14 +676,30 @@ def train(name):
             begin = perf_counter()
             sums = {}
             steps = seen = points = 0
-            for j, f in enumerate(pool or [None]):
+            epoch_files = [None] if (stage == "polish" or not pool) else pool
+            for j, f in enumerate(epoch_files):
                 data = read([f], True) if f else labelled
-                loader = batches(data, args, teacher, labelled if f and not pre else None, pre=pre, pad_id=pad_id)
+                repeats = None
+                if f and args.pool_balance and not pre:
+                    repeats = compute_pool_repeats(data, active_mask, meta.get("slot_train_counts", {}), meta["slots"])
+                loader = batches(
+                    data,
+                    args,
+                    teacher,
+                    labelled if f and not pre else None,
+                    pre=pre,
+                    pad_id=pad_id,
+                    pool_repeats=repeats,
+                )
                 for i, batch in enumerate(loader):
                     if stage == "warmup":
                         stage_epoch = epoch
                         stage_total = max(1, warmup_epochs)
                         warmup_frac = 0.15
+                    elif stage == "polish":
+                        stage_epoch = epoch - args.epochs
+                        stage_total = max(1, polish_epochs)
+                        warmup_frac = 0.10
                     elif is_route_a and warmup_epochs > 0:
                         stage_epoch = epoch - warmup_epochs
                         stage_total = max(1, args.epochs - warmup_epochs)
@@ -455,7 +708,7 @@ def train(name):
                         stage_epoch = epoch
                         stage_total = max(1, args.epochs)
                         warmup_frac = 0.10 if teacher else 0.09
-                    progress = (stage_epoch + (j + (i + 1) / len(loader)) / max(1, len(pool))) / stage_total
+                    progress = (stage_epoch + (j + (i + 1) / len(loader)) / max(1, len(epoch_files))) / stage_total
                     scale = lr_schedule(progress, warmup_frac=warmup_frac, min_ratio=0.10)
                     for g, lr in zip(opt.param_groups, rates):
                         g["lr"] = lr * scale
@@ -463,14 +716,23 @@ def train(name):
                     opt.zero_grad(set_to_none=True)
                     with torch.autocast(DEVICE, dtype=torch.bfloat16, enabled=BF16):
                         parts = objective(
-                            model, b, args, name, quality, classes, compact,
+                            model,
+                            b,
+                            args,
+                            name,
+                            quality,
+                            classes,
+                            compact,
                             active_mask=active_mask,
                             student_anchors=same_family_modern,
+                            kl_scale_override=args.polish_kl if stage == "polish" else None,
                         )
                         loss = sum(parts.values())
                     loss.backward()
                     norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                     opt.step()
+                    if ema is not None and stage != "warmup":
+                        ema.update(model)
                     steps += 1
                     seen += len(b["x"])
                     points += len(b["p"])
@@ -490,13 +752,35 @@ def train(name):
                             sentences_s=seen / (perf_counter() - begin),
                         ))
             metrics = {k: float(v) / steps for k, v in sums.items()}
+            used_ema = False
+            ema_backup = None
             if not pre:
-                metrics.update(validate(model, val, args, teacher, pad_id=pad_id, audit=audit))
-            score = select_score(metrics, pre, args.select)
+                raw_metrics = validate(model, val, args, teacher, pad_id=pad_id, audit=audit, fit_temp=teacher)
+                raw_score = select_score(raw_metrics, pre, args.select)
+                metrics.update(raw_metrics)
+                score = raw_score
+                if ema is not None and stage != "warmup" and ema.updates > 0:
+                    ema_backup = ema.apply_to(model)
+                    ema_metrics = validate(model, val, args, teacher, pad_id=pad_id, audit=audit, fit_temp=False)
+                    ema_score = select_score(ema_metrics, pre, args.select)
+                    metrics["ema_select_score"] = ema_score
+                    metrics["ema_accuracy"] = ema_metrics["accuracy"]
+                    metrics["ema_macro_f1_stable"] = ema_metrics["macro_f1_stable"]
+                    if ema_score >= raw_score:
+                        used_ema = True
+                        metrics.update(ema_metrics)
+                        score = ema_score
+                    else:
+                        ema.restore(model, ema_backup)
+                        ema_backup = None
+            else:
+                score = select_score(metrics, pre, args.select)
+
             improved = score > best
             event = dict(
                 epoch=epoch + 1,
                 stage=stage,
+                used_ema=used_ema,
                 steps=steps,
                 seconds=perf_counter() - begin,
                 points=points,
@@ -509,17 +793,27 @@ def train(name):
             if improved:
                 best = score
                 no_improve = 0
-                state = {name: model.state_dict()}
+                state = {name: copy.deepcopy(model.state_dict())}
                 if name == "student":
-                    state.update(meta, tokenizer=(out / "tokenizer.json").read_text("utf8"))
-                    state[name] = {k: v for k, v in state[name].items() if not k.startswith("projection.")}
+                    state.update(
+                        meta,
+                        tokenizer=(out / "tokenizer.json").read_text("utf8"),
+                        sense_head=args.sense_head,
+                        train_args=args_snapshot,
+                    )
+                    state[name] = strip_training_only_weights(state[name])
+                else:
+                    state["sense_head"] = args.sense_head
+                    state["train_args"] = args_snapshot
                 torch.save(state, out / f"{name}_best.pt")
                 write(out / f"{name}_eval.json", event)
             else:
                 no_improve += 1
+            if ema_backup is not None:
+                ema.restore(model, ema_backup)
             if args.save_resume and (epoch + 1) % args.save_resume == 0:
                 torch.save(dict(model=model.state_dict(), optimizer=opt.state_dict(), epoch=epoch + 1, best=best), last)
-            if args.patience > 0 and stage != "warmup" and no_improve >= args.patience:
+            if args.patience > 0 and stage == "main" and no_improve >= args.patience:
                 print(f"{name} 触发早停（连续 {no_improve} 轮未提升）", flush=True)
                 break
 

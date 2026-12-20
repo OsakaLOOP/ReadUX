@@ -3,6 +3,7 @@ from functools import lru_cache
 import argparse
 import json
 from pathlib import Path
+import shutil
 from tempfile import TemporaryDirectory
 
 import torch
@@ -82,35 +83,92 @@ def encode(tokenizer, sentence, *, with_context=False, cls_id=1):
     return (*result, context[::-1]) if with_context else result
 
 
-def export(student, tokenizer, slots, temperatures, resolver, directory, calibration=None):
+def optimize_onnx_offline(src_path, dst_path):
+    """在动态量化前执行 ONNX Runtime 离线图优化（常量折叠与算子融合），失败时安全回退。"""
+    import onnxruntime as ort
+    try:
+        opts = ort.SessionOptions()
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED
+        opts.optimized_model_filepath = str(dst_path)
+        ort.InferenceSession(str(src_path), opts, providers=["CPUExecutionProvider"])
+        if dst_path.exists() and dst_path.stat().st_size > 0:
+            return dst_path
+    except Exception as exc:
+        print(f"离线图优化回退 ({src_path.name}): {exc}", flush=True)
+    return src_path
+
+
+def export(
+    student,
+    tokenizer,
+    slots,
+    temperatures,
+    resolver,
+    directory,
+    calibration=None,
+    *,
+    quantize_sense=False,
+    quantize_encoder=True,
+    fp32_dir=None,
+):
     from onnxruntime.quantization import QuantType, quantize_dynamic
     import onnxruntime as ort
     directory.mkdir(parents=True, exist_ok=True)
+    if fp32_dir is not None:
+        Path(fp32_dir).mkdir(parents=True, exist_ok=True)
     student.eval()
     tokenizer.save(str(directory / "tokenizer.json"))
     graphs = [
-        ("encoder", student.encoder, torch.zeros(1, 12, 4, dtype=torch.long), {1: "length"}),
-        ("sense", student.heads.sense, torch.zeros(2, 1024), {0: "points"}),
-        ("attachment", student.heads.attachment, torch.zeros(3, 512), {0: "heads"}),
+        ("encoder", student.encoder, torch.zeros(1, 12, 4, dtype=torch.long), {1: "length"}, quantize_encoder),
+        ("sense", student.heads.sense, torch.zeros(2, 1024), {0: "points"}, quantize_sense),
+        ("attachment", student.heads.attachment, torch.zeros(3, 512), {0: "heads"}, True),
     ]
     with TemporaryDirectory() as tmp:
-        for name, module, example, axes in graphs:
-            path = Path(tmp) / (name + ".onnx")
-            torch.onnx.export(module, example, str(path), opset_version=17, dynamo=False,
-                              input_names=["input"], output_names=["output"],
-                              dynamic_axes={"input": axes, "output": axes})
+        tmp_dir = Path(tmp)
+        for name, module, example, axes, do_quant in graphs:
+            raw_path = tmp_dir / (name + ".raw.onnx")
+            opt_path = tmp_dir / (name + ".opt.onnx")
+            torch.onnx.export(
+                module,
+                example,
+                str(raw_path),
+                opset_version=17,
+                dynamo=False,
+                input_names=["input"],
+                output_names=["output"],
+                dynamic_axes={"input": axes, "output": axes},
+            )
             with torch.no_grad():
                 ref = module(example).numpy()
-            actual = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"]).run(
-                None, {"input": example.numpy()})[0]
+            actual = ort.InferenceSession(str(raw_path), providers=["CPUExecutionProvider"]).run(
+                None, {"input": example.numpy()}
+            )[0]
             error = abs(actual - ref).max()
             print(name, "FP32 最大误差", error, flush=True)
             if not error < 1e-4:
                 raise ValueError(f"{name} 导出误差 {error}")
-            quantize_dynamic(path, directory / path.name, weight_type=QuantType.QInt8,
-                             op_types_to_quantize=["MatMul", "Gemm", "Gather"])
-    manifest = dict(schema="readux.system1.rope8.v1", slots=slots, resolver_id=resolver,
-                    sense_temperature=temperatures[0], attachment_temperature=temperatures[1])
+            ready_path = optimize_onnx_offline(raw_path, opt_path)
+            if fp32_dir is not None:
+                shutil.copy2(ready_path, Path(fp32_dir) / (name + ".onnx"))
+            dst = directory / (name + ".onnx")
+            if do_quant:
+                quantize_dynamic(
+                    ready_path,
+                    dst,
+                    weight_type=QuantType.QInt8,
+                    op_types_to_quantize=["MatMul", "Gemm", "Gather"],
+                )
+            else:
+                shutil.copy2(ready_path, dst)
+    manifest = dict(
+        schema="readux.system1.rope8.v1",
+        slots=slots,
+        resolver_id=resolver,
+        sense_temperature=temperatures[0],
+        attachment_temperature=temperatures[1],
+        sense_quantized=bool(quantize_sense),
+        encoder_quantized=bool(quantize_encoder),
+    )
     manifest.update(calibration or {})
     (directory / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
@@ -119,9 +177,25 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("checkpoint", type=Path)
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--quantize-sense", action="store_true")
+    parser.add_argument("--no-quantize-encoder", action="store_true")
     args = parser.parse_args()
     state = torch.load(args.checkpoint, map_location="cpu", weights_only=True)
-    student = Student(state.get("size", 24000), state.get("modern"), eager=True)
+    student = Student(
+        state.get("size", 24000),
+        state.get("modern"),
+        eager=True,
+        sense_head=state.get("sense_head", "mlp"),
+    )
     student.load_state_dict(state["student"])
-    export(student, Tokenizer.from_str(state["tokenizer"]), state["slots"],
-           state["temperatures"], state["resolver_id"], args.directory, state.get("calibration"))
+    export(
+        student,
+        Tokenizer.from_str(state["tokenizer"]),
+        state["slots"],
+        state["temperatures"],
+        state["resolver_id"],
+        args.directory,
+        state.get("calibration"),
+        quantize_sense=args.quantize_sense,
+        quantize_encoder=not args.no_quantize_encoder,
+    )

@@ -36,6 +36,38 @@ class Row:
     sample_id: int | None
     text_source: str = "book"
     channel: str | None = None
+    book_id: str | None = None
+    author: str | None = None
+
+
+def extract_surface_highlights(sentence, point):
+    """直接基于句内词素区间提取 dep/head 表层与高亮句，避免 unit 级字符偏移错位。"""
+    tokens = sentence.get("tokens") or []
+    start = int(sentence.get("morpheme_start") or 0)
+    dep = point.get("dep_morpheme_range")
+    head = point.get("head_morpheme_range")
+
+    def slice_surface(rng):
+        if not rng or len(rng) < 2:
+            return ""
+        lo = max(0, int(rng[0]) - start)
+        hi = min(len(tokens), int(rng[1]) - start)
+        if lo >= hi:
+            return ""
+        return "".join(t.get("surface", "") for t in tokens[lo:hi])
+
+    dep_surface = slice_surface(dep)
+    head_surface = slice_surface(head)
+    marked_text = sentence.get("sentence_text") or ""
+    if dep and len(dep) >= 2 and tokens:
+        lo = max(0, int(dep[0]) - start)
+        hi = min(len(tokens), int(dep[1]) - start)
+        if lo < hi:
+            prefix = "".join(t.get("surface", "") for t in tokens[:lo])
+            mid = "".join(t.get("surface", "") for t in tokens[lo:hi])
+            suffix = "".join(t.get("surface", "") for t in tokens[hi:])
+            marked_text = f"{prefix}【{mid}】{suffix}"
+    return dep_surface, head_surface, marked_text
 
 
 def rows(root, split, slots):
@@ -90,6 +122,8 @@ def rows(root, split, slots):
                     sample.get("id"),
                     text_source,
                     sample.get("channel"),
+                    sample.get("book_id"),
+                    sample.get("author"),
                 )
     if skipped_mismatch or pending:
         print(f"{split} skipped_mismatch={skipped_mismatch} pending={pending}")
@@ -113,7 +147,7 @@ def groups(root, split, slots):
 def index_slots(keys):
     result = {}
     for i, key in enumerate(keys):
-        result.setdefault(key.split("::")[0], {})[key] = i
+        result.setdefault(key.split("::", 1)[0], {})[key] = i
     return result
 
 

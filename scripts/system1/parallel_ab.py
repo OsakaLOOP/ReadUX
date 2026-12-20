@@ -15,11 +15,21 @@ def main():
     p.add_argument("data", type=Path)
     p.add_argument("out", type=Path)
     p.add_argument("--routes", choices=["AB", "A", "B"], default="AB")
-    p.add_argument("--epochs", type=int, default=18)
+    p.add_argument("--epochs", type=int, default=22)
     p.add_argument("--batch", type=int, default=192)
     p.add_argument("--tokens", type=int, default=16384)
-    p.add_argument("--a-lr", type=float, default=4e-5)
+    p.add_argument("--a-lr", type=float, default=8e-5)
+    p.add_argument("--a-llrd", type=float, default=0.92)
     p.add_argument("--a-warmup-epochs", type=int, default=2)
+    p.add_argument("--polish-epochs", type=int, default=2)
+    p.add_argument("--polish-lr", type=float, default=1.5e-5)
+    p.add_argument("--ema-decay", type=float, default=0.996)
+    p.add_argument("--sense-head", choices=["mlp", "swiglu"], default="swiglu")
+    p.add_argument("--kd-mode", choices=["kl", "dkd"], default="dkd")
+    p.add_argument("--dkd-alpha", type=float, default=1.0)
+    p.add_argument("--dkd-beta", type=float, default=2.5)
+    p.add_argument("--no-conf-weight", action="store_true")
+    p.add_argument("--pool-balance", action="store_true")
     p.add_argument("--validation", action="store_true")
     args = p.parse_args()
 
@@ -52,18 +62,34 @@ def main():
             if proc.wait():
                 raise subprocess.CalledProcessError(proc.returncode, cmd)
 
+    common_student_flags = [
+        "--epochs", str(args.epochs),
+        "--polish-epochs", str(args.polish_epochs),
+        "--polish-lr", str(args.polish_lr),
+        "--ema-decay", str(args.ema_decay),
+        "--sense-head", args.sense_head,
+        "--kd-mode", args.kd_mode,
+        "--dkd-alpha", str(args.dkd_alpha),
+        "--dkd-beta", str(args.dkd_beta),
+    ]
+    if args.no_conf_weight:
+        common_student_flags.append("--no-conf-weight")
+    if args.pool_balance:
+        common_student_flags.append("--pool-balance")
+
     def train(route):
         budget = ["--batch", str(args.batch), "--tokens", str(args.tokens)]
         if route == "B":
             run(route, "pretrain_student.py", *budget)
-            run(route, "train_student.py", *budget, "--epochs", str(args.epochs), "--compile")
+            run(route, "train_student.py", *budget, *common_student_flags, "--compile")
         else:
             run(
                 route,
                 "train_student.py",
                 *budget,
-                "--epochs", str(args.epochs),
+                *common_student_flags,
                 "--lr", str(args.a_lr),
+                "--llrd", str(args.a_llrd),
                 "--warmup-epochs", str(args.a_warmup_epochs),
             )
 
@@ -71,7 +97,6 @@ def main():
         with ThreadPoolExecutor(len(dirs)) as workers:
             list(workers.map(train, dirs))
     else:
-        # 单卡模式串行满预算执行，避免同卡并发争抢导致吞吐下降与 batch 减半。
         for route in dirs:
             train(route)
 
@@ -90,6 +115,7 @@ def main():
                 "encode_ms_p50",
                 "encode_ms_p95",
                 "calibration_eval_mode",
+                "quantization_audit",
             )
         }
 

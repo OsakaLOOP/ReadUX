@@ -1,9 +1,11 @@
-"""用量化后的桌面模型校准温度并计算独立盲测或无泄漏 OOF 验证指标。"""
+"""用量化后的桌面模型校准温度并计算独立盲测或无泄漏 OOF 验证指标，附带 FP32 vs INT8 量化差分审计。"""
 import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
 import random
+import subprocess
+from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import numpy as np
@@ -18,6 +20,18 @@ from dataset import groups, index_slots, option, write
 from export import export, encode
 from model import Student
 from audit_errors import audit
+
+
+def current_git_commit():
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        return out or None
+    except Exception:
+        return None
 
 
 def predict(stream, tokenizer, slots, encoder, sense, cls_id):
@@ -148,22 +162,35 @@ def probabilities(data, meta):
 
 
 def oof_probabilities(cal, out, slots, n_folds=5):
-    """按句分组进行 K 折交叉校准，避免先导验证集同集拟合导致的 ECE/覆盖率泄漏。"""
-    sent_groups = defaultdict(list)
+    """优先按 book_id（>=5 本书）否则按句分组做 K 折交叉校准，避免同书/同句泄漏。"""
+    distinct_books = {
+        (item[0].book_id or "").strip()
+        for item in cal
+        if (item[0].book_id or "").strip() and item[0].book_id != "synthetic"
+    }
+    use_book_group = len(distinct_books) >= n_folds
+    grouped = defaultdict(list)
     for idx, item in enumerate(cal):
         r = item[0]
-        skey = (r.sentence["sentence_text"], r.sentence["morpheme_start"])
-        sent_groups[skey].append(idx)
-    keys = list(sent_groups.keys())
+        if use_book_group and (r.book_id or "").strip():
+            gkey = ("book", (r.book_id or "").strip())
+        else:
+            gkey = ("sent", r.sentence["sentence_text"], r.sentence["morpheme_start"])
+        grouped[gkey].append(idx)
+    keys = list(grouped.keys())
+    grouping_name = "book" if use_book_group else "sentence"
     if len(keys) < 2:
         meta = calibrate(cal, out, slots)
-        return list(probabilities(cal, meta))
+        return list(probabilities(cal, meta)), grouping_name
     rng = random.Random(42)
     rng.shuffle(keys)
+    # 按组大小降序贪心分配折，保证各折样本量均衡
+    keys.sort(key=lambda g: len(grouped[g]), reverse=True)
     k = min(n_folds, len(keys))
     folds = [set() for _ in range(k)]
-    for i, skey in enumerate(keys):
-        folds[i % k].update(sent_groups[skey])
+    for gkey in keys:
+        smallest = min(range(k), key=lambda fi: len(folds[fi]))
+        folds[smallest].update(grouped[gkey])
     priors = load_train_priors(out)
     oof = [None] * len(cal)
     for fold_idx in range(k):
@@ -176,7 +203,7 @@ def oof_probabilities(cal, out, slots, n_folds=5):
             fold_meta = calibrate(train_items, out, slots, train_priors=priors)
         for (idx, _), pred_item in zip(val_pairs, probabilities([x for _, x in val_pairs], fold_meta)):
             oof[idx] = pred_item
-    return oof
+    return oof, grouping_name
 
 
 def metrics(data, keys):
@@ -293,53 +320,107 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--resolver", required=True)
     parser.add_argument("--validation", action="store_true", help="仅报告先导验证结果（5 折 OOF 无泄漏校准）")
+    parser.add_argument("--quantize-sense", action="store_true")
+    parser.add_argument("--no-quantize-encoder", action="store_true")
     args = parser.parse_args()
     state = torch.load(args.out / "student_best.pt", map_location="cpu", weights_only=True)
-    student = Student(state["size"], state["modern"], eager=True)
-    state["student"] = {k: v for k, v in state["student"].items() if not k.startswith("projection.")}
+    sense_head = state.get("sense_head", "mlp")
+    student = Student(state["size"], state["modern"], eager=True, sense_head=sense_head)
+    state["student"] = {
+        k: v for k, v in state["student"].items()
+        if not k.startswith("projection.") and not k.startswith("projections.")
+    }
     student.load_state_dict(state["student"])
     tokenizer = Tokenizer.from_str(state["tokenizer"])
     slots = index_slots(state["slots"])
     package = args.out / "system1_v1"
     resolver = "sys1:" + args.resolver
-    export(student, tokenizer, state["slots"], (1.0, 1.0), resolver, package)
-    options = ort.SessionOptions()
-    options.intra_op_num_threads = 1
 
-    def session(name):
-        return ort.InferenceSession(str(package / (name + ".onnx")), options, providers=["CPUExecutionProvider"])
+    with TemporaryDirectory() as fp32_tmp:
+        fp32_dir = Path(fp32_tmp)
+        export(
+            student,
+            tokenizer,
+            state["slots"],
+            (1.0, 1.0),
+            resolver,
+            package,
+            quantize_sense=args.quantize_sense,
+            quantize_encoder=not args.no_quantize_encoder,
+            fp32_dir=fp32_dir,
+        )
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 1
 
-    encoder, sense = session("encoder"), session("sense")
+        def session(base_dir, name):
+            return ort.InferenceSession(str(base_dir / (name + ".onnx")), options, providers=["CPUExecutionProvider"])
 
-    def infer(split):
-        return predict(groups(args.data, split, slots), tokenizer, slots, encoder, sense, state["cls_id"])
+        encoder, sense = session(package, "encoder"), session(package, "sense")
+        fp32_encoder, fp32_sense = session(fp32_dir, "encoder"), session(fp32_dir, "sense")
 
-    cal, timing = infer(state["validation"])
-    meta = calibrate(cal, args.out, slots)
-    if state["modern"]:
-        meta.update(schema="readux.system1.modernbert.v2", cls_id=state["cls_id"])
-    manifest = package / "manifest.json"
-    write(manifest, dict(json.loads(manifest.read_text("utf8")), **meta))
-    state.update(temperatures=(meta["sense_temperature"], 1.0), resolver_id=resolver, calibration=meta)
-    torch.save(state, args.out / "calibrated.pt")
-    args.validation = args.validation or state["validation"] == "validation"
+        def infer(split, enc_s=encoder, sen_s=sense):
+            return predict(groups(args.data, split, slots), tokenizer, slots, enc_s, sen_s, state["cls_id"])
 
-    if state["validation"] == "calibration" and not args.validation:
-        raw, timing = infer("blind_test")
-        if not raw:
-            raise ValueError("盲测集为空")
-        write(args.out / "baseline_metrics.json", dict(calibration=baseline(cal), blind_test=baseline(raw)))
-        data = list(probabilities(raw, meta))
-        eval_mode = "holdout_blind_test"
-    else:
-        data = oof_probabilities(cal, args.out, slots, n_folds=5)
-        eval_mode = "oof_5fold"
+        cal, timing = infer(state["validation"])
+        meta = calibrate(cal, args.out, slots)
+        if state["modern"]:
+            meta.update(schema="readux.system1.modernbert.v2", cls_id=state["cls_id"])
+        manifest = package / "manifest.json"
+        write(manifest, dict(json.loads(manifest.read_text("utf8")), **meta))
+        state.update(temperatures=(meta["sense_temperature"], 1.0), resolver_id=resolver, calibration=meta)
+        torch.save(state, args.out / "calibrated.pt")
+        args.validation = args.validation or state["validation"] == "validation"
+
+        eval_target = "blind_test" if (state["validation"] == "calibration" and not args.validation) else state["validation"]
+        if state["validation"] == "calibration" and not args.validation:
+            raw, timing = infer("blind_test")
+            if not raw:
+                raise ValueError("盲测集为空")
+            write(args.out / "baseline_metrics.json", dict(calibration=baseline(cal), blind_test=baseline(raw)))
+            data = list(probabilities(raw, meta))
+            eval_mode = "holdout_blind_test"
+            oof_grouping = None
+        else:
+            data, oof_grouping = oof_probabilities(cal, args.out, slots, n_folds=5)
+            eval_mode = "oof_5fold"
+
+        # FP32 vs INT8 量化差分审计（与主评测同口径：blind_test 用 cal 拟合参数，pilot 用 5 折 OOF）
+        fp32_raw, fp32_timing = infer(eval_target, fp32_encoder, fp32_sense)
+        if eval_mode == "oof_5fold":
+            fp32_eval_data, _ = oof_probabilities(fp32_raw, args.out, slots, n_folds=5)
+        else:
+            fp32_cal_raw, _ = infer(state["validation"], fp32_encoder, fp32_sense)
+            fp32_meta = calibrate(fp32_cal_raw, args.out, slots)
+            fp32_eval_data = list(probabilities(fp32_raw, fp32_meta))
+        fp32_metrics = metrics(fp32_eval_data, state["slots"])
 
     result = report(data, slots)
+    quant_audit = dict(
+        fp32_accuracy=fp32_metrics["accuracy"],
+        int8_accuracy=result["all"]["accuracy"],
+        accuracy_drop=(
+            (fp32_metrics["accuracy"] - result["all"]["accuracy"])
+            if fp32_metrics["accuracy"] is not None and result["all"]["accuracy"] is not None
+            else None
+        ),
+        fp32_macro_f1_stable=fp32_metrics["macro_f1_stable"],
+        int8_macro_f1_stable=result["all"]["macro_f1_stable"],
+        fp32_ece=fp32_metrics["ece"],
+        int8_ece=result["all"]["ece"],
+        fp32_encode_ms=fp32_timing["encode_ms_per_sentence"],
+        int8_encode_ms=timing["encode_ms_per_sentence"],
+        sense_quantized=bool(args.quantize_sense),
+        encoder_quantized=not args.no_quantize_encoder,
+    )
     result.update(
         timing,
         **meta,
         calibration_eval_mode=eval_mode,
+        oof_grouping=oof_grouping,
+        quantization_audit=quant_audit,
+        sense_head=sense_head,
+        git_commit=current_git_commit(),
+        train_args=state.get("train_args"),
         route=state["route"],
         corpus=state["stats"],
         package_bytes=sum(f.stat().st_size for f in package.iterdir()),
@@ -358,6 +439,7 @@ def main():
     print(
         eval_mode,
         {k: result["all"][k] for k in ("accuracy", "macro_f1_stable", "macro_f1_supported", "coverage", "precision", "ece", "net")},
+        "quant_drop=", quant_audit["accuracy_drop"],
         timing,
     )
 

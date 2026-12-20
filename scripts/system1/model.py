@@ -83,21 +83,45 @@ class Attachment(nn.Module):
         return (self.bilinear(d) * h).sum(-1, keepdim=True) + self.affine(torch.cat((d, h), -1))
 
 
-class Heads(nn.Module):
-    def __init__(self, width=256):
+class SenseHeadSwiGLU(nn.Module):
+    """保持 [N, width*4] -> [N, 256] 外部 ONNX 协议的残差 SwiGLU 分类头。"""
+
+    def __init__(self, width=256, hidden=512, dropout=0.15):
         super().__init__()
-        self.sense = nn.Sequential(
-            nn.LayerNorm(width * 4),
-            nn.Linear(width * 4, 256),
-            nn.SiLU(),
-            nn.Dropout(0.1),
-            nn.Linear(256, 256),
-        )
+        in_dim = width * 4
+        self.norm_in = nn.LayerNorm(in_dim)
+        self.up_gate = nn.Linear(in_dim, hidden * 2)
+        self.drop = nn.Dropout(dropout)
+        self.down = nn.Linear(hidden, 256)
+        self.residual = nn.Linear(in_dim, 256, bias=False)
+        self.norm_out = nn.LayerNorm(256)
+        self.out = nn.Linear(256, 256)
+
+    def forward(self, x):
+        h_in = self.norm_in(x)
+        up, gate = self.up_gate(h_in).chunk(2, dim=-1)
+        h = self.down(self.drop(up * F.silu(gate))) + self.residual(h_in)
+        return self.out(self.norm_out(h))
+
+
+class Heads(nn.Module):
+    def __init__(self, width=256, sense_head="mlp"):
+        super().__init__()
+        if sense_head == "swiglu":
+            self.sense = SenseHeadSwiGLU(width=width)
+        else:
+            self.sense = nn.Sequential(
+                nn.LayerNorm(width * 4),
+                nn.Linear(width * 4, 256),
+                nn.SiLU(),
+                nn.Dropout(0.1),
+                nn.Linear(256, 256),
+            )
         self.attachment = Attachment(width)
 
 
 class Student(nn.Module):
-    def __init__(self, size=24000, modern=None, *, eager=False, dropout=0.05):
+    def __init__(self, size=24000, modern=None, *, eager=False, dropout=0.05, sense_head="mlp"):
         super().__init__()
         if modern:
             from prune_modernbert import ModernEncoder
@@ -108,4 +132,4 @@ class Student(nn.Module):
             )
         else:
             self.encoder = Encoder(size)
-        self.heads = Heads()
+        self.heads = Heads(256, sense_head=sense_head)

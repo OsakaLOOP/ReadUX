@@ -1,4 +1,4 @@
-"""按实际词频裁剪日语 ModernBERT 的 Unigram 词表、嵌入及可选层数。"""
+"""按实际词频裁剪日语 ModernBERT 的 Unigram 词表、嵌入及架构感知层选择。"""
 from collections import Counter
 import json
 import torch
@@ -8,10 +8,45 @@ from huggingface_hub import hf_hub_download
 from transformers import AutoModel, ModernBertConfig, ModernBertModel
 
 
+def select_modernbert_layers(orig_layers, layers=None, layer_indices=None, global_every=3):
+    """选择保留的 ModernBERT 层索引，尽量保留首尾与周期性全局注意力层。"""
+    if layer_indices:
+        picked = sorted({int(i) for i in layer_indices if 0 <= int(i) < orig_layers})
+        if not picked:
+            raise ValueError("layer_indices 不含合法层索引")
+        return picked
+    if layers is None or int(layers) >= orig_layers:
+        return list(range(orig_layers))
+    k = max(1, min(int(layers), orig_layers))
+    if orig_layers == 10 and global_every == 3:
+        # 7 层 [0,1,2,3,5,7,9] 重编号为 0..6 后，0/3/6 恰好对应原全局注意力层 0/3/9。
+        presets = {
+            7: [0, 1, 2, 3, 5, 7, 9],
+            8: [0, 1, 2, 3, 4, 6, 8, 9],
+            9: [0, 1, 2, 3, 4, 5, 6, 8, 9],
+        }
+        if k in presets:
+            return presets[k]
+    if k == 1:
+        return [orig_layers - 1]
+    # 通用均匀采样并确保包含首层 0 与顶层 orig_layers-1
+    picked = sorted({round(i * (orig_layers - 1) / (k - 1)) for i in range(k)})
+    while len(picked) < k:
+        for idx in range(orig_layers):
+            if idx not in picked:
+                picked.append(idx)
+                if len(picked) == k:
+                    break
+        picked.sort()
+    return picked
+
+
 class ModernEncoder(nn.Module):
     def __init__(self, config, attn_implementation="sdpa", dropout=0.05):
         super().__init__()
         cfg_dict = dict(config)
+        # 移除仅用于记录的非标准配置字段，避免 ModernBertConfig 告警
+        cfg_dict.pop("selected_layer_indices", None)
         cfg = ModernBertConfig.from_dict(cfg_dict)
         cfg._attn_implementation = attn_implementation
         cfg.reference_compile = False
@@ -40,7 +75,7 @@ class ModernEncoder(nn.Module):
         return [out.hidden_states[a1], out.hidden_states[a2], out.last_hidden_state]
 
 
-def prune(surfaces, size, meta, out, layers=None):
+def prune(surfaces, size, meta, out, layers=None, layer_indices=None):
     name = "sbintuitions/modernbert-ja-30m"
     # 直接使用发布的 Unigram 词表，保留原始编号和分词规则。
     tok = Tokenizer.from_file(hf_hub_download(name, "tokenizer.json"))
@@ -68,22 +103,28 @@ def prune(surfaces, size, meta, out, layers=None):
     base = AutoModel.from_pretrained(name, attn_implementation="eager")
     config = base.config.to_dict()
     orig_layers = int(config.get("num_hidden_layers", 10))
-    keep_layers = orig_layers if layers is None else max(1, min(int(layers), orig_layers))
+    global_every = int(config.get("global_attn_every_n_layers", 3))
+    picked = select_modernbert_layers(orig_layers, layers=layers, layer_indices=layer_indices, global_every=global_every)
+    layer_remap = {old_idx: new_idx for new_idx, old_idx in enumerate(picked)}
     config.update(
         vocab_size=len(order),
         pad_token_id=remap[pad_id],
-        num_hidden_layers=keep_layers,
+        num_hidden_layers=len(picked),
+        selected_layer_indices=picked,
     )
     meta.update(cls_id=remap[cls_id], student_pad_id=remap[pad_id], modern=config)
     enc = ModernEncoder(config, attn_implementation="eager", dropout=0.0)
     params = {}
     for k, v in base.state_dict().items():
         if k.startswith("layers."):
-            idx = int(k.split(".", 2)[1])
-            if idx >= keep_layers:
+            parts = k.split(".", 2)
+            old_idx = int(parts[1])
+            if old_idx not in layer_remap:
                 continue
+            k = f"layers.{layer_remap[old_idx]}.{parts[2]}"
         params[k] = v
     params["embeddings.tok_embeddings.weight"] = base.get_input_embeddings().weight.detach()[order]
     enc.base.load_state_dict(params)
     torch.save(enc.state_dict(), out / "modern.pt")
+    print(f"ModernBERT 裁剪完成: vocab={len(order)} layers={len(picked)} ({picked})", flush=True)
     return tokenizer

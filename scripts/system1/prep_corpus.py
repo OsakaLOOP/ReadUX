@@ -1,12 +1,13 @@
 """按句分片。词素区间使用句内坐标，候选按原顺序存储。"""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
+import random
 
 import torch
 from transformers import AutoConfig, AutoTokenizer
-from dataset import groups, index_slots, option, write
+from dataset import extract_surface_highlights, groups, index_slots, option, write
 from export import catalog_slots, encode, train_tokenizer
 
 
@@ -55,6 +56,73 @@ def has_split(data_dir, split_name):
     return (data_dir / f"{split_name}.jsonl").exists() or (data_dir / f"{split_name}.jsonl.gz").exists()
 
 
+def is_train_only_row(r):
+    return (
+        r.book_id == "synthetic"
+        or r.text_source == "synthetic"
+        or r.provenance == "llm_synth"
+        or r.origin == "manual"
+    )
+
+
+def split_internal_val(train_groups, val_ratio=0.10):
+    """Formal 模式下从 train 内部按整书/整作者切出约 10% 作为内部 val，保持 calibration 纯净。"""
+    eligible = []
+    pinned = []
+    for g in train_groups:
+        if any(is_train_only_row(r) for r in g):
+            pinned.append(g)
+        else:
+            eligible.append(g)
+    total_pts = sum(len(g) for g in train_groups)
+    elig_pts = sum(len(g) for g in eligible)
+    target_pts = max(1, round(total_pts * val_ratio))
+    if elig_pts < 20:
+        return train_groups, []
+
+    by_book = defaultdict(list)
+    for idx, g in enumerate(eligible):
+        b = (g[0].book_id or "").strip() or f"__sent_{idx}"
+        by_book[b].append(idx)
+
+    book_keys = list(by_book.keys())
+    rng = random.Random(42)
+    rng.shuffle(book_keys)
+    # 优先选体量适中的整书，避免单本巨书把整个 val 撑爆
+    book_keys.sort(key=lambda b: abs(sum(len(eligible[i]) for i in by_book[b]) - target_pts))
+
+    val_idx = set()
+    val_pts = 0
+    for b in book_keys:
+        b_pts = sum(len(eligible[i]) for i in by_book[b])
+        if val_pts + b_pts <= max(target_pts * 1.35, target_pts + 10) and elig_pts - (val_pts + b_pts) >= 20:
+            val_idx.update(by_book[b])
+            val_pts += b_pts
+            if val_pts >= target_pts:
+                break
+
+    if val_pts < target_pts * 0.5:
+        rest = [i for i in range(len(eligible)) if i not in val_idx]
+        rng.shuffle(rest)
+        for i in rest:
+            if val_pts >= target_pts or elig_pts - (val_pts + len(eligible[i])) < 20:
+                break
+            val_idx.add(i)
+            val_pts += len(eligible[i])
+
+    if not val_idx:
+        return train_groups, []
+    new_train = pinned + [g for i, g in enumerate(eligible) if i not in val_idx]
+    new_val = [g for i, g in enumerate(eligible) if i in val_idx]
+    return new_train, new_val
+
+
+def parse_layer_indices(raw):
+    if not raw:
+        return None
+    return [int(x.strip()) for x in str(raw).split(",") if x.strip()]
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("data", type=Path)
@@ -63,22 +131,32 @@ def main():
     p.add_argument("--matcher", type=Path)
     p.add_argument("--backbone", default="sbintuitions/modernbert-ja-310m")
     p.add_argument("--route", choices=["A", "B", "AB"], default="AB")
-    p.add_argument("--vocab", type=int, default=24000, choices=[24000, 32000])
+    p.add_argument("--vocab", type=int, default=24000)
     p.add_argument("--layers", type=int, default=None, help="Route A 剪层数量（默认保留全部 10 层）")
+    p.add_argument("--layer-indices", type=str, default=None, help="显式指定保留层索引，逗号分隔，如 0,1,2,3,5,7,9")
     p.add_argument("--teacher-only", action="store_true", help="仅准备教师 train/val 分片用于多教师对比")
     p.add_argument("--min-slot-support", type=int, default=3)
     p.add_argument("--min-cat-support", type=int, default=20)
     args = p.parse_args()
+    if args.vocab < 1000:
+        raise ValueError("--vocab 至少应为 1000")
+    layer_indices = parse_layer_indices(args.layer_indices)
+
     out = args.out
     out.mkdir(exist_ok=True, parents=True)
     keys = catalog_slots(path=args.matcher)
     slots = index_slots(keys)
 
+    formal_internal_val = False
     if args.validation:
         val_split = "val" if has_split(args.data, "val") else "validation"
         eval_split = "validation"
     else:
-        val_split = "calibration"
+        if has_split(args.data, "val"):
+            val_split = "val"
+        else:
+            val_split = "train_internal_val"
+            formal_internal_val = True
         eval_split = "calibration"
 
     _, teacher, teacher_info = load_teacher_tokenizer(args.backbone)
@@ -91,6 +169,7 @@ def main():
         modern=None,
         val_split=val_split,
         validation=eval_split,
+        formal_internal_val=formal_internal_val,
         **teacher_info,
     )
     path = args.data / "surfaces.txt"
@@ -108,7 +187,7 @@ def main():
         print("准备分词器", args.route, flush=True)
         if args.route == "A":
             from prune_modernbert import prune
-            tokenizer = prune(surfaces(), args.vocab, meta, out, layers=args.layers)
+            tokenizer = prune(surfaces(), args.vocab, meta, out, layers=args.layers, layer_indices=layer_indices)
         else:
             tokenizer = train_tokenizer(surfaces())
         if args.route == "AB":
@@ -116,7 +195,7 @@ def main():
             alt = out / "A"
             alt.mkdir(exist_ok=True)
             other = dict(meta, route="A")
-            tok_a = prune(surfaces(), args.vocab, other, alt, layers=args.layers)
+            tok_a = prune(surfaces(), args.vocab, other, alt, layers=args.layers, layer_indices=layer_indices)
             tok_a.save(str(alt / "tokenizer.json"))
             other["size"] = tok_a.get_vocab_size()
             meta["route"] = "B"
@@ -135,6 +214,23 @@ def main():
     def pieces(surface):
         return teacher.encode(surface, add_special_tokens=False) or [unk_id]
 
+    preloaded = {}
+    if formal_internal_val:
+        all_train_groups = list(groups(args.data, "train", slots))
+        tr_groups, iv_groups = split_internal_val(all_train_groups, val_ratio=0.10)
+        if iv_groups:
+            preloaded["train"] = tr_groups
+            preloaded["val"] = iv_groups
+            print(
+                f"Formal 模式已从 train 内部切分 val: train={sum(len(g) for g in tr_groups)} "
+                f"val={sum(len(g) for g in iv_groups)}（calibration 保持纯净用于校准）",
+                flush=True,
+            )
+        else:
+            meta["val_split"] = "calibration"
+            meta["formal_internal_val"] = False
+            val_split = "calibration"
+
     stats, audit = {}, []
     slot_train_counts = Counter()
     category_train_counts = Counter()
@@ -144,9 +240,10 @@ def main():
         split_specs = split_specs + (("pool", "unlabeled_distill"),)
 
     for name, split in split_specs:
-        stream = groups(args.data, split, slots)
+        stream = preloaded[name] if name in preloaded else groups(args.data, split, slots)
         counts = Counter()
         shard = []
+        shard_meta = []
         files = []
         for group in stream:
             sent = group[0].sentence
@@ -179,6 +276,7 @@ def main():
                 ts.append([start, len(ids)])
             ids.append(sep_id)
             pts = []
+            pts_meta = []
             for r in group:
                 a, b = r.point["dep_morpheme_range"]
                 c, d = r.point["head_morpheme_range"] or [a, b]
@@ -189,6 +287,7 @@ def main():
                 legal = [slots[r.category][v["global_slot_key"]] for v in r.point["options"]]
                 label = -1 if r.label is None else r.label
                 idx = -1
+                dep_surface, head_surface, marked_text = extract_surface_highlights(sent, r.point)
                 if name != "pool":
                     idx = len(audit)
                     gold_key = option(r, label)
@@ -198,13 +297,18 @@ def main():
                     audit.append(dict(
                         id=r.sample_id,
                         text=sent["sentence_text"],
+                        marked_text=marked_text,
+                        dep_surface=dep_surface,
+                        head_surface=head_surface,
                         category=r.category,
-                        target=r.point["target_char_range"],
+                        target=r.point.get("target_char_range"),
                         origin=r.origin,
                         provenance=r.provenance,
                         text_source=r.text_source,
                         channel=r.channel,
                         eval_scope=r.eval_scope,
+                        book_id=r.book_id,
+                        author=r.author,
                         gold=gold_key,
                         default=option(r, r.fallback) if r.fallback is not None else None,
                     ))
@@ -213,6 +317,7 @@ def main():
                     int(bool(r.point["head_morpheme_range"])),
                     label, idx, *legal, *([-1] * (max_slots - len(legal))),
                 ])
+                pts_meta.append((r.category, dep_surface, head_surface, marked_text))
             if pts:
                 counts["points"] += len(pts)
                 shard.append((
@@ -223,14 +328,27 @@ def main():
                     torch.tensor(pts, dtype=torch.int32),
                     *extra,
                 ))
+                shard_meta.append(dict(
+                    prev=prev,
+                    surfaces=[t["surface"] for t in sent["tokens"][:len(ts)]],
+                    text=sent["sentence_text"],
+                    pts=pts_meta,
+                ))
             if len(shard) == 4096:
-                files.append(f"{name}-{len(files)}.pt")
-                torch.save(shard, out / files[-1])
+                fname = f"{name}-{len(files)}.pt"
+                files.append(fname)
+                torch.save(shard, out / fname)
+                if not args.teacher_only:
+                    write(out / f"meta-{fname}.json", shard_meta)
                 shard = []
+                shard_meta = []
                 print(name, dict(counts), flush=True)
         if shard:
-            files.append(f"{name}-{len(files)}.pt")
-            torch.save(shard, out / files[-1])
+            fname = f"{name}-{len(files)}.pt"
+            files.append(fname)
+            torch.save(shard, out / fname)
+            if not args.teacher_only:
+                write(out / f"meta-{fname}.json", shard_meta)
         stats[name] = dict(
             counts,
             files=files,
