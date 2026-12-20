@@ -189,3 +189,53 @@ impl DisambiguationEngine for Execution<'_> {
         results
     }
 }
+
+
+/// 无状态批量推理器：供标注工作台离线扫描样本池，不占用阅读器主链路锁，也不写入冻结缓存。
+pub struct BatchScorer {
+    model: Model,
+}
+
+impl BatchScorer {
+    pub fn open(dir: &std::path::Path) -> Result<Self, String> {
+        let model = Model::open(dir, false)?;
+        Ok(Self { model })
+    }
+
+    pub fn model_sha256(&self) -> &str {
+        &self.model.digest
+    }
+
+    pub fn resolver_id(&self) -> &str {
+        &self.model.resolver
+    }
+
+    /// 对同一句子内的多个决策点共享一次编码，并分别完成义项/挂靠打分。
+    pub fn score_sentence(
+        &mut self,
+        sentence: &SentenceInput,
+        points: &[DecisionPoint],
+    ) -> Result<Vec<DecisionOutcome>, String> {
+        if points.is_empty() {
+            return Ok(Vec::new());
+        }
+        let encoded = self.model.encode(sentence)?;
+        let mut sense_pts: Vec<&DecisionPoint> = Vec::new();
+        let mut attach_pts: Vec<&DecisionPoint> = Vec::new();
+        for pt in points {
+            if pt.kind == DecisionKind::RepairAttachment {
+                attach_pts.push(pt);
+            } else {
+                sense_pts.push(pt);
+            }
+        }
+        let mut outcomes = Vec::with_capacity(points.len());
+        if !sense_pts.is_empty() {
+            outcomes.extend(self.model.score(&encoded, &sense_pts)?);
+        }
+        if !attach_pts.is_empty() {
+            outcomes.extend(self.model.score(&encoded, &attach_pts)?);
+        }
+        Ok(outcomes)
+    }
+}

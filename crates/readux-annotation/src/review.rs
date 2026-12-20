@@ -113,6 +113,15 @@ impl Workspace {
                  stale=CASE WHEN ?1='confirmed' THEN 0 ELSE stale END,
                  updated_at=?6 WHERE id=?5",
             )?.execute(params![status, selected, scores_json, note, id, now_epoch_secs()])?;
+            db.prepare_cached(
+                "UPDATE model_predictions
+                 SET disagree_label = CASE
+                     WHEN ?1='confirmed' AND ?2 IS NOT NULL AND pred_option!=?2 THEN 1
+                     ELSE 0
+                 END
+                 WHERE sample_id=?3",
+            )?
+            .execute(params![status, selected, id])?;
             Self::sample(db, book, id)
         })
     }

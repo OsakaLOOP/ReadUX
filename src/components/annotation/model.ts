@@ -193,7 +193,7 @@ export interface AnnotationEnvInfo {
 }
 
 export interface BackgroundTaskState {
-  kind: "extract" | "refresh";
+  kind: "extract" | "refresh" | "scan";
   doneUnits: number;
   totalUnits: number;
   decisions: number;
@@ -201,7 +201,7 @@ export interface BackgroundTaskState {
 }
 
 export interface AnnotationProgressPayload {
-  kind: "extract" | "refresh";
+  kind: "extract" | "refresh" | "scan";
   book: string;
   done_units: number;
   total_units: number;
@@ -790,3 +790,94 @@ export function formatLlmCompactJsonl(
     .join("\n");
 }
 
+
+export type ModelFilterMode =
+  | ""
+  | "unaudited_err"
+  | "high_conf_err"
+  | "disagree_rule"
+  | "low_margin"
+  | "regression"
+  | "fixed"
+  | "prev_model_err"
+  | "audited";
+
+export type AuditVerdict = "model_error" | "label_error" | "ambiguous" | "rule_issue";
+
+export interface OnnxModelInfo {
+  model_sha256: string;
+  name: string;
+  resolver_id: string;
+  dir_path: string;
+  registered_at: number;
+  pred_count: number;
+  hce_count: number;
+  audit_count: number;
+}
+
+export interface OnnxAuditInfo {
+  verdict: AuditVerdict;
+  note: string;
+  audited_at: number;
+  label_before: string | null;
+  label_after: string | null;
+}
+
+export interface OnnxComparePred {
+  pred_option: string;
+  confidence: number;
+  disagree_label: boolean;
+}
+
+export interface OnnxSamplePred {
+  pred_option: string;
+  confidence: number;
+  second_option: string | null;
+  margin: number;
+  scores: Record<string, number>;
+  disagree_rule: boolean;
+  disagree_label: boolean;
+  audit: OnnxAuditInfo | null;
+  compare: OnnxComparePred | null;
+}
+
+export interface OnnxCompareStats {
+  shared: number;
+  old_acc: number | null;
+  new_acc: number | null;
+  old_hce: number;
+  new_hce: number;
+  fixed: number;
+  regression: number;
+  prev_model_err_total: number;
+  prev_model_err_fixed: number;
+  prev_label_err_total: number;
+  prev_label_err_matched: number;
+  changed_or_new_total: number;
+  changed_or_new_acc: number | null;
+}
+
+export interface OnnxMetricsBucket {
+  category?: string;
+  total: number;
+  correct: number;
+  acc: number | null;
+  high_conf_total: number;
+  high_conf_cov: number | null;
+  high_conf_prec: number | null;
+  hce_count: number;
+  unaudited_hce: number;
+  rule_fixes: number;
+  rule_errs: number;
+  rule_net: number;
+  compare: OnnxCompareStats | null;
+}
+
+export interface OnnxModelSummary {
+  model_sha256: string;
+  compare_sha256: string | null;
+  split: string;
+  threshold: number;
+  overall: OnnxMetricsBucket;
+  categories: OnnxMetricsBucket[];
+}

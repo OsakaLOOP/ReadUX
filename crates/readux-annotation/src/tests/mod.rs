@@ -7,6 +7,7 @@ pub(super) static CATALOG_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::ne
 
 mod dataset_tests;
 mod refresh_reanchor_tests;
+mod model_eval_tests;
 mod storage_tests;
 
 fn seed_sample(work: &Workspace, book: &str, id: i64, decision_id: &str) {

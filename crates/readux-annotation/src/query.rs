@@ -131,13 +131,28 @@ impl Workspace {
             }
             scope_sql.push(')');
         }
+        let model_threshold = q.model_threshold.unwrap_or(0.85);
+        let model_clause = model_eval::build_model_filter_sql(
+            "s",
+            &q.model_sha,
+            &q.compare_sha,
+            &q.model_filter,
+            model_threshold,
+            &mut scope_params,
+        );
+        let has_model_filter = model_clause.is_some();
+        if let Some(clause) = model_clause {
+            scope_sql.push_str(" AND ");
+            scope_sql.push_str(&clause);
+        }
 
         // 1) 覆盖索引聚合当前对象类型下的全部语法条目与状态计数（免回表、免临时 B-tree）
         let can_share_facet_scan = q.category.is_empty()
             && q.chapter_start.is_none()
             && q.chapter_end.is_none()
             && !q.exclude_stale_2
-            && !has_search;
+            && !has_search
+            && !has_model_filter;
         let mut status_counts = BTreeMap::from([
             ("pending", 0usize),
             ("review", 0usize),
@@ -245,7 +260,15 @@ impl Workspace {
         let effective_page = q.page.min(max_page);
         let offset = effective_page * page_size;
 
-        let order_clause = if q.sort_mode == "random" {
+        let order_clause = if has_model_filter
+            && matches!(q.model_filter.as_str(), "high_conf_err" | "unaudited_err" | "disagree_rule" | "regression")
+        {
+            page_params.push(q.model_sha.trim().to_owned().into());
+            "(SELECT mp.confidence FROM model_predictions mp WHERE mp.model_sha256=? AND mp.sample_id=s.id) DESC, s.offset, s.id"
+        } else if has_model_filter && q.model_filter == "low_margin" {
+            page_params.push(q.model_sha.trim().to_owned().into());
+            "(SELECT mp.margin FROM model_predictions mp WHERE mp.model_sha256=? AND mp.sample_id=s.id) ASC, s.offset, s.id"
+        } else if q.sort_mode == "random" {
             let seed_i64 = (q.random_seed & 0x7fff_ffff) as i64;
             page_params.push(seed_i64.into());
             "rand_rank(s.id, ?), s.id"

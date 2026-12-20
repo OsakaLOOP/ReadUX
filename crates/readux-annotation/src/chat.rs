@@ -238,7 +238,7 @@ impl Workspace {
         let rule = field("rule");
         let condition = match mode {
             "browse" => "1",
-            "chat" | "pilot" | "synthesis" => AVAILABLE,
+            "chat" | "pilot" | "synthesis" | "al_boundary" | "al_rare_hunt" => AVAILABLE,
             "audit" | "uncertain" => "pool.status='confirmed' AND pool.provenance='llm_synth'",
             "doubt" => "pool.status='doubt' AND pool.model LIKE 'chat:%' AND pool.reason NOT LIKE 'X：%'",
             "exclude" => "pool.status='doubt' AND pool.model LIKE 'chat:%' AND pool.reason LIKE 'X：%'",
@@ -280,6 +280,27 @@ impl Workspace {
             args.push(focus.to_owned());
         }
 
+        let model_sha = field("modelSha");
+        let compare_sha = field("compareSha");
+        let model_filter_mode = field("modelFilterMode");
+        let model_threshold = req["modelThreshold"].as_f64().unwrap_or(0.85);
+        let mut browse_sql_params: Vec<rusqlite::types::Value> =
+            args.iter().map(|s| rusqlite::types::Value::Text(s.clone())).collect();
+        let has_model_filter = if let Some(clause) = model_eval::build_model_filter_sql(
+            "pool",
+            model_sha,
+            compare_sha,
+            model_filter_mode,
+            model_threshold,
+            &mut browse_sql_params,
+        ) {
+            extra_filter.push_str(" AND ");
+            extra_filter.push_str(&clause);
+            true
+        } else {
+            false
+        };
+
         if mode == "browse" {
             return self.with_read_db(|db| {
                 let offset = req["offset"].as_u64().unwrap_or(0);
@@ -293,6 +314,7 @@ impl Workspace {
                 let (cte, join, base) = match field("split") {
                     "calibration" => ("", "", "pool.split='calibration'"),
                     "blind_test" => ("", "", "pool.split='blind_test'"),
+                    "eval" => ("", "", "pool.split IN ('calibration','blind_test')"),
                     "all" => ("", "", "1"),
                     _ => (
                         EVAL_HASHES_CTE,
@@ -301,20 +323,40 @@ impl Workspace {
                     ),
                 };
                 let where_clause = format!("{base} AND {extra_filter}");
+                let mut page_params = browse_sql_params.clone();
+                let (inner_order, outer_order) = if has_model_filter
+                    && matches!(model_filter_mode, "high_conf_err" | "unaudited_err" | "disagree_rule" | "regression")
+                {
+                    page_params.push(rusqlite::types::Value::Text(model_sha.trim().to_owned()));
+                    page_params.push(rusqlite::types::Value::Text(model_sha.trim().to_owned()));
+                    (
+                        "(SELECT mp.confidence FROM model_predictions mp WHERE mp.model_sha256=? AND mp.sample_id=pool.id) DESC, pool.id",
+                        "(SELECT mp.confidence FROM model_predictions mp WHERE mp.model_sha256=? AND mp.sample_id=pool.id) DESC, id",
+                    )
+                } else if has_model_filter && model_filter_mode == "low_margin" {
+                    page_params.push(rusqlite::types::Value::Text(model_sha.trim().to_owned()));
+                    page_params.push(rusqlite::types::Value::Text(model_sha.trim().to_owned()));
+                    (
+                        "(SELECT mp.margin FROM model_predictions mp WHERE mp.model_sha256=? AND mp.sample_id=pool.id) ASC, pool.id",
+                        "(SELECT mp.margin FROM model_predictions mp WHERE mp.model_sha256=? AND mp.sample_id=pool.id) ASC, id",
+                    )
+                } else {
+                    ("pool.id", "id")
+                };
                 let page_sql = format!(
                     "{cte}
                      SELECT {}, split FROM pool
                      WHERE id IN (
                          SELECT pool.id FROM pool {join}
                          WHERE {where_clause}{status}
-                         ORDER BY pool.id LIMIT {limit} OFFSET {offset}
+                         ORDER BY {inner_order} LIMIT {limit} OFFSET {offset}
                      )
-                     ORDER BY id",
+                     ORDER BY {outer_order}",
                     Self::ROW_COLUMNS
                 );
                 let mut q = db.prepare(&page_sql)?;
                 let rows = q
-                    .query_map(rusqlite::params_from_iter(&args), Self::row)?
+                    .query_map(rusqlite::params_from_iter(page_params.iter()), Self::row)?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
 
                 let mut counts = json!({"pending": 0, "review": 0, "confirmed": 0, "skipped": 0, "doubt": 0});
@@ -326,7 +368,7 @@ impl Workspace {
                      GROUP BY pool.status"
                 );
                 let mut stats = db.prepare(&stats_sql)?;
-                let mut groups = stats.query(rusqlite::params_from_iter(&args))?;
+                let mut groups = stats.query(rusqlite::params_from_iter(browse_sql_params.iter()))?;
                 while let Some(row) = groups.next()? {
                     let n: usize = row.get(1)?;
                     total += n;
@@ -360,7 +402,41 @@ impl Workspace {
 
         self.with_write_db(|db| {
             let tx = db.transaction()?;
-            let ids = if matches!(mode, "audit" | "uncertain") {
+            let ids = if matches!(mode, "al_boundary" | "al_rare_hunt") {
+                if model_sha.trim().is_empty() {
+                    return Err("请先选择并扫描本地 ONNX 模型".into());
+                }
+                let mut al_params = browse_sql_params.clone();
+                let sql = if mode == "al_boundary" {
+                    al_params.push(rusqlite::types::Value::Text(model_sha.trim().to_owned()));
+                    format!(
+                        "{EVAL_HASHES_CTE}
+                         SELECT pool.id FROM pool
+                         LEFT JOIN eval_hashes eh ON eh.sentence_hash = pool.sentence_hash
+                         JOIN model_predictions mp ON mp.sample_id = pool.id AND mp.model_sha256 = ?
+                         WHERE {TRAIN_NO_EVAL_OVERLAP} AND {extra_filter}
+                         ORDER BY mp.margin ASC, random() LIMIT {limit}"
+                    )
+                } else {
+                    let target_sense = field("targetSense");
+                    if target_sense.is_empty() {
+                        return Err("请指定要打捞的目标义项".into());
+                    }
+                    al_params.push(rusqlite::types::Value::Text(model_sha.trim().to_owned()));
+                    al_params.push(rusqlite::types::Value::Text(format!("$.{target_sense}")));
+                    format!(
+                        "{EVAL_HASHES_CTE}
+                         SELECT pool.id FROM pool
+                         LEFT JOIN eval_hashes eh ON eh.sentence_hash = pool.sentence_hash
+                         JOIN model_predictions mp ON mp.sample_id = pool.id AND mp.model_sha256 = ?
+                         WHERE {TRAIN_NO_EVAL_OVERLAP} AND {extra_filter}
+                         ORDER BY coalesce(cast(json_extract(mp.scores_json, ?) as real), 0.0) DESC, random() LIMIT {limit}"
+                    )
+                };
+                let mut q = tx.prepare(&sql)?;
+                let rows = q.query_map(rusqlite::params_from_iter(al_params.iter()), |r| r.get::<_, i64>(0))?;
+                rows.collect::<rusqlite::Result<Vec<_>>>()?
+            } else if matches!(mode, "audit" | "uncertain") {
                 let order = if mode == "audit" {
                     "random()"
                 } else {

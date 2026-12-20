@@ -1,0 +1,173 @@
+use super::*;
+
+#[test]
+fn onnx_model_eval_audit_and_two_round_compare() {
+    let db_path = std::env::temp_dir().join(format!("readux_model_eval_test_{}.sqlite", std::process::id()));
+    let _ = std::fs::remove_file(&db_path);
+    let work = Workspace::new(db_path.clone());
+    work.open("book1", "家で本を読む。").unwrap();
+    work.register("book1", "作者A", "现代小说", "train").unwrap();
+
+    // 写入 3 条已确认样本
+    seed_sample(&work, "book1", 101, "d1");
+    seed_sample(&work, "book1", 102, "d2");
+    seed_sample(&work, "book1", 103, "d3");
+    work.review("book1", 101, "confirmed", Some("loc".into()), None, "").unwrap();
+    work.review("book1", 102, "confirmed", Some("loc".into()), None, "").unwrap();
+    work.review("book1", 103, "confirmed", Some("means".into()), None, "").unwrap();
+
+    // 登记旧模型 A 并写入预测：101 错(高置信), 102 对, 103 错(高置信)
+    work.register_onnx_model("sha_old", "round3", "sys1:r3", "/tmp/r3").unwrap();
+    work.save_model_predictions(
+        "sha_old",
+        &[
+            ModelPredictionInput {
+                sample_id: 101,
+                pred_option: "means".into(),
+                confidence: 0.92,
+                second_option: Some("loc".into()),
+                margin: 0.84,
+                scores_json: r#"{"loc":0.08,"means":0.92}"#.into(),
+                disagree_rule: true,
+                disagree_label: true,
+            },
+            ModelPredictionInput {
+                sample_id: 102,
+                pred_option: "loc".into(),
+                confidence: 0.95,
+                second_option: Some("means".into()),
+                margin: 0.90,
+                scores_json: r#"{"loc":0.95,"means":0.05}"#.into(),
+                disagree_rule: false,
+                disagree_label: false,
+            },
+            ModelPredictionInput {
+                sample_id: 103,
+                pred_option: "loc".into(),
+                confidence: 0.91,
+                second_option: Some("means".into()),
+                margin: 0.82,
+                scores_json: r#"{"loc":0.91,"means":0.09}"#.into(),
+                disagree_rule: false,
+                disagree_label: true,
+            },
+        ],
+    )
+    .unwrap();
+
+    // 单书分页筛选高置信错误，应返回 101 和 103（按置信度降序）
+    let page = work
+        .query_page(
+            "book1",
+            &PageQuery {
+                model_sha: "sha_old".into(),
+                model_filter: "high_conf_err".into(),
+                model_threshold: Some(0.85),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let ids: Vec<i64> = page["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].as_i64().unwrap())
+        .collect();
+    assert_eq!(ids, vec![101, 103]);
+
+    // 核查 101：原标没错，模型错了 (model_error)
+    work.record_error_audit("book1", "sha_old", 101, "model_error", None, "固定场所用法")
+        .unwrap();
+    // 核查 103：原标错了，采纳模型改为 loc (label_error)
+    work.record_error_audit("book1", "sha_old", 103, "label_error", Some("loc".into()), "原标手误")
+        .unwrap();
+
+    // 核查后 103 的 disagree_label 应自动同步为 0，只剩 101 是高置信错且已核查，未核查高置信错为 0
+    let unaudited = work
+        .query_page(
+            "book1",
+            &PageQuery {
+                model_sha: "sha_old".into(),
+                model_filter: "unaudited_err".into(),
+                model_threshold: Some(0.85),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(unaudited["total"].as_u64().unwrap(), 0);
+
+    // 登记新模型 B：101 修对了，102 回退错，103 命中新真值 loc
+    work.register_onnx_model("sha_new", "round4", "sys1:r4", "/tmp/r4").unwrap();
+    work.save_model_predictions(
+        "sha_new",
+        &[
+            ModelPredictionInput {
+                sample_id: 101,
+                pred_option: "loc".into(),
+                confidence: 0.89,
+                second_option: Some("means".into()),
+                margin: 0.78,
+                scores_json: r#"{"loc":0.89,"means":0.11}"#.into(),
+                disagree_rule: false,
+                disagree_label: false,
+            },
+            ModelPredictionInput {
+                sample_id: 102,
+                pred_option: "means".into(),
+                confidence: 0.88,
+                second_option: Some("loc".into()),
+                margin: 0.76,
+                scores_json: r#"{"loc":0.12,"means":0.88}"#.into(),
+                disagree_rule: true,
+                disagree_label: true,
+            },
+            ModelPredictionInput {
+                sample_id: 103,
+                pred_option: "loc".into(),
+                confidence: 0.94,
+                second_option: Some("means".into()),
+                margin: 0.88,
+                scores_json: r#"{"loc":0.94,"means":0.06}"#.into(),
+                disagree_rule: false,
+                disagree_label: false,
+            },
+        ],
+    )
+    .unwrap();
+
+    // 两轮对比汇总
+    let summary = work
+        .model_summary("sha_new", Some("sha_old"), "train", 0.85)
+        .unwrap();
+    let cmp = &summary["overall"]["compare"];
+    assert_eq!(cmp["shared"].as_u64().unwrap(), 2); // 101, 102 未改标
+    assert_eq!(cmp["fixed"].as_u64().unwrap(), 1); // 101 修复
+    assert_eq!(cmp["regression"].as_u64().unwrap(), 1); // 102 回退
+    assert_eq!(cmp["prev_model_err_total"].as_u64().unwrap(), 1);
+    assert_eq!(cmp["prev_model_err_fixed"].as_u64().unwrap(), 1);
+    assert_eq!(cmp["prev_label_err_total"].as_u64().unwrap(), 1);
+    assert_eq!(cmp["prev_label_err_matched"].as_u64().unwrap(), 1);
+
+    // 回归筛选应精准定位 102
+    let reg = work
+        .query_page(
+            "book1",
+            &PageQuery {
+                model_sha: "sha_new".into(),
+                compare_sha: "sha_old".into(),
+                model_filter: "regression".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(reg["rows"].as_array().unwrap().len(), 1);
+    assert_eq!(reg["rows"][0]["id"].as_i64().unwrap(), 102);
+
+    // 批量查询预测与对比结果
+    let preds = work
+        .model_predictions_for_ids("sha_new", Some("sha_old"), &[101, 102])
+        .unwrap();
+    assert_eq!(preds["102"]["pred_option"].as_str(), Some("means"));
+    assert_eq!(preds["102"]["compare"]["pred_option"].as_str(), Some("loc"));
+    let _ = std::fs::remove_file(&db_path);
+}

@@ -107,6 +107,14 @@ pub struct PageQuery {
     pub include_details: bool,
     #[serde(default)]
     pub exclude_stale_2: bool,
+    #[serde(default)]
+    pub model_sha: String,
+    #[serde(default)]
+    pub compare_sha: String,
+    #[serde(default)]
+    pub model_filter: String,
+    #[serde(default)]
+    pub model_threshold: Option<f64>,
 }
 
 impl Default for PageQuery {
@@ -125,6 +133,10 @@ impl Default for PageQuery {
             page_size: DEFAULT_PAGE_SIZE,
             include_details: true,
             exclude_stale_2: false,
+            model_sha: String::new(),
+            compare_sha: String::new(),
+            model_filter: String::new(),
+            model_threshold: None,
         }
     }
 }

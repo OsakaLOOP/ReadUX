@@ -1,13 +1,56 @@
 //! SQLite 模式定义、历史版本迁移、连接与读写事务管理。
 use super::*;
 
-pub(super) const SCHEMA_VERSION: i64 = 13;
+pub(super) const SCHEMA_VERSION: i64 = 14;
 const EXAMPLES: &str = "CREATE TABLE IF NOT EXISTS rule_additions(
     sample_id INTEGER PRIMARY KEY REFERENCES samples(id) ON DELETE CASCADE
 );
 CREATE TABLE IF NOT EXISTS synthetic_examples(
     unit INTEGER PRIMARY KEY, batch INTEGER, method TEXT, model TEXT, original TEXT, sense TEXT
 )";
+
+const MODEL_TABLES: &str = "CREATE TABLE IF NOT EXISTS model_registry(
+    model_sha256 TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    resolver_id TEXT NOT NULL,
+    dir_path TEXT NOT NULL,
+    registered_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS model_predictions(
+    model_sha256 TEXT NOT NULL,
+    sample_id INTEGER NOT NULL REFERENCES samples(id) ON DELETE CASCADE,
+    pred_option TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    second_option TEXT,
+    margin REAL NOT NULL,
+    scores_json TEXT NOT NULL,
+    disagree_rule INTEGER NOT NULL DEFAULT 0,
+    disagree_label INTEGER NOT NULL DEFAULT 0,
+    inferred_at INTEGER NOT NULL,
+    PRIMARY KEY(model_sha256, sample_id)
+);
+CREATE INDEX IF NOT EXISTS idx_mp_err
+    ON model_predictions(model_sha256, disagree_label, confidence DESC);
+CREATE INDEX IF NOT EXISTS idx_mp_margin
+    ON model_predictions(model_sha256, margin ASC, sample_id);
+CREATE INDEX IF NOT EXISTS idx_mp_sample
+    ON model_predictions(sample_id);
+CREATE TABLE IF NOT EXISTS error_audits(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    model_sha256 TEXT NOT NULL,
+    sample_id INTEGER NOT NULL REFERENCES samples(id) ON DELETE CASCADE,
+    pred_option TEXT NOT NULL,
+    pred_confidence REAL NOT NULL,
+    label_before TEXT,
+    label_after TEXT,
+    verdict TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    audited_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_ea_model_sample
+    ON error_audits(model_sha256, sample_id, audited_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ea_sample
+    ON error_audits(sample_id, audited_at DESC);";
 
 pub(super) fn fallback_option_of(point: &DecisionPoint) -> Option<String> {
     point.options.iter().find(|o| o.is_fallback).map(|o| o.option_id.clone())
@@ -142,6 +185,7 @@ pub(super) fn create_fresh_schema(db: &Connection) -> Result<()> {
 
 pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
     db.execute_batch(EXAMPLES)?;
+    db.execute_batch(MODEL_TABLES)?;
     db.execute_batch(
         "
         CREATE TABLE IF NOT EXISTS chat_batches (
@@ -521,9 +565,10 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
     if user_ver == SCHEMA_VERSION {
         return Ok(());
     }
-    if matches!(user_ver, 11 | 12) {
+    if matches!(user_ver, 11 | 12 | 13) {
         let tx = db.transaction()?;
         tx.execute_batch(EXAMPLES)?;
+        tx.execute_batch(MODEL_TABLES)?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         tx.commit()?;
         return Ok(());

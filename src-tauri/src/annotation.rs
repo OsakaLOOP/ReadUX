@@ -128,6 +128,51 @@ pub(crate) enum Action {
         default_name: String,
         ext: String,
     },
+    ModelList,
+    ModelImport {
+        #[serde(default)]
+        dir: Option<String>,
+        #[serde(default)]
+        name: Option<String>,
+    },
+    ModelDelete {
+        sha256: String,
+    },
+    ModelScan {
+        sha256: String,
+        #[serde(default)]
+        scope: String,
+        #[serde(default)]
+        category: String,
+        #[serde(default)]
+        book_only: bool,
+        #[serde(default)]
+        force: bool,
+    },
+    ModelSummary {
+        sha256: String,
+        #[serde(default)]
+        compare_sha256: Option<String>,
+        #[serde(default)]
+        split: String,
+        #[serde(default)]
+        threshold: Option<f64>,
+    },
+    ModelAudit {
+        sha256: String,
+        sample_id: i64,
+        verdict: String,
+        #[serde(default)]
+        choice: Option<String>,
+        #[serde(default)]
+        note: String,
+    },
+    ModelPredictions {
+        sha256: String,
+        #[serde(default)]
+        compare_sha256: Option<String>,
+        ids: Vec<i64>,
+    },
 }
 
 #[tauri::command]
@@ -535,6 +580,162 @@ pub(crate) async fn annotation_request(
                         BufWriter::new(File::create(path)?)
                     )?))
                 }
+                Action::ModelList => work.list_onnx_models(),
+                Action::ModelImport { dir, name } => {
+                    let path = match dir.filter(|d| !d.trim().is_empty()) {
+                        Some(d) => std::path::PathBuf::from(d),
+                        None => {
+                            let Some(folder) = app.dialog().file().blocking_pick_folder() else {
+                                return Ok(Value::Null);
+                            };
+                            folder.into_path()?
+                        }
+                    };
+                    let scorer = readux_core::disambiguation::BatchScorer::open(&path)
+                        .map_err(|e| format!("无法加载 ONNX 模型目录：{}", e))?;
+                    let model_name = name
+                        .filter(|n| !n.trim().is_empty())
+                        .unwrap_or_else(|| {
+                            path.file_name()
+                                .and_then(|s| s.to_str())
+                                .unwrap_or("system1")
+                                .to_owned()
+                        });
+                    work.register_onnx_model(
+                        scorer.model_sha256(),
+                        &model_name,
+                        scorer.resolver_id(),
+                        &path.to_string_lossy(),
+                    )
+                }
+                Action::ModelDelete { sha256 } => work.delete_onnx_model(&sha256),
+                Action::ModelScan {
+                    sha256,
+                    scope,
+                    category,
+                    book_only,
+                    force,
+                } => {
+                    let dir = work.get_onnx_model_dir(&sha256)?;
+                    let mut scorer =
+                        readux_core::disambiguation::BatchScorer::open(std::path::Path::new(&dir))
+                            .map_err(|e| format!("无法打开 ONNX 模型：{}", e))?;
+                    if scorer.model_sha256() != sha256 {
+                        return Err("模型目录文件内容已变化，请重新导入该模型".into());
+                    }
+                    let eff_scope = if scope.is_empty() { "confirmed" } else { scope.as_str() };
+                    let book_filter = (book_only && !book.is_empty()).then_some(book.as_str());
+                    let cat_filter = (!category.is_empty()).then_some(category.as_str());
+                    let groups = work.collect_scan_groups(
+                        &sha256,
+                        book_filter,
+                        cat_filter,
+                        eff_scope,
+                        force,
+                    )?;
+                    work.reset_batch_cancel();
+                    let total_groups = groups.len();
+                    let mut done_groups = 0usize;
+                    let mut total_scored = 0usize;
+                    let mut buffer: Vec<readux_annotation::ModelPredictionInput> = Vec::with_capacity(256);
+                    let target_book = book.clone();
+
+                    for group in groups {
+                        if work.is_batch_cancelled() {
+                            break;
+                        }
+                        let points: Vec<_> = group.items.iter().map(|it| it.point.clone()).collect();
+                        if let Ok(outcomes) = scorer.score_sentence(&group.sentence, &points) {
+                            let by_id: std::collections::HashMap<&str, _> = outcomes
+                                .iter()
+                                .map(|o| (o.decision_id.as_str(), o))
+                                .collect();
+                            for item in &group.items {
+                                let Some(out) = by_id.get(item.point.decision_id.as_str()) else {
+                                    continue;
+                                };
+                                let mut sorted = out.option_scores.clone();
+                                sorted.sort_by(|a, b| b.1.total_cmp(&a.1));
+                                let second = sorted.get(1).map(|(id, p)| (id.clone(), *p as f64));
+                                let conf = out.confidence as f64;
+                                let margin = match &second {
+                                    Some((_, p2)) => (conf - *p2).max(0.0),
+                                    None => conf,
+                                };
+                                let scores_map: serde_json::Map<String, Value> = sorted
+                                    .iter()
+                                    .map(|(k, v)| (k.clone(), json!((*v as f64 * 10000.0).round() / 10000.0)))
+                                    .collect();
+                                let scores_json = serde_json::to_string(&scores_map).unwrap_or_else(|_| "{}".into());
+                                let disagree_rule = item
+                                    .fallback_option
+                                    .as_deref()
+                                    .is_some_and(|fb| fb != out.selected_option_id);
+                                let disagree_label = item
+                                    .selected
+                                    .as_deref()
+                                    .is_some_and(|sel| sel != out.selected_option_id);
+                                buffer.push(readux_annotation::ModelPredictionInput {
+                                    sample_id: item.sample_id,
+                                    pred_option: out.selected_option_id.clone(),
+                                    confidence: conf,
+                                    second_option: second.map(|(id, _)| id),
+                                    margin,
+                                    scores_json,
+                                    disagree_rule,
+                                    disagree_label,
+                                });
+                            }
+                        }
+                        done_groups += 1;
+                        if buffer.len() >= 200 || done_groups == total_groups {
+                            total_scored += work.save_model_predictions(&sha256, &buffer)?;
+                            buffer.clear();
+                            let _ = app_handle.emit(
+                                "annotation:progress",
+                                json!({
+                                    "kind": "scan",
+                                    "book": target_book,
+                                    "done_units": done_groups,
+                                    "total_units": total_groups,
+                                    "decisions": total_scored,
+                                }),
+                            );
+                        }
+                    }
+                    if !buffer.is_empty() {
+                        total_scored += work.save_model_predictions(&sha256, &buffer)?;
+                    }
+                    Ok(json!({
+                        "scanned_sentences": done_groups,
+                        "total_sentences": total_groups,
+                        "scored": total_scored,
+                        "cancelled": work.is_batch_cancelled(),
+                    }))
+                }
+                Action::ModelSummary {
+                    sha256,
+                    compare_sha256,
+                    split,
+                    threshold,
+                } => work.model_summary(
+                    &sha256,
+                    compare_sha256.as_deref(),
+                    &split,
+                    threshold.unwrap_or(0.85),
+                ),
+                Action::ModelAudit {
+                    sha256,
+                    sample_id,
+                    verdict,
+                    choice,
+                    note,
+                } => work.record_error_audit(&book, &sha256, sample_id, &verdict, choice, &note),
+                Action::ModelPredictions {
+                    sha256,
+                    compare_sha256,
+                    ids,
+                } => work.model_predictions_for_ids(&sha256, compare_sha256.as_deref(), &ids),
                 Action::ExportText {
                     content,
                     default_name,

@@ -38,6 +38,7 @@ use std::{
 mod audit;
 mod chat;
 mod dataset;
+mod model_eval;
 mod overlay;
 mod query;
 mod reanchor;
@@ -52,6 +53,7 @@ mod tests;
 
 pub use overlay::{catalog_revision, is_bundled_catalog_source, reload_catalog_from_str};
 pub use readux_nlp::{lexicon::reload_lexicon_from_str, model::RegisterRouting, prepare::PreparedText};
+pub use model_eval::{ModelPredictionInput, ScanSampleItem, ScanSentenceGroup};
 pub use types::{PageQuery, RefreshScope, WriteProtectionStatus};
 
 #[cfg(test)]
@@ -117,6 +119,14 @@ impl Workspace {
 
     pub fn cancel_batch(&self) {
         self.batch_cancel.store(true, Ordering::SeqCst);
+    }
+
+    pub fn reset_batch_cancel(&self) {
+        self.batch_cancel.store(false, Ordering::SeqCst);
+    }
+
+    pub fn is_batch_cancelled(&self) -> bool {
+        self.batch_cancel.load(Ordering::SeqCst)
     }
 
     fn display_version_for(&self, book: &str) -> Result<String> {

@@ -35,6 +35,11 @@ import {
   type PageQueryResponse,
   type SortMode,
   type Status,
+  type AuditVerdict,
+  type ModelFilterMode,
+  type OnnxModelInfo,
+  type OnnxModelSummary,
+  type OnnxSamplePred,
   type ViewMode,
 } from "./model";
 
@@ -130,6 +135,27 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const llmScope = ref<LlmExportScope>("scope");
   const llmStatus = ref<LlmExportStatus>("all");
 
+  // 本地 ONNX 模型、推理缓存、核查与两版对比状态
+  const onnxModels = shallowRef<OnnxModelInfo[]>([]);
+  const activeModelSha = ref(readPref("readux.annotation.activeModelSha") || "");
+  const compareModelSha = ref(readPref("readux.annotation.compareModelSha") || "");
+  const modelFilter = ref<ModelFilterMode>("");
+  const modelThreshold = ref(Number(readPref("readux.annotation.modelThreshold")) || 0.85);
+  const onnxPreds = shallowRef<Record<string, OnnxSamplePred>>({});
+  const onnxSummary = shallowRef<OnnxModelSummary | null>(null);
+  const onnxSummarySplit = ref("all");
+  const loadingOnnxSummary = ref(false);
+  const auditingIds = shallowRef(new Set<number>());
+  let onnxPredSeq = 0;
+
+  watch(activeModelSha, (v) => writePref("readux.annotation.activeModelSha", v));
+  watch(compareModelSha, (v) => writePref("readux.annotation.compareModelSha", v));
+  watch(modelThreshold, (v) => {
+    if (Number.isFinite(v) && v >= 0.5 && v <= 0.99) {
+      writePref("readux.annotation.modelThreshold", String(v));
+    }
+  });
+
   let disposed = false;
   let requestId = 0;
   let overviewSeq = 0;
@@ -142,7 +168,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   function call<T>(action: string, payload: Record<string, unknown> = {}) {
     const cross =
       queueMode.value &&
-      ["details", "detail", "review", "suggest", "set_sample_split"].includes(action);
+      ["details", "detail", "review", "suggest", "set_sample_split", "model_audit", "model_predictions"].includes(action);
     return invoke<T>("annotation_request", { book: cross ? "" : book.value, request: { action, ...payload } });
   }
 
@@ -172,6 +198,10 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       category: category.value,
       keyword: query.value.trim(),
       layer: layer.value,
+      modelSha: activeModelSha.value,
+      compareSha: compareModelSha.value,
+      modelFilterMode: modelFilter.value,
+      modelThreshold: modelThreshold.value,
       includeDetails: true,
     };
     loadingDetails.value = true;
@@ -204,7 +234,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     status.value = state;
     datasetPage.value = index;
   }
-  watch([dataset, category, query, status, layer], ([next], [prev]) => {
+  watch([dataset, category, query, status, layer, activeModelSha, compareModelSha, modelFilter, modelThreshold], ([next], [prev]) => {
     if (!browsing.value) return;
     ++browseSeq;
     if (browseTimer) clearTimeout(browseTimer);
@@ -365,6 +395,10 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       page_size: pageSize,
       include_details: true,
       exclude_stale_2: false,
+      model_sha: activeModelSha.value,
+      compare_sha: compareModelSha.value,
+      model_filter: modelFilter.value,
+      model_threshold: modelThreshold.value,
       ...overrides,
     };
   }
@@ -407,6 +441,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       const d = nextDetails.get(nextId);
       if (d) show(d);
     }
+    void fetchOnnxPredsForRows(normalized.rows);
   }
 
   async function fetchPage(targetPage: number, focusOffsetInPage = 0, focusId = 0) {
@@ -461,6 +496,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       if (cached) show(cached);
     }
     void ensureVisibleDetails();
+    void fetchOnnxPredsForRows(list);
   }
 
   async function runQueue(group: Pick<Group, "category" | "genre" | "split">, mode: string, amount: number, plan?: Map<Group, number>, prepared?: AnnotationRow[], details?: AnnotationDetail[]) {
@@ -1734,6 +1770,253 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     return rowSegmentsMap.value.get(d.id) ?? buildSentenceSegments(d, rowChoice(d.id));
   }
 
+
+  async function loadOnnxModels() {
+    try {
+      const list = await invoke<OnnxModelInfo[]>("annotation_request", {
+        book: "",
+        request: { action: "model_list" },
+      });
+      if (disposed) return;
+      onnxModels.value = list;
+      if (activeModelSha.value && !list.some((m) => m.model_sha256 === activeModelSha.value)) {
+        activeModelSha.value = list[0]?.model_sha256 || "";
+      } else if (!activeModelSha.value && list.length) {
+        activeModelSha.value = list[0].model_sha256;
+      }
+      if (compareModelSha.value && !list.some((m) => m.model_sha256 === compareModelSha.value)) {
+        compareModelSha.value = "";
+      }
+      if (activeModelSha.value && rows.value.length) {
+        void fetchOnnxPredsForRows(rows.value);
+      }
+    } catch {
+      // 忽略初始模型列表读取失败
+    }
+  }
+
+  async function importOnnxModel() {
+    if (!guardWritable()) return;
+    error.value = "";
+    try {
+      const created = await invoke<OnnxModelInfo | null>("annotation_request", {
+        book: "",
+        request: { action: "model_import" },
+      });
+      if (!created || disposed) return;
+      await loadOnnxModels();
+      activeModelSha.value = created.model_sha256;
+      message.value = `已导入本地模型：${created.name}（${created.resolver_id}）`;
+    } catch (e) {
+      error.value = String(e);
+    }
+  }
+
+  async function deleteOnnxModel(sha256: string) {
+    if (!guardWritable()) return;
+    error.value = "";
+    try {
+      await invoke("annotation_request", {
+        book: "",
+        request: { action: "model_delete", sha256 },
+      });
+      if (activeModelSha.value === sha256) activeModelSha.value = "";
+      if (compareModelSha.value === sha256) compareModelSha.value = "";
+      onnxPreds.value = {};
+      onnxSummary.value = null;
+      await loadOnnxModels();
+      message.value = "已移除该模型及其推理缓存";
+    } catch (e) {
+      error.value = String(e);
+    }
+  }
+
+  async function scanOnnxModel(opts: {
+    scope?: "confirmed" | "all";
+    bookOnly?: boolean;
+    category?: string;
+    force?: boolean;
+  } = {}) {
+    if (!activeModelSha.value || backgroundTask.value) return;
+    if (!guardWritable()) return;
+    error.value = "";
+    backgroundTask.value = {
+      kind: "scan",
+      doneUnits: 0,
+      totalUnits: 0,
+      decisions: 0,
+      cancelling: false,
+    };
+    try {
+      const res = await invoke<{
+        scanned_sentences: number;
+        total_sentences: number;
+        scored: number;
+        cancelled: boolean;
+      }>("annotation_request", {
+        book: opts.bookOnly ? book.value : "",
+        request: {
+          action: "model_scan",
+          sha256: activeModelSha.value,
+          scope: opts.scope ?? "confirmed",
+          category: opts.category ?? "",
+          book_only: Boolean(opts.bookOnly),
+          force: Boolean(opts.force),
+        },
+      });
+      if (disposed) return;
+      message.value = res.cancelled
+        ? `已停止扫描：完成 ${res.scanned_sentences}/${res.total_sentences} 句（${res.scored} 条）`
+        : res.total_sentences === 0
+          ? "当前范围内样本均已推理，无需重复扫描"
+          : `ONNX 扫描完成：${res.scanned_sentences} 句，共写入 ${res.scored} 条预测`;
+      await loadOnnxModels();
+      await fetchOnnxPredsForRows(rows.value);
+      if (onnxSummary.value) {
+        void loadOnnxSummary();
+      }
+    } catch (e) {
+      if (!disposed) error.value = String(e);
+    } finally {
+      if (!disposed) backgroundTask.value = null;
+    }
+  }
+
+  async function loadOnnxSummary(split?: string) {
+    if (!activeModelSha.value) {
+      onnxSummary.value = null;
+      return;
+    }
+    if (split !== undefined) onnxSummarySplit.value = split;
+    loadingOnnxSummary.value = true;
+    try {
+      const res = await invoke<OnnxModelSummary>("annotation_request", {
+        book: "",
+        request: {
+          action: "model_summary",
+          sha256: activeModelSha.value,
+          compare_sha256: compareModelSha.value || null,
+          split: onnxSummarySplit.value,
+          threshold: modelThreshold.value,
+        },
+      });
+      if (!disposed) onnxSummary.value = res;
+    } catch (e) {
+      if (!disposed) error.value = String(e);
+    } finally {
+      if (!disposed) loadingOnnxSummary.value = false;
+    }
+  }
+
+  async function fetchOnnxPredsForRows(rowList: AnnotationRow[]) {
+    if (!activeModelSha.value || !rowList.length) {
+      onnxPreds.value = {};
+      return;
+    }
+    const seq = ++onnxPredSeq;
+    const ids = rowList.map((r) => r.id);
+    try {
+      const res = await invoke<Record<string, OnnxSamplePred>>("annotation_request", {
+        book: "",
+        request: {
+          action: "model_predictions",
+          sha256: activeModelSha.value,
+          compare_sha256: compareModelSha.value || null,
+          ids,
+        },
+      });
+      if (!disposed && seq === onnxPredSeq) {
+        onnxPreds.value = res;
+      }
+    } catch {
+      // 忽略静默拉取失败
+    }
+  }
+
+  async function auditOnnxSample(
+    sampleId: number,
+    verdict: AuditVerdict,
+    newChoice?: string | null,
+    auditNote = "",
+  ) {
+    if (!activeModelSha.value || auditingIds.value.has(sampleId)) return;
+    if (!guardWritable()) return;
+    const nextAuditing = new Set(auditingIds.value);
+    nextAuditing.add(sampleId);
+    auditingIds.value = nextAuditing;
+    error.value = "";
+    try {
+      const res = await call<{
+        sample: AnnotationDetail;
+        audit: OnnxSamplePred["audit"];
+      }>("model_audit", {
+        sha256: activeModelSha.value,
+        sample_id: sampleId,
+        verdict,
+        choice: newChoice ?? null,
+        note: auditNote,
+      });
+      if (disposed) return;
+      // 同步本地样本详情与行状态
+      const updated = res.sample;
+      if (updated) {
+        const nextDetails = new Map(detailsMap.value);
+        nextDetails.set(updated.id, updated);
+        detailsMap.value = nextDetails;
+        if (currentId.value === updated.id) show(updated);
+        rows.value = rows.value.map((r) =>
+          r.id === updated.id
+            ? {
+                ...r,
+                status: updated.status,
+                provenance: updated.provenance ?? r.provenance,
+                stale: updated.stale,
+              }
+            : r,
+        );
+      }
+      // 刷新该条预测的核查状态与一致性
+      const prevPred = onnxPreds.value[String(sampleId)];
+      if (prevPred) {
+        const nextPreds = { ...onnxPreds.value };
+        nextPreds[String(sampleId)] = {
+          ...prevPred,
+          disagree_label:
+            verdict === "label_error" && res.audit?.label_after
+              ? prevPred.pred_option !== res.audit.label_after
+              : prevPred.disagree_label,
+          audit: res.audit,
+        };
+        onnxPreds.value = nextPreds;
+      }
+      const verdictText: Record<AuditVerdict, string> = {
+        model_error: "已记为「模型错」",
+        label_error: "已修正标注并记为「标错已修」",
+        ambiguous: "已记为「语境模糊」",
+        rule_issue: "已记为「规则/准则问题」",
+      };
+      message.value = verdictText[verdict];
+      void loadOnnxModels();
+      if (autoConfirm.value && position.value + 1 < filteredTotal.value) {
+        go(position.value + 1);
+      }
+    } catch (e) {
+      if (!disposed) error.value = String(e);
+    } finally {
+      const doneSet = new Set(auditingIds.value);
+      doneSet.delete(sampleId);
+      auditingIds.value = doneSet;
+    }
+  }
+
+  watch([activeModelSha, compareModelSha, modelFilter, modelThreshold], () => {
+    if (!queueMode.value && book.value) {
+      void fetchPage(0, 0);
+    } else if (rows.value.length) {
+      void fetchOnnxPredsForRows(rows.value);
+    }
+  });
+
   function onKey(e: KeyboardEvent) {
     if (
       e.isComposing ||
@@ -1742,7 +2025,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       syncing.value ||
       dialog.value?.open ||
       llmDialog.value?.open ||
-      Boolean(document.querySelector("dialog[open]"))
+      Boolean(document.querySelector("dialog[open], .side-drawer.open, .more-menu-panel"))
     ) {
       return;
     }
@@ -1794,7 +2077,8 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     window.addEventListener("keydown", onKey);
     try {
       unlistenProgress = await listen<AnnotationProgressPayload>("annotation:progress", (event) => {
-        if (disposed || event.payload.book !== book.value || !backgroundTask.value) return;
+        if (disposed || !backgroundTask.value) return;
+        if (event.payload.kind !== "scan" && event.payload.book !== book.value) return;
         const p = event.payload;
         if (p.kind !== backgroundTask.value.kind) return;
         backgroundTask.value = {
@@ -1810,6 +2094,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     } catch {
       // 非 Tauri 运行环境下忽略事件订阅
     }
+    void loadOnnxModels();
     void openBook();
   });
   onBeforeUnmount(() => {
@@ -1842,5 +2127,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
     applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
     setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, openLlmDialog, copyLlmExport, saveLlmExport, go,
+    onnxModels, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
+    loadOnnxModels, importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, fetchOnnxPredsForRows, auditOnnxSample,
   };
 }

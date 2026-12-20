@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import AppModal from "./AppModal.vue";
 import type { LibraryBookSummary } from "../../reader/library";
 import { getConstructionEntry } from "../../reader/construction/config";
 import { categoryName, TRAINING_WEIGHTS, VOICE_SENSES } from "./constants";
@@ -11,6 +12,7 @@ interface Item { id: number; number: number; choices: Record<string, string[]>; 
 interface Stats { counts: Count[]; batches: Batch[] }
 const props = defineProps<{
   apiKey: string;
+  activeModelSha?: string;
   call: <T>(action: string, payload?: Record<string, unknown>) => Promise<T>;
   books: LibraryBookSummary[]; registry: OverviewBook[]; busy: boolean;
   mode: string; category: string; status: Status | ""; layer: string; query: string; page: number;
@@ -56,10 +58,9 @@ const textSource = ref("");
 const modelFilter = ref("");
 const confidence = ref("");
 const kind = ref("");
-const quota = ref<HTMLDialogElement>();
-const editor = ref<HTMLDialogElement>();
-const more = ref<HTMLDialogElement>();
-const history = ref<HTMLDialogElement>();
+type PoolModal = "" | "more" | "history" | "quota" | "examples" | "editor";
+const activeModal = ref<PoolModal>("");
+const targetSense = ref("");
 const method = ref("chat");
 const filters = computed(() => ({
   textSource: textSource.value,
@@ -77,7 +78,7 @@ function reset() {
 }
 function select(id: string, state: Status | "" = "", group = "", option = "", channel = "", origin = "") {
   textSource.value = origin;
-  quota.value?.close();
+  if (activeModal.value === "quota") activeModal.value = "";
   split.value = "train";
   emit("restore","","");
   focus.value = rule.value = modelFilter.value = confidence.value = "";
@@ -115,7 +116,28 @@ function groupView(id: string, genre: string, set: string, state: Status | "") {
   selectedBooks.value = props.registry.filter(b => b.genre === genre).map(b => b.book);
   browse(id, state);
 }
-defineExpose({ clearFilters, groupView });
+function openBrowse(nextSplit = split.value, cat = props.category, state: Status | "" = "") {
+  if (nextSplit !== split.value) {
+    reset();
+    split.value = nextSplit;
+  }
+  browse(cat, state, 0);
+}
+function openMore() { openModal("more"); }
+function openBatches() { openModal("history"); }
+function openQuota() { openModal("quota"); }
+const pendingBatchCount = computed(() => stats.value.batches.length);
+defineExpose({
+  clearFilters,
+  groupView,
+  openBrowse,
+  openMore,
+  openBatches,
+  openQuota,
+  split,
+  pool,
+  pendingBatchCount,
+});
 const focus = ref("");
 const rule = ref("");
 const amount = ref(Number(localStorage.getItem("readux.training.amount")) || 100);
@@ -181,7 +203,6 @@ const plans = computed(() => {
 const current = computed(() => plans.value.find(p => p.category === entry.value) ?? plans.value[0]);
 const period = computed(() => plans.value.filter(p => !paused.value.includes(p.category))
   .reduce((a,p) => ({ target:a.target+p.target, gap:a.gap+p.gap }), {target:0,gap:0}));
-const examples = ref<HTMLDialogElement>();
 const sampleSense = ref("");
 const sampleAmount = ref(10);
 const sampleStyle = ref("叙述、说明和日常对话");
@@ -218,7 +239,7 @@ async function compose(id: string) {
   methodName.value = saved.method ?? "chat";
   message.value = saved.message ?? "";
   guide.value = await props.call("rubric", { category:entry.value, prompt:null });
-  examples.value?.showModal();
+  activeModal.value = "examples";
 }
 async function copyPrompt() {
   await navigator.clipboard.writeText(prompt.value);
@@ -245,20 +266,23 @@ async function importExamples() {
   if (result.count) void refreshStatsSilent();
 }
 function reviewExamples() {
-  examples.value?.close();
+  if (activeModal.value === "examples") activeModal.value = "";
   genres.value = []; periods.value = []; selectedBooks.value = [];
   select(entry.value, "review", "", sampleSense.value, "", "synthetic");
 }
 const selected = computed(() => plans.value.find(p => p.category === (active.value?.category || props.category)));
 const unmetSenses = computed(() => selected.value?.slots.filter(s => s.gap > 0) ?? []);
-function showStats(dialog: HTMLDialogElement | undefined) {
-  dialog?.showModal();
-  void perform(refresh);
+function openModal(target: PoolModal) {
+  if (target === "history") confirmReleaseId.value = null;
+  activeModal.value = target;
+  if (target === "quota" || target === "history") {
+    void perform(refresh);
+  }
 }
 let serial = 0;
 async function refresh() {
   const seq = ++serial;
-  if (history.value?.open) {
+  if (activeModal.value === "history") {
     const batches = await props.call<Batch[]>("training_draw", { draw: { mode: "batches" } });
     if (seq === serial) stats.value.batches = batches;
     return;
@@ -308,7 +332,7 @@ async function open(b: Batch, data?: Opened) {
   opened = { items, prompt, rows, details };
   confirmReleaseId.value = null;
   remember();
-  history.value?.close();
+  if (activeModal.value === "history") activeModal.value = "";
   const numbers = new Map(items.map(i => [i.id, i.number]));
   rows.forEach(r => { r.number = numbers.get(r.id); });
   emit("queue", b.category, "chat", rows, details);
@@ -343,6 +367,8 @@ function draw(mode: string, opts?: { batches?: number; category?: string; model?
       layer: props.layer,
       keyword: props.query.trim(),
       model: targetModel,
+      modelSha: props.activeModelSha ?? "",
+      targetSense: targetSense.value,
       includeRows: true,
     };
     const result = await props.call<(Opened & Batch) | MultiDrawResult | AnnotationRow[]>("training_draw", { draw: drawPayload });
@@ -393,7 +419,7 @@ async function finish(b: Batch, release = false) {
         details: opened.details?.filter(d => keptIds.has(d.id)),
       });
     } else opened = undefined;
-    editor.value?.close();
+    if (activeModal.value === "editor") activeModal.value = "";
     if (!remaining && props.mode === "chat") back();
   }
   stats.value.batches = remaining
@@ -431,7 +457,7 @@ async function autoImport(source: "history" | "editor") {
       localStorage.removeItem(draftKey(active.value.id));
       active.value = undefined;
       opened = undefined;
-      editor.value?.close();
+      if (activeModal.value === "editor") activeModal.value = "";
       if (props.mode === "chat") back();
     } else if (opened) {
       const keep = new Set(hit.numbers);
@@ -470,61 +496,64 @@ async function readAutoFile() {
 </script>
 
 <template>
-  <section class="training">
-    <div class="tools">
-      <button v-if="mode && mode !== 'browse'" @click="back">返回筛选结果</button>
-      <button v-if="!mode" @click="browse(category,'')">浏览训练集</button>
-      <template v-if="mode === 'browse'">
-        <select v-model="split" aria-label="数据集" @change="reset(); browse('', '')">
-          <option value="all">全部数据集</option><option value="train">训练集</option>
-          <option value="calibration">校准集</option><option value="blind_test">盲测集</option>
-        </select>
-        <button @click="more?.showModal()">更多筛选 · {{ pool.length }} 本</button>
-        <button v-if="kind || sense || source || textSource" @click="kind = sense = source = textSource = ''; browse()">
-          {{ textSource === 'synthetic' ? '合成例句' : textSource === 'rule_addition' ? '规则新增' : '' }}
-          {{ kind === 'available' ? '可领取' : kind === 'reserved' ? '已领取' : '' }} {{ sense }} {{ source }} ×
-        </button>
-        <template v-if="split === 'train'">
-          <label>每批 <input type="number" min="1" v-model.number="amount" /></label>
-          <label v-if="method === 'chat'">× <input type="number" min="1" max="20" class="batches-input" v-model.number="batchCount" /> 批</label>
-          <select v-model="method" aria-label="领取方式">
-            <option value="chat">对话标注</option><option value="pilot">人工标注</option>
-            <option value="synthesis">API 生成</option><option value="uncertain">低置信复核</option>
-            <option value="audit">随机抽检</option><option value="doubt">疑难复核</option><option value="exclude">规则排查</option>
-          </select>
-          <input v-if="method === 'chat'" v-model.trim="model" placeholder="对话模型名" />
-          <button class="primary" :disabled="locked || !category || (method === 'chat' && !model)" @click="draw(method)">
-            {{ method === 'chat' && batchCount > 1 ? `并行领取 ${batchCount} 批` : '领取' }}
-          </button>
-          <small v-if="!category">选择条目后领取</small>
-          <small v-else-if="selected && stats.counts.length && amount * (method === 'chat' ? batchCount : 1) > selected.gap">超过确认缺口 {{ selected.gap }}，按填写数量领取</small>
-        </template>
-      </template>
-      <button @click="showStats(quota)">条目配额</button>
-      <button @click="confirmReleaseId = null; showStats(history)">
-        待完成批次{{ stats.batches.length ? ` (${stats.batches.length})` : '' }}
+  <section v-if="mode === 'browse' || active" class="training">
+    <div v-if="mode === 'browse' && split === 'train'" class="tools">
+      <button v-if="kind || sense || source || textSource" @click="kind = sense = source = textSource = ''; browse()">
+        {{ textSource === 'synthetic' ? '合成例句' : textSource === 'rule_addition' ? '规则新增' : '' }}
+        {{ kind === 'available' ? '可领取' : kind === 'reserved' ? '已领取' : '' }} {{ sense }} {{ source }} ×
       </button>
-      <template v-if="active">
-        <strong>#{{ active.id }} · {{ active.model }} · 剩余 {{ active.remaining }}</strong>
-        <button :disabled="locked" @click="perform(copy)">复制任务</button>
-        <button :disabled="locked" @click="drawOneMore()">再领一批</button>
-        <button :disabled="locked" @click="perform(async () => { await call('save_chat', { id: active?.id, text: task }) })">导出 Markdown</button>
-        <button class="primary" @click="editor?.showModal()">预览与导入</button>
-        <template v-if="confirmReleaseId === active.id">
-          <button class="danger" :disabled="locked" @click="perform(() => finish(active!, true))">确认释放 #{{ active.id }}？</button>
-          <button :disabled="locked" @click="confirmReleaseId = null">取消</button>
-        </template>
-        <button v-else :disabled="locked" @click="confirmReleaseId = active.id">释放余量</button>
-      </template>
-      <span role="status">{{ working ? '处理中…' : message }}</span>
+      <label>每批 <input type="number" min="1" v-model.number="amount" /></label>
+      <label v-if="method === 'chat'">× <input type="number" min="1" max="20" class="batches-input" v-model.number="batchCount" /> 批</label>
+      <select v-model="method" aria-label="领取方式">
+        <option value="chat">对话标注</option>
+        <option value="pilot">人工标注</option>
+        <option value="synthesis">API 生成</option>
+        <option v-if="activeModelSha" value="al_boundary">模型最拿不准</option>
+        <option v-if="activeModelSha" value="al_rare_hunt">按模型捞目标义项</option>
+        <option value="uncertain">低置信复核</option>
+        <option value="audit">随机抽检</option>
+        <option value="doubt">疑难复核</option>
+        <option value="exclude">规则排查</option>
+      </select>
+      <select v-if="method === 'al_rare_hunt'" v-model="targetSense" aria-label="目标义项">
+        <option value="">选目标义项</option>
+        <option v-for="s in selected?.slots" :key="s.id" :value="s.id">{{ s.title }}</option>
+      </select>
+      <input v-if="method === 'chat'" v-model.trim="model" placeholder="对话模型名" />
+      <button
+        class="primary"
+        :disabled="locked || !category || (method === 'chat' && !model) || (method === 'al_rare_hunt' && !targetSense)"
+        @click="draw(method)"
+      >
+        {{ method === 'chat' && batchCount > 1 ? `并行领取 ${batchCount} 批` : '领取' }}
+      </button>
+      <small v-if="!category">选择词条后可领取</small>
+      <small v-else-if="selected && stats.counts.length && amount * (method === 'chat' ? batchCount : 1) > selected.gap">超过缺口 {{ selected.gap }}</small>
+      <span class="grow" />
+      <span v-if="working || message" role="status">{{ working ? '处理中…' : message }}</span>
     </div>
-    <div v-if="selected && statsLoaded" class="summary-strip">
+
+    <div v-if="active" class="tools active-batch-bar">
+      <button v-if="mode && mode !== 'browse'" @click="back">返回筛选结果</button>
+      <strong>批次 #{{ active.id }} · {{ active.model }} · 剩余 {{ active.remaining }}</strong>
+      <button :disabled="locked" @click="perform(copy)">复制任务</button>
+      <button :disabled="locked" @click="drawOneMore()">再领一批</button>
+      <button :disabled="locked" @click="perform(async () => { await call('save_chat', { id: active?.id, text: task }) })">导出 MD</button>
+      <button class="primary" @click="openModal('editor')">预览与导入</button>
+      <template v-if="confirmReleaseId === active.id">
+        <button class="danger" :disabled="locked" @click="perform(() => finish(active!, true))">确认释放 #{{ active.id }}？</button>
+        <button :disabled="locked" @click="confirmReleaseId = null">取消</button>
+      </template>
+      <button v-else :disabled="locked" @click="confirmReleaseId = active.id">释放余量</button>
+      <span v-if="working || message" role="status">{{ working ? '处理中…' : message }}</span>
+    </div>
+
+    <div v-if="mode === 'browse' && selected && statsLoaded" class="summary-strip">
       <strong>{{ categoryName(selected.category) }}</strong>
       <span>已确认 <b>{{ selected.done }}</b> / {{ selected.target }}</span>
       <span :class="{ ok: !selected.gap, warn: selected.gap > 0 && selected.available < selected.gap }">
         {{ selected.gap ? `缺口 ${selected.gap}` : '已达标' }}
       </span>
-      <span>义项达标 <b>{{ selected.slots.length - unmetSenses.length }}/{{ selected.slots.length }}</b></span>
       <span class="sep">·</span>
       <button class="chip" @click="select(selected.category,'confirmed','','','human')">人工 {{ selected.humanDone }}</button>
       <button class="chip" @click="select(selected.category,'confirmed','','','chat')">对话 {{ selected.chatDone }}</button>
@@ -535,69 +564,85 @@ async function readAutoFile() {
         未达标：{{ unmetSenses.map(s => `${s.title}(-${s.gap})`).join('、') }}
       </small>
     </div>
-    <dialog ref="more">
-      <div class="tools"><strong>筛选样本</strong>
+  </section>
+
+  <!-- 高级筛选弹窗 -->
+  <AppModal :open="activeModal === 'more'" title="高级筛选与书目" width="min(860px, 94vw)" @close="activeModal = ''">
+    <div class="modal-section">
+      <div class="tools compact">
         <select v-model="textSource"><option value="">全部文本</option><option value="rule_addition">规则新增</option><option value="synthetic">合成例句</option></select>
         <select v-model="source"><option value="">全部来源</option><option value="human">人工</option><option value="chat">对话</option><option value="api">API</option></select>
         <select v-model="kind"><option value="">全部领取状态</option><option value="available">可领取</option><option value="reserved">已领取</option></select>
         <select v-model="focus"><option value="">全部规则主选</option><option v-for="s in selected?.slots" :key="s.id" :value="s.id">{{ s.title }}</option></select>
         <select v-model="sense"><option value="">全部已选义项</option><option v-for="s in selected?.slots" :key="s.id" :value="s.id">{{ s.title }}</option></select>
-        <input v-model.trim="rule" placeholder="规则 ID" /><input v-model.trim="modelFilter" placeholder="模型" />
-        <input v-model="confidence" placeholder="置信度上限" />
+        <input v-model.trim="rule" placeholder="规则 ID" />
+        <input v-model.trim="modelFilter" placeholder="标注模型名" />
+        <input v-model="confidence" placeholder="LLM 置信度上限" />
       </div>
-      <strong>筛选书目（{{ pool.length }} 本）</strong>
-        <div class="tools">
-          <label v-for="g in new Set(registry.map(genreOf))" :key="g"><input type="checkbox" v-model="genres" :value="g" />{{ g }}</label>
-        </div>
-        <div class="tools">
-          <label v-for="p in new Set(registry.map(periodOf).filter(Boolean))" :key="p"><input type="checkbox" v-model="periods" :value="p" />{{ p }}</label>
-        </div>
-        <div class="tools">
-          <label v-for="b in registry" :key="b.book"><input type="checkbox" v-model="selectedBooks" :value="b.book" />{{ books.find(v => v.id === b.book)?.title ?? b.book }}</label>
-        </div>
-        <button @click="genres = []; periods = []; selectedBooks = []">全部书目</button>
-      <div class="tools"><button @click="reset()">重置</button><button class="primary" @click="more?.close(); browse()">应用</button></div>
-    </dialog>
-    <dialog ref="history">
-      <div class="tools">
-        <strong>待完成批次（{{ stats.batches.length }}）</strong>
-        <small>可同时领取多批并行对话；释放后对应批次号作废，未完成前请勿释放。</small>
-        <button @click="confirmReleaseId = null; history?.close()">关闭</button>
-      </div>
-      <div v-for="b in stats.batches" :key="b.id" class="tools batch-row" :class="{ chosen: active?.id === b.id }">
-        <button :disabled="locked" @click="perform(() => open(b))">
-          {{ active?.id === b.id ? '当前 ' : '打开 ' }}#{{ b.id }} · {{ categoryName(b.category) }} · {{ b.model }} · 余 {{ b.remaining }}
-        </button>
-        <button :disabled="locked" @click="perform(() => copyBatch(b))">复制任务</button>
-        <template v-if="confirmReleaseId === b.id">
-          <button class="danger" :disabled="locked" @click="perform(() => finish(b, true))">确认释放 #{{ b.id }}？</button>
-          <button :disabled="locked" @click="confirmReleaseId = null">取消</button>
-        </template>
-        <button v-else :disabled="locked" @click="confirmReleaseId = b.id">释放余量</button>
-      </div>
-      <div class="tools" v-if="working || message || !stats.batches.length">
-        {{ working ? '读取中…' : message || '暂无未完成批次' }}
-      </div>
-      <div class="auto-import-box" v-if="stats.batches.length">
-        <div class="tools">
-          <strong>多批自动导入</strong>
-          <small>直接粘贴任意一个或多个批次的 TSV，按「批次号-序号」自动分流写入</small>
-          <button :disabled="locked" @click="perform(pasteAuto)">粘贴结果</button>
-          <input ref="autoFile" hidden type="file" accept=".tsv,.txt" @change="perform(readAutoFile)" />
-          <button :disabled="locked" @click="autoFile?.click()">读取文件</button>
-          <button class="primary" :disabled="locked || !autoAnswer.trim()" @click="perform(() => autoImport('history'))">自动分流导入</button>
-        </div>
-        <textarea v-model="autoAnswer" rows="8" placeholder="粘贴一个或多个批次的 TSV（如 12-001 和 13-001 可混贴），自动按批次号导入" />
-      </div>
-    </dialog>
-    <dialog ref="quota">
-    <div class="tools">
-      <span>本期目标 {{ period.target }} · 义项缺口 {{ period.gap }} · 暂缓 {{ paused.length }}</span>
-      <strong>训练集配额</strong><label>总目标 <input type="number" min="1" v-model.number="total" /></label>
-      <button @click="total = 4000">先导 4,000</button><button @click="total = 13000">正式 13,000</button>
-      <button @click="quota?.close()">关闭</button>
-      <small>{{ working ? '统计中…' : message || '总量和各义项均按已确认数判断达标。点击数字查看样本。' }}</small>
     </div>
+    <div class="modal-section">
+      <div class="tools compact">
+        <strong>筛选书目（{{ pool.length }} 本）</strong>
+        <button @click="genres = []; periods = []; selectedBooks = []">全部书目</button>
+      </div>
+      <div class="tools compact">
+        <label v-for="g in new Set(registry.map(genreOf))" :key="g"><input type="checkbox" v-model="genres" :value="g" /> {{ g }}</label>
+      </div>
+      <div v-if="registry.some(b => periodOf(b))" class="tools compact">
+        <label v-for="p in new Set(registry.map(periodOf).filter(Boolean))" :key="p"><input type="checkbox" v-model="periods" :value="p" /> {{ p }}</label>
+      </div>
+      <div class="tools compact book-checks">
+        <label v-for="b in registry" :key="b.book"><input type="checkbox" v-model="selectedBooks" :value="b.book" /> {{ books.find(v => v.id === b.book)?.title ?? b.book }}</label>
+      </div>
+    </div>
+    <template #footer>
+      <button @click="reset()">重置条件</button>
+      <span class="grow" />
+      <button @click="activeModal = ''">取消</button>
+      <button class="primary" @click="activeModal = ''; browse()">应用筛选</button>
+    </template>
+  </AppModal>
+
+  <!-- 待完成批次弹窗 -->
+  <AppModal :open="activeModal === 'history'" :title="`待完成批次（${stats.batches.length}）`" width="min(900px, 94vw)" @close="confirmReleaseId = null; activeModal = ''">
+    <template #header>
+      <small>可多批并行对话；释放后对应批次号作废。</small>
+    </template>
+    <div v-for="b in stats.batches" :key="b.id" class="tools compact batch-row" :class="{ chosen: active?.id === b.id }">
+      <button :disabled="locked" @click="perform(() => open(b))">
+        {{ active?.id === b.id ? '当前 ' : '打开 ' }}#{{ b.id }} · {{ categoryName(b.category) }} · {{ b.model }} · 余 {{ b.remaining }}
+      </button>
+      <button :disabled="locked" @click="perform(() => copyBatch(b))">复制任务</button>
+      <template v-if="confirmReleaseId === b.id">
+        <button class="danger" :disabled="locked" @click="perform(() => finish(b, true))">确认释放 #{{ b.id }}？</button>
+        <button :disabled="locked" @click="confirmReleaseId = null">取消</button>
+      </template>
+      <button v-else :disabled="locked" @click="confirmReleaseId = b.id">释放余量</button>
+    </div>
+    <p v-if="working || message || !stats.batches.length" class="muted-msg">
+      {{ working ? '读取中…' : message || '暂无未完成批次' }}
+    </p>
+    <div v-if="stats.batches.length" class="auto-import-box">
+      <div class="tools compact">
+        <strong>多批自动导入</strong>
+        <small>粘贴一个或多个批次的 TSV，按「批次号-序号」自动分流写入</small>
+        <button :disabled="locked" @click="perform(pasteAuto)">粘贴结果</button>
+        <input ref="autoFile" hidden type="file" accept=".tsv,.txt" @change="perform(readAutoFile)" />
+        <button :disabled="locked" @click="autoFile?.click()">读取文件</button>
+        <button class="primary" :disabled="locked || !autoAnswer.trim()" @click="perform(() => autoImport('history'))">自动分流导入</button>
+      </div>
+      <textarea v-model="autoAnswer" rows="8" placeholder="粘贴一个或多个批次的 TSV（如 12-001 和 13-001 可混贴），自动按批次号导入" />
+    </div>
+  </AppModal>
+
+  <!-- 条目配额与合成入口弹窗 -->
+  <AppModal :open="activeModal === 'quota'" title="训练集条目配额" width="min(1160px, 95vw)" @close="activeModal = ''">
+    <template #header>
+      <small>本期目标 {{ period.target }} · 义项缺口 {{ period.gap }} · 暂缓 {{ paused.length }}</small>
+      <label>总目标 <input type="number" min="1" v-model.number="total" /></label>
+      <button @click="total = 4000">先导 4,000</button>
+      <button @click="total = 13000">正式 13,000</button>
+    </template>
     <div class="grids">
       <div class="grid-scroll">
         <table>
@@ -616,12 +661,14 @@ async function readAutoFile() {
         </table>
       </div>
       <div class="grid-scroll">
-        <div class="tools"><strong>{{ categoryName(entry) }} · 按来源分布</strong>
+        <div class="tools compact">
+          <strong>{{ categoryName(entry) }} · 按来源分布</strong>
           <button @click="togglePause(entry)">{{ paused.includes(entry) ? '恢复本期' : '暂缓' }}</button>
           <button @click="select(entry,'review','','','','synthetic')">合成待审 {{ current.review }}</button>
           <button @click="select(entry,'confirmed','','','human')">人工 {{ current.humanDone }}</button>
           <button @click="select(entry,'confirmed','','','chat')">对话 {{ current.chatDone }}</button>
-          <button @click="select(entry,'confirmed','','','api')">API {{ current.apiDone }}</button></div>
+          <button @click="select(entry,'confirmed','','','api')">API {{ current.apiDone }}</button>
+        </div>
         <table>
           <thead><tr><th>义项</th><th>人工</th><th>对话</th><th>API</th><th>其他</th><th>其中合成</th><th>目标</th><th>缺口</th><th>操作</th></tr></thead>
           <tbody><tr v-for="s in current.slots" :key="s.id">
@@ -634,49 +681,57 @@ async function readAutoFile() {
         </table>
       </div>
     </div>
-    </dialog>
-    <dialog ref="examples" @close="saveDraft" @cancel="working && $event.preventDefault()">
-      <div class="tools">
-        <strong>{{ categoryName(entry) }} · {{ targetSlot?.title }} · 合成例句</strong>
-        <button :disabled="working" @click="examples?.close()">关闭</button>
+    <template #footer>
+      <small>{{ working ? '统计中…' : message || '点击数字直接查看对应样本；点击「合成」自动切换至合成例句弹窗。' }}</small>
+    </template>
+  </AppModal>
+
+  <!-- 合成例句弹窗（不再叠在配额弹窗上方） -->
+  <AppModal
+    :open="activeModal === 'examples'"
+    :title="`${categoryName(entry)} · ${targetSlot?.title ?? ''} · 合成例句`"
+    width="min(920px, 94vw)"
+    :busy="working"
+    @close="saveDraft(); activeModal = ''"
+  >
+    <fieldset :disabled="locked">
+      <div class="tools compact">
+        <label>数量 <input type="number" min="1" v-model.number="sampleAmount" /></label>
+        <label>文体 <input v-model="sampleStyle" /></label>
+        <input v-model="extra" placeholder="补充要求" />
+        <button @click="perform(copyPrompt)">复制提示词</button>
+        <button :disabled="!!draft.trim()" @click="perform(generate)">API 生成</button>
       </div>
-      <fieldset :disabled="locked">
-        <div class="tools">
-          <label>数量 <input type="number" min="1" v-model.number="sampleAmount" /></label>
-          <label>文体 <input v-model="sampleStyle" /></label>
-          <input v-model="extra" placeholder="补充要求" />
-          <button @click="perform(copyPrompt)">复制提示词</button>
-          <button :disabled="!!draft.trim()" @click="perform(generate)">API 生成</button>
-        </div>
-        <details><summary>提示词 · 分类准则 v{{ guide.version }}</summary><textarea readonly rows="8" :value="prompt" /></details>
-        <div class="tools">
-          <label>文本来源 <select v-model="methodName"><option value="chat">对话</option><option value="api">API</option><option value="manual">手工录入</option></select></label>
-          <input v-if="methodName !== 'manual'" v-model="generator" placeholder="模型名称" />
-          <button @click="perform(pasteExamples)">粘贴结果</button>
-        </div>
-        <textarea rows="9" v-model="draft" @change="saveDraft" placeholder="每行填写前句、本句、后句、依据，以制表符分隔。也可直接输入本句，例如 大豆【から】豆腐を作る。" />
-        <div class="tools">
-          <button class="primary" :disabled="!draft.trim()" @click="perform(importExamples)">分析并加入待审</button>
-          <button @click="reviewExamples">查看该义项合成待审</button>
-          <small>未匹配的行保留在编辑框中，可修改后继续导入。</small>
-        </div>
-      </fieldset>
-      <p>{{ working ? '处理中…' : message }}</p>
-    </dialog>
-    <dialog ref="editor">
-      <div class="tools">
-        <strong>批次 #{{ active?.id }}</strong><button @click="editor?.close()">关闭</button>
-        <button @click="perform(paste)">粘贴结果</button>
-        <input ref="file" hidden type="file" accept=".tsv,.txt" @change="perform(readFile)" />
-        <button @click="file?.click()">读取文件</button>
-        <button class="primary" :disabled="locked || !answer.trim()" @click="perform(() => finish(active!))">导入当前批次</button>
-        <button :disabled="locked || !answer.trim()" @click="perform(() => autoImport('editor'))">按批次号自动导入</button>
-        {{ message }}
+      <details><summary>提示词 · 分类准则 v{{ guide.version }}</summary><textarea readonly rows="8" :value="prompt" /></details>
+      <div class="tools compact">
+        <label>文本来源 <select v-model="methodName"><option value="chat">对话</option><option value="api">API</option><option value="manual">手工录入</option></select></label>
+        <input v-if="methodName !== 'manual'" v-model="generator" placeholder="模型名称" />
+        <button @click="perform(pasteExamples)">粘贴结果</button>
       </div>
-      <textarea readonly :value="task" rows="10" aria-label="任务预览" />
-      <textarea v-model="answer" rows="12" placeholder="粘贴 TSV，支持分次导入" />
-    </dialog>
-  </section>
+      <textarea rows="9" v-model="draft" @change="saveDraft" placeholder="每行填写前句、本句、后句、依据，以制表符分隔。也可直接输入本句，例如 大豆【から】豆腐を作る。" />
+    </fieldset>
+    <p v-if="working || message" class="muted-msg">{{ working ? '处理中…' : message }}</p>
+    <template #footer>
+      <button @click="openModal('quota')">返回配额</button>
+      <button @click="reviewExamples">查看该义项合成待审</button>
+      <span class="grow" />
+      <button class="primary" :disabled="locked || !draft.trim()" @click="perform(importExamples)">分析并加入待审</button>
+    </template>
+  </AppModal>
+
+  <!-- 批次预览与导入弹窗 -->
+  <AppModal :open="activeModal === 'editor'" :title="`批次 #${active?.id ?? ''} 预览与导入`" width="min(920px, 94vw)" @close="activeModal = ''">
+    <div class="tools compact">
+      <button @click="perform(paste)">粘贴结果</button>
+      <input ref="file" hidden type="file" accept=".tsv,.txt" @change="perform(readFile)" />
+      <button @click="file?.click()">读取文件</button>
+      <button class="primary" :disabled="locked || !answer.trim()" @click="perform(() => finish(active!))">导入当前批次</button>
+      <button :disabled="locked || !answer.trim()" @click="perform(() => autoImport('editor'))">按批次号自动导入</button>
+      <small v-if="message">{{ message }}</small>
+    </div>
+    <textarea readonly :value="task" rows="10" aria-label="任务预览" />
+    <textarea v-model="answer" rows="12" placeholder="粘贴 TSV，支持分次导入" />
+  </AppModal>
 </template>
 
 <style scoped>
@@ -714,4 +769,9 @@ fieldset input { max-width:100%; }
 .training summary { cursor: pointer; }
 .training button { white-space: normal; overflow-wrap: anywhere; }
 .training small { color: var(--text-secondary); }
+.tools.compact { padding: 4px 0; }
+.modal-section { margin-bottom: 12px; }
+.book-checks { max-height: 220px; overflow: auto; }
+.muted-msg { margin: 8px 0 0; color: var(--text-secondary); }
+.grow { flex: 1; }
 </style>
