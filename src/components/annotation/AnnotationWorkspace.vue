@@ -60,8 +60,8 @@ const {
   isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
   applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
   setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, openLlmDialog, copyLlmExport, saveLlmExport, go,
-  onnxModels, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
-  importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, auditOnnxSample,
+  onnxModels, onnxRuntime, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
+  loadOnnxRuntime, pickOnnxRuntime, clearOnnxRuntime, importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, auditOnnxSample,
 } = useAnnotation(props.books, props.initialBook);
 
 // 统一弹窗与抽屉状态（杜绝伪弹窗与弹窗套弹窗）
@@ -132,8 +132,9 @@ function openManage(tab: "model" | "books" | "groups" | "export") {
   moreMenuOpen.value = false;
   manageTab.value = tab;
   manageOpen.value = true;
-  if (tab === "model" && activeModelSha.value) {
-    void loadOnnxSummary();
+  if (tab === "model") {
+    void loadOnnxRuntime();
+    if (activeModelSha.value) void loadOnnxSummary();
   }
 }
 
@@ -1208,6 +1209,18 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
 
       <!-- 页签 1：本地 ONNX 模型与两轮效果对比 -->
       <div v-if="manageTab === 'model'" class="manage-pane">
+        <div class="row wrap muted-note">
+          <span>
+            ONNX 运行时：
+            <b v-if="onnxRuntime?.resolved_path" class="confirmed" :title="onnxRuntime.resolved_path">已就绪</b>
+            <b v-else class="warn">未检测到（{{ onnxRuntime?.lib_name || 'onnxruntime' }}）</b>
+            <span v-if="onnxRuntime?.resolved_path" class="ellipsis-badge" :title="onnxRuntime.resolved_path">
+              {{ onnxRuntime.resolved_path }}
+            </span>
+          </span>
+          <button @click="pickOnnxRuntime()">选择动态库</button>
+          <button v-if="onnxRuntime?.saved_path" @click="clearOnnxRuntime()">清除</button>
+        </div>
         <div class="row wrap">
           <button type="button" class="primary" :disabled="isReadOnlyProtected" @click="importOnnxModel">
             <Plus :size="14" />导入本地 ONNX 目录

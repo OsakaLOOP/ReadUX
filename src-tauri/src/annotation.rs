@@ -2,7 +2,7 @@ use crate::AppState;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{fs::File, io::BufWriter, time::Duration};
-use tauri::{Emitter, State};
+use tauri::{Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Deserialize)]
@@ -172,6 +172,13 @@ pub(crate) enum Action {
         #[serde(default)]
         compare_sha256: Option<String>,
         ids: Vec<i64>,
+    },
+    ModelRuntimeGet,
+    ModelRuntimeSet {
+        #[serde(default)]
+        path: Option<String>,
+        #[serde(default)]
+        clear: bool,
     },
 }
 
@@ -591,8 +598,14 @@ pub(crate) async fn annotation_request(
                             folder.into_path()?
                         }
                     };
-                    let scorer = readux_core::disambiguation::BatchScorer::open(&path)
-                        .map_err(|e| format!("无法加载 ONNX 模型目录：{}", e))?;
+                    let saved_dylib = load_saved_ort_dylib(&app);
+                    let extra_dirs = ort_extra_dirs(&app);
+                    let scorer = readux_core::disambiguation::BatchScorer::open_with_dylib(
+                        &path,
+                        saved_dylib.as_deref(),
+                        &extra_dirs,
+                    )
+                    .map_err(|e| format!("无法加载 ONNX 模型目录：{}", e))?;
                     let model_name = name
                         .filter(|n| !n.trim().is_empty())
                         .unwrap_or_else(|| {
@@ -617,9 +630,14 @@ pub(crate) async fn annotation_request(
                     force,
                 } => {
                     let dir = work.get_onnx_model_dir(&sha256)?;
-                    let mut scorer =
-                        readux_core::disambiguation::BatchScorer::open(std::path::Path::new(&dir))
-                            .map_err(|e| format!("无法打开 ONNX 模型：{}", e))?;
+                    let saved_dylib = load_saved_ort_dylib(&app);
+                    let extra_dirs = ort_extra_dirs(&app);
+                    let mut scorer = readux_core::disambiguation::BatchScorer::open_with_dylib(
+                        std::path::Path::new(&dir),
+                        saved_dylib.as_deref(),
+                        &extra_dirs,
+                    )
+                    .map_err(|e| format!("无法打开 ONNX 模型：{}", e))?;
                     if scorer.model_sha256() != sha256 {
                         return Err("模型目录文件内容已变化，请重新导入该模型".into());
                     }
@@ -736,6 +754,32 @@ pub(crate) async fn annotation_request(
                     compare_sha256,
                     ids,
                 } => work.model_predictions_for_ids(&sha256, compare_sha256.as_deref(), &ids),
+                Action::ModelRuntimeGet => Ok(ort_runtime_status_json(&app)),
+                Action::ModelRuntimeSet { path, clear } => {
+                    if clear {
+                        save_ort_dylib(&app, None)?;
+                    } else {
+                        let chosen = match path.filter(|s| !s.trim().is_empty()) {
+                            Some(p) => std::path::PathBuf::from(p),
+                            None => {
+                                let Some(picked) = app
+                                    .dialog()
+                                    .file()
+                                    .add_filter("ONNX Runtime 动态库", &["dll", "so", "dylib"])
+                                    .blocking_pick_file()
+                                else {
+                                    return Ok(ort_runtime_status_json(&app));
+                                };
+                                picked.into_path()?
+                            }
+                        };
+                        if !chosen.is_file() {
+                            return Err(format!("所选动态库文件不存在：{}", chosen.display()).into());
+                        }
+                        save_ort_dylib(&app, Some(&chosen))?;
+                    }
+                    Ok(ort_runtime_status_json(&app))
+                }
                 Action::ExportText {
                     content,
                     default_name,
@@ -1238,4 +1282,68 @@ mod tests {
         std::env::remove_var("READUX_REPO_ROOT");
         let _ = std::fs::remove_dir_all(&dir);
     }
+}
+
+fn ort_dylib_config_file(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    app.path()
+        .app_config_dir()
+        .ok()
+        .map(|d| d.join("ort_dylib_path.txt"))
+}
+
+fn load_saved_ort_dylib(app: &tauri::AppHandle) -> Option<std::path::PathBuf> {
+    let cfg = ort_dylib_config_file(app)?;
+    let raw = std::fs::read_to_string(cfg).ok()?;
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(std::path::PathBuf::from(trimmed))
+    }
+}
+
+fn save_ort_dylib(
+    app: &tauri::AppHandle,
+    path: Option<&std::path::Path>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let cfg = ort_dylib_config_file(app).ok_or("无法获取应用配置目录")?;
+    match path {
+        Some(p) => {
+            if let Some(parent) = cfg.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&cfg, p.to_string_lossy().as_bytes())?;
+        }
+        None => {
+            if cfg.exists() {
+                let _ = std::fs::remove_file(&cfg);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn ort_extra_dirs(app: &tauri::AppHandle) -> Vec<std::path::PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(res) = app.path().resource_dir() {
+        dirs.push(res);
+    }
+    dirs
+}
+
+fn ort_runtime_status_json(app: &tauri::AppHandle) -> Value {
+    let saved = load_saved_ort_dylib(app);
+    let env_path = std::env::var_os("ORT_DYLIB_PATH").map(std::path::PathBuf::from);
+    let extra = ort_extra_dirs(app);
+    let resolved = readux_core::disambiguation::resolve_onnxruntime_dylib(
+        None,
+        saved.as_deref(),
+        &extra,
+    );
+    json!({
+        "lib_name": readux_core::disambiguation::onnxruntime_lib_filename(),
+        "saved_path": saved.as_ref().map(|p| p.to_string_lossy().into_owned()),
+        "env_path": env_path.as_ref().map(|p| p.to_string_lossy().into_owned()),
+        "resolved_path": resolved.as_ref().map(|p| p.to_string_lossy().into_owned()),
+    })
 }

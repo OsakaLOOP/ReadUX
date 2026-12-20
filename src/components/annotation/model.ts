@@ -881,3 +881,10 @@ export interface OnnxModelSummary {
   overall: OnnxMetricsBucket;
   categories: OnnxMetricsBucket[];
 }
+
+export interface OnnxRuntimeInfo {
+  lib_name: string;
+  saved_path: string | null;
+  env_path: string | null;
+  resolved_path: string | null;
+}

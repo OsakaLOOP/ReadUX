@@ -39,6 +39,7 @@ import {
   type ModelFilterMode,
   type OnnxModelInfo,
   type OnnxModelSummary,
+  type OnnxRuntimeInfo,
   type OnnxSamplePred,
   type ViewMode,
 } from "./model";
@@ -137,6 +138,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
 
   // 本地 ONNX 模型、推理缓存、核查与两版对比状态
   const onnxModels = shallowRef<OnnxModelInfo[]>([]);
+  const onnxRuntime = shallowRef<OnnxRuntimeInfo | null>(null);
   const activeModelSha = ref(readPref("readux.annotation.activeModelSha") || "");
   const compareModelSha = ref(readPref("readux.annotation.compareModelSha") || "");
   const modelFilter = ref<ModelFilterMode>("");
@@ -1771,6 +1773,50 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
 
+  async function loadOnnxRuntime() {
+    try {
+      const info = await invoke<OnnxRuntimeInfo>("annotation_request", {
+        book: "",
+        request: { action: "model_runtime_get" },
+      });
+      if (!disposed) onnxRuntime.value = info;
+    } catch {
+      // 忽略运行时状态探测失败
+    }
+  }
+
+  async function pickOnnxRuntime() {
+    error.value = "";
+    try {
+      const info = await invoke<OnnxRuntimeInfo>("annotation_request", {
+        book: "",
+        request: { action: "model_runtime_set", clear: false },
+      });
+      if (!disposed) {
+        onnxRuntime.value = info;
+        if (info.saved_path) message.value = `已保存 ONNX 运行时路径：${info.saved_path}`;
+      }
+    } catch (e) {
+      error.value = String(e);
+    }
+  }
+
+  async function clearOnnxRuntime() {
+    error.value = "";
+    try {
+      const info = await invoke<OnnxRuntimeInfo>("annotation_request", {
+        book: "",
+        request: { action: "model_runtime_set", clear: true },
+      });
+      if (!disposed) {
+        onnxRuntime.value = info;
+        message.value = "已清除手动指定的 ONNX 运行时路径";
+      }
+    } catch (e) {
+      error.value = String(e);
+    }
+  }
+
   async function loadOnnxModels() {
     try {
       const list = await invoke<OnnxModelInfo[]>("annotation_request", {
@@ -2127,7 +2173,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
     applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
     setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, openLlmDialog, copyLlmExport, saveLlmExport, go,
-    onnxModels, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
-    loadOnnxModels, importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, fetchOnnxPredsForRows, auditOnnxSample,
+    onnxModels, onnxRuntime, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
+    loadOnnxModels, loadOnnxRuntime, pickOnnxRuntime, clearOnnxRuntime, importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, fetchOnnxPredsForRows, auditOnnxSample,
   };
 }
