@@ -112,7 +112,10 @@ pub fn resolve_onnxruntime_dylib(
         }
     }
     if let Some(path_var) = std::env::var_os("PATH") {
-        dirs.extend(std::env::split_paths(&path_var));
+        dirs.extend(std::env::split_paths(&path_var).filter(|d| {
+            let norm = d.to_string_lossy().to_ascii_lowercase().replace('/', "\\");
+            !norm.contains("\\windows\\system32") && !norm.contains("\\windows\\syswow64")
+        }));
     }
     for d in dirs {
         let cand = d.join(&name);
@@ -178,10 +181,27 @@ impl Model {
                 onnxruntime_lib_filename()
             )
         })?;
-        ort::init_from(lib.to_string_lossy())
-            .with_name("ReadUX")
-            .commit()
-            .map_err(err)?;
+        let init_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            ort::init_from(lib.to_string_lossy())
+                .with_name("ReadUX")
+                .commit()
+                .map_err(err)
+        }));
+        match init_res {
+            Ok(Ok(_)) => {}
+            Ok(Err(e)) => return Err(format!("加载 ONNX Runtime 失败（{}）: {e}", lib.display())),
+            Err(payload) => {
+                let msg = payload
+                    .downcast_ref::<String>()
+                    .map(|s| s.as_str())
+                    .or_else(|| payload.downcast_ref::<&str>().copied())
+                    .unwrap_or("动态库版本不兼容");
+                return Err(format!(
+                    "ONNX Runtime 动态库版本不兼容（{}）：{msg}。请改用 ONNX Runtime 1.22.x 并在「模型与对比」中重新选择动态库路径。",
+                    lib.display()
+                ));
+            }
+        }
         let mut session = |file| -> Result<Session> {
             Session::builder()
                 .map_err(err)?
