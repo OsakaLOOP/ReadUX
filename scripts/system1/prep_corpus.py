@@ -8,7 +8,7 @@ import random
 import torch
 from transformers import AutoConfig, AutoTokenizer
 from dataset import extract_surface_highlights, groups, index_slots, option, write
-from export import catalog_slots, encode, train_tokenizer
+from export import catalog_slots, encode, needs_bidirectional_context, train_tokenizer
 
 
 def load_teacher_tokenizer(backbone):
@@ -40,16 +40,22 @@ def load_teacher_tokenizer(backbone):
     return cfg, tok, info
 
 
-def encode_teacher_only_morphemes(sentence):
+def encode_teacher_only_morphemes(sentence, bidirectional=False):
     """在 --teacher-only 模式下构造轻量词素结构张量，无需学生分词器。"""
     rows = [[0, 0, 0, 0]]
     spans = []
-    for token in sentence["tokens"][:127]:
+    for token in sentence["tokens"][:160]:
         start = len(rows)
         rows.append([0, token["upos"], token["deprel"], token["quote_depth"]])
         spans.append((start, len(rows)))
-    prev = [t["surface"] for t in sentence["previous_tokens"][-16:]]
-    return torch.tensor([rows]), spans, prev
+    prev = [t["surface"] for t in (sentence.get("previous_tokens") or [])[-32:]]
+    nxt = [t["surface"] for t in (sentence.get("next_tokens") or [])[:32]]
+    if bidirectional:
+        if not prev and sentence.get("prev_sentence"):
+            prev = [sentence["prev_sentence"]]
+        if not nxt and sentence.get("next_sentence"):
+            nxt = [sentence["next_sentence"]]
+    return torch.tensor([rows]), spans, prev, nxt
 
 
 def has_split(data_dir, split_name):
@@ -164,6 +170,8 @@ def main():
         backbone=args.backbone,
         slots=keys,
         cls_id=1,
+        sep_id=2,
+        max_seq_len=256,
         student_pad_id=0,
         route=args.route,
         modern=None,
@@ -248,33 +256,65 @@ def main():
         for group in stream:
             sent = group[0].sentence
             extra = ()
+            want_bidir = any(needs_bidirectional_context(r.category) for r in group)
             if args.teacher_only:
-                tokens, spans, prev = encode_teacher_only_morphemes(sent)
+                tokens, spans, prev, nxt = encode_teacher_only_morphemes(sent, bidirectional=want_bidir)
             else:
-                tokens, spans, prev = encode(tokenizer, sent, with_context=True, cls_id=meta["cls_id"])
+                tokens, spans, prev, nxt = encode(
+                    tokenizer,
+                    sent,
+                    with_context=True,
+                    cls_id=meta["cls_id"],
+                    sep_id=meta.get("sep_id"),
+                    max_seq_len=meta["max_seq_len"],
+                    bidirectional=want_bidir,
+                )
                 if args.route == "AB":
-                    ta, sa, pa = encode(tok_a, sent, with_context=True, cls_id=other["cls_id"])
+                    ta, sa, pa, na = encode(
+                        tok_a,
+                        sent,
+                        with_context=True,
+                        cls_id=other["cls_id"],
+                        sep_id=other.get("sep_id"),
+                        max_seq_len=other["max_seq_len"],
+                        bidirectional=want_bidir,
+                    )
                     spans = spans[:len(sa)]
                     prev = prev[-min(len(prev), len(pa)):] if prev and pa else []
+                    nxt = nxt[:min(len(nxt), len(na))] if nxt and na else []
                     extra = (ta[0].int(), torch.tensor(sa[:len(spans)], dtype=torch.int16))
             counts["sentences"] += 1
             counts["truncated"] += len(spans) < len(sent["tokens"])
             counts["tokens"] += tokens.size(1) - 1
             if not args.teacher_only and args.route == "B":
                 ids_col = tokens[0, :, 0]
-                counts["bytes"] += int(((ids_col >= 2) & (ids_col < 258)).sum())
+                counts["bytes"] += int(((ids_col >= 3) & (ids_col < 259)).sum())
+            # 教师输入同窗对齐：[CLS] prev [SEP] curr [SEP] next [SEP]（优先保本句，总长 <= 512）
             ids = [cls_id]
-            for word in prev:
-                ids.extend(pieces(word))
+            if prev:
+                prev_ids = []
+                for word in prev:
+                    prev_ids.extend(pieces(word))
+                ids.extend(prev_ids[-96:])
+                ids.append(sep_id)
             ts = []
+            max_curr_end = 512 - (2 if nxt else 1)
             for token in sent["tokens"][:len(spans)]:
                 start = len(ids)
                 ids.extend(pieces(token["surface"]))
-                if len(ids) >= 512:
+                if len(ids) > max_curr_end:
                     del ids[start:]
                     break
                 ts.append([start, len(ids)])
             ids.append(sep_id)
+            if nxt and len(ids) + 1 < 512:
+                next_ids = []
+                for word in nxt:
+                    next_ids.extend(pieces(word))
+                room = 512 - len(ids) - 1
+                if room > 0 and next_ids:
+                    ids.extend(next_ids[:min(96, room)])
+                    ids.append(sep_id)
             pts = []
             pts_meta = []
             for r in group:

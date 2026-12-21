@@ -172,6 +172,7 @@ impl<'a> Pipeline<'a> {
                 prev_sentence: i.checked_sub(1).map(|k| extract(&sentences[k])),
                 next_sentence: sentences.get(i + 1).map(extract),
                 previous_tokens,
+                next_tokens: Vec::new(),
                 morpheme_start: start,
                 pred_absent,
                 nested_coordination: tokens
@@ -204,6 +205,23 @@ impl<'a> Pipeline<'a> {
         let mut option_indices: Vec<usize> = Vec::new();
         for batch in points.chunk_by_mut(|a, b| a.logical_sentence_idx == b.logical_sentence_idx) {
             let i = batch[0].logical_sentence_idx;
+            let want_bidir = batch
+                .iter()
+                .any(|p| needs_bidirectional_context(target_layer_and_category(&p.target).1));
+            if want_bidir {
+                if self.artifact.sentences[i].previous_tokens.is_empty() && i > 0 {
+                    let prev_toks = &self.artifact.sentences[i - 1].tokens;
+                    let tail = prev_toks[prev_toks.len().saturating_sub(32)..].to_vec();
+                    self.artifact.sentences[i].previous_tokens = tail;
+                }
+                if self.artifact.sentences[i].next_tokens.is_empty()
+                    && i + 1 < self.artifact.sentences.len()
+                {
+                    let next_toks = &self.artifact.sentences[i + 1].tokens;
+                    let head = next_toks[..next_toks.len().min(32)].to_vec();
+                    self.artifact.sentences[i].next_tokens = head;
+                }
+            }
             let input = &self.artifact.sentences[i];
             if self.norm_sentences.len() <= i {
                 self.norm_sentences.resize(i + 1, None);
@@ -478,6 +496,7 @@ mod tests {
             prev_sentence: None,
             next_sentence: None,
             previous_tokens: Vec::new(),
+            next_tokens: Vec::new(),
             morpheme_start: 0,
             tokens: vec![InputToken {
                 surface: text.into(),
@@ -579,4 +598,12 @@ mod tests {
         assert_ne!(p1.analysis_sig, p3.analysis_sig);
         assert_ne!(p1.decision_id, p3.decision_id);
     }
+}
+
+/// 强跨句语篇依赖条目：无论本句长度，一律启用双向局部上下文窗 `[prev, curr, next]`。
+pub fn needs_bidirectional_context(category: &str) -> bool {
+    matches!(
+        category,
+        "relation.case.ha" | "relation.case.mo" | "passive_potential"
+    ) || category.starts_with("mgroup.")
 }

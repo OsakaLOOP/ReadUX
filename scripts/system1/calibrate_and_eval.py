@@ -17,7 +17,7 @@ import torch
 from tokenizers import Tokenizer
 
 from dataset import groups, index_slots, option, write
-from export import export, encode
+from export import export, encode, needs_bidirectional_context
 from model import Student
 from audit_errors import audit
 
@@ -34,7 +34,7 @@ def current_git_commit():
         return None
 
 
-def predict(stream, tokenizer, slots, encoder, sense, cls_id):
+def predict(stream, tokenizer, slots, encoder, sense, cls_id, sep_id=None, max_seq_len=128):
     data = []
     enc = scoring = sentences = points = 0
     enc_times_ms = []
@@ -42,7 +42,15 @@ def predict(stream, tokenizer, slots, encoder, sense, cls_id):
         sent = group[0].sentence
         start = sent["morpheme_start"]
         begin = perf_counter()
-        tokens, spans = encode(tokenizer, sent, cls_id=cls_id)
+        want_bidir = sep_id is not None and any(needs_bidirectional_context(r.category) for r in group)
+        tokens, spans = encode(
+            tokenizer,
+            sent,
+            cls_id=cls_id,
+            sep_id=sep_id,
+            max_seq_len=max_seq_len,
+            bidirectional=want_bidir,
+        )
         hidden = encoder.run(None, {"input": tokens.numpy()})[0][0]
         words = np.array([hidden[a:b].mean(0) for a, b in spans])
         mid = perf_counter()
@@ -325,7 +333,16 @@ def main():
     args = parser.parse_args()
     state = torch.load(args.out / "student_best.pt", map_location="cpu", weights_only=True)
     sense_head = state.get("sense_head", "mlp")
-    student = Student(state["size"], state["modern"], eager=True, sense_head=sense_head)
+    sep_id = state.get("sep_id")
+    max_seq_len = int(state.get("max_seq_len", 128))
+    student = Student(
+        state["size"],
+        state["modern"],
+        eager=True,
+        sense_head=sense_head,
+        sep_id=sep_id,
+        max_seq_len=max_seq_len,
+    )
     state["student"] = {
         k: v for k, v in state["student"].items()
         if not k.startswith("projection.") and not k.startswith("projections.")
@@ -348,6 +365,8 @@ def main():
             quantize_sense=args.quantize_sense,
             quantize_encoder=not args.no_quantize_encoder,
             fp32_dir=fp32_dir,
+            sep_id=sep_id,
+            max_seq_len=max_seq_len,
         )
         options = ort.SessionOptions()
         options.intra_op_num_threads = 1
@@ -359,7 +378,16 @@ def main():
         fp32_encoder, fp32_sense = session(fp32_dir, "encoder"), session(fp32_dir, "sense")
 
         def infer(split, enc_s=encoder, sen_s=sense):
-            return predict(groups(args.data, split, slots), tokenizer, slots, enc_s, sen_s, state["cls_id"])
+            return predict(
+                groups(args.data, split, slots),
+                tokenizer,
+                slots,
+                enc_s,
+                sen_s,
+                state["cls_id"],
+                sep_id=sep_id,
+                max_seq_len=max_seq_len,
+            )
 
         cal, timing = infer(state["validation"])
         meta = calibrate(cal, args.out, slots)

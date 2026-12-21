@@ -23,6 +23,10 @@ struct Manifest {
     slot_biases: Vec<f32>,
     #[serde(default)]
     cls_id: Option<i64>,
+    #[serde(default)]
+    sep_id: Option<i64>,
+    #[serde(default)]
+    max_seq_len: Option<usize>,
 }
 
 pub struct Model {
@@ -35,6 +39,8 @@ pub struct Model {
     entry_temperatures: HashMap<String, f32>,
     slot_biases: Vec<f32>,
     cls_id: i64,
+    sep_id: Option<i64>,
+    max_seq_len: usize,
     encoder: Session,
     sense: Session,
     attachment: Session,
@@ -156,9 +162,12 @@ impl Model {
         }
         let tokenizer = Tokenizer::from_bytes(read("tokenizer.json")?).map_err(err)?;
         let cls_id = manifest.cls_id.unwrap_or(1);
+        let sep_id = manifest.sep_id;
+        let max_seq_len = manifest.max_seq_len.unwrap_or(128).clamp(64, 512);
         let limit = if modern { 32000 } else { 24000 };
         if tokenizer.get_vocab_size(true) > limit
             || tokenizer.id_to_token(cls_id as u32).is_none()
+            || sep_id.is_some_and(|sid| tokenizer.id_to_token(sid as u32).is_none())
             || (!modern && (cls_id != 1 || tokenizer.token_to_id("[CLS]") != Some(1)))
         {
             return Err("System 1 分词器词表或起始符无效".into());
@@ -193,11 +202,17 @@ impl Model {
             entry_temperatures: manifest.entry_temperatures,
             slot_biases: manifest.slot_biases,
             cls_id,
+            sep_id,
+            max_seq_len,
             tokenizer,
             encoder,
             sense,
             attachment,
         })
+    }
+
+    pub(super) fn supports_bidirectional(&self) -> bool {
+        self.sep_id.is_some()
     }
 
     pub(super) fn encode(&mut self, s: &SentenceInput) -> Result<Encoded> {
@@ -219,31 +234,96 @@ impl Model {
                 })
                 .collect())
         };
-        let mut pieces = Vec::new();
-        let mut spans = Vec::new();
-        for token in &s.tokens {
-            let ids = split(token)?;
-            if ids.is_empty() || pieces.len() + ids.len() > 127 {
-                break;
+        let (input, spans, offset) = if self.sep_id.is_none() && self.max_seq_len <= 128 {
+            // 兼容 v1 模型：完全沿用 128 单向窗口编码
+            let cap = self.max_seq_len.saturating_sub(1);
+            let mut pieces = Vec::new();
+            let mut spans = Vec::new();
+            for token in &s.tokens {
+                let ids = split(token)?;
+                if ids.is_empty() || pieces.len() + ids.len() > cap {
+                    break;
+                }
+                spans.push(pieces.len()..pieces.len() + ids.len());
+                pieces.extend(ids);
             }
-            spans.push(pieces.len()..pieces.len() + ids.len());
-            pieces.extend(ids);
-        }
-        let limit = 32.min(127 - pieces.len());
-        let mut prefix = Vec::new();
-        for token in s.previous_tokens.iter().rev() {
-            let ids = split(token)?;
-            if prefix.len() + ids.len() > limit {
-                break;
+            let limit = 32.min(cap.saturating_sub(pieces.len()));
+            let mut prefix = Vec::new();
+            for token in s.previous_tokens.iter().rev() {
+                let ids = split(token)?;
+                if prefix.len() + ids.len() > limit {
+                    break;
+                }
+                prefix.extend(ids.into_iter().rev());
             }
-            prefix.extend(ids.into_iter().rev());
-        }
-        let offset = prefix.len() + 1;
-        let input: Vec<i64> = std::iter::once([self.cls_id, 0, 0, 0])
-            .chain(prefix.into_iter().rev())
-            .chain(pieces)
-            .flatten()
-            .collect();
+            let offset = prefix.len() + 1;
+            let input: Vec<i64> = std::iter::once([self.cls_id, 0, 0, 0])
+                .chain(prefix.into_iter().rev())
+                .chain(pieces)
+                .flatten()
+                .collect();
+            (input, spans, offset)
+        } else {
+            // v2 双向窗口：[CLS] prev <sep> curr <sep> next，保证本句优先（至多 160 子词），余量分给前后句（各至多 48）
+            let sep_slots = if self.sep_id.is_some() { 2 } else { 0 };
+            let usable = self.max_seq_len.saturating_sub(1 + sep_slots);
+            let has_ctx = !s.previous_tokens.is_empty() || !s.next_tokens.is_empty();
+            let curr_cap = if has_ctx { 160.min(usable) } else { usable };
+            let mut pieces = Vec::new();
+            let mut spans = Vec::new();
+            for token in &s.tokens {
+                let ids = split(token)?;
+                if ids.is_empty() || pieces.len() + ids.len() > curr_cap {
+                    break;
+                }
+                spans.push(pieces.len()..pieces.len() + ids.len());
+                pieces.extend(ids);
+            }
+            let rem = usable.saturating_sub(pieces.len());
+            let (prev_lim, next_lim) = match (!s.previous_tokens.is_empty(), !s.next_tokens.is_empty()) {
+                (true, true) => {
+                    let half = rem / 2;
+                    (48.min(half), 48.min(rem - 48.min(half)))
+                }
+                (true, false) => (48.min(rem), 0),
+                (false, true) => (0, 48.min(rem)),
+                (false, false) => (0, 0),
+            };
+            let mut prefix = Vec::new();
+            if prev_lim > 0 {
+                for token in s.previous_tokens.iter().rev() {
+                    let ids = split(token)?;
+                    if prefix.len() + ids.len() > prev_lim {
+                        break;
+                    }
+                    prefix.extend(ids.into_iter().rev());
+                }
+            }
+            let mut suffix = Vec::new();
+            if next_lim > 0 {
+                for token in &s.next_tokens {
+                    let ids = split(token)?;
+                    if suffix.len() + ids.len() > next_lim {
+                        break;
+                    }
+                    suffix.extend(ids);
+                }
+            }
+            let mut seq: Vec<[i64; 4]> = Vec::with_capacity(1 + sep_slots + prefix.len() + pieces.len() + suffix.len());
+            seq.push([self.cls_id, 0, 0, 0]);
+            seq.extend(prefix.into_iter().rev());
+            if let Some(sid) = self.sep_id {
+                seq.push([sid, 0, 0, 0]);
+            }
+            let offset = seq.len();
+            seq.extend(pieces);
+            if let Some(sid) = self.sep_id {
+                seq.push([sid, 0, 0, 0]);
+            }
+            seq.extend(suffix);
+            let input: Vec<i64> = seq.into_iter().flatten().collect();
+            (input, spans, offset)
+        };
         let len = input.len() / 4;
         let tensor = Tensor::from_array(([1, len, 4], input)).map_err(err)?;
         let out = self.encoder.run(ort::inputs![tensor]).map_err(err)?;

@@ -42,17 +42,20 @@ class Block(nn.Module):
 
 
 class Encoder(nn.Module):
-    def __init__(self, size=24000):
+    def __init__(self, size=24000, max_seq_len=256, sep_id=None):
         super().__init__()
+        self.sep_id = sep_id
         self.word = nn.Embedding(size, 128)
         self.project = nn.Linear(128, 256, bias=False)
         self.pos = nn.Embedding(16, 32)
         self.dep = nn.Embedding(24, 32)
         self.depth = nn.Embedding(5, 8)
         self.structure = nn.Linear(72, 256, bias=False)
+        self.segment = nn.Embedding(3, 256)
+        nn.init.zeros_(self.segment.weight)
         self.layers = nn.ModuleList(Block() for _ in range(8))
         self.norm = RMSNorm()
-        angles = torch.outer(torch.arange(128), 10000 ** (-torch.arange(32) / 32))
+        angles = torch.outer(torch.arange(max_seq_len), 10000 ** (-torch.arange(32) / 32))
         self.register_buffer("cos", angles.cos())
         self.register_buffer("sin", angles.sin())
 
@@ -60,6 +63,9 @@ class Encoder(nn.Module):
         word, pos, dep, depth = tokens.unbind(-1)
         features = torch.cat((self.pos(pos), self.dep(dep), self.depth(depth)), dim=-1)
         x = self.project(self.word(word)) + self.structure(features)
+        if self.sep_id is not None:
+            seg = torch.cumsum((word == self.sep_id).to(torch.long), dim=-1).clamp(max=2)
+            x = x + self.segment(seg)
         length = x.shape[1]
         states = []
         for i, layer in enumerate(self.layers):
@@ -121,7 +127,17 @@ class Heads(nn.Module):
 
 
 class Student(nn.Module):
-    def __init__(self, size=24000, modern=None, *, eager=False, dropout=0.05, sense_head="mlp"):
+    def __init__(
+        self,
+        size=24000,
+        modern=None,
+        *,
+        eager=False,
+        dropout=0.05,
+        sense_head="mlp",
+        sep_id=None,
+        max_seq_len=256,
+    ):
         super().__init__()
         if modern:
             from prune_modernbert import ModernEncoder
@@ -129,7 +145,8 @@ class Student(nn.Module):
                 modern,
                 attn_implementation="eager" if eager else "sdpa",
                 dropout=0.0 if eager else dropout,
+                sep_id=sep_id,
             )
         else:
-            self.encoder = Encoder(size)
+            self.encoder = Encoder(size, max_seq_len=max_seq_len, sep_id=sep_id)
         self.heads = Heads(256, sense_head=sense_head)

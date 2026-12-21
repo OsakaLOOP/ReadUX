@@ -95,6 +95,8 @@ pub struct SentenceInput {
     pub prev_sentence: Option<String>,
     pub next_sentence: Option<String>,
     pub previous_tokens: Vec<InputToken>,
+    #[serde(default)]
+    pub next_tokens: Vec<InputToken>,
     pub morpheme_start: usize,
     pub tokens: Vec<InputToken>,
     pub pred_absent: bool,

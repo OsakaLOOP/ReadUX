@@ -29,7 +29,7 @@ def catalog_slots(previous=(), path=None):
 
 def train_tokenizer(surfaces):
     tokenizer = Tokenizer(models.Unigram())
-    special = ["[UNK]", "[CLS]"] + [f"<0x{i:02X}>" for i in range(256)]
+    special = ["[UNK]", "[CLS]", "[SEP]"] + [f"<0x{i:02X}>" for i in range(256)]
     trainer = trainers.UnigramTrainer(vocab_size=24000, special_tokens=special, unk_token="[UNK]",
                                       show_progress=False)
     from collections import Counter
@@ -58,29 +58,105 @@ def tokenize(tokenizer, surface):
     return tokenizer.encode(surface, add_special_tokens=False).ids or [0]
 
 
-def encode(tokenizer, sentence, *, with_context=False, cls_id=1):
+BIDIR_CATEGORIES = frozenset({"relation.case.ha", "relation.case.mo", "passive_potential"})
+
+
+def needs_bidirectional_context(category):
+    return category in BIDIR_CATEGORIES or (category or "").startswith("mgroup.")
+
+
+def encode(
+    tokenizer,
+    sentence,
+    *,
+    with_context=False,
+    cls_id=1,
+    sep_id=None,
+    max_seq_len=128,
+    bidirectional=False,
+):
     def pieces(t):
         return [[i, t["upos"], t["deprel"], t["quote_depth"]]
                 for i in tokenize(tokenizer, t["surface"])]
 
+    prev_tokens = list(sentence.get("previous_tokens") or [])
+    next_tokens = list(sentence.get("next_tokens") or [])
+    if bidirectional:
+        if not prev_tokens and sentence.get("prev_sentence"):
+            prev_tokens = [{"surface": sentence["prev_sentence"], "upos": 0, "deprel": 0, "quote_depth": 0}]
+        if not next_tokens and sentence.get("next_sentence"):
+            next_tokens = [{"surface": sentence["next_sentence"], "upos": 0, "deprel": 0, "quote_depth": 0}]
+
+    if sep_id is None and max_seq_len <= 128:
+        cap = max(1, max_seq_len - 1)
+        rows, spans = [], []
+        for token in sentence["tokens"]:
+            ids = pieces(token)
+            if not ids or len(rows) + len(ids) > cap:
+                break
+            spans.append((len(rows), len(rows) + len(ids)))
+            rows.extend(ids)
+        previous, prev_ctx = [], []
+        for token in reversed(prev_tokens):
+            ids = pieces(token)
+            if len(previous) + len(ids) > min(32, cap - len(rows)):
+                break
+            previous = ids + previous
+            prev_ctx.append(token["surface"])
+        offset = 1 + len(previous)
+        result = torch.tensor([[[cls_id, 0, 0, 0]] + previous + rows]), [(a + offset, b + offset) for a, b in spans]
+        return (*result, prev_ctx[::-1], []) if with_context else result
+
+    sep_slots = 2 if sep_id is not None else 0
+    usable = max(1, max_seq_len - 1 - sep_slots)
+    has_ctx = bool(prev_tokens or next_tokens)
+    curr_cap = min(160, usable) if has_ctx else usable
     rows, spans = [], []
     for token in sentence["tokens"]:
         ids = pieces(token)
-        if not ids or len(rows) + len(ids) > 127:
+        if not ids or len(rows) + len(ids) > curr_cap:
             break
         spans.append((len(rows), len(rows) + len(ids)))
         rows.extend(ids)
-    previous = []
-    context = []
-    for token in reversed(sentence["previous_tokens"]):
-        ids = pieces(token)
-        if len(previous) + len(ids) > min(32, 127 - len(rows)):
-            break
-        previous = ids + previous
-        context.append(token["surface"])
-    offset = 1 + len(previous)
-    result = torch.tensor([[[cls_id, 0, 0, 0]] + previous + rows]), [(a + offset, b + offset) for a, b in spans]
-    return (*result, context[::-1]) if with_context else result
+    rem = max(0, usable - len(rows))
+    if prev_tokens and next_tokens:
+        half = rem // 2
+        prev_lim = min(48, half)
+        next_lim = min(48, rem - prev_lim)
+    elif prev_tokens:
+        prev_lim, next_lim = min(48, rem), 0
+    elif next_tokens:
+        prev_lim, next_lim = 0, min(48, rem)
+    else:
+        prev_lim, next_lim = 0, 0
+
+    previous, prev_ctx = [], []
+    if prev_lim > 0:
+        for token in reversed(prev_tokens):
+            ids = pieces(token)
+            if len(previous) + len(ids) > prev_lim:
+                break
+            previous = ids + previous
+            prev_ctx.append(token["surface"])
+    nxt, next_ctx = [], []
+    if next_lim > 0:
+        for token in next_tokens:
+            ids = pieces(token)
+            if len(nxt) + len(ids) > next_lim:
+                break
+            nxt.extend(ids)
+            next_ctx.append(token["surface"])
+
+    seq = [[cls_id, 0, 0, 0]] + previous
+    if sep_id is not None:
+        seq.append([sep_id, 0, 0, 0])
+    offset = len(seq)
+    seq.extend(rows)
+    if sep_id is not None:
+        seq.append([sep_id, 0, 0, 0])
+    seq.extend(nxt)
+    result = torch.tensor([seq]), [(a + offset, b + offset) for a, b in spans]
+    return (*result, prev_ctx[::-1], next_ctx) if with_context else result
 
 
 def optimize_onnx_offline(src_path, dst_path):
@@ -110,6 +186,8 @@ def export(
     quantize_sense=False,
     quantize_encoder=True,
     fp32_dir=None,
+    sep_id=None,
+    max_seq_len=256,
 ):
     from onnxruntime.quantization import QuantType, quantize_dynamic
     import onnxruntime as ort
@@ -168,7 +246,10 @@ def export(
         attachment_temperature=temperatures[1],
         sense_quantized=bool(quantize_sense),
         encoder_quantized=bool(quantize_encoder),
+        max_seq_len=int(max_seq_len),
     )
+    if sep_id is not None:
+        manifest["sep_id"] = int(sep_id)
     manifest.update(calibration or {})
     (directory / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
@@ -186,6 +267,8 @@ if __name__ == "__main__":
         state.get("modern"),
         eager=True,
         sense_head=state.get("sense_head", "mlp"),
+        sep_id=state.get("sep_id"),
+        max_seq_len=state.get("max_seq_len", 128),
     )
     student.load_state_dict(state["student"])
     export(
@@ -198,4 +281,6 @@ if __name__ == "__main__":
         state.get("calibration"),
         quantize_sense=args.quantize_sense,
         quantize_encoder=not args.no_quantize_encoder,
+        sep_id=state.get("sep_id"),
+        max_seq_len=state.get("max_seq_len", 128),
     )

@@ -42,11 +42,13 @@ def select_modernbert_layers(orig_layers, layers=None, layer_indices=None, globa
 
 
 class ModernEncoder(nn.Module):
-    def __init__(self, config, attn_implementation="sdpa", dropout=0.05):
+    def __init__(self, config, attn_implementation="sdpa", dropout=0.05, sep_id=None):
         super().__init__()
         cfg_dict = dict(config)
         # 移除仅用于记录的非标准配置字段，避免 ModernBertConfig 告警
         cfg_dict.pop("selected_layer_indices", None)
+        cfg_sep = cfg_dict.pop("student_sep_id", None)
+        self.sep_id = sep_id if sep_id is not None else cfg_sep
         cfg = ModernBertConfig.from_dict(cfg_dict)
         cfg._attn_implementation = attn_implementation
         cfg.reference_compile = False
@@ -59,11 +61,16 @@ class ModernEncoder(nn.Module):
         self.depth = nn.Embedding(5, 8)
         self.structure = nn.Linear(72, cfg.hidden_size, bias=False)
         nn.init.zeros_(self.structure.weight)
+        self.segment = nn.Embedding(3, cfg.hidden_size)
+        nn.init.zeros_(self.segment.weight)
 
     def forward(self, tokens, attn_mask=None, anchors=False):
         word, pos, dep, depth = tokens.unbind(-1)
         x = self.base.get_input_embeddings()(word)
         x = x + self.structure(torch.cat([self.pos(pos), self.dep(dep), self.depth(depth)], -1))
+        if self.sep_id is not None:
+            seg = torch.cumsum((word == self.sep_id).to(torch.long), dim=-1).clamp(max=2)
+            x = x + self.segment(seg)
         mask = attn_mask.long() if attn_mask is not None else None
         out = self.base(inputs_embeds=x, attention_mask=mask, output_hidden_states=anchors)
         if not anchors:
@@ -83,7 +90,12 @@ def prune(surfaces, size, meta, out, layers=None, layer_indices=None):
     model = spec["model"]
     vocab = model["vocab"]
     cls_id, pad_id = tok.token_to_id("<cls>"), tok.token_to_id("<pad>")
+    sep_id = tok.token_to_id("<sep>")
+    if sep_id is None:
+        sep_id = tok.token_to_id("</s>")
     keep = {cls_id, pad_id, model["unk_id"]}
+    if sep_id is not None:
+        keep.add(sep_id)
     keep.update(t["id"] for t in spec["added_tokens"] if t["special"])
     keep.update(i for i, (piece, _) in enumerate(vocab) if piece.startswith("<0x"))
     counts = Counter()
@@ -112,6 +124,9 @@ def prune(surfaces, size, meta, out, layers=None, layer_indices=None):
         num_hidden_layers=len(picked),
         selected_layer_indices=picked,
     )
+    if sep_id is not None:
+        config["student_sep_id"] = remap[sep_id]
+        meta["sep_id"] = remap[sep_id]
     meta.update(cls_id=remap[cls_id], student_pad_id=remap[pad_id], modern=config)
     enc = ModernEncoder(config, attn_implementation="eager", dropout=0.0)
     params = {}

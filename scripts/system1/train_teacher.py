@@ -82,6 +82,7 @@ def arguments(name):
     p.add_argument("--select", choices=["val_loss", "composite", "macro_f1_supported"], default="composite")
     p.add_argument("--focal-gamma", type=float, default=0.0)
     p.add_argument("--label-smoothing", type=float, default=0.05 if teacher else 0.03)
+    p.add_argument("--head-dropout", type=float, default=0.0 if name == "teacher" else 0.10, help="学生训练期随机用 CLS 替换 head 向量，增强上游依存误挂鲁棒性")
     p.add_argument("--temperature", type=float, default=2.0)
     p.add_argument("--kd-mode", choices=["kl", "dkd"], default="dkd")
     p.add_argument("--dkd-alpha", type=float, default=1.0)
@@ -385,7 +386,7 @@ def objective(
         return {"representation": torch.stack(losses).mean()}
 
     use_anchors = (name == "student") and student_anchors and (not compact) and ("target" in b) and (b["target"].ndim == 3)
-    scores, w = forward(model, b, name == "teacher", anchors=use_anchors, compact=compact)
+    scores, w = forward(model, b, name == "teacher", anchors=use_anchors, compact=compact, head_dropout=getattr(args, "head_dropout", 0.0) if name == "student" else 0.0)
     p = b["p"]
     y = p[:, 5]
     legal = p[:, 7:]
@@ -558,7 +559,15 @@ def train(name):
         ))
     else:
         student_dropout = 0.05 if args.dropout is None else args.dropout
-        model = Student(meta["size"], meta["modern"], eager=False, dropout=student_dropout, sense_head=args.sense_head)
+        model = Student(
+            meta["size"],
+            meta["modern"],
+            eager=False,
+            dropout=student_dropout,
+            sense_head=args.sense_head,
+            sep_id=meta.get("sep_id"),
+            max_seq_len=meta.get("max_seq_len", 128),
+        )
         model.projections = torch.nn.ModuleList([torch.nn.Linear(teacher_dim, 256) for _ in range(3)])
         if meta["modern"]:
             model.encoder.load_state_dict(load(out / "modern.pt"))

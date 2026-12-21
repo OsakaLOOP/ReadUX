@@ -163,7 +163,7 @@ def teacher_anchor_indices(model, num_states):
     return a1, a2
 
 
-def forward(model, b, teacher=False, anchors=False, compact=False):
+def forward(model, b, teacher=False, anchors=False, compact=False, head_dropout=0.0):
     h_list = None
     if teacher:
         result = model.encoder(
@@ -184,6 +184,9 @@ def forward(model, b, teacher=False, anchors=False, compact=False):
         struct = torch.cat((model.pos(upos), model.dep(deprel), model.depth(depth)), dim=-1)
         w = w + model.structure(struct).float()
     d, t, cls = features(w, h[:, 0].float()[b["pi"]], b)
+    if (not teacher) and model.training and head_dropout > 0.0:
+        drop_mask = torch.rand(t.size(0), 1, device=t.device) < float(head_dropout)
+        t = torch.where(drop_mask, cls, t)
     logits = model.heads.sense(torch.cat((d, t, d * t, cls), -1)).float()
     legal = b["p"][:, 7:]
     scores = logits.gather(1, legal.clamp_min(0)).masked_fill(legal < 0, -1e4)

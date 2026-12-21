@@ -228,7 +228,42 @@ impl BatchScorer {
         if points.is_empty() {
             return Ok(Vec::new());
         }
-        let encoded = self.model.encode(sentence)?;
+        let want_bidir = self.model.supports_bidirectional() && points.iter().any(|p| {
+            readux_nlp::disambiguation::needs_bidirectional_context(
+                readux_nlp::disambiguation::target_layer_and_category(&p.target).1,
+            )
+        });
+        let encoded = if want_bidir
+            && ((sentence.previous_tokens.is_empty() && sentence.prev_sentence.as_deref().is_some_and(|s| !s.is_empty()))
+                || (sentence.next_tokens.is_empty() && sentence.next_sentence.as_deref().is_some_and(|s| !s.is_empty())))
+        {
+            let mut s2 = sentence.clone();
+            if s2.previous_tokens.is_empty() {
+                if let Some(ps) = s2.prev_sentence.as_deref().filter(|t| !t.is_empty()) {
+                    s2.previous_tokens.push(InputToken {
+                        surface: ps.to_owned(),
+                        char_range: [0, 0],
+                        upos: 0,
+                        deprel: 0,
+                        quote_depth: 0,
+                    });
+                }
+            }
+            if s2.next_tokens.is_empty() {
+                if let Some(ns) = s2.next_sentence.as_deref().filter(|t| !t.is_empty()) {
+                    s2.next_tokens.push(InputToken {
+                        surface: ns.to_owned(),
+                        char_range: [0, 0],
+                        upos: 0,
+                        deprel: 0,
+                        quote_depth: 0,
+                    });
+                }
+            }
+            self.model.encode(&s2)?
+        } else {
+            self.model.encode(sentence)?
+        };
         let mut sense_pts: Vec<&DecisionPoint> = Vec::new();
         let mut attach_pts: Vec<&DecisionPoint> = Vec::new();
         for pt in points {
