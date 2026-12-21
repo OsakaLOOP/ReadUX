@@ -1,5 +1,5 @@
-use readux_core::analysis::{AnalysisService, Request, ResourcePaths};
 use readux_construction::model::UnifiedDocument;
+use readux_core::analysis::{AnalysisService, Request, ResourcePaths};
 use readux_nlp::model::Register;
 use readux_nlp::syntax::{SyntaxArtifact, SyntaxProviderDescriptor, SyntaxSpan};
 use std::path::PathBuf;

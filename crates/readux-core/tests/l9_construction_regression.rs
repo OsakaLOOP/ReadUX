@@ -1,9 +1,9 @@
 //! L9 构式识别与统一复句关系层真实 UniDic 端到端回归测试。
-use readux_core::analysis::{AnalysisService, Request, ResourcePaths};
 use readux_construction::{
     construction::{self, ClauseRelationKind},
     model::UnifiedDocument,
 };
+use readux_core::analysis::{AnalysisService, Request, ResourcePaths};
 use readux_nlp::model::Register;
 use std::{collections::HashSet, path::PathBuf};
 
@@ -22,7 +22,10 @@ fn l9_quotation_wake_and_formal_noun_semantics_end_to_end() {
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
     // 1. 「というわけではない」一体化吸收，不得拆分为「という」+「わけではない」
-    let doc_wake = analyze(&service, "失敗したというわけではないが、まだ改善の余地がある。");
+    let doc_wake = analyze(
+        &service,
+        "失敗したというわけではないが、まだ改善の余地がある。",
+    );
     let wake_hit = doc_wake
         .construction
         .occurrences
@@ -44,7 +47,10 @@ fn l9_quotation_wake_and_formal_noun_semantics_end_to_end() {
     );
 
     // 2. 成对引号域前接：「…」という / 「…」とのことだ
-    let doc_quote = analyze(&service, "「明日出発する」という連絡があり、「準備は整った」とのことだ。");
+    let doc_quote = analyze(
+        &service,
+        "「明日出発する」という連絡があり、「準備は整った」とのことだ。",
+    );
     let toiu_hit = doc_quote
         .construction
         .occurrences
@@ -79,8 +85,14 @@ fn l9_quotation_wake_and_formal_noun_semantics_end_to_end() {
         .filter_map(|o| o.resolved_sense_id.as_deref())
         .collect();
     assert!(senses.contains("about_to"), "应识别正要开始义：{senses:?}");
-    assert!(senses.contains("in_progress"), "应识别正在进行义：{senses:?}");
-    assert!(senses.contains("just_finished"), "应识别刚刚完成义：{senses:?}");
+    assert!(
+        senses.contains("in_progress"),
+        "应识别正在进行义：{senses:?}"
+    );
+    assert!(
+        senses.contains("just_finished"),
+        "应识别刚刚完成义：{senses:?}"
+    );
 }
 
 #[test]
@@ -156,15 +168,24 @@ fn l9_clause_relations_cover_constructions_and_l4_connectives() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
-    let doc = analyze(&service, "昨日はよく眠れなかったせいで頭が重い。雨が降ったにもかかわらず出かけた。");
+    let doc = analyze(
+        &service,
+        "昨日はよく眠れなかったせいで頭が重い。雨が降ったにもかかわらず出かけた。",
+    );
     let kinds: HashSet<ClauseRelationKind> = doc
         .construction
         .clause_relations
         .iter()
         .map(|r| r.kind)
         .collect();
-    assert!(kinds.contains(&ClauseRelationKind::Causal), "应包含因果理由：{kinds:?}");
-    assert!(kinds.contains(&ClauseRelationKind::Concessive), "应包含逆接让步：{kinds:?}");
+    assert!(
+        kinds.contains(&ClauseRelationKind::Causal),
+        "应包含因果理由：{kinds:?}"
+    );
+    assert!(
+        kinds.contains(&ClauseRelationKind::Concessive),
+        "应包含逆接让步：{kinds:?}"
+    );
 }
 
 #[test]
@@ -186,7 +207,9 @@ fn l9_v3_unified_relations_morphology_groups_and_grammar_index() {
         .map(|g| g.rule_id.as_str())
         .collect();
     assert!(
-        mg_rules.contains("e1.copula_past") || mg_rules.contains("e1.te_ita") || mg_rules.contains("e1.negative_past"),
+        mg_rules.contains("e1.copula_past")
+            || mg_rules.contains("e1.te_ita")
+            || mg_rules.contains("e1.negative_past"),
         "应识别高频连续活用组合：{mg_rules:?}"
     );
     let shadowed: HashSet<&str> = doc
@@ -417,10 +440,7 @@ fn l9_inflection_reuse_covers_e1_and_g3_g4_g7() {
                     .is_some_and(|i| i.form_key == "terminal")
         })
         .expect("应识别终结形 みたいだ");
-    assert_eq!(
-        terminal_mitai.inflection.as_ref().unwrap().pos,
-        "na_adj"
-    );
+    assert_eq!(terminal_mitai.inflection.as_ref().unwrap().pos, "na_adj");
 
     // 2. G3 かのようだ（かのようで -> te_continuative）、わけだ（わけだった -> past，排除字面「そのわけを」）、わけではない（わけではなかった -> past）
     let doc_g3 = analyze(
@@ -688,7 +708,9 @@ fn l9_wagahai_ha_grammaticalized_and_stack_cases_do_not_leak_case_ha() {
                 doc.construction
                     .relation_explanations
                     .iter()
-                    .any(|r| r.representative_surface == "為に" && r.entry_id == "construction.tame"),
+                    .any(
+                        |r| r.representative_surface == "為に" && r.entry_id == "construction.tame"
+                    ),
                 "「為には」应由 construction.tame 接管：{:?}",
                 doc.construction.relation_explanations
             );
@@ -718,7 +740,11 @@ fn l9_wagahai_ha_grammaticalized_and_stack_cases_do_not_leak_case_ha() {
         ("少しは延びるだろう。", "lower_bound", false),
         ("しかしあの男のは吐かなくってすむ。", "topic_theme", false),
         ("君のはヴァイオリン癲癇だ。", "topic_theme", false),
-        ("未だに発見の端緒をも見出し得ざるは残念の至に存候。", "topic_theme", false),
+        (
+            "未だに発見の端緒をも見出し得ざるは残念の至に存候。",
+            "topic_theme",
+            false,
+        ),
         ("そんなわけではあるまい。", "negation_focus", true),
         ("高くはあるが買う。", "predicate_concession", true),
         ("食べはするが、多くはない。", "predicate_concession", true),
@@ -744,7 +770,10 @@ fn l9_non_ha_whole_constructions_prioritized_and_suppress_internal_conflicts() {
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
     // 1. 「ても／でも」不泄漏 relation.case.mo
-    for sent in ["失敗しても挑戦したほうがましだ。", "気を遣わなくても大丈夫ですよ。"] {
+    for sent in [
+        "失敗しても挑戦したほうがましだ。",
+        "気を遣わなくても大丈夫ですよ。",
+    ] {
         let doc = analyze(&service, sent);
         assert!(
             !doc.construction
@@ -860,7 +889,10 @@ fn l9_non_ha_whole_constructions_prioritized_and_suppress_internal_conflicts() {
         "定义框尾端不泄漏 adnominal_clause"
     );
 
-    let doc_dup = analyze(&service, "会場へ行くには行ったが、人が多すぎて入れなかった。");
+    let doc_dup = analyze(
+        &service,
+        "会場へ行くには行ったが、人が多すぎて入れなかった。",
+    );
     assert!(
         !doc_dup
             .construction

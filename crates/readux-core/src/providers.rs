@@ -57,7 +57,9 @@ fn python_site_packages_dirs(python: &Path) -> Vec<PathBuf> {
     let is_bin_dir = parent
         .file_name()
         .and_then(|name| name.to_str())
-        .is_some_and(|name| name.eq_ignore_ascii_case("Scripts") || name.eq_ignore_ascii_case("bin"));
+        .is_some_and(|name| {
+            name.eq_ignore_ascii_case("Scripts") || name.eq_ignore_ascii_case("bin")
+        });
     let env_root = if is_bin_dir {
         parent.parent().unwrap_or(parent)
     } else {
@@ -466,9 +468,7 @@ impl ProviderManager {
         }
     }
 
-    pub(crate) fn settings_handle(
-        &self,
-    ) -> Arc<std::sync::RwLock<Option<CachedSettingsSnapshot>>> {
+    pub(crate) fn settings_handle(&self) -> Arc<std::sync::RwLock<Option<CachedSettingsSnapshot>>> {
         self.settings_cache.clone()
     }
 
@@ -716,10 +716,11 @@ impl ProviderManager {
                     Ok(artifact) => {
                         let est_bytes =
                             artifact.nodes.len() * 512 + artifact.relations.len() * 128 + 1024;
-                        self.cache
-                            .lock()
-                            .unwrap()
-                            .insert_sized(key, Arc::new(artifact.clone()), est_bytes);
+                        self.cache.lock().unwrap().insert_sized(
+                            key,
+                            Arc::new(artifact.clone()),
+                            est_bytes,
+                        );
                         result = Ok(artifact);
                         break;
                     }

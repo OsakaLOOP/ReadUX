@@ -6,7 +6,9 @@ use readux_core::{
     reader_markdown::compile_analysis_text,
 };
 use readux_nlp::{
-    external::{Endpoint, Manifest, NodeKind, RelationKind, SourceArtifact, SourceNode, SourceRelation},
+    external::{
+        Endpoint, Manifest, NodeKind, RelationKind, SourceArtifact, SourceNode, SourceRelation,
+    },
     model::{FeatureField, ProviderMetadata, ProviderToken, SourceAnalysis, SourceRun},
     routing::RegisterPolicy,
 };
@@ -163,7 +165,11 @@ fn frozen_only_in_app_analysis_works_without_unidic_or_python() {
     assert_eq!(book.chapter_titles, vec!["第一章"]);
 
     let analysis_text = compile_analysis_text(&book.markdown);
-    let plan = DocumentPlan::new(Some(book.summary.id.clone()), &analysis_text, RegisterPolicy::Auto);
+    let plan = DocumentPlan::new(
+        Some(book.summary.id.clone()),
+        &analysis_text,
+        RegisterPolicy::Auto,
+    );
     assert_eq!(plan.units.len(), 1);
     let (prepared, routing) = plan.unit_input(0);
 
@@ -224,7 +230,10 @@ fn frozen_only_in_app_analysis_works_without_unidic_or_python() {
     assert!(!cache_hit);
     assert_eq!(providers[0]["frozen"], true);
     assert_eq!(providers[0]["model"], "ja_ginza_bert_large");
-    assert_eq!(doc.external_sources[0].provider.model, "ja_ginza_bert_large");
+    assert_eq!(
+        doc.external_sources[0].provider.model,
+        "ja_ginza_bert_large"
+    );
     assert!(doc.stage_timings.iter().any(|s| s.stage == "unidic.frozen"));
     assert!(doc.stage_timings.iter().any(|s| s.stage == "ginza.frozen"));
 
@@ -282,7 +291,9 @@ fn extra_frozen_store_serves_book_even_after_primary_autofreeze() {
     // 主库模拟便携版已自动冻结 UniDic 但不含 GiNZA
     {
         let primary = readux_core::frozen_sources::FrozenSourceStore::open(&primary_path);
-        primary.put_unidic(&prepared, &routing, &source, None).unwrap();
+        primary
+            .put_unidic(&prepared, &routing, &source, None)
+            .unwrap();
     }
     // 附加只读库模拟工作区 data/frozen-sources.sqlite 含有 ja_ginza_bert_large
     {
@@ -316,7 +327,10 @@ fn extra_frozen_store_serves_book_even_after_primary_autofreeze() {
     assert!(!cache_hit);
     assert_eq!(providers[0]["frozen"], true);
     assert_eq!(providers[0]["model"], "ja_ginza_bert_large");
-    assert_eq!(doc.external_sources[0].provider.model, "ja_ginza_bert_large");
+    assert_eq!(
+        doc.external_sources[0].provider.model,
+        "ja_ginza_bert_large"
+    );
 
     let _ = fs::remove_dir_all(&dir);
 }

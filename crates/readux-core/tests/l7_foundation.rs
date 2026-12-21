@@ -1,9 +1,11 @@
 //! L7 基础语言分析综合回归测试（覆盖 L7.0–L7.4 及 targets.rs 联动）。
 //! 包含确定性合成 GiNZA 夹具测试与真实 UniDic 端到端分析测试。
-use readux_core::analysis::{AnalysisService, Request, ResourcePaths};
 use readux_construction::{model::UnifiedDocument, unify::unify_with_sources};
+use readux_core::analysis::{AnalysisService, Request, ResourcePaths};
 use readux_nlp::{
-    external::{Endpoint, Manifest, NodeKind, RelationKind, SourceArtifact, SourceNode, SourceRelation},
+    external::{
+        Endpoint, Manifest, NodeKind, RelationKind, SourceArtifact, SourceNode, SourceRelation,
+    },
     model::Register,
     phrase::{
         AnalysisStatus, BasicArgumentRole, BasicCaseMarkerKind, ClauseKind, ModificationMethod,
@@ -80,7 +82,11 @@ fn build_ginza_artifact(
 }
 
 fn tok_node(text: &str, id: &str, range: [usize; 2], features: Value) -> SourceNode {
-    let surface: String = text.chars().skip(range[0]).take(range[1] - range[0]).collect();
+    let surface: String = text
+        .chars()
+        .skip(range[0])
+        .take(range[1] - range[0])
+        .collect();
     SourceNode {
         id: id.into(),
         kind: NodeKind::Token,
@@ -191,7 +197,10 @@ fn l7_fixes_topic_particles_discourse_conjunctions_and_prefix_suffix_words() {
         .iter()
         .filter_map(|t| t["surface"].as_str())
         .collect();
-    assert!(outer1.contains(&"だから"), "だから应进入可交互 outer_targets: {outer1:?}");
+    assert!(
+        outer1.contains(&"だから"),
+        "だから应进入可交互 outer_targets: {outer1:?}"
+    );
     let wa_id = doc1
         .phrase
         .token_identities
@@ -205,7 +214,8 @@ fn l7_fixes_topic_particles_discourse_conjunctions_and_prefix_suffix_words() {
             .morphology
             .chains
             .iter()
-            .any(|c| c.surface_form == "試合は" && c.operators.iter().any(|op| op.executor == "insertion")),
+            .any(|c| c.surface_form == "試合は"
+                && c.operators.iter().any(|op| op.executor == "insertion")),
         "試合は中的「は」不应再被 insertion 吸收"
     );
 
@@ -216,7 +226,10 @@ fn l7_fixes_topic_particles_discourse_conjunctions_and_prefix_suffix_words() {
         .iter()
         .filter_map(|t| t["surface"].as_str())
         .collect();
-    assert!(outer2.contains(&"それでも"), "それでも应聚合为整体 outer_target: {outer2:?}");
+    assert!(
+        outer2.contains(&"それでも"),
+        "それでも应聚合为整体 outer_target: {outer2:?}"
+    );
     let soredemo_ti = doc2
         .phrase
         .token_identities
@@ -237,31 +250,50 @@ fn l7_fixes_topic_particles_discourse_conjunctions_and_prefix_suffix_words() {
             .morphology
             .chains
             .iter()
-            .any(|c| c.surface_form == "本は" && c.operators.iter().any(|op| op.executor == "insertion")),
+            .any(|c| c.surface_form == "本は"
+                && c.operators.iter().any(|op| op.executor == "insertion")),
         "本は中的「は」不应归入 insertion"
     );
     assert!(
-        doc3
-            .morphology
+        doc3.morphology
             .chains
             .iter()
-            .any(|c| c.surface_form.contains("読みは") && c.operators.iter().any(|op| op.executor == "insertion")),
+            .any(|c| c.surface_form.contains("読みは")
+                && c.operators.iter().any(|op| op.executor == "insertion")),
         "読みはしない应保留链内焦点插入: morphemes={:?}, chains={:?}",
-        doc3.morphemes.iter().map(|m| (&m.surface, &m.pos)).collect::<Vec<_>>(),
-        doc3.morphology.chains.iter().map(|c| (&c.surface_form, &c.final_state)).collect::<Vec<_>>()
+        doc3.morphemes
+            .iter()
+            .map(|m| (&m.surface, &m.pos))
+            .collect::<Vec<_>>(),
+        doc3.morphology
+            .chains
+            .iter()
+            .map(|c| (&c.surface_form, &c.final_state))
+            .collect::<Vec<_>>()
     );
 
     // 3. E4-1：「お墨付き」「お手紙」「ご連絡」推导为 PrefixedWord / NOUN，且绝不误合并出「とご」
-    let (_, doc4, targets4) =
-        analyze_unidic_only(&svc, "専門家からお墨付きをもらった。お手紙とご連絡もいただいた。");
+    let (_, doc4, targets4) = analyze_unidic_only(
+        &svc,
+        "専門家からお墨付きをもらった。お手紙とご連絡もいただいた。",
+    );
     let outer4 = targets4["outer_targets"].as_array().unwrap();
     let surfaces4: Vec<&str> = outer4
         .iter()
         .filter_map(|t| t["surface"].as_str())
         .collect();
-    assert!(!surfaces4.contains(&"とご"), "禁止跨界误合并 とご: {surfaces4:?}");
-    assert!(surfaces4.contains(&"お手紙"), "お手紙应保留整体: {surfaces4:?}");
-    assert!(surfaces4.contains(&"ご連絡"), "ご連絡应保留整体: {surfaces4:?}");
+    assert!(
+        !surfaces4.contains(&"とご"),
+        "禁止跨界误合并 とご: {surfaces4:?}"
+    );
+    assert!(
+        surfaces4.contains(&"お手紙"),
+        "お手紙应保留整体: {surfaces4:?}"
+    );
+    assert!(
+        surfaces4.contains(&"ご連絡"),
+        "ご連絡应保留整体: {surfaces4:?}"
+    );
     let osumitsuki = outer4
         .iter()
         .find(|t| t["surface"] == "お墨付き")
@@ -273,8 +305,7 @@ fn l7_fixes_topic_particles_discourse_conjunctions_and_prefix_suffix_words() {
     );
     assert!(
         doc4.phrase.word_formations.iter().any(|wf| {
-            wf.kind == WordFormationKind::PrefixedWord
-                && wf.overall_identity.ud_pos == UdPos::Noun
+            wf.kind == WordFormationKind::PrefixedWord && wf.overall_identity.ud_pos == UdPos::Noun
         }),
         "应推导出 PrefixedWord / NOUN"
     );
@@ -286,7 +317,10 @@ fn l7_fixes_topic_particles_discourse_conjunctions_and_prefix_suffix_words() {
         .iter()
         .filter_map(|t| t["surface"].as_str())
         .collect();
-    assert!(surfaces5.contains(&"対戦中"), "対戦中应保留整体 outer_target: {surfaces5:?}");
+    assert!(
+        surfaces5.contains(&"対戦中"),
+        "対戦中应保留整体 outer_target: {surfaces5:?}"
+    );
     let taisenchuu_target = outer5.iter().find(|t| t["surface"] == "対戦中").unwrap();
     assert_eq!(taisenchuu_target["pos_evidence"][0].as_str(), Some("名詞"));
 
@@ -364,18 +398,88 @@ fn l7_arbitrates_ginza_pos_tag_crosscheck_subtokens_symbols_and_bunsetsu_fixes()
                     ]
                 }),
             ),
-            tok_node(text, "t2", [7, 8], json!({"pos": "ADP", "tag": "助詞-係助詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t3", [8, 9], json!({"pos": "PUNCT", "tag": "補助記号-読点", "bunsetu_position": "NO_HEAD"})),
-            tok_node(text, "t4", [9, 11], json!({"pos": "CCONJ", "tag": "接続詞", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t5", [11, 13], json!({"pos": "VERB", "tag": "名詞-普通名詞-サ変可能", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t6", [13, 15], json!({"pos": "AUX", "tag": "動詞-非自立可能", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t7", [15, 16], json!({"pos": "PUNCT", "tag": "補助記号-句点", "bunsetu_position": "NO_HEAD"})),
-            span_node(text, "bp0", NodeKind::BasicPhrase, vec![[2, 7]], Some("t1"), vec!["t1"], json!({})),
-            span_node(text, "b0", NodeKind::Bunsetsu, vec![[0, 2]], Some("t0"), vec!["t0"], json!({})),
+            tok_node(
+                text,
+                "t2",
+                [7, 8],
+                json!({"pos": "ADP", "tag": "助詞-係助詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t3",
+                [8, 9],
+                json!({"pos": "PUNCT", "tag": "補助記号-読点", "bunsetu_position": "NO_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t4",
+                [9, 11],
+                json!({"pos": "CCONJ", "tag": "接続詞", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t5",
+                [11, 13],
+                json!({"pos": "VERB", "tag": "名詞-普通名詞-サ変可能", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t6",
+                [13, 15],
+                json!({"pos": "AUX", "tag": "動詞-非自立可能", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t7",
+                [15, 16],
+                json!({"pos": "PUNCT", "tag": "補助記号-句点", "bunsetu_position": "NO_HEAD"}),
+            ),
+            span_node(
+                text,
+                "bp0",
+                NodeKind::BasicPhrase,
+                vec![[2, 7]],
+                Some("t1"),
+                vec!["t1"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b0",
+                NodeKind::Bunsetsu,
+                vec![[0, 2]],
+                Some("t0"),
+                vec!["t0"],
+                json!({}),
+            ),
             // 故意将「線状降水帯は、また」合并为跨逗号文节（复现 s03 错误）
-            span_node(text, "b1", NodeKind::Bunsetsu, vec![[2, 11]], Some("t1"), vec!["t1", "t2", "t3", "t4"], json!({})),
-            span_node(text, "b2", NodeKind::Bunsetsu, vec![[11, 16]], Some("t5"), vec!["t5", "t6", "t7"], json!({})),
-            span_node(text, "s0", NodeKind::Sentence, vec![[0, 16]], Some("t5"), vec!["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"], json!({})),
+            span_node(
+                text,
+                "b1",
+                NodeKind::Bunsetsu,
+                vec![[2, 11]],
+                Some("t1"),
+                vec!["t1", "t2", "t3", "t4"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b2",
+                NodeKind::Bunsetsu,
+                vec![[11, 16]],
+                Some("t5"),
+                vec!["t5", "t6", "t7"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "s0",
+                NodeKind::Sentence,
+                vec![[0, 16]],
+                Some("t5"),
+                vec!["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"],
+                json!({}),
+            ),
         ],
         vec![
             dep_rel("r0", "t0", Some("t1"), "aux"),
@@ -404,7 +508,11 @@ fn l7_arbitrates_ginza_pos_tag_crosscheck_subtokens_symbols_and_bunsetsu_fixes()
         .find(|wf| wf.char_range == [2, 7])
         .expect("缺少 線状降水帯 构词单元");
     assert_eq!(wf.overall_identity.ud_pos, UdPos::Noun);
-    assert_eq!(wf.sub_token_levels.len(), 2, "应同时保留 B 级与 A 级子词层级");
+    assert_eq!(
+        wf.sub_token_levels.len(),
+        2,
+        "应同时保留 B 级与 A 级子词层级"
+    );
     assert_eq!(wf.sub_token_levels[0], vec![[2, 4], [4, 7]]);
     assert_eq!(wf.sub_token_levels[1], vec![[2, 4], [4, 6], [6, 7]]);
 
@@ -439,39 +547,231 @@ fn l7_reconstructs_quote_scopes_logical_sentences_clauses_and_quote_scope_case_c
     let ginza = build_ginza_artifact(
         text,
         vec![
-            tok_node(text, "t0", [0, 2], json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t1", [2, 3], json!({"pos": "ADP", "tag": "助詞-係助詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t2", [3, 4], json!({"pos": "PUNCT", "tag": "補助記号-括弧開", "bunsetu_position": "NO_HEAD"})),
-            tok_node(text, "t3", [4, 7], json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t4", [7, 8], json!({"pos": "AUX", "tag": "助動詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t5", [8, 9], json!({"pos": "PUNCT", "tag": "補助記号-句点", "bunsetu_position": "NO_HEAD"})),
-            tok_node(text, "t6", [9, 13], json!({"pos": "ADJ", "tag": "形容詞-一般", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t7", [13, 14], json!({"pos": "PUNCT", "tag": "補助記号-括弧閉", "bunsetu_position": "NO_HEAD"})),
-            tok_node(text, "t8", [14, 15], json!({"pos": "ADP", "tag": "助詞-格助詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t9", [15, 17], json!({"pos": "VERB", "tag": "動詞-一般", "lemma": "話す", "bunsetu_position": "ROOT"})),
-            tok_node(text, "t10", [17, 18], json!({"pos": "AUX", "tag": "助動詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t11", [18, 19], json!({"pos": "PUNCT", "tag": "補助記号-句点", "bunsetu_position": "NO_HEAD"})),
-            tok_node(text, "t12", [19, 20], json!({"pos": "PUNCT", "tag": "補助記号-括弧開", "bunsetu_position": "NO_HEAD"})),
-            tok_node(text, "t13", [20, 22], json!({"pos": "VERB", "tag": "動詞-一般", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t14", [22, 23], json!({"pos": "PART", "tag": "助詞-終助詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t15", [23, 24], json!({"pos": "PUNCT", "tag": "補助記号-括弧閉", "bunsetu_position": "NO_HEAD"})),
-            tok_node(text, "t16", [24, 25], json!({"pos": "PUNCT", "tag": "補助記号-括弧開", "bunsetu_position": "NO_HEAD"})),
-            tok_node(text, "t17", [25, 26], json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t18", [26, 27], json!({"pos": "ADP", "tag": "助詞-格助詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t19", [27, 29], json!({"pos": "VERB", "tag": "動詞-一般", "bunsetu_position": "ROOT"})),
-            tok_node(text, "t20", [29, 30], json!({"pos": "SCONJ", "tag": "助詞-接続助詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t21", [30, 31], json!({"pos": "PUNCT", "tag": "補助記号-括弧閉", "bunsetu_position": "NO_HEAD"})),
-            span_node(text, "b0", NodeKind::Bunsetsu, vec![[0, 3]], Some("t0"), vec!["t0", "t1"], json!({})),
-            span_node(text, "b1", NodeKind::Bunsetsu, vec![[3, 9]], Some("t3"), vec!["t2", "t3", "t4", "t5"], json!({})),
-            span_node(text, "b2", NodeKind::Bunsetsu, vec![[9, 15]], Some("t6"), vec!["t6", "t7", "t8"], json!({})),
-            span_node(text, "b3", NodeKind::Bunsetsu, vec![[15, 19]], Some("t9"), vec!["t9", "t10", "t11"], json!({})),
-            span_node(text, "b4", NodeKind::Bunsetsu, vec![[19, 24]], Some("t13"), vec!["t12", "t13", "t14", "t15"], json!({})),
-            span_node(text, "b5", NodeKind::Bunsetsu, vec![[24, 27]], Some("t17"), vec!["t16", "t17", "t18"], json!({})),
-            span_node(text, "b6", NodeKind::Bunsetsu, vec![[27, 31]], Some("t19"), vec!["t19", "t20", "t21"], json!({})),
+            tok_node(
+                text,
+                "t0",
+                [0, 2],
+                json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t1",
+                [2, 3],
+                json!({"pos": "ADP", "tag": "助詞-係助詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t2",
+                [3, 4],
+                json!({"pos": "PUNCT", "tag": "補助記号-括弧開", "bunsetu_position": "NO_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t3",
+                [4, 7],
+                json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t4",
+                [7, 8],
+                json!({"pos": "AUX", "tag": "助動詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t5",
+                [8, 9],
+                json!({"pos": "PUNCT", "tag": "補助記号-句点", "bunsetu_position": "NO_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t6",
+                [9, 13],
+                json!({"pos": "ADJ", "tag": "形容詞-一般", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t7",
+                [13, 14],
+                json!({"pos": "PUNCT", "tag": "補助記号-括弧閉", "bunsetu_position": "NO_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t8",
+                [14, 15],
+                json!({"pos": "ADP", "tag": "助詞-格助詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t9",
+                [15, 17],
+                json!({"pos": "VERB", "tag": "動詞-一般", "lemma": "話す", "bunsetu_position": "ROOT"}),
+            ),
+            tok_node(
+                text,
+                "t10",
+                [17, 18],
+                json!({"pos": "AUX", "tag": "助動詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t11",
+                [18, 19],
+                json!({"pos": "PUNCT", "tag": "補助記号-句点", "bunsetu_position": "NO_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t12",
+                [19, 20],
+                json!({"pos": "PUNCT", "tag": "補助記号-括弧開", "bunsetu_position": "NO_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t13",
+                [20, 22],
+                json!({"pos": "VERB", "tag": "動詞-一般", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t14",
+                [22, 23],
+                json!({"pos": "PART", "tag": "助詞-終助詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t15",
+                [23, 24],
+                json!({"pos": "PUNCT", "tag": "補助記号-括弧閉", "bunsetu_position": "NO_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t16",
+                [24, 25],
+                json!({"pos": "PUNCT", "tag": "補助記号-括弧開", "bunsetu_position": "NO_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t17",
+                [25, 26],
+                json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t18",
+                [26, 27],
+                json!({"pos": "ADP", "tag": "助詞-格助詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t19",
+                [27, 29],
+                json!({"pos": "VERB", "tag": "動詞-一般", "bunsetu_position": "ROOT"}),
+            ),
+            tok_node(
+                text,
+                "t20",
+                [29, 30],
+                json!({"pos": "SCONJ", "tag": "助詞-接続助詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t21",
+                [30, 31],
+                json!({"pos": "PUNCT", "tag": "補助記号-括弧閉", "bunsetu_position": "NO_HEAD"}),
+            ),
+            span_node(
+                text,
+                "b0",
+                NodeKind::Bunsetsu,
+                vec![[0, 3]],
+                Some("t0"),
+                vec!["t0", "t1"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b1",
+                NodeKind::Bunsetsu,
+                vec![[3, 9]],
+                Some("t3"),
+                vec!["t2", "t3", "t4", "t5"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b2",
+                NodeKind::Bunsetsu,
+                vec![[9, 15]],
+                Some("t6"),
+                vec!["t6", "t7", "t8"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b3",
+                NodeKind::Bunsetsu,
+                vec![[15, 19]],
+                Some("t9"),
+                vec!["t9", "t10", "t11"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b4",
+                NodeKind::Bunsetsu,
+                vec![[19, 24]],
+                Some("t13"),
+                vec!["t12", "t13", "t14", "t15"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b5",
+                NodeKind::Bunsetsu,
+                vec![[24, 27]],
+                Some("t17"),
+                vec!["t16", "t17", "t18"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b6",
+                NodeKind::Bunsetsu,
+                vec![[27, 31]],
+                Some("t19"),
+                vec!["t19", "t20", "t21"],
+                json!({}),
+            ),
             // 复现 p06 截断：引号内句号把外层句切为 s0、s1；复现 novel-12：两个相邻对话被合成一个 s2
-            span_node(text, "s0", NodeKind::Sentence, vec![[0, 9]], Some("t3"), vec!["t0", "t1", "t2", "t3", "t4", "t5"], json!({})),
-            span_node(text, "s1", NodeKind::Sentence, vec![[9, 19]], Some("t9"), vec!["t6", "t7", "t8", "t9", "t10", "t11"], json!({})),
-            span_node(text, "s2", NodeKind::Sentence, vec![[19, 31]], Some("t19"), vec!["t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21"], json!({})),
+            span_node(
+                text,
+                "s0",
+                NodeKind::Sentence,
+                vec![[0, 9]],
+                Some("t3"),
+                vec!["t0", "t1", "t2", "t3", "t4", "t5"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "s1",
+                NodeKind::Sentence,
+                vec![[9, 19]],
+                Some("t9"),
+                vec!["t6", "t7", "t8", "t9", "t10", "t11"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "s2",
+                NodeKind::Sentence,
+                vec![[19, 31]],
+                Some("t19"),
+                vec![
+                    "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21",
+                ],
+                json!({}),
+            ),
         ],
         vec![
             // 复现 s05 错误：外层「女性は」错误挂入引号内「初めてだ」
@@ -512,7 +812,12 @@ fn l7_reconstructs_quote_scopes_logical_sentences_clauses_and_quote_scope_case_c
         .all(|s| s.kind == QuoteScopeKind::Quote));
 
     // 逻辑句重整：外层句合并为 1 句（[0, 19]），相邻对话切分为 2 句（[19, 24] 与 [24, 31]），共 3 个逻辑句
-    assert_eq!(doc.phrase.logical_sentences.len(), 3, "{:?}", doc.phrase.logical_sentences);
+    assert_eq!(
+        doc.phrase.logical_sentences.len(),
+        3,
+        "{:?}",
+        doc.phrase.logical_sentences
+    );
     assert_eq!(doc.phrase.logical_sentences[0].char_range, [0, 19]);
     assert!(doc.phrase.logical_sentences[0].reconstructed);
     assert_eq!(doc.phrase.logical_sentences[1].char_range, [19, 24]);
@@ -567,24 +872,134 @@ fn l7_derives_modifications_coordination_compound_case_override_and_inversion_bl
     let ginza = build_ginza_artifact(
         text,
         vec![
-            tok_node(text, "t0", [0, 3], json!({"pos": "ADJ", "tag": "名詞-普通名詞-形状詞可能", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t1", [3, 4], json!({"pos": "AUX", "tag": "助動詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t2", [4, 6], json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t3", [6, 7], json!({"pos": "ADP", "tag": "助詞-格助詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t4", [7, 9], json!({"pos": "ADJ", "tag": "形状詞-一般", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t5", [9, 10], json!({"pos": "AUX", "tag": "助動詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t6", [10, 12], json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(text, "t7", [12, 13], json!({"pos": "ADP", "tag": "助詞-格助詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t8", [13, 15], json!({"pos": "VERB", "tag": "動詞-一般", "bunsetu_position": "CONT"})),
-            tok_node(text, "t9", [15, 16], json!({"pos": "SCONJ", "tag": "助詞-接続助詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(text, "t10", [16, 19], json!({"pos": "VERB", "tag": "動詞-一般", "bunsetu_position": "ROOT"})),
-            tok_node(text, "t11", [19, 20], json!({"pos": "PUNCT", "tag": "補助記号-句点", "bunsetu_position": "NO_HEAD"})),
-            span_node(text, "b0", NodeKind::Bunsetsu, vec![[0, 4]], Some("t0"), vec!["t0", "t1"], json!({})),
-            span_node(text, "b1", NodeKind::Bunsetsu, vec![[4, 7]], Some("t2"), vec!["t2", "t3"], json!({})),
-            span_node(text, "b2", NodeKind::Bunsetsu, vec![[7, 10]], Some("t4"), vec!["t4", "t5"], json!({})),
-            span_node(text, "b3", NodeKind::Bunsetsu, vec![[10, 16]], Some("t6"), vec!["t6", "t7", "t8", "t9"], json!({})),
-            span_node(text, "b4", NodeKind::Bunsetsu, vec![[16, 20]], Some("t10"), vec!["t10", "t11"], json!({})),
-            span_node(text, "s0", NodeKind::Sentence, vec![[0, 20]], Some("t10"), vec!["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10", "t11"], json!({})),
+            tok_node(
+                text,
+                "t0",
+                [0, 3],
+                json!({"pos": "ADJ", "tag": "名詞-普通名詞-形状詞可能", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t1",
+                [3, 4],
+                json!({"pos": "AUX", "tag": "助動詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t2",
+                [4, 6],
+                json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t3",
+                [6, 7],
+                json!({"pos": "ADP", "tag": "助詞-格助詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t4",
+                [7, 9],
+                json!({"pos": "ADJ", "tag": "形状詞-一般", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t5",
+                [9, 10],
+                json!({"pos": "AUX", "tag": "助動詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t6",
+                [10, 12],
+                json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t7",
+                [12, 13],
+                json!({"pos": "ADP", "tag": "助詞-格助詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t8",
+                [13, 15],
+                json!({"pos": "VERB", "tag": "動詞-一般", "bunsetu_position": "CONT"}),
+            ),
+            tok_node(
+                text,
+                "t9",
+                [15, 16],
+                json!({"pos": "SCONJ", "tag": "助詞-接続助詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                text,
+                "t10",
+                [16, 19],
+                json!({"pos": "VERB", "tag": "動詞-一般", "bunsetu_position": "ROOT"}),
+            ),
+            tok_node(
+                text,
+                "t11",
+                [19, 20],
+                json!({"pos": "PUNCT", "tag": "補助記号-句点", "bunsetu_position": "NO_HEAD"}),
+            ),
+            span_node(
+                text,
+                "b0",
+                NodeKind::Bunsetsu,
+                vec![[0, 4]],
+                Some("t0"),
+                vec!["t0", "t1"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b1",
+                NodeKind::Bunsetsu,
+                vec![[4, 7]],
+                Some("t2"),
+                vec!["t2", "t3"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b2",
+                NodeKind::Bunsetsu,
+                vec![[7, 10]],
+                Some("t4"),
+                vec!["t4", "t5"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b3",
+                NodeKind::Bunsetsu,
+                vec![[10, 16]],
+                Some("t6"),
+                vec!["t6", "t7", "t8", "t9"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "b4",
+                NodeKind::Bunsetsu,
+                vec![[16, 20]],
+                Some("t10"),
+                vec!["t10", "t11"],
+                json!({}),
+            ),
+            span_node(
+                text,
+                "s0",
+                NodeKind::Sentence,
+                vec![[0, 20]],
+                Some("t10"),
+                vec![
+                    "t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10", "t11",
+                ],
+                json!({}),
+            ),
         ],
         vec![
             dep_rel("r0", "t0", Some("t2"), "acl"),
@@ -644,17 +1059,84 @@ fn l7_derives_modifications_coordination_compound_case_override_and_inversion_bl
     let inv_ginza = build_ginza_artifact(
         inv_text,
         vec![
-            tok_node(inv_text, "t0", [0, 2], json!({"pos": "ADJ", "tag": "形容詞-非自立可能", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(inv_text, "t1", [2, 4], json!({"pos": "PART", "tag": "助詞-終助詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(inv_text, "t2", [4, 5], json!({"pos": "PUNCT", "tag": "補助記号-読点", "bunsetu_position": "NO_HEAD"})),
-            tok_node(inv_text, "t3", [5, 8], json!({"pos": "VERB", "tag": "動詞-一般", "bunsetu_position": "SEM_HEAD"})),
-            tok_node(inv_text, "t4", [8, 9], json!({"pos": "AUX", "tag": "助動詞", "bunsetu_position": "SYN_HEAD"})),
-            tok_node(inv_text, "t5", [9, 10], json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "ROOT"})),
-            tok_node(inv_text, "t6", [10, 11], json!({"pos": "PUNCT", "tag": "補助記号-句点", "bunsetu_position": "NO_HEAD"})),
-            span_node(inv_text, "b0", NodeKind::Bunsetsu, vec![[0, 5]], Some("t0"), vec!["t0", "t1", "t2"], json!({})),
-            span_node(inv_text, "b1", NodeKind::Bunsetsu, vec![[5, 9]], Some("t3"), vec!["t3", "t4"], json!({})),
-            span_node(inv_text, "b2", NodeKind::Bunsetsu, vec![[9, 11]], Some("t5"), vec!["t5", "t6"], json!({})),
-            span_node(inv_text, "s0", NodeKind::Sentence, vec![[0, 11]], Some("t5"), vec!["t0", "t1", "t2", "t3", "t4", "t5", "t6"], json!({})),
+            tok_node(
+                inv_text,
+                "t0",
+                [0, 2],
+                json!({"pos": "ADJ", "tag": "形容詞-非自立可能", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                inv_text,
+                "t1",
+                [2, 4],
+                json!({"pos": "PART", "tag": "助詞-終助詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                inv_text,
+                "t2",
+                [4, 5],
+                json!({"pos": "PUNCT", "tag": "補助記号-読点", "bunsetu_position": "NO_HEAD"}),
+            ),
+            tok_node(
+                inv_text,
+                "t3",
+                [5, 8],
+                json!({"pos": "VERB", "tag": "動詞-一般", "bunsetu_position": "SEM_HEAD"}),
+            ),
+            tok_node(
+                inv_text,
+                "t4",
+                [8, 9],
+                json!({"pos": "AUX", "tag": "助動詞", "bunsetu_position": "SYN_HEAD"}),
+            ),
+            tok_node(
+                inv_text,
+                "t5",
+                [9, 10],
+                json!({"pos": "NOUN", "tag": "名詞-普通名詞-一般", "bunsetu_position": "ROOT"}),
+            ),
+            tok_node(
+                inv_text,
+                "t6",
+                [10, 11],
+                json!({"pos": "PUNCT", "tag": "補助記号-句点", "bunsetu_position": "NO_HEAD"}),
+            ),
+            span_node(
+                inv_text,
+                "b0",
+                NodeKind::Bunsetsu,
+                vec![[0, 5]],
+                Some("t0"),
+                vec!["t0", "t1", "t2"],
+                json!({}),
+            ),
+            span_node(
+                inv_text,
+                "b1",
+                NodeKind::Bunsetsu,
+                vec![[5, 9]],
+                Some("t3"),
+                vec!["t3", "t4"],
+                json!({}),
+            ),
+            span_node(
+                inv_text,
+                "b2",
+                NodeKind::Bunsetsu,
+                vec![[9, 11]],
+                Some("t5"),
+                vec!["t5", "t6"],
+                json!({}),
+            ),
+            span_node(
+                inv_text,
+                "s0",
+                NodeKind::Sentence,
+                vec![[0, 11]],
+                Some("t5"),
+                vec!["t0", "t1", "t2", "t3", "t4", "t5", "t6"],
+                json!({}),
+            ),
         ],
         vec![
             // 复现 novel-23 错误：いい以 acl 挂向右侧体言 系
@@ -727,12 +1209,19 @@ fn l7_live_ginza_end_to_end_verification() {
     assert!(
         doc1.external_sources
             .iter()
-            .any(|s| s.provider.id == "ginza" && s.nodes.iter().any(|n| n.kind == NodeKind::BasicPhrase)),
+            .any(|s| s.provider.id == "ginza"
+                && s.nodes.iter().any(|n| n.kind == NodeKind::BasicPhrase)),
         "真实 GiNZA 适配器应输出 BasicPhrase 节点"
     );
     let outer1 = targets1["outer_targets"].as_array().unwrap();
-    let surfaces1: Vec<&str> = outer1.iter().filter_map(|t| t["surface"].as_str()).collect();
-    assert!(!surfaces1.contains(&"とご"), "禁止跨界拼接 とご: {surfaces1:?}");
+    let surfaces1: Vec<&str> = outer1
+        .iter()
+        .filter_map(|t| t["surface"].as_str())
+        .collect();
+    assert!(
+        !surfaces1.contains(&"とご"),
+        "禁止跨界拼接 とご: {surfaces1:?}"
+    );
     let osumitsuki = outer1.iter().find(|t| t["surface"] == "お墨付き").unwrap();
     assert_eq!(osumitsuki["pos_evidence"][0].as_str(), Some("名詞"));
 
@@ -762,12 +1251,16 @@ fn l7_live_ginza_end_to_end_verification() {
         .iter()
         .filter_map(|t| t["surface"].as_str())
         .collect();
-    assert!(outer2.contains(&"対戦中"), "対戦中应保持整体查词目标: {outer2:?}");
+    assert!(
+        outer2.contains(&"対戦中"),
+        "対戦中应保持整体查词目标: {outer2:?}"
+    );
     assert!(
         doc2.morphology
             .chains
             .iter()
-            .any(|c| c.surface_form == "基本的な" && c.operators.iter().any(|op| op.kind == "attributive_na")),
+            .any(|c| c.surface_form == "基本的な"
+                && c.operators.iter().any(|op| op.kind == "attributive_na")),
         "真实 GiNZA 下「基本的な」应在 L4 连成完整链"
     );
 
@@ -779,7 +1272,10 @@ fn l7_live_ginza_end_to_end_verification() {
         .iter()
         .filter_map(|t| t["surface"].as_str())
         .collect();
-    assert!(outer3.contains(&"だから"), "真实 GiNZA 下 だから 应进入 outer_targets: {outer3:?}");
+    assert!(
+        outer3.contains(&"だから"),
+        "真实 GiNZA 下 だから 应进入 outer_targets: {outer3:?}"
+    );
     assert!(doc3.phrase.token_identities.iter().any(|ti| {
         doc3.morphemes[ti.morpheme_index].surface == "は"
             && ti.identity.ud_pos == UdPos::Adp
@@ -831,8 +1327,9 @@ fn l7_live_ginza_end_to_end_verification() {
     );
 
     // 6. 含动词 compound 审查拆分（「投げ出すわけにはいかないが、」）
-    let (doc6, _) =
-        enrich_and_targets("引き受けた以上、途中で投げ出すわけにはいかないが、必ず成功するとは限らない。");
+    let (doc6, _) = enrich_and_targets(
+        "引き受けた以上、途中で投げ出すわけにはいかないが、必ず成功するとは限らない。",
+    );
     assert!(
         doc6.phrase.bunsetsu.iter().any(|b| {
             b.adjustments
@@ -955,11 +1452,10 @@ fn l7_live_ginza_end_to_end_verification() {
         "「漂白されてっちゃう」应识别 contracted_te_iku 算子"
     );
     assert!(
-        doc9b
-            .morphology
-            .chains
+        doc9b.morphology.chains.iter().any(|c| c
+            .operators
             .iter()
-            .any(|c| c.operators.iter().any(|op| op.kind == "contracted_te_shimau")),
+            .any(|op| op.kind == "contracted_te_shimau")),
         "「漂白されてっちゃう」应串联 contracted_te_shimau 算子"
     );
     let outer9b: Vec<&str> = targets9b["outer_targets"]
@@ -973,8 +1469,7 @@ fn l7_live_ginza_end_to_end_verification() {
     let (doc9c, _) = enrich_and_targets("わたし、やばじゃない？");
     assert!(
         doc9c.morphology.chains.iter().any(|c| {
-            c.surface_form == "やばじゃない"
-                && c.operators.iter().any(|op| op.kind == "negative")
+            c.surface_form == "やばじゃない" && c.operators.iter().any(|op| op.kind == "negative")
         }),
         "口语「やばじゃない」应在 L4 合并为否定链"
     );
@@ -987,7 +1482,10 @@ fn l7_live_ginza_end_to_end_verification() {
         .iter()
         .filter_map(|t| t["surface"].as_str())
         .collect();
-    assert!(outer10a.contains(&"でも"), "孤立「でも」应保留为 outer_target: {outer10a:?}");
+    assert!(
+        outer10a.contains(&"でも"),
+        "孤立「でも」应保留为 outer_target: {outer10a:?}"
+    );
 
     let (_, targets10b) = enrich_and_targets("怒るでもなく、泣くでもなく。");
     let outer10b: Vec<&str> = targets10b["outer_targets"]
@@ -1014,8 +1512,9 @@ fn l7_live_ginza_end_to_end_verification() {
     );
 
     // 11. 動詞連用形＋名詞 复合名词（居場所、買い物/食べ物）与形容词连用中止「なく、」
-    let (doc11, targets11) =
-        enrich_and_targets("友達付き合いでやらかしちゃったせいで、学校に居場所がなく、ぼっちまっしぐら。");
+    let (doc11, targets11) = enrich_and_targets(
+        "友達付き合いでやらかしちゃったせいで、学校に居場所がなく、ぼっちまっしぐら。",
+    );
     let slice_chars = |range: [usize; 2]| -> String {
         doc11
             .text
@@ -1062,11 +1561,10 @@ fn l7_live_ginza_end_to_end_verification() {
     assert_eq!(slice_chars(ibasho_b.head_morpheme_range), "居場所");
 
     assert!(
-        doc11
-            .phrase
-            .clauses
+        doc11.phrase.clauses.iter().all(|c| !c
+            .text_ranges
             .iter()
-            .all(|c| !c.text_ranges.iter().any(|&r| slice_chars(r).ends_with("学校に居"))),
+            .any(|&r| slice_chars(r).ends_with("学校に居"))),
         "不应再切出畸形小句「せいで、学校に居」: {:?}",
         doc11.phrase.clauses
     );
@@ -1081,7 +1579,12 @@ fn l7_live_ginza_end_to_end_verification() {
             .case_relations
             .iter()
             .find(|cr| slice_chars(cr.argument_char_range).contains(arg_surface))
-            .unwrap_or_else(|| panic!("缺少「{arg_surface}」格关系: {:?}", doc11.phrase.case_relations));
+            .unwrap_or_else(|| {
+                panic!(
+                    "缺少「{arg_surface}」格关系: {:?}",
+                    doc11.phrase.case_relations
+                )
+            });
         assert_eq!(cr.role, expected_role);
         if arg_surface != "友達付き合い" {
             assert_eq!(
@@ -1120,7 +1623,10 @@ fn l7_live_ginza_end_to_end_verification() {
         .find(|b| slice12(b.char_range) == "進んでゆく。")
         .expect("「進んで」与「ゆく。」应合并为单一文节「進んでゆく。」");
     assert_eq!(slice12(susunde_yuku.head_morpheme_range), "進ん");
-    assert!(susunde_yuku.is_predicate, "合并后的「進んでゆく。」应判为谓语");
+    assert!(
+        susunde_yuku.is_predicate,
+        "合并后的「進んでゆく。」应判为谓语"
+    );
     assert_eq!(
         susunde_yuku.dep_label.as_deref(),
         Some("ROOT"),
@@ -1235,7 +1741,11 @@ fn l7_live_ginza_end_to_end_verification() {
             .collect()
     };
     assert!(
-        !doc15.phrase.case_relations.iter().any(|cr| cr.marker_surface == "による"),
+        !doc15
+            .phrase
+            .case_relations
+            .iter()
+            .any(|cr| cr.marker_surface == "による"),
         "「武力による」不应被挂入 BasicCaseRelation: {:?}",
         doc15.phrase.case_relations
     );
@@ -1279,19 +1789,41 @@ fn l7_live_ginza_end_to_end_verification() {
         .coordinations
         .iter()
         .map(|c| {
-            let l = doc15.phrase.bunsetsu.iter().find(|b| b.id == c.left_bunsetsu_id).unwrap();
-            let r = doc15.phrase.bunsetsu.iter().find(|b| b.id == c.right_bunsetsu_id).unwrap();
-            (slice15(l.char_range), slice15(r.char_range), c.marker_surface.clone())
+            let l = doc15
+                .phrase
+                .bunsetsu
+                .iter()
+                .find(|b| b.id == c.left_bunsetsu_id)
+                .unwrap();
+            let r = doc15
+                .phrase
+                .bunsetsu
+                .iter()
+                .find(|b| b.id == c.right_bunsetsu_id)
+                .unwrap();
+            (
+                slice15(l.char_range),
+                slice15(r.char_range),
+                c.marker_surface.clone(),
+            )
         })
         .collect();
     assert!(
-        coord_edges15.iter().any(|(l, r, m)| l == "正義と" && r == "秩序を" && m.as_deref() == Some("と")),
+        coord_edges15
+            .iter()
+            .any(|(l, r, m)| l == "正義と" && r == "秩序を" && m.as_deref() == Some("と")),
         "「正義と -> 秩序を」应产出邻近并列链接: {coord_edges15:?}"
     );
     assert!(
-        coord_edges15.iter().any(|(l, r, m)| l == "戦争と、" && r == "威嚇" && m.as_deref() == Some("と"))
-            && coord_edges15.iter().any(|(l, r, _)| l == "威嚇" && r == "又は")
-            && coord_edges15.iter().any(|(l, r, _)| l == "又は" && r == "行使は、"),
+        coord_edges15
+            .iter()
+            .any(|(l, r, m)| l == "戦争と、" && r == "威嚇" && m.as_deref() == Some("と"))
+            && coord_edges15
+                .iter()
+                .any(|(l, r, _)| l == "威嚇" && r == "又は")
+            && coord_edges15
+                .iter()
+                .any(|(l, r, _)| l == "又は" && r == "行使は、"),
         "「戦争と、-> 威嚇 -> 又は -> 行使は、」应产出相邻并列链接: {coord_edges15:?}"
     );
 
@@ -1364,7 +1896,10 @@ fn l7_live_ginza_end_to_end_verification() {
         .phrase
         .modifications
         .iter()
-        .find(|m| m.method == ModificationMethod::AdnominalClause && slice17(m.modifier_range).contains("努めてゐる"))
+        .find(|m| {
+            m.method == ModificationMethod::AdnominalClause
+                && slice17(m.modifier_range).contains("努めてゐる")
+        })
         .expect("应存在「努めてゐる -> 国際社会」连体修饰");
     let tsutome_full: String = tsutometeiru_mod
         .modifier_constituent_ranges
@@ -1470,8 +2005,18 @@ fn l7_live_ginza_end_to_end_verification() {
     );
     assert!(
         doc19.phrase.coordinations.iter().any(|c| {
-            let l = doc19.phrase.bunsetsu.iter().find(|b| b.id == c.left_bunsetsu_id).unwrap();
-            let r = doc19.phrase.bunsetsu.iter().find(|b| b.id == c.right_bunsetsu_id).unwrap();
+            let l = doc19
+                .phrase
+                .bunsetsu
+                .iter()
+                .find(|b| b.id == c.left_bunsetsu_id)
+                .unwrap();
+            let r = doc19
+                .phrase
+                .bunsetsu
+                .iter()
+                .find(|b| b.id == c.right_bunsetsu_id)
+                .unwrap();
             slice19(l.char_range) == "国民投票" && slice19(r.char_range) == "又は"
         }),
         "第九十六条应产出「国民投票 -> 又は」相邻并列链接: {:?}",

@@ -183,7 +183,13 @@ fn p01_p03_full_context_preserves_canonical_queries_and_components() {
         .unwrap();
         let document: readux_construction::model::UnifiedDocument =
             serde_json::from_value(raw["unit"]["document"].clone()).unwrap();
-        let group = targets::build(&dictionary, &document.pre_l9_view(), [0, document.characters], &[]).unwrap();
+        let group = targets::build(
+            &dictionary,
+            &document.pre_l9_view(),
+            [0, document.characters],
+            &[],
+        )
+        .unwrap();
         let expected: &[(&str, &str)] = match sample {
             "p01" => &[
                 ("成立した", "成立する"),
@@ -408,8 +414,15 @@ fn sahen_query_object_covers_the_body_conjugation_and_retains_noun_fallback() {
         ("力説している。", [0, 4], "て"),
     ] {
         let (_, raw) = analyze(&service, text);
-        let document: readux_construction::model::UnifiedDocument = serde_json::from_value(raw).unwrap();
-        let group = targets::build(&dictionary, &document.pre_l9_view(), [0, document.characters], &[]).unwrap();
+        let document: readux_construction::model::UnifiedDocument =
+            serde_json::from_value(raw).unwrap();
+        let group = targets::build(
+            &dictionary,
+            &document.pre_l9_view(),
+            [0, document.characters],
+            &[],
+        )
+        .unwrap();
         let target = group
             .outer_targets
             .iter()
@@ -530,7 +543,13 @@ fn nominalization_suffix_is_functional_and_queries_adjective_lemma() {
     assert_eq!(chain.core_morpheme_indices.len(), 1);
     assert_eq!(chain.final_state.category, "名詞");
     let dictionary = DictionaryEngine::new(root.join("data/dicts")).unwrap();
-    let group = targets::build(&dictionary, &document.pre_l9_view(), [0, document.characters], &[]).unwrap();
+    let group = targets::build(
+        &dictionary,
+        &document.pre_l9_view(),
+        [0, document.characters],
+        &[],
+    )
+    .unwrap();
     let target = group
         .outer_targets
         .iter()

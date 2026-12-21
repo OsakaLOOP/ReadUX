@@ -646,9 +646,11 @@ impl AnalysisService {
                             .ok_or_else(|| "正文范围已释放，请重新请求该范围".to_string())?
                     }
                 };
-                let mut result =
-                    self.engine
-                        .query_indexed_group(&group, &target_id, selected_form.as_deref())?;
+                let mut result = self.engine.query_indexed_group(
+                    &group,
+                    &target_id,
+                    selected_form.as_deref(),
+                )?;
                 result["target"] = json!({"session_id": session_id, "text_version": text_version, "generation": generation, "unit_id": unit_id, "artifact_revision": artifact_revision, "target_id": target_id});
                 Ok(result)
             }
@@ -675,8 +677,9 @@ impl AnalysisService {
                 }];
                 self.engine.query(None, None, &forms, None)
             }
-            Request::FrozenStatus => serde_json::to_value(self.engine.frozen.stats()?)
-                .map_err(|error| error.to_string()),
+            Request::FrozenStatus => {
+                serde_json::to_value(self.engine.frozen.stats()?).map_err(|error| error.to_string())
+            }
             Request::ListFrozenPacks => serde_json::to_value(self.engine.frozen.list_packs()?)
                 .map_err(|error| error.to_string()),
             Request::ImportFrozenSources {

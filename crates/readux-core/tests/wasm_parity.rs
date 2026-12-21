@@ -1,12 +1,10 @@
 //! 桌面端（SQLite DictionaryEngine + 文件系统）与 WASM 核心（KdictEngine + 内存流）一致性测试。
 
+use readux_construction::unify;
 use readux_core::{
     dictionary::{
-        bundle,
-        kdict::KdictEngine,
-        lookup::DictionaryEngine,
-        target_source::DictionaryTargetSource,
-        targets,
+        bundle, kdict::KdictEngine, lookup::DictionaryEngine,
+        target_source::DictionaryTargetSource, targets,
     },
     document_plan::DocumentPlan,
     fingerprint::{
@@ -16,7 +14,6 @@ use readux_core::{
     output,
     reader_markdown::compile_analysis_text,
 };
-use readux_construction::unify;
 use readux_nlp::{
     model::{ProviderMetadata, ProviderToken, QueryForm, SourceAnalysis, SourceRun},
     prepare::prepare_text,
@@ -38,7 +35,13 @@ fn workspace_root() -> PathBuf {
         .to_path_buf()
 }
 
-fn build_token(index: usize, surface: &str, char_range: [usize; 2], byte_range: [usize; 2], raw: &str) -> ProviderToken {
+fn build_token(
+    index: usize,
+    surface: &str,
+    char_range: [usize; 2],
+    byte_range: [usize; 2],
+    raw: &str,
+) -> ProviderToken {
     ProviderToken {
         index,
         surface: surface.into(),
@@ -155,9 +158,16 @@ fn starter_kdict_engine_matches_desktop_sqlite_engine() {
             &[],
         );
         let w_lookup = wasm_kdict.lookup_matrix_profiled(q, Some(q), None, None, None, &[]);
-        assert_eq!(d_lookup.selected_form_id, w_lookup.selected_form_id, "form id {q}");
+        assert_eq!(
+            d_lookup.selected_form_id, w_lookup.selected_form_id,
+            "form id {q}"
+        );
         assert_eq!(d_lookup.forms.len(), w_lookup.forms.len(), "forms len {q}");
-        assert_eq!(d_lookup.entries.len(), w_lookup.entries.len(), "entries len {q}");
+        assert_eq!(
+            d_lookup.entries.len(),
+            w_lookup.entries.len(),
+            "entries len {q}"
+        );
         for (de, we) in d_lookup.entries.iter().zip(&w_lookup.entries) {
             assert_eq!(de.headword, we.headword);
             assert_eq!(de.reading, we.reading);
@@ -237,6 +247,12 @@ fn paragraph_fingerprint_and_plan_consistency() {
     assert_ne!(para_sha256(&n1), para_sha256(&n2));
     let dist_similar = hamming_distance(para_simhash(&n1), para_simhash(&n2));
     let dist_unrelated = hamming_distance(para_simhash(&n1), para_simhash(&n3));
-    assert!(dist_similar <= 12, "expected similar hamming distance <= 12, got {dist_similar}");
-    assert!(dist_unrelated >= 20, "expected unrelated hamming distance >= 20, got {dist_unrelated}");
+    assert!(
+        dist_similar <= 12,
+        "expected similar hamming distance <= 12, got {dist_similar}"
+    );
+    assert!(
+        dist_unrelated >= 20,
+        "expected unrelated hamming distance >= 20, got {dist_unrelated}"
+    );
 }

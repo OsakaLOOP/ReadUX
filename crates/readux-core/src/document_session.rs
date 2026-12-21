@@ -12,10 +12,7 @@ use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
-    sync::{
-        atomic::Ordering,
-        Arc, Condvar, Mutex,
-    },
+    sync::{atomic::Ordering, Arc, Condvar, Mutex},
     thread::JoinHandle,
     time::{Duration, Instant},
 };
@@ -182,10 +179,12 @@ impl Session {
             .iter()
             .any(|idx| priority_slice.contains(idx));
         let all_finished = !self.paused
-            && self
-                .order
-                .iter()
-                .all(|&i| !matches!(self.units[i].stage, UnitStage::Pending | UnitStage::Processing));
+            && self.order.iter().all(|&i| {
+                !matches!(
+                    self.units[i].stage,
+                    UnitStage::Pending | UnitStage::Processing
+                )
+            });
         if force_urgent || touches_priority || all_finished {
             self.urgent_push = true;
             self.pending_remote_since = None;
@@ -487,7 +486,10 @@ impl State {
                 continue;
             }
             let core_count = session.core_priority_count.min(session.order.len());
-            let priority_count = session.priority_count.min(session.order.len()).max(core_count);
+            let priority_count = session
+                .priority_count
+                .min(session.order.len())
+                .max(core_count);
             let core = &session.order[..core_count];
             let prefetch = &session.order[core_count..priority_count];
             let rest = &session.order[priority_count..];
@@ -1070,9 +1072,9 @@ impl DocumentSessions {
                     u.anchor.char_range[0] - u.context_range[0],
                     u.anchor.char_range[1] - u.context_range[0],
                 ];
-                if let Ok(Some((doc, lookup))) =
-                    self.engine
-                        .load_cached_complete_unit(&prepared, &routing, unit_range)
+                if let Ok(Some((doc, lookup))) = self
+                    .engine
+                    .load_cached_complete_unit(&prepared, &routing, unit_range)
                 {
                     hydrated.push((idx, doc, lookup));
                 } else {
@@ -1759,7 +1761,10 @@ mod tests {
         let access = sessions
             .lookup_access("session", &text_version, 1, &unit_id, 3)
             .unwrap();
-        assert!(matches!(access, LookupAccess::ReloadFromCache { index: 0, .. }));
+        assert!(matches!(
+            access,
+            LookupAccess::ReloadFromCache { index: 0, .. }
+        ));
         assert!(sessions
             .lookup("session", &text_version, 1, &unit_id, 3)
             .is_err());

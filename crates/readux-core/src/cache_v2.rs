@@ -358,9 +358,8 @@ fn evict_if_needed(conn: &mut Connection, max_bytes: i64) {
         if excess <= 0 {
             break;
         }
-        let sql = format!(
-            "SELECT key, byte_size FROM {table} ORDER BY last_accessed_at ASC LIMIT 256"
-        );
+        let sql =
+            format!("SELECT key, byte_size FROM {table} ORDER BY last_accessed_at ASC LIMIT 256");
         let victims: Vec<(String, i64)> = tx
             .prepare(&sql)
             .ok()
@@ -413,7 +412,10 @@ impl CacheV2Store {
                 true
             }
             Err(err) => {
-                log::warn!("cache-v2.sqlite 初始化失败，尝试清理重建（{}）：{err}", path.display());
+                log::warn!(
+                    "cache-v2.sqlite 初始化失败，尝试清理重建（{}）：{err}",
+                    path.display()
+                );
                 remove_corrupt_sqlite_files(path);
                 match open_and_init(path) {
                     Ok(conn) => {
@@ -421,7 +423,10 @@ impl CacheV2Store {
                         true
                     }
                     Err(retry_err) => {
-                        log::warn!("cache-v2.sqlite 重建失败（{}）：{retry_err}", path.display());
+                        log::warn!(
+                            "cache-v2.sqlite 重建失败（{}）：{retry_err}",
+                            path.display()
+                        );
                         false
                     }
                 }
@@ -431,7 +436,11 @@ impl CacheV2Store {
             let (tx, rx) = mpsc::sync_channel::<WriteOp>(128);
             let writer_path = path.to_path_buf();
             let handle = std::thread::spawn(move || writer_loop(writer_path, rx, max_bytes));
-            (Some(SqliteReadPool::new(path.to_path_buf())), Some(tx), Some(handle))
+            (
+                Some(SqliteReadPool::new(path.to_path_buf())),
+                Some(tx),
+                Some(handle),
+            )
         } else {
             (None, None, None)
         };
@@ -480,7 +489,8 @@ impl CacheV2Store {
             let mut stmt = conn
                 .prepare_cached("SELECT payload FROM linguistic_units WHERE key = ?1")
                 .ok()?;
-            stmt.query_row([b_key], |row| row.get::<_, Vec<u8>>(0)).ok()?
+            stmt.query_row([b_key], |row| row.get::<_, Vec<u8>>(0))
+                .ok()?
         };
         let doc = decode_layer_b(&compressed)?;
         if let Some(tx) = &self.writer_tx {
@@ -500,7 +510,8 @@ impl CacheV2Store {
             let mut stmt = conn
                 .prepare_cached("SELECT payload FROM lookup_groups WHERE key = ?1")
                 .ok()?;
-            stmt.query_row([c_key], |row| row.get::<_, Vec<u8>>(0)).ok()?
+            stmt.query_row([c_key], |row| row.get::<_, Vec<u8>>(0))
+                .ok()?
         };
         let group = decode_layer_c(&compressed)?;
         if let Some(tx) = &self.writer_tx {

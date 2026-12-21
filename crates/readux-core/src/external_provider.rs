@@ -267,7 +267,10 @@ impl CloudSseInferenceClient {
             .read_line(&mut status_line)
             .map_err(|e| format!("云端流式响应头读取失败：{e}"))?;
         if !status_line.contains(" 200 ") {
-            return Err(format!("云端流式端点返回非 200 状态：{}", status_line.trim()));
+            return Err(format!(
+                "云端流式端点返回非 200 状态：{}",
+                status_line.trim()
+            ));
         }
         let mut chunked = false;
         loop {
@@ -291,7 +294,8 @@ impl CloudSseInferenceClient {
             index_by_id.insert(u.unit_id.as_str(), u.unit_index);
         }
 
-        let body_reader = BufReader::with_capacity(64 * 1024, ChunkedOrRawReader::new(reader, chunked));
+        let body_reader =
+            BufReader::with_capacity(64 * 1024, ChunkedOrRawReader::new(reader, chunked));
         let mut received = 0usize;
         for line_res in body_reader.lines() {
             if cancel_generation.load(Ordering::Relaxed) != expected_generation {
@@ -299,7 +303,11 @@ impl CloudSseInferenceClient {
             }
             let line = line_res.map_err(|e| format!("云端流式数据中断：{e}"))?;
             let trimmed = line.trim();
-            if trimmed.is_empty() || trimmed.starts_with(':') || trimmed.starts_with("event:") || trimmed.starts_with("id:") {
+            if trimmed.is_empty()
+                || trimmed.starts_with(':')
+                || trimmed.starts_with("event:")
+                || trimmed.starts_with("id:")
+            {
                 continue;
             }
             let payload_str = if let Some(rest) = trimmed.strip_prefix("data:") {
@@ -326,13 +334,20 @@ impl CloudSseInferenceClient {
                         .as_deref()
                         .and_then(|h| index_by_hash.get(h).copied())
                 })
-                .or_else(|| index_by_hash.get(event.artifact.text_sha256.as_str()).copied());
+                .or_else(|| {
+                    index_by_hash
+                        .get(event.artifact.text_sha256.as_str())
+                        .copied()
+                });
             let Some(unit_index) = unit_index else {
                 continue;
             };
             // 有界通道 send() 提供天然背压：若本地后处理池暂满，自动节制网络读取速度防止内存暴涨。
             if tx
-                .send((unit_index, SourceResolution::Streamed(Arc::new(event.artifact))))
+                .send((
+                    unit_index,
+                    SourceResolution::Streamed(Arc::new(event.artifact)),
+                ))
                 .is_err()
             {
                 break;
@@ -367,7 +382,8 @@ impl ExternalSourceProvider for CloudSseInferenceClient {
             priority_epoch: request.priority_epoch,
             units: request.units[..first_cut].to_vec(),
         };
-        total_received += self.stream_batch(&first_batch, cancel_generation, expected_generation, tx)?;
+        total_received +=
+            self.stream_batch(&first_batch, cancel_generation, expected_generation, tx)?;
         // 剩余单元按高吞吐大批流式下发，贴合 L4 / 4060 Ti 长度分桶批处理吞吐特性。
         for chunk in request.units[first_cut..].chunks(self.background_batch_size.max(1)) {
             if cancel_generation.load(Ordering::Relaxed) != expected_generation {
@@ -420,7 +436,9 @@ pub fn route_multi_tier_stream(
     // Level 0：优先命中本地冻结库
     if let Some(store) = frozen {
         for unit in &request.units {
-            if let Some(artifact) = store.get_external(&unit.prepared_text, "ginza", preferred_models)? {
+            if let Some(artifact) =
+                store.get_external(&unit.prepared_text, "ginza", preferred_models)?
+            {
                 if metrics.first_artifact_ms == 0.0 {
                     metrics.first_artifact_ms = started.elapsed().as_secs_f64() * 1000.0;
                 }
@@ -447,7 +465,8 @@ pub fn route_multi_tier_stream(
                 priority_epoch: request.priority_epoch,
                 units: missing,
             };
-            let streamed = client.resolve_stream(&sub_req, cancel_generation, expected_generation, tx)?;
+            let streamed =
+                client.resolve_stream(&sub_req, cancel_generation, expected_generation, tx)?;
             if metrics.first_artifact_ms == 0.0 && streamed > 0 {
                 metrics.first_artifact_ms = started.elapsed().as_secs_f64() * 1000.0;
             }
