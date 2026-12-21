@@ -3433,6 +3433,7 @@ name = "readux-construction"
 version = "0.1.0"
 dependencies = [
  "readux-nlp",
+ "rmp-serde",
  "serde",
  "serde_json",
  "sha2",
@@ -3508,6 +3509,7 @@ dependencies = [
 name = "readux-nlp"
 version = "0.1.0"
 dependencies = [
+ "rmp-serde",
  "serde",
  "serde_json",
  "sha2",
@@ -3538,6 +3540,7 @@ dependencies = [
  "log",
  "readux-import",
  "readux-nlp",
+ "rmp-serde",
  "rusqlite",
  "serde",
  "serde_json",

@@ -18,7 +18,7 @@ use crate::{
     linguistic_context::Context,
     model::{MorphemeToken, ProviderToken, QueryForm},
     morphology::*,
-    morphology_config::{self as config, field, identity, CONFIG},
+    morphology_config::{self as config, field, identity},
 };
 use executors::{apply_rule_executor, auxiliary_support_depth, transition, AuxiliaryVerbExecutor};
 use insertion::{
@@ -45,6 +45,7 @@ pub(crate) fn compose_with_alignment(
     external: &[SourceArtifact],
     precomputed_alignment: Option<&crate::source_alignment::SourceAlignmentIndex>,
 ) -> MorphologyArtifact {
+    let morph = config::current();
     let mut resolved_source = std::borrow::Cow::Borrowed(source);
     recover_desire_stem_tokens(&mut resolved_source, &mut atoms);
     recover_colloquial_particles(&mut resolved_source, &mut atoms);
@@ -62,7 +63,7 @@ pub(crate) fn compose_with_alignment(
         if let Some(previous) = chains.last_mut().filter(|previous|
             previous.morpheme_range[1] == index && previous.char_range[1] == atom.char_range[0]
                 && previous.morpheme_indices.len() == 1) {
-            if let Some(recovery) = CONFIG.input_recoveries.iter().find(|rule| {
+            if let Some(recovery) = morph.config.input_recoveries.iter().find(|rule| {
                 rule.previous.matches(&source[index - 1]) && rule.next.matches(current)
                     && index + 1 + rule.following.len() <= source.len()
                     && rule.following.iter().zip(&source[index + 1..])
@@ -110,7 +111,7 @@ pub(crate) fn compose_with_alignment(
         let sequence = chains
             .last()
             .and_then(|previous| suffix_sequence(previous, index, source, &context));
-        if let Some(rule) = sequence {
+        if let Some(rule) = &sequence {
             for _ in 1..rule.tokens.len() {
                 merge(
                     &mut atom,
@@ -121,7 +122,7 @@ pub(crate) fn compose_with_alignment(
             atom.operators.clear();
             atom.evidence.extend(rule.phenomena.iter().cloned());
         }
-        let rule_token = sequence.map_or(current, |rule| &source[index + rule.head]);
+        let rule_token = sequence.as_ref().map_or(current, |rule| &source[index + rule.head]);
         atom.source_evidence = context.evidence(atom.char_range);
         if atom.final_state.conjugation_form.is_empty() {
             if let Some((ctype, cform)) = context
@@ -161,23 +162,24 @@ pub(crate) fn compose_with_alignment(
                 continue;
             }
             let members = context.core_members(morphemes, first);
-            let local_step = sequence.map_or_else(
+            let local_step = sequence.as_ref().map_or_else(
                 || transition(previous, current, &context, source),
                 |rule| {
-                    if config::definition(&rule.kind)
+                    if morph
+                        .definition(&rule.kind)
                         .is_some_and(|definition| definition.support.is_some())
                     {
-                        Transition::Support(rule.kind.as_str())
+                        Transition::Support(rule.kind.clone())
                     } else {
                         Transition::Attach(vec![rule.kind.clone()])
                     }
                 },
             );
             let nominalization = matches!(&local_step, Transition::Attach(kinds) if kinds.iter().any(|kind|
-                config::rule_metadata(kind).is_some_and(|metadata| metadata.executor == "nominalization")));
+                morph.rule_metadata(kind).is_some_and(|metadata| metadata.executor == "nominalization")));
             let semantic_connection = nominalization
                 || matches!(&local_step, Transition::Attach(kinds) if kinds.iter().any(|kind|
-                    config::rule_metadata(kind).is_some_and(|metadata| metadata.executor == "adverbial_predicate")))
+                    morph.rule_metadata(kind).is_some_and(|metadata| metadata.executor == "adverbial_predicate")))
                 || matches!(&local_step, Transition::Support(_) | Transition::Insert(_));
             let standalone_discourse_conjunction =
                 is_standalone_discourse_conjunction(previous, index, &atom, source, &context);
@@ -227,7 +229,7 @@ pub(crate) fn compose_with_alignment(
                 Transition::Attach(mut kinds) => {
                     let before = previous.final_state.clone();
                     for kind in &kinds {
-                        if let Some(entry) = config::definition(kind) {
+                        if let Some(entry) = morph.definition(kind) {
                             if before.category == "形状詞" {
                                 if let Some(suffix) = &entry.display_suffix {
                                     previous.display_form =
@@ -287,21 +289,22 @@ pub(crate) fn compose_with_alignment(
                     AuxiliaryVerbExecutor::apply(
                         previous,
                         &mut atom,
-                        kind,
+                        &kind,
                         source,
                         index,
                         auxiliary_depth,
                         &mut diagnostics,
                     );
                     atom.operators
-                        .push(operator(previous, &atom, kind.into(), current));
-                    if let Some(connector) = config::definition(kind)
+                        .push(operator(previous, &atom, kind.clone(), current));
+                    if let Some(connector) = morph
+                        .definition(&kind)
                         .and_then(|definition| definition.connector.as_deref())
                     {
                         atom.evidence.push(format!("connector_rule:{connector}"));
                     }
                     atom.terminal = matches!(
-                        terminal_mode(&kind),
+                        terminal_mode(&kind).as_str(),
                         "sentence_or_pause" | "pause_or_continue"
                     );
                     let relation = context.relation(
@@ -342,7 +345,8 @@ pub(crate) fn compose_with_alignment(
                                 });
                         }
                     }
-                    if let Some([base, reading]) = config::definition(kind)
+                    if let Some([base, reading]) = morph
+                        .definition(&kind)
                         .and_then(|entry| entry.support.as_ref())
                         .and_then(|support| support.expanded.as_ref())
                     {
@@ -407,7 +411,7 @@ pub(crate) fn compose_with_alignment(
                 }
             }
         }
-        if let Some((entry, form)) = config::classical_paradigm_form(current) {
+        if let Some((entry, form)) = morph.classical_paradigm_form(current) {
             atom.evidence
                 .push(format!("classical_paradigm:{}:{form}", entry.class_name));
             atom.evidence
@@ -453,7 +457,8 @@ pub(crate) fn compose_with_alignment(
                         (op.source_morpheme_range[0]..op.source_morpheme_range[1]).collect();
                     let mut operator_ids = vec![op.operator_id.clone()];
                     let mut context_range = chain.char_range;
-                    if let Some(definition) = config::definition(&op.kind)
+                    if let Some(definition) = morph
+                        .definition(&op.kind)
                         .filter(|entry| entry.connector.is_some())
                         .filter(|_| chain.parent_chain_id.is_some())
                     {

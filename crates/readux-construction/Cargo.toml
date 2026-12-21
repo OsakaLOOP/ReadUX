@@ -6,6 +6,7 @@ license = "Apache-2.0"
 
 [dependencies]
 readux-nlp = { path = "../readux-nlp" }
+rmp-serde = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

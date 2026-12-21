@@ -1,8 +1,8 @@
 //! 词元接续资格。原始词性与本句活用状态分别保存。
-use crate::{model::ProviderToken, morphology_config::{field, CONFIG}};
+use crate::{model::ProviderToken, morphology_config::{self as config, field}};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Capabilities(pub u8);
 
@@ -17,8 +17,8 @@ impl Capabilities {
     pub fn inflecting(self) -> bool { self.0 & 30 != 0 }
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct LexemeCapabilities {
     pub lemma: String,
     pub reading: String,
@@ -30,10 +30,11 @@ pub fn for_token(token: &ProviderToken) -> Option<Capabilities> {
     let lemma = field(token, 7);
     let reading = field(token, 6);
     let id = field(token, 28);
+    let morph = config::current();
     let mapped = if id.is_empty() {
-        CONFIG.adverb_capabilities.values().find(|entry| entry.lemma == lemma && entry.reading == reading)
+        morph.config.adverb_capabilities.values().find(|entry| entry.lemma == lemma && entry.reading == reading)
     } else {
-        CONFIG.adverb_capabilities.get(id)
+        morph.config.adverb_capabilities.get(id)
             .filter(|entry| entry.lemma == lemma && entry.reading == reading)
     };
     if let Some(entry) = mapped { return Some(entry.flags); }

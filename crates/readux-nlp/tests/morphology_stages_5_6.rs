@@ -1,7 +1,7 @@
 use readux_nlp::{
     model::{FeatureField, MorphemeToken, ProviderToken, FIELD_LABELS, FIELD_NAMES},
     morphology::{self, ConnectionForm, MorphologyArtifact},
-    morphology_config::{self as config, CONFIG},
+    morphology_config as config,
 };
 
 #[derive(Clone, Copy)]
@@ -378,7 +378,7 @@ fn judgement_continuations_and_lexical_boundaries_follow_token_identity() {
 #[test]
 fn every_declared_classical_auxiliary_form_executes_through_ordinary_operators() {
     // 覆盖所有声明词形、每组接续条件和接续允许的活用形，并检查完整运行产物。
-    for entry in &CONFIG.classical_auxiliaries {
+    for entry in &config::current().config.classical_auxiliaries {
         for input in &entry.inputs {
             for input_form in &input.forms {
                 let (surface, cform) = match input_form {
@@ -446,7 +446,7 @@ fn every_declared_classical_auxiliary_form_executes_through_ordinary_operators()
                             .unwrap_or_else(|| {
                                 panic!("{} {suffix}: {:?}", entry.rule, chain.operators)
                             });
-                        assert_eq!(op.concept_id, CONFIG.operators[&op.kind].concept);
+                        assert_eq!(op.concept_id, config::current().config.operators[&op.kind].concept);
                         assert_eq!(op.executor, "classical_conjugation");
                         assert_eq!(op.source_morpheme_range, [1, 2]);
                         assert_eq!(op.state_before.form, *input_form);
@@ -474,7 +474,7 @@ fn every_declared_classical_auxiliary_form_executes_through_ordinary_operators()
 
 #[test]
 fn classical_paradigms_cover_all_forms_and_generalize_to_other_lexemes() {
-    for entry in &CONFIG.classical_forms {
+    for entry in &config::current().config.classical_forms {
         let stem = entry.lemma.strip_suffix(&entry.lemma_suffix).unwrap();
         for (form, endings) in &entry.forms {
             for ending in endings {

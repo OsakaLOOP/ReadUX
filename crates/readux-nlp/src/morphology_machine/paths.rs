@@ -4,7 +4,7 @@ use super::state::accepts_category;
 use crate::{
     model::ProviderToken,
     morphology::*,
-    morphology_config::{self as config, CONFIG},
+    morphology_config as config,
 };
 
 /// 核对路径声明的连续语素和输入状态，保留全部匹配以检测规则冲突。
@@ -13,13 +13,14 @@ pub(super) fn identify_connection_paths(
     source: &[ProviderToken],
     diagnostics: &mut Vec<String>,
 ) {
+    let morph = config::current();
     let history: std::collections::BTreeMap<_, _> = chains.iter().map(|chain| (chain.chain_id.clone(),
         chain.operators.iter().map(|op| (op.kind.clone(), op.executor.clone(), op.char_range[1]))
             .collect::<Vec<_>>())).collect();
     for chain in chains.iter_mut() {
         for index in 0..chain.operators.len() {
             let op = &chain.operators[index];
-            let Some((rule_id, rule)) = config::connection_rule(&op.kind) else { continue };
+            let Some((rule_id, rule)) = morph.connection_rule(&op.kind) else { continue };
             let start = op.source_morpheme_range[0];
             let own_form = rule.scope == "inflection" && start == chain.anchor_morpheme;
             // 独立词条没有前接对象，其词法边界由原分析保留。
@@ -45,7 +46,7 @@ pub(super) fn identify_connection_paths(
                     let mut iter = operators.iter().rev()
                         .filter(|(_, executor, end)| executor != "insertion" && *end <= op.char_range[0]);
                     let connector = iter.next()?;
-                    config::definition(&op.kind)
+                    morph.definition(&op.kind)
                         .filter(|def| def.accepts_connector(&connector.0))
                         .and_then(|_| iter.next().map(|(kind, _, _)| kind.as_str()))
                 })
@@ -115,7 +116,7 @@ pub(super) fn identify_connection_paths(
                 context_surface: predecessor_surface.clone(),
                 predecessor_surface,
                 connector_operator_id: None,
-                dependency_type: config::connection_type(&op.kind).into(),
+                dependency_type: morph.connection_type(&op.kind).into(),
                 context_range: range,
                 diagnostics: messages,
             };
@@ -125,17 +126,18 @@ pub(super) fn identify_connection_paths(
     }
     // 路径连接器位于同链，补助连接器位于父链；前项范围均采用连接器的输入。
     let all_chains = &*chains;
+    let morph_ref = morph.as_ref();
     let inherited: Vec<_> = all_chains.iter().enumerate().flat_map(|(ci, chain)| {
         chain.operators.iter().enumerate().filter_map(move |(oi, op)| {
             let path = op.connection.as_ref().and_then(|connection|
-                CONFIG.connection_rules.get(&connection.rule)?.paths.iter()
+                morph_ref.config.connection_rules.get(&connection.rule)?.paths.iter()
                     .find(|path| Some(&path.id) == connection.path.as_ref() && path.connector.is_some()));
             let connector = if let Some(path) = path {
                 chain.operators[..oi].iter().rev()
                     .find(|previous| previous.executor != "insertion")
                     .filter(|previous| Some(&previous.kind) == path.connector.as_ref())?
             } else {
-                let definition = config::definition(&op.kind).filter(|entry| entry.connector.is_some())?;
+                let definition = morph_ref.definition(&op.kind).filter(|entry| entry.connector.is_some())?;
                 let parent = all_chains.iter().find(|p| Some(&p.chain_id) == chain.parent_chain_id.as_ref())?;
                 parent.operators.iter().rev().find(|p| definition.accepts_connector(&p.kind))?
             };
@@ -147,7 +149,7 @@ pub(super) fn identify_connection_paths(
                 connection.diagnostics = own.diagnostics.clone();
             }
             connection.connector_operator_id = Some(connector.operator_id.clone());
-            connection.dependency_type = if path.is_some() { "connector" } else { config::connection_type(&op.kind) }.into();
+            connection.dependency_type = if path.is_some() { "connector" } else { morph_ref.connection_type(&op.kind) }.into();
             connection.context_range = [connection.predecessor_range[0], op.char_range[0]];
             let context_start = source.partition_point(|token| token.char_range[0] < connection.context_range[0]);
             connection.context_surface = source[context_start..op.source_morpheme_range[0]].iter()

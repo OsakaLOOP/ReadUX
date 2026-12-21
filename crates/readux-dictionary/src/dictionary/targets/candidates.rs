@@ -148,15 +148,17 @@ pub fn prepare_candidates(
                     .iter()
                     .find(|item| &item.chain_id == id)
             })?;
+            let morph = readux_nlp::morphology_config::current();
             let (operator, connector_kind) = chain.operators.iter().find_map(|operator| {
-                readux_nlp::morphology_config::definition(&operator.kind)
+                morph
+                    .definition(&operator.kind)
                     .and_then(|entry| entry.connector.as_ref())
-                    .map(|kind| (operator, kind))
+                    .map(|kind| (operator, kind.clone()))
             })?;
             let connector = parent
                 .operators
                 .iter()
-                .find(|item| &item.kind == connector_kind)?;
+                .find(|item| item.kind == connector_kind)?;
             let absorb_connector = parent.core_morpheme_indices.len() <= 1
                 && has_lexical_ancestor(parent, &document.morphology.chains);
             Some((
@@ -1005,8 +1007,10 @@ fn collect_compound_candidates(
         .iter()
         .filter(|chain| chain.role == MorphologyRole::Functional)
     {
+        let morph = readux_nlp::morphology_config::current();
         let is_renyo = chain.operators.iter().any(|op| {
-            readux_nlp::morphology_config::definition(&op.kind)
+            morph
+                .definition(&op.kind)
                 .is_some_and(|entry| entry.compound_candidate)
         });
         if !is_renyo {

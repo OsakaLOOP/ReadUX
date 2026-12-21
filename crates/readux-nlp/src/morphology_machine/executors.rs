@@ -5,7 +5,7 @@ use crate::{
     linguistic_context::Context,
     model::ProviderToken,
     morphology::*,
-    morphology_config::{self as config, field, identity, Action, CONFIG},
+    morphology_config::{self as config, field, identity, Action},
 };
 use super::insertion::{insertion_token, InsertionExecutor};
 use super::state::*;
@@ -29,8 +29,9 @@ pub(super) fn connection_form_name(form: &ConnectionForm) -> &'static str {
 
 impl VerbCycleExecutor {
     fn accepts(kind: &str) -> bool {
+        let morph = config::current();
         matches!(
-            config::rule_metadata(kind).map(|metadata| metadata.executor.as_str()),
+            morph.rule_metadata(kind).map(|metadata| metadata.executor.as_str()),
             Some("verb_cycle") | Some("verb_cycle+i_adjective_conversion")
         )
     }
@@ -46,7 +47,8 @@ impl VerbCycleExecutor {
             return;
         }
         declared_output(previous, atom, kind);
-        let metadata = config::rule_metadata(kind).expect("动词循环规则缺少元数据");
+        let morph = config::current();
+        let metadata = morph.rule_metadata(kind).expect("动词循环规则缺少元数据");
         if !accepts_input(&previous.final_state, metadata) {
             atom.status = "candidate".into();
             diagnostics.push(format!(
@@ -71,8 +73,9 @@ pub(super) struct IAdjectiveConversionExecutor;
 
 impl IAdjectiveConversionExecutor {
     fn accepts(kind: &str) -> bool {
+        let morph = config::current();
         matches!(
-            config::rule_metadata(kind).map(|metadata| metadata.executor.as_str()),
+            morph.rule_metadata(kind).map(|metadata| metadata.executor.as_str()),
             Some("i_adjective_conversion") | Some("verb_cycle+i_adjective_conversion")
         )
     }
@@ -88,7 +91,8 @@ impl IAdjectiveConversionExecutor {
             return;
         }
         declared_output(previous, atom, kind);
-        let metadata = config::rule_metadata(kind).expect("イ形容词转换规则缺少元数据");
+        let morph = config::current();
+        let metadata = morph.rule_metadata(kind).expect("イ形容词转换规则缺少元数据");
         if !accepts_input(&previous.final_state, metadata) {
             atom.status = "candidate".into();
             diagnostics.push(format!(
@@ -124,8 +128,9 @@ pub(super) struct NaAdjectiveJudgementExecutor;
 
 impl NaAdjectiveJudgementExecutor {
     fn accepts(kind: &str) -> bool {
+        let morph = config::current();
         matches!(
-            config::rule_metadata(kind).map(|metadata| metadata.executor.as_str()),
+            morph.rule_metadata(kind).map(|metadata| metadata.executor.as_str()),
             Some("na_adjective_judgement")
         )
     }
@@ -141,7 +146,8 @@ impl NaAdjectiveJudgementExecutor {
             return;
         }
         declared_output(previous, atom, kind);
-        let metadata = config::rule_metadata(kind).expect("ナ形容词判断规则缺少元数据");
+        let morph = config::current();
+        let metadata = morph.rule_metadata(kind).expect("ナ形容词判断规则缺少元数据");
         if !accepts_input(&previous.final_state, metadata) {
             atom.status = "candidate".into();
             diagnostics.push(format!(
@@ -204,13 +210,14 @@ impl NominalizationExecutor {
         diagnostics: &mut Vec<String>,
         index: usize,
     ) {
-        if config::rule_metadata(kind).map(|metadata| metadata.executor.as_str())
+        let morph = config::current();
+        if morph.rule_metadata(kind).map(|metadata| metadata.executor.as_str())
             != Some("nominalization")
         {
             return;
         }
         declared_output(previous, atom, kind);
-        let metadata = config::rule_metadata(kind).unwrap();
+        let metadata = morph.rule_metadata(kind).unwrap();
         if !accepts_input(&previous.final_state, metadata) {
             atom.status = "candidate".into();
             diagnostics.push(format!(
@@ -228,7 +235,9 @@ pub(super) struct AuxiliaryVerbExecutor;
 
 impl AuxiliaryVerbExecutor {
     fn accepts(kind: &str) -> bool {
-        config::rule_metadata(kind).is_some_and(|metadata| metadata.executor == "auxiliary_verb")
+        config::current()
+            .rule_metadata(kind)
+            .is_some_and(|metadata| metadata.executor == "auxiliary_verb")
     }
 
     pub(super) fn apply(
@@ -244,7 +253,8 @@ impl AuxiliaryVerbExecutor {
             return;
         }
         declared_output(previous, atom, kind);
-        let metadata = config::rule_metadata(kind).expect("补助动词规则缺少元数据");
+        let morph = config::current();
+        let metadata = morph.rule_metadata(kind).expect("补助动词规则缺少元数据");
         if !accepts_input(&previous.final_state, metadata) {
             atom.status = "candidate".into();
             diagnostics.push(format!(
@@ -252,7 +262,8 @@ impl AuxiliaryVerbExecutor {
                 previous.chain_id, kind, index
             ));
         }
-        let support_group = config::definition(kind)
+        let support_group = morph
+            .definition(kind)
             .and_then(|definition| definition.support.as_ref())
             .map(|support| support.group.as_str());
         let connector = previous
@@ -264,7 +275,7 @@ impl AuxiliaryVerbExecutor {
         let has_connector = match support_group {
             Some("te") => {
                 has_te_connector
-                    || config::definition(kind).is_some_and(|definition| {
+                    || morph.definition(kind).is_some_and(|definition| {
                         connector.is_some_and(|op| definition.connector_alternatives.contains(&op.kind))
                     })
             }
@@ -330,11 +341,11 @@ impl AuxiliaryVerbExecutor {
         atom.evidence
             .push(format!("connector:{}", metadata.rule_group));
         if let Some(connector) =
-            config::definition(kind).and_then(|definition| definition.connector.as_deref())
+            morph.definition(kind).and_then(|definition| definition.connector.as_deref())
         {
             atom.evidence.push(format!("connector_rule:{connector}"));
         }
-        if depth >= CONFIG.max_auxiliary_depth {
+        if depth >= morph.config.max_auxiliary_depth {
             atom.status = "candidate".into();
             diagnostics.push(format!(
                 "auxiliary_depth_limit:{}:{}",
@@ -345,6 +356,7 @@ impl AuxiliaryVerbExecutor {
 }
 
 pub(super) fn auxiliary_support_depth(chains: &[MorphologyChain], previous_index: usize) -> usize {
+    let morph = config::current();
     let mut depth = 0;
     let mut current = Some(previous_index);
     while let Some(index) = current {
@@ -353,7 +365,8 @@ pub(super) fn auxiliary_support_depth(chains: &[MorphologyChain], previous_index
             .operators
             .iter()
             .filter(|operator| {
-                config::definition(&operator.kind)
+                morph
+                    .definition(&operator.kind)
                     .is_some_and(|definition| definition.support.is_some())
             })
             .count();
@@ -394,7 +407,8 @@ impl ClassicalConjugationExecutor {
     }
 
     fn accepts(kind: &str) -> bool {
-        config::rule_metadata(kind)
+        config::current()
+            .rule_metadata(kind)
             .is_some_and(|metadata| metadata.executor == "classical_conjugation")
     }
 
@@ -434,7 +448,9 @@ impl ClassicalConjugationExecutor {
             && (field(token, 4).starts_with("文語助動詞-ナリ")
                 || field(token, 4) == "助動詞-ナリ")
         {
-            if let Some(entry) = CONFIG
+            let morph = config::current();
+            if let Some(entry) = morph
+                .config
                 .classical_auxiliaries
                 .iter()
                 .find(|entry| entry.rule == "classical_yaunari")
@@ -474,7 +490,8 @@ impl ClassicalConjugationExecutor {
             }
         }
         if kind == "classical_adjective" {
-            let Some((entry, form_name)) = config::classical_paradigm_match(
+            let morph = config::current();
+            let Some((entry, form_name)) = morph.classical_paradigm_match(
                 &[atom.base_lexeme.as_str(), atom.dictionary_form.as_str()],
                 &atom.surface_form,
                 &atom.final_state.conjugation_type,
@@ -519,8 +536,10 @@ impl ClassicalConjugationExecutor {
             ]);
             return;
         }
-        config::rule_metadata(kind).expect("文言规则缺少元数据");
-        let Some((entry, form_name)) = CONFIG
+        let morph = config::current();
+        morph.rule_metadata(kind).expect("文言规则缺少元数据");
+        let Some((entry, form_name)) = morph
+            .config
             .classical_auxiliaries
             .iter()
             .filter(|entry| entry.rule == kind)
@@ -576,7 +595,8 @@ pub(super) fn apply_rule_executor(
     diagnostics: &mut Vec<String>,
     index: usize,
 ) {
-    let Some(metadata) = config::rule_metadata(kind) else {
+    let morph = config::current();
+    let Some(metadata) = morph.rule_metadata(kind) else {
         return;
     };
     match metadata.executor.as_str() {
@@ -654,7 +674,8 @@ pub(super) fn transition(
         && !flags.is_some_and(|f| f.has(Capabilities::TARI)) {
         return Transition::Boundary;
     }
-    if let Some((entry, _)) = config::classical_auxiliary(next) {
+    let morph = config::current();
+    if let Some((entry, _)) = morph.classical_auxiliary(next) {
         if entry.rule == "classical_nari_copula"
             && previous.final_state.form == ConnectionForm::Continuative
             && previous
@@ -683,15 +704,13 @@ pub(super) fn transition(
         {
             return Transition::Attach(vec!["obligation".into()]);
         }
-        return Transition::Attach(vec![config::classical_rule_for_input(
-            next,
-            &previous.final_state,
-        )
-        .unwrap_or(&entry.rule)
-        .to_owned()]);
+        return Transition::Attach(vec![morph
+            .classical_rule_for_input(next, &previous.final_state)
+            .unwrap_or(&entry.rule)
+            .to_owned()]);
     }
     if let Some(position) = InsertionExecutor::position(previous, next, context, source) {
-        return Transition::Insert(position.id.as_str());
+        return Transition::Insert(position.id);
     }
     if let Some(rules) = IAdjectiveConversionExecutor::continuation(previous, next) {
         return Transition::Attach(rules);
@@ -701,7 +720,7 @@ pub(super) fn transition(
     let aux_relation = context
         .relation(previous.char_range, next.char_range, &["aux", "cop"])
         .is_some();
-    for rule in &CONFIG.connections {
+    for rule in &morph.config.connections {
         let matched = rule.when.iter().any(|condition| {
             condition.next.matches(next)
                 && condition.last.matches(last)
@@ -748,8 +767,8 @@ pub(super) fn transition(
                 })
             }
             Action::Support => {
-                if let Some(kind) = config::support_kind(&rule.support_group, next) {
-                    return Transition::Support(kind);
+                if let Some(kind) = morph.support_kind(&rule.support_group, next) {
+                    return Transition::Support(kind.to_owned());
                 }
             }
         }

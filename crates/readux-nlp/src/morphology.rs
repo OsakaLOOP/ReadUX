@@ -423,13 +423,16 @@ pub fn features(token: &crate::model::ProviderToken) -> Vec<String> {
     crate::morphology_config::features(token)
 }
 
-pub fn feature_concept(feature: &str) -> &str {
-    crate::morphology_config::definition(feature)
-        .map_or("morphology.chain", |entry| entry.concept.as_str())
+pub fn feature_concept(feature: &str) -> String {
+    crate::morphology_config::current()
+        .definition(feature)
+        .map_or_else(|| "morphology.chain".to_owned(), |entry| entry.concept.clone())
 }
 
-pub(crate) fn feature_label(feature: &str) -> &str {
-    crate::morphology_config::definition(feature).map_or("活用", |entry| entry.label.as_str())
+pub(crate) fn feature_label(feature: &str) -> String {
+    crate::morphology_config::current()
+        .definition(feature)
+        .map_or_else(|| "活用".to_owned(), |entry| entry.label.clone())
 }
 
 #[cfg(test)]

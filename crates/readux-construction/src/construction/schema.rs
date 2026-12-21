@@ -75,7 +75,21 @@ pub fn catalog_epoch() -> u64 {
 
 /// 从外部 JSON 文本热重载运行期构式与关系匹配目录（开发态免重编桌面端生效）。
 pub fn reload_catalog_from_str(json_str: &str) -> Result<String, String> {
-    let compiled = Arc::new(compile_catalog(json_str)?);
+    let parsed: RawCatalog =
+        serde_json::from_str(json_str).map_err(|e| format!("构式规则解析错误：{e}"))?;
+    install_catalog(parsed)
+}
+
+/// 从 MessagePack 字节流热装载运行期构式与关系匹配目录（`.rkpack` `l9_matcher` 段入口）。
+pub fn reload_catalog_from_msgpack(bytes: &[u8]) -> Result<String, String> {
+    let parsed: RawCatalog =
+        rmp_serde::from_slice(bytes).map_err(|e| format!("构式规则 MessagePack 解析错误：{e}"))?;
+    install_catalog(parsed)
+}
+
+/// 安装已反序列化的构式匹配目录（供 `readux-pack` 运行期装配使用）。
+pub fn install_catalog(parsed: RawCatalog) -> Result<String, String> {
+    let compiled = Arc::new(compile_raw_catalog(parsed)?);
     let rev = compiled.catalog_revision.clone();
     let mut initialized = false;
     let lock = CATALOG.get_or_init(|| {
@@ -87,6 +101,11 @@ pub fn reload_catalog_from_str(json_str: &str) -> Result<String, String> {
     }
     CATALOG_EPOCH.fetch_add(1, Ordering::Release);
     Ok(rev)
+}
+
+/// 返回当前 L9 匹配目录摘要（仅纳入 Layer B2 缓存键，不使 Layer B1 失效）。
+pub fn l9_matcher_digest() -> String {
+    catalog_revision()
 }
 
 /// 按规则 ID 查询当前活跃目录中是否存在指定候选项（供列表投影零分配校验）。
@@ -800,23 +819,19 @@ fn default_min_matched_ops() -> usize {
     1
 }
 
-#[derive(Debug, Clone, Deserialize)]
-pub(super) struct CompiledMatcherFile {
+/// 公开的原始 L9 匹配目录结构（字段默认支持向后兼容演进，供 `readux-pack` 注入）。
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct RawCatalog {
     #[allow(dead_code)]
     pub(super) schema: String,
     pub(super) catalog_revision: String,
-    #[serde(default)]
     pub(super) catalog_generated_at: u64,
-    #[serde(default)]
     pub(super) entry_revisions: BTreeMap<String, String>,
-    #[serde(default)]
     pub(super) construction_pos_types: BTreeMap<String, String>,
-    #[serde(default)]
     pub(super) inflection_form_keys: BTreeMap<String, String>,
     pub(super) rules: Vec<ConstructionRuleSpec>,
-    #[serde(default)]
     pub(super) relation_rules: Vec<RelationRuleSpec>,
-    #[serde(default)]
     pub(super) morphology_group_rules: Vec<MorphologyGroupRuleSpec>,
 }
 
@@ -1143,8 +1158,12 @@ fn build_disambiguation_entry(
 }
 
 fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
-    let parsed: CompiledMatcherFile =
+    let parsed: RawCatalog =
         serde_json::from_str(json_str).map_err(|e| format!("构式规则解析错误：{e}"))?;
+    compile_raw_catalog(parsed)
+}
+
+fn compile_raw_catalog(parsed: RawCatalog) -> Result<CompiledCatalog, String> {
     let mut compiled_rules = parsed.rules;
     for rule in &mut compiled_rules {
         for cb in &mut rule.branch_rules.connections {
