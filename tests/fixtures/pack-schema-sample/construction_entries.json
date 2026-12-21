@@ -1,0 +1,42 @@
+{
+  "schema": "readux.construction-entries.v3",
+  "catalog_revision": "sample-rev-1",
+  "category_labels": { "compound_postposition": "复合格助词" },
+  "variant_labels": {},
+  "entries": {
+    "relation.case.ga": {
+      "id": "relation.case.ga",
+      "canonical_form": "が",
+      "function_title": "主语标记",
+      "category_label_override": "格助词",
+      "register": "通用",
+      "jlpt": "N5",
+      "composition_pattern": "N + が",
+      "summary": { "generic": "提示主语。", "contextual_template": "{source}作为主语。" },
+      "senses": [],
+      "connections": [],
+      "usage_notes": [],
+      "contrast_notes": [
+        { "entry_id": "construction.private_only", "note": "指向私有条目的弱引用，应被裁剪而非拉入" }
+      ],
+      "related_entries": ["construction.private_only"],
+      "examples": [],
+      "rubrics": { "secret": "内部标注标准" }
+    },
+    "construction.private_only": {
+      "id": "construction.private_only",
+      "canonical_form": "秘密构式",
+      "function_title": "仅限完整版",
+      "category_label_override": null,
+      "register": "书面",
+      "jlpt": "N1",
+      "composition_pattern": "X + 秘密",
+      "summary": { "generic": "私有构式。", "contextual_template": "私有。" },
+      "senses": [],
+      "connections": [],
+      "usage_notes": [],
+      "contrast_notes": [],
+      "examples": []
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schema": "readux.construction-matcher.v3",
+  "catalog_revision": "sample-rev-1",
+  "catalog_generated_at": 1700000000,
+  "entry_revisions": {
+    "relation.case.ga": "rev-ga",
+    "construction.private_only": "rev-priv"
+  },
+  "construction_pos_types": { "verb": "动词" },
+  "inflection_form_keys": { "terminal": "基本形" },
+  "rules": [
+    {
+      "id": "g1.private_only",
+      "entry_id": "construction.private_only",
+      "pass": "pass1_local_core",
+      "category": "compound_postposition",
+      "priority": 100,
+      "matcher": {
+        "kind": "collocation",
+        "arg_lemmas": ["こと"],
+        "pred_lemmas": ["@lexicon:private_giant_lexicon"]
+      }
+    }
+  ],
+  "relation_rules": [
+    {
+      "id": "r1.case.ga",
+      "category": "R1",
+      "entry_id": "relation.case.ga",
+      "target_kind": "case_relation",
+      "short_label": "主语",
+      "refined_role_title": "主语标记",
+      "priority": 100,
+      "match": {
+        "primary_particle": "が",
+        "condition": "pred.lemma in @lexicon:sample_subject_predicates"
+      },
+      "disambiguation_pool": {
+        "default_tier": "auto_resolve",
+        "default_sense_id": "subject",
+        "candidate_pool": ["subject"],
+        "hard_branches": [],
+        "sense_display_map": {
+          "subject": { "label": "主语", "gloss": "动作主体" }
+        }
+      },
+      "internal_notes": "内部审校笔记，应在打包时剥离"
+    }
+  ],
+  "morphology_group_rules": []
+}

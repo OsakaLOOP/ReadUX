@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "catalog_version": "sample-1",
+  "concepts": [
+    {
+      "concept_id": "morphology.chain",
+      "kind": "morphology",
+      "canonical_label": "活用链",
+      "aliases": [],
+      "semantic_domains": [],
+      "function_tags": [],
+      "jlpt_level": 5,
+      "register": ["general"],
+      "related_concept_ids": ["grammar.private.advanced"],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "exp.morphology.chain",
+      "source_refs": [],
+      "audit_status": "verified",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.aux.ta",
+      "kind": "auxiliary",
+      "canonical_label": "た",
+      "aliases": [],
+      "semantic_domains": [],
+      "function_tags": [],
+      "jlpt_level": 5,
+      "register": ["general"],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "exp.ta",
+      "source_refs": [],
+      "audit_status": "verified",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.private.advanced",
+      "kind": "auxiliary",
+      "canonical_label": "まい",
+      "aliases": [],
+      "semantic_domains": [],
+      "function_tags": [],
+      "jlpt_level": 1,
+      "register": ["written"],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "exp.private",
+      "source_refs": [],
+      "audit_status": "verified",
+      "concept_version": 1,
+      "enabled": true
+    }
+  ],
+  "senses": [],
+  "realizations": [],
+  "rules": [],
+  "redirects": []
+}

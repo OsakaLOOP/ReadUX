@@ -1,0 +1,33 @@
+{
+  "schema": "readux.shared-lexicon.v1",
+  "l7_lexicon_digest": "sample-l7-001",
+  "l9_lexicon_digest": "sample-l9-001",
+  "orthography_groups": {
+    "sample_ortho_used": ["と云う", "と言う"],
+    "private_ortho_unused": ["私密异体"]
+  },
+  "semantic_sets": {
+    "sample_subject_predicates": ["いる", "ある"],
+    "private_giant_lexicon": ["秘密词1", "秘密词2", "秘密词3"]
+  },
+  "morpheme_shields": [
+    {
+      "id": "shield.basic_demo",
+      "description": "基础示例掩码",
+      "pattern": [
+        { "surface_in_orthography": "sample_ortho_used" }
+      ],
+      "shield_offsets": [0],
+      "role": "lexicalized_particle"
+    },
+    {
+      "id": "shield.private_only",
+      "description": "私有长尾掩码",
+      "pattern": [
+        { "surface_in_orthography": "private_ortho_unused" }
+      ],
+      "shield_offsets": [0],
+      "role": "lexicalized_particle"
+    }
+  ]
+}
