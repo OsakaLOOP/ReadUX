@@ -13,8 +13,8 @@ edition = "2021"
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
 name = "tauri_app_lib"
-# 当前只有 Windows 桌面 dev/insider 渠道，不生成移动端用的 staticlib。
-crate-type = ["cdylib", "rlib"]
+# 当前只有 Windows 桌面 dev/insider 渠道，仅保留 rlib，避免每次增量编译重复链接未使用的 DLL/staticlib。
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -22,12 +22,10 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
-reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "native-tls"] }
 tauri-plugin-opener = "2"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-flate2 = "1"
-readux-annotation = { path = "../crates/readux-annotation" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+flate2 = { workspace = true }
 readux-core = { path = "../crates/readux-core" }
 
 [target.'cfg(windows)'.dependencies]

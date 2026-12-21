@@ -210,14 +210,14 @@ jobs:
       - name: Run NLP unit tests & Tauri workspace check
         run: |
           cargo test -p readux-nlp -p readux-construction --lib
-          cargo check -p readux-core -p readux-annotation -p readux-cli
+          cargo check -p readux-core -p readux-cli
           node scripts/check_tauri.mjs
 
       - name: Run full Rust integration regressions (Linux)
         if: runner.os == 'Linux'
         run: |
           cargo test -p readux-nlp --tests
-          cargo test -p readux-import -p readux-dictionary -p readux-storage -p readux-core -p readux-annotation --lib
+          cargo test -p readux-import -p readux-dictionary -p readux-storage -p readux-core --lib
           cargo test -p readux-core --test l7_foundation --test p4_language --test frozen_inheritance --test wasm_parity
           cargo test -p readux-core --test l9_construction_regression l9_all_regression_cases_on_real_unidic
 

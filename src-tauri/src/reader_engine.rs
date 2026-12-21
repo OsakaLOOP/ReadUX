@@ -15,7 +15,6 @@ use std::{
 pub struct ReaderEngine {
     pub analysis: Arc<AnalysisService>,
     pub(crate) library: ReaderLibrary,
-    pub(crate) annotations: readux_annotation::Workspace,
     profile: ReaderState,
     active_session: Mutex<Option<String>>,
 }
@@ -29,7 +28,6 @@ impl ReaderEngine {
         std::fs::create_dir_all(&data_root).map_err(|error| error.to_string())?;
         Ok(Self {
             analysis: Arc::new(AnalysisService::new(paths)),
-            annotations: readux_annotation::Workspace::new(data_root.join("annotations.sqlite")),
             library: ReaderLibrary::open(library_root).map_err(|error| error.to_string())?,
             profile: ReaderState::open(data_root.join("reader-state.sqlite"))
                 .map_err(|error| error.to_string())?,

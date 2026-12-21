@@ -1,4 +1,3 @@
-mod annotation;
 mod reader_engine;
 #[cfg(windows)]
 mod windows_icons;
@@ -560,7 +559,6 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            annotation::annotation_request,
             nlp_request,
             subscribe_document_session,
             unsubscribe_document_session,

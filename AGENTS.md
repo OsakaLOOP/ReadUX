@@ -85,7 +85,7 @@ ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次�
 | **L7 句法结构** | `crates/readux-nlp/src/phrase/{mod,identity,word_formation,bunsetsu,clause}.rs`、`phrase/structure/` |
 | **L9 句级语法解释 (`v3`)** | `crates/readux-construction/src/{construction/,construction_relations/,construction_morphology_groups.rs,disambiguation.rs}` |
 | **规则与词条数据源** | `configs/unidic-nlp/morphology/source/`（[README](configs/unidic-nlp/morphology/source/README.md)）、`configs/unidic-nlp/constructions/source/`（[README](configs/unidic-nlp/constructions/source/README.md)） |
-| **核心引擎与子域库** | `crates/readux-core/src/{analysis_engine,document_session,cache_v2,frozen_sources}.rs`、`crates/readux-dictionary/`、`crates/readux-import/`、`crates/readux-storage/`、`crates/readux-system1/`、`crates/readux-annotation/`、`crates/readux-cli/` |
+| **核心引擎与子域库** | `crates/readux-core/src/{analysis_engine,document_session,cache_v2,frozen_sources}.rs`、`crates/readux-dictionary/`、`crates/readux-import/`、`crates/readux-storage/`、`crates/readux-system1/`、`crates/readux-cli/` |
 | **共用阅读器与句法层** | `src/components/reader/{ReaderExplanationDock,ReaderSettingsModals,ReaderFindModal}.vue`、`src/components/reader/syntax/SyntaxOverlaySvg.vue`、`src/reader/syntax/overlayLayout/` |
 | **滚动阅读器端** | `src/components/reader/ReaderDocumentView.vue`、`src/composables/reader/scroll/`、`src/components/reader/syntax/ParagraphSyntaxOverlay.vue` |
 | **分页阅读器端** | `src/components/reader/paged/PagedReaderView.vue`、`src/composables/reader/paged/`、`src/components/reader/paged/PagedSyntaxOverlay.vue` |
@@ -134,7 +134,7 @@ ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次�
     4. `docs(...)` / `chore(...)` / `ci(...)`：文档、脚本与配置调整。
 - **本地与云端分工（减少本地重型编译）**：
   - 本地 `pre-commit`（`lefthook.yml`）仅执行 5 秒内轻量门禁（大文件拦截、规则编译产物一致性、新增/原已规范 `.rs` 文件的 `rustfmt` 棘轮校验）；`commit-msg` 校验 Conventional Commits 格式。
-  - 本地推送前仅按修改路径运行局部快检（`check:fast` 或受影响的 `--lib -q` / `cargo check`），全量跨平台回归（Windows + Linux 集成测试、`wasm:build` / `wasm:verify`、`web:build`）与 Nightly macOS 编译/Clippy 审计移交 GitHub Actions 云端 CI 执行。
+  - 本地 `pre-push`（`lefthook.yml`）仅运行前端 `vue-tsc` 与 Node 单测（`test:ui:quiet`、`test:backend:quiet`），不执行任何需要编译的检查（`cargo test` / `cargo check` / `check:tauri`）；Rust 侧校验按需手动运行 `check:rust` 或受影响的 `--lib -q`，全量跨平台回归（Windows + Linux 集成测试、`wasm:build` / `wasm:verify`、`web:build`）与 Nightly macOS 编译/Clippy 审计移交 GitHub Actions 云端 CI 执行。
 - **Commit Message 格式与 `scope` 白名单**：
   - 格式：`<type>(<scope>): <简明中文说明>`（`type` 常用 `feat`、`fix`、`refactor`、`docs`、`test`、`ci`、`chore`）。
   - 允许的 `scope` 白名单（`lefthook` `commit-msg` 强制校验）：`morphology`、`l9-catalog`、`readux-nlp`、`readux-core`、`wasm`、`desktop`、`reader-grammar`、`reader-ui`、`annotation`、`system1`、`dev-tools`、`ci`、`docs`。
