@@ -138,6 +138,10 @@ pub(crate) enum Action {
     ModelDelete {
         sha256: String,
     },
+    ModelRename {
+        sha256: String,
+        name: String,
+    },
     ModelScan {
         sha256: String,
         #[serde(default)]
@@ -619,10 +623,24 @@ pub(crate) async fn annotation_request(
                     let model_name = name
                         .filter(|n| !n.trim().is_empty())
                         .unwrap_or_else(|| {
-                            path.file_name()
+                            let leaf = path
+                                .file_name()
                                 .and_then(|s| s.to_str())
-                                .unwrap_or("system1")
-                                .to_owned()
+                                .unwrap_or("system1");
+                            let generic = matches!(leaf, "system1_v1" | "out" | "A" | "B");
+                            let parent_label = if generic {
+                                path.ancestors()
+                                    .skip(1)
+                                    .filter_map(|a| a.file_name().and_then(|s| s.to_str()))
+                                    .find(|seg| !matches!(*seg, "out" | "A" | "B" | "system1_v1"))
+                            } else {
+                                None
+                            };
+                            let short_sha: String = scorer.model_sha256().chars().take(6).collect();
+                            match parent_label {
+                                Some(p) if !p.is_empty() => format!("{p} · {short_sha}"),
+                                _ => format!("{leaf} · {short_sha}"),
+                            }
                         });
                     work.register_onnx_model(
                         scorer.model_sha256(),
@@ -632,6 +650,7 @@ pub(crate) async fn annotation_request(
                     )
                 }
                 Action::ModelDelete { sha256 } => work.delete_onnx_model(&sha256),
+                Action::ModelRename { sha256, name } => work.rename_onnx_model(&sha256, &name),
                 Action::ModelScan {
                     sha256,
                     scope,

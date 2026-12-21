@@ -124,22 +124,61 @@ impl Workspace {
         dir_path: &str,
     ) -> Result<Value> {
         let now = now_epoch_secs();
+        let base_name = name.trim();
+        let short_sha: String = model_sha256.chars().take(6).collect();
         self.with_write_db(|db| {
+            // 若已有其他模型占用同名，自动追加短哈希避免下拉列表无法分辨
+            let dup: i64 = db.query_row(
+                "SELECT count(*) FROM model_registry WHERE name=?1 AND model_sha256!=?2",
+                params![base_name, model_sha256],
+                |r| r.get(0),
+            )?;
+            let final_name = if dup > 0 && !short_sha.is_empty() && !base_name.contains(&short_sha) {
+                format!("{base_name} ({short_sha})")
+            } else {
+                base_name.to_owned()
+            };
             db.execute(
                 "INSERT INTO model_registry(model_sha256, name, resolver_id, dir_path, registered_at)
                  VALUES(?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT(model_sha256) DO UPDATE SET
-                   name=excluded.name,
+                   name=CASE WHEN model_registry.name != '' THEN model_registry.name ELSE excluded.name END,
                    resolver_id=excluded.resolver_id,
                    dir_path=excluded.dir_path",
-                params![model_sha256, name, resolver_id, dir_path, now],
+                params![model_sha256, &final_name, resolver_id, dir_path, now],
+            )?;
+            let stored_name: String = db.query_row(
+                "SELECT name FROM model_registry WHERE model_sha256=?1",
+                [model_sha256],
+                |r| r.get(0),
             )?;
             Ok(json!({
                 "model_sha256": model_sha256,
-                "name": name,
+                "name": stored_name,
                 "resolver_id": resolver_id,
                 "dir_path": dir_path,
                 "registered_at": now,
+            }))
+        })
+    }
+
+    /// 重命名已登记的本地 ONNX 模型。
+    pub fn rename_onnx_model(&self, model_sha256: &str, name: &str) -> Result<Value> {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err("模型名称不能为空".into());
+        }
+        self.with_write_db(|db| {
+            let updated = db.execute(
+                "UPDATE model_registry SET name=?1 WHERE model_sha256=?2",
+                params![trimmed, model_sha256],
+            )?;
+            if updated == 0 {
+                return Err(format!("未找到模型记录：{model_sha256}").into());
+            }
+            Ok(json!({
+                "model_sha256": model_sha256,
+                "name": trimmed,
             }))
         })
     }
