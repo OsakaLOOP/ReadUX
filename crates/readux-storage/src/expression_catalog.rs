@@ -1,4 +1,4 @@
-//! 内置表达目录的只读候选扫描器（支持运行期从 `.rkpack` 热装载）。
+//! 内置表达目录的只读候选扫描器（默认从 `readux-pack` 知识包装载，支持运行期热重载）。
 use readux_nlp::{
     expression::{ExpressionArtifact, ExpressionOccurrence, ExpressionStatus},
     external::fast_digest,
@@ -6,8 +6,6 @@ use readux_nlp::{
 };
 use serde::Deserialize;
 use std::sync::{Arc, OnceLock, RwLock};
-
-const PATTERNS_JSON: &str = include_str!("../../readux-core/resources/expression_patterns.json");
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -43,12 +41,26 @@ static PATTERNS: OnceLock<RwLock<Arc<CachedPatterns>>> = OnceLock::new();
 
 fn load() -> Result<Arc<CachedPatterns>, String> {
     let lock = PATTERNS.get_or_init(|| {
-        let file: PatternFile = serde_json::from_str(PATTERNS_JSON)
-            .expect("内置表达目录 expression_patterns.json 解析失败");
-        RwLock::new(Arc::new(CachedPatterns {
-            digest: fast_digest(PATTERNS_JSON.as_bytes()),
-            file,
-        }))
+        let pack = readux_pack::default_knowledge_pack()
+            .expect("默认知识包装载失败（请检查 packs/free.rkpack 或 READUX_KNOWLEDGE_PACK）");
+        let (file, digest) = match pack
+            .read_expression_patterns_bytes()
+            .expect("默认知识包读取 expression_patterns 段失败")
+        {
+            Some(bytes) => {
+                let file: PatternFile = rmp_serde::from_slice(&bytes)
+                    .expect("默认知识包 expression_patterns MessagePack 解析失败");
+                let sec = pack.section_digests().expression_patterns;
+                let effective = if sec.is_empty() {
+                    fast_digest(&bytes)
+                } else {
+                    sec
+                };
+                (file, effective)
+            }
+            None => (PatternFile::default(), "expr:empty".into()),
+        };
+        RwLock::new(Arc::new(CachedPatterns { digest, file }))
     });
     Ok(Arc::clone(&lock.read().unwrap()))
 }

@@ -18,8 +18,15 @@ struct Sample {
 }
 
 fn samples() -> Vec<Sample> {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../data/validation/p4-sample-review.json");
+    let path = std::env::var_os("READUX_STUDIO_DIR")
+        .map(|d| PathBuf::from(d).join("qa/validation/p4-sample-review.json"))
+        .unwrap_or_else(|| {
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../data/validation/p4-sample-review.json")
+        });
+    if !path.is_file() {
+        return Vec::new();
+    }
     let report: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     report["cases"]
         .as_array()

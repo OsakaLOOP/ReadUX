@@ -9,169 +9,8 @@ use crate::{
 };
 use std::collections::{HashMap, HashSet};
 
-const FORMAL_NOUNS: &[&str] = &[
-    "こと", "事", "もの", "物", "ため", "為", "以上", "結果", "矢先", "わけ", "訳", "はず", "筈",
-    "つもり", "積もり", "せい", "所為", "わり", "割", "うえ", "上", "とおり", "通り", "まま",
-    "ほう", "方", "ところ", "所", "たび", "度", "うち", "内", "限り", "かぎり", "恐れ", "おそれ",
-];
-
-const DISCOURSE_CONJUNCTION_SEQUENCES: &[&[&str]] = &[
-    &["だ", "から"],
-    &["だ", "って"],
-    &["だっ", "たら"],
-    &["だ", "けど"],
-    &["だ", "が"],
-    &["な", "の", "に"],
-    &["な", "の", "で"],
-    &["て", "か"],
-    &["って", "か"],
-    &["それ", "で", "も"],
-    &["それ", "で", "は"],
-    &["なぜ", "なら"],
-    &["何", "故", "なら"],
-    &["その", "うえ"],
-    &["その", "上"],
-    &["しかし", "ながら"],
-    &["したがっ", "て"],
-    &["従っ", "て"],
-    &["ところ", "が"],
-    &["それ", "に"],
-    &["それ", "で"],
-    &["しかる", "に"],
-    &["然る", "に"],
-    &["その", "癖", "に"],
-    &["その", "くせ", "に"],
-];
-
-const DISCOURSE_SINGLE_CONJUNCTIONS: &[&str] = &[
-    "しかし",
-    "しかしながら",
-    "したがって",
-    "従って",
-    "もっとも",
-    "尤も",
-    "だから",
-    "だって",
-    "だったら",
-    "だけど",
-    "だが",
-    "なのに",
-    "なので",
-    "てか",
-    "ってか",
-    "それでも",
-    "それでは",
-    "なぜなら",
-    "ところが",
-    "そして",
-    "すると",
-    "ただし",
-    "但し",
-    "なお",
-    "尚",
-    "また",
-    "又",
-    "つまり",
-    "すなわち",
-    "即ち",
-    "さらに",
-    "更に",
-    "あるいは",
-    "もしくは",
-];
-
-const COORDINATING_CONJUNCTION_SEQUENCES: &[&[&str]] = &[
-    &["また", "は"],
-    &["又", "は"],
-    &["ならび", "に"],
-    &["並び", "に"],
-];
-
-const COORDINATING_SINGLE_CONJUNCTIONS: &[&str] = &[
-    "および",
-    "及び",
-    "または",
-    "又は",
-    "あるいは",
-    "或いは",
-    "ならびに",
-    "並びに",
-    "かつ",
-    "且つ",
-    "しかも",
-    "而も",
-];
-
-const COMPOUND_CASE_SEQUENCES: &[&[&str]] = &[
-    &["に", "とっ", "て", "の"],
-    &["に", "つい", "て", "の"],
-    &["に", "対し", "て", "の"],
-    &["に", "たいし", "て", "の"],
-    &["を", "通じ", "て", "の"],
-    &["を", "通し", "て", "の"],
-    &["に", "あたっ", "て", "の"],
-    &["に", "当たっ", "て", "の"],
-    &["に", "おい", "て", "の"],
-    &["に", "よっ", "て", "の"],
-    &["を", "めぐっ", "て", "の"],
-    &["を", "巡っ", "て", "の"],
-    &["に", "わたっ", "て", "の"],
-    &["と", "し", "て", "の"],
-    &["に", "とっ", "て"],
-    &["に", "つい", "て"],
-    &["に", "対し", "て"],
-    &["に", "たいし", "て"],
-    &["に", "対する"],
-    &["に", "たいする"],
-    &["に", "対", "する"],
-    &["に", "関する"],
-    &["に", "かんする"],
-    &["に", "関", "する"],
-    &["を", "通じ", "て"],
-    &["を", "通じ", "た"],
-    &["を", "通し", "て"],
-    &["を", "通し", "た"],
-    &["に", "あたっ", "て"],
-    &["に", "当たっ", "て"],
-    &["に", "よっ", "て"],
-    &["に", "より"],
-    &["に", "よる"],
-    &["に", "おい", "て"],
-    &["に", "おける"],
-    &["を", "めぐっ", "て"],
-    &["を", "巡っ", "て"],
-    &["を", "めぐる"],
-    &["を", "巡る"],
-    &["を", "もと", "に"],
-    &["を", "基", "に"],
-    &["を", "はじめ"],
-    &["を", "始め"],
-    &["に", "かけ", "て"],
-    &["と", "いっ", "た"],
-    &["と", "いう"],
-    &["と", "云っ", "た"],
-    &["と", "云う"],
-    &["と", "言っ", "た"],
-    &["と", "言う"],
-    &["と", "謂っ", "た"],
-    &["と", "謂う"],
-];
-
-const COMPOUND_CONNECTIVE_SEQUENCES: &[&[&str]] = &[
-    &["に", "つれ", "て"],
-    &["に", "連れ", "て"],
-    &["に", "したがい"],
-    &["に", "従っ", "て"],
-    &["に", "かかわら", "ず"],
-    &["に", "関わら", "ず"],
-    &["だけ", "で", "なく"],
-    &["もの", "の"],
-    &["わり", "に"],
-    &["割", "に"],
-    &["に", "せよ"],
-    &["に", "しろ"],
-    &["どころ", "か"],
-];
+// 形式名词、话语/并列接续词与复合助词序列统一由 `crate::lexicon` 的 `structural_lists` 槽位装载，
+// 引擎源码仅保留通用匹配算子与闭类语法标签表。
 
 const PROPN_ENTITY_PREFIXES: &[&str] = &[
     "Person",
@@ -433,19 +272,20 @@ fn collect_fixed_groups(
         let pos_str = token.pos.as_deref().unwrap_or("");
 
         let is_clause_start_discourse = is_clause_start_position(morphemes, head_m)
-            && DISCOURSE_CONJUNCTION_SEQUENCES.iter().any(|pattern| {
-                pattern.len() <= member_morphemes.len()
-                    && pattern
-                        .iter()
-                        .enumerate()
-                        .all(|(i, expected)| morphemes[member_morphemes[i]].surface == *expected)
-            });
+            && crate::lexicon::matches_structural_sequence_prefix(
+                "discourse_conjunction_sequences",
+                morphemes,
+                &member_morphemes,
+            );
 
         let (group_kind, head_pos, head_subkind) = if dep_label == "cc"
             || pos_str == "CCONJ"
             || is_clause_start_discourse
         {
-            let sub = if COORDINATING_SINGLE_CONJUNCTIONS.contains(&surface.as_str()) {
+            let sub = if crate::lexicon::in_structural_list(
+                "coordinating_single_conjunctions",
+                surface.as_str(),
+            ) {
                 "coordinating"
             } else {
                 "discourse"
@@ -493,7 +333,11 @@ fn collect_fixed_groups(
             let sokode = match_contiguous_sequence(morphemes, cursor, &[&["そこ", "で"]])
                 .filter(|_| morphemes.get(cursor + 2).is_some_and(|t| t.surface == "、"));
             if let Some(len) = sokode.or_else(|| {
-                match_contiguous_sequence(morphemes, cursor, DISCOURSE_CONJUNCTION_SEQUENCES)
+                crate::lexicon::match_structural_sequence(
+                    "discourse_conjunction_sequences",
+                    morphemes,
+                    cursor,
+                )
             }) {
                 let members: Vec<usize> = (cursor..cursor + len).collect();
                 let surface: String = members.iter().map(|&i| morphemes[i].surface.as_str()).collect();
@@ -513,7 +357,11 @@ fn collect_fixed_groups(
                 continue;
             }
         }
-        if let Some(len) = match_contiguous_sequence(morphemes, cursor, COORDINATING_CONJUNCTION_SEQUENCES) {
+        if let Some(len) = crate::lexicon::match_structural_sequence(
+            "coordinating_conjunction_sequences",
+            morphemes,
+            cursor,
+        ) {
             let members: Vec<usize> = (cursor..cursor + len).collect();
             let surface: String = members.iter().map(|&i| morphemes[i].surface.as_str()).collect();
             let assignment = FixedAssignment {
@@ -533,7 +381,11 @@ fn collect_fixed_groups(
         }
         // 复合助词补充匹配（需前接非标点词元）
         if cursor > 0 && !is_punct_or_space(&morphemes[cursor - 1]) {
-            if let Some(len) = match_contiguous_sequence(morphemes, cursor, COMPOUND_CASE_SEQUENCES) {
+            if let Some(len) = crate::lexicon::match_structural_sequence(
+                "compound_case_sequences",
+                morphemes,
+                cursor,
+            ) {
                 let members: Vec<usize> = (cursor..cursor + len).collect();
                 let surface: String = members.iter().map(|&i| morphemes[i].surface.as_str()).collect();
                 let assignment = FixedAssignment {
@@ -557,7 +409,11 @@ fn collect_fixed_groups(
                 && matches!(morphemes[cursor].surface.as_str(), "上" | "うえ")
                 && morphemes.get(cursor + 1).is_some_and(|t| t.surface == "に");
             if let Some(len) = additive.then_some(2).or_else(|| {
-                match_contiguous_sequence(morphemes, cursor, COMPOUND_CONNECTIVE_SEQUENCES)
+                crate::lexicon::match_structural_sequence(
+                    "compound_connective_sequences",
+                    morphemes,
+                    cursor,
+                )
             }) {
                 let members: Vec<usize> = (cursor..cursor + len).collect();
                 let surface: String = members.iter().map(|&i| morphemes[i].surface.as_str()).collect();
@@ -748,10 +604,10 @@ fn arbitrate_single_morpheme(
             || ginza_dep == Some("cc")
             || pos0 == "接続詞"
             || (is_clause_start_position(morphemes, index)
-                && DISCOURSE_SINGLE_CONJUNCTIONS.contains(&surface))
-            || COORDINATING_SINGLE_CONJUNCTIONS.contains(&surface))
+                && crate::lexicon::in_structural_list("discourse_single_conjunctions", surface))
+            || crate::lexicon::in_structural_list("coordinating_single_conjunctions", surface))
     {
-        let sub = if COORDINATING_SINGLE_CONJUNCTIONS.contains(&surface)
+        let sub = if crate::lexicon::in_structural_list("coordinating_single_conjunctions", surface)
             || (ginza_dep == Some("cc") && !is_clause_start_position(morphemes, index))
         {
             "coordinating"
@@ -921,7 +777,7 @@ fn arbitrate_single_morpheme(
 
     // 3k. 形式名词判定（前接 acl 或连体形谓语）
     if pos0 == "名詞"
-        && FORMAL_NOUNS.contains(&surface)
+        && crate::lexicon::in_structural_list("formal_nouns", surface)
         && is_formal_noun_context(index, morphemes, ginza_token, l4, alignment)
     {
         return GrammaticalIdentity::observed(

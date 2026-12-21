@@ -224,143 +224,49 @@ pub fn ensure_env_knowledge_pack_installed() -> Result<Option<PackSummary>, Stri
 
 /// 导出供前端（Tauri WebView / 浏览器主线程）水合的完整展示段 JSON。
 ///
-/// - 若已装载 `.rkpack`，直接返回包内缓存的前端水合包；
-/// - 否则在原生桌面端按当前运行目录/编译期资产组装同构水合包，保证过渡期开箱可用。
+/// - 若已显式装载外部 `.rkpack`，直接返回包内缓存的前端水合包；
+/// - 否则从 `readux-pack` 进程默认知识包（`READUX_KNOWLEDGE_PACK` 或内嵌 `packs/free.rkpack`）构建同构水合包。
 pub fn export_frontend_knowledge_bundle_json() -> Result<String, String> {
     if let Some(pack) = active_pack() {
         return Ok(pack.frontend_bundle_json.clone());
     }
-    build_fallback_frontend_bundle_json()
+    build_default_frontend_bundle_json()
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn read_dev_or_fallback(rel: &str, embedded: &str) -> Result<Value, String> {
-    #[cfg(debug_assertions)]
-    {
-        let path = std::env::var_os("READUX_REPO_ROOT")
-            .map(|root| PathBuf::from(root).join(rel))
-            .filter(|p| p.is_file())
-            .unwrap_or_else(|| {
-                Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../..")
-                    .join(rel)
-            });
-        if path.is_file() {
-            let text = std::fs::read_to_string(&path)
-                .map_err(|e| format!("读取前端知识回退文件 {} 失败：{e}", path.display()))?;
-            return serde_json::from_str(&text)
-                .map_err(|e| format!("解析前端知识回退文件 {} 失败：{e}", path.display()));
-        }
-    }
-    serde_json::from_str(embedded).map_err(|e| format!("解析内嵌前端知识回退 {rel} 失败：{e}"))
-}
+fn build_default_frontend_bundle_json() -> Result<String, String> {
+    let pack = readux_pack::default_knowledge_pack()?;
+    let (origin, _) = readux_pack::default_knowledge_pack_origin()?;
+    let l9e_bytes = pack.read_l9_entries_bytes().map_err(|e| e.to_string())?;
+    let morph_front_bytes = pack
+        .read_morphology_frontend_bytes()
+        .map_err(|e| e.to_string())?;
+    let grammar_front_bytes = pack
+        .read_grammar_frontend_bytes()
+        .map_err(|e| e.to_string())?;
 
-#[cfg(not(target_arch = "wasm32"))]
-fn build_fallback_frontend_bundle_json() -> Result<String, String> {
-    let entries_val = read_dev_or_fallback(
-        "configs/unidic-nlp/constructions/compiled/construction_entries.json",
-        include_str!(
-            "../../../configs/unidic-nlp/constructions/compiled/construction_entries.json"
-        ),
-    )?;
-    let morph_full: Value =
-        serde_json::from_str(readux_nlp::morphology_config::source()).map_err(|e| e.to_string())?;
-    let morph_front = project_morphology_frontend(&morph_full);
-
-    let particles = read_dev_or_fallback(
-        "configs/grammar/particles.json",
-        include_str!("../../../configs/grammar/particles.json"),
-    )?;
-    let auxiliaries = read_dev_or_fallback(
-        "configs/grammar/auxiliaries.json",
-        include_str!("../../../configs/grammar/auxiliaries.json"),
-    )?;
-    let te_migrations = read_dev_or_fallback(
-        "configs/grammar/migrations/te_construction_ids.json",
-        include_str!("../../../configs/grammar/migrations/te_construction_ids.json"),
-    )?;
-
-    #[cfg(feature = "desktop")]
-    let explanations: Value = {
-        let items: Vec<Value> = readux_storage::grammar_catalog::all_explanations()
-            .into_iter()
-            .map(|item| {
-                json!({
-                    "explanation_id": item.explanation_id,
-                    "concept_id": item.concept_id,
-                    "title": item.title,
-                    "compact_summary": item.compact_summary,
-                    "function_summary": item.function_summary,
-                    "connection": item.connection,
-                    "formation": item.formation,
-                    "usage_notes": item.usage_notes,
-                    "examples": item.examples,
-                    "body_blocks": item.body_blocks,
-                })
-            })
-            .collect();
-        Value::Array(items)
+    let l9_entries_val: Value =
+        serde_json::from_slice(&l9e_bytes).map_err(|e| format!("l9_entries JSON 解析失败：{e}"))?;
+    let morphology_frontend_val: Value = match morph_front_bytes {
+        Some(raw) => serde_json::from_slice(&raw)
+            .map_err(|e| format!("morphology_frontend JSON 解析失败：{e}"))?,
+        None => Value::Null,
     };
-    #[cfg(not(feature = "desktop"))]
-    let explanations = Value::Array(Vec::new());
+    let grammar_frontend_val: Value = match grammar_front_bytes {
+        Some(raw) => serde_json::from_slice(&raw)
+            .map_err(|e| format!("grammar_frontend JSON 解析失败：{e}"))?,
+        None => Value::Null,
+    };
 
-    let digests = active_section_digests();
+    let digests = pack.section_digests();
+    let summary = pack.summary();
     let bundle = json!({
         "schema": FRONTEND_KNOWLEDGE_PACK_SCHEMA,
-        "origin": "development_fallback",
-        "pack_summary": Value::Null,
+        "origin": origin,
+        "pack_summary": summary,
         "section_digests": digests,
-        "construction_entries": entries_val,
-        "morphology_frontend": morph_front,
-        "grammar_frontend": {
-            "schema": "readux.grammar-frontend.v1",
-            "particles": particles,
-            "auxiliaries": auxiliaries,
-            "te_migrations": te_migrations,
-            "explanations": explanations,
-        },
+        "construction_entries": l9_entries_val,
+        "morphology_frontend": morphology_frontend_val,
+        "grammar_frontend": grammar_frontend_val,
     });
-    serde_json::to_string(&bundle).map_err(|e| format!("序列化回退前端知识包失败：{e}"))
-}
-
-#[cfg(target_arch = "wasm32")]
-fn build_fallback_frontend_bundle_json() -> Result<String, String> {
-    // WASM 端不将 1.7 MB+ 大 JSON 静态内嵌进 `.wasm`，要求先通过 `load_knowledge_pack` 加载 `.rkpack`。
-    Err("WASM 运行时尚未装载 .rkpack 知识包，请先调用 load_knowledge_pack".into())
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn project_morphology_frontend(morph: &Value) -> Value {
-    let mut ops_out = serde_json::Map::new();
-    if let Some(ops) = morph.get("operators").and_then(Value::as_object) {
-        for (kind, op) in ops {
-            let mut slim = serde_json::Map::new();
-            for k in ["label", "title", "prototype"] {
-                slim.insert(k.into(), op.get(k).cloned().unwrap_or_else(|| json!("")));
-            }
-            for opt in [
-                "normalized",
-                "support",
-                "connector",
-                "connector_alternatives",
-            ] {
-                if let Some(v) = op.get(opt) {
-                    if !v.is_null() {
-                        slim.insert(opt.into(), v.clone());
-                    }
-                }
-            }
-            ops_out.insert(kind.clone(), Value::Object(slim));
-        }
-    }
-    json!({
-        "schema": morph.get("schema").cloned().unwrap_or_else(|| json!("readux.morphology-config.v1")),
-        "intrinsic_features": morph.get("intrinsic_features").cloned().unwrap_or_else(|| json!([])),
-        "presentation": morph.get("presentation").cloned().unwrap_or_else(|| json!({})),
-        "operators": Value::Object(ops_out),
-        "entity_classes": morph.get("entity_classes").cloned().unwrap_or_else(|| json!({})),
-        "rule_tree": morph.get("rule_tree").cloned().unwrap_or_else(|| json!([])),
-        "connection_rules": morph.get("connection_rules").cloned().unwrap_or_else(|| json!({})),
-        "connection_types": morph.get("connection_types").cloned().unwrap_or_else(|| json!({})),
-    })
+    serde_json::to_string(&bundle).map_err(|e| format!("序列化默认前端知识包失败：{e}"))
 }

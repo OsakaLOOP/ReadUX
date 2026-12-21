@@ -1,0 +1,1797 @@
+{
+  "schema": "readux.behavior-unidic.v1",
+  "segments": [
+    {
+      "id": "boundaries",
+      "line": null,
+      "text": "　警察署へ\t行った。\n彼は２８歳。 ｶﾞ、が、㍿、𠮷。  \n",
+      "requested_register": "cwj",
+      "document": {
+        "characters": 31,
+        "elapsed_ms": 2.8781000000000003,
+        "gaps": [
+          {
+            "char_range": [
+              5,
+              6
+            ],
+            "surface": "\t"
+          },
+          {
+            "char_range": [
+              10,
+              11
+            ],
+            "surface": "\n"
+          },
+          {
+            "char_range": [
+              17,
+              18
+            ],
+            "surface": " "
+          },
+          {
+            "char_range": [
+              28,
+              31
+            ],
+            "surface": "  \n"
+          }
+        ],
+        "id": "d1959a5d166519066974a032d0f54b78288d0e7c31c338d7af3cfcc2fe7b392d",
+        "morphemes": [
+          {
+            "char_range": [
+              0,
+              1
+            ],
+            "id": "m0",
+            "lemma": "　",
+            "pos": [
+              "空白",
+              null,
+              null,
+              null
+            ],
+            "query_forms": [],
+            "reading": null,
+            "source_index": 0,
+            "surface": "　"
+          },
+          {
+            "char_range": [
+              1,
+              3
+            ],
+            "id": "m1",
+            "lemma": "警察",
+            "pos": [
+              "名詞",
+              "普通名詞",
+              "一般",
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "警察",
+                "kind": "observed",
+                "reading": "ケイサツ",
+                "reading_field": "kana"
+              }
+            ],
+            "reading": "ケイサツ",
+            "source_index": 1,
+            "surface": "警察"
+          },
+          {
+            "char_range": [
+              3,
+              4
+            ],
+            "id": "m2",
+            "lemma": "署",
+            "pos": [
+              "接尾辞",
+              "名詞的",
+              "一般",
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "署",
+                "kind": "observed",
+                "reading": "ショ",
+                "reading_field": "kana"
+              }
+            ],
+            "reading": "ショ",
+            "source_index": 2,
+            "surface": "署"
+          },
+          {
+            "char_range": [
+              4,
+              5
+            ],
+            "id": "m3",
+            "lemma": "へ",
+            "pos": [
+              "助詞",
+              "格助詞",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "へ",
+                "kind": "observed",
+                "reading": "ヘ",
+                "reading_field": "kana"
+              }
+            ],
+            "reading": "ヘ",
+            "source_index": 3,
+            "surface": "へ"
+          },
+          {
+            "char_range": [
+              6,
+              8
+            ],
+            "id": "m4",
+            "lemma": "行く",
+            "pos": [
+              "動詞",
+              "非自立可能",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "行っ",
+                "kind": "observed",
+                "reading": "イッ",
+                "reading_field": "kana"
+              },
+              {
+                "form": "行く",
+                "kind": "base",
+                "reading": "イク",
+                "reading_field": "kanaBase"
+              }
+            ],
+            "reading": "イッ",
+            "source_index": 4,
+            "surface": "行っ"
+          },
+          {
+            "char_range": [
+              8,
+              9
+            ],
+            "id": "m5",
+            "lemma": "た",
+            "pos": [
+              "助動詞",
+              null,
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "た",
+                "kind": "observed",
+                "reading": "タ",
+                "reading_field": "kana"
+              }
+            ],
+            "reading": "タ",
+            "source_index": 5,
+            "surface": "た"
+          },
+          {
+            "char_range": [
+              9,
+              10
+            ],
+            "id": "m6",
+            "lemma": "。",
+            "pos": [
+              "補助記号",
+              "句点",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "。",
+                "kind": "observed",
+                "reading": null,
+                "reading_field": null
+              }
+            ],
+            "reading": null,
+            "source_index": 6,
+            "surface": "。"
+          },
+          {
+            "char_range": [
+              11,
+              12
+            ],
+            "id": "m7",
+            "lemma": "彼",
+            "pos": [
+              "代名詞",
+              null,
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "彼",
+                "kind": "observed",
+                "reading": "カレ",
+                "reading_field": "kana"
+              }
+            ],
+            "reading": "カレ",
+            "source_index": 7,
+            "surface": "彼"
+          },
+          {
+            "char_range": [
+              12,
+              13
+            ],
+            "id": "m8",
+            "lemma": "は",
+            "pos": [
+              "助詞",
+              "係助詞",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "は",
+                "kind": "observed",
+                "reading": "ハ",
+                "reading_field": "kana"
+              }
+            ],
+            "reading": "ハ",
+            "source_index": 8,
+            "surface": "は"
+          },
+          {
+            "char_range": [
+              13,
+              14
+            ],
+            "id": "m9",
+            "lemma": "二",
+            "pos": [
+              "名詞",
+              "数詞",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "２",
+                "kind": "observed",
+                "reading": "ニ",
+                "reading_field": "kana"
+              },
+              {
+                "form": "二",
+                "kind": "lemma",
+                "reading": "ニ",
+                "reading_field": "lForm"
+              }
+            ],
+            "reading": "ニ",
+            "source_index": 9,
+            "surface": "２"
+          },
+          {
+            "char_range": [
+              14,
+              15
+            ],
+            "id": "m10",
+            "lemma": "八",
+            "pos": [
+              "名詞",
+              "数詞",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "８",
+                "kind": "observed",
+                "reading": "ハッ",
+                "reading_field": "kana"
+              },
+              {
+                "form": "八",
+                "kind": "lemma",
+                "reading": "ハチ",
+                "reading_field": "lForm"
+              }
+            ],
+            "reading": "ハッ",
+            "source_index": 10,
+            "surface": "８"
+          },
+          {
+            "char_range": [
+              15,
+              16
+            ],
+            "id": "m11",
+            "lemma": "歳",
+            "pos": [
+              "接尾辞",
+              "名詞的",
+              "助数詞",
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "歳",
+                "kind": "observed",
+                "reading": "サイ",
+                "reading_field": "kana"
+              }
+            ],
+            "reading": "サイ",
+            "source_index": 11,
+            "surface": "歳"
+          },
+          {
+            "char_range": [
+              16,
+              17
+            ],
+            "id": "m12",
+            "lemma": "。",
+            "pos": [
+              "補助記号",
+              "句点",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "。",
+                "kind": "observed",
+                "reading": null,
+                "reading_field": null
+              }
+            ],
+            "reading": null,
+            "source_index": 12,
+            "surface": "。"
+          },
+          {
+            "char_range": [
+              18,
+              20
+            ],
+            "id": "m13",
+            "lemma": null,
+            "pos": [
+              "名詞",
+              "普通名詞",
+              "一般",
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "ｶﾞ",
+                "kind": "observed",
+                "reading": null,
+                "reading_field": null
+              }
+            ],
+            "reading": null,
+            "source_index": 13,
+            "surface": "ｶﾞ"
+          },
+          {
+            "char_range": [
+              20,
+              21
+            ],
+            "id": "m14",
+            "lemma": "、",
+            "pos": [
+              "補助記号",
+              "読点",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "、",
+                "kind": "observed",
+                "reading": null,
+                "reading_field": null
+              }
+            ],
+            "reading": null,
+            "source_index": 14,
+            "surface": "、"
+          },
+          {
+            "char_range": [
+              21,
+              22
+            ],
+            "id": "m15",
+            "lemma": "か",
+            "pos": [
+              "助詞",
+              "副助詞",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "か",
+                "kind": "observed",
+                "reading": "カ",
+                "reading_field": "kana"
+              }
+            ],
+            "reading": "カ",
+            "source_index": 15,
+            "surface": "か"
+          },
+          {
+            "char_range": [
+              22,
+              23
+            ],
+            "id": "m16",
+            "lemma": null,
+            "pos": [
+              "感動詞",
+              "一般",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "゙",
+                "kind": "observed",
+                "reading": null,
+                "reading_field": null
+              }
+            ],
+            "reading": null,
+            "source_index": 16,
+            "surface": "゙"
+          },
+          {
+            "char_range": [
+              23,
+              24
+            ],
+            "id": "m17",
+            "lemma": "、",
+            "pos": [
+              "補助記号",
+              "読点",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "、",
+                "kind": "observed",
+                "reading": null,
+                "reading_field": null
+              }
+            ],
+            "reading": null,
+            "source_index": 17,
+            "surface": "、"
+          },
+          {
+            "char_range": [
+              24,
+              26
+            ],
+            "id": "m18",
+            "lemma": null,
+            "pos": [
+              "名詞",
+              "普通名詞",
+              "サ変可能",
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "㍿、",
+                "kind": "observed",
+                "reading": null,
+                "reading_field": null
+              }
+            ],
+            "reading": null,
+            "source_index": 18,
+            "surface": "㍿、"
+          },
+          {
+            "char_range": [
+              26,
+              27
+            ],
+            "id": "m19",
+            "lemma": null,
+            "pos": [
+              "補助記号",
+              "一般",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "𠮷",
+                "kind": "observed",
+                "reading": null,
+                "reading_field": null
+              }
+            ],
+            "reading": null,
+            "source_index": 19,
+            "surface": "𠮷"
+          },
+          {
+            "char_range": [
+              27,
+              28
+            ],
+            "id": "m20",
+            "lemma": "。",
+            "pos": [
+              "補助記号",
+              "句点",
+              null,
+              null
+            ],
+            "query_forms": [
+              {
+                "form": "。",
+                "kind": "observed",
+                "reading": null,
+                "reading_field": null
+              }
+            ],
+            "reading": null,
+            "source_index": 20,
+            "surface": "。"
+          }
+        ],
+        "morphology": {
+          "chains": [
+            {
+              "anchor_morpheme": 0,
+              "anchor_range": [
+                0,
+                1
+              ],
+              "base_lexeme": "　",
+              "chain_id": "morphology:m0",
+              "char_range": [
+                0,
+                1
+              ],
+              "connection_forms": [],
+              "dictionary_form": "　",
+              "evidence": [
+                "provider:unidic",
+                "pos1:空白"
+              ],
+              "lemma_form": "　",
+              "lookup_form": "　",
+              "morpheme_range": [
+                0,
+                1
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  0,
+                  1
+                ]
+              ],
+              "surface_form": "　"
+            },
+            {
+              "anchor_morpheme": 1,
+              "anchor_range": [
+                1,
+                3
+              ],
+              "base_lexeme": "警察",
+              "chain_id": "morphology:m1",
+              "char_range": [
+                1,
+                3
+              ],
+              "connection_forms": [],
+              "dictionary_form": "警察",
+              "evidence": [
+                "provider:unidic",
+                "pos1:名詞"
+              ],
+              "lemma_form": "ケイサツ",
+              "lookup_form": "警察",
+              "morpheme_range": [
+                1,
+                2
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  1,
+                  3
+                ]
+              ],
+              "surface_form": "警察"
+            },
+            {
+              "anchor_morpheme": 2,
+              "anchor_range": [
+                3,
+                4
+              ],
+              "base_lexeme": "署",
+              "chain_id": "morphology:m2",
+              "char_range": [
+                3,
+                4
+              ],
+              "connection_forms": [],
+              "dictionary_form": "署",
+              "evidence": [
+                "provider:unidic",
+                "pos1:接尾辞"
+              ],
+              "lemma_form": "ショ",
+              "lookup_form": "署",
+              "morpheme_range": [
+                2,
+                3
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  3,
+                  4
+                ]
+              ],
+              "surface_form": "署"
+            },
+            {
+              "anchor_morpheme": 3,
+              "anchor_range": [
+                4,
+                5
+              ],
+              "base_lexeme": "へ",
+              "chain_id": "morphology:m3",
+              "char_range": [
+                4,
+                5
+              ],
+              "connection_forms": [],
+              "dictionary_form": "へ",
+              "evidence": [
+                "provider:unidic",
+                "pos1:助詞"
+              ],
+              "lemma_form": "ヘ",
+              "lookup_form": "へ",
+              "morpheme_range": [
+                3,
+                4
+              ],
+              "operators": [],
+              "role": "functional",
+              "source_ranges": [
+                [
+                  4,
+                  5
+                ]
+              ],
+              "surface_form": "へ"
+            },
+            {
+              "anchor_morpheme": 4,
+              "anchor_range": [
+                6,
+                8
+              ],
+              "base_lexeme": "行く",
+              "chain_id": "morphology:m4",
+              "char_range": [
+                6,
+                8
+              ],
+              "connection_forms": [],
+              "dictionary_form": "行く",
+              "evidence": [
+                "provider:unidic",
+                "pos1:動詞",
+                "cForm:連用形-促音便"
+              ],
+              "lemma_form": "イク",
+              "lookup_form": "行く",
+              "morpheme_range": [
+                4,
+                5
+              ],
+              "operators": [
+                {
+                  "candidates": [],
+                  "char_range": [
+                    6,
+                    8
+                  ],
+                  "concept_id": "morphology_feature",
+                  "confidence": 1.0,
+                  "description": "UniDic 活用字段：五段-カ行/連用形-促音便",
+                  "evidence": [
+                    "unidic:活用:五段-カ行/連用形-促音便"
+                  ],
+                  "kind": "conjugation",
+                  "label": "五段-カ行/連用形-促音便",
+                  "operator_id": "morphology:4:conjugation",
+                  "output_state": "連用形-促音便",
+                  "source_morpheme_range": [
+                    4,
+                    5
+                  ]
+                }
+              ],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  6,
+                  8
+                ]
+              ],
+              "surface_form": "行っ"
+            },
+            {
+              "anchor_morpheme": 5,
+              "anchor_range": [
+                8,
+                9
+              ],
+              "base_lexeme": "た",
+              "chain_id": "morphology:m5",
+              "char_range": [
+                8,
+                9
+              ],
+              "connection_forms": [],
+              "dictionary_form": "た",
+              "evidence": [
+                "provider:unidic",
+                "pos1:助動詞",
+                "cForm:終止形-一般"
+              ],
+              "lemma_form": "タ",
+              "lookup_form": "た",
+              "morpheme_range": [
+                5,
+                6
+              ],
+              "operators": [
+                {
+                  "candidates": [],
+                  "char_range": [
+                    8,
+                    9
+                  ],
+                  "concept_id": "morphology_feature",
+                  "confidence": 1.0,
+                  "description": "UniDic 活用字段：助動詞-タ/終止形-一般",
+                  "evidence": [
+                    "unidic:活用:助動詞-タ/終止形-一般"
+                  ],
+                  "kind": "conjugation",
+                  "label": "助動詞-タ/終止形-一般",
+                  "operator_id": "morphology:5:conjugation",
+                  "output_state": "終止形-一般",
+                  "source_morpheme_range": [
+                    5,
+                    6
+                  ]
+                }
+              ],
+              "role": "functional",
+              "source_ranges": [
+                [
+                  8,
+                  9
+                ]
+              ],
+              "surface_form": "た"
+            },
+            {
+              "anchor_morpheme": 6,
+              "anchor_range": [
+                9,
+                10
+              ],
+              "base_lexeme": "。",
+              "chain_id": "morphology:m6",
+              "char_range": [
+                9,
+                10
+              ],
+              "connection_forms": [],
+              "dictionary_form": "。",
+              "evidence": [
+                "provider:unidic",
+                "pos1:補助記号"
+              ],
+              "lemma_form": "。",
+              "lookup_form": "。",
+              "morpheme_range": [
+                6,
+                7
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  9,
+                  10
+                ]
+              ],
+              "surface_form": "。"
+            },
+            {
+              "anchor_morpheme": 7,
+              "anchor_range": [
+                11,
+                12
+              ],
+              "base_lexeme": "彼",
+              "chain_id": "morphology:m7",
+              "char_range": [
+                11,
+                12
+              ],
+              "connection_forms": [],
+              "dictionary_form": "彼",
+              "evidence": [
+                "provider:unidic",
+                "pos1:代名詞"
+              ],
+              "lemma_form": "カレ",
+              "lookup_form": "彼",
+              "morpheme_range": [
+                7,
+                8
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  11,
+                  12
+                ]
+              ],
+              "surface_form": "彼"
+            },
+            {
+              "anchor_morpheme": 8,
+              "anchor_range": [
+                12,
+                13
+              ],
+              "base_lexeme": "は",
+              "chain_id": "morphology:m8",
+              "char_range": [
+                12,
+                13
+              ],
+              "connection_forms": [],
+              "dictionary_form": "は",
+              "evidence": [
+                "provider:unidic",
+                "pos1:助詞"
+              ],
+              "lemma_form": "ハ",
+              "lookup_form": "は",
+              "morpheme_range": [
+                8,
+                9
+              ],
+              "operators": [],
+              "role": "functional",
+              "source_ranges": [
+                [
+                  12,
+                  13
+                ]
+              ],
+              "surface_form": "は"
+            },
+            {
+              "anchor_morpheme": 9,
+              "anchor_range": [
+                13,
+                14
+              ],
+              "base_lexeme": "二",
+              "chain_id": "morphology:m9",
+              "char_range": [
+                13,
+                14
+              ],
+              "connection_forms": [],
+              "dictionary_form": "２",
+              "evidence": [
+                "provider:unidic",
+                "pos1:名詞"
+              ],
+              "lemma_form": "ニ",
+              "lookup_form": "２",
+              "morpheme_range": [
+                9,
+                10
+              ],
+              "operators": [
+                {
+                  "candidates": [],
+                  "char_range": [
+                    13,
+                    14
+                  ],
+                  "concept_id": "morphology_feature",
+                  "confidence": 1.0,
+                  "description": "UniDic 終端活用字段：イ長添/基本形",
+                  "evidence": [
+                    "unidic:終端活用:イ長添/基本形"
+                  ],
+                  "kind": "final_conjugation",
+                  "label": "イ長添/基本形",
+                  "operator_id": "morphology:9:final_conjugation",
+                  "output_state": "基本形",
+                  "source_morpheme_range": [
+                    9,
+                    10
+                  ]
+                }
+              ],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  13,
+                  14
+                ]
+              ],
+              "surface_form": "２"
+            },
+            {
+              "anchor_morpheme": 10,
+              "anchor_range": [
+                14,
+                15
+              ],
+              "base_lexeme": "八",
+              "chain_id": "morphology:m10",
+              "char_range": [
+                14,
+                15
+              ],
+              "connection_forms": [
+                "N8"
+              ],
+              "dictionary_form": "８",
+              "evidence": [
+                "provider:unidic",
+                "pos1:名詞"
+              ],
+              "lemma_form": "ハチ",
+              "lookup_form": "８",
+              "morpheme_range": [
+                10,
+                11
+              ],
+              "operators": [
+                {
+                  "candidates": [],
+                  "char_range": [
+                    14,
+                    15
+                  ],
+                  "concept_id": "morphology_feature",
+                  "confidence": 1.0,
+                  "description": "UniDic 終端活用字段：チ促/促音形",
+                  "evidence": [
+                    "unidic:終端活用:チ促/促音形"
+                  ],
+                  "kind": "final_conjugation",
+                  "label": "チ促/促音形",
+                  "operator_id": "morphology:10:final_conjugation",
+                  "output_state": "促音形",
+                  "source_morpheme_range": [
+                    10,
+                    11
+                  ]
+                }
+              ],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  14,
+                  15
+                ]
+              ],
+              "surface_form": "８"
+            },
+            {
+              "anchor_morpheme": 11,
+              "anchor_range": [
+                15,
+                16
+              ],
+              "base_lexeme": "歳",
+              "chain_id": "morphology:m11",
+              "char_range": [
+                15,
+                16
+              ],
+              "connection_forms": [
+                "B1S8SjS"
+              ],
+              "dictionary_form": "歳",
+              "evidence": [
+                "provider:unidic",
+                "pos1:接尾辞"
+              ],
+              "lemma_form": "サイ",
+              "lookup_form": "歳",
+              "morpheme_range": [
+                11,
+                12
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  15,
+                  16
+                ]
+              ],
+              "surface_form": "歳"
+            },
+            {
+              "anchor_morpheme": 12,
+              "anchor_range": [
+                16,
+                17
+              ],
+              "base_lexeme": "。",
+              "chain_id": "morphology:m12",
+              "char_range": [
+                16,
+                17
+              ],
+              "connection_forms": [],
+              "dictionary_form": "。",
+              "evidence": [
+                "provider:unidic",
+                "pos1:補助記号"
+              ],
+              "lemma_form": "。",
+              "lookup_form": "。",
+              "morpheme_range": [
+                12,
+                13
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  16,
+                  17
+                ]
+              ],
+              "surface_form": "。"
+            },
+            {
+              "anchor_morpheme": 13,
+              "anchor_range": [
+                18,
+                20
+              ],
+              "base_lexeme": "ｶﾞ",
+              "chain_id": "morphology:m13",
+              "char_range": [
+                18,
+                20
+              ],
+              "connection_forms": [],
+              "dictionary_form": "ｶﾞ",
+              "evidence": [
+                "provider:unidic",
+                "pos1:名詞"
+              ],
+              "lemma_form": "ｶﾞ",
+              "lookup_form": "ｶﾞ",
+              "morpheme_range": [
+                13,
+                14
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  18,
+                  20
+                ]
+              ],
+              "surface_form": "ｶﾞ"
+            },
+            {
+              "anchor_morpheme": 14,
+              "anchor_range": [
+                20,
+                21
+              ],
+              "base_lexeme": "、",
+              "chain_id": "morphology:m14",
+              "char_range": [
+                20,
+                21
+              ],
+              "connection_forms": [],
+              "dictionary_form": "、",
+              "evidence": [
+                "provider:unidic",
+                "pos1:補助記号"
+              ],
+              "lemma_form": "、",
+              "lookup_form": "、",
+              "morpheme_range": [
+                14,
+                15
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  20,
+                  21
+                ]
+              ],
+              "surface_form": "、"
+            },
+            {
+              "anchor_morpheme": 15,
+              "anchor_range": [
+                21,
+                22
+              ],
+              "base_lexeme": "か",
+              "chain_id": "morphology:m15",
+              "char_range": [
+                21,
+                22
+              ],
+              "connection_forms": [],
+              "dictionary_form": "か",
+              "evidence": [
+                "provider:unidic",
+                "pos1:助詞"
+              ],
+              "lemma_form": "カ",
+              "lookup_form": "か",
+              "morpheme_range": [
+                15,
+                16
+              ],
+              "operators": [],
+              "role": "functional",
+              "source_ranges": [
+                [
+                  21,
+                  22
+                ]
+              ],
+              "surface_form": "か"
+            },
+            {
+              "anchor_morpheme": 16,
+              "anchor_range": [
+                22,
+                23
+              ],
+              "base_lexeme": "゙",
+              "chain_id": "morphology:m16",
+              "char_range": [
+                22,
+                23
+              ],
+              "connection_forms": [],
+              "dictionary_form": "゙",
+              "evidence": [
+                "provider:unidic",
+                "pos1:感動詞"
+              ],
+              "lemma_form": "゙",
+              "lookup_form": "゙",
+              "morpheme_range": [
+                16,
+                17
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  22,
+                  23
+                ]
+              ],
+              "surface_form": "゙"
+            },
+            {
+              "anchor_morpheme": 17,
+              "anchor_range": [
+                23,
+                24
+              ],
+              "base_lexeme": "、",
+              "chain_id": "morphology:m17",
+              "char_range": [
+                23,
+                24
+              ],
+              "connection_forms": [],
+              "dictionary_form": "、",
+              "evidence": [
+                "provider:unidic",
+                "pos1:補助記号"
+              ],
+              "lemma_form": "、",
+              "lookup_form": "、",
+              "morpheme_range": [
+                17,
+                18
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  23,
+                  24
+                ]
+              ],
+              "surface_form": "、"
+            },
+            {
+              "anchor_morpheme": 18,
+              "anchor_range": [
+                24,
+                26
+              ],
+              "base_lexeme": "㍿、",
+              "chain_id": "morphology:m18",
+              "char_range": [
+                24,
+                26
+              ],
+              "connection_forms": [],
+              "dictionary_form": "㍿、",
+              "evidence": [
+                "provider:unidic",
+                "pos1:名詞"
+              ],
+              "lemma_form": "㍿、",
+              "lookup_form": "㍿、",
+              "morpheme_range": [
+                18,
+                19
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  24,
+                  26
+                ]
+              ],
+              "surface_form": "㍿、"
+            },
+            {
+              "anchor_morpheme": 19,
+              "anchor_range": [
+                26,
+                27
+              ],
+              "base_lexeme": "𠮷",
+              "chain_id": "morphology:m19",
+              "char_range": [
+                26,
+                27
+              ],
+              "connection_forms": [],
+              "dictionary_form": "𠮷",
+              "evidence": [
+                "provider:unidic",
+                "pos1:補助記号"
+              ],
+              "lemma_form": "𠮷",
+              "lookup_form": "𠮷",
+              "morpheme_range": [
+                19,
+                20
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  26,
+                  27
+                ]
+              ],
+              "surface_form": "𠮷"
+            },
+            {
+              "anchor_morpheme": 20,
+              "anchor_range": [
+                27,
+                28
+              ],
+              "base_lexeme": "。",
+              "chain_id": "morphology:m20",
+              "char_range": [
+                27,
+                28
+              ],
+              "connection_forms": [],
+              "dictionary_form": "。",
+              "evidence": [
+                "provider:unidic",
+                "pos1:補助記号"
+              ],
+              "lemma_form": "。",
+              "lookup_form": "。",
+              "morpheme_range": [
+                20,
+                21
+              ],
+              "operators": [],
+              "role": "lexical",
+              "source_ranges": [
+                [
+                  27,
+                  28
+                ]
+              ],
+              "surface_form": "。"
+            }
+          ],
+          "schema": "readux.morphology-artifact.v1"
+        },
+        "provider_token_alignments": [],
+        "routing": {
+          "reason": null,
+          "requested": "cwj",
+          "selected": "cwj"
+        },
+        "ruby_validations": [],
+        "schema": "readux.unified-document.v4",
+        "source": {
+          "provider": {
+            "dictionary_sha256": "4add7eb2de073611ff9a01f62b1ca07e157a559381d7de9ab0d060f786fcc5e7",
+            "field_schema": "unidic-node-29.v1",
+            "id": "unidic-cwj-202512",
+            "ignore_space": true,
+            "max_grouping_length": 10,
+            "version": "2025.12"
+          },
+          "tokens": [
+            {
+              "byte_range": [
+                0,
+                3
+              ],
+              "char_range": [
+                0,
+                1
+              ],
+              "index": 0,
+              "left_id": 21334,
+              "lexicon_type": "system",
+              "raw_feature": "空白,*,*,*,*,*,*,　,　,*,　,*,記号,*,*,*,*,*,*,補助,*,*,*,*,*,*,*,6330815488512,23",
+              "right_id": 24041,
+              "surface": "　",
+              "total_cost": 2200,
+              "word_cost": 2200
+            },
+            {
+              "byte_range": [
+                3,
+                9
+              ],
+              "char_range": [
+                1,
+                3
+              ],
+              "index": 1,
+              "left_id": 18813,
+              "lexicon_type": "system",
+              "raw_feature": "名詞,普通名詞,一般,*,*,*,ケイサツ,警察,警察,ケーサツ,警察,ケーサツ,漢,*,*,*,*,*,*,体,ケイサツ,ケイサツ,ケイサツ,ケイサツ,0,C2,*,3007997559316992,10943",
+              "right_id": 20465,
+              "surface": "警察",
+              "total_cost": 6761,
+              "word_cost": 5105
+            },
+            {
+              "byte_range": [
+                9,
+                12
+              ],
+              "char_range": [
+                3,
+                4
+              ],
+              "index": 2,
+              "left_id": 21053,
+              "lexicon_type": "system",
+              "raw_feature": "接尾辞,名詞的,一般,*,*,*,ショ,署,署,ショ,署,ショ,漢,*,*,*,*,*,*,接尾体,ショ,ショ,ショ,ショ,*,C3,*,4542915791692288,16527",
+              "right_id": 23672,
+              "surface": "署",
+              "total_cost": 11078,
+              "word_cost": 9523
+            },
+            {
+              "byte_range": [
+                12,
+                15
+              ],
+              "char_range": [
+                4,
+                5
+              ],
+              "index": 3,
+              "left_id": 1360,
+              "lexicon_type": "system",
+              "raw_feature": "助詞,格助詞,*,*,*,*,ヘ,へ,へ,エ,へ,エ,和,*,*,*,*,*,*,格助,ヘ,ヘ,ヘ,ヘ,*,名詞%F1,*,9296104558567936,33819",
+              "right_id": 1420,
+              "surface": "へ",
+              "total_cost": 15055,
+              "word_cost": 8399
+            },
+            {
+              "byte_range": [
+                16,
+                22
+              ],
+              "char_range": [
+                6,
+                8
+              ],
+              "index": 4,
+              "left_id": 15534,
+              "lexicon_type": "system",
+              "raw_feature": "動詞,非自立可能,*,*,五段-カ行,連用形-促音便,イク,行く,行っ,イッ,行く,イク,和,*,*,*,*,*,*,用,イッ,イク,イッ,イク,0,C2,*,470874511778436,1713",
+              "right_id": 16522,
+              "surface": "行っ",
+              "total_cost": 15503,
+              "word_cost": 7034
+            },
+            {
+              "byte_range": [
+                22,
+                25
+              ],
+              "char_range": [
+                8,
+                9
+              ],
+              "index": 5,
+              "left_id": 582,
+              "lexicon_type": "system",
+              "raw_feature": "助動詞,*,*,*,助動詞-タ,終止形-一般,タ,た,た,タ,た,タ,和,*,*,*,*,*,*,助動,タ,タ,タ,タ,*,\"動詞%F2@1,形容詞%F4@-2\",*,5948916285711019,21642",
+              "right_id": 631,
+              "surface": "た",
+              "total_cost": 18346,
+              "word_cost": 10239
+            },
+            {
+              "byte_range": [
+                25,
+                28
+              ],
+              "char_range": [
+                9,
+                10
+              ],
+              "index": 6,
+              "left_id": 21337,
+              "lexicon_type": "system",
+              "raw_feature": "補助記号,句点,*,*,*,*,*,。,。,*,。,*,記号,*,*,*,*,*,*,補助,*,*,*,*,*,*,*,6880571302400,25",
+              "right_id": 24044,
+              "surface": "。",
+              "total_cost": 15521,
+              "word_cost": 3923
+            },
+            {
+              "byte_range": [
+                29,
+                32
+              ],
+              "char_range": [
+                11,
+                12
+              ],
+              "index": 7,
+              "left_id": 11,
+              "lexicon_type": "system",
+              "raw_feature": "代名詞,*,*,*,*,*,カレ,彼,彼,カレ,彼,カレ,和,*,*,*,*,*,*,体,カレ,カレ,カレ,カレ,1,*,*,2014863681528320,7330",
+              "right_id": 11,
+              "surface": "彼",
+              "total_cost": 6569,
+              "word_cost": 6569
+            },
+            {
+              "byte_range": [
+                32,
+                35
+              ],
+              "char_range": [
+                12,
+                13
+              ],
+              "index": 8,
+              "left_id": 1145,
+              "lexicon_type": "system",
+              "raw_feature": "助詞,係助詞,*,*,*,*,ハ,は,は,ワ,は,ワ,和,*,*,*,*,*,*,係助,ハ,ハ,ハ,ハ,*,\"動詞%F2@0,名詞%F1,形容詞%F2@-1\",*,8059703733133824,29321",
+              "right_id": 1201,
+              "surface": "は",
+              "total_cost": 6602,
+              "word_cost": 4455
+            },
+            {
+              "byte_range": [
+                35,
+                38
+              ],
+              "char_range": [
+                13,
+                14
+              ],
+              "index": 9,
+              "left_id": 18105,
+              "lexicon_type": "system",
+              "raw_feature": "名詞,数詞,*,*,*,*,ニ,二,２,ニ,２,ニ,漢,*,*,イ長添,基本形,*,*,数,ニ,ニ,ニ,ニ,1,C3,*,7746342986326528,28181",
+              "right_id": 19195,
+              "surface": "２",
+              "total_cost": 9725,
+              "word_cost": 4043
+            },
+            {
+              "byte_range": [
+                38,
+                41
+              ],
+              "char_range": [
+                14,
+                15
+              ],
+              "index": 10,
+              "left_id": 18178,
+              "lexicon_type": "system",
+              "raw_feature": "名詞,数詞,*,*,*,*,ハチ,八,８,ハッ,８,ハッ,漢,ハ半濁,基本形,チ促,促音形,N8,*,数,ハッ,ハッ,ハッ,ハチ,2,C3,*,8191920039928832,29802",
+              "right_id": 19268,
+              "surface": "８",
+              "total_cost": 12188,
+              "word_cost": 5861
+            },
+            {
+              "byte_range": [
+                41,
+                44
+              ],
+              "char_range": [
+                15,
+                16
+              ],
+              "index": 11,
+              "left_id": 21130,
+              "lexicon_type": "system",
+              "raw_feature": "接尾辞,名詞的,助数詞,*,*,*,サイ,歳,歳,サイ,歳,サイ,漢,サ濁,基本形,*,*,*,B1S8SjS,助数,サイ,サイ,サイ,サイ,*,C3,*,3747694006903296,13634",
+              "right_id": 23820,
+              "surface": "歳",
+              "total_cost": 10434,
+              "word_cost": 10412
+            },
+            {
+              "byte_range": [
+                44,
+                47
+              ],
+              "char_range": [
+                16,
+                17
+              ],
+              "index": 12,
+              "left_id": 21337,
+              "lexicon_type": "system",
+              "raw_feature": "補助記号,句点,*,*,*,*,*,。,。,*,。,*,記号,*,*,*,*,*,*,補助,*,*,*,*,*,*,*,6880571302400,25",
+              "right_id": 24044,
+              "surface": "。",
+              "total_cost": 13409,
+              "word_cost": 3923
+            },
+            {
+              "byte_range": [
+                48,
+                54
+              ],
+              "char_range": [
+                18,
+                20
+              ],
+              "index": 13,
+              "left_id": 18374,
+              "lexicon_type": "unknown",
+              "raw_feature": "名詞,普通名詞,一般,*,*,*",
+              "right_id": 19532,
+              "surface": "ｶﾞ",
+              "total_cost": 23796,
+              "word_cost": 10093
+            },
+            {
+              "byte_range": [
+                54,
+                57
+              ],
+              "char_range": [
+                20,
+                21
+              ],
+              "index": 14,
+              "left_id": 21343,
+              "lexicon_type": "system",
+              "raw_feature": "補助記号,読点,*,*,*,*,*,、,、,*,、,*,記号,*,*,*,*,*,*,補助,*,*,*,*,*,*,*,6605693395456,24",
+              "right_id": 24050,
+              "surface": "、",
+              "total_cost": 23740,
+              "word_cost": -616
+            },
+            {
+              "byte_range": [
+                57,
+                60
+              ],
+              "char_range": [
+                21,
+                22
+              ],
+              "index": 15,
+              "left_id": 1177,
+              "lexicon_type": "system",
+              "raw_feature": "助詞,副助詞,*,*,*,*,カ,か,か,カ,か,カ,和,*,*,*,*,*,*,副助,カ,カ,カ,カ,*,\"動詞%F2@0,形容詞%F2@-1,名詞%F1\",*,1530528809492992,5568",
+              "right_id": 1237,
+              "surface": "か",
+              "total_cost": 30963,
+              "word_cost": 6705
+            },
+            {
+              "byte_range": [
+                60,
+                63
+              ],
+              "char_range": [
+                22,
+                23
+              ],
+              "index": 16,
+              "left_id": 20870,
+              "lexicon_type": "unknown",
+              "raw_feature": "感動詞,一般,*,*,*,*",
+              "right_id": 23438,
+              "surface": "゙",
+              "total_cost": 47406,
+              "word_cost": 16561
+            },
+            {
+              "byte_range": [
+                63,
+                66
+              ],
+              "char_range": [
+                23,
+                24
+              ],
+              "index": 17,
+              "left_id": 21343,
+              "lexicon_type": "system",
+              "raw_feature": "補助記号,読点,*,*,*,*,*,、,、,*,、,*,記号,*,*,*,*,*,*,補助,*,*,*,*,*,*,*,6605693395456,24",
+              "right_id": 24050,
+              "surface": "、",
+              "total_cost": 44775,
+              "word_cost": -616
+            },
+            {
+              "byte_range": [
+                66,
+                72
+              ],
+              "char_range": [
+                24,
+                26
+              ],
+              "index": 18,
+              "left_id": 18205,
+              "lexicon_type": "unknown",
+              "raw_feature": "名詞,普通名詞,サ変可能,*,*,*",
+              "right_id": 19295,
+              "surface": "㍿、",
+              "total_cost": 58617,
+              "word_cost": 13982
+            },
+            {
+              "byte_range": [
+                72,
+                76
+              ],
+              "char_range": [
+                26,
+                27
+              ],
+              "index": 19,
+              "left_id": 21335,
+              "lexicon_type": "unknown",
+              "raw_feature": "補助記号,一般,*,*,*,*",
+              "right_id": 24042,
+              "surface": "𠮷",
+              "total_cost": 61227,
+              "word_cost": 2382
+            },
+            {
+              "byte_range": [
+                76,
+                79
+              ],
+              "char_range": [
+                27,
+                28
+              ],
+              "index": 20,
+              "left_id": 21337,
+              "lexicon_type": "system",
+              "raw_feature": "補助記号,句点,*,*,*,*,*,。,。,*,。,*,記号,*,*,*,*,*,*,補助,*,*,*,*,*,*,*,6880571302400,25",
+              "right_id": 24044,
+              "surface": "。",
+              "total_cost": 62663,
+              "word_cost": 3923
+            }
+          ]
+        },
+        "structure_diagnostics": [],
+        "text": "　警察署へ\t行った。\n彼は２８歳。 ｶﾞ、が、㍿、𠮷。  \n"
+      }
+    }
+  ]
+}

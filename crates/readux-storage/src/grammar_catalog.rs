@@ -1,12 +1,7 @@
-//! 编译语法目录与讲解库的只读查询服务（支持运行期从 `.rkpack` 热装载）。
+//! 编译语法目录与讲解库的只读查询服务（默认从 `readux-pack` 知识包装载，支持运行期热重载）。
 use readux_nlp::external::fast_digest;
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, OnceLock, RwLock};
-
-const CATALOG_JSON: &str =
-    include_str!("../../readux-core/resources/grammar/compiled/grammar_catalog.json");
-const EXPLANATIONS_JSON: &str =
-    include_str!("../../readux-core/resources/grammar/compiled/grammar_explanations.json");
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
@@ -144,14 +139,20 @@ fn build_store(
 }
 
 fn default_store() -> CachedGrammarStore {
-    let catalog: CatalogFile =
-        serde_json::from_str(CATALOG_JSON).expect("内置语法目录 grammar_catalog.json 解析失败");
-    let explanations: ExplanationFile = serde_json::from_str(EXPLANATIONS_JSON)
-        .expect("内置语法讲解库 grammar_explanations.json 解析失败");
-    let mut combined = Vec::with_capacity(CATALOG_JSON.len() + EXPLANATIONS_JSON.len());
-    combined.extend_from_slice(CATALOG_JSON.as_bytes());
-    combined.extend_from_slice(EXPLANATIONS_JSON.as_bytes());
-    build_store(catalog, explanations, fast_digest(&combined))
+    let pack = readux_pack::default_knowledge_pack()
+        .expect("默认知识包装载失败（请检查 packs/free.rkpack 或 READUX_KNOWLEDGE_PACK）");
+    let bytes = pack
+        .read_grammar_catalog_bytes()
+        .expect("默认知识包读取 grammar_catalog 段失败");
+    let parsed: PackedGrammarCatalog = rmp_serde::from_slice(&bytes)
+        .expect("默认知识包 grammar_catalog MessagePack 解析失败");
+    let digest = pack.section_digests().grammar_catalog;
+    let effective = if digest.is_empty() {
+        fast_digest(&bytes)
+    } else {
+        digest
+    };
+    build_store(parsed.catalog, parsed.explanations, effective)
 }
 
 fn store() -> Result<Arc<CachedGrammarStore>, String> {

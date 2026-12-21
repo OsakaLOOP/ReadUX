@@ -8,6 +8,7 @@
 pub mod container;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod discovery;
+pub mod embedded;
 pub mod loaders;
 pub mod manifest;
 
@@ -17,6 +18,10 @@ pub use container::{
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use discovery::{discover_knowledge_pack_file, PackDiscoveryOrigin, ENV_KNOWLEDGE_PACK};
+pub use embedded::{
+    default_knowledge_pack, default_knowledge_pack_origin, embedded_free_pack_bytes,
+    is_full_tier_active,
+};
 pub use loaders::{
     GuidePack, KnowledgePack, KnowledgeSectionDigests, ModelPack, PackSummary, TypedPack,
     SECTION_EXPRESSION_PATTERNS, SECTION_GRAMMAR_CATALOG, SECTION_GRAMMAR_FRONTEND,

@@ -1,35 +1,10 @@
-//! 活用链配置的类型与词法条件匹配；语言规则集中在 morphology.json。
+//! 活用链配置的类型与词法条件匹配；默认从 `readux-pack` 知识包（`READUX_KNOWLEDGE_PACK` 或内嵌 `packs/free.rkpack`）装载。
 use crate::{external::fast_digest, model::ProviderToken, morphology::ConnectionForm};
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
     sync::{Arc, OnceLock, RwLock},
 };
-
-/// 返回活用链配置原始文本：Release/WASM 编译期内嵌，原生 Debug 运行时读盘以避免改 JSON 触发全仓重编。
-pub fn source() -> &'static str {
-    #[cfg(any(not(debug_assertions), target_arch = "wasm32"))]
-    {
-        include_str!("../../../configs/unidic-nlp/morphology.json")
-    }
-    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
-    {
-        static SOURCE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-        SOURCE.get_or_init(|| {
-            let rel = "configs/unidic-nlp/morphology.json";
-            let path = std::env::var_os("READUX_REPO_ROOT")
-                .map(|root| std::path::PathBuf::from(root).join(rel))
-                .filter(|p| p.is_file())
-                .unwrap_or_else(|| {
-                    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                        .join("../..")
-                        .join(rel)
-                });
-            std::fs::read_to_string(&path)
-                .unwrap_or_else(|err| panic!("无法读取开发态配置 {}: {err}", path.display()))
-        })
-    }
-}
 
 /// 运行期编译后的活用配置快照，消除对 `'static` 生命周期的静态绑定，支持 `.rkpack` 热装载。
 pub struct CompiledMorphology {
@@ -346,13 +321,21 @@ fn compile_from_source(json_str: &str) -> Result<CompiledMorphology, String> {
     Ok(CompiledMorphology::from_config(parsed, Some(digest)))
 }
 
+fn default_compiled_morphology() -> CompiledMorphology {
+    let pack = readux_pack::default_knowledge_pack()
+        .expect("默认知识包装载失败（请检查 packs/free.rkpack 或 READUX_KNOWLEDGE_PACK）");
+    let bytes = pack
+        .read_l4_morphology_bytes()
+        .expect("默认知识包读取 l4_morphology 段失败");
+    let parsed: Config =
+        rmp_serde::from_slice(&bytes).expect("默认知识包 l4_morphology MessagePack 解析失败");
+    let digest = pack.section_digests().l4_morphology;
+    CompiledMorphology::from_config(parsed, (!digest.is_empty()).then_some(digest))
+}
+
 /// 获取当前活跃的活用配置快照。
 pub fn current() -> Arc<CompiledMorphology> {
-    let lock = MORPHOLOGY.get_or_init(|| {
-        RwLock::new(Arc::new(
-            compile_from_source(source()).expect("内置活用链配置 morphology.json 无效"),
-        ))
-    });
+    let lock = MORPHOLOGY.get_or_init(|| RwLock::new(Arc::new(default_compiled_morphology())));
     Arc::clone(&lock.read().unwrap())
 }
 
@@ -942,8 +925,10 @@ mod tests {
     fn references_resolve_within_the_single_configuration() {
         let morph = current();
         let cfg = &morph.config;
-        assert!(!cfg.insertion.is_empty());
-        assert!(!cfg.insertion_positions.is_empty());
+        if cfg.operators.contains_key("insertion") {
+            assert!(!cfg.insertion.is_empty());
+            assert!(!cfg.insertion_positions.is_empty());
+        }
         for position in &cfg.insertion_positions {
             assert!(!position.id.is_empty());
             if position.connector.is_empty() {
@@ -1074,6 +1059,9 @@ mod tests {
             );
             assert!(node.children.iter().all(|child| !child.label.is_empty()));
         }
+        if !readux_pack::is_full_tier_active() {
+            return;
+        }
         for kind in [
             "excessive",
             "inceptive",
@@ -1179,6 +1167,9 @@ mod tests {
 
     #[test]
     fn classifies_only_declared_particles_as_insertion_entities() {
+        if !readux_pack::is_full_tier_active() {
+            return;
+        }
         let mut values = vec![None; crate::model::FIELD_NAMES.len()];
         let set = |values: &mut Vec<Option<String>>, name: &str, value: &str| {
             let index = crate::model::FIELD_NAMES

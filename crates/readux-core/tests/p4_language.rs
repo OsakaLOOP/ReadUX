@@ -15,11 +15,17 @@ fn analyze(service: &AnalysisService, text: &str) -> UnifiedDocument {
 
 #[test]
 fn stage_eleven_real_tokens_have_unique_connection_paths() {
+    let Some(studio_dir) = std::env::var_os("READUX_STUDIO_DIR") else {
+        eprintln!("跳过全量 Stage 11 活用路径回归：未设置 READUX_STUDIO_DIR");
+        return;
+    };
+    let cases_path = PathBuf::from(studio_dir).join("qa/validation/morphology_stage11_cases.json");
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
-    let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
-        "../../../data/validation/morphology_stage11_cases.json"
-    ))
+    let cases: Vec<serde_json::Value> = serde_json::from_str(
+        &std::fs::read_to_string(&cases_path)
+            .unwrap_or_else(|e| panic!("无法读取私有活用回归用例 {}: {e}", cases_path.display())),
+    )
     .unwrap();
     let mut failures = Vec::new();
     for case in cases {

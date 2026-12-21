@@ -453,11 +453,11 @@ mod tests {
 
     fn fixture() -> (Vec<SourceArtifact>, Vec<MorphemeToken>) {
         let sources = serde_json::from_str(include_str!(
-            "../../../data/validation/behavior/integration-boundaries.json"
+            "../../../tests/fixtures/behavior/integration-boundaries.json"
         ))
         .unwrap();
         let data: Value = serde_json::from_str(include_str!(
-            "../../../data/validation/behavior/unidic.json"
+            "../../../tests/fixtures/behavior/unidic-boundaries.json"
         ))
         .unwrap();
         let segment = data["segments"]

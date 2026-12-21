@@ -294,6 +294,9 @@ mod tests {
 
     #[test]
     fn wagahai_ha_leak_regression_excludes_non_topic_ha() {
+        if !readux_pack::is_full_tier_active() {
+            return;
+        }
         let cases: &[(&str, &[(&str, &str, &str, &str, &str, &str, &str)], &[&str])] = &[
             (
                 "挑撥するのはよくない。",
@@ -430,6 +433,9 @@ mod tests {
 
     #[test]
     fn static_ni_sooi_nai_shadows_l4_and_stack() {
+        if !readux_pack::is_full_tier_active() {
+            return;
+        }
         let specs: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
             ("猫", "名詞", "普通名詞", "一般", "", "", "猫"),
             ("に", "助詞", "格助詞", "", "", "", "に"),
@@ -470,6 +476,9 @@ mod tests {
 
     #[test]
     fn static_osore_ga_aru_suppresses_internal_case() {
+        if !readux_pack::is_full_tier_active() {
+            return;
+        }
         let real_specs: &[(&str, &str, &str, &str, &str, &str, &str)] = &[
             ("降る", "動詞", "一般", "", "五段-ラ行", "連体形-一般", "降る"),
             ("恐れ", "名詞", "普通名詞", "一般", "", "", "恐れ"),

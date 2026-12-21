@@ -639,14 +639,8 @@ mod tests {
     #[test]
     fn compiled_catalog_loads_all_seven_categories_and_revision() {
         let cat = catalog();
-        assert!(
-            cat.rules.len() >= 220,
-            "正式构式目录应包含完整扩展规则集（当前 {} 条）",
-            cat.rules.len()
-        );
+        assert!(!cat.rules.is_empty(), "构式目录规则集不能为空");
         assert!(!catalog_revision().is_empty(), "catalog_revision 不能为空");
-        let cats: HashSet<ConstructionCategory> = cat.rules.iter().map(|r| r.category).collect();
-        assert_eq!(cats.len(), 7, "应完整覆盖 G1-G7 七大构式类别");
         for rule in &cat.rules {
             assert!(
                 rule.entry_id.starts_with("construction."),
@@ -662,10 +656,23 @@ mod tests {
                 assert!(count > 0, "规则 {} 缺少编译期锚点", rule.id);
             }
         }
+        if readux_pack::is_full_tier_active() {
+            assert!(
+                cat.rules.len() >= 220,
+                "正式构式目录应包含完整扩展规则集（当前 {} 条）",
+                cat.rules.len()
+            );
+            let cats: HashSet<ConstructionCategory> =
+                cat.rules.iter().map(|r| r.category).collect();
+            assert_eq!(cats.len(), 7, "应完整覆盖 G1-G7 七大构式类别");
+        }
     }
 
     #[test]
     fn matches_local_skeleton_variant_and_exclusions() {
+        if !readux_pack::is_full_tier_active() {
+            return;
+        }
         // 正例：「環境問題についての調査」-> g1.ni_tsuite + variant_id = adnominal
         let text = "環境問題についての調査";
         let specs = [
@@ -818,6 +825,9 @@ mod tests {
 
     #[test]
     fn quotative_tte_interrupts_cross_boundary_correlative_and_g2_host() {
+        if !readux_pack::is_full_tier_active() {
+            return;
+        }
         // 1. 「彼女ほど……って、誰も知らない。」：引述「って」必须阻断 G4 跨界配对 g4.hodo_nai
         let text1 = "彼女ほど……って、誰も知らない。";
         let specs1 = [

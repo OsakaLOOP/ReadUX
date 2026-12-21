@@ -1,0 +1,1886 @@
+[
+  {
+    "deleted_ranges": [],
+    "diagnostics": [],
+    "elapsed_ms": 78.71629996225238,
+    "nodes": [
+      {
+        "features": {
+          "bunsetu_position": "ROOT",
+          "is_space": true,
+          "lemma": "　",
+          "morph": {},
+          "norm": "　",
+          "pos": "SYM",
+          "sub_tokens": null,
+          "tag": "空白",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t0",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            0,
+            1
+          ]
+        ],
+        "source_surface": "　",
+        "surface": "　",
+        "text_ranges": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "SEM_HEAD",
+          "is_space": false,
+          "lemma": "警察署",
+          "morph": {
+            "Reading": "ケイサツショ"
+          },
+          "norm": "警察署",
+          "pos": "NOUN",
+          "sub_tokens": [
+            [
+              {
+                "lemma": "警察",
+                "reading": "ケイサツ",
+                "surface": "警察"
+              },
+              {
+                "lemma": "署",
+                "reading": "ショ",
+                "surface": "署"
+              }
+            ],
+            []
+          ],
+          "tag": "名詞-普通名詞-一般",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t1",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            1,
+            4
+          ]
+        ],
+        "source_surface": "警察署",
+        "surface": "警察署",
+        "text_ranges": [
+          [
+            1,
+            4
+          ]
+        ]
+      },
+      {
+        "features": {
+          "parts": [
+            [
+              {
+                "lemma": "警察",
+                "reading": "ケイサツ",
+                "surface": "警察"
+              },
+              {
+                "lemma": "署",
+                "reading": "ショ",
+                "surface": "署"
+              }
+            ],
+            []
+          ]
+        },
+        "head": "t1",
+        "id": "compound1",
+        "kind": "compound",
+        "members": [
+          "t1"
+        ],
+        "source_ranges": [
+          [
+            1,
+            4
+          ]
+        ],
+        "source_surface": "警察署",
+        "surface": "警察署",
+        "text_ranges": [
+          [
+            1,
+            4
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "SYN_HEAD",
+          "is_space": false,
+          "lemma": "へ",
+          "morph": {
+            "Reading": "ヘ"
+          },
+          "norm": "へ",
+          "pos": "ADP",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "助詞-格助詞",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t2",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            4,
+            5
+          ]
+        ],
+        "source_surface": "へ",
+        "surface": "へ",
+        "text_ranges": [
+          [
+            4,
+            5
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "SEM_HEAD",
+          "is_space": true,
+          "lemma": "\t",
+          "morph": {},
+          "norm": "\t",
+          "pos": "VERB",
+          "sub_tokens": null,
+          "tag": "空白",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t3",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            5,
+            6
+          ]
+        ],
+        "source_surface": "\t",
+        "surface": "\t",
+        "text_ranges": [
+          [
+            5,
+            6
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "ROOT",
+          "is_space": false,
+          "lemma": "行く",
+          "morph": {
+            "Inflection": "五段-カ行;連用形-促音便",
+            "Reading": "イッ"
+          },
+          "norm": "行く",
+          "pos": "VERB",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "動詞-非自立可能",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t4",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            6,
+            8
+          ]
+        ],
+        "source_surface": "行っ",
+        "surface": "行っ",
+        "text_ranges": [
+          [
+            6,
+            8
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "SYN_HEAD",
+          "is_space": false,
+          "lemma": "た",
+          "morph": {
+            "Inflection": "助動詞-タ;終止形-一般",
+            "Reading": "タ"
+          },
+          "norm": "た",
+          "pos": "AUX",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "助動詞",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t5",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            8,
+            9
+          ]
+        ],
+        "source_surface": "た",
+        "surface": "た",
+        "text_ranges": [
+          [
+            8,
+            9
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "CONT",
+          "is_space": false,
+          "lemma": "。",
+          "morph": {
+            "Reading": "。"
+          },
+          "norm": "。",
+          "pos": "PUNCT",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "補助記号-句点",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t6",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            9,
+            10
+          ]
+        ],
+        "source_surface": "。",
+        "surface": "。",
+        "text_ranges": [
+          [
+            9,
+            10
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "CONT",
+          "is_space": true,
+          "lemma": "\n",
+          "morph": {},
+          "norm": "\n",
+          "pos": "NUM",
+          "sub_tokens": null,
+          "tag": "空白",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t7",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            10,
+            11
+          ]
+        ],
+        "source_surface": "\n",
+        "surface": "\n",
+        "text_ranges": [
+          [
+            10,
+            11
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "SEM_HEAD",
+          "is_space": false,
+          "lemma": "彼",
+          "morph": {
+            "Reading": "カレ"
+          },
+          "norm": "彼",
+          "pos": "PRON",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "代名詞",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t8",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            11,
+            12
+          ]
+        ],
+        "source_surface": "彼",
+        "surface": "彼",
+        "text_ranges": [
+          [
+            11,
+            12
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "SYN_HEAD",
+          "is_space": false,
+          "lemma": "は",
+          "morph": {
+            "Reading": "ハ"
+          },
+          "norm": "は",
+          "pos": "ADP",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "助詞-係助詞",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t9",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            12,
+            13
+          ]
+        ],
+        "source_surface": "は",
+        "surface": "は",
+        "text_ranges": [
+          [
+            12,
+            13
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "CONT",
+          "is_space": false,
+          "lemma": "28",
+          "morph": {
+            "Reading": "ニハチ"
+          },
+          "norm": "28",
+          "pos": "NUM",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "名詞-数詞",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t10",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            13,
+            15
+          ]
+        ],
+        "source_surface": "２８",
+        "surface": "２８",
+        "text_ranges": [
+          [
+            13,
+            15
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "ROOT",
+          "is_space": false,
+          "lemma": "歳",
+          "morph": {
+            "Reading": "サイ"
+          },
+          "norm": "歳",
+          "pos": "NOUN",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "接尾辞-名詞的-助数詞",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t11",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            15,
+            16
+          ]
+        ],
+        "source_surface": "歳",
+        "surface": "歳",
+        "text_ranges": [
+          [
+            15,
+            16
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "CONT",
+          "is_space": false,
+          "lemma": "。",
+          "morph": {
+            "Reading": "。"
+          },
+          "norm": "。",
+          "pos": "PUNCT",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "補助記号-句点",
+          "whitespace": " "
+        },
+        "head": null,
+        "id": "t12",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            16,
+            17
+          ]
+        ],
+        "source_surface": "。",
+        "surface": "。",
+        "text_ranges": [
+          [
+            16,
+            17
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "SEM_HEAD",
+          "is_space": false,
+          "lemma": "ガ",
+          "morph": {
+            "Reading": "ガ"
+          },
+          "norm": "がっ",
+          "pos": "ADV",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "副詞",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t13",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            18,
+            20
+          ]
+        ],
+        "source_surface": "ｶﾞ",
+        "surface": "ｶﾞ",
+        "text_ranges": [
+          [
+            18,
+            20
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "CONT",
+          "is_space": false,
+          "lemma": "、",
+          "morph": {
+            "Reading": "、"
+          },
+          "norm": "、",
+          "pos": "PUNCT",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "補助記号-読点",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t14",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            20,
+            21
+          ]
+        ],
+        "source_surface": "、",
+        "surface": "、",
+        "text_ranges": [
+          [
+            20,
+            21
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "SEM_HEAD",
+          "is_space": false,
+          "lemma": "が",
+          "morph": {
+            "Reading": "ガ"
+          },
+          "norm": "が",
+          "pos": "NOUN",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "接続詞",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t15",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            21,
+            23
+          ]
+        ],
+        "source_surface": "が",
+        "surface": "が",
+        "text_ranges": [
+          [
+            21,
+            23
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "CONT",
+          "is_space": false,
+          "lemma": "、",
+          "morph": {
+            "Reading": "、"
+          },
+          "norm": "、",
+          "pos": "PUNCT",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "補助記号-読点",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t16",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            23,
+            24
+          ]
+        ],
+        "source_surface": "、",
+        "surface": "、",
+        "text_ranges": [
+          [
+            23,
+            24
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "SEM_HEAD",
+          "is_space": false,
+          "lemma": "株式会社",
+          "morph": {
+            "Reading": "カブシキガイシャ"
+          },
+          "norm": "株式会社",
+          "pos": "NOUN",
+          "sub_tokens": [
+            [
+              {
+                "lemma": "株式",
+                "reading": "カブシキ",
+                "surface": "㍿"
+              }
+            ],
+            [
+              {
+                "lemma": "株式",
+                "reading": "カブシキ",
+                "surface": "㍿"
+              }
+            ]
+          ],
+          "tag": "名詞-普通名詞-一般",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t17",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            24,
+            25
+          ]
+        ],
+        "source_surface": "㍿",
+        "surface": "㍿",
+        "text_ranges": [
+          [
+            24,
+            25
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "CONT",
+          "is_space": false,
+          "lemma": "、",
+          "morph": {
+            "Reading": "、"
+          },
+          "norm": "、",
+          "pos": "PUNCT",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "補助記号-読点",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t18",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            25,
+            26
+          ]
+        ],
+        "source_surface": "、",
+        "surface": "、",
+        "text_ranges": [
+          [
+            25,
+            26
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "ROOT",
+          "is_space": false,
+          "lemma": "𠮷",
+          "morph": {
+            "Reading": "𠮷"
+          },
+          "norm": "𠮷",
+          "pos": "NOUN",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "補助記号-一般",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t19",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            26,
+            27
+          ]
+        ],
+        "source_surface": "𠮷",
+        "surface": "𠮷",
+        "text_ranges": [
+          [
+            26,
+            27
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "CONT",
+          "is_space": false,
+          "lemma": "。",
+          "morph": {
+            "Reading": "。"
+          },
+          "norm": "。",
+          "pos": "PUNCT",
+          "sub_tokens": [
+            [],
+            []
+          ],
+          "tag": "補助記号-句点",
+          "whitespace": " "
+        },
+        "head": null,
+        "id": "t20",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            27,
+            28
+          ]
+        ],
+        "source_surface": "。",
+        "surface": "。",
+        "text_ranges": [
+          [
+            27,
+            28
+          ]
+        ]
+      },
+      {
+        "features": {
+          "bunsetu_position": "ROOT",
+          "is_space": true,
+          "lemma": " \n",
+          "morph": {},
+          "norm": " \n",
+          "pos": "SYM",
+          "sub_tokens": null,
+          "tag": "空白",
+          "whitespace": ""
+        },
+        "head": null,
+        "id": "t21",
+        "kind": "token",
+        "members": [],
+        "source_ranges": [
+          [
+            29,
+            31
+          ]
+        ],
+        "source_surface": " \n",
+        "surface": " \n",
+        "text_ranges": [
+          [
+            29,
+            31
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t0",
+        "id": "b0",
+        "kind": "bunsetsu",
+        "members": [
+          "t0"
+        ],
+        "source_ranges": [
+          [
+            0,
+            1
+          ]
+        ],
+        "source_surface": "　",
+        "surface": "　",
+        "text_ranges": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t1",
+        "id": "b1",
+        "kind": "bunsetsu",
+        "members": [
+          "t1",
+          "t2"
+        ],
+        "source_ranges": [
+          [
+            1,
+            5
+          ]
+        ],
+        "source_surface": "警察署へ",
+        "surface": "警察署へ",
+        "text_ranges": [
+          [
+            1,
+            5
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t3",
+        "id": "b2",
+        "kind": "bunsetsu",
+        "members": [
+          "t3"
+        ],
+        "source_ranges": [
+          [
+            5,
+            6
+          ]
+        ],
+        "source_surface": "\t",
+        "surface": "\t",
+        "text_ranges": [
+          [
+            5,
+            6
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t4",
+        "id": "b3",
+        "kind": "bunsetsu",
+        "members": [
+          "t4",
+          "t5",
+          "t6"
+        ],
+        "source_ranges": [
+          [
+            6,
+            10
+          ]
+        ],
+        "source_surface": "行った。",
+        "surface": "行った。",
+        "text_ranges": [
+          [
+            6,
+            10
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t8",
+        "id": "b4",
+        "kind": "bunsetsu",
+        "members": [
+          "t7",
+          "t8",
+          "t9"
+        ],
+        "source_ranges": [
+          [
+            10,
+            13
+          ]
+        ],
+        "source_surface": "\n彼は",
+        "surface": "\n彼は",
+        "text_ranges": [
+          [
+            10,
+            13
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t11",
+        "id": "b5",
+        "kind": "bunsetsu",
+        "members": [
+          "t10",
+          "t11",
+          "t12"
+        ],
+        "source_ranges": [
+          [
+            13,
+            17
+          ]
+        ],
+        "source_surface": "２８歳。",
+        "surface": "２８歳。",
+        "text_ranges": [
+          [
+            13,
+            17
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t13",
+        "id": "b6",
+        "kind": "bunsetsu",
+        "members": [
+          "t13",
+          "t14"
+        ],
+        "source_ranges": [
+          [
+            18,
+            21
+          ]
+        ],
+        "source_surface": "ｶﾞ、",
+        "surface": "ｶﾞ、",
+        "text_ranges": [
+          [
+            18,
+            21
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t15",
+        "id": "b7",
+        "kind": "bunsetsu",
+        "members": [
+          "t15",
+          "t16"
+        ],
+        "source_ranges": [
+          [
+            21,
+            24
+          ]
+        ],
+        "source_surface": "が、",
+        "surface": "が、",
+        "text_ranges": [
+          [
+            21,
+            24
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t17",
+        "id": "b8",
+        "kind": "bunsetsu",
+        "members": [
+          "t17",
+          "t18"
+        ],
+        "source_ranges": [
+          [
+            24,
+            26
+          ]
+        ],
+        "source_surface": "㍿、",
+        "surface": "㍿、",
+        "text_ranges": [
+          [
+            24,
+            26
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t19",
+        "id": "b9",
+        "kind": "bunsetsu",
+        "members": [
+          "t19",
+          "t20"
+        ],
+        "source_ranges": [
+          [
+            26,
+            28
+          ]
+        ],
+        "source_surface": "𠮷。",
+        "surface": "𠮷。",
+        "text_ranges": [
+          [
+            26,
+            28
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t21",
+        "id": "b10",
+        "kind": "bunsetsu",
+        "members": [
+          "t21"
+        ],
+        "source_ranges": [
+          [
+            29,
+            31
+          ]
+        ],
+        "source_surface": " \n",
+        "surface": " \n",
+        "text_ranges": [
+          [
+            29,
+            31
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t0",
+        "id": "s0",
+        "kind": "sentence",
+        "members": [
+          "t0"
+        ],
+        "source_ranges": [
+          [
+            0,
+            1
+          ]
+        ],
+        "source_surface": "　",
+        "surface": "　",
+        "text_ranges": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t4",
+        "id": "s1",
+        "kind": "sentence",
+        "members": [
+          "t1",
+          "t2",
+          "t3",
+          "t4",
+          "t5",
+          "t6"
+        ],
+        "source_ranges": [
+          [
+            1,
+            10
+          ]
+        ],
+        "source_surface": "警察署へ\t行った。",
+        "surface": "警察署へ\t行った。",
+        "text_ranges": [
+          [
+            1,
+            10
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t11",
+        "id": "s2",
+        "kind": "sentence",
+        "members": [
+          "t7",
+          "t8",
+          "t9",
+          "t10",
+          "t11",
+          "t12"
+        ],
+        "source_ranges": [
+          [
+            10,
+            17
+          ]
+        ],
+        "source_surface": "\n彼は２８歳。",
+        "surface": "\n彼は２８歳。",
+        "text_ranges": [
+          [
+            10,
+            17
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t19",
+        "id": "s3",
+        "kind": "sentence",
+        "members": [
+          "t13",
+          "t14",
+          "t15",
+          "t16",
+          "t17",
+          "t18",
+          "t19",
+          "t20"
+        ],
+        "source_ranges": [
+          [
+            18,
+            28
+          ]
+        ],
+        "source_surface": "ｶﾞ、が、㍿、𠮷。",
+        "surface": "ｶﾞ、が、㍿、𠮷。",
+        "text_ranges": [
+          [
+            18,
+            28
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t21",
+        "id": "s4",
+        "kind": "sentence",
+        "members": [
+          "t21"
+        ],
+        "source_ranges": [
+          [
+            29,
+            31
+          ]
+        ],
+        "source_surface": " \n",
+        "surface": " \n",
+        "text_ranges": [
+          [
+            29,
+            31
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t0",
+        "id": "clause0",
+        "kind": "clause",
+        "members": [
+          "t0"
+        ],
+        "source_ranges": [
+          [
+            0,
+            1
+          ]
+        ],
+        "source_surface": "　",
+        "surface": "　",
+        "text_ranges": [
+          [
+            0,
+            1
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t4",
+        "id": "clause4",
+        "kind": "clause",
+        "members": [
+          "t1",
+          "t2",
+          "t3",
+          "t4",
+          "t5",
+          "t6"
+        ],
+        "source_ranges": [
+          [
+            1,
+            10
+          ]
+        ],
+        "source_surface": "警察署へ\t行った。",
+        "surface": "警察署へ\t行った。",
+        "text_ranges": [
+          [
+            1,
+            10
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t11",
+        "id": "clause11",
+        "kind": "clause",
+        "members": [
+          "t7",
+          "t8",
+          "t9",
+          "t10",
+          "t11",
+          "t12"
+        ],
+        "source_ranges": [
+          [
+            10,
+            17
+          ]
+        ],
+        "source_surface": "\n彼は２８歳。",
+        "surface": "\n彼は２８歳。",
+        "text_ranges": [
+          [
+            10,
+            17
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t15",
+        "id": "clause15",
+        "kind": "clause",
+        "members": [
+          "t13",
+          "t14",
+          "t15",
+          "t16"
+        ],
+        "source_ranges": [
+          [
+            18,
+            24
+          ]
+        ],
+        "source_surface": "ｶﾞ、が、",
+        "surface": "ｶﾞ、が、",
+        "text_ranges": [
+          [
+            18,
+            24
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t19",
+        "id": "clause19",
+        "kind": "clause",
+        "members": [
+          "t17",
+          "t18",
+          "t19",
+          "t20"
+        ],
+        "source_ranges": [
+          [
+            24,
+            28
+          ]
+        ],
+        "source_surface": "㍿、𠮷。",
+        "surface": "㍿、𠮷。",
+        "text_ranges": [
+          [
+            24,
+            28
+          ]
+        ]
+      },
+      {
+        "features": {},
+        "head": "t21",
+        "id": "clause21",
+        "kind": "clause",
+        "members": [
+          "t21"
+        ],
+        "source_ranges": [
+          [
+            29,
+            31
+          ]
+        ],
+        "source_surface": " \n",
+        "surface": " \n",
+        "text_ranges": [
+          [
+            29,
+            31
+          ]
+        ]
+      },
+      {
+        "features": {
+          "label": "Age"
+        },
+        "head": null,
+        "id": "e0",
+        "kind": "entity",
+        "members": [
+          "t10",
+          "t11"
+        ],
+        "source_ranges": [
+          [
+            13,
+            16
+          ]
+        ],
+        "source_surface": "２８歳",
+        "surface": "２８歳",
+        "text_ranges": [
+          [
+            13,
+            16
+          ]
+        ]
+      }
+    ],
+    "normalization_map": [
+      [
+        0,
+        1
+      ],
+      [
+        1,
+        2
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        5,
+        6
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        7,
+        8
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        9,
+        10
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        11,
+        12
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        13,
+        14
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        15,
+        16
+      ],
+      [
+        16,
+        17
+      ],
+      [
+        17,
+        18
+      ],
+      [
+        18,
+        19
+      ],
+      [
+        19,
+        20
+      ],
+      [
+        20,
+        21
+      ],
+      [
+        21,
+        22
+      ],
+      [
+        22,
+        23
+      ],
+      [
+        23,
+        24
+      ],
+      [
+        24,
+        25
+      ],
+      [
+        25,
+        26
+      ],
+      [
+        26,
+        27
+      ],
+      [
+        27,
+        28
+      ],
+      [
+        28,
+        29
+      ],
+      [
+        29,
+        30
+      ],
+      [
+        30,
+        31
+      ]
+    ],
+    "normalized_text": "　警察署へ\t行った。\n彼は２８歳。 ｶﾞ、が、㍿、𠮷。  \n",
+    "provider": {
+      "capabilities": [
+        "token",
+        "compound",
+        "bunsetsu",
+        "sentence",
+        "clause",
+        "dependency",
+        "entity"
+      ],
+      "coordinate_system": "unicode_scalar",
+      "id": "ginza",
+      "model": "ja_ginza",
+      "model_version": "5.2.0",
+      "tasks": [
+        "tok2vec",
+        "parser",
+        "ner",
+        "morphologizer",
+        "compound_splitter",
+        "bunsetu_recognizer"
+      ],
+      "version": "5.2.1",
+      "versions": {
+        "spacy": "3.8.16",
+        "sudachidict-core": "20260723",
+        "sudachipy": "0.6.11"
+      }
+    },
+    "raw": null,
+    "relations": [
+      {
+        "features": {},
+        "id": "r0",
+        "kind": "dependency",
+        "label": "ROOT",
+        "source": {
+          "id": "t0",
+          "kind": "node"
+        },
+        "target": {
+          "kind": "root"
+        }
+      },
+      {
+        "features": {},
+        "id": "r1",
+        "kind": "dependency",
+        "label": "obl",
+        "source": {
+          "id": "t1",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t3",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r2",
+        "kind": "dependency",
+        "label": "case",
+        "source": {
+          "id": "t2",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t1",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r3",
+        "kind": "dependency",
+        "label": "advcl",
+        "source": {
+          "id": "t3",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t4",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r4",
+        "kind": "dependency",
+        "label": "ROOT",
+        "source": {
+          "id": "t4",
+          "kind": "node"
+        },
+        "target": {
+          "kind": "root"
+        }
+      },
+      {
+        "features": {},
+        "id": "r5",
+        "kind": "dependency",
+        "label": "aux",
+        "source": {
+          "id": "t5",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t4",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r6",
+        "kind": "dependency",
+        "label": "punct",
+        "source": {
+          "id": "t6",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t4",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r7",
+        "kind": "dependency",
+        "label": "compound",
+        "source": {
+          "id": "t7",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t8",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r8",
+        "kind": "dependency",
+        "label": "nsubj",
+        "source": {
+          "id": "t8",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t11",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r9",
+        "kind": "dependency",
+        "label": "case",
+        "source": {
+          "id": "t9",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t8",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r10",
+        "kind": "dependency",
+        "label": "nummod",
+        "source": {
+          "id": "t10",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t11",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r11",
+        "kind": "dependency",
+        "label": "ROOT",
+        "source": {
+          "id": "t11",
+          "kind": "node"
+        },
+        "target": {
+          "kind": "root"
+        }
+      },
+      {
+        "features": {},
+        "id": "r12",
+        "kind": "dependency",
+        "label": "punct",
+        "source": {
+          "id": "t12",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t11",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r13",
+        "kind": "dependency",
+        "label": "nmod",
+        "source": {
+          "id": "t13",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t15",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r14",
+        "kind": "dependency",
+        "label": "punct",
+        "source": {
+          "id": "t14",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t13",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r15",
+        "kind": "dependency",
+        "label": "nmod",
+        "source": {
+          "id": "t15",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t17",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r16",
+        "kind": "dependency",
+        "label": "punct",
+        "source": {
+          "id": "t16",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t15",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r17",
+        "kind": "dependency",
+        "label": "nmod",
+        "source": {
+          "id": "t17",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t19",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r18",
+        "kind": "dependency",
+        "label": "punct",
+        "source": {
+          "id": "t18",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t17",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r19",
+        "kind": "dependency",
+        "label": "ROOT",
+        "source": {
+          "id": "t19",
+          "kind": "node"
+        },
+        "target": {
+          "kind": "root"
+        }
+      },
+      {
+        "features": {},
+        "id": "r20",
+        "kind": "dependency",
+        "label": "punct",
+        "source": {
+          "id": "t20",
+          "kind": "node"
+        },
+        "target": {
+          "id": "t19",
+          "kind": "node"
+        }
+      },
+      {
+        "features": {},
+        "id": "r21",
+        "kind": "dependency",
+        "label": "ROOT",
+        "source": {
+          "id": "t21",
+          "kind": "node"
+        },
+        "target": {
+          "kind": "root"
+        }
+      }
+    ],
+    "schema": "readux.source-analysis.v1",
+    "text_characters": 31,
+    "text_sha256": "16c81c8e1b9635f6648ae7717fef64b2d018c700a868e8f4452c0da22282082b"
+  }
+]
