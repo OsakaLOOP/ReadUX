@@ -1,7 +1,10 @@
 //! 活用链配置的类型与词法条件匹配；语言规则集中在 morphology.json。
-use crate::{model::ProviderToken, morphology::ConnectionForm};
+use crate::{external::fast_digest, model::ProviderToken, morphology::ConnectionForm};
 use serde::Deserialize;
-use std::{collections::BTreeMap, sync::LazyLock};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, OnceLock, RwLock},
+};
 
 /// 返回活用链配置原始文本：Release/WASM 编译期内嵌，原生 Debug 运行时读盘以避免改 JSON 触发全仓重编。
 pub fn source() -> &'static str {
@@ -28,67 +31,451 @@ pub fn source() -> &'static str {
     }
 }
 
-pub static CONFIG: LazyLock<Config> =
-    LazyLock::new(|| serde_json::from_str(source()).expect("活用链配置无效"));
+/// 运行期编译后的活用配置快照，消除对 `'static` 生命周期的静态绑定，支持 `.rkpack` 热装载。
+pub struct CompiledMorphology {
+    pub config: Config,
+    pub digest: String,
+    connection_rules_by_operator: BTreeMap<String, String>,
+    connection_types_by_operator: BTreeMap<String, String>,
+}
+
+impl CompiledMorphology {
+    pub fn from_config(config: Config, digest: Option<String>) -> Self {
+        let connection_rules_by_operator = config
+            .connection_rules
+            .iter()
+            .flat_map(|(id, rule)| {
+                rule.operators
+                    .iter()
+                    .map(move |kind| (kind.clone(), id.clone()))
+            })
+            .collect();
+        let connection_types_by_operator = config
+            .connection_types
+            .iter()
+            .flat_map(|(category, kinds)| {
+                kinds
+                    .iter()
+                    .map(move |kind| (kind.clone(), category.clone()))
+            })
+            .collect();
+        let digest = digest.unwrap_or_else(|| {
+            let mut hasher = crate::external::FastHasher128::new();
+            hasher.update_usize(config.operators.len());
+            for (k, op) in &config.operators {
+                hasher.update_str(k);
+                hasher.update_str(&op.concept);
+                hasher.update_str(&op.prototype);
+            }
+            hasher.update_usize(config.connection_rules.len());
+            hasher.update_usize(config.adverb_capabilities.len());
+            hasher.finish_hex()
+        });
+        Self {
+            config,
+            digest,
+            connection_rules_by_operator,
+            connection_types_by_operator,
+        }
+    }
+
+    pub fn definition(&self, kind: &str) -> Option<&Operator> {
+        self.config.operators.get(kind)
+    }
+
+    pub fn rule_metadata(&self, kind: &str) -> Option<&RuleMetadata> {
+        self.config.rule_metadata.get(kind)
+    }
+
+    pub fn connection_rule(&self, kind: &str) -> Option<(&str, &ConnectionPaths)> {
+        let rule_id = self.connection_rules_by_operator.get(kind)?;
+        let rule = self.config.connection_rules.get(rule_id)?;
+        Some((rule_id.as_str(), rule))
+    }
+
+    pub fn connection_type(&self, kind: &str) -> &str {
+        self.connection_types_by_operator
+            .get(kind)
+            .map(String::as_str)
+            .unwrap_or("direct")
+    }
+
+    pub fn support_kind(&self, group: &str, token: &ProviderToken) -> Option<&str> {
+        self.config
+            .operators
+            .iter()
+            .find(|(_, entry)| {
+                entry.support.as_ref().is_some_and(|support| {
+                    support.group == group
+                        && support.bases.iter().any(|base| base == identity(token))
+                })
+            })
+            .map(|(kind, _)| kind.as_str())
+    }
+
+    pub fn is_insertion(&self, token: &ProviderToken) -> bool {
+        self.config
+            .insertion
+            .iter()
+            .any(|pattern| pattern.matches(token))
+    }
+
+    pub fn is_inflection(&self, kind: &str) -> bool {
+        self.config
+            .intrinsic_features
+            .iter()
+            .any(|value| value == kind)
+    }
+
+    pub fn concept(&self, kind: &str, token: &ProviderToken) -> Option<&str> {
+        let entry = self.definition(kind)?;
+        entry
+            .variants
+            .iter()
+            .find(|variant| variant.token.matches(token))
+            .and_then(|variant| variant.concept.as_deref())
+            .or(Some(entry.concept.as_str()))
+    }
+
+    pub fn prototype(&self, kind: &str, token: &ProviderToken) -> Option<String> {
+        let entry = self.definition(kind)?;
+        if let Some(form) = entry.variants.iter().find(|v| v.token.matches(token)) {
+            return Some(form.form.clone());
+        }
+        if entry.token_lemma && !field(token, 7).is_empty() {
+            return Some(field(token, 7).into());
+        }
+        (!entry.prototype.is_empty()).then(|| entry.prototype.clone())
+    }
+
+    pub fn display_form(
+        &self,
+        kind: &str,
+        observed_form: &str,
+        token: &ProviderToken,
+    ) -> Option<String> {
+        let entry = self.definition(kind)?;
+        if let Some(variant) = entry
+            .variants
+            .iter()
+            .find(|variant| variant.observed_form.as_deref() == Some(observed_form))
+        {
+            return Some(variant.form.clone());
+        }
+        entry
+            .normalized
+            .clone()
+            .or_else(|| self.prototype(kind, token))
+    }
+
+    pub fn classical_paradigm_form(
+        &self,
+        token: &ProviderToken,
+    ) -> Option<(&ClassicalForm, &'static str)> {
+        self.classical_paradigm_match(
+            &[identity(token), field(token, 7)],
+            &token.surface,
+            field(token, 4),
+            field(token, 5),
+        )
+    }
+
+    pub fn classical_paradigm_match(
+        &self,
+        lemmas: &[&str],
+        surface: &str,
+        ctype: &str,
+        cform: &str,
+    ) -> Option<(&ClassicalForm, &'static str)> {
+        let form_name = classical_form_name(cform)?;
+        self.config.classical_forms.iter().find_map(|entry| {
+            lemmas
+                .iter()
+                .copied()
+                .filter(|lemma| !lemma.is_empty())
+                .find_map(|lemma| {
+                    let stem = lemma.strip_suffix(&entry.lemma_suffix)?;
+                    let known_lemma = entry.lemma == lemma
+                        || entry.aliases.iter().any(|alias| alias == lemma)
+                        || entry.ctype.iter().any(|prefix| ctype.starts_with(prefix));
+                    if !known_lemma {
+                        return None;
+                    }
+                    let suffixes = entry.forms.get(form_name)?;
+                    suffixes
+                        .iter()
+                        .any(|suffix| surface == format!("{stem}{suffix}"))
+                        .then_some((entry, form_name))
+                })
+        })
+    }
+
+    pub fn classical_auxiliary_form(
+        &self,
+        lemma: &str,
+        surface: &str,
+        ctype: &str,
+        cform: &str,
+    ) -> Option<(&ClassicalAuxiliary, &'static str)> {
+        self.config.classical_auxiliaries.iter().find_map(|entry| {
+            entry
+                .form(lemma, surface, ctype, cform)
+                .map(|form| (entry, form))
+        })
+    }
+
+    pub fn classical_auxiliary(
+        &self,
+        token: &ProviderToken,
+    ) -> Option<(&ClassicalAuxiliary, &'static str)> {
+        if field(token, 0) != "助動詞"
+            && !(field(token, 0) == "形容詞" && matches!(identity(token), "ごとし" | "如し"))
+        {
+            return None;
+        }
+        let lemma = [identity(token), field(token, 7)]
+            .into_iter()
+            .find(|candidate| {
+                !candidate.is_empty()
+                    && self.config.classical_auxiliaries.iter().any(|entry| {
+                        (entry.lemma == *candidate
+                            || entry.aliases.iter().any(|alias| alias == candidate))
+                            && (entry.ctype.is_empty()
+                                || entry
+                                    .ctype
+                                    .iter()
+                                    .any(|prefix| ctype_matches(field(token, 4), prefix)))
+                    })
+            })?;
+        self.classical_auxiliary_form(&lemma, &token.surface, field(token, 4), field(token, 5))
+    }
+
+    pub fn classical_rule_for_input(
+        &self,
+        token: &ProviderToken,
+        state: &crate::morphology::MorphologyState,
+    ) -> Option<&str> {
+        self.config
+            .classical_auxiliaries
+            .iter()
+            .find(|entry| {
+                [identity(token), field(token, 7)].iter().any(|lemma| {
+                    entry
+                        .form(lemma, &token.surface, field(token, 4), field(token, 5))
+                        .is_some()
+                }) && classical_accepts(entry, state)
+            })
+            .map(|entry| entry.rule.as_str())
+    }
+
+    pub fn entity_class_for_token(&self, token: &ProviderToken) -> &'static str {
+        let pos = field(token, 0);
+        let sub = field(token, 1);
+        let lemma = identity(token);
+        if self.is_insertion(token) {
+            return "插入语类";
+        }
+        if pos == "助詞" {
+            return "";
+        }
+        if matches!(pos, "助動詞") {
+            if self.classical_auxiliary(token).is_some() {
+                return "文言活用类";
+            }
+            return match lemma {
+                "ない" | "たい" | "らしい" => "イ形容词转换类",
+                "そう" | "よう" | "みたい" | "はず" => "ナ形容词判断类",
+                "べし" | "ず" | "ぬ" | "ごとし" | "ごとき" => "文言活用类",
+                _ => "动词循环类",
+            };
+        }
+        if matches!(pos, "形容詞" | "形状詞") && self.classical_paradigm_form(token).is_some() {
+            return "文言活用类";
+        }
+        if pos == "動詞"
+            && (sub.contains("非自立")
+                || self.config.operators.values().any(|entry| {
+                    entry
+                        .support
+                        .as_ref()
+                        .is_some_and(|support| support.bases.iter().any(|base| base == lemma))
+                }))
+        {
+            return "补助动词类";
+        }
+        if pos == "形容詞" {
+            return "イ形容词转换类";
+        }
+        if pos == "形状詞" {
+            return "ナ形容词判断类";
+        }
+        if pos == "動詞" {
+            return "动词循环类";
+        }
+        "动词循环类"
+    }
+
+    pub fn features(&self, token: &ProviderToken) -> Vec<String> {
+        if let Some((entry, _)) = self.classical_auxiliary(token) {
+            return vec![entry.rule.clone()];
+        }
+        let mut kinds = Vec::new();
+        for rule in &self.config.features {
+            if rule.token.matches(token)
+                && !rule.exclude.iter().any(|pattern| pattern.matches(token))
+                && !kinds.contains(&rule.kind)
+            {
+                kinds.push(rule.kind.clone());
+            }
+        }
+        if self.classical_paradigm_form(token).is_some()
+            && !kinds.iter().any(|kind| kind == "classical_adjective")
+        {
+            kinds.push("classical_adjective".into());
+        }
+        kinds
+    }
+}
+
+static MORPHOLOGY: OnceLock<RwLock<Arc<CompiledMorphology>>> = OnceLock::new();
+
+fn compile_from_source(json_str: &str) -> Result<CompiledMorphology, String> {
+    let parsed: Config =
+        serde_json::from_str(json_str).map_err(|e| format!("活用链配置解析失败：{e}"))?;
+    let digest = fast_digest(json_str.as_bytes());
+    Ok(CompiledMorphology::from_config(parsed, Some(digest)))
+}
+
+/// 获取当前活跃的活用配置快照。
+pub fn current() -> Arc<CompiledMorphology> {
+    let lock = MORPHOLOGY.get_or_init(|| {
+        RwLock::new(Arc::new(
+            compile_from_source(source()).expect("内置活用链配置 morphology.json 无效"),
+        ))
+    });
+    Arc::clone(&lock.read().unwrap())
+}
+
+/// 安装已反序列化的活用链配置对象（供 `readux-pack` 运行期装载）。
+pub fn install_morphology_config(config: Config, digest: Option<String>) -> String {
+    let compiled = Arc::new(CompiledMorphology::from_config(config, digest));
+    let out_digest = compiled.digest.clone();
+    let mut initialized = false;
+    let lock = MORPHOLOGY.get_or_init(|| {
+        initialized = true;
+        RwLock::new(Arc::clone(&compiled))
+    });
+    if !initialized {
+        *lock.write().unwrap() = compiled;
+    }
+    out_digest
+}
+
+/// 从 JSON 字符串热装载活用链配置。
+pub fn reload_morphology_from_str(json_str: &str) -> Result<String, String> {
+    let compiled = Arc::new(compile_from_source(json_str)?);
+    let out_digest = compiled.digest.clone();
+    let mut initialized = false;
+    let lock = MORPHOLOGY.get_or_init(|| {
+        initialized = true;
+        RwLock::new(Arc::clone(&compiled))
+    });
+    if !initialized {
+        *lock.write().unwrap() = compiled;
+    }
+    Ok(out_digest)
+}
+
+/// 从 MessagePack 字节流热装载活用链配置（`.rkpack` `l4_morphology` 段入口）。
+pub fn reload_morphology_from_msgpack(
+    bytes: &[u8],
+    digest: Option<String>,
+) -> Result<String, String> {
+    let parsed: Config =
+        rmp_serde::from_slice(bytes).map_err(|e| format!("活用链 MessagePack 解析失败：{e}"))?;
+    let effective_digest = digest.unwrap_or_else(|| fast_digest(bytes));
+    Ok(install_morphology_config(parsed, Some(effective_digest)))
+}
+
+/// 返回当前活跃 L4 活用配置的内容摘要（纳入 Layer B1 与 B2 缓存键）。
+pub fn l4_config_digest() -> String {
+    current().digest.clone()
+}
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(default)]
 pub struct Config {
     pub adverb_capabilities: BTreeMap<String, crate::adverb::LexemeCapabilities>,
     pub schema: ConfigSchema,
     pub intrinsic_features: Vec<String>,
     pub operators: BTreeMap<String, Operator>,
-    #[serde(default)]
     pub rule_metadata: BTreeMap<String, RuleMetadata>,
-    #[serde(default)]
     pub entity_classes: BTreeMap<String, EntityClass>,
-    #[serde(default)]
     pub rule_tree: Vec<RuleTreeNode>,
     pub features: Vec<FeatureRule>,
     pub connections: Vec<ConnectionRule>,
-    #[serde(default)]
     pub sequences: Vec<Sequence>,
-    #[serde(default)]
     pub predicate_links: Vec<PredicateLink>,
     pub forms: Vec<FormRule>,
     pub insertion: Vec<TokenPattern>,
-    #[serde(default)]
     pub insertion_positions: Vec<InsertionPosition>,
     pub presentation: serde_json::Value,
-    #[serde(default)]
     pub connection_rules: BTreeMap<String, ConnectionPaths>,
     pub connection_types: BTreeMap<String, Vec<String>>,
-    #[serde(default)]
     pub input_recoveries: Vec<InputRecovery>,
     pub max_auxiliary_depth: usize,
-    #[serde(default)]
     pub classical_forms: Vec<ClassicalForm>,
-    #[serde(default)]
     pub classical_auxiliaries: Vec<ClassicalAuxiliary>,
 }
 
-#[derive(Deserialize)]
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            adverb_capabilities: BTreeMap::new(),
+            schema: ConfigSchema::V1,
+            intrinsic_features: Vec::new(),
+            operators: BTreeMap::new(),
+            rule_metadata: BTreeMap::new(),
+            entity_classes: BTreeMap::new(),
+            rule_tree: Vec::new(),
+            features: Vec::new(),
+            connections: Vec::new(),
+            sequences: Vec::new(),
+            predicate_links: Vec::new(),
+            forms: Vec::new(),
+            insertion: Vec::new(),
+            insertion_positions: Vec::new(),
+            presentation: serde_json::Value::Null,
+            connection_rules: BTreeMap::new(),
+            connection_types: BTreeMap::new(),
+            input_recoveries: Vec::new(),
+            max_auxiliary_depth: 6,
+            classical_forms: Vec::new(),
+            classical_auxiliaries: Vec::new(),
+        }
+    }
+}
+
+#[derive(Default, Deserialize)]
 pub enum ConfigSchema {
+    #[default]
     #[serde(rename = "readux.morphology-config.v1")]
     V1,
 }
 
 /// 接续路径同时用于识别与词条图示；显示字段不参与匹配。
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct ConnectionPaths {
     pub label: String,
     pub operators: Vec<String>,
     pub paths: Vec<ConnectionPath>,
-    #[serde(default)]
     pub scope: String,
-    #[serde(default)]
     pub source: String,
-    #[serde(default)]
     pub ctype_mode: CTypeMatch,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CTypeMatch {
     #[default]
@@ -105,8 +492,8 @@ impl ConnectionPaths {
     }
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct ConnectionPath {
     /// 前接词干必须具备的副词接续资格。
     pub capabilities: u8,
@@ -142,8 +529,8 @@ pub struct ConnectionPath {
     pub examples: Vec<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct InputRecovery {
     pub id: String,
     pub previous: TokenPattern,
@@ -155,43 +542,37 @@ pub struct InputRecovery {
     pub ctype: String,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct ClassicalForm {
     pub lemma: String,
-    #[serde(default)]
     pub aliases: Vec<String>,
     pub lemma_suffix: String,
     pub ctype: Vec<String>,
     pub class_name: String,
     pub forms: BTreeMap<String, Vec<String>>,
-    #[serde(default)]
     pub connection: Vec<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct ClassicalAuxiliary {
     pub lemma: String,
-    #[serde(default)]
     pub aliases: Vec<String>,
     pub rule: String,
     pub class_name: String,
-    #[serde(default)]
     pub ctype: Vec<String>,
     pub forms: BTreeMap<String, Vec<String>>,
     pub connection: Vec<String>,
     pub inputs: Vec<ClassicalInput>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct ClassicalInput {
     pub categories: Vec<String>,
     pub forms: Vec<ConnectionForm>,
-    #[serde(default)]
     pub ctype: Vec<String>,
-    #[serde(default)]
     pub exclude_ctype: Vec<String>,
 }
 
@@ -221,8 +602,8 @@ fn ctype_matches(actual: &str, prefix: &str) -> bool {
             .is_some_and(|normalized| actual.starts_with(normalized))
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct RuleMetadata {
     pub stage: String,
     pub executor: String,
@@ -234,15 +615,12 @@ pub struct RuleMetadata {
     pub preserve_state: bool,
     pub terminal_mode: String,
     pub order_rank: i32,
-    #[serde(default)]
     pub input_categories: Vec<String>,
-    #[serde(default)]
     pub input_forms: Vec<ConnectionForm>,
-    #[serde(default)]
     pub exclude_input_ctypes: Vec<String>,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum InputCategoryMode {
     #[default]
@@ -251,30 +629,27 @@ pub enum InputCategoryMode {
     JudgementCompatible,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct EntityClass {
     pub label: String,
     pub executor: String,
-    #[serde(default)]
     pub summary: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct RuleTreeNode {
     pub id: String,
     pub label: String,
-    #[serde(default)]
     pub summary: String,
-    #[serde(default)]
     pub input_examples: Vec<String>,
-    #[serde(default)]
     pub output: String,
-    #[serde(default)]
     pub children: Vec<RuleTreeNode>,
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct Operator {
     pub label: String,
     pub title: String,
@@ -292,51 +667,43 @@ pub struct Operator {
     pub display_suffix: Option<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct PrototypeVariant {
     pub token: TokenPattern,
     pub form: String,
-    #[serde(default)]
     pub observed_form: Option<String>,
-    #[serde(default)]
     pub concept: Option<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct Support {
     pub group: String,
     pub bases: Vec<String>,
-    #[serde(default)]
     pub expanded: Option<[String; 2]>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct InsertionPosition {
     pub id: String,
-    #[serde(default)]
     pub connector: String,
-    #[serde(default)]
     pub support_group: String,
-    #[serde(default)]
     pub categories: Vec<String>,
-    #[serde(default)]
     pub forms: Vec<ConnectionForm>,
-    #[serde(default)]
     pub bases: Vec<String>,
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct TokenPattern {
     pub equals: BTreeMap<TokenField, Vec<String>>,
     pub starts_with: BTreeMap<TokenField, Vec<String>>,
     pub contains: BTreeMap<TokenField, Vec<String>>,
 }
 
-#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TokenField {
     #[serde(rename = "pos")]
     Pos,
@@ -373,23 +740,12 @@ pub fn identity(token: &ProviderToken) -> &str {
     }
 }
 
-pub fn support_kind(group: &str, token: &ProviderToken) -> Option<&'static str> {
-    CONFIG
-        .operators
-        .iter()
-        .find(|(_, entry)| {
-            entry.support.as_ref().is_some_and(|support| {
-                support.group == group && support.bases.iter().any(|base| base == identity(token))
-            })
-        })
-        .map(|(kind, _)| kind.as_str())
+pub fn support_kind(group: &str, token: &ProviderToken) -> Option<String> {
+    current().support_kind(group, token).map(str::to_owned)
 }
 
 pub fn is_insertion(token: &ProviderToken) -> bool {
-    CONFIG
-        .insertion
-        .iter()
-        .any(|pattern| pattern.matches(token))
+    current().is_insertion(token)
 }
 
 impl TokenField {
@@ -423,34 +779,33 @@ impl TokenPattern {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct FeatureRule {
     pub kind: String,
     pub token: TokenPattern,
-    #[serde(default)]
     pub exclude: Vec<TokenPattern>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct FormRule {
     pub prefixes: Vec<String>,
     pub form: ConnectionForm,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Deserialize)]
 pub struct ConnectionRule {
     pub action: Action,
     #[serde(default)]
     pub kinds: Vec<String>,
     #[serde(default)]
     pub support_group: String,
+    #[serde(default)]
     pub when: Vec<ConnectionCondition>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Action {
     Core,
@@ -459,8 +814,8 @@ pub enum Action {
     Stop,
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct ConnectionCondition {
     pub next: TokenPattern,
     pub last: TokenPattern,
@@ -475,28 +830,22 @@ pub struct ConnectionCondition {
     pub sahen: bool,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct Sequence {
     pub kind: String,
     pub tokens: Vec<TokenPattern>,
-    #[serde(default)]
     pub head: usize,
     pub forms: Vec<ConnectionForm>,
-    #[serde(default)]
     pub categories: Vec<String>,
-    #[serde(default)]
     pub operators: Vec<String>,
-    #[serde(default)]
     pub terminal_only: bool,
-    #[serde(default)]
     pub exclude_following: Option<TokenPattern>,
-    #[serde(default)]
     pub phenomena: Vec<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct PredicateLink {
     pub prefix: String,
     pub next: TokenPattern,
@@ -504,48 +853,18 @@ pub struct PredicateLink {
     pub required_operators: Vec<String>,
 }
 
-pub fn definition(kind: &str) -> Option<&'static Operator> {
-    CONFIG.operators.get(kind)
-}
-
-static CONNECTION_RULES_BY_OPERATOR: LazyLock<
-    BTreeMap<&'static str, (&'static str, &'static ConnectionPaths)>,
-> = LazyLock::new(|| {
-    CONFIG.connection_rules.iter().flat_map(|(id, rule)| {
-        rule.operators.iter().map(move |kind| (kind.as_str(), (id.as_str(), rule)))
-    }).collect()
-});
-
-static CONNECTION_TYPES_BY_OPERATOR: LazyLock<BTreeMap<&'static str, &'static str>> =
-    LazyLock::new(|| {
-        CONFIG.connection_types.iter().flat_map(|(category, kinds)| {
-            kinds.iter().map(move |kind| (kind.as_str(), category.as_str()))
-        }).collect()
-    });
-
-pub fn connection_rule(kind: &str) -> Option<(&'static str, &'static ConnectionPaths)> {
-    CONNECTION_RULES_BY_OPERATOR.get(kind).copied()
-}
-
-pub fn connection_type(kind: &str) -> &'static str {
-    CONNECTION_TYPES_BY_OPERATOR.get(kind).copied().unwrap_or("direct")
-}
-
-pub fn concept(kind: &str, token: &ProviderToken) -> Option<&'static str> {
-    let entry = definition(kind)?;
-    entry.variants.iter().find(|variant| variant.token.matches(token))
-        .and_then(|variant| variant.concept.as_deref()).or(Some(entry.concept.as_str()))
+pub fn concept(kind: &str, token: &ProviderToken) -> Option<String> {
+    current().concept(kind, token).map(str::to_owned)
 }
 
 impl Operator {
     pub fn accepts_connector(&self, kind: &str) -> bool {
         self.connector.as_deref() == Some(kind)
-            || self.connector_alternatives.iter().any(|alternative| alternative == kind)
+            || self
+                .connector_alternatives
+                .iter()
+                .any(|alternative| alternative == kind)
     }
-}
-
-pub fn rule_metadata(kind: &str) -> Option<&'static RuleMetadata> {
-    CONFIG.rule_metadata.get(kind)
 }
 
 pub fn classical_form_name(cform: &str) -> Option<&'static str> {
@@ -575,84 +894,6 @@ pub fn classical_connection_form(cform: &str) -> Option<ConnectionForm> {
     })
 }
 
-pub fn classical_paradigm_form(
-    token: &ProviderToken,
-) -> Option<(&'static ClassicalForm, &'static str)> {
-    classical_paradigm_match(
-        &[identity(token), field(token, 7)],
-        &token.surface,
-        field(token, 4),
-        field(token, 5),
-    )
-}
-
-pub fn classical_paradigm_match(
-    lemmas: &[&str],
-    surface: &str,
-    ctype: &str,
-    cform: &str,
-) -> Option<(&'static ClassicalForm, &'static str)> {
-    let form_name = classical_form_name(cform)?;
-    CONFIG.classical_forms.iter().find_map(|entry| {
-        lemmas
-            .iter()
-            .copied()
-            .filter(|lemma| !lemma.is_empty())
-            .find_map(|lemma| {
-                let stem = lemma.strip_suffix(&entry.lemma_suffix)?;
-                let known_lemma = entry.lemma == lemma
-                    || entry.aliases.iter().any(|alias| alias == lemma)
-                    || entry.ctype.iter().any(|prefix| ctype.starts_with(prefix));
-                if !known_lemma {
-                    return None;
-                }
-                let suffixes = entry.forms.get(form_name)?;
-                suffixes
-                    .iter()
-                    .any(|suffix| surface == format!("{stem}{suffix}"))
-                    .then_some((entry, form_name))
-            })
-    })
-}
-
-pub fn classical_auxiliary_form(
-    lemma: &str,
-    surface: &str,
-    ctype: &str,
-    cform: &str,
-) -> Option<(&'static ClassicalAuxiliary, &'static str)> {
-    CONFIG.classical_auxiliaries.iter().find_map(|entry| {
-        entry
-            .form(lemma, surface, ctype, cform)
-            .map(|form| (entry, form))
-    })
-}
-
-pub fn classical_auxiliary(
-    token: &ProviderToken,
-) -> Option<(&'static ClassicalAuxiliary, &'static str)> {
-    if field(token, 0) != "助動詞"
-        && !(field(token, 0) == "形容詞" && matches!(identity(token), "ごとし" | "如し"))
-    {
-        return None;
-    }
-    let lemma = [identity(token), field(token, 7)]
-        .into_iter()
-        .find(|candidate| {
-            !candidate.is_empty()
-                && CONFIG.classical_auxiliaries.iter().any(|entry| {
-                    (entry.lemma == *candidate
-                        || entry.aliases.iter().any(|alias| alias == candidate))
-                        && (entry.ctype.is_empty()
-                            || entry
-                                .ctype
-                                .iter()
-                                .any(|prefix| ctype_matches(field(token, 4), prefix)))
-                })
-        })?;
-    classical_auxiliary_form(&lemma, &token.surface, field(token, 4), field(token, 5))
-}
-
 pub fn classical_accepts(
     entry: &ClassicalAuxiliary,
     state: &crate::morphology::MorphologyState,
@@ -672,120 +913,25 @@ pub fn classical_accepts(
     })
 }
 
-pub fn classical_rule_for_input(
-    token: &ProviderToken,
-    state: &crate::morphology::MorphologyState,
-) -> Option<&'static str> {
-    CONFIG
-        .classical_auxiliaries
-        .iter()
-        .find(|entry| {
-            [identity(token), field(token, 7)].iter().any(|lemma| {
-                entry
-                    .form(lemma, &token.surface, field(token, 4), field(token, 5))
-                    .is_some()
-            }) && classical_accepts(entry, state)
-        })
-        .map(|entry| entry.rule.as_str())
-}
-
 /// 将来源 token 映射到六类实体。阶段和优先级不参与此判断。
 pub fn entity_class_for_token(token: &ProviderToken) -> &'static str {
-    let pos = field(token, 0);
-    let sub = field(token, 1);
-    let lemma = identity(token);
-    if is_insertion(token) {
-        return "插入语类";
-    }
-    if pos == "助詞" {
-        return "";
-    }
-    if matches!(pos, "助動詞") {
-        if classical_auxiliary(token).is_some() {
-            return "文言活用类";
-        }
-        return match lemma {
-            "ない" | "たい" | "らしい" => "イ形容词转换类",
-            "そう" | "よう" | "みたい" | "はず" => "ナ形容词判断类",
-            "べし" | "ず" | "ぬ" | "ごとし" | "ごとき" => "文言活用类",
-            _ => "动词循环类",
-        };
-    }
-    if matches!(pos, "形容詞" | "形状詞") && classical_paradigm_form(token).is_some() {
-        return "文言活用类";
-    }
-    if pos == "動詞"
-        && (sub.contains("非自立")
-            || CONFIG.operators.values().any(|entry| {
-                entry
-                    .support
-                    .as_ref()
-                    .is_some_and(|support| support.bases.iter().any(|base| base == lemma))
-            }))
-    {
-        return "补助动词类";
-    }
-    if pos == "形容詞" {
-        return "イ形容词转换类";
-    }
-    if pos == "形状詞" {
-        return "ナ形容词判断类";
-    }
-    if pos == "動詞" {
-        return "动词循环类";
-    }
-    "动词循环类"
+    current().entity_class_for_token(token)
 }
 
 pub fn is_inflection(kind: &str) -> bool {
-    CONFIG.intrinsic_features.iter().any(|value| value == kind)
+    current().is_inflection(kind)
 }
 
 pub fn prototype(kind: &str, token: &ProviderToken) -> Option<String> {
-    let entry = definition(kind)?;
-    if let Some(form) = entry.variants.iter().find(|v| v.token.matches(token)) {
-        return Some(form.form.clone());
-    }
-    if entry.token_lemma && !field(token, 7).is_empty() {
-        return Some(field(token, 7).into());
-    }
-    (!entry.prototype.is_empty()).then(|| entry.prototype.clone())
+    current().prototype(kind, token)
 }
 
 pub fn display_form(kind: &str, observed_form: &str, token: &ProviderToken) -> Option<String> {
-    let entry = definition(kind)?;
-    if let Some(variant) = entry
-        .variants
-        .iter()
-        .find(|variant| variant.observed_form.as_deref() == Some(observed_form))
-    {
-        return Some(variant.form.clone());
-    }
-    entry
-        .normalized
-        .clone()
-        .or_else(|| prototype(kind, token))
+    current().display_form(kind, observed_form, token)
 }
 
 pub fn features(token: &ProviderToken) -> Vec<String> {
-    if let Some((entry, _)) = classical_auxiliary(token) {
-        return vec![entry.rule.clone()];
-    }
-    let mut kinds = Vec::new();
-    for rule in &CONFIG.features {
-        if rule.token.matches(token)
-            && !rule.exclude.iter().any(|pattern| pattern.matches(token))
-            && !kinds.contains(&rule.kind)
-        {
-            kinds.push(rule.kind.clone());
-        }
-    }
-    if classical_paradigm_form(token).is_some()
-        && !kinds.iter().any(|kind| kind == "classical_adjective")
-    {
-        kinds.push("classical_adjective".into());
-    }
-    kinds
+    current().features(token)
 }
 
 #[cfg(test)]
@@ -794,9 +940,11 @@ mod tests {
 
     #[test]
     fn references_resolve_within_the_single_configuration() {
-        assert!(!CONFIG.insertion.is_empty());
-        assert!(!CONFIG.insertion_positions.is_empty());
-        for position in &CONFIG.insertion_positions {
+        let morph = current();
+        let cfg = &morph.config;
+        assert!(!cfg.insertion.is_empty());
+        assert!(!cfg.insertion_positions.is_empty());
+        for position in &cfg.insertion_positions {
             assert!(!position.id.is_empty());
             if position.connector.is_empty() {
                 assert!(!position.categories.is_empty(), "{}", position.id);
@@ -804,74 +952,74 @@ mod tests {
                 assert!(!position.bases.is_empty(), "{}", position.id);
             } else {
                 assert_eq!(
-                    CONFIG.rule_metadata[&position.connector].executor, "auxiliary_verb",
+                    cfg.rule_metadata[&position.connector].executor, "auxiliary_verb",
                     "{}",
                     position.id
                 );
-                assert!(CONFIG.operators.values().any(|operator| operator
+                assert!(cfg.operators.values().any(|operator| operator
                     .support
                     .as_ref()
                     .is_some_and(|support| support.group == position.support_group)));
             }
         }
-        for sequence in &CONFIG.sequences {
+        for sequence in &cfg.sequences {
             assert!(
                 sequence.head < sequence.tokens.len(),
                 "{} 的序列核心越界",
                 sequence.kind
             );
         }
-        for entry in &CONFIG.classical_auxiliaries {
+        for entry in &cfg.classical_auxiliaries {
             assert!(
                 !entry.forms.is_empty() && !entry.inputs.is_empty(),
                 "{}",
                 entry.rule
             );
             assert_eq!(
-                CONFIG.rule_metadata[&entry.rule].executor,
+                cfg.rule_metadata[&entry.rule].executor,
                 "classical_conjugation"
             );
-            assert!(CONFIG.operators[&entry.rule]
+            assert!(cfg.operators[&entry.rule]
                 .concept
                 .starts_with("grammar.classical."));
         }
-        for rule in &CONFIG.features {
-            assert!(CONFIG.operators.contains_key(&rule.kind), "{}", rule.kind);
+        for rule in &cfg.features {
+            assert!(cfg.operators.contains_key(&rule.kind), "{}", rule.kind);
         }
-        for rule in &CONFIG.connections {
+        for rule in &cfg.connections {
             assert!(!rule.when.is_empty());
             for kind in &rule.kinds {
-                assert!(CONFIG.operators.contains_key(kind), "{kind}");
+                assert!(cfg.operators.contains_key(kind), "{kind}");
             }
             if matches!(rule.action, Action::Support) {
-                assert!(CONFIG.operators.iter().any(|(kind, entry)| {
+                assert!(cfg.operators.iter().any(|(kind, entry)| {
                     entry
                         .support
                         .as_ref()
                         .is_some_and(|support| support.group == rule.support_group)
-                        && CONFIG.rule_metadata[kind].executor == "auxiliary_verb"
+                        && cfg.rule_metadata[kind].executor == "auxiliary_verb"
                 }));
             }
         }
-        for entry in CONFIG.operators.values() {
+        for entry in cfg.operators.values() {
             assert!(!entry.title.is_empty() && !entry.concept.is_empty());
             if let Some(connector) = &entry.connector {
-                assert!(CONFIG.operators.contains_key(connector));
+                assert!(cfg.operators.contains_key(connector));
             }
             for variant in &entry.variants {
                 assert!(!variant.form.is_empty());
             }
         }
-        for (kind, entry) in &CONFIG.operators {
+        for (kind, entry) in &cfg.operators {
             if entry.support.is_some() {
                 assert_eq!(
-                    CONFIG.rule_metadata[kind].executor, "auxiliary_verb",
+                    cfg.rule_metadata[kind].executor, "auxiliary_verb",
                     "{kind}"
                 );
             }
         }
-        assert!(!CONFIG.intrinsic_features.is_empty());
-        for (kind, metadata) in &CONFIG.rule_metadata {
+        assert!(!cfg.intrinsic_features.is_empty());
+        for (kind, metadata) in &cfg.rule_metadata {
             assert!(!metadata.stage.is_empty(), "{kind} 缺少阶段");
             assert!(!metadata.executor.is_empty(), "{kind} 缺少执行器");
             assert!(
@@ -892,13 +1040,13 @@ mod tests {
             );
         }
         assert_eq!(
-            CONFIG
+            cfg
                 .rule_metadata
                 .get("nominalization")
                 .map(|metadata| metadata.executor.as_str()),
             Some("nominalization")
         );
-        let tree_labels = CONFIG
+        let tree_labels = cfg
             .rule_tree
             .iter()
             .map(|node| node.label.as_str())
@@ -915,7 +1063,7 @@ mod tests {
             ]
         );
         for label in ["ナ形容词判断类", "イ形容词转换类", "文言活用类"] {
-            let node = CONFIG
+            let node = cfg
                 .rule_tree
                 .iter()
                 .find(|node| node.label == label)
@@ -940,7 +1088,7 @@ mod tests {
             "failure",
             "missed_opportunity",
         ] {
-            let metadata = CONFIG.rule_metadata.get(kind).unwrap();
+            let metadata = cfg.rule_metadata.get(kind).unwrap();
             assert_eq!(
                 metadata.executor, "auxiliary_verb",
                 "{kind} 应由补助动词执行器处理"
@@ -951,7 +1099,7 @@ mod tests {
                 "{kind} 应使用细化后的教育文法分组"
             );
             assert_eq!(
-                CONFIG.operators.get(kind).unwrap().concept,
+                cfg.operators.get(kind).unwrap().concept,
                 format!(
                     "grammar.auxiliary.{}",
                     match kind {
@@ -982,12 +1130,12 @@ mod tests {
             "te_yamanai",
         ] {
             assert_ne!(
-                CONFIG.operators.get(kind).unwrap().concept,
+                cfg.operators.get(kind).unwrap().concept,
                 "morphology.chain",
                 "{kind} 不应继续使用通用活用链概念"
             );
             assert_eq!(
-                CONFIG.rule_metadata.get(kind).unwrap().executor,
+                cfg.rule_metadata.get(kind).unwrap().executor,
                 "auxiliary_verb",
                 "{kind} 应由补助动词执行器处理"
             );
@@ -1024,8 +1172,8 @@ mod tests {
                 "grammar.prohibition.tewa_dame",
             ),
         ] {
-            assert_eq!(CONFIG.operators[kind].concept, concept, "{kind}");
-            assert_ne!(CONFIG.operators[kind].concept, "morphology.chain");
+            assert_eq!(cfg.operators[kind].concept, concept, "{kind}");
+            assert_ne!(cfg.operators[kind].concept, "morphology.chain");
         }
     }
 
@@ -1087,7 +1235,7 @@ mod tests {
             token.surface = lemma.into();
             assert!(is_insertion(&token), "{lemma}");
             assert_eq!(entity_class_for_token(&token), "插入语类", "{lemma}");
-            assert_eq!(concept("insertion", &token), Some(expected_concept), "{lemma}");
+            assert_eq!(concept("insertion", &token).as_deref(), Some(expected_concept), "{lemma}");
         }
 
         token.fields[1].value = Some("格助詞".into());

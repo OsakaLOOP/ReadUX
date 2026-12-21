@@ -92,18 +92,18 @@ pub struct MorphemeShieldRule {
     pub fallback_not_followed_by_surfaces: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
-struct CompiledLexiconFile {
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(default)]
+pub struct CompiledLexiconFile {
     #[allow(dead_code)]
-    schema: String,
-    l7_lexicon_digest: String,
-    l9_lexicon_digest: String,
-    #[serde(default)]
-    orthography_groups: HashMap<String, Vec<String>>,
-    #[serde(default)]
-    semantic_sets: HashMap<String, Vec<String>>,
-    #[serde(default)]
-    morpheme_shields: Vec<MorphemeShieldRule>,
+    pub schema: String,
+    pub l7_lexicon_digest: String,
+    pub l9_lexicon_digest: String,
+    pub orthography_groups: HashMap<String, Vec<String>>,
+    pub semantic_sets: HashMap<String, Vec<String>>,
+    pub morpheme_shields: Vec<MorphemeShieldRule>,
+    /// 供 Phase 2 承载从 phrase/identity.rs 抽离的功能词表（如 formal_nouns / discourse_conjunctions）。
+    pub structural_lists: HashMap<String, Vec<String>>,
 }
 
 #[derive(Debug)]
@@ -113,14 +113,14 @@ pub struct SharedLexicon {
     orthography_sets: HashMap<String, HashSet<String>>,
     semantic_sets: HashMap<String, HashSet<String>>,
     semantic_lists: HashMap<String, Vec<String>>,
+    structural_sets: HashMap<String, HashSet<String>>,
+    structural_lists: HashMap<String, Vec<String>>,
     pub morpheme_shields: Vec<MorphemeShieldRule>,
 }
 
 static LEXICON: OnceLock<RwLock<Arc<SharedLexicon>>> = OnceLock::new();
 
-fn compile_lexicon(json_str: &str) -> Result<SharedLexicon, String> {
-    let parsed: CompiledLexiconFile =
-        serde_json::from_str(json_str).map_err(|e| format!("共享词表解析失败：{e}"))?;
+fn build_shared_lexicon(parsed: CompiledLexiconFile) -> SharedLexicon {
     let orthography_sets = parsed
         .orthography_groups
         .into_iter()
@@ -133,14 +133,29 @@ fn compile_lexicon(json_str: &str) -> Result<SharedLexicon, String> {
         semantic_sets.insert(k.clone(), set);
         semantic_lists.insert(k, v);
     }
-    Ok(SharedLexicon {
+    let mut structural_sets = HashMap::with_capacity(parsed.structural_lists.len());
+    let mut structural_lists = HashMap::with_capacity(parsed.structural_lists.len());
+    for (k, v) in parsed.structural_lists {
+        let set: HashSet<String> = v.iter().cloned().collect();
+        structural_sets.insert(k.clone(), set);
+        structural_lists.insert(k, v);
+    }
+    SharedLexicon {
         l7_lexicon_digest: parsed.l7_lexicon_digest,
         l9_lexicon_digest: parsed.l9_lexicon_digest,
         orthography_sets,
         semantic_sets,
         semantic_lists,
+        structural_sets,
+        structural_lists,
         morpheme_shields: parsed.morpheme_shields,
-    })
+    }
+}
+
+fn compile_lexicon(json_str: &str) -> Result<SharedLexicon, String> {
+    let parsed: CompiledLexiconFile =
+        serde_json::from_str(json_str).map_err(|e| format!("共享词表解析失败：{e}"))?;
+    Ok(build_shared_lexicon(parsed))
 }
 
 pub fn shared() -> Arc<SharedLexicon> {
@@ -152,9 +167,9 @@ pub fn shared() -> Arc<SharedLexicon> {
     Arc::clone(&lock.read().unwrap())
 }
 
-/// 热重载共享词表与词法掩码配置（供开发态或单测使用）。
-pub fn reload_lexicon_from_str(json_str: &str) -> Result<(String, String), String> {
-    let compiled = Arc::new(compile_lexicon(json_str)?);
+/// 安装已反序列化的共享词表对象（供 `readux-pack` 运行期装配使用）。
+pub fn install_lexicon(parsed: CompiledLexiconFile) -> (String, String) {
+    let compiled = Arc::new(build_shared_lexicon(parsed));
     let digests = (
         compiled.l7_lexicon_digest.clone(),
         compiled.l9_lexicon_digest.clone(),
@@ -167,7 +182,38 @@ pub fn reload_lexicon_from_str(json_str: &str) -> Result<(String, String), Strin
     if !initialized {
         *lock.write().unwrap() = compiled;
     }
-    Ok(digests)
+    digests
+}
+
+/// 从 MessagePack 字节流热装载共享词表与词法掩码配置（`.rkpack` `l7_lexicon` 段入口）。
+pub fn reload_lexicon_from_msgpack(bytes: &[u8]) -> Result<(String, String), String> {
+    let parsed: CompiledLexiconFile =
+        rmp_serde::from_slice(bytes).map_err(|e| format!("共享词表 MessagePack 解析失败：{e}"))?;
+    Ok(install_lexicon(parsed))
+}
+
+/// 热重载共享词表与词法掩码配置（供开发态或单测使用）。
+pub fn reload_lexicon_from_str(json_str: &str) -> Result<(String, String), String> {
+    let parsed: CompiledLexiconFile =
+        serde_json::from_str(json_str).map_err(|e| format!("共享词表解析失败：{e}"))?;
+    Ok(install_lexicon(parsed))
+}
+
+/// 查询结构词表槽位（如 `formal_nouns` / `compound_cases`）是否包含指定值。
+pub fn in_structural_list(list_name: &str, value: &str) -> bool {
+    shared()
+        .structural_sets
+        .get(list_name)
+        .is_some_and(|set| set.contains(value))
+}
+
+/// 读取结构词表槽位的有序副本。
+pub fn structural_list(list_name: &str) -> Vec<String> {
+    shared()
+        .structural_lists
+        .get(list_name)
+        .cloned()
+        .unwrap_or_default()
 }
 
 /// 返回 L7 依赖的词表与词法掩码摘要（纳入 Layer B1 缓存键）。

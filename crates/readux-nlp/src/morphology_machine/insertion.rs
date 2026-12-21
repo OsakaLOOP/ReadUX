@@ -6,7 +6,7 @@ use crate::{
     linguistic_context::Context,
     model::{ProviderToken, QueryForm},
     morphology::*,
-    morphology_config::{self as config, field, identity, CONFIG},
+    morphology_config::{self as config, field, identity},
 };
 use super::executors::{connection_form_name, transition};
 use super::state::*;
@@ -22,7 +22,7 @@ pub(super) fn bridge_support(
     source: &[ProviderToken],
     context: &Context<'_>,
 ) -> bool {
-    CONFIG.insertion_positions.iter().any(|position| {
+    config::current().config.insertion_positions.iter().any(|position| {
         !position.connector.is_empty()
             && bridge_support_for_position(previous, index, position, source, context)
     })
@@ -89,14 +89,15 @@ impl InsertionExecutor {
         next: &ProviderToken,
         context: &Context<'_>,
         source: &[ProviderToken],
-    ) -> Option<&'static config::InsertionPosition> {
+    ) -> Option<config::InsertionPosition> {
         if previous.morpheme_range[1] != next.index
             || previous.char_range[1] != next.char_range[0]
             || !insertion_token(next)
         {
             return None;
         }
-        CONFIG.insertion_positions.iter().find(|position| {
+        let morph = config::current();
+        morph.config.insertion_positions.iter().find(|position| {
             // 名词、代词后的提示助词「は」「も」默认归属句法层（ADP TopicFocus），
             // 仅当其后紧邻同链合法助动词或准体助词续接时才留在活用链内部。
             if position.id == "nominal_suffix" && matches!(identity(next), "は" | "も") {
@@ -168,6 +169,7 @@ impl InsertionExecutor {
                         && bridge_support_for_position(previous, end, position, source, context)
                 }
         })
+        .cloned()
     }
 
     pub(super) fn apply(
@@ -178,7 +180,8 @@ impl InsertionExecutor {
         diagnostics: &mut Vec<String>,
         index: usize,
     ) {
-        let metadata = config::rule_metadata(kind).expect("插入语规则缺少元数据");
+        let morph = config::current();
+        let metadata = morph.rule_metadata(kind).expect("插入语规则缺少元数据");
         assert_eq!(metadata.executor, "insertion");
         assert!(metadata.preserve_state);
         if !accepts_input(&previous.final_state, metadata)
@@ -366,7 +369,8 @@ pub(super) fn suffix_sequence(
     index: usize,
     source: &[ProviderToken],
     context: &Context<'_>,
-) -> Option<&'static config::Sequence> {
+) -> Option<config::Sequence> {
+    let morph = config::current();
     // 从连接器扫描整个插入区间，确认后再让固定词尾让位。
     if let Transition::Attach(kinds) = transition(previous, &source[index], context, source) {
         let mut end = index + 1;
@@ -378,10 +382,10 @@ pub(super) fn suffix_sequence(
             && source[index..=end]
                 .windows(2)
                 .all(|pair| pair[0].char_range[1] == pair[1].char_range[0])
-            && CONFIG.insertion_positions.iter().any(|position| {
+            && morph.config.insertion_positions.iter().any(|position| {
                 !position.connector.is_empty()
                     && kinds.contains(&position.connector)
-                    && config::support_kind(&position.support_group, &source[end]).is_some()
+                    && morph.support_kind(&position.support_group, &source[end]).is_some()
                     && (context.ginza.is_none()
                         || context.confirms_inserted_support(
                             source[previous.core_morpheme_indices[0]].char_range,
@@ -397,7 +401,7 @@ pub(super) fn suffix_sequence(
             return None;
         }
     }
-    CONFIG.sequences.iter().find(|rule| {
+    morph.config.sequences.iter().find(|rule| {
         let end = index + rule.tokens.len();
         end <= source.len()
             && previous.morpheme_range[1] == index
@@ -423,10 +427,12 @@ pub(super) fn suffix_sequence(
                     field(token, 0) == "補助記号" && matches!(field(token, 1), "句点" | "括弧閉")
                 }))
     })
+    .cloned()
 }
 
 /// 后项先完成自身活用，再按完整否定证据确认义务或禁止构式。
 pub(super) fn link_predicates(chains: &mut [MorphologyChain], source: &[ProviderToken]) {
+    let morph = config::current();
     for index in 1..chains.len() {
         let (before, after) = chains.split_at_mut(index);
         let left = &mut before[index - 1];
@@ -437,7 +443,7 @@ pub(super) fn link_predicates(chains: &mut [MorphologyChain], source: &[Provider
         {
             continue;
         }
-        for rule in &CONFIG.predicate_links {
+        for rule in &morph.config.predicate_links {
             let Some(prefix) = left
                 .operators
                 .iter()
@@ -480,8 +486,8 @@ pub(super) fn link_predicates(chains: &mut [MorphologyChain], source: &[Provider
                 .retain(|op| op.operator_id != prefix.operator_id);
             right.operators.retain(|op| {
                 op.source_morpheme_range[1] > body_end
-                    || config::rule_metadata(&op.kind).is_some_and(|entry| entry.output_form.is_some())
-                    || !config::is_inflection(&op.kind)
+                    || morph.rule_metadata(&op.kind).is_some_and(|entry| entry.output_form.is_some())
+                    || !morph.is_inflection(&op.kind)
                         && !rule.required_operators.contains(&op.kind)
             });
             right.operators.insert(0, construction);

@@ -1,66 +1,60 @@
-//! 编译语法目录与讲解库的只读查询服务。
+//! 编译语法目录与讲解库的只读查询服务（支持运行期从 `.rkpack` 热装载）。
+use readux_nlp::external::fast_digest;
 use serde::{Deserialize, Serialize};
+use std::sync::{Arc, OnceLock, RwLock};
 
 const CATALOG_JSON: &str =
     include_str!("../../readux-core/resources/grammar/compiled/grammar_catalog.json");
 const EXPLANATIONS_JSON: &str =
     include_str!("../../readux-core/resources/grammar/compiled/grammar_explanations.json");
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GrammarConcept {
     pub concept_id: String,
     pub kind: String,
     pub canonical_label: String,
-    #[serde(default)]
     pub aliases: Vec<String>,
-    #[serde(default)]
     pub semantic_domains: Vec<String>,
-    #[serde(default)]
     pub function_tags: Vec<String>,
     pub jlpt_level: Option<u8>,
-    #[serde(default)]
     pub register: Vec<String>,
-    #[serde(default)]
     pub related_concept_ids: Vec<String>,
-    #[serde(default)]
     pub contrast_concept_ids: Vec<String>,
     pub default_explanation_id: String,
-    #[serde(default)]
     pub source_refs: Vec<String>,
     pub audit_status: String,
     pub concept_version: u32,
     pub enabled: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GrammarSense {
     pub sense_id: String,
     pub concept_id: String,
     pub label: String,
     pub function_summary: String,
-    #[serde(default)]
     pub semantic_features: serde_json::Value,
-    #[serde(default)]
     pub context_requirements: Vec<String>,
-    #[serde(default)]
     pub exclusion_conditions: Vec<String>,
-    #[serde(default)]
     pub related_sense_ids: Vec<String>,
-    #[serde(default)]
     pub contrast_sense_ids: Vec<String>,
     pub explanation_id: String,
     pub sense_version: u32,
     pub audit_status: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GrammarExplanationSourceBlock {
     pub kind: String,
     pub label: Option<String>,
     pub text: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GrammarProvenance {
     pub origin: String,
     pub author: String,
@@ -68,7 +62,8 @@ pub struct GrammarProvenance {
     pub version: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GrammarExplanationDocument {
     pub explanation_id: String,
     pub concept_id: String,
@@ -79,24 +74,16 @@ pub struct GrammarExplanationDocument {
     pub function_summary: String,
     pub connection: String,
     pub formation: String,
-    #[serde(default)]
     pub usage_notes: Vec<String>,
-    #[serde(default)]
     pub semantic_constraints: Vec<String>,
-    #[serde(default)]
     pub pragmatic_notes: Vec<String>,
-    #[serde(default)]
     pub examples: Vec<String>,
-    #[serde(default)]
     pub counter_examples: Vec<String>,
-    #[serde(default)]
     pub source_refs: Vec<String>,
     pub authoring_status: String,
     pub content_version: u32,
-    #[serde(default)]
     pub provenance: Option<GrammarProvenance>,
     pub review_status: String,
-    #[serde(default)]
     pub body_blocks: Vec<GrammarExplanationSourceBlock>,
 }
 
@@ -108,49 +95,119 @@ pub struct GrammarConceptBundle {
     pub explanations: Vec<GrammarExplanationDocument>,
 }
 
-#[derive(Debug, Deserialize)]
-struct CatalogFile {
-    concepts: Vec<GrammarConcept>,
-    #[serde(default)]
-    senses: Vec<GrammarSense>,
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct CatalogFile {
+    pub concepts: Vec<GrammarConcept>,
+    pub senses: Vec<GrammarSense>,
 }
 
-#[derive(Debug, Deserialize)]
-struct ExplanationFile {
-    explanations: Vec<GrammarExplanationDocument>,
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct ExplanationFile {
+    pub explanations: Vec<GrammarExplanationDocument>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct PackedGrammarCatalog {
+    pub catalog: CatalogFile,
+    pub explanations: ExplanationFile,
 }
 
 struct CachedGrammarStore {
+    digest: String,
     catalog: CatalogFile,
     explanations: ExplanationFile,
     concept_index: std::collections::HashMap<String, usize>,
 }
 
-static GRAMMAR_STORE: std::sync::OnceLock<Result<CachedGrammarStore, String>> =
-    std::sync::OnceLock::new();
+static GRAMMAR_STORE: OnceLock<RwLock<Arc<CachedGrammarStore>>> = OnceLock::new();
 
-fn store() -> Result<&'static CachedGrammarStore, String> {
-    let entry = GRAMMAR_STORE.get_or_init(|| {
-        let catalog: CatalogFile = serde_json::from_str(CATALOG_JSON)
-            .map_err(|error| format!("语法目录解析失败：{error}"))?;
-        let explanations: ExplanationFile = serde_json::from_str(EXPLANATIONS_JSON)
-            .map_err(|error| format!("语法讲解库解析失败：{error}"))?;
-        let concept_index = catalog
-            .concepts
-            .iter()
-            .enumerate()
-            .map(|(i, c)| (c.concept_id.clone(), i))
-            .collect();
-        Ok(CachedGrammarStore {
-            catalog,
-            explanations,
-            concept_index,
-        })
-    });
-    match entry {
-        Ok(data) => Ok(data),
-        Err(err) => Err(err.clone()),
+fn build_store(
+    catalog: CatalogFile,
+    explanations: ExplanationFile,
+    digest: String,
+) -> CachedGrammarStore {
+    let concept_index = catalog
+        .concepts
+        .iter()
+        .enumerate()
+        .map(|(i, c)| (c.concept_id.clone(), i))
+        .collect();
+    CachedGrammarStore {
+        digest,
+        catalog,
+        explanations,
+        concept_index,
     }
+}
+
+fn default_store() -> CachedGrammarStore {
+    let catalog: CatalogFile =
+        serde_json::from_str(CATALOG_JSON).expect("内置语法目录 grammar_catalog.json 解析失败");
+    let explanations: ExplanationFile = serde_json::from_str(EXPLANATIONS_JSON)
+        .expect("内置语法讲解库 grammar_explanations.json 解析失败");
+    let mut combined = Vec::with_capacity(CATALOG_JSON.len() + EXPLANATIONS_JSON.len());
+    combined.extend_from_slice(CATALOG_JSON.as_bytes());
+    combined.extend_from_slice(EXPLANATIONS_JSON.as_bytes());
+    build_store(catalog, explanations, fast_digest(&combined))
+}
+
+fn store() -> Result<Arc<CachedGrammarStore>, String> {
+    let lock = GRAMMAR_STORE.get_or_init(|| RwLock::new(Arc::new(default_store())));
+    Ok(Arc::clone(&lock.read().unwrap()))
+}
+
+/// 安装已反序列化的语法目录与讲解库（供 `readux-pack` 运行期装配使用）。
+pub fn install_grammar_catalog(
+    catalog: CatalogFile,
+    explanations: ExplanationFile,
+    digest: Option<String>,
+) -> String {
+    let effective = digest.unwrap_or_else(|| {
+        let mut h = readux_nlp::external::FastHasher128::new();
+        h.update_usize(catalog.concepts.len());
+        h.update_usize(explanations.explanations.len());
+        h.finish_hex()
+    });
+    let compiled = Arc::new(build_store(catalog, explanations, effective.clone()));
+    let mut initialized = false;
+    let lock = GRAMMAR_STORE.get_or_init(|| {
+        initialized = true;
+        RwLock::new(Arc::clone(&compiled))
+    });
+    if !initialized {
+        *lock.write().unwrap() = compiled;
+    }
+    effective
+}
+
+/// 从 MessagePack 字节流热装载语法目录与讲解库（`.rkpack` `grammar_catalog` 段入口）。
+pub fn reload_grammar_catalog_from_msgpack(
+    bytes: &[u8],
+    digest: Option<String>,
+) -> Result<String, String> {
+    let parsed: PackedGrammarCatalog = rmp_serde::from_slice(bytes)
+        .map_err(|e| format!("语法目录 MessagePack 解析失败：{e}"))?;
+    let effective = digest.unwrap_or_else(|| fast_digest(bytes));
+    Ok(install_grammar_catalog(
+        parsed.catalog,
+        parsed.explanations,
+        Some(effective),
+    ))
+}
+
+/// 返回当前活跃语法目录与讲解库的内容摘要（变更不使语言分析缓存失效）。
+pub fn grammar_catalog_digest() -> String {
+    store().map(|s| s.digest.clone()).unwrap_or_default()
+}
+
+/// 导出当前活跃语法讲解文档列表（供 Tauri / WASM 宿主按需投影至前端）。
+pub fn all_explanations() -> Vec<GrammarExplanationDocument> {
+    store()
+        .map(|s| s.explanations.explanations.clone())
+        .unwrap_or_default()
 }
 
 pub fn search(

@@ -5,21 +5,23 @@ use crate::{
     adverb::{self, Capabilities},
     model::ProviderToken,
     morphology::*,
-    morphology_config::{self as config, field, CONFIG},
+    morphology_config::{self as config, field},
 };
 
 pub(crate) fn state(t: &ProviderToken) -> MorphologyState {
+    let morph = config::current();
     let raw = field(t, 5);
     let classical = field(t, 4).starts_with("文語")
-        || config::classical_paradigm_form(t).is_some()
-        || config::classical_auxiliary(t).is_some();
+        || morph.classical_paradigm_form(t).is_some()
+        || morph.classical_auxiliary(t).is_some();
     let form = if classical {
         config::classical_connection_form(raw)
     } else {
         None
     }
     .unwrap_or_else(|| {
-        CONFIG
+        morph
+            .config
             .forms
             .iter()
             .find(|rule| rule.prefixes.iter().any(|prefix| raw.starts_with(prefix)))
@@ -74,12 +76,15 @@ pub(super) fn follows_operator(previous: &MorphologyChain, kinds: &[String]) -> 
         .is_some_and(|op| kinds.contains(&op.kind))
 }
 
-pub(super) fn terminal_mode(kind: &str) -> &'static str {
-    config::rule_metadata(kind).map_or("continue", |metadata| metadata.terminal_mode.as_str())
+pub(super) fn terminal_mode(kind: &str) -> String {
+    config::current()
+        .rule_metadata(kind)
+        .map_or_else(|| "continue".to_owned(), |metadata| metadata.terminal_mode.clone())
 }
 
 pub(super) fn may_stop(kind: &str, state: &MorphologyState) -> bool {
-    if config::rule_metadata(kind).is_some_and(|metadata| {
+    let morph = config::current();
+    if morph.rule_metadata(kind).is_some_and(|metadata| {
         matches!(
             metadata.executor.as_str(),
             "classical_conjugation" | "na_adjective_judgement"
@@ -95,7 +100,7 @@ pub(super) fn may_stop(kind: &str, state: &MorphologyState) -> bool {
         ) || kind == "negative_zuni" && state.form == ConnectionForm::Other;
     }
     matches!(
-        terminal_mode(kind),
+        terminal_mode(kind).as_str(),
         "sentence_or_pause" | "pause_or_continue"
     )
 }
@@ -132,14 +137,15 @@ pub(super) fn accepts_input(state: &MorphologyState, metadata: &config::RuleMeta
 pub(super) enum Transition {
     Core,
     Attach(Vec<String>),
-    Support(&'static str),
-    Insert(&'static str),
+    Support(String),
+    Insert(String),
     Boundary,
     Stop,
 }
 
 pub(super) fn declared_output(previous: &MorphologyChain, atom: &mut MorphologyChain, kind: &str) {
-    let Some(rule) = config::rule_metadata(kind) else {
+    let morph = config::current();
+    let Some(rule) = morph.rule_metadata(kind) else {
         return;
     };
     if rule.preserve_state {
@@ -158,7 +164,9 @@ pub(super) fn operator(
     kind: String,
     token: &ProviderToken,
 ) -> MorphologyOperator {
-    let metadata = config::rule_metadata(&kind);
+    let morph = config::current();
+    let metadata = morph.rule_metadata(&kind);
+    let label = feature_label(&kind);
     let mut operator = MorphologyOperator {
         operator_id: format!("morphology:{}:{kind}", atom.anchor_morpheme),
         source_morpheme_range: atom.morpheme_range,
@@ -167,14 +175,18 @@ pub(super) fn operator(
         output_state: format!("{}{}", chain.surface_form, atom.surface_form),
         state_before: chain.final_state.clone(),
         state_after: atom.final_state.clone(),
-        normalized_form: config::display_form(&kind, &atom.surface_form, token),
-        concept_id: config::concept(&kind, token).unwrap_or_else(|| feature_concept(&kind)).to_owned(),
+        normalized_form: morph.display_form(&kind, &atom.surface_form, token),
+        concept_id: morph
+            .concept(&kind, token)
+            .map(str::to_owned)
+            .unwrap_or_else(|| feature_concept(&kind)),
         confidence: 1.0,
         evidence: atom.evidence.clone(),
-        candidates: config::definition(&kind)
+        candidates: morph
+            .definition(&kind)
             .map_or_else(Vec::new, |entry| entry.candidates.clone()),
-        label: feature_label(&kind).to_owned(),
-        description: format!("{}：{}", feature_label(&kind), atom.surface_form),
+        description: format!("{label}：{}", atom.surface_form),
+        label,
         kind,
         stage: metadata.map_or_else(String::new, |m| m.stage.clone()),
         executor: metadata.map_or_else(String::new, |m| m.executor.clone()),

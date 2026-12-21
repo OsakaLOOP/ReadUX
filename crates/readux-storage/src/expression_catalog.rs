@@ -1,50 +1,89 @@
-//! 内置表达目录的只读候选扫描器。
+//! 内置表达目录的只读候选扫描器（支持运行期从 `.rkpack` 热装载）。
 use readux_nlp::{
     expression::{ExpressionArtifact, ExpressionOccurrence, ExpressionStatus},
+    external::fast_digest,
     model::MorphemeToken,
 };
 use serde::Deserialize;
+use std::sync::{Arc, OnceLock, RwLock};
 
 const PATTERNS_JSON: &str = include_str!("../../readux-core/resources/expression_patterns.json");
 
-#[derive(Debug, Deserialize)]
-struct PatternFile {
-    patterns: Vec<Pattern>,
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct PatternFile {
+    pub patterns: Vec<Pattern>,
 }
 
-#[derive(Debug, Deserialize)]
-struct Pattern {
-    id: String,
-    #[serde(default)]
-    expression_type: Option<String>,
-    #[serde(default)]
-    label: String,
-    #[serde(default)]
-    description: String,
-    #[serde(default)]
-    category: String,
-    atoms: Vec<Atom>,
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Pattern {
+    pub id: String,
+    pub expression_type: Option<String>,
+    pub label: String,
+    pub description: String,
+    pub category: String,
+    pub atoms: Vec<Atom>,
 }
 
-#[derive(Debug, Deserialize)]
-struct Atom {
-    #[serde(default)]
-    lemmas: Vec<String>,
-    #[serde(default)]
-    surfaces: Vec<String>,
-    #[serde(default)]
-    pos: Option<String>,
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Atom {
+    pub lemmas: Vec<String>,
+    pub surfaces: Vec<String>,
+    pub pos: Option<String>,
 }
 
-fn load() -> Result<&'static PatternFile, String> {
-    static PATTERNS: std::sync::OnceLock<Result<PatternFile, String>> = std::sync::OnceLock::new();
-    PATTERNS
-        .get_or_init(|| {
-            serde_json::from_str(PATTERNS_JSON)
-                .map_err(|error| format!("表达目录解析失败：{error}"))
-        })
-        .as_ref()
-        .map_err(Clone::clone)
+struct CachedPatterns {
+    digest: String,
+    file: PatternFile,
+}
+
+static PATTERNS: OnceLock<RwLock<Arc<CachedPatterns>>> = OnceLock::new();
+
+fn load() -> Result<Arc<CachedPatterns>, String> {
+    let lock = PATTERNS.get_or_init(|| {
+        let file: PatternFile = serde_json::from_str(PATTERNS_JSON)
+            .expect("内置表达目录 expression_patterns.json 解析失败");
+        RwLock::new(Arc::new(CachedPatterns {
+            digest: fast_digest(PATTERNS_JSON.as_bytes()),
+            file,
+        }))
+    });
+    Ok(Arc::clone(&lock.read().unwrap()))
+}
+
+/// 安装已反序列化的表达模式表（供 `readux-pack` 运行期装配）。
+pub fn install_expression_catalog(file: PatternFile, digest: Option<String>) -> String {
+    let effective = digest.unwrap_or_else(|| format!("expr:{}", file.patterns.len()));
+    let compiled = Arc::new(CachedPatterns {
+        digest: effective.clone(),
+        file,
+    });
+    let mut initialized = false;
+    let lock = PATTERNS.get_or_init(|| {
+        initialized = true;
+        RwLock::new(Arc::clone(&compiled))
+    });
+    if !initialized {
+        *lock.write().unwrap() = compiled;
+    }
+    effective
+}
+
+/// 从 MessagePack 字节流热装载表达模式表（`.rkpack` `expression_patterns` 段入口）。
+pub fn reload_expression_catalog_from_msgpack(
+    bytes: &[u8],
+    digest: Option<String>,
+) -> Result<String, String> {
+    let file: PatternFile = rmp_serde::from_slice(bytes)
+        .map_err(|e| format!("表达目录 MessagePack 解析失败：{e}"))?;
+    let effective = digest.unwrap_or_else(|| fast_digest(bytes));
+    Ok(install_expression_catalog(file, Some(effective)))
+}
+
+pub fn expression_catalog_digest() -> String {
+    load().map(|p| p.digest.clone()).unwrap_or_default()
 }
 
 fn atom_matches(atom: &Atom, token: &MorphemeToken) -> bool {
@@ -65,7 +104,8 @@ fn atom_matches(atom: &Atom, token: &MorphemeToken) -> bool {
 
 /// 在连续 UniDic token 上生成表达候选；不跨越 gap，也不修改原始 token。
 pub fn collect(text: &str, morphemes: &[MorphemeToken]) -> Result<ExpressionArtifact, String> {
-    let patterns = &load()?.patterns;
+    let cached = load()?;
+    let patterns = &cached.file.patterns;
     let text_chars = text.chars().count();
     let mut occurrences = Vec::new();
     for pattern in patterns {

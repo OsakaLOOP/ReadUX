@@ -10,6 +10,7 @@ imagesize = { workspace = true }
 log = { workspace = true }
 readux-import = { path = "../readux-import" }
 readux-nlp = { path = "../readux-nlp" }
+rmp-serde = { workspace = true }
 rusqlite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

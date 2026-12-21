@@ -1,7 +1,7 @@
 //! 编译目录的 UniDic 条件适配与知识引用校验。
 use readux_nlp::rules::{Atom, Rule};
 use serde_json::Value;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock, RwLock};
 
 fn strings(value: &Value) -> Vec<String> {
     value
@@ -79,20 +79,27 @@ fn compile_grammar() -> Result<Vec<Rule>, String> {
         "../../readux-core/resources/grammar/compiled/grammar_catalog.json"
     ))
     .map_err(|e| e.to_string())?;
+    compile_grammar_from_value(&catalog)
+}
+
+fn compile_grammar_from_value(catalog: &Value) -> Result<Vec<Rule>, String> {
     let mut rules = Vec::new();
-    for raw in catalog["rules"].as_array().ok_or("缺少语法规则")? {
-        let concept = catalog["concepts"]
-            .as_array()
-            .unwrap()
+    let empty_vec = Vec::new();
+    let concepts = catalog["concepts"].as_array().unwrap_or(&empty_vec);
+    let realizations = catalog["realizations"].as_array().unwrap_or(&empty_vec);
+    for raw in catalog["rules"].as_array().unwrap_or(&empty_vec) {
+        let Some(concept) = concepts
             .iter()
             .find(|c| c["concept_id"] == raw["concept_id"])
-            .ok_or("规则概念引用无效")?;
-        let realization = catalog["realizations"]
-            .as_array()
-            .unwrap()
+        else {
+            continue;
+        };
+        let Some(realization) = realizations
             .iter()
             .find(|r| r["realization_id"] == raw["realization_id"])
-            .ok_or("规则实现引用无效")?;
+        else {
+            continue;
+        };
         let mut atoms = Vec::new();
         for value in raw["atoms"].as_array().ok_or("缺少语法条件")? {
             // provider_components 是历史切词形式，按正式词元序列迁移。
@@ -203,13 +210,31 @@ fn compile_grammar() -> Result<Vec<Rule>, String> {
     Ok(rules)
 }
 
-pub fn grammar() -> Result<&'static [Rule], String> {
-    static RULES: OnceLock<Result<Vec<Rule>, String>> = OnceLock::new();
-    RULES
-        .get_or_init(compile_grammar)
-        .as_ref()
-        .map(|r| r.as_slice())
-        .map_err(Clone::clone)
+static GRAMMAR_RULES: OnceLock<RwLock<Arc<[Rule]>>> = OnceLock::new();
+static EXPRESSION_RULES: OnceLock<RwLock<Arc<[Rule]>>> = OnceLock::new();
+
+pub fn grammar() -> Result<Arc<[Rule]>, String> {
+    let lock = GRAMMAR_RULES.get_or_init(|| {
+        let compiled = compile_grammar().expect("内置语法规则编译失败");
+        RwLock::new(Arc::from(compiled.into_boxed_slice()))
+    });
+    Ok(Arc::clone(&lock.read().unwrap()))
+}
+
+/// 从 `.rkpack` 解码后的 `grammar_catalog` Value 热装载语法规则列表。
+pub fn reload_grammar_from_value(catalog: &Value) -> Result<usize, String> {
+    let compiled = compile_grammar_from_value(catalog)?;
+    let count = compiled.len();
+    let arc: Arc<[Rule]> = Arc::from(compiled.into_boxed_slice());
+    let mut initialized = false;
+    let lock = GRAMMAR_RULES.get_or_init(|| {
+        initialized = true;
+        RwLock::new(Arc::clone(&arc))
+    });
+    if !initialized {
+        *lock.write().unwrap() = arc;
+    }
+    Ok(count)
 }
 
 fn expression_atom(value: &Value) -> Atom {
@@ -231,22 +256,42 @@ fn expression_atom(value: &Value) -> Atom {
     }
 }
 
-pub fn expressions() -> Result<&'static [Rule], String> {
-    static RULES: OnceLock<Result<Vec<Rule>, String>> = OnceLock::new();
-    RULES
-        .get_or_init(compile_expressions)
-        .as_ref()
-        .map(|r| r.as_slice())
-        .map_err(Clone::clone)
+pub fn expressions() -> Result<Arc<[Rule]>, String> {
+    let lock = EXPRESSION_RULES.get_or_init(|| {
+        let compiled = compile_expressions().expect("内置表达规则编译失败");
+        RwLock::new(Arc::from(compiled.into_boxed_slice()))
+    });
+    Ok(Arc::clone(&lock.read().unwrap()))
+}
+
+/// 从 `.rkpack` 解码后的 `expression_patterns` Value 热装载表达规则列表。
+pub fn reload_expressions_from_value(file: &Value) -> Result<usize, String> {
+    let compiled = compile_expressions_from_value(file)?;
+    let count = compiled.len();
+    let arc: Arc<[Rule]> = Arc::from(compiled.into_boxed_slice());
+    let mut initialized = false;
+    let lock = EXPRESSION_RULES.get_or_init(|| {
+        initialized = true;
+        RwLock::new(Arc::clone(&arc))
+    });
+    if !initialized {
+        *lock.write().unwrap() = arc;
+    }
+    Ok(count)
 }
 
 fn compile_expressions() -> Result<Vec<Rule>, String> {
     let file: Value =
         serde_json::from_str(include_str!("../../readux-core/resources/expression_patterns.json"))
         .map_err(|e| e.to_string())?;
+    compile_expressions_from_value(&file)
+}
+
+fn compile_expressions_from_value(file: &Value) -> Result<Vec<Rule>, String> {
+    let empty_patterns = Vec::new();
     let mut rules = file["patterns"]
         .as_array()
-        .unwrap()
+        .unwrap_or(&empty_patterns)
         .iter()
         .map(|raw| {
             let atoms = raw["atoms"]

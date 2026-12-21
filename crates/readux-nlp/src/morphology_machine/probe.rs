@@ -316,7 +316,7 @@ fn simulate_from_pos(
         let mut atom = make_atom(idx, current);
         let sequence = suffix_sequence(&cur_chain, idx, source, &context);
         let mut step_token_len = 1usize;
-        if let Some(rule) = sequence {
+        if let Some(rule) = &sequence {
             step_token_len = rule.tokens.len();
             for offset in 1..step_token_len {
                 if let Some(tok) = source.get(idx + offset) {
@@ -325,9 +325,9 @@ fn simulate_from_pos(
             }
             atom.operators.clear();
         }
-        let rule_token = sequence.map_or(current, |rule| &source[idx + rule.head]);
+        let rule_token = sequence.as_ref().map_or(current, |rule| &source[idx + rule.head]);
 
-        let local_step = sequence.map_or_else(
+        let local_step = sequence.as_ref().map_or_else(
             || {
                 let step = transition(&cur_chain, current, &context, source);
                 // UniDic 对体言性构式词干（如「せい」「こと」）后的「ではない」常将「で」标作格助词，
@@ -352,8 +352,8 @@ fn simulate_from_pos(
                 }
             },
             |rule| {
-                if config::definition(&rule.kind).is_some_and(|d| d.support.is_some()) {
-                    Transition::Support(rule.kind.as_str())
+                if config::current().definition(&rule.kind).is_some_and(|d| d.support.is_some()) {
+                    Transition::Support(rule.kind.clone())
                 } else {
                     Transition::Attach(vec![rule.kind.clone()])
                 }
@@ -410,19 +410,19 @@ fn simulate_from_pos(
                 idx += step_token_len;
             }
             Transition::Support(kind) => {
-                if !op_allowed(kind, stop_at_boundary, accept_ops, exclude_ops) {
+                if !op_allowed(&kind, stop_at_boundary, accept_ops, exclude_ops) {
                     break;
                 }
                 AuxiliaryVerbExecutor::apply(
                     &cur_chain,
                     &mut atom,
-                    kind,
+                    &kind,
                     source,
                     idx,
                     support_depth,
                     &mut diagnostics,
                 );
-                let op = operator(&cur_chain, &atom, kind.into(), current);
+                let op = operator(&cur_chain, &atom, kind, current);
                 let ms: Vec<usize> =
                     (op.source_morpheme_range[0]..op.source_morpheme_range[1]).collect();
                 steps.push(ProbedInflectionStep {
