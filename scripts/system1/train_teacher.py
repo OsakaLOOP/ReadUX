@@ -1,6 +1,6 @@
 """教师、表征预训练和任务蒸馏共用训练调度与轨迹记录。"""
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 import copy
 import json
 import math
@@ -90,6 +90,9 @@ def arguments(name):
     p.add_argument("--no-conf-weight", action="store_true", help="关闭无标池教师熵置信度加权")
     p.add_argument("--labelled-kl-weight", type=float, default=0.3, help="有标样本上的 KL 权重缩放")
     p.add_argument("--pool-balance", action="store_true", help="对无标池稀有活跃类别做轻度过采样")
+    p.add_argument("--max-slot-weight-ratio", type=float, default=2.5, help="同词条各有效槽位逆频后的最大有效总权重比")
+    p.add_argument("--max-slot-upweight", type=float, default=2.5, help="单个低频槽位逆频上调的单样本权重上限")
+    p.add_argument("--no-pool-slot-balance", action="store_true", help="关闭无标池按教师预测槽位的逆频加权")
     p.add_argument("--kl", type=float, default=1.0)
     p.add_argument("--align", type=float, default=0.2)
     p.add_argument("--supervision", type=float, default=0.8)
@@ -166,28 +169,47 @@ def optimizer(model, lr, head_lr, llrd=1.0):
     )
 
 
-def weights(rows, keys):
-    counts = Counter(r["gold"] for r in rows)
-    manual = Counter(r["category"] for r in rows if r.get("origin") == "manual")
-    synthetic_slot = Counter(r["gold"] for r in rows if r.get("text_source") == "synthetic")
-    total = Counter(r["category"] for r in rows)
-    peaks = {k: max(n for s, n in counts.items() if s.split("::")[0] == k) for k in total}
-    result = {}
+def weights(rows, keys, max_eff_ratio=2.5, max_upweight=2.5, min_support_for_floor=5):
+    """按词条内槽位频次做双向逆频平衡：
+    1. 放弃对合成与定向补样的权重歧视；
+    2. 先对低频槽位温和上调（上限 max_upweight），再压低超饱和多数类，
+       严格保证同词条有效槽位（样本数 >= min_support_for_floor）的有效总权重比 <= max_eff_ratio；
+    3. 按词条内样本均权归一化至 1.0，保持词条间总梯度平衡。
+    """
+    counts = Counter()
+    for r in rows:
+        counts[r["gold"]] += row_quality_weight(r)
+    by_cat = defaultdict(list)
     for key, n in counts.items():
-        k = key.split("::")[0]
-        # 定向补样占比高或已由合成例句补齐的稀有槽位不再叠加逆频权重，防止对合成句式过拟合。
-        if manual[k] > 0.2 * total[k] or synthetic_slot[key] > 0.2 * n:
-            result[key] = 1.0
-        else:
-            result[key] = min(1.5, (peaks[k] / n) ** 0.25)
+        by_cat[key.split("::", 1)[0]].append((key, float(n)))
+
+    result = {}
+    ratio_cap = max(1.0, float(max_eff_ratio))
+    up_cap = max(1.0, float(max_upweight))
+    for cat, items in by_cat.items():
+        if len(items) <= 1:
+            for key, _ in items:
+                result[key] = 1.0
+            continue
+        peak = max(n for _, n in items)
+        raw_w = {key: min(up_cap, (peak / max(n, 1e-6)) ** 0.5) for key, n in items}
+        eff = {key: raw_w[key] * n for key, n in items}
+        supported = [eff[key] for key, n in items if n >= min_support_for_floor]
+        e_ref = min(supported) if supported else min(eff.values())
+        e_cap = ratio_cap * e_ref
+        for key, n in items:
+            if eff[key] > e_cap:
+                raw_w[key] = e_cap / max(n, 1e-6)
+                eff[key] = e_cap
+        total_n = sum(n for _, n in items)
+        mean_w = sum(eff.values()) / max(total_n, 1e-6)
+        for key, _ in items:
+            result[key] = float(raw_w[key] / max(mean_w, 1e-6))
     return result
 
 
 def row_quality_weight(r):
-    if r.get("provenance") == "llm_synth":
-        return 0.6
-    if r.get("text_source") == "synthetic":
-        return 0.75
+    # 不对合成例句做质量折减，优先训出可用模型以拉回低频真实样本
     return 1.0
 
 
@@ -372,6 +394,7 @@ def objective(
     active_mask=None,
     student_anchors=False,
     kl_scale_override=None,
+    slot_kl_weights=None,
 ):
     if name == "pretrain":
         states = model.encoder(b["x"], b["mask"], anchors=True)
@@ -420,8 +443,8 @@ def objective(
             beta=args.dkd_beta,
         )
         point_w = kl_mask.float()
+        t_prob1 = t_soft.masked_fill(~active_pos, -1e4).softmax(dim=1)
         if not args.no_conf_weight:
-            t_prob1 = t_soft.masked_fill(~active_pos, -1e4).softmax(dim=1)
             ent = -(t_prob1 * t_prob1.clamp_min(1e-8).log()).sum(dim=1)
             max_ent = active_pos.sum(dim=1).float().clamp_min(2.0).log()
             conf = (1.0 - ent / max_ent).clamp(0.25, 1.0)
@@ -429,6 +452,10 @@ def objective(
             point_w = point_w * torch.where(y >= 0, torch.full_like(conf, args.labelled_kl_weight), conf)
         else:
             point_w = point_w * torch.where(y >= 0, torch.full_like(point_w, args.labelled_kl_weight), torch.ones_like(point_w))
+        if slot_kl_weights is not None and not getattr(args, "no_pool_slot_balance", False):
+            legal_sw = slot_kl_weights[legal.clamp_min(0)] * active_pos.float()
+            bal_w = (t_prob1 * legal_sw).sum(dim=1).clamp(0.35, 2.5)
+            point_w = point_w * torch.where(y >= 0, torch.ones_like(bal_w), bal_w)
         kl = (kd_per_point * point_w).sum() / point_w.sum().clamp_min(1e-6)
     else:
         kl = scores.sum() * 0.0
@@ -539,9 +566,19 @@ def train(name):
         raise ValueError("训练和校准均需有效裁决点，先导数据请使用先导验证模式")
     audit = json.loads((shared / "audit_rows.json").read_text("utf8"))
     rows = audit[:stats["train"]["points"]]
-    class_map = weights(rows, meta["slots"])
+    class_map = weights(
+        rows,
+        meta["slots"],
+        max_eff_ratio=args.max_slot_weight_ratio,
+        max_upweight=args.max_slot_upweight,
+    )
     classes = torch.tensor([class_map[r["gold"]] for r in rows], device=DEVICE)
     quality = torch.tensor([row_quality_weight(r) for r in rows], device=DEVICE)
+    slot_kl_weights = torch.tensor(
+        [max(0.35, min(2.5, class_map.get(k, 1.0))) for k in meta["slots"]],
+        dtype=torch.float32,
+        device=DEVICE,
+    )
 
     active_slots = set(meta.get("active_slots") or [])
     if active_slots:
@@ -555,7 +592,9 @@ def train(name):
         write(out / "corpus.json", meta)
         write(out / "weights.json", dict(
             classes=class_map,
-            source={"reviewed_book": 1.0, "synthetic": 0.75, "llm_synth": 0.6},
+            source={"reviewed_book": 1.0, "synthetic": 1.0, "llm_synth": 1.0},
+            max_slot_weight_ratio=float(args.max_slot_weight_ratio),
+            max_slot_upweight=float(args.max_slot_upweight),
         ))
     else:
         student_dropout = 0.05 if args.dropout is None else args.dropout
@@ -735,6 +774,7 @@ def train(name):
                             active_mask=active_mask,
                             student_anchors=same_family_modern,
                             kl_scale_override=args.polish_kl if stage == "polish" else None,
+                            slot_kl_weights=slot_kl_weights,
                         )
                         loss = sum(parts.values())
                     loss.backward()

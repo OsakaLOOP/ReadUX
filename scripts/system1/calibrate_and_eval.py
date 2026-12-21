@@ -115,18 +115,23 @@ def baseline(data):
 
 def load_train_priors(out):
     train, natural = Counter(), Counter()
-    weights = json.loads((out / "weights.json").read_text("utf8"))["classes"]
+    w_info = json.loads((out / "weights.json").read_text("utf8"))
+    weights = w_info["classes"]
+    source_w = w_info.get("source") or {}
+    q_llm = float(source_w.get("llm_synth", 1.0))
+    q_syn = float(source_w.get("synthetic", 1.0))
+    q_book = float(source_w.get("reviewed_book", 1.0))
     n_train = json.loads((out / "corpus.json").read_text("utf8"))["stats"]["train"]["points"]
     for row in json.loads((out / "audit_rows.json").read_text("utf8"))[:n_train]:
         key = row["gold"]
-        q = 0.6 if row["provenance"] == "llm_synth" else (0.75 if row.get("text_source") == "synthetic" else 1.0)
+        q = q_llm if row.get("provenance") == "llm_synth" else (q_syn if row.get("text_source") == "synthetic" else q_book)
         train[key] += weights.get(key, 1.0) * q
         if row.get("origin") == "random" and row.get("text_source") != "synthetic":
             natural[key] += 1
     return train, natural
 
 
-def calibrate(cal, out, slots, train_priors=None):
+def calibrate(cal, out, slots, train_priors=None, use_prior_bias=True):
     temp = fit(cal)
     if train_priors is None:
         train, base_natural = load_train_priors(out)
@@ -145,7 +150,7 @@ def calibrate(cal, out, slots, train_priors=None):
             a = np.array([counts[k] + 1.0 for k in keys])
             return a / a.sum()
         delta = np.zeros_like(bias)
-        if sum(natural[k] for k in keys):
+        if use_prior_bias and sum(natural[k] for k in keys):
             delta[list(keys.values())] = np.log(prior(natural) / prior(train))
         z = np.full((len(rows), len(keys)), -np.inf)
         adj = np.zeros_like(z)
@@ -169,7 +174,7 @@ def probabilities(data, meta):
         yield r, None if s is None else softmax((s + bias[ids]) / t), ids
 
 
-def oof_probabilities(cal, out, slots, n_folds=5):
+def oof_probabilities(cal, out, slots, n_folds=5, use_prior_bias=True):
     """优先按 book_id（>=5 本书）否则按句分组做 K 折交叉校准，避免同书/同句泄漏。"""
     distinct_books = {
         (item[0].book_id or "").strip()
@@ -188,7 +193,7 @@ def oof_probabilities(cal, out, slots, n_folds=5):
     keys = list(grouped.keys())
     grouping_name = "book" if use_book_group else "sentence"
     if len(keys) < 2:
-        meta = calibrate(cal, out, slots)
+        meta = calibrate(cal, out, slots, use_prior_bias=use_prior_bias)
         return list(probabilities(cal, meta)), grouping_name
     rng = random.Random(42)
     rng.shuffle(keys)
@@ -206,9 +211,9 @@ def oof_probabilities(cal, out, slots, n_folds=5):
         train_items = [item for idx, item in enumerate(cal) if idx not in val_ids]
         val_pairs = [(idx, cal[idx]) for idx in sorted(val_ids)]
         if not any(s is not None for _, s, _ in train_items):
-            fold_meta = calibrate(cal, out, slots, train_priors=priors)
+            fold_meta = calibrate(cal, out, slots, train_priors=priors, use_prior_bias=use_prior_bias)
         else:
-            fold_meta = calibrate(train_items, out, slots, train_priors=priors)
+            fold_meta = calibrate(train_items, out, slots, train_priors=priors, use_prior_bias=use_prior_bias)
         for (idx, _), pred_item in zip(val_pairs, probabilities([x for _, x in val_pairs], fold_meta)):
             oof[idx] = pred_item
     return oof, grouping_name
@@ -330,6 +335,7 @@ def main():
     parser.add_argument("--validation", action="store_true", help="仅报告先导验证结果（5 折 OOF 无泄漏校准）")
     parser.add_argument("--quantize-sense", action="store_true")
     parser.add_argument("--no-quantize-encoder", action="store_true")
+    parser.add_argument("--no-prior-bias", action="store_true", help="仅做温度校准，不叠加自然分布先验偏置（便于低频槽位捞样轮）")
     args = parser.parse_args()
     state = torch.load(args.out / "student_best.pt", map_location="cpu", weights_only=True)
     sense_head = state.get("sense_head", "mlp")
@@ -390,7 +396,8 @@ def main():
             )
 
         cal, timing = infer(state["validation"])
-        meta = calibrate(cal, args.out, slots)
+        use_prior_bias = not args.no_prior_bias
+        meta = calibrate(cal, args.out, slots, use_prior_bias=use_prior_bias)
         if state["modern"]:
             meta.update(schema="readux.system1.modernbert.v2", cls_id=state["cls_id"])
         manifest = package / "manifest.json"
@@ -409,16 +416,16 @@ def main():
             eval_mode = "holdout_blind_test"
             oof_grouping = None
         else:
-            data, oof_grouping = oof_probabilities(cal, args.out, slots, n_folds=5)
+            data, oof_grouping = oof_probabilities(cal, args.out, slots, n_folds=5, use_prior_bias=use_prior_bias)
             eval_mode = "oof_5fold"
 
         # FP32 vs INT8 量化差分审计（与主评测同口径：blind_test 用 cal 拟合参数，pilot 用 5 折 OOF）
         fp32_raw, fp32_timing = infer(eval_target, fp32_encoder, fp32_sense)
         if eval_mode == "oof_5fold":
-            fp32_eval_data, _ = oof_probabilities(fp32_raw, args.out, slots, n_folds=5)
+            fp32_eval_data, _ = oof_probabilities(fp32_raw, args.out, slots, n_folds=5, use_prior_bias=use_prior_bias)
         else:
             fp32_cal_raw, _ = infer(state["validation"], fp32_encoder, fp32_sense)
-            fp32_meta = calibrate(fp32_cal_raw, args.out, slots)
+            fp32_meta = calibrate(fp32_cal_raw, args.out, slots, use_prior_bias=use_prior_bias)
             fp32_eval_data = list(probabilities(fp32_raw, fp32_meta))
         fp32_metrics = metrics(fp32_eval_data, state["slots"])
 
