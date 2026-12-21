@@ -1,6 +1,7 @@
 """按实际词频裁剪日语 ModernBERT 的 Unigram 词表、嵌入及架构感知层选择。"""
 from collections import Counter
 import json
+import math
 import torch
 from torch import nn
 from tokenizers import Tokenizer
@@ -98,11 +99,21 @@ def prune(surfaces, size, meta, out, layers=None, layer_indices=None):
         keep.add(sep_id)
     keep.update(t["id"] for t in spec["added_tokens"] if t["special"])
     keep.update(i for i, (piece, _) in enumerate(vocab) if piece.startswith("<0x"))
+    # 强制保留词表中的全部单字符平假名/片假名基础单元，避免罕见假名拼写退化为字节回退
+    for i, (piece, _) in enumerate(vocab):
+        bare = piece[1:] if piece.startswith("▁") else piece
+        if len(bare) == 1 and (("\u3041" <= bare <= "\u3096") or ("\u30a1" <= bare <= "\u30f6") or bare == "ー"):
+            keep.add(i)
     counts = Counter()
     for word, n in Counter(surfaces).items():
         for i in tok.encode(word, add_special_tokens=False).ids:
             counts[i] += n
-    for i in sorted(range(len(vocab)), key=lambda i: -counts[i]):
+    # 结合语料词频与原 Unigram 先验得分平滑排序，防止低频但通用度高的假名/词元被任意编号截断
+    ranked = sorted(
+        range(len(vocab)),
+        key=lambda i: -(math.log1p(counts[i]) + 0.15 * float(vocab[i][1])),
+    )
+    for i in ranked:
         if len(keep) >= size:
             break
         keep.add(i)

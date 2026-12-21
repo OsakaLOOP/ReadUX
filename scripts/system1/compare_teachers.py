@@ -43,9 +43,11 @@ def main():
     p.add_argument("--backbones", nargs="+", required=True)
     p.add_argument("--matcher", type=Path)
     p.add_argument("--route", choices=["A", "B", "AB"], default="AB")
-    p.add_argument("--vocab", type=int, default=24000)
+    p.add_argument("--vocab", type=int, default=32000)
     p.add_argument("--layers", type=int, default=None)
     p.add_argument("--layer-indices", type=str, default=None)
+    p.add_argument("--katakana-aug", action="store_true", default=True)
+    p.add_argument("--no-katakana-aug", dest="katakana_aug", action="store_false")
     p.add_argument("--epochs", type=int, default=12)
     p.add_argument("--batch", type=int, default=32)
     p.add_argument("--tokens", type=int, default=4096)
@@ -62,6 +64,7 @@ def main():
     struct_flag = ["--teacher-structure"] if args.teacher_structure else []
     layer_flag = ["--layers", str(args.layers)] if args.layers else []
     idx_flag = ["--layer-indices", args.layer_indices] if args.layer_indices else []
+    aug_flag = ["--katakana-aug"] if args.katakana_aug else ["--no-katakana-aug"]
 
     results = []
     for backbone in args.backbones:
@@ -71,7 +74,7 @@ def main():
         run_cmd([
             sys.executable, "-u", str(here / "prep_corpus.py"),
             str(args.data), str(sub),
-            "--backbone", backbone, "--teacher-only", *matcher, *mode,
+            "--backbone", backbone, "--teacher-only", *matcher, *aug_flag, *mode,
         ])
         run_cmd([
             sys.executable, "-u", str(here / "train_teacher.py"),
@@ -150,7 +153,7 @@ def main():
             "--backbone", winner["backbone"],
             "--route", args.route,
             "--vocab", str(args.vocab),
-            *matcher, *layer_flag, *idx_flag, *mode,
+            *matcher, *layer_flag, *idx_flag, *aug_flag, *mode,
         ])
         win_dir = Path(winner["dir"])
         for fname in ("teacher_best.pt", "teacher_eval.json", "teacher_trace.jsonl", "weights.json"):

@@ -1,6 +1,7 @@
 """按句分片。词素区间使用句内坐标，候选按原顺序存储。"""
 import argparse
 from collections import Counter, defaultdict
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 import random
@@ -9,6 +10,105 @@ import torch
 from transformers import AutoConfig, AutoTokenizer
 from dataset import extract_surface_highlights, groups, index_slots, option, write
 from export import catalog_slots, encode, needs_bidirectional_context, train_tokenizer
+
+FUNCTIONAL_NOUN_STOPLIST = frozenset({
+    "こと", "事", "もの", "物", "ため", "為", "よう", "様", "わけ", "訳", "はず", "筈",
+    "ところ", "所", "まま", "ほう", "方", "うち", "内", "たび", "度", "とき", "時",
+    "たち", "達", "など", "等", "さん", "くん", "ちゃん", "以上", "以下", "以内", "以外",
+})
+
+
+def is_katakana_text(text):
+    has_kata = False
+    for ch in text:
+        if ("\u30a1" <= ch <= "\u30f6") or ch in ("ー", "ヽ", "ヾ"):
+            has_kata = True
+        else:
+            return False
+    return has_kata
+
+
+def to_katakana_surface(tok):
+    """为普通名词（upos=0）生成片假名表记变体：优先使用 UniDic reading，其次转换纯平假名。"""
+    if tok.get("upos") != 0:
+        return None
+    surf = tok.get("surface") or ""
+    if len(surf) < 2 or surf in FUNCTIONAL_NOUN_STOPLIST or is_katakana_text(surf):
+        return None
+    has_kanji_or_hira = any(
+        ("\u3041" <= ch <= "\u3096") or ("\u4e00" <= ch <= "\u9fff")
+        for ch in surf
+    )
+    if not has_kanji_or_hira:
+        return None
+    reading = (tok.get("reading") or "").strip()
+    if len(reading) >= 2 and is_katakana_text(reading) and reading != surf:
+        return reading
+    if all(("\u3041" <= ch <= "\u3096") or ch == "ー" for ch in surf):
+        converted = "".join(
+            chr(ord(ch) + 0x60) if "\u3041" <= ch <= "\u3096" else ch
+            for ch in surf
+        )
+        if converted != surf:
+            return converted
+    return None
+
+
+def augment_katakana_group(group, rng):
+    """为含可转换普通名词论元的训练集句组构造一条片假名表记增强副本（仅限 train）。"""
+    sent = group[0].sentence
+    tokens = sent.get("tokens") or []
+    start = int(sent.get("morpheme_start") or 0)
+    dep_indices = set()
+    for r in group:
+        rng_pair = r.point.get("dep_morpheme_range")
+        if rng_pair and len(rng_pair) >= 2:
+            lo = max(0, int(rng_pair[0]) - start)
+            hi = min(len(tokens), int(rng_pair[1]) - start)
+            dep_indices.update(range(lo, hi))
+
+    candidates = {}
+    for idx, tok in enumerate(tokens):
+        kata = to_katakana_surface(tok)
+        if kata is not None:
+            candidates[idx] = kata
+
+    target_dep = [idx for idx in sorted(dep_indices) if idx in candidates]
+    if not target_dep:
+        return None
+
+    chosen = set(target_dep)
+    for idx in candidates:
+        if idx not in chosen and rng.random() < 0.35:
+            chosen.add(idx)
+
+    new_tokens = [dict(t) for t in tokens]
+    for idx in chosen:
+        new_tokens[idx]["surface"] = candidates[idx]
+    new_sent = dict(sent)
+    new_sent["tokens"] = new_tokens
+    new_sent["sentence_text"] = "".join(t.get("surface", "") for t in new_tokens)
+    return [
+        replace(
+            r,
+            sentence=new_sent,
+            origin="augment",
+            provenance="script_aug",
+            text_source="synthetic",
+        )
+        for r in group
+    ]
+
+
+def apply_katakana_augmentation(train_groups, seed=42):
+    rng = random.Random(seed)
+    augmented = []
+    for group in train_groups:
+        augmented.append(group)
+        aug = augment_katakana_group(group, rng)
+        if aug is not None:
+            augmented.append(aug)
+    return augmented
 
 
 def load_teacher_tokenizer(backbone):
@@ -137,10 +237,12 @@ def main():
     p.add_argument("--matcher", type=Path)
     p.add_argument("--backbone", default="sbintuitions/modernbert-ja-310m")
     p.add_argument("--route", choices=["A", "B", "AB"], default="AB")
-    p.add_argument("--vocab", type=int, default=24000)
+    p.add_argument("--vocab", type=int, default=32000)
     p.add_argument("--layers", type=int, default=None, help="Route A 剪层数量（默认保留全部 10 层）")
     p.add_argument("--layer-indices", type=str, default=None, help="显式指定保留层索引，逗号分隔，如 0,1,2,3,5,7,9")
     p.add_argument("--teacher-only", action="store_true", help="仅准备教师 train/val 分片用于多教师对比")
+    p.add_argument("--katakana-aug", action="store_true", default=True, help="在训练集启用普通名词片假名表记增强（默认开启）")
+    p.add_argument("--no-katakana-aug", dest="katakana_aug", action="store_false", help="关闭训练集片假名表记增强")
     p.add_argument("--min-slot-support", type=int, default=3)
     p.add_argument("--min-cat-support", type=int, default=20)
     args = p.parse_args()
@@ -182,12 +284,41 @@ def main():
     )
     path = args.data / "surfaces.txt"
 
+    preloaded = {}
+    if formal_internal_val:
+        all_train_groups = list(groups(args.data, "train", slots))
+        tr_groups, iv_groups = split_internal_val(all_train_groups, val_ratio=0.10)
+        if iv_groups:
+            preloaded["train"] = tr_groups
+            preloaded["val"] = iv_groups
+            print(
+                f"Formal 模式已从 train 内部切分 val: train={sum(len(g) for g in tr_groups)} "
+                f"val={sum(len(g) for g in iv_groups)}（calibration 保持纯净用于校准）",
+                flush=True,
+            )
+        else:
+            meta["val_split"] = "calibration"
+            meta["formal_internal_val"] = False
+            val_split = "calibration"
+
+    if "train" not in preloaded:
+        preloaded["train"] = list(groups(args.data, "train", slots))
+    if args.katakana_aug:
+        raw_train_n = len(preloaded["train"])
+        preloaded["train"] = apply_katakana_augmentation(preloaded["train"], seed=42)
+        print(
+            f"训练集片假名表记增强: {raw_train_n} -> {len(preloaded['train'])} 句组",
+            flush=True,
+        )
+
     def surfaces():
         if path.exists():
             with path.open(encoding="utf8") as f:
                 yield from (line.rstrip("\r\n") for line in f)
-        for split in (["train"] if path.exists() else ["train", "unlabeled_distill"]):
-            for group in groups(args.data, split, slots):
+        for group in preloaded["train"]:
+            yield from (t["surface"] for t in group[0].sentence["tokens"])
+        if not path.exists():
+            for group in groups(args.data, "unlabeled_distill", slots):
                 yield from (t["surface"] for t in group[0].sentence["tokens"])
 
     tokenizer = tok_a = other = alt = None
@@ -221,23 +352,6 @@ def main():
     @lru_cache(maxsize=131072)
     def pieces(surface):
         return teacher.encode(surface, add_special_tokens=False) or [unk_id]
-
-    preloaded = {}
-    if formal_internal_val:
-        all_train_groups = list(groups(args.data, "train", slots))
-        tr_groups, iv_groups = split_internal_val(all_train_groups, val_ratio=0.10)
-        if iv_groups:
-            preloaded["train"] = tr_groups
-            preloaded["val"] = iv_groups
-            print(
-                f"Formal 模式已从 train 内部切分 val: train={sum(len(g) for g in tr_groups)} "
-                f"val={sum(len(g) for g in iv_groups)}（calibration 保持纯净用于校准）",
-                flush=True,
-            )
-        else:
-            meta["val_split"] = "calibration"
-            meta["formal_internal_val"] = False
-            val_split = "calibration"
 
     stats, audit = {}, []
     slot_train_counts = Counter()
@@ -332,8 +446,11 @@ def main():
                     idx = len(audit)
                     gold_key = option(r, label)
                     if name == "train":
-                        slot_train_counts[gold_key] += 1
-                        category_train_counts[r.category] += 1
+                        if r.origin != "augment":
+                            slot_train_counts[gold_key] += 1
+                            category_train_counts[r.category] += 1
+                        else:
+                            counts["augmented_points"] += 1
                     audit.append(dict(
                         id=r.sample_id,
                         text=sent["sentence_text"],
@@ -370,6 +487,7 @@ def main():
                 ))
                 shard_meta.append(dict(
                     prev=prev,
+                    nxt=nxt,
                     surfaces=[t["surface"] for t in sent["tokens"][:len(ts)]],
                     text=sent["sentence_text"],
                     pts=pts_meta,

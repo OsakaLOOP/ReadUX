@@ -141,17 +141,32 @@ def main():
                             row_ref = rows[row_offset + k_i]
                             n_words = len(row_ref[3])
                             ids = [cls_id]
-                            for word in sm.get("prev") or ():
-                                ids.extend(enc_piece(word))
+                            prev_words = sm.get("prev") or ()
+                            if prev_words:
+                                prev_ids = []
+                                for word in prev_words:
+                                    prev_ids.extend(enc_piece(word))
+                                ids.extend(prev_ids[-96:])
+                                ids.append(sep_id)
                             ts = []
+                            nxt_words = sm.get("nxt") or ()
+                            max_curr_end = 512 - (2 if nxt_words else 1)
                             for surface in sm["surfaces"][:n_words]:
                                 st = len(ids)
                                 ids.extend(enc_piece(surface))
-                                if len(ids) >= 512:
+                                if len(ids) > max_curr_end:
                                     del ids[st:]
                                     break
                                 ts.append([st, len(ids)])
                             ids.append(sep_id)
+                            if nxt_words and len(ids) + 1 < 512:
+                                next_ids = []
+                                for word in nxt_words:
+                                    next_ids.extend(enc_piece(word))
+                                room = 512 - len(ids) - 1
+                                if room > 0 and next_ids:
+                                    ids.extend(next_ids[:min(96, room)])
+                                    ids.append(sep_id)
                             if len(ts) < n_words:
                                 ok = False
                                 break

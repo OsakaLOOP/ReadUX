@@ -518,7 +518,8 @@ TEACHER_PATIENCE = 3
 TEACHER_SELECT = "composite"   # "composite" / "val_loss" / "macro_f1_supported"
 
 ROUTES = "A"                   # "A" / "AB" / "B"
-VOCAB_SIZE = 24000             # 支持任意正整数，如 16000 / 24000 / 32000
+VOCAB_SIZE = 32000             # 支持任意正整数，如 16000 / 24000 / 32000（ModernBERT 上限 32000）
+KATAKANA_AUG = True            # 训练集普通名词片假名表记增强（缓解 ユカタ/ミイリ 等片假名回退场所）
 STUDENT_A_LAYERS = None        # None=10层全量；7=[0,1,2,3,5,7,9]；8=[0,1,2,3,4,6,8,9]
 STUDENT_A_LAYER_INDICES = None # 显式覆盖选层，如 "0,1,2,3,5,7,9"
 STUDENT_A_LR = 8e-5
@@ -567,6 +568,7 @@ run("-m","pip","install","transformers==4.57.6","sentencepiece","protobuf>=7.36.
 
     code("""mode = [] if FORMAL_MODE else ["--validation"]
 teacher_extra = ["--teacher-structure"] if TEACHER_STRUCTURE else []
+aug_extra = ["--katakana-aug"] if KATAKANA_AUG else ["--no-katakana-aug"]
 layer_extra = []
 if STUDENT_A_LAYER_INDICES:
     layer_extra = ["--layer-indices", str(STUDENT_A_LAYER_INDICES)]
@@ -581,13 +583,13 @@ if len(TEACHER_BACKBONES) > 1:
         "--tokens", str(TEACHER_TOKENS), "--patience", str(TEACHER_PATIENCE),
         "--select", TEACHER_SELECT,
         "--backbones", *TEACHER_BACKBONES,
-        "--finalize", *teacher_extra, *layer_extra, *mode)
+        "--finalize", *teacher_extra, *layer_extra, *aug_extra, *mode)
 else:
     run("prep_corpus.py", "data", "out",
         "--matcher", "construction_matcher.json",
         "--backbone", TEACHER_BACKBONES[0],
         "--route", ROUTES, "--vocab", str(VOCAB_SIZE),
-        *layer_extra, *mode)
+        *layer_extra, *aug_extra, *mode)
     run("train_teacher.py", "data", "out",
         "--epochs", str(TEACHER_EPOCHS), "--batch", str(TEACHER_BATCH),
         "--tokens", str(TEACHER_TOKENS), "--patience", str(TEACHER_PATIENCE),
