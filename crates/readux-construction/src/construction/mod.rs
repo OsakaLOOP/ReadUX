@@ -188,7 +188,11 @@ pub(crate) fn analyze_with_pipeline(
             occ.status = crate::phrase::AnalysisStatus::Candidate;
         }
     }
-    let (mut relation_explanations, dormant_relations, suppressed_relations) =
+    let policies: HashMap<_, _> = cat.rules.iter().filter_map(|rule| {
+        let policy = rule.internal_relations.as_ref()?;
+        policy.expose_underlying_relations.then_some((rule.id.as_str(), policy))
+    }).collect();
+    let (mut relation_explanations, dormant_relations, mut suppressed_relations, mut internal) =
         crate::construction_relations::build_relation_explanations_with_dormant(
             text,
             source_tokens,
@@ -197,6 +201,7 @@ pub(crate) fn analyze_with_pipeline(
             phrase,
             &occurrences,
             &cat.relation_rules,
+            &policies,
         );
     let pools: HashMap<&str, &crate::disambiguation::DisambiguationPool> = cat
         .rules
@@ -336,6 +341,35 @@ pub(crate) fn analyze_with_pipeline(
         &shadowed_l4_set,
     );
     if let Some(pipeline) = pipeline {
+        let sentences = &pipeline.artifact.sentences;
+        relation_explanations.retain(|r| {
+            if r.related_occurrence_id.is_some() || r.candidate_sense_ids.is_empty() {
+                return true;
+            }
+            let start = r.representative_range[0];
+            let i = sentences.partition_point(|s| s.sentence_char_start <= start);
+            let Some(reason) = sentences.get(i.saturating_sub(1)).and_then(|s| {
+                crate::disambiguation::case_suppression(&r.entry_id, r.representative_range, s)
+            }) else {
+                return true;
+            };
+            let Some(rule) = r.evidence.iter().find_map(|s| s.strip_prefix("rule:")) else {
+                return true;
+            };
+            suppressed_relations.push(SuppressedRelationDiagnostic {
+                l7_ref_id: r.l7_ref_id.clone(),
+                rule_id: rule.into(),
+                entry_id: r.entry_id.clone(),
+                suppressed_by: reason.into(),
+                divert_to: None,
+                representative_range: r.representative_range,
+                representative_surface: r.representative_surface.clone(),
+            });
+            false
+        });
+        internal.retain(|(_, inner)| !relation_explanations.iter().any(|r|
+            r.entry_id == inner.entry_id && r.representative_range == inner.representative_range
+        ));
         crate::disambiguation::select_remaining_senses(
             pipeline,
             morphemes,
@@ -343,6 +377,7 @@ pub(crate) fn analyze_with_pipeline(
             &pools,
             &mut relation_explanations,
             &mut morphology_groups,
+            &internal,
         );
     }
     let clause_relations = build_clause_relations(&ctx, &occurrences);

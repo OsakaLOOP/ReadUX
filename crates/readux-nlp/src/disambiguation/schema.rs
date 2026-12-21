@@ -83,6 +83,10 @@ pub struct InputToken {
     pub upos: u8,
     pub deprel: u8,
     pub quote_depth: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lemma: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reading: Option<String>,
 }
 
 /// 区间均为分析单元内的左闭右开区间。相邻句与词素表由句内全部裁决点共享。
@@ -95,10 +99,21 @@ pub struct SentenceInput {
     pub prev_sentence: Option<String>,
     pub next_sentence: Option<String>,
     pub previous_tokens: Vec<InputToken>,
+    #[serde(default)]
+    pub next_tokens: Vec<InputToken>,
     pub morpheme_start: usize,
     pub tokens: Vec<InputToken>,
     pub pred_absent: bool,
     pub nested_coordination: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum DecisionRouting {
+    #[default]
+    RuntimeDisambiguate,
+    RuleObserved,
+    ConstructionInternal,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -121,6 +136,8 @@ pub struct DecisionPoint {
     pub candidate_heads: Vec<CandidateHeadOption>,
     pub quote_depth: u8,
     pub options: Vec<DecisionOption>,
+    #[serde(default)]
+    pub routing: DecisionRouting,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -736,7 +736,9 @@ fn arbitrate_single_morpheme(
     let ginza_pos = ginza_token.and_then(|t| t.pos.as_deref());
     let ginza_tag = ginza_token.and_then(|t| t.tag.as_deref()).unwrap_or("");
     // 若 GiNZA 已将覆盖词元判为 PROPN（结合专名实体或多语素专名长词），不按 UniDic 单字接续词误判
-    let is_ginza_propn_override = ginza_pos == Some("PROPN")
+    let block_katakana_propn = should_block_katakana_propn_override(morpheme, ginza_token, ginza_tag);
+    let is_ginza_propn_override = !block_katakana_propn
+        && ginza_pos == Some("PROPN")
         && !matches!(pos0, "動詞" | "形容詞" | "助詞" | "助動詞" | "接頭辞" | "接尾辞")
         && (entity_label.is_some_and(is_propn_entity)
             || ginza_token.is_some_and(|t| t.morpheme_indices.len() > 1));
@@ -894,7 +896,7 @@ fn arbitrate_single_morpheme(
 
     // 3j. ENE 命名实体与 GiNZA 多语素专名支撑 PROPN 与时间 NOUN(Adverbial)
     if let Some(label) = entity_label {
-        if is_propn_entity(label) && (pos0 == "名詞" || is_ginza_propn_override) {
+        if is_propn_entity(label) && !block_katakana_propn && (pos0 == "名詞" || is_ginza_propn_override) {
             return GrammaticalIdentity::observed(
                 UdPos::Propn,
                 None,
@@ -949,7 +951,9 @@ fn arbitrate_single_morpheme(
 
     // 3m. 常规词类映射（结合 GiNZA UPOS 与 UniDic）
     if let Some(ud_pos) = ginza_pos.and_then(UdPos::from_str_tag) {
-        if is_consistent_with_unidic(ud_pos, morpheme, source_token) {
+        if !(block_katakana_propn && ud_pos == UdPos::Propn)
+            && is_consistent_with_unidic(ud_pos, morpheme, source_token)
+        {
             let subkind = default_subkind(ud_pos, morpheme);
             return GrammaticalIdentity::observed(
                 ud_pos,
@@ -964,7 +968,7 @@ fn arbitrate_single_morpheme(
     let mut identity =
         GrammaticalIdentity::observed(fallback_pos, fallback_sub, vec!["unidic_primary".into()]);
     if let Some(g_pos) = ginza_pos.and_then(UdPos::from_str_tag) {
-        if g_pos != fallback_pos {
+        if g_pos != fallback_pos && !(block_katakana_propn && g_pos == UdPos::Propn) {
             identity.candidate_identities.push((g_pos, None));
             // 仅在实词核心分歧上标记为 Candidate 交由后续消歧
             if !matches!(g_pos, UdPos::Punct | UdPos::Sym) {
@@ -1466,5 +1470,146 @@ fn map_unidic_fallback_pos(morpheme: &MorphemeToken) -> (UdPos, Option<&'static 
         "補助記号" => (UdPos::Punct, Some("other")),
         "記号" | "空白" => (UdPos::Sym, None),
         _ => (UdPos::Noun, Some("common")),
+    }
+}
+
+/// 判断表记是否由纯片假名及长音/迭代符构成，用于识别片假名书写的普通名词。
+fn is_pure_katakana_surface(surface: &str) -> bool {
+    let mut has_katakana = false;
+    for ch in surface.chars() {
+        if ('ァ'..='ヶ').contains(&ch) || matches!(ch, 'ー' | 'ヽ' | 'ヾ') {
+            has_katakana = true;
+        } else {
+            return false;
+        }
+    }
+    has_katakana
+}
+
+/// 阻断 GiNZA 宽松 NER/PROPN 将 UniDic 普通名词（尤其片假名拼写的和语/常见名词）误覆写为 `UdPos::Propn`。
+fn should_block_katakana_propn_override(
+    morpheme: &MorphemeToken,
+    ginza_token: Option<&AlignedGinzaToken>,
+    ginza_tag: &str,
+) -> bool {
+    let pos0 = morpheme.pos[0].as_deref().unwrap_or("");
+    let pos1 = morpheme.pos[1].as_deref().unwrap_or("");
+    if pos0 != "名詞" || pos1 != "普通名詞" || !is_pure_katakana_surface(&morpheme.surface) {
+        return false;
+    }
+    if !ginza_token.is_none_or(|t| t.morpheme_indices.len() <= 1) {
+        return false;
+    }
+    let lemma_has_non_katakana = morpheme.lemma.as_deref().is_some_and(|l| {
+        l.chars().any(|c| {
+            ('\u{3041}'..='\u{3096}').contains(&c) || ('\u{4E00}'..='\u{9FFF}').contains(&c)
+        })
+    });
+    lemma_has_non_katakana || !ginza_tag.contains("固有名詞")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mk_morpheme(surface: &str, pos1: &str, lemma: Option<&str>) -> MorphemeToken {
+        MorphemeToken {
+            id: "m0".into(),
+            source_index: 0,
+            surface: surface.into(),
+            char_range: [0, surface.chars().count()],
+            pos: [
+                Some("名詞".into()),
+                Some(pos1.into()),
+                Some("一般".into()),
+                None,
+            ],
+            lemma: lemma.map(Into::into),
+            reading: Some(surface.into()),
+            query_forms: Vec::new(),
+        }
+    }
+
+    fn mk_ginza(surface: &str, pos: &str, tag: &str) -> AlignedGinzaToken {
+        AlignedGinzaToken {
+            index: 0,
+            id: "g0".into(),
+            surface: surface.into(),
+            char_range: [0, surface.chars().count()],
+            text_ranges: vec![[0, surface.chars().count()]],
+            pos: Some(pos.into()),
+            tag: Some(tag.into()),
+            lemma: Some(surface.into()),
+            norm: None,
+            reading_form: None,
+            inflection: None,
+            bunsetu_position: None,
+            bunsetu_bi_label: None,
+            clause_head_id: None,
+            sub_tokens_a: Vec::new(),
+            sub_tokens_b: Vec::new(),
+            morpheme_indices: vec![0],
+            exact_morpheme_coverage: true,
+            bunsetsu_index: Some(0),
+            basic_phrase_index: Some(0),
+            entity_indices: Vec::new(),
+            outgoing_dep: None,
+            incoming_deps: Vec::new(),
+            fixed_head_index: None,
+            fixed_member_indices: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn katakana_common_nouns_resist_ginza_propn_and_loose_gpe_override() {
+        let l4 = MorphologySignals::default();
+        let fixed = HashMap::new();
+        let align = SourceAlignmentIndex::default();
+
+        let yukata = mk_morpheme("ユカタ", "普通名詞", Some("浴衣"));
+        let g_yukata = mk_ginza("ユカタ", "PROPN", "名詞-普通名詞-一般");
+        let id_yukata = arbitrate_single_morpheme(
+            0,
+            &yukata,
+            None,
+            std::slice::from_ref(&yukata),
+            Some(&g_yukata),
+            Some("GPE_Other"),
+            &l4,
+            &fixed,
+            &align,
+        );
+        assert_eq!(id_yukata.ud_pos, UdPos::Noun);
+        assert_eq!(id_yukata.status, AnalysisStatus::Observed);
+
+        let miiri = mk_morpheme("ミイリ", "普通名詞", None);
+        let g_miiri = mk_ginza("ミイリ", "PROPN", "名詞-普通名詞-一般");
+        let id_miiri = arbitrate_single_morpheme(
+            0,
+            &miiri,
+            None,
+            std::slice::from_ref(&miiri),
+            Some(&g_miiri),
+            Some("Location_Other"),
+            &l4,
+            &fixed,
+            &align,
+        );
+        assert_eq!(id_miiri.ud_pos, UdPos::Noun);
+
+        let london = mk_morpheme("ロンドン", "固有名詞", Some("ロンドン"));
+        let g_london = mk_ginza("ロンドン", "PROPN", "名詞-固有名詞-地名-一般");
+        let id_london = arbitrate_single_morpheme(
+            0,
+            &london,
+            None,
+            std::slice::from_ref(&london),
+            Some(&g_london),
+            Some("City"),
+            &l4,
+            &fixed,
+            &align,
+        );
+        assert_eq!(id_london.ud_pos, UdPos::Propn);
     }
 }

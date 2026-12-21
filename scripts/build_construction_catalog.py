@@ -1240,6 +1240,7 @@ def compile_catalog(bump_epoch: bool = False) -> tuple[dict, dict, dict, dict, l
                 "category": rule["category"],
                 "priority": rule.get("priority", 100),
                 "matcher": rule["matcher"],
+                **({"internal_relations": rule["internal_relations"]} if "internal_relations" in rule else {}),
                 "branch_rules": rule.get("branch_rules", {"connections": [], "senses": []}),
                 "inflection": rule.get("inflection"),
             }

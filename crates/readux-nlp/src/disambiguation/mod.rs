@@ -151,6 +151,8 @@ impl<'a> Pipeline<'a> {
                     deprel: labels[j],
                     quote_depth: clause::innermost_scope_for_range(scopes, ms[j].char_range)
                         .map_or(0, |q| q.depth.min(4) as u8),
+                    lemma: ms[j].lemma.clone(),
+                    reading: ms[j].reading.clone(),
                 })
                 .collect::<Vec<_>>();
             let pred_absent = !bs
@@ -172,6 +174,7 @@ impl<'a> Pipeline<'a> {
                 prev_sentence: i.checked_sub(1).map(|k| extract(&sentences[k])),
                 next_sentence: sentences.get(i + 1).map(extract),
                 previous_tokens,
+                next_tokens: Vec::new(),
                 morpheme_start: start,
                 pred_absent,
                 nested_coordination: tokens
@@ -204,6 +207,23 @@ impl<'a> Pipeline<'a> {
         let mut option_indices: Vec<usize> = Vec::new();
         for batch in points.chunk_by_mut(|a, b| a.logical_sentence_idx == b.logical_sentence_idx) {
             let i = batch[0].logical_sentence_idx;
+            let want_bidir = batch
+                .iter()
+                .any(|p| needs_bidirectional_context(target_layer_and_category(&p.target).1));
+            if want_bidir {
+                if self.artifact.sentences[i].previous_tokens.is_empty() && i > 0 {
+                    let prev_toks = &self.artifact.sentences[i - 1].tokens;
+                    let tail = prev_toks[prev_toks.len().saturating_sub(32)..].to_vec();
+                    self.artifact.sentences[i].previous_tokens = tail;
+                }
+                if self.artifact.sentences[i].next_tokens.is_empty()
+                    && i + 1 < self.artifact.sentences.len()
+                {
+                    let next_toks = &self.artifact.sentences[i + 1].tokens;
+                    let head = next_toks[..next_toks.len().min(32)].to_vec();
+                    self.artifact.sentences[i].next_tokens = head;
+                }
+            }
             let input = &self.artifact.sentences[i];
             if self.norm_sentences.len() <= i {
                 self.norm_sentences.resize(i + 1, None);
@@ -263,8 +283,34 @@ impl<'a> Pipeline<'a> {
                 }
                 p.decision_id = hash.finish_hex();
             }
-            let mut outcomes = self.engine.resolve(input, batch);
+            batch.sort_by_key(|p| p.routing != DecisionRouting::RuntimeDisambiguate);
+            let runtime = batch.partition_point(|p| p.routing == DecisionRouting::RuntimeDisambiguate);
+            let mut outcomes = if runtime == 0 {
+                Vec::new()
+            } else {
+                self.engine.resolve(input, &batch[..runtime])
+            };
             for point in batch.iter() {
+                if point.routing != DecisionRouting::RuntimeDisambiguate {
+                    let outcome = point.options.iter().find(|o| o.is_fallback).map(|o| DecisionOutcome {
+                        decision_id: point.decision_id.clone(),
+                        selected_option_id: o.option_id.clone(),
+                        confidence: 1.0,
+                        option_scores: Vec::new(),
+                        resolved_by: if point.routing == DecisionRouting::RuleObserved {
+                            "l9_rule"
+                        } else {
+                            "l9_construction"
+                        }.into(),
+                    });
+                    self.artifact.decisions.push(DecisionRecord {
+                        point: point.clone(),
+                        tier: point.initial_tier,
+                        outcome,
+                        applied: false,
+                    });
+                    continue;
+                }
                 let outcome = outcomes
                     .iter()
                     .position(|o| {
@@ -452,6 +498,7 @@ mod tests {
             prev_sentence: None,
             next_sentence: None,
             previous_tokens: Vec::new(),
+            next_tokens: Vec::new(),
             morpheme_start: 0,
             tokens: vec![InputToken {
                 surface: text.into(),
@@ -459,6 +506,8 @@ mod tests {
                 upos: 1,
                 deprel: 1,
                 quote_depth: 0,
+                lemma: None,
+                reading: None,
             }],
             pred_absent: false,
             nested_coordination: false,
@@ -467,6 +516,7 @@ mod tests {
 
     fn sample_point(idx: usize, option_order: [&str; 2]) -> DecisionPoint {
         DecisionPoint {
+            routing: Default::default(),
             decision_id: String::new(),
             anchor_id: String::new(),
             analysis_sig: String::new(),
@@ -552,4 +602,12 @@ mod tests {
         assert_ne!(p1.analysis_sig, p3.analysis_sig);
         assert_ne!(p1.decision_id, p3.decision_id);
     }
+}
+
+/// 强跨句语篇依赖条目：无论本句长度，一律启用双向局部上下文窗 `[prev, curr, next]`。
+pub fn needs_bidirectional_context(category: &str) -> bool {
+    matches!(
+        category,
+        "relation.case.ha" | "relation.case.mo" | "passive_potential"
+    ) || category.starts_with("mgroup.")
 }

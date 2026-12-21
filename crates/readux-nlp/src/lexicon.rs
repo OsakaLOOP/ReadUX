@@ -6,8 +6,30 @@ use std::{
     sync::{Arc, OnceLock, RwLock},
 };
 
-pub const LEXICON_SOURCE: &str =
-    include_str!("../../../configs/unidic-nlp/lexicons/compiled/shared_lexicon.json");
+/// 返回共享词表原始文本：Release/WASM 编译期内嵌，原生 Debug 运行时读盘以避免改词表触发全仓重编。
+pub fn lexicon_source() -> &'static str {
+    #[cfg(any(not(debug_assertions), target_arch = "wasm32"))]
+    {
+        include_str!("../../../configs/unidic-nlp/lexicons/compiled/shared_lexicon.json")
+    }
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    {
+        static SOURCE: OnceLock<String> = OnceLock::new();
+        SOURCE.get_or_init(|| {
+            let rel = "configs/unidic-nlp/lexicons/compiled/shared_lexicon.json";
+            let path = std::env::var_os("READUX_REPO_ROOT")
+                .map(|root| std::path::PathBuf::from(root).join(rel))
+                .filter(|p| p.is_file())
+                .unwrap_or_else(|| {
+                    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("../..")
+                        .join(rel)
+                });
+            std::fs::read_to_string(&path)
+                .unwrap_or_else(|err| panic!("无法读取开发态共享词表 {}: {err}", path.display()))
+        })
+    }
+}
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct MorphemeShieldPattern {
@@ -124,7 +146,7 @@ fn compile_lexicon(json_str: &str) -> Result<SharedLexicon, String> {
 pub fn shared() -> Arc<SharedLexicon> {
     let lock = LEXICON.get_or_init(|| {
         RwLock::new(Arc::new(
-            compile_lexicon(LEXICON_SOURCE).expect("内置共享词表 shared_lexicon.json 解析失败"),
+            compile_lexicon(lexicon_source()).expect("内置共享词表 shared_lexicon.json 解析失败"),
         ))
     });
     Arc::clone(&lock.read().unwrap())

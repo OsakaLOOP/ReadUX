@@ -1,4 +1,5 @@
 mod model;
+pub use model::{onnxruntime_lib_filename, resolve_onnxruntime_dylib};
 use model::{Encoded, Model};
 use readux_nlp::{disambiguation::*, external::FastHasher128};
 use std::{collections::HashMap, sync::Mutex};
@@ -187,5 +188,102 @@ impl DisambiguationEngine for Execution<'_> {
             Err(e) => log::warn!("System 1 分类失败：{e}"),
         }
         results
+    }
+}
+
+
+/// 无状态批量推理器：供标注工作台离线扫描样本池，不占用阅读器主链路锁，也不写入冻结缓存。
+pub struct BatchScorer {
+    model: Model,
+}
+
+impl BatchScorer {
+    pub fn open(dir: &std::path::Path) -> Result<Self, String> {
+        Self::open_with_dylib(dir, None, &[])
+    }
+
+    pub fn open_with_dylib(
+        dir: &std::path::Path,
+        explicit_dylib: Option<&std::path::Path>,
+        extra_dirs: &[std::path::PathBuf],
+    ) -> Result<Self, String> {
+        let model = Model::open_with_dylib(dir, false, explicit_dylib, extra_dirs)?;
+        Ok(Self { model })
+    }
+
+    pub fn model_sha256(&self) -> &str {
+        &self.model.digest
+    }
+
+    pub fn resolver_id(&self) -> &str {
+        &self.model.resolver
+    }
+
+    /// 对同一句子内的多个决策点共享一次编码，并分别完成义项/挂靠打分。
+    pub fn score_sentence(
+        &mut self,
+        sentence: &SentenceInput,
+        points: &[DecisionPoint],
+    ) -> Result<Vec<DecisionOutcome>, String> {
+        if points.is_empty() {
+            return Ok(Vec::new());
+        }
+        let want_bidir = self.model.supports_bidirectional() && points.iter().any(|p| {
+            readux_nlp::disambiguation::needs_bidirectional_context(
+                readux_nlp::disambiguation::target_layer_and_category(&p.target).1,
+            )
+        });
+        let encoded = if want_bidir
+            && ((sentence.previous_tokens.is_empty() && sentence.prev_sentence.as_deref().is_some_and(|s| !s.is_empty()))
+                || (sentence.next_tokens.is_empty() && sentence.next_sentence.as_deref().is_some_and(|s| !s.is_empty())))
+        {
+            let mut s2 = sentence.clone();
+            if s2.previous_tokens.is_empty() {
+                if let Some(ps) = s2.prev_sentence.as_deref().filter(|t| !t.is_empty()) {
+                    s2.previous_tokens.push(InputToken {
+                        surface: ps.to_owned(),
+                        char_range: [0, 0],
+                        upos: 0,
+                        deprel: 0,
+                        quote_depth: 0,
+                        lemma: None,
+                        reading: None,
+                    });
+                }
+            }
+            if s2.next_tokens.is_empty() {
+                if let Some(ns) = s2.next_sentence.as_deref().filter(|t| !t.is_empty()) {
+                    s2.next_tokens.push(InputToken {
+                        surface: ns.to_owned(),
+                        char_range: [0, 0],
+                        upos: 0,
+                        deprel: 0,
+                        quote_depth: 0,
+                        lemma: None,
+                        reading: None,
+                    });
+                }
+            }
+            self.model.encode(&s2)?
+        } else {
+            self.model.encode(sentence)?
+        };
+        let mut sense_pts: Vec<&DecisionPoint> = Vec::new();
+        let mut attach_pts: Vec<&DecisionPoint> = Vec::new();
+        for pt in points {
+            if pt.kind == DecisionKind::RepairAttachment {
+                attach_pts.push(pt);
+            } else {
+                sense_pts.push(pt);
+            }
+        }
+        let mut outcomes = Vec::with_capacity(points.len());
+        if !sense_pts.is_empty() {
+            outcomes.extend(self.model.score(&encoded, &sense_pts)?);
+        }
+        if !attach_pts.is_empty() {
+            outcomes.extend(self.model.score(&encoded, &attach_pts)?);
+        }
+        Ok(outcomes)
     }
 }
