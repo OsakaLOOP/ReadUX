@@ -1004,8 +1004,8 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                 >
                   <td class="q-sentence-cell audit-sentence-cell">
                     <div class="audit-sentence-main" lang="ja">
-                      <template v-if="rowSegments(r.id).length">
-                        <template v-for="(s, idx) in rowSegments(r.id)" :key="idx">
+                      <template v-if="detailsMap.get(r.id)">
+                        <template v-for="(s, idx) in rowSegments(detailsMap.get(r.id)!)" :key="idx">
                           <mark v-if="s.kind" :class="s.kind">{{ s.text }}</mark>
                           <template v-else>{{ s.text }}</template>
                         </template>
