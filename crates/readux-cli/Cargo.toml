@@ -14,7 +14,6 @@ path = "src/bin/unidic-vibrato-build.rs"
 
 [dependencies]
 flate2 = { workspace = true }
-readux-annotation = { path = "../readux-annotation" }
 readux-construction = { path = "../readux-construction" }
 readux-core = { path = "../readux-core" }
 readux-import = { path = "../readux-import" }

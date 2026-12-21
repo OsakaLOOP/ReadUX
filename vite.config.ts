@@ -5,8 +5,6 @@ import vue from "@vitejs/plugin-vue";
 import { nlpBridge } from "./scripts/nlp_bridge.mjs";
 // @ts-expect-error 指南静态资源压缩由 Vite 加载。
 import { grammarGuideAssets } from "./scripts/grammar_guide_assets.mjs";
-// @ts-expect-error 本地规则审批队列持久化中间件由 Vite 加载。
-import { morphologyReviewApi } from "./scripts/morphology_review_api.mjs";
 // @ts-expect-error Web/WASM 开发模式冻结 GiNZA 与本地原生资源桥接由 Vite 加载。
 import { webDevFrozenBridge } from "./scripts/web_dev_frozen_bridge.mjs";
 
@@ -18,7 +16,6 @@ export default defineConfig(async ({ mode }) => ({
   plugins: [
     vue(),
     grammarGuideAssets(),
-    morphologyReviewApi(),
     ...(mode === "web" ? [webDevFrozenBridge()] : []),
     ...(["frontend", "static", "web"].includes(mode) ? [] : [nlpBridge()]),
   ],
@@ -29,7 +26,7 @@ export default defineConfig(async ({ mode }) => ({
   },
 
   optimizeDeps: {
-    entries: ["index.html", "l7-inspector.html", "morphology-review.html"],
+    entries: ["index.html", "l7-inspector.html"],
     include: ["@lucide/vue", "@tanstack/vue-virtual", "vue"]
   },
 
@@ -38,7 +35,6 @@ export default defineConfig(async ({ mode }) => ({
       input: {
         main: resolve(__dirname, "index.html"),
         "l7-inspector": resolve(__dirname, "l7-inspector.html"),
-        "morphology-review": resolve(__dirname, "morphology-review.html"),
       },
     },
   },
