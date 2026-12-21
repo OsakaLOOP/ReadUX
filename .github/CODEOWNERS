@@ -1,7 +1,4 @@
-# Dual-license protection boundary (see CONTRIBUTING.md & LICENSE-CONTENT.md)
-configs/unidic-nlp/morphology/ @OsakaLOOP
-configs/unidic-nlp/constructions/ @OsakaLOOP
-configs/grammar/ @OsakaLOOP
-crates/readux-core/resources/grammar/ @OsakaLOOP
-src/grammar-guide/ @OsakaLOOP
-data/dict-sources/starter.kdict @OsakaLOOP
+# Public repository code owners
+packs/ @OsakaLOOP
+crates/readux-pack/ @OsakaLOOP
+scripts/build_knowledge_pack.py @OsakaLOOP

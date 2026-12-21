@@ -63,7 +63,13 @@ def ordered_objects(value, required, optional, where):
         fields(item, required, optional, f"{where}/{index}")
 
 
-def validate(config):
+def validate(
+    config,
+    *,
+    explanations_path=None,
+    auxiliaries_path=None,
+    stage11_cases_path=None,
+):
     """核对运行字段、执行枚举与来源引用，正文检查复用既有入口。"""
     if type(config["max_auxiliary_depth"]) is not int or config["max_auxiliary_depth"] < 1:
         raise ValueError("max_auxiliary_depth 应为正整数")
@@ -242,10 +248,22 @@ def validate(config):
             tree(node.get("children", []))
 
     tree(config["rule_tree"])
-    return check(config, report=False)
+    return check(
+        config,
+        report=False,
+        explanations_path=explanations_path,
+        auxiliaries_path=auxiliaries_path,
+        stage11_cases_path=stage11_cases_path,
+    )
 
 
-def compile_config(source=SOURCE):
+def compile_config(
+    source=SOURCE,
+    *,
+    explanations_path=None,
+    auxiliaries_path=None,
+    stage11_cases_path=None,
+):
     base = read_source(source, "base.json")
     fields(base, ("max_auxiliary_depth", "intrinsic_features", "forms", "input_recoveries"), (), "base")
     entries = {}
@@ -373,7 +391,12 @@ def compile_config(source=SOURCE):
         "presentation": presentation["presentation"],
         "adverb_capabilities": compile_reviewed(read_source(source, "adverbs/reviewed.json")),
     }
-    validate(config)
+    validate(
+        config,
+        explanations_path=explanations_path,
+        auxiliaries_path=auxiliaries_path,
+        stage11_cases_path=stage11_cases_path,
+    )
     return config
 
 
@@ -394,18 +417,30 @@ def render_config(config):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="比较源文件编译结果与已提交的运行配置")
+    parser.add_argument("--source-dir", type=Path, default=SOURCE, help="覆盖活用规则 source/ 目录")
+    parser.add_argument("--output", type=Path, default=OUTPUT, help="覆盖编译产物 morphology.json 路径")
+    parser.add_argument("--explanations", type=Path, default=None, help="覆盖 grammar_explanations.json 路径")
+    parser.add_argument("--auxiliaries", type=Path, default=None, help="覆盖 auxiliaries.json 路径")
+    parser.add_argument("--stage11-cases", type=Path, default=None, help="覆盖 morphology_stage11_cases.json 路径")
     args = parser.parse_args()
+    output_path = args.output.resolve()
     try:
-        config = compile_config()
+        config = compile_config(
+            args.source_dir.resolve(),
+            explanations_path=args.explanations,
+            auxiliaries_path=args.auxiliaries,
+            stage11_cases_path=args.stage11_cases,
+        )
         content = render_config(config)
         if args.check:
-            if OUTPUT.read_bytes() != content:
-                raise ValueError("运行配置与源文件不一致，请执行 npm run morphology:build")
+            if not output_path.is_file() or output_path.read_bytes() != content:
+                raise ValueError("运行配置与源文件不一致，请重新编译")
             result = "编译与引用检查通过"
-        elif OUTPUT.is_file() and OUTPUT.read_bytes() == content:
+        elif output_path.is_file() and output_path.read_bytes() == content:
             result = "配置内容相同"
         else:
-            OUTPUT.write_bytes(content)
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_bytes(content)
             result = "配置已生成"
         print(f"{result}：{len(config['operators'])} 个 operator，"
               f"{len(config['connection_rules'])} 组规则，"

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { isFullTierKnowledgePack } from "../knowledgePack.ts";
 import {
   CONSTRUCTION_CATALOG_REVISION,
   CONSTRUCTION_ENTRIES_SCHEMA,
@@ -32,15 +33,20 @@ test("正式构式词条包加载完整且满足文案纯净度红线", () => {
   assert.equal(CONSTRUCTION_ENTRIES_SCHEMA, "readux.construction-entries.v3");
   assert.ok(CONSTRUCTION_CATALOG_REVISION.length >= 8);
   const all = listAllConstructionEntries();
-  assert.ok(all.length >= 220, `正式构式词条应包含扩展后全量条目（当前 ${all.length} 条）`);
-
-  const honorific = getConstructionEntry("construction.o_ni_naru");
-  assert.ok(honorific);
-  assert.equal(
-    getCategoryUserLabel("functional_predicate", honorific.category_label_override),
-    "敬语框架",
-  );
-  assert.equal(honorific.register, "敬语");
+  if (isFullTierKnowledgePack()) {
+    assert.ok(all.length >= 220, `正式构式词条应包含扩展后全量条目（当前 ${all.length} 条）`);
+    const honorific = getConstructionEntry("construction.o_ni_naru");
+    assert.ok(honorific);
+    assert.equal(
+      getCategoryUserLabel("functional_predicate", honorific.category_label_override),
+      "敬语框架",
+    );
+    assert.equal(honorific.register, "敬语");
+  } else {
+    assert.ok(all.length >= 20, `Free 基线构式词条应包含核心条目（当前 ${all.length} 条）`);
+    assert.ok(getConstructionEntry("relation.case.ga"));
+    assert.ok(getConstructionEntry("construction.tame"));
+  }
 
   const forbidden = /(GiNZA|UniDic|\bUD\b|Pass\s*[123]|\bG[1-7]\b|\bL[4789]\b|same_lemma|\{variant_note\}|\{tail_note\})/i;
   for (const entry of all) {
@@ -55,7 +61,7 @@ test("正式构式词条包加载完整且满足文案纯净度红线", () => {
   }
 });
 
-test("构式投影区分情形 A 本体命中、呼应框架自动升级与情形 B 引数入口", () => {
+test("构式投影区分情形 A 本体命中、呼应框架自动升级与情形 B 引数入口", { skip: !isFullTierKnowledgePack() }, () => {
   const projected = projectUnitConstructions("u0", [0, 40], 10, [
     {
       id: "const:g1.ni_tsuite:4:9",
@@ -176,7 +182,7 @@ test("构式投影区分情形 A 本体命中、呼应框架自动升级与情�
   assert.equal(hitUpgraded.primary.skeletonRanges.length, 2);
 });
 
-test("多义分支：已判定单义静默输出正文，Candidate 仅附候选备选", () => {
+test("多义分支：已判定单义静默输出正文，Candidate 仅附候选备选", { skip: !isFullTierKnowledgePack() }, () => {
   const baseOcc = {
     globalKey: "u0:c1",
     unitId: "u0",
@@ -588,7 +594,7 @@ test("L7 协同修订：移除构式骨架内部 UD 箭头、保留并精化外�
   assert.deepEqual(trays[0].charRanges, [[0, 12]]);
 });
 
-test("统一复句关系投影与 L4 接续边精化（既定发现）", () => {
+test("统一复句关系投影与 L4 接续边精化（既定发现）", { skip: !isFullTierKnowledgePack() }, () => {
   assert.equal(getClauseRelationLabel("discovery"), "既定发现");
   assert.ok(getConstructionEntry("construction.wake_da"), "应包含 construction.wake_da 词条");
   assert.ok(getConstructionEntry("construction.tte_adnominal"), "应包含 construction.tte_adnominal 词条");
@@ -686,7 +692,7 @@ test("统一复句关系投影与 L4 接续边精化（既定发现）", () => {
   assert.equal(edges[0].label, "既定发现");
 });
 
-test("统一焦点仲裁遵循代表>活用>组成，并支持助词叠加栈、简化装饰与连续活用同行布局", () => {
+test("统一焦点仲裁遵循代表>活用>组成，并支持助词叠加栈、简化装饰与连续活用同行布局", { skip: !isFullTierKnowledgePack() }, () => {
   const relProj = projectUnitRelationExplanations("u0", [0, 20], 0, [
     {
       id: "rel:case:0",
@@ -945,7 +951,7 @@ test("统一焦点仲裁遵循代表>活用>组成，并支持助词叠加栈、
   assert.equal(layout.rowGroups?.[0].label, "过去持续");
 });
 
-test("含显式「と」的副修关系点击标记词直达完整解释，点击词干呈简要提示", () => {
+test("含显式「と」的副修关系点击标记词直达完整解释，点击词干呈简要提示", { skip: !isFullTierKnowledgePack() }, () => {
   const relProj = projectUnitRelationExplanations("u0", [0, 10], 0, [
     {
       id: "rel:mod:0",
@@ -1094,7 +1100,7 @@ test("连体修饰句代表锚点位于完整从句内部时芯片不重复，�
   );
 });
 
-test("构式活用档案调度：原形无变形标签、活用形动态高亮接续并附带情景用法", () => {
+test("构式活用档案调度：原形无变形标签、活用形动态高亮接续并附带情景用法", { skip: !isFullTierKnowledgePack() }, () => {
   // 1. E1 みたいだ：终结形（原型）不显示箭头变形；连用中顿（みたいで）显示变形、调度用法并高亮对应接续
   const mgProj = projectUnitMorphologyGroups("u0", [0, 30], 0, [
     {
@@ -1264,7 +1270,7 @@ function mkSyntaxBunsetsu(id, s, e, hs, he, surf, udPos, depLabel, tgtId, isPred
   };
 }
 
-test("L9 呼应框架替代 L7 副修边并生成自身关系边，且过滤重复/被替代提示", () => {
+test("L9 呼应框架替代 L7 副修边并生成自身关系边，且过滤重复/被替代提示", { skip: !isFullTierKnowledgePack() }, () => {
   const mkB = mkSyntaxBunsetsu;
 
   // 1. 「きっと真唯が綺麗すぎるからなのだろう……」：L7 副修应被替换为 G4 推量呼应边；G2 强烈逆接不被旧 格叠加 覆写

@@ -648,14 +648,17 @@ def compile_shared_lexicon(errors: list[str]) -> tuple[dict, set[str]]:
     ortho_path = LEXICONS_DIR / "orthography_groups.json"
     sem_path = LEXICONS_DIR / "semantic_sets.json"
     shields_path = LEXICONS_DIR / "morpheme_shields.json"
+    structural_path = LEXICONS_DIR / "structural_lists.json"
 
     ortho_doc = read_json(ortho_path)
     sem_doc = read_json(sem_path)
     shields_doc = read_json(shields_path)
+    structural_doc = read_json(structural_path) if structural_path.is_file() else {}
 
     ortho_groups: dict[str, list[str]] = ortho_doc.get("groups", {})
     sem_sets: dict[str, list[str]] = sem_doc.get("sets", {})
     shield_rules: list[dict] = shields_doc.get("rules", [])
+    structural_lists: dict[str, list[str]] = structural_doc.get("lists", {})
     l7_ortho_keys = ortho_doc.get("l7_groups", [])
     l7_sem_keys = sem_doc.get("l7_sets", [])
 
@@ -689,6 +692,7 @@ def compile_shared_lexicon(errors: list[str]) -> tuple[dict, set[str]]:
             "orthography": {k: ortho_groups.get(k, []) for k in sorted(l7_ortho_keys)},
             "semantic": {k: sem_sets.get(k, []) for k in sorted(l7_sem_keys)},
             "morpheme_shields": shield_rules,
+            "structural_lists": structural_lists,
         },
         ensure_ascii=False,
         separators=(",", ":"),
@@ -714,6 +718,7 @@ def compile_shared_lexicon(errors: list[str]) -> tuple[dict, set[str]]:
         "orthography_groups": ortho_groups,
         "semantic_sets": sem_sets,
         "morpheme_shields": shield_rules,
+        "structural_lists": structural_lists,
     }
     all_names = set(ortho_groups.keys()) | set(sem_sets.keys())
     return compiled, all_names
@@ -1550,9 +1555,25 @@ def format_json(obj: dict) -> str:
 
 
 def main() -> int:
+    global CONSTRUCTIONS_DIR, SOURCE_DIR, BUNDLES_DIR, COMPILED_DIR, LEXICONS_DIR, LEXICONS_COMPILED_DIR
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="仅校验源目录与已生成 compiled/ 产物是否一致")
+    parser.add_argument(
+        "--unidic-dir",
+        type=Path,
+        default=None,
+        help="覆盖 unidic-nlp 根目录（内含 constructions/ 与 lexicons/），供私有仓单一真源编译使用",
+    )
     args = parser.parse_args()
+
+    if args.unidic_dir is not None:
+        base = args.unidic_dir.resolve()
+        CONSTRUCTIONS_DIR = base / "constructions"
+        SOURCE_DIR = CONSTRUCTIONS_DIR / "source"
+        BUNDLES_DIR = SOURCE_DIR / "bundles"
+        COMPILED_DIR = CONSTRUCTIONS_DIR / "compiled"
+        LEXICONS_DIR = base / "lexicons"
+        LEXICONS_COMPILED_DIR = LEXICONS_DIR / "compiled"
 
     matcher, entries, manifest, lexicon, errors = compile_catalog(bump_epoch=not args.check)
     if errors:
@@ -1571,10 +1592,11 @@ def main() -> int:
     if args.check:
         mismatches = []
         for path, expected in outputs.items():
+            rel_label = str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
             if not path.is_file():
-                mismatches.append(f"缺少编译产物：{path.relative_to(ROOT)}")
+                mismatches.append(f"缺少编译产物：{rel_label}")
             elif path.read_text(encoding="utf-8") != expected:
-                mismatches.append(f"编译产物已过期：{path.relative_to(ROOT)}")
+                mismatches.append(f"编译产物已过期：{rel_label}")
         if mismatches:
             print("构式编译产物校验失败：", file=sys.stderr)
             for m in mismatches:

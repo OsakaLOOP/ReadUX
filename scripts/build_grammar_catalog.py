@@ -134,7 +134,11 @@ def load_items(directory: Path) -> list[dict[str, Any]]:
         for index, item in enumerate(value):
             if not isinstance(item, dict):
                 raise ValueError(f"{path}[{index}]: 必须是对象")
-            item["__source_file"] = path.relative_to(ROOT).as_posix()
+            item["__source_file"] = (
+                path.relative_to(ROOT).as_posix()
+                if path.is_relative_to(ROOT)
+                else path.relative_to(directory.parent).as_posix()
+            )
             items.append(item)
     return items
 
@@ -164,7 +168,11 @@ def expand_bundles(source: Path) -> dict[str, list[dict[str, Any]]]:
         validate_review_status(path, bundle_review_status)
         bundle_refs = list(bundle.get("source_refs", []))
         bundle_status = bundle.get("audit_status", "reviewed")
-        source_file = path.relative_to(ROOT).as_posix()
+        source_file = (
+            path.relative_to(ROOT).as_posix()
+            if path.is_relative_to(ROOT)
+            else path.relative_to(source).as_posix()
+        )
         for item_index, item in enumerate(bundle["items"]):
             if not isinstance(item, dict):
                 raise ValueError(f"{path}[{item_index}]: bundle item 必须是对象")

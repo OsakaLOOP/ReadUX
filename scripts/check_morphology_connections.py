@@ -20,15 +20,32 @@ def read(path):
     return json.loads((ROOT / path).read_text(encoding="utf-8"), object_pairs_hook=unique_object)
 
 
-def check(config=None, *, report=True):
+def check(
+    config=None,
+    *,
+    report=True,
+    explanations_path=None,
+    auxiliaries_path=None,
+    stage11_cases_path=None,
+):
     if config is None:
         config = read("configs/unidic-nlp/morphology.json")
     operators = config["operators"]
     rules = config["connection_rules"]
-    explanations = {entry["concept_id"]: entry for entry in read(
-        "crates/readux-core/resources/grammar/compiled/grammar_explanations.json"
-    )["explanations"]}
-    builtins = {entry["headword"]: entry for entry in read("configs/grammar/auxiliaries.json")["entries"]}
+    exp_file = Path(explanations_path) if explanations_path is not None else (
+        ROOT / "crates/readux-core/resources/grammar/compiled/grammar_explanations.json"
+    )
+    aux_file = Path(auxiliaries_path) if auxiliaries_path is not None else (
+        ROOT / "configs/grammar/auxiliaries.json"
+    )
+    explanations = {
+        entry["concept_id"]: entry
+        for entry in json.loads(exp_file.read_text(encoding="utf-8"), object_pairs_hook=unique_object)["explanations"]
+    }
+    builtins = {
+        entry["headword"]: entry
+        for entry in json.loads(aux_file.read_text(encoding="utf-8"), object_pairs_hook=unique_object)["entries"]
+    }
     classified = Counter(kind for kinds in config["connection_types"].values() for kind in kinds)
     if set(classified) != set(operators) or any(count != 1 for count in classified.values()):
         raise ValueError("条目分类存在遗漏、重复或未定义的成员")
@@ -118,11 +135,15 @@ def check(config=None, *, report=True):
             fallback = builtins.get(headword, {}).get("senses", [{}])[0].get("examples", [])
             if not (examples or fallback or explanation.get("examples")):
                 raise ValueError(f"{kind} 缺少例句：{concept}")
-    for case in read("data/validation/morphology_stage11_cases.json"):
-        if case["rule"] not in resolved_rules(case["kind"]):
-            raise ValueError(f"{case['kind']} 的既有规则引用失效")
-        if case["path"] not in {path["id"] for path in rules[case["rule"]]["paths"]}:
-            raise ValueError(f"{case['kind']} 的既有路径引用失效")
+    cases_file = Path(stage11_cases_path) if stage11_cases_path is not None else (
+        ROOT / "data/validation/morphology_stage11_cases.json"
+    )
+    if cases_file.is_file():
+        for case in json.loads(cases_file.read_text(encoding="utf-8"), object_pairs_hook=unique_object):
+            if case["rule"] not in resolved_rules(case["kind"]):
+                raise ValueError(f"{case['kind']} 的既有规则引用失效")
+            if case["path"] not in {path["id"] for path in rules[case["rule"]]["paths"]}:
+                raise ValueError(f"{case['kind']} 的既有路径引用失效")
     summary = {"词条": len(operators), "直接规则": len(owners),
                       "连接器引用条目": len(operators) - len(owners), "规则组": len(rules),
                       "路径": sum(len(rule["paths"]) for rule in rules.values()),

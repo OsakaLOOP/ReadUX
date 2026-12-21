@@ -329,7 +329,8 @@ def _filter_l4_morphology(
             pass
     if not include_classical:
         for op_id, meta in rule_meta.items():
-            if meta.get("rule_group") == "classical_conjugation":
+            group = str(meta.get("rule_group", ""))
+            if group == "classical_conjugation" or group.startswith("文言") or op_id.startswith("classical_"):
                 selected_ops.discard(op_id)
     selected_ops -= set(exclude_ops)
 
@@ -370,12 +371,24 @@ def _filter_l4_morphology(
     out = deepcopy(morph)
     out["operators"] = {k: v for k, v in morph["operators"].items() if k in selected_ops}
     out["rule_metadata"] = {k: v for k, v in rule_meta.items() if k in selected_ops}
-    out["intrinsic_features"] = [f for f in morph.get("intrinsic_features", []) if f in selected_ops]
+    out["intrinsic_features"] = [
+        f for f in morph.get("intrinsic_features", [])
+        if f not in all_ops or f in selected_ops
+    ]
     out["features"] = [f for f in morph.get("features", []) if f.get("kind") in selected_ops]
 
     # 过滤 connections / sequences / predicate_links
+    kept_support_groups = {
+        op.get("support", {}).get("group")
+        for op in out["operators"].values()
+        if isinstance(op.get("support"), dict) and op["support"].get("group")
+    }
     new_connections = []
     for conn in morph.get("connections", []):
+        if conn.get("action") == "support":
+            sg = conn.get("support_group")
+            if sg and sg not in kept_support_groups:
+                continue
         kinds = conn.get("kinds", [])
         if kinds:
             kept_kinds = [k for k in kinds if k in selected_ops]
@@ -387,6 +400,9 @@ def _filter_l4_morphology(
         else:
             new_connections.append(deepcopy(conn))
     out["connections"] = new_connections
+    if "insertion" not in selected_ops:
+        out["insertion"] = []
+        out["insertion_positions"] = []
     out["sequences"] = [s for s in morph.get("sequences", []) if s.get("kind") in selected_ops]
     out["predicate_links"] = [
         p

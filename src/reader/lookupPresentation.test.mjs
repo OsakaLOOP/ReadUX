@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { isFullTierKnowledgePack } from "./knowledgePack.ts";
 import { dictionaryLookupFromSearch, displayReading, kanjiRubySegments, readerCapsuleRanges, readerChains, readerMorphologyHits as projectMorphologyHits, readerRubyAnnotations, readerTargetPresentation } from "./lookupPresentation.ts";
 import { posDisplayLabel } from "../explanation/morphologyView.ts";
 
@@ -31,11 +32,17 @@ test("表屈折形查辞书形时仍以目标锚点语素显示词性", () => {
 });
 
 test("缩略形式标签仅用于实际缩约，规范原型继续作为副标题", () => {
-  for (const [kind, prototype, contracted] of [
-    ["contracted_te_iru", "ている", true], ["contracted_te_shimau", "てしまう", true], ["contracted_te_oku", "ておく", true],
-    ["te_iru", "ている", false], ["te_yuku", "てゆく", false], ["tari_suru", "たりする", false],
-    ["passive_potential", "られる", false], ["tara_condition", "たら", false], ["copula", "だ", false], ["deshou_modality", "でしょう", false],
-  ]) {
+  const cases = isFullTierKnowledgePack()
+    ? [
+        ["contracted_te_iru", "ている", true], ["contracted_te_shimau", "てしまう", true], ["contracted_te_oku", "ておく", true],
+        ["te_iru", "ている", false], ["te_yuku", "てゆく", false], ["tari_suru", "たりする", false],
+        ["passive_potential", "られる", false], ["tara_condition", "たら", false], ["copula", "だ", false], ["deshou_modality", "でしょう", false],
+      ]
+    : [
+        ["te_iru", "ている", false], ["te_shimau", "てしまう", false], ["te_oku", "ておく", false],
+        ["passive_potential", "られる", false], ["tara_condition", "たら", false], ["copula", "だ", false],
+      ];
+  for (const [kind, prototype, contracted] of cases) {
     const document = {
       text: "読んでる", morphemes: [], formation: { nodes: [] }, morphology: {
         chains: [{ chain_id: "core", lookup_form: "読む", surface_form: "読ん", operators: [
@@ -448,7 +455,7 @@ test("研究しつくしてる整条复杂连用复合链聚合为单一连续�
   assert.deepEqual(capsules[0].range, [0, 8]);
 });
 
-test("訪ねてきたりしない包含たりする语法化句型并聚合为单一连续胶囊", () => {
+test("訪ねてきたりしない包含たりする语法化句型并聚合为单一连续胶囊", { skip: !isFullTierKnowledgePack() }, () => {
   const document = {
     text: "訪ねてきたりしない",
     morphemes: [

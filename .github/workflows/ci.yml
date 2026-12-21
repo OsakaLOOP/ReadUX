@@ -30,6 +30,10 @@ jobs:
           filters: |
             config:
               - 'configs/**'
+              - 'packs/**'
+              - 'tests/fixtures/**'
+              - 'scripts/build_knowledge_pack.py'
+              - 'scripts/test_knowledge_pack_compiler.py'
               - 'scripts/build_morphology_config.py'
               - 'scripts/build_construction_catalog.py'
               - 'scripts/build_grammar_catalog.py'
@@ -39,20 +43,24 @@ jobs:
             frontend:
               - 'src/**'
               - 'server/**'
+              - 'packs/**'
               - 'package*.json'
               - 'vite.config.ts'
               - 'tsconfig*.json'
-              - 'configs/**'
+              - 'scripts/read_rkpack.mjs'
+              - 'scripts/knowledge_pack_dev_plugin.mjs'
+              - 'scripts/preload_knowledge_pack.mjs'
               - 'scripts/grammar_guide_assets.mjs'
               - 'scripts/run_node_tests.mjs'
               - '.github/workflows/ci.yml'
             rust:
               - 'crates/**'
               - 'src-tauri/**'
+              - 'packs/**'
+              - 'tests/fixtures/**'
               - 'Cargo.*'
               - '.cargo/**'
               - 'rust-toolchain.toml'
-              - 'configs/**'
               - '.github/workflows/ci.yml'
             wasm:
               - 'crates/readux-nlp/**'
@@ -95,11 +103,10 @@ jobs:
         with:
           components: rustfmt
 
-      - name: Check compiled rules & tracked release contract
+      - name: Check knowledge pack compiler, free.rkpack & tracked release contract
         run: |
-          npm run morphology:check
-          npm run constructions:check
-          python -X utf8 scripts/build_grammar_catalog.py --check
+          python -X utf8 -m pip install --quiet msgpack cryptography
+          npm run pack:check
           npm run verify:release-resources -- --tracked-only
 
       - name: Check rustfmt on changed Rust files
@@ -209,17 +216,17 @@ jobs:
 
       - name: Run NLP unit tests & Tauri workspace check
         run: |
-          cargo test -p readux-nlp -p readux-construction --lib
+          cargo test -p readux-pack -p readux-nlp -p readux-construction --lib
           cargo check -p readux-core -p readux-cli
           node scripts/check_tauri.mjs
 
-      - name: Run full Rust integration regressions (Linux)
+      - name: Run public Rust integration tests (Linux)
         if: runner.os == 'Linux'
         run: |
-          cargo test -p readux-nlp --tests
+          python -X utf8 -m pip install --quiet msgpack cryptography
+          cargo test -p readux-pack --tests
           cargo test -p readux-import -p readux-dictionary -p readux-storage -p readux-core --lib
-          cargo test -p readux-core --test l7_foundation --test p4_language --test frozen_inheritance --test wasm_parity
-          cargo test -p readux-core --test l9_construction_regression l9_all_regression_cases_on_real_unidic
+          cargo test -p readux-core --test knowledge_pack_integration --test l7_foundation --test frozen_inheritance --test wasm_parity
 
   wasm-verify:
     name: WASM & Web Build (Linux)
