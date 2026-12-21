@@ -1,0 +1,75 @@
+{
+  "schema": "readux.tier-policy.v1",
+  "default_tier": "full",
+  "tiers": {
+    "free": {
+      "pack_id": "readux.sample.free",
+      "strip_fields": [
+        "rubrics",
+        "internal_notes",
+        "provenance",
+        "regression"
+      ],
+      "limits": {
+        "max_total_bytes": 65536,
+        "max_l4_operators": 4,
+        "max_l9_entries": 2,
+        "max_l7_semantic_sets": 1,
+        "max_grammar_concepts": 3
+      },
+      "l4_morphology": {
+        "include_rule_groups": [
+          "verb_cycle"
+        ],
+        "include_operators": [
+          "te_iru"
+        ],
+        "exclude_operators": [],
+        "include_classical": false,
+        "include_input_recoveries": false,
+        "adverb_lexicon": {
+          "mode": "allowlist",
+          "lemmas": [
+            "とても"
+          ]
+        }
+      },
+      "l7_lexicon": {
+        "structural_lists": {
+          "formal_nouns": [
+            "こと"
+          ]
+        },
+        "include_morpheme_shields": [
+          "shield.basic_*"
+        ],
+        "auto_closure_orthography_and_semantics": true
+      },
+      "l9_constructions": {
+        "include_entry_ids": [
+          "relation.case.ga"
+        ],
+        "include_tags": [
+          "tier:free"
+        ],
+        "exclude_entry_ids": [],
+        "disambiguation_mode": "rule_default_only"
+      },
+      "grammar_catalog": {
+        "auto_closure_from_l4_l9": true,
+        "include_concept_ids": [
+          "morphology.chain"
+        ]
+      }
+    },
+    "full": {
+      "pack_id": "readux.sample.full",
+      "include_all": true,
+      "strip_fields": [
+        "rubrics",
+        "internal_notes",
+        "regression"
+      ]
+    }
+  }
+}

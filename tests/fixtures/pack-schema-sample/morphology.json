@@ -1,0 +1,141 @@
+{
+  "schema": "readux.morphology-config.v1",
+  "max_auxiliary_depth": 4,
+  "intrinsic_features": ["past"],
+  "operators": {
+    "past": {
+      "label": "过去",
+      "title": "过去/完成",
+      "concept": "grammar.aux.ta",
+      "prototype": "た"
+    },
+    "te_connection": {
+      "label": "て接续",
+      "title": "て形连接",
+      "concept": "grammar.particle.te",
+      "prototype": "て"
+    },
+    "te_iru": {
+      "label": "持续",
+      "title": "持续/状态",
+      "concept": "grammar.aux.te_iru",
+      "prototype": "ている",
+      "connector": "te_connection",
+      "support": { "group": "te_support", "bases": ["居る"] }
+    },
+    "private_advanced_op": {
+      "label": "私有进阶",
+      "title": "私有进阶算子",
+      "concept": "grammar.private.advanced",
+      "prototype": "まい"
+    }
+  },
+  "rule_metadata": {
+    "past": {
+      "stage": "inflection",
+      "executor": "verb_cycle",
+      "rule_group": "verb_cycle",
+      "input_label": "用言",
+      "input_category_mode": "any",
+      "input_categories": ["動詞"],
+      "output_category": "動詞",
+      "terminal_mode": "terminal",
+      "order_rank": 10
+    },
+    "te_connection": {
+      "stage": "connector",
+      "executor": "auxiliary_verb",
+      "rule_group": "auxiliary_verb",
+      "input_label": "用言",
+      "input_category_mode": "any",
+      "input_categories": ["動詞"],
+      "output_category": "動詞",
+      "terminal_mode": "non_terminal",
+      "order_rank": 20
+    },
+    "te_iru": {
+      "stage": "support",
+      "executor": "auxiliary_verb",
+      "rule_group": "auxiliary_verb",
+      "input_label": "て形",
+      "input_category_mode": "any",
+      "input_categories": ["動詞"],
+      "output_category": "動詞",
+      "terminal_mode": "terminal",
+      "order_rank": 30
+    },
+    "private_advanced_op": {
+      "stage": "classical",
+      "executor": "classical_conjugation",
+      "rule_group": "classical_conjugation",
+      "input_label": "用言",
+      "input_category_mode": "any",
+      "input_categories": ["動詞"],
+      "output_category": "動詞",
+      "terminal_mode": "terminal",
+      "order_rank": 90
+    }
+  },
+  "entity_classes": {
+    "动词循环类": { "label": "动词循环类", "executor": "verb_cycle" }
+  },
+  "rule_tree": [
+    { "id": "verb_cycle", "label": "动词循环类" }
+  ],
+  "features": [
+    { "kind": "past", "token": { "equals": { "lemma": ["た"] } } },
+    { "kind": "private_advanced_op", "token": { "equals": { "lemma": ["まい"] } } }
+  ],
+  "connections": [
+    { "action": "attach", "kinds": ["past"], "when": [] },
+    { "action": "attach", "kinds": ["private_advanced_op"], "when": [] }
+  ],
+  "sequences": [],
+  "predicate_links": [],
+  "forms": [
+    { "prefixes": ["終止形"], "form": "terminal" }
+  ],
+  "insertion": [],
+  "insertion_positions": [],
+  "presentation": {
+    "contraction_label": "口语缩约",
+    "phenomena": [],
+    "raw_form_labels": [],
+    "form_labels": { "terminal": "终止形" }
+  },
+  "connection_rules": {
+    "te_connection": {
+      "label": "て形",
+      "operators": ["te_connection"],
+      "paths": [
+        { "id": "te.verb", "group": "动词", "label": "连用形+て", "steps": ["连用形", "て"] }
+      ]
+    },
+    "te_iru": {
+      "label": "ている",
+      "operators": ["te_iru"],
+      "paths": [
+        { "id": "te_iru.main", "group": "动词", "label": "て+いる", "steps": ["て", "いる"], "connector": "te_connection" },
+        { "id": "te_iru.dead_prev", "group": "动词", "label": "依赖私有前置", "steps": ["まい", "いる"], "previous_operators": ["private_advanced_op"] }
+      ]
+    },
+    "private_advanced_op": {
+      "label": "まい",
+      "operators": ["private_advanced_op"],
+      "paths": [
+        { "id": "private.main", "group": "动词", "label": "终止形+まい", "steps": ["终止形", "まい"] }
+      ]
+    }
+  },
+  "connection_types": {
+    "direct": ["past", "private_advanced_op"],
+    "connector": ["te_connection", "te_iru"]
+  },
+  "input_recoveries": [],
+  "classical_forms": [],
+  "classical_auxiliaries": [],
+  "adverb_capabilities": {
+    "totemo": { "lemma": "とても", "reading": "トテモ", "capabilities": 1 },
+    "private_adverb": { "lemma": "すこぶる", "reading": "スコブル", "capabilities": 1 }
+  }
+}
