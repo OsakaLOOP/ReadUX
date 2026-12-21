@@ -27,6 +27,7 @@ readux-construction = { path = "../readux-construction" }
 readux-dictionary = { path = "../readux-dictionary", default-features = false }
 readux-import = { path = "../readux-import" }
 readux-nlp = { path = "../readux-nlp" }
+readux-pack = { path = "../readux-pack" }
 readux-storage = { path = "../readux-storage", optional = true }
 readux-system1 = { path = "../readux-system1", optional = true }
 rmp-serde = { workspace = true, optional = true }
@@ -42,5 +43,6 @@ getrandom = { version = "0.2", features = ["js"] }
 windows-sys = { workspace = true }
 
 [dev-dependencies]
+ed25519-dalek = { workspace = true }
 sha2 = { workspace = true }
 unicode-normalization = { workspace = true }

@@ -35,7 +35,11 @@ pub fn project_wasm_lookup_group(group: &LookupTargetGroup) -> LookupTargetGroup
         .outer_targets
         .iter_mut()
         .zip(group.outer_targets.iter())
-        .chain(slim.inner_targets.iter_mut().zip(group.inner_targets.iter()))
+        .chain(
+            slim.inner_targets
+                .iter_mut()
+                .zip(group.inner_targets.iter()),
+        )
     {
         if let (Some(dst_mr), Some(src_mr)) =
             (dst.matrix_request.as_mut(), src.matrix_request.as_ref())

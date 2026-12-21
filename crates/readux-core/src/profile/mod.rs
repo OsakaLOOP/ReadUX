@@ -20,6 +20,8 @@ impl ProfileEngine {
     /// 构造函数：初始化本地用户画像 SQLite 数据库，并建立相应表结构与联合唯一索引
     pub fn new<P: AsRef<Path>>(db_path: P) -> Result<Self, Box<dyn std::error::Error>> {
         let conn = Connection::open(db_path)?;
+        conn.busy_timeout(std::time::Duration::from_millis(5000))?;
+        let _ = conn.query_row("PRAGMA journal_mode = WAL", [], |row| row.get::<_, String>(0));
 
         // 使用 execute_batch 批量初始化用户画像数据表与索引，避免单条 execute 触发 MultipleStatement 限制
         conn.execute_batch(

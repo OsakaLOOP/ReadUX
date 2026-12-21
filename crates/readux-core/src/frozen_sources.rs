@@ -64,7 +64,11 @@ impl FrozenUniDicSource {
         })
     }
 
-    pub fn validate(&self, prepared: &PreparedText, routing: &RegisterRouting) -> Result<(), String> {
+    pub fn validate(
+        &self,
+        prepared: &PreparedText,
+        routing: &RegisterRouting,
+    ) -> Result<(), String> {
         if self.schema != FROZEN_UNIDIC_SCHEMA {
             return Err("冻结 UniDic 产物协议版本不匹配".into());
         }
@@ -322,7 +326,12 @@ impl FrozenSourceStore {
         action(guard.as_mut().unwrap())
     }
 
-    pub(crate) fn disambiguation_ids(&self,text:&str,resolver:&str,model:&str)->Result<Vec<String>,String>{
+    pub(crate) fn disambiguation_ids(
+        &self,
+        text: &str,
+        resolver: &str,
+        model: &str,
+    ) -> Result<Vec<String>, String> {
         let mut ids=self.query_all_stores(|conn|{
             let exists: bool = conn.query_row(
                 "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='frozen_disambiguation_sources')",
@@ -339,8 +348,12 @@ impl FrozenSourceStore {
         Ok(ids)
     }
 
-    pub fn disambiguation_outcomes(&self,text:&str,resolver:&str,model:&str)
-        ->Result<Vec<readux_nlp::disambiguation::DecisionOutcome>,String>{
+    pub fn disambiguation_outcomes(
+        &self,
+        text: &str,
+        resolver: &str,
+        model: &str,
+    ) -> Result<Vec<readux_nlp::disambiguation::DecisionOutcome>, String> {
         self.query_all_stores(|conn|{
             let exists: bool = conn.query_row(
                 "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='frozen_disambiguation_sources')",
@@ -354,8 +367,12 @@ impl FrozenSourceStore {
         })
     }
 
-    pub fn put_disambiguation(&self,text:&str,model:&str,outcomes:&[readux_nlp::disambiguation::DecisionOutcome])
-        ->Result<(),String>{
+    pub fn put_disambiguation(
+        &self,
+        text: &str,
+        model: &str,
+        outcomes: &[readux_nlp::disambiguation::DecisionOutcome],
+    ) -> Result<(), String> {
         self.with_write(|conn|{
             let tx=conn.transaction().map_err(|e|e.to_string())?;
             let now=Utc::now().to_rfc3339();
@@ -401,7 +418,6 @@ impl readux_system1::FrozenDisambiguationStore for FrozenSourceStore {
 }
 
 impl FrozenSourceStore {
-
     pub fn put_external(
         &self,
         artifact: &SourceArtifact,
@@ -515,9 +531,8 @@ impl FrozenSourceStore {
                 .map_err(|e| e.to_string())?;
             Ok(rows)
         })?;
-        candidates.sort_by(|a, b| {
-            compare_model_candidates(&b.0, &b.4, &a.0, &a.4, preferred_models)
-        });
+        candidates
+            .sort_by(|a, b| compare_model_candidates(&b.0, &b.4, &a.0, &a.4, preferred_models));
         for (_model, _res_digest, format, payload, _created_at) in candidates {
             let artifact: SourceArtifact = decode_payload(&format, &payload)?;
             if artifact.validate_lightweight(text_chars).is_ok() {
@@ -706,7 +721,10 @@ impl FrozenSourceStore {
             }
             handles
                 .into_iter()
-                .map(|h| h.join().unwrap_or_else(|_| Err("UniDic 压缩线程异常".into())))
+                .map(|h| {
+                    h.join()
+                        .unwrap_or_else(|_| Err("UniDic 压缩线程异常".into()))
+                })
                 .collect()
         });
         let now = Utc::now().to_rfc3339();
@@ -783,7 +801,11 @@ impl FrozenSourceStore {
         routing: &RegisterRouting,
     ) -> Result<Option<SourceAnalysis>, String> {
         let r_digest = routing_digest(routing)?;
-        self.get_unidic_with_digest(&prepared.mapping.text_sha256, prepared.text.chars().count(), &r_digest)
+        self.get_unidic_with_digest(
+            &prepared.mapping.text_sha256,
+            prepared.text.chars().count(),
+            &r_digest,
+        )
     }
 
     /// 复用调用方已计算的 `routing_digest` 与字符数读取冻结 UniDic 产物，跳过重复摘要与逐 token 切片核对。
@@ -1247,8 +1269,11 @@ impl FrozenSourceStore {
                 [pack_id],
             )
             .map_err(|e| e.to_string())?;
-            tx.execute("DELETE FROM frozen_book_units WHERE pack_id = ?1", [pack_id])
-                .map_err(|e| e.to_string())?;
+            tx.execute(
+                "DELETE FROM frozen_book_units WHERE pack_id = ?1",
+                [pack_id],
+            )
+            .map_err(|e| e.to_string())?;
             let deleted = tx
                 .execute("DELETE FROM frozen_packs WHERE pack_id = ?1", [pack_id])
                 .map_err(|e| e.to_string())?
@@ -1395,8 +1420,7 @@ impl FrozenSourceStore {
             .iter()
             .map(|(_, sha, rd)| (sha.as_str(), rd.as_str()))
             .collect();
-        let (ext_map, uni_map) =
-            self.batch_identities(&query_refs, "ginza", preferred_models)?;
+        let (ext_map, uni_map) = self.batch_identities(&query_refs, "ginza", preferred_models)?;
 
         for (unit_id, text_sha256, r_digest) in items {
             let has_ext = if let Some((model, _, _)) = ext_map.get(&text_sha256) {
@@ -1707,7 +1731,8 @@ fn insert_unidic_tx(
 }
 
 fn open_jsonl_reader(path: &Path) -> Result<Box<dyn BufRead>, String> {
-    let mut file = File::open(path).map_err(|e| format!("无法打开冻结包 {}：{e}", path.display()))?;
+    let mut file =
+        File::open(path).map_err(|e| format!("无法打开冻结包 {}：{e}", path.display()))?;
     let mut magic = [0_u8; 2];
     let n = file.read(&mut magic).map_err(|e| e.to_string())?;
     drop(file);
@@ -1868,7 +1893,9 @@ mod tests {
         };
         {
             let initial = FrozenSourceStore::open(&path);
-            initial.put_unidic(&prepared, &routing, &source, None).unwrap();
+            initial
+                .put_unidic(&prepared, &routing, &source, None)
+                .unwrap();
         }
         let reopened = FrozenSourceStore::open(&path);
         // 先以只读方式触发连接缓存，再写入新单元验证可正常升级为读写连接
@@ -1907,7 +1934,9 @@ mod tests {
         source2.tokens[0].surface = "彼女".into();
         source2.tokens[0].char_range = [0, 2];
         source2.tokens[0].byte_range = [0, 6];
-        reopened.put_unidic(&prepared2, &routing2, &source2, None).unwrap();
+        reopened
+            .put_unidic(&prepared2, &routing2, &source2, None)
+            .unwrap();
         assert_eq!(reopened.stats().unwrap().unidic_count, 2);
         drop(reopened);
         let _ = fs::remove_file(&path);
