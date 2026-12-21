@@ -1,7 +1,17 @@
 //! SQLite 模式定义、历史版本迁移、连接与读写事务管理。
 use super::*;
 
-pub(super) const SCHEMA_VERSION: i64 = 14;
+pub(super) const SCHEMA_VERSION: i64 = 15;
+const SLOT_QUOTAS_TABLE: &str = "CREATE TABLE IF NOT EXISTS slot_quotas(
+  category TEXT NOT NULL,
+  sense TEXT NOT NULL,
+  target INTEGER,
+  min_floor INTEGER NOT NULL DEFAULT 0,
+  synthetic_cap REAL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY(category, sense)
+);";
+
 const EXAMPLES: &str = "CREATE TABLE IF NOT EXISTS rule_additions(
     sample_id INTEGER PRIMARY KEY REFERENCES samples(id) ON DELETE CASCADE
 );
@@ -186,6 +196,7 @@ pub(super) fn create_fresh_schema(db: &Connection) -> Result<()> {
 pub(super) fn create_indexes_and_views(db: &Connection) -> Result<()> {
     db.execute_batch(EXAMPLES)?;
     db.execute_batch(MODEL_TABLES)?;
+    db.execute_batch(SLOT_QUOTAS_TABLE)?;
     db.execute_batch(
         "
         CREATE TABLE IF NOT EXISTS chat_batches (
@@ -565,10 +576,11 @@ pub(super) fn ensure_schema(db: &mut Connection, path: &std::path::Path) -> Resu
     if user_ver == SCHEMA_VERSION {
         return Ok(());
     }
-    if matches!(user_ver, 11 | 12 | 13) {
+    if matches!(user_ver, 11 | 12 | 13 | 14) {
         let tx = db.transaction()?;
         tx.execute_batch(EXAMPLES)?;
         tx.execute_batch(MODEL_TABLES)?;
+        tx.execute_batch(SLOT_QUOTAS_TABLE)?;
         tx.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         tx.commit()?;
         return Ok(());

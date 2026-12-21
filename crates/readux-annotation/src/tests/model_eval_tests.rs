@@ -171,3 +171,114 @@ fn onnx_model_eval_audit_and_two_round_compare() {
     assert_eq!(preds["102"]["compare"]["pred_option"].as_str(), Some("loc"));
     let _ = std::fs::remove_file(&db_path);
 }
+
+
+#[test]
+fn slot_quotas_and_al_quota_draw_prioritize_scarce_slots() {
+    let db_path = std::env::temp_dir().join(format!("readux_slot_quota_test_{}.sqlite", std::process::id()));
+    let _ = std::fs::remove_file(&db_path);
+    let work = Workspace::new(db_path.clone());
+    work.open("book1", "家で本を読む。").unwrap();
+    work.register("book1", "作者A", "现代小说", "train").unwrap();
+
+    // 101: 已确认多数类 loc；102/103/104: 待标样本
+    seed_sample(&work, "book1", 101, "d1");
+    seed_sample(&work, "book1", 102, "d2");
+    seed_sample(&work, "book1", 103, "d3");
+    seed_sample(&work, "book1", 104, "d4");
+    work.review("book1", 101, "confirmed", Some("loc".into()), None, "").unwrap();
+
+    // 手动设定槽位配额：loc 目标 1（已饱和），means 目标 10（高缺口）
+    work.set_slot_quota("で", "loc", Some(1), Some(0), None).unwrap();
+    let quotas = work.set_slot_quota("で", "means", Some(10), Some(5), None).unwrap();
+    assert_eq!(quotas.as_array().unwrap().len(), 2);
+
+    // training_stats 应返回 slot_quotas
+    let stats = work.training_stats(&[]).unwrap();
+    let sq = stats["slot_quotas"].as_array().unwrap();
+    assert_eq!(sq.len(), 2);
+
+    // 登记模型预测：
+    // 102: 高置信多数类 loc (conf=0.95) -> 应被显著压低
+    // 103: 高概率指向缺口槽位 means (0.80) -> 应排第 1
+    // 104: 边界低 margin (0.55/0.45) -> 应排第 2
+    work.register_onnx_model("sha_q", "round4", "sys1:r4", "/tmp/r4").unwrap();
+    work.save_model_predictions(
+        "sha_q",
+        &[
+            ModelPredictionInput {
+                sample_id: 102,
+                pred_option: "loc".into(),
+                confidence: 0.95,
+                second_option: Some("means".into()),
+                margin: 0.90,
+                scores_json: r#"{"loc":0.95,"means":0.05}"#.into(),
+                disagree_rule: false,
+                disagree_label: false,
+            },
+            ModelPredictionInput {
+                sample_id: 103,
+                pred_option: "means".into(),
+                confidence: 0.80,
+                second_option: Some("loc".into()),
+                margin: 0.60,
+                scores_json: r#"{"loc":0.20,"means":0.80}"#.into(),
+                disagree_rule: true,
+                disagree_label: false,
+            },
+            ModelPredictionInput {
+                sample_id: 104,
+                pred_option: "loc".into(),
+                confidence: 0.55,
+                second_option: Some("means".into()),
+                margin: 0.10,
+                scores_json: r#"{"loc":0.55,"means":0.45}"#.into(),
+                disagree_rule: false,
+                disagree_label: false,
+            },
+        ],
+    )
+    .unwrap();
+
+    let drawn = work
+        .training_draw(
+            &json!({
+                "mode": "al_quota_draw",
+                "category": "で",
+                "amount": 2,
+                "books": [],
+                "modelSha": "sha_q",
+                "senseGoals": { "loc": 1, "means": 10 }
+            }),
+            &json!({}),
+        )
+        .unwrap();
+    let ids: Vec<i64> = drawn
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["id"].as_i64().unwrap())
+        .collect();
+    assert_eq!(ids, vec![103, 104]);
+
+    // 无模型扫描缓存时也能正常退化抽样
+    let drawn_fb = work
+        .training_draw(
+            &json!({
+                "mode": "al_quota_draw",
+                "category": "で",
+                "amount": 2,
+                "books": [],
+                "modelSha": "",
+                "senseGoals": { "loc": 1, "means": 10 }
+            }),
+            &json!({}),
+        )
+        .unwrap();
+    assert_eq!(drawn_fb.as_array().unwrap().len(), 2);
+
+    // 清空配额应从表里删除
+    let after_clear = work.set_slot_quota("で", "loc", None, Some(0), None).unwrap();
+    assert_eq!(after_clear.as_array().unwrap().len(), 1);
+    let _ = std::fs::remove_file(&db_path);
+}

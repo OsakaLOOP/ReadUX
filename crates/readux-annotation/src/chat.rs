@@ -151,6 +151,62 @@ fn snapshot(s: &Value) -> Result<Value> {
 }
 
 impl Workspace {
+    pub fn set_slot_quota(
+        &self,
+        category: &str,
+        sense: &str,
+        target: Option<i64>,
+        min_floor: Option<i64>,
+        synthetic_cap: Option<f64>,
+    ) -> Result<Value> {
+        let cat = category.trim();
+        let sn = sense.trim();
+        if cat.is_empty() || sn.is_empty() {
+            return Err("缺少条目或义项标识".into());
+        }
+        let now = now_epoch_secs();
+        self.with_write_db(|db| {
+            let floor = min_floor.unwrap_or(0).max(0);
+            let cap = synthetic_cap.map(|v| v.clamp(0.0, 1.0));
+            if target.is_none() && floor == 0 && cap.is_none() {
+                db.execute(
+                    "DELETE FROM slot_quotas WHERE category=?1 AND sense=?2",
+                    params![cat, sn],
+                )?;
+            } else {
+                let t = target.map(|v| v.max(0));
+                db.execute(
+                    "INSERT INTO slot_quotas(category, sense, target, min_floor, synthetic_cap, updated_at)
+                     VALUES(?1, ?2, ?3, ?4, ?5, ?6)
+                     ON CONFLICT(category, sense) DO UPDATE SET
+                       target=excluded.target,
+                       min_floor=excluded.min_floor,
+                       synthetic_cap=excluded.synthetic_cap,
+                       updated_at=excluded.updated_at",
+                    params![cat, sn, t, floor, cap, now],
+                )?;
+            }
+            Ok(Value::Array(Self::read_slot_quotas(db)?))
+        })
+    }
+
+    fn read_slot_quotas(db: &Connection) -> rusqlite::Result<Vec<Value>> {
+        let mut q = db.prepare(
+            "SELECT category, sense, target, min_floor, synthetic_cap, updated_at FROM slot_quotas",
+        )?;
+        let rows = q.query_map([], |r| {
+            Ok(json!({
+                "category": r.get::<_, String>(0)?,
+                "sense": r.get::<_, String>(1)?,
+                "target": r.get::<_, Option<i64>>(2)?,
+                "min_floor": r.get::<_, i64>(3)?,
+                "synthetic_cap": r.get::<_, Option<f64>>(4)?,
+                "updated_at": r.get::<_, i64>(5)?,
+            }))
+        })?;
+        rows.collect()
+    }
+
     pub fn set_period(&self, book: &str, period: &str) -> Result<()> {
         self.with_write_db(|db| {
             db.execute(
@@ -222,7 +278,8 @@ impl Workspace {
                     }))
                 })?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
-            Ok(json!({"counts": counts, "batches": batches}))
+            let slot_quotas = Self::read_slot_quotas(db)?;
+            Ok(json!({"counts": counts, "batches": batches, "slot_quotas": slot_quotas}))
         })
     }
 
@@ -238,7 +295,7 @@ impl Workspace {
         let rule = field("rule");
         let condition = match mode {
             "browse" => "1",
-            "chat" | "pilot" | "synthesis" | "al_boundary" | "al_rare_hunt" => AVAILABLE,
+            "chat" | "pilot" | "synthesis" | "al_boundary" | "al_rare_hunt" | "al_quota_draw" => AVAILABLE,
             "audit" | "uncertain" => "pool.status='confirmed' AND pool.provenance='llm_synth'",
             "doubt" => "pool.status='doubt' AND pool.model LIKE 'chat:%' AND pool.reason NOT LIKE 'X：%'",
             "exclude" => "pool.status='doubt' AND pool.model LIKE 'chat:%' AND pool.reason LIKE 'X：%'",
@@ -402,7 +459,125 @@ impl Workspace {
 
         self.with_write_db(|db| {
             let tx = db.transaction()?;
-            let ids = if matches!(mode, "al_boundary" | "al_rare_hunt") {
+            let ids = if mode == "al_quota_draw" {
+                // 基于槽位缺口向量的联合主动抽样：优先捞高缺口槽位或低 margin 边界样本，抑制已饱和多数类。
+                let mut goals: HashMap<String, f64> = HashMap::new();
+                if let Some(obj) = req.get("senseGoals").and_then(|v| v.as_object()) {
+                    for (k, v) in obj {
+                        if let Some(g) = v.as_f64().filter(|x| *x > 0.0) {
+                            goals.insert(k.clone(), g);
+                        }
+                    }
+                }
+                {
+                    let mut sq = tx.prepare(
+                        "SELECT sense, target, min_floor FROM slot_quotas WHERE category=?1",
+                    )?;
+                    let mut srows = sq.query([category])?;
+                    while let Some(r) = srows.next()? {
+                        let s: String = r.get(0)?;
+                        let t: Option<i64> = r.get(1)?;
+                        let fl: i64 = r.get(2)?;
+                        let eff = t.unwrap_or(0).max(fl);
+                        if eff > 0 {
+                            goals.insert(s, eff as f64);
+                        }
+                    }
+                }
+                let mut done_by_sense: HashMap<String, f64> = HashMap::new();
+                {
+                    let mut dq = tx.prepare(&format!(
+                        "{EVAL_HASHES_CTE}
+                         SELECT pool.selected, count(*) FROM pool
+                         LEFT JOIN eval_hashes eh ON eh.sentence_hash = pool.sentence_hash
+                         WHERE {TRAIN_NO_EVAL_OVERLAP} AND pool.category=?1 AND pool.status='confirmed' AND pool.selected IS NOT NULL
+                         GROUP BY pool.selected"
+                    ))?;
+                    let mut drows = dq.query([category])?;
+                    while let Some(r) = drows.next()? {
+                        done_by_sense.insert(r.get::<_, String>(0)?, r.get::<_, i64>(1)? as f64);
+                    }
+                }
+                let mut need: HashMap<String, f64> = HashMap::new();
+                for (s, &g) in &goals {
+                    let d = *done_by_sense.get(s).unwrap_or(&0.0);
+                    need.insert(s.clone(), ((g - d).max(0.0) / g.max(1.0)).clamp(0.0, 1.0));
+                }
+                let has_any_need = need.values().any(|&v| v > 0.0);
+                let mut scored: Vec<(f64, i64)> = Vec::new();
+                if !model_sha.trim().is_empty() {
+                    let mut al_params = browse_sql_params.clone();
+                    al_params.push(rusqlite::types::Value::Text(model_sha.trim().to_owned()));
+                    let sql = format!(
+                        "{EVAL_HASHES_CTE}
+                         SELECT pool.id, mp.scores_json, mp.margin, mp.pred_option, mp.confidence
+                         FROM pool
+                         LEFT JOIN eval_hashes eh ON eh.sentence_hash = pool.sentence_hash
+                         JOIN model_predictions mp ON mp.sample_id = pool.id
+                         WHERE {TRAIN_NO_EVAL_OVERLAP} AND {extra_filter} AND mp.model_sha256 = ?"
+                    );
+                    let mut q = tx.prepare(&sql)?;
+                    let mut rows = q.query(rusqlite::params_from_iter(al_params.iter()))?;
+                    while let Some(r) = rows.next()? {
+                        let id: i64 = r.get(0)?;
+                        let scores_str: String = r.get(1)?;
+                        let margin: f64 = r.get(2)?;
+                        let pred_opt: String = r.get(3)?;
+                        let conf: f64 = r.get(4)?;
+                        let scores: HashMap<String, f64> = serde_json::from_str(&scores_str).unwrap_or_default();
+                        let mut expected_need = 0.0f64;
+                        for (s, p) in &scores {
+                            let w = need.get(s).copied().unwrap_or(if has_any_need { 0.0 } else { 0.5 });
+                            expected_need += w * (*p);
+                        }
+                        let mut priority = expected_need + 0.25 * (1.0 - margin.clamp(0.0, 1.0));
+                        let pred_saturated = has_any_need && need.get(&pred_opt).copied().unwrap_or(0.0) <= 0.0;
+                        if pred_saturated && conf >= 0.90 {
+                            priority *= 0.15;
+                        }
+                        scored.push((priority, id));
+                    }
+                    scored.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+                    scored.truncate(limit as usize);
+                }
+                if !scored.is_empty() {
+                    scored.into_iter().map(|(_, id)| id).collect()
+                } else {
+                    // 无模型扫描缓存时：跳过规则默认即落在已饱和槽位的样本，优先抽取非饱和候选
+                    let saturated: HashSet<String> = if has_any_need {
+                        need.iter().filter(|(_, &v)| v <= 0.0).map(|(k, _)| k.clone()).collect()
+                    } else {
+                        HashSet::new()
+                    };
+                    let sql = format!(
+                        "{EVAL_HASHES_CTE}
+                         SELECT pool.id, pool.fallback_option FROM pool
+                         LEFT JOIN eval_hashes eh ON eh.sentence_hash = pool.sentence_hash
+                         WHERE {TRAIN_NO_EVAL_OVERLAP} AND {extra_filter}
+                         ORDER BY random()"
+                    );
+                    let mut q = tx.prepare(&sql)?;
+                    let mut rows = q.query(rusqlite::params_from_iter(browse_sql_params.iter()))?;
+                    let mut primary = Vec::new();
+                    let mut secondary = Vec::new();
+                    while let Some(r) = rows.next()? {
+                        let id: i64 = r.get(0)?;
+                        let fb: Option<String> = r.get(1)?;
+                        if fb.as_deref().is_some_and(|f| saturated.contains(f)) {
+                            secondary.push(id);
+                        } else {
+                            primary.push(id);
+                        }
+                        if primary.len() >= limit as usize {
+                            break;
+                        }
+                    }
+                    if primary.len() < limit as usize {
+                        primary.extend(secondary.into_iter().take(limit as usize - primary.len()));
+                    }
+                    primary
+                }
+            } else if matches!(mode, "al_boundary" | "al_rare_hunt") {
                 if model_sha.trim().is_empty() {
                     return Err("请先选择并扫描本地 ONNX 模型".into());
                 }
@@ -413,8 +588,8 @@ impl Workspace {
                         "{EVAL_HASHES_CTE}
                          SELECT pool.id FROM pool
                          LEFT JOIN eval_hashes eh ON eh.sentence_hash = pool.sentence_hash
-                         JOIN model_predictions mp ON mp.sample_id = pool.id AND mp.model_sha256 = ?
-                         WHERE {TRAIN_NO_EVAL_OVERLAP} AND {extra_filter}
+                         JOIN model_predictions mp ON mp.sample_id = pool.id
+                         WHERE {TRAIN_NO_EVAL_OVERLAP} AND {extra_filter} AND mp.model_sha256 = ?
                          ORDER BY mp.margin ASC, random() LIMIT {limit}"
                     )
                 } else {
@@ -428,8 +603,8 @@ impl Workspace {
                         "{EVAL_HASHES_CTE}
                          SELECT pool.id FROM pool
                          LEFT JOIN eval_hashes eh ON eh.sentence_hash = pool.sentence_hash
-                         JOIN model_predictions mp ON mp.sample_id = pool.id AND mp.model_sha256 = ?
-                         WHERE {TRAIN_NO_EVAL_OVERLAP} AND {extra_filter}
+                         JOIN model_predictions mp ON mp.sample_id = pool.id
+                         WHERE {TRAIN_NO_EVAL_OVERLAP} AND {extra_filter} AND mp.model_sha256 = ?
                          ORDER BY coalesce(cast(json_extract(mp.scores_json, ?) as real), 0.0) DESC, random() LIMIT {limit}"
                     )
                 };

@@ -173,6 +173,16 @@ pub(crate) enum Action {
         compare_sha256: Option<String>,
         ids: Vec<i64>,
     },
+    SlotQuota {
+        category: String,
+        sense: String,
+        #[serde(default)]
+        target: Option<i64>,
+        #[serde(default)]
+        min_floor: Option<i64>,
+        #[serde(default)]
+        synthetic_cap: Option<f64>,
+    },
     ModelRuntimeGet,
     ModelRuntimeSet {
         #[serde(default)]
@@ -754,6 +764,13 @@ pub(crate) async fn annotation_request(
                     compare_sha256,
                     ids,
                 } => work.model_predictions_for_ids(&sha256, compare_sha256.as_deref(), &ids),
+                Action::SlotQuota {
+                    category,
+                    sense,
+                    target,
+                    min_floor,
+                    synthetic_cap,
+                } => work.set_slot_quota(&category, &sense, target, min_floor, synthetic_cap),
                 Action::ModelRuntimeGet => Ok(ort_runtime_status_json(&app)),
                 Action::ModelRuntimeSet { path, clear } => {
                     if clear {

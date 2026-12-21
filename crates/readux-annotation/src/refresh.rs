@@ -987,11 +987,11 @@ impl Workspace {
             // 已分流的疑问退出复核队列。规则重新命中时沿用原记录，恢复疑问状态。
             let mut mark_unmatched = tx.prepare_cached(
                 "UPDATE samples SET stale=CASE WHEN ?1 IS NULL THEN 2 ELSE stale END,
-                 archived=(status='doubt' AND ?1 IS NOT NULL),
-                 archive_reason=CASE WHEN status='doubt' AND ?1 IS NOT NULL THEN 'suppressed' END,
+                 archived=CASE WHEN ?1 IS NOT NULL THEN 1 ELSE archived END,
+                 archive_reason=CASE WHEN ?1 IS NOT NULL THEN 'suppressed' ELSE archive_reason END,
                  suppressed_by=?1, updated_at=?2 WHERE id=?3
                  AND (suppressed_by IS NOT ?1 OR (?1 IS NULL AND stale!=2)
-                      OR (status='doubt' AND ?1 IS NOT NULL AND archived=0))",
+                      OR (?1 IS NOT NULL AND archived=0))",
             )?;
             for (anchor, old) in existing_by_anchor {
                 if !old.edited {

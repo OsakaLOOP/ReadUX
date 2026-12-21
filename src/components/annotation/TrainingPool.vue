@@ -9,7 +9,8 @@ import type { AnnotationRow, OverviewBook, AnnotationDetail, Status } from "./mo
 interface Count { category: string; sense: string; kind: string; status: string; channel: string; n: number; synthetic: number }
 interface Batch { id: number; category: string; model: string; remaining: number; revision: number }
 interface Item { id: number; number: number; choices: Record<string, string[]>; prev: string; text: string; next: string; head: string }
-interface Stats { counts: Count[]; batches: Batch[] }
+interface SlotQuotaRow { category: string; sense: string; target: number | null; min_floor: number; synthetic_cap: number | null }
+interface Stats { counts: Count[]; batches: Batch[]; slot_quotas?: SlotQuotaRow[] }
 const props = defineProps<{
   apiKey: string;
   activeModelSha?: string;
@@ -184,12 +185,16 @@ const plans = computed(() => {
     const count = (kind: string, sense?: string) => counts.reduce((n, c) =>
       n + (c.kind === kind && (!sense || c.sense === sense) ? c.n : 0), 0);
     const senses = category === "passive_potential" ? voice : getConstructionEntry(category)?.senses ?? [];
+    const slotMap = new Map((stats.value.slot_quotas ?? []).filter(q => q.category === category).map(q => [q.sense, q]));
     const slots = senses.map(({ id, title }, i) => {
-      const goal = Math.floor(target / senses.length) + Number(i < target % senses.length);
+      const evenGoal = Math.floor(target / senses.length) + Number(i < target % senses.length);
+      const custom = slotMap.get(id);
+      const minFloor = custom?.min_floor ?? 0;
+      const goal = custom?.target != null ? Math.max(custom.target, minFloor) : Math.max(evenGoal, minFloor);
       const human = count("human", id), chat = count("chat", id), api = count("api", id), other = count("other", id);
       const done = human + chat + api + other;
       const synthetic = counts.reduce((n,c) => n + (c.sense === id && c.status === "confirmed" ? c.synthetic : 0), 0);
-      return { id, title, goal, human, chat, api, other, done, synthetic, gap: Math.max(0, goal - done) };
+      return { id, title, goal, evenGoal, minFloor, isCustom: custom?.target != null || minFloor > 0, human, chat, api, other, done, synthetic, gap: Math.max(0, goal - done) };
     });
     const done = counts.reduce((n,c) => n + (c.status === "confirmed" ? c.n : 0), 0);
     const reserved = count("reserved"), available = count("available");
@@ -203,6 +208,32 @@ const plans = computed(() => {
 const current = computed(() => plans.value.find(p => p.category === entry.value) ?? plans.value[0]);
 const period = computed(() => plans.value.filter(p => !paused.value.includes(p.category))
   .reduce((a,p) => ({ target:a.target+p.target, gap:a.gap+p.gap }), {target:0,gap:0}));
+async function saveSlotQuota(category: string, sense: string, targetVal: number | null, minFloor = 0) {
+  const rows = await props.call<SlotQuotaRow[]>("slot_quota", {
+    category,
+    sense,
+    target: targetVal === null ? null : Math.max(0, Math.floor(targetVal)),
+    min_floor: Math.max(0, Math.floor(minFloor)),
+    synthetic_cap: null,
+  });
+  stats.value = { ...stats.value, slot_quotas: rows };
+}
+async function applyFloorPreset(floor: number) {
+  const plan = current.value;
+  if (!plan) return;
+  for (const s of plan.slots) {
+    await saveSlotQuota(plan.category, s.id, Math.max(floor, s.goal), floor);
+  }
+  message.value = `已为 ${categoryName(plan.category)} 设置各义项保底 ${floor}`;
+}
+async function resetEntrySlotQuotas() {
+  const plan = current.value;
+  if (!plan) return;
+  for (const s of plan.slots) {
+    await saveSlotQuota(plan.category, s.id, null, 0);
+  }
+  message.value = `已恢复 ${categoryName(plan.category)} 为均分目标`;
+}
 const sampleSense = ref("");
 const sampleAmount = ref(10);
 const sampleStyle = ref("叙述、说明和日常对话");
@@ -222,7 +253,7 @@ const prompt = computed(() => {
     "请区分以下义项，确保上下文能明确排除其他解释。",
     ...current.value.slots.map(s => (s.id === sampleSense.value ? "目标 " : "对照 ") + s.title + " " +
       (senses?.find(o => o.id === s.id)?.generic || "")),
-    "变换谓语、句式和场景。避免仅替换名词，难以自然表达时可少写。",
+    "变换谓语、句式和场景，避免依赖单一词面或人物身份线索；尽量构造与对照义项形成最小对立的语境，避免仅替换名词，难以自然表达时可少写。",
     "只返回 TSV，每行四列，依次为前句、本句、后句、中文判断依据。使用制表符分隔，前后句可留空。各句带句末标点。",
     "仅在本句用【】标出目标表达的完整范围一次。省略表头、编号和代码围栏。",
   ].filter(Boolean).join("\n");
@@ -368,7 +399,7 @@ function draw(mode: string, opts?: { batches?: number; category?: string; model?
       keyword: props.query.trim(),
       model: targetModel,
       modelSha: props.activeModelSha ?? "",
-      targetSense: targetSense.value,
+      targetSense: targetSense.value, senseGoals: Object.fromEntries((plans.value.find(p => p.category === targetCategory)?.slots ?? []).map(s => [s.id, s.goal])),
       includeRows: true,
     };
     const result = await props.call<(Opened & Batch) | MultiDrawResult | AnnotationRow[]>("training_draw", { draw: drawPayload });
@@ -508,6 +539,7 @@ async function readAutoFile() {
         <option value="chat">对话标注</option>
         <option value="pilot">人工标注</option>
         <option value="synthesis">API 生成</option>
+        <option value="al_quota_draw">按缺口联合抽样</option>
         <option v-if="activeModelSha" value="al_boundary">模型最拿不准</option>
         <option v-if="activeModelSha" value="al_rare_hunt">按模型捞目标义项</option>
         <option value="uncertain">低置信复核</option>
@@ -664,6 +696,8 @@ async function readAutoFile() {
         <div class="tools compact">
           <strong>{{ categoryName(entry) }} · 按来源分布</strong>
           <button @click="togglePause(entry)">{{ paused.includes(entry) ? '恢复本期' : '暂缓' }}</button>
+          <button :disabled="locked" @click="perform(() => applyFloorPreset(80))">各义项保底 80</button>
+          <button :disabled="locked" @click="perform(resetEntrySlotQuotas)">恢复均分</button>
           <button @click="select(entry,'review','','','','synthetic')">合成待审 {{ current.review }}</button>
           <button @click="select(entry,'confirmed','','','human')">人工 {{ current.humanDone }}</button>
           <button @click="select(entry,'confirmed','','','chat')">对话 {{ current.chatDone }}</button>
@@ -675,7 +709,18 @@ async function readAutoFile() {
             <td><button @click="select(entry,'confirmed','',s.id)">{{ s.title }}</button></td>
             <td v-for="channel in (['human','chat','api','other'] as const)" :key="channel"><button @click="select(entry,'confirmed','',s.id,channel)">{{ s[channel] }}</button></td>
             <td><button @click="select(entry,'confirmed','',s.id,'','synthetic')">{{ s.synthetic }}</button></td>
-            <td>{{ s.goal }}</td><td>{{ s.gap }}</td>
+            <td>
+              <input
+                type="number"
+                min="0"
+                class="slot-goal-input"
+                :class="{ custom: s.isCustom }"
+                :value="s.goal"
+                :title="s.isCustom ? `手动目标（均分参考 ${s.evenGoal}）` : '默认均分，输入数字即可覆盖'"
+                @change="perform(() => saveSlotQuota(entry, s.id, ($event.target as HTMLInputElement).value === '' ? null : Number(($event.target as HTMLInputElement).value), 0))"
+              />
+            </td>
+            <td>{{ s.gap }}</td>
             <td><button :disabled="locked" @click="perform(() => compose(s.id))">合成</button></td>
           </tr></tbody>
         </table>
@@ -774,4 +819,6 @@ fieldset input { max-width:100%; }
 .book-checks { max-height: 220px; overflow: auto; }
 .muted-msg { margin: 8px 0 0; color: var(--text-secondary); }
 .grow { flex: 1; }
+.slot-goal-input { width: 60px; padding: 2px 5px; font-size: 12px; }
+.slot-goal-input.custom { border-color: var(--accent-color); color: var(--accent-color); font-weight: 600; }
 </style>

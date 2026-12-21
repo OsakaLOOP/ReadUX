@@ -125,6 +125,24 @@ impl Workspace {
         let sense = field("sense");
         let method = field("method");
         let model = field("model");
+        let mut existing_keys: std::collections::HashSet<(i64, usize, usize)> = self.with_read_db(|db| {
+            let mut q = db.prepare(
+                "SELECT s.sentence_hash, sp.point FROM samples s
+                 JOIN sample_payloads sp ON sp.sample_id = s.id
+                 WHERE s.archived = 0 AND s.category = ?1 AND s.sentence_hash IS NOT NULL",
+            )?;
+            let mut set = std::collections::HashSet::new();
+            let mut rows = q.query([category])?;
+            while let Some(r) = rows.next()? {
+                let h: i64 = r.get(0)?;
+                let blob: Vec<u8> = r.get(1)?;
+                if let Ok(pt) = rmp_serde::from_slice::<readux_nlp::disambiguation::DecisionPoint>(&blob) {
+                    let [a, b] = pt.target_char_range;
+                    set.insert((h, a, b));
+                }
+            }
+            Ok(set)
+        })?;
         let mut accepted = Vec::new();
         let mut errors = Vec::new();
         for (i, line) in field("text").lines().enumerate() {
@@ -132,7 +150,23 @@ impl Workspace {
                 continue;
             }
             match analyze_example(service, line, category, sense) {
-                Ok((out, reason)) => accepted.push((line, out, reason)),
+                Ok((out, reason)) => {
+                    let rec = &out.disambiguation.decisions[0];
+                    let sent_idx = rec.point.logical_sentence_idx;
+                    let sent_text = out
+                        .disambiguation
+                        .sentences
+                        .get(sent_idx)
+                        .map(|s| s.sentence_text.as_str())
+                        .unwrap_or(out.text.as_str());
+                    let sent_hash = dataset::hash_sentence_64(&dataset::normalize_sentence_key(sent_text));
+                    let [a, b] = rec.point.target_char_range;
+                    if !existing_keys.insert((sent_hash, a, b)) {
+                        errors.push(json!({"line":line,"number":i+1,"error":"库中或本批已存在相同句子与目标区间，已跳过重复"}));
+                        continue;
+                    }
+                    accepted.push((line, out, reason));
+                }
                 Err(e) => errors.push(json!({"line":line,"number":i+1,"error":e.to_string()})),
             }
         }
