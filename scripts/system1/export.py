@@ -164,7 +164,7 @@ def optimize_onnx_offline(src_path, dst_path):
     import onnxruntime as ort
     try:
         opts = ort.SessionOptions()
-        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_EXTENDED
+        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
         opts.optimized_model_filepath = str(dst_path)
         ort.InferenceSession(str(src_path), opts, providers=["CPUExecutionProvider"])
         if dst_path.exists() and dst_path.stat().st_size > 0:
@@ -230,12 +230,25 @@ def export(
                 shutil.copy2(ready_path, Path(fp32_dir) / (name + ".onnx"))
             dst = directory / (name + ".onnx")
             if do_quant:
-                quantize_dynamic(
-                    ready_path,
-                    dst,
-                    weight_type=QuantType.QInt8,
-                    op_types_to_quantize=["MatMul", "Gemm", "Gather"],
-                )
+                import onnx
+                quant_opts = {"DefaultTensorType": onnx.TensorProto.FLOAT}
+                try:
+                    quantize_dynamic(
+                        ready_path,
+                        dst,
+                        weight_type=QuantType.QInt8,
+                        op_types_to_quantize=["MatMul", "Gemm", "Gather"],
+                        extra_options=quant_opts,
+                    )
+                except Exception as exc:
+                    print(f"优化图量化回退至原始图 ({name}): {exc}", flush=True)
+                    quantize_dynamic(
+                        raw_path,
+                        dst,
+                        weight_type=QuantType.QInt8,
+                        op_types_to_quantize=["MatMul", "Gemm", "Gather"],
+                        extra_options=quant_opts,
+                    )
             else:
                 shutil.copy2(ready_path, dst)
     manifest = dict(
