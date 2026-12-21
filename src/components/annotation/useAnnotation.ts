@@ -1883,6 +1883,25 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     }
   }
 
+  async function renameOnnxModel(sha256: string, name: string) {
+    if (!guardWritable()) return false;
+    const trimmed = name.trim();
+    if (!trimmed) return false;
+    error.value = "";
+    try {
+      await invoke("annotation_request", {
+        book: "",
+        request: { action: "model_rename", sha256, name: trimmed },
+      });
+      await loadOnnxModels();
+      message.value = `已将模型重命名为「${trimmed}」`;
+      return true;
+    } catch (e) {
+      error.value = String(e);
+      return false;
+    }
+  }
+
   async function scanOnnxModel(opts: {
     scope?: "confirmed" | "all";
     bookOnly?: boolean;
@@ -2202,6 +2221,6 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
     setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, openLlmDialog, copyLlmExport, saveLlmExport, go,
     onnxModels, onnxRuntime, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
-    loadOnnxModels, loadOnnxRuntime, pickOnnxRuntime, clearOnnxRuntime, importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, fetchOnnxPredsForRows, auditOnnxSample,
+    loadOnnxModels, loadOnnxRuntime, pickOnnxRuntime, clearOnnxRuntime, importOnnxModel, deleteOnnxModel, renameOnnxModel, scanOnnxModel, loadOnnxSummary, fetchOnnxPredsForRows, auditOnnxSample,
   };
 }

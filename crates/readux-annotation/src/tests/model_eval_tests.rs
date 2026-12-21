@@ -282,3 +282,28 @@ fn slot_quotas_and_al_quota_draw_prioritize_scarce_slots() {
     assert_eq!(after_clear.as_array().unwrap().len(), 1);
     let _ = std::fs::remove_file(&db_path);
 }
+
+
+#[test]
+fn register_onnx_model_disambiguates_duplicate_names_and_supports_rename() {
+    let db_path = std::env::temp_dir().join(format!("readux_model_name_test_{}.sqlite", std::process::id()));
+    let _ = std::fs::remove_file(&db_path);
+    let work = Workspace::new(db_path.clone());
+
+    let m1 = work.register_onnx_model("abcdef123456", "system1_v1", "sys1:r1", "/tmp/m1").unwrap();
+    assert_eq!(m1["name"].as_str(), Some("system1_v1"));
+
+    // 同名不同哈希应自动追加短哈希，避免重名无法分辨
+    let m2 = work.register_onnx_model("987654fedcba", "system1_v1", "sys1:r2", "/tmp/m2").unwrap();
+    assert_eq!(m2["name"].as_str(), Some("system1_v1 (987654)"));
+
+    // 支持手动重命名
+    let renamed = work.rename_onnx_model("987654fedcba", "v2-双向256").unwrap();
+    assert_eq!(renamed["name"].as_str(), Some("v2-双向256"));
+
+    // 同一哈希再次导入目录时保留已改好的自定义名称
+    let m2_again = work.register_onnx_model("987654fedcba", "system1_v1", "sys1:r2", "/tmp/m2_new").unwrap();
+    assert_eq!(m2_again["name"].as_str(), Some("v2-双向256"));
+
+    let _ = std::fs::remove_file(&db_path);
+}
