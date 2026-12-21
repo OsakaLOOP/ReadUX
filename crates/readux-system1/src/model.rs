@@ -64,8 +64,70 @@ impl Encoded {
     }
 }
 
+pub fn onnxruntime_lib_filename() -> String {
+    format!(
+        "{}onnxruntime{}",
+        std::env::consts::DLL_PREFIX,
+        std::env::consts::DLL_SUFFIX
+    )
+}
+
+pub fn resolve_onnxruntime_dylib(
+    model_dir: Option<&Path>,
+    explicit: Option<&Path>,
+    extra_dirs: &[std::path::PathBuf],
+) -> Option<std::path::PathBuf> {
+    if let Some(p) = explicit {
+        if !p.as_os_str().is_empty() && p.is_file() {
+            return Some(p.to_path_buf());
+        }
+    }
+    if let Some(env) = std::env::var_os("ORT_DYLIB_PATH") {
+        let p = std::path::PathBuf::from(env);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    let name = onnxruntime_lib_filename();
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(md) = model_dir {
+        dirs.push(md.to_path_buf());
+        if let Some(parent) = md.parent() {
+            dirs.push(parent.to_path_buf());
+        }
+    }
+    for d in extra_dirs {
+        dirs.push(d.clone());
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(exe_dir) = exe.parent() {
+            dirs.push(exe_dir.to_path_buf());
+            dirs.push(exe_dir.join("resources"));
+        }
+    }
+    if let Some(path_var) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&path_var));
+    }
+    for d in dirs {
+        let cand = d.join(&name);
+        if cand.is_file() {
+            return Some(cand);
+        }
+    }
+    None
+}
+
 impl Model {
     pub fn open(dir: &Path, repair: bool) -> Result<Self> {
+        Self::open_with_dylib(dir, repair, None, &[])
+    }
+
+    pub fn open_with_dylib(
+        dir: &Path,
+        repair: bool,
+        explicit_dylib: Option<&Path>,
+        extra_dirs: &[std::path::PathBuf],
+    ) -> Result<Self> {
         let mut digest = Sha256::new();
         let mut read = |file: &str| -> Result<Vec<u8>> {
             let data = std::fs::read(dir.join(file)).map_err(|e| format!("{file}: {e}"))?;
@@ -101,18 +163,12 @@ impl Model {
         {
             return Err("System 1 分词器词表或起始符无效".into());
         }
-        let lib = std::env::var_os("ORT_DYLIB_PATH")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| {
-                dir.join(format!(
-                    "{}onnxruntime{}",
-                    std::env::consts::DLL_PREFIX,
-                    std::env::consts::DLL_SUFFIX
-                ))
-            });
-        if !lib.is_file() {
-            return Err(format!("找不到 ONNX Runtime 动态库 {}", lib.display()));
-        }
+        let lib = resolve_onnxruntime_dylib(Some(dir), explicit_dylib, extra_dirs).ok_or_else(|| {
+            format!(
+                "找不到 ONNX Runtime 动态库（{}）。请在「模型与对比」中选择动态库路径、设置环境变量 ORT_DYLIB_PATH，或将其放到程序目录 / 模型目录",
+                onnxruntime_lib_filename()
+            )
+        })?;
         ort::init_from(lib.to_string_lossy())
             .with_name("ReadUX")
             .commit()
@@ -337,5 +393,50 @@ impl Model {
                 })
             })
             .collect())
+    }
+}
+
+#[cfg(test)]
+mod dylib_tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn resolve_dylib_checks_explicit_model_parent_and_extra() {
+        let base = std::env::temp_dir().join(format!(
+            "readux_ort_test_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let model_dir = base.join("v1");
+        let extra_dir = base.join("resources");
+        fs::create_dir_all(&model_dir).unwrap();
+        fs::create_dir_all(&extra_dir).unwrap();
+
+        let name = onnxruntime_lib_filename();
+        let extra_lib = extra_dir.join(&name);
+        fs::write(&extra_lib, b"stub").unwrap();
+        assert_eq!(
+            resolve_onnxruntime_dylib(Some(&model_dir), None, &[extra_dir.clone()]),
+            Some(extra_lib.clone())
+        );
+
+        let parent_lib = base.join(&name);
+        fs::write(&parent_lib, b"stub").unwrap();
+        assert_eq!(
+            resolve_onnxruntime_dylib(Some(&model_dir), None, &[extra_dir.clone()]),
+            Some(parent_lib.clone())
+        );
+
+        let explicit_lib = base.join("custom_ort.dll");
+        fs::write(&explicit_lib, b"stub").unwrap();
+        assert_eq!(
+            resolve_onnxruntime_dylib(Some(&model_dir), Some(&explicit_lib), &[extra_dir.clone()]),
+            Some(explicit_lib)
+        );
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

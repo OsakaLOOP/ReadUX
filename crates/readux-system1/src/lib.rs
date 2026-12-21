@@ -1,4 +1,5 @@
 mod model;
+pub use model::{onnxruntime_lib_filename, resolve_onnxruntime_dylib};
 use model::{Encoded, Model};
 use readux_nlp::{disambiguation::*, external::FastHasher128};
 use std::{collections::HashMap, sync::Mutex};
@@ -198,7 +199,15 @@ pub struct BatchScorer {
 
 impl BatchScorer {
     pub fn open(dir: &std::path::Path) -> Result<Self, String> {
-        let model = Model::open(dir, false)?;
+        Self::open_with_dylib(dir, None, &[])
+    }
+
+    pub fn open_with_dylib(
+        dir: &std::path::Path,
+        explicit_dylib: Option<&std::path::Path>,
+        extra_dirs: &[std::path::PathBuf],
+    ) -> Result<Self, String> {
+        let model = Model::open_with_dylib(dir, false, explicit_dylib, extra_dirs)?;
         Ok(Self { model })
     }
 

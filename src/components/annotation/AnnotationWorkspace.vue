@@ -60,8 +60,8 @@ const {
   isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
   applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
   setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, openLlmDialog, copyLlmExport, saveLlmExport, go,
-  onnxModels, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
-  importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, auditOnnxSample,
+  onnxModels, onnxRuntime, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
+  loadOnnxRuntime, pickOnnxRuntime, clearOnnxRuntime, importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, auditOnnxSample,
 } = useAnnotation(props.books, props.initialBook);
 
 // 统一弹窗与抽屉状态（杜绝伪弹窗与弹窗套弹窗）
@@ -71,6 +71,7 @@ const guideOpen = ref(false);
 const moreMenuOpen = ref(false);
 const assistModalOpen = ref(false);
 const exportTextModalOpen = ref(false);
+const showAuditContext = ref(false);
 
 const training = ref<InstanceType<typeof TrainingPool>>();
 const datasetEntries = computed(() =>
@@ -132,8 +133,9 @@ function openManage(tab: "model" | "books" | "groups" | "export") {
   moreMenuOpen.value = false;
   manageTab.value = tab;
   manageOpen.value = true;
-  if (tab === "model" && activeModelSha.value) {
-    void loadOnnxSummary();
+  if (tab === "model") {
+    void loadOnnxRuntime();
+    if (activeModelSha.value) void loadOnnxSummary();
   }
 }
 
@@ -167,9 +169,16 @@ async function doSaveLlmExport() {
 function jumpToModelFilter(cat: string, mode: ModelFilterMode, splitScope?: string) {
   manageOpen.value = false;
   modelFilter.value = mode;
+  viewMode.value = "audit";
   const targetSplit = splitScope && splitScope !== "all" ? splitScope : "all";
   training.value?.openBrowse(targetSplit, cat, mode === "disagree_rule" ? "" : "confirmed");
 }
+
+watch(modelFilter, (mode) => {
+  if (mode && activeModelSha.value && viewMode.value === "questionnaire") {
+    viewMode.value = "audit";
+  }
+});
 
 function optionLabelFor(sampleId: number, optionId: string | null | undefined): string {
   if (!optionId) return "—";
@@ -458,6 +467,15 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <button type="button" :class="{ active: viewMode === 'questionnaire' }" @click="viewMode = 'questionnaire'">
           <Table2 :size="14" />问卷
         </button>
+        <button
+          v-if="activeModelSha"
+          type="button"
+          :class="{ active: viewMode === 'audit' }"
+          title="模型错题核查与改标模式"
+          @click="viewMode = 'audit'"
+        >
+          <ListChecks :size="14" />核查
+        </button>
       </div>
       <label class="toggle" title="点选义项或归类后自动跳至下一条">
         <input v-model="autoConfirm" type="checkbox" />
@@ -677,6 +695,10 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <label v-if="viewMode === 'questionnaire'" class="toggle">
           <input v-model="showTableGloss" type="checkbox" />
           <span>释义</span>
+        </label>
+        <label v-if="viewMode === 'audit'" class="toggle">
+          <input v-model="showAuditContext" type="checkbox" />
+          <span>前后句</span>
         </label>
         <span class="grow" />
         <span v-if="statusText || message" role="status">{{ statusText || message }}</span>
@@ -951,6 +973,187 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
         <div v-else class="empty">{{ current ? '读取中…' : '暂无样本' }}</div>
       </div>
 
+      <!-- 模型核查模式（独立于普通标注，免折叠一键归类与改标） -->
+      <div v-else-if="viewMode === 'audit'" class="questionnaire audit-view">
+        <div class="questionnaire-wrap">
+          <div v-if="!visible.length" class="empty">
+            <strong>没有符合条件的样本</strong>
+            <p>可切换模型筛选条件或清空搜索重试</p>
+          </div>
+          <table v-else class="q-table audit-table">
+            <thead>
+              <tr>
+                <th class="audit-sentence-col">句子与语境</th>
+                <th class="audit-compare-col">当前标 / 模型输出</th>
+                <th class="audit-act-col">一键核查</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="(r, rowIdx) in visible" :key="r.id">
+                <tr
+                  class="q-row audit-row"
+                  :class="[
+                    `status-${r.status}`,
+                    {
+                      active: r.id === currentId,
+                      saving: savingIds.has(r.id) || auditingIds.has(r.id),
+                      audited: Boolean(onnxPreds[String(r.id)]?.audit),
+                    },
+                  ]"
+                  @click="go(page * pageSize + rowIdx)"
+                >
+                  <td class="q-sentence-cell audit-sentence-cell">
+                    <div class="audit-sentence-main" lang="ja">
+                      <template v-if="rowSegments(r.id).length">
+                        <template v-for="(s, idx) in rowSegments(r.id)" :key="idx">
+                          <mark v-if="s.kind" :class="s.kind">{{ s.text }}</mark>
+                          <template v-else>{{ s.text }}</template>
+                        </template>
+                      </template>
+                      <template v-else>{{ r.excerpt }}</template>
+                    </div>
+                    <div class="audit-meta-line">
+                      <small>{{ categoryName(r.category) }}</small>
+                      <small :class="r.status">{{ states[r.status] }}</small>
+                      <span v-if="onnxPreds[String(r.id)]?.audit" class="audit-tag">
+                        已核查：{{ VERDICT_LABELS[onnxPreds[String(r.id)].audit!.verdict] }}
+                      </span>
+                      <span v-if="onnxPreds[String(r.id)]?.compare" class="muted-note">
+                        旧版 {{ optionLabelFor(r.id, onnxPreds[String(r.id)].compare!.pred_option) }} {{ Math.round(onnxPreds[String(r.id)].compare!.confidence * 100) }}%
+                      </span>
+                    </div>
+                    <div v-if="showAuditContext && detailsMap.get(r.id)" class="audit-context-inline" lang="ja">
+                      <div v-if="detailsMap.get(r.id)?.sentence.prev_sentence">前：{{ detailsMap.get(r.id)?.sentence.prev_sentence }}</div>
+                      <div v-if="detailsMap.get(r.id)?.sentence.next_sentence">后：{{ detailsMap.get(r.id)?.sentence.next_sentence }}</div>
+                    </div>
+                  </td>
+
+                  <td class="audit-compare-cell" @click.stop="go(page * pageSize + rowIdx)">
+                    <template v-if="onnxPreds[String(r.id)]">
+                      <div class="audit-pair">
+                        <span class="audit-pill gold" title="当前标注">
+                          标：<b>{{ optionLabelFor(r.id, detailsMap.get(r.id)?.selected_option_id) }}</b>
+                        </span>
+                        <span class="audit-arrow">→</span>
+                        <span
+                          class="audit-pill"
+                          :class="onnxPreds[String(r.id)].disagree_label ? 'err' : 'ok'"
+                          title="当前 ONNX 模型预测"
+                        >
+                          模：<b>{{ optionLabelFor(r.id, onnxPreds[String(r.id)].pred_option) }}</b>
+                          {{ Math.round(onnxPreds[String(r.id)].confidence * 100) }}%
+                        </span>
+                      </div>
+                      <div v-if="detailsMap.get(r.id)?.point.options.length" class="audit-opts">
+                        <button
+                          v-for="(opt, optIdx) in detailsMap.get(r.id)!.point.options"
+                          :key="opt.option_id"
+                          type="button"
+                          class="audit-opt-chip"
+                          :class="{
+                            gold: detailsMap.get(r.id)?.selected_option_id === opt.option_id,
+                            pred: onnxPreds[String(r.id)].pred_option === opt.option_id,
+                          }"
+                          :title="`点击改标为「${opt.label}」并记为标错已修 (快捷键 ${optIdx + 1})`"
+                          :disabled="isReadOnlyProtected || auditingIds.has(r.id)"
+                          @click="auditOnnxSample(r.id, 'label_error', opt.option_id, noteFor(detailsMap.get(r.id)))"
+                        >
+                          <span>{{ opt.label }}</span>
+                          <small v-if="onnxPreds[String(r.id)].scores[opt.option_id] != null">
+                            {{ Math.round(onnxPreds[String(r.id)].scores[opt.option_id] * 100) }}%
+                          </small>
+                        </button>
+                      </div>
+                    </template>
+                    <span v-else class="muted-note">尚未扫描该句</span>
+                  </td>
+
+                  <td class="audit-act-cell" @click.stop="go(page * pageSize + rowIdx)">
+                    <div class="audit-btns">
+                      <template v-if="onnxPreds[String(r.id)]">
+                        <button
+                          type="button"
+                          class="audit-btn"
+                          :class="{ chosen: onnxPreds[String(r.id)].audit?.verdict === 'model_error' }"
+                          title="标注正确，模型判错 (M)"
+                          :disabled="isReadOnlyProtected || auditingIds.has(r.id)"
+                          @click="auditOnnxSample(r.id, 'model_error', null, noteFor(detailsMap.get(r.id)))"
+                        >
+                          <kbd v-if="r.id === currentId" class="keycap">M</kbd>模型错
+                        </button>
+                        <button
+                          v-if="onnxPreds[String(r.id)].disagree_label"
+                          type="button"
+                          class="audit-btn primary"
+                          :class="{ chosen: onnxPreds[String(r.id)].audit?.verdict === 'label_error' }"
+                          :title="`改标为「${optionLabelFor(r.id, onnxPreds[String(r.id)].pred_option)}」并记为标错 (L)`"
+                          :disabled="isReadOnlyProtected || auditingIds.has(r.id)"
+                          @click="auditOnnxSample(r.id, 'label_error', onnxPreds[String(r.id)].pred_option, noteFor(detailsMap.get(r.id)))"
+                        >
+                          <kbd v-if="r.id === currentId" class="keycap">L</kbd>采纳改标
+                        </button>
+                        <button
+                          type="button"
+                          class="audit-btn"
+                          :class="{ chosen: onnxPreds[String(r.id)].audit?.verdict === 'ambiguous' }"
+                          title="语境本身两可或信息不足 (A)"
+                          :disabled="isReadOnlyProtected || auditingIds.has(r.id)"
+                          @click="auditOnnxSample(r.id, 'ambiguous', null, noteFor(detailsMap.get(r.id)))"
+                        >
+                          <kbd v-if="r.id === currentId" class="keycap">A</kbd>模糊
+                        </button>
+                        <button
+                          type="button"
+                          class="audit-btn"
+                          :class="{ chosen: onnxPreds[String(r.id)].audit?.verdict === 'rule_issue' }"
+                          title="分类准则边界未写明或规则提取有误 (R)"
+                          :disabled="isReadOnlyProtected || auditingIds.has(r.id)"
+                          @click="auditOnnxSample(r.id, 'rule_issue', null, noteFor(detailsMap.get(r.id)))"
+                        >
+                          <kbd v-if="r.id === currentId" class="keycap">R</kbd>准则
+                        </button>
+                      </template>
+                      <button
+                        type="button"
+                        class="icon"
+                        :class="{ active: expandedIds.has(r.id) }"
+                        title="展开前后句、原理由与备注 (V)"
+                        @click="toggleExpand(r.id)"
+                      >
+                        <ChevronDown :size="14" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+
+                <tr v-if="expandedIds.has(r.id) && detailsMap.get(r.id)" class="q-expand-row">
+                  <td colspan="3">
+                    <div class="q-expand-box">
+                      <p v-if="detailsMap.get(r.id)?.sentence.prev_sentence" lang="ja" class="q-neighbor">前句：{{ detailsMap.get(r.id)?.sentence.prev_sentence }}</p>
+                      <p v-if="detailsMap.get(r.id)?.sentence.next_sentence" lang="ja" class="q-neighbor">后句：{{ detailsMap.get(r.id)?.sentence.next_sentence }}</p>
+                      <p v-if="detailsMap.get(r.id)?.reason" class="q-reason"><strong>{{ detailsMap.get(r.id)?.model || '标注理由' }} · </strong>{{ detailsMap.get(r.id)?.reason }}</p>
+                      <input
+                        class="q-note"
+                        :value="noteFor(detailsMap.get(r.id))"
+                        placeholder="核查备注（自动保存）"
+                        @keydown.enter="($event.target as HTMLInputElement).blur()"
+                        @input="saveExpandedNote(r.id, ($event.target as HTMLInputElement).value)"
+                      />
+                    </div>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <div class="foot">
+          <button title="上一页" :disabled="!page" @click="go((page - 1) * pageSize)"><ChevronLeft :size="16" /></button>
+          第 {{ filteredTotal ? page + 1 : 0 }} / {{ Math.ceil(filteredTotal / pageSize) }} 页 · 共 {{ filteredTotal }} 条
+          <button title="下一页" :disabled="(page + 1) * pageSize >= filteredTotal" @click="go((page + 1) * pageSize)"><ChevronRight :size="16" /></button>
+          <span class="q-hints">快捷键：M 模型错 · L 采纳改标 · A 模糊 · R 准则 · 1–9 改标义项 · J/K 换行 · V 展开前后句</span>
+        </div>
+      </div>
+
       <!-- 问卷模式 -->
       <div v-else class="questionnaire">
         <div ref="tableWrap" class="questionnaire-wrap">
@@ -1120,14 +1323,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
                       <div class="q-expand-meta">
                         <strong>{{ layers[r.layer] }} · {{ categoryName(r.category) }}</strong>
                         <small :class="r.status">{{ states[r.status] }}</small>
-                        <template v-if="onnxPreds[String(r.id)]">
-                          <button type="button" class="preset-chip" :disabled="isReadOnlyProtected || auditingIds.has(r.id)" @click="auditOnnxSample(r.id, 'model_error', null, noteFor(detailsMap.get(r.id)))">模型错</button>
-                          <button type="button" class="preset-chip primary" :disabled="isReadOnlyProtected || auditingIds.has(r.id)" @click="auditOnnxSample(r.id, 'label_error', onnxPreds[String(r.id)].pred_option, noteFor(detailsMap.get(r.id)))">
-                            采纳改标（{{ optionLabelFor(r.id, onnxPreds[String(r.id)].pred_option) }}）
-                          </button>
-                          <button type="button" class="preset-chip" :disabled="isReadOnlyProtected || auditingIds.has(r.id)" @click="auditOnnxSample(r.id, 'ambiguous', null, noteFor(detailsMap.get(r.id)))">模糊</button>
-                          <button type="button" class="preset-chip" :disabled="isReadOnlyProtected || auditingIds.has(r.id)" @click="auditOnnxSample(r.id, 'rule_issue', null, noteFor(detailsMap.get(r.id)))">规则问题</button>
-                        </template>
+                        <button v-if="onnxPreds[String(r.id)]" type="button" class="preset-chip" @click="viewMode = 'audit'">切到核查模式</button>
                         <span class="grow" />
                         <button v-if="r.status !== 'pending'" type="button" class="preset-chip" @click="save('pending', r.id)">重置</button>
                       </div>
@@ -1208,6 +1404,18 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
 
       <!-- 页签 1：本地 ONNX 模型与两轮效果对比 -->
       <div v-if="manageTab === 'model'" class="manage-pane">
+        <div class="row wrap muted-note">
+          <span>
+            ONNX 运行时：
+            <b v-if="onnxRuntime?.resolved_path" class="confirmed" :title="onnxRuntime.resolved_path">已就绪</b>
+            <b v-else class="warn">未检测到（{{ onnxRuntime?.lib_name || 'onnxruntime' }}）</b>
+            <span v-if="onnxRuntime?.resolved_path" class="ellipsis-badge" :title="onnxRuntime.resolved_path">
+              {{ onnxRuntime.resolved_path }}
+            </span>
+          </span>
+          <button @click="pickOnnxRuntime()">选择动态库</button>
+          <button v-if="onnxRuntime?.saved_path" @click="clearOnnxRuntime()">清除</button>
+        </div>
         <div class="row wrap">
           <button type="button" class="primary" :disabled="isReadOnlyProtected" @click="importOnnxModel">
             <Plus :size="14" />导入本地 ONNX 目录

@@ -39,6 +39,7 @@ import {
   type ModelFilterMode,
   type OnnxModelInfo,
   type OnnxModelSummary,
+  type OnnxRuntimeInfo,
   type OnnxSamplePred,
   type ViewMode,
 } from "./model";
@@ -72,7 +73,10 @@ function writePref(key: string, value: string) {
 export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const previous = initial || readPref("readux.annotation.book");
   const book = ref(books.find((b) => b.id === previous)?.id || books[0]?.id || "");
-  const viewMode = ref<ViewMode>(readPref("readux.annotation.viewMode") === "questionnaire" ? "questionnaire" : "detail");
+  const savedViewMode = readPref("readux.annotation.viewMode");
+  const viewMode = ref<ViewMode>(
+    savedViewMode === "questionnaire" || savedViewMode === "audit" ? savedViewMode : "detail",
+  );
   const sortMode = ref<SortMode>(readPref("readux.annotation.sortMode") === "random" ? "random" : "normal");
   const randomSeed = ref(nextRandomSeed());
   const autoConfirm = ref(readPref("readux.annotation.autoConfirm") !== "false");
@@ -137,6 +141,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
 
   // 本地 ONNX 模型、推理缓存、核查与两版对比状态
   const onnxModels = shallowRef<OnnxModelInfo[]>([]);
+  const onnxRuntime = shallowRef<OnnxRuntimeInfo | null>(null);
   const activeModelSha = ref(readPref("readux.annotation.activeModelSha") || "");
   const compareModelSha = ref(readPref("readux.annotation.compareModelSha") || "");
   const modelFilter = ref<ModelFilterMode>("");
@@ -148,7 +153,10 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   const auditingIds = shallowRef(new Set<number>());
   let onnxPredSeq = 0;
 
-  watch(activeModelSha, (v) => writePref("readux.annotation.activeModelSha", v));
+  watch(activeModelSha, (v) => {
+    writePref("readux.annotation.activeModelSha", v);
+    if (!v && viewMode.value === "audit") viewMode.value = "questionnaire";
+  });
   watch(compareModelSha, (v) => writePref("readux.annotation.compareModelSha", v));
   watch(modelThreshold, (v) => {
     if (Number.isFinite(v) && v >= 0.5 && v <= 0.99) {
@@ -1771,6 +1779,50 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
   }
 
 
+  async function loadOnnxRuntime() {
+    try {
+      const info = await invoke<OnnxRuntimeInfo>("annotation_request", {
+        book: "",
+        request: { action: "model_runtime_get" },
+      });
+      if (!disposed) onnxRuntime.value = info;
+    } catch {
+      // 忽略运行时状态探测失败
+    }
+  }
+
+  async function pickOnnxRuntime() {
+    error.value = "";
+    try {
+      const info = await invoke<OnnxRuntimeInfo>("annotation_request", {
+        book: "",
+        request: { action: "model_runtime_set", clear: false },
+      });
+      if (!disposed) {
+        onnxRuntime.value = info;
+        if (info.saved_path) message.value = `已保存 ONNX 运行时路径：${info.saved_path}`;
+      }
+    } catch (e) {
+      error.value = String(e);
+    }
+  }
+
+  async function clearOnnxRuntime() {
+    error.value = "";
+    try {
+      const info = await invoke<OnnxRuntimeInfo>("annotation_request", {
+        book: "",
+        request: { action: "model_runtime_set", clear: true },
+      });
+      if (!disposed) {
+        onnxRuntime.value = info;
+        message.value = "已清除手动指定的 ONNX 运行时路径";
+      }
+    } catch (e) {
+      error.value = String(e);
+    }
+  }
+
   async function loadOnnxModels() {
     try {
       const list = await invoke<OnnxModelInfo[]>("annotation_request", {
@@ -1997,8 +2049,12 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
       };
       message.value = verdictText[verdict];
       void loadOnnxModels();
-      if (autoConfirm.value && position.value + 1 < filteredTotal.value) {
-        go(position.value + 1);
+      if (autoConfirm.value) {
+        const idxInPage = visible.value.findIndex((r) => r.id === sampleId);
+        const curPos = idxInPage >= 0 ? page.value * pageSize + idxInPage : position.value;
+        if (curPos + 1 < filteredTotal.value) {
+          go(curPos + 1);
+        }
       }
     } catch (e) {
       if (!disposed) error.value = String(e);
@@ -2044,27 +2100,45 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     } else if (e.key === "ArrowUp" || e.key === "k" || e.key === "K") {
       e.preventDefault();
       go(position.value - 1);
+    } else if (viewMode.value === "audit" && currentId.value && !e.repeat && /^[mlarMLAR]$/.test(e.key)) {
+      const id = currentId.value;
+      const pred = onnxPreds.value[String(id)];
+      if (!pred) return;
+      const k = e.key.toLowerCase();
+      const curNote = noteFor(getDetailById(id));
+      e.preventDefault();
+      if (k === "m") {
+        void auditOnnxSample(id, "model_error", null, curNote);
+      } else if (k === "l" && pred.disagree_label) {
+        void auditOnnxSample(id, "label_error", pred.pred_option, curNote);
+      } else if (k === "a") {
+        void auditOnnxSample(id, "ambiguous", null, curNote);
+      } else if (k === "r") {
+        void auditOnnxSample(id, "rule_issue", null, curNote);
+      }
     } else if (/^[1-9]$/.test(e.key) || (e.shiftKey && /^Digit[1-9]$/.test(e.code))) {
       const idx = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : Number(e.code.slice(5)) - 1;
       const activeDetail = getDetailById(currentId.value);
       const item = activeDetail?.point.options[idx];
       if (!item) return;
       if (e.shiftKey) e.preventDefault();
-      if (viewMode.value === "questionnaire") {
+      if (viewMode.value === "audit" && activeModelSha.value && onnxPreds.value[String(activeDetail.id)]) {
+        void auditOnnxSample(activeDetail.id, "label_error", item.option_id, noteFor(activeDetail));
+      } else if (viewMode.value === "questionnaire") {
         pickRowOption(activeDetail.id, item.option_id, e.shiftKey);
       } else {
         pickDetailOption(item.option_id, e.shiftKey);
       }
-    } else if ((e.key === "d" || e.key === "D") && !e.repeat && currentId.value) {
+    } else if ((e.key === "d" || e.key === "D") && !e.repeat && currentId.value && viewMode.value !== "audit") {
       e.preventDefault();
       toggleDistributionMode(currentId.value);
-    } else if ((e.key === "q" || e.key === "Q") && !e.repeat && currentId.value) {
+    } else if ((e.key === "q" || e.key === "Q") && !e.repeat && currentId.value && viewMode.value !== "audit") {
       e.preventDefault();
       void save("doubt", currentId.value);
-    } else if ((e.key === "s" || e.key === "S") && !e.repeat) {
+    } else if ((e.key === "s" || e.key === "S") && !e.repeat && viewMode.value !== "audit") {
       e.preventDefault();
       void save("skipped", currentId.value);
-    } else if ((e.key === "v" || e.key === "V") && viewMode.value === "questionnaire" && currentId.value) {
+    } else if ((e.key === "v" || e.key === "V") && (viewMode.value === "questionnaire" || viewMode.value === "audit") && currentId.value) {
       e.preventDefault();
       toggleExpand(currentId.value);
     } else if (e.key === "Enter" && !e.repeat && !(e.target as HTMLElement)?.closest("button")) {
@@ -2127,7 +2201,7 @@ export function useAnnotation(books: LibraryBookSummary[], initial: string) {
     isDistributionOpen, rowPercents, toggleDistributionMode, closeDistribution,
     applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
     setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, openLlmDialog, copyLlmExport, saveLlmExport, go,
-    onnxModels, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
-    loadOnnxModels, importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, fetchOnnxPredsForRows, auditOnnxSample,
+    onnxModels, onnxRuntime, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
+    loadOnnxModels, loadOnnxRuntime, pickOnnxRuntime, clearOnnxRuntime, importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, fetchOnnxPredsForRows, auditOnnxSample,
   };
 }
