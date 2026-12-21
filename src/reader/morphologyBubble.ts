@@ -1,7 +1,5 @@
-import explanations from "../../crates/readux-core/resources/grammar/compiled/grammar_explanations.json" with { type: "json" };
-import auxiliaries from "../../configs/grammar/auxiliaries.json" with { type: "json" };
-import particles from "../../configs/grammar/particles.json" with { type: "json" };
 import { configuredPrototype, isIntrinsicFeature, morphologyCategoryLabel, morphologyConnectionRules, morphologyConnectionType, morphologyFormLabel, morphologyPresentation, morphologyPrototype, morphologyRuleForOperator, morphologyTags, morphologyUsage, operatorDefinitions, type ConnectionPathDefinition } from "./morphologyConfig.ts";
+import type { ParticleResource } from "../grammar/particleEntries.ts";
 import type { MorphologyChain, MorphologyOperator, MorphologyState, UnifiedDocument } from "../types/nlp";
 import { adverbChainAt, adverbStemLabel } from "./adverbCapabilities.ts";
 import { getConstructionEntry } from "./construction/config.ts";
@@ -149,7 +147,38 @@ function sentenceNodeId(part: SentenceChainPart) {
   return part.range ? `sentence:${part.range[0]}:${part.range[1]}` : part.id;
 }
 
-const explanationByConcept = new Map(explanations.explanations.map((item) => [item.concept_id, item]));
+export interface MorphologyExplanationItem {
+  explanation_id?: string;
+  concept_id: string;
+  title?: string;
+  compact_summary?: string;
+  function_summary?: string;
+  connection?: string;
+  formation?: string;
+  usage_notes?: string[];
+  examples?: string[];
+  body_blocks?: Array<{ kind: string; label?: string | null; text: string }>;
+}
+
+const explanationByConcept = new Map<string, MorphologyExplanationItem>();
+let auxiliaries: ParticleResource = { entries: [] };
+let particles: ParticleResource = { entries: [] };
+
+/** 由宿主注入活用气泡所需的语法讲解与内置词条映射。 */
+export function hydrateMorphologyBubble(
+  explanationsList: MorphologyExplanationItem[] | undefined,
+  auxiliariesResource: ParticleResource | undefined,
+  particlesResource: ParticleResource | undefined,
+): void {
+  explanationByConcept.clear();
+  for (const item of explanationsList ?? []) {
+    if (item?.concept_id) {
+      explanationByConcept.set(item.concept_id, item);
+    }
+  }
+  auxiliaries = auxiliariesResource ?? { entries: [] };
+  particles = particlesResource ?? { entries: [] };
+}
 
 function formLabel(state: MorphologyState | undefined, kind = "", evidence: string[] = [], rawForm = "") {
   const observed = rawForm || state?.conjugation_form || "";
@@ -226,7 +255,7 @@ export function morphologyEntry(operator: MorphologyOperator, document: UnifiedD
       ? support.bases[0] : prototype);
   const explanation = explanationByConcept.get(operator.concept_id);
   const usage = morphologyUsage(operator);
-  const usageSummary = operator.kind === "sou_modality" ? explanation?.body_blocks
+  const usageSummary = operator.kind === "sou_modality" ? (explanation?.body_blocks ?? [])
     .find((block) => block.kind === "definition_list" && block.label === usage)?.text : undefined;
   const builtin = auxiliaries.entries.find((entry) => entry.headword === headword);
   const particleSubtype = token?.pos?.[1];

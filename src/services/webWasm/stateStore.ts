@@ -26,6 +26,7 @@ export const webWasmRuntime = {
   coverObjectUrls: new Map<string, string>(),
   mountedDictsCache: [] as WebMountedDict[],
   currentDictSignatureStr: "",
+  knowledgeAnalysisSignatureStr: "default",
   runtimeStatusCache: { unidic_cwj_loaded: false, unidic_csj_loaded: false },
   cachedUnidicInOpfs: { cwj: false, csj: false },
   backgroundUnidicLoadPromise: null as Promise<boolean> | null,

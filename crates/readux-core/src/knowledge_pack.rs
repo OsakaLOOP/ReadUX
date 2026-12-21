@@ -295,6 +295,7 @@ fn build_fallback_frontend_bundle_json() -> Result<String, String> {
                     "formation": item.formation,
                     "usage_notes": item.usage_notes,
                     "examples": item.examples,
+                    "body_blocks": item.body_blocks,
                 })
             })
             .collect();

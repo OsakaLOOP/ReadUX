@@ -276,6 +276,7 @@ def extract_grammar_frontend_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
                 "formation": item.get("formation", ""),
                 "usage_notes": item.get("usage_notes", []),
                 "examples": item.get("examples", []),
+                "body_blocks": item.get("body_blocks", []),
             }
         )
     return {

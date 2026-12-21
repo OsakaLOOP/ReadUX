@@ -546,6 +546,46 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
       return { result: { flushed: true } };
     }
 
+    case "read_opfs_knowledge_pack": {
+      try {
+        const root = await getReaduxOpfsRoot();
+        const packsDir = await ensureDir(root, "packs");
+        const bytes = await readOpfsFileBytes(packsDir, "active.rkpack");
+        if (bytes && bytes.byteLength > 0) {
+          return { result: { bytes }, transfer: [bytes.buffer] };
+        }
+      } catch {
+        /* OPFS 不可用或未激活自定义包时静默回退 */
+      }
+      return { result: { bytes: null } };
+    }
+
+    case "save_opfs_knowledge_pack": {
+      const bytes = params.bytes instanceof Uint8Array
+        ? params.bytes
+        : new Uint8Array(params.bytes as ArrayBuffer);
+      const root = await getReaduxOpfsRoot();
+      const packsDir = await ensureDir(root, "packs");
+      await writeOpfsFile(packsDir, "active.rkpack", bytes);
+      return { result: { saved: true } };
+    }
+
+    case "load_knowledge_pack": {
+      const bytes = params.bytes instanceof Uint8Array
+        ? params.bytes
+        : new Uint8Array(params.bytes as ArrayBuffer);
+      const info = JSON.parse(wasm.load_knowledge_pack(bytes)) as Record<string, unknown>;
+      const frontendBundleJson = params.returnFrontendBundle
+        ? wasm.export_frontend_knowledge_bundle()
+        : undefined;
+      return {
+        result: {
+          ...info,
+          frontendBundleJson,
+        },
+      };
+    }
+
     default:
       throw new Error(`未知 Dict Worker 方法: ${method}`);
   }
