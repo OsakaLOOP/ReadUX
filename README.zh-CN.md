@@ -104,9 +104,9 @@ ReadUX 在同一套字符坐标对齐管线中整合三类日语文法视角：
 
 | 体系                                              | 职责分工                                                                                                     | 实现方式                                                                                                                                                                                                                      |
 | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **学校文法（国文法 / 桥本文法）**                 | 提供品词分类、活用型、活用形以及粘着性前接条件（如五段音便规则、未然形/连用形接续许可与文节基础边界）。      | 形式化为有限状态活用推导机（[`morphology_machine/`](crates/readux-nlp/src/morphology_machine/mod.rs)），由声明式规则源（[`configs/unidic-nlp/morphology/source/`](configs/unidic-nlp/morphology/source/README.md)）编译驱动。 |
+| **学校文法（国文法 / 桥本文法）**                 | 提供品词分类、活用型、活用形以及粘着性前接条件（如五段音便规则、未然形/连用形接续许可与文节基础边界）。      | 形式化为有限状态活用推导机（[`morphology_machine/`](crates/readux-nlp/src/morphology_machine/mod.rs)），运行期由 `.rkpack` 知识包（[`docs/pack_format.md`](docs/pack_format.md)）驱动。 |
 | **UD 依存关系（Universal Dependencies / GiNZA）** | 解析跨文节修饰、复合词边界、引号作用域、命名实体与句法依存关系（如主语、宾语、斜格、状语从句、连体修饰等）。 | 通过对齐索引（[`source_alignment.rs`](crates/readux-nlp/src/source_alignment.rs)）将依存结果与词法分词坐标对齐，为活用推导与句法图构建提供结构上下文（[`phrase/`](crates/readux-nlp/src/phrase/mod.rs)）。                    |
-| **教育文法（面向二语学习者）**                    | 面向学习者组织句型构式、格助词义项、助词叠加拆解、连续活用分组、同形辨析与示例。                             | 结合词法概念映射、内置语法词条与句级解释规则目录（[`configs/unidic-nlp/constructions/source/`](configs/unidic-nlp/constructions/source/README.md)、[`configs/grammar/`](configs/grammar)）完成教学化呈现。                    |
+| **教育文法（面向二语学习者）**                    | 面向学习者组织句型构式、格助词义项、助词叠加拆解、连续活用分组、同形辨析与示例。                             | 通过 [`crates/readux-construction`](crates/readux-construction) 匹配算子与 `.rkpack` 词条展示段完成教学化呈现，可选接入本地 ONNX 模型（[`crates/readux-system1`](crates/readux-system1)）执行上下文消歧。 |
 
 **弥合体系断层的内部机制与教学重构**：三套体系之间存在显著的结构鸿沟——学校文法与词法分词切分过细、术语晦涩，且缺少跨词节上下文；计算依存分析（UD）虽然能建立跨词句法树，但标签高度粗粒化（将多种格语义混为单一斜格、将不同逻辑从句混为单一状语从句，并常拆散复合表达）；而传统教育文法虽贴近学习者直觉，自身却存在明显的碎片化缺陷——把原本可由少数构词、活用与格标记规律贯通的表达拆成大量孤立句型表，既掩盖生成脉络，也难以解释语境中的连续叠用与缩约变化。ReadUX 通过内部管线与表层呈现协同填补断层，并超越传统教育文法的局限：
 
@@ -137,16 +137,19 @@ flowchart LR
 
 ### 仓库目录
 
-| 路径                                       | 职责                                                                                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| [`crates/readux-nlp`](crates/readux-nlp)   | 纯 Rust 语言分析核心：正文规范化、UniDic/Vibrato 分词、GiNZA 坐标对齐、活用推导状态机、文节与小句结构、句级语法与连续活用解释。 |
-| [`crates/readux-core`](crates/readux-core) | 应用核心：多格式电子书导入、分析会话调度、本地压缩缓存、词典索引与 `.kdict`/SQLite 查词后端、书库与阅读状态持久化及 CLI 工具。  |
-| [`crates/readux-wasm`](crates/readux-wasm) | 面向浏览器的 WebAssembly 绑定，在 Web Worker 中复用分析、段落指纹计算与本地 `.kdict` 读取能力。                                 |
-| [`src-tauri`](src-tauri)                   | Tauri 2 桌面宿主、原生命令接口与桌面发行打包配置。                                                                              |
-| [`src`](src)                               | Vue 3 + TypeScript 前端：书架、滚动与分页阅读器、共用句法 SVG 渲染层、文法与词典面板、Web 运行时驱动及交互式语法指南。          |
-| [`server`](server)                         | Node.js 控制面原型：鉴权校验、增量状态同步与去重批处理推理队列。                                                                |
-| [`configs`](configs)                       | 活用规则与句级构式/关系规则源文件、编译产物及内置语法词条。                                                                     |
-| [`scripts`](scripts)                       | 开发资源拉取、规则编译与校验、静态构建、诊断与打包脚本。                                                                        |
+| 路径                                                     | 职责                                                                                                                                      |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| [`crates/readux-pack`](crates/readux-pack)               | 统一资产包（`.rkpack`/`.rmpack`/`.rgpack`）标准 ZIP 容器内核、ABI 协商、SHA-256 校验、Ed25519 验签与内嵌基线包引导。                     |
+| [`crates/readux-nlp`](crates/readux-nlp)                 | 纯 Rust 语言分析核心：正文规范化、UniDic/Vibrato 分词、GiNZA 坐标对齐、L4 活用状态机、L6.5/L7 词表与文节/小句/词组/格结构。               |
+| [`crates/readux-construction`](crates/readux-construction) | L9 统一句级语法解释（`v3`）：构式匹配、关系精化、助词叠加栈、连续活用分组与可拆分消歧回流算子。                                           |
+| [`crates/readux-system1`](crates/readux-system1)         | L10 本地 ONNX 消歧推理运行时，完全离线执行、计算图透明。                                                                                  |
+| [`crates/readux-core`](crates/readux-core)               | 应用核心：分析会话调度、SQLite WAL 书库与压缩缓存、知识包装配、`.kdict` 词典适配及 `readux-cli` 命令行工具。                              |
+| [`crates/readux-wasm`](crates/readux-wasm)               | 面向浏览器的 WebAssembly 绑定，在 Web Worker 中复用分析、`.rkpack` 装载、段落指纹计算与本地 `.kdict` 读取能力。                           |
+| [`src-tauri`](src-tauri)                                 | Tauri 2 桌面宿主、原生命令接口与桌面发行打包配置。                                                                                        |
+| [`src`](src)                                             | Vue 3 + TypeScript 前端：书架、滚动与分页阅读器、共用句法 SVG 渲染层、文法与词典面板、运行期知识包水合与交互式语法指南引擎。              |
+| [`packs`](packs)                                         | 内嵌基线知识包 [`packs/free.rkpack`](packs/free.rkpack)（完整规则包与模型包通过运行期外部装载，见 [`docs/pack_format.md`](docs/pack_format.md)）。 |
+| [`scripts`](scripts)                                     | 通用知识包编译器（`build_knowledge_pack.py`）、资源准备、静态构建、诊断与验证脚本。                                                       |
+| [`tests/fixtures`](tests/fixtures)                       | 公开 Schema 契约夹具与坐标对齐最小测试夹具。                                                                                              |
 
 ---
 
@@ -179,23 +182,21 @@ python -X utf8 scripts/setup_dev_resources.py --with-ginza
 
 ### 常用开发与验证命令
 
-- **规则校验与 Rust 语言核心**：
+- **知识包契约与 Rust 语言核心**：
   ```bash
-  npm run morphology:check
-  npm run constructions:check
-  cargo test -p readux-nlp --lib
-  cargo test -p readux-core --lib
+  npm run pack:check
+  npm run check:rust
   ```
 - **命令行单句诊断与本地服务**：
   ```bash
-  cargo run -p readux-core --bin readux-nlp -- inspect cwj "七日は警察署へ向かった。"
-  cargo run -p readux-core --bin readux-nlp -- stdio
+  cargo run -p readux-cli --bin readux-nlp -- inspect cwj "七日は警察署へ向かった。"
+  cargo run -p readux-cli --bin readux-nlp -- stdio
   ```
 - **WebAssembly 与前端界面**：
   ```bash
+  npm run check:fast
   npm run wasm:build
-  npm run test:backend
-  npm run test:ui
+  npm run wasm:verify
   npm run web:dev
   ```
 - **桌面应用（Tauri 2）**：
@@ -217,6 +218,7 @@ Windows 便携包可通过 `npm run insider` 构建，产物位于 `packages/Rea
 面向协作者与开发者的详细技术设计、内部架构分层与待办排期维护在 `docs/` 目录中：
 
 - [文档总索引](docs/README.md) — 现行架构、语言分析与各应用模块文档索引。
+- [运行期资产包协议](docs/pack_format.md) — `.rkpack` / `.rmpack` / `.rgpack` 容器规范、Ed25519 验签、`tiers.json` 裁剪与跨端发现链。
 - [Agent 工程指引](AGENTS.md) — 仓库工程边界、低噪音调试工具、常用命令与提交规范。
 - [开发说明](docs/development.md) — 资源路径、CLI/stdio 协议、规则维护、快照生成与打包流程。
 - [总体架构](docs/architecture.md) — 系统组成、分析调用链、活用状态机与数据所有权。
@@ -229,6 +231,6 @@ Windows 便携包可通过 `npm run insider` 构建，产物位于 `packages/Rea
 
 ## 许可与版权边界
 
-- **软件源代码（[LICENSE](LICENSE)、[NOTICE](NOTICE)）**：采用 **Apache License, Version 2.0**（涵盖 `crates/`、除 `src/grammar-guide/` 外的 `src/`、`src-tauri/`、`server/` 与 `scripts/`）。
-- **原创规则、词条与指南内容（[LICENSE-CONTENT.md](LICENSE-CONTENT.md)）**：**保留所有权利（All Rights Reserved）**（涵盖 `configs/unidic-nlp/`、`configs/grammar/`、`crates/readux-core/resources/grammar/`、`src/grammar-guide/` 与自研 `starter.kdict`）。允许随本仓库源码编译及在本地用于个人非商业学习与研究；未经书面许可禁止提取、修改再分发或用于商业用途。
-- **第三方资源（[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）**：UniDic、GiNZA/Sudachi、Vibrato 及第三方 `.kdict` 词典各自遵循其原版权方许可与声明。
+- **软件源代码（[LICENSE](LICENSE)、[NOTICE](NOTICE)）**：采用 **Apache License, Version 2.0**（涵盖 `crates/`、`src/`、`src-tauri/`、`server/`、`scripts/` 与 `tests/fixtures/`）。
+- **原创知识包与基础词典（[LICENSE-CONTENT.md](LICENSE-CONTENT.md)）**：**保留所有权利（All Rights Reserved）**（涵盖 `packs/free.rkpack`、`data/dict-sources/starter.kdict` 及官方分发的 `.rkpack`/`.rmpack`/`.rgpack` 资产包）。允许随本仓库源码编译及在本地用于个人非商业学习与研究；未经书面许可禁止提取、修改再分发或用于商业用途。
+- **第三方资源（[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)）**：UniDic、GiNZA/Sudachi、Vibrato、ONNX Runtime 及第三方 `.kdict` 词典各自遵循其原版权方许可与声明。
