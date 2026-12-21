@@ -9,26 +9,34 @@ LICENSE SCOPE & OWNERSHIP BOUNDARY
 
 1. Software Source Code (Apache License, Version 2.0)
    The Apache License, Version 2.0 (see LICENSE) applies solely to the software
-   source code, build scripts, and engineering documentation under:
+   source code, build scripts, synthetic test fixtures, and engineering
+   documentation under:
+   - crates/readux-pack/
    - crates/readux-nlp/
-   - crates/readux-core/src/, crates/readux-core/tests/
+   - crates/readux-construction/
+   - crates/readux-system1/
+   - crates/readux-import/
+   - crates/readux-dictionary/
+   - crates/readux-storage/
+   - crates/readux-core/
+   - crates/readux-cli/
    - crates/readux-wasm/
-   - crates/readux-quality-audit/
    - src-tauri/
-   - src/ (excluding src/grammar-guide/)
+   - src/
    - server/
    - scripts/
+   - tests/fixtures/
 
-2. Linguistic Rules, Lexicon Entries & Guide Content (All Rights Reserved)
-   Unless explicitly stated otherwise, the original linguistic rules, grammar
-   explanations, lexical entries, grammar guide texts/snapshots, and starter
-   lexicon bundles remain the exclusive copyright of OsakaLOOP with All Rights
-   Reserved (see LICENSE-CONTENT.md). Inclusion or embedding of these data
-   files into compiled binaries or frontend builds does not place them under
-   the Apache License 2.0.
+2. Linguistic Knowledge Packs & Starter Lexicon (All Rights Reserved)
+   Unless explicitly stated otherwise, the official compiled knowledge packs
+   (including packs/free.rkpack and externally distributed .rkpack/.rmpack/.rgpack
+   packages) and starter lexicon bundles remain the exclusive copyright of
+   OsakaLOOP with All Rights Reserved (see LICENSE-CONTENT.md). Inclusion or
+   embedding of these binary assets into compiled binaries or frontend builds
+   does not place them under the Apache License 2.0.
 
 3. Third-Party Software, Models & Dictionaries
    Third-party libraries, NLP models, and dictionary bundles (including
-   UniDic, GiNZA, SudachiDict, Vibrato, and packaged third-party .kdict
-   resources) are governed exclusively by their respective licenses and terms
-   (see THIRD_PARTY_NOTICES.md).
+   UniDic, GiNZA, SudachiDict, Vibrato, ONNX Runtime, and packaged third-party
+   .kdict resources) are governed exclusively by their respective licenses and
+   terms (see THIRD_PARTY_NOTICES.md).

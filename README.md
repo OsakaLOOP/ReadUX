@@ -104,9 +104,9 @@ ReadUX combines three complementary Japanese grammatical frameworks within one c
 
 | Framework                                | Role                                                                                                                                                               | Implementation                                                                                                                                                                                                                                          |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **School Grammar (_Gakkō Bunpō_)**       | Lexical part-of-speech taxonomy, conjugation types and forms, euphonic (_onbin_) rules, and agglutinative attachment conditions.                                   | Formalized as a finite-state morphology engine ([`morphology_machine/`](crates/readux-nlp/src/morphology_machine/mod.rs)) compiled from declarative rules ([`configs/unidic-nlp/morphology/source/`](configs/unidic-nlp/morphology/source/README.md)).  |
-| **Universal Dependencies (UD / GiNZA)**  | Cross-_bunsetsu_ dependencies, compound boundaries, quote scopes, named entities, and grammatical relations (`nsubj`, `obj`, `obl`, `advcl`, `acl`, `nmod`, etc.). | Mapped via coordinate alignment ([`source_alignment.rs`](crates/readux-nlp/src/source_alignment.rs)) to inform morphological resolution and build the phrase/clause structure ([`phrase/`](crates/readux-nlp/src/phrase/mod.rs)).                       |
-| **Educational Grammar (_Kyōiku Bunpō_)** | Learner-facing functional meanings, usage distinctions, particle-stack breakdowns, and registered multi-word constructions.                                        | Driven by curated concept catalogs, built-in particle/auxiliary entries, and sentence-level explanation rules ([`configs/unidic-nlp/constructions/source/`](configs/unidic-nlp/constructions/source/README.md), [`configs/grammar/`](configs/grammar)). |
+| **School Grammar (_Gakkō Bunpō_)**       | Lexical part-of-speech taxonomy, conjugation types and forms, euphonic (_onbin_) rules, and agglutinative attachment conditions.                                   | Formalized as a finite-state morphology engine ([`morphology_machine/`](crates/readux-nlp/src/morphology_machine/mod.rs)) driven at runtime by compiled `.rkpack` bundles ([`docs/pack_format.md`](docs/pack_format.md)). |
+| **Universal Dependencies (UD / GiNZA)**  | Cross-_bunsetsu_ dependencies, compound boundaries, quote scopes, named entities, and grammatical relations (`nsubj`, `obj`, `obl`, `advcl`, `acl`, `nmod`, etc.). | Mapped via coordinate alignment ([`source_alignment.rs`](crates/readux-nlp/src/source_alignment.rs)) to inform morphological resolution and build the phrase/clause structure ([`phrase/`](crates/readux-nlp/src/phrase/mod.rs)). |
+| **Educational Grammar (_Kyōiku Bunpō_)** | Learner-facing functional meanings, usage distinctions, particle-stack breakdowns, and registered multi-word constructions.                                        | Driven by [`crates/readux-construction`](crates/readux-construction) matchers and runtime-hydrated `.rkpack` entries, with optional local ONNX disambiguation via [`crates/readux-system1`](crates/readux-system1). |
 
 **How internal processing bridges the gap**: A substantial structural gap separates these three frameworks—school grammar and morphological tokenization split agglutinative forms too finely and lack cross-phrase context; computational dependencies (UD) capture cross-phrase trees, yet collapse distinct case roles, clausal relations, and compound expressions into coarse tags; and traditional educational grammar, while aligned with learner intuition, suffers from its own fragmentation—breaking unified inflectional and case-marking principles into hundreds of disconnected pattern lists with no formal parsing model behind them. ReadUX bridges this divide and improves upon conventional educational grammar through coordinated internal processing and progressive presentation:
 
@@ -137,16 +137,19 @@ flowchart LR
 
 ### Workspace Layout
 
-| Path                                       | Role                                                                                                                                                                               |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`crates/readux-nlp`](crates/readux-nlp)   | Pure Rust linguistic pipeline: text normalization, UniDic/Vibrato tokenization, GiNZA alignment, morphology FSM, phrase/clause structure, and sentence-level grammar explanations. |
-| [`crates/readux-core`](crates/readux-core) | Application engine: multi-format e-book import, session scheduling, local compressed cache, dictionary indexing & `.kdict`/SQLite lookup, library/state persistence, and CLI.      |
-| [`crates/readux-wasm`](crates/readux-wasm) | WebAssembly target exposing shared analysis, paragraph fingerprinting, and local `.kdict` lookup for browser Web Workers.                                                          |
-| [`src-tauri`](src-tauri)                   | Tauri 2 desktop host, native commands, and desktop distribution configuration.                                                                                                     |
-| [`src`](src)                               | Vue 3 + TypeScript frontend: bookshelf, scroll & paged readers, shared syntax SVG layer, grammar & dictionary panels, Web driver, and interactive grammar guide.                   |
-| [`server`](server)                         | Node.js control-plane prototype for authentication verification, incremental state sync, and deduplicated batch inference queues.                                                  |
-| [`configs`](configs)                       | Declarative morphology and construction rule sources, compiled outputs, and built-in grammar entries.                                                                              |
-| [`scripts`](scripts)                       | Resource setup, rule compilers and validators, static builders, diagnostics, and packaging scripts.                                                                                |
+| Path                                                     | Role                                                                                                                                                                        |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`crates/readux-pack`](crates/readux-pack)               | Unified runtime asset container (`.rkpack`/`.rmpack`/`.rgpack`) with ABI negotiation, SHA-256 verification, Ed25519 signature checks, and embedded Free baseline bootstrap.   |
+| [`crates/readux-nlp`](crates/readux-nlp)                 | Pure Rust linguistic pipeline: text normalization, UniDic/Vibrato tokenization, GiNZA alignment, L4 morphology FSM, L6.5/L7 shared lexicon, and phrase/clause structures.   |
+| [`crates/readux-construction`](crates/readux-construction) | L9 unified sentence grammar engine (`v3`): construction matching, relation refinement, layered particle stacks, morphology groups, and reversible disambiguation rollback.  |
+| [`crates/readux-system1`](crates/readux-system1)         | L10 local ONNX disambiguation runtime with transparent offline execution.                                                                                                   |
+| [`crates/readux-core`](crates/readux-core)               | Application engine: session scheduling, SQLite WAL storage & compressed cache, knowledge-pack assembly, `.kdict` lookup adapters, and `readux-cli`.                         |
+| [`crates/readux-wasm`](crates/readux-wasm)               | WebAssembly target exposing shared analysis, `.rkpack` loading, paragraph fingerprinting, and local `.kdict` lookup for browser Web Workers.                                |
+| [`src-tauri`](src-tauri)                                 | Tauri 2 desktop host, native commands, and desktop distribution configuration.                                                                                              |
+| [`src`](src)                                             | Vue 3 + TypeScript frontend: bookshelf, scroll & paged readers, shared syntax SVG layer, grammar & dictionary panels, runtime pack hydration, and grammar guide renderer.   |
+| [`packs`](packs)                                         | Embedded baseline knowledge pack [`packs/free.rkpack`](packs/free.rkpack) (full packs & models load externally at runtime; see [`docs/pack_format.md`](docs/pack_format.md)). |
+| [`scripts`](scripts)                                     | Generic knowledge-pack compiler (`build_knowledge_pack.py`), resource setup, static builders, diagnostics, and verification scripts.                                        |
+| [`tests/fixtures`](tests/fixtures)                       | Open synthetic pack schema samples and minimal alignment contract fixtures.                                                                                                 |
 
 ---
 
@@ -179,23 +182,21 @@ python -X utf8 scripts/setup_dev_resources.py --with-ginza
 
 ### Common Development & Verification Commands
 
-- **Rule Validation & Rust Core**:
+- **Knowledge Pack Contract & Rust Core**:
   ```bash
-  npm run morphology:check
-  npm run constructions:check
-  cargo test -p readux-nlp --lib
-  cargo test -p readux-core --lib
+  npm run pack:check
+  npm run check:rust
   ```
 - **CLI Inspection & Local Service**:
   ```bash
-  cargo run -p readux-core --bin readux-nlp -- inspect cwj "七日は警察署へ向かった。"
-  cargo run -p readux-core --bin readux-nlp -- stdio
+  cargo run -p readux-cli --bin readux-nlp -- inspect cwj "七日は警察署へ向かった。"
+  cargo run -p readux-cli --bin readux-nlp -- stdio
   ```
 - **WebAssembly & Frontend**:
   ```bash
+  npm run check:fast
   npm run wasm:build
-  npm run test:backend
-  npm run test:ui
+  npm run wasm:verify
   npm run web:dev
   ```
 - **Desktop Application (Tauri 2)**:
@@ -217,6 +218,7 @@ Windows portable packages are built via `npm run insider` (`packages/ReadUX-insi
 Detailed engineering design, internal architecture layers, and active development trackers live in `docs/`:
 
 - [Documentation Index](docs/README.md) — Central map of active architecture, language analysis, and module specifications.
+- [Runtime Asset Pack Specification](docs/pack_format.md) — `.rkpack` / `.rmpack` / `.rgpack` container layout, Ed25519 verification, `tiers.json` policy schema, and discovery chain.
 - [Agent Workspace Guide](AGENTS.md) — Repository engineering boundaries, diagnostics, commands, and commit discipline.
 - [Development Guide](docs/development.md) — Environment paths, CLI/stdio protocol, rule compilation, snapshot generation, and packaging.
 - [Architecture Overview](docs/architecture.md) — Internal call paths, state machines, dictionary targets, and data ownership.
@@ -229,6 +231,6 @@ Detailed engineering design, internal architecture layers, and active developmen
 
 ## Licensing & Copyright
 
-- **Software Source Code ([LICENSE](LICENSE), [NOTICE](NOTICE))**: Licensed under the **Apache License, Version 2.0** (`crates/`, `src/` excluding `src/grammar-guide/`, `src-tauri/`, `server/`, `scripts/`).
-- **Linguistic Rules, Entries & Guide Content ([LICENSE-CONTENT.md](LICENSE-CONTENT.md))**: **All Rights Reserved** (`configs/unidic-nlp/`, `configs/grammar/`, `crates/readux-core/resources/grammar/`, `src/grammar-guide/`, `starter.kdict`). Permitted for local compilation and personal non-commercial use with ReadUX; extraction, redistribution, or commercial use requires prior written permission.
-- **Third-Party Resources ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))**: UniDic, GiNZA/Sudachi, Vibrato, and packaged third-party `.kdict` dictionaries remain governed by their respective licenses and copyright holders.
+- **Software Source Code ([LICENSE](LICENSE), [NOTICE](NOTICE))**: Licensed under the **Apache License, Version 2.0** (`crates/`, `src/`, `src-tauri/`, `server/`, `scripts/`, `tests/fixtures/`).
+- **Compiled Knowledge Packs & Starter Lexicon ([LICENSE-CONTENT.md](LICENSE-CONTENT.md))**: **All Rights Reserved** (`packs/free.rkpack`, `starter.kdict`, and externally distributed official `.rkpack`/`.rmpack`/`.rgpack` bundles). Permitted for local compilation and personal non-commercial use with ReadUX; extraction, redistribution, or commercial use requires prior written permission.
+- **Third-Party Resources ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))**: UniDic, GiNZA/Sudachi, Vibrato, ONNX Runtime, and packaged third-party `.kdict` dictionaries remain governed by their respective licenses and copyright holders.
