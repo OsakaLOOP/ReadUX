@@ -1,9 +1,31 @@
 use crate::dictionary::model::{DictEntry, DictionaryLink, DictionaryLookup};
 
-const GENERIC_CSS: &str = include_str!("../../../../src/styles/dictionaries/generic.css");
-const DAIJIRIN_CSS: &str = include_str!("../../../../src/styles/dictionaries/daijirin.css");
-const SHOGAKUKAN_CSS: &str = include_str!("../../../../src/styles/dictionaries/shogakukan.css");
-const CROWN_CSS: &str = include_str!("../../../../src/styles/dictionaries/crown.css");
+fn dictionary_css(name: &str) -> std::borrow::Cow<'static, str> {
+    #[cfg(any(not(debug_assertions), target_arch = "wasm32"))]
+    {
+        let content = match name {
+            "generic.css" => include_str!("../../../../src/styles/dictionaries/generic.css"),
+            "daijirin.css" => include_str!("../../../../src/styles/dictionaries/daijirin.css"),
+            "shogakukan.css" => include_str!("../../../../src/styles/dictionaries/shogakukan.css"),
+            "crown.css" => include_str!("../../../../src/styles/dictionaries/crown.css"),
+            _ => "",
+        };
+        std::borrow::Cow::Borrowed(content)
+    }
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    {
+        let rel = format!("src/styles/dictionaries/{name}");
+        let path = std::env::var_os("READUX_REPO_ROOT")
+            .map(|root| std::path::PathBuf::from(root).join(&rel))
+            .filter(|p| p.is_file())
+            .unwrap_or_else(|| {
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("../..")
+                    .join(&rel)
+            });
+        std::borrow::Cow::Owned(std::fs::read_to_string(&path).unwrap_or_default())
+    }
+}
 
 /// 生成与 TooltipPanel 相同信息架构的自包含研究预览。
 /// 预览按全局表记、固定词典和单元格 occurrence 三层展示查询状态。
@@ -21,10 +43,10 @@ pub fn generate_bubble_preview_html(lookup: &DictionaryLookup) -> String {
     html.push_str(&escape_html(&lookup.query));
     html.push_str("</title><style>");
     html.push_str(PREVIEW_CSS);
-    html.push_str(GENERIC_CSS);
-    html.push_str(DAIJIRIN_CSS);
-    html.push_str(SHOGAKUKAN_CSS);
-    html.push_str(CROWN_CSS);
+    html.push_str(&dictionary_css("generic.css"));
+    html.push_str(&dictionary_css("daijirin.css"));
+    html.push_str(&dictionary_css("shogakukan.css"));
+    html.push_str(&dictionary_css("crown.css"));
     html.push_str("</style></head><body><main class=\"preview-shell\">");
 
     render_query_summary(lookup, &mut html);

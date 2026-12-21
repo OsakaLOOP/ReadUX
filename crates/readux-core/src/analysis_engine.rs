@@ -51,7 +51,7 @@ fn dictionary_background_pool_size() -> usize {
 
 fn morphology_config_digest() -> &'static str {
     static DIGEST: OnceLock<String> = OnceLock::new();
-    DIGEST.get_or_init(|| fast_digest(readux_nlp::morphology_config::SOURCE.as_bytes()))
+    DIGEST.get_or_init(|| fast_digest(readux_nlp::morphology_config::source().as_bytes()))
 }
 
 fn estimate_document_bytes(doc: &UnifiedDocument) -> usize {

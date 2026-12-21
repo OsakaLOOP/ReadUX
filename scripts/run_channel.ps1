@@ -155,6 +155,19 @@ function Prepare-InstallerResources {
     if ($LASTEXITCODE -ne 0) { throw "安装资源校验失败：$LASTEXITCODE" }
 }
 
+function Show-InsiderNotification([string]$message) {
+    try {
+        $manager = [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+        $xml = [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime]::new()
+        $xml.LoadXml("<toast><visual><binding template='ToastGeneric'><text>ReadUX Insider</text><text>$message</text></binding></visual></toast>")
+        $toast = [Windows.UI.Notifications.ToastNotification, Windows.UI.Notifications, ContentType = WindowsRuntime]::new($xml)
+        $manager::CreateToastNotifier('{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe').Show($toast)
+    } catch {
+        Write-Warning "发送构建通知失败：$_"
+    }
+}
+
+$exitCode = 1
 $priorTargetDir = $env:CARGO_TARGET_DIR
 try {
     Clear-TargetIfOverLimit
@@ -183,6 +196,13 @@ try {
     Remove-Item Env:CARGO_INCREMENTAL -ErrorAction SilentlyContinue
     Remove-Item Env:VITE_BUILD_CHANNEL -ErrorAction SilentlyContinue
     Pop-Location
+    if ($Channel -eq "insider") {
+        if ($exitCode -eq 0) {
+            Show-InsiderNotification "构建成功，便携包已生成。"
+        } else {
+            Show-InsiderNotification "构建失败，请查看终端输出。"
+        }
+    }
 }
 
 exit $exitCode

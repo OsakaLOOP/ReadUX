@@ -2236,13 +2236,14 @@ fn suppressions_and_compiled_expr_primitives_work_end_to_end() {
     let sup_expr =
         "arg.pos in ['名詞'] & pred.lemma in @lexicon:wo_traversal & !(pred.lemma in @lexicon:quote_predicate_to)";
     custom_rule.suppressions.push(crate::construction::RelationSuppressionSpec {
+        expose_internal: false,
         id: "suppress.test.walk_with_cat".into(),
         when: sup_expr.into(),
         divert_to: Some("modification.adverbial_direct".into()),
         compiled_when: Some(crate::construction::expr::compile_expr(sup_expr).unwrap()),
     });
 
-    let (rels, _dormant, suppressed) = build_relation_explanations_with_dormant(
+    let (rels, _dormant, suppressed, _) = build_relation_explanations_with_dormant(
         text,
         &pts,
         &mts,
@@ -2250,6 +2251,7 @@ fn suppressions_and_compiled_expr_primitives_work_end_to_end() {
         &phrase,
         &[],
         &[custom_rule],
+        &Default::default(),
     );
     assert!(
         rels.is_empty(),

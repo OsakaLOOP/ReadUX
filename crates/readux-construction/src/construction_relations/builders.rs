@@ -77,9 +77,24 @@ impl<'a> RelContext<'a> {
     ) -> (Option<RelationExplanation>, Option<(String, RelationExplanation)>) {
         let (rel, owner) = self.explain_case_relation_inner(cr, true);
         let fallback = owner
-            .filter(|occ| Self::is_splittable_occurrence(occ))
+            .filter(|occ| Self::is_splittable_occurrence(occ) || self.internal_owners.contains(occ.id.as_str()))
             .and_then(|occ| {
-                self.explain_case_relation_inner(cr, false)
+                let mut base;
+                let underlying = if self.internal_owners.contains(occ.id.as_str())
+                    && !Self::is_splittable_occurrence(occ)
+                    && cr.marker_kind == BasicCaseMarkerKind::CompoundCase
+                    && cr.marker_morpheme_indices.first().is_some_and(|&m|
+                        self.morphemes[m].pos[1].as_deref() == Some("格助詞"))
+                {
+                    base = cr.clone();
+                    base.marker_morpheme_indices.truncate(1);
+                    base.marker_surface = self.morphemes[base.marker_morpheme_indices[0]].surface.clone();
+                    base.marker_kind = BasicCaseMarkerKind::SimpleCase;
+                    &base
+                } else {
+                    cr
+                };
+                self.explain_case_relation_inner(underlying, false)
                     .0
                     .map(|fb| (occ.id.clone(), fb))
             });
@@ -123,7 +138,7 @@ impl<'a> RelContext<'a> {
         let mut marker_ms = cr.marker_morpheme_indices.clone();
         if marker_ms.is_empty() {
             marker_ms = arg_b.attachments.case_morpheme_indices.clone();
-        } else {
+        } else if allow_constructions || cr.marker_kind != BasicCaseMarkerKind::SimpleCase {
             let max_m = *marker_ms.iter().max().unwrap_or(&0);
             for &m in &arg_b.attachments.case_morpheme_indices {
                 if m > max_m && !marker_ms.contains(&m) {
@@ -403,6 +418,18 @@ impl<'a> RelContext<'a> {
         if let Some(rule) = self.select_rule(&eval) {
             // Stage 1: 显式声明式抑制/分流检查，命中则记录诊断并跳过格关系与消歧队列输出
             if let Some(sup) = self.check_suppressions(rule, &eval) {
+                if sup.expose_internal && allow_constructions {
+                    let mut inner = self.build_explanation_from_rule(
+                        rule, &eval, format!("rel:{}", cr.id), cr.id.clone(),
+                        rep_surface.clone(), rep_range, marker_ms, source_range,
+                        source_morpheme_indices, target_range, target_morpheme_indices,
+                        stack.len() >= 2,
+                    );
+                    if !inner.candidate_sense_ids.is_empty() {
+                        inner.resolved_sense_id = None;
+                    }
+                    self.chain_internal.borrow_mut().push((sup.id.clone(), inner));
+                }
                 self.suppressed
                     .borrow_mut()
                     .push(crate::construction::SuppressedRelationDiagnostic {
@@ -459,7 +486,7 @@ impl<'a> RelContext<'a> {
     ) -> (Option<RelationExplanation>, Option<(String, RelationExplanation)>) {
         let (rel, owner) = self.explain_modification_inner(mr, true);
         let fallback = owner
-            .filter(|occ| Self::is_splittable_occurrence(occ))
+            .filter(|occ| Self::is_splittable_occurrence(occ) || self.internal_owners.contains(occ.id.as_str()))
             .and_then(|occ| {
                 self.explain_modification_inner(mr, false)
                     .0
@@ -802,7 +829,7 @@ impl<'a> RelContext<'a> {
     ) -> (Option<RelationExplanation>, Option<(String, RelationExplanation)>) {
         let (rel, owner) = self.explain_coordination_inner(co, true);
         let fallback = owner
-            .filter(|occ| Self::is_splittable_occurrence(occ))
+            .filter(|occ| Self::is_splittable_occurrence(occ) || self.internal_owners.contains(occ.id.as_str()))
             .and_then(|occ| {
                 self.explain_coordination_inner(co, false)
                     .0
@@ -908,7 +935,7 @@ impl<'a> RelContext<'a> {
     ) -> (Option<RelationExplanation>, Option<(String, RelationExplanation)>) {
         let (rel, owner) = self.explain_bunsetsu_dep_inner(src_b, target_id, true);
         let fallback = owner
-            .filter(|occ| Self::is_splittable_occurrence(occ))
+            .filter(|occ| Self::is_splittable_occurrence(occ) || self.internal_owners.contains(occ.id.as_str()))
             .and_then(|occ| {
                 self.explain_bunsetsu_dep_inner(src_b, target_id, false)
                     .0

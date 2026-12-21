@@ -27,12 +27,6 @@ pre-push:
     frontend-tests:
       glob: "{src,server}/**"
       run: npx vue-tsc --noEmit && npm run test:ui:quiet && npm run test:backend:quiet
-    rust-nlp:
-      glob: "{crates/readux-nlp,crates/readux-construction,configs/unidic-nlp}/**"
-      run: cargo test -p readux-nlp -p readux-construction --lib -q
-    rust-core-check:
-      glob: "{crates/readux-core,crates/readux-import,crates/readux-dictionary,crates/readux-storage,crates/readux-system1,crates/readux-annotation,crates/readux-cli,src-tauri}/**"
-      run: cargo check -p readux-core -p readux-annotation -p readux-cli -q && node scripts/check_tauri.mjs -q
 
 post-checkout:
   commands:

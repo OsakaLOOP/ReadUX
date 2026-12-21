@@ -3,9 +3,33 @@ use crate::{model::ProviderToken, morphology::ConnectionForm};
 use serde::Deserialize;
 use std::{collections::BTreeMap, sync::LazyLock};
 
-pub const SOURCE: &str = include_str!("../../../configs/unidic-nlp/morphology.json");
+/// 返回活用链配置原始文本：Release/WASM 编译期内嵌，原生 Debug 运行时读盘以避免改 JSON 触发全仓重编。
+pub fn source() -> &'static str {
+    #[cfg(any(not(debug_assertions), target_arch = "wasm32"))]
+    {
+        include_str!("../../../configs/unidic-nlp/morphology.json")
+    }
+    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
+    {
+        static SOURCE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        SOURCE.get_or_init(|| {
+            let rel = "configs/unidic-nlp/morphology.json";
+            let path = std::env::var_os("READUX_REPO_ROOT")
+                .map(|root| std::path::PathBuf::from(root).join(rel))
+                .filter(|p| p.is_file())
+                .unwrap_or_else(|| {
+                    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                        .join("../..")
+                        .join(rel)
+                });
+            std::fs::read_to_string(&path)
+                .unwrap_or_else(|err| panic!("无法读取开发态配置 {}: {err}", path.display()))
+        })
+    }
+}
+
 pub static CONFIG: LazyLock<Config> =
-    LazyLock::new(|| serde_json::from_str(SOURCE).expect("活用链配置无效"));
+    LazyLock::new(|| serde_json::from_str(source()).expect("活用链配置无效"));
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

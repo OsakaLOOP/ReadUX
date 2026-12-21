@@ -17,6 +17,16 @@ struct Manifest {
     slots: Vec<String>,
     sense_temperature: f32,
     attachment_temperature: f32,
+    #[serde(default)]
+    entry_temperatures: HashMap<String, f32>,
+    #[serde(default)]
+    slot_biases: Vec<f32>,
+    #[serde(default)]
+    cls_id: Option<i64>,
+    #[serde(default)]
+    sep_id: Option<i64>,
+    #[serde(default)]
+    max_seq_len: Option<usize>,
 }
 
 pub struct Model {
@@ -26,6 +36,11 @@ pub struct Model {
     tokenizer: Tokenizer,
     slots: HashMap<String, usize>,
     temperatures: [f32; 2],
+    entry_temperatures: HashMap<String, f32>,
+    slot_biases: Vec<f32>,
+    cls_id: i64,
+    sep_id: Option<i64>,
+    max_seq_len: usize,
     encoder: Session,
     sense: Session,
     attachment: Session,
@@ -55,8 +70,73 @@ impl Encoded {
     }
 }
 
+pub fn onnxruntime_lib_filename() -> String {
+    format!(
+        "{}onnxruntime{}",
+        std::env::consts::DLL_PREFIX,
+        std::env::consts::DLL_SUFFIX
+    )
+}
+
+pub fn resolve_onnxruntime_dylib(
+    model_dir: Option<&Path>,
+    explicit: Option<&Path>,
+    extra_dirs: &[std::path::PathBuf],
+) -> Option<std::path::PathBuf> {
+    if let Some(p) = explicit {
+        if !p.as_os_str().is_empty() && p.is_file() {
+            return Some(p.to_path_buf());
+        }
+    }
+    if let Some(env) = std::env::var_os("ORT_DYLIB_PATH") {
+        let p = std::path::PathBuf::from(env);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    let name = onnxruntime_lib_filename();
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(md) = model_dir {
+        dirs.push(md.to_path_buf());
+        if let Some(parent) = md.parent() {
+            dirs.push(parent.to_path_buf());
+        }
+    }
+    for d in extra_dirs {
+        dirs.push(d.clone());
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(exe_dir) = exe.parent() {
+            dirs.push(exe_dir.to_path_buf());
+            dirs.push(exe_dir.join("resources"));
+        }
+    }
+    if let Some(path_var) = std::env::var_os("PATH") {
+        dirs.extend(std::env::split_paths(&path_var).filter(|d| {
+            let norm = d.to_string_lossy().to_ascii_lowercase().replace('/', "\\");
+            !norm.contains("\\windows\\system32") && !norm.contains("\\windows\\syswow64")
+        }));
+    }
+    for d in dirs {
+        let cand = d.join(&name);
+        if cand.is_file() {
+            return Some(cand);
+        }
+    }
+    None
+}
+
 impl Model {
     pub fn open(dir: &Path, repair: bool) -> Result<Self> {
+        Self::open_with_dylib(dir, repair, None, &[])
+    }
+
+    pub fn open_with_dylib(
+        dir: &Path,
+        repair: bool,
+        explicit_dylib: Option<&Path>,
+        extra_dirs: &[std::path::PathBuf],
+    ) -> Result<Self> {
         let mut digest = Sha256::new();
         let mut read = |file: &str| -> Result<Vec<u8>> {
             let data = std::fs::read(dir.join(file)).map_err(|e| format!("{file}: {e}"))?;
@@ -72,35 +152,56 @@ impl Model {
             .enumerate()
             .map(|(i, k)| (k, i))
             .collect();
-        if manifest.schema != "readux.system1.rope8.v1"
+        let modern = manifest.schema == "readux.system1.modernbert.v2";
+        if (!modern && manifest.schema != "readux.system1.rope8.v1")
+            || (!manifest.slot_biases.is_empty() && manifest.slot_biases.len() != count)
             || !manifest.resolver_id.starts_with("sys1:")
             || count == 0
             || count > SLOT_COUNT
             || slots.len() != count
-            || temperatures.iter().any(|t| !t.is_finite() || *t <= 0.)
+            || temperatures.iter().chain(manifest.entry_temperatures.values()).any(|t| !t.is_finite() || *t <= 0.)
         {
             return Err("System 1 模型协议、槽位或温度参数无效".into());
         }
         let tokenizer = Tokenizer::from_bytes(read("tokenizer.json")?).map_err(err)?;
-        if tokenizer.get_vocab_size(true) > 24000 || tokenizer.token_to_id("[CLS]") != Some(1) {
+        let cls_id = manifest.cls_id.unwrap_or(1);
+        let sep_id = manifest.sep_id;
+        let max_seq_len = manifest.max_seq_len.unwrap_or(128).clamp(64, 512);
+        let limit = if modern { 32000 } else { 24000 };
+        if tokenizer.get_vocab_size(true) > limit
+            || tokenizer.id_to_token(cls_id as u32).is_none()
+            || sep_id.is_some_and(|sid| tokenizer.id_to_token(sid as u32).is_none())
+            || (!modern && (cls_id != 1 || tokenizer.token_to_id("[CLS]") != Some(1)))
+        {
             return Err("System 1 分词器词表或起始符无效".into());
         }
-        let lib = std::env::var_os("ORT_DYLIB_PATH")
-            .map(std::path::PathBuf::from)
-            .unwrap_or_else(|| {
-                dir.join(format!(
-                    "{}onnxruntime{}",
-                    std::env::consts::DLL_PREFIX,
-                    std::env::consts::DLL_SUFFIX
-                ))
-            });
-        if !lib.is_file() {
-            return Err(format!("找不到 ONNX Runtime 动态库 {}", lib.display()));
+        let lib = resolve_onnxruntime_dylib(Some(dir), explicit_dylib, extra_dirs).ok_or_else(|| {
+            format!(
+                "找不到 ONNX Runtime 动态库（{}）。请在「模型与对比」中选择动态库路径、设置环境变量 ORT_DYLIB_PATH，或将其放到程序目录 / 模型目录",
+                onnxruntime_lib_filename()
+            )
+        })?;
+        let init_res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            ort::init_from(lib.to_string_lossy())
+                .with_name("ReadUX")
+                .commit()
+                .map_err(err)
+        }));
+        match init_res {
+            Ok(Ok(_)) => {}
+            Ok(Err(e)) => return Err(format!("加载 ONNX Runtime 失败（{}）: {e}", lib.display())),
+            Err(payload) => {
+                let msg = payload
+                    .downcast_ref::<String>()
+                    .map(|s| s.as_str())
+                    .or_else(|| payload.downcast_ref::<&str>().copied())
+                    .unwrap_or("动态库版本不兼容");
+                return Err(format!(
+                    "ONNX Runtime 动态库版本不兼容（{}）：{msg}。请改用 ONNX Runtime 1.22.x 并在「模型与对比」中重新选择动态库路径。",
+                    lib.display()
+                ));
+            }
         }
-        ort::init_from(lib.to_string_lossy())
-            .with_name("ReadUX")
-            .commit()
-            .map_err(err)?;
         let mut session = |file| -> Result<Session> {
             Session::builder()
                 .map_err(err)?
@@ -118,11 +219,20 @@ impl Model {
             repair,
             slots,
             temperatures,
+            entry_temperatures: manifest.entry_temperatures,
+            slot_biases: manifest.slot_biases,
+            cls_id,
+            sep_id,
+            max_seq_len,
             tokenizer,
             encoder,
             sense,
             attachment,
         })
+    }
+
+    pub(super) fn supports_bidirectional(&self) -> bool {
+        self.sep_id.is_some()
     }
 
     pub(super) fn encode(&mut self, s: &SentenceInput) -> Result<Encoded> {
@@ -144,31 +254,96 @@ impl Model {
                 })
                 .collect())
         };
-        let mut pieces = Vec::new();
-        let mut spans = Vec::new();
-        for token in &s.tokens {
-            let ids = split(token)?;
-            if ids.is_empty() || pieces.len() + ids.len() > 127 {
-                break;
+        let (input, spans, offset) = if self.sep_id.is_none() && self.max_seq_len <= 128 {
+            // 兼容 v1 模型：完全沿用 128 单向窗口编码
+            let cap = self.max_seq_len.saturating_sub(1);
+            let mut pieces = Vec::new();
+            let mut spans = Vec::new();
+            for token in &s.tokens {
+                let ids = split(token)?;
+                if ids.is_empty() || pieces.len() + ids.len() > cap {
+                    break;
+                }
+                spans.push(pieces.len()..pieces.len() + ids.len());
+                pieces.extend(ids);
             }
-            spans.push(pieces.len()..pieces.len() + ids.len());
-            pieces.extend(ids);
-        }
-        let limit = 32.min(127 - pieces.len());
-        let mut prefix = Vec::new();
-        for token in s.previous_tokens.iter().rev() {
-            let ids = split(token)?;
-            if prefix.len() + ids.len() > limit {
-                break;
+            let limit = 32.min(cap.saturating_sub(pieces.len()));
+            let mut prefix = Vec::new();
+            for token in s.previous_tokens.iter().rev() {
+                let ids = split(token)?;
+                if prefix.len() + ids.len() > limit {
+                    break;
+                }
+                prefix.extend(ids.into_iter().rev());
             }
-            prefix.extend(ids.into_iter().rev());
-        }
-        let offset = prefix.len() + 1;
-        let input: Vec<i64> = std::iter::once([1, 0, 0, 0])
-            .chain(prefix.into_iter().rev())
-            .chain(pieces)
-            .flatten()
-            .collect();
+            let offset = prefix.len() + 1;
+            let input: Vec<i64> = std::iter::once([self.cls_id, 0, 0, 0])
+                .chain(prefix.into_iter().rev())
+                .chain(pieces)
+                .flatten()
+                .collect();
+            (input, spans, offset)
+        } else {
+            // v2 双向窗口：[CLS] prev <sep> curr <sep> next，保证本句优先（至多 160 子词），余量分给前后句（各至多 48）
+            let sep_slots = if self.sep_id.is_some() { 2 } else { 0 };
+            let usable = self.max_seq_len.saturating_sub(1 + sep_slots);
+            let has_ctx = !s.previous_tokens.is_empty() || !s.next_tokens.is_empty();
+            let curr_cap = if has_ctx { 160.min(usable) } else { usable };
+            let mut pieces = Vec::new();
+            let mut spans = Vec::new();
+            for token in &s.tokens {
+                let ids = split(token)?;
+                if ids.is_empty() || pieces.len() + ids.len() > curr_cap {
+                    break;
+                }
+                spans.push(pieces.len()..pieces.len() + ids.len());
+                pieces.extend(ids);
+            }
+            let rem = usable.saturating_sub(pieces.len());
+            let (prev_lim, next_lim) = match (!s.previous_tokens.is_empty(), !s.next_tokens.is_empty()) {
+                (true, true) => {
+                    let half = rem / 2;
+                    (48.min(half), 48.min(rem - 48.min(half)))
+                }
+                (true, false) => (48.min(rem), 0),
+                (false, true) => (0, 48.min(rem)),
+                (false, false) => (0, 0),
+            };
+            let mut prefix = Vec::new();
+            if prev_lim > 0 {
+                for token in s.previous_tokens.iter().rev() {
+                    let ids = split(token)?;
+                    if prefix.len() + ids.len() > prev_lim {
+                        break;
+                    }
+                    prefix.extend(ids.into_iter().rev());
+                }
+            }
+            let mut suffix = Vec::new();
+            if next_lim > 0 {
+                for token in &s.next_tokens {
+                    let ids = split(token)?;
+                    if suffix.len() + ids.len() > next_lim {
+                        break;
+                    }
+                    suffix.extend(ids);
+                }
+            }
+            let mut seq: Vec<[i64; 4]> = Vec::with_capacity(1 + sep_slots + prefix.len() + pieces.len() + suffix.len());
+            seq.push([self.cls_id, 0, 0, 0]);
+            seq.extend(prefix.into_iter().rev());
+            if let Some(sid) = self.sep_id {
+                seq.push([sid, 0, 0, 0]);
+            }
+            let offset = seq.len();
+            seq.extend(pieces);
+            if let Some(sid) = self.sep_id {
+                seq.push([sid, 0, 0, 0]);
+            }
+            seq.extend(suffix);
+            let input: Vec<i64> = seq.into_iter().flatten().collect();
+            (input, spans, offset)
+        };
         let len = input.len() / 4;
         let tensor = Tensor::from_array(([1, len, 4], input)).map_err(err)?;
         let out = self.encoder.run(ort::inputs![tensor]).map_err(err)?;
@@ -271,6 +446,21 @@ impl Model {
         Ok(rows
             .into_iter()
             .filter_map(|(p, row_idx, slots)| {
+                let temperature = if attachment {
+                    temperature
+                } else {
+                    p.options.first()?.global_slot_key.as_ref()?.split_once("::")
+                        .and_then(|(entry, _)| self.entry_temperatures.get(entry))
+                        .copied()
+                        .unwrap_or(temperature)
+                };
+                let logit = |j: usize| {
+                    if attachment || self.slot_biases.is_empty() {
+                        logits[j]
+                    } else {
+                        logits[j] + self.slot_biases[j % cols]
+                    }
+                };
                 let indices: Vec<usize> = match row_idx {
                     Some(ri) => slots.into_iter().map(|slot| ri * cols + slot).collect(),
                     None => slots,
@@ -278,13 +468,13 @@ impl Model {
                 // 仅取合法槽位，减去局部最大值后归一化。
                 let max = indices
                     .iter()
-                    .map(|&j| logits[j])
+                    .map(|&j| logit(j))
                     .fold(f32::NEG_INFINITY, f32::max);
                 let mut scores: Vec<_> = p
                     .options
                     .iter()
                     .zip(indices)
-                    .map(|(v, j)| (v.option_id.clone(), ((logits[j] - max) / temperature).exp()))
+                    .map(|(v, j)| (v.option_id.clone(), ((logit(j) - max) / temperature).exp()))
                     .collect();
                 let sum = scores.iter().map(|x| x.1).sum::<f32>();
                 if !sum.is_finite() {
@@ -303,5 +493,50 @@ impl Model {
                 })
             })
             .collect())
+    }
+}
+
+#[cfg(test)]
+mod dylib_tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn resolve_dylib_checks_explicit_model_parent_and_extra() {
+        let base = std::env::temp_dir().join(format!(
+            "readux_ort_test_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let model_dir = base.join("v1");
+        let extra_dir = base.join("resources");
+        fs::create_dir_all(&model_dir).unwrap();
+        fs::create_dir_all(&extra_dir).unwrap();
+
+        let name = onnxruntime_lib_filename();
+        let extra_lib = extra_dir.join(&name);
+        fs::write(&extra_lib, b"stub").unwrap();
+        assert_eq!(
+            resolve_onnxruntime_dylib(Some(&model_dir), None, &[extra_dir.clone()]),
+            Some(extra_lib.clone())
+        );
+
+        let parent_lib = base.join(&name);
+        fs::write(&parent_lib, b"stub").unwrap();
+        assert_eq!(
+            resolve_onnxruntime_dylib(Some(&model_dir), None, &[extra_dir.clone()]),
+            Some(parent_lib.clone())
+        );
+
+        let explicit_lib = base.join("custom_ort.dll");
+        fs::write(&explicit_lib, b"stub").unwrap();
+        assert_eq!(
+            resolve_onnxruntime_dylib(Some(&model_dir), Some(&explicit_lib), &[extra_dir.clone()]),
+            Some(explicit_lib)
+        );
+
+        let _ = fs::remove_dir_all(&base);
     }
 }
