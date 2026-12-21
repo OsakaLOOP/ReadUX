@@ -83,6 +83,10 @@ pub struct InputToken {
     pub upos: u8,
     pub deprel: u8,
     pub quote_depth: u8,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lemma: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reading: Option<String>,
 }
 
 /// 区间均为分析单元内的左闭右开区间。相邻句与词素表由句内全部裁决点共享。

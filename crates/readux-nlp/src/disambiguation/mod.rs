@@ -151,6 +151,8 @@ impl<'a> Pipeline<'a> {
                     deprel: labels[j],
                     quote_depth: clause::innermost_scope_for_range(scopes, ms[j].char_range)
                         .map_or(0, |q| q.depth.min(4) as u8),
+                    lemma: ms[j].lemma.clone(),
+                    reading: ms[j].reading.clone(),
                 })
                 .collect::<Vec<_>>();
             let pred_absent = !bs
@@ -504,6 +506,8 @@ mod tests {
                 upos: 1,
                 deprel: 1,
                 quote_depth: 0,
+                lemma: None,
+                reading: None,
             }],
             pred_absent: false,
             nested_coordination: false,

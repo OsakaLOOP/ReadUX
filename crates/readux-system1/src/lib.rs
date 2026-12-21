@@ -246,6 +246,8 @@ impl BatchScorer {
                         upos: 0,
                         deprel: 0,
                         quote_depth: 0,
+                        lemma: None,
+                        reading: None,
                     });
                 }
             }
@@ -257,6 +259,8 @@ impl BatchScorer {
                         upos: 0,
                         deprel: 0,
                         quote_depth: 0,
+                        lemma: None,
+                        reading: None,
                     });
                 }
             }

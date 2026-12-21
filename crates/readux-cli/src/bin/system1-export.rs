@@ -1,8 +1,13 @@
 //! 统一的 System 1 训练包导出 CLI：复用桌面端 Rust `Workspace` 目录叠加与过滤逻辑，再调用 `scripts/system1/round1.py` 打包。
 
 use readux_annotation::Workspace;
+use readux_core::analysis::ResourcePaths;
+use readux_nlp::{model::Register, sources::UniDicProvider};
+use std::collections::HashMap;
 use std::env;
-use std::path::PathBuf;
+use std::fs::File;
+use std::io::{BufRead, BufReader, BufWriter, Write};
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 struct Args {
@@ -97,6 +102,128 @@ fn python_candidates(explicit: Option<&str>) -> Vec<String> {
     list
 }
 
+/// 若导出的旧样本缺少 UniDic `reading`/`lemma` 字段，则在本地可用时通过 CWJ 词典按句补全，供训练期片假名表记增强使用。
+fn backfill_jsonl_readings(jsonl_path: &Path, provider: &UniDicProvider) -> Result<(usize, usize), String> {
+    let file = File::open(jsonl_path).map_err(|e| format!("打开导出文件失败: {e}"))?;
+    let reader = BufReader::new(file);
+    let tmp_path = jsonl_path.with_extension("jsonl.tmp");
+    let out_file = File::create(&tmp_path).map_err(|e| format!("创建临时文件失败: {e}"))?;
+    let mut writer = BufWriter::new(out_file);
+    let mut sent_cache: HashMap<String, Vec<(String, Option<String>, Option<String>)>> = HashMap::new();
+    let mut updated_tokens = 0usize;
+    let mut total_rows = 0usize;
+
+    for line in reader.lines() {
+        let line = line.map_err(|e| format!("读取导出行失败: {e}"))?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        total_rows += 1;
+        let mut obj: serde_json::Value =
+            serde_json::from_str(&line).map_err(|e| format!("解析 JSONL 失败: {e}"))?;
+        if let Some(sent) = obj.get_mut("sentence").and_then(|v| v.as_object_mut()) {
+            let sent_text = sent
+                .get("sentence_text")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_owned();
+            let needs_fill = sent
+                .get("tokens")
+                .and_then(|v| v.as_array())
+                .is_some_and(|toks| toks.iter().any(|t| t.get("reading").is_none()));
+            if needs_fill && !sent_text.is_empty() {
+                let analyzed = match sent_cache.get(&sent_text) {
+                    Some(v) => v,
+                    None => {
+                        let res = provider.analyze(&sent_text)?;
+                        let items = res
+                            .tokens
+                            .into_iter()
+                            .map(|pt| {
+                                let lemma = pt.fields.get(7).and_then(|f| f.value.clone());
+                                let reading = pt.fields.get(20).and_then(|f| f.value.clone());
+                                (pt.surface, lemma, reading)
+                            })
+                            .collect::<Vec<_>>();
+                        sent_cache.insert(sent_text.clone(), items);
+                        sent_cache.get(&sent_text).unwrap()
+                    }
+                };
+                if let Some(toks) = sent.get_mut("tokens").and_then(|v| v.as_array_mut()) {
+                    let mut p_idx = 0usize;
+                    for tok in toks.iter_mut() {
+                        let Some(obj_tok) = tok.as_object_mut() else {
+                            continue;
+                        };
+                        if obj_tok.get("reading").is_some() {
+                            continue;
+                        }
+                        let surf = obj_tok
+                            .get("surface")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or_default();
+                        if surf.is_empty() {
+                            continue;
+                        }
+                        // 在分析结果中顺次对齐覆盖该表层的 UniDic 词元序列
+                        let mut matched_lemma: Option<String> = None;
+                        let mut matched_reading = String::new();
+                        let mut matched_end = p_idx;
+                        let mut found = false;
+                        for start in p_idx..analyzed.len() {
+                            if !surf.starts_with(&analyzed[start].0) {
+                                continue;
+                            }
+                            let mut buf = String::new();
+                            let mut r_buf = String::new();
+                            let mut end = start;
+                            let mut all_have_reading = true;
+                            while end < analyzed.len() && buf.len() < surf.len() {
+                                buf.push_str(&analyzed[end].0);
+                                match &analyzed[end].2 {
+                                    Some(r) => r_buf.push_str(r),
+                                    None => all_have_reading = false,
+                                }
+                                end += 1;
+                                if buf == surf {
+                                    break;
+                                }
+                            }
+                            if buf == surf {
+                                if end == start + 1 {
+                                    matched_lemma = analyzed[start].1.clone();
+                                }
+                                if all_have_reading && !r_buf.is_empty() {
+                                    matched_reading = r_buf;
+                                }
+                                matched_end = end;
+                                found = true;
+                                break;
+                            }
+                        }
+                        if found {
+                            p_idx = matched_end;
+                            if let Some(l) = matched_lemma {
+                                obj_tok.entry("lemma").or_insert_with(|| serde_json::json!(l));
+                            }
+                            if !matched_reading.is_empty() {
+                                obj_tok.insert("reading".to_string(), serde_json::json!(matched_reading));
+                                updated_tokens += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        serde_json::to_writer(&mut writer, &obj).map_err(|e| format!("写回 JSONL 失败: {e}"))?;
+        writeln!(writer).map_err(|e| format!("写入换行失败: {e}"))?;
+    }
+    writer.flush().map_err(|e| format!("刷新导出文件失败: {e}"))?;
+    drop(writer);
+    std::fs::rename(&tmp_path, jsonl_path).map_err(|e| format!("替换导出文件失败: {e}"))?;
+    Ok((total_rows, updated_tokens))
+}
+
 fn main() -> ExitCode {
     let args = match parse_args() {
         Ok(a) => a,
@@ -138,6 +265,32 @@ fn main() -> ExitCode {
         if args.formal { "formal" } else { "pilot" },
         summary
     );
+
+    if let Ok(cwd) = env::current_dir() {
+        let paths = ResourcePaths::development(&cwd);
+        if paths.cwj.is_file() {
+            if let Ok(provider) = UniDicProvider::open(Register::Cwj, &paths.cwj) {
+                let files: Vec<PathBuf> = if args.formal {
+                    vec![sets_dir.join("train.jsonl")]
+                } else {
+                    vec![sets_dir.join("pilot_pool.jsonl")]
+                };
+                for path in files {
+                    if path.is_file() {
+                        match backfill_jsonl_readings(&path, &provider) {
+                            Ok((rows, filled)) => println!(
+                                "UniDic 读音回填完成 ({}): {} 行，补全 {} 词素 reading",
+                                path.display(),
+                                rows,
+                                filled
+                            ),
+                            Err(e) => eprintln!("UniDic 读音回填跳过 ({}): {e}", path.display()),
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     if args.no_pack {
         return ExitCode::SUCCESS;
