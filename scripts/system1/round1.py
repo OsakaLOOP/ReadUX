@@ -534,15 +534,23 @@ DKD_ALPHA = 1.0
 DKD_BETA = 2.5
 CONF_WEIGHT = True             # 无标池教师熵置信度加权
 POOL_BALANCE = True            # 无标池稀有活跃类别轻度过采样
+NO_PRIOR_BIAS = False          # 捞低频真样本轮设为 True，仅温度校准不加自然先验偏置
 """)
 
     code("""import zipfile, sys, subprocess, os, shutil, tempfile
 from pathlib import Path
-from google.colab import drive
-drive.mount("/content/drive")
-root = Path("/content/drive/MyDrive")
+local_zip = Path("/content/round1.zip")
+root = None
+if local_zip.exists():
+    zip_path = local_zip
+    print("使用本地上传包（跳过 Drive 挂载）:", zip_path, flush=True)
+else:
+    from google.colab import drive
+    drive.mount("/content/drive")
+    root = Path("/content/drive/MyDrive")
+    zip_path = root / "round1.zip"
 os.chdir(tempfile.mkdtemp(dir="/content"))
-with zipfile.ZipFile(root / "round1.zip") as z:
+with zipfile.ZipFile(zip_path) as z:
     z.extractall()
 os.environ.update(USE_TF="0", PYTHONUNBUFFERED="1", TOKENIZERS_PARALLELISM="false")
 def run(*args):
@@ -609,6 +617,8 @@ if not CONF_WEIGHT:
     ab_args.append("--no-conf-weight")
 if POOL_BALANCE:
     ab_args.append("--pool-balance")
+if NO_PRIOR_BIAS:
+    ab_args.append("--no-prior-bias")
 run("parallel_ab.py", "data", "out", *ab_args, *mode)
 """)
 
@@ -633,7 +643,9 @@ run("parallel_ab.py", "data", "out", *ab_args, *mode)
         z.write("summary.json")
     if Path("run.log").exists():
         z.write("run.log")
-shutil.copy2("round1-result.zip", root / "round1-AB-result.zip")
+shutil.copy2("round1-result.zip", Path("/content/round1-result.zip"))
+if root is not None:
+    shutil.copy2("round1-result.zip", root / "round1-AB-result.zip")
 from google.colab import files
 files.download("round1-result.zip")""")
 

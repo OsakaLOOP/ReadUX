@@ -31,6 +31,7 @@ def main():
     p.add_argument("--no-conf-weight", action="store_true")
     p.add_argument("--pool-balance", action="store_true")
     p.add_argument("--validation", action="store_true")
+    p.add_argument("--no-prior-bias", action="store_true")
     args = p.parse_args()
 
     out = args.out
@@ -102,7 +103,8 @@ def main():
 
     comparison = {}
     for route, folder in dirs.items():
-        run(route, "calibrate_and_eval.py", "--resolver", "round1-" + route, *mode)
+        cal_extra = ["--no-prior-bias"] if args.no_prior_bias else []
+        run(route, "calibrate_and_eval.py", "--resolver", "round1-" + route, *mode, *cal_extra)
         name = "validation_report.json" if mode else "blind_eval_report.json"
         report = json.loads((folder / name).read_text("utf8"))
         comparison[route] = {
