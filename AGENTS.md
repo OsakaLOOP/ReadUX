@@ -134,7 +134,7 @@ ReadUX 是面向日文原版阅读的桌面与静态 Web 应用，将多层次�
     4. `docs(...)` / `chore(...)` / `ci(...)`：文档、脚本与配置调整。
 - **本地与云端分工（减少本地重型编译）**：
   - 本地 `pre-commit`（`lefthook.yml`）仅执行 5 秒内轻量门禁（大文件拦截、规则编译产物一致性、新增/原已规范 `.rs` 文件的 `rustfmt` 棘轮校验）；`commit-msg` 校验 Conventional Commits 格式。
-  - 本地推送前仅按修改路径运行局部快检（`check:fast` 或受影响的 `--lib -q` / `cargo check`），全量跨平台回归（Windows + Linux 集成测试、`wasm:build` / `wasm:verify`、`web:build`）与 Nightly macOS 编译/Clippy 审计移交 GitHub Actions 云端 CI 执行。
+  - 本地 `pre-push`（`lefthook.yml`）仅运行前端 `vue-tsc` 与 Node 单测（`test:ui:quiet`、`test:backend:quiet`），不执行任何需要编译的检查（`cargo test` / `cargo check` / `check:tauri`）；Rust 侧校验按需手动运行 `check:rust` 或受影响的 `--lib -q`，全量跨平台回归（Windows + Linux 集成测试、`wasm:build` / `wasm:verify`、`web:build`）与 Nightly macOS 编译/Clippy 审计移交 GitHub Actions 云端 CI 执行。
 - **Commit Message 格式与 `scope` 白名单**：
   - 格式：`<type>(<scope>): <简明中文说明>`（`type` 常用 `feat`、`fix`、`refactor`、`docs`、`test`、`ci`、`chore`）。
   - 允许的 `scope` 白名单（`lefthook` `commit-msg` 强制校验）：`morphology`、`l9-catalog`、`readux-nlp`、`readux-core`、`wasm`、`desktop`、`reader-grammar`、`reader-ui`、`annotation`、`system1`、`dev-tools`、`ci`、`docs`。

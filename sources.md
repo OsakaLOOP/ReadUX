@@ -9,6 +9,17 @@
 
 用户提供的《L7 / L9 / L10 联合消歧与结构修复技术方案（修订版）》是 [System 1 实施说明](docs/language_analysis/system1.md) 的设计依据。
 
+### L10 轻量预训练基底核查（2026-12-18）
+
+| 外部来源 | 链接 | 使用内容 |
+| --- | --- | --- |
+| sbintuitions/modernbert-ja-30m | <https://huggingface.co/sbintuitions/modernbert-ja-30m> | 参数量约 36.9M（10 层、hidden_size=256、词表 102,400 的 SentencePiece Unigram + byte fallback），MIT 许可证 |
+| sbintuitions/modernbert-ja-310m | <https://huggingface.co/sbintuitions/modernbert-ja-310m> | 25 层、hidden_size=768、词表 102,400（与 modernbert-ja-30m 同源 SentencePiece Unigram 词表族），用于 300M 级教师主干对比核查 |
+| izumi-lab/bert-small-japanese | <https://huggingface.co/izumi-lab/bert-small-japanese> | 12 层、hidden_size=256、4 头、词表 32,768（MeCab + WordPiece），CC BY-SA 4.0 许可证 |
+| ku-nlp/deberta-v2-tiny-japanese | <https://huggingface.co/ku-nlp/deberta-v2-tiny-japanese> | 轻量日语 DeBERTa-v2，CC BY-SA 4.0 许可证 |
+| cl-nagoya/ruri-v3-30m | <https://huggingface.co/cl-nagoya/ruri-v3-30m> | 轻量日语编码/向量模型，Apache-2.0 许可证 |
+| tohoku-nlp/bert-base-japanese-v3 | <https://huggingface.co/tohoku-nlp/bert-base-japanese-v3> | 12 层、hidden_size=768 教师主干，CC BY-SA 3.0 / Apache-2.0 变体核对 |
+
 ## 冻结来源架构与外部语料接口（2026-11-26）
 
 本轮设计文档位于 [冻结来源与批量管线](docs/frozen_source_pipeline.md)。
