@@ -1,14 +1,22 @@
-import dictionaryUrl from "./lesson-1-1-dictionary.json?url";
-import dictionary21Url from "./lesson-2-1-dictionary.json?url";
-import morphologyDictionaryUrl from "./lesson-stage11-dictionary.json?url";
 import type { DictEntry, DictionaryLookup } from "../types";
 import { loadGuideJson } from "./loadJson";
 
 type GuideDictionaryPackage = { schema: string; entries: Record<string, DictEntry> };
 const dictionaryLoads = new Map<string, Promise<GuideDictionaryPackage>>();
 
+function guideDictionaryUrl(lessonId: string): string {
+  const base = (import.meta.env?.BASE_URL ?? "/").replace(/\/?$/, "/");
+  const file =
+    lessonId === "grammar-stage11"
+      ? "lesson-stage11-dictionary.json"
+      : lessonId === "grammar-2.1"
+        ? "lesson-2-1-dictionary.json"
+        : "lesson-1-1-dictionary.json";
+  return `${base}guides/${file}`;
+}
+
 async function loadPackage(lessonId: string) {
-  const url = lessonId === "grammar-stage11" ? morphologyDictionaryUrl : lessonId === "grammar-2.1" ? dictionary21Url : dictionaryUrl;
+  const url = guideDictionaryUrl(lessonId);
   let pending = dictionaryLoads.get(lessonId);
   if (!pending) {
     pending = loadGuideJson<GuideDictionaryPackage>(url).then((value) => {

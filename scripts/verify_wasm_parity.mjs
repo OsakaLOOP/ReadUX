@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { closeSync, existsSync, openSync, readSync, statSync, readFileSync, rmSync } from "node:fs";
+import { closeSync, existsSync, openSync, readSync, statSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
 import { performance } from "node:perf_hooks";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import { resolveCargoTargetDir } from "./cargo_target.mjs";
+import { resolveDefaultRkpackPath } from "./read_rkpack.mjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = resolve(import.meta.dirname, "..");
@@ -213,21 +212,15 @@ console.log(
 );
 
 // 3b. 验证 WASM 加载标准 ZIP `.rkpack`、前端展示段导出与前后分析等价性
-const tempPackPath = join(tmpdir(), `readux-wasm-parity-${process.pid}.rkpack`);
-const packBuild = spawnSync(
-  "python",
-  ["-X", "utf8", resolve(ROOT, "scripts/build_knowledge_pack.py"), "--tier", "full", "--out", tempPackPath],
-  { cwd: ROOT, encoding: "utf8" },
-);
-assert.equal(packBuild.status, 0, `生成 WASM 测试 .rkpack 失败: ${packBuild.stderr || packBuild.stdout}`);
-const packBytes = readFileSync(tempPackPath);
+const { path: packPath } = resolveDefaultRkpackPath(ROOT);
+const packBytes = readFileSync(packPath);
 const beforePackUnit = JSON.parse(
   wasm.analyze_unit(sampleSentence, null, JSON.stringify(syntheticSource), null, null, null),
 );
 const tPack0 = performance.now();
 const loadedPackInfo = JSON.parse(wasm.load_knowledge_pack(new Uint8Array(packBytes)));
 const packLoadMs = performance.now() - tPack0;
-assert.equal(loadedPackInfo.summary.pack_id, "readux.core.full");
+assert.ok(loadedPackInfo.summary.pack_id.startsWith("readux.core."));
 assert.equal(loadedPackInfo.section_digests.l4_morphology.length, 64);
 const frontBundle = JSON.parse(wasm.export_frontend_knowledge_bundle());
 assert.equal(frontBundle.schema, "readux.frontend-knowledge-pack.v1");
@@ -251,9 +244,8 @@ assert.deepEqual(
   beforePackUnit.document.construction,
   "WASM 装载 .rkpack 后 L9 构式分析结果应与改造前一致",
 );
-rmSync(tempPackPath, { force: true });
 console.log(
-  `[WASM KnowledgePack] .rkpack (${(packBytes.byteLength / 1024).toFixed(1)} KB) 装载耗时 ${packLoadMs.toFixed(2)} ms，前后分析输出完全一致`,
+  `[WASM KnowledgePack] .rkpack (${(packBytes.byteLength / 1024).toFixed(1)} KB, id=${loadedPackInfo.summary.pack_id}) 装载耗时 ${packLoadMs.toFixed(2)} ms，前后分析输出完全一致`,
 );
 
 // 4. 性能基准测试

@@ -113,6 +113,10 @@ export function getActiveKnowledgePackSummary(): KnowledgePackSummary | null {
   return activeSummary;
 }
 
+export function isFullTierKnowledgePack(): boolean {
+  return activeSummary?.tier === "full";
+}
+
 export function getKnowledgePackSectionDigests(): KnowledgePackSectionDigests {
   return activeDigests;
 }

@@ -3,12 +3,6 @@ import { computed, ref, shallowRef, watch } from "vue";
 import { Check, ChevronRight, Download, FileUp, MessageSquareMore, Pencil, RefreshCw, Save } from "@lucide/vue";
 import ReaderSurface from "../reader/ReaderSurface.vue";
 import { markdownBlocks, renderMarkdownBlock } from "../../grammar-guide/markdown";
-import grammar11Package from "../../grammar-guide/lesson-1-1.json";
-import grammar21Package from "../../grammar-guide/lesson-2-1.json";
-import morphologyPackage from "../../grammar-guide/lesson-stage11.json";
-import grammar11AnalysisUrl from "../../grammar-guide/lesson-1-1-analysis.json?url";
-import grammar21AnalysisUrl from "../../grammar-guide/lesson-2-1-analysis.json?url";
-import morphologyAnalysisUrl from "../../grammar-guide/lesson-stage11-analysis.json?url";
 import type { AnnotatedToken } from "../../types";
 import type { GuideLookupSnapshot, GuideReaderSnapshot } from "../../grammar-guide/types";
 import { loadGuideJson } from "../../grammar-guide/loadJson";
@@ -67,10 +61,25 @@ type GuideAnalysisPackage = {
   schema: string;
   examples: Record<string, GuideReaderSnapshot>;
 };
+const guideBaseUrl = (import.meta.env?.BASE_URL ?? "/").replace(/\/?$/, "/");
+function createPlaceholderPackage(lessonId: string, title: string): GuidePackage {
+  return {
+    lessonId,
+    title,
+    version: 1,
+    status: "reviewed",
+    sourceMarkdown: `# ${title}\n\n当前未安装语法指南课节包（\`.rgpack\` 或外部指南资源）。请在设置中导入课节包，或点击右上角编辑按钮导入本地课节 JSON。`,
+    placements: [],
+    originalExamplesAnchor: "",
+    originalExamples: [],
+    examples: [],
+    generatedFrom: {},
+  };
+}
 const guideLessons = [
-  { id: "grammar-1.1", number: "1.1", label: "1.1 句法入门", package: grammar11Package as unknown as GuidePackage, analysisUrl: grammar11AnalysisUrl, exampleCount: 43, originalExampleCount: 0 },
-  { id: "grammar-2.1", number: "2.1", label: "2.1 认识实词、虚词、助词", package: grammar21Package as unknown as GuidePackage, analysisUrl: grammar21AnalysisUrl, exampleCount: 70, originalExampleCount: 19 },
-  { id: "grammar-stage11", number: "测试", label: "活用与接续 · 气泡测试", package: morphologyPackage as unknown as GuidePackage, analysisUrl: morphologyAnalysisUrl, exampleCount: morphologyPackage.examples.length, originalExampleCount: 0 },
+  { id: "grammar-1.1", number: "1.1", label: "1.1 句法入门", title: "1.1 句法入门", packageUrl: `${guideBaseUrl}guides/lesson-1-1.json`, analysisUrl: `${guideBaseUrl}guides/lesson-1-1-analysis.json`, exampleCount: 43, originalExampleCount: 0 },
+  { id: "grammar-2.1", number: "2.1", label: "2.1 认识实词、虚词、助词", title: "2.1 认识实词、虚词、助词", packageUrl: `${guideBaseUrl}guides/lesson-2-1.json`, analysisUrl: `${guideBaseUrl}guides/lesson-2-1-analysis.json`, exampleCount: 70, originalExampleCount: 19 },
+  { id: "grammar-stage11", number: "测试", label: "活用与接续 · 气泡测试", title: "活用与接续 · 气泡测试", packageUrl: `${guideBaseUrl}guides/lesson-stage11.json`, analysisUrl: `${guideBaseUrl}guides/lesson-stage11-analysis.json`, exampleCount: 0, originalExampleCount: 0 },
 ] as const;
 
 const props = defineProps<{ show: boolean }>();
@@ -89,8 +98,9 @@ const activeLesson = computed(() => guideLessons.find((lesson) => lesson.id === 
 const storageKeyFor = (lessonId: string) => "readux.grammarGuide.v2." + lessonId.replace("grammar-", "");
 const loadedStorageKeyFor = (lessonId: string) => storageKeyFor(lessonId) + ".loaded";
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
-const loadedPackage = ref<GuidePackage>(clone(guideLessons[0].package));
-const draftPackage = ref<GuidePackage>(clone(guideLessons[0].package));
+const baselinePackages = new Map<string, GuidePackage>();
+const loadedPackage = ref<GuidePackage>(createPlaceholderPackage(guideLessons[0].id, guideLessons[0].title));
+const draftPackage = ref<GuidePackage>(createPlaceholderPackage(guideLessons[0].id, guideLessons[0].title));
 const analysisPackage = shallowRef<GuideAnalysisPackage | null>(null);
 let analysisLoadGeneration = 0;
 const jsonText = ref("");
@@ -120,40 +130,55 @@ function activateLesson(lessonId: string) {
   const lesson = guideLessons.find((item) => item.id === lessonId);
   if (!lesson) return;
   const generation = ++analysisLoadGeneration;
-  loadedPackage.value = clone(lesson.package);
-  draftPackage.value = clone(lesson.package);
+  const placeholder = createPlaceholderPackage(lesson.id, lesson.title);
+  const cachedBase = baselinePackages.get(lessonId);
+  loadedPackage.value = clone(cachedBase ?? placeholder);
+  draftPackage.value = clone(cachedBase ?? placeholder);
   analysisPackage.value = null;
   sourceHighlight.value = null;
-  try {
-    const storageKey = storageKeyFor(lessonId);
-    const loadedStorageKey = loadedStorageKeyFor(lessonId);
-    let savedDraft = localStorage.getItem(storageKey);
-    let savedLoaded = localStorage.getItem(loadedStorageKey);
-    if (lessonId === "grammar-2.1" && !savedDraft && !savedLoaded) {
-      const oldDraft = localStorage.getItem("readux.grammarGuide.1.1");
-      const oldLoaded = localStorage.getItem("readux.grammarGuide.1.1.loaded");
-      if (oldDraft) {
-        const migrated = migrateLegacyPackage(JSON.parse(oldDraft));
-        validatePackage(migrated, lessonId);
-        localStorage.setItem(storageKey, JSON.stringify(migrated));
-        savedDraft = JSON.stringify(migrated);
+
+  const applySavedOverrides = () => {
+    try {
+      const storageKey = storageKeyFor(lessonId);
+      const loadedStorageKey = loadedStorageKeyFor(lessonId);
+      let savedDraft = localStorage.getItem(storageKey);
+      let savedLoaded = localStorage.getItem(loadedStorageKey);
+      if (lessonId === "grammar-2.1" && !savedDraft && !savedLoaded) {
+        const oldDraft = localStorage.getItem("readux.grammarGuide.1.1");
+        const oldLoaded = localStorage.getItem("readux.grammarGuide.1.1.loaded");
+        if (oldDraft) {
+          const migrated = migrateLegacyPackage(JSON.parse(oldDraft));
+          validatePackage(migrated, lessonId);
+          localStorage.setItem(storageKey, JSON.stringify(migrated));
+          savedDraft = JSON.stringify(migrated);
+        }
+        if (oldLoaded) {
+          const migrated = migrateLegacyPackage(JSON.parse(oldLoaded));
+          validatePackage(migrated, lessonId);
+          localStorage.setItem(loadedStorageKey, JSON.stringify(migrated));
+          savedLoaded = JSON.stringify(migrated);
+        }
       }
-      if (oldLoaded) {
-        const migrated = migrateLegacyPackage(JSON.parse(oldLoaded));
-        validatePackage(migrated, lessonId);
-        localStorage.setItem(loadedStorageKey, JSON.stringify(migrated));
-        savedLoaded = JSON.stringify(migrated);
-      }
-    }
-    if (savedDraft) { const value = JSON.parse(savedDraft) as GuidePackage; validatePackage(value, lessonId); draftPackage.value = value; }
-    if (savedLoaded) { const value = JSON.parse(savedLoaded) as GuidePackage; validatePackage(value, lessonId); loadedPackage.value = value; }
-  } catch { /* 页面继续使用内置课节 */ }
-  void loadGuideJson<GuideAnalysisPackage>(lesson.analysisUrl).then((analysis) => {
+      if (savedDraft) { const value = JSON.parse(savedDraft) as GuidePackage; validatePackage(value, lessonId); draftPackage.value = value; }
+      if (savedLoaded) { const value = JSON.parse(savedLoaded) as GuidePackage; validatePackage(value, lessonId); loadedPackage.value = value; }
+    } catch { /* 页面继续使用已装载课节 */ }
+  };
+
+  void loadGuideJson<GuidePackage>(lesson.packageUrl).then((pkg) => {
     if (generation !== analysisLoadGeneration) return;
-    if (analysis.schema !== "readux.grammar-guide-analysis.v2") throw new Error("语法指南分析快照版本无效");
-    analysisPackage.value = analysis;
-  }).catch((reason: unknown) => {
-    if (generation === analysisLoadGeneration) setNotice("例句分析加载失败：" + (reason instanceof Error ? reason.message : String(reason)));
+    baselinePackages.set(lessonId, pkg);
+    loadedPackage.value = clone(pkg);
+    draftPackage.value = clone(pkg);
+    applySavedOverrides();
+    return loadGuideJson<GuideAnalysisPackage>(lesson.analysisUrl).then((analysis) => {
+      if (generation !== analysisLoadGeneration) return;
+      if (analysis.schema !== "readux.grammar-guide-analysis.v2") throw new Error("语法指南分析快照版本无效");
+      analysisPackage.value = analysis;
+    });
+  }).catch(() => {
+    if (generation === analysisLoadGeneration) {
+      applySavedOverrides();
+    }
   });
 }
 watch([() => props.show, activeLessonId], ([show, lessonId]) => {
@@ -232,12 +257,15 @@ function rangeIsValid(range: unknown, length: number): range is [number, number]
 }
 function validatePackage(value: GuidePackage, lessonId = activeLessonId.value) {
   const lesson = guideLessons.find((item) => item.id === lessonId);
-  if (!lesson || value.lessonId !== lessonId || !Array.isArray(value.examples) || value.examples.length !== lesson.exampleCount || !Array.isArray(value.placements) || !Array.isArray(value.originalExamples) || value.originalExamples.length !== lesson.originalExampleCount)
+  const baseline = baselinePackages.get(lessonId);
+  const expectedExamples = baseline ? baseline.examples.length : lesson?.exampleCount ?? 0;
+  const expectedOriginals = baseline ? baseline.originalExamples.length : lesson?.originalExampleCount ?? 0;
+  if (!lesson || value.lessonId !== lessonId || !Array.isArray(value.examples) || (expectedExamples > 0 && value.examples.length !== expectedExamples) || !Array.isArray(value.placements) || !Array.isArray(value.originalExamples) || (expectedOriginals > 0 && value.originalExamples.length !== expectedOriginals))
     throw new Error("课节编号、例句数量或数据结构不正确。");
-  if (value.sourceMarkdown !== lesson.package.sourceMarkdown) throw new Error("原稿正文为只读内容，不能随内容包修改。");
+  if (baseline && value.sourceMarkdown !== baseline.sourceMarkdown) throw new Error("原稿正文为只读内容，不能随内容包修改。");
   const sourceBlocks = markdownBlocks(value.sourceMarkdown).map((block) => block.source);
   if (value.placements.some((item) => !item.anchor || sourceBlocks.filter((source) => source === item.anchor).length !== 1)) throw new Error("例句插入锚点必须唯一对应一个原稿段落。");
-  if (lesson.originalExampleCount && !sourceBlocks.includes(value.originalExamplesAnchor)) throw new Error("原稿例句锚点未指向现有对照表。");
+  if (expectedOriginals && !sourceBlocks.includes(value.originalExamplesAnchor)) throw new Error("原稿例句锚点未指向现有对照表。");
   const allExamples = [...value.examples, ...value.originalExamples];
   const exampleIds = allExamples.map((item) => item.id);
   if (new Set(exampleIds).size !== exampleIds.length) throw new Error("例句 ID 存在重复。");
@@ -277,8 +305,8 @@ function validatePackage(value: GuidePackage, lessonId = activeLessonId.value) {
     if (example.capsules.some((capsule) => !rangeIsValid(capsule.range, chars.length) || capsule.partIds.some((id) => !example.parts?.some((part) => part.id === id)))) throw new Error(`${example.id} 的胶囊范围或成分引用无效。`);
     if (example.ruby.some((ruby) => !rangeIsValid(ruby.range, chars.length) || chars.slice(ruby.range[0], ruby.range[1]).join("") !== ruby.base || !ruby.reading)) throw new Error(`${example.id} 的注音范围或读音无效。`);
   }
-  const bundledOriginals = new Map(lesson.package.originalExamples.map((item) => [item.id, item]));
-  if (value.originalExamples.some((item) => bundledOriginals.get(item.id)?.ja !== item.ja || bundledOriginals.get(item.id)?.source !== item.source)) throw new Error("原稿例句的日文和表格归属必须保持原样。");
+  const bundledOriginals = new Map((baseline?.originalExamples ?? []).map((item) => [item.id, item]));
+  if (baseline && value.originalExamples.some((item) => bundledOriginals.get(item.id)?.ja !== item.ja || bundledOriginals.get(item.id)?.source !== item.source)) throw new Error("原稿例句的日文和表格归属必须保持原样。");
   for (const placement of value.placements) if (placement.exampleIds.some((id) => !value.examples.some((example) => example.id === id))) throw new Error(`${placement.group} 引用了不存在的例句。`);
 }
 function parseEditor(): GuidePackage | null {
@@ -354,7 +382,7 @@ function preventCapsuleTextSelection(event: Event) {
 </script>
 
 <template>
-  <ReaderSurface class="grammar-guide-surface" :show="show" variant="fullscreen" :title="'日文语法指南 · ' + activeLesson.number" :description="activeLesson.package.title" label="日文语法指南" @close="emit('close')" @back="emit('close')">
+  <ReaderSurface class="grammar-guide-surface" :show="show" variant="fullscreen" :title="'日文语法指南 · ' + activeLesson.number" :description="loadedPackage.title || activeLesson.title" label="日文语法指南" @close="emit('close')" @back="emit('close')">
     <template #actions>
       <div class="guide-actions">
         <label class="guide-lesson-select"><span>课节</span><select v-model="activeLessonId" aria-label="选择语法指南课节"><option v-for="lesson in guideLessons" :key="lesson.id" :value="lesson.id">{{ lesson.label }}</option></select></label>

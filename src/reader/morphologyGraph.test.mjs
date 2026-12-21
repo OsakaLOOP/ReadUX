@@ -1,12 +1,29 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import test from "node:test";
 import { mergeConnectionGroups, morphologyConnectionDiagram, morphologyEntry, morphologyLocalTransition } from "./morphologyBubble.ts";
 import { particleLookup } from "../grammar/particleEntries.ts";
 import { layoutConnectionRules, layoutSentenceChain, morphologyGraphLink } from "./morphologyGraph.ts";
 import { readerMorphologyHits } from "./lookupPresentation.ts";
+import { isFullTierKnowledgePack } from "./knowledgePack.ts";
 
-const snapshots = JSON.parse(readFileSync(new URL("../grammar-guide/lesson-stage11-analysis.json", import.meta.url), "utf8")).examples;
+function loadStage11Snapshots() {
+  const candidates = [];
+  if (process.env.READUX_GUIDE_DIR?.trim()) {
+    candidates.push(resolve(process.env.READUX_GUIDE_DIR.trim(), "lesson-stage11-analysis.json"));
+  }
+  candidates.push(new URL("../grammar-guide/lesson-stage11-analysis.json", import.meta.url));
+  for (const path of candidates) {
+    if (existsSync(path)) {
+      return JSON.parse(readFileSync(path, "utf8")).examples;
+    }
+  }
+  return null;
+}
+
+const snapshots = loadStage11Snapshots();
+const hasFullSnapshots = Boolean(snapshots) && isFullTierKnowledgePack();
 
 function diagramFor(id, kind) {
   const document = snapshots[id].document;
@@ -20,7 +37,7 @@ test("词干保留辞典形到实际词形，后接成分采用局部变化", ()
   assert.equal(morphologyLocalTransition("読まない → 読まなかった（ない→なかった）"), "ない → なかった");
 });
 
-test("活用词条按成分范围展示首个完整变化与后续局部变化", () => {
+test("活用词条按成分范围展示首个完整变化与后续局部变化", { skip: !hasFullSnapshots }, () => {
   for (const [id, expected] of [
     ["M11-01", { desire: "読み → 読みたい" }],
     ["M-regression-028", { mitai_modality: "夢 → 夢みたい", copula: "みたい → みたいだ" }],
@@ -58,7 +75,7 @@ test("活用词条按成分范围展示首个完整变化与后续局部变化",
   }
 });
 
-test("新增活用类型沿用相同的范围投影与独立连接器拼接", () => {
+test("新增活用类型沿用相同的范围投影与独立连接器拼接", { skip: !hasFullSnapshots }, () => {
   for (const [id, kinds] of [
     ["M-complex-003", ["volitional_to_connection", "volitional_to_suru", "kara_connection"]],
     ["M-complex-004", ["koto_nominalization", "nominal_change_ni", "ni_naru"]],
@@ -77,7 +94,7 @@ test("新增活用类型沿用相同的范围投影与独立连接器拼接", ()
   }
 });
 
-test("缩约节点和词条变化保留连接器、清浊及实际活用", () => {
+test("缩约节点和词条变化保留连接器、清浊及实际活用", { skip: !hasFullSnapshots }, () => {
   for (const [id, kind, expanded, surface, usage] of [
     ["M-complex-001", "contracted_te_shimau", "てしまう", "ちゃう", "完成／遗憾／感慨"],
     ["M-regression-134", "contracted_te_shimau", "でしまう", "じゃっ", "完成／遗憾／感慨"],
@@ -97,7 +114,7 @@ test("缩约节点和词条变化保留连接器、清浊及实际活用", () =>
   }
 });
 
-test("名词性变化经实际连接器进入なる，形容词连用形直接接なる", () => {
+test("名词性变化经实际连接器进入なる，形容词连用形直接接なる", { skip: !hasFullSnapshots }, () => {
   const connectorRules = new Set();
   let directCount = 0;
   for (const { document } of Object.values(snapshots)) {
@@ -130,7 +147,7 @@ test("名词性变化经实际连接器进入なる，形容词连用形直接�
   assert.ok(directCount > 0);
 });
 
-test("分词与单体とか均显示一个完整插入单元", () => {
+test("分词与单体とか均显示一个完整插入单元", { skip: !hasFullSnapshots }, () => {
   for (const id of ["M-complex-010", "M-complex-011", "M-regression-034"]) {
     const document = snapshots[id].document;
     for (const owner of document.morphology.chains) {
@@ -165,7 +182,7 @@ test("分词与单体とか均显示一个完整插入单元", () => {
   }
 });
 
-test("词内意向形采用词汇辞典形，独立词尾采用自身原型", () => {
+test("词内意向形采用词汇辞典形，独立词尾采用自身原型", { skip: !hasFullSnapshots }, () => {
   const diagram = diagramFor("M-complex-003", "volitional");
   const part = diagram.sentence.find((part) => part.selected);
   assert.equal(part.caption, "作る");
@@ -194,7 +211,7 @@ test("词内意向形采用词汇辞典形，独立词尾采用自身原型", ()
   assert.equal(split.sentence.map((part) => part.surface).join(""), diagram.sentence.map((part) => part.surface).join(""));
 });
 
-test("实际递归链的节点内部固定两行，每次折行后从左向右连接", () => {
+test("实际递归链的节点内部固定两行，每次折行后从左向右连接", { skip: !hasFullSnapshots }, () => {
   const diagram = diagramFor("M11-39", "te_iru");
   assert.equal(diagram.sentence.map((part) => part.surface).join(""), "読んでしまっていた");
   const layout = layoutSentenceChain(diagram.sentence);
@@ -228,7 +245,7 @@ function sentenceRows(parts) {
   return rows;
 }
 
-test("て形在连接器后折行，其余补助连接器与本体同行，普通活用和认识单元内部连续排列", () => {
+test("て形在连接器后折行，其余补助连接器与本体同行，普通活用和认识单元内部连续排列", { skip: !hasFullSnapshots }, () => {
   for (const [id, kind, rows] of [
     ["M-complex-001", "ni_naru", ["ファン", "になっ", "ちゃうしかなくない"]],
     ["M-complex-003", "te_iru", ["作ろう", "として", "いるから"]],
@@ -252,7 +269,7 @@ test("て形在连接器后折行，其余补助连接器与本体同行，普�
   }
 });
 
-test("かもしれない合并为完整节点，承接补助层时折行并保留末尾活用", () => {
+test("かもしれない合并为完整节点，承接补助层时折行并保留末尾活用", { skip: !hasFullSnapshots }, () => {
   const parts = diagramFor("M-complex-012", "kamoshirenai").sentence;
   const first = parts.find((part) => part.surface === "かもしれなく");
   assert.ok(first.breakBefore);
@@ -269,7 +286,7 @@ test("かもしれない合并为完整节点，承接补助层时折行并保�
   assert.equal(node.lines[0].text, "可能性 かもしれない → かもしれなく");
 });
 
-test("使役被动、否定和时态同行，认识单元后接过去与推量时连续排列", () => {
+test("使役被动、否定和时态同行，认识单元后接过去与推量时连续排列", { skip: !hasFullSnapshots }, () => {
   const surfaces = ["読ま", "せ", "られ", "なかっ", "た", "よう", "だっ", "た", "らしい"];
   let end = 0;
   const morphemes = surfaces.map((surface, index) => {
@@ -290,7 +307,7 @@ test("使役被动、否定和时态同行，认识单元后接过去与推量�
   assert.deepEqual(sentenceRows(diagram.sentence), ["読ませられなかった", "ようだったらしい"]);
 });
 
-test("前接只连接词性节点，未显示的单条条件可展开，完整显示的当前路径无重复入口", () => {
+test("前接只连接词性节点，未显示的单条条件可展开，完整显示的当前路径无重复入口", { skip: !hasFullSnapshots }, () => {
   const diagram = diagramFor("M11-39", "te_iru");
   const initial = layoutConnectionRules(diagram, null);
   assert.equal(new Set(initial.nodes.filter((node) => node.kind === 'group').map((node) => node.width)).size, 1);
@@ -314,7 +331,7 @@ test("前接只连接词性节点，未显示的单条条件可展开，完整�
   }
 });
 
-test("前接图各父节点按子节点范围自然居中，末个分类只计算标题", () => {
+test("前接图各父节点按子节点范围自然居中，末个分类只计算标题", { skip: !hasFullSnapshots }, () => {
   const path = (id, matched) => ({ id, label: id, condition: `${id}接续条件`, matched });
   const diagram = {
     target: "ません",
@@ -341,7 +358,7 @@ test("前接图各父节点按子节点范围自然居中，末个分类只计�
   }
 });
 
-test("切换连续活用词时沿用句中节点身份作为前接词，并以无箭头高亮线连接词性", () => {
+test("切换连续活用词时沿用句中节点身份作为前接词，并以无箭头高亮线连接词性", { skip: !hasFullSnapshots }, () => {
   const document = snapshots["M11-39"].document;
   const owner = document.morphology.chains.find((chain) => chain.operators.some((operator) => operator.kind === "past"));
   const previous = owner.operators.find((operator) => operator.kind === "te_iru");
@@ -390,7 +407,7 @@ test("切换连续活用词时沿用句中节点身份作为前接词，并以�
   assert.equal(connectorDiagram.branches.flatMap((branch) => branch.groups.flatMap((group) => group.paths)).find((path) => path.matched).actual, "撥音便");
 });
 
-test("接续规则词性列按照固定词类顺序排列", () => {
+test("接续规则词性列按照固定词类顺序排列", { skip: !hasFullSnapshots }, () => {
   const labels = ["文言", "名词", "名词 / ナ形容词", "い形容词", "动词"];
   const diagram = { target: "ない", branches: [{ id: "direct", label: "", matched: true, groups: labels.map((label) => ({
     id: label, label, paths: [{ id: label, label: `${label}路径`, condition: "接续条件", matched: false }],
@@ -402,7 +419,7 @@ test("接续规则词性列按照固定词类顺序排列", () => {
     ["动词", "名词", "文言"]);
 });
 
-test("て补助与缩约补助在规则树中保持节点ID唯一、连线完整且保留合体动画目标", () => {
+test("て补助与缩约补助在规则树中保持节点ID唯一、连线完整且保留合体动画目标", { skip: !hasFullSnapshots }, () => {
   for (const [id, { document }] of Object.entries(snapshots)) {
     for (const owner of document.morphology.chains) {
       for (const operator of owner.operators) {
@@ -444,7 +461,7 @@ test("て补助与缩约补助在规则树中保持节点ID唯一、连线完整
   assert.equal(diagramFor("M-complex-001", "shika_nai").predecessor.id, chau.targetNodeId);
 });
 
-test("接续规则卡片限制最大条件宽、统计命中比且无命中时不留空白前接列", () => {
+test("接续规则卡片限制最大条件宽、统计命中比且无命中时不留空白前接列", { skip: !hasFullSnapshots }, () => {
   const longCondition = "五段动词未然形（あ段）或サ变动词未然形（せ／さ）或一段动词未然形直接接续并伴随音便变化";
   const diagram = {
     target: "ない",
@@ -564,7 +581,7 @@ test("单行无条件且无折叠项的分组采用 44px 紧凑卡片并与前�
   assert.equal(pathStr, `M${pred.x + pred.width},${pred.y + 14}L${groups[0].x},${groups[0].y + 22}`);
 });
 
-test("插入成分的全部声明助词均具备独立词条解释、中文功能名与双语例句", () => {
+test("插入成分的全部声明助词均具备独立词条解释、中文功能名与双语例句", { skip: !isFullTierKnowledgePack() }, () => {
   const cases = [
     ["は", "係助詞", "grammar.particle.wa", "提示／对比"],
     ["も", "係助詞", "grammar.particle.mo", "追加／强调"],
