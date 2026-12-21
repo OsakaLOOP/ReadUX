@@ -1,12 +1,9 @@
-import resource from "../../configs/grammar/particles.json" with { type: "json" };
-import auxiliaries from "../../configs/grammar/auxiliaries.json" with { type: "json" };
-import teMigration from "../../configs/grammar/migrations/te_construction_ids.json" with { type: "json" };
 import type { DictEntry, DictionaryLookup, DictionaryLookupRequest, DictionarySense, PosTag } from "../types";
 import type { MorphemeToken, RelationExplanation, UnifiedDocument } from "../types/nlp";
 import { readerCapsuleRanges } from "../reader/lookupPresentation.ts";
 import { getConstructionEntry } from "../reader/construction/config.ts";
 
-type ParticleResource = {
+export type ParticleResource = {
   entries: {
     id: string; headword: string; reading: string; pronunciation: string;
     variants: { surface: string; subtype: string; note: string }[];
@@ -18,43 +15,56 @@ type ParticleResource = {
     senses: { id: string; subtype: string; title: string; meaning: string; connection: string; examples: { ja: string; zh: string }[] }[];
   }[];
 };
-type TeMigration = {
+export type TeMigration = {
   mappings: {
     legacy_id: string; kind: "component" | "operator"; headword?: string;
     canonical_operator?: string; representation?: string; component?: string;
     connector?: string; canonical_concept_id: string;
   }[];
 };
-const data = resource as ParticleResource;
-const auxiliaryResource = auxiliaries as ParticleResource;
-const teMigrationResource = teMigration as TeMigration;
-const auxiliaryData: ParticleResource = { entries: auxiliaryResource.entries };
-const teComponentByHeadword = new Map(
-  teMigrationResource.mappings
-    .filter((item) => item.kind === "component" && item.headword)
-    .map((item) => [item.headword!, item]),
-);
+
 type TeRule = NonNullable<ParticleResource["rules"]>[number];
-const teRules: TeRule[] = teMigrationResource.mappings
-  .filter((item) => item.kind === "operator" && item.canonical_operator && item.representation && item.component)
-  .map((item) => ({
-    rule_id: item.legacy_id,
-    kind: item.canonical_operator!,
-    label: item.canonical_operator!,
-    representation: item.representation!,
-    component: item.component!,
-    connector: item.connector ?? "te_connection",
-    variants: [],
-    senses: [{
-      id: `${item.legacy_id}:migration`, subtype: "补助动词", title: item.representation!,
-      meaning: "接续规则映射到正式补助动词本体。", connection: "见正式 operator 接续条件。", examples: [],
-    }],
-  }));
+let data: ParticleResource = { entries: [] };
+let auxiliaryData: ParticleResource = { entries: [] };
+let teComponentByHeadword = new Map<string, TeMigration["mappings"][number]>();
+let teConstructionsByKind: Record<string, { form: string; component: string }> = {};
+let teConstructionRules = new Map<string, TeRule>();
 const fallbackPos: PosTag = { major: "助詞", sub1: "*", sub2: "*", sub3: "*" };
-const teConstructionsByKind: Record<string, { form: string; component: string }> = Object.fromEntries(
-  teRules.map((rule) => [rule.kind, { form: rule.representation, component: rule.component }]),
-);
-const teConstructionRules = new Map(teRules.map((rule) => [rule.kind, rule]));
+
+/** 由宿主注入助词、助动词与て形迁移映射表（替代静态 JSON 打包）。 */
+export function hydrateParticleEntries(
+  particles: ParticleResource | undefined,
+  auxiliaries: ParticleResource | undefined,
+  teMigration: TeMigration | undefined,
+): void {
+  data = particles ?? { entries: [] };
+  auxiliaryData = { entries: auxiliaries?.entries ?? [] };
+  const mappings = teMigration?.mappings ?? [];
+  teComponentByHeadword = new Map(
+    mappings
+      .filter((item) => item.kind === "component" && item.headword)
+      .map((item) => [item.headword!, item]),
+  );
+  const teRules: TeRule[] = mappings
+    .filter((item) => item.kind === "operator" && item.canonical_operator && item.representation && item.component)
+    .map((item) => ({
+      rule_id: item.legacy_id,
+      kind: item.canonical_operator!,
+      label: item.canonical_operator!,
+      representation: item.representation!,
+      component: item.component!,
+      connector: item.connector ?? "te_connection",
+      variants: [],
+      senses: [{
+        id: `${item.legacy_id}:migration`, subtype: "补助动词", title: item.representation!,
+        meaning: "接续规则映射到正式补助动词本体。", connection: "见正式 operator 接续条件。", examples: [],
+      }],
+    }));
+  teConstructionsByKind = Object.fromEntries(
+    teRules.map((rule) => [rule.kind, { form: rule.representation, component: rule.component }]),
+  );
+  teConstructionRules = new Map(teRules.map((rule) => [rule.kind, rule]));
+}
 
 function politeNegativeLookup(document: UnifiedDocument, range: [number, number]): DictionaryLookup | null {
   const occurrence = document.morphology.occurrences.find((item) => item.kind === "polite_negative"

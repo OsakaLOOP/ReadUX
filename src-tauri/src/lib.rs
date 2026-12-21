@@ -79,6 +79,45 @@ async fn get_grammar_concept(
 }
 
 #[tauri::command]
+async fn get_frontend_knowledge_pack() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(
+        readux_core::knowledge_pack::export_frontend_knowledge_bundle_json,
+    )
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn get_knowledge_pack_status() -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        Ok(serde_json::json!({
+            "active_pack": readux_core::knowledge_pack::active_pack_summary(),
+            "section_digests": readux_core::knowledge_pack::active_section_digests(),
+        }))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn load_knowledge_pack_file(path: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let p = PathBuf::from(&path);
+        let summary = readux_core::knowledge_pack::install_knowledge_pack_file(
+            &p,
+            readux_core::readux_pack::VerifyPolicy::AllowUnsignedCustom,
+            "user_selected",
+        )?;
+        Ok(serde_json::json!({
+            "active_pack": summary,
+            "section_digests": readux_core::knowledge_pack::active_section_digests(),
+        }))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 async fn subscribe_document_session(
     state: State<'_, AppState>,
     session_id: String,
@@ -541,6 +580,22 @@ pub fn run() {
                 }
             };
             let library = app.path().document_dir()?.join("ReadUX Library");
+            let mut pack_resource_dirs = Vec::new();
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(parent) = exe.parent() {
+                    pack_resource_dirs.push(parent.to_path_buf());
+                }
+            }
+            if let Ok(res_dir) = app.path().resource_dir() {
+                pack_resource_dirs.push(res_dir);
+            }
+            if let Err(error) = readux_core::knowledge_pack::discover_and_install_knowledge_pack(
+                Some(&data),
+                &pack_resource_dirs,
+                readux_core::readux_pack::VerifyPolicy::AllowUnsignedCustom,
+            ) {
+                eprintln!("自动装载知识包失败（将回退默认配置）：{error}");
+            }
             let reader =
                 Arc::new(ReaderEngine::new(paths, library, data).map_err(std::io::Error::other)?);
             // 应用启动即在低优先级后台预热词典微索引、高频词热身快照与主 UniDic CWJ，缓解冷启动延迟。
@@ -564,6 +619,9 @@ pub fn run() {
             unsubscribe_document_session,
             search_grammar_catalog,
             get_grammar_concept,
+            get_frontend_knowledge_pack,
+            get_knowledge_pack_status,
+            load_knowledge_pack_file,
             cancel_external,
             reader_library,
             reader_book_summary,

@@ -175,7 +175,35 @@ mod wasm_api {
                 "unidic_cwj_loaded": self.inner.has_unidic(Register::Cwj),
                 "unidic_csj_loaded": self.inner.has_unidic(Register::Csj),
                 "mounted_dicts": self.inner.mounted_dict_names(),
+                "knowledge_pack": readux_core::knowledge_pack::active_pack_summary(),
+                "section_digests": readux_core::knowledge_pack::active_section_digests(),
             }))
+        }
+
+        /// 从标准 ZIP `.rkpack` 字节流装载运行期语言知识包（校验 ABI、签名与分段 SHA-256）。
+        pub fn load_knowledge_pack(&self, bytes: &[u8]) -> Result<String, JsValue> {
+            let summary = readux_core::knowledge_pack::install_knowledge_pack_bytes(
+                bytes.to_vec(),
+                readux_core::readux_pack::VerifyPolicy::AllowUnsignedCustom,
+                "wasm_loaded",
+                None,
+            )
+            .map_err(|e| JsValue::from_str(&e))?;
+            to_json_string(&serde_json::json!({
+                "summary": summary,
+                "section_digests": readux_core::knowledge_pack::active_section_digests(),
+            }))
+        }
+
+        /// 导出当前已装载知识包的前端展示段水合 JSON（`l9_entries` + `morphology_frontend` + `grammar_frontend`）。
+        pub fn export_frontend_knowledge_bundle(&self) -> Result<String, JsValue> {
+            readux_core::knowledge_pack::export_frontend_knowledge_bundle_json()
+                .map_err(|e| JsValue::from_str(&e))
+        }
+
+        /// 返回当前知识包正交分段摘要 JSON（供浏览器 IndexedDB 缓存键使用）。
+        pub fn knowledge_pack_digests_json(&self) -> Result<String, JsValue> {
+            to_json_string(&readux_core::knowledge_pack::active_section_digests())
         }
 
         pub fn load_unidic(

@@ -1,11 +1,6 @@
-import configuration from "../../configs/unidic-nlp/morphology.json" with { type: "json" };
 import type { MorphologyOperator } from "../types/nlp";
 
-if (configuration.schema !== "readux.morphology-config.v1") {
-  throw new Error(`活用配置版本不匹配：${configuration.schema}`);
-}
-
-interface OperatorDefinition {
+export interface OperatorDefinition {
   label: string;
   title: string;
   prototype: string;
@@ -14,36 +9,146 @@ interface OperatorDefinition {
   connector?: string;
   connector_alternatives?: string[];
 }
+
 export interface RuleTreeNode {
-  id: string; label: string; summary?: string; input_examples?: string[]; output?: string; children?: RuleTreeNode[];
+  id: string;
+  label: string;
+  summary?: string;
+  input_examples?: string[];
+  output?: string;
+  children?: RuleTreeNode[];
 }
+
 export interface ConnectionPathDefinition {
-  id: string; group: string; label: string; steps: string[];
+  id: string;
+  group: string;
+  label: string;
+  steps: string[];
   branch?: string;
   capabilities?: number;
   internal?: boolean;
   examples?: string[];
-  connector?: string; connector_paths?: string[];
+  connector?: string;
+  connector_paths?: string[];
   next?: {
     equals?: Record<string, string[] | undefined>;
     starts_with?: Record<string, string[] | undefined>;
     contains?: Record<string, string[] | undefined>;
   };
 }
-export interface ConnectionRuleDefinition {
-  label: string; operators: string[]; paths: ConnectionPathDefinition[];
-}
-export const morphologyPresentation = configuration.presentation;
-export const operatorDefinitions: Record<string, OperatorDefinition> = configuration.operators;
-export const morphologyEntityClasses = configuration.entity_classes;
-export const morphologyRuleTree: RuleTreeNode[] = configuration.rule_tree;
-export const morphologyConnectionRules: Record<string, ConnectionRuleDefinition> = configuration.connection_rules;
-export const morphologyConnectionTypes: Record<string, string[]> = configuration.connection_types;
 
-const ruleByOperator = new Map(Object.values(morphologyConnectionRules)
-  .flatMap((rule) => rule.operators.map((kind) => [kind, rule] as const)));
-const typeByOperator = new Map(Object.entries(morphologyConnectionTypes)
-  .flatMap(([type, kinds]) => kinds.map((kind) => [kind, type] as const)));
+export interface ConnectionRuleDefinition {
+  label: string;
+  operators: string[];
+  paths: ConnectionPathDefinition[];
+}
+
+export interface MorphologyPresentationConfig {
+  contraction_label: string;
+  phenomena: Array<{ evidence?: string; cform_contains: string[]; label: string }>;
+  raw_form_labels: Array<{ prefix: string; label: string }>;
+  form_labels: Record<string, string>;
+  families: Array<{ prefix: string; label: string }>;
+  category_labels: Record<string, string>;
+  observed_steps: string[];
+  label_aliases: Record<string, string>;
+  sentence_compounds: string[];
+  sentence_layers: {
+    predicate: string[];
+    [key: string]: string[];
+  };
+  [key: string]: unknown;
+}
+
+export interface MorphologyFrontendConfig {
+  schema: string;
+  intrinsic_features?: string[];
+  presentation?: Partial<MorphologyPresentationConfig>;
+  operators?: Record<string, OperatorDefinition>;
+  entity_classes?: Record<string, { label: string; executor: string; summary?: string }>;
+  rule_tree?: RuleTreeNode[];
+  connection_rules?: Record<string, ConnectionRuleDefinition>;
+  connection_types?: Record<string, string[]>;
+}
+
+// 保持对象与数组引用恒定，运行期通过 hydrateMorphologyConfig 原地更新，保证所有已有导入方零改动。
+export const morphologyPresentation: MorphologyPresentationConfig = {
+  contraction_label: "口语缩约",
+  phenomena: [],
+  raw_form_labels: [],
+  form_labels: {},
+  families: [],
+  category_labels: {},
+  observed_steps: [],
+  label_aliases: {},
+  sentence_compounds: [],
+  sentence_layers: { predicate: [] },
+};
+export const operatorDefinitions: Record<string, OperatorDefinition> = {};
+export const morphologyEntityClasses: Record<
+  string,
+  { label: string; executor: string; summary?: string }
+> = {};
+export const morphologyRuleTree: RuleTreeNode[] = [];
+export const morphologyConnectionRules: Record<string, ConnectionRuleDefinition> = {};
+export const morphologyConnectionTypes: Record<string, string[]> = {};
+
+let intrinsicFeatures: string[] = [];
+const ruleByOperator = new Map<string, ConnectionRuleDefinition>();
+const typeByOperator = new Map<string, string>();
+
+function replaceRecord<T>(target: Record<string, T>, source: Record<string, T> | undefined): void {
+  for (const key of Object.keys(target)) {
+    delete target[key];
+  }
+  if (source) {
+    Object.assign(target, source);
+  }
+}
+
+/** 由宿主（Tauri IPC / WASM Worker / 测试预加载）注入 L4 活用前端展示投影。 */
+export function hydrateMorphologyConfig(next: MorphologyFrontendConfig): void {
+  if (next.schema !== "readux.morphology-config.v1") {
+    throw new Error(`活用配置版本不匹配：${next.schema}`);
+  }
+  intrinsicFeatures = [...(next.intrinsic_features ?? [])];
+
+  for (const key of Object.keys(morphologyPresentation)) {
+    delete morphologyPresentation[key];
+  }
+  Object.assign(morphologyPresentation, {
+    contraction_label: "口语缩约",
+    phenomena: [],
+    raw_form_labels: [],
+    form_labels: {},
+    families: [],
+    category_labels: {},
+    observed_steps: [],
+    label_aliases: {},
+    sentence_compounds: [],
+    sentence_layers: { predicate: [] },
+    ...(next.presentation ?? {}),
+  });
+
+  replaceRecord(operatorDefinitions, next.operators);
+  replaceRecord(morphologyEntityClasses, next.entity_classes);
+  morphologyRuleTree.splice(0, morphologyRuleTree.length, ...(next.rule_tree ?? []));
+  replaceRecord(morphologyConnectionRules, next.connection_rules);
+  replaceRecord(morphologyConnectionTypes, next.connection_types);
+
+  ruleByOperator.clear();
+  for (const rule of Object.values(morphologyConnectionRules)) {
+    for (const kind of rule.operators) {
+      ruleByOperator.set(kind, rule);
+    }
+  }
+  typeByOperator.clear();
+  for (const [type, kinds] of Object.entries(morphologyConnectionTypes)) {
+    for (const kind of kinds) {
+      typeByOperator.set(kind, type);
+    }
+  }
+}
 
 export function morphologyRuleForOperator(kind: string) {
   return ruleByOperator.get(kind);
@@ -54,11 +159,13 @@ export function morphologyConnectionType(kind: string): string {
 }
 
 export function isIntrinsicFeature(kind: string): boolean {
-  return configuration.intrinsic_features.includes(kind);
+  return intrinsicFeatures.includes(kind);
 }
 
 export function morphologyTags(kind: string, cform = "", evidence: string[] = []): string[] {
-  const labels = operatorDefinitions[kind]?.support?.group === "contracted" ? [morphologyPresentation.contraction_label] : [];
+  const labels = operatorDefinitions[kind]?.support?.group === "contracted"
+    ? [morphologyPresentation.contraction_label]
+    : [];
   for (const rule of morphologyPresentation.phenomena) {
     const marked = rule.evidence !== undefined && evidence.includes(rule.evidence);
     const observed = rule.cform_contains.some((value) => cform.includes(value));
@@ -74,7 +181,9 @@ export function configuredPrototype(kind: string): string {
 }
 
 /** 本句原型由分析阶段根据完整 UniDic 字段确定。 */
-export function morphologyPrototype(operator: Pick<MorphologyOperator, "kind" | "normalized_form">): string {
+export function morphologyPrototype(
+  operator: Pick<MorphologyOperator, "kind" | "normalized_form">,
+): string {
   return operator.normalized_form || configuredPrototype(operator.kind);
 }
 
@@ -92,7 +201,9 @@ const INSERTION_USAGE_BY_CONCEPT: Record<string, string> = {
   "grammar.particle.toka": "举例／引述",
 };
 
-export function morphologyUsage(operator: Pick<MorphologyOperator, "kind" | "concept_id" | "evidence" | "label">): string {
+export function morphologyUsage(
+  operator: Pick<MorphologyOperator, "kind" | "concept_id" | "evidence" | "label">,
+): string {
   if (operator.kind === "nominalization") {
     if (operator.concept_id === "grammar.nominalization.no") return "准体名词化";
     if (operator.concept_id === "grammar.functional.sa") return "性质名词化";
@@ -118,6 +229,15 @@ export function morphologyFormLabel(rawForm = "", stateForm = "", fallback = "�
 }
 
 export function morphologyCategoryLabel(category: string): string {
-  return ({ 動詞: "动词", 形容詞: "イ形容词", 形状詞: "ナ形容词", 名詞: "名词", 代名詞: "代词",
-    副詞: "副词", 助詞: "助词", 助動詞: "助动词", 文語用言: "文言用言" } as Record<string, string>)[category] || category;
+  return ({
+    動詞: "动词",
+    形容詞: "イ形容词",
+    形状詞: "ナ形容词",
+    名詞: "名词",
+    代名詞: "代词",
+    副詞: "副词",
+    助詞: "助词",
+    助動詞: "助动词",
+    文語用言: "文言用言",
+  } as Record<string, string>)[category] || category;
 }

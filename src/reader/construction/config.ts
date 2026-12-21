@@ -1,4 +1,3 @@
-import compiledEntries from "../../../configs/unidic-nlp/constructions/compiled/construction_entries.json" with { type: "json" };
 import type { ClauseRelationKind, ConstructionCategory } from "../../types/nlp.ts";
 
 export interface ConstructionSenseEntry {
@@ -47,7 +46,7 @@ export interface ConstructionStaticEntry {
   inflection_variants?: ConstructionInflectionVariantEntry[];
 }
 
-interface CompiledEntriesBundle {
+export interface CompiledEntriesBundle {
   schema: string;
   catalog_revision: string;
   category_labels: Record<string, string>;
@@ -62,17 +61,42 @@ interface CompiledEntriesBundle {
   entries: Record<string, ConstructionStaticEntry>;
 }
 
-const bundle = compiledEntries as CompiledEntriesBundle;
+let bundle: CompiledEntriesBundle = {
+  schema: "readux.construction-entries.v3",
+  catalog_revision: "",
+  category_labels: {},
+  variant_labels: {},
+  clause_relation_labels: {},
+  short_labels: {},
+  case_subtypes: {},
+  particle_layer_roles: {},
+  morphology_group_kinds: {},
+  construction_pos_types: {},
+  inflection_form_keys: {},
+  entries: {},
+};
+let hydrated = false;
 
-if (
-  bundle.schema !== "readux.construction-entries.v3"
-  && bundle.schema !== "readux.construction-entries.v2"
-) {
-  throw new Error(`构式词条配置版本不匹配：${bundle.schema}`);
+export let CONSTRUCTION_ENTRIES_SCHEMA = bundle.schema;
+export let CONSTRUCTION_CATALOG_REVISION = bundle.catalog_revision;
+
+/** 由宿主（Tauri IPC / WASM Worker / 测试预加载）注入 L9 构式词条展示段。 */
+export function hydrateConstructionEntries(next: CompiledEntriesBundle): void {
+  if (
+    next.schema !== "readux.construction-entries.v3"
+    && next.schema !== "readux.construction-entries.v2"
+  ) {
+    throw new Error(`构式词条配置版本不匹配：${next.schema}`);
+  }
+  bundle = next;
+  CONSTRUCTION_ENTRIES_SCHEMA = next.schema;
+  CONSTRUCTION_CATALOG_REVISION = next.catalog_revision;
+  hydrated = true;
 }
 
-export const CONSTRUCTION_ENTRIES_SCHEMA = bundle.schema;
-export const CONSTRUCTION_CATALOG_REVISION = bundle.catalog_revision;
+export function isConstructionEntriesHydrated(): boolean {
+  return hydrated;
+}
 
 export function getConstructionEntry(entryId: string): ConstructionStaticEntry | null {
   return bundle.entries[entryId] ?? null;

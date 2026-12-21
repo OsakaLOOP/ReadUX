@@ -7,24 +7,31 @@ import { spawnSync } from "node:child_process";
 
 const args = process.argv.slice(2);
 let stripTypes = false;
+const preloadModules = [];
 const patterns = [];
 
-for (const arg of args) {
+for (let i = 0; i < args.length; i += 1) {
+  const arg = args[i];
   if (arg === "--strip-types") {
     stripTypes = true;
+  } else if (arg === "--import" && i + 1 < args.length) {
+    preloadModules.push(args[++i]);
   } else {
     patterns.push(arg);
   }
 }
 
 if (patterns.length === 0) {
-  console.error("用法: node scripts/run_node_tests.mjs [--strip-types] <test-glob-or-file...>");
+  console.error("用法: node scripts/run_node_tests.mjs [--strip-types] [--import <mod>] <test-glob-or-file...>");
   process.exit(2);
 }
 
 const nodeArgs = ["--test", "--test-reporter=tap"];
 if (stripTypes) {
   nodeArgs.push("--experimental-strip-types");
+}
+for (const mod of preloadModules) {
+  nodeArgs.push("--import", mod);
 }
 nodeArgs.push(...patterns);
 

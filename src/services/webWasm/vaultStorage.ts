@@ -132,8 +132,12 @@ export function currentDictSignature(): string {
   );
 }
 
+export function currentKnowledgeAnalysisSignature(): string {
+  return webWasmRuntime.knowledgeAnalysisSignatureStr || "default";
+}
+
 export function buildUnitCacheKey(identity: UnitIdentityDto): string {
-  return `${UNIT_CACHE_SCHEMA}|${identity.text_sha256}|${identity.routing_digest}|${currentDictSignature()}`;
+  return `${UNIT_CACHE_SCHEMA}|${identity.text_sha256}|${identity.routing_digest}|${currentKnowledgeAnalysisSignature()}|${currentDictSignature()}`;
 }
 
 function isCachedUnitCompatible(record: { unidicTier: UnidicTier }): boolean {

@@ -8,6 +8,11 @@ import {
   currentDictSignature,
   flushPendingIdbWrites,
 } from "./vaultStorage";
+import {
+  getKnowledgeAnalysisCacheSignature,
+  hydrateFrontendKnowledgePack,
+  type FrontendKnowledgePackBundle,
+} from "../../reader/knowledgePack";
 import type { DevResourcesSummary, WebMountedDict, WorkerRpcSlot } from "./types";
 
 if (typeof window !== "undefined") {
@@ -145,6 +150,76 @@ async function syncDictBootstrapToAnalysisPool(): Promise<void> {
   );
 }
 
+/** 按浏览器端四级发现优先级获取 `.rkpack` 字节流并同步广播至 Dict Worker 与全部分析 Worker。 */
+async function syncKnowledgePackToWorkers(baseUrl: string): Promise<void> {
+  if (!webWasmRuntime.dictSlot) return;
+
+  let packBytes: Uint8Array | null = null;
+  try {
+    const opfsRes = await callSlot<{ bytes: Uint8Array | null }>(
+      webWasmRuntime.dictSlot,
+      "read_opfs_knowledge_pack",
+    );
+    if (opfsRes.bytes && opfsRes.bytes.byteLength > 0) {
+      packBytes = opfsRes.bytes;
+    }
+  } catch {
+    /* 忽略 OPFS 读取失败 */
+  }
+
+  if (!packBytes) {
+    const urls = [
+      new URL("packs/default.rkpack", new URL(baseUrl, location.href)).href,
+      ...(import.meta.env.DEV
+        ? [new URL("api/dev-resources/pack/default.rkpack", new URL(baseUrl, location.href)).href]
+        : []),
+    ];
+    for (const url of urls) {
+      try {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const ct = res.headers.get("content-type") || "";
+        if (ct.includes("text/html")) continue;
+        const buf = new Uint8Array(await res.arrayBuffer());
+        // 校验标准 ZIP 魔数 PK\x03\x04
+        if (buf.byteLength > 32 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04) {
+          packBytes = buf;
+          break;
+        }
+      } catch {
+        /* 尝试下一个候选 URL */
+      }
+    }
+  }
+
+  if (!packBytes) return;
+
+  const dictCopy = new Uint8Array(packBytes);
+  const dictLoadPromise = callSlot<{
+    frontendBundleJson?: string;
+  }>(
+    webWasmRuntime.dictSlot,
+    "load_knowledge_pack",
+    { bytes: dictCopy, returnFrontendBundle: true },
+    [dictCopy.buffer],
+  );
+
+  const analysisLoadPromises = webWasmRuntime.analysisSlots.map((slot) => {
+    const copy = new Uint8Array(packBytes!);
+    return callSlot(slot, "load_knowledge_pack", { bytes: copy, returnFrontendBundle: false }, [
+      copy.buffer,
+    ]);
+  });
+
+  const [dictLoaded] = await Promise.all([dictLoadPromise, ...analysisLoadPromises]);
+  if (dictLoaded.frontendBundleJson) {
+    hydrateFrontendKnowledgePack(
+      JSON.parse(dictLoaded.frontendBundleJson) as FrontendKnowledgePackBundle,
+    );
+    webWasmRuntime.knowledgeAnalysisSignatureStr = getKnowledgeAnalysisCacheSignature();
+  }
+}
+
 export async function ensureWasmReady() {
   if (!webWasmRuntime.runtimeReadyPromise) {
     ensureWorkersSpawned();
@@ -190,6 +265,7 @@ export async function ensureWasmReady() {
         if (primaryRes.cachedUnidic) webWasmRuntime.cachedUnidicInOpfs = primaryRes.cachedUnidic;
       }
 
+      await syncKnowledgePackToWorkers(baseUrl);
       await syncDictBootstrapToAnalysisPool();
       notifyListeners();
       return {
