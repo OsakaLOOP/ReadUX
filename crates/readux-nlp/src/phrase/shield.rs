@@ -257,6 +257,18 @@ mod tests {
 
     #[test]
     fn shields_lexicalized_to_and_ato_to_ashi() {
+        let ms_free = vec![
+            mk_tok(0, "どう", "副詞", "どう", 0),
+            mk_tok(1, "も", "助詞", "も", 2),
+        ];
+        let (roles_free, hits_free) = evaluate_morpheme_shields(&ms_free);
+        assert_eq!(roles_free[1], Some(ShieldRole::LexicalizedParticle));
+        assert_eq!(hits_free[0].rule_id, "shield.lex_adverb.doumo");
+
+        if !readux_pack::is_full_tier_active() {
+            return;
+        }
+
         let ms = vec![
             mk_tok(0, "何", "代名詞", "何", 0),
             mk_tok(1, "と", "助詞", "と", 1),

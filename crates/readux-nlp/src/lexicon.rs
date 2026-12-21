@@ -1,35 +1,10 @@
-//! 共享词表、正字法异体与 L6.5 词法掩码规则的统一只读注册表。
-//! 编译产物来自 `configs/unidic-nlp/lexicons/compiled/shared_lexicon.json`，支持热重载。
+//! 共享词表、正字法异体、结构功能词表与 L6.5 词法掩码规则的统一只读注册表。
+//! 默认从 `readux-pack` 知识包（`READUX_KNOWLEDGE_PACK` 或内嵌 `packs/free.rkpack`）装载，支持运行期热重载。
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{HashMap, HashSet},
     sync::{Arc, OnceLock, RwLock},
 };
-
-/// 返回共享词表原始文本：Release/WASM 编译期内嵌，原生 Debug 运行时读盘以避免改词表触发全仓重编。
-pub fn lexicon_source() -> &'static str {
-    #[cfg(any(not(debug_assertions), target_arch = "wasm32"))]
-    {
-        include_str!("../../../configs/unidic-nlp/lexicons/compiled/shared_lexicon.json")
-    }
-    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
-    {
-        static SOURCE: OnceLock<String> = OnceLock::new();
-        SOURCE.get_or_init(|| {
-            let rel = "configs/unidic-nlp/lexicons/compiled/shared_lexicon.json";
-            let path = std::env::var_os("READUX_REPO_ROOT")
-                .map(|root| std::path::PathBuf::from(root).join(rel))
-                .filter(|p| p.is_file())
-                .unwrap_or_else(|| {
-                    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                        .join("../..")
-                        .join(rel)
-                });
-            std::fs::read_to_string(&path)
-                .unwrap_or_else(|err| panic!("无法读取开发态共享词表 {}: {err}", path.display()))
-        })
-    }
-}
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct MorphemeShieldPattern {
@@ -115,6 +90,7 @@ pub struct SharedLexicon {
     semantic_lists: HashMap<String, Vec<String>>,
     structural_sets: HashMap<String, HashSet<String>>,
     structural_lists: HashMap<String, Vec<String>>,
+    structural_sequences: HashMap<String, Vec<Vec<String>>>,
     pub morpheme_shields: Vec<MorphemeShieldRule>,
 }
 
@@ -135,9 +111,22 @@ fn build_shared_lexicon(parsed: CompiledLexiconFile) -> SharedLexicon {
     }
     let mut structural_sets = HashMap::with_capacity(parsed.structural_lists.len());
     let mut structural_lists = HashMap::with_capacity(parsed.structural_lists.len());
+    let mut structural_sequences = HashMap::with_capacity(parsed.structural_lists.len());
     for (k, v) in parsed.structural_lists {
         let set: HashSet<String> = v.iter().cloned().collect();
+        let seqs: Vec<Vec<String>> = v
+            .iter()
+            .map(|entry| {
+                entry
+                    .split_whitespace()
+                    .filter(|part| !part.is_empty())
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            })
+            .filter(|parts| !parts.is_empty())
+            .collect();
         structural_sets.insert(k.clone(), set);
+        structural_sequences.insert(k.clone(), seqs);
         structural_lists.insert(k, v);
     }
     SharedLexicon {
@@ -148,22 +137,24 @@ fn build_shared_lexicon(parsed: CompiledLexiconFile) -> SharedLexicon {
         semantic_lists,
         structural_sets,
         structural_lists,
+        structural_sequences,
         morpheme_shields: parsed.morpheme_shields,
     }
 }
 
-fn compile_lexicon(json_str: &str) -> Result<SharedLexicon, String> {
+fn default_shared_lexicon() -> SharedLexicon {
+    let pack = readux_pack::default_knowledge_pack()
+        .expect("默认知识包装载失败（请检查 packs/free.rkpack 或 READUX_KNOWLEDGE_PACK）");
+    let bytes = pack
+        .read_l7_lexicon_bytes()
+        .expect("默认知识包读取 l7_lexicon 段失败");
     let parsed: CompiledLexiconFile =
-        serde_json::from_str(json_str).map_err(|e| format!("共享词表解析失败：{e}"))?;
-    Ok(build_shared_lexicon(parsed))
+        rmp_serde::from_slice(&bytes).expect("默认知识包 l7_lexicon MessagePack 解析失败");
+    build_shared_lexicon(parsed)
 }
 
 pub fn shared() -> Arc<SharedLexicon> {
-    let lock = LEXICON.get_or_init(|| {
-        RwLock::new(Arc::new(
-            compile_lexicon(lexicon_source()).expect("内置共享词表 shared_lexicon.json 解析失败"),
-        ))
-    });
+    let lock = LEXICON.get_or_init(|| RwLock::new(Arc::new(default_shared_lexicon())));
     Arc::clone(&lock.read().unwrap())
 }
 
@@ -214,6 +205,55 @@ pub fn structural_list(list_name: &str) -> Vec<String> {
         .get(list_name)
         .cloned()
         .unwrap_or_default()
+}
+
+/// 在指定起始位置按字符紧邻规则匹配结构词表中的多词元序列（条目以空格切分词元表层）。
+pub fn match_structural_sequence(
+    list_name: &str,
+    morphemes: &[crate::model::MorphemeToken],
+    start: usize,
+) -> Option<usize> {
+    let lex = shared();
+    let patterns = lex.structural_sequences.get(list_name)?;
+    for pattern in patterns {
+        let len = pattern.len();
+        if len == 0 || start + len > morphemes.len() {
+            continue;
+        }
+        let contiguous = (start..start + len - 1)
+            .all(|i| morphemes[i].char_range[1] == morphemes[i + 1].char_range[0]);
+        if !contiguous {
+            continue;
+        }
+        if pattern
+            .iter()
+            .enumerate()
+            .all(|(offset, expected)| morphemes[start + offset].surface == *expected)
+        {
+            return Some(len);
+        }
+    }
+    None
+}
+
+/// 判断给定词元索引序列的前缀是否命中结构词表中的多词元序列。
+pub fn matches_structural_sequence_prefix(
+    list_name: &str,
+    morphemes: &[crate::model::MorphemeToken],
+    member_indices: &[usize],
+) -> bool {
+    let lex = shared();
+    let Some(patterns) = lex.structural_sequences.get(list_name) else {
+        return false;
+    };
+    patterns.iter().any(|pattern| {
+        !pattern.is_empty()
+            && pattern.len() <= member_indices.len()
+            && pattern
+                .iter()
+                .enumerate()
+                .all(|(i, expected)| morphemes[member_indices[i]].surface == *expected)
+    })
 }
 
 /// 返回 L7 依赖的词表与词法掩码摘要（纳入 Layer B1 缓存键）。

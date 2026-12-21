@@ -1,9 +1,10 @@
-//! 端到端集成测试：Python 编译带 Ed25519 签名的全量 `.rkpack` → Rust 验签解包热装载 →
-//! 验证 L4/L7/L9 分析结果与改造前默认编译期配置完全一致，并核验分段摘要与前端水合包输出。
+//! 端到端集成测试：
+//! 1. 验证默认内嵌基线包 `packs/free.rkpack` 的热装载前后 L4/L7/L9 等价性与前端水合包输出；
+//! 2. 使用公开最小契约夹具 `tests/fixtures/pack-schema-sample/` 验证 Python 编译 + Ed25519 签名 + Rust 验签全链路。
 
 use readux_core::knowledge_pack::{
     active_pack_summary, active_section_digests, export_frontend_knowledge_bundle_json,
-    install_knowledge_pack_file,
+    install_knowledge_pack_bytes, install_knowledge_pack_file,
 };
 use readux_pack::{SignatureStatus, VerifyPolicy};
 use std::path::PathBuf;
@@ -17,18 +18,17 @@ fn repo_root() -> PathBuf {
 }
 
 #[test]
-fn full_rkpack_roundtrip_matches_default_analysis_and_verifies_signature() {
+fn free_pack_roundtrip_and_signed_fixture_verification() {
     let root = repo_root();
-    let sample_sentence = "彼は雨の中を急いで家へ帰ってしまったらしい。";
+    let sample_sentence = "彼は雨の中を急いで家へ帰ってしまった。";
 
-    // 1. 装载前基线快照（当前内置/开发态默认规则）
+    // 1. 默认内嵌 packs/free.rkpack 启动后的基线快照
     let morph_before = readux_nlp::morphology_config::current();
     let lex_before_l7 = readux_nlp::lexicon::l7_lexicon_digest();
     let lex_before_l9 = readux_nlp::lexicon::l9_lexicon_digest();
     let l9_before_rev = readux_construction::construction::catalog_revision();
-    let gc_before = readux_core::grammar_catalog::get("morphology.chain").unwrap();
+    let gc_before = readux_core::grammar_catalog::get("grammar.particle.ga").unwrap();
 
-    // 使用内置构造的最小 ProviderToken / UniDic 校验（不强依赖外部大 .dic，若存在则进一步跑完整分析）
     let paths = readux_core::analysis::ResourcePaths::development(&root);
     let has_unidic = paths.cwj.is_file();
     let provider = has_unidic.then(|| {
@@ -45,7 +45,7 @@ fn full_rkpack_roundtrip_matches_default_analysis_and_verifies_signature() {
         readux_construction::unify::unify(&prepared, source, routing.clone()).unwrap()
     });
 
-    // 2. 调用通用编译器从当前全量源编译标准 ZIP `.rkpack` 并使用测试 Ed25519 密钥签名
+    // 2. 用公开最小 Schema 夹具编译带 Ed25519 签名的样本包并验签装载
     let seed = [42u8; 32];
     let seed_hex: String = seed.iter().map(|b| format!("{b:02x}")).collect();
     let pubkey = ed25519_dalek::SigningKey::from_bytes(&seed)
@@ -55,19 +55,24 @@ fn full_rkpack_roundtrip_matches_default_analysis_and_verifies_signature() {
     let tmp_dir = std::env::temp_dir().join(format!("readux-rkpack-int-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp_dir);
     std::fs::create_dir_all(&tmp_dir).unwrap();
-    let pack_path = tmp_dir.join("full.rkpack");
+    let sample_pack_path = tmp_dir.join("sample-free.rkpack");
     let audit_path = tmp_dir.join("audit.json");
+    let fixture_dir = root.join("tests/fixtures/pack-schema-sample");
 
     let status = Command::new("python")
         .arg("-X")
         .arg("utf8")
         .arg(root.join("scripts/build_knowledge_pack.py"))
+        .arg("--source-dir")
+        .arg(&fixture_dir)
+        .arg("--tier-policy")
+        .arg(fixture_dir.join("tiers.json"))
         .arg("--tier")
-        .arg("full")
+        .arg("free")
         .arg("--pack-version")
         .arg("1.0.0-test")
         .arg("--out")
-        .arg(&pack_path)
+        .arg(&sample_pack_path)
         .arg("--audit-out")
         .arg(&audit_path)
         .arg("--sign-key-hex")
@@ -76,20 +81,32 @@ fn full_rkpack_roundtrip_matches_default_analysis_and_verifies_signature() {
         .status()
         .expect("调用 build_knowledge_pack.py 失败");
     assert!(status.success(), "build_knowledge_pack.py 返回非零退出码");
-    assert!(pack_path.is_file());
+    assert!(sample_pack_path.is_file());
 
-    // 3. Rust 侧按指定公钥验签并装载 `.rkpack`
-    let summary = install_knowledge_pack_file(
-        &pack_path,
+    let signed_summary = install_knowledge_pack_file(
+        &sample_pack_path,
         VerifyPolicy::TrustPublicKey(pubkey),
-        "integration_test",
+        "signed_fixture_test",
     )
-    .expect("装载全量 .rkpack 失败");
-    assert_eq!(summary.signature_status, SignatureStatus::VerifiedCustomKey);
-    assert_eq!(summary.pack_id, "readux.core.full");
-    assert_eq!(active_pack_summary().unwrap().pack_id, "readux.core.full");
+    .expect("装载已签名夹具 .rkpack 失败");
+    assert_eq!(
+        signed_summary.signature_status,
+        SignatureStatus::VerifiedCustomKey
+    );
+    assert_eq!(signed_summary.pack_id, "readux.sample.free");
 
-    // 4. 校验各层规则均已由 .rkpack 热装且核心计数/摘要保持等价
+    // 3. 重新装载公开基线 packs/free.rkpack，验证热切回后分析输出与摘要完全一致
+    let free_bytes = readux_pack::embedded_free_pack_bytes().expect("应启用 embed-free-pack");
+    let summary = install_knowledge_pack_bytes(
+        free_bytes.to_vec(),
+        VerifyPolicy::AllowUnsignedCustom,
+        "embedded_baseline",
+        None,
+    )
+    .expect("重装内嵌 free.rkpack 失败");
+    assert_eq!(summary.pack_id, "readux.core.free");
+    assert_eq!(active_pack_summary().unwrap().pack_id, "readux.core.free");
+
     let morph_after = readux_nlp::morphology_config::current();
     assert_eq!(
         morph_before.config.operators.len(),
@@ -105,11 +122,10 @@ fn full_rkpack_roundtrip_matches_default_analysis_and_verifies_signature() {
         l9_before_rev,
         readux_construction::construction::l9_matcher_digest()
     );
-    let gc_after = readux_core::grammar_catalog::get("morphology.chain").unwrap();
+    let gc_after = readux_core::grammar_catalog::get("grammar.particle.ga").unwrap();
     assert_eq!(gc_before.concept.concept_id, gc_after.concept.concept_id);
     assert_eq!(gc_before.explanation.title, gc_after.explanation.title);
 
-    // 5. 校验分段摘要与前端水合包均完整可用
     let digests = active_section_digests();
     assert_eq!(digests.l4_morphology.len(), 64);
     assert_eq!(digests.l7_lexicon.len(), 64);
@@ -129,28 +145,24 @@ fn full_rkpack_roundtrip_matches_default_analysis_and_verifies_signature() {
     assert!(frontend_val["morphology_frontend"]["operators"]
         .as_object()
         .is_some_and(|m| !m.is_empty()));
-    assert!(frontend_val["grammar_frontend"]["particles"]["entries"]
-        .as_array()
-        .is_some_and(|a| !a.is_empty()));
 
-    // 6. 若本机已准备 UniDic CWJ，则验证装载 .rkpack 前后单句 L4/L7/L9 分析结果完全一致
     if let (Some(prov), Some(before)) = (provider.as_ref(), baseline_doc) {
         let source = prov.analyze(&prepared.text).unwrap();
         let after = readux_construction::unify::unify(&prepared, source, routing.clone()).unwrap();
         assert_eq!(
             serde_json::to_value(&before.morphology).unwrap(),
             serde_json::to_value(&after.morphology).unwrap(),
-            "装载全量 .rkpack 后 L4 活用分析输出必须与改造前完全一致"
+            "热重装 free.rkpack 后 L4 活用分析输出应与启动基线一致"
         );
         assert_eq!(
             serde_json::to_value(&before.phrase).unwrap(),
             serde_json::to_value(&after.phrase).unwrap(),
-            "装载全量 .rkpack 后 L7 句法分析输出必须与改造前完全一致"
+            "热重装 free.rkpack 后 L7 句法分析输出应与启动基线一致"
         );
         assert_eq!(
             serde_json::to_value(&before.construction).unwrap(),
             serde_json::to_value(&after.construction).unwrap(),
-            "装载全量 .rkpack 后 L9 构式分析输出必须与改造前完全一致"
+            "热重装 free.rkpack 后 L9 构式分析输出应与启动基线一致"
         );
     }
 

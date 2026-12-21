@@ -75,11 +75,13 @@ fn bases(mut values: Vec<String>) -> Vec<String> {
 }
 
 fn compile_grammar() -> Result<Vec<Rule>, String> {
-    let catalog: Value = serde_json::from_str(include_str!(
-        "../../readux-core/resources/grammar/compiled/grammar_catalog.json"
-    ))
-    .map_err(|e| e.to_string())?;
-    compile_grammar_from_value(&catalog)
+    let pack = readux_pack::default_knowledge_pack()?;
+    let bytes = pack
+        .read_grammar_catalog_bytes()
+        .map_err(|e| e.to_string())?;
+    let packed: Value = rmp_serde::from_slice(&bytes).map_err(|e| e.to_string())?;
+    let catalog = packed.get("catalog").unwrap_or(&packed);
+    compile_grammar_from_value(catalog)
 }
 
 fn compile_grammar_from_value(catalog: &Value) -> Result<Vec<Rule>, String> {
@@ -281,9 +283,14 @@ pub fn reload_expressions_from_value(file: &Value) -> Result<usize, String> {
 }
 
 fn compile_expressions() -> Result<Vec<Rule>, String> {
-    let file: Value =
-        serde_json::from_str(include_str!("../../readux-core/resources/expression_patterns.json"))
-        .map_err(|e| e.to_string())?;
+    let pack = readux_pack::default_knowledge_pack()?;
+    let Some(bytes) = pack
+        .read_expression_patterns_bytes()
+        .map_err(|e| e.to_string())?
+    else {
+        return Ok(Vec::new());
+    };
+    let file: Value = rmp_serde::from_slice(&bytes).map_err(|e| e.to_string())?;
     compile_expressions_from_value(&file)
 }
 
@@ -493,7 +500,8 @@ mod tests {
 
     #[test]
     fn compiled_catalog_has_valid_unidic_rules() {
-        assert!(super::grammar().unwrap().len() > 100);
+        let min_grammar = if readux_pack::is_full_tier_active() { 100 } else { 10 };
+        assert!(super::grammar().unwrap().len() > min_grammar);
         assert!(!super::expressions().unwrap().is_empty());
         assert!(super::word_formations().unwrap().len() > 10);
     }

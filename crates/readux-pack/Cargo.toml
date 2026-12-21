@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 license = "Apache-2.0"
 
+[features]
+default = ["embed-free-pack"]
+embed-free-pack = []
+
 [dependencies]
 ed25519-dalek = { workspace = true }
 rmp-serde = { workspace = true }

@@ -464,7 +464,7 @@ mod tests {
 
     fn samples() -> Vec<SourceArtifact> {
         serde_json::from_str(include_str!(
-            "../../../data/validation/behavior/integration-boundaries.json"
+            "../../../tests/fixtures/behavior/integration-boundaries.json"
         ))
         .unwrap()
     }

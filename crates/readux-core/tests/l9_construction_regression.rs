@@ -97,11 +97,18 @@ fn l9_quotation_wake_and_formal_noun_semantics_end_to_end() {
 
 #[test]
 fn l9_all_regression_cases_on_real_unidic() {
+    let Some(studio_dir) = std::env::var_os("READUX_STUDIO_DIR") else {
+        eprintln!("跳过全量 L9 语料回归：未设置 READUX_STUDIO_DIR（请在私有仓回归 CI 中配合 READUX_KNOWLEDGE_PACK=dist/full.rkpack 运行）");
+        return;
+    };
+    let cases_path = PathBuf::from(studio_dir)
+        .join("knowledge/unidic-nlp/constructions/source/regression/cases.json");
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
-    let raw: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../configs/unidic-nlp/constructions/source/regression/cases.json"
-    ))
+    let raw: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(&cases_path)
+            .unwrap_or_else(|e| panic!("无法读取私有回归用例 {}: {e}", cases_path.display())),
+    )
     .unwrap();
     let cases = raw["cases"].as_array().unwrap();
 

@@ -1769,7 +1769,7 @@ mod tests {
         let store = FrozenSourceStore::open(&path);
         let text = "　警察署へ\t行った。\n彼は２８歳。 ｶﾞ、か\u{3099}、㍿、𠮷。  \n";
         let mut samples: Vec<SourceArtifact> = serde_json::from_str(include_str!(
-            "../../../data/validation/behavior/integration-boundaries.json"
+            "../../../tests/fixtures/behavior/integration-boundaries.json"
         ))
         .unwrap();
         let mut electra = samples.remove(0);
@@ -1948,7 +1948,7 @@ mod tests {
         let overlay_path = temp_store_path("overlay-readonly");
         let text = "　警察署へ\t行った。\n彼は２８歳。 ｶﾞ、か\u{3099}、㍿、𠮷。  \n";
         let mut samples: Vec<SourceArtifact> = serde_json::from_str(include_str!(
-            "../../../data/validation/behavior/integration-boundaries.json"
+            "../../../tests/fixtures/behavior/integration-boundaries.json"
         ))
         .unwrap();
         let mut bert = samples.remove(0);

@@ -45,6 +45,9 @@ fn tok(idx: usize, surface: &str, start: usize, pos0: &str, pos1: &str, lemma: &
 
 #[test]
 fn decomposes_multi_layer_particle_stack_and_classifies_case_ni_and_de() {
+    if !readux_pack::is_full_tier_active() {
+        return;
+    }
     // 句例：「彼とだけは七時に電車で部屋にいる」的合成结构检验
     let text = "彼とだけは七時に電車でいる";
     let specs = [
@@ -380,6 +383,9 @@ fn bridges_te_clausal_adverbial_with_l4_operator_without_shadowing() {
 
 #[test]
 fn classifies_manner_ni_and_dedicated_stacks_via_declarative_rules() {
+    if !readux_pack::is_full_tier_active() {
+        return;
+    }
     let text = "後ろ手に閉めた。金曜までには届く。経験からこそ学ぶ。";
     let specs = [
         ("後ろ手", "名詞", "普通名詞", "後ろ手", UdPos::Noun),
@@ -614,6 +620,9 @@ fn classifies_manner_ni_and_dedicated_stacks_via_declarative_rules() {
 
 #[test]
 fn splits_adverbial_direct_with_explicit_to_and_matches_adverbial_to() {
+    if !readux_pack::is_full_tier_active() {
+        return;
+    }
     let text = "のたのたと到達";
     let (pt0, mt0) = tok(0, "のたのた", 0, "副詞", "一般", "のたのた");
     let (pt1, mt1) = tok(1, "と", 4, "助詞", "格助詞", "と");
@@ -950,6 +959,9 @@ fn expands_adnominal_clause_and_trims_trailing_markers_without_duplication() {
 
 #[test]
 fn does_not_classify_modal_auxiliary_or_quote_to_as_case_relation() {
+    if !readux_pack::is_full_tier_active() {
+        return;
+    }
     // 1. 「……としか思わない」：QuoteComplement + としか 应归入引述限定，と 为 quotative（非格关系）
     let text1 = "ピカピカしているなあ……としか思わない";
     let specs1 = [
@@ -1148,6 +1160,9 @@ fn does_not_classify_modal_auxiliary_or_quote_to_as_case_relation() {
 
 #[test]
 fn excludes_ambiguous_particle_stacks_and_refines_quote_focus_and_no_case() {
+    if !readux_pack::is_full_tier_active() {
+        return;
+    }
     let rules = crate::construction::builtin_relation_rules();
     let morph = MorphologyArtifact {
         schema: crate::morphology::SCHEMA.into(),
@@ -1411,6 +1426,9 @@ fn excludes_ambiguous_particle_stacks_and_refines_quote_focus_and_no_case() {
 
 #[test]
 fn quotative_tte_prevents_conditional_rule_override_on_negative_ba() {
+    if !readux_pack::is_full_tier_active() {
+        return;
+    }
     // 即使 L7 修饰边携带「って」且前项谓语含有 L4 negative_ba（「なきゃ」），
     // L9 也必须命中 r2.mod.tte_quote（引用），不得被 r2.mod.conditional_clause 抢占。
     let text = "逃げなきゃって思った";

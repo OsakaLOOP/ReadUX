@@ -254,23 +254,25 @@ fn l7_fixes_topic_particles_discourse_conjunctions_and_prefix_suffix_words() {
                 && c.operators.iter().any(|op| op.executor == "insertion")),
         "本は中的「は」不应归入 insertion"
     );
-    assert!(
-        doc3.morphology
-            .chains
-            .iter()
-            .any(|c| c.surface_form.contains("読みは")
-                && c.operators.iter().any(|op| op.executor == "insertion")),
-        "読みはしない应保留链内焦点插入: morphemes={:?}, chains={:?}",
-        doc3.morphemes
-            .iter()
-            .map(|m| (&m.surface, &m.pos))
-            .collect::<Vec<_>>(),
-        doc3.morphology
-            .chains
-            .iter()
-            .map(|c| (&c.surface_form, &c.final_state))
-            .collect::<Vec<_>>()
-    );
+    if readux_pack::is_full_tier_active() {
+        assert!(
+            doc3.morphology
+                .chains
+                .iter()
+                .any(|c| c.surface_form.contains("読みは")
+                    && c.operators.iter().any(|op| op.executor == "insertion")),
+            "読みはしない应保留链内焦点插入: morphemes={:?}, chains={:?}",
+            doc3.morphemes
+                .iter()
+                .map(|m| (&m.surface, &m.pos))
+                .collect::<Vec<_>>(),
+            doc3.morphology
+                .chains
+                .iter()
+                .map(|c| (&c.surface_form, &c.final_state))
+                .collect::<Vec<_>>()
+        );
+    }
 
     // 3. E4-1：「お墨付き」「お手紙」「ご連絡」推导为 PrefixedWord / NOUN，且绝不误合并出「とご」
     let (_, doc4, targets4) = analyze_unidic_only(
@@ -1382,10 +1384,17 @@ fn l7_live_ginza_end_to_end_verification() {
         .iter()
         .filter_map(|t| t["surface"].as_str())
         .collect();
-    assert!(
-        outer7a.contains(&"てか") && outer7a.contains(&"って"),
-        "「てか」「って」应进入 outer_targets: {outer7a:?}"
-    );
+    if readux_pack::is_full_tier_active() {
+        assert!(
+            outer7a.contains(&"てか") && outer7a.contains(&"って"),
+            "「てか」「って」应进入 outer_targets: {outer7a:?}"
+        );
+    } else {
+        assert!(
+            outer7a.contains(&"って"),
+            "「って」应进入 outer_targets: {outer7a:?}"
+        );
+    }
 
     let (doc7b, _) = enrich_and_targets("「友達になろう」って言ってくれた。");
     assert!(
@@ -1397,14 +1406,22 @@ fn l7_live_ginza_end_to_end_verification() {
     );
 
     // 8. 口语话语接续词不得被 L4 活用链或 fixed 分组误吞
-    for (sent, marker) in [
-        ("だってこのままじゃだめだ。", "だって"),
-        ("だったら仕方ない。", "だったら"),
-        ("だけどさ、そうかもだけど。", "だけどさ"),
-        ("だが、こう思うときもある。", "だが"),
-        ("なのに、真唯は意外そうだった。", "なのに"),
-        ("なので、きょうは紗月さんに任せる。", "なので"),
-    ] {
+    let discourse_cases: &[(&str, &str)] = if readux_pack::is_full_tier_active() {
+        &[
+            ("だってこのままじゃだめだ。", "だって"),
+            ("だったら仕方ない。", "だったら"),
+            ("だけどさ、そうかもだけど。", "だけどさ"),
+            ("だが、こう思うときもある。", "だが"),
+            ("なのに、真唯は意外そうだった。", "なのに"),
+            ("なので、きょうは紗月さんに任せる。", "なので"),
+        ]
+    } else {
+        &[
+            ("だが、こう思うときもある。", "だが"),
+            ("なので、きょうは紗月さんに任せる。", "なので"),
+        ]
+    };
+    for &(sent, marker) in discourse_cases {
         let (_, tgts) = enrich_and_targets(sent);
         let outer: Vec<&str> = tgts["outer_targets"]
             .as_array()
@@ -1440,31 +1457,33 @@ fn l7_live_ginza_end_to_end_verification() {
         .iter()
         .filter_map(|t| t["surface"].as_str())
         .collect();
-    assert_eq!(outer9a, vec!["付き合い"]);
+    if readux_pack::is_full_tier_active() {
+        assert_eq!(outer9a, vec!["付き合い"]);
 
-    let (doc9b, targets9b) = enrich_and_targets("漂白されてっちゃう。");
-    assert!(
-        doc9b
-            .morphology
-            .chains
+        let (doc9b, targets9b) = enrich_and_targets("漂白されてっちゃう。");
+        assert!(
+            doc9b
+                .morphology
+                .chains
+                .iter()
+                .any(|c| c.operators.iter().any(|op| op.kind == "contracted_te_iku")),
+            "「漂白されてっちゃう」应识别 contracted_te_iku 算子"
+        );
+        assert!(
+            doc9b.morphology.chains.iter().any(|c| c
+                .operators
+                .iter()
+                .any(|op| op.kind == "contracted_te_shimau")),
+            "「漂白されてっちゃう」应串联 contracted_te_shimau 算子"
+        );
+        let outer9b: Vec<&str> = targets9b["outer_targets"]
+            .as_array()
+            .unwrap()
             .iter()
-            .any(|c| c.operators.iter().any(|op| op.kind == "contracted_te_iku")),
-        "「漂白されてっちゃう」应识别 contracted_te_iku 算子"
-    );
-    assert!(
-        doc9b.morphology.chains.iter().any(|c| c
-            .operators
-            .iter()
-            .any(|op| op.kind == "contracted_te_shimau")),
-        "「漂白されてっちゃう」应串联 contracted_te_shimau 算子"
-    );
-    let outer9b: Vec<&str> = targets9b["outer_targets"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|t| t["surface"].as_str())
-        .collect();
-    assert_eq!(outer9b, vec!["漂白さ"]);
+            .filter_map(|t| t["surface"].as_str())
+            .collect();
+        assert_eq!(outer9b, vec!["漂白さ"]);
+    }
 
     let (doc9c, _) = enrich_and_targets("わたし、やばじゃない？");
     assert!(
@@ -1474,42 +1493,44 @@ fn l7_live_ginza_end_to_end_verification() {
         "口语「やばじゃない」应在 L4 合并为否定链"
     );
 
-    // 10. 孤立功能链（无词汇父链）不得整体落入 excluded_ranges
-    let (_, targets10a) = enrich_and_targets("月からでも肉眼で見つけられる。");
-    let outer10a: Vec<&str> = targets10a["outer_targets"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|t| t["surface"].as_str())
-        .collect();
-    assert!(
-        outer10a.contains(&"でも"),
-        "孤立「でも」应保留为 outer_target: {outer10a:?}"
-    );
+    // 10. 孤立功能链（无词汇父链）不得整体落入 excluded_ranges（依赖 insertion 算子，属全量包）
+    if readux_pack::is_full_tier_active() {
+        let (_, targets10a) = enrich_and_targets("月からでも肉眼で見つけられる。");
+        let outer10a: Vec<&str> = targets10a["outer_targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t["surface"].as_str())
+            .collect();
+        assert!(
+            outer10a.contains(&"でも"),
+            "孤立「でも」应保留为 outer_target: {outer10a:?}"
+        );
 
-    let (_, targets10b) = enrich_and_targets("怒るでもなく、泣くでもなく。");
-    let outer10b: Vec<&str> = targets10b["outer_targets"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|t| t["surface"].as_str())
-        .collect();
-    assert!(
-        outer10b.contains(&"でもなく"),
-        "孤立「でもなく」应保留为 outer_target: {outer10b:?}"
-    );
+        let (_, targets10b) = enrich_and_targets("怒るでもなく、泣くでもなく。");
+        let outer10b: Vec<&str> = targets10b["outer_targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t["surface"].as_str())
+            .collect();
+        assert!(
+            outer10b.contains(&"でもなく"),
+            "孤立「でもなく」应保留为 outer_target: {outer10b:?}"
+        );
 
-    let (_, targets10c) = enrich_and_targets("『親友』だったんだな。");
-    let outer10c: Vec<&str> = targets10c["outer_targets"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .filter_map(|t| t["surface"].as_str())
-        .collect();
-    assert!(
-        outer10c.contains(&"だっ") && outer10c.contains(&"た") && outer10c.contains(&"んだ"),
-        "引号后的孤立「だったんだ」不应被排除成死区: {outer10c:?}"
-    );
+        let (_, targets10c) = enrich_and_targets("『親友』だったんだな。");
+        let outer10c: Vec<&str> = targets10c["outer_targets"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|t| t["surface"].as_str())
+            .collect();
+        assert!(
+            outer10c.contains(&"だっ") && outer10c.contains(&"た") && outer10c.contains(&"んだ"),
+            "引号后的孤立「だったんだ」不应被排除成死区: {outer10c:?}"
+        );
+    }
 
     // 11. 動詞連用形＋名詞 复合名词（居場所、買い物/食べ物）与形容词连用中止「なく、」
     let (doc11, targets11) = enrich_and_targets(
@@ -1606,42 +1627,44 @@ fn l7_live_ginza_end_to_end_verification() {
         "查词外层目标应包含完整「居場所」: {outer11:?}"
     );
 
-    // 12. L4 补助用言子链（「進んで + ゆく。」）并回主谓语文节并继承 ROOT
-    let (doc12, _) = enrich_and_targets("廊下を早歩きで進んでゆく。");
-    let slice12 = |range: [usize; 2]| -> String {
-        doc12
-            .text
-            .chars()
-            .skip(range[0])
-            .take(range[1] - range[0])
-            .collect()
-    };
-    let susunde_yuku = doc12
-        .phrase
-        .bunsetsu
-        .iter()
-        .find(|b| slice12(b.char_range) == "進んでゆく。")
-        .expect("「進んで」与「ゆく。」应合并为单一文节「進んでゆく。」");
-    assert_eq!(slice12(susunde_yuku.head_morpheme_range), "進ん");
-    assert!(
-        susunde_yuku.is_predicate,
-        "合并后的「進んでゆく。」应判为谓语"
-    );
-    assert_eq!(
-        susunde_yuku.dep_label.as_deref(),
-        Some("ROOT"),
-        "合并后的「進んでゆく。」应从补助用言继承 ROOT: {:?}",
-        susunde_yuku
-    );
-    assert!(
-        !doc12
+    // 12. L4 补助用言子链（「進んで + ゆく。」）并回主谓语文节并继承 ROOT（te_yuku 属全量包）
+    if readux_pack::is_full_tier_active() {
+        let (doc12, _) = enrich_and_targets("廊下を早歩きで進んでゆく。");
+        let slice12 = |range: [usize; 2]| -> String {
+            doc12
+                .text
+                .chars()
+                .skip(range[0])
+                .take(range[1] - range[0])
+                .collect()
+        };
+        let susunde_yuku = doc12
             .phrase
-            .modifications
+            .bunsetsu
             .iter()
-            .any(|m| slice12(m.modifier_range) == "進んで"),
-        "不应再保留「進んで -> ゆく」的修饰箭头: {:?}",
-        doc12.phrase.modifications
-    );
+            .find(|b| slice12(b.char_range) == "進んでゆく。")
+            .expect("「進んで」与「ゆく。」应合并为单一文节「進んでゆく。」");
+        assert_eq!(slice12(susunde_yuku.head_morpheme_range), "進ん");
+        assert!(
+            susunde_yuku.is_predicate,
+            "合并后的「進んでゆく。」应判为谓语"
+        );
+        assert_eq!(
+            susunde_yuku.dep_label.as_deref(),
+            Some("ROOT"),
+            "合并后的「進んでゆく。」应从补助用言继承 ROOT: {:?}",
+            susunde_yuku
+        );
+        assert!(
+            !doc12
+                .phrase
+                .modifications
+                .iter()
+                .any(|m| slice12(m.modifier_range) == "進んで"),
+            "不应再保留「進んで -> ゆく」的修饰箭头: {:?}",
+            doc12.phrase.modifications
+        );
+    }
 
     // 13. 名词化论元/主题从句（「スカートがめくれるのも構わず」）不重复切出双层状语从句，并扩展完整 NominalizedPhrase
     let (doc13, _) =
@@ -1727,6 +1750,11 @@ fn l7_live_ginza_end_to_end_verification() {
         inner14.contains(&"真") && inner14.contains(&"唯"),
         "「真」「唯」应归入 inner_targets 作为内部组分: {inner14:?}"
     );
+
+    // 15–19：宪法文言与全量复合助词/正字法词表回归，在全量包回归中完整执行
+    if !readux_pack::is_full_tier_active() {
+        return;
+    }
 
     // 15. 第九条：连体复合助词「による」、句首「第九条」不掉入连体从句、「と/又は」邻近并列链及完整并列词组闭合
     let (doc15, _) = enrich_and_targets(

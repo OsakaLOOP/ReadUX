@@ -84,10 +84,7 @@ pub(super) fn is_manner_ni_argument(
         && !crate::lexicon::in_semantic("motion_goal", pred_lemma)
         && !crate::lexicon::in_semantic("change_result", pred_lemma)
         && !crate::lexicon::in_semantic("interpersonal_target", pred_lemma)
-        && !matches!(
-            pred_lemma,
-            "取る" | "入る" | "入れる" | "置く" | "触る" | "触れる" | "乗る" | "載る"
-        )
+        && !crate::lexicon::in_semantic("body_part_physical_action", pred_lemma)
     {
         return true;
     }

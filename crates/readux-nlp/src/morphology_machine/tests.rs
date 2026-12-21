@@ -7,6 +7,9 @@ use std::path::PathBuf;
 
 #[test]
 fn real_unidic_adverb_connections_and_boundaries() {
+    if !readux_pack::is_full_tier_active() {
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let cwj_path = resolve_dev_resource(
         &root,

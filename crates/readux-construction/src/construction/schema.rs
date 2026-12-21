@@ -13,29 +13,15 @@ use std::{
 pub const SCHEMA: &str = "readux.construction-artifact.v3";
 pub const ALGORITHM_REVISION: u32 = 15;
 
-/// 返回构式匹配目录原始文本：Release/WASM 编译期内嵌，原生 Debug 运行时读盘以避免改规则触发多 crate 重编。
-pub fn catalog_source() -> &'static str {
-    #[cfg(any(not(debug_assertions), target_arch = "wasm32"))]
-    {
-        include_str!("../../../../configs/unidic-nlp/constructions/compiled/construction_matcher.json")
-    }
-    #[cfg(all(debug_assertions, not(target_arch = "wasm32")))]
-    {
-        static SOURCE: OnceLock<String> = OnceLock::new();
-        SOURCE.get_or_init(|| {
-            let rel = "configs/unidic-nlp/constructions/compiled/construction_matcher.json";
-            let path = std::env::var_os("READUX_REPO_ROOT")
-                .map(|root| std::path::PathBuf::from(root).join(rel))
-                .filter(|p| p.is_file())
-                .unwrap_or_else(|| {
-                    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                        .join("../..")
-                        .join(rel)
-                });
-            std::fs::read_to_string(&path)
-                .unwrap_or_else(|err| panic!("无法读取开发态构式目录 {}: {err}", path.display()))
-        })
-    }
+fn load_default_compiled_catalog() -> CompiledCatalog {
+    let pack = readux_pack::default_knowledge_pack()
+        .expect("默认知识包装载失败（请检查 packs/free.rkpack 或 READUX_KNOWLEDGE_PACK）");
+    let bytes = pack
+        .read_l9_matcher_bytes()
+        .expect("默认知识包读取 l9_matcher 段失败");
+    let parsed: RawCatalog =
+        rmp_serde::from_slice(&bytes).expect("默认知识包 l9_matcher MessagePack 解析失败");
+    compile_raw_catalog(parsed).expect("默认知识包 l9_matcher 编译失败")
 }
 
 static CATALOG_EPOCH: AtomicU64 = AtomicU64::new(0);
@@ -731,15 +717,12 @@ pub(crate) struct RelationRuleSpec {
     pub r#match: RelationMatchSpec,
 }
 
-/// 返回内置编译完成的 R1/R2 关系规则清单（已按优先级降序排列）。
+/// 返回默认知识包编译完成的 R1/R2 关系规则清单（已按优先级降序排列）。
 #[cfg(test)]
 pub(crate) fn builtin_relation_rules() -> &'static [RelationRuleSpec] {
     static BUILTIN: OnceLock<CompiledCatalog> = OnceLock::new();
     &BUILTIN
-        .get_or_init(|| {
-            compile_catalog(catalog_source())
-                .expect("内置构式编译产物 construction_matcher.json 解析失败")
-        })
+        .get_or_init(load_default_compiled_catalog)
         .relation_rules
 }
 
@@ -1126,12 +1109,7 @@ pub(super) struct CompiledCatalog {
 static CATALOG: OnceLock<RwLock<Arc<CompiledCatalog>>> = OnceLock::new();
 
 pub(super) fn catalog() -> Arc<CompiledCatalog> {
-    let lock = CATALOG.get_or_init(|| {
-        RwLock::new(Arc::new(
-            compile_catalog(catalog_source())
-                .expect("内置构式编译产物 construction_matcher.json 解析失败"),
-        ))
-    });
+    let lock = CATALOG.get_or_init(|| RwLock::new(Arc::new(load_default_compiled_catalog())));
     Arc::clone(&lock.read().unwrap())
 }
 
@@ -1155,12 +1133,6 @@ fn build_disambiguation_entry(
         })
         .collect();
     (pool.default_tier, options)
-}
-
-fn compile_catalog(json_str: &str) -> Result<CompiledCatalog, String> {
-    let parsed: RawCatalog =
-        serde_json::from_str(json_str).map_err(|e| format!("构式规则解析错误：{e}"))?;
-    compile_raw_catalog(parsed)
 }
 
 fn compile_raw_catalog(parsed: RawCatalog) -> Result<CompiledCatalog, String> {
