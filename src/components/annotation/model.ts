@@ -1,7 +1,7 @@
 export type Span = [number, number];
 export type Status = "pending" | "review" | "doubt" | "confirmed" | "skipped";
 export type Layer = "relation" | "construction" | "group" | "voice" | "attachment";
-export type ViewMode = "detail" | "questionnaire";
+export type ViewMode = "detail" | "questionnaire" | "audit";
 export type SortMode = "normal" | "random";
 
 export interface OverviewBook {
