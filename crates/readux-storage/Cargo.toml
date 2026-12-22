@@ -20,3 +20,4 @@ thiserror = { workspace = true }
 
 [dev-dependencies]
 encoding_rs = { workspace = true }
+readux-pack = { path = "../readux-pack", features = ["embed-free-pack"] }

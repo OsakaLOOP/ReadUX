@@ -57,6 +57,8 @@ fn free_pack_roundtrip_and_signed_fixture_verification() {
     std::fs::create_dir_all(&tmp_dir).unwrap();
     let sample_pack_path = tmp_dir.join("sample-free.rkpack");
     let audit_path = tmp_dir.join("audit.json");
+    let key_path = tmp_dir.join("test-sign.key");
+    std::fs::write(&key_path, seed_hex.as_bytes()).unwrap();
     let fixture_dir = root.join("tests/fixtures/pack-schema-sample");
 
     let status = Command::new("python")
@@ -75,8 +77,8 @@ fn free_pack_roundtrip_and_signed_fixture_verification() {
         .arg(&sample_pack_path)
         .arg("--audit-out")
         .arg(&audit_path)
-        .arg("--sign-key-hex")
-        .arg(&seed_hex)
+        .arg("--sign-key-file")
+        .arg(&key_path)
         .current_dir(&root)
         .status()
         .expect("调用 build_knowledge_pack.py 失败");

@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 import fnmatch
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -957,7 +958,12 @@ def build_knowledge_pack(
             }
         )
 
-    ts = generated_at or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if generated_at:
+        ts = generated_at
+    elif os.environ.get("SOURCE_DATE_EPOCH"):
+        ts = datetime.fromtimestamp(int(os.environ["SOURCE_DATE_EPOCH"]), tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    else:
+        ts = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     manifest = {
         "schema": MANIFEST_SCHEMA,
         "kind": "knowledge",
@@ -1018,10 +1024,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tier", type=str, default="full", help="目标层级（free / full / custom）")
     parser.add_argument("--pack-id", type=str, default=None, help="覆盖包 ID")
     parser.add_argument("--pack-version", type=str, default="0.1.0", help="包版本号")
-    parser.add_argument("--generated-at", type=str, default="2026-12-21T00:00:00Z", help="清单时间戳（固定值保证构建确定性）")
+    parser.add_argument(
+        "--generated-at",
+        type=str,
+        default=None,
+        help="清单时间戳（省略时优先读取 SOURCE_DATE_EPOCH，否则使用当前 UTC 时间）",
+    )
     parser.add_argument("--out", type=Path, required=True, help="输出 .rkpack 路径")
     parser.add_argument("--audit-out", type=Path, default=None, help="输出 tier-audit-report.json 路径")
-    parser.add_argument("--sign-key-hex", type=str, default=None, help="32 字节 Ed25519 私钥种子十六进制（64 hex 字符）")
     parser.add_argument("--sign-key-file", type=Path, default=None, help="32 字节 Ed25519 私钥种子文件路径")
     parser.add_argument("--max-free-bytes", type=int, default=None, help="覆盖包总字节上限检查")
     parser.add_argument("--max-free-entries", type=int, default=None, help="覆盖 L9 词条数上限检查")
@@ -1042,14 +1052,14 @@ def main(argv: list[str] | None = None) -> int:
         limits = tier_cfg.get("limits", {})
 
     signing_seed: bytes | None = None
-    if args.sign_key_hex:
-        signing_seed = bytes.fromhex(args.sign_key_hex.strip())
-    elif args.sign_key_file:
+    if args.sign_key_file:
         raw_key = args.sign_key_file.read_bytes()
         if len(raw_key) == 32:
             signing_seed = raw_key
         else:
             signing_seed = bytes.fromhex(raw_key.decode("utf-8").strip())
+    elif os.environ.get("READUX_SIGN_KEY_HEX"):
+        signing_seed = bytes.fromhex(os.environ["READUX_SIGN_KEY_HEX"].strip())
 
     manifest, audit = build_knowledge_pack(
         bundle,

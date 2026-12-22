@@ -401,6 +401,41 @@ impl AnalysisEngine {
         })
     }
 
+    pub fn system1_status(&self) -> Value {
+        self.system1.status()
+    }
+
+    pub fn clear_runtime_caches(&self) {
+        self.documents
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        self.complete_units
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        self.target_groups
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+        self.query_cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clear();
+    }
+
+    pub fn reload_system1_from_path(&self, path: &Path) -> Result<Value, String> {
+        let status = self.system1.reload_from_path(path)?;
+        self.clear_runtime_caches();
+        Ok(status)
+    }
+
+    pub fn reset_system1(&self, app_data_dir: Option<&Path>, resource_dirs: &[PathBuf]) -> Value {
+        let status = self.system1.reset(app_data_dir, resource_dirs);
+        self.clear_runtime_caches();
+        status
+    }
+
     pub fn remember(&self, document: Arc<UnifiedDocument>) {
         let size = estimate_document_bytes(&document);
         self.documents.lock().unwrap().insert_sized(

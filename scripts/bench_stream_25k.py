@@ -18,9 +18,12 @@ import threading
 import time
 from pathlib import Path
 
-ROOT = Path(r"d:\PROJ\GIT\kotoclip")
-DEFAULT_BINARY = ROOT / "target" / "release" / "readux-nlp.exe"
-DEFAULT_BUNDLE = Path(r"d:\Downloads\ginza_bert_frozen.jsonl.gz")
+from cargo_target import resolve_cargo_target_dir
+
+ROOT = Path(__file__).resolve().parents[1]
+TARGET_DIR = resolve_cargo_target_dir(ROOT)
+DEFAULT_BINARY = TARGET_DIR / ("release/readux-nlp.exe" if os.name == "nt" else "release/readux-nlp")
+DEFAULT_BUNDLE = Path(os.environ.get("READUX_BENCH_BUNDLE") or (ROOT / "data/ginza_bert_frozen.jsonl.gz"))
 BOOK_ID = "50e15d24f7d8066013aefddcdf29751c"
 
 

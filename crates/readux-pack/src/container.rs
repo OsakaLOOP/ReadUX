@@ -17,9 +17,55 @@ use std::sync::Arc;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+/// 各类条目的解压安全上限，防止恶意 ZIP 炸弹与伪造头长度导致的 OOM。
+pub const MAX_MANIFEST_BYTES: u64 = 16 * 1024 * 1024;
+pub const MAX_SIGNATURE_BYTES: u64 = 4 * 1024;
+pub const MAX_KNOWLEDGE_SECTION_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_GUIDE_SECTION_BYTES: u64 = 64 * 1024 * 1024;
+pub const MAX_MODEL_ASSET_BYTES: u64 = 512 * 1024 * 1024;
+const INITIAL_READ_CAPACITY_CAP: usize = 1024 * 1024;
+
+const fn parse_hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+const fn parse_official_pubkey_hex(raw: Option<&str>) -> Option<[u8; 32]> {
+    let Some(s) = raw else {
+        return None;
+    };
+    let bytes = s.as_bytes();
+    if bytes.len() != 64 {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    let mut i = 0;
+    while i < 32 {
+        let (Some(hi), Some(lo)) = (parse_hex_nibble(bytes[i * 2]), parse_hex_nibble(bytes[i * 2 + 1])) else {
+            return None;
+        };
+        out[i] = (hi << 4) | lo;
+        i += 1;
+    }
+    Some(out)
+}
+
 /// 内置官方发布公钥（Ed25519，32 字节）。
-/// Phase 2 正式签发产线启用后填入官方公钥；当前阶段设为 `None`，支持通过 `VerifyPolicy::TrustPublicKey` 显式校验。
-pub const OFFICIAL_PUBLIC_KEY: Option<[u8; 32]> = None;
+/// 支持构建期通过 `READUX_OFFICIAL_PUBLIC_KEY_HEX` 注入；未配置时为 `None`。
+pub const OFFICIAL_PUBLIC_KEY: Option<[u8; 32]> =
+    parse_official_pubkey_hex(option_env!("READUX_OFFICIAL_PUBLIC_KEY_HEX"));
+
+fn max_entry_bytes_for_kind(kind: PackKind) -> u64 {
+    match kind {
+        PackKind::Knowledge => MAX_KNOWLEDGE_SECTION_BYTES,
+        PackKind::Guide => MAX_GUIDE_SECTION_BYTES,
+        PackKind::Model => MAX_MODEL_ASSET_BYTES,
+    }
+}
 
 /// 签名验证策略。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -126,15 +172,16 @@ impl PackArchive {
         let mut archive = ZipArchive::new(Cursor::new(bytes.as_ref()))
             .map_err(|e| PackError::Zip(e.to_string()))?;
 
-        let manifest_raw = read_zip_member(&mut archive, MANIFEST_FILE_NAME)?
+        let manifest_raw = read_zip_member(&mut archive, MANIFEST_FILE_NAME, MAX_MANIFEST_BYTES)?
             .ok_or_else(|| PackError::MissingEntry(MANIFEST_FILE_NAME.into()))?;
         let manifest: PackManifest = serde_json::from_slice(&manifest_raw)
             .map_err(|e| PackError::ManifestParse(e.to_string()))?;
         if manifest.schema != MANIFEST_SCHEMA {
             return Err(PackError::UnsupportedSchema(manifest.schema.clone()));
         }
+        validate_manifest_integrity(&manifest)?;
 
-        let signature_raw = read_zip_member(&mut archive, SIGNATURE_FILE_NAME)?;
+        let signature_raw = read_zip_member(&mut archive, SIGNATURE_FILE_NAME, MAX_SIGNATURE_BYTES)?;
         let signature_status =
             evaluate_signature(&manifest, &manifest_raw, signature_raw.as_deref(), policy)?;
 
@@ -183,8 +230,10 @@ impl PackArchive {
     pub fn verify_all_entries(&self) -> Result<(), PackError> {
         let mut archive = ZipArchive::new(Cursor::new(self.bytes.as_ref()))
             .map_err(|e| PackError::Zip(e.to_string()))?;
+        let kind_limit = max_entry_bytes_for_kind(self.manifest.kind);
         for entry in &self.manifest.entries {
-            match read_zip_member(&mut archive, &entry.path)? {
+            let limit = kind_limit.min(entry.raw_len);
+            match read_zip_member(&mut archive, &entry.path, limit)? {
                 Some(raw) => verify_entry_payload(entry, &raw)?,
                 None if entry.required => {
                     return Err(PackError::MissingEntry(entry.name.clone()));
@@ -208,7 +257,8 @@ impl PackArchive {
         };
         let mut archive = ZipArchive::new(Cursor::new(self.bytes.as_ref()))
             .map_err(|e| PackError::Zip(e.to_string()))?;
-        let Some(raw) = read_zip_member(&mut archive, &meta.path)? else {
+        let limit = max_entry_bytes_for_kind(self.manifest.kind).min(meta.raw_len);
+        let Some(raw) = read_zip_member(&mut archive, &meta.path, limit)? else {
             if meta.required {
                 return Err(PackError::MissingEntry(name.into()));
             }
@@ -278,14 +328,60 @@ impl PackArchive {
     }
 }
 
+fn validate_manifest_integrity(manifest: &PackManifest) -> Result<(), PackError> {
+    use std::collections::HashSet;
+    let mut seen_names = HashSet::with_capacity(manifest.entries.len());
+    let mut seen_paths = HashSet::with_capacity(manifest.entries.len());
+    for entry in &manifest.entries {
+        if !seen_names.insert(entry.name.as_str()) {
+            return Err(PackError::ManifestParse(format!(
+                "entries 中存在重复段名：{}",
+                entry.name
+            )));
+        }
+        if !seen_paths.insert(entry.path.as_str()) {
+            return Err(PackError::ManifestParse(format!(
+                "entries 中存在重复路径：{}",
+                entry.path
+            )));
+        }
+        if let Some(digest) = manifest.section_digests.get(&entry.name) {
+            if !digest.eq_ignore_ascii_case(&entry.sha256) {
+                return Err(PackError::EntryDigestMismatch {
+                    name: entry.name.clone(),
+                    expected: digest.clone(),
+                    actual: entry.sha256.clone(),
+                });
+            }
+        }
+    }
+    for name in manifest.section_digests.keys() {
+        if !seen_names.contains(name.as_str()) {
+            return Err(PackError::ManifestParse(format!(
+                "section_digests 包含未在 entries 中登记的段：{name}"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn read_zip_member(
     archive: &mut ZipArchive<Cursor<&[u8]>>,
     path: &str,
+    max_bytes: u64,
 ) -> Result<Option<Vec<u8>>, PackError> {
     match archive.by_name(path) {
         Ok(mut file) => {
-            let mut buf = Vec::with_capacity(file.size() as usize);
-            file.read_to_end(&mut buf)?;
+            let cap = (file.size().min(max_bytes) as usize).min(INITIAL_READ_CAPACITY_CAP);
+            let mut buf = Vec::with_capacity(cap);
+            let mut limited = (&mut file).take(max_bytes.saturating_add(1));
+            limited.read_to_end(&mut buf)?;
+            if (buf.len() as u64) > max_bytes {
+                return Err(PackError::EntryTooLarge {
+                    name: path.to_owned(),
+                    limit: max_bytes,
+                });
+            }
             Ok(Some(buf))
         }
         Err(zip::result::ZipError::FileNotFound) => Ok(None),
@@ -295,7 +391,7 @@ fn read_zip_member(
 
 fn verify_entry_payload(meta: &PackEntryMeta, raw: &[u8]) -> Result<(), PackError> {
     let actual_len = raw.len() as u64;
-    if meta.raw_len > 0 && actual_len != meta.raw_len {
+    if actual_len != meta.raw_len {
         return Err(PackError::EntryLengthMismatch {
             name: meta.name.clone(),
             expected: meta.raw_len,

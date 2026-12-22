@@ -10,8 +10,18 @@ use std::sync::{Arc, OnceLock};
 #[cfg(feature = "embed-free-pack")]
 const EMBEDDED_FREE_PACK_BYTES: &[u8] = include_bytes!("../../../packs/free.rkpack");
 
-/// 返回编译期内嵌的 `packs/free.rkpack` 原始字节流（未开启 `embed-free-pack` 时返回 `None`）。
+static REGISTERED_FREE_PACK: OnceLock<&'static [u8]> = OnceLock::new();
+
+/// 由顶层入口（`readux-pack-embedded`）注册编译期内嵌的 `packs/free.rkpack` 字节流。
+pub fn register_embedded_free_pack(bytes: &'static [u8]) {
+    let _ = REGISTERED_FREE_PACK.set(bytes);
+}
+
+/// 返回编译期内嵌的 `packs/free.rkpack` 原始字节流（未注册且未开启 `embed-free-pack` 时返回 `None`）。
 pub fn embedded_free_pack_bytes() -> Option<&'static [u8]> {
+    if let Some(bytes) = REGISTERED_FREE_PACK.get().copied() {
+        return Some(bytes);
+    }
     #[cfg(feature = "embed-free-pack")]
     {
         Some(EMBEDDED_FREE_PACK_BYTES)

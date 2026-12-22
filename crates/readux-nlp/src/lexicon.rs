@@ -158,9 +158,19 @@ pub fn shared() -> Arc<SharedLexicon> {
     Arc::clone(&lock.read().unwrap())
 }
 
-/// 安装已反序列化的共享词表对象（供 `readux-pack` 运行期装配使用）。
-pub fn install_lexicon(parsed: CompiledLexiconFile) -> (String, String) {
-    let compiled = Arc::new(build_shared_lexicon(parsed));
+/// 预编译但尚未写入全局槽位的共享词表，供多段知识包原子热装载使用。
+pub struct PreparedLexicon(Arc<SharedLexicon>);
+
+/// 从 MessagePack 字节流预解析并编译共享词表（不修改全局状态）。
+pub fn prepare_lexicon_from_msgpack(bytes: &[u8]) -> Result<PreparedLexicon, String> {
+    let parsed: CompiledLexiconFile =
+        rmp_serde::from_slice(bytes).map_err(|e| format!("共享词表 MessagePack 解析失败：{e}"))?;
+    Ok(PreparedLexicon(Arc::new(build_shared_lexicon(parsed))))
+}
+
+/// 原子提交预编译的共享词表至全局槽位（不可失败）。
+pub fn commit_prepared_lexicon(prepared: PreparedLexicon) -> (String, String) {
+    let compiled = prepared.0;
     let digests = (
         compiled.l7_lexicon_digest.clone(),
         compiled.l9_lexicon_digest.clone(),
@@ -171,16 +181,20 @@ pub fn install_lexicon(parsed: CompiledLexiconFile) -> (String, String) {
         RwLock::new(Arc::clone(&compiled))
     });
     if !initialized {
-        *lock.write().unwrap() = compiled;
+        *lock.write().unwrap_or_else(|e| e.into_inner()) = compiled;
     }
     digests
 }
 
+/// 安装已反序列化的共享词表对象（供 `readux-pack` 运行期装配使用）。
+pub fn install_lexicon(parsed: CompiledLexiconFile) -> (String, String) {
+    commit_prepared_lexicon(PreparedLexicon(Arc::new(build_shared_lexicon(parsed))))
+}
+
 /// 从 MessagePack 字节流热装载共享词表与词法掩码配置（`.rkpack` `l7_lexicon` 段入口）。
 pub fn reload_lexicon_from_msgpack(bytes: &[u8]) -> Result<(String, String), String> {
-    let parsed: CompiledLexiconFile =
-        rmp_serde::from_slice(bytes).map_err(|e| format!("共享词表 MessagePack 解析失败：{e}"))?;
-    Ok(install_lexicon(parsed))
+    let prepared = prepare_lexicon_from_msgpack(bytes)?;
+    Ok(commit_prepared_lexicon(prepared))
 }
 
 /// 热重载共享词表与词法掩码配置（供开发态或单测使用）。

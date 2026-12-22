@@ -59,6 +59,33 @@ pub fn catalog_epoch() -> u64 {
     CATALOG_EPOCH.load(Ordering::Acquire)
 }
 
+/// 预编译但尚未写入全局槽位的构式匹配目录，供多段知识包原子热装载使用。
+pub struct PreparedCatalog(Arc<CompiledCatalog>);
+
+/// 从 MessagePack 字节流预解析并编译构式匹配目录（不修改全局状态）。
+pub fn prepare_catalog_from_msgpack(bytes: &[u8]) -> Result<PreparedCatalog, String> {
+    let parsed: RawCatalog =
+        rmp_serde::from_slice(bytes).map_err(|e| format!("构式规则 MessagePack 解析错误：{e}"))?;
+    let compiled = Arc::new(compile_raw_catalog(parsed)?);
+    Ok(PreparedCatalog(compiled))
+}
+
+/// 原子提交预编译的构式匹配目录至全局槽位（不可失败）。
+pub fn commit_prepared_catalog(prepared: PreparedCatalog) -> String {
+    let compiled = prepared.0;
+    let rev = compiled.catalog_revision.clone();
+    let mut initialized = false;
+    let lock = CATALOG.get_or_init(|| {
+        initialized = true;
+        RwLock::new(Arc::clone(&compiled))
+    });
+    if !initialized {
+        *lock.write().unwrap_or_else(|e| e.into_inner()) = compiled;
+    }
+    CATALOG_EPOCH.fetch_add(1, Ordering::Release);
+    rev
+}
+
 /// 从外部 JSON 文本热重载运行期构式与关系匹配目录（开发态免重编桌面端生效）。
 pub fn reload_catalog_from_str(json_str: &str) -> Result<String, String> {
     let parsed: RawCatalog =
@@ -68,25 +95,14 @@ pub fn reload_catalog_from_str(json_str: &str) -> Result<String, String> {
 
 /// 从 MessagePack 字节流热装载运行期构式与关系匹配目录（`.rkpack` `l9_matcher` 段入口）。
 pub fn reload_catalog_from_msgpack(bytes: &[u8]) -> Result<String, String> {
-    let parsed: RawCatalog =
-        rmp_serde::from_slice(bytes).map_err(|e| format!("构式规则 MessagePack 解析错误：{e}"))?;
-    install_catalog(parsed)
+    let prepared = prepare_catalog_from_msgpack(bytes)?;
+    Ok(commit_prepared_catalog(prepared))
 }
 
 /// 安装已反序列化的构式匹配目录（供 `readux-pack` 运行期装配使用）。
 pub fn install_catalog(parsed: RawCatalog) -> Result<String, String> {
     let compiled = Arc::new(compile_raw_catalog(parsed)?);
-    let rev = compiled.catalog_revision.clone();
-    let mut initialized = false;
-    let lock = CATALOG.get_or_init(|| {
-        initialized = true;
-        RwLock::new(Arc::clone(&compiled))
-    });
-    if !initialized {
-        *lock.write().unwrap() = compiled;
-    }
-    CATALOG_EPOCH.fetch_add(1, Ordering::Release);
-    Ok(rev)
+    Ok(commit_prepared_catalog(PreparedCatalog(compiled)))
 }
 
 /// 返回当前 L9 匹配目录摘要（仅纳入 Layer B2 缓存键，不使 Layer B1 失效）。
