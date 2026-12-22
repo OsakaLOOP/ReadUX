@@ -1,5 +1,6 @@
 use ort::{session::Session, value::Tensor};
 use readux_nlp::disambiguation::*;
+use readux_pack::{PackArchive, PackSummary, VerifyPolicy};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, path::Path};
@@ -33,6 +34,7 @@ pub struct Model {
     pub digest: String,
     pub resolver: String,
     pub repair: bool,
+    pub pack_summary: Option<PackSummary>,
     tokenizer: Tokenizer,
     slots: HashMap<String, usize>,
     temperatures: [f32; 2],
@@ -126,24 +128,118 @@ pub fn resolve_onnxruntime_dylib(
     None
 }
 
+pub(super) struct LoadedModelPayloads {
+    pub manifest_bytes: Vec<u8>,
+    pub tokenizer_bytes: Vec<u8>,
+    pub encoder_bytes: Vec<u8>,
+    pub sense_bytes: Vec<u8>,
+    pub attachment_bytes: Vec<u8>,
+    pub digest: String,
+    pub pack_summary: Option<PackSummary>,
+}
+
+pub(super) fn load_model_payloads(path: &Path) -> Result<LoadedModelPayloads> {
+    let mut digest = Sha256::new();
+    let mut pack_summary: Option<PackSummary> = None;
+    let (manifest_bytes, tokenizer_bytes, encoder_bytes, sense_bytes, attachment_bytes) =
+        if path.is_file() {
+            let archive = PackArchive::from_file(path, VerifyPolicy::AllowUnsignedCustom)
+                .map_err(|e| format!("打开 .rmpack 失败：{e}"))?;
+            let model_pack = archive.into_model().map_err(err)?;
+            let pm = model_pack.manifest();
+            pack_summary = Some(PackSummary {
+                kind: pm.kind,
+                pack_id: pm.pack_id.clone(),
+                tier: pm.tier,
+                pack_version: pm.pack_version.clone(),
+                generated_at: pm.generated_at.clone(),
+                signature_status: model_pack.archive().signature_status(),
+                section_digests: pm.section_digests.clone(),
+            });
+            let manifest_bytes = if let Some(b) = model_pack.read_optional_asset("model_manifest").map_err(err)? {
+                b
+            } else if let Some(b) = model_pack.read_optional_asset("system1_manifest").map_err(err)? {
+                b
+            } else if let Some(b) = model_pack.read_optional_asset("manifest").map_err(err)? {
+                b
+            } else if let Some(meta) = pm.metadata.get("system1") {
+                serde_json::to_vec(meta).map_err(err)?
+            } else {
+                return Err("模型包缺少 System 1 模型清单（model_manifest / system1）".into());
+            };
+            let tokenizer_bytes = model_pack.read_asset("tokenizer").map_err(err)?;
+            let encoder_bytes = model_pack.read_asset("encoder").map_err(err)?;
+            let sense_bytes = model_pack.read_asset("sense").map_err(err)?;
+            let attachment_bytes = model_pack.read_asset("attachment").map_err(err)?;
+            for chunk in [
+                &manifest_bytes,
+                &tokenizer_bytes,
+                &encoder_bytes,
+                &sense_bytes,
+                &attachment_bytes,
+            ] {
+                digest.update(chunk);
+            }
+            (
+                manifest_bytes,
+                tokenizer_bytes,
+                encoder_bytes,
+                sense_bytes,
+                attachment_bytes,
+            )
+        } else {
+            let mut read = |file: &str| -> Result<Vec<u8>> {
+                let data = std::fs::read(path.join(file)).map_err(|e| format!("{file}: {e}"))?;
+                digest.update(&data);
+                Ok(data)
+            };
+            (
+                read("manifest.json")?,
+                read("tokenizer.json")?,
+                read("encoder.onnx")?,
+                read("sense.onnx")?,
+                read("attachment.onnx")?,
+            )
+        };
+    Ok(LoadedModelPayloads {
+        manifest_bytes,
+        tokenizer_bytes,
+        encoder_bytes,
+        sense_bytes,
+        attachment_bytes,
+        digest: format!("{:x}", digest.finalize()),
+        pack_summary,
+    })
+}
+
 impl Model {
     pub fn open(dir: &Path, repair: bool) -> Result<Self> {
         Self::open_with_dylib(dir, repair, None, &[])
     }
 
     pub fn open_with_dylib(
-        dir: &Path,
+        path: &Path,
         repair: bool,
         explicit_dylib: Option<&Path>,
         extra_dirs: &[std::path::PathBuf],
     ) -> Result<Self> {
-        let mut digest = Sha256::new();
-        let mut read = |file: &str| -> Result<Vec<u8>> {
-            let data = std::fs::read(dir.join(file)).map_err(|e| format!("{file}: {e}"))?;
-            digest.update(&data);
-            Ok(data)
+        let model_dir_hint = if path.is_file() {
+            path.parent()
+        } else {
+            Some(path)
         };
-        let manifest: Manifest = serde_json::from_slice(&read("manifest.json")?).map_err(err)?;
+        let payloads = load_model_payloads(path)?;
+        let LoadedModelPayloads {
+            manifest_bytes,
+            tokenizer_bytes,
+            encoder_bytes,
+            sense_bytes,
+            attachment_bytes,
+            digest: digest_hex,
+            pack_summary,
+        } = payloads;
+
+        let manifest: Manifest = serde_json::from_slice(&manifest_bytes).map_err(err)?;
         let temperatures = [manifest.sense_temperature, manifest.attachment_temperature];
         let count = manifest.slots.len();
         let slots: HashMap<_, _> = manifest
@@ -163,7 +259,7 @@ impl Model {
         {
             return Err("System 1 模型协议、槽位或温度参数无效".into());
         }
-        let tokenizer = Tokenizer::from_bytes(read("tokenizer.json")?).map_err(err)?;
+        let tokenizer = Tokenizer::from_bytes(tokenizer_bytes).map_err(err)?;
         let cls_id = manifest.cls_id.unwrap_or(1);
         let sep_id = manifest.sep_id;
         let max_seq_len = manifest.max_seq_len.unwrap_or(128).clamp(64, 512);
@@ -175,7 +271,7 @@ impl Model {
         {
             return Err("System 1 分词器词表或起始符无效".into());
         }
-        let lib = resolve_onnxruntime_dylib(Some(dir), explicit_dylib, extra_dirs).ok_or_else(|| {
+        let lib = resolve_onnxruntime_dylib(model_dir_hint, explicit_dylib, extra_dirs).ok_or_else(|| {
             format!(
                 "找不到 ONNX Runtime 动态库（{}）。请在「模型与对比」中选择动态库路径、设置环境变量 ORT_DYLIB_PATH，或将其放到程序目录 / 模型目录",
                 onnxruntime_lib_filename()
@@ -202,21 +298,22 @@ impl Model {
                 ));
             }
         }
-        let mut session = |file| -> Result<Session> {
+        let session = |bytes: &[u8]| -> Result<Session> {
             Session::builder()
                 .map_err(err)?
                 .with_intra_threads(1)
                 .map_err(err)?
-                .commit_from_memory(&read(file)?)
+                .commit_from_memory(bytes)
                 .map_err(err)
         };
-        let encoder = session("encoder.onnx")?;
-        let sense = session("sense.onnx")?;
-        let attachment = session("attachment.onnx")?;
+        let encoder = session(&encoder_bytes)?;
+        let sense = session(&sense_bytes)?;
+        let attachment = session(&attachment_bytes)?;
         Ok(Self {
             resolver: manifest.resolver_id,
-            digest: format!("{:x}", digest.finalize()),
+            digest: digest_hex,
             repair,
+            pack_summary,
             slots,
             temperatures,
             entry_temperatures: manifest.entry_temperatures,
@@ -536,6 +633,125 @@ mod dylib_tests {
             resolve_onnxruntime_dylib(Some(&model_dir), Some(&explicit_lib), &[extra_dir.clone()]),
             Some(explicit_lib)
         );
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn rmpack_payloads_match_directory_digest_and_reject_corrupt_entries() {
+        use readux_pack::{EntryFormat, PackBuilder, PackKind, PackTier, SignatureStatus};
+
+        let base = std::env::temp_dir().join(format!(
+            "readux_rmpack_test_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let model_dir = base.join("dir_model");
+        fs::create_dir_all(&model_dir).unwrap();
+
+        let manifest_bytes = br#"{"schema":"readux.system1.modernbert.v2","resolver_id":"sys1:test-r4","slots":["relation.case.ni::location"],"sense_temperature":1.0,"attachment_temperature":1.0}"#.to_vec();
+        let tokenizer_bytes = br#"{"version":"1.0"}"#.to_vec();
+        let encoder_bytes = vec![10u8, 20, 30, 40];
+        let sense_bytes = vec![50u8, 60, 70, 80];
+        let attachment_bytes = vec![90u8, 100, 110, 120];
+
+        fs::write(model_dir.join("manifest.json"), &manifest_bytes).unwrap();
+        fs::write(model_dir.join("tokenizer.json"), &tokenizer_bytes).unwrap();
+        fs::write(model_dir.join("encoder.onnx"), &encoder_bytes).unwrap();
+        fs::write(model_dir.join("sense.onnx"), &sense_bytes).unwrap();
+        fs::write(model_dir.join("attachment.onnx"), &attachment_bytes).unwrap();
+
+        let from_dir = load_model_payloads(&model_dir).unwrap();
+        assert!(from_dir.pack_summary.is_none());
+
+        let rmpack_bytes = PackBuilder::new(PackKind::Model, "readux.system1.test")
+            .tier(PackTier::Full)
+            .pack_version("4.0.0-test")
+            .generated_at("2026-12-22T00:00:00Z")
+            .add_entry(
+                "model_manifest",
+                "model/manifest.json",
+                EntryFormat::Json,
+                manifest_bytes.clone(),
+                false,
+                true,
+            )
+            .add_entry(
+                "tokenizer",
+                "model/tokenizer.json",
+                EntryFormat::Json,
+                tokenizer_bytes.clone(),
+                false,
+                true,
+            )
+            .add_entry(
+                "encoder",
+                "model/encoder.onnx",
+                EntryFormat::Onnx,
+                encoder_bytes.clone(),
+                false,
+                true,
+            )
+            .add_entry(
+                "sense",
+                "model/sense.onnx",
+                EntryFormat::Onnx,
+                sense_bytes.clone(),
+                false,
+                true,
+            )
+            .add_entry(
+                "attachment",
+                "model/attachment.onnx",
+                EntryFormat::Onnx,
+                attachment_bytes.clone(),
+                false,
+                true,
+            )
+            .finish(None)
+            .unwrap();
+
+        let rmpack_path = base.join("active.rmpack");
+        fs::write(&rmpack_path, &rmpack_bytes).unwrap();
+
+        let from_pack = load_model_payloads(&rmpack_path).unwrap();
+        assert_eq!(from_pack.digest, from_dir.digest);
+        assert_eq!(from_pack.encoder_bytes, encoder_bytes);
+        assert_eq!(from_pack.sense_bytes, sense_bytes);
+        assert_eq!(from_pack.attachment_bytes, attachment_bytes);
+        let summary = from_pack.pack_summary.expect("应提取 PackSummary");
+        assert_eq!(summary.pack_id, "readux.system1.test");
+        assert_eq!(summary.pack_version, "4.0.0-test");
+        assert_eq!(summary.signature_status, SignatureStatus::UnsignedAllowed);
+
+        // 缺少必需 ONNX 模型段时应报错中止
+        let incomplete_bytes = PackBuilder::new(PackKind::Model, "readux.system1.bad")
+            .tier(PackTier::Custom)
+            .pack_version("0.0.1")
+            .add_entry(
+                "model_manifest",
+                "model/manifest.json",
+                EntryFormat::Json,
+                manifest_bytes,
+                false,
+                true,
+            )
+            .add_entry(
+                "tokenizer",
+                "model/tokenizer.json",
+                EntryFormat::Json,
+                tokenizer_bytes,
+                false,
+                true,
+            )
+            .finish(None)
+            .unwrap();
+        let bad_path = base.join("incomplete.rmpack");
+        fs::write(&bad_path, &incomplete_bytes).unwrap();
+        let err = load_model_payloads(&bad_path).err().unwrap();
+        assert!(err.contains("encoder") || err.contains("缺失"), "实际报错：{err}");
 
         let _ = fs::remove_dir_all(&base);
     }
