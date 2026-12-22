@@ -1405,6 +1405,7 @@ onBeforeUnmount(() => {
       @close-dictionary-settings="showDictionarySettings = false"
       @reorder-dictionaries="void lookup.setDictionaryOrder($event)"
       @dictionaries-changed="void lookup.refreshDictionaryOrder()"
+      @packs-changed="emit('sync')"
     />
     <ExportPanel
       :show="showExport"

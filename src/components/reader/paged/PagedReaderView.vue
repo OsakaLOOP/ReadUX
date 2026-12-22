@@ -1255,6 +1255,7 @@ watch(
       @close-dictionary-settings="showDictionarySettings = false"
       @reorder-dictionaries="lookup.setDictionaryOrder($event)"
       @dictionaries-changed="handleDictionariesChanged"
+      @packs-changed="emit('sync')"
     />
 
     <ImageLightbox

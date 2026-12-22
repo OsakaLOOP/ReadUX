@@ -58,11 +58,12 @@ export interface FrontendKnowledgePackBundle {
   origin?: string;
   pack_summary?: KnowledgePackSummary | null;
   section_digests?: Partial<KnowledgePackSectionDigests>;
-  construction_entries: CompiledEntriesBundle;
-  morphology_frontend: MorphologyFrontendConfig;
-  grammar_frontend: GrammarFrontendBundle;
+  construction_entries?: CompiledEntriesBundle;
+  morphology_frontend?: MorphologyFrontendConfig;
+  grammar_frontend?: GrammarFrontendBundle;
 }
 
+let activeOrigin = "";
 let activeSummary: KnowledgePackSummary | null = null;
 let activeDigests: KnowledgePackSectionDigests = {
   l4_morphology: "",
@@ -96,6 +97,7 @@ export function hydrateFrontendKnowledgePack(bundle: FrontendKnowledgePackBundle
       bundle.grammar_frontend.particles,
     );
   }
+  activeOrigin = bundle.origin ?? "";
   activeSummary = bundle.pack_summary ?? null;
   activeDigests = {
     l4_morphology: bundle.section_digests?.l4_morphology ?? "",
@@ -111,6 +113,10 @@ export function hydrateFrontendKnowledgePack(bundle: FrontendKnowledgePackBundle
 
 export function getActiveKnowledgePackSummary(): KnowledgePackSummary | null {
   return activeSummary;
+}
+
+export function getActiveKnowledgePackOrigin(): string {
+  return activeOrigin;
 }
 
 export function isFullTierKnowledgePack(): boolean {
