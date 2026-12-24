@@ -5,6 +5,8 @@ export interface ConstructionSenseEntry {
   title: string;
   generic: string;
   contextual_template: string;
+  connection?: string;
+  examples?: ConstructionExampleEntry[];
 }
 
 export interface ConstructionConnectionEntry {
@@ -29,6 +31,7 @@ export interface ConstructionStaticEntry {
   sense_display_mode?: "resolved" | "parallel";
   id: string;
   canonical_form: string;
+  reading?: string | null;
   function_title: string;
   category_label_override: string | null;
   register: string;

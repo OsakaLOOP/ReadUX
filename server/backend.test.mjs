@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { createBackendApp } from "./app.mjs";
@@ -210,5 +210,271 @@ test("完整闭环：外部 OAuth 占位登录、跨端同步、SHA256 工单去
     await new Promise((resolve) => server.close(resolve));
     db.close();
     rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test("资产包预签名分发：按订阅档位与买断快照版本号鉴权签发下载 URL", async () => {
+  const sampleFullBytes = Buffer.from("PK\x03\x04full-2026-10");
+  const sampleNewerFullBytes = Buffer.from("PK\x03\x04full-2026-12");
+  const sampleModelBytes = Buffer.from("PK\x03\x04model-2026-10");
+  const byFile = new Map([
+    ["full-2026.10.rkpack", sampleFullBytes],
+    ["full-2026.12.rkpack", sampleNewerFullBytes],
+    ["system1-2026.10.rmpack", sampleModelBytes],
+    ["free.rkpack", Buffer.from("PK\x03\x04free")],
+  ]);
+
+  const { server, db } = createBackendApp({
+    dbPath: ":memory:",
+    packSigningSecret: "test-pack-secret-001",
+    packCatalog: [
+      { packId: "readux.core.free", kind: "knowledge", tier: "free", version: "0.2.0", snapshotVersion: "2026.12", fileName: "free.rkpack" },
+      { packId: "readux.core.full", kind: "knowledge", tier: "full", version: "2026.10.0", snapshotVersion: "2026.10", fileName: "full-2026.10.rkpack" },
+      { packId: "readux.core.full", kind: "knowledge", tier: "full", version: "2026.12.0", snapshotVersion: "2026.12", fileName: "full-2026.12.rkpack" },
+      { packId: "readux.system1.r4", kind: "model", tier: "full", version: "4.0.0", snapshotVersion: "2026.10", fileName: "system1-2026.10.rmpack" },
+    ],
+    packBytesResolver: async (item) => byFile.get(item.fileName) ?? null,
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+
+  try {
+    const freeLogin = await jsonRequest(baseUrl, "/v1/auth/oauth/exchange", {
+      method: "POST",
+      body: { gatewayToken: "dev:free@example.com:free:user" },
+    });
+    const freeToken = freeLogin.data.token;
+
+    const buyoutLogin = await jsonRequest(baseUrl, "/v1/auth/oauth/exchange", {
+      method: "POST",
+      body: { gatewayToken: "dev:buyout@example.com:free:user" },
+    });
+    const buyoutToken = buyoutLogin.data.token;
+
+    const adminLogin = await jsonRequest(baseUrl, "/v1/auth/oauth/exchange", {
+      method: "POST",
+      body: { gatewayToken: "admin-demo" },
+    });
+    const adminToken = adminLogin.data.token;
+
+    // 管理员为 buyout 用户授予 2026.10 买断快照
+    const granted = await jsonRequest(baseUrl, `/v1/admin/users/${buyoutLogin.data.user.userId}/entitlement`, {
+      method: "POST",
+      token: adminToken,
+      body: { tier: "free", buyoutSnapshot: "2026.10" },
+    });
+    assert.equal(granted.status, 200);
+    assert.equal(granted.data.buyoutSnapshot, "2026.10");
+
+    // 1. Free 用户可获取 free 包，禁止获取 full 与 model 包
+    const freeAllowed = await jsonRequest(baseUrl, "/v1/packs/download-url", {
+      method: "POST",
+      token: freeToken,
+      body: { packId: "readux.core.free" },
+    });
+    assert.equal(freeAllowed.status, 200);
+
+    const freeDenied = await jsonRequest(baseUrl, "/v1/packs/download-url", {
+      method: "POST",
+      token: freeToken,
+      body: { packId: "readux.core.full", snapshotVersion: "2026.10" },
+    });
+    assert.equal(freeDenied.status, 403);
+
+    // 2. Buyout(2026.10) 用户可获取 2026.10 的 full 与 model 预签名 URL 并下载字节，但禁止获取 2026.12
+    const buyoutCatalog = await jsonRequest(baseUrl, "/v1/packs/catalog", { token: buyoutToken });
+    assert.equal(buyoutCatalog.status, 200);
+    const snap10 = buyoutCatalog.data.packs.find((p) => p.packId === "readux.core.full" && p.snapshotVersion === "2026.10");
+    const snap12 = buyoutCatalog.data.packs.find((p) => p.packId === "readux.core.full" && p.snapshotVersion === "2026.12");
+    assert.equal(snap10.entitled, true);
+    assert.equal(snap10.entitlementReason, "buyout_snapshot");
+    assert.equal(snap12.entitled, false);
+
+    const buyoutOk = await jsonRequest(baseUrl, "/v1/packs/download-url", {
+      method: "POST",
+      token: buyoutToken,
+      body: { packId: "readux.core.full", snapshotVersion: "2026.10" },
+    });
+    assert.equal(buyoutOk.status, 200);
+    assert.match(buyoutOk.data.downloadUrl, /\/v1\/packs\/download\?token=/);
+    const downloaded = await fetch(buyoutOk.data.downloadUrl);
+    assert.equal(downloaded.status, 200);
+    assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()), sampleFullBytes);
+
+    const buyoutNewerDenied = await jsonRequest(baseUrl, "/v1/packs/download-url", {
+      method: "POST",
+      token: buyoutToken,
+      body: { packId: "readux.core.full", snapshotVersion: "2026.12" },
+    });
+    assert.equal(buyoutNewerDenied.status, 403);
+
+    // 3. 篡改预签名 token 被拒绝
+    const tamperedRes = await fetch(`${baseUrl}/v1/packs/download?token=invalid.token`);
+    assert.equal(tamperedRes.status, 403);
+
+    // 4. Plus 订阅用户未指定版本时自动拿到最新 2026.12 full 包，且 Buyout 用户未指定版本自动匹配 2026.10
+    const plusLogin = await jsonRequest(baseUrl, "/v1/auth/oauth/exchange", {
+      method: "POST",
+      body: { gatewayToken: "dev:plus@example.com:plus:user" },
+    });
+    const plusLatest = await jsonRequest(baseUrl, "/v1/packs/download-url", {
+      method: "POST",
+      token: plusLogin.data.token,
+      body: { packId: "readux.core.full" },
+    });
+    assert.equal(plusLatest.status, 200);
+    assert.equal(plusLatest.data.pack.snapshotVersion, "2026.12");
+    const dlNew = await fetch(plusLatest.data.downloadUrl);
+    assert.equal(dlNew.status, 200);
+    assert.deepEqual(Buffer.from(await dlNew.arrayBuffer()), sampleNewerFullBytes);
+
+    const buyoutLatest = await jsonRequest(baseUrl, "/v1/packs/download-url", {
+      method: "POST",
+      token: buyoutToken,
+      body: { packId: "readux.core.full" },
+    });
+    assert.equal(buyoutLatest.status, 200);
+    assert.equal(buyoutLatest.data.pack.snapshotVersion, "2026.10");
+
+    // 5. 买断用户的 model 包（2026.10）也应按快照放行
+    const buyoutModelOk = await jsonRequest(baseUrl, "/v1/packs/download-url", {
+      method: "POST",
+      token: buyoutToken,
+      body: { packId: "readux.system1.r4", kind: "model" },
+    });
+    assert.equal(buyoutModelOk.status, 200);
+    const dlModel = await fetch(buyoutModelOk.data.downloadUrl);
+    assert.equal(dlModel.status, 200);
+    assert.deepEqual(Buffer.from(await dlModel.arrayBuffer()), sampleModelBytes);
+
+    // 6. 非数字不可比买断标识不应误放行 2026.10 资产包
+    const manualBuyoutLogin = await jsonRequest(baseUrl, "/v1/auth/oauth/exchange", {
+      method: "POST",
+      body: { gatewayToken: "dev:manual@example.com:free:user" },
+    });
+    await jsonRequest(baseUrl, `/v1/admin/users/${manualBuyoutLogin.data.user.userId}/entitlement`, {
+      method: "POST",
+      token: adminToken,
+      body: { tier: "free", buyoutSnapshot: "manual-grant-v1" },
+    });
+    const manualDenied = await jsonRequest(baseUrl, "/v1/packs/download-url", {
+      method: "POST",
+      token: manualBuyoutLogin.data.token,
+      body: { packId: "readux.core.full", snapshotVersion: "2026.10" },
+    });
+    assert.equal(manualDenied.status, 403);
+
+    // 7. 审计日志应记录预签名签发与越权拦截
+    const auditEvents = db.prepare("SELECT event_type FROM audit_logs").all().map((r) => r.event_type);
+    assert.ok(auditEvents.includes("pack_presigned_url_issued"));
+    assert.ok(auditEvents.includes("pack_presigned_url_denied"));
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    db.close();
+  }
+});
+
+test("资产包目录扫描、过期签名拦截与外部对象存储预签名钩子", async () => {
+  const tempPackDir = mkdtempSync(join(tmpdir(), "readux-pack-dir-"));
+  const repoFreePack = resolve(import.meta.dirname, "..", "packs", "free.rkpack");
+  copyFileSync(repoFreePack, join(tempPackDir, "free.rkpack"));
+
+  // 1. 本地目录扫描 .rkpack manifest.json 并签发过期链接验证 403
+  const prevEnv = process.env.READUX_PACK_RELEASES_JSON;
+  delete process.env.READUX_PACK_RELEASES_JSON;
+  const expiredApp = createBackendApp({
+    dbPath: ":memory:",
+    packStorageDir: tempPackDir,
+    packSigningSecret: "expired-secret-key",
+    packPresignTtlSec: -5,
+  });
+  await new Promise((resolve) => expiredApp.server.listen(0, "127.0.0.1", resolve));
+  const expiredBase = `http://127.0.0.1:${expiredApp.server.address().port}`;
+
+  let hookedApp = null;
+  try {
+    const loginRes = await jsonRequest(expiredBase, "/v1/auth/oauth/exchange", {
+      method: "POST",
+      body: { gatewayToken: "dev:scan@example.com:free:user" },
+    });
+    const catalog = await jsonRequest(expiredBase, "/v1/packs/catalog", {
+      token: loginRes.data.token,
+    });
+    assert.equal(catalog.status, 200);
+    assert.equal(catalog.data.packs.length, 1);
+    assert.equal(catalog.data.packs[0].packId, "readux.core.free");
+    assert.equal(catalog.data.packs[0].entitled, true);
+
+    const expiredIssue = await jsonRequest(expiredBase, "/v1/packs/download-url", {
+      method: "POST",
+      token: loginRes.data.token,
+      body: { packId: "readux.core.free" },
+    });
+    assert.equal(expiredIssue.status, 200);
+    const expiredDownload = await fetch(expiredIssue.data.downloadUrl);
+    assert.equal(expiredDownload.status, 403);
+
+    // 2. 外部对象存储签发钩子与 READUX_PACK_RELEASES_JSON 文件路径支持
+    const releasesPath = join(tempPackDir, "custom-releases.json");
+    writeFileSync(
+      releasesPath,
+      JSON.stringify([
+        {
+          packId: "readux.guide.core",
+          kind: "guide",
+          tier: "full",
+          version: "1.0.0",
+          snapshotVersion: "2026.12",
+          fileName: "guides.rgpack",
+        },
+      ]),
+      "utf-8",
+    );
+    process.env.READUX_PACK_RELEASES_JSON = releasesPath;
+    const presignedCalls = [];
+    hookedApp = createBackendApp({
+      dbPath: ":memory:",
+      packPresigner: async ({ user, pack, expiresAt }) => {
+        presignedCalls.push({ userId: user.user_id, packId: pack.packId, expiresAt });
+        return {
+          downloadUrl: `https://cdn.example.invalid/${pack.fileName}?sig=mock`,
+          expiresAt,
+        };
+      },
+    });
+    await new Promise((resolve) => hookedApp.server.listen(0, "127.0.0.1", resolve));
+    const hookedBase = `http://127.0.0.1:${hookedApp.server.address().port}`;
+
+    const proLogin = await jsonRequest(hookedBase, "/v1/auth/oauth/exchange", {
+      method: "POST",
+      body: { gatewayToken: "dev:pro@example.com:pro:user" },
+    });
+    const hookedCatalog = await jsonRequest(hookedBase, "/v1/packs/catalog", {
+      token: proLogin.data.token,
+    });
+    assert.equal(hookedCatalog.data.packs[0].packId, "readux.guide.core");
+    assert.equal(hookedCatalog.data.packs[0].kind, "guide");
+    assert.equal(hookedCatalog.data.packs[0].entitled, true);
+
+    const hookedIssue = await jsonRequest(hookedBase, "/v1/packs/download-url", {
+      method: "POST",
+      token: proLogin.data.token,
+      body: { packId: "readux.guide.core" },
+    });
+    assert.equal(hookedIssue.status, 200);
+    assert.equal(hookedIssue.data.downloadUrl, "https://cdn.example.invalid/guides.rgpack?sig=mock");
+    assert.equal(presignedCalls.length, 1);
+  } finally {
+    if (prevEnv === undefined) delete process.env.READUX_PACK_RELEASES_JSON;
+    else process.env.READUX_PACK_RELEASES_JSON = prevEnv;
+    await new Promise((resolve) => expiredApp.server.close(resolve));
+    if (hookedApp) {
+      await new Promise((resolve) => hookedApp.server.close(resolve));
+      hookedApp.db.close();
+    }
+    expiredApp.db.close();
+    rmSync(tempPackDir, { recursive: true, force: true });
   }
 });

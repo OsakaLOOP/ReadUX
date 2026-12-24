@@ -26,6 +26,8 @@ class KnowledgePackCompilerTest(unittest.TestCase):
             out_pack = tmp_dir / "free.rkpack"
             audit_path = tmp_dir / "tier-audit-report.json"
             seed = bytes([7] * 32)
+            key_path = tmp_dir / "sign.key"
+            key_path.write_bytes(seed)
 
             rc = compiler.main([
                 "--source-dir", str(SAMPLE_DIR),
@@ -33,7 +35,7 @@ class KnowledgePackCompilerTest(unittest.TestCase):
                 "--tier", "free",
                 "--out", str(out_pack),
                 "--audit-out", str(audit_path),
-                "--sign-key-hex", seed.hex(),
+                "--sign-key-file", str(key_path),
             ])
             self.assertEqual(rc, 0)
             self.assertTrue(out_pack.is_file())

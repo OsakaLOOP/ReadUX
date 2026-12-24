@@ -1,10 +1,10 @@
 # 活用状态机
 
-更新日期：2026-11-23。本文说明当前实体、执行过程和结果契约。规则维护见 [L5](morphology_configuration.md)，词条与解说见 [L6](entries.md)。
+更新日期：2026-12-23。本文说明当前实体、执行过程和结果契约。规则配置协议与编译接口见 [L5](morphology_configuration.md)，词条与解说水合见 [L6](entries.md)。
 
 ## 输入与基本对象
 
-[morphology.rs](../../crates/readux-nlp/src/morphology.rs) 的 `collect_with_external` 接收 UniDic 来源 token、统一 morpheme 及完整外部来源，先检查双方数量、范围和表面串，再调用 `collect_atoms` 与 [morphology_machine/](../../crates/readux-nlp/src/morphology_machine/mod.rs) 的 `compose`。结果协议为 `readux.morphology-artifact.v3`。
+[morphology.rs](../../crates/readux-nlp/src/morphology.rs) 的 `collect_with_external` 接收 UniDic 来源 token、统一 morpheme 及完整外部来源，先检查双方数量、范围和表面串，再调用 `collect_atoms` 与 [morphology_machine/](../../crates/readux-nlp/src/morphology_machine/mod.rs) 的 `compose`。运行时规则配置经 [`morphology_config.rs`](../../crates/readux-nlp/src/morphology_config.rs) 从 `.rkpack` 的 `l4_morphology` 段装载并支持热替换（默认来自内嵌 `packs/free.rkpack`）。结果协议为 `readux.morphology-artifact.v3`。
 
 | 对象 | 含义及主要字段 |
 | --- | --- |
@@ -131,4 +131,4 @@ occurrence 从非原子 operator 生成，保留相关实例 ID、成员、候�
 
 现有验证入口包括 [morphology_reconstruction/](../../crates/readux-nlp/tests/morphology_reconstruction/main.rs)、[morphology_stages_5_6.rs](../../crates/readux-nlp/tests/morphology_stages_5_6.rs)、[p4_language.rs](../../crates/readux-core/tests/p4_language.rs) 及前端投影样例。既有执行计划和覆盖表用于追溯阶段记录，当前契约以本文、L5 和实际实现为准。
 
-规则的细分类别、同形区别、前接要求及JSON样例见[分类与编写指南](morphology_rule_categories.md)，各执行器实际读取的字段见 [L5](morphology_configuration.md#各执行器实际读取哪些元数据)。名称、讲解和图示的统一设计及现有差异见[显示规范](morphology_display_conventions.md)。
+各执行器实际读取的字段见 [L5](morphology_configuration.md#各执行器实际读取哪些元数据)；规则的细分类别、同形区别、JSON 样例及显示修订约定维护于私有研发仓 `ReadUX-Studio/docs/language_analysis/`（`morphology_rule_categories.md` 与 `morphology_display_conventions.md`）。

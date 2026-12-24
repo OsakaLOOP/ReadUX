@@ -291,3 +291,66 @@ fn discovery_follows_precedence_and_rejects_missing_env_target() {
 
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn rejects_zero_raw_len_bypass_oversized_member_and_digest_mismatch() {
+    let bytes = build_sample_knowledge_pack(None, EngineAbiRequirements::knowledge_default());
+
+    // 1. manifest 中 section_digests 与 entries[].sha256 不一致应在打开阶段拒绝
+    let mut src = ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
+    let mut mismatched_manifest_zip = Cursor::new(Vec::new());
+    {
+        let mut writer = ZipWriter::new(&mut mismatched_manifest_zip);
+        for i in 0..src.len() {
+            let mut f = src.by_index(i).unwrap();
+            let name = f.name().to_string();
+            let mut content = Vec::new();
+            std::io::Read::read_to_end(&mut f, &mut content).unwrap();
+            if name == MANIFEST_FILE_NAME {
+                let mut m: serde_json::Value = serde_json::from_slice(&content).unwrap();
+                m["section_digests"]["l4_morphology"] = serde_json::json!("0".repeat(64));
+                content = serde_json::to_vec(&m).unwrap();
+            }
+            let opts = zip::write::SimpleFileOptions::default().compression_method(f.compression());
+            writer.start_file(name, opts).unwrap();
+            writer.write_all(&content).unwrap();
+        }
+        writer.finish().unwrap();
+    }
+    let err = PackArchive::from_bytes(
+        mismatched_manifest_zip.into_inner(),
+        VerifyPolicy::AllowUnsignedAny,
+    )
+    .unwrap_err();
+    assert!(matches!(err, PackError::EntryDigestMismatch { .. }));
+
+    // 2. entries[].raw_len == 0 但实际载荷非空：不得绕过长度限制，在读取时触发 EntryTooLarge
+    let mut src = ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
+    let mut zero_len_zip = Cursor::new(Vec::new());
+    {
+        let mut writer = ZipWriter::new(&mut zero_len_zip);
+        for i in 0..src.len() {
+            let mut f = src.by_index(i).unwrap();
+            let name = f.name().to_string();
+            let mut content = Vec::new();
+            std::io::Read::read_to_end(&mut f, &mut content).unwrap();
+            if name == MANIFEST_FILE_NAME {
+                let mut m: serde_json::Value = serde_json::from_slice(&content).unwrap();
+                for entry in m["entries"].as_array_mut().unwrap() {
+                    if entry["name"] == SECTION_L9_ENTRIES {
+                        entry["raw_len"] = serde_json::json!(0);
+                    }
+                }
+                content = serde_json::to_vec(&m).unwrap();
+            }
+            let opts = zip::write::SimpleFileOptions::default().compression_method(f.compression());
+            writer.start_file(name, opts).unwrap();
+            writer.write_all(&content).unwrap();
+        }
+        writer.finish().unwrap();
+    }
+    let archive =
+        PackArchive::from_bytes(zero_len_zip.into_inner(), VerifyPolicy::AllowUnsignedAny).unwrap();
+    let err = archive.read_entry_bytes(SECTION_L9_ENTRIES).unwrap_err();
+    assert!(matches!(err, PackError::EntryTooLarge { .. }), "{err:?}");
+}

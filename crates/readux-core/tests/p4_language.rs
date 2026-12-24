@@ -57,6 +57,10 @@ fn stage_eleven_real_tokens_have_unique_connection_paths() {
 
 #[test]
 fn supplied_predicates_keep_constructions_and_local_boundaries() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier 活用构式边界用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     for (text, required) in [
@@ -283,6 +287,10 @@ fn supplied_predicates_keep_constructions_and_local_boundaries() {
 
 #[test]
 fn attitude_and_humble_support_preserve_recursive_inflection() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier 态度/谦让补助活用用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     for (text, kind, parent_form, lookup_form, tail) in [
@@ -366,6 +374,10 @@ fn attitude_and_humble_support_preserve_recursive_inflection() {
 
 #[test]
 fn conditional_toka_preserves_enumerative_and_predicate_connections() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier と/とか条件用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     for text in [
@@ -470,6 +482,10 @@ fn conditional_toka_preserves_enumerative_and_predicate_connections() {
 
 #[test]
 fn recursive_predicates_use_local_inflection_and_preserve_nominal_inputs() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier 递归谓语活用用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     for (text, kind, parent_surface, category) in [
@@ -611,6 +627,10 @@ fn recursive_predicates_use_local_inflection_and_preserve_nominal_inputs() {
 
 #[test]
 fn modern_inflections_and_functional_ownership() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier 现代活用归属用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     for (text, surface, base, kinds) in [
@@ -857,6 +877,10 @@ fn modern_inflections_and_functional_ownership() {
 
 #[test]
 fn stage_nine_operators_resolve_formal_concepts() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier Stage 9 算子用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     for (text, kind, concept) in [
@@ -973,6 +997,10 @@ fn stage_nine_operators_resolve_formal_concepts() {
 
 #[test]
 fn i_adjective_conversion_continues_through_polarity_and_tense() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier い形容词接续用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     for (text, surface, expected_kinds, expected_form) in [
@@ -1041,6 +1069,10 @@ fn i_adjective_conversion_continues_through_polarity_and_tense() {
 
 #[test]
 fn yuku_forms_a_support_chain_after_te() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier てゆく补助链用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     for text in [
@@ -1202,6 +1234,10 @@ fn sentence_final_no_is_outside_the_predicate_chain() {
 
 #[test]
 fn ni_na_and_da_preserve_their_distinct_functions() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier に/な/だ 用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     for (text, surface, kind, form, display) in [

@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from "vue";
 import { BookPlus, Cloud, Cpu, RefreshCw, Send, ShieldCheck, X } from "@lucide/vue";
 import ReaderSurface from "../reader/ReaderSurface.vue";
+import RuntimePacksSection from "../settings/RuntimePacksSection.vue";
 import {
   exchangeExternalOAuthToken,
   fetchCurrentUser,
@@ -275,6 +276,11 @@ defineExpose({ refreshAdvisory });
               </button>
             </div>
           </div>
+        </section>
+
+        <section class="panel-block">
+          <h4>语言规则包与在线更新</h4>
+          <RuntimePacksSection :active="modalOpen" />
         </section>
 
         <section class="panel-block">

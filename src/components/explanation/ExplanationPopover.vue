@@ -10,6 +10,7 @@ import ReaderConnectionTree from "../reader/ReaderConnectionTree.vue";
 import { morphologyLocalTransition } from "../../reader/morphologyBubble";
 import type { ReaderMorphologyDetail } from "../../reader/lookupPresentation";
 import type { ReaderTargetPresentation } from "../../reader/lookupPresentation";
+import type { DictionaryGrammarBlockModel } from "../../reader/dictionaryGrammarBlock";
 import { useMorphologyLayout } from "../../explanation/morphologyLayout";
 
 const props = defineProps<{
@@ -34,6 +35,7 @@ const props = defineProps<{
   componentSource?: ReaderTargetPresentation | null;
   summaryVisible?: boolean;
   detail?: ReaderMorphologyDetail | null;
+  grammarBlock?: DictionaryGrammarBlockModel | null;
   layoutTarget?: string;
 }>();
 const morphologyLayout = useMorphologyLayout();
@@ -181,7 +183,7 @@ function elementRectSnapshot(element: HTMLElement | null) {
 }
 
 watch(
-  () => [props.show, props.anchor, props.componentAnchor, props.wholeLookup, props.wholeLoading, props.componentLookup, props.componentLoading, props.detail, morphologyLayout.mode.value],
+  () => [props.show, props.anchor, props.componentAnchor, props.wholeLookup, props.wholeLoading, props.componentLookup, props.componentLoading, props.detail, props.grammarBlock, morphologyLayout.mode.value],
   connectAndPlace,
   { flush: "post" },
 );
@@ -255,6 +257,7 @@ onBeforeUnmount(() => {
     :source-presentation="componentSource"
     :summary-visible="!wholeLookup && summaryVisible"
     :lookup="componentLookup"
+    :grammar-block="grammarBlock"
     :loading="componentLoading"
     :kind-label="componentLabel"
     :can-go-back="componentCanGoBack"

@@ -27,6 +27,7 @@ const emit = defineEmits<{
   closeDictionarySettings: [];
   reorderDictionaries: [order: string[]];
   dictionariesChanged: [];
+  packsChanged: [];
 }>();
 </script>
 
@@ -58,5 +59,6 @@ const emit = defineEmits<{
     @close="emit('closeDictionarySettings')"
     @reorder="emit('reorderDictionaries', $event)"
     @dictionaries-changed="emit('dictionariesChanged')"
+    @packs-changed="emit('packsChanged')"
   />
 </template>

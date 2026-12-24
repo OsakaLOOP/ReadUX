@@ -145,6 +145,17 @@ export interface ExpressionOccurrence {
   expression_type: string; labels: string[]; evidence: string[];
 }
 export interface ProjectionTarget { id: string; char_range: [number, number]; layer: string; source_id: string; status: string; }
+export type SenseResolutionKind =
+  | 'monosemous'
+  | 'rule_deterministic'
+  | 'model_high_confidence'
+  | 'model_ambiguous'
+  | 'unscored_ambiguous';
+export interface SenseCandidateScore {
+  sense_id: string;
+  score?: number | null;
+  is_rule_default?: boolean;
+}
 export interface MorphologyOperator {
   connection?: {
     rule: string; path: string | null; matched_paths: string[];
@@ -158,6 +169,9 @@ export interface MorphologyOperator {
   state_before: MorphologyState; state_after: MorphologyState;
   normalized_form: string | null;
   stage?: string; executor?: string; rule_group?: string; input_category?: string; output_category?: string; terminal_mode?: string; order_rank?: number;
+  resolution_kind?: SenseResolutionKind | null;
+  resolved_sense_id?: string | null;
+  sense_scores?: SenseCandidateScore[];
 }
 export interface SourceEvidence { provider: string; node_id: string | null; relation_id: string | null; reason: string; }
 export interface MorphologyState {
@@ -397,6 +411,9 @@ export interface ConstructionOccurrence {
   matched_connection_id?: string | null;
   resolved_sense_id?: string | null;
   candidate_sense_ids: string[];
+  resolution_kind?: SenseResolutionKind;
+  confidence?: number | null;
+  sense_scores?: SenseCandidateScore[];
   related_occurrence_ids: string[];
   supersedes_occurrence_ids: string[];
   superseded_by_occurrence_id?: string | null;
@@ -432,6 +449,9 @@ export interface RelationExplanation {
   status: AnalysisStatus;
   resolved_sense_id?: string | null;
   candidate_sense_ids: string[];
+  resolution_kind?: SenseResolutionKind;
+  confidence?: number | null;
+  sense_scores?: SenseCandidateScore[];
   representative_surface: string;
   representative_range: [number, number];
   representative_morpheme_indices: number[];
@@ -461,6 +481,9 @@ export interface MorphologyGroupExplanation {
   status: AnalysisStatus;
   resolved_sense_id?: string | null;
   candidate_sense_ids: string[];
+  resolution_kind?: SenseResolutionKind;
+  confidence?: number | null;
+  sense_scores?: SenseCandidateScore[];
   inflection?: ConstructionInflectionProfile | null;
   evidence?: string[];
 }

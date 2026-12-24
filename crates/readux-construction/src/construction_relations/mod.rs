@@ -343,6 +343,21 @@ impl<'a> RelContext<'a> {
                 }
             }
         }
+        // 同步收集同文节补助链与接续链上的 L4 算子（如「〜てもらう」「〜ていただくが」「〜たい」），供构式/格关系规则匹配。
+        for &m_idx in b
+            .attachments
+            .auxiliary_morpheme_indices
+            .iter()
+            .chain(&b.attachments.connective_morpheme_indices)
+        {
+            if let Some(ops) = self.morpheme_to_l4_ops.get(&m_idx) {
+                for (_, kind) in ops {
+                    if !out.contains(&kind.as_str()) {
+                        out.push(kind.as_str());
+                    }
+                }
+            }
+        }
         out
     }
 

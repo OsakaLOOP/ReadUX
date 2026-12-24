@@ -1,6 +1,6 @@
 # 文档索引
 
-更新日期：2026-12-21。本索引仅列出公开仓 `ReadUX` 内的**现行有效**文档；已归档的历史设计、阶段交接与旧基线位于 [archive/](archive/) 与 [language_analysis/archive/](language_analysis/archive/)，默认检索应排除归档目录。内部训练实验、标注审校流程与全量语料审计报告维护于私有研发仓。
+更新日期：2026-12-23。本索引仅列出公开仓 `ReadUX` 内的**现行有效**文档；已归档的历史设计、阶段交接与旧基线位于 [archive/](archive/) 与 [language_analysis/archive/](language_analysis/archive/)，默认检索应排除归档目录。规则编审清洗规范、标注工作台手册、训练方案与全量语料审计报告维护于私有研发仓 `ReadUX-Studio`。
 
 ## 必读入口
 
@@ -19,8 +19,8 @@
 | 范围 | 现行文档 |
 | --- | --- |
 | 语言分析总览（`L0–L11`） | [L0 总览](language_analysis/README.md)（含 L1–L7、L9 统一句级解释、[L10 本地 ONNX 消歧协议](language_analysis/system1.md)与 L11 投影） |
-| L9 统一句级语法解释 | [L9 架构设计与实施记录（v2.0）](language_analysis/l9_unified_grammar_design_and_plan.md)、[L9 编写规范](language_analysis/l9_authoring_standard.md) |
-| 规则协议与显示规范 | [活用规则配置](language_analysis/morphology_configuration.md)、[规则分类](language_analysis/morphology_rule_categories.md)、[显示规范](language_analysis/morphology_display_conventions.md)、[Wiki 编写标准](language_analysis/morphology_rule_authoring_guide.md)、[规则清洗规范](language_analysis/morphology_cleaning_standard.md) |
+| L9 统一句级语法解释 | [L9 架构设计与实施记录（v2.0）](language_analysis/l9_unified_grammar_design_and_plan.md) |
+| 规则协议与水合规范 | [活用状态机](language_analysis/morphology.md)、[活用规则配置协议](language_analysis/morphology_configuration.md)、[词条与解说水合](language_analysis/entries.md)、[L7 句法结构](language_analysis/phrases.md)、[L11 界面投影](language_analysis/presentation.md) |
 | 运行入口与协议 | [桌面端](desktop.md)、[静态 Web 与部署](static_library.md)、[CLI 与本机请求](cli.md)、[冻结来源与 Colab 管线](frozen_source_pipeline.md) |
 | 书架与阅读器 | [书架与导入](library.md)、[滚动阅读器](reader.md)、[会话与调度](reader_engine.md)、[分页阅读器设计](paged_reader_design.md)、[分页通用特性设计](paged_reader_general_features_design.md) |
 | 查词、解释与图组件 | [词典与查询目标](dictionary.md)、[查询问题追踪](lookup_issue_tracking.md)、[气泡、侧栏与抽屉](explanation_layout.md)、[D3 分析图](analysis_graphs.md)、[L7 句法观察台与接入](l7_ui_inspector_and_integration.md) |

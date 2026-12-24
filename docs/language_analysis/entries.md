@@ -1,26 +1,26 @@
-# 词条、用法与解说资源
+# 词条、用法与解说资源水合协议
 
-更新日期：2026-11-23。本文说明当前运行资源、规则到词条的关联和实际取用顺序。状态机与配置分别见 [L4](morphology.md)、[L5](morphology_configuration.md)。
+更新日期：2026-12-23。本文说明公开引擎仓 `ReadUX` 中运行期词条、内置助词助动词与语法概念解说的 `.rkpack` 装载路径与实际取用顺序。私有规则与讲解源目录的编审维护规范见 `ReadUX-Studio`。状态机与配置协议分别见 [L4](morphology.md)、[L5](morphology_configuration.md)。
 
-## 资源职责
+## 资源职责与运行期水合
 
-阅读说明组合词汇词典、内置语法词条和活用概念解说。相近目录中的资源按完整路径区分。
+阅读说明组合词汇词典、内置语法词条与活用概念解说。公开引擎仓不再直接静态打包源 JSON，所有规则与讲解载荷均由 `.rkpack` 容器在运行期水合（桌面端经 [`knowledge_pack.rs`](../../crates/readux-core/src/knowledge_pack.rs) 装载至 [`readux-storage`](../../crates/readux-storage/src/grammar_catalog.rs)，前端经 [`knowledgePack.ts`](../../src/reader/knowledgePack.ts) 水合）：
 
-| 资源 | 维护内容及实际消费 |
-| --- | --- |
-| `configs/unidic-nlp/morphology/source/operators/` | operator 标题、原型、概念及变体；Rust 识别及前端活用内容 |
-| `configs/grammar/particles.json` | 内置助词词条、用法、接续说明及例句；`particleEntries.ts` |
-| `configs/grammar/auxiliaries.json` | 内置助动词及补助用法；`particleEntries.ts`、`morphologyBubble.ts` |
-| `configs/grammar/migrations/te_construction_ids.json` | 历史 ID、本体及构式映射；前端部分构式查询分支 |
-| `crates/readux-core/resources/grammar/source/` | 概念、义项、实现形式、规则、重定向、解说及来源元数据 |
-| `crates/readux-core/resources/grammar/compiled/` | 编译后的目录、解说、搜索索引及 manifest |
-| 词典 `.kdict` 及查询索引 | 词汇词条与义项内容；Rust 词典查询和前端词典面板 |
+| 资产包段名 / 资源 | 维护源（私有仓 / 自定义包） | 公开仓消费模块与实际用途 |
+| --- | --- | --- |
+| `l4_morphology` | `unidic-nlp/morphology/source/operators/` | Rust 状态机（`morphology_config.rs`）读取标题、原型、概念及变体 |
+| `grammar_frontend.particles` | `grammar/particles.json` | 前端 [`particleEntries.ts`](../../src/grammar/particleEntries.ts) 内置助词兜底词条与例句 |
+| `grammar_frontend.auxiliaries` | `grammar/auxiliaries.json` | 前端 `particleEntries.ts` 与 [`morphologyBubble.ts`](../../src/reader/morphologyBubble.ts) |
+| `grammar_frontend.te_migrations` | `grammar/migrations/te_construction_ids.json` | 前端历史 ID、补助本体与部分构式查询回退映射 |
+| `grammar_catalog`（`grammar_explanations`） | `grammar/source/` → `build_grammar_catalog.py` | `readux-storage/grammar_catalog.rs` 概念检索及 `grammar_frontend.explanations` 活用解说 |
+| `l9_entries` | `unidic-nlp/constructions/source/entries/` → `build_construction_catalog.py` | 前端 `construction/config.ts` 水合 L9 句级词条展示 |
+| 词典 `.kdict` 及查询索引 | 用户自备或随附词典源包 | `readux-dictionary` 词汇查询与前端词典面板 |
 
-`configs/unidic-nlp/morphology/source/classical/auxiliaries.json` 保存文言执行条件，`configs/grammar/auxiliaries.json` 保存内置讲解词条。两个文件各自维护。
+文言执行条件（`classical/auxiliaries.json`）编译入 `l4_morphology`，内置助动词讲解（`auxiliaries.json`）编译入 `grammar_frontend`，两者各自维护。
 
 ## 规则、概念与实际出现
 
-规则定义通过 `concept` 指向知识身份；`variants.concept` 可依据完整 token 条件选择不同概念。Rust 的 `concept(kind, token)` 将本句选择写入 `MorphologyOperator.concept_id`，前端按该值读取解说。
+规则定义通过 `concept` 指向知识身份；`variants.concept` 可依据完整 token 条件选择不同概念。Rust 的 `concept(kind, token)` 将本句选择写入 `MorphologyOperator.concept_id`，前端按该值从水合后的 `explanationByConcept` Map 读取解说。
 
 | 身份 | 当前用途 |
 | --- | --- |
@@ -32,9 +32,9 @@
 | explanation_id | 一份版本化解说内容 |
 | occurrence ID | 正文中一次命中及其 operators、成员和实际范围 |
 
-活用 operator 当前直接关联 concept。样态、传闻等执行证据和 candidates 可记录具体解释依据；活用说明的主读取路径按 `concept_id` 对应解说，具体用法选择在 L10 接入后按上下文进一步细化。
+活用 operator 当前直接关联 concept。样态、传闻等执行证据和 candidates 可记录具体解释依据；活用说明的主读取路径按 `concept_id` 对应解说，具体用法选择由 L10（[system1.md](system1.md)）在语态等条目上进一步细化。
 
-当前运行配置包含 157 个 operator，其默认及变体共引用 128 个 concept，且均对应编译解说。前端 `explanationByConcept` 直接以 concept 为键建立 Map；同 concept 存在多份解说时，需按优先级规则选择默认条目。
+前端 `explanationByConcept` 直接以 concept 为键建立索引（随 `.rkpack` 热加载自动重建）；同 concept 存在多份解说时，按优先级规则选择默认条目。
 
 ## 活用内容的读取顺序
 
@@ -74,55 +74,33 @@
 
 `te_construction_ids.json` 保存 component 与 operator 两类映射，包括 legacy_id、canonical_operator、representation、component、connector 和 canonical_concept_id。`particleEntries.ts` 仍据此建立部分构式查询和缺少本体词条时的回退内容。活用气泡的主要解说读取使用 operator 的 concept；迁移映射的存在和该主路径分别说明。
 
-## grammar 源内容与编译
+## grammar 编译目录协议与前端水合
 
-源目录为 [resources/grammar/source](../../crates/readux-core/resources/grammar/source/)。
+私有仓或自定义包目录通过通用编译器 [`scripts/build_grammar_catalog.py`](../../scripts/build_grammar_catalog.py) 展开 `concepts/`、`senses/`、`realizations/`、`rules/`、`redirects/`、`explanations/` 与 `bundles/` 并核对引用完整性，编译输出由 `build_knowledge_pack.py` 打包为 `.rkpack` 的 `grammar_catalog` 与 `grammar_frontend` 段：
 
-| 目录或文件 | 职责 |
+| 编译产物 | 内容及当前消费 |
 | --- | --- |
-| `concepts/` | 概念、标签、等级、关系、默认解说及状态 |
-| `senses/` | 具体义项、语义条件、排除及关联 |
-| `realizations/` | 形式、连接签名、可能义项及 rule 引用 |
-| `rules/` | 通用规则、条件、捕获、优先级及例子 |
-| `redirects/` | 概念重定向 |
-| `explanations/` | 独立解说正文 |
-| `bundles/` | 按主题组织概念、解说及相关对象，由编译器展开 |
-| `catalog_metadata.json` | 缺省 provenance 和 review_status |
-
-活用主题 bundle 包括 `morphology_support_20261027.json`、`morphology_permission_20261027.json`、`morphology_connections_20261028.json`、`morphology_classical_auxiliaries.json` 和 `morphology_adverbs.json` 等。日期或阶段名称属于现有文件名，按内容归属维护。
-
-[build_grammar_catalog.py](../../scripts/build_grammar_catalog.py) 载入独立对象并展开 bundles，核对字段、ID、引用、解说、来源与状态，生成：
-
-| 产物 | 内容及当前消费 |
-| --- | --- |
-| `grammar_catalog.json` | 启用概念、senses、realizations、按优先级排列的 rules 及 redirects；Rust 目录和通用规则资源 |
-| `grammar_explanations.json` | 版本化解释文本；Rust 目录详情与前端活用说明 |
+| `grammar_catalog.json` | 启用概念、senses、realizations、按优先级排列的 rules 及 redirects；由 `readux-storage` 运行期装载 |
+| `grammar_explanations.json` | 版本化解释文本；由 `readux-storage` 及前端 `grammar_frontend.explanations` 消费 |
 | `grammar_search_index.json` | 标签、别名、领域、形式及义项提示等搜索数据 |
 | `manifest.json` | 目录及内容版本、统计和内容身份 |
 
-`GrammarExplanationDocument` 保存 title、compact_summary、function_summary、connection、formation、usage_notes、语义及语用约束、例句、反例、来源、内容版本、制作及审阅状态、provenance 和 body_blocks。当前活用面板主要取功能摘要及例句，其他字段可通过目录详情取得。
-
-provenance 描述内容来源、作者、日期和版本；source_refs 指向内容所列依据，authoring_status 与 review_status 分别保存制作和审阅状态。源 metadata 的默认值为 AI 来源及 `ai_checked`，具体条目可覆盖，维护条目时须同时核对实际状态字段。
+`GrammarExplanationDocument`（定义于 [`crates/readux-storage/src/grammar_catalog.rs`](../../crates/readux-storage/src/grammar_catalog.rs)）保存 `title`、`compact_summary`、`function_summary`、`connection`、`formation`、`usage_notes`、语义及语用约束、`examples`、`counter_examples`、`source_refs`、`authoring_status`、`content_version`、`provenance` 和 `body_blocks`。在 `free.rkpack` 裁剪策略下，`provenance` 与 `authoring_status` 编审字段会被剥离。
 
 ## 现有查询服务与过时设计
 
-[grammar_catalog.rs](../../crates/readux-core/src/grammar_catalog.rs) 编译时嵌入 catalog 和 explanations。`search` 按启用状态、标签、别名、类别、JLPT、审阅状态和来源筛选；`get` 返回 concept、全部 senses、默认 explanation 及同概念的全部 explanations。
+[`grammar_catalog.rs`](../../crates/readux-storage/src/grammar_catalog.rs) 从当前激活的 `.rkpack` `grammar_catalog` 段装载并支持热重载。`search` 按启用状态、标签、别名、类别、JLPT、审阅状态和来源筛选；`get` 返回 concept、全部 senses、默认 explanation 及同概念的全部 explanations。
 
 Tauri 注册 `search_grammar_catalog`、`get_grammar_concept`。`GrammarLibraryPanel.vue` 保留界面实现，主应用未接入该组件。原语法库界面设计已过时，现用解说资源继续服务活用及内置查询。
 
-原 grammar 整体分析流程已标记为 deprecated：`language_analysis::apply` 保留规则应用和解释组织，普通分析链路未调用；`refresh_language` 当前复制并保存文档。规则预览通过 `language_analysis::preview` 执行。登记模式与用法选择见 [L9](grammar_patterns.md) 与 [L10](matching_usage.md)。
+原 grammar 整体分析流程已标记为 deprecated：`language_analysis::apply` 保留规则应用和解释组织，普通分析链路未调用；`refresh_language` 当前复制并保存文档。规则预览通过 `language_analysis::preview` 执行。登记模式与用法消歧见 [L9](l9_unified_grammar_design_and_plan.md) 与 [L10](system1.md)（早期草案见 [archive/grammar_patterns.md](archive/grammar_patterns.md) 与 [archive/matching_usage.md](archive/matching_usage.md)）。
 
-## 内容维护与后续细化
+## 协议验证与维护配合
 
-维护活用词条时，先确定 operator、概念和所需具体用法，再更新相应 bundle 或独立内容；内置助词、助动词按实际消费另行更新。中文功能标题、日语原型、实际词形、功能摘要及例句各自对照本句。
+规则细分类别、编写与清洗规范分别维护于私有研发仓 `ReadUX-Studio/docs/language_analysis/`。在公开仓验证自定义 `.rkpack` 或编译器兼容性时，运行：
 
 ```powershell
-python -X utf8 scripts/build_grammar_catalog.py
-npm run morphology:build
+npm run pack:check
 ```
 
-grammar 编译后，活用配置编译会检查 concept 的有效摘要和可用例句。最终核对可使用 `build_grammar_catalog.py --check` 与 `npm run morphology:check`；仅修改文档时集中核对引用和内容依据。
-
-各语法细类的共同条件、区别、元数据和源JSON样例见[分类指南](morphology_rule_categories.md)。功能名称、摘要、具体用途、句中节点及前接说明的对应见[显示规范](morphology_display_conventions.md)，其中列出当前多处名称和讲解选择的不一致。维护内容时按该规范统一 operators 定义与 concept 正文；本句用途采用已有 kind、concept、evidence 和路径支持的区分。
-
-名称统一及词条、步骤、句中图的共用文案读取已实施；そう的本句摘要与准体／性质名词化名称使用已有分析证据。规则条件与前接分组保持现状，输入条件差异按清单核实修订。后续多义用法选择见 [L10](matching_usage.md)。
+主阅读与指南中的活用内容统一通过 `morphologyBubble.ts` 与 `particleEntries.ts` 从水合载荷读取；后续多义用法选择由 [L10](system1.md) 承接。

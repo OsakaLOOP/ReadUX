@@ -18,6 +18,10 @@ fn analyze(service: &AnalysisService, text: &str) -> UnifiedDocument {
 
 #[test]
 fn l9_quotation_wake_and_formal_noun_semantics_end_to_end() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier L9 构式用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
@@ -172,6 +176,10 @@ fn l9_all_regression_cases_on_real_unidic() {
 
 #[test]
 fn l9_clause_relations_cover_constructions_and_l4_connectives() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier L9 复句关系用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
@@ -249,6 +257,10 @@ fn l9_v3_unified_relations_morphology_groups_and_grammar_index() {
 
 #[test]
 fn l9_covers_eight_regression_cases_and_boundary_fixes() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier L9 回归用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
@@ -408,6 +420,10 @@ fn l9_covers_eight_regression_cases_and_boundary_fixes() {
 
 #[test]
 fn l9_inflection_reuse_covers_e1_and_g3_g4_g7() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier E1/G3-G7 复用用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
@@ -561,6 +577,10 @@ fn l9_inflection_reuse_covers_e1_and_g3_g4_g7() {
 
 #[test]
 fn l9_excludes_generalized_particle_stack_and_refines_quote_focus_end_to_end() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier 叠词引用聚焦用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
@@ -597,6 +617,10 @@ fn l9_excludes_generalized_particle_stack_and_refines_quote_focus_end_to_end() {
 
 #[test]
 fn l9_quotative_tte_interrupts_cross_boundary_constructions_and_preserves_open_negative_to() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier 引用中断用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
@@ -684,6 +708,10 @@ fn l9_quotative_tte_interrupts_cross_boundary_constructions_and_preserves_open_n
 
 #[test]
 fn l9_wagahai_ha_grammaticalized_and_stack_cases_do_not_leak_case_ha() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier 语法化は屏蔽用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
@@ -773,6 +801,10 @@ fn l9_wagahai_ha_grammaticalized_and_stack_cases_do_not_leak_case_ha() {
 
 #[test]
 fn l9_non_ha_whole_constructions_prioritized_and_suppress_internal_conflicts() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier 整体构式优先级用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
 
@@ -932,6 +964,10 @@ fn l9_non_ha_whole_constructions_prioritized_and_suppress_internal_conflicts() {
 
 #[test]
 fn l9_to_disambiguation_and_grammaticalized_routing() {
+    if !readux_pack::is_full_tier_active() {
+        eprintln!("跳过 full-tier と消歧用例（当前为 Free 基线包）");
+        return;
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
 

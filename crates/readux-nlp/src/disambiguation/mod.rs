@@ -20,6 +20,9 @@ pub trait DisambiguationEngine {
     fn repair_enabled(&self) -> bool {
         false
     }
+    fn wants_bidirectional_all(&self) -> bool {
+        false
+    }
 }
 
 pub struct NoOpDisambiguationEngine;
@@ -207,9 +210,10 @@ impl<'a> Pipeline<'a> {
         let mut option_indices: Vec<usize> = Vec::new();
         for batch in points.chunk_by_mut(|a, b| a.logical_sentence_idx == b.logical_sentence_idx) {
             let i = batch[0].logical_sentence_idx;
-            let want_bidir = batch
-                .iter()
-                .any(|p| needs_bidirectional_context(target_layer_and_category(&p.target).1));
+            let want_bidir = self.engine.wants_bidirectional_all()
+                || batch
+                    .iter()
+                    .any(|p| needs_bidirectional_context(target_layer_and_category(&p.target).1));
             if want_bidir {
                 if self.artifact.sentences[i].previous_tokens.is_empty() && i > 0 {
                     let prev_toks = &self.artifact.sentences[i - 1].tokens;
@@ -323,10 +327,32 @@ impl<'a> Pipeline<'a> {
                     })
                     .map(|j| outcomes.swap_remove(j));
                 let threshold = match point.kind {
-                    DecisionKind::SelectSense => 0.85,
+                    DecisionKind::SelectSense => HIGH_CONFIDENCE_THRESHOLD,
                     DecisionKind::RepairAttachment => 0.90,
                 };
-                let qualified = outcome.as_ref().is_some_and(|o| o.confidence >= threshold);
+                let qualified = outcome.as_ref().is_some_and(|o| {
+                    if o.confidence < threshold {
+                        return false;
+                    }
+                    if point.kind != DecisionKind::SelectSense || o.selected_option_id == "literal_split" {
+                        return true;
+                    }
+                    if o.option_scores.len() < 2 {
+                        return true;
+                    }
+                    // 在全候选空间（含 literal_split）校验 Top-1 与 Top-2 最小概率间隔，防止双峰竞争误折叠。
+                    let mut top1 = f32::NEG_INFINITY;
+                    let mut top2 = f32::NEG_INFINITY;
+                    for &(_, s) in &o.option_scores {
+                        if s >= top1 {
+                            top2 = top1;
+                            top1 = s;
+                        } else if s > top2 {
+                            top2 = s;
+                        }
+                    }
+                    top1 >= threshold && (top1 - top2) >= HIGH_CONFIDENCE_MIN_MARGIN
+                });
                 let tier = if outcome.as_ref().is_some_and(|o| o.confidence < 0.85)
                     && (point.quote_depth >= 2
                         || input.pred_absent
@@ -608,6 +634,6 @@ mod tests {
 pub fn needs_bidirectional_context(category: &str) -> bool {
     matches!(
         category,
-        "relation.case.ha" | "relation.case.mo" | "passive_potential"
+        "relation.case.ha" | "relation.case.mo" | "passive_potential" | "L4.passive_potential"
     ) || category.starts_with("mgroup.")
 }

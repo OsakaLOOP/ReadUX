@@ -1,19 +1,24 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { LookupPanelIds, FloatingPanelBox } from "../../composables/reader/useReaderLookupSession";
 import type {
   ConstructionPresentationView,
   GrammarPanelResolution,
 } from "../../reader/construction/model";
+import {
+  buildGrammarBlockFromBuiltinLookup,
+  resolveDictionaryGrammarBlock,
+  type DictionaryGrammarBlockModel,
+} from "../../reader/dictionaryGrammarBlock";
 import type { ReaderChainSummary, ReaderMorphologyDetail, ReaderTargetPresentation } from "../../reader/lookupPresentation";
 import { morphologyLocalTransition } from "../../reader/morphologyBubble";
 import type { SyntaxHeaderIdentity } from "../../reader/syntax/options";
 import type { CharRange } from "../../reader/syntax/model";
 import type { DictionaryLookup } from "../../types";
+import type { UnifiedDocument } from "../../types/nlp";
 import type { LookupHistoryEntry } from "../../composables/reader/useReaderLookup";
-import ParticleGrammarPopover from "../grammar/ParticleGrammarPopover.vue";
 import TooltipPanel from "../TooltipPanel.vue";
 import ReaderConnectionTree from "./ReaderConnectionTree.vue";
-import ReaderConstructionEntry from "./ReaderConstructionEntry.vue";
 import ReaderExplanationBubble from "./ReaderExplanationBubble.vue";
 import ReaderMorphologyEntry from "./ReaderMorphologyEntry.vue";
 import ReaderMorphologySummary from "./ReaderMorphologySummary.vue";
@@ -26,7 +31,7 @@ export interface DockQuickSearchState {
   error: string;
 }
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     docked: boolean;
     active: boolean;
@@ -46,6 +51,8 @@ withDefaults(
     activeParticle: DictionaryLookup | null;
     suppressParticlePopover: boolean;
     activeDetail: ReaderMorphologyDetail | null;
+    activeDocument?: UnifiedDocument | null;
+    activeLocalRange?: CharRange | null;
     componentHitActive: boolean;
     componentHeadword?: string;
     componentLookup: DictionaryLookup | null;
@@ -65,6 +72,8 @@ withDefaults(
     showWordStateActions?: boolean;
   }>(),
   {
+    activeDocument: null,
+    activeLocalRange: null,
     chainSummaries: () => [],
     summaryVisible: undefined,
     primaryTooltipVisible: true,
@@ -94,39 +103,63 @@ const emit = defineEmits<{
   selectMorphologyGroup: [groupId: string];
   hoverConnectionPartRange: [range: [number, number] | null];
 }>();
+
+const activeGrammarBlock = computed<DictionaryGrammarBlockModel | null>(() => {
+  if (!props.active || props.relatedWord || props.quickSearch) return null;
+  return resolveDictionaryGrammarBlock({
+    grammarResolution: props.activeGrammarResolution,
+    document: props.activeDocument,
+    localRange: props.activeLocalRange,
+    fallbackParticleLookup: props.activeParticle,
+  });
+});
+
+const componentGrammarBlock = computed<DictionaryGrammarBlockModel | null>(() => {
+  if (!props.componentHitActive || !props.componentParticle) return null;
+  return buildGrammarBlockFromBuiltinLookup(props.componentParticle);
+});
+
+/** 纯功能虚词隐藏生词曝光与“标为已知”行，将首屏空间留给释义。 */
+const isPureFunctionWord = computed(() =>
+  ["助詞", "助動詞"].includes(props.sourcePresentation?.pos?.major ?? ""),
+);
+
+/** 当词典面板已渲染当前语法焦点的完整词典块时，底部语法面板自动退为本句简明概览导航，避免上下重复。 */
+const dedupedGrammarResolution = computed<GrammarPanelResolution>(() => {
+  const res = props.activeGrammarResolution;
+  const shownKey = activeGrammarBlock.value?.grammarGlobalKey;
+  if (res.mode === "full" && res.full && shownKey && res.full.globalKey === shownKey) {
+    if (res.briefHints.length > 0 || res.allBriefHints.length > 0) {
+      return {
+        ...res,
+        mode: "brief",
+        full: null,
+      };
+    }
+    return {
+      ...res,
+      mode: "empty",
+      full: null,
+    };
+  }
+  return res;
+});
+
+const showMorphologySummarySlot = computed(() => {
+  if (props.relatedWord || props.quickSearch) return false;
+  if (
+    activeGrammarBlock.value?.source === "l9_morphology_group"
+    || activeGrammarBlock.value?.source === "l4_voice"
+  ) {
+    return false;
+  }
+  return props.chainSummaries.length > 0 || Boolean(props.activeDetail);
+});
 </script>
 
 <template>
-  <ReaderExplanationBubble
-    v-if="activeConstructionView && !docked && !relatedWord && !quickSearch"
-    :id="panelIds.construction"
-    :show="active"
-    :x="lookupPlacement.left"
-    :y="lookupPlacement.top"
-    :width="lookupPlacement.width"
-    :max-height="lookupPlacement.maxHeight"
-    :docked="docked"
-    section-title="构式"
-    label="构式词条"
-    :title="activeConstructionView.functionTitle"
-    :surface="activeConstructionView.canonicalForm"
-    :identity="activeConstructionView.categoryLabel"
-    :conjugation="activeConstructionView.registerLabel"
-    :transition="activeConstructionView.morphologyLine"
-    @enter="emit('enter', $event)"
-    @leave="emit('leave', $event)"
-  >
-    <ReaderConstructionEntry
-      :key="activeConstructionView.globalKey"
-      :view="activeConstructionView"
-      :mode="docked ? 'panel' : 'modal'"
-      @focus-range="emit('focusRange', $event)"
-      @hover-ranges="emit('hoverRanges', $event)"
-    />
-  </ReaderExplanationBubble>
-
   <TooltipPanel
-    :show="(active && !activeParticle && primaryTooltipVisible && (docked || !activeConstructionView || Boolean(relatedWord))) || Boolean(quickSearch)"
+    :show="(active && (primaryTooltipVisible || Boolean(activeGrammarBlock))) || Boolean(quickSearch)"
     :x="lookupPlacement.left"
     :y="lookupPlacement.top"
     :width="lookupPlacement.width"
@@ -137,6 +170,7 @@ const emit = defineEmits<{
     :lookup="quickSearch ? quickSearch.query : lookup"
     :source-presentation="relatedWord || quickSearch ? null : sourcePresentation"
     :syntax-identity="quickSearch ? null : syntaxIdentity"
+    :grammar-block="activeGrammarBlock"
     :loading="quickSearch ? quickSearch.busy : loading"
     :can-go-back="lookupHistory.length > 0"
     :summary-visible="summaryVisible !== undefined ? !relatedWord && !quickSearch && summaryVisible : undefined"
@@ -149,11 +183,11 @@ const emit = defineEmits<{
     @navigate="emit('navigate', $event)"
   >
     <template #summary>
-      <ReaderMorphologySummary v-if="!relatedWord && !quickSearch && (chainSummaries.length > 0 || activeDetail)" :chains="chainSummaries" />
+      <ReaderMorphologySummary v-if="showMorphologySummarySlot" :chains="chainSummaries" />
     </template>
     <template #context>
       <div v-if="active || quickSearch" class="reader-dock-lookup__context">
-        <div v-if="active && showWordStateActions && wordState && !relatedWord" class="reader-dock-lookup__state">
+        <div v-if="active && showWordStateActions && wordState && !relatedWord && !isPureFunctionWord" class="reader-dock-lookup__state">
           <span>{{ wordState.known ? "已知" : "未标记" }} · 曝光 {{ wordState.exposures }}</span>
           <button v-if="!wordState.known" type="button" @click="emit('markWord', true)">标为已知</button>
           <button v-else type="button" @click="emit('markWord', false)">标为未掌握</button>
@@ -165,7 +199,7 @@ const emit = defineEmits<{
 
   <TooltipPanel
     v-if="componentHitActive"
-    :show="active && !componentParticle && !activeParticle"
+    :show="active"
     :x="componentPlacement.left"
     :y="componentPlacement.top"
     :width="componentPlacement.width"
@@ -175,6 +209,7 @@ const emit = defineEmits<{
     :headword="componentHeadword"
     :lookup="componentLookup"
     :source-presentation="componentSourcePresentation"
+    :grammar-block="componentGrammarBlock"
     :loading="componentBusy"
     :can-go-back="componentHistory.length > 0"
     kind-label="组分"
@@ -195,34 +230,6 @@ const emit = defineEmits<{
       <p v-if="componentError" class="reader-dock-lookup__error">{{ componentError }}</p>
     </template>
   </TooltipPanel>
-
-  <ParticleGrammarPopover
-    :show="Boolean(activeParticle) && !suppressParticlePopover && (docked || !activeConstructionView || Boolean(relatedWord))"
-    :x="lookupPlacement.left"
-    :y="lookupPlacement.top"
-    :width="lookupPlacement.width"
-    :max-height="lookupPlacement.maxHeight"
-    :lookup="activeParticle"
-    :syntax-identity="syntaxIdentity"
-    :docked="docked"
-    :panel-id="panelIds.particlePrimary || 'reader-particle-dictionary'"
-    @enter="emit('enter', $event)"
-    @leave="emit('leave', $event)"
-  />
-
-  <ParticleGrammarPopover
-    v-if="componentParticle"
-    :show="active && !activeParticle"
-    :x="componentPlacement.left"
-    :y="componentPlacement.top"
-    :width="componentPlacement.width"
-    :max-height="componentPlacement.maxHeight"
-    :lookup="componentParticle"
-    :docked="docked"
-    :panel-id="panelIds.particleComponent || 'reader-component-particle-dictionary'"
-    @enter="emit('enter', $event)"
-    @leave="emit('leave', $event)"
-  />
 
   <ReaderExplanationBubble
     v-if="activeDetail && activeDetail.entryVisible !== false && !relatedWord && !componentHitActive"
@@ -274,8 +281,8 @@ const emit = defineEmits<{
   </ReaderExplanationBubble>
 
   <ReaderGrammarPanel
-    v-if="docked && activeGrammarResolution.mode !== 'empty' && !relatedWord"
-    :resolution="activeGrammarResolution"
+    v-if="docked && dedupedGrammarResolution.mode !== 'empty' && !relatedWord"
+    :resolution="dedupedGrammarResolution"
     @focus-range="emit('focusRange', $event)"
     @hover-ranges="emit('hoverRanges', $event)"
     @select-grammar="emit('selectGrammar', $event)"

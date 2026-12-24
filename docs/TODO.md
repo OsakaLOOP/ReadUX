@@ -22,7 +22,7 @@
 - [ ] **控制面按版本签发下载链接**：在 `server/` 接入按账号订阅与快照版本号签发短期预签名下载 URL 的接口。
 
 ### 2. 显示细节与阅读器增强
-- [ ] **显示细节优化**：虚拟化行高重测同步、窄屏抽屉与侧栏去重、B/A 级子词与候选对照展示，以及[显示规范](language_analysis/morphology_display_conventions.md)待修订名称清单。
+- [ ] **显示细节优化**：虚拟化行高重测同步、窄屏抽屉与侧栏去重、B/A 级子词与候选对照展示，以及待修订显示名称清单（规则命名约定维护于 `ReadUX-Studio/docs/language_analysis/morphology_display_conventions.md`）。
 - [ ] **句法增强**：句法折叠缩骨器（`Syntactic Telescoping`）、全书首次注音记忆与人物/专名设定集。
 - [ ] **阅读体验与外部生态**：`vertical-rl` 原生竖排、全书 Concordancer 共现检索、自他/复合动词矩阵、章前 `i+1` 导览与 Anki 双向同步。
 - [ ] **Web/WASM 与桌面发行收尾**：Web/WASM 手动选区与预分析分片闭环、Desktop Lite 及便携包（`npm run insider`）整套桌面验收。

@@ -52,7 +52,8 @@ INTERNAL_TERM_RE = re.compile(
     r"(GiNZA|UniDic|\bUD\b|\bL[4789]\b|Pass\s*[123]|\bG[1-7]\b|\bR[12]\b|\bE1\b|"
     r"\bobj\b|\bobl\b|\bacl\b|\badvcl\b|\bfixed\b|\badvmod\b|\bNUM\b|"
     r"same_lemma|QuoteScope|DepClass|\bobserved\b|\bcandidate\b|"
-    r"\bskeleton\b|\bantecedent\b|\bconsequent\b)",
+    r"\bskeleton\b|\bantecedent\b|\bconsequent\b|"
+    r"literal_split|fast_local|deep_reasoning|\boperator\b)",
     re.IGNORECASE,
 )
 
@@ -65,6 +66,11 @@ FORBIDDEN_PHRASES = (
     "点击查看",
     "本条不归入",
     "不归入本条",
+    "不作固定构式",
+    "否定算子",
+    "从句论元",
+    "充当论元",
+    "真值条件",
     "内部扁平",
     "非递归",
     "机械从句",
@@ -572,15 +578,31 @@ def validate_entry(
         if not sid or sid in sense_ids:
             errors.append(f"{where}.senses[{idx}] id 缺失或重复：{sid}")
         sense_ids.add(sid)
-        check_user_text_purity(sense.get("title", ""), f"{where}.senses[{sid}].title", errors)
-        check_user_text_purity(sense.get("generic", ""), f"{where}.senses[{sid}].generic", errors)
+        is_internal_split = sid == "literal_split"
+        if not is_internal_split:
+            check_user_text_purity(sense.get("title", ""), f"{where}.senses[{sid}].title", errors)
+            check_user_text_purity(sense.get("generic", ""), f"{where}.senses[{sid}].generic", errors)
         ctpl = sense.get("contextual_template", "")
         for forbidden_ph in ("{variant_note}", "{tail_note}", "{semantic_branch_desc}"):
             if forbidden_ph in ctpl:
                 errors.append(f"{where}.senses[{sid}].contextual_template 禁止残留 {forbidden_ph}")
-        check_user_text_purity(
-            ctpl, f"{where}.senses[{sid}].contextual_template", errors, allow_placeholders=True
-        )
+        if not is_internal_split:
+            check_user_text_purity(
+                ctpl, f"{where}.senses[{sid}].contextual_template", errors, allow_placeholders=True
+            )
+        s_conn = sense.get("connection")
+        if s_conn is not None:
+            if not isinstance(s_conn, str) or not s_conn.strip():
+                errors.append(f"{where}.senses[{sid}].connection 应为非空字符串")
+            else:
+                if "+" in s_conn:
+                    errors.append(f"{where}.senses[{sid}].connection 应使用全角 ＋ 而非半角 +：{s_conn}")
+                check_user_text_purity(s_conn, f"{where}.senses[{sid}].connection", errors)
+        for ex_idx, ex in enumerate(sense.get("examples", [])):
+            if not isinstance(ex, dict) or not ex.get("ja") or not ex.get("zh"):
+                errors.append(f"{where}.senses[{sid}].examples[{ex_idx}] 缺少 ja 或 zh")
+            else:
+                check_user_text_purity(ex["zh"], f"{where}.senses[{sid}].examples[{ex_idx}].zh", errors)
 
     conn_ids: set[str] = set()
     for idx, conn in enumerate(entry.get("connections", [])):
@@ -1327,7 +1349,23 @@ def compile_catalog(bump_epoch: bool = False) -> tuple[dict, dict, dict, dict, l
 
     compiled_entries_map: dict[str, dict] = {}
     for eid, entry in all_entries.items():
-        compiled_entries_map[eid] = {
+        # 编译输出用户可见词条时物理剥离内部控制项 literal_split（仍保留在 matcher disambiguation_pool 供引擎判定）。
+        visible_senses = []
+        for s in entry.get("senses", []):
+            if s.get("id") == "literal_split":
+                continue
+            item = {
+                "id": s["id"],
+                "title": s["title"],
+                "generic": s["generic"],
+                "contextual_template": s.get("contextual_template", ""),
+            }
+            if s.get("connection"):
+                item["connection"] = s["connection"]
+            if s.get("examples"):
+                item["examples"] = s["examples"]
+            visible_senses.append(item)
+        compiled_entry = {
             "id": entry["id"],
             "canonical_form": entry["canonical_form"],
             "function_title": entry["function_title"],
@@ -1336,13 +1374,16 @@ def compile_catalog(bump_epoch: bool = False) -> tuple[dict, dict, dict, dict, l
             "jlpt": entry.get("jlpt", ""),
             "composition_pattern": entry["composition_pattern"],
             "summary": entry["summary"],
-            "senses": entry.get("senses", []),
+            "senses": visible_senses,
             "connections": entry.get("connections", []),
             "usage_notes": entry.get("usage_notes", []),
             "contrast_notes": entry.get("contrast_notes", []),
             "examples": entry.get("examples", []),
             "inflection_variants": entry.get("inflection_variants", []),
         }
+        if entry.get("reading"):
+            compiled_entry["reading"] = entry["reading"]
+        compiled_entries_map[eid] = compiled_entry
 
     category_labels = {
         **{k: v["user_label"] for k, v in categories.items()},

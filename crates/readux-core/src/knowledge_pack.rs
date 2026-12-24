@@ -18,6 +18,7 @@ pub const FRONTEND_KNOWLEDGE_PACK_SCHEMA: &str = "readux.frontend-knowledge-pack
 pub struct ActiveKnowledgePack {
     pub origin: String,
     pub source_path: Option<String>,
+    pub source_fingerprint: Option<(u64, u128)>,
     pub summary: PackSummary,
     pub section_digests: KnowledgeSectionDigests,
     pub frontend_bundle_json: String,
@@ -29,9 +30,25 @@ fn active_slot() -> &'static RwLock<Option<Arc<ActiveKnowledgePack>>> {
     ACTIVE_PACK.get_or_init(|| RwLock::new(None))
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+fn file_fingerprint(path: &Path) -> Option<(u64, u128)> {
+    let meta = std::fs::metadata(path).ok()?;
+    let nanos = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    Some((meta.len(), nanos))
+}
+
 /// 读取当前已安装的 `.rkpack` 状态快照。
 pub fn active_pack() -> Option<Arc<ActiveKnowledgePack>> {
-    active_slot().read().unwrap().as_ref().map(Arc::clone)
+    active_slot()
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .map(Arc::clone)
 }
 
 /// 读取当前激活包摘要（未安装外部包时返回 `None`）。
@@ -71,7 +88,7 @@ pub fn install_knowledge_pack_bytes(
 ) -> Result<PackSummary, String> {
     let archive = PackArchive::from_bytes(bytes, policy).map_err(|e| e.to_string())?;
     let pack = archive.into_knowledge().map_err(|e| e.to_string())?;
-    install_parsed_knowledge_pack(&pack, origin, source_path)
+    install_parsed_knowledge_pack(&pack, origin, source_path, None)
 }
 
 /// 从本地 `.rkpack` 文件装载知识包（桌面端与 CLI）。
@@ -81,15 +98,22 @@ pub fn install_knowledge_pack_file(
     policy: VerifyPolicy,
     origin: &str,
 ) -> Result<PackSummary, String> {
+    let fingerprint = file_fingerprint(path);
     let archive = PackArchive::from_file(path, policy).map_err(|e| e.to_string())?;
     let pack = archive.into_knowledge().map_err(|e| e.to_string())?;
-    install_parsed_knowledge_pack(&pack, origin, Some(path.to_string_lossy().into_owned()))
+    install_parsed_knowledge_pack(
+        &pack,
+        origin,
+        Some(path.to_string_lossy().into_owned()),
+        fingerprint,
+    )
 }
 
 fn install_parsed_knowledge_pack(
     pack: &KnowledgePack,
     origin: &str,
     source_path: Option<String>,
+    source_fingerprint: Option<(u64, u128)>,
 ) -> Result<PackSummary, String> {
     // 1. 先全部读取并校验 SHA-256，确保任何段损坏都在修改全局状态前提前报错。
     let l4_bytes = pack.read_l4_morphology_bytes().map_err(|e| e.to_string())?;
@@ -114,7 +138,7 @@ fn install_parsed_knowledge_pack(
     let digests = pack.section_digests();
     let summary = pack.summary();
 
-    // 2. 先校验前端展示段 JSON 语法合法性，组装前端水合包。
+    // 2. 校验前端展示段 JSON 语法合法性，组装前端水合包。
     let l9_entries_val: Value =
         serde_json::from_slice(&l9e_bytes).map_err(|e| format!("l9_entries JSON 解析失败：{e}"))?;
     let morphology_frontend_val: Value = match morph_front_bytes {
@@ -140,46 +164,106 @@ fn install_parsed_knowledge_pack(
     let frontend_bundle_json = serde_json::to_string(&frontend_bundle)
         .map_err(|e| format!("前端知识包序列化失败：{e}"))?;
 
-    // 3. 按 L4 -> L7 -> L9 -> Storage 顺序热装载各层规则运行时。
-    readux_nlp::morphology_config::reload_morphology_from_msgpack(
+    // 3. 预解析与预编译所有分析子系统（任何解码/编译失败都在写入全局状态前中止，保证原子性）。
+    let prepared_l4 = readux_nlp::morphology_config::prepare_morphology_from_msgpack(
         &l4_bytes,
         Some(digests.l4_morphology.clone()),
     )?;
-    readux_nlp::lexicon::reload_lexicon_from_msgpack(&l7_bytes)?;
-    readux_construction::construction::reload_catalog_from_msgpack(&l9m_bytes)?;
+    let prepared_l7 = readux_nlp::lexicon::prepare_lexicon_from_msgpack(&l7_bytes)?;
+    let prepared_l9 = readux_construction::construction::prepare_catalog_from_msgpack(&l9m_bytes)?;
 
     #[cfg(feature = "desktop")]
-    {
-        readux_storage::grammar_catalog::reload_grammar_catalog_from_msgpack(
+    let prepared_desktop = {
+        let prepared_gc = readux_storage::grammar_catalog::prepare_grammar_catalog_from_msgpack(
             &gc_bytes,
             Some(digests.grammar_catalog.clone()),
         )?;
-        // 同步刷新 legacy language_rules 缓存（从同段解码 Value）
-        if let Ok(packed_val) = rmp_serde::from_slice::<Value>(&gc_bytes) {
-            if let Some(cat_val) = packed_val.get("catalog") {
-                let _ = readux_storage::language_rules::reload_grammar_from_value(cat_val);
+        let prepared_legacy_grammar = match rmp_serde::from_slice::<Value>(&gc_bytes) {
+            Ok(packed_val) => packed_val.get("catalog").and_then(|cat_val| {
+                match readux_storage::language_rules::prepare_grammar_from_value(cat_val) {
+                    Ok(rules) => Some(rules),
+                    Err(err) => {
+                        log::warn!("刷新 legacy 语法规则缓存失败（保留旧值）：{err}");
+                        None
+                    }
+                }
+            }),
+            Err(err) => {
+                log::warn!("解码 grammar_catalog Value 失败（跳过 legacy 刷新）：{err}");
+                None
             }
-        }
-        if let Some(raw_expr) = expr_bytes {
-            readux_storage::expression_catalog::reload_expression_catalog_from_msgpack(
-                &raw_expr,
-                Some(digests.expression_patterns.clone()),
-            )?;
-            if let Ok(expr_val) = rmp_serde::from_slice::<Value>(&raw_expr) {
-                let _ = readux_storage::language_rules::reload_expressions_from_value(&expr_val);
+        };
+        let prepared_expr = match expr_bytes {
+            Some(raw_expr) => {
+                let catalog =
+                    readux_storage::expression_catalog::prepare_expression_catalog_from_msgpack(
+                        &raw_expr,
+                        Some(digests.expression_patterns.clone()),
+                    )?;
+                let legacy_expr = match rmp_serde::from_slice::<Value>(&raw_expr) {
+                    Ok(expr_val) => {
+                        match readux_storage::language_rules::prepare_expressions_from_value(&expr_val) {
+                            Ok(rules) => Some(rules),
+                            Err(err) => {
+                                log::warn!("刷新 legacy 表达规则缓存失败（保留旧值）：{err}");
+                                None
+                            }
+                        }
+                    }
+                    Err(err) => {
+                        log::warn!("解码 expression_patterns Value 失败（跳过 legacy 刷新）：{err}");
+                        None
+                    }
+                };
+                Some((catalog, legacy_expr))
             }
-        }
-    }
+            None => None,
+        };
+        (prepared_gc, prepared_legacy_grammar, prepared_expr)
+    };
 
     let active = Arc::new(ActiveKnowledgePack {
         origin: origin.to_owned(),
         source_path,
+        source_fingerprint,
         summary: summary.clone(),
         section_digests: digests,
         frontend_bundle_json,
     });
-    *active_slot().write().unwrap() = Some(active);
+
+    // 4. 全部准备就绪后，统一提交全局状态指针（此阶段不可失败）。
+    readux_nlp::morphology_config::commit_prepared_morphology(prepared_l4);
+    readux_nlp::lexicon::commit_prepared_lexicon(prepared_l7);
+    readux_construction::construction::commit_prepared_catalog(prepared_l9);
+
+    #[cfg(feature = "desktop")]
+    {
+        let (prepared_gc, prepared_legacy_grammar, prepared_expr) = prepared_desktop;
+        readux_storage::grammar_catalog::commit_prepared_grammar_catalog(prepared_gc);
+        if let Some(rules) = prepared_legacy_grammar {
+            readux_storage::language_rules::commit_prepared_grammar(rules);
+        }
+        if let Some((catalog, legacy_expr)) = prepared_expr {
+            readux_storage::expression_catalog::commit_prepared_expression_catalog(catalog);
+            if let Some(rules) = legacy_expr {
+                readux_storage::language_rules::commit_prepared_expressions(rules);
+            }
+        }
+    }
+
+    *active_slot().write().unwrap_or_else(|e| e.into_inner()) = Some(active);
     Ok(summary)
+}
+
+/// 恢复至进程默认基线知识包（环境变量覆盖或内嵌 `packs/free.rkpack`）。
+pub fn reset_to_default_knowledge_pack() -> Result<PackSummary, String> {
+    let pack = readux_pack::default_knowledge_pack()?;
+    let (origin, source_path) = readux_pack::default_knowledge_pack_origin()?;
+    #[cfg(not(target_arch = "wasm32"))]
+    let fp = source_path.as_deref().and_then(|p| file_fingerprint(Path::new(p)));
+    #[cfg(target_arch = "wasm32")]
+    let fp = None;
+    install_parsed_knowledge_pack(&pack, origin, source_path, fp)
 }
 
 /// 按四级发现链自动查找并装载 `.rkpack`（桌面端与 CLI 启动入口）。
@@ -200,9 +284,13 @@ pub fn discover_and_install_knowledge_pack(
     else {
         return Ok(None);
     };
-    // 避免同一路径重复装载
+    let current_fp = file_fingerprint(&path);
+    // 仅当路径与磁盘文件指纹均未变化时跳过重复装载
     if let Some(current) = active_pack() {
-        if current.source_path.as_deref() == Some(path.to_string_lossy().as_ref()) {
+        if current.source_path.as_deref() == Some(path.to_string_lossy().as_ref())
+            && current_fp.is_some()
+            && current.source_fingerprint == current_fp
+        {
             return Ok(Some(current.summary.clone()));
         }
     }

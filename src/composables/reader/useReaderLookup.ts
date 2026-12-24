@@ -270,13 +270,7 @@ export function useReaderLookup(options: UseReaderLookupOptions = {}) {
       : null;
 
     const builtin = builtinParticleForTarget(params.target, params.document);
-    if (builtin) {
-      componentParticle.value = orderedLookup(builtin);
-      componentLookup.value = null;
-      componentBusy.value = false;
-      return;
-    }
-    componentParticle.value = null;
+    componentParticle.value = builtin ? orderedLookup(builtin) : null;
     componentLookup.value = null;
     componentBusy.value = true;
     try {
@@ -286,7 +280,10 @@ export function useReaderLookup(options: UseReaderLookupOptions = {}) {
       }
     } catch (error) {
       if (seq === componentSeq) {
-        componentError.value = error instanceof Error ? error.message : String(error);
+        // 若内置兜底助词已可用，三方词典查词失败不阻断语法块展示
+        if (!componentParticle.value) {
+          componentError.value = error instanceof Error ? error.message : String(error);
+        }
       }
     } finally {
       if (seq === componentSeq) componentBusy.value = false;
@@ -368,17 +365,10 @@ export function useReaderLookup(options: UseReaderLookupOptions = {}) {
       componentBusy.value = false;
     }
 
+    // 解除助词查词短路：保留内置助词作为语境语法块兜底来源，同时照常向后端请求三方 .kdict 词典共阅。
     const builtin = builtinParticleForTarget(params.target, params.document);
-    if (builtin) {
-      const ordered = orderedLookup(builtin);
-      activeParticle.value = ordered;
-      activeLookup.value = null;
-      lookupLoading.value = false;
-      fireWordTracking(key, params.target, seq);
-      return ordered;
-    }
+    activeParticle.value = builtin ? orderedLookup(builtin) : null;
 
-    activeParticle.value = null;
     const cached = cache.get(cacheKey(params.target, params.selectedForm));
     if (cached) {
       const ordered = orderedLookup(cached);
@@ -408,10 +398,12 @@ export function useReaderLookup(options: UseReaderLookupOptions = {}) {
           options.onSessionGenerationError?.();
           return null;
         }
-        lookupError.value = message;
+        if (!activeParticle.value) {
+          lookupError.value = message;
+        }
         lookupLoading.value = false;
       }
-      return null;
+      return activeParticle.value;
     }
   }
 

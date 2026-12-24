@@ -244,8 +244,23 @@ pub(crate) fn build_morphology_groups(
                 continue;
             }
 
-            let candidates = rule.disambiguation_pool.as_ref()
-                .map(|pool| pool.candidates(&mut resolved_sense_id)).unwrap_or_default();
+            let (candidates, resolution_kind, sense_scores) =
+                if let Some(pool) = rule.disambiguation_pool.as_ref() {
+                    let cands = pool.candidates(&mut resolved_sense_id);
+                    let scores = pool.unscored_visible_scores(resolved_sense_id.as_deref());
+                    (
+                        cands,
+                        crate::disambiguation::SenseResolutionKind::UnscoredAmbiguous,
+                        scores,
+                    )
+                } else {
+                    let kind = if resolved_sense_id.is_some() && !rule.sense_branches.is_empty() {
+                        crate::disambiguation::SenseResolutionKind::RuleDeterministic
+                    } else {
+                        crate::disambiguation::SenseResolutionKind::Monosemous
+                    };
+                    (Vec::new(), kind, Vec::new())
+                };
             out.push(MorphologyGroupExplanation {
                 id: format!("mgrp:{}:{}:{}", chain.chain_id, cand.start_op, cand.end_op),
                 rule_id: rule.id.clone(),
@@ -260,6 +275,9 @@ pub(crate) fn build_morphology_groups(
                 status: if candidates.is_empty() { AnalysisStatus::Observed } else { AnalysisStatus::Candidate },
                 resolved_sense_id,
                 candidate_sense_ids: candidates,
+                resolution_kind,
+                confidence: None,
+                sense_scores,
                 inflection,
                 evidence: vec![format!(
                     "mgroup_seq:{}",
@@ -405,6 +423,9 @@ mod tests {
             terminal_mode: String::new(),
             order_rank: 0,
             connection: None,
+            resolution_kind: None,
+            resolved_sense_id: None,
+            sense_scores: Vec::new(),
         }
     }
 

@@ -4,11 +4,13 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
 import subprocess
 import time
+import zipfile
 
 from cargo_target import resolve_cargo_target_dir
 from generate_grammar_guide_analysis import request
@@ -18,12 +20,25 @@ TARGET_DIR = resolve_cargo_target_dir(ROOT)
 PHRASE_CACHE_SCHEMA = "readux.phrase-artifact.v1"
 PHRASE_CACHE_REVISION = 5
 CONSTRUCTION_CACHE_SCHEMA = "readux.construction-artifact.v3"
-CONSTRUCTION_MANIFEST_PATH = ROOT / "configs/unidic-nlp/constructions/compiled/manifest.json"
-CONSTRUCTION_CATALOG_REVISION = (
-    json.loads(CONSTRUCTION_MANIFEST_PATH.read_text(encoding="utf-8")).get("catalog_revision", "")
-    if CONSTRUCTION_MANIFEST_PATH.is_file()
-    else ""
-)
+
+
+def resolve_construction_catalog_revision() -> str:
+    env_pack = (os.environ.get("READUX_KNOWLEDGE_PACK") or "").strip()
+    pack_path = Path(env_pack) if env_pack else (ROOT / "packs/free.rkpack")
+    if pack_path.is_file():
+        try:
+            with zipfile.ZipFile(pack_path, "r") as zf:
+                manifest = json.loads(zf.read("manifest.json").decode("utf-8"))
+                digests = manifest.get("section_digests") or {}
+                l9_digest = digests.get("l9_matcher") or ""
+                if l9_digest:
+                    return f"rkpack:{manifest.get('pack_version', '')}:{l9_digest[:16]}"
+        except Exception:
+            pass
+    return ""
+
+
+CONSTRUCTION_CATALOG_REVISION = resolve_construction_catalog_revision()
 
 
 def clean_library(root):

@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/readux-pack",
+    "crates/readux-pack-embedded",
     "crates/readux-core",
     "crates/readux-nlp",
     "crates/readux-construction",

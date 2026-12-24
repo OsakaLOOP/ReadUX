@@ -160,6 +160,39 @@ fn store() -> Result<Arc<CachedGrammarStore>, String> {
     Ok(Arc::clone(&lock.read().unwrap()))
 }
 
+/// 预编译但尚未写入全局槽位的语法目录与讲解库，供多段知识包原子热装载使用。
+pub struct PreparedGrammarCatalog(Arc<CachedGrammarStore>);
+
+/// 从 MessagePack 字节流预解析并编译语法目录与讲解库（不修改全局状态）。
+pub fn prepare_grammar_catalog_from_msgpack(
+    bytes: &[u8],
+    digest: Option<String>,
+) -> Result<PreparedGrammarCatalog, String> {
+    let parsed: PackedGrammarCatalog = rmp_serde::from_slice(bytes)
+        .map_err(|e| format!("语法目录 MessagePack 解析失败：{e}"))?;
+    let effective = digest.unwrap_or_else(|| fast_digest(bytes));
+    Ok(PreparedGrammarCatalog(Arc::new(build_store(
+        parsed.catalog,
+        parsed.explanations,
+        effective,
+    ))))
+}
+
+/// 原子提交预编译的语法目录与讲解库至全局槽位（不可失败）。
+pub fn commit_prepared_grammar_catalog(prepared: PreparedGrammarCatalog) -> String {
+    let compiled = prepared.0;
+    let effective = compiled.digest.clone();
+    let mut initialized = false;
+    let lock = GRAMMAR_STORE.get_or_init(|| {
+        initialized = true;
+        RwLock::new(Arc::clone(&compiled))
+    });
+    if !initialized {
+        *lock.write().unwrap_or_else(|e| e.into_inner()) = compiled;
+    }
+    effective
+}
+
 /// 安装已反序列化的语法目录与讲解库（供 `readux-pack` 运行期装配使用）。
 pub fn install_grammar_catalog(
     catalog: CatalogFile,
@@ -172,16 +205,11 @@ pub fn install_grammar_catalog(
         h.update_usize(explanations.explanations.len());
         h.finish_hex()
     });
-    let compiled = Arc::new(build_store(catalog, explanations, effective.clone()));
-    let mut initialized = false;
-    let lock = GRAMMAR_STORE.get_or_init(|| {
-        initialized = true;
-        RwLock::new(Arc::clone(&compiled))
-    });
-    if !initialized {
-        *lock.write().unwrap() = compiled;
-    }
-    effective
+    commit_prepared_grammar_catalog(PreparedGrammarCatalog(Arc::new(build_store(
+        catalog,
+        explanations,
+        effective,
+    ))))
 }
 
 /// 从 MessagePack 字节流热装载语法目录与讲解库（`.rkpack` `grammar_catalog` 段入口）。
@@ -189,14 +217,8 @@ pub fn reload_grammar_catalog_from_msgpack(
     bytes: &[u8],
     digest: Option<String>,
 ) -> Result<String, String> {
-    let parsed: PackedGrammarCatalog = rmp_serde::from_slice(bytes)
-        .map_err(|e| format!("语法目录 MessagePack 解析失败：{e}"))?;
-    let effective = digest.unwrap_or_else(|| fast_digest(bytes));
-    Ok(install_grammar_catalog(
-        parsed.catalog,
-        parsed.explanations,
-        Some(effective),
-    ))
+    let prepared = prepare_grammar_catalog_from_msgpack(bytes, digest)?;
+    Ok(commit_prepared_grammar_catalog(prepared))
 }
 
 /// 返回当前活跃语法目录与讲解库的内容摘要（变更不使语言分析缓存失效）。

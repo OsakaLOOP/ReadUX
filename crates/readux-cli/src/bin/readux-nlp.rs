@@ -47,6 +47,7 @@ fn next_arg(args: &[String], index: &mut usize, flag: &str) -> Result<String, St
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    readux_pack_embedded::ensure_registered();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));

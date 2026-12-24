@@ -1313,6 +1313,8 @@ onBeforeUnmount(() => {
                 :active-particle="lookup.activeParticle.value"
                 :suppress-particle-popover="suppressParticlePopover"
                 :active-detail="lookup.activeDetail.value"
+                :active-document="lookup.activeDocument.value"
+                :active-local-range="lookup.activeState.value ? [lookup.activeState.value.range[0] - (lookup.activeState.value.contextOffset ?? 0), lookup.activeState.value.range[1] - (lookup.activeState.value.contextOffset ?? 0)] : null"
                 :component-hit-active="Boolean(lookup.componentHit.value)"
                 :component-headword="lookup.componentWord.value || lookup.componentHit.value?.target.surface"
                 :component-lookup="lookup.componentLookup.value"
@@ -1326,7 +1328,7 @@ onBeforeUnmount(() => {
                 :active-grammar-resolution="activeGrammarResolution"
                 :chain-summaries="chainSummaries"
                 :summary-visible="Boolean(chainOverview)"
-                :primary-tooltip-visible="!activeHit || activeHit.target.decision !== 'grammar' || Boolean(builtinParticleForHit(activeHit))"
+                :primary-tooltip-visible="true"
                 :show-component-context="true"
                 @enter="cancelCloseLookup"
                 @leave="scheduleCloseLookup"
@@ -1405,6 +1407,7 @@ onBeforeUnmount(() => {
       @close-dictionary-settings="showDictionarySettings = false"
       @reorder-dictionaries="void lookup.setDictionaryOrder($event)"
       @dictionaries-changed="void lookup.refreshDictionaryOrder()"
+      @packs-changed="emit('sync')"
     />
     <ExportPanel
       :show="showExport"

@@ -95,6 +95,12 @@ pub struct MorphologyOperator {
     pub order_rank: i32,
     #[serde(default)]
     pub connection: Option<MorphologyConnection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolution_kind: Option<crate::disambiguation::SenseResolutionKind>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_sense_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sense_scores: Vec<crate::disambiguation::SenseCandidateScore>,
 }
 
 /// 已识别的局部前接路径；共享连接器通过 operator 身份引用。
@@ -373,6 +379,9 @@ pub(crate) fn collect_atoms(
                 terminal_mode: String::new(),
                 order_rank: 0,
                 connection: None,
+                resolution_kind: None,
+                resolved_sense_id: None,
+                sense_scores: Vec::new(),
             });
         }
         let connection_forms = [value(source, 17), value(source, 18)]
