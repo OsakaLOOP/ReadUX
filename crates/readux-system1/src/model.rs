@@ -3,7 +3,10 @@ use readux_nlp::disambiguation::*;
 use readux_pack::{PackArchive, PackSummary, VerifyPolicy};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
-use std::{collections::HashMap, path::Path};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+};
 use tokenizers::Tokenizer;
 
 type Result<T> = std::result::Result<T, String>;
@@ -23,6 +26,10 @@ struct Manifest {
     #[serde(default)]
     entry_temperatures: HashMap<String, f32>,
     #[serde(default)]
+    supported_entries: Vec<String>,
+    #[serde(default)]
+    active_slots: Vec<String>,
+    #[serde(default)]
     slot_biases: Vec<f32>,
     #[serde(default)]
     fallback_biases: Vec<f32>,
@@ -38,6 +45,72 @@ struct Manifest {
     max_seq_len: Option<usize>,
 }
 
+/// 解析模型运行期允许推理的活跃条目集合：
+/// 1. 优先采用清单显式声明的 `supported_entries`；
+/// 2. 向后兼容旧版 R6/R7 模型：若 `supported_entries` 缺省但 `entry_temperatures` 非空，
+///    则以已校准条目键集作为活跃集，阻断未受训槽位输出伪概率；
+/// 3. 两者均为空时（如最小合成测试清单）不做条目过滤。
+fn resolve_active_entries(manifest: &Manifest) -> Option<HashSet<String>> {
+    if !manifest.supported_entries.is_empty() {
+        return Some(manifest.supported_entries.iter().cloned().collect());
+    }
+    if !manifest.entry_temperatures.is_empty() {
+        return Some(manifest.entry_temperatures.keys().cloned().collect());
+    }
+    None
+}
+
+fn resolve_active_slots(manifest: &Manifest) -> Option<HashSet<String>> {
+    if !manifest.active_slots.is_empty() {
+        return Some(manifest.active_slots.iter().cloned().collect());
+    }
+    None
+}
+
+fn point_entry_key(p: &DecisionPoint) -> Option<&str> {
+    if let Some(first) = p.options.first() {
+        if let Some(slot_key) = first.global_slot_key.as_deref() {
+            if let Some((entry, _)) = slot_key.split_once("::") {
+                return Some(entry);
+            }
+        }
+    }
+    match &p.target {
+        DecisionTarget::L9Relation { entry_id, .. }
+        | DecisionTarget::L9Construction { entry_id, .. }
+        | DecisionTarget::L9MorphologyGroup { entry_id, .. } => Some(entry_id.as_str()),
+        DecisionTarget::L4Operator { .. } => Some("L4.passive_potential"),
+        DecisionTarget::L7Attachment { .. } => None,
+    }
+}
+
+fn point_is_active(
+    p: &DecisionPoint,
+    active_entries: Option<&HashSet<String>>,
+    active_slots: Option<&HashSet<String>>,
+) -> bool {
+    if let Some(entries) = active_entries {
+        let Some(entry_key) = point_entry_key(p) else {
+            return false;
+        };
+        if !entries.contains(entry_key) {
+            return false;
+        }
+    }
+    if let Some(slots) = active_slots {
+        let matched = p
+            .options
+            .iter()
+            .filter_map(|o| o.global_slot_key.as_deref())
+            .filter(|k| slots.contains(*k))
+            .count();
+        if matched == 0 {
+            return false;
+        }
+    }
+    true
+}
+
 pub struct Model {
     pub digest: String,
     pub resolver: String,
@@ -45,6 +118,8 @@ pub struct Model {
     pub pack_summary: Option<PackSummary>,
     tokenizer: Tokenizer,
     slots: HashMap<String, usize>,
+    active_entries: Option<HashSet<String>>,
+    active_slots: Option<HashSet<String>>,
     temperatures: [f32; 2],
     entry_temperatures: HashMap<String, f32>,
     slot_biases: Vec<f32>,
@@ -386,6 +461,8 @@ impl Model {
         } = payloads;
 
         let manifest: Manifest = serde_json::from_slice(&manifest_bytes).map_err(err)?;
+        let active_entries = resolve_active_entries(&manifest);
+        let active_slots = resolve_active_slots(&manifest);
         let temperatures = [manifest.sense_temperature, manifest.attachment_temperature];
         let count = manifest.slots.len();
         let slots: HashMap<_, _> = manifest
@@ -466,6 +543,8 @@ impl Model {
             repair,
             pack_summary,
             slots,
+            active_entries,
+            active_slots,
             temperatures,
             entry_temperatures: manifest.entry_temperatures,
             slot_biases: manifest.slot_biases,
@@ -490,6 +569,14 @@ impl Model {
 
     pub(super) fn bidirectional_all(&self) -> bool {
         self.bidirectional_all && self.sep_id.is_some()
+    }
+
+    pub(super) fn is_point_active(&self, p: &DecisionPoint) -> bool {
+        point_is_active(
+            p,
+            self.active_entries.as_ref(),
+            self.active_slots.as_ref(),
+        )
     }
 
     pub(super) fn encode(&mut self, s: &SentenceInput) -> Result<Encoded> {
@@ -673,6 +760,9 @@ impl Model {
                     data.extend_from_slice(&head);
                 }
             } else {
+                if !self.is_point_active(p) {
+                    continue;
+                }
                 let Some(slots) = p
                     .options
                     .iter()
@@ -800,6 +890,9 @@ impl Model {
         let mut valid_rows: Vec<(&DecisionPoint, Vec<usize>, Vec<i64>)> = Vec::new();
         let mut max_k = 0usize;
         for &p in points {
+            if !self.is_point_active(p) {
+                continue;
+            }
             let Some(slots) = p
                 .options
                 .iter()
@@ -1156,5 +1249,90 @@ mod dylib_tests {
         assert_eq!(row_nh, vec![0, 1, 0, 1, 0, -1, 0, 1]);
 
         assert!(enc.build_v4_point_row([10, 12], None, None, &[0]).is_none());
+    }
+
+    #[test]
+    fn active_entry_filter_blocks_untrained_slots_and_keeps_calibrated_entries() {
+        let legacy_manifest: Manifest = serde_json::from_str(
+            r#"{
+                "schema": "readux.system1.modernbert.v3",
+                "resolver_id": "sys1:test-r6",
+                "slots": [
+                    "relation.case.ni::location_exist",
+                    "relation.case.ni::time_point",
+                    "construction.tame::cause",
+                    "construction.tame::purpose",
+                    "L4.passive_potential::passive",
+                    "L4.passive_potential::potential"
+                ],
+                "sense_temperature": 1.1,
+                "attachment_temperature": 1.0,
+                "entry_temperatures": {
+                    "relation.case.ni": 1.05,
+                    "L4.passive_potential": 1.28
+                }
+            }"#,
+        )
+        .unwrap();
+        let active = resolve_active_entries(&legacy_manifest).expect("旧模型应回退到 entry_temperatures 键集");
+        assert!(active.contains("relation.case.ni"));
+        assert!(active.contains("L4.passive_potential"));
+        assert!(!active.contains("construction.tame"));
+
+        let make_point = |entry_id: &str, opts: &[&str]| DecisionPoint {
+            decision_id: "d1".into(),
+            anchor_id: "a1".into(),
+            analysis_sig: "sig".into(),
+            branch_id: None,
+            target: DecisionTarget::L9Construction {
+                occurrence_id: "occ1".into(),
+                rule_id: "r1".into(),
+                entry_id: entry_id.into(),
+            },
+            kind: DecisionKind::SelectSense,
+            initial_tier: DecisionTier::FastLocal,
+            logical_sentence_idx: 0,
+            dep_morpheme_range: [0, 1],
+            head_morpheme_range: None,
+            target_char_range: [0, 1],
+            head_char_range: None,
+            candidate_heads: vec![],
+            quote_depth: 0,
+            options: opts
+                .iter()
+                .map(|o| DecisionOption {
+                    option_id: (*o).into(),
+                    global_slot_key: Some(format!("{entry_id}::{o}")),
+                    label: (*o).into(),
+                    gloss: String::new(),
+                    is_fallback: false,
+                })
+                .collect(),
+            routing: DecisionRouting::RuntimeDisambiguate,
+        };
+
+        let ni_pt = make_point("relation.case.ni", &["location_exist", "time_point"]);
+        let tame_pt = make_point("construction.tame", &["cause", "purpose"]);
+        assert!(point_is_active(&ni_pt, Some(&active), None));
+        assert!(!point_is_active(&tame_pt, Some(&active), None));
+
+        // 显式 supported_entries 优先于 entry_temperatures
+        let explicit_manifest: Manifest = serde_json::from_str(
+            r#"{
+                "schema": "readux.system1.modernbert.v4",
+                "resolver_id": "sys1:test-r8",
+                "slots": ["construction.tame::cause", "construction.tame::purpose"],
+                "sense_temperature": 1.0,
+                "attachment_temperature": 1.0,
+                "supported_entries": ["construction.tame"],
+                "active_slots": ["construction.tame::cause", "construction.tame::purpose"],
+                "entry_temperatures": {"relation.case.ni": 1.0}
+            }"#,
+        )
+        .unwrap();
+        let exp_entries = resolve_active_entries(&explicit_manifest);
+        let exp_slots = resolve_active_slots(&explicit_manifest);
+        assert!(point_is_active(&tame_pt, exp_entries.as_ref(), exp_slots.as_ref()));
+        assert!(!point_is_active(&ni_pt, exp_entries.as_ref(), exp_slots.as_ref()));
     }
 }
