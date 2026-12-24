@@ -90,6 +90,7 @@ export function hydrateFrontendKnowledgePack(bundle: FrontendKnowledgePackBundle
       bundle.grammar_frontend.particles,
       bundle.grammar_frontend.auxiliaries,
       bundle.grammar_frontend.te_migrations,
+      bundle.grammar_frontend.explanations,
     );
     hydrateMorphologyBubble(
       bundle.grammar_frontend.explanations,
