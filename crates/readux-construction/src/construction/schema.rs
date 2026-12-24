@@ -11,7 +11,7 @@ use std::{
 };
 
 pub const SCHEMA: &str = "readux.construction-artifact.v3";
-pub const ALGORITHM_REVISION: u32 = 15;
+pub const ALGORITHM_REVISION: u32 = 16;
 
 fn load_default_compiled_catalog() -> CompiledCatalog {
     let pack = readux_pack::default_knowledge_pack()
@@ -382,7 +382,7 @@ pub struct ClauseRelationRef {
 }
 
 /// 单个已识别的固定构式或搭配实例（v2 轻量实例协议：静态词条由前端按 `entry_id` 关联）。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ConstructionOccurrence {
     pub id: String,
     pub rule_id: String,
@@ -408,6 +408,12 @@ pub struct ConstructionOccurrence {
     pub resolved_sense_id: Option<String>,
     #[serde(default)]
     pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub resolution_kind: crate::disambiguation::SenseResolutionKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<f32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sense_scores: Vec<crate::disambiguation::SenseCandidateScore>,
     #[serde(default)]
     pub related_occurrence_ids: Vec<String>,
     #[serde(default)]
@@ -452,7 +458,7 @@ pub struct ParticleStackLayer {
 }
 
 /// 子域 B：句法关系与格助词/叠加栈解释对象（直接绑定 L7 边 ID）。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct RelationExplanation {
     pub id: String,
     pub target_kind: RelationTargetKind,
@@ -472,6 +478,12 @@ pub struct RelationExplanation {
     pub matched_branch_id: Option<String>,
     #[serde(default)]
     pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub resolution_kind: crate::disambiguation::SenseResolutionKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<f32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sense_scores: Vec<crate::disambiguation::SenseCandidateScore>,
     pub representative_surface: String,
     pub representative_range: [usize; 2],
     #[serde(default)]
@@ -499,7 +511,7 @@ pub struct RelationExplanation {
 }
 
 /// 子域 C：连续活用整行分组与整体解释对象（包含而非替代 L4 算子）。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MorphologyGroupExplanation {
     pub id: String,
     pub rule_id: String,
@@ -519,6 +531,12 @@ pub struct MorphologyGroupExplanation {
     pub resolved_sense_id: Option<String>,
     #[serde(default)]
     pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub resolution_kind: crate::disambiguation::SenseResolutionKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<f32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sense_scores: Vec<crate::disambiguation::SenseCandidateScore>,
     #[serde(default)]
     pub inflection: Option<ConstructionInflectionProfile>,
     #[serde(default)]
@@ -567,7 +585,7 @@ pub struct SuppressedRelationDiagnostic {
 }
 
 /// 构式与句级语法解释层完整产物（挂载于 `UnifiedDocument.construction`）。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ConstructionArtifact {
     pub schema: String,
     /// 子域 A：固定构式与半固定表达（G1-G7）
