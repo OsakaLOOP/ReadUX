@@ -16,7 +16,7 @@ import ReaderMorphologySummary from "../components/reader/ReaderMorphologySummar
 import ReaderExplanationBubble from "../components/reader/ReaderExplanationBubble.vue";
 import ReaderMorphologyEntry from "../components/reader/ReaderMorphologyEntry.vue";
 import ReaderConnectionTree from "../components/reader/ReaderConnectionTree.vue";
-import ParticleGrammarPopover from "../components/grammar/ParticleGrammarPopover.vue";
+import { buildGrammarBlockFromBuiltinLookup } from "../reader/dictionaryGrammarBlock";
 import ReaderAppearancePanel from "../components/reader/ReaderAppearancePanel.vue";
 import DictionarySettingsPanel from "../components/dictionary/DictionarySettingsPanel.vue";
 import ReaderSurface from "../components/reader/ReaderSurface.vue";
@@ -1172,7 +1172,7 @@ onBeforeUnmount(() => {
 
         <template v-else>
           <TooltipPanel
-            :show="Boolean(activeHit) && !activeParticle && (activeHit?.target.decision !== 'grammar' || Boolean(activeHit && builtinParticle(activeHit)))"
+            :show="Boolean(activeHit)"
             :x="0"
             :y="0"
             :docked="true"
@@ -1181,6 +1181,7 @@ onBeforeUnmount(() => {
             :lookup="activeQuery"
             :source-presentation="relatedWord ? null : activeSourcePresentation"
             :syntax-identity="activeSyntaxHeaderIdentity"
+            :grammar-block="activeParticle ? buildGrammarBlockFromBuiltinLookup(activeParticle) : null"
             :loading="queryBusy"
             :can-go-back="lookupHistory.length > 0"
             :summary-visible="!relatedWord && chainOverview"
@@ -1199,7 +1200,7 @@ onBeforeUnmount(() => {
 
           <TooltipPanel
             v-if="componentHit"
-            :show="Boolean(activeHit) && !componentParticle && !activeParticle"
+            :show="Boolean(activeHit)"
             :x="0"
             :y="0"
             :docked="true"
@@ -1207,6 +1208,7 @@ onBeforeUnmount(() => {
             :headword="componentWord || componentHit.target.surface"
             :lookup="componentQuery"
             :source-presentation="componentWord ? null : componentSourcePresentation"
+            :grammar-block="componentParticle ? buildGrammarBlockFromBuiltinLookup(componentParticle) : null"
             :loading="componentBusy"
             :can-go-back="componentHistory.length > 0"
             kind-label="组分"
@@ -1219,24 +1221,6 @@ onBeforeUnmount(() => {
               <p v-if="componentError" class="l7-lookup-error">{{ componentError }}</p>
             </template>
           </TooltipPanel>
-
-          <ParticleGrammarPopover
-            :show="Boolean(activeParticle)"
-            :x="0"
-            :y="0"
-            :lookup="activeParticle"
-            :syntax-identity="activeSyntaxHeaderIdentity"
-            :docked="true"
-          />
-
-          <ParticleGrammarPopover
-            v-if="componentParticle"
-            :show="Boolean(activeHit)"
-            :x="0"
-            :y="0"
-            :lookup="componentParticle"
-            :docked="true"
-          />
 
           <ReaderExplanationBubble
             v-if="activeDetail && activeDetail.entryVisible !== false && !relatedWord && !componentHit"

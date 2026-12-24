@@ -118,6 +118,30 @@ body.eink-mode .bunsetsu-capsule.drag-over {
   background-color: transparent !important;
   color: #000000 !important;
 }
+
+/* 词典语法消歧块墨水屏高对比适配 */
+body.eink-mode .dict-grammar-block__marker--primary {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border: 1px solid #000000 !important;
+}
+
+body.eink-mode .dict-grammar-block__marker--secondary,
+body.eink-mode .dict-grammar-block__badge,
+body.eink-mode .dict-grammar-block__note-badge {
+  background: #ffffff !important;
+  color: #000000 !important;
+  border: 1px solid #000000 !important;
+}
+
+body.eink-mode .dict-grammar-block__order button.active {
+  background: #000000 !important;
+  color: #ffffff !important;
+}
+
+body.eink-mode .dict-grammar-block__node--primary {
+  border-left: 2px solid #000000 !important;
+}
 body.eink-mode .bunsetsu-capsule.drag-over * {
   color: #000000 !important;
 }
