@@ -1,16 +1,16 @@
-# 活用规则与配置维护
+# 活用规则配置协议与编译接口
 
-更新日期：2026-11-23。本页说明字段用途、限定集合、源文件编排及编译约束。按学校语法和实际功能细分的规则编写方法见[规则分类与编写指南](morphology_rule_categories.md)，名称、讲解及 D3 图规范见[规则显示规范与修订设计](morphology_display_conventions.md)。执行过程见 [L4](morphology.md)，词条资源见 [L6](entries.md)。
+更新日期：2026-12-23。本页说明公开引擎仓 `ReadUX` 中 L4 活用配置协议（`readux.morphology-config.v1`）的字段用途、限定集合、状态机消费契约及编译器接口。具体私有规则源的分类细则与显示清洗规范维护于私有研发仓 `ReadUX-Studio/docs/language_analysis/`。执行过程见 [L4](morphology.md)，词条水合见 [L6](entries.md)。
 
-## 维护入口与产物
+## 维护入口与运行期装载
 
-正式维护入口为 [configs/unidic-nlp/morphology/source/](../../configs/unidic-nlp/morphology/source/README.md)。[build_morphology_config.py](../../scripts/build_morphology_config.py) 读取明确列出的源文件，生成 [morphology.json](../../configs/unidic-nlp/morphology.json)，协议为 `readux.morphology-config.v1`。
+正式规则源目录（`knowledge/unidic-nlp/morphology/source/`）维护于私有研发仓 `ReadUX-Studio`；公开仓在 [`tests/fixtures/pack-schema-sample/morphology.json`](../../tests/fixtures/pack-schema-sample/morphology.json) 提供最小 Schema 契约夹具，并以 `packs/free.rkpack` 作为默认运行期基线包。通用编译器 [`build_morphology_config.py`](../../scripts/build_morphology_config.py) 读取源目录生成符合 `readux.morphology-config.v1` 协议的 `morphology.json`（再由 [`build_knowledge_pack.py`](../../scripts/build_knowledge_pack.py) 封入 `.rkpack` 的 `l4_morphology` 与 `morphology_frontend` 段）。
 
-Rust 的 [morphology_config.rs](../../crates/readux-nlp/src/morphology_config.rs) 编译时嵌入产物，前端 [morphologyConfig.ts](../../src/reader/morphologyConfig.ts) 导入同一文件。两端分别建立 operator 到规则组及接续分类的索引。运行规则修改后，需要重新编译分析服务；现成书籍和指南分析另行重新生成。
+Rust 的 [`morphology_config.rs`](../../crates/readux-nlp/src/morphology_config.rs) 在运行期从 `.rkpack` 热装载 `CompiledMorphology`，前端 [`morphologyConfig.ts`](../../src/reader/morphologyConfig.ts) 通过 [`knowledgePack.ts`](../../src/reader/knowledgePack.ts) 统一水合前端投影子集。两端分别建立 operator 到规则组及接续分类的索引。
 
-## 源文件分工
+## 源文件布局约定（编译器输入契约）
 
-下表路径均相对于 `configs/unidic-nlp/morphology/source/`。
+向 `build_morphology_config.py --source-dir` 提交标准源目录（含私有真源或社区自定义包）时，源目录内部文件组织如下：
 
 | 文件 | 维护内容 |
 | --- | --- |
@@ -38,24 +38,24 @@ Rust 的 [morphology_config.rs](../../crates/readux-nlp/src/morphology_config.rs
 
 `operators` 按执行器分文件，编译器核对归属。学校语法类别和具体功能通过规则内容说明，例如 `auxiliary.json` 同时包含动作阶段、授受、趋向和感情评价等规则。规则数组集中维护完整顺序；路径源文件分别承担显式条件、文言输入引用和谓语前缀继承。当前源目录共有 21 个 JSON 文件，日常编译直接读取其中 20 个；`adverbs/unidic_multi.json` 是资格整理资料。
 
-## 运行配置基准
+## 协议区段结构
 
-当前运行产物包含 21 个顶层字段、157 个 operator、95 组接续规则和 474 条路径。operator 默认及变体共引用 128 个 concept，均对应编译解说。
+编译后的 `readux.morphology-config.v1`（装入 `.rkpack` `l4_morphology` Msgpack 段）包含 21 个顶层区段；具体全量条目计数由私有仓真源或自建包决定，核心区段职责如下：
 
-| 区段 | 当前内容及职责 |
+| 区段 | 协议职责 |
 | --- | --- |
-| `schema`、`max_auxiliary_depth` | 协议版本；补助递归上限 8 |
-| `intrinsic_features` | conjugation、initial_alternation、final_alternation 三种原子特征 |
-| `operators`、`rule_metadata` | 157 份定义和对应执行元数据 |
-| `connection_types` | direct 88、connector 32、sequence 19、predicate 12、inflection 4、insertion 2 |
-| `connection_rules` | 95 组、474 条路径 |
-| `features`、`connections`、`sequences`、`predicate_links` | 分别为 51、54、32、12 条 |
-| `forms`、`input_recoveries` | 9 条活用形映射、1 条输入恢复 |
-| `classical_forms`、`classical_auxiliaries` | 5 个范式、32 条助动词 |
-| `insertion`、`insertion_positions` | 1 组成员白名单、4 组位置 |
-| `entity_classes`、`rule_tree` | 六类实体及六个规则树根节点 |
-| `presentation` | 10 个显示配置区段 |
-| `adverb_capabilities` | 2,595 个词元资格映射 |
+| `schema`、`max_auxiliary_depth` | 协议版本（`readux.morphology-config.v1`）；补助递归上限（默认 8） |
+| `intrinsic_features` | `conjugation`、`initial_alternation`、`final_alternation` 三种原子特征 |
+| `operators`、`rule_metadata` | operator 词条定义和对应执行元数据 |
+| `connection_types` | 按 `direct`、`connector`、`sequence`、`predicate`、`inflection`、`insertion` 归类的算子列表 |
+| `connection_rules` | 有序接续规则组与接续路径 `paths` |
+| `features`、`connections`、`sequences`、`predicate_links` | token 级特征、组链动作、连续词尾序列与谓语构式关联规则 |
+| `forms`、`input_recoveries` | 活用形标准化映射与特殊词形恢复 |
+| `classical_forms`、`classical_auxiliaries` | 文言用言范式与助动词条件 |
+| `insertion`、`insertion_positions` | 插入成分白名单与四组允许位置 |
+| `entity_classes`、`rule_tree` | 六类实体与规则树根节点 |
+| `presentation` | 句中展示与标签别名等显示配置区段 |
+| `adverb_capabilities` | 副词词元资格位映射 |
 
 原子特征与接续分类中的 inflection 分别维护。后者包含意向、条件、命令和文言词内活用 operator。
 
@@ -183,7 +183,7 @@ families 与 raw_form_labels 采用有序 `{prefix, label}` 数组，首个匹�
 
 ## 字段编排与限定集合
 
-本节的“限定集合”指当前编译器或消费代码支持的值；“编写约定”指本次为同类规则确定的维护规范。JSON 对象的字段顺序方便人工阅读，编译产物会按键名排序。各类规则的具体取值组合见[分类指南](morphology_rule_categories.md#各类规则的元数据组合)。
+本节的“限定集合”指当前编译器或消费代码支持的值；“编写约定”指同类规则的维护规范。JSON 对象的字段顺序方便人工阅读，编译产物会按键名排序。各类规则的具体取值组合维护于私有研发仓 `ReadUX-Studio/docs/language_analysis/morphology_rule_categories.md`。
 
 ### operator 条目的固定编排
 
@@ -222,7 +222,7 @@ families 与 raw_form_labels 采用有序 `{prefix, label}` 数组，首个匹�
 
 | 字段 | 类型、必填性与用途 | 编写约定及取值范围 |
 | --- | --- | --- |
-| `label` | 必填字符串；保存到本句 operator.label，参与步骤投影 | 简短中文功能名，采用[统一名称](morphology_display_conventions.md#名称与文字的编写约定) |
+| `label` | 必填字符串；保存到本句 operator.label，参与步骤投影 | 简短中文功能名，采用私有仓显示规范中的统一名称 |
 | `title` | 必填字符串；活用词条的用法标题及部分图节点文字 | 与 label 使用同一功能名称；具体用法依据已确认的证据细分 |
 | `concept` | 必填字符串；关联解说 | 引用已存在的 concept ID；编译检查有效功能摘要及例句 |
 | `prototype` | 必填字符串；默认日语形式 | 记录形式或构式原型；词内活用、通用插入等现有条目允许空串 |
@@ -318,7 +318,7 @@ predicate 的 `required_operators` 实际表示“后项必须含列表中的任
 
 `TokenPattern` 的模式键限定为 `equals`、`starts_with`、`contains`，字段键限定为 `pos`、`sub`、`detail`、`ctype`、`cform`、`lemma`、`base`、`surface`。模式之间、字段之间同时成立，同字段数组任选。空对象匹配任意 token；字段值空数组匹配零个值。字符串采用原始字段值，保留日文字符、大小写和全半角差别。
 
-`scope: inflection` 在 operator 起点等于链 anchor 时读取 state_after；普通路径读取 state_before。`group`、`label`、`steps` 是字符串，当前编译器没有规定显示词汇集合。本次规定的词类分组和条件写法见[前接规则编排](morphology_display_conventions.md#前接规则的编排)。
+`scope: inflection` 在 operator 起点等于链 anchor 时读取 state_after；普通路径读取 state_before。`group`、`label`、`steps` 是字符串，当前编译器没有规定显示词汇集合，具体词类分组与条件文案约定维护于私有仓 `ReadUX-Studio/docs/language_analysis/morphology_display_conventions.md`。
 
 ### 编译产生的字段与人工维护范围
 
@@ -326,34 +326,20 @@ operator 的 connection_rule 决定直接规则归属；编译器据此生成每
 
 文言输入的 `id` 与路径的 `input` 只在源文件使用。编译器复制 input 的 forms、ctype、exclude_ctype，按路径 categories 生成精确类别分支，并检查全部输入类别的覆盖一致性；运行 inputs 移除 id。谓语路径的 `predicate` 指向构式 kind，编译器沿该构式的 prefix 所属组复制完整 paths。`operators`、`source` 及派生条件由编译器生成。
 
-categories、forms、token 模式、接续功能和路径说明应表达同一前接许可。编译器核对文言派生与谓语继承的一致性；一般规则的语义一致性依赖内容审阅。已经确认的冲突见[待修订清单](morphology_display_conventions.md#现有不一致与修订清单)。
+categories、forms、token 模式、接续功能和路径说明应表达同一前接许可。编译器核对文言派生与谓语继承的一致性；一般规则的语义一致性依赖内容审阅。
 
-## 编译、更新与验证
+## 编译、校验与封装
 
-新增规则前先核实真实分词、词元、活用型、活用形及必要的 UD。修改所属 operator、识别规则及路径，关联 concept 和例句，再生成运行配置。新增输入类别时同步维护文言或显式路径的显示分支。
+公开仓提供通用编译器 [`build_morphology_config.py`](../../scripts/build_morphology_config.py)、一致性检查器 [`check_morphology_connections.py`](../../scripts/check_morphology_connections.py) 及统一知识包契约校验：
 
 ```powershell
-npm run morphology:build
-npm run morphology:check
+# 验证公开仓契约夹具与 .rkpack 编译器链路
+npm run pack:check
 ```
 
-build 生成配置并检查引用，内容相同时保留文件；check 在内存中编译并比较已保存产物的 UTF-8 字节。编译结果采用 LF、两空格缩进、固定顶层结构，对象键排序、数组顺序保留。Rust 类型和前端配置加载核对 v1 协议。
+私有全量规则源码的增量编译与双 Tier `.rkpack` 生成在 `ReadUX-Studio` 中通过 `python -X utf8 release/build_packs.py` 调度执行。编译结果采用 LF、两空格缩进、固定顶层结构，对象键排序、数组顺序保留，最终经 `build_knowledge_pack.py` 转为 Msgpack 与前端展示段。
 
-[check_morphology_connections.py](../../scripts/check_morphology_connections.py) 核对分类、唯一归属、路径、连接器、文言和谓语引用、概念摘要、例句及既有路径样例。该脚本检查资源关系，语言识别及范围判断由相应样例验证。
+## 相关文档索引
 
-修改执行规则后重新编译 Rust 服务，并生成受影响指南或书籍快照；仅修改展示配置时核对相应前端消费。指南局部更新及服务命令见[开发说明](../development.md#指南及书籍静态资源)。最终验证按修改范围选用现有 Rust、前端投影或真实例句入口。
-
-## 规则细节参考与待修订项
-
-规则分类、字段编排与显示规范分别维护在以下文档中，后续按实际输入核对修订内容与显示统一：
-
-| 主题 | 参考位置 | 后续工作 |
-| --- | --- | --- |
-| 规则细分类别 | [分类指南](morphology_rule_categories.md) | 依据各细类规范维护新增条目 |
-| 内部字段 | 本文“字段编排与限定集合” | 修改元数据时核对所属细类及识别、执行、路径三处条件 |
-| 规则名称及讲解 | [显示规范](morphology_display_conventions.md) | 按差异清单统一前接分组与说明文案 |
-| 前接规则与 D3 | [显示规范](morphology_display_conventions.md) | 处理 `steps` 文字依赖与 D3 排序，统一各投影入口 |
-| 输入条件差异 | [显示规范](morphology_display_conventions.md#现有差异与待修订清单) | 依真实分词核实 `すぎる`、否定条件、可能性等输入许可 |
-| 文言输入边界 | [分类指南](morphology_rule_categories.md#助动词按功能和前接细分) | 按来源字段补齐额外前接形式的依据说明 |
-
-后续阶段模块设计见 [L9](l9_unified_grammar_design_and_plan.md) 与 [L10](matching_usage.md)。
+- **公开引擎消费协议**：[L4 活用状态机](morphology.md)、[L6 词条与解说水合](entries.md)、[L9 统一句级语法解释](l9_unified_grammar_design_and_plan.md)、[L10 联合消歧与局部挂靠修复](system1.md)、[运行期资产包协议](../pack_format.md)。
+- **私有仓规则编审规范（`ReadUX-Studio/docs/language_analysis/`）**：`morphology_rule_categories.md`（19 类语法细分边界）、`morphology_rule_authoring_guide.md`（四层职责与维基式编写标准）、`morphology_cleaning_standard.md`（标杆模板与四维度验收标准）、`morphology_display_conventions.md`（规则名称统一与显示修订）。
