@@ -36,6 +36,7 @@ struct System1Inner {
     resolver: String,
     digest: String,
     repair: bool,
+    bidirectional_all: bool,
     source_path: Option<String>,
     pack_summary: Option<PackSummary>,
     error: Option<String>,
@@ -83,6 +84,7 @@ impl System1 {
             resolver: String::new(),
             digest: String::new(),
             repair: false,
+            bidirectional_all: false,
             source_path: target.map(|p| p.to_string_lossy().into_owned()),
             pack_summary: None,
             error: None,
@@ -93,6 +95,7 @@ impl System1 {
                     inner.resolver = m.resolver.clone();
                     inner.digest = m.digest.clone();
                     inner.repair = m.repair;
+                    inner.bidirectional_all = m.bidirectional_all();
                     inner.pack_summary = m.pack_summary.clone();
                     inner.model = Some(Mutex::new(m));
                 }
@@ -124,6 +127,7 @@ impl System1 {
             resolver: model.resolver.clone(),
             digest: model.digest.clone(),
             repair: model.repair,
+            bidirectional_all: model.bidirectional_all(),
             source_path: Some(path.to_string_lossy().into_owned()),
             pack_summary: model.pack_summary.clone(),
             error: None,
@@ -242,6 +246,9 @@ impl DisambiguationEngine for Execution<'_> {
     fn repair_enabled(&self) -> bool {
         self.system.repair
     }
+    fn wants_bidirectional_all(&self) -> bool {
+        self.system.bidirectional_all
+    }
     fn resolve(&mut self, s: &SentenceInput, points: &[DecisionPoint]) -> Vec<DecisionOutcome> {
         let Some(session) = &self.system.model else {
             return Vec::new();
@@ -322,11 +329,13 @@ impl BatchScorer {
         if points.is_empty() {
             return Ok(Vec::new());
         }
-        let want_bidir = self.model.supports_bidirectional() && points.iter().any(|p| {
-            readux_nlp::disambiguation::needs_bidirectional_context(
-                readux_nlp::disambiguation::target_layer_and_category(&p.target).1,
-            )
-        });
+        let want_bidir = self.model.bidirectional_all()
+            || (self.model.supports_bidirectional()
+                && points.iter().any(|p| {
+                    readux_nlp::disambiguation::needs_bidirectional_context(
+                        readux_nlp::disambiguation::target_layer_and_category(&p.target).1,
+                    )
+                }));
         let encoded = if want_bidir
             && ((sentence.previous_tokens.is_empty() && sentence.prev_sentence.as_deref().is_some_and(|s| !s.is_empty()))
                 || (sentence.next_tokens.is_empty() && sentence.next_sentence.as_deref().is_some_and(|s| !s.is_empty())))

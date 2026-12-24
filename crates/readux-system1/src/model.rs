@@ -11,6 +11,8 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+const SENSE_V3_META_DIM: usize = 16;
+
 #[derive(Deserialize)]
 struct Manifest {
     schema: String,
@@ -22,6 +24,12 @@ struct Manifest {
     entry_temperatures: HashMap<String, f32>,
     #[serde(default)]
     slot_biases: Vec<f32>,
+    #[serde(default)]
+    fallback_biases: Vec<f32>,
+    #[serde(default)]
+    hidden_size: Option<usize>,
+    #[serde(default)]
+    bidirectional_all: bool,
     #[serde(default)]
     cls_id: Option<i64>,
     #[serde(default)]
@@ -40,6 +48,11 @@ pub struct Model {
     temperatures: [f32; 2],
     entry_temperatures: HashMap<String, f32>,
     slot_biases: Vec<f32>,
+    fallback_biases: Vec<f32>,
+    sense_v3: bool,
+    sense_v4: bool,
+    hidden_size: usize,
+    bidirectional_all: bool,
     cls_id: i64,
     sep_id: Option<i64>,
     max_seq_len: usize,
@@ -50,25 +63,158 @@ pub struct Model {
 
 pub(super) struct Encoded {
     start: usize,
-    vectors: Vec<[f32; 256]>,
-    cls: [f32; 256],
+    hidden_size: usize,
+    vectors: Vec<Vec<f32>>,
+    upos: Vec<u8>,
+    deprel: Vec<u8>,
+    quote_depth: Vec<u8>,
+    cls: Vec<f32>,
 }
 
 impl Encoded {
-    fn pool(&self, [a, b]: [usize; 2]) -> Option<[f32; 256]> {
+    fn pool(&self, [a, b]: [usize; 2]) -> Option<Vec<f32>> {
         let rows = self
             .vectors
             .get(a.checked_sub(self.start)?..b.checked_sub(self.start)?)?;
         if rows.is_empty() {
             return None;
         }
-        let mut out = [0.; 256];
+        let d = self.hidden_size;
+        let inv = 1.0 / rows.len() as f32;
+        let mut out = vec![0.0f32; d];
         for row in rows {
             for (v, x) in out.iter_mut().zip(row) {
-                *v += x / rows.len() as f32;
+                *v += *x * inv;
             }
         }
         Some(out)
+    }
+
+    /// 构造与训练端 `build_student_v3_features` 逐位一致的 v3 特征（256d 为 2320 维）。
+    fn build_v3_features(
+        &self,
+        dep_range: [usize; 2],
+        head_range: Option<[usize; 2]>,
+    ) -> Option<Vec<f32>> {
+        let m = self.vectors.len();
+        let d_dim = self.hidden_size;
+        let a = dep_range[0].checked_sub(self.start)?;
+        let b = dep_range[1].checked_sub(self.start)?;
+        if a >= b || b > m {
+            return None;
+        }
+        let dep = self.pool(dep_range)?;
+        let (has_head, c, d_end, head) = match head_range {
+            Some(hr) => {
+                let hc = hr[0].checked_sub(self.start)?;
+                let hd = hr[1].checked_sub(self.start)?;
+                if hc >= hd || hd > m {
+                    return None;
+                }
+                (true, hc, hd, self.pool(hr)?)
+            }
+            None => (false, a, b, self.cls.clone()),
+        };
+        let zero = vec![0.0f32; d_dim];
+        let dep_l_ok = a > 0;
+        let dep_r_ok = b < m;
+        let head_l_ok = has_head && c > 0;
+        let head_r1_ok = has_head && d_end < m;
+        let head_r2_ok = has_head && (d_end + 1) < m;
+
+        let dep_l: &[f32] = if dep_l_ok { &self.vectors[a - 1] } else { &zero };
+        let dep_r: &[f32] = if dep_r_ok { &self.vectors[b] } else { &zero };
+        let head_l: &[f32] = if head_l_ok { &self.vectors[c - 1] } else { &zero };
+        let head_r1: &[f32] = if head_r1_ok { &self.vectors[d_end] } else { &zero };
+        let head_r2: &[f32] = if head_r2_ok { &self.vectors[d_end + 1] } else { &zero };
+
+        let rel = if has_head {
+            c as f32 - a as f32
+        } else {
+            0.0
+        };
+        let dep_u = self.upos.get(b - 1).copied().unwrap_or(0).min(15) as f32 / 15.0;
+        let head_u = if has_head {
+            self.upos.get(d_end - 1).copied().unwrap_or(0).min(15) as f32 / 15.0
+        } else {
+            0.0
+        };
+        let hr1_u = if head_r1_ok {
+            self.upos.get(d_end).copied().unwrap_or(0).min(15) as f32 / 15.0
+        } else {
+            0.0
+        };
+        let dep_dr = self.deprel.get(b - 1).copied().unwrap_or(0).min(23) as f32 / 23.0;
+        let m_f = m.max(1) as f32;
+
+        let meta: [f32; SENSE_V3_META_DIM] = [
+            if has_head { 1.0 } else { 0.0 },
+            if dep_l_ok { 1.0 } else { 0.0 },
+            if dep_r_ok { 1.0 } else { 0.0 },
+            if head_l_ok { 1.0 } else { 0.0 },
+            if head_r1_ok { 1.0 } else { 0.0 },
+            if head_r2_ok { 1.0 } else { 0.0 },
+            if has_head { (rel / 16.0).clamp(-1.0, 1.0) } else { 0.0 },
+            if has_head { rel.abs().ln_1p() / 4.0 } else { 0.0 },
+            (b - a).min(8) as f32 / 8.0,
+            if has_head { (d_end - c).min(8) as f32 / 8.0 } else { 0.0 },
+            a as f32 / m_f,
+            if has_head { c as f32 / m_f } else { 0.0 },
+            dep_u,
+            head_u,
+            hr1_u,
+            dep_dr,
+        ];
+
+        let mut out = Vec::with_capacity(d_dim * 9 + SENSE_V3_META_DIM);
+        out.extend_from_slice(&dep);
+        out.extend_from_slice(&head);
+        out.extend((0..d_dim).map(|i| dep[i] * head[i]));
+        out.extend_from_slice(&self.cls);
+        out.extend_from_slice(dep_l);
+        out.extend_from_slice(dep_r);
+        out.extend_from_slice(head_l);
+        out.extend_from_slice(head_r1);
+        out.extend_from_slice(head_r2);
+        out.extend_from_slice(&meta);
+        Some(out)
+    }
+
+    /// 构造 v4 `sense.onnx` 的单句四张量输入：`words [M, D]`、`m_struct [M, 3]` 与 `points [P, 6 + K]`。
+    fn build_v4_point_row(
+        &self,
+        dep_range: [usize; 2],
+        head_range: Option<[usize; 2]>,
+        fallback_idx: Option<usize>,
+        legal_slots: &[usize],
+    ) -> Option<Vec<i64>> {
+        let m = self.vectors.len();
+        let a = dep_range[0].checked_sub(self.start)?;
+        let b = dep_range[1].checked_sub(self.start)?;
+        if a >= b || b > m {
+            return None;
+        }
+        let (has_head, c, d_end) = match head_range {
+            Some(hr) => {
+                let hc = hr[0].checked_sub(self.start)?;
+                let hd = hr[1].checked_sub(self.start)?;
+                if hc >= hd || hd > m {
+                    return None;
+                }
+                (1i64, hc, hd)
+            }
+            None => (0i64, a, b),
+        };
+        let fb = fallback_idx.map_or(-1i64, |v| v as i64);
+        let mut row = Vec::with_capacity(6 + legal_slots.len());
+        row.push(a as i64);
+        row.push(b as i64);
+        row.push(c as i64);
+        row.push(d_end as i64);
+        row.push(has_head);
+        row.push(fb);
+        row.extend(legal_slots.iter().map(|&s| s as i64));
+        Some(row)
     }
 }
 
@@ -248,9 +394,14 @@ impl Model {
             .enumerate()
             .map(|(i, k)| (k, i))
             .collect();
-        let modern = manifest.schema == "readux.system1.modernbert.v2";
+        let sense_v4 = manifest.schema == "readux.system1.modernbert.v4";
+        let sense_v3 = manifest.schema == "readux.system1.modernbert.v3";
+        let modern = sense_v4 || sense_v3 || manifest.schema == "readux.system1.modernbert.v2";
+        let hidden_size = manifest.hidden_size.unwrap_or(256);
         if (!modern && manifest.schema != "readux.system1.rope8.v1")
+            || !(64..=2048).contains(&hidden_size)
             || (!manifest.slot_biases.is_empty() && manifest.slot_biases.len() != count)
+            || (!manifest.fallback_biases.is_empty() && manifest.fallback_biases.len() != count)
             || !manifest.resolver_id.starts_with("sys1:")
             || count == 0
             || count > SLOT_COUNT
@@ -318,6 +469,11 @@ impl Model {
             temperatures,
             entry_temperatures: manifest.entry_temperatures,
             slot_biases: manifest.slot_biases,
+            fallback_biases: manifest.fallback_biases,
+            sense_v3,
+            sense_v4,
+            hidden_size,
+            bidirectional_all: manifest.bidirectional_all,
             cls_id,
             sep_id,
             max_seq_len,
@@ -330,6 +486,10 @@ impl Model {
 
     pub(super) fn supports_bidirectional(&self) -> bool {
         self.sep_id.is_some()
+    }
+
+    pub(super) fn bidirectional_all(&self) -> bool {
+        self.bidirectional_all && self.sep_id.is_some()
     }
 
     pub(super) fn encode(&mut self, s: &SentenceInput) -> Result<Encoded> {
@@ -441,28 +601,43 @@ impl Model {
             let input: Vec<i64> = seq.into_iter().flatten().collect();
             (input, spans, offset)
         };
+        let d = self.hidden_size;
         let len = input.len() / 4;
         let tensor = Tensor::from_array(([1, len, 4], input)).map_err(err)?;
         let out = self.encoder.run(ort::inputs![tensor]).map_err(err)?;
         let (shape, hidden) = out[0].try_extract_tensor::<f32>().map_err(err)?;
-        if **shape != [1, len as i64, 256] {
-            return Err("编码器输出维度不符".into());
+        if **shape != [1, len as i64, d as i64] {
+            return Err(format!("编码器输出维度不符（期望 {d}）"));
         }
-        let mut vectors = Vec::new();
+        let n_morphemes = spans.len();
+        let mut vectors = Vec::with_capacity(n_morphemes);
         for span in spans {
-            let mut vec = [0.; 256];
-            let n = span.len() as f32;
+            let mut vec = vec![0.0f32; d];
+            let inv = 1.0 / span.len() as f32;
             for j in span {
-                for k in 0..256 {
-                    vec[k] += hidden[(offset + j) * 256 + k] / n;
+                let row_off = (offset + j) * d;
+                for k in 0..d {
+                    vec[k] += hidden[row_off + k] * inv;
                 }
             }
             vectors.push(vec);
         }
+        let upos: Vec<u8> = s.tokens.iter().take(n_morphemes).map(|t| t.upos).collect();
+        let deprel: Vec<u8> = s.tokens.iter().take(n_morphemes).map(|t| t.deprel).collect();
+        let quote_depth: Vec<u8> = s
+            .tokens
+            .iter()
+            .take(n_morphemes)
+            .map(|t| t.quote_depth)
+            .collect();
         Ok(Encoded {
             start: s.morpheme_start,
+            hidden_size: d,
             vectors,
-            cls: hidden[..256].try_into().unwrap(),
+            upos,
+            deprel,
+            quote_depth,
+            cls: hidden[..d].to_vec(),
         })
     }
 
@@ -472,6 +647,10 @@ impl Model {
         points: &[&DecisionPoint],
     ) -> Result<Vec<DecisionOutcome>> {
         let attachment = points[0].kind == DecisionKind::RepairAttachment;
+        if !attachment && self.sense_v4 {
+            return self.score_v4(enc, points);
+        }
+        let d_dim = self.hidden_size;
         let mut data = Vec::<f32>::new();
         let mut rows = Vec::new();
         for &p in points {
@@ -487,11 +666,11 @@ impl Model {
                 else {
                     continue;
                 };
-                let start = data.len() / 512;
+                let start = data.len() / (d_dim * 2);
                 rows.push((p, None, (start..start + heads.len()).collect::<Vec<_>>()));
                 for head in heads {
-                    data.extend(dep);
-                    data.extend(head);
+                    data.extend_from_slice(&dep);
+                    data.extend_from_slice(&head);
                 }
             } else {
                 let Some(slots) = p
@@ -502,28 +681,39 @@ impl Model {
                 else {
                     continue;
                 };
-                let head = match p.head_morpheme_range {
-                    Some(r) => match enc.pool(r) {
-                        Some(v) => v,
-                        None => continue,
-                    },
-                    None => enc.cls,
-                };
-                let row_idx = rows.len();
-                rows.push((p, Some(row_idx), slots));
-                data.extend(dep);
-                data.extend(head);
-                data.extend((0..256).map(|i| dep[i] * head[i]));
-                data.extend(enc.cls);
+                if self.sense_v3 {
+                    let Some(feat) = enc.build_v3_features(p.dep_morpheme_range, p.head_morpheme_range) else {
+                        continue;
+                    };
+                    let row_idx = rows.len();
+                    rows.push((p, Some(row_idx), slots));
+                    data.extend_from_slice(&feat);
+                } else {
+                    let head = match p.head_morpheme_range {
+                        Some(r) => match enc.pool(r) {
+                            Some(v) => v,
+                            None => continue,
+                        },
+                        None => enc.cls.clone(),
+                    };
+                    let row_idx = rows.len();
+                    rows.push((p, Some(row_idx), slots));
+                    data.extend_from_slice(&dep);
+                    data.extend_from_slice(&head);
+                    data.extend((0..d_dim).map(|i| dep[i] * head[i]));
+                    data.extend_from_slice(&enc.cls);
+                }
             }
         }
         if rows.is_empty() {
             return Ok(Vec::new());
         }
         let (session, width) = if attachment {
-            (&mut self.attachment, 512)
+            (&mut self.attachment, d_dim * 2)
+        } else if self.sense_v3 {
+            (&mut self.sense, d_dim * 9 + SENSE_V3_META_DIM)
         } else {
-            (&mut self.sense, 1024)
+            (&mut self.sense, d_dim * 4)
         };
         let n = data.len() / width;
         let tensor = Tensor::from_array(([n, width], data)).map_err(err)?;
@@ -551,11 +741,18 @@ impl Model {
                         .copied()
                         .unwrap_or(temperature)
                 };
-                let logit = |j: usize| {
-                    if attachment || self.slot_biases.is_empty() {
+                let logit = |j: usize, is_fb: bool| {
+                    if attachment {
                         logits[j]
                     } else {
-                        logits[j] + self.slot_biases[j % cols]
+                        let slot = j % cols;
+                        let sb = self.slot_biases.get(slot).copied().unwrap_or(0.0);
+                        let fb = if is_fb {
+                            self.fallback_biases.get(slot).copied().unwrap_or(0.0)
+                        } else {
+                            0.0
+                        };
+                        logits[j] + sb + fb
                     }
                 };
                 let indices: Vec<usize> = match row_idx {
@@ -563,18 +760,146 @@ impl Model {
                     None => slots,
                 };
                 // 仅取合法槽位，减去局部最大值后归一化。
-                let max = indices
+                let max = p
+                    .options
                     .iter()
-                    .map(|&j| logit(j))
+                    .zip(&indices)
+                    .map(|(v, &j)| logit(j, v.is_fallback))
                     .fold(f32::NEG_INFINITY, f32::max);
                 let mut scores: Vec<_> = p
                     .options
                     .iter()
                     .zip(indices)
-                    .map(|(v, j)| (v.option_id.clone(), ((logit(j) - max) / temperature).exp()))
+                    .map(|(v, j)| (v.option_id.clone(), ((logit(j, v.is_fallback) - max) / temperature).exp()))
                     .collect();
                 let sum = scores.iter().map(|x| x.1).sum::<f32>();
                 if !sum.is_finite() {
+                    return None;
+                }
+                for (_, v) in &mut scores {
+                    *v /= sum;
+                }
+                let (id, confidence) = scores.iter().max_by(|a, b| a.1.total_cmp(&b.1))?.clone();
+                Some(DecisionOutcome {
+                    decision_id: p.decision_id.clone(),
+                    selected_option_id: id,
+                    confidence,
+                    option_scores: scores,
+                    resolved_by: self.resolver.clone(),
+                })
+            })
+            .collect())
+    }
+
+    fn score_v4(&mut self, enc: &Encoded, points: &[&DecisionPoint]) -> Result<Vec<DecisionOutcome>> {
+        let m = enc.vectors.len();
+        let d = enc.hidden_size;
+        if m == 0 {
+            return Ok(Vec::new());
+        }
+        let mut valid_rows: Vec<(&DecisionPoint, Vec<usize>, Vec<i64>)> = Vec::new();
+        let mut max_k = 0usize;
+        for &p in points {
+            let Some(slots) = p
+                .options
+                .iter()
+                .map(|v| self.slots.get(v.global_slot_key.as_ref()?).copied())
+                .collect::<Option<Vec<_>>>()
+            else {
+                continue;
+            };
+            if slots.is_empty() {
+                continue;
+            }
+            let fb_idx = p.options.iter().position(|v| v.is_fallback);
+            let Some(pt_row) =
+                enc.build_v4_point_row(p.dep_morpheme_range, p.head_morpheme_range, fb_idx, &slots)
+            else {
+                continue;
+            };
+            max_k = max_k.max(slots.len());
+            valid_rows.push((p, slots, pt_row));
+        }
+        if valid_rows.is_empty() || max_k == 0 {
+            return Ok(Vec::new());
+        }
+
+        let n_pts = valid_rows.len();
+        let cols_in = 6 + max_k;
+        let mut pts_flat = vec![-1i64; n_pts * cols_in];
+        for (ri, (_, _, pt_row)) in valid_rows.iter().enumerate() {
+            pts_flat[ri * cols_in..ri * cols_in + pt_row.len()].copy_from_slice(pt_row);
+        }
+
+        let mut words_flat = Vec::with_capacity(m * d);
+        for v in &enc.vectors {
+            words_flat.extend_from_slice(v);
+        }
+        let mut ms_flat = Vec::with_capacity(m * 3);
+        for i in 0..m {
+            ms_flat.push(enc.upos.get(i).copied().unwrap_or(0) as i64);
+            ms_flat.push(enc.deprel.get(i).copied().unwrap_or(0) as i64);
+            ms_flat.push(enc.quote_depth.get(i).copied().unwrap_or(0) as i64);
+        }
+
+        let t_words = Tensor::from_array(([m, d], words_flat)).map_err(err)?;
+        let t_cls = Tensor::from_array(([1, d], enc.cls.clone())).map_err(err)?;
+        let t_ms = Tensor::from_array(([m, 3], ms_flat)).map_err(err)?;
+        let t_pts = Tensor::from_array(([n_pts, cols_in], pts_flat)).map_err(err)?;
+
+        let out = self
+            .sense
+            .run(ort::inputs![
+                "words" => t_words,
+                "cls" => t_cls,
+                "m_struct" => t_ms,
+                "points" => t_pts,
+            ])
+            .map_err(err)?;
+        let (shape, logits) = out[0].try_extract_tensor::<f32>().map_err(err)?;
+        if shape.len() != 2 || shape[0] as usize != n_pts || (shape[1] as usize) < max_k {
+            return Err("v4 分类头输出形状不符".into());
+        }
+        let out_cols = shape[1] as usize;
+        let default_temp = self.temperatures[0];
+
+        Ok(valid_rows
+            .into_iter()
+            .enumerate()
+            .filter_map(|(ri, (p, slots, _))| {
+                let temperature = p
+                    .options
+                    .first()?
+                    .global_slot_key
+                    .as_ref()?
+                    .split_once("::")
+                    .and_then(|(entry, _)| self.entry_temperatures.get(entry))
+                    .copied()
+                    .unwrap_or(default_temp);
+                let row_off = ri * out_cols;
+                let max = slots
+                    .iter()
+                    .enumerate()
+                    .map(|(k, &slot)| {
+                        let sb = self.slot_biases.get(slot).copied().unwrap_or(0.0);
+                        logits[row_off + k] + sb
+                    })
+                    .fold(f32::NEG_INFINITY, f32::max);
+                let mut scores: Vec<_> = p
+                    .options
+                    .iter()
+                    .zip(&slots)
+                    .enumerate()
+                    .map(|(k, (v, &slot))| {
+                        let sb = self.slot_biases.get(slot).copied().unwrap_or(0.0);
+                        (
+                            v.option_id.clone(),
+                            ((logits[row_off + k] + sb - max) / temperature).exp(),
+                        )
+                    })
+                    .collect();
+                let sum = scores.iter().map(|x| x.1).sum::<f32>();
+                if !sum.is_finite() || sum <= 0.0 {
                     return None;
                 }
                 for (_, v) in &mut scores {
@@ -754,5 +1079,82 @@ mod dylib_tests {
         assert!(err.contains("encoder") || err.contains("缺失"), "实际报错：{err}");
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn v3_features_match_layout_and_boundaries() {
+        let mut v0 = vec![0.0f32; 256];
+        let mut v1 = vec![0.0f32; 256];
+        let mut v2 = vec![0.0f32; 256];
+        let mut v3 = vec![0.0f32; 256];
+        let mut cls = vec![0.0f32; 256];
+        v0[0] = 1.0;
+        v1[0] = 2.0;
+        v2[0] = 3.0;
+        v3[0] = 4.0;
+        cls[0] = 9.0;
+        let enc = Encoded {
+            start: 10,
+            hidden_size: 256,
+            vectors: vec![v0, v1, v2, v3],
+            upos: vec![0, 4, 11, 1],
+            deprel: vec![2, 5, 0, 7],
+            quote_depth: vec![0, 1, 0, 0],
+            cls,
+        };
+        let feat = enc.build_v3_features([10, 11], Some([11, 12])).unwrap();
+        assert_eq!(feat.len(), 256 * 9 + SENSE_V3_META_DIM);
+        assert_eq!(feat[0], 1.0);
+        assert_eq!(feat[256], 2.0);
+        assert_eq!(feat[512], 2.0);
+        assert_eq!(feat[768], 9.0);
+        assert_eq!(feat[1024], 0.0);
+        assert_eq!(feat[1280], 2.0);
+        assert_eq!(feat[1536], 1.0);
+        assert_eq!(feat[1792], 3.0);
+        assert_eq!(feat[2048], 4.0);
+        let meta = &feat[2304..2320];
+        assert_eq!(meta[0], 1.0);
+        assert_eq!(meta[1], 0.0);
+        assert_eq!(meta[2], 1.0);
+        assert_eq!(meta[3], 1.0);
+        assert_eq!(meta[4], 1.0);
+        assert_eq!(meta[5], 1.0);
+        assert!((meta[6] - 1.0 / 16.0).abs() < 1e-6);
+        assert!((meta[7] - (2.0f32.ln() / 4.0)).abs() < 1e-6);
+        assert!((meta[12] - 0.0).abs() < 1e-6);
+        assert!((meta[13] - 4.0 / 15.0).abs() < 1e-6);
+        assert!((meta[14] - 11.0 / 15.0).abs() < 1e-6);
+        assert!((meta[15] - 2.0 / 23.0).abs() < 1e-6);
+
+        let feat_nh = enc.build_v3_features([10, 11], None).unwrap();
+        assert_eq!(feat_nh[256], 9.0);
+        assert_eq!(feat_nh[1792], 0.0);
+        assert_eq!(feat_nh[2304], 0.0);
+        assert_eq!(feat_nh[2304 + 14], 0.0);
+    }
+
+    #[test]
+    fn v4_point_row_supports_dynamic_hidden_size_and_boundaries() {
+        let enc = Encoded {
+            start: 5,
+            hidden_size: 384,
+            vectors: vec![vec![0.5f32; 384]; 6],
+            upos: vec![0, 4, 2, 11, 1, 0],
+            deprel: vec![1, 2, 3, 4, 5, 6],
+            quote_depth: vec![0, 0, 1, 1, 0, 0],
+            cls: vec![1.0f32; 384],
+        };
+        let row = enc
+            .build_v4_point_row([6, 8], Some([9, 10]), Some(1), &[34, 35, 36])
+            .unwrap();
+        assert_eq!(row, vec![1, 3, 4, 5, 1, 1, 34, 35, 36]);
+
+        let row_nh = enc
+            .build_v4_point_row([5, 6], None, None, &[0, 1])
+            .unwrap();
+        assert_eq!(row_nh, vec![0, 1, 0, 1, 0, -1, 0, 1]);
+
+        assert!(enc.build_v4_point_row([10, 12], None, None, &[0]).is_none());
     }
 }

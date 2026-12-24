@@ -2282,3 +2282,181 @@ fn suppressions_and_compiled_expr_primitives_work_end_to_end() {
         Some("modification.adverbial_direct")
     );
 }
+
+#[test]
+fn collects_aux_and_connective_chain_l4_ops_for_pred_has_op() {
+    let text = "君に守ってもらう";
+    let specs: &[(&str, &str, &str, &str, UdPos)] = &[
+        ("君", "代名詞", "一般", "君", UdPos::Pron),
+        ("に", "助詞", "格助詞", "に", UdPos::Adp),
+        ("守っ", "動詞", "一般", "守る", UdPos::Verb),
+        ("て", "助詞", "接続助詞", "て", UdPos::Sconj),
+        ("もらう", "動詞", "非自立可能", "貰う", UdPos::Verb),
+    ];
+    let mut pts = Vec::new();
+    let mut mts = Vec::new();
+    let mut tis = Vec::new();
+    let mut c = 0usize;
+    for (i, (surf, p0, p1, lem, ud)) in specs.iter().enumerate() {
+        let (pt, mt) = tok(i, surf, c, p0, p1, lem);
+        tis.push(TokenIdentity {
+            morpheme_index: i,
+            ginza_token_id: None,
+            char_range: mt.char_range,
+            bunsetu_position: None,
+            bunsetu_bi_label: None,
+            norm_form: None,
+            identity: GrammaticalIdentity::observed(*ud, None, vec![]),
+        });
+        c = mt.char_range[1];
+        pts.push(pt);
+        mts.push(mt);
+    }
+    let morph = MorphologyArtifact {
+        schema: crate::morphology::SCHEMA.into(),
+        chains: vec![MorphologyChain {
+            adverb_capabilities: None,
+            chain_id: "c_aux".into(),
+            anchor_morpheme: 4,
+            anchor_range: [5, 8],
+            morpheme_range: [4, 5],
+            char_range: [5, 8],
+            role: MorphologyRole::Lexical,
+            base_lexeme: "もらう".into(),
+            surface_form: "もらう".into(),
+            dictionary_form: "もらう".into(),
+            lemma_form: "貰う".into(),
+            lookup_form: "もらう".into(),
+            display_form: "もらう".into(),
+            parent_chain_id: None,
+            source_ranges: vec![[5, 8]],
+            operators: vec![MorphologyOperator {
+                operator_id: "c_aux:op1".into(),
+                kind: "te_morau".into(),
+                source_morpheme_range: [4, 5],
+                char_range: [5, 8],
+                output_state: String::new(),
+                input_state: String::new(),
+                concept_id: "te_morau".into(),
+                confidence: 1.0,
+                evidence: vec![],
+                candidates: vec![],
+                label: "てもらう".into(),
+                description: String::new(),
+                state_before: MorphologyState::default(),
+                state_after: MorphologyState::default(),
+                normalized_form: None,
+                stage: String::new(),
+                executor: String::new(),
+                rule_group: String::new(),
+                input_category: String::new(),
+                output_category: String::new(),
+                terminal_mode: String::new(),
+                order_rank: 0,
+                connection: None,
+            }],
+            connection_forms: vec![],
+            evidence: vec![],
+            morpheme_indices: vec![4],
+            final_state: MorphologyState::default(),
+            core_morpheme_indices: vec![4],
+            query_forms: vec![],
+            source_evidence: vec![],
+            status: "observed".into(),
+            terminal: false,
+        }],
+        occurrences: vec![],
+        diagnostics: vec![],
+    };
+
+    let b0 = NormalizedBunsetsu {
+        id: "b0".into(),
+        char_range: [0, 2],
+        morpheme_indices: vec![0, 1],
+        ginza_token_ids: vec![],
+        head_morpheme_range: [0, 1],
+        head_morpheme_indices: vec![0],
+        head_chain_id: None,
+        head_identity: GrammaticalIdentity::observed(UdPos::Pron, None, vec![]),
+        attachments: BunsetsuAttachments {
+            case_morpheme_indices: vec![1],
+            ..Default::default()
+        },
+        is_predicate: false,
+        dep_target_bunsetsu_id: Some("b1".into()),
+        dep_label: Some("obl".into()),
+        adjustments: vec![],
+        status: AnalysisStatus::Observed,
+    };
+    let cr = BasicCaseRelation {
+        id: "cr_te_morau".into(),
+        argument_bunsetsu_id: "b0".into(),
+        argument_phrase_id: None,
+        argument_char_range: [0, 1],
+        marker_surface: "に".into(),
+        marker_morpheme_indices: vec![1],
+        marker_kind: BasicCaseMarkerKind::SimpleCase,
+        role: BasicArgumentRole::IndirectTarget,
+        predicate_bunsetsu_id: Some("b1".into()),
+        clause_id: None,
+        entity_label: None,
+        evidence: vec![],
+        status: AnalysisStatus::Observed,
+    };
+
+    // 分别验证「てもらう」位于 auxiliary_morpheme_indices 与 connective_morpheme_indices 时均可命中 agent_passive
+    for (aux_idx, conn_idx) in [(vec![4], vec![3]), (vec![], vec![3, 4])] {
+        let b1 = NormalizedBunsetsu {
+            id: "b1".into(),
+            char_range: [2, 8],
+            morpheme_indices: vec![2, 3, 4],
+            ginza_token_ids: vec![],
+            head_morpheme_range: [2, 4],
+            head_morpheme_indices: vec![2],
+            head_chain_id: None,
+            head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, vec![]),
+            attachments: BunsetsuAttachments {
+                auxiliary_morpheme_indices: aux_idx,
+                connective_morpheme_indices: conn_idx,
+                ..Default::default()
+            },
+            is_predicate: true,
+            dep_target_bunsetsu_id: None,
+            dep_label: Some("root".into()),
+            adjustments: vec![],
+            status: AnalysisStatus::Observed,
+        };
+        let phrase = PhraseArtifact {
+            schema: crate::phrase::SCHEMA.into(),
+            token_identities: tis.clone(),
+            bunsetsu: vec![b0.clone(), b1],
+            case_relations: vec![cr.clone()],
+            ..PhraseArtifact::default()
+        };
+        let mut custom_ni = crate::construction::builtin_relation_rules()
+            .iter()
+            .find(|r| r.id == "r1.case.ni")
+            .cloned()
+            .unwrap();
+        let expr = "pred.l4_has_op in ['te_morau', 'te_itadaku'] & arg.pos == 'PRON'";
+        let mut branch = custom_ni.sense_branches[0].clone();
+        branch.id = Some("b.ni.test_te_morau".into());
+        branch.when = Some(expr.into());
+        branch.compiled_when = Some(crate::construction::expr::compile_expr(expr).unwrap());
+        branch.sense_id = Some("agent_passive".into());
+        branch.short_label = Some("主体".into());
+        custom_ni.sense_branches.insert(0, branch);
+        let rels = build_relation_explanations(
+            text,
+            &pts,
+            &mts,
+            &morph,
+            &phrase,
+            &[],
+            &[custom_ni],
+        );
+        assert_eq!(rels.len(), 1);
+        assert_eq!(rels[0].short_label, "主体");
+        assert!(rels[0].evidence.iter().any(|e| e == "branch:agent_passive"));
+    }
+}

@@ -20,6 +20,9 @@ pub trait DisambiguationEngine {
     fn repair_enabled(&self) -> bool {
         false
     }
+    fn wants_bidirectional_all(&self) -> bool {
+        false
+    }
 }
 
 pub struct NoOpDisambiguationEngine;
@@ -207,9 +210,10 @@ impl<'a> Pipeline<'a> {
         let mut option_indices: Vec<usize> = Vec::new();
         for batch in points.chunk_by_mut(|a, b| a.logical_sentence_idx == b.logical_sentence_idx) {
             let i = batch[0].logical_sentence_idx;
-            let want_bidir = batch
-                .iter()
-                .any(|p| needs_bidirectional_context(target_layer_and_category(&p.target).1));
+            let want_bidir = self.engine.wants_bidirectional_all()
+                || batch
+                    .iter()
+                    .any(|p| needs_bidirectional_context(target_layer_and_category(&p.target).1));
             if want_bidir {
                 if self.artifact.sentences[i].previous_tokens.is_empty() && i > 0 {
                     let prev_toks = &self.artifact.sentences[i - 1].tokens;
@@ -608,6 +612,6 @@ mod tests {
 pub fn needs_bidirectional_context(category: &str) -> bool {
     matches!(
         category,
-        "relation.case.ha" | "relation.case.mo" | "passive_potential"
+        "relation.case.ha" | "relation.case.mo" | "passive_potential" | "L4.passive_potential"
     ) || category.starts_with("mgroup.")
 }
