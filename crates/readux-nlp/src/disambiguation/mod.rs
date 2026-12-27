@@ -143,6 +143,14 @@ impl<'a> Pipeline<'a> {
                 .iter()
                 .collect::<String>()
         };
+        let sentence_texts: Vec<String> = sentences.iter().map(extract).collect();
+        let pred_absent_flags: Vec<bool> = sentences
+            .iter()
+            .map(|s| {
+                !bs.iter()
+                    .any(|b| b.is_predicate && s.bunsetsu_ids.contains(&b.id))
+            })
+            .collect();
         for (i, s) in sentences.iter().enumerate() {
             let start = ms.partition_point(|m| m.char_range[1] <= s.char_range[0]);
             let end = ms.partition_point(|m| m.char_range[0] < s.char_range[1]);
@@ -158,24 +166,35 @@ impl<'a> Pipeline<'a> {
                     reading: ms[j].reading.clone(),
                 })
                 .collect::<Vec<_>>();
-            let pred_absent = !bs
-                .iter()
-                .any(|b| b.is_predicate && s.bunsetsu_ids.contains(&b.id));
-            let previous_tokens = if pred_absent || s.char_range[1] - s.char_range[0] < 15 {
+            let pred_absent = pred_absent_flags[i];
+            // 跨越 `\n\n` 且相邻物理句表现为独立短标题行时，不将其作为前后句上下文混入。
+            let prev_is_standalone_heading = i > 0
+                && crosses_paragraph_break(&chars, sentences[i - 1].char_range[1], s.char_range[0])
+                && is_standalone_short_heading(&sentence_texts[i - 1], pred_absent_flags[i - 1]);
+            let next_is_standalone_heading = i + 1 < sentences.len()
+                && crosses_paragraph_break(&chars, s.char_range[1], sentences[i + 1].char_range[0])
+                && is_standalone_short_heading(&sentence_texts[i + 1], pred_absent_flags[i + 1]);
+            let previous_tokens = if !prev_is_standalone_heading
+                && (pred_absent || s.char_range[1] - s.char_range[0] < 15)
+            {
                 self.artifact
                     .sentences
                     .last()
-                    .map(|p| p.tokens[p.tokens.len().saturating_sub(32)..].to_vec())
+                    .map(|p| p.tokens[p.tokens.len().saturating_sub(64)..].to_vec())
                     .unwrap_or_default()
             } else {
                 Vec::new()
             };
             let input = SentenceInput {
                 logical_sentence_idx: i,
-                sentence_text: extract(s),
+                sentence_text: sentence_texts[i].clone(),
                 sentence_char_start: s.char_range[0],
-                prev_sentence: i.checked_sub(1).map(|k| extract(&sentences[k])),
-                next_sentence: sentences.get(i + 1).map(extract),
+                prev_sentence: (!prev_is_standalone_heading)
+                    .then(|| i.checked_sub(1).map(|k| sentence_texts[k].clone()))
+                    .flatten(),
+                next_sentence: (!next_is_standalone_heading)
+                    .then(|| sentence_texts.get(i + 1).cloned())
+                    .flatten(),
                 previous_tokens,
                 next_tokens: Vec::new(),
                 morpheme_start: start,
@@ -215,13 +234,18 @@ impl<'a> Pipeline<'a> {
                     .iter()
                     .any(|p| needs_bidirectional_context(target_layer_and_category(&p.target).1));
             if want_bidir {
-                if self.artifact.sentences[i].previous_tokens.is_empty() && i > 0 {
+                // 仅当 prev_sentence / next_sentence 未被独立短标题隔离时才补充双向词元窗。
+                if self.artifact.sentences[i].previous_tokens.is_empty()
+                    && i > 0
+                    && self.artifact.sentences[i].prev_sentence.is_some()
+                {
                     let prev_toks = &self.artifact.sentences[i - 1].tokens;
-                    let tail = prev_toks[prev_toks.len().saturating_sub(32)..].to_vec();
+                    let tail = prev_toks[prev_toks.len().saturating_sub(64)..].to_vec();
                     self.artifact.sentences[i].previous_tokens = tail;
                 }
                 if self.artifact.sentences[i].next_tokens.is_empty()
                     && i + 1 < self.artifact.sentences.len()
+                    && self.artifact.sentences[i].next_sentence.is_some()
                 {
                     let next_toks = &self.artifact.sentences[i + 1].tokens;
                     let head = next_toks[..next_toks.len().min(32)].to_vec();
@@ -331,7 +355,7 @@ impl<'a> Pipeline<'a> {
                     DecisionKind::RepairAttachment => 0.90,
                 };
                 let qualified = outcome.as_ref().is_some_and(|o| o.confidence >= threshold);
-                let tier = if outcome.as_ref().is_some_and(|o| o.confidence < 0.85)
+                let tier = if outcome.as_ref().is_some_and(|o| o.confidence < threshold)
                     && (point.quote_depth >= 2
                         || input.pred_absent
                         || (input.tokens.len() > 64 && input.nested_coordination))
@@ -353,6 +377,37 @@ impl<'a> Pipeline<'a> {
         }
         first..self.artifact.decisions.len()
     }
+}
+
+/// 判断两个相邻物理句的字符间隙中是否跨越段落空行（至少两个换行符 `\n\n`）。
+fn crosses_paragraph_break(chars: &[char], prev_end: usize, next_start: usize) -> bool {
+    if prev_end >= next_start || next_start > chars.len() {
+        return false;
+    }
+    chars[prev_end..next_start]
+        .iter()
+        .filter(|&&c| c == '\n')
+        .count()
+        >= 2
+}
+
+/// 判断文本片段是否表现为独立短标题行（无句末标点、非对话引号、较短且通常无谓语）。
+fn is_standalone_short_heading(text: &str, pred_absent: bool) -> bool {
+    let trimmed = text.trim();
+    if trimmed.is_empty() || trimmed.contains('\n') {
+        return false;
+    }
+    let char_len = trimmed.chars().count();
+    if char_len > 24 {
+        return false;
+    }
+    if trimmed.starts_with(['「', '『']) {
+        return false;
+    }
+    if trimmed.ends_with(['。', '！', '？', '!', '?', '、', '，', ',', '」', '』', '…', '.']) {
+        return false;
+    }
+    pred_absent || char_len <= 16
 }
 
 /// 规范化句文本：压缩连续空白为单个空格，与数据集句级去重口径一致。
@@ -605,6 +660,283 @@ mod tests {
         assert_eq!(p1.anchor_id, p3.anchor_id);
         assert_ne!(p1.analysis_sig, p3.analysis_sig);
         assert_ne!(p1.decision_id, p3.decision_id);
+    }
+
+    struct FixedConfidenceEngine {
+        confidence: f32,
+        bidir_all: bool,
+    }
+
+    impl DisambiguationEngine for FixedConfidenceEngine {
+        fn resolve(
+            &mut self,
+            _sentence: &SentenceInput,
+            points: &[DecisionPoint],
+        ) -> Vec<DecisionOutcome> {
+            points
+                .iter()
+                .map(|p| DecisionOutcome {
+                    decision_id: p.decision_id.clone(),
+                    selected_option_id: p.options[0].option_id.clone(),
+                    confidence: self.confidence,
+                    option_scores: Vec::new(),
+                    resolved_by: "test".into(),
+                })
+                .collect()
+        }
+
+        fn wants_bidirectional_all(&self) -> bool {
+            self.bidir_all
+        }
+    }
+
+    #[test]
+    fn repair_attachment_escalates_in_085_to_090_band() {
+        let mut engine = FixedConfidenceEngine {
+            confidence: 0.87,
+            bidir_all: false,
+        };
+        let mut pipeline = Pipeline::new(&mut engine);
+        let mut s = sample_sentence(0, "静かな朝");
+        s.pred_absent = true;
+        pipeline.artifact.sentences = vec![s];
+
+        let mut pt = sample_point(0, ["head_b:1:obl", "head_b:2:obl"]);
+        pt.kind = DecisionKind::RepairAttachment;
+        pt.target = DecisionTarget::L7Attachment {
+            bunsetsu_id: "nb0".into(),
+            bunsetsu_idx: 0,
+            dep_head_morpheme_idx: 0,
+            current_head_bunsetsu_idx: 1,
+            current_head_morpheme_idx: 1,
+            pattern: "coordination".into(),
+        };
+        let range = pipeline.decide(vec![pt]);
+        let record = &pipeline.artifact.decisions[range.start];
+        assert_eq!(record.tier, DecisionTier::DeepReasoning);
+        assert!(!record.applied);
+    }
+
+    #[test]
+    fn standalone_short_heading_across_blank_line_excluded_from_bidir_context() {
+        use crate::phrase::{AnalysisStatus, BunsetsuAttachments, GrammaticalIdentity};
+
+        // 情况 A：「第一章\n\n彼女は歩いた。」跨越 \n\n 且前句为独立短标题，不得混入 prev_sentence / previous_tokens。
+        let text = "第一章\n\n彼女は歩いた。";
+        let ms = vec![
+            MorphemeToken {
+                id: "m0".into(),
+                source_index: 0,
+                surface: "第一章".into(),
+                char_range: [0, 3],
+                pos: [Some("名詞".into()), None, None, None],
+                lemma: Some("第一章".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m1".into(),
+                source_index: 1,
+                surface: "彼女".into(),
+                char_range: [5, 7],
+                pos: [Some("代名詞".into()), None, None, None],
+                lemma: Some("彼女".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m2".into(),
+                source_index: 2,
+                surface: "は".into(),
+                char_range: [7, 8],
+                pos: [Some("助詞".into()), None, None, None],
+                lemma: Some("は".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m3".into(),
+                source_index: 3,
+                surface: "歩いた".into(),
+                char_range: [8, 11],
+                pos: [Some("動詞".into()), None, None, None],
+                lemma: Some("歩く".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+        ];
+        let ids = vec![
+            TokenIdentity { morpheme_index: 0, ginza_token_id: None, char_range: [0, 3], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Noun, None, Vec::new()) },
+            TokenIdentity { morpheme_index: 1, ginza_token_id: None, char_range: [5, 7], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Pron, None, Vec::new()) },
+            TokenIdentity { morpheme_index: 2, ginza_token_id: None, char_range: [7, 8], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Adp, None, Vec::new()) },
+            TokenIdentity { morpheme_index: 3, ginza_token_id: None, char_range: [8, 11], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Verb, None, Vec::new()) },
+        ];
+        let bs = vec![
+            NormalizedBunsetsu {
+                id: "nb0".into(),
+                char_range: [0, 3],
+                morpheme_indices: vec![0],
+                ginza_token_ids: Vec::new(),
+                head_morpheme_range: [0, 3],
+                head_morpheme_indices: vec![0],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Noun, None, Vec::new()),
+                attachments: BunsetsuAttachments::default(),
+                is_predicate: false,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("ROOT".into()),
+                adjustments: Vec::new(),
+                status: AnalysisStatus::Observed,
+            },
+            NormalizedBunsetsu {
+                id: "nb1".into(),
+                char_range: [5, 12],
+                morpheme_indices: vec![1, 2, 3],
+                ginza_token_ids: Vec::new(),
+                head_morpheme_range: [8, 11],
+                head_morpheme_indices: vec![3],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, Vec::new()),
+                attachments: BunsetsuAttachments::default(),
+                is_predicate: true,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("ROOT".into()),
+                adjustments: Vec::new(),
+                status: AnalysisStatus::Observed,
+            },
+        ];
+        let sentences = vec![
+            LogicalSentence {
+                id: "ls0".into(),
+                char_range: [0, 3],
+                text_ranges: vec![[0, 3]],
+                bunsetsu_ids: vec!["nb0".into()],
+                root_bunsetsu_id: Some("nb0".into()),
+                reconstructed: false,
+                diagnostics: Vec::new(),
+            },
+            LogicalSentence {
+                id: "ls1".into(),
+                char_range: [5, 12],
+                text_ranges: vec![[5, 12]],
+                bunsetsu_ids: vec!["nb1".into()],
+                root_bunsetsu_id: Some("nb1".into()),
+                reconstructed: false,
+                diagnostics: Vec::new(),
+            },
+        ];
+
+        let mut engine = FixedConfidenceEngine {
+            confidence: 0.95,
+            bidir_all: true,
+        };
+        let mut pipeline = Pipeline::new(&mut engine);
+        pipeline.prepare(text, &ms, &ids, &bs, &[], &sentences);
+        let mut pt = sample_point(1, ["opt_a", "opt_b"]);
+        pt.dep_morpheme_range = [2, 3];
+        pt.target_char_range = [7, 8];
+        pipeline.decide(vec![pt]);
+
+        assert!(pipeline.artifact.sentences[1].prev_sentence.is_none());
+        assert!(pipeline.artifact.sentences[1].previous_tokens.is_empty());
+
+        // 情况 B：正常前句带句号跨 \n\n 时仍应保留上下文。
+        let text2 = "雨が降った。\n\n彼女は歩いた。";
+        let ms2 = vec![
+            MorphemeToken {
+                id: "m0".into(),
+                source_index: 0,
+                surface: "雨が降った。".into(),
+                char_range: [0, 6],
+                pos: [Some("動詞".into()), None, None, None],
+                lemma: Some("降る".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m1".into(),
+                source_index: 1,
+                surface: "彼女".into(),
+                char_range: [8, 10],
+                pos: [Some("代名詞".into()), None, None, None],
+                lemma: Some("彼女".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+        ];
+        let ids2 = vec![
+            TokenIdentity { morpheme_index: 0, ginza_token_id: None, char_range: [0, 6], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Verb, None, Vec::new()) },
+            TokenIdentity { morpheme_index: 1, ginza_token_id: None, char_range: [8, 10], bunsetu_position: None, bunsetu_bi_label: None, norm_form: None, identity: GrammaticalIdentity::observed(UdPos::Pron, None, Vec::new()) },
+        ];
+        let bs2 = vec![
+            NormalizedBunsetsu {
+                id: "nb0".into(),
+                char_range: [0, 6],
+                morpheme_indices: vec![0],
+                ginza_token_ids: Vec::new(),
+                head_morpheme_range: [0, 6],
+                head_morpheme_indices: vec![0],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, Vec::new()),
+                attachments: BunsetsuAttachments::default(),
+                is_predicate: true,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("ROOT".into()),
+                adjustments: Vec::new(),
+                status: AnalysisStatus::Observed,
+            },
+            NormalizedBunsetsu {
+                id: "nb1".into(),
+                char_range: [8, 15],
+                morpheme_indices: vec![1],
+                ginza_token_ids: Vec::new(),
+                head_morpheme_range: [8, 10],
+                head_morpheme_indices: vec![1],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, Vec::new()),
+                attachments: BunsetsuAttachments::default(),
+                is_predicate: true,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("ROOT".into()),
+                adjustments: Vec::new(),
+                status: AnalysisStatus::Observed,
+            },
+        ];
+        let sentences2 = vec![
+            LogicalSentence {
+                id: "ls0".into(),
+                char_range: [0, 6],
+                text_ranges: vec![[0, 6]],
+                bunsetsu_ids: vec!["nb0".into()],
+                root_bunsetsu_id: Some("nb0".into()),
+                reconstructed: false,
+                diagnostics: Vec::new(),
+            },
+            LogicalSentence {
+                id: "ls1".into(),
+                char_range: [8, 15],
+                text_ranges: vec![[8, 15]],
+                bunsetsu_ids: vec!["nb1".into()],
+                root_bunsetsu_id: Some("nb1".into()),
+                reconstructed: false,
+                diagnostics: Vec::new(),
+            },
+        ];
+        let mut engine2 = FixedConfidenceEngine {
+            confidence: 0.95,
+            bidir_all: true,
+        };
+        let mut pipeline2 = Pipeline::new(&mut engine2);
+        pipeline2.prepare(text2, &ms2, &ids2, &bs2, &[], &sentences2);
+        let mut pt2 = sample_point(1, ["opt_a", "opt_b"]);
+        pt2.dep_morpheme_range = [1, 2];
+        pt2.target_char_range = [8, 10];
+        pipeline2.decide(vec![pt2]);
+        assert_eq!(
+            pipeline2.artifact.sentences[1].prev_sentence.as_deref(),
+            Some("雨が降った。")
+        );
+        assert!(!pipeline2.artifact.sentences[1].previous_tokens.is_empty());
     }
 }
 

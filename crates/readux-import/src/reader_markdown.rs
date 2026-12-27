@@ -128,6 +128,7 @@ pub fn compile_analysis_document(source: &str) -> CompiledAnalysisDocument {
         if (trimmed.starts_with('\\') && trimmed[1..].trim().is_empty())
             || ((trimmed.starts_with('-') || trimmed.starts_with('*') || trimmed.starts_with('_'))
                 && HORIZONTAL_RULE.is_match(trimmed))
+            || is_script_control_divider(trimmed)
         {
             flush_paragraph(&mut paragraph_lines, &mut blocks);
             continue;
@@ -463,20 +464,89 @@ fn clean_inline(source: &str) -> String {
     if value.contains('\\') {
         value = ESCAPE.replace_all(&value, "$1").into_owned();
     }
+    if value.contains('"') {
+        value = strip_isolated_empty_quotes(&value);
+    }
     value.trim().to_string()
 }
 
-fn strip_html_tags(value: &str) -> String {
-    let mut result = String::new();
-    let mut inside_tag = false;
-    for character in value.chars() {
-        if character == '<' {
-            inside_tag = true;
-        } else if inside_tag && character == '>' {
-            inside_tag = false;
-        } else if !inside_tag {
-            result.push(character);
+/// 识别孤立的单/双星号分隔行（如 `*`、`**`、`＊`）或孤立空引号对（如 `""`、`" "`）。
+fn is_script_control_divider(trimmed: &str) -> bool {
+    if trimmed.is_empty() {
+        return false;
+    }
+    let has_star = trimmed.chars().any(|c| matches!(c, '*' | '＊'));
+    if has_star
+        && trimmed
+            .chars()
+            .all(|c| matches!(c, '*' | '＊') || c.is_whitespace())
+    {
+        return true;
+    }
+    trimmed.len() >= 2
+        && trimmed.starts_with('"')
+        && trimmed.ends_with('"')
+        && trimmed[1..trimmed.len() - 1]
+            .chars()
+            .all(char::is_whitespace)
+}
+
+/// 剥离行内孤立的空 ASCII 双引号对（如 `" "`），避免破坏成对正常引文 `"foo" "bar"`。
+fn strip_isolated_empty_quotes(value: &str) -> String {
+    let chars: Vec<char> = value.chars().collect();
+    let mut out = String::with_capacity(value.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let prev_is_boundary = i == 0 || chars[i - 1].is_whitespace();
+        if chars[i] == '"' && prev_is_boundary {
+            let mut j = i + 1;
+            while j < chars.len() && matches!(chars[j], ' ' | '\t' | '\u{3000}') {
+                j += 1;
+            }
+            if j < chars.len()
+                && chars[j] == '"'
+                && (j + 1 == chars.len() || chars[j + 1].is_whitespace())
+            {
+                // 跳过孤立空引号对及其后多余空格，保留词间至多一个空格。
+                i = j + 1;
+                if out.ends_with(char::is_whitespace) {
+                    while i < chars.len() && matches!(chars[i], ' ' | '\t') {
+                        i += 1;
+                    }
+                }
+                continue;
+            }
         }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+fn strip_html_tags(value: &str) -> String {
+    let mut result = String::with_capacity(value.len());
+    let bytes = value.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'<' {
+            // 仅在 `<` 后紧跟 `/` 或 ASCII 字母且同行内存在匹配 `>` 时作为 HTML 标签剥离，
+            // 遇到数学比较符 `x < 5` 或 `<3` 时保留原文。
+            let next_is_tag_start = bytes
+                .get(i + 1)
+                .is_some_and(|&b| b == b'/' || b.is_ascii_alphabetic());
+            if next_is_tag_start {
+                let rest = &value[i + 1..];
+                if let Some(rel_end) = rest.find(|c| c == '>' || c == '\n' || c == '\r') {
+                    if rest.as_bytes()[rel_end] == b'>' {
+                        i += 1 + rel_end + 1;
+                        continue;
+                    }
+                }
+            }
+        }
+        let ch = value[i..].chars().next().unwrap();
+        result.push(ch);
+        i += ch.len_utf8();
     }
     result
 }
@@ -499,8 +569,26 @@ fn decode_html_entities(value: &str) -> String {
                     "apos" => Some('\''),
                     "gt" => Some('>'),
                     "lt" => Some('<'),
-                    "nbsp" => Some(' '),
+                    "nbsp" | "ensp" | "emsp" | "thinsp" => Some(' '),
                     "quot" => Some('"'),
+                    "mdash" => Some('—'),
+                    "ndash" => Some('–'),
+                    "hellip" => Some('…'),
+                    "copy" => Some('©'),
+                    "reg" => Some('®'),
+                    "trade" => Some('™'),
+                    "lsquo" => Some('‘'),
+                    "rsquo" => Some('’'),
+                    "ldquo" => Some('“'),
+                    "rdquo" => Some('”'),
+                    "laquo" => Some('«'),
+                    "raquo" => Some('»'),
+                    "bull" => Some('•'),
+                    "middot" => Some('·'),
+                    "times" => Some('×'),
+                    "divide" => Some('÷'),
+                    "minus" => Some('−'),
+                    "yen" => Some('¥'),
                     _ => None,
                 }
             };
@@ -550,5 +638,30 @@ mod tests {
         assert_eq!(doc.chapters[0].level, 2);
         assert_eq!(doc.chapters[0].char_offset, prepared_len + 2);
         assert_eq!(doc.chapters[0].id, "chapter-1-次章");
+    }
+
+    #[test]
+    fn strip_html_tags_preserves_math_and_kaomoji() {
+        assert_eq!(strip_html_tags("<span>甲</span>"), "甲");
+        assert_eq!(strip_html_tags("x < 5 かつ y > 3"), "x < 5 かつ y > 3");
+        assert_eq!(strip_html_tags("I <3 Rust"), "I <3 Rust");
+        assert_eq!(strip_html_tags("<unclosed tag"), "<unclosed tag");
+    }
+
+    #[test]
+    fn decode_html_entities_handles_extended_entities() {
+        assert_eq!(
+            decode_html_entities(
+                "&mdash;&ndash;&hellip;&nbsp;&copy;&lsquo;a&rsquo;&ldquo;b&rdquo;"
+            ),
+            "—–… ©‘a’“b”"
+        );
+    }
+
+    #[test]
+    fn compile_analysis_text_cleans_script_control_residues_without_hurting_prose() {
+        let md = "第一段。\n\n*\n\n**\n\n\" \"\n\n台詞 \" \" 続き。\n\n\"foo\" \"bar\"";
+        let compiled = compile_analysis_text(md);
+        assert_eq!(compiled, "第一段。\n\n台詞 続き。\n\n\"foo\" \"bar\"");
     }
 }

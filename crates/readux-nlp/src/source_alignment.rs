@@ -97,7 +97,7 @@ impl SourceAlignmentIndex {
                 id: String::new(),
                 surface: t.surface.clone(),
                 char_range: t.char_range,
-                text_ranges: Vec::new(),
+                text_ranges: t.text_ranges.clone(),
                 pos: t.pos.clone(),
                 tag: t.tag.clone(),
                 lemma: t.lemma.clone(),
@@ -115,9 +115,9 @@ impl SourceAlignmentIndex {
                 basic_phrase_index: t.basic_phrase_index,
                 entity_indices: Vec::new(),
                 outgoing_dep: t.outgoing_dep.clone(),
-                incoming_deps: Vec::new(),
+                incoming_deps: t.incoming_deps.clone(),
                 fixed_head_index: t.fixed_head_index,
-                fixed_member_indices: Vec::new(),
+                fixed_member_indices: t.fixed_member_indices.clone(),
             })
             .collect();
         Self {
@@ -789,5 +789,14 @@ mod tests {
         assert_eq!(index.basic_phrase_for_morpheme(1).unwrap().id, "bp0");
         assert_eq!(index.fixed_group_for_token(2), Some((1, &[1, 2, 3][..])));
         assert_eq!(index.fixed_group_for_token(3), Some((1, &[1, 2, 3][..])));
+
+        // 验证 to_l9_compact 保留 text_ranges、incoming_deps 与 fixed_member_indices，
+        // 保证 Layer B1 缓存复用路径与全量路径在 L9 查询结果一致。
+        let compact = index.to_l9_compact();
+        assert_eq!(compact.tokens_overlapping_range([0, 5]).len(), 1);
+        assert!(compact.depends_on_ranges([5, 6], [0, 5], &["case"]).is_some());
+        assert_eq!(compact.fixed_group_for_token(2), Some((1, &[1, 2, 3][..])));
+        assert_eq!(compact.tokens[0].incoming_deps.len(), 1);
+        assert_eq!(compact.tokens[1].incoming_deps.len(), 2);
     }
 }

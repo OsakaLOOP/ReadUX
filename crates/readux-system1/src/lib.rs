@@ -216,13 +216,71 @@ impl System1 {
     }
 }
 
+/// 编码缓存键：区分逻辑句号与前后句上下文词素数量，避免跨轮补填双向语境时误复用旧缓存。
+fn encoded_cache_key(s: &SentenceInput) -> (usize, usize, usize) {
+    (
+        s.logical_sentence_idx,
+        s.previous_tokens.len(),
+        s.next_tokens.len(),
+    )
+}
+
+const CONTEXT_MAX_CHUNK_CHARS: usize = 16;
+const CONTEXT_SPLIT_SEPS: &str = "。！？!?、，,\n\r\t「」『』（）()・… ";
+const CONTEXT_PUNCT_CHARS: &str = "。！？!?、，,「」『』（）()・…—―〜～：；:;[]【】";
+
+/// 将未分词的前后句文本按日英文标点与 16 字符切块构造兜底词素，与 Python `export.py` 保持一致。
+fn fallback_context_tokens(text: &str) -> Vec<InputToken> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    let mut chunks: Vec<String> = Vec::new();
+    let mut buf = String::new();
+    let mut buf_chars = 0usize;
+    for ch in trimmed.chars() {
+        buf.push(ch);
+        buf_chars += 1;
+        if CONTEXT_SPLIT_SEPS.contains(ch) || buf_chars >= CONTEXT_MAX_CHUNK_CHARS {
+            let piece = buf.trim();
+            if !piece.is_empty() {
+                chunks.push(piece.to_owned());
+            }
+            buf.clear();
+            buf_chars = 0;
+        }
+    }
+    if !buf.is_empty() {
+        let piece = buf.trim();
+        if !piece.is_empty() {
+            chunks.push(piece.to_owned());
+        }
+    }
+    chunks
+        .into_iter()
+        .map(|surface| {
+            let is_punct = !surface.is_empty()
+                && surface.chars().all(|ch| CONTEXT_PUNCT_CHARS.contains(ch));
+            InputToken {
+                surface,
+                char_range: [0, 0],
+                upos: if is_punct { 13 } else { 0 }, // 13 对应 UdPos::Punct
+                deprel: if is_punct { 22 } else { 0 },
+                quote_depth: 0,
+                lemma: None,
+                reading: None,
+            }
+        })
+        .collect()
+}
+
 pub struct Execution<'a> {
     system: Arc<System1Inner>,
     store: &'a dyn FrozenDisambiguationStore,
     text: &'a str,
     freeze: bool,
     frozen: HashMap<String, DecisionOutcome>,
-    encoded: HashMap<usize, Encoded>,
+    encoded: HashMap<(usize, usize, usize), Encoded>,
     pending: Vec<DecisionOutcome>,
 }
 
@@ -269,7 +327,7 @@ impl DisambiguationEngine for Execution<'_> {
             return results;
         }
         let mut model = session.lock().unwrap();
-        let encoded = match self.encoded.entry(s.logical_sentence_idx) {
+        let encoded = match self.encoded.entry(encoded_cache_key(s)) {
             std::collections::hash_map::Entry::Occupied(e) => e.into_mut(),
             std::collections::hash_map::Entry::Vacant(e) => match model.encode(s) {
                 Ok(v) => e.insert(v),
@@ -279,14 +337,29 @@ impl DisambiguationEngine for Execution<'_> {
                 }
             },
         };
-        match model.score(encoded, &missing) {
-            Ok(out) => {
-                if self.freeze {
-                    self.pending.extend_from_slice(&out)
-                }
-                results.extend(out);
+        // 按决策类型分批推理，避免单批混合 RepairAttachment 与 SelectSense 触发 model.score 单一类型假设
+        let mut sense_missing = Vec::new();
+        let mut attach_missing = Vec::new();
+        for pt in missing {
+            if pt.kind == DecisionKind::RepairAttachment {
+                attach_missing.push(pt);
+            } else {
+                sense_missing.push(pt);
             }
-            Err(e) => log::warn!("System 1 分类失败：{e}"),
+        }
+        for batch in [sense_missing, attach_missing] {
+            if batch.is_empty() {
+                continue;
+            }
+            match model.score(encoded, &batch) {
+                Ok(out) => {
+                    if self.freeze {
+                        self.pending.extend_from_slice(&out)
+                    }
+                    results.extend(out);
+                }
+                Err(e) => log::warn!("System 1 分类失败：{e}"),
+            }
         }
         results
     }
@@ -343,77 +416,63 @@ impl BatchScorer {
             let mut s2 = sentence.clone();
             if s2.previous_tokens.is_empty() {
                 if let Some(ps) = s2.prev_sentence.as_deref().filter(|t| !t.is_empty()) {
-                    s2.previous_tokens.push(InputToken {
-                        surface: ps.to_owned(),
-                        char_range: [0, 0],
-                        upos: 0,
-                        deprel: 0,
-                        quote_depth: 0,
-                        lemma: None,
-                        reading: None,
-                    });
+                    s2.previous_tokens = fallback_context_tokens(ps);
                 }
             }
             if s2.next_tokens.is_empty() {
                 if let Some(ns) = s2.next_sentence.as_deref().filter(|t| !t.is_empty()) {
-                    s2.next_tokens.push(InputToken {
-                        surface: ns.to_owned(),
-                        char_range: [0, 0],
-                        upos: 0,
-                        deprel: 0,
-                        quote_depth: 0,
-                        lemma: None,
-                        reading: None,
-                    });
+                    s2.next_tokens = fallback_context_tokens(ns);
                 }
             }
             self.model.encode(&s2)?
         } else {
             self.model.encode(sentence)?
         };
-        let mut sense_pts: Vec<(usize, &DecisionPoint)> = Vec::new();
-        let mut attach_pts: Vec<(usize, &DecisionPoint)> = Vec::new();
+        let mut id_to_idx: HashMap<&str, usize> = HashMap::with_capacity(points.len());
+        let mut sense_pts: Vec<&DecisionPoint> = Vec::new();
+        let mut attach_pts: Vec<&DecisionPoint> = Vec::new();
         for (idx, pt) in points.iter().enumerate() {
+            id_to_idx.insert(pt.decision_id.as_str(), idx);
             if pt.kind == DecisionKind::RepairAttachment {
-                attach_pts.push((idx, pt));
+                attach_pts.push(pt);
             } else {
-                sense_pts.push((idx, pt));
+                sense_pts.push(pt);
             }
         }
         let mut ordered: Vec<Option<DecisionOutcome>> = vec![None; points.len()];
         if !sense_pts.is_empty() {
-            let refs: Vec<&DecisionPoint> = sense_pts.iter().map(|(_, p)| *p).collect();
-            let scored = self.model.score(&encoded, &refs)?;
-            if scored.len() != sense_pts.len() {
-                return Err(format!(
-                    "System 1 义项推理返回长度不匹配：期望 {}，实际 {}",
+            let scored = self.model.score(&encoded, &sense_pts)?;
+            if scored.len() < sense_pts.len() {
+                log::debug!(
+                    "System 1 义项推理跳过 {} 个点（期望 {}，实际 {}）",
+                    sense_pts.len() - scored.len(),
                     sense_pts.len(),
                     scored.len()
-                ));
+                );
             }
-            for ((idx, _), outcome) in sense_pts.into_iter().zip(scored) {
-                ordered[idx] = Some(outcome);
+            for outcome in scored {
+                if let Some(&idx) = id_to_idx.get(outcome.decision_id.as_str()) {
+                    ordered[idx] = Some(outcome);
+                }
             }
         }
         if !attach_pts.is_empty() {
-            let refs: Vec<&DecisionPoint> = attach_pts.iter().map(|(_, p)| *p).collect();
-            let scored = self.model.score(&encoded, &refs)?;
-            if scored.len() != attach_pts.len() {
-                return Err(format!(
-                    "System 1 挂靠推理返回长度不匹配：期望 {}，实际 {}",
+            let scored = self.model.score(&encoded, &attach_pts)?;
+            if scored.len() < attach_pts.len() {
+                log::debug!(
+                    "System 1 挂靠推理跳过 {} 个点（期望 {}，实际 {}）",
+                    attach_pts.len() - scored.len(),
                     attach_pts.len(),
                     scored.len()
-                ));
+                );
             }
-            for ((idx, _), outcome) in attach_pts.into_iter().zip(scored) {
-                ordered[idx] = Some(outcome);
+            for outcome in scored {
+                if let Some(&idx) = id_to_idx.get(outcome.decision_id.as_str()) {
+                    ordered[idx] = Some(outcome);
+                }
             }
         }
-        ordered
-            .into_iter()
-            .enumerate()
-            .map(|(idx, item)| item.ok_or_else(|| format!("缺少索引 {idx} 的推理结果")))
-            .collect()
+        Ok(ordered.into_iter().flatten().collect())
     }
 }
 
@@ -509,5 +568,61 @@ mod tests {
         }
 
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn encoded_cache_key_distinguishes_context_lengths() {
+        let base = SentenceInput {
+            logical_sentence_idx: 3,
+            sentence_char_start: 0,
+            morpheme_start: 10,
+            sentence_text: "猫は寝る。".to_string(),
+            tokens: Vec::new(),
+            previous_tokens: Vec::new(),
+            next_tokens: Vec::new(),
+            prev_sentence: None,
+            next_sentence: None,
+            pred_absent: false,
+            nested_coordination: false,
+        };
+        let mut with_ctx = base.clone();
+        with_ctx.previous_tokens.push(InputToken {
+            surface: "昨日".to_string(),
+            char_range: [0, 2],
+            upos: 0,
+            deprel: 0,
+            quote_depth: 0,
+            lemma: None,
+            reading: None,
+        });
+        with_ctx.next_tokens.push(InputToken {
+            surface: "明日".to_string(),
+            char_range: [0, 2],
+            upos: 0,
+            deprel: 0,
+            quote_depth: 0,
+            lemma: None,
+            reading: None,
+        });
+        assert_eq!(encoded_cache_key(&base), (3, 0, 0));
+        assert_eq!(encoded_cache_key(&with_ctx), (3, 1, 1));
+        assert_ne!(encoded_cache_key(&base), encoded_cache_key(&with_ctx));
+    }
+
+    #[test]
+    fn fallback_context_tokens_splits_punct_and_chunks_like_python() {
+        let toks = fallback_context_tokens("「雨だ。」あいうえおかきくけこさしすせそたちつてと");
+        let surfaces: Vec<&str> = toks.iter().map(|t| t.surface.as_str()).collect();
+        assert_eq!(
+            surfaces,
+            vec!["「", "雨だ。", "」", "あいうえおかきくけこさしすせそた", "ちつてと"]
+        );
+        // 纯标点块 upos=13 (UdPos::Punct), deprel=22；非纯标点块 upos=0, deprel=0
+        assert_eq!((toks[0].upos, toks[0].deprel), (13, 22));
+        assert_eq!((toks[1].upos, toks[1].deprel), (0, 0));
+        assert_eq!((toks[2].upos, toks[2].deprel), (13, 22));
+        assert_eq!((toks[3].upos, toks[3].deprel), (0, 0));
+        assert_eq!((toks[4].upos, toks[4].deprel), (0, 0));
+        assert!(fallback_context_tokens("   \t\n ").is_empty());
     }
 }

@@ -564,25 +564,103 @@ pub(crate) fn normalize_spaced_title(input: &str) -> String {
     }
 }
 
+/// 判断字符是否为需要剥离的零宽或不可见格式控制字符。
+fn is_invisible_format_char(character: char) -> bool {
+    matches!(character, '\u{200B}'..='\u{200F}' | '\u{FEFF}' | '\u{00AD}')
+}
+
+/// 判断字符是否为非 ASCII 空白（不含全角空格 `\u{3000}`）。
+fn is_non_ascii_space(character: char) -> bool {
+    matches!(
+        character,
+        '\u{00A0}' | '\u{2002}'..='\u{200A}' | '\u{202F}' | '\u{205F}'
+    )
+}
+
 pub(crate) fn normalize_inline_text(input: &str) -> String {
     let mut collapsed = String::new();
     let mut pending_space = false;
+    let mut pending_non_ascii_space: Option<(char, usize)> = None;
+
+    let flush_non_ascii_space =
+        |collapsed: &mut String, pending_non_ascii_space: &mut Option<(char, usize)>| {
+            if let Some((ch, count)) = pending_non_ascii_space.take() {
+                if ch == '\u{3000}' {
+                    // 连续 2 个及以上全角空格折叠为单个全角空格，保留单全角缩进。
+                    if !collapsed.ends_with('\u{3000}') {
+                        collapsed.push('\u{3000}');
+                    }
+                } else if count >= 2 {
+                    // 连续 2 个及以上非 ASCII 空白折叠为单个空格。
+                    if !collapsed.ends_with(' ') && !collapsed.ends_with('\u{3000}') {
+                        collapsed.push(' ');
+                    }
+                } else {
+                    // 单个 `\u{00A0}` 保持原字符以兼容既有实体解析契约；其余窄空白归一化为单个空格。
+                    let emitted = if ch == '\u{00A0}' { '\u{00A0}' } else { ' ' };
+                    if !collapsed.ends_with(emitted) {
+                        collapsed.push(emitted);
+                    }
+                }
+            }
+        };
+
     for character in input.replace('…', "...").chars() {
+        if is_invisible_format_char(character) {
+            continue;
+        }
+        if character == '\u{3000}' {
+            pending_space = false;
+            match pending_non_ascii_space {
+                Some(('\u{3000}', ref mut count)) => *count += 1,
+                _ => {
+                    flush_non_ascii_space(&mut collapsed, &mut pending_non_ascii_space);
+                    pending_non_ascii_space = Some(('\u{3000}', 1));
+                }
+            }
+            continue;
+        }
+        if is_non_ascii_space(character) {
+            pending_space = false;
+            match pending_non_ascii_space {
+                Some((ch, ref mut count)) if ch != '\u{3000}' => *count += 1,
+                _ => {
+                    flush_non_ascii_space(&mut collapsed, &mut pending_non_ascii_space);
+                    pending_non_ascii_space = Some((character, 1));
+                }
+            }
+            continue;
+        }
         if character.is_ascii_whitespace() {
+            if let Some((ch, ref mut count)) = pending_non_ascii_space {
+                if ch != '\u{3000}' {
+                    // 非 ASCII 空白与 ASCII 空白相邻出现时合并为单个空格。
+                    *count += 1;
+                    continue;
+                }
+                flush_non_ascii_space(&mut collapsed, &mut pending_non_ascii_space);
+                continue;
+            }
             pending_space = !collapsed.is_empty();
             continue;
         }
+        flush_non_ascii_space(&mut collapsed, &mut pending_non_ascii_space);
         if pending_space {
             let previous = collapsed.chars().next_back();
-            if previous.is_some_and(|value| value.is_ascii_alphanumeric())
-                && character.is_ascii_alphanumeric()
-            {
+            // 保留 ASCII 词间空格，以及 ASCII 标点/闭括号与后续 ASCII 字母数字/开括号间的空格。
+            let keep_space = previous.is_some_and(|value| {
+                value.is_ascii_alphanumeric()
+                    || matches!(value, '.' | ',' | ':' | ';' | '!' | '?' | ')' | ']')
+            }) && (character.is_ascii_alphanumeric()
+                || matches!(character, '(' | '['));
+            if keep_space {
                 collapsed.push(' ');
             }
             pending_space = false;
         }
         collapsed.push(character);
     }
+    flush_non_ascii_space(&mut collapsed, &mut pending_non_ascii_space);
     collapsed
 }
 
@@ -592,7 +670,9 @@ pub(crate) fn normalize_ruby_segment(input: &str) -> String {
 
 pub(crate) fn normalize_paragraph(input: &str) -> String {
     normalize_inline_text(input)
-        .trim_matches(|character: char| character.is_ascii_whitespace())
+        .trim_matches(|character: char| {
+            character.is_ascii_whitespace() || is_non_ascii_space(character)
+        })
         .to_string()
 }
 
@@ -693,4 +773,40 @@ pub(crate) fn escape_yaml(value: &str) -> String {
 
 pub(crate) fn escape_markdown_alt(value: &str) -> String {
     value.replace('\\', "\\\\").replace(']', "\\]")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_inline_text_strips_invisible_collapses_spaces_and_preserves_ascii_punct_spaces() {
+        // 清理零宽与控制字符
+        assert_eq!(
+            normalize_inline_text("彼\u{200B}は\u{200C}歩\u{200D}\u{200E}\u{200F}\u{FEFF}い\u{00AD}た。"),
+            "彼は歩いた。"
+        );
+        // 折叠连续 2+ 全角空格并保留单个全角缩进
+        assert_eq!(
+            normalize_paragraph("\u{3000}\u{3000}\u{3000}本文\u{3000}\u{3000}続き"),
+            "\u{3000}本文\u{3000}続き"
+        );
+        // 保留单个 \u{00A0}，折叠连续非 ASCII 空白
+        assert_eq!(normalize_inline_text("A\u{00A0}B"), "A\u{00A0}B");
+        assert_eq!(normalize_inline_text("A\u{00A0}\u{00A0}B"), "A B");
+        assert_eq!(normalize_inline_text("A\u{2009}\u{2009}B"), "A B");
+        // ASCII 标点/括号后的空格保留
+        assert_eq!(normalize_inline_text("Mr. Smith"), "Mr. Smith");
+        assert_eq!(
+            normalize_inline_text("Chapter 1: Intro"),
+            "Chapter 1: Intro"
+        );
+        assert_eq!(normalize_inline_text("(a) b"), "(a) b");
+        assert_eq!(
+            normalize_inline_text("[1] note; next, ok (yes)"),
+            "[1] note; next, ok (yes)"
+        );
+        // 保持省略号替换且不在日文换行处插入空格
+        assert_eq!(normalize_inline_text("彼は…\n歩いた。"), "彼は...歩いた。");
+    }
 }

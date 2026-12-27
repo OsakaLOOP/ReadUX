@@ -715,7 +715,28 @@ pub(super) fn transition(
     if let Some(rules) = IAdjectiveConversionExecutor::continuation(previous, next) {
         return Transition::Attach(rules);
     }
-    let last = &source[previous.morpheme_range[1] - 1];
+    // 跳过末尾的 insertion 算子（如插入「は」「も」），取真正的实词/助词词尾供接续条件判定。
+    let mut last_end = previous.morpheme_range[1];
+    for op in previous.operators.iter().rev() {
+        if op.executor == "insertion" && op.source_morpheme_range[1] == last_end {
+            if op.source_morpheme_range[0] > previous.morpheme_range[0] {
+                last_end = op.source_morpheme_range[0];
+            } else {
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+    let last = &source[last_end - 1];
+    let inserted_bytes: usize = source[last_end..previous.morpheme_range[1]]
+        .iter()
+        .map(|token| token.surface.len())
+        .sum();
+    let effective_surface = previous
+        .surface_form
+        .get(..previous.surface_form.len().saturating_sub(inserted_bytes))
+        .unwrap_or(&previous.surface_form);
     let following = source.get(next.index + 1);
     let aux_relation = context
         .relation(previous.char_range, next.char_range, &["aux", "cop"])
@@ -739,7 +760,7 @@ pub(super) fn transition(
                     || condition
                         .suffixes
                         .iter()
-                        .any(|suffix| previous.surface_form.ends_with(suffix)))
+                        .any(|suffix| effective_surface.ends_with(suffix)))
                 && (!condition.auxiliary_relation || aux_relation)
                 && (!condition.functional
                     || field(next, 1).starts_with("非自立")
@@ -774,5 +795,142 @@ pub(super) fn transition(
         }
     }
     Transition::Stop
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{FeatureField, MorphemeToken};
+    use crate::morphology::collect_atoms;
+
+    fn mock_provider_token(
+        index: usize,
+        surface: &str,
+        char_range: [usize; 2],
+        pos: [&str; 4],
+        ctype: &str,
+        cform: &str,
+        lemma: &str,
+    ) -> ProviderToken {
+        let vals = [
+            pos[0], pos[1], pos[2], pos[3], ctype, cform, "", lemma, surface, "", lemma,
+        ];
+        let fields = vals
+            .iter()
+            .enumerate()
+            .map(|(i, v)| FeatureField {
+                index: i,
+                name: format!("f{i}"),
+                label: format!("f{i}"),
+                raw: (!v.is_empty()).then(|| (*v).to_string()),
+                value: (!v.is_empty()).then(|| (*v).to_string()),
+            })
+            .collect();
+        ProviderToken {
+            index,
+            surface: surface.into(),
+            char_range,
+            byte_range: char_range,
+            lexicon_type: String::new(),
+            left_id: 0,
+            right_id: 0,
+            word_cost: 0,
+            total_cost: 0,
+            raw_feature: String::new(),
+            fields,
+        }
+    }
+
+    fn to_morpheme(t: &ProviderToken) -> MorphemeToken {
+        MorphemeToken {
+            id: format!("m{}", t.index),
+            source_index: t.index,
+            surface: t.surface.clone(),
+            char_range: t.char_range,
+            pos: std::array::from_fn(|i| t.fields.get(i).and_then(|f| f.value.clone())),
+            lemma: t.fields.get(7).and_then(|f| f.value.clone()),
+            reading: None,
+            query_forms: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn transition_skips_trailing_insertion_for_copula_aru_and_sahen() {
+        // 1) 直接构造末尾带 insertion 算子的サ変名词链「勉強 + も(insertion)」，验证 transition 跳过 insertion 命中 sahen。
+        let sahen_tokens = vec![
+            mock_provider_token(0, "勉強", [0, 2], ["名詞", "普通名詞", "サ変可能", ""], "", "", "勉強"),
+            mock_provider_token(1, "も", [2, 3], ["助詞", "係助詞", "", ""], "", "", "も"),
+            mock_provider_token(2, "する", [3, 5], ["動詞", "非自立可能", "", ""], "サ行変格", "終止形-一般", "為る"),
+        ];
+        let sahen_morphs: Vec<MorphemeToken> = sahen_tokens.iter().map(to_morpheme).collect();
+        let mut sahen_atoms = collect_atoms(&sahen_tokens, &sahen_morphs).unwrap();
+        let mut prev = sahen_atoms.remove(0);
+        prev.surface_form.push_str("も");
+        prev.morpheme_range = [0, 2];
+        prev.char_range = [0, 3];
+        prev.morpheme_indices.push(1);
+        prev.operators.push(MorphologyOperator {
+            operator_id: "morphology:1:insertion".into(),
+            kind: "insertion".into(),
+            source_morpheme_range: [1, 2],
+            char_range: [2, 3],
+            input_state: "勉強".into(),
+            output_state: "勉強も".into(),
+            state_before: prev.final_state.clone(),
+            state_after: prev.final_state.clone(),
+            normalized_form: Some("も".into()),
+            concept_id: String::new(),
+            confidence: 1.0,
+            evidence: Vec::new(),
+            candidates: Vec::new(),
+            description: String::new(),
+            label: String::new(),
+            stage: String::new(),
+            executor: "insertion".into(),
+            rule_group: String::new(),
+            input_category: String::new(),
+            output_category: String::new(),
+            terminal_mode: "preserve".into(),
+            order_rank: 0,
+            connection: None,
+        });
+        let context = Context::with_morphemes(&[], &sahen_morphs);
+        let step = transition(&prev, &sahen_tokens[2], &context, &sahen_tokens);
+        assert!(
+            matches!(step, Transition::Core),
+            "跳过末尾 insertion 后サ変名词应能接续 する"
+        );
+
+        // 2) Full 档包激活时，端到端验证「静かではある」在插入「は」后正常接续 copula_aru。
+        if !readux_pack::is_full_tier_active() {
+            return;
+        }
+        let tokens = vec![
+            mock_provider_token(0, "静か", [0, 2], ["形状詞", "一般", "", ""], "", "", "静か"),
+            mock_provider_token(1, "で", [2, 3], ["助動詞", "", "", ""], "助動詞-ダ", "連用形-一般", "だ"),
+            mock_provider_token(2, "は", [3, 4], ["助詞", "係助詞", "", ""], "", "", "は"),
+            mock_provider_token(3, "ある", [4, 6], ["動詞", "非自立可能", "", ""], "五段-ラ行", "終止形-一般", "有る"),
+        ];
+        let morphs: Vec<MorphemeToken> = tokens.iter().map(to_morpheme).collect();
+        let atoms = collect_atoms(&tokens, &morphs).unwrap();
+        let artifact = crate::morphology_machine::compose(atoms, &tokens, &morphs, &[]);
+        assert_eq!(
+            artifact.chains.len(),
+            1,
+            "静かではある 应合并为单链: {:?}",
+            artifact.chains
+        );
+        let kinds: Vec<&str> = artifact.chains[0]
+            .operators
+            .iter()
+            .map(|op| op.kind.as_str())
+            .collect();
+        assert!(
+            kinds.contains(&"copula_de")
+                && kinds.contains(&"insertion")
+                && kinds.contains(&"copula_aru"),
+            "缺少 copula_aru 接续: {kinds:?}"
+        );
+    }
 }
 
