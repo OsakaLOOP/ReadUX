@@ -825,6 +825,33 @@
   - Bookmarks, Highlights & Links：Dogear 折角书签、Two-tap Cross-Page Highlight、Bookmarks Browser 筛选、Footnote 弹窗、Go back to previous location 位置历史栈、Non-linear reading & Hidden flows（排除附录/尾注对进度与剩余页数统计的影响）
   - Reading Statistics & Layout：当前章/全书阅读时长、自适应速度估算剩余时间、Reading Calendar、Page Overlap（半屏/跨页上下文提示）
 
+---
+
+## Yomitan / Yomichan 活用还原引擎对照源码调研（2026-12-28）
+
+本轮调研用于执行 ReadUX 与 Yomitan/Yomichan（原 Yomichan 的 `deinflect.json` / `deinflector.js` 已在 Yomitan 中重构为 `japanese-transforms.js` + `language-transformer.js`）的 100 句端到端活用还原对比评测。
+
+| 外部来源 | 链接 | 核查内容 |
+| --- | --- | --- |
+| Yomitan `japanese-transforms.js` | <https://github.com/yomidevs/yomitan/blob/master/ext/js/language/ja/japanese-transforms.js> | 日语 22 个条件标志（`v1`/`v5`/`vk`/`vs`/`vz`/`adj-i` 等）、57 个 transform、928 条正则词尾/整词规则、英文 `description` 与日语 `i18n` 文案 |
+| Yomitan `language-transformer.js` | <https://github.com/yomidevs/yomitan/blob/master/ext/js/language/language-transformer.js> | 32 位位掩码条件匹配（`conditionsIn`/`conditionsOut`）、BFS 逆向剥离算法、环检测及面向用户的 `getUserFacingInflectionRules` |
+| Yomitan `language-transforms.js` | <https://github.com/yomidevs/yomitan/blob/master/ext/js/language/language-transforms.js> | `suffixInflection`、`wholeWordInflection` 规则构造函数 |
+| Yomitan `translator.js` | <https://github.com/yomidevs/yomitan/blob/master/ext/js/language/translator.js> | 端到端滑窗前缀切片（`_getAlgorithmDeinflections`）、预/后处理变体及词典词性过滤（`_matchEntriesToDeinflections`） |
+| Yomitan `japanese-text-preprocessors.js` | <https://github.com/yomidevs/yomitan/blob/master/ext/js/language/ja/japanese-text-preprocessors.js> | 半全角、平片假名、长音/促音折叠、异体字规范化等文本预处理流程 |
+| Yomitan `japanese.js` | <https://github.com/yomidevs/yomitan/blob/master/ext/js/language/ja/japanese.js> | 日语字符转换与文本规范化辅助函数 |
+
+### Yomitan `japanese-transforms.js` 规则索引
+
+- 条件体系（22 项，无 `adj-na` / `n` / `cop`）：`v`（`v1`、`v5`、`vk`、`vs`、`vz`）、`v1d`、`v1p`、`v5d`、`v5s`（`v5ss`、`v5sp`）、`adj-i`、以及中间态 `-ます`/`-ません`/`-て`/`-ば`/`-く`/`-た`/`-ん`/`-なさい`/`-ゃ`
+- 变换族（57 项 / 928 条规则）
+  - 基础与条件：`-ば`、`-ゃ`、`-て`、`-た`、`-たら`、`-たり`、`continuative`、`imperative`、`-く`、`-さ`
+  - 否定与礼貌：`negative`、`-ます`、`-なさい`、`-まい`、`-やしない`、`-やしません`、`n-slang`、`imperative negative slang`
+  - 语态与意向：`causative`、`short causative`、`passive`、`potential`、`potential or passive`、`volitional`、`volitional slang`
+  - 补助与缩约：`-ちゃう`、`-ちまう`、`-ちゃ`、`-しまう`、`-おく`、`-いる`、`-すぎる`、`-過ぎる`、`-たい`、`-そう`、`-げ`、`-がる`、`-やがる`
+  - 文言/历史假名：`-ず`、`-ぬ`、`-ん`、`-んばかり`、`-んとする`、`-む`、`-ざる`、`-ねば`、`-ふ`、`-き`
+  - 方言与俗语：`-え`、`kansai-ben negative` / `-て` / `-た` / `-たら` / `-たり` / `-く` / `adjective -て` / `adjective negative`
+
+
 
 
 
