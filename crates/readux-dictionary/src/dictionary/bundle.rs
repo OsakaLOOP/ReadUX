@@ -100,6 +100,10 @@ pub struct BundleHeader {
     pub alias_count: usize,
     pub definition_block_count: usize,
     pub metadata_uncompressed_size: usize,
+    #[serde(default)]
+    pub kmeta_compressed_size: Option<u32>,
+    #[serde(default)]
+    pub kmeta_uncompressed_size: Option<u32>,
 }
 
 struct BundleReader {
@@ -112,7 +116,9 @@ impl BundleReader {
     fn open(path: &Path) -> Result<Self, Box<dyn std::error::Error>> {
         let mut reader = BufReader::new(File::open(path)?);
         let header = read_header_from(&mut reader)?;
-        if header.format_version != 1 || header.schema_version != SCHEMA_VERSION {
+        if (header.format_version != 1 && header.format_version != 2)
+            || header.schema_version != SCHEMA_VERSION
+        {
             return Err(format!(
                 "词典源包版本不兼容：format={} schema={}",
                 header.format_version, header.schema_version

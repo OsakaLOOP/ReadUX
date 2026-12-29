@@ -7,7 +7,10 @@ mod format;
 mod lightweight;
 mod meta_cache;
 
-pub use format::{BlockSpan, KdictBlockReader, KdictHeader, MemoryBlockReader, MountedKdict};
+pub use format::{
+    decode_kmeta_zlib, write_kdict_v2_with_kmeta, BlockSpan, KdictBlockReader, KdictHeader,
+    MemoryBlockReader, MountedKdict,
+};
 pub use lightweight::LightweightTargetSource;
 pub use meta_cache::TargetMetaCache;
 

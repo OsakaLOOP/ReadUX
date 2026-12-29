@@ -23,6 +23,10 @@ pub struct KdictHeader {
     pub alias_count: usize,
     pub definition_block_count: usize,
     pub metadata_uncompressed_size: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kmeta_compressed_size: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kmeta_uncompressed_size: Option<u32>,
 }
 
 #[repr(C)]
@@ -35,7 +39,7 @@ pub struct BlockSpan {
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) struct StrSpan {
+pub(crate) struct StrSpan {
     pub off: u32,
     pub len: u32,
 }
@@ -53,7 +57,7 @@ impl StrSpan {
 }
 
 /// 连续 UTF-8 字符串池：以单块连续缓冲区存储词条头词、读音与索引键，消除百万级独立 `String` 堆分配。
-pub(super) struct StringArena {
+pub(crate) struct StringArena {
     pub buf: String,
 }
 
@@ -103,7 +107,7 @@ impl StringArena {
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub(super) struct KeyBucket {
+pub(crate) struct KeyBucket {
     pub hash: u64,
     pub key: StrSpan,
     pub head: u32,
@@ -111,7 +115,7 @@ pub(super) struct KeyBucket {
 }
 
 /// 基于字符串池与开放寻址哈希桶的只读一对多索引：构建期使用单向链表池追加，完成后压缩为紧凑 CSR 切片。
-pub(super) struct ArenaMultiMap<V: Copy> {
+pub(crate) struct ArenaMultiMap<V: Copy> {
     pub buckets: Vec<u32>,
     pub keys: Vec<KeyBucket>,
     pub nodes: Vec<(V, u32)>,
@@ -251,7 +255,7 @@ impl<V: Copy> ArenaMultiMap<V> {
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub(super) struct KdictEntryRecord {
+pub(crate) struct KdictEntryRecord {
     pub headword: StrSpan,
     pub primary_form: StrSpan,
     pub primary_reading: StrSpan,
@@ -262,7 +266,7 @@ pub(super) struct KdictEntryRecord {
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy)]
-pub(super) struct KdictKeyRef {
+pub(crate) struct KdictKeyRef {
     pub entry_idx: u32,
     pub display_form: StrSpan,
     pub rank: u16,
@@ -332,15 +336,17 @@ impl KdictBlockReader for MemoryBlockReader {
 pub struct MountedKdict {
     pub header: KdictHeader,
     pub display_name: String,
-    pub(super) arena: StringArena,
-    pub(super) entries: Vec<KdictEntryRecord>,
-    pub(super) blocks: Vec<BlockSpan>,
-    pub(super) by_headword: ArenaMultiMap<u32>,
-    pub(super) by_form_key: ArenaMultiMap<KdictKeyRef>,
-    pub(super) by_reading_key: ArenaMultiMap<KdictKeyRef>,
-    pub(super) aliases: ArenaMultiMap<StrSpan>,
-    pub(super) aliases_norm: ArenaMultiMap<StrSpan>,
-    pub(super) alias_keys_norm: ArenaMultiMap<StrSpan>,
+    pub(crate) arena: StringArena,
+    pub(crate) entries: Vec<KdictEntryRecord>,
+    pub(crate) blocks: Vec<BlockSpan>,
+    /// `.kdict` format v2 内嵌的压缩 `.kmeta` 段位置（v1 为 `None`）。
+    pub kmeta_span: Option<BlockSpan>,
+    pub(crate) by_headword: ArenaMultiMap<u32>,
+    pub(crate) by_form_key: ArenaMultiMap<KdictKeyRef>,
+    pub(crate) by_reading_key: ArenaMultiMap<KdictKeyRef>,
+    pub(crate) aliases: ArenaMultiMap<StrSpan>,
+    pub(crate) aliases_norm: ArenaMultiMap<StrSpan>,
+    pub(crate) alias_keys_norm: ArenaMultiMap<StrSpan>,
     /// 首次从 `.kdict` 解析时收集的指纹，构建完 `ExactExistenceIndex` 后通过 `clear_exact_fingerprints` 释放。
     exact_fingerprints: Mutex<Vec<ExactKeyFingerprint>>,
 }
@@ -365,7 +371,9 @@ impl MountedKdict {
             .map_err(|e| format!("读取 .kdict 头失败：{e}"))?;
         let header: KdictHeader = serde_json::from_slice(&header_bytes)
             .map_err(|e| format!("解析 .kdict 头失败：{e}"))?;
-        if header.format_version != 1 || header.schema_version != SCHEMA_VERSION {
+        if (header.format_version != 1 && header.format_version != 2)
+            || header.schema_version != SCHEMA_VERSION
+        {
             return Err(format!(
                 "词典源包版本不兼容：format={} schema={}",
                 header.format_version, header.schema_version
@@ -566,6 +574,20 @@ impl MountedKdict {
             });
         }
 
+        let kmeta_span = match (header.kmeta_compressed_size, header.kmeta_uncompressed_size) {
+            (Some(compressed_size), Some(uncompressed_size)) if compressed_size > 0 => {
+                let file_offset = reader
+                    .stream_position()
+                    .map_err(|e| format!("读取 kmeta 位置失败：{e}"))?;
+                Some(BlockSpan {
+                    file_offset,
+                    uncompressed_size,
+                    compressed_size,
+                })
+            }
+            _ => None,
+        };
+
         let display_name = display_name_override
             .map(str::trim)
             .filter(|v| !v.is_empty())
@@ -578,6 +600,7 @@ impl MountedKdict {
             arena,
             entries,
             blocks,
+            kmeta_span,
             by_headword,
             by_form_key,
             by_reading_key,
@@ -652,7 +675,9 @@ impl MountedKdict {
         let header_json = r.read_len_slice()?;
         let header: KdictHeader =
             serde_json::from_slice(header_json).map_err(|e| format!("解析缓存头失败：{e}"))?;
-        if header.format_version != 1 || header.schema_version != SCHEMA_VERSION {
+        if (header.format_version != 1 && header.format_version != 2)
+            || header.schema_version != SCHEMA_VERSION
+        {
             return Err("词典索引缓存版本不兼容".into());
         }
         let arena_raw = r.read_len_slice()?;
@@ -687,6 +712,7 @@ impl MountedKdict {
             arena,
             entries,
             blocks,
+            kmeta_span: None,
             by_headword,
             by_form_key,
             by_reading_key,
@@ -752,6 +778,142 @@ impl MountedKdict {
             .checked_sub(1)
             .and_then(|idx| self.blocks.get(idx as usize))
     }
+
+    /// 若 `.kdict` 为 Format v2 且内嵌了 `.kmeta`，经由 `block_reader` 解压并解码 `DictMetaIndex`。
+    pub fn read_embedded_kmeta(
+        &self,
+        block_reader: &dyn KdictBlockReader,
+    ) -> Result<Option<crate::dictionary::meta_index::DictMetaIndex>, String> {
+        let Some(span) = self.kmeta_span else {
+            return Ok(None);
+        };
+        let compressed = block_reader.read_compressed_block(
+            &self.header.bundle_id,
+            span.file_offset,
+            span.compressed_size,
+        )?;
+        let meta = decode_kmeta_zlib(&compressed, span.uncompressed_size, &self.header.bundle_id)?;
+        Ok(Some(meta))
+    }
+}
+
+/// 解压 `.kdict` v2 尾部内嵌的 zlib 压缩 `RDXKMT01` 段。
+pub fn decode_kmeta_zlib(
+    compressed: &[u8],
+    expected_uncompressed_size: u32,
+    expected_bundle_id: &str,
+) -> Result<crate::dictionary::meta_index::DictMetaIndex, String> {
+    let mut decoder = ZlibDecoder::new(compressed);
+    let mut decoded = Vec::with_capacity(expected_uncompressed_size as usize);
+    decoder
+        .read_to_end(&mut decoded)
+        .map_err(|e| format!("解压内嵌 kmeta 失败：{e}"))?;
+    if decoded.len() != expected_uncompressed_size as usize {
+        return Err(format!(
+            "内嵌 kmeta 解压长度不一致：expected={expected_uncompressed_size} actual={}",
+            decoded.len()
+        ));
+    }
+    crate::dictionary::meta_index::DictMetaIndex::from_bytes(&decoded, Some(expected_bundle_id))
+}
+
+/// 将任意 `.kdict`（v1 或 v2）打包写入为带内嵌 `.kmeta` 的 `.kdict` v2 输出流（保留全部原始定义块字节）。
+pub fn write_kdict_v2_with_kmeta<R, W>(
+    input: &mut R,
+    output: &mut W,
+) -> Result<crate::dictionary::meta_index::DictMetaIndex, String>
+where
+    R: Read + Seek,
+    W: std::io::Write,
+{
+    use flate2::{write::ZlibEncoder, Compression};
+    use std::io::Write;
+
+    input
+        .seek(SeekFrom::Start(0))
+        .map_err(|e| format!("定位输入 .kdict 起点失败：{e}"))?;
+    let mounted = MountedKdict::parse_from_reader(input, None)?;
+    let meta = crate::dictionary::meta_index::DictMetaIndex::build_from_kdict_reader(
+        &mounted,
+        |file_offset, compressed_size| {
+            input
+                .seek(SeekFrom::Start(file_offset))
+                .map_err(|e| format!("定位定义块失败：{e}"))?;
+            let mut buf = vec![0u8; compressed_size as usize];
+            input
+                .read_exact(&mut buf)
+                .map_err(|e| format!("读取定义块失败：{e}"))?;
+            Ok(buf)
+        },
+    )?;
+    let kmeta_raw = meta.to_bytes();
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+    encoder
+        .write_all(&kmeta_raw)
+        .map_err(|e| format!("压缩 kmeta 失败：{e}"))?;
+    let kmeta_compressed = encoder
+        .finish()
+        .map_err(|e| format!("完成 kmeta 压缩失败：{e}"))?;
+
+    // 重新读取输入 header 之后、旧 kmeta 之前的主体字节（metadata + blocks）。
+    input
+        .seek(SeekFrom::Start(0))
+        .map_err(|e| format!("重置输入 .kdict 失败：{e}"))?;
+    let mut magic = [0u8; 8];
+    input
+        .read_exact(&mut magic)
+        .map_err(|e| format!("读取魔数失败：{e}"))?;
+    let old_header_size = read_u32(input)? as usize;
+    let mut old_header_bytes = vec![0u8; old_header_size];
+    input
+        .read_exact(&mut old_header_bytes)
+        .map_err(|e| format!("读取 header 失败：{e}"))?;
+    let mut header: KdictHeader =
+        serde_json::from_slice(&old_header_bytes).map_err(|e| format!("解析 header 失败：{e}"))?;
+    let body_start = input
+        .stream_position()
+        .map_err(|e| format!("读取 body 起点失败：{e}"))?;
+    let body_end = if let Some(span) = mounted.kmeta_span {
+        span.file_offset
+    } else {
+        input
+            .seek(SeekFrom::End(0))
+            .map_err(|e| format!("读取文件末尾失败：{e}"))?
+    };
+    let body_len = body_end
+        .checked_sub(body_start)
+        .ok_or("kdict 主体范围异常")?;
+
+    header.format_version = 2;
+    header.kmeta_uncompressed_size = Some(
+        u32::try_from(kmeta_raw.len()).map_err(|_| "kmeta 未压缩体积超出 u32 上限")?,
+    );
+    header.kmeta_compressed_size = Some(
+        u32::try_from(kmeta_compressed.len()).map_err(|_| "kmeta 压缩体积超出 u32 上限")?,
+    );
+    let new_header_bytes =
+        serde_json::to_vec(&header).map_err(|e| format!("序列化 v2 header 失败：{e}"))?;
+
+    output
+        .write_all(KDICT_MAGIC)
+        .map_err(|e| format!("写入魔数失败：{e}"))?;
+    output
+        .write_all(&(new_header_bytes.len() as u32).to_le_bytes())
+        .map_err(|e| format!("写入 header 长度失败：{e}"))?;
+    output
+        .write_all(&new_header_bytes)
+        .map_err(|e| format!("写入 header 失败：{e}"))?;
+
+    input
+        .seek(SeekFrom::Start(body_start))
+        .map_err(|e| format!("定位 body 起点失败：{e}"))?;
+    let mut limited = input.take(body_len);
+    std::io::copy(&mut limited, output).map_err(|e| format!("复制词典主体失败：{e}"))?;
+    output
+        .write_all(&kmeta_compressed)
+        .map_err(|e| format!("写入 kmeta 段失败：{e}"))?;
+    output.flush().map_err(|e| format!("刷新输出失败：{e}"))?;
+    Ok(meta)
 }
 
 fn map_byte_size<V: Copy>(map: &ArenaMultiMap<V>) -> usize {

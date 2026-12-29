@@ -138,6 +138,71 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("{}", serde_json::to_string_pretty(&report)?);
         return Ok(());
     }
+    if args.first().map(String::as_str) == Some("pack-kmeta") {
+        let mut input_path: Option<PathBuf> = None;
+        let mut output_path: Option<PathBuf> = None;
+        let mut kmeta_out: Option<PathBuf> = None;
+        let mut in_place = false;
+        let mut idx = 1;
+        while idx < args.len() {
+            match args[idx].as_str() {
+                "--in-place" => in_place = true,
+                "--out" => output_path = Some(PathBuf::from(next_arg(&args, &mut idx, "--out")?)),
+                "--kmeta-out" => {
+                    kmeta_out = Some(PathBuf::from(next_arg(&args, &mut idx, "--kmeta-out")?))
+                }
+                other if !other.starts_with("--") && input_path.is_none() => {
+                    input_path = Some(PathBuf::from(other));
+                }
+                other => {
+                    return Err(format!(
+                        "未知参数 {other}；用法：readux-nlp pack-kmeta <input.kdict> [--in-place | --out <output.kdict>] [--kmeta-out <path.kmeta.bin>]"
+                    )
+                    .into());
+                }
+            }
+            idx += 1;
+        }
+        let input = input_path.ok_or("缺少输入 .kdict 文件路径")?;
+        let target = if let Some(out) = output_path {
+            out
+        } else if in_place {
+            input.clone()
+        } else {
+            return Err("须指定 --in-place 或 --out <output.kdict>".into());
+        };
+        let started = Instant::now();
+        let tmp_path = target.with_extension(format!("kdict.{}.tmp", std::process::id()));
+        let mut reader = io::BufReader::new(File::open(&input)?);
+        let mut writer = BufWriter::new(File::create(&tmp_path)?);
+        let meta = readux_core::dictionary::kdict::write_kdict_v2_with_kmeta(&mut reader, &mut writer)?;
+        drop(writer);
+        drop(reader);
+        if target.exists() {
+            fs::remove_file(&target)?;
+        }
+        fs::rename(&tmp_path, &target)?;
+        if let Some(meta_path) = kmeta_out.as_deref() {
+            meta.save_to_file(meta_path)?;
+        }
+        let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let out_size = fs::metadata(&target)?.len();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({
+                "input": input.to_string_lossy(),
+                "output": target.to_string_lossy(),
+                "kmeta_out": kmeta_out.map(|p| p.to_string_lossy().to_string()),
+                "bundle_id": meta.bundle_id,
+                "key_count": meta.key_count(),
+                "slot_count": meta.slot_count(),
+                "estimated_bytes": meta.estimated_bytes(),
+                "output_bytes": out_size,
+                "elapsed_ms": (elapsed_ms * 10.0).round() / 10.0,
+            }))?
+        );
+        return Ok(());
+    }
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let service = AnalysisService::new(ResourcePaths::development(&root));
     match args.first().map(String::as_str) {

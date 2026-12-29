@@ -31,7 +31,7 @@ pub type ExactKeyFingerprint = (u64, u64, u8);
 
 #[inline]
 pub fn hash_key128(s: &str) -> (u64, u64) {
-    fingerprint128(s)
+    crate::dictionary::meta_index::hash_key128(s)
 }
 
 /// 单条词典路由位图（按 `db_idx < 8` 编码）：

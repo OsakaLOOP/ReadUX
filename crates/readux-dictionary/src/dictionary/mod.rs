@@ -9,6 +9,7 @@ pub mod kdict;
 #[cfg(feature = "desktop")]
 pub mod lookup;
 pub mod lookup_state;
+pub mod meta_index;
 pub mod model;
 pub mod presentation;
 pub mod target_source;
