@@ -1,12 +1,14 @@
 //! 查词目标元数据判定、外层/内层分组与组件角色拆分。
 
 use super::{
-    contains, lexical, metadata, overlaps, scope_matches, surface, Candidate,
-    DictionaryMetadataHint, LookupTarget, LookupTargetGroup, LookupTargetTiming, MatrixRequest,
-    PreparedTargetCandidates,
+    contains, lexical, metadata, overlaps, scope_matches,
+    skeleton::{candidate_flags, SkeletonCandidate, UnitLookupSkeleton},
+    surface, Candidate, DictionaryMetadataHint, LookupTarget, LookupTargetGroup,
+    LookupTargetTiming, MatrixRequest, PreparedTargetCandidates,
 };
 use crate::dictionary::{
     lookup_state,
+    meta_index::{DictMetaIndex, PreparedFormCheck},
     model::DictEntry,
     target_source::{is_kana_query, normalize_reading, DictionaryTargetSource},
 };
@@ -15,6 +17,272 @@ use readux_nlp::{
     morphology::MorphologyRole,
 };
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+/// Stage 2 生产路径：纯内存消费 `UnitLookupSkeleton` 与单本词典只读索引列表，零 I/O、零 `UnifiedDocument` 依赖。
+/// 当 `active_metas` 为空时，同构产出闭包基础视图（含构词整体、固定功能组、作者注音、子词与语法目标）。
+pub fn resolve_skeleton(
+    skeleton: &UnitLookupSkeleton,
+    anchor_range: [usize; 2],
+    active_metas: &[Arc<DictMetaIndex>],
+) -> Result<LookupTargetGroup, String> {
+    if anchor_range[0] > anchor_range[1] {
+        return Err("查词范围无效".into());
+    }
+    let filtered: Vec<&SkeletonCandidate> = skeleton
+        .candidates
+        .iter()
+        .filter(|cand| {
+            contains(
+                anchor_range,
+                [cand.range[0] as usize, cand.range[1] as usize],
+            )
+        })
+        .collect();
+
+    let max_end = filtered
+        .iter()
+        .map(|c| c.range[1] as usize)
+        .max()
+        .unwrap_or(anchor_range[1])
+        .max(anchor_range[1]);
+
+    // 针对本单元内重复出现的 (form, reading) 做局部去重缓存，避免重复二分查询。
+    let mut check_cache: HashMap<(&str, Option<&str>), (bool, bool)> =
+        HashMap::with_capacity(filtered.len());
+    let mut flags_state: Vec<(bool, bool, &'static str)> = Vec::with_capacity(filtered.len());
+
+    for cand in &filtered {
+        let mut has_any = false;
+        let mut has_lexical = false;
+        if !active_metas.is_empty() {
+            for query in &cand.forms {
+                let key = (query.form.as_str(), query.reading.as_deref());
+                let (any, lex) = *check_cache.entry(key).or_insert_with(|| {
+                    let prep = PreparedFormCheck::new(key.0, key.1);
+                    let mut a = false;
+                    for meta in active_metas {
+                        let (ma, ml) = meta.check_prepared(&prep);
+                        if ml {
+                            return (true, true);
+                        }
+                        a |= ma;
+                    }
+                    (a, false)
+                });
+                has_any |= any;
+                if lex {
+                    has_lexical = true;
+                    break;
+                }
+            }
+        }
+        let reason = if (cand.flags & candidate_flags::AUTHOR_RUBY) != 0 {
+            "author_ruby"
+        } else if has_lexical {
+            "dictionary_lexical_entry"
+        } else if has_any {
+            "nonlexical_entry"
+        } else {
+            "no_entry"
+        };
+        flags_state.push((has_any, has_lexical, reason));
+    }
+
+    let mut by_start: Vec<Vec<usize>> = vec![Vec::new(); max_end + 1];
+    for (idx, cand) in filtered.iter().enumerate() {
+        let start = cand.range[0] as usize;
+        if start <= max_end {
+            by_start[start].push(idx);
+        }
+    }
+
+    let make_target = |idx: usize, parent: Option<&String>, decision: &str| -> LookupTarget {
+        let cand = filtered[idx];
+        let (_has_any, _has_lexical, reason) = flags_state[idx];
+        let range = [cand.range[0] as usize, cand.range[1] as usize];
+        let id = format!(
+            "lookup:{}:{}:{}",
+            range[0],
+            range[1],
+            if parent.is_some() { "inner" } else { "outer" }
+        );
+        let mut readings = Vec::new();
+        for query in &cand.forms {
+            if let Some(reading) = &query.reading {
+                if !readings.contains(reading) {
+                    readings.push(reading.clone());
+                }
+            }
+        }
+        readings.sort();
+        let morpheme_ids = cand
+            .member_indices
+            .iter()
+            .filter_map(|&mi| skeleton.morpheme_ids.get(mi as usize).cloned())
+            .collect();
+        let queryable = !matches!(decision, "component" | "pending" | "rejected");
+        LookupTarget {
+            id,
+            parent_outer_id: parent.cloned(),
+            char_range: range,
+            surface: cand.surface.clone(),
+            morpheme_ids,
+            lexical_core_ids: cand.lexical_core_ids.clone(),
+            source_formation_ids: cand.source_formation_ids.clone(),
+            lookup_forms: cand.forms.clone(),
+            reading_evidence: readings,
+            pos: cand.pos.clone(),
+            queryable,
+            pos_evidence: Vec::new(),
+            metadata_hints: Vec::new(),
+            matrix_request: None,
+            decision: decision.into(),
+            reason: reason.into(),
+        }
+    };
+
+    let mut outer: Vec<LookupTarget> = Vec::new();
+    let mut cursor = anchor_range[0];
+    while cursor < anchor_range[1] {
+        let bucket = &by_start[cursor];
+        let best_lexical = bucket
+            .iter()
+            .copied()
+            .filter(|&i| flags_state[i].1)
+            .max_by_key(|&i| {
+                let c = filtered[i];
+                (
+                    c.range[1],
+                    !c.lexical_core_ids.is_empty(),
+                    !c.source_formation_ids.is_empty(),
+                )
+            });
+        let best_structural = bucket
+            .iter()
+            .copied()
+            .filter(|&i| (filtered[i].flags & candidate_flags::STRUCTURAL_UNIT) != 0)
+            .max_by_key(|&i| filtered[i].range[1]);
+        let next = match (best_lexical, best_structural) {
+            (Some(lex), Some(stru)) if filtered[stru].range[1] > filtered[lex].range[1] => {
+                Some(stru)
+            }
+            (Some(lex), _) => Some(lex),
+            (None, Some(stru)) => Some(stru),
+            (None, None) => bucket
+                .iter()
+                .copied()
+                .filter(|&i| {
+                    let c = filtered[i];
+                    let cr = [c.range[0] as usize, c.range[1] as usize];
+                    (c.flags & candidate_flags::MINIMAL) != 0
+                        && flags_state[i].2 == "author_ruby"
+                        && !(cr[0]..cr[1]).any(|pos| {
+                            by_start[pos].iter().any(|&j| {
+                                let other = filtered[j];
+                                let or = [other.range[0] as usize, other.range[1] as usize];
+                                or != cr && contains(cr, or) && flags_state[j].1
+                            })
+                        })
+                })
+                .max_by_key(|&i| filtered[i].range[1])
+                .or_else(|| {
+                    bucket
+                        .iter()
+                        .copied()
+                        .filter(|&i| (filtered[i].flags & candidate_flags::MINIMAL) != 0)
+                        .max_by_key(|&i| {
+                            let c = filtered[i];
+                            (!c.lexical_core_ids.is_empty(), c.range[1])
+                        })
+                }),
+        };
+        if let Some(chosen) = next {
+            let decision = if flags_state[chosen].1 {
+                "accepted"
+            } else {
+                "fallback"
+            };
+            let target = make_target(chosen, None, decision);
+            cursor = target.char_range[1];
+            outer.push(target);
+        } else {
+            cursor += 1;
+        }
+    }
+
+    let sahen_set: HashSet<&str> = skeleton.sahen_chain_ids.iter().map(String::as_str).collect();
+    let mut inner: Vec<LookupTarget> = Vec::new();
+    for parent in &outer {
+        if parent
+            .lexical_core_ids
+            .iter()
+            .any(|id| sahen_set.contains(id.as_str()))
+        {
+            continue;
+        }
+        for pos in parent.char_range[0]..parent.char_range[1] {
+            for &idx in &by_start[pos] {
+                let cand = filtered[idx];
+                let range = [cand.range[0] as usize, cand.range[1] as usize];
+                if range == parent.char_range || !contains(parent.char_range, range) {
+                    continue;
+                }
+                if cand.member_indices.len() > 1
+                    && !flags_state[idx].1
+                    && (cand.flags & candidate_flags::L7_SUB_TOKEN) == 0
+                {
+                    continue;
+                }
+                let component =
+                    (cand.flags & candidate_flags::MINIMAL) == 0 && !flags_state[idx].1;
+                inner.push(make_target(
+                    idx,
+                    Some(&parent.id),
+                    if component { "component" } else { "queryable" },
+                ));
+            }
+        }
+    }
+
+    let default_target_id = outer
+        .iter()
+        .max_by_key(|target| {
+            (
+                target.decision == "accepted",
+                target.char_range[1] - target.char_range[0],
+                std::cmp::Reverse(target.char_range[0]),
+            )
+        })
+        .map(|target| target.id.clone());
+
+    let excluded_ranges = skeleton
+        .excluded_ranges
+        .iter()
+        .copied()
+        .map(|r| [r[0] as usize, r[1] as usize])
+        .filter(|&r| overlaps(anchor_range, r))
+        .collect();
+    let grammar_targets = skeleton
+        .grammar_targets
+        .iter()
+        .filter(|g| overlaps(anchor_range, g.char_range))
+        .cloned()
+        .collect();
+
+    Ok(LookupTargetGroup {
+        schema: "readux.lookup-targets.v1".into(),
+        source_revision: skeleton.source_revision.clone(),
+        anchor_range,
+        outer_targets: outer,
+        inner_targets: inner,
+        candidate_targets: Vec::new(),
+        grammar_targets,
+        excluded_ranges,
+        coverage_status: "complete".into(),
+        default_target_id,
+    })
+}
 
 pub(super) fn finish_prepared_candidates(
     prepared: PreparedTargetCandidates,
@@ -499,6 +767,8 @@ fn target(
         source_formation_ids: candidate.formations.clone(),
         lookup_forms: candidate.forms.clone(),
         reading_evidence: readings.clone(),
+        pos: candidate.pos.clone(),
+        queryable: !matches!(decision, "component" | "pending" | "rejected"),
         pos_evidence: candidate
             .pos
             .as_ref()

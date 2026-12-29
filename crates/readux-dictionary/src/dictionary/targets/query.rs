@@ -1,30 +1,34 @@
 //! 查词目标的多形式矩阵查询与诊断报告生成。
 
-use super::{LookupTargetGroup, MatrixRequest};
+use super::{LookupQuerySpec, LookupTargetGroup, MatrixRequest};
 use crate::dictionary::{
     aggregate, lookup_state,
     model::{DictEntry, DictionaryLookup, DictionaryLookupTiming},
-    target_source::{is_kana_query, merge_timing, normalize_reading, rank_entries, DictionaryTargetSource},
+    target_source::{
+        is_kana_query, merge_timing, normalize_reading, rank_entries, DictionaryTargetSource,
+    },
 };
 use std::collections::HashSet;
 
-pub fn query(
+/// Stage 3 无状态矩阵查词：不依赖 `DocumentSession`、`MatrixRequest` 包装或滑窗存活状态。
+pub fn query_spec(
     dictionary: &impl DictionaryTargetSource,
-    request: &MatrixRequest,
+    spec: &LookupQuerySpec,
     selected_form: Option<&str>,
+    dictionary_order: &[String],
 ) -> DictionaryLookup {
     let mut merged = DictionaryLookup {
-        query: request
+        query: spec
             .lookup_forms
             .first()
             .map(|form| form.form.clone())
             .unwrap_or_default(),
-        observed_form: Some(request.observed_form.clone()),
-        reading: request
+        observed_form: Some(spec.observed_form.clone()),
+        reading: spec
             .lookup_forms
             .first()
             .and_then(|form| form.reading.clone()),
-        pos: request.pos_constraints.clone(),
+        pos: spec.pos.clone(),
         selected_form_id: None,
         mode: "lookup_target".into(),
         forms: Vec::new(),
@@ -35,7 +39,7 @@ pub fn query(
     let mut entries = Vec::new();
     let mut selected_by_reading = false;
     let mut seen_forms = HashSet::new();
-    for form in request
+    for form in spec
         .lookup_forms
         .iter()
         .filter(|form| seen_forms.insert((form.form.clone(), form.reading.clone())))
@@ -49,11 +53,11 @@ pub fn query(
         });
         let matrix = dictionary.lookup_matrix_profiled(
             &form.form,
-            Some(&request.observed_form),
+            Some(&spec.observed_form),
             form.reading.as_deref(),
-            request.pos_constraints.as_ref(),
+            spec.pos.as_ref(),
             preferred_form,
-            &request.dictionary_order,
+            dictionary_order,
         );
         if let (Some(total), Some(current)) = (merged.timing.as_mut(), matrix.timing.as_ref()) {
             merge_timing(total, current);
@@ -151,11 +155,24 @@ pub fn query(
             &mut merged.entries,
             &merged.query,
             normalized_reading.as_deref(),
-            request.pos_constraints.as_ref(),
+            spec.pos.as_ref(),
         );
-        merged.entries = aggregate::sort_definitions(merged.entries, &request.dictionary_order);
+        merged.entries = aggregate::sort_definitions(merged.entries, dictionary_order);
     }
     merged
+}
+
+pub fn query(
+    dictionary: &impl DictionaryTargetSource,
+    request: &MatrixRequest,
+    selected_form: Option<&str>,
+) -> DictionaryLookup {
+    let spec = LookupQuerySpec {
+        observed_form: request.observed_form.clone(),
+        lookup_forms: request.lookup_forms.clone(),
+        pos: request.pos_constraints.clone(),
+    };
+    query_spec(dictionary, &spec, selected_form, &request.dictionary_order)
 }
 
 pub fn report(

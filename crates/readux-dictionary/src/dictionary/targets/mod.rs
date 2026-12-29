@@ -1,13 +1,22 @@
 //! 词典查询目标（`LookupTargetGroup`）构建与多形式矩阵聚合。
 //!
-//! 拆分为候选收集（`candidates`）、词典元数据判定与外/内层分组（`grouping`）与查询报告（`query`）。
+//! 按三阶段解耦拆分：
+//! - Stage 1 闭包骨架：`skeleton`（`build_lookup_skeleton`、`UnitLookupSkeleton`）与 `candidates`
+//! - Stage 2 词典合并：`grouping`（`resolve_skeleton` 与诊断路径 `finish_prepared_candidates`）
+//! - Stage 3 无状态查词：`query`（`query_spec`、`query` 与 `report`）
 
 mod candidates;
 mod grouping;
 mod query;
+pub mod skeleton;
 
 pub use candidates::prepare_candidates;
-pub use query::{query, report};
+pub use grouping::resolve_skeleton;
+pub use query::{query, query_spec, report};
+pub use skeleton::{
+    build_lookup_skeleton, candidate_flags, SkeletonCandidate, UnitLookupSkeleton,
+    LOOKUP_SKELETON_SCHEMA,
+};
 
 use super::{
     lookup_state,
@@ -64,6 +73,15 @@ pub struct MatrixRequest {
     pub dictionary_order: Vec<String>,
 }
 
+/// Stage 3 无状态查词请求规格：脱离 `DocumentSession` 与滑窗生命周期。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LookupQuerySpec {
+    pub observed_form: String,
+    pub lookup_forms: Vec<QueryForm>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pos: Option<PosTag>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LookupTarget {
     pub id: String,
@@ -75,8 +93,15 @@ pub struct LookupTarget {
     pub source_formation_ids: Vec<String>,
     pub lookup_forms: Vec<QueryForm>,
     pub reading_evidence: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pos: Option<PosTag>,
+    #[serde(default)]
+    pub queryable: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pos_evidence: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub metadata_hints: Vec<DictionaryMetadataHint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub matrix_request: Option<MatrixRequest>,
     pub decision: String,
     pub reason: String,
@@ -99,6 +124,7 @@ pub struct LookupTargetGroup {
     pub anchor_range: [usize; 2],
     pub outer_targets: Vec<LookupTarget>,
     pub inner_targets: Vec<LookupTarget>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub candidate_targets: Vec<LookupTarget>,
     pub grammar_targets: Vec<GrammarTarget>,
     pub excluded_ranges: Vec<[usize; 2]>,

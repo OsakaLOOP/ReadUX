@@ -8,6 +8,7 @@ use super::{
     aggregate,
     exact_index::ExactRouteMask,
     lookup_state,
+    meta_index::DictRouteFlags,
     model::{
         DictEntry, DictionaryLookup, DictionaryLookupTiming, DictionaryMatchEvidence, PosTag,
     },
@@ -65,6 +66,14 @@ pub(crate) trait DictionaryLookupBackend {
     fn backend_names(&self) -> Vec<String>;
     fn dict_count(&self) -> usize;
     fn route_mask(&self, query: &str, normalized: &str) -> Option<ExactRouteMask>;
+    /// 按单本词典索引查询路由标志；默认回退到过渡期的 `route_mask`。
+    fn route_flags(&self, dict_idx: usize, query: &str, normalized: &str) -> Option<DictRouteFlags> {
+        self.route_mask(query, normalized).map(|m| DictRouteFlags {
+            has_direct_key: m.has_direct_key(dict_idx),
+            has_direct_headword: m.has_direct_headword(dict_idx),
+            has_alias: m.has_alias(dict_idx),
+        })
+    }
     fn lookup_exact_in_dict(
         &self,
         dict_idx: usize,
@@ -139,11 +148,11 @@ pub(crate) fn shared_lookup_profiled_with_pos(
     let mut direct = Vec::new();
     let mut seen = HashSet::new();
     let normalized_headword = normalize_form(headword);
-    let route_mask = backend.route_mask(headword, &normalized_headword);
     let count = backend.dict_count();
 
     for dict_idx in 0..count {
-        let direct_in_dict = if route_mask.map_or(true, |m| m.has_direct(dict_idx)) {
+        let route = backend.route_flags(dict_idx, headword, &normalized_headword);
+        let direct_in_dict = if route.map_or(true, |r| r.has_direct()) {
             backend.lookup_exact_in_dict(dict_idx, headword, "exact_form", &mut timing)
         } else {
             Vec::new()
@@ -157,7 +166,7 @@ pub(crate) fn shared_lookup_profiled_with_pos(
                 direct.push(entry);
             }
         }
-        let mut targets = if route_mask.map_or(true, |m| m.has_alias(dict_idx)) {
+        let mut targets = if route.map_or(true, |r| r.has_alias) {
             backend.redirect_targets_in_dict(dict_idx, headword, &mut timing)
         } else {
             Vec::new()
@@ -264,10 +273,10 @@ pub(crate) fn shared_lookup_exact_form_profiled_with_pos(
         .filter(|value| !value.is_empty() && *value != "*")
         .or_else(|| is_kana_query(form).then_some(form));
     let normalized_form = normalize_form(form);
-    let route_mask = backend.route_mask(form, &normalized_form);
 
     for dict_idx in 0..backend.dict_count() {
-        if route_mask.map_or(true, |m| m.has_direct(dict_idx)) {
+        let route = backend.route_flags(dict_idx, form, &normalized_form);
+        if route.map_or(true, |r| r.has_direct()) {
             for entry in backend.lookup_exact_in_dict(dict_idx, form, "exact_form", &mut timing) {
                 if is_substantive(&entry) && seen.insert(entry.occurrence_id.clone()) {
                     entries.push(entry);
@@ -275,7 +284,7 @@ pub(crate) fn shared_lookup_exact_form_profiled_with_pos(
             }
         }
         // 连续候选沿词典自身的别名查询，例如めいっぱい→目一杯。
-        if route_mask.map_or(true, |m| m.has_alias(dict_idx)) {
+        if route.map_or(true, |r| r.has_alias) {
             for target in backend.redirect_targets_in_dict(dict_idx, form, &mut timing) {
                 for mut entry in backend.lookup_exact_in_dict(
                     dict_idx,
