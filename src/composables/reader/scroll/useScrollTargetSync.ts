@@ -169,12 +169,16 @@ export function useScrollTargetSync(params: {
     };
   }
 
+  function unitLookupKey(sessionId: string, generation: number, unit: UnitUpdate): string {
+    return `${sessionId}:${generation}:${unit.unit_id}:${unit.artifact_revision}:${unit.lookup_revision ?? 0}`;
+  }
+
   async function loadTargets(unitPlan: AnalysisUnit, unit: UnitUpdate) {
     if (!unit.document || unit.stage !== "complete") return;
     const session = params.session.value;
     const sessionId = session.session_id;
     const generation = session.generation;
-    const key = `${sessionId}:${generation}:${unit.unit_id}:${unit.artifact_revision}`;
+    const key = unitLookupKey(sessionId, generation, unit);
     if (groups.value.has(key) || pendingTargets.has(key) || targetErrors.value.has(key)) return;
     if (unit.lookup) {
       groups.value = new Map(groups.value).set(key, createUnitLookup(unitPlan, unit, unit.lookup as LookupGroup));
@@ -195,6 +199,7 @@ export function useScrollTargetSync(params: {
         params.isDisposed()
         || !matchesSessionGeneration(params.session.value, sessionId, generation)
         || params.session.value.units[unit.unit_id]?.artifact_revision !== unit.artifact_revision
+        || (params.session.value.units[unit.unit_id]?.lookup_revision ?? 0) !== (unit.lookup_revision ?? 0)
         || !params.session.value.units[unit.unit_id]?.document
       ) {
         return;
@@ -274,7 +279,7 @@ export function useScrollTargetSync(params: {
       const validKeys = new Set(
         Object.values(session.units)
           .filter((unit) => unit.stage === "complete" && unit.document)
-          .map((unit) => `${session.session_id}:${session.generation}:${unit.unit_id}:${unit.artifact_revision}`),
+          .map((unit) => unitLookupKey(session.session_id, session.generation, unit)),
       );
       const errors = new Map([...targetErrors.value].filter(([key]) => validKeys.has(key)));
       if (errors.size !== targetErrors.value.size) targetErrors.value = errors;
@@ -291,13 +296,18 @@ export function useScrollTargetSync(params: {
         continue;
       }
       const current = documentUnit(lookup.unit.unit_id);
-      if (current && (current.stage === "failed" || current.artifact_revision !== lookup.unit.artifact_revision)) {
+      if (
+        current
+        && (current.stage === "failed"
+          || current.artifact_revision !== lookup.unit.artifact_revision
+          || (current.lookup_revision ?? 0) !== (lookup.unit.lookup_revision ?? 0))
+      ) {
         groupsMutated = true;
         continue;
       }
       const adoptedLookup = lookup.generation === generation ? lookup : { ...lookup, generation };
       if (adoptedLookup !== lookup) groupsMutated = true;
-      retained.set(`${sessionId}:${generation}:${lookup.unit.unit_id}:${lookup.unit.artifact_revision}`, adoptedLookup);
+      retained.set(unitLookupKey(sessionId, generation, lookup.unit), adoptedLookup);
     }
 
     const prefetchStart = Math.max(0, vStart - 3072);
@@ -309,7 +319,7 @@ export function useScrollTargetSync(params: {
       if (uEnd <= prefetchStart || uStart >= prefetchEnd) continue;
       const unit = documentUnit(unitPlan.id);
       if (!unit || unit.stage !== "complete" || !unit.document) continue;
-      const key = `${sessionId}:${generation}:${unit.unit_id}:${unit.artifact_revision}`;
+      const key = unitLookupKey(sessionId, generation, unit);
       const inVisible = uEnd > vStart && uStart < vEnd;
       const existing = retained.get(key);
       if (existing) {
@@ -361,7 +371,7 @@ export function useScrollTargetSync(params: {
     const needsEvictedReload = visible.some((unitPlan) => {
       const unit = documentUnit(unitPlan.id);
       if (!unit || unit.stage !== "complete" || unit.document) return false;
-      return !groups.value.has(`${sessionId}:${generation}:${unit.unit_id}:${unit.artifact_revision}`);
+      return !groups.value.has(unitLookupKey(sessionId, generation, unit));
     });
     const key = `${sessionId}:${generation}:${visible[0].id}:${visible[visible.length - 1].id}`;
     if (!needsEvictedReload && (key === requestedRange || (!immediate && key === pendingRequestedRange))) return;

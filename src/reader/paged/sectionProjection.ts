@@ -25,6 +25,7 @@ export interface PagedTargetHit {
 export interface SectionUnitLookup {
   unitId: string;
   artifactRevision: number;
+  lookupRevision: number;
   contextOffset: number;
   range: [number, number];
   document: NonNullable<UnitUpdate["document"]>;
@@ -139,7 +140,8 @@ export function collectSectionUnitLookups(
     if (!update || update.stage !== "complete" || !update.document) continue;
 
     const contextOffset = planUnit.context_range[0];
-    const cacheKey = `${session.session_id}:${session.generation}:${update.unit_id}:${update.artifact_revision}:${contextOffset}`;
+    const lookupRevision = update.lookup_revision ?? 0;
+    const cacheKey = `${session.session_id}:${session.generation}:${update.unit_id}:${update.artifact_revision}:${lookupRevision}:${contextOffset}`;
     const cached = unitCache?.get(cacheKey);
     if (cached) {
       result.push(cached);
@@ -192,6 +194,7 @@ export function collectSectionUnitLookups(
     const entry: SectionUnitLookup = {
       unitId: update.unit_id,
       artifactRevision: update.artifact_revision,
+      lookupRevision,
       contextOffset,
       range: uRange,
       document: doc,

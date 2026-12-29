@@ -206,29 +206,38 @@ export function useReaderLookup(options: UseReaderLookupOptions = {}) {
 
     let promise = inflight.get(key);
     if (!promise) {
-      promise = nlpRequest<DictionaryLookup>({
-        command: "query_lookup_document",
-        session_id: sessionId,
-        text_version: textVersion,
-        generation,
-        unit_id: unitId,
-        artifact_revision: artifactRevision,
-        target_id: target.id,
-        selected_form: selectedForm || null,
-      })
-        .catch(async (err) => {
-          const message = err instanceof Error ? err.message : String(err);
-          if (message.includes("正文范围已释放") && hasLocalNlpRuntime) {
-            if (range) options.onRangeEvicted?.(range);
-            const word = selectedForm || target.lookup_forms[0]?.form || target.surface;
-            const fallback = await nlpRequest<QueryOutput>({ command: "search", word });
-            return {
-              ...dictionaryLookupFromSearch(fallback, word),
-              observed_form: target.surface,
-            };
-          }
-          throw err;
-        })
+      const requestPromise = hasLocalNlpRuntime && (target.queryable !== false || target.lookup_forms.length > 0)
+        ? nlpRequest<DictionaryLookup>({
+            command: "query_target_spec",
+            observed_form: target.surface,
+            lookup_forms: target.lookup_forms,
+            pos: target.pos ?? null,
+            selected_form: selectedForm || null,
+            dictionary_order: dictionaryOrder.value,
+          })
+        : nlpRequest<DictionaryLookup>({
+            command: "query_lookup_document",
+            session_id: sessionId,
+            text_version: textVersion,
+            generation,
+            unit_id: unitId,
+            artifact_revision: artifactRevision,
+            target_id: target.id,
+            selected_form: selectedForm || null,
+          }).catch(async (err) => {
+            const message = err instanceof Error ? err.message : String(err);
+            if (message.includes("正文范围已释放") && hasLocalNlpRuntime) {
+              if (range) options.onRangeEvicted?.(range);
+              const word = selectedForm || target.lookup_forms[0]?.form || target.surface;
+              const fallback = await nlpRequest<QueryOutput>({ command: "search", word });
+              return {
+                ...dictionaryLookupFromSearch(fallback, word),
+                observed_form: target.surface,
+              };
+            }
+            throw err;
+          });
+      promise = requestPromise
         .then((res) => {
           remember(key, res);
           return res;
@@ -753,9 +762,26 @@ export function useReaderLookup(options: UseReaderLookupOptions = {}) {
   }
 
   void refreshDictionaryOrder();
+  let lastDictListKey = "";
   if (isWebWasmMode) {
     subscribeWebDriver(() => {
-      void refreshDictionaryOrder();
+      void refreshDictionaryOrder().then(() => {
+        const nextKey = [...availableDictionaries.value].sort().join("|");
+        if (nextKey !== lastDictListKey) {
+          lastDictListKey = nextKey;
+          clearCache();
+          const current = activeState.value;
+          if (current?.target && sessionCtx) {
+            void queryTarget({
+              ...sessionCtx,
+              target: current.target,
+              range: current.range,
+              selectedForm: current.selectedForm,
+              anchorRect: current.anchorRect,
+            });
+          }
+        }
+      });
     });
   }
 

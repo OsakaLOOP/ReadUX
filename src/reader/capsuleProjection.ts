@@ -5,7 +5,10 @@ export interface LookupTarget {
   id: string; parent_outer_id: string | null; char_range: [number, number]; surface: string;
   morpheme_ids: string[]; lexical_core_ids: string[]; source_formation_ids: string[];
   lookup_forms: { kind: string; form: string; reading: string | null }[];
-  reading_evidence: string[]; decision: string; reason: string;
+  reading_evidence: string[];
+  pos?: { major: string; sub1: string; sub2: string; sub3: string } | null;
+  queryable?: boolean;
+  decision: string; reason: string;
 }
 export interface LookupGroup {
   outer_targets: LookupTarget[]; inner_targets: LookupTarget[];
