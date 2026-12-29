@@ -1,10 +1,18 @@
 # 词典、查询目标与聚合
 
-更新日期：2026-12-07。本文为 M5，依据当前词典引擎、目标构建和前端调用说明词汇范围、表记矩阵及内容。分析到界面的映射见 [L11](language_analysis/presentation.md)，说明容器见 [M3](explanation_layout.md)，静态资源见 [E2](static_library.md)。
+更新日期：2026-12-30。本文为 M5，依据当前词典引擎、目标构建和前端调用说明词汇范围、表记矩阵及内容。三阶段解耦与单本词典索引完整设计见 [lookup_architecture_refactoring.md](lookup_architecture_refactoring.md)，分析到界面的映射见 [L11](language_analysis/presentation.md)，说明容器见 [M3](explanation_layout.md)，静态资源见 [E2](static_library.md)。
+
+## 三阶段正交查词架构
+
+当前查词管线分为三个独立阶段，使语言分析缓存、词典元数据索引与运行时交互视图正交解耦：
+
+1. **Stage 1 · 闭包骨架（`targets/skeleton.rs`）**：`build_lookup_skeleton(document: &PreL9DocumentView)` 针对单元完整上下文生成词典无关的 `UnitLookupSkeleton`（协议 `readux.lookup-skeleton.v1`，含语素 ID 索引表、`excluded_ranges`、`grammar_targets`、`sahen_chain_ids` 与带位标志的 `candidates`），与 `UnifiedDocument` 一并持久化至 Layer B（桌面 `cache-v2.sqlite` `readux.layer-b.v3` / Web IndexedDB `wasm-unit-slim.v4`），更换词典 0 失效。
+2. **Stage 2 · 纯内存词典合并（`targets/grouping.rs` + `meta_index.rs`）**：每本词典独立持有 `DictMetaIndex`（`<name>.kmeta.bin`，魔数 `RDXKMT01`，键表 23 B/键、定长槽位 17 B/槽，支持 `.kdict` format v2 内嵌压缩段）。`resolve_skeleton(skeleton, anchor_range, active_metas)` 无 I/O、不访问 SQLite 或 `UnifiedDocument`，输出精简 `LookupTargetGroup`（协议 `readux.lookup-targets.v1`，生产路径省略 `pos_evidence`、`metadata_hints`、`matrix_request` 与 `candidate_targets`，并支持空词典集合同构产出闭包基础视图）。
+3. **Stage 3 · 无状态按需查词（`targets/query.rs`）**：主阅读器本地运行时通过 `query_target_spec`（接收 `{ observed_form, lookup_forms, pos, selected_form, dictionary_order }`）直接调度桌面词典前景池或 Web Dict Worker 执行 `targets::query_spec`，按单本 `DictMetaIndex::route` 跳库，不依赖 `DocumentSession` 锁或滑窗存活状态。
 
 ## 查询目标
 
-`dictionary/targets/`（[targets/mod.rs](../crates/readux-core/src/dictionary/targets/mod.rs)）根据统一文档及词典证据生成 `LookupTargetGroup`，协议为 `readux.lookup-targets.v1`。目标包含正文范围、成员、核心链与构词引用、查询形、读音及词性证据、元数据提示和 `MatrixRequest`。完整单元分析保存目标组，阅读器通过目标 ID 查询；主动搜索及正文参照使用相应请求。
+`dictionary/targets/`（[targets/mod.rs](../crates/readux-dictionary/src/dictionary/targets/mod.rs)）生成精简 `LookupTargetGroup`，协议为 `readux.lookup-targets.v1`。目标包含正文范围、成员、核心链与构词引用、查询形、读音、`pos`、`queryable`、`decision` 与 `reason`；诊断路径 `lookup_report` 仍通过 `build_profiled_with_options(..., include_diagnostics = true)` 提供 `candidate_targets`、`metadata_hints` 与 `matrix_request`。
 
 | 目标     | 查询依据                              |
 | -------- | ------------------------------------- |
@@ -88,8 +96,9 @@
 
 | 对象                | 职责                                           |
 | ------------------- | ---------------------------------------------- |
-| `.kdict`            | format v1、schema v4 的源包，包含词头、索引关系及压缩释义 |
-| schema v4 SQLite    | `dicts/` 本机查询数据库，按源包及 preview 版本校验并重建 |
+| `.kdict`            | format v1/v2、schema v4 的源包；v2 在尾部内嵌 zlib 压缩 `.kmeta` 段（`readux-nlp pack-kmeta` 生成） |
+| `.kmeta.bin`        | 单本词典只读元数据索引（`RDXKMT01`），兼顾 Stage 2 合并与 Stage 3 跳库路由，无 8 库上限 |
+| schema v4 SQLite    | `dicts/` 本机查询数据库，按源包及 preview 版本校验并重建；启动时同步生成缺失的 `.kmeta.bin` 并清理旧 `exact-index.v1.bin` / `target-meta-warm.v1.zst` |
 | 词典 occurrence     | 词典、源 entry 和子记录共同限定的稳定内容身份  |
 | sense tree          | 真实义项编号、层级、局部标签、释义和例句       |
 | section 与 relation | 惯用句、派生、表记说明和正文参照关系           |

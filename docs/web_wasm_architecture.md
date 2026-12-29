@@ -1,6 +1,6 @@
 # ReadUX 正式静态 Web 与 WASM 运行时架构设计
 
-更新日期：2026-12-07。本文档为正式静态 Web 生产部署（`WebWasmMode`）的工程架构规范，对应仓库当前已落地的 `readux-wasm` 核心引擎、双/多 Worker 隔离拓扑、OPFS 三层二进制侧车缓存、事件驱动推流调度、IndexedDB Gzip 压缩缓存及阅读器主线程协同优化，并与[语言分析与产品总体规划](language_analysis_and_product_roadmap.md)第 7 章配套。
+更新日期：2026-12-30。本文档为正式静态 Web 生产部署（`WebWasmMode`）的工程架构规范，对应仓库当前已落地的 `readux-wasm` 核心引擎、纯化 Analysis Worker 池 + 单份 `.kmeta` Dict Worker 拓扑、单本 `.kmeta.bin` 与 `.kidx.bin` 侧车缓存、事件驱动推流调度、IndexedDB 闭包 Gzip 缓存（脱离词典签名）及阅读器 `lookup_revision` 增量热更新。相关查词架构见 [lookup_architecture_refactoring.md](lookup_architecture_refactoring.md)。
 
 ---
 
@@ -32,16 +32,15 @@ flowchart TB
 
     subgraph Browser["浏览器本地运行时（双类多 Worker + OPFS + IndexedDB）"]
         Driver["webWasmDriver.ts + webWasm/* (推流调度 / rangeEpoch 抢占 / 批量压缩缓存)"]
-        DictW["dict.worker.ts (Dict/Interactive Worker)"]
-        PoolW["analysis.worker.ts (Analysis Worker Pool, 1..3 实例)"]
-        OPFS["OPFS: /dicts/*.kdict + .kidx.bin + exact-index.v1.bin + target-meta-warm.v1.gz + /unidic/*.dic"]
-        IDB["IndexedDB: books / unit_cache (wasm-unit-slim.v3 Gzip)"]
-        Driver -->|"点词 / 搜词 / 词典管理"| DictW
-        Driver -->|"open_plan / 单元并行分析 / 导入 / 选区"| PoolW
-        PoolW <-->|"MessageChannel 直连批量拉取缺失词 TargetMeta"| DictW
+        DictW["dict.worker.ts (Dict/Interactive Worker · 单份 .kmeta)"]
+        PoolW["analysis.worker.ts (Analysis Worker Pool · 100% 脱离词典)"]
+        OPFS["OPFS: /dicts/*.kdict + .kidx.bin + .kmeta.bin + /unidic/*.dic"]
+        IDB["IndexedDB: books / unit_cache (wasm-unit-slim.v4 Gzip · document + skeleton)"]
+        Driver -->|"Stage 2 resolve_skeletons_batch / Stage 3 query_target_spec"| DictW
+        Driver -->|"open_plan / 单阶段闭包分析 analyze_plan_unit_skeleton / 导入 / 选区"| PoolW
         DictW <-->|"FileSystemSyncAccessHandle (排他句柄)"| OPFS
         PoolW -.->|"仅实例 0 后台按需加载 UniDic"| OPFS
-        Driver <-->|"单事务批量读写"| IDB
+        Driver <-->|"单事务批量读写（不含词典签名）"| IDB
     end
 
     subgraph ExtGW["外部 OAuth 与邮件网关（接口边界预留）"]
@@ -82,9 +81,9 @@ flowchart TB
 | [import/epub.rs](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/import/epub.rs) | 内存流复用 | 通过 `Cursor<&[u8]>` 在 Analysis Worker 内存直接解析 EPUB 与资源图片，二进制资源以 Transferable 返回 |
 | [reader_markdown.rs](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/reader_markdown.rs) & [document_plan.rs](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/document_plan.rs) | 直接复用 | 维持 `UNIT_CHARACTERS = 768`、`CONTEXT_CHARACTERS = 192` 的与桌面端一致的单元切分边界 |
 | [dictionary/adapters/*](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/dictionary/adapters/mod.rs) | 全量复用 + 轻量元数据模式 | 保留 `daijirin`、`shogakukan`、`crown`、`common` 全部适配器；新增 `with_meta_extract_mode`（`present_for_meta`）在目标元数据判定阶段跳过 `ammonia` HTML 清洗与展示块渲染，同时以 `LazyLock<ammonia::Builder>` 复用清洗器实例 |
-| [dictionary/exact_index.rs](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/dictionary/exact_index.rs) | 公开跨 crate 复用 | `ExactExistenceIndex`（`RDXEX001`）与 `ExactRouteMask` 既供 Dict Worker 分库路由剪枝，也以二进制快照分发至 Analysis Worker |
-| [dictionary/kdict/](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/dictionary/kdict/mod.rs) | 共享查询后端与双后端实现 | 复用 `target_source.rs` 中的 `DictionaryLookupBackend`，提供完整 OPFS 词典后端 `KdictEngine` 与分析池轻量后端 `LightweightTargetSource` |
-| [dictionary/targets/](file:///d:/PROJ/GIT/kotoclip/crates/readux-core/src/dictionary/targets/mod.rs) | 单遍两阶段解耦 | 拆分 `PreparedTargetCandidates`（`prepare_candidates` + `finish`），在不重复构建候选集的前提下支持跨 Worker 缺失词元数据拉取 |
+| [dictionary/meta_index.rs](file:///d:/PROJ/GIT/kotoclip/crates/readux-dictionary/src/dictionary/meta_index.rs) | 单本词典只读索引 | `DictMetaIndex`（`RDXKMT01`）与 `DictRouteFlags` 仅在 Dict Worker 持单份，支持从 `.kdict` v2 内嵌段直接提取或 v1 流式构建，已移除联合 8 库 `exact_index.rs`、`TargetMetaCache` 与 `LightweightTargetSource` |
+| [dictionary/kdict/](file:///d:/PROJ/GIT/kotoclip/crates/readux-dictionary/src/dictionary/kdict/mod.rs) | OPFS 词典后端 | `KdictEngine` 按单本管理 `Option<Arc<DictMetaIndex>>`，仅保留正文块与展示项有界缓存 |
+| [dictionary/targets/](file:///d:/PROJ/GIT/kotoclip/crates/readux-dictionary/src/dictionary/targets/mod.rs) | 三阶段正交解耦 | `skeleton::build_lookup_skeleton` 在 Analysis Worker 单阶段纯闭包生成 `UnitLookupSkeleton`；`resolve_skeletons_batch` 在 Dict Worker 纯内存合并；`query_target_spec` 无状态点词 |
 
 **WASM 专用发布配置**（[Cargo.toml](file:///d:/PROJ/GIT/kotoclip/Cargo.toml) + [scripts/build_wasm.mjs](file:///d:/PROJ/GIT/kotoclip/scripts/build_wasm.mjs)）：
 - 独立 `[profile.wasm-release]`：`opt-level = 3`、`lto = "thin"`、`codegen-units = 1`、`panic = "abort"`、`strip = true`，不影响桌面端增量开发编译速度。
