@@ -93,7 +93,7 @@ def collect(binary, text, initial_offset=0, cached=False):
         assert all(unit["document"] and unit["document"]["external_sources"] for unit in completed)
         assert all(unit["lookup"] and unit["lookup"]["outer_targets"] for unit in completed)
         assert all(unit["timing"] is None or unit["timing"]["elapsed_ms"] > 0 for unit in completed)
-        target = next(target for target in completed[0]["lookup"]["outer_targets"] if target["matrix_request"])
+        target = next(target for target in completed[0]["lookup"]["outer_targets"] if target.get("queryable"))
         query_started = time.perf_counter()
         service.request("query_lookup_document", session_id=session, text_version=version,
                         generation=generation, unit_id=completed[0]["unit_id"],

@@ -216,10 +216,13 @@ def main():
             group = unit["lookup"]
             queries = {}
             for target in group["outer_targets"] + group["inner_targets"]:
-                matrix = target.get("matrix_request")
-                if not matrix or target["decision"] == "grammar":
+                if not target.get("queryable") or target["decision"] == "grammar":
                     continue
-                signature = encode({k: v for k, v in matrix.items() if k not in ("target_id", "source_evidence")})
+                signature = encode({
+                    "observed_form": target.get("surface"),
+                    "lookup_forms": target.get("lookup_forms", []),
+                    "pos_constraints": target.get("pos"),
+                })
                 stored = cache.execute("SELECT id FROM queries WHERE signature=?", (signature,)).fetchone()
                 if stored:
                     queries[target["id"]] = stored[0]
