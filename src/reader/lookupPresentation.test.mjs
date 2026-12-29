@@ -664,3 +664,219 @@ test("五段可能动词、形容词语干与同形原形按预期生成渐变�
   assert.equal(ageruHits[0].role, "stem");
   assert.deepEqual(ageruHits[0].detail.highlight.segments, [{ range: [8, 11], tone: "blue" }]);
 });
+
+test("单词元文言形容词保留接续规则树（不再因 sentence 长度为 1 置空）", () => {
+  const document = {
+    text: "美しき空",
+    source: {
+      tokens: [
+        {
+          index: 0,
+          surface: "美しき",
+          char_range: [0, 3],
+          fields: [
+            { name: "pos1", value: "形容詞" },
+            { name: "pos2", value: "一般" },
+            { name: "pos3", value: "" },
+            { name: "pos4", value: "" },
+            { name: "cType", value: "文語形容詞-シク" },
+            { name: "cForm", value: "連体形-一般" },
+          ],
+        },
+      ],
+    },
+    morphemes: [
+      { id: "m0", source_index: 0, surface: "美しき", char_range: [0, 3], pos: ["形容詞", "一般"], lemma: "美しい" },
+    ],
+    morphology: {
+      chains: [
+        {
+          chain_id: "c0",
+          role: "lexical",
+          parent_chain_id: null,
+          anchor_morpheme: 0,
+          anchor_range: [0, 3],
+          morpheme_range: [0, 1],
+          char_range: [0, 3],
+          core_morpheme_indices: [0],
+          morpheme_indices: [0],
+          lookup_form: "美しい",
+          dictionary_form: "美し",
+          lemma_form: "美しい",
+          surface_form: "美しき",
+          status: "resolved",
+          final_state: { category: "文語用言", form: "attributive", conjugation_type: "文語形容詞-シク", conjugation_form: "連体形-一般", entity_class: "文言活用类" },
+          operators: [
+            {
+              operator_id: "morphology:0:classical_adjective",
+              kind: "classical_adjective",
+              executor: "classical_conjugation",
+              concept_id: "grammar.classical.adjective",
+              char_range: [0, 3],
+              source_morpheme_range: [0, 1],
+              evidence: ["classical_paradigm:シク活用:連体形"],
+              state_before: { category: "形容詞", form: "terminal", conjugation_type: "文語形容詞-シク", conjugation_form: "基本形" },
+              state_after: { category: "文語用言", form: "attributive", conjugation_type: "文語形容詞-シク", conjugation_form: "連体形-一般" },
+              connection: {
+                rule: "classical_adjective",
+                path: "classical_paradigm",
+                matched_paths: ["classical_paradigm"],
+                predecessor_range: [0, 3],
+                predecessor_surface: "美しき",
+                connector_operator_id: null,
+                diagnostics: [],
+              },
+            },
+          ],
+        },
+      ],
+      occurrences: [
+        {
+          id: "occurrence:morphology:0:classical_adjective",
+          chain_id: "c0",
+          operator_ids: ["morphology:0:classical_adjective"],
+          kind: "classical_adjective",
+          char_range: [0, 3],
+          hit_ranges: [[0, 3]],
+          status: "resolved",
+        },
+      ],
+    },
+  };
+  const targets = [{ id: "t0", char_range: [0, 3], lexical_core_ids: ["c0"], source_formation_ids: [] }];
+  const hits = readerMorphologyHits(targets, document);
+  const classicalHit = hits.find((hit) => hit.detail.id === "occurrence:morphology:0:classical_adjective");
+  assert.ok(classicalHit, "应命中 classical_adjective 词条");
+  assert.ok(classicalHit.detail.connection, "单词元文言形容词应保留 connection 规则树");
+  assert.ok(classicalHit.detail.connection.branches.length > 0, "规则树应包含有效分支");
+});
+
+test("独立功能词无前接变化时不生成自环转移文本", () => {
+  const document = {
+    text: "て",
+    formation: { nodes: [] },
+    morphemes: [
+      { surface: "て", lemma: "て", pos: ["助詞", "接続助詞", null, null], char_range: [0, 1], query_forms: [{ kind: "base", form: "て" }] },
+    ],
+    morphology: {
+      chains: [
+        {
+          chain_id: "c0",
+          anchor_range: [0, 1],
+          char_range: [0, 1],
+          core_morpheme_indices: [0],
+          morpheme_indices: [0],
+          lookup_form: "て",
+          dictionary_form: "て",
+          lemma_form: "て",
+          surface_form: "て",
+          status: "resolved",
+          final_state: { category: "助詞", form: "te", conjugation_type: "", conjugation_form: "", entity_class: "" },
+          operators: [
+            {
+              operator_id: "morphology:0:te_connection",
+              kind: "te_connection",
+              executor: "auxiliary_verb",
+              concept_id: "grammar.connective.te",
+              char_range: [0, 1],
+              source_morpheme_range: [0, 1],
+              evidence: [],
+              state_before: { category: "助詞", form: "te", conjugation_type: "", conjugation_form: "" },
+              state_after: { category: "助詞", form: "te", conjugation_type: "", conjugation_form: "" },
+            },
+          ],
+        },
+      ],
+      occurrences: [
+        {
+          id: "occurrence:morphology:0:te_connection",
+          chain_id: "c0",
+          operator_ids: ["morphology:0:te_connection"],
+          kind: "te_connection",
+          char_range: [0, 1],
+          hit_ranges: [[0, 1]],
+          status: "resolved",
+        },
+      ],
+    },
+  };
+  const targets = [{ id: "t0", char_range: [0, 1], lexical_core_ids: ["c0"], source_formation_ids: [] }];
+  const hits = readerMorphologyHits(targets, document);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].detail.description, "て");
+  assert.ok(!hits[0].detail.description.includes("→"), "独立功能词不应输出自环箭头");
+});
+
+test("te_shimau 前导连接词 で 不透传后继 しまっ 的促音便标签，且连用形还原动词优先展示动词活用标题", () => {
+  const doc = {
+    text: "死んでしまった",
+    formation: { nodes: [] },
+    morphemes: [
+      { id: "m0", source_index: 0, surface: "死ん", lemma: "死ぬ", pos: ["動詞", "一般", null, null], char_range: [0, 2], query_forms: [{ kind: "base", form: "死ぬ" }] },
+      { id: "m1", source_index: 1, surface: "で", lemma: "て", pos: ["助詞", "接続助詞", null, null], char_range: [2, 3] },
+      { id: "m2", source_index: 2, surface: "しまっ", lemma: "仕舞う", pos: ["動詞", "非自立可能", null, null], char_range: [3, 6] },
+      { id: "m3", source_index: 3, surface: "た", lemma: "た", pos: ["助動詞", null, null, null], char_range: [6, 7] },
+    ],
+    morphology: {
+      chains: [
+        {
+          chain_id: "c0", role: "lexical", parent_chain_id: null, anchor_range: [0, 2], char_range: [0, 3], anchor_morpheme: 0,
+          core_morpheme_indices: [0], morpheme_indices: [0, 1], lookup_form: "死ぬ", dictionary_form: "死ぬ", lemma_form: "死ぬ", surface_form: "死んで",
+          final_state: { category: "動詞", form: "te", conjugation_type: "五段-ナ行", conjugation_form: "連用形-撥音便", entity_class: "动词循环类" },
+          operators: [
+            { operator_id: "op-conn", kind: "te_connection", executor: "auxiliary_verb", concept_id: "grammar.connective.te", char_range: [2, 3], source_morpheme_range: [1, 2], evidence: ["unidic:euphony:撥音便"],
+              state_before: { category: "動詞", form: "continuative", conjugation_type: "五段-ナ行", conjugation_form: "連用形-撥音便" },
+              state_after: { category: "動詞", form: "te", conjugation_type: "五段-ナ行", conjugation_form: "連用形-撥音便" } },
+          ],
+        },
+        {
+          chain_id: "c1", role: "functional", parent_chain_id: "c0", anchor_range: [3, 6], char_range: [3, 7], anchor_morpheme: 2,
+          core_morpheme_indices: [2], morpheme_indices: [2, 3], lookup_form: "しまう", dictionary_form: "しまう", lemma_form: "仕舞う", surface_form: "しまった",
+          final_state: { category: "動詞", form: "terminal", conjugation_type: "助動詞-タ", conjugation_form: "終止形-一般", entity_class: "补助动词类" },
+          operators: [
+            { operator_id: "op-shimau", kind: "te_shimau", executor: "auxiliary_verb", concept_id: "grammar.auxiliary.shimau", char_range: [3, 6], source_morpheme_range: [2, 3], evidence: [],
+              state_before: { category: "動詞", form: "te", conjugation_type: "五段-ナ行", conjugation_form: "連用形-撥音便" },
+              state_after: { category: "動詞", form: "continuative", conjugation_type: "五段-ワア行", conjugation_form: "連用形-促音便" } },
+          ],
+        },
+      ],
+      occurrences: [
+        { id: "occ-shimau", chain_id: "c1", kind: "te_shimau", char_range: [2, 6], hit_ranges: [[2, 3], [3, 6]], operator_ids: ["op-conn", "op-shimau"], status: "resolved", candidates: [] },
+      ],
+    },
+  };
+  const targets = [{ id: "t0", char_range: [0, 7], lexical_core_ids: ["c0"], source_formation_ids: [] }];
+  const hits = readerMorphologyHits(targets, doc);
+  const deHit = hits.find((h) => h.detail.id === "occ-shimau" && h.range[0] === 2 && h.range[1] === 3);
+  const shimauHit = hits.find((h) => h.detail.id === "occ-shimau" && h.range[0] === 3 && h.range[1] === 6);
+  assert.ok(deHit && shimauHit);
+  assert.deepEqual(deHit.detail.tags, [], "前导 で 不应透传 しまっ 的促音便标签");
+  assert.deepEqual(shimauHit.detail.tags, ["促音便"], "しまっ 本体应保留促音便标签");
+
+  const doc2 = {
+    text: "読みは",
+    formation: { nodes: [] },
+    morphemes: [
+      { id: "m0", source_index: 0, surface: "読み", lemma: "読み", pos: ["名詞", "普通名詞", "一般", null], char_range: [0, 2], query_forms: [{ kind: "base", form: "読む" }] },
+      { id: "m1", source_index: 1, surface: "は", lemma: "は", pos: ["助詞", "係助詞", null, null], char_range: [2, 3] },
+    ],
+    morphology: {
+      chains: [
+        {
+          chain_id: "c0", role: "lexical", parent_chain_id: null, anchor_range: [0, 2], char_range: [0, 3], anchor_morpheme: 0,
+          core_morpheme_indices: [0], morpheme_indices: [0, 1], lookup_form: "読む", dictionary_form: "読む", lemma_form: "読む", surface_form: "読みは",
+          evidence: ["unidic_recovery:renyoukei_nominal"],
+          final_state: { category: "動詞", form: "continuative", conjugation_type: "五段-マ行", conjugation_form: "連用形-一般", entity_class: "动词循环类" },
+          operators: [
+            { operator_id: "op-conj", kind: "conjugation", char_range: [0, 2], source_morpheme_range: [0, 1], evidence: ["unidic_recovery:renyoukei_nominal"],
+              state_before: { category: "動詞", form: "terminal", conjugation_type: "五段-マ行", conjugation_form: "基本形" },
+              state_after: { category: "動詞", form: "continuative", conjugation_type: "五段-マ行", conjugation_form: "連用形-一般" } },
+          ],
+        },
+      ],
+      occurrences: [],
+    },
+  };
+  const hits2 = readerMorphologyHits([{ id: "t1", char_range: [0, 3], lexical_core_ids: ["c0"], source_formation_ids: [] }], doc2);
+  assert.ok(hits2.some((h) => h.detail.title === "动词・五段活用"), "恢复为动词连用形的词干应显示动词・五段活用");
+});

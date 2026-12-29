@@ -1,7 +1,7 @@
 {
   "schema": "readux.shared-lexicon.v1",
   "l7_lexicon_digest": "0819ba79c40f0bfe",
-  "l9_lexicon_digest": "0108c060859ed06e",
+  "l9_lexicon_digest": "e655d49ef047e33c",
   "orthography_groups": {
     "toiu_appositive_surfaces": [
       "といった",
@@ -269,7 +269,9 @@
       "択ぶ",
       "すれすれ",
       "大違い",
-      "相違"
+      "相違",
+      "平行",
+      "平行する"
     ],
     "comparison_base_to_adj_hints": [
       "逆",
@@ -297,6 +299,7 @@
       "みなす",
       "見なす",
       "見做す",
+      "見傚す",
       "見立てる",
       "みたてる",
       "定める",

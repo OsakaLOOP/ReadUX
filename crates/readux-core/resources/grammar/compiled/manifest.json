@@ -2,13 +2,13 @@
   "schema_version": 1,
   "catalog_version": "grammar-2026.07.16",
   "content_version": "grammar-content-2026.07.16",
-  "fingerprint": "e97c776de2a94f73de06f2dcefd37e4de15cc4743c5a39f27fa9c9c6a6b208b5",
+  "fingerprint": "d5f837529783dc5d92498aefebc170b93817c33acb4728f9cb52e26dc76bbb0e",
   "counts": {
-    "concepts": 229,
-    "senses": 244,
+    "concepts": 239,
+    "senses": 254,
     "realizations": 185,
     "rules": 185,
-    "explanations": 217,
+    "explanations": 227,
     "redirects": 12
   }
 }

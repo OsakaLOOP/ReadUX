@@ -142,7 +142,10 @@ impl NaAdjectiveJudgementExecutor {
         }
         declared_output(previous, atom, kind);
         let metadata = config::rule_metadata(kind).expect("ナ形容词判断规则缺少元数据");
-        if !accepts_input(&previous.final_state, metadata) {
+        let polite_negative_desu = kind == "politeness_desu"
+            && previous.final_state.form == ConnectionForm::Terminal
+            && follows_operator(previous, &["polite_negative".to_string()]);
+        if !accepts_input(&previous.final_state, metadata) && !polite_negative_desu {
             atom.status = "candidate".into();
             diagnostics.push(format!(
                 "na_judgement_input_state:{}:{}:{}:{}",
@@ -186,8 +189,9 @@ impl NaAdjectiveJudgementExecutor {
             "hazu_modality" => "expectation",
             "rashii_modality" => "inference",
             "copula_de" => "copula_continuative",
-            "copula_past" => "copula_past",
-            "copula" | "copula_aru" => "copula",
+            "copula_past" | "kansai_copula_past" => "copula_past",
+            "copula" | "copula_aru" | "kansai_copula" => "copula",
+            "kansai_yaro" => "inference",
             _ => "construction",
         };
         atom.evidence.push(format!("judgement_usage:{usage}"));
@@ -269,7 +273,12 @@ impl AuxiliaryVerbExecutor {
                     })
             }
             Some("contracted") => {
-                has_te_connector || previous.final_state.form == ConnectionForm::Continuative
+                has_te_connector
+                    || previous.final_state.form == ConnectionForm::Continuative
+                    || (kind == "contracted_te_oku"
+                        && previous.final_state.form == ConnectionForm::Terminal
+                        && connector.is_some_and(|op| op.kind == "negative")
+                        && previous.surface_form.ends_with('ん'))
             }
             Some("continuative") => {
                 previous.final_state.form == ConnectionForm::Continuative

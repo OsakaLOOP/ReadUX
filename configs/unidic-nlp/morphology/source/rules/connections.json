@@ -33,7 +33,44 @@
             ],
             "base": [
               "する",
-              "為る"
+              "為る",
+              "す"
+            ]
+          }
+        }
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助詞"
+            ],
+            "sub": [
+              "格助詞"
+            ],
+            "surface": [
+              "と"
+            ]
+          }
+        },
+        "categories": [
+          "文語用言"
+        ],
+        "forms": [
+          "terminal"
+        ],
+        "operators": [
+          "classical_mu"
+        ],
+        "following": {
+          "equals": {
+            "pos": [
+              "動詞"
+            ],
+            "base": [
+              "する",
+              "為る",
+              "す"
             ]
           }
         }
@@ -54,13 +91,83 @@
         },
         "categories": [
           "動詞",
-          "助動詞"
+          "助動詞",
+          "文語用言"
         ],
         "forms": [
           "other"
         ],
         "operators": [
           "volitional_to_connection"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "attach",
+    "kinds": [
+      "classical_nbakari"
+    ],
+    "when": [
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助詞"
+            ],
+            "sub": [
+              "副助詞"
+            ],
+            "base": [
+              "ばかり"
+            ]
+          }
+        },
+        "last": {
+          "contains": {
+            "cform": [
+              "撥音便"
+            ]
+          }
+        },
+        "suffixes": [
+          "ん"
+        ],
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "attributive"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "attach",
+    "kinds": [
+      "garu_expression"
+    ],
+    "when": [
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "接尾辞"
+            ],
+            "sub": [
+              "動詞的"
+            ],
+            "base": [
+              "がる"
+            ]
+          }
+        },
+        "categories": [
+          "形容詞",
+          "形状詞"
+        ],
+        "forms": [
+          "stem"
         ]
       }
     ]
@@ -123,7 +230,8 @@
           "attributive"
         ],
         "operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ]
       }
     ]
@@ -138,7 +246,8 @@
               "助動詞"
             ],
             "ctype": [
-              "助動詞-ダ"
+              "助動詞-ダ",
+              "助動詞-ヤ"
             ]
           }
         },
@@ -231,6 +340,40 @@
         ],
         "operators": [
           "copula"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "形容詞",
+              "助動詞"
+            ],
+            "base": [
+              "ない",
+              "無い"
+            ]
+          }
+        },
+        "last": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "ctype": [
+              "助動詞-ヤ"
+            ],
+            "surface": [
+              "や"
+            ]
+          }
+        },
+        "forms": [
+          "terminal",
+          "continuative"
+        ],
+        "operators": [
+          "kansai_copula"
         ]
       }
     ]
@@ -1047,7 +1190,8 @@
           "equals": {
             "ctype": [
               "助動詞-ダ",
-              "助動詞-デス"
+              "助動詞-デス",
+              "助動詞-ヤ"
             ]
           }
         }
@@ -1055,6 +1199,146 @@
     ],
     "kinds": [
       "nominalization"
+    ]
+  },
+  {
+    "action": "attach",
+    "kinds": [
+      "kansai_yaro"
+    ],
+    "when": [
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "ctype": [
+              "助動詞-ヤ"
+            ]
+          },
+          "starts_with": {
+            "cform": [
+              "意志推量形"
+            ]
+          }
+        },
+        "forms": [
+          "stem",
+          "terminal",
+          "attributive"
+        ],
+        "categories": [
+          "名詞",
+          "代名詞",
+          "形状詞",
+          "副詞",
+          "動詞",
+          "形容詞",
+          "助動詞"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "attach",
+    "kinds": [
+      "kansai_negative"
+    ],
+    "when": [
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "ctype": [
+              "助動詞-ヘン",
+              "助動詞-ヒン"
+            ]
+          }
+        },
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "irrealis",
+          "continuative",
+          "te"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "attach",
+    "kinds": [
+      "kansai_haru"
+    ],
+    "when": [
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "lemma": [
+              "はる"
+            ],
+            "ctype": [
+              "五段-ラ行"
+            ]
+          }
+        },
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "continuative",
+          "irrealis"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "attach",
+    "kinds": [
+      "kansai_copula"
+    ],
+    "when": [
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "ctype": [
+              "助動詞-ヤ"
+            ]
+          }
+        },
+        "last": {
+          "equals": {
+            "pos": [
+              "助詞"
+            ],
+            "sub": [
+              "副助詞"
+            ],
+            "surface": [
+              "くらい",
+              "ぐらい"
+            ]
+          }
+        },
+        "forms": [
+          "stem"
+        ],
+        "operators": [
+          "degree"
+        ]
+      }
     ]
   },
   {
@@ -1388,7 +1672,8 @@
           },
           "starts_with": {
             "cform": [
-              "連用形-一般"
+              "連用形-一般",
+              "連用形-ウ音便"
             ]
           }
         },
@@ -1456,7 +1741,7 @@
     ]
   },
   {
-    "action": "core",
+    "action": "attach",
     "when": [
       {
         "next": {
@@ -1470,7 +1755,30 @@
               "にくい",
               "難い",
               "づらい",
-              "辛い",
+              "辛い"
+            ]
+          }
+        },
+        "forms": [
+          "continuative"
+        ],
+        "categories": [
+          "動詞",
+          "助動詞"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "core",
+    "when": [
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "接尾辞"
+            ],
+            "base": [
               "さ"
             ]
           }
@@ -1567,6 +1875,38 @@
         "forms": [
           "continuative",
           "te"
+        ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "base": [
+              "とく",
+              "どく"
+            ]
+          }
+        },
+        "last": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "ctype": [
+              "助動詞-ヌ"
+            ],
+            "surface": [
+              "ん"
+            ]
+          }
+        },
+        "forms": [
+          "terminal"
+        ],
+        "operators": [
+          "negative"
         ]
       }
     ],
@@ -2083,6 +2423,23 @@
           "terminal",
           "attributive"
         ]
+      },
+      {
+        "next": {
+          "equals": {
+            "pos": [
+              "助動詞"
+            ],
+            "ctype": [
+              "助動詞-ヤ"
+            ]
+          }
+        },
+        "categories": [
+          "名詞",
+          "形状詞",
+          "代名詞"
+        ]
       }
     ]
   },
@@ -2128,7 +2485,10 @@
               "助動詞-マス",
               "助動詞-タイ",
               "助動詞-ダ",
-              "助動詞-デス"
+              "助動詞-デス",
+              "助動詞-ヤ",
+              "助動詞-ヘン",
+              "助動詞-ヒン"
             ]
           }
         }

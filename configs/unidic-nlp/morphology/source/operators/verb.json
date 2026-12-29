@@ -1507,6 +1507,33 @@
     "connection_type": "inflection",
     "connection_rule": "volitional"
   },
+  "garu_expression": {
+    "definition": {
+      "label": "情感表现",
+      "title": "情感表现",
+      "concept": "grammar.suffix.garu",
+      "prototype": "がる"
+    },
+    "execution": {
+      "executor": "verb_cycle",
+      "stage": "desire",
+      "rule_group": "愿望表现",
+      "input_label": "形容词／ナ形容词词干",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "形容詞",
+        "形状詞"
+      ],
+      "input_forms": [
+        "stem"
+      ],
+      "output_category": "動詞",
+      "terminal_mode": "continue",
+      "order_rank": 40
+    },
+    "connection_type": "direct",
+    "connection_rule": "garu_expression"
+  },
   "volitional_to_connection": {
     "definition": {
       "label": "意向接续",
@@ -1518,9 +1545,10 @@
       "stage": "boundary",
       "executor": "verb_cycle",
       "rule_group": "意向引用",
-      "input_label": "动词／助动词意向形",
+      "input_label": "动词／助动词意向形或文言意向",
       "input_forms": [
-        "volitional"
+        "volitional",
+        "terminal"
       ],
       "output_category": "用言",
       "terminal_mode": "continue",
@@ -1529,10 +1557,106 @@
       "input_category_mode": "exact",
       "input_categories": [
         "動詞",
-        "助動詞"
+        "助動詞",
+        "文語用言"
       ]
     },
     "connection_type": "direct",
     "connection_rule": "volitional_to"
+  },
+  "kansai_negative": {
+    "definition": {
+      "label": "关西否定",
+      "title": "关西否定",
+      "concept": "grammar.auxiliary.hen",
+      "prototype": "へん",
+      "display_forms": [
+        "へん",
+        "ひん"
+      ],
+      "variants": [
+        {
+          "token": {
+            "equals": {
+              "base": [
+                "ひん"
+              ]
+            }
+          },
+          "form": "ひん"
+        },
+        {
+          "token": {
+            "starts_with": {
+              "surface": [
+                "ひん"
+              ]
+            }
+          },
+          "form": "ひん"
+        }
+      ]
+    },
+    "execution": {
+      "stage": "polarity_politeness",
+      "executor": "verb_cycle+i_adjective_conversion",
+      "rule_group": "否定",
+      "input_label": "动词／助动词未然形、连用形或て形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
+      "input_forms": [
+        "irrealis",
+        "continuative",
+        "te"
+      ],
+      "exclude_input_ctypes": [
+        "助動詞-マス",
+        "助動詞-タ",
+        "助動詞-デス",
+        "助動詞-ダ"
+      ],
+      "output_category": "形容詞",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 50
+    },
+    "connection_type": "direct",
+    "connection_rule": "kansai_negative"
+  },
+  "kansai_haru": {
+    "definition": {
+      "label": "关西轻敬语",
+      "title": "关西轻敬语",
+      "concept": "grammar.auxiliary.haru",
+      "prototype": "はる"
+    },
+    "execution": {
+      "stage": "voice",
+      "executor": "verb_cycle",
+      "rule_group": "敬语",
+      "input_label": "动词连用形或五段未然形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
+      "input_forms": [
+        "continuative",
+        "irrealis"
+      ],
+      "exclude_input_ctypes": [
+        "助動詞-マス",
+        "助動詞-タ",
+        "助動詞-デス",
+        "助動詞-ダ"
+      ],
+      "output_category": "動詞",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 45
+    },
+    "connection_type": "direct",
+    "connection_rule": "kansai_haru"
   }
 }

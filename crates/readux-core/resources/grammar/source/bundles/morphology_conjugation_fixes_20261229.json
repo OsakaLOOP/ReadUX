@@ -1,0 +1,152 @@
+{
+  "bundle_id": "morphology-conjugation-fixes-20261229",
+  "audit_status": "reviewed",
+  "source_refs": [
+    "readux-editorial:morphology-conjugation-fixes-20261229"
+  ],
+  "provenance": {
+    "origin": "ai",
+    "author": "Antigravity",
+    "date": "2026-12-29",
+    "version": "1"
+  },
+  "review_status": "ai_checked",
+  "items": [
+    {
+      "concept_id": "grammar.suffix.garu",
+      "kind": "suffix",
+      "canonical_label": "がる（情感外露）",
+      "aliases": [
+        "がる",
+        "〜がる",
+        "〜がっている"
+      ],
+      "semantic_domains": [
+        "modality",
+        "emotion"
+      ],
+      "function_tags": [
+        "third_person_emotion",
+        "verbalization"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [
+        "grammar.modality.tagaru",
+        "grammar.suffix.ge"
+      ],
+      "explanation": {
+        "compact_summary": "接形容词或ナ形容词词干后，将第三人称的内心感受动词化为外在表现。",
+        "function_summary": "接在表示感情、感觉的イ形容词或ナ形容词词干后构成五段动词，表示他人从神态或言行上流露出某种心理感受（常以「〜がっている」描述持续状态）。",
+        "connection": "イ形容词词干／ナ形容词词干 ＋ がる。",
+        "formation": "寂し＋がる→寂しがる；嫌＋がる→嫌がる",
+        "usage_notes": [
+          "日语中通常不直接用感情形容词断言第三人称的内心体验，须借助「〜がる」转化为外部可观察的动作或状态。",
+          "构成五段动词后可继续接「ている」「れる」「ない」等活用形式。"
+        ],
+        "semantic_constraints": [
+          "多用于描述说话人以外的第三人称情绪表现。"
+        ],
+        "examples": [
+          "子どもは一人を寂しがっている。",
+          "寒いと文句を言いながら外に出るのを嫌がった。"
+        ],
+        "counter_examples": [],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "子どもは一人を寂しがっている。",
+            "text": "孩子因为独自一人而显得很寂寞。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "彼は高い所を怖がっている。",
+            "text": "他很害怕高处。"
+          }
+        ],
+        "title": "がる（情感外露）"
+      },
+      "senses": [
+        {
+          "sense_id": "grammar.suffix.garu.emotion",
+          "label": "がる：情感外露",
+          "function_summary": "将第三人称的感情或感觉转化为外在表现的动词形式",
+          "semantic_features": {
+            "function": "emotion_verbalization"
+          }
+        }
+      ]
+    },
+    {
+      "concept_id": "grammar.modality.nbakari",
+      "kind": "construction",
+      "canonical_label": "んばかり（险些／几乎）",
+      "aliases": [
+        "んばかり",
+        "〜んばかりだ",
+        "〜んばかりに",
+        "〜んばかりの"
+      ],
+      "semantic_domains": [
+        "modality",
+        "degree"
+      ],
+      "function_tags": [
+        "imminence",
+        "hyperbolic_degree"
+      ],
+      "jlpt_level": 1,
+      "register": [
+        "literary",
+        "written_formal"
+      ],
+      "related_concept_ids": [
+        "grammar.classical.mu",
+        "grammar.modality.sou"
+      ],
+      "explanation": {
+        "compact_summary": "接动词未然形后，形容事态濒临发生或程度达到几乎如此的边缘。",
+        "function_summary": "由文言推量助动词「む」的拨音便「ん」与副助词「ばかり」复合而成，接在动词未然形（サ变动词作「せん」）后，以夸张或生动的书面语感形容「眼看就要……」「几乎要……」。",
+        "connection": "动词未然形（サ变作「せ」）＋ んばかりだ／んばかりに／んばかりの。",
+        "formation": "消え＋んばかり→消えんばかりだ；泣か＋んばかり→泣かんばかりに",
+        "usage_notes": [
+          "多以「〜んばかりだ」结句，或以「〜んばかりに」「〜んばかりの＋名词」修饰后续谓语或体言。",
+          "偏书面语与文学描写，强调紧迫感或极高程度，实际尚未真正发生该结果。"
+        ],
+        "semantic_constraints": [
+          "主语多为可从外部观察到紧迫趋势的对象或人物神态。"
+        ],
+        "examples": [
+          "灯りが今にも消えんばかりだ。",
+          "彼女は泣かんばかりに訴えた。"
+        ],
+        "counter_examples": [],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "灯りが今にも消えんばかりだ。",
+            "text": "灯光眼看就要熄灭了。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "彼は飛び出さんばかりの勢いで立ち上がった。",
+            "text": "他以几乎要冲出去的气势站了起来。"
+          }
+        ],
+        "title": "んばかり（险些／几乎）"
+      },
+      "senses": [
+        {
+          "sense_id": "grammar.modality.nbakari.imminence",
+          "label": "んばかり：险些／几乎",
+          "function_summary": "形容某种状态或结果濒临发生、几乎达到该程度",
+          "semantic_features": {
+            "function": "imminent_degree"
+          }
+        }
+      ]
+    }
+  ]
+}

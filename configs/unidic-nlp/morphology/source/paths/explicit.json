@@ -154,7 +154,9 @@
         ],
         "ctypes": [
           "助動詞-ナイ",
-          "助動詞-タイ"
+          "助動詞-タイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -177,7 +179,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-ナイ",
-          "助動詞-タイ"
+          "助動詞-タイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -338,7 +342,9 @@
         "ctypes": [
           "助動詞-タイ",
           "助動詞-ナイ",
-          "助動詞-ダ"
+          "助動詞-ダ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -361,7 +367,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -439,7 +447,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -461,7 +471,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -502,7 +514,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -568,7 +581,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -650,7 +664,9 @@
           "助動詞-タイ",
           "助動詞-ナイ",
           "助動詞-ダ",
-          "助動詞-デス"
+          "助動詞-デス",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -717,7 +733,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -741,7 +759,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -850,7 +870,9 @@
           "stem"
         ],
         "ctypes": [
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -872,7 +894,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -986,7 +1010,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "enumerative"
@@ -1011,7 +1037,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "enumerative"
@@ -1125,7 +1153,9 @@
           "stem"
         ],
         "ctypes": [
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -1147,7 +1177,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -1247,7 +1279,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -1268,7 +1302,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -1533,7 +1569,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "evidence": [
@@ -1582,7 +1620,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "evidence": [
@@ -1626,7 +1666,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "evidence": [
@@ -1649,7 +1691,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "evidence": [
@@ -1677,7 +1721,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "evidence": [
@@ -1700,7 +1746,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "evidence": [
@@ -1958,7 +2006,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -1996,7 +2046,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -2278,7 +2330,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "predecessors": [
@@ -2328,7 +2382,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "predecessors": [
@@ -2520,7 +2576,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -2542,7 +2600,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -2663,7 +2723,9 @@
           "attributive"
         ],
         "ctypes": [
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "next": {
           "equals": {
@@ -2693,7 +2755,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "next": {
           "equals": {
@@ -2819,7 +2883,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -2841,7 +2907,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -2926,7 +2994,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -2948,7 +3018,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -2988,7 +3060,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -3009,7 +3082,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -3088,7 +3162,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -3110,7 +3186,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -3151,7 +3229,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -3271,7 +3350,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -3293,7 +3374,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -3378,7 +3461,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -3400,7 +3485,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -3650,7 +3737,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -3672,7 +3761,8 @@
         ],
         "previous_operators": [
           "copula_de",
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -3694,7 +3784,8 @@
         ],
         "previous_operators": [
           "copula_de",
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -3930,7 +4021,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -3992,7 +4085,9 @@
           "stem"
         ],
         "ctypes": [
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -4022,7 +4117,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -4052,7 +4149,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -4136,7 +4235,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "next": {
@@ -4196,7 +4296,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "next": {
@@ -4454,6 +4555,32 @@
         ]
       },
       {
+        "id": "politeness_desu",
+        "group": "动词／助动词",
+        "label": "敬体助动词：です",
+        "steps": [
+          "です→でし"
+        ],
+        "branch": "た",
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "ctypes": [
+          "助動詞-デス"
+        ],
+        "previous_operators": [
+          "politeness_desu"
+        ],
+        "exact_category": true,
+        "examples": [
+          "読みませんでし → 読みませんでした"
+        ]
+      },
+      {
         "id": "auxiliary_tai_nai",
         "group": "动词／助动词",
         "label": "助动词：たい／ない",
@@ -4470,7 +4597,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -4519,7 +4648,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -4628,7 +4759,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -4650,7 +4783,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -4822,7 +4957,9 @@
           "stem"
         ],
         "ctypes": [
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -4862,7 +4999,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -4885,7 +5024,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -4907,7 +5048,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -4946,7 +5089,9 @@
         ],
         "previous_operators": [
           "copula",
-          "copula_past"
+          "copula_past",
+          "kansai_copula",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -4969,7 +5114,9 @@
         ],
         "previous_operators": [
           "copula",
-          "copula_past"
+          "copula_past",
+          "kansai_copula",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -5006,7 +5153,9 @@
           "助動詞-タイ",
           "助動詞-ナイ",
           "助動詞-ダ",
-          "助動詞-デス"
+          "助動詞-デス",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -5096,7 +5245,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -5120,7 +5271,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -5384,7 +5537,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -5447,7 +5602,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -5735,7 +5892,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "next": {
@@ -5984,6 +6143,26 @@
           "書こう → 書こうと",
           "食べよう → 食べようと"
         ]
+      },
+      {
+        "id": "classical_mu",
+        "group": "文言用言",
+        "label": "文言意向（ん）",
+        "steps": [],
+        "categories": [
+          "文語用言"
+        ],
+        "forms": [
+          "terminal"
+        ],
+        "previous_operators": [
+          "classical_mu"
+        ],
+        "exact_category": true,
+        "examples": [
+          "出発せん → 出発せんと",
+          "言わん → 言わんと"
+        ]
       }
     ]
   },
@@ -6023,7 +6202,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -6045,7 +6226,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -6086,7 +6269,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -6134,7 +6318,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -6432,7 +6617,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -6492,7 +6679,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "negative",
@@ -6645,7 +6834,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "negative",
@@ -6764,13 +6955,15 @@
         "next": {
           "starts_with": {
             "surface": [
-              "ちゃ"
+              "ちゃ",
+              "ちま"
             ]
           }
         },
         "examples": [
           "書いて → 書いちゃう",
-          "食べて → 食べちゃう"
+          "食べて → 食べちゃう",
+          "寝る → 寝ちまう"
         ]
       },
       {
@@ -6797,13 +6990,15 @@
         "next": {
           "starts_with": {
             "surface": [
-              "じゃ"
+              "じゃ",
+              "じま"
             ]
           }
         },
         "examples": [
           "読んで → 読んじゃう",
-          "泳いで → 泳いじゃう"
+          "泳いで → 泳いじゃう",
+          "死ぬ → 死んじまう"
         ]
       }
     ]
@@ -7027,7 +7222,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "nara_condition"
@@ -7051,7 +7248,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "previous_operators": [
           "nara_condition"
@@ -7076,7 +7275,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "nara_condition"
@@ -7100,7 +7301,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "previous_operators": [
           "nara_condition"
@@ -7202,7 +7405,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "attributive_na"
@@ -7227,7 +7432,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "attributive_na"
@@ -7271,7 +7478,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -7314,12 +7522,54 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
           "雨だった → 雨だったのに",
           "学生でした → 学生でしたのに"
+        ]
+      },
+      {
+        "id": "na_kansai_ya",
+        "group": "ナ形容词",
+        "label": "词干＋や",
+        "steps": [],
+        "categories": [
+          "形状詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "previous_operators": [
+          "kansai_copula"
+        ],
+        "exact_category": true,
+        "examples": [
+          "静かや → 静かやのに"
+        ]
+      },
+      {
+        "id": "noun_kansai_ya",
+        "group": "名词",
+        "label": "词干＋や",
+        "steps": [],
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "previous_operators": [
+          "kansai_copula"
+        ],
+        "exact_category": true,
+        "examples": [
+          "雨や → 雨やのに"
         ]
       }
     ]
@@ -7495,7 +7745,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -7517,7 +7769,8 @@
         ],
         "previous_operators": [
           "copula_de",
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -7539,7 +7792,8 @@
         ],
         "previous_operators": [
           "copula_de",
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -7571,7 +7825,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "negative",
@@ -7687,7 +7943,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -7739,7 +7997,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -7763,7 +8023,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -7833,7 +8095,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -7884,7 +8148,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -7907,7 +8173,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8031,6 +8299,35 @@
     "label": "敬体",
     "paths": [
       {
+        "id": "polite_negative",
+        "group": "动词／助动词",
+        "label": "敬体否定：ません",
+        "steps": [
+          "ません＋でした"
+        ],
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "terminal"
+        ],
+        "previous_operators": [
+          "polite_negative"
+        ],
+        "next": {
+          "equals": {
+            "ctype": [
+              "助動詞-デス"
+            ]
+          }
+        },
+        "exact_category": true,
+        "examples": [
+          "読みません → 読みませんでした"
+        ]
+      },
+      {
         "id": "auxiliary_tai_nai",
         "group": "动词／助动词",
         "label": "助动词：たい／ない",
@@ -8044,7 +8341,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8066,7 +8365,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8241,7 +8542,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8263,7 +8566,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8284,7 +8589,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -8304,7 +8610,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -8346,7 +8653,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -8367,7 +8675,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -8460,7 +8769,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8482,7 +8793,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8503,7 +8816,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -8523,7 +8837,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -8565,7 +8880,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -8586,7 +8902,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -8653,7 +8970,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8675,7 +8994,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8696,7 +9017,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -8716,7 +9038,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -8758,7 +9081,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -8779,7 +9103,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -8846,7 +9171,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8868,7 +9195,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -8889,7 +9218,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -8909,7 +9239,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -8951,7 +9282,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -8972,7 +9304,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -9039,7 +9372,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -9061,7 +9396,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -9082,7 +9419,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -9102,7 +9440,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -9144,7 +9483,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -9165,7 +9505,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -9235,7 +9576,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "attributive_na"
@@ -9260,7 +9603,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "attributive_na"
@@ -9304,7 +9649,8 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
@@ -9347,12 +9693,54 @@
           "attributive"
         ],
         "previous_operators": [
-          "copula_past"
+          "copula_past",
+          "kansai_copula_past"
         ],
         "exact_category": true,
         "examples": [
           "雨だった → 雨だったので",
           "学生でした → 学生でしたので"
+        ]
+      },
+      {
+        "id": "na_kansai_ya",
+        "group": "ナ形容词",
+        "label": "词干＋や",
+        "steps": [],
+        "categories": [
+          "形状詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "previous_operators": [
+          "kansai_copula"
+        ],
+        "exact_category": true,
+        "examples": [
+          "静かや → 静かやので"
+        ]
+      },
+      {
+        "id": "noun_kansai_ya",
+        "group": "名词",
+        "label": "词干＋や",
+        "steps": [],
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "forms": [
+          "terminal",
+          "attributive"
+        ],
+        "previous_operators": [
+          "kansai_copula"
+        ],
+        "exact_category": true,
+        "examples": [
+          "雨や → 雨やので"
         ]
       }
     ]
@@ -9720,7 +10108,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -9742,7 +10132,8 @@
         ],
         "previous_operators": [
           "copula_de",
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -9764,7 +10155,8 @@
         ],
         "previous_operators": [
           "copula_de",
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -9944,7 +10336,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -9966,7 +10360,8 @@
         ],
         "previous_operators": [
           "copula_de",
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -9988,7 +10383,8 @@
         ],
         "previous_operators": [
           "copula_de",
-          "copula"
+          "copula",
+          "kansai_copula"
         ],
         "exact_category": true,
         "examples": [
@@ -10153,7 +10549,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -10175,7 +10573,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -10517,6 +10917,35 @@
       }
     ]
   },
+  "pejorative_yagaru": {
+    "label": "轻蔑／嫌恶",
+    "paths": [
+      {
+        "id": "verb",
+        "group": "动词／助动词",
+        "label": "连用形",
+        "steps": [],
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "exclude_ctypes": [
+          "助動詞-マス",
+          "助動詞-タ",
+          "助動詞-デス",
+          "助動詞-ダ"
+        ],
+        "exact_category": true,
+        "examples": [
+          "笑う → 笑いやがる",
+          "する → しやがった"
+        ]
+      }
+    ]
+  },
   "reluctance": {
     "label": "难以实施",
     "paths": [
@@ -10668,7 +11097,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "negative",
@@ -10828,6 +11259,38 @@
           "読んで → 読んどく",
           "泳いで → 泳いどく"
         ]
+      },
+      {
+        "id": "negative_n",
+        "group": "动词／助动词",
+        "label": "否定拨音便ん",
+        "steps": [
+          "动词未然形＋ん"
+        ],
+        "branch": "と",
+        "categories": [
+          "形容詞",
+          "助動詞",
+          "動詞"
+        ],
+        "forms": [
+          "terminal"
+        ],
+        "previous_operators": [
+          "negative"
+        ],
+        "exact_category": true,
+        "next": {
+          "starts_with": {
+            "surface": [
+              "と"
+            ]
+          }
+        },
+        "examples": [
+          "言わん → 言わんといて",
+          "見ん → 見んといて"
+        ]
       }
     ]
   },
@@ -10854,7 +11317,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "negative",
@@ -10970,7 +11435,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -11030,7 +11497,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "negative",
@@ -11146,7 +11615,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -11206,7 +11677,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "negative",
@@ -11322,7 +11795,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -11382,7 +11857,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "negative",
@@ -11498,7 +11975,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -11558,7 +12037,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -11618,7 +12099,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "negative",
@@ -11734,7 +12217,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -11786,7 +12271,9 @@
         ],
         "ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -11810,7 +12297,9 @@
         ],
         "exclude_ctypes": [
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -11880,7 +12369,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -11940,7 +12431,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -12000,7 +12493,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -12060,7 +12555,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exclude_previous_operators": [
           "negative",
@@ -12176,7 +12673,9 @@
           "五段-マ行",
           "助動詞-マス",
           "助動詞-タイ",
-          "助動詞-ナイ"
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
         ],
         "exact_category": true,
         "examples": [
@@ -12209,6 +12708,622 @@
         "examples": [
           "読んで → 読んでゆく",
           "泳いで → 泳いでゆく"
+        ]
+      }
+    ]
+  },
+  "garu_expression": {
+    "label": "情感表现（がる）",
+    "paths": [
+      {
+        "id": "adjective",
+        "group": "イ形容词",
+        "label": "词干",
+        "steps": [
+          "去い"
+        ],
+        "categories": [
+          "形容詞"
+        ],
+        "forms": [
+          "stem"
+        ],
+        "exact_category": true,
+        "examples": [
+          "寂しい → 寂しがる",
+          "怖い → 怖がる"
+        ]
+      },
+      {
+        "id": "na",
+        "group": "ナ形容词",
+        "label": "词干",
+        "steps": [],
+        "categories": [
+          "形状詞"
+        ],
+        "forms": [
+          "stem"
+        ],
+        "exact_category": true,
+        "examples": [
+          "嫌 → 嫌がる"
+        ]
+      }
+    ]
+  },
+  "classical_nbakari": {
+    "label": "险些／几乎（んばかり）",
+    "paths": [
+      {
+        "id": "irrealis",
+        "group": "动词／助动词",
+        "label": "未然形",
+        "steps": [],
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "irrealis"
+        ],
+        "exact_category": true,
+        "examples": [
+          "泣く → 泣かんばかり",
+          "言う → 言わんばかり"
+        ]
+      },
+      {
+        "id": "ichidan_continuative",
+        "group": "动词／助动词",
+        "label": "一段动词未然形",
+        "steps": [],
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "ctypes": [
+          "上一段",
+          "下一段"
+        ],
+        "exact_category": true,
+        "examples": [
+          "溢れる → 溢れんばかり"
+        ]
+      },
+      {
+        "id": "fused_attributive",
+        "group": "动词／助动词",
+        "label": "连体形拨音便（〜ん）",
+        "steps": [
+          "る→ん"
+        ],
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "attributive"
+        ],
+        "cform_contains": [
+          "撥音便"
+        ],
+        "exact_category": true,
+        "examples": [
+          "消える → 消えんばかり",
+          "割れる → 割れんばかり"
+        ]
+      }
+    ]
+  },
+  "kansai_negative": {
+    "label": "关西否定へん／ひん",
+    "paths": [
+      {
+        "id": "godan",
+        "group": "动词／助动词",
+        "label": "五段未然形",
+        "steps": [
+          "词尾变ア段（词尾う→わ）"
+        ],
+        "branch": "へん",
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "irrealis"
+        ],
+        "ctypes": [
+          "五段"
+        ],
+        "exclude_previous_operators": [
+          "passive_potential",
+          "causative",
+          "contracted_te_iru",
+          "kansai_toru",
+          "kansai_haru"
+        ],
+        "exact_category": true,
+        "examples": [
+          "書く → 書かへん",
+          "行く → 行かへん"
+        ]
+      },
+      {
+        "id": "ichidan",
+        "group": "动词／助动词",
+        "label": "一段未然形／连用形",
+        "steps": [
+          "去る"
+        ],
+        "branch": "へん／ひん",
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "irrealis",
+          "continuative"
+        ],
+        "ctypes": [
+          "上一段",
+          "下一段"
+        ],
+        "exclude_previous_operators": [
+          "passive_potential",
+          "causative",
+          "contracted_te_iru",
+          "kansai_toru",
+          "kansai_haru"
+        ],
+        "exact_category": true,
+        "examples": [
+          "食べる → 食べへん",
+          "見る → 見ひん"
+        ]
+      },
+      {
+        "id": "kuru",
+        "group": "动词／助动词",
+        "label": "カ变：来る",
+        "steps": [
+          "变けえ／きい／来"
+        ],
+        "branch": "へん／ひん",
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "irrealis",
+          "continuative"
+        ],
+        "ctypes": [
+          "カ行変格"
+        ],
+        "exclude_previous_operators": [
+          "passive_potential",
+          "causative",
+          "contracted_te_iru",
+          "kansai_toru",
+          "kansai_haru"
+        ],
+        "exact_category": true,
+        "examples": [
+          "来る → けえへん",
+          "来る → きいひん"
+        ]
+      },
+      {
+        "id": "suru",
+        "group": "动词／助动词",
+        "label": "サ变：する",
+        "steps": [
+          "变せえ／せ／し"
+        ],
+        "branch": "へん／ひん",
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "irrealis",
+          "continuative"
+        ],
+        "ctypes": [
+          "サ行変格"
+        ],
+        "exclude_previous_operators": [
+          "passive_potential",
+          "causative",
+          "contracted_te_iru",
+          "kansai_toru",
+          "kansai_haru"
+        ],
+        "exact_category": true,
+        "examples": [
+          "する → せえへん",
+          "する → しひん"
+        ]
+      },
+      {
+        "id": "auxiliary_chain",
+        "group": "动词／助动词",
+        "label": "助动词未然形／连用形",
+        "steps": [
+          "られ／とら／はら／て"
+        ],
+        "branch": "へん／ひん",
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "irrealis",
+          "continuative"
+        ],
+        "previous_operators": [
+          "passive_potential",
+          "causative",
+          "contracted_te_iru",
+          "kansai_toru",
+          "kansai_haru"
+        ],
+        "exact_category": true,
+        "examples": [
+          "食べられる → 食べられへん",
+          "寝とる → 寝とらへん",
+          "来はる → 来はらへん"
+        ]
+      },
+      {
+        "id": "te_form",
+        "group": "动词／助动词",
+        "label": "动词て形",
+        "steps": [
+          "接て形表未持续（＝ていない）"
+        ],
+        "branch": "へん",
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "te"
+        ],
+        "exact_category": true,
+        "examples": [
+          "買うて → 買うてへん",
+          "食べて → 食べてへん"
+        ]
+      }
+    ]
+  },
+  "kansai_copula": {
+    "label": "关西断定や",
+    "paths": [
+      {
+        "id": "na",
+        "group": "ナ形容词",
+        "label": "词干",
+        "steps": [],
+        "branch": "や",
+        "categories": [
+          "形状詞"
+        ],
+        "forms": [
+          "stem",
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true,
+        "examples": [
+          "静か → 静かや"
+        ]
+      },
+      {
+        "id": "noun",
+        "group": "名词",
+        "label": "词干",
+        "steps": [],
+        "branch": "や",
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "forms": [
+          "stem",
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true,
+        "examples": [
+          "雨 → 雨や",
+          "学生 → 学生や"
+        ]
+      },
+      {
+        "id": "adverb",
+        "group": "副词",
+        "label": "情态词干",
+        "steps": [],
+        "branch": "や",
+        "categories": [
+          "副詞"
+        ],
+        "forms": [
+          "stem"
+        ],
+        "capabilities": 4,
+        "exact_category": true,
+        "examples": [
+          "色々 → 色々や"
+        ]
+      },
+      {
+        "id": "adverb_context",
+        "group": "副词",
+        "label": "一般词干",
+        "steps": [],
+        "branch": "や",
+        "categories": [
+          "副詞"
+        ],
+        "forms": [
+          "stem"
+        ],
+        "capabilities": 1,
+        "internal": true,
+        "exact_category": true
+      }
+    ]
+  },
+  "kansai_copula_past": {
+    "label": "关西过去断定やった",
+    "paths": [
+      {
+        "id": "na",
+        "group": "ナ形容词",
+        "label": "词干",
+        "steps": [],
+        "branch": "やった",
+        "categories": [
+          "形状詞"
+        ],
+        "forms": [
+          "stem",
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true,
+        "examples": [
+          "静か → 静かやった"
+        ]
+      },
+      {
+        "id": "noun",
+        "group": "名词",
+        "label": "词干",
+        "steps": [],
+        "branch": "やった",
+        "categories": [
+          "名詞",
+          "代名詞"
+        ],
+        "forms": [
+          "stem",
+          "terminal",
+          "attributive"
+        ],
+        "exact_category": true,
+        "examples": [
+          "雨 → 雨やった",
+          "学生 → 学生やった"
+        ]
+      },
+      {
+        "id": "adverb",
+        "group": "副词",
+        "label": "情态词干",
+        "steps": [],
+        "branch": "やった",
+        "categories": [
+          "副詞"
+        ],
+        "forms": [
+          "stem"
+        ],
+        "capabilities": 4,
+        "exact_category": true,
+        "examples": [
+          "色々 → 色々やった"
+        ]
+      },
+      {
+        "id": "adverb_context",
+        "group": "副词",
+        "label": "一般词干",
+        "steps": [],
+        "branch": "やった",
+        "categories": [
+          "副詞"
+        ],
+        "forms": [
+          "stem"
+        ],
+        "capabilities": 1,
+        "internal": true,
+        "exact_category": true
+      }
+    ]
+  },
+  "kansai_toru": {
+    "label": "关西进行／状态持续（とる／どる）",
+    "paths": [
+      {
+        "id": "te",
+        "group": "动词／助动词",
+        "label": "连用形／清音音便",
+        "steps": [
+          "ておる缩约为とる"
+        ],
+        "branch": "と",
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "exclude_ctypes": [
+          "五段-ガ行",
+          "五段-ナ行",
+          "五段-バ行",
+          "五段-マ行",
+          "助動詞-マス",
+          "助動詞-タイ",
+          "助動詞-ナイ",
+          "助動詞-ヘン",
+          "助動詞-ヒン"
+        ],
+        "exclude_previous_operators": [
+          "negative",
+          "negative_de",
+          "passive_potential",
+          "causative"
+        ],
+        "exact_category": true,
+        "next": {
+          "starts_with": {
+            "surface": [
+              "と"
+            ]
+          }
+        },
+        "examples": [
+          "寝る → 寝とる",
+          "書く → 書いとる",
+          "待つ → 待っとる"
+        ]
+      },
+      {
+        "id": "de",
+        "group": "动词／助动词",
+        "label": "五段浊音拨音便／イ音便",
+        "steps": [
+          "でおる缩约为どる"
+        ],
+        "branch": "ど",
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "ctypes": [
+          "五段-ガ行",
+          "五段-ナ行",
+          "五段-バ行",
+          "五段-マ行"
+        ],
+        "exclude_previous_operators": [
+          "negative",
+          "negative_de",
+          "passive_potential",
+          "causative"
+        ],
+        "exact_category": true,
+        "next": {
+          "starts_with": {
+            "surface": [
+              "ど"
+            ]
+          }
+        },
+        "examples": [
+          "読む → 読んどる",
+          "飲む → 飲んどる",
+          "死ぬ → 死んどる"
+        ]
+      },
+      {
+        "id": "voice",
+        "group": "动词／助动词",
+        "label": "被动／使役连用形",
+        "steps": [
+          "ておる缩约为とる"
+        ],
+        "branch": "と",
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "previous_operators": [
+          "passive_potential",
+          "causative"
+        ],
+        "exact_category": true,
+        "next": {
+          "starts_with": {
+            "surface": [
+              "と"
+            ]
+          }
+        },
+        "examples": [
+          "褒められる → 褒められとる"
+        ]
+      }
+    ]
+  },
+  "kansai_haru": {
+    "label": "关西轻敬语はる",
+    "paths": [
+      {
+        "id": "continuative",
+        "group": "动词／助动词",
+        "label": "动词连用形",
+        "steps": [
+          "连用形接はる"
+        ],
+        "branch": "はる",
+        "categories": [
+          "動詞",
+          "助動詞"
+        ],
+        "forms": [
+          "continuative"
+        ],
+        "exact_category": true,
+        "examples": [
+          "帰る → 帰りはる",
+          "食べる → 食べはる",
+          "する → しはる"
+        ]
+      },
+      {
+        "id": "godan_irrealis",
+        "group": "动词／助动词",
+        "label": "五段未然形",
+        "steps": [
+          "词尾变ア段接はる"
+        ],
+        "branch": "はる",
+        "categories": [
+          "動詞"
+        ],
+        "forms": [
+          "irrealis"
+        ],
+        "ctypes": [
+          "五段"
+        ],
+        "exact_category": true,
+        "examples": [
+          "行く → 行かはる",
+          "書く → 書かはる"
         ]
       }
     ]

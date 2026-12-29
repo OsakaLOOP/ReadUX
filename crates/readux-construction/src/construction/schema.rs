@@ -735,6 +735,10 @@ pub(crate) struct MorphologyGroupStepSpec {
     #[serde(default)]
     pub normalized_forms: Vec<String>,
     #[serde(default)]
+    pub require_evidence: Vec<String>,
+    #[serde(default)]
+    pub exclude_evidence: Vec<String>,
+    #[serde(default)]
     pub optional: bool,
 }
 

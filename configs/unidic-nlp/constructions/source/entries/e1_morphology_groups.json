@@ -1442,20 +1442,20 @@
     {
       "id": "mgroup.sou_modality_form",
       "canonical_form": "〜そうだ",
-      "function_title": "外观样态与传闻",
+      "function_title": "外观样态",
       "category_label_override": "连续活用",
       "register": "通用",
       "jlpt": "N4",
       "composition_pattern": "{stem} ＋ {group}",
       "summary": {
-        "generic": "接词干或动词连用形时表示直观样态或即将发生之势；接普通形时表示听闻转述。",
-        "contextual_template": "表达「{stem}」呈现的外观样态或转述听闻。"
+        "generic": "接动词连用形或形容词词干后，表示从外观、神情或趋势作出的直观判断。",
+        "contextual_template": "表达「{stem}」呈现的直观外观样态或即将发生之势。"
       },
       "senses": [],
       "connections": [
         {
           "id": "pred",
-          "text": "动词连用形・形容词词干（样态）／普通形（传闻）＋ そうだ"
+          "text": "动词连用形・形容词词干 ＋ そうだ／そうです"
         },
         {
           "id": "attr",
@@ -1479,7 +1479,8 @@
         }
       ],
       "usage_notes": [
-        "表示传闻时接普通形，通常仅使用结句形式「〜そうだ／そうです」，不作连体或状语修饰。"
+        "表示直观样态时接动词连用形或形容词词干，可作定语（そうな）、状语（そうに）和中顿（そうで）。",
+        "与接普通形表示传闻转述的「〜そうだ」在接续形态和句法功能上严格区分。"
       ],
       "contrast_notes": [],
       "examples": [
@@ -1501,14 +1502,14 @@
           "id": "terminal",
           "form_title": "终结形",
           "syntax_role": "以「そうだ」作句子谓语终结。",
-          "contextual_usage": "结句可表直观样态或听闻转述，需结合前接形态区分。",
+          "contextual_usage": "结句表示根据眼前迹象作出的直观样态判断。",
           "connection_id": "pred"
         },
         {
           "id": "attributive_na",
           "form_title": "连体形",
           "syntax_role": "以「そうな」直接修饰后项体言。",
-          "contextual_usage": "「〜そうな」仅用于样态义修饰名词；「いい」「ない」须变为「よさそうな」「なさそうな」。",
+          "contextual_usage": "「〜そうな」用于样态义修饰名词；「いい」「ない」须变为「よさそうな」「なさそうな」。",
           "connection_id": "attr"
         },
         {
@@ -1568,6 +1569,58 @@
           "id": "conjectural",
           "form_title": "推量形",
           "syntax_role": "以「そうだろう／でしょう」作进一步推测。",
+          "connection_id": "pred"
+        }
+      ]
+    },
+    {
+      "id": "mgroup.sou_hearsay_form",
+      "canonical_form": "〜そうだ",
+      "function_title": "传闻转述",
+      "category_label_override": "连续活用",
+      "register": "通用",
+      "jlpt": "N4",
+      "composition_pattern": "{stem} ＋ {group}",
+      "summary": {
+        "generic": "接普通形后表示从他人或媒体听闻的转述信息，意为「听说……」。",
+        "contextual_template": "表达从外部听闻转述的「{stem}」这一情况。"
+      },
+      "senses": [],
+      "connections": [
+        {
+          "id": "pred",
+          "text": "动词・形容词・名词／ナ形容词普通形 ＋ そうだ／そうです"
+        }
+      ],
+      "usage_notes": [
+        "传闻用法须接终止普通形（动词・イ形容词直接接，名词与ナ形容词须带「だ」），且通常仅用于结句的「そうだ／そうです」。",
+        "不可像样态「そうだ」那样变为「そうな＋名词」「そうに＋动词」或否定形式「そうではない」。"
+      ],
+      "contrast_notes": [],
+      "examples": [
+        {
+          "ja": "この店のラーメンはおいしいそうだ。",
+          "zh": "听说这家店的拉面很好吃。"
+        },
+        {
+          "ja": "明日は雨が降るそうです。",
+          "zh": "听说明天会下雨。"
+        }
+      ],
+      "review_status": "reviewed",
+      "inflection_variants": [
+        {
+          "id": "terminal",
+          "form_title": "终结形",
+          "syntax_role": "以「そうだ」作简体传闻结句。",
+          "contextual_usage": "将前项普通形内容作为听闻消息加以转述。",
+          "connection_id": "pred"
+        },
+        {
+          "id": "polite",
+          "form_title": "敬体",
+          "syntax_role": "以「そうです」作礼貌传闻结句。",
+          "contextual_usage": "以礼貌语体转述听闻内容。",
           "connection_id": "pred"
         }
       ]

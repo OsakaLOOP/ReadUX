@@ -937,7 +937,10 @@ fn arbitrate_single_morpheme(
             .get(index + 1)
             .filter(|next| morpheme.char_range[1] == next.char_range[0])
             .is_some_and(|next| {
-                matches!(next.surface.as_str(), "な" | "に" | "だ" | "です" | "で")
+                matches!(
+                    next.surface.as_str(),
+                    "な" | "に" | "だ" | "です" | "で" | "じゃ" | "だっ" | "でし" | "なら" | "だろ" | "でしょ" | "や" | "やっ" | "やろ"
+                )
                     && matches!(next.pos[0].as_deref(), Some("助動詞" | "助詞"))
             });
         if followed_by_na_copula || ginza_pos == Some("ADJ") {

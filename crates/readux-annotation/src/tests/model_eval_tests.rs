@@ -277,6 +277,53 @@ fn slot_quotas_and_al_quota_draw_prioritize_scarce_slots() {
         .unwrap();
     assert_eq!(drawn_fb.as_array().unwrap().len(), 2);
 
+    // mode="chat" + strategy="al_quota_draw" 应打包为互不重叠的 chat_batches（并按 total_limit 切片）
+    let chat_quota = work
+        .training_draw(
+            &json!({
+                "mode": "chat",
+                "strategy": "al_quota_draw",
+                "category": "で",
+                "amount": 1,
+                "batches": 2,
+                "model": "gpt-test",
+                "books": [],
+                "modelSha": "sha_q",
+                "senseGoals": { "loc": 1, "means": 10 },
+                "includeRows": true
+            }),
+            &json!({ "version": 1, "prompt": "测试准则" }),
+        )
+        .unwrap();
+    let batches = chat_quota["batches"].as_array().unwrap();
+    assert_eq!(batches.len(), 2);
+    assert_eq!(chat_quota["total_items"].as_u64().unwrap(), 2);
+    let b1 = batches[0]["id"].as_i64().unwrap();
+    let b2 = batches[1]["id"].as_i64().unwrap();
+    let b1_first_id = chat_quota["first"]["items"][0]["id"].as_i64().unwrap();
+    assert_eq!(b1_first_id, 103);
+
+    // 释放两批以归还 origin，再验证 al_boundary 打包为单批时优先捞出低 margin 的 104
+    work.chat_batch(b1, &json!({}), "release", "").unwrap();
+    work.chat_batch(b2, &json!({}), "release", "").unwrap();
+    let chat_boundary = work
+        .training_draw(
+            &json!({
+                "mode": "chat",
+                "strategy": "al_boundary",
+                "category": "で",
+                "amount": 1,
+                "batches": 1,
+                "model": "gpt-test",
+                "books": [],
+                "modelSha": "sha_q",
+                "includeRows": true
+            }),
+            &json!({ "version": 1, "prompt": "测试准则" }),
+        )
+        .unwrap();
+    assert_eq!(chat_boundary["items"][0]["id"].as_i64().unwrap(), 104);
+
     // 清空配额应从表里删除
     let after_clear = work.set_slot_quota("で", "loc", None, Some(0), None).unwrap();
     assert_eq!(after_clear.as_array().unwrap().len(), 1);

@@ -63,6 +63,12 @@ type PoolModal = "" | "more" | "history" | "quota" | "examples" | "editor";
 const activeModal = ref<PoolModal>("");
 const targetSense = ref("");
 const method = ref("chat");
+const strategy = ref(localStorage.getItem("readux.training.strategy") || "weighted");
+watch(() => props.activeModelSha, sha => {
+  if (!sha && (strategy.value === "al_boundary" || strategy.value === "al_rare_hunt")) {
+    strategy.value = "weighted";
+  }
+}, { immediate: true });
 const filters = computed(() => ({
   textSource: textSource.value,
   books: bookFilterPayload.value, split: split.value, focus: focus.value, rule: rule.value,
@@ -381,17 +387,20 @@ async function copyBatch(b: Batch) {
   message.value = `已复制批次 #${b.id} 任务（${b.remaining} 条）`;
 }
 type MultiDrawResult = { batches: Batch[]; first?: Opened & Batch; total_items: number };
-function draw(mode: string, opts?: { batches?: number; category?: string; model?: string }) {
+function draw(mode: string, opts?: { batches?: number; category?: string; model?: string; strategy?: string }) {
   return perform(async () => {
     const n = Number(amount.value);
     if (!Number.isInteger(n) || n < 1) throw Error("请填写正整数");
     const targetCategory = opts?.category ?? props.category;
     if (!targetCategory) throw Error("请选择条目");
     const targetModel = (opts?.model ?? model.value).trim();
+    const usesStrategy = mode === "chat" || mode === "pilot";
+    const activeStrategy = usesStrategy ? (opts?.strategy ?? strategy.value) : mode;
     const count = mode === "chat" ? Math.max(1, Math.min(20, Math.floor(Number(opts?.batches ?? batchCount.value) || 1))) : 1;
     const drawPayload = {
       ...filters.value,
       mode,
+      strategy: activeStrategy,
       amount: n,
       batches: count,
       category: targetCategory,
@@ -403,6 +412,8 @@ function draw(mode: string, opts?: { batches?: number; category?: string; model?
       includeRows: true,
     };
     const result = await props.call<(Opened & Batch) | MultiDrawResult | AnnotationRow[]>("training_draw", { draw: drawPayload });
+    localStorage.setItem("readux.training.amount", String(n));
+    if (usesStrategy) localStorage.setItem("readux.training.strategy", activeStrategy);
     if (Array.isArray(result)) {
       const size = result.length;
       if (size) { remember(); emit("queue", targetCategory, mode, result); }
@@ -410,6 +421,7 @@ function draw(mode: string, opts?: { batches?: number; category?: string; model?
       return;
     }
     localStorage.setItem("readux.training.model", targetModel);
+    localStorage.setItem("readux.training.batches", String(count));
     if ("batches" in result) {
       upsertBatches(result.batches);
       if (result.first) await open(result.first, result.first);
@@ -539,22 +551,25 @@ async function readAutoFile() {
         <option value="chat">对话标注</option>
         <option value="pilot">人工标注</option>
         <option value="synthesis">API 生成</option>
-        <option value="al_quota_draw">按缺口联合抽样</option>
-        <option v-if="activeModelSha" value="al_boundary">模型最拿不准</option>
-        <option v-if="activeModelSha" value="al_rare_hunt">按模型捞目标义项</option>
         <option value="uncertain">低置信复核</option>
         <option value="audit">随机抽检</option>
         <option value="doubt">疑难复核</option>
         <option value="exclude">规则排查</option>
       </select>
-      <select v-if="method === 'al_rare_hunt'" v-model="targetSense" aria-label="目标义项">
+      <select v-if="method === 'chat' || method === 'pilot'" v-model="strategy" aria-label="抽样策略">
+        <option value="weighted">均衡随机</option>
+        <option value="al_quota_draw">按缺口联合抽样</option>
+        <option v-if="activeModelSha" value="al_boundary">模型最拿不准</option>
+        <option v-if="activeModelSha" value="al_rare_hunt">按模型捞目标义项</option>
+      </select>
+      <select v-if="(method === 'chat' || method === 'pilot') && strategy === 'al_rare_hunt'" v-model="targetSense" aria-label="目标义项">
         <option value="">选目标义项</option>
         <option v-for="s in selected?.slots" :key="s.id" :value="s.id">{{ s.title }}</option>
       </select>
       <input v-if="method === 'chat'" v-model.trim="model" placeholder="对话模型名" />
       <button
         class="primary"
-        :disabled="locked || !category || (method === 'chat' && !model) || (method === 'al_rare_hunt' && !targetSense)"
+        :disabled="locked || !category || (method === 'chat' && !model) || ((method === 'chat' || method === 'pilot') && strategy === 'al_rare_hunt' && !targetSense)"
         @click="draw(method)"
       >
         {{ method === 'chat' && batchCount > 1 ? `并行领取 ${batchCount} 批` : '领取' }}

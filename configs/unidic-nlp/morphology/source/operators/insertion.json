@@ -149,6 +149,32 @@
           },
           "form": "とか",
           "concept": "grammar.particle.toka"
+        },
+        {
+          "token": {
+            "equals": {
+              "base": [
+                "ばかり",
+                "ばっかり"
+              ]
+            }
+          },
+          "form": "ばかり",
+          "concept": "grammar.particle.bakari"
+        },
+        {
+          "token": {
+            "equals": {
+              "base": [
+                "や"
+              ],
+              "lemma": [
+                "は"
+              ]
+            }
+          },
+          "form": "や",
+          "concept": "grammar.particle.wa"
         }
       ]
     },

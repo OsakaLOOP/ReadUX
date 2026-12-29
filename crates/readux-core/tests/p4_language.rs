@@ -665,7 +665,7 @@ fn modern_inflections_and_functional_ownership() {
             "行く",
             vec!["negative_volitional"],
         ),
-        ("読みやすい。", "読みやすい", "読みやすい", vec!["ease"]),
+        ("読みやすい。", "読みやすい", "読む", vec!["ease"]),
         (
             "高くはない。",
             "高くはない",
@@ -1462,4 +1462,479 @@ fn formation_uses_dependencies_and_preserves_partial_coverage() {
     assert!(partial.nodes[0].word.as_ref().unwrap().query_forms[0]
         .reading
         .is_none());
+}
+
+#[test]
+fn conjugation_chain_defect_fixes_and_counterexamples() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    // #72 传闻そうだ与样态そうに的 L9 分组严格区分
+    let hearsay = analyze(&service, "この店のラーメンはおいしいそうだ。");
+    assert!(
+        hearsay
+            .construction
+            .morphology_groups
+            .iter()
+            .any(|g| g.rule_id == "e1.sou_hearsay_form" && g.row_label == "传闻转述"),
+        "传闻そうだ应命中 e1.sou_hearsay_form: {:?}",
+        hearsay.construction.morphology_groups
+    );
+    assert!(
+        !hearsay
+            .construction
+            .morphology_groups
+            .iter()
+            .any(|g| g.rule_id == "e1.sou_modality_form"),
+        "传闻そうだ不应误聚合为样态外观"
+    );
+    let appearance = analyze(&service, "楽しそうに笑っている。");
+    assert!(
+        appearance
+            .construction
+            .morphology_groups
+            .iter()
+            .any(|g| g.rule_id == "e1.sou_modality_form" && g.row_label == "样态外观"),
+        "样态そうに应命中 e1.sou_modality_form"
+    );
+
+    // #94 文言意向 んとする（含サ变与一段动词）
+    for (text, surface, lookup) in [
+        ("今まさに出発せんとする。", "出発せんと", "出発する"),
+        ("滅びんとする帝国。", "滅びんと", "滅びる"),
+    ] {
+        let doc = analyze(&service, text);
+        assert!(
+            doc.morphology.diagnostics.is_empty(),
+            "{text} 不应产生诊断: {:?}",
+            doc.morphology.diagnostics
+        );
+        let main = doc
+            .morphology
+            .chains
+            .iter()
+            .find(|c| c.surface_form == surface)
+            .unwrap_or_else(|| panic!("{text}: 缺少主链 {surface}"));
+        assert_eq!(main.status, "resolved", "{text}");
+        assert_eq!(main.lookup_form, lookup, "{text}");
+        let op_kinds: Vec<&str> = main
+            .operators
+            .iter()
+            .filter(|o| o.kind != "conjugation")
+            .map(|o| o.kind.as_str())
+            .collect();
+        assert_eq!(op_kinds, vec!["classical_mu", "volitional_to_connection"], "{text}");
+        let child = doc
+            .morphology
+            .chains
+            .iter()
+            .find(|c| c.parent_chain_id.as_deref() == Some(main.chain_id.as_str()))
+            .unwrap_or_else(|| panic!("{text}: 缺少补助子链 する"));
+        assert_eq!(child.status, "resolved", "{text}");
+        assert!(child.operators.iter().any(|o| o.kind == "volitional_to_suru"));
+    }
+
+    // #46 缩短使役回退（書かされなかった -> 書く）与独立他动词反例（動かされた -> 動かす）
+    let short_caus = analyze(&service, "昨日までは何も書かされなかった。");
+    let kaku = short_caus
+        .morphology
+        .chains
+        .iter()
+        .find(|c| c.surface_form == "書かされなかった")
+        .unwrap();
+    assert_eq!(kaku.lookup_form, "書く");
+    let indep_tr = analyze(&service, "車が動かされた。");
+    let ugokasu = indep_tr
+        .morphology
+        .chains
+        .iter()
+        .find(|c| c.surface_form == "動かされた")
+        .unwrap();
+    assert_eq!(ugokasu.lookup_form, "動かす", "独立他动词不应被缩短使役表误还原");
+
+    // #81 / #82 动词连用形焦点分离与転成名詞/サ変名词区分
+    for (text, main_surf, main_lookup, child_surf) in [
+        ("私はその本を読みはしない。", "読みは", "読む", "しない"),
+        ("彼は一言も食べもしなかった。", "食べも", "食べる", "しなかった"),
+    ] {
+        let doc = analyze(&service, text);
+        assert!(
+            doc.morphology.diagnostics.is_empty(),
+            "{text} 不应产生诊断: {:?}",
+            doc.morphology.diagnostics
+        );
+        let main = doc
+            .morphology
+            .chains
+            .iter()
+            .find(|c| c.surface_form == main_surf)
+            .unwrap();
+        assert_eq!(main.lookup_form, main_lookup, "{text}");
+        assert_eq!(main.final_state.category, "動詞", "{text}");
+        assert!(
+            main.operators.iter().any(|o| {
+                o.kind == "insertion"
+                    && o.connection.as_ref().and_then(|c| c.path.as_deref())
+                        == Some("continuative_focus_verb")
+            }),
+            "{text} 应走动词连用形焦点插入路径: {:?}",
+            main.operators
+        );
+        let child = doc
+            .morphology
+            .chains
+            .iter()
+            .find(|c| c.surface_form == child_surf)
+            .unwrap();
+        assert_eq!(child.status, "resolved", "{text}");
+    }
+    // 転成名詞反例与真サ変名词反例均保留名词
+    let pure_noun = analyze(&service, "読みが浅い。");
+    let yomi_noun = pure_noun.morphology.chains.iter().find(|c| c.surface_form == "読み").unwrap();
+    assert_eq!(yomi_noun.lookup_form, "読み");
+    assert_eq!(yomi_noun.final_state.category, "名詞");
+    let sahen_noun = analyze(&service, "勉強はしない。");
+    let benkyou = sahen_noun.morphology.chains.iter().find(|c| c.surface_form == "勉強は").unwrap();
+    assert_eq!(benkyou.lookup_form, "勉強");
+    assert_eq!(benkyou.final_state.category, "名詞");
+
+    // #95 文言 んばかり（覆盖拨音便融合与拆分两类切分，且消除后续 だ 的 pending）
+    for (text, surf, lookup) in [
+        ("灯りが今にも消えんばかりだ。", "消えんばかりだ", "消える"),
+        ("彼女は泣かんばかりに訴えた。", "泣かんばかり", "泣く"),
+    ] {
+        let doc = analyze(&service, text);
+        assert!(
+            doc.morphology.diagnostics.is_empty(),
+            "{text} 不应产生诊断: {:?}",
+            doc.morphology.diagnostics
+        );
+        let chain = doc.morphology.chains.iter().find(|c| c.surface_form == surf).unwrap();
+        assert_eq!(chain.status, "resolved", "{text}");
+        assert_eq!(chain.lookup_form, lookup, "{text}");
+        assert!(chain.operators.iter().any(|o| o.kind == "classical_nbakari"), "{text}");
+    }
+
+    // #97 历史假名遣い言ふ与 #98 文言形容词美しき原型现代规范化
+    let ifu = analyze(&service, "古の人はそう言ふ。");
+    assert_eq!(
+        ifu.morphology.chains.iter().find(|c| c.surface_form == "言ふ").unwrap().lookup_form,
+        "言う"
+    );
+    let utsukushiki = analyze(&service, "美しき空を見上げた。");
+    let utsu_chain = utsukushiki.morphology.chains.iter().find(|c| c.surface_form == "美しき").unwrap();
+    assert_eq!(utsu_chain.lookup_form, "美しい");
+    let utsu_op = utsu_chain.operators.iter().find(|o| o.kind == "classical_adjective").unwrap();
+    assert_eq!(utsu_op.connection.as_ref().and_then(|c| c.path.as_deref()), Some("classical_paradigm"));
+
+    // #50 許されませんでした 与 #18 寂しがっている 消除 candidate 与路径 0 诊断
+    let masendeshita = analyze(&service, "その案は許されませんでした。");
+    assert!(
+        masendeshita.morphology.diagnostics.is_empty(),
+        "許されませんでした 不应产生诊断: {:?}",
+        masendeshita.morphology.diagnostics
+    );
+    let yuru = masendeshita.morphology.chains.iter().find(|c| c.surface_form == "許されませんでした").unwrap();
+    assert_eq!(yuru.status, "resolved");
+
+    let garu = analyze(&service, "子どもは一人を寂しがっている。");
+    assert!(
+        garu.morphology.diagnostics.is_empty(),
+        "寂しがっている 不应产生诊断: {:?}",
+        garu.morphology.diagnostics
+    );
+    let sabishi = garu.morphology.chains.iter().find(|c| c.surface_form == "寂しがって").unwrap();
+    assert_eq!(sabishi.status, "resolved");
+    assert_eq!(sabishi.lookup_form, "寂しい");
+    assert!(sabishi.operators.iter().any(|o| o.kind == "garu_expression"));
+    let iru_child = garu
+        .morphology
+        .chains
+        .iter()
+        .find(|c| c.parent_chain_id.as_deref() == Some(sabishi.chain_id.as_str()))
+        .unwrap();
+    assert_eq!(iru_child.status, "resolved");
+
+    // #78 気付きにくかった / #79 読みやすい 主原型还原为基础动词，次级保留复合形
+    let nikui = analyze(&service, "その変化は気付きにくかった。");
+    let kiduku = nikui.morphology.chains.iter().find(|c| c.surface_form == "気付きにくかった").unwrap();
+    assert_eq!(kiduku.lookup_form, "気付く");
+    assert!(kiduku.query_forms.iter().any(|q| q.form == "気付きにくい"));
+}
+
+#[test]
+fn kansai_dialect_preprocessing_and_morphology_regression() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    // 1. 关西否定（へん／ひん）、预处理重切分与变体恢复
+    for (text, surface, lookup, expect_op) in [
+        ("そんなこと俺は書かへん。", "書かへん", "書く", "kansai_negative"),
+        ("昨日は何も書かへんかった。", "書かへんかった", "書く", "kansai_negative"),
+        ("今日は何も食べへん。", "食べへん", "食べる", "kansai_negative"),
+        ("今日はテレビ見ひんわ。", "見ひん", "見る", "kansai_negative"),
+        ("明日は勉強せえへん。", "勉強せえへん", "勉強する", "kansai_negative"),
+        ("昨日は学校へ行かへんかった。", "行かへんかった", "行く", "kansai_negative"),
+        ("朝ごはんは食べひんかった。", "食べひんかった", "食べる", "kansai_negative"),
+        ("そんな難しい字は読めへん。", "読めへん", "読む", "kansai_negative"),
+        ("あいつは今日はけえへん。", "けえへん", "くる", "kansai_negative"),
+        ("あいつは今日はこーへん。", "こーへん", "くる", "kansai_negative"),
+        ("あいつは今日はきいひん。", "きいひん", "くる", "kansai_negative"),
+        ("今日は全然せーへん。", "せーへん", "する", "kansai_negative"),
+        ("まだ切符を買うてへん。", "買うてへん", "買う", "kansai_negative"),
+    ] {
+        let doc = analyze(&service, text);
+        assert!(
+            doc.morphology.diagnostics.is_empty(),
+            "{text} 不应产生诊断: {:?}",
+            doc.morphology.diagnostics
+        );
+        let chain = doc
+            .morphology
+            .chains
+            .iter()
+            .find(|c| c.surface_form == surface)
+            .unwrap_or_else(|| panic!("{text}: 缺少链 {surface}"));
+        assert_eq!(chain.status, "resolved", "{text}");
+        assert_eq!(chain.lookup_form, lookup, "{text}");
+        assert!(
+            chain.operators.iter().any(|o| o.kind == expect_op),
+            "{text} 缺少算子 {expect_op}: {:?}",
+            chain.operators
+        );
+    }
+
+    // 2. 关西断定（や／やった／やろ／やろう／やったら／やのに／やない／んや）
+    for (text, surface, lookup, expect_op) in [
+        ("明日はたぶん雨や。", "雨や", "雨", "kansai_copula"),
+        ("昨日の夜は静かやった。", "静かやった", "静か", "kansai_copula_past"),
+        ("明日は雨やろ。", "雨やろ", "雨", "kansai_yaro"),
+        ("明日は雨やろう。", "雨やろう", "雨", "kansai_yaro"),
+        ("雨やったら中止や。", "雨やったら", "雨", "tara_condition"),
+        ("雨やのに出かけた。", "雨やのに", "雨", "noni_connection"),
+        ("それは嘘やない。", "嘘やない", "嘘", "negative"),
+        ("明日行くんや。", "行くんや", "行く", "kansai_copula"),
+    ] {
+        let doc = analyze(&service, text);
+        assert!(
+            doc.morphology.diagnostics.is_empty(),
+            "{text} 不应产生诊断: {:?}",
+            doc.morphology.diagnostics
+        );
+        let chain = doc
+            .morphology
+            .chains
+            .iter()
+            .find(|c| c.surface_form == surface)
+            .unwrap_or_else(|| panic!("{text}: 缺少链 {surface}"));
+        assert_eq!(chain.status, "resolved", "{text}");
+        assert_eq!(chain.lookup_form, lookup, "{text}");
+        assert!(
+            chain.operators.iter().any(|o| o.kind == expect_op),
+            "{text} 缺少算子 {expect_op}"
+        );
+    }
+
+    // 3. 西日本／关西体貌とる・どる、轻敬语はる、ウ音便与口语缩约
+    for (text, root_surf, root_lookup, child_op) in [
+        ("彼はまだ部屋で寝とる。", "寝", "寝る", "kansai_toru"),
+        ("部屋で本を読んどる。", "読ん", "読む", "kansai_toru"),
+        ("ずっと待っとったんやで。", "待っ", "待つ", "kansai_toru"),
+        ("電気つけっぱなしにしとる。", "し", "する", "kansai_toru"),
+        ("髪がすっかり白うなった。", "白う", "白い", "adjectival_naru"),
+        ("軽うなった。", "軽う", "軽い", "adjectival_naru"),
+        ("駅で新しい本を買うてきた。", "買うて", "買う", "te_kuru"),
+        ("うっかり食べてまった。", "食べて", "食べる", "te_shimau"),
+        ("もう使うてもうた。", "使うて", "使う", "te_shimau"),
+        ("そんなこと言わんといて。", "言わん", "言う", "contracted_te_oku"),
+        ("こっち見んといてや。", "見ん", "見る", "contracted_te_oku"),
+    ] {
+        let doc = analyze(&service, text);
+        assert!(
+            doc.morphology.diagnostics.is_empty(),
+            "{text} 不应产生诊断: {:?}",
+            doc.morphology.diagnostics
+        );
+        let root_chain = doc
+            .morphology
+            .chains
+            .iter()
+            .find(|c| c.surface_form == root_surf && c.lookup_form == root_lookup)
+            .unwrap_or_else(|| panic!("{text}: 缺少主链 {root_surf}->{root_lookup}"));
+        let child = doc
+            .morphology
+            .chains
+            .iter()
+            .find(|c| c.parent_chain_id.as_deref() == Some(root_chain.chain_id.as_str()))
+            .unwrap_or_else(|| panic!("{text}: 缺少子链 {child_op}"));
+        assert_eq!(child.status, "resolved", "{text}");
+        assert!(
+            child.operators.iter().any(|o| o.kind == child_op),
+            "{text} 缺少补助算子 {child_op}"
+        );
+    }
+
+    // 4. 关西轻敬语はる、なあかん、ええやん、行くで、これええで
+    for text in [
+        "先生がもう帰りはった。",
+        "先生は来はらへんかった。",
+        "明日までに書かなあかん。",
+        "これ安くてええやん。",
+        "もう行くで。",
+        "これええで。",
+        "それは違うたわ。",
+        "本を買うたり読んだりした。",
+        "そらちゃうやろ。",
+    ] {
+        let doc = analyze(&service, text);
+        assert!(
+            doc.morphology.diagnostics.is_empty(),
+            "{text} 不应产生诊断: {:?}",
+            doc.morphology.diagnostics
+        );
+        assert!(
+            doc.morphology.chains.iter().all(|c| c.status == "resolved"),
+            "{text} 不应含未解决链"
+        );
+    }
+
+    // 5. 标准语防误伤反例：及物「を寝とる」、动词「勉強やろう」「ゲームやった」、汉字「湿る」
+    let trans_netoru = analyze(&service, "彼女を寝とる。");
+    assert!(
+        trans_netoru
+            .morphology
+            .chains
+            .iter()
+            .any(|c| c.surface_form == "寝とる" && c.parent_chain_id.is_none()),
+        "含宾语「を」时不应拆解 寝とる"
+    );
+    let benkyou_yarou = analyze(&service, "勉強やろう。");
+    assert!(
+        benkyou_yarou
+            .morphology
+            .chains
+            .iter()
+            .any(|c| c.surface_form == "やろう" && c.lookup_form == "やる"),
+        "标准语「勉強やろう」应保留动词 やる"
+    );
+    let game_yatta = analyze(&service, "ゲームやった。");
+    assert!(
+        game_yatta
+            .morphology
+            .chains
+            .iter()
+            .any(|c| c.surface_form == "やった" && c.lookup_form == "やる"),
+        "标准语「ゲームやった」应保留动词 やる"
+    );
+    let shimeru = analyze(&service, "布団が湿る。");
+    assert!(
+        shimeru
+            .morphology
+            .chains
+            .iter()
+            .any(|c| c.surface_form == "湿る" && c.lookup_form == "湿る"),
+        "汉字「湿る」不应被误拆"
+    );
+}
+
+#[test]
+fn remaining_morphology_fixes_regression() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let service = AnalysisService::new(ResourcePaths::development(&root));
+
+    // 1. 形状词可能名词接续「じゃ」在 L7 归为 na_adjective
+    let shinsetsu = analyze(&service, "彼女はあまり親切じゃなかった。");
+    let shinsetsu_id = shinsetsu
+        .phrase
+        .token_identities
+        .iter()
+        .find(|t| shinsetsu.morphemes[t.morpheme_index].surface == "親切")
+        .unwrap();
+    assert_eq!(shinsetsu_id.identity.ud_pos, readux_nlp::phrase::UdPos::Adj);
+    assert_eq!(shinsetsu_id.identity.subkind.as_deref(), Some("na_adjective"));
+
+    // 2. て＋ばかり／ばっかり＋いる 在 L4 合并链家族并保留 L9 g3.te_bakari_iru（たばかりだ 不误并）
+    for (text, host_surface, host_lookup) in [
+        ("彼は毎晩寝てばかりいる。", "寝てばかり", "寝る"),
+        ("遊んでばっかりいる。", "遊んでばっかり", "遊ぶ"),
+    ] {
+        let doc = analyze(&service, text);
+        assert!(doc.morphology.diagnostics.is_empty(), "{text}");
+        let host = doc
+            .morphology
+            .chains
+            .iter()
+            .find(|c| c.surface_form == host_surface)
+            .unwrap_or_else(|| panic!("{text}: 缺少 {host_surface}"));
+        assert_eq!(host.lookup_form, host_lookup);
+        assert!(host.operators.iter().any(|o| o.kind == "insertion"));
+        assert!(doc
+            .morphology
+            .chains
+            .iter()
+            .any(|c| c.surface_form == "いる" && c.parent_chain_id.as_deref() == Some(host.chain_id.as_str())));
+        assert!(doc
+            .construction
+            .occurrences
+            .iter()
+            .any(|o| o.rule_id == "g3.te_bakari_iru"));
+    }
+    let tabakari = analyze(&service, "日本に来たばかりだ。");
+    assert!(tabakari
+        .morphology
+        .chains
+        .iter()
+        .find(|c| c.surface_form == "来た")
+        .is_some_and(|c| !c.operators.iter().any(|o| o.kind == "insertion")));
+
+    // 3. ちまう／じまう、やがる、やしません、流さむとす、カリ活用与历史假名戦はん
+    for (text, surface, lookup, expect_op) in [
+        ("電車の中でうっかり寝ちまった。", "ちまった", "しまう", "contracted_te_shimau"),
+        ("急がないと遅れちまうぞ。", "ちまう", "しまう", "contracted_te_shimau"),
+        ("死んじまった。", "じまった", "しまう", "contracted_te_shimau"),
+        ("あいつはいつも俺を笑いやがる。", "やがる", "やがる", "pejorative_yagaru"),
+        ("勝手にそんなことをしやがった。", "やがった", "やがる", "pejorative_yagaru"),
+        ("あんな奴は来やしない。", "来や", "来る", "insertion"),
+        ("そんな噂は信じやしません。", "信じや", "信ずる", "insertion"),
+        ("その道は険しかりき。", "険しかりき", "険しい", "classical_ki"),
+        ("夜は長かりき。", "長かりき", "長い", "classical_ki"),
+        ("彼は涙を流さむとす。", "す", "す", "volitional_to_suru"),
+        ("命の限り戦はん。", "戦はん", "戦う", "classical_mu"),
+        ("罪を償はん。", "償はん", "償う", "classical_mu"),
+    ] {
+        let doc = analyze(&service, text);
+        assert!(
+            doc.morphology.diagnostics.is_empty(),
+            "{text} 不应产生诊断: {:?}",
+            doc.morphology.diagnostics
+        );
+        let chain = doc
+            .morphology
+            .chains
+            .iter()
+            .find(|c| c.surface_form == surface)
+            .unwrap_or_else(|| panic!("{text}: 缺少链 {surface}"));
+        assert_eq!(chain.status, "resolved", "{text}");
+        assert_eq!(chain.lookup_form, lookup, "{text}");
+        assert!(
+            chain.operators.iter().any(|o| o.kind == expect_op),
+            "{text} 缺少算子 {expect_op}: {:?}",
+            chain.operators
+        );
+    }
+
+    let yashimasen = analyze(&service, "そんな噂は信じやしません。");
+    assert!(
+        !yashimasen.morphology.chains.iter().any(|c| c.lookup_form == "やす"),
+        "信じやしません 不应误判为 やす"
+    );
+    let tata_modern = analyze(&service, "戦は終わった。");
+    assert!(
+        !tata_modern
+            .morphology
+            .chains
+            .iter()
+            .any(|c| c.lookup_form == "戦う" && c.operators.iter().any(|o| o.kind == "classical_mu")),
+        "现代名词「戦は終わった」不应误触发历史假名还原"
+    );
 }

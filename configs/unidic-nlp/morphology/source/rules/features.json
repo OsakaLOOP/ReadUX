@@ -68,7 +68,23 @@
           "ず"
         ]
       }
-    }
+    },
+    "exclude": [
+      {
+        "equals": {
+          "surface": [
+            "ん"
+          ]
+        }
+      },
+      {
+        "contains": {
+          "cform": [
+            "融合"
+          ]
+        }
+      }
+    ]
   },
   {
     "kind": "darou_modality",
@@ -425,7 +441,8 @@
         "equals": {
           "ctype": [
             "助動詞-デス",
-            "助動詞-ダ"
+            "助動詞-ダ",
+            "助動詞-ヤ"
           ]
         }
       }
@@ -883,6 +900,83 @@
         ],
         "base": [
           "さ"
+        ]
+      }
+    }
+  },
+  {
+    "kind": "kansai_negative",
+    "token": {
+      "equals": {
+        "pos": [
+          "助動詞"
+        ],
+        "ctype": [
+          "助動詞-ヘン",
+          "助動詞-ヒン"
+        ]
+      }
+    }
+  },
+  {
+    "kind": "kansai_copula",
+    "token": {
+      "equals": {
+        "pos": [
+          "助動詞"
+        ],
+        "ctype": [
+          "助動詞-ヤ"
+        ]
+      }
+    },
+    "exclude": [
+      {
+        "starts_with": {
+          "cform": [
+            "意志推量形"
+          ]
+        }
+      },
+      {
+        "equals": {
+          "surface": [
+            "やっ"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "kind": "kansai_yaro",
+    "token": {
+      "equals": {
+        "pos": [
+          "助動詞"
+        ],
+        "ctype": [
+          "助動詞-ヤ"
+        ]
+      },
+      "starts_with": {
+        "cform": [
+          "意志推量形"
+        ]
+      }
+    }
+  },
+  {
+    "kind": "kansai_haru",
+    "token": {
+      "equals": {
+        "pos": [
+          "助動詞"
+        ],
+        "lemma": [
+          "はる"
+        ],
+        "ctype": [
+          "五段-ラ行"
         ]
       }
     }

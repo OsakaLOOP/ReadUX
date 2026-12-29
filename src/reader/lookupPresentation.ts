@@ -389,8 +389,15 @@ function conjugationLabel(type = "", form = "", category = "", stateForm = "") {
 }
 
 function stemConjugationTitle(chain: MorphologyChain, state: MorphologyState | undefined, document: UnifiedDocument) {
-  const category = document.morphemes?.[chain.anchor_morpheme]?.pos?.[0]
-    || state?.category || chain.final_state?.category || "";
+  const rawCategory = document.morphemes?.[chain.anchor_morpheme]?.pos?.[0] || "";
+  const recoveredVerb = state?.category === "動詞" && (
+    chain.evidence?.includes("unidic_recovery:renyoukei_nominal")
+    || chain.operators?.some((op) => op.evidence?.includes("unidic_recovery:renyoukei_nominal"))
+    || rawCategory === "名詞" && /^(五段|上一段|下一段|サ行|カ行)/.test(state?.conjugation_type || "")
+  );
+  const category = recoveredVerb
+    ? "動詞"
+    : (rawCategory || state?.category || chain.final_state?.category || "");
   const pos = morphologyCategoryLabel(category);
   if (category === "副詞" && adverbCapabilityLabel(chain)) return `${pos}・${adverbCapabilityLabel(chain)}`;
   const family = conjugationFamilyLabel(state?.conjugation_type || chain.final_state?.conjugation_type, category);
@@ -419,7 +426,8 @@ function transitionDescription(
   input: string, output: string,
   preceding: ReadonlyArray<MorphologyOperator> = [], rootStart = 0,
 ) {
-  if (!input || !output || input === output) return `${input || ""} → ${output || ""}`;
+  if (!input || !output) return output || input || "";
+  if (input === output) return output;
   const before = Array.from(input);
   const after = Array.from(output);
   let prefixLength = 0;
@@ -611,9 +619,11 @@ function buildChainStepMap(
     let desc = op.description || "";
     const voice = op.kind === "passive_potential" && op.evidence?.some((item) => item.startsWith("sys1:"));
     if (op.char_range && !voice) {
-      desc = hasCoreInflection && (coreInflection || i === firstSuffix)
-        ? `${input} → ${output}`
-        : transitionDescription(input, output, nonInflectionOperators.slice(0, i).map(({ op }) => op), rootStart);
+      desc = input === output
+        ? (output || op.description || "")
+        : hasCoreInflection && (coreInflection || i === firstSuffix)
+          ? `${input} → ${output}`
+          : transitionDescription(input, output, nonInflectionOperators.slice(0, i).map(({ op }) => op), rootStart);
     }
 
     result.set(op.operator_id, {
@@ -987,7 +997,7 @@ export function readerMorphologyHits(
     };
     const getVisibleConn = () => {
       const c = getRawConn();
-      return c && c.sentence.length >= 2 ? c : null;
+      return c && (c.sentence.length >= 2 || c.branches.length > 0) ? c : null;
     };
     let cachedEntry: MorphologyEntryContent | undefined;
     let entryComputed = false;
@@ -995,6 +1005,7 @@ export function readerMorphologyHits(
     let treeComputed = false;
     const entityClass = owner.final_state?.entity_class || operator.state_after?.entity_class;
     const baseTags = morphologyTags(operator.kind, operator.state_after?.conjugation_form, operator.evidence);
+    const connectorTags = morphologyTags(operator.kind, "", []);
     const baseCandidates = (occurrence.candidates ?? []).map((value) =>
       (morphologyPresentation.label_aliases as Record<string, string>)[value] || value);
     const baseRuleMetadata = {
@@ -1003,10 +1014,12 @@ export function readerMorphologyHits(
       terminalMode: operator.terminal_mode, orderRank: operator.order_rank,
     };
     return (occurrence.hit_ranges ?? []).map((range) => {
+      const overlapsOperator = !operator.char_range
+        || !(range[1] <= operator.char_range[0] || range[0] >= operator.char_range[1]);
       const detail = {
         id: occurrence.id,
         status: occurrence.status,
-        tags: baseTags,
+        tags: overlapsOperator ? baseTags : connectorTags,
         candidates: baseCandidates,
         entityClass,
         ruleMetadata: baseRuleMetadata,
@@ -1189,7 +1202,11 @@ export function readerMorphologyHits(
       && (phraseIdentity.ud_pos === 'VERB' || phraseIdentity.ud_pos === 'ADJ' || phraseIdentity.ud_pos === 'AUX');
     const rawAnchorPos = document.morphemes?.[chain.anchor_morpheme]?.pos?.[0]
       || firstOperator?.state_before?.category || chain.final_state?.category || '';
-    const entryVisible = sahenVerb || adverbInflecting(chain)
+    const recoveredVerb = Boolean(
+      chain.evidence?.includes("unidic_recovery:renyoukei_nominal")
+      || chain.operators?.some((op) => op.evidence?.includes("unidic_recovery:renyoukei_nominal"))
+    );
+    const entryVisible = sahenVerb || recoveredVerb || adverbInflecting(chain)
       || (phraseIdentity != null ? phraseInflecting : !['名詞', '代名詞', '副詞', '接頭辞', '接続詞', '助詞'].includes(rawAnchorPos));
     for (const hit of hits) hit.detail.entryVisible = entryVisible;
     const anchor = chain.anchor_range;

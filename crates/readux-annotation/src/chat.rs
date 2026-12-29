@@ -447,6 +447,16 @@ impl Workspace {
             });
         }
 
+        let strategy = field("strategy");
+        let effective_strategy = if matches!(mode, "chat" | "pilot") {
+            match strategy {
+                "" | "weighted" => "weighted",
+                "al_quota_draw" | "al_boundary" | "al_rare_hunt" => strategy,
+                _ => return Err("未知抽样策略".into()),
+            }
+        } else {
+            mode
+        };
         if mode == "chat" && model.is_empty() {
             return Err("请填写模型名".into());
         }
@@ -459,7 +469,7 @@ impl Workspace {
 
         self.with_write_db(|db| {
             let tx = db.transaction()?;
-            let ids = if mode == "al_quota_draw" {
+            let ids = if effective_strategy == "al_quota_draw" {
                 // 基于槽位缺口向量的联合主动抽样：优先捞高缺口槽位或低 margin 边界样本，抑制已饱和多数类。
                 let mut goals: HashMap<String, f64> = HashMap::new();
                 if let Some(obj) = req.get("senseGoals").and_then(|v| v.as_object()) {
@@ -538,7 +548,7 @@ impl Workspace {
                         scored.push((priority, id));
                     }
                     scored.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-                    scored.truncate(limit as usize);
+                    scored.truncate(total_limit);
                 }
                 if !scored.is_empty() {
                     scored.into_iter().map(|(_, id)| id).collect()
@@ -568,21 +578,21 @@ impl Workspace {
                         } else {
                             primary.push(id);
                         }
-                        if primary.len() >= limit as usize {
+                        if primary.len() >= total_limit {
                             break;
                         }
                     }
-                    if primary.len() < limit as usize {
-                        primary.extend(secondary.into_iter().take(limit as usize - primary.len()));
+                    if primary.len() < total_limit {
+                        primary.extend(secondary.into_iter().take(total_limit - primary.len()));
                     }
                     primary
                 }
-            } else if matches!(mode, "al_boundary" | "al_rare_hunt") {
+            } else if matches!(effective_strategy, "al_boundary" | "al_rare_hunt") {
                 if model_sha.trim().is_empty() {
                     return Err("请先选择并扫描本地 ONNX 模型".into());
                 }
                 let mut al_params = browse_sql_params.clone();
-                let sql = if mode == "al_boundary" {
+                let sql = if effective_strategy == "al_boundary" {
                     al_params.push(rusqlite::types::Value::Text(model_sha.trim().to_owned()));
                     format!(
                         "{EVAL_HASHES_CTE}
@@ -590,7 +600,7 @@ impl Workspace {
                          LEFT JOIN eval_hashes eh ON eh.sentence_hash = pool.sentence_hash
                          JOIN model_predictions mp ON mp.sample_id = pool.id
                          WHERE {TRAIN_NO_EVAL_OVERLAP} AND {extra_filter} AND mp.model_sha256 = ?
-                         ORDER BY mp.margin ASC, random() LIMIT {limit}"
+                         ORDER BY mp.margin ASC, random() LIMIT {total_limit}"
                     )
                 } else {
                     let target_sense = field("targetSense");
@@ -605,7 +615,7 @@ impl Workspace {
                          LEFT JOIN eval_hashes eh ON eh.sentence_hash = pool.sentence_hash
                          JOIN model_predictions mp ON mp.sample_id = pool.id
                          WHERE {TRAIN_NO_EVAL_OVERLAP} AND {extra_filter} AND mp.model_sha256 = ?
-                         ORDER BY coalesce(cast(json_extract(mp.scores_json, ?) as real), 0.0) DESC, random() LIMIT {limit}"
+                         ORDER BY coalesce(cast(json_extract(mp.scores_json, ?) as real), 0.0) DESC, random() LIMIT {total_limit}"
                     )
                 };
                 let mut q = tx.prepare(&sql)?;
@@ -690,7 +700,11 @@ impl Workspace {
             if matches!(mode, "pilot" | "chat") {
                 let origin = if mode == "chat" {
                     "chat_reserved"
-                } else if focus.is_empty() && keyword.is_empty() && rule.is_empty() {
+                } else if effective_strategy == "weighted"
+                    && focus.is_empty()
+                    && keyword.is_empty()
+                    && rule.is_empty()
+                {
                     "random"
                 } else {
                     "manual"

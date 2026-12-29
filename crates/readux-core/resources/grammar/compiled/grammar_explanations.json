@@ -5808,6 +5808,292 @@
       ]
     },
     {
+      "explanation_id": "explanation.grammar.auxiliary.hen",
+      "concept_id": "grammar.auxiliary.hen",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "へん／ひん（关西否定）",
+      "compact_summary": "关西方言高频否定助动词，相当于标准语的「ない」。",
+      "function_summary": "接在动词未然形、一段或变格动词连用形及「て」形之后构成否定（相当标准语「〜ない」「〜ていない」），过去否定作「へんかった／ひんかった」。",
+      "connection": "五段动词未然形＋へん；一段动词未然形／连用形＋へん・ひん；サ变作せえへん／しひん；カ变作けえへん／きいひん；动词て形＋へん。",
+      "formation": "書く→書かへん；食べる→食べへん／食べひん；行く→行かへんかった；買うて→買うてへん",
+      "usage_notes": [
+        "一段动词或「来る・する」前段音节为イ段音时常出现变体「ひん」（如「見ひん」「しひん」「きいひん」）。",
+        "接在动词「て」形后（「食べてへん」「買うてへん」）对应标准语的「〜ていない」。"
+      ],
+      "semantic_constraints": [
+        "用于关西及近畿口语语体，表示动作、状态或可能性的否定。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "そんなこと俺は書かへん。",
+        "昨日は学校へ行かへんかった。"
+      ],
+      "counter_examples": [],
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-30",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "そんなこと俺は書かへん。",
+          "text": "那种事我才不写。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "昨日は学校へ行かへんかった。",
+          "text": "昨天没去学校。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.auxiliary.ya",
+      "concept_id": "grammar.auxiliary.ya",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "や（关西断定）",
+      "compact_summary": "关西方言断定助动词，相当于标准语的「だ」。",
+      "function_summary": "接在名词、代词、ナ形容词词干及准体助词「ん」后表示断定判断，可继续接「ない」「から」「けど」「のに」「で」「ねん」等构成否定、接续或说明语气。",
+      "connection": "名词／代词／ナ形容词词干／准体助词ん ＋ や。",
+      "formation": "雨＋や→雨や；静か＋や→静かや；嘘＋やない→嘘やない；行くん＋や→行くんや",
+      "usage_notes": [
+        "由「である→じゃ→や」演变而来，在关西口语中对应标准语的「だ」。",
+        "接「のに」时多作「〜やのに」（相当于标准语「〜なのに」）。"
+      ],
+      "semantic_constraints": [
+        "与名词后的并列助词「や」（AやB）及句末劝诱终助词「や」词类与位置不同。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "明日はたぶん雨や。",
+        "それは嘘やない。"
+      ],
+      "counter_examples": [],
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-30",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "明日はたぶん雨や。",
+          "text": "明天大概会下雨。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "雨やけど行くで。",
+          "text": "虽然下雨但我还是要去。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.auxiliary.yatta",
+      "concept_id": "grammar.auxiliary.yatta",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "やった（关西过去断定）",
+      "compact_summary": "关西方言断定助动词「や」的过去形，相当于标准语的「だった」。",
+      "function_summary": "接在名词、代词、ナ形容词词干后表示过去的断定状态或回顾确认，条件形与列举形分别作「やったら」「やったり」。",
+      "connection": "名词／代词／ナ形容词词干 ＋ やった。",
+      "formation": "静か＋やった→静かやった；雨＋やった→雨やった",
+      "usage_notes": [
+        "由断定「や」促音便「やっ」加过去助动词「た」构成，功能与标准语「だった」一致。"
+      ],
+      "semantic_constraints": [
+        "需与动词「やる（遣る）」的过去形「やった」依前接词性及宾语结构区分。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "昨日の夜は静かやった。",
+        "学生のころは毎日が楽しかった。"
+      ],
+      "counter_examples": [],
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-30",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "昨日の夜は静かやった。",
+          "text": "昨天晚上很安静。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼は大阪の学生やった。",
+          "text": "他以前是大阪的学生。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.modality.yaro",
+      "concept_id": "grammar.modality.yaro",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "やろ／やろう（关西推量）",
+      "compact_summary": "关西方言断定助动词「や」的推量形，相当于标准语的「だろう」。",
+      "function_summary": "接在体言词干、ナ形容词词干或用言普通形后，表示说话人的推测判断，升调时常用于向听话人征询同意或确认。",
+      "connection": "名词／ナ形容词词干／用言普通形 ＋ やろ・やろう。",
+      "formation": "雨＋やろ→雨やろ；行かへん＋やろ→行かへんやろ；静か＋やろう→静かやろう",
+      "usage_notes": [
+        "口语中多缩短为「やろ」，也可作完整形式「やろう」。"
+      ],
+      "semantic_constraints": [
+        "区别于动词「やる」的意向形「やろう」（如「勉強やろう」表示“来学习吧”）。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "明日は雨やろ。",
+        "あいつは行かへんやろ。"
+      ],
+      "counter_examples": [],
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-30",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "明日は雨やろ。",
+          "text": "明天大概会下雨吧。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "そらちゃうやろ。",
+          "text": "那不对吧。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.auxiliary.toru",
+      "concept_id": "grammar.auxiliary.toru",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "とる／どる（关西进行／状态持续）",
+      "compact_summary": "由「ておる」约音而成的西日本／关西体貌助动词，相当于标准语的「ている／てる」。",
+      "function_summary": "接在动词连用形（含五段音便形）后表示动作正在进行或结果状态持续，按五段ラ行活用，可继续接「た」「へん」「ん」等。",
+      "connection": "动词连用形（清音て形词干）＋ とる；五段浊音拨音便／イ音便 ＋ どる。",
+      "formation": "寝る→寝とる；読む→読んどる；待つ→待っとった；知る→知っとらん",
+      "usage_notes": [
+        "前接五段ガ・ナ・バ・マ行动词时浊化为「どる」（如「読んどる」「飲んどる」「死んどる」）。",
+        "在关西及西日本方言中高频使用，比「てる」更具地域口语色彩。"
+      ],
+      "semantic_constraints": [
+        "与标准语动词「取る」的复合词（如「寝取る」）依语境及宾语结构区分。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "彼はまだ部屋で寝とる。",
+        "部屋で本を読んどる。"
+      ],
+      "counter_examples": [],
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-30",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "彼はまだ部屋で寝とる。",
+          "text": "他还在房间里睡着呢。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "ずっと待っとったんやで。",
+          "text": "我一直在等着呢。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.auxiliary.haru",
+      "concept_id": "grammar.auxiliary.haru",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "はる（关西轻敬语）",
+      "compact_summary": "关西方言特有的轻量尊敬助动词，对他人动作表示温和亲切的敬意。",
+      "function_summary": "接在动词连用形（现代关西口语中五段动词亦常接未然形）后，以不生硬的礼貌态度叙述他人的动作或状态，按五段ラ行活用。",
+      "connection": "动词连用形（或五段未然形）＋ はる。",
+      "formation": "帰る→帰りはる／帰りはった；勉強する→勉強しはる；来る→来はらへんかった",
+      "usage_notes": [
+        "语感比标准语「お〜になる」更轻快柔和，常用于京都、大阪等地的日常会话，甚至可用于描述晚辈或动物以示柔和语气。",
+        "后续可自由接「た」「ます」「へん」等，如「帰りはった」「来はらへんかった」。"
+      ],
+      "semantic_constraints": [
+        "通常不用于描述说话人自身动作。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "先生がもう帰りはった。",
+        "あの子はよく勉強しはる。"
+      ],
+      "counter_examples": [],
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-30",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "先生がもう帰りはった。",
+          "text": "老师已经回去了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "先生は来はらへんかった。",
+          "text": "老师没来。"
+        }
+      ]
+    },
+    {
       "explanation_id": "explanation.grammar.adverb.suru",
       "concept_id": "grammar.adverb.suru",
       "sense_id": null,
@@ -7471,6 +7757,102 @@
       ]
     },
     {
+      "explanation_id": "explanation.grammar.suffix.garu",
+      "concept_id": "grammar.suffix.garu",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "がる（情感外露）",
+      "compact_summary": "接形容词或ナ形容词词干后，将第三人称的内心感受动词化为外在表现。",
+      "function_summary": "接在表示感情、感觉的イ形容词或ナ形容词词干后构成五段动词，表示他人从神态或言行上流露出某种心理感受（常以「〜がっている」描述持续状态）。",
+      "connection": "イ形容词词干／ナ形容词词干 ＋ がる。",
+      "formation": "寂し＋がる→寂しがる；嫌＋がる→嫌がる",
+      "usage_notes": [
+        "日语中通常不直接用感情形容词断言第三人称的内心体验，须借助「〜がる」转化为外部可观察的动作或状态。",
+        "构成五段动词后可继续接「ている」「れる」「ない」等活用形式。"
+      ],
+      "semantic_constraints": [
+        "多用于描述说话人以外的第三人称情绪表现。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "子どもは一人を寂しがっている。",
+        "寒いと文句を言いながら外に出るのを嫌がった。"
+      ],
+      "counter_examples": [],
+      "source_refs": [
+        "readux-editorial:morphology-conjugation-fixes-20261229"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-29",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "子どもは一人を寂しがっている。",
+          "text": "孩子因为独自一人而显得很寂寞。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼は高い所を怖がっている。",
+          "text": "他很害怕高处。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.modality.nbakari",
+      "concept_id": "grammar.modality.nbakari",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "んばかり（险些／几乎）",
+      "compact_summary": "接动词未然形后，形容事态濒临发生或程度达到几乎如此的边缘。",
+      "function_summary": "由文言推量助动词「む」的拨音便「ん」与副助词「ばかり」复合而成，接在动词未然形（サ变动词作「せん」）后，以夸张或生动的书面语感形容「眼看就要……」「几乎要……」。",
+      "connection": "动词未然形（サ变作「せ」）＋ んばかりだ／んばかりに／んばかりの。",
+      "formation": "消え＋んばかり→消えんばかりだ；泣か＋んばかり→泣かんばかりに",
+      "usage_notes": [
+        "多以「〜んばかりだ」结句，或以「〜んばかりに」「〜んばかりの＋名词」修饰后续谓语或体言。",
+        "偏书面语与文学描写，强调紧迫感或极高程度，实际尚未真正发生该结果。"
+      ],
+      "semantic_constraints": [
+        "主语多为可从外部观察到紧迫趋势的对象或人物神态。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "灯りが今にも消えんばかりだ。",
+        "彼女は泣かんばかりに訴えた。"
+      ],
+      "counter_examples": [],
+      "source_refs": [
+        "readux-editorial:morphology-conjugation-fixes-20261229"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-29",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "灯りが今にも消えんばかりだ。",
+          "text": "灯光眼看就要熄灭了。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "彼は飛び出さんばかりの勢いで立ち上がった。",
+          "text": "他以几乎要冲出去的气势站了起来。"
+        }
+      ]
+    },
+    {
       "explanation_id": "explanation.grammar.modality.darou",
       "concept_id": "grammar.modality.darou",
       "sense_id": null,
@@ -8011,6 +8393,102 @@
           "kind": "example_pair",
           "label": "明日は早く来なくていい。",
           "text": "明天不必这么早来。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.auxiliary.yagaru",
+      "concept_id": "grammar.auxiliary.yagaru",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "やがる（轻蔑／嫌恶）",
+      "compact_summary": "接在动词连用形后，表达说话人对动作主体的轻蔑、厌恶或不快态度。",
+      "function_summary": "接在动词连用形后按五段ラ行活用，为动作附加轻视、厌恶或粗鲁的语气色彩，常以「〜やがる」「〜やがった」「〜やがって」形式出现。",
+      "connection": "动词／助动词连用形 ＋ やがる。",
+      "formation": "笑い＋やがる→笑いやがる；し＋やがった→しやがった",
+      "usage_notes": [
+        "多见于男性化或粗暴口语、愤怒或挑衅语境，不用于礼貌或正式表达。",
+        "自身按五段ラ行活用，可继续接「た」「て」「ない」等后续形式。"
+      ],
+      "semantic_constraints": [
+        "通常用于评价第二或第三人称的动作，较少用于说话人自身。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "あいつはいつも俺を笑いやがる。",
+        "勝手にそんなことをしやがった。"
+      ],
+      "counter_examples": [],
+      "source_refs": [
+        "readux-editorial:morphology-remaining-fixes-20261230"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-30",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "あいつはいつも俺を笑いやがる。",
+          "text": "那家伙总是嘲笑我。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "よくもそんなことをやりやがったな。",
+          "text": "居然敢做出这种事来。"
+        }
+      ]
+    },
+    {
+      "explanation_id": "explanation.grammar.particle.bakari",
+      "concept_id": "grammar.particle.bakari",
+      "sense_id": null,
+      "language": "zh-CN",
+      "title": "ばかり（排他反复／限定）",
+      "compact_summary": "插入动词て形与补助动词之间时，表示一味重复该动作而不顾其他。",
+      "function_summary": "作为副助词插入动词て形与「いる」等补助动词之间（口语常作「ばっかり」），突出动作排他性地反复持续，常带不满或无奈评价。",
+      "connection": "动词て形 ＋ ばかり（ばっかり） ＋ いる 等补助动词。",
+      "formation": "寝て＋ばかり＋いる→寝てばかりいる；遊んで＋ばっかり＋いる→遊んでばっかりいる",
+      "usage_notes": [
+        "口语中常促音化为「ばっかり」。",
+        "接在补助动词「いる」前构成「〜てばかりいる」时强调只顾做某事。"
+      ],
+      "semantic_constraints": [
+        "插在て形与补助动词之间时，与表示刚完成（「〜たばかり」）或程度概数（「五分ばかり」）的用法区分。"
+      ],
+      "pragmatic_notes": [],
+      "examples": [
+        "彼は毎晩寝てばかりいる。",
+        "ゲームをしてばっかりいないで勉強しなさい。"
+      ],
+      "counter_examples": [],
+      "source_refs": [
+        "readux-editorial:morphology-remaining-fixes-20261230"
+      ],
+      "authoring_status": "reviewed",
+      "content_version": 1,
+      "provenance": {
+        "origin": "ai",
+        "author": "Antigravity",
+        "date": "2026-12-30",
+        "version": "1"
+      },
+      "review_status": "ai_checked",
+      "body_blocks": [
+        {
+          "kind": "example_pair",
+          "label": "彼は毎晩寝てばかりいる。",
+          "text": "他每天晚上净是睡觉。"
+        },
+        {
+          "kind": "example_pair",
+          "label": "弟はずっと泣いてばかりいた。",
+          "text": "弟弟一直只是在哭。"
         }
       ]
     },

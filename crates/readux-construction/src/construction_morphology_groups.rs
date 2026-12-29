@@ -372,6 +372,22 @@ fn op_matches_step(
             return false;
         }
     }
+    if !step.require_evidence.is_empty()
+        && !step
+            .require_evidence
+            .iter()
+            .all(|req| op.evidence.iter().any(|ev| ev == req))
+    {
+        return false;
+    }
+    if !step.exclude_evidence.is_empty()
+        && step
+            .exclude_evidence
+            .iter()
+            .any(|exc| op.evidence.iter().any(|ev| ev == exc))
+    {
+        return false;
+    }
     true
 }
 
@@ -462,10 +478,10 @@ mod tests {
             sense_branches: vec![],
             inflection: None,
             sequence: vec![
-                MorphologyGroupStepSpec { kinds: vec!["causative".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], optional: false },
-                MorphologyGroupStepSpec { kinds: vec!["passive_potential".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], optional: false },
-                MorphologyGroupStepSpec { kinds: vec!["te_connection".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], optional: true },
-                MorphologyGroupStepSpec { kinds: vec!["te_iru".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], optional: false },
+                MorphologyGroupStepSpec { kinds: vec!["causative".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], require_evidence: vec![], exclude_evidence: vec![], optional: false },
+                MorphologyGroupStepSpec { kinds: vec!["passive_potential".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], require_evidence: vec![], exclude_evidence: vec![], optional: false },
+                MorphologyGroupStepSpec { kinds: vec!["te_connection".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], require_evidence: vec![], exclude_evidence: vec![], optional: true },
+                MorphologyGroupStepSpec { kinds: vec!["te_iru".into()], concept_ids: vec![], surfaces: vec![], normalized_forms: vec![], require_evidence: vec![], exclude_evidence: vec![], optional: false },
             ],
         }];
 

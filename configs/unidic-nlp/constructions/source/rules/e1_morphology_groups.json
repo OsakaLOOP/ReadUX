@@ -24,7 +24,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ]
         },
         {
@@ -67,7 +68,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ]
         },
         {
@@ -111,7 +113,8 @@
         },
         {
           "kinds": [
-            "copula_past"
+            "copula_past",
+            "kansai_copula_past"
           ]
         }
       ],
@@ -148,7 +151,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ]
         }
       ],
@@ -185,7 +189,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ],
           "optional": true
         }
@@ -207,7 +212,8 @@
         {
           "kinds": [
             "copula",
-            "copula_de"
+            "copula_de",
+            "kansai_copula"
           ]
         },
         {
@@ -218,7 +224,8 @@
         },
         {
           "kinds": [
-            "negative"
+            "negative",
+            "kansai_negative"
           ]
         },
         {
@@ -244,7 +251,8 @@
         {
           "kinds": [
             "copula",
-            "copula_de"
+            "copula_de",
+            "kansai_copula"
           ]
         },
         {
@@ -255,7 +263,8 @@
         },
         {
           "kinds": [
-            "negative"
+            "negative",
+            "kansai_negative"
           ]
         }
       ],
@@ -275,7 +284,8 @@
       "sequence": [
         {
           "kinds": [
-            "copula_past"
+            "copula_past",
+            "kansai_copula_past"
           ]
         },
         {
@@ -298,7 +308,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ]
         },
         {
@@ -320,7 +331,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ]
         },
         {
@@ -343,7 +355,8 @@
         {
           "kinds": [
             "attributive_na",
-            "copula"
+            "copula",
+            "kansai_copula"
           ]
         },
         {
@@ -365,7 +378,8 @@
         {
           "kinds": [
             "attributive_na",
-            "copula"
+            "copula",
+            "kansai_copula"
           ]
         },
         {
@@ -387,7 +401,8 @@
       "sequence": [
         {
           "kinds": [
-            "copula_past"
+            "copula_past",
+            "kansai_copula_past"
           ]
         }
       ],
@@ -424,7 +439,8 @@
         {
           "kinds": [
             "te_iru",
-            "contracted_te_iru"
+            "contracted_te_iru",
+            "kansai_toru"
           ]
         },
         {
@@ -530,7 +546,8 @@
         {
           "kinds": [
             "te_iru",
-            "contracted_te_iru"
+            "contracted_te_iru",
+            "kansai_toru"
           ]
         },
         {
@@ -611,7 +628,8 @@
         {
           "kinds": [
             "te_iru",
-            "contracted_te_iru"
+            "contracted_te_iru",
+            "kansai_toru"
           ]
         },
         {
@@ -642,13 +660,15 @@
         {
           "kinds": [
             "te_iru",
-            "contracted_te_iru"
+            "contracted_te_iru",
+            "kansai_toru"
           ]
         },
         {
           "kinds": [
             "negative",
-            "polite_negative"
+            "polite_negative",
+            "kansai_negative"
           ]
         },
         {
@@ -888,7 +908,8 @@
         {
           "kinds": [
             "negative",
-            "polite_negative"
+            "polite_negative",
+            "kansai_negative"
           ]
         },
         {
@@ -947,7 +968,8 @@
         {
           "kinds": [
             "negative",
-            "polite_negative"
+            "polite_negative",
+            "kansai_negative"
           ],
           "optional": true
         },
@@ -1017,6 +1039,9 @@
         {
           "kinds": [
             "sou_modality"
+          ],
+          "require_evidence": [
+            "judgement_usage:appearance"
           ]
         }
       ],
@@ -1025,6 +1050,34 @@
         "pos": "na_adj",
         "base_form": "〜そうだ",
         "allow_bare_stem": true
+      }
+    },
+    {
+      "id": "e1.sou_hearsay_form",
+      "entry_id": "mgroup.sou_hearsay_form",
+      "group_kind": "modality_hedging",
+      "row_label": "传闻转述",
+      "priority": 120,
+      "min_matched_ops": 1,
+      "sequence": [
+        {
+          "kinds": [
+            "sou_modality"
+          ],
+          "require_evidence": [
+            "judgement_usage:hearsay"
+          ]
+        }
+      ],
+      "status": "reviewed",
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜そうだ",
+        "allow_bare_stem": false,
+        "accept_ops": [
+          "copula",
+          "politeness_desu"
+        ]
       }
     },
     {
@@ -1080,14 +1133,16 @@
         {
           "kinds": [
             "te_iru",
-            "contracted_te_iru"
+            "contracted_te_iru",
+            "kansai_toru"
           ],
           "optional": true
         },
         {
           "kinds": [
             "negative",
-            "polite_negative"
+            "polite_negative",
+            "kansai_negative"
           ],
           "optional": true
         },

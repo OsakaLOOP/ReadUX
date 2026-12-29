@@ -3744,6 +3744,213 @@
       ]
     },
     {
+      "concept_id": "grammar.auxiliary.hen",
+      "label": "へん／ひん（关西否定）",
+      "aliases": [
+        "へん",
+        "ひん",
+        "〜へん",
+        "〜ひん",
+        "〜へんかった",
+        "〜ひんかった",
+        "〜てへん",
+        "せえへん",
+        "けえへん"
+      ],
+      "semantic_domains": [
+        "polarity",
+        "dialect"
+      ],
+      "function_tags": [
+        "negation",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "surface_hints": [],
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "morphology.polarity.negative"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "へん／ひん：关西否定",
+        "关西方言中对动词动作、状态或可能性的否定表达"
+      ]
+    },
+    {
+      "concept_id": "grammar.auxiliary.ya",
+      "label": "や（关西断定）",
+      "aliases": [
+        "や",
+        "〜や",
+        "〜やない",
+        "〜やから",
+        "〜やけど",
+        "〜やのに"
+      ],
+      "semantic_domains": [
+        "modality",
+        "dialect"
+      ],
+      "function_tags": [
+        "copula",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "surface_hints": [],
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "grammar.auxiliary.da"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "や：关西断定",
+        "关西方言中对应标准语「だ」的断定判断助动词"
+      ]
+    },
+    {
+      "concept_id": "grammar.auxiliary.yatta",
+      "label": "やった（关西过去断定）",
+      "aliases": [
+        "やった",
+        "〜やった",
+        "〜やったら",
+        "〜やったり"
+      ],
+      "semantic_domains": [
+        "tense",
+        "modality",
+        "dialect"
+      ],
+      "function_tags": [
+        "copula_past",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "surface_hints": [],
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "grammar.auxiliary.ya",
+        "grammar.auxiliary.datta"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "やった：关西过去断定",
+        "关西方言中对应标准语「だった」的过去断定表达"
+      ]
+    },
+    {
+      "concept_id": "grammar.modality.yaro",
+      "label": "やろ／やろう（关西推量）",
+      "aliases": [
+        "やろ",
+        "やろう",
+        "〜やろ",
+        "〜やろう"
+      ],
+      "semantic_domains": [
+        "modality",
+        "dialect"
+      ],
+      "function_tags": [
+        "conjecture",
+        "confirmation",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "surface_hints": [],
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "grammar.modality.darou",
+        "grammar.auxiliary.ya"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "やろ／やろう：关西推量与确认",
+        "关西方言中表示推测判断或向对方确认的推量表达"
+      ]
+    },
+    {
+      "concept_id": "grammar.auxiliary.toru",
+      "label": "とる／どる（关西进行／状态持续）",
+      "aliases": [
+        "とる",
+        "どる",
+        "〜とる",
+        "〜どる",
+        "〜とった",
+        "〜とらん",
+        "〜とらへん"
+      ],
+      "semantic_domains": [
+        "aspect",
+        "dialect"
+      ],
+      "function_tags": [
+        "progressive",
+        "resultative_state",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "surface_hints": [],
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "grammar.auxiliary.iru"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "とる／どる：进行与结果持续",
+        "西日本及关西方言中由「ておる」缩约而成的进行与持续体貌助动词"
+      ]
+    },
+    {
+      "concept_id": "grammar.auxiliary.haru",
+      "label": "はる（关西轻敬语）",
+      "aliases": [
+        "はる",
+        "〜はる",
+        "〜はった",
+        "〜はらへん"
+      ],
+      "semantic_domains": [
+        "politeness",
+        "dialect"
+      ],
+      "function_tags": [
+        "honorific",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "surface_hints": [],
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "grammar.auxiliary.hen"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "はる：关西轻敬语",
+        "关西方言中对他人动作表达温和敬意的尊敬助动词"
+      ]
+    },
+    {
       "concept_id": "grammar.adverb.suru",
       "label": "副词＋する（动词化）",
       "aliases": [],
@@ -4569,6 +4776,70 @@
       ]
     },
     {
+      "concept_id": "grammar.suffix.garu",
+      "label": "がる（情感外露）",
+      "aliases": [
+        "がる",
+        "〜がる",
+        "〜がっている"
+      ],
+      "semantic_domains": [
+        "modality",
+        "emotion"
+      ],
+      "function_tags": [
+        "third_person_emotion",
+        "verbalization"
+      ],
+      "jlpt_level": 4,
+      "surface_hints": [],
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [
+        "grammar.modality.tagaru",
+        "grammar.suffix.ge"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "がる：情感外露",
+        "将第三人称的感情或感觉转化为外在表现的动词形式"
+      ]
+    },
+    {
+      "concept_id": "grammar.modality.nbakari",
+      "label": "んばかり（险些／几乎）",
+      "aliases": [
+        "んばかり",
+        "〜んばかりだ",
+        "〜んばかりに",
+        "〜んばかりの"
+      ],
+      "semantic_domains": [
+        "modality",
+        "degree"
+      ],
+      "function_tags": [
+        "imminence",
+        "hyperbolic_degree"
+      ],
+      "jlpt_level": 1,
+      "surface_hints": [],
+      "register": [
+        "literary",
+        "written_formal"
+      ],
+      "related_concept_ids": [
+        "grammar.classical.mu",
+        "grammar.modality.sou"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "んばかり：险些／几乎",
+        "形容某种状态或结果濒临发生、几乎达到该程度"
+      ]
+    },
+    {
       "concept_id": "grammar.modality.darou",
       "label": "だろう（推量）",
       "aliases": [],
@@ -4840,6 +5111,67 @@
       "related_concept_ids": [],
       "contrast_concept_ids": [],
       "sense_hints": []
+    },
+    {
+      "concept_id": "grammar.auxiliary.yagaru",
+      "label": "やがる（轻蔑／嫌恶）",
+      "aliases": [
+        "やがる",
+        "〜やがる",
+        "〜やがった",
+        "〜やがって"
+      ],
+      "semantic_domains": [
+        "modality",
+        "attitude"
+      ],
+      "function_tags": [
+        "pejorative",
+        "colloquial"
+      ],
+      "jlpt_level": 1,
+      "surface_hints": [],
+      "register": [
+        "colloquial",
+        "rough"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "やがる：轻蔑与嫌恶",
+        "对动作主体施加轻视、厌恶或不快语气的补助助动词"
+      ]
+    },
+    {
+      "concept_id": "grammar.particle.bakari",
+      "label": "ばかり（排他反复／限定）",
+      "aliases": [
+        "ばかり",
+        "ばっかり",
+        "〜てばかりいる"
+      ],
+      "semantic_domains": [
+        "focus",
+        "aspect"
+      ],
+      "function_tags": [
+        "exclusivity",
+        "repetition"
+      ],
+      "jlpt_level": 4,
+      "surface_hints": [],
+      "register": [
+        "general",
+        "colloquial"
+      ],
+      "related_concept_ids": [
+        "grammar.particle.dake"
+      ],
+      "contrast_concept_ids": [],
+      "sense_hints": [
+        "ばかり：排他反复",
+        "插在て形与补助动词之间强调一味重复单一动作"
+      ]
     },
     {
       "concept_id": "morphology.polarity.polite_negative",

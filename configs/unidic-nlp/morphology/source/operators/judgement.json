@@ -597,5 +597,151 @@
     },
     "connection_type": "sequence",
     "connection_rule": "you"
+  },
+  "classical_nbakari": {
+    "definition": {
+      "label": "险些／几乎",
+      "title": "险些／几乎",
+      "concept": "grammar.modality.nbakari",
+      "prototype": "んばかり"
+    },
+    "execution": {
+      "stage": "modality",
+      "executor": "na_adjective_judgement",
+      "rule_group": "文言程度",
+      "input_label": "动词未然形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
+      "input_forms": [
+        "irrealis",
+        "continuative",
+        "attributive"
+      ],
+      "output_category": "形状詞",
+      "output_form": "stem",
+      "terminal_mode": "pause_or_continue",
+      "order_rank": 75
+    },
+    "connection_type": "sequence",
+    "connection_rule": "classical_nbakari"
+  },
+  "kansai_copula": {
+    "definition": {
+      "label": "关西断定",
+      "title": "关西断定",
+      "concept": "grammar.auxiliary.ya",
+      "prototype": "や",
+      "display_suffix": "や"
+    },
+    "execution": {
+      "executor": "na_adjective_judgement",
+      "stage": "modality",
+      "rule_group": "断定",
+      "input_label": "体言词干或普通形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "名詞",
+        "代名詞",
+        "形状詞",
+        "副詞",
+        "形容詞",
+        "動詞",
+        "助動詞"
+      ],
+      "input_forms": [
+        "stem",
+        "terminal",
+        "attributive"
+      ],
+      "output_category": "保持前项",
+      "output_form": "terminal",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 80
+    },
+    "connection_type": "direct",
+    "connection_rule": "kansai_copula"
+  },
+  "kansai_copula_past": {
+    "definition": {
+      "label": "关西过去断定",
+      "title": "关西过去断定",
+      "concept": "grammar.auxiliary.yatta",
+      "prototype": "やった"
+    },
+    "execution": {
+      "executor": "na_adjective_judgement",
+      "stage": "modality",
+      "rule_group": "断定过去",
+      "input_label": "体言词干或判断词干",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "名詞",
+        "代名詞",
+        "形状詞",
+        "副詞",
+        "形容詞",
+        "動詞",
+        "助動詞"
+      ],
+      "input_forms": [
+        "stem",
+        "terminal",
+        "attributive",
+        "continuative"
+      ],
+      "output_category": "保持前项",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 80
+    },
+    "connection_type": "sequence",
+    "connection_rule": "kansai_copula_past"
+  },
+  "kansai_yaro": {
+    "definition": {
+      "label": "关西推量",
+      "title": "关西推量",
+      "concept": "grammar.modality.yaro",
+      "prototype": "やろ",
+      "display_forms": [
+        "やろ",
+        "やろう"
+      ],
+      "variants": [
+        {
+          "token": {
+            "equals": {
+              "surface": [
+                "やろう"
+              ]
+            }
+          },
+          "form": "やろう"
+        }
+      ]
+    },
+    "execution": {
+      "executor": "na_adjective_judgement",
+      "stage": "modality",
+      "rule_group": "推量判断",
+      "input_label": "体言词干或普通形",
+      "input_category_mode": "judgement_compatible",
+      "input_categories": [
+        "名詞",
+        "代名詞",
+        "形状詞",
+        "副詞",
+        "形容詞",
+        "動詞",
+        "助動詞"
+      ],
+      "output_category": "保持前项",
+      "terminal_mode": "sentence_or_pause",
+      "order_rank": 70
+    },
+    "connection_type": "direct",
+    "connection_rule": "judgement_modality"
   }
 }

@@ -228,7 +228,8 @@
       "input_category_mode": "exact",
       "input_categories": [
         "動詞",
-        "助動詞"
+        "助動詞",
+        "形容詞"
       ],
       "exclude_input_ctypes": [
         "助動詞-マス",
@@ -254,7 +255,9 @@
         "group": "contracted",
         "bases": [
           "ちゃう",
-          "じゃう"
+          "じゃう",
+          "ちまう",
+          "じまう"
         ],
         "expanded": [
           "しまう",
@@ -640,6 +643,42 @@
     },
     "connection_type": "connector",
     "connection_rule": "ni_naru"
+  },
+  "pejorative_yagaru": {
+    "definition": {
+      "label": "轻蔑／嫌恶",
+      "title": "轻蔑／嫌恶",
+      "concept": "grammar.auxiliary.yagaru",
+      "prototype": "やがる",
+      "support": {
+        "group": "continuative",
+        "bases": [
+          "やがる"
+        ]
+      }
+    },
+    "execution": {
+      "executor": "auxiliary_verb",
+      "stage": "te_support",
+      "rule_group": "语气与态度",
+      "input_label": "动词／助动词连用形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
+      "exclude_input_ctypes": [
+        "助動詞-マス",
+        "助動詞-タ",
+        "助動詞-デス",
+        "助動詞-ダ"
+      ],
+      "output_category": "動詞",
+      "terminal_mode": "continue",
+      "order_rank": 37
+    },
+    "connection_type": "direct",
+    "connection_rule": "pejorative_yagaru"
   },
   "reluctance": {
     "definition": {
@@ -1488,10 +1527,27 @@
         "group": "te",
         "bases": [
           "しまう",
-          "仕舞う"
+          "仕舞う",
+          "まう"
         ]
       },
-      "connector": "te_connection"
+      "connector": "te_connection",
+      "display_forms": [
+        "てしまう",
+        "てまう"
+      ],
+      "variants": [
+        {
+          "token": {
+            "equals": {
+              "base": [
+                "まう"
+              ]
+            }
+          },
+          "form": "てまう"
+        }
+      ]
     },
     "execution": {
       "executor": "auxiliary_verb",
@@ -1715,7 +1771,8 @@
         "group": "volitional",
         "bases": [
           "する",
-          "為る"
+          "為る",
+          "す"
         ]
       },
       "connector": "volitional_to_connection"
@@ -1724,7 +1781,7 @@
       "stage": "te_support",
       "executor": "auxiliary_verb",
       "rule_group": "意向引用",
-      "input_label": "动词／助动词意向形",
+      "input_label": "动词／助动词意向形或文言意向",
       "input_forms": [
         "other"
       ],
@@ -1734,10 +1791,69 @@
       "input_category_mode": "exact",
       "input_categories": [
         "動詞",
-        "助動詞"
+        "助動詞",
+        "文語用言"
       ]
     },
     "connection_type": "connector",
     "connection_rule": null
+  },
+  "kansai_toru": {
+    "definition": {
+      "label": "关西进行／状态持续",
+      "title": "关西进行／状态持续",
+      "concept": "grammar.auxiliary.toru",
+      "prototype": "とる",
+      "display_forms": [
+        "とる",
+        "どる"
+      ],
+      "variants": [
+        {
+          "token": {
+            "starts_with": {
+              "surface": [
+                "ど"
+              ]
+            }
+          },
+          "form": "どる"
+        }
+      ],
+      "normalized": "ておる",
+      "support": {
+        "group": "contracted",
+        "bases": [
+          "とる",
+          "どる"
+        ],
+        "expanded": [
+          "おる",
+          "オル"
+        ]
+      }
+    },
+    "execution": {
+      "executor": "auxiliary_verb",
+      "stage": "te_support",
+      "rule_group": "进行与持续",
+      "input_label": "动词／助动词连用形",
+      "input_category_mode": "exact",
+      "input_categories": [
+        "動詞",
+        "助動詞"
+      ],
+      "exclude_input_ctypes": [
+        "助動詞-マス",
+        "助動詞-タ",
+        "助動詞-デス",
+        "助動詞-ダ"
+      ],
+      "output_category": "動詞",
+      "terminal_mode": "continue",
+      "order_rank": 30
+    },
+    "connection_type": "connector",
+    "connection_rule": "kansai_toru"
   }
 }

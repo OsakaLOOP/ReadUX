@@ -1,7 +1,7 @@
 {
   "schema": "readux.construction-matcher.v3",
-  "catalog_revision": "40165c4504beae57",
-  "catalog_generated_at": 17,
+  "catalog_revision": "3e4425075ff33be4",
+  "catalog_generated_at": 19,
   "entry_revisions": {
     "construction.aida_ni": "88ccd6d1e1552c52",
     "construction.amari": "0ee985289bb7dec4",
@@ -289,41 +289,42 @@
     "construction.zu_ni_irarenai": "52667950a54a7b4a",
     "construction.zu_ni_sumu": "5eb1f0ccbed1a5d8",
     "mgroup.causative_passive": "2b153b3bbd3ad4de",
-    "mgroup.causative_passive_teiru": "bde9dd13ee94e0e4",
+    "mgroup.causative_passive_teiru": "83576d616e580019",
     "mgroup.causative_te": "d85f98ddbda0d1ac",
     "mgroup.conditional_ba": "fbcb1ea7ec69d24c",
-    "mgroup.copula_kara": "c586d63b31e02ebb",
-    "mgroup.copula_kedo": "e480dc6788a1bec8",
-    "mgroup.copula_nanode": "59a40720c1e6ee8a",
-    "mgroup.copula_nanoni": "1e39968bcbcaf5f7",
-    "mgroup.copula_negative": "faca74025c62fc78",
-    "mgroup.copula_negative_past": "28d620149976ae2f",
-    "mgroup.copula_past": "5e7caad436262a14",
-    "mgroup.copula_past_kedo": "d7d7e95f6bef5fa9",
+    "mgroup.copula_kara": "48d6c7056fc80818",
+    "mgroup.copula_kedo": "c97d3541e301ec13",
+    "mgroup.copula_nanode": "82695afb3a21c2d3",
+    "mgroup.copula_nanoni": "5d44a90838aaf336",
+    "mgroup.copula_negative": "72293d672d026d12",
+    "mgroup.copula_negative_past": "0dbc84beca7e7109",
+    "mgroup.copula_past": "101429ce8c2769ad",
+    "mgroup.copula_past_kedo": "743db09057fa184b",
     "mgroup.desire_compound": "ff0e7bffc6ca728c",
-    "mgroup.explanatory_nda": "aedea2707024b12d",
-    "mgroup.explanatory_ndakara": "37251cf801f35af0",
-    "mgroup.explanatory_ndakedo": "4e20342207d0d66c",
-    "mgroup.explanatory_ndatta": "3b247983a710a0b5",
+    "mgroup.explanatory_nda": "c6d0337d60ad2400",
+    "mgroup.explanatory_ndakara": "ed3ee0ba755b5330",
+    "mgroup.explanatory_ndakedo": "7880146f043bd6a2",
+    "mgroup.explanatory_ndatta": "74b7353abb090d56",
     "mgroup.hazu_modality": "10ac7d1015da19af",
     "mgroup.mitai_modality_form": "e51a9052983b4e7f",
-    "mgroup.negative_past": "4872c80ffb2b028d",
-    "mgroup.obligation_nakereba": "69202a41d6336282",
+    "mgroup.negative_past": "2299bff427dea4d2",
+    "mgroup.obligation_nakereba": "ce8f6a015147df5c",
     "mgroup.passive_past": "3f53b4334379aef4",
     "mgroup.passive_te": "e3fb1214dffde06d",
-    "mgroup.passive_teiru": "0b33f6bb6fdf7932",
-    "mgroup.past_explanatory": "5d18df6588f21d8c",
-    "mgroup.sou_modality_form": "776e87ea35e0bd55",
+    "mgroup.passive_teiru": "688d644f53de770f",
+    "mgroup.past_explanatory": "3c4642fb72146236",
+    "mgroup.sou_hearsay_form": "d3a13935b1de10cd",
+    "mgroup.sou_modality_form": "f6b76bb9cdb0d435",
     "mgroup.te_aru_tense": "dae385cafb502ac4",
     "mgroup.te_iku_tense": "2ff5c8c10e05c47c",
-    "mgroup.te_inai": "52749ca89da5a565",
+    "mgroup.te_inai": "d89da1529c70eaf9",
     "mgroup.te_iru": "4a3f7c9d814247e9",
-    "mgroup.te_ita": "c922a96f7c088c27",
+    "mgroup.te_ita": "f6f684c8c3ba1f07",
     "mgroup.te_kuru_tense": "2fd26ffb203ca461",
     "mgroup.te_miru_tense": "a35e76833a5ddacf",
     "mgroup.te_oku_tense": "bc49502e1a23e78e",
     "mgroup.te_shimatta": "784eabca54206838",
-    "mgroup.verb_tense_kedo": "2b938cd994c90ee2",
+    "mgroup.verb_tense_kedo": "ad2ba3ed495c1ba6",
     "mgroup.you_modality_form": "3682417a0e44cb2d",
     "relation.case.de": "517f761edf35329e",
     "relation.case.ga": "b3fd7a68f337fc99",
@@ -334,7 +335,7 @@
     "relation.case.made": "320b1adbaffff66e",
     "relation.case.mo": "2731039a995afc77",
     "relation.case.ni": "167d872014d35079",
-    "relation.case.to": "b0e5ae52d1c9fea3",
+    "relation.case.to": "b2c49c6bbad87139",
     "relation.case.wo": "62a75f7044e0b644",
     "relation.case.yori": "84e378ccbd8ab4f9",
     "relation.case.zero_temporal": "572b96403a98de1d",
@@ -29921,7 +29922,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ]
         },
         {
@@ -29967,7 +29969,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ]
         },
         {
@@ -30010,7 +30013,8 @@
         },
         {
           "kinds": [
-            "copula_past"
+            "copula_past",
+            "kansai_copula_past"
           ]
         }
       ]
@@ -30050,7 +30054,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ]
         }
       ],
@@ -30110,7 +30115,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ],
           "optional": true
         }
@@ -30134,7 +30140,8 @@
         {
           "kinds": [
             "copula",
-            "copula_de"
+            "copula_de",
+            "kansai_copula"
           ]
         },
         {
@@ -30145,7 +30152,8 @@
         },
         {
           "kinds": [
-            "negative"
+            "negative",
+            "kansai_negative"
           ]
         },
         {
@@ -30173,7 +30181,8 @@
         {
           "kinds": [
             "copula",
-            "copula_de"
+            "copula_de",
+            "kansai_copula"
           ]
         },
         {
@@ -30184,7 +30193,8 @@
         },
         {
           "kinds": [
-            "negative"
+            "negative",
+            "kansai_negative"
           ]
         }
       ]
@@ -30203,7 +30213,8 @@
       "sequence": [
         {
           "kinds": [
-            "copula_past"
+            "copula_past",
+            "kansai_copula_past"
           ]
         },
         {
@@ -30229,7 +30240,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ]
         },
         {
@@ -30254,7 +30266,8 @@
         {
           "kinds": [
             "copula",
-            "politeness_desu"
+            "politeness_desu",
+            "kansai_copula"
           ]
         },
         {
@@ -30280,7 +30293,8 @@
         {
           "kinds": [
             "attributive_na",
-            "copula"
+            "copula",
+            "kansai_copula"
           ]
         },
         {
@@ -30305,7 +30319,8 @@
         {
           "kinds": [
             "attributive_na",
-            "copula"
+            "copula",
+            "kansai_copula"
           ]
         },
         {
@@ -30332,7 +30347,8 @@
       "sequence": [
         {
           "kinds": [
-            "copula_past"
+            "copula_past",
+            "kansai_copula_past"
           ]
         }
       ],
@@ -30391,7 +30407,8 @@
         {
           "kinds": [
             "te_iru",
-            "contracted_te_iru"
+            "contracted_te_iru",
+            "kansai_toru"
           ]
         },
         {
@@ -30502,7 +30519,8 @@
         {
           "kinds": [
             "te_iru",
-            "contracted_te_iru"
+            "contracted_te_iru",
+            "kansai_toru"
           ]
         },
         {
@@ -30588,7 +30606,8 @@
         {
           "kinds": [
             "te_iru",
-            "contracted_te_iru"
+            "contracted_te_iru",
+            "kansai_toru"
           ]
         },
         {
@@ -30648,13 +30667,15 @@
         {
           "kinds": [
             "te_iru",
-            "contracted_te_iru"
+            "contracted_te_iru",
+            "kansai_toru"
           ]
         },
         {
           "kinds": [
             "negative",
-            "polite_negative"
+            "polite_negative",
+            "kansai_negative"
           ]
         },
         {
@@ -30930,7 +30951,8 @@
         {
           "kinds": [
             "negative",
-            "polite_negative"
+            "polite_negative",
+            "kansai_negative"
           ]
         },
         {
@@ -30994,7 +31016,8 @@
         {
           "kinds": [
             "negative",
-            "polite_negative"
+            "polite_negative",
+            "kansai_negative"
           ],
           "optional": true
         },
@@ -31071,6 +31094,39 @@
         {
           "kinds": [
             "sou_modality"
+          ],
+          "require_evidence": [
+            "judgement_usage:appearance"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e1.sou_hearsay_form",
+      "entry_id": "mgroup.sou_hearsay_form",
+      "group_kind": "modality_hedging",
+      "row_label": "传闻转述",
+      "priority": 120,
+      "min_matched_ops": 1,
+      "require_chain_pos": [],
+      "default_sense_id": null,
+      "sense_branches": [],
+      "inflection": {
+        "pos": "na_adj",
+        "base_form": "〜そうだ",
+        "allow_bare_stem": false,
+        "accept_ops": [
+          "copula",
+          "politeness_desu"
+        ]
+      },
+      "sequence": [
+        {
+          "kinds": [
+            "sou_modality"
+          ],
+          "require_evidence": [
+            "judgement_usage:hearsay"
           ]
         }
       ]
@@ -31137,14 +31193,16 @@
         {
           "kinds": [
             "te_iru",
-            "contracted_te_iru"
+            "contracted_te_iru",
+            "kansai_toru"
           ],
           "optional": true
         },
         {
           "kinds": [
             "negative",
-            "polite_negative"
+            "polite_negative",
+            "kansai_negative"
           ],
           "optional": true
         },

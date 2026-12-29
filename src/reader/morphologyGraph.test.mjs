@@ -40,8 +40,8 @@ test("活用词条按成分范围展示首个完整变化与后续局部变化",
       tari_suru: "とか → とかする", negative: "いる → いない",
     }],
     ["M11-39", {
-      te_connection: ["読ん → 読んて", "しまう → しまって"],
-      te_shimau: "て → でしまう", te_iru: "て → ている", past: "いる → いた",
+      te_connection: ["読ん → 読んで", "しまう → しまって"],
+      te_shimau: "で → でしまう", te_iru: "て → ている", past: "いる → いた",
     }],
   ]) {
     const { document, group } = snapshots[id];

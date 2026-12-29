@@ -23,7 +23,8 @@ use crate::{
 use executors::{apply_rule_executor, auxiliary_support_depth, transition, AuxiliaryVerbExecutor};
 use insertion::{
     bridge_support, is_standalone_discourse_conjunction, link_predicates, merge, merge_verb_core,
-    recover_colloquial_particles, recover_desire_stem_tokens, suffix_sequence,
+    recover_classical_ntosuru_tokens, recover_colloquial_particles, recover_desire_stem_tokens,
+    recover_renyoukei_nominal_tokens, suffix_sequence,
 };
 use paths::identify_connection_paths;
 pub(crate) use state::state;
@@ -48,6 +49,8 @@ pub(crate) fn compose_with_alignment(
     let mut resolved_source = std::borrow::Cow::Borrowed(source);
     recover_desire_stem_tokens(&mut resolved_source, &mut atoms);
     recover_colloquial_particles(&mut resolved_source, &mut atoms);
+    recover_classical_ntosuru_tokens(&mut resolved_source, &mut atoms);
+    recover_renyoukei_nominal_tokens(&mut resolved_source, &mut atoms);
     let source = resolved_source.as_ref();
     let context = match precomputed_alignment {
         Some(alignment) => Context::with_alignment(external, alignment),
@@ -93,7 +96,7 @@ pub(crate) fn compose_with_alignment(
             previous.morpheme_indices.len() == 1 && previous.char_range[1] == atom.char_range[0]
                 && previous.morpheme_range[1] == index
                 && field(&source[previous.anchor_morpheme], 0) == "副詞"
-                && (matches!(field(current, 4), "助動詞-ダ" | "助動詞-デス")
+                && (matches!(field(current, 4), "助動詞-ダ" | "助動詞-デス" | "助動詞-ヤ")
                     || (field(current, 0) == "助詞"
                         && field(current, 1) == "格助詞"
                         && current.surface == "に"
@@ -227,6 +230,17 @@ pub(crate) fn compose_with_alignment(
                 Transition::Attach(mut kinds) => {
                     let before = previous.final_state.clone();
                     for kind in &kinds {
+                        if matches!(kind.as_str(), "difficulty" | "ease") {
+                            let derived = format!("{}{}", previous.surface_form, atom.dictionary_form);
+                            if !previous.query_forms.iter().any(|f| f.form == derived) {
+                                previous.query_forms.push(QueryForm {
+                                    kind: "derived_compound".into(),
+                                    form: derived,
+                                    reading: None,
+                                    reading_field: None,
+                                });
+                            }
+                        }
                         if let Some(entry) = config::definition(kind) {
                             if before.category == "形状詞" {
                                 if let Some(suffix) = &entry.display_suffix {
@@ -407,18 +421,10 @@ pub(crate) fn compose_with_alignment(
                 }
             }
         }
-        if let Some((entry, form)) = config::classical_paradigm_form(current) {
-            atom.evidence
-                .push(format!("classical_paradigm:{}:{form}", entry.class_name));
-            atom.evidence
-                .push(format!("classical_lemma:{}", entry.lemma));
-            atom.evidence.push(format!(
-                "classical_connection:{}",
-                entry.connection.join("／")
-            ));
-        }
+        let mut has_classical_adjective = false;
         for kind in semantic(current) {
             if kind == "classical_adjective" {
+                has_classical_adjective = true;
                 let input = atom.clone();
                 apply_rule_executor(&input, &mut atom, &kind, current, &mut diagnostics, index);
                 atom.terminal = may_stop(&kind, &atom.final_state);
@@ -427,6 +433,18 @@ pub(crate) fn compose_with_alignment(
             op.input_state = atom.dictionary_form.clone();
             op.output_state = atom.surface_form.clone();
             atom.operators.push(op);
+        }
+        if !has_classical_adjective {
+            if let Some((entry, form)) = config::classical_paradigm_form(current) {
+                atom.evidence
+                    .push(format!("classical_paradigm:{}:{form}", entry.class_name));
+                atom.evidence
+                    .push(format!("classical_lemma:{}", entry.lemma));
+                atom.evidence.push(format!(
+                    "classical_connection:{}",
+                    entry.connection.join("／")
+                ));
+            }
         }
         if !linked && field(current, 0) == "助動詞" {
             atom.status = "pending".into();

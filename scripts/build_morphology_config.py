@@ -176,6 +176,16 @@ def validate(config):
         strings([rule["kind"], rule["prefix"], *rule["required_operators"]],
                 "predicate_links/operators", config["operators"].keys())
         pattern(rule["next"], "predicate_links/next")
+    for key, entry in config.get("short_causative_lemmas", {}).items():
+        if not isinstance(key, str) or not key:
+            raise ValueError("short_causative_lemmas 键应为非空字符串")
+        fields(entry, ("lemma", "reading"), (), f"short_causative_lemmas/{key}")
+        strings([entry["lemma"], entry["reading"]], f"short_causative_lemmas/{key}")
+    for key, entry in config.get("renyoukei_nominals", {}).items():
+        if not isinstance(key, str) or not key:
+            raise ValueError("renyoukei_nominals 键应为非空字符串")
+        fields(entry, ("lemma", "ctype", "reading"), (), f"renyoukei_nominals/{key}")
+        strings([entry["lemma"], entry["ctype"], entry["reading"]], f"renyoukei_nominals/{key}")
     for item in config["insertion"]:
         pattern(item, "insertion")
     ordered_objects(config["classical_forms"], ("lemma", "lemma_suffix", "ctype", "class_name", "forms"),
@@ -372,6 +382,16 @@ def compile_config(source=SOURCE):
         "rule_tree": presentation["rule_tree"],
         "presentation": presentation["presentation"],
         "adverb_capabilities": compile_reviewed(read_source(source, "adverbs/reviewed.json")),
+        "short_causative_lemmas": (
+            read_source(source, "lexicons/short_causative.json")
+            if (source / "lexicons/short_causative.json").is_file()
+            else {}
+        ),
+        "renyoukei_nominals": (
+            read_source(source, "lexicons/renyoukei_nominals.json")
+            if (source / "lexicons/renyoukei_nominals.json").is_file()
+            else {}
+        ),
     }
     validate(config)
     return config

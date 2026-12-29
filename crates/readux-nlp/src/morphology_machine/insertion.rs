@@ -607,6 +607,177 @@ pub(super) fn recover_colloquial_particles(
     }
 }
 
+/// 恢复「動詞連用形＋は／も／さえ／こそ＋非自立する」构式中被 UniDic 误标为普通名词的动词连用形。
+/// 仅在强动词焦点分离语境下查询经词典与 UniDic 核验的单义映射表，不干扰独立転成名詞与真サ変名词。
+pub(super) fn recover_renyoukei_nominal_tokens(
+    source: &mut std::borrow::Cow<'_, [ProviderToken]>,
+    atoms: &mut [MorphologyChain],
+) {
+    let len = source.len();
+    for i in 0..len.saturating_sub(2) {
+        if field(&source[i], 0) != "名詞" || field(&source[i], 1) != "普通名詞" {
+            continue;
+        }
+        let Some(entry) = CONFIG.renyoukei_nominals.get(source[i].surface.as_str()) else {
+            continue;
+        };
+        let mut cursor = i + 1;
+        let mut has_focus_particle = false;
+        while cursor < len
+            && source[cursor - 1].char_range[1] == source[cursor].char_range[0]
+            && insertion_token(&source[cursor])
+        {
+            if matches!(identity(&source[cursor]), "は" | "も" | "さえ" | "こそ") {
+                has_focus_particle = true;
+            }
+            cursor += 1;
+        }
+        if !has_focus_particle || cursor >= len {
+            continue;
+        }
+        if source[cursor - 1].char_range[1] != source[cursor].char_range[0] {
+            continue;
+        }
+        let suru = &source[cursor];
+        let is_non_independent_suru = field(suru, 0) == "動詞"
+            && field(suru, 1) == "非自立可能"
+            && matches!(identity(suru), "する" | "為る");
+        if !is_non_independent_suru {
+            continue;
+        }
+
+        let owned = source.to_mut();
+        set_field(&mut owned[i], 0, "動詞");
+        set_field(&mut owned[i], 1, "一般");
+        set_field(&mut owned[i], 2, "");
+        set_field(&mut owned[i], 3, "");
+        set_field(&mut owned[i], 4, &entry.ctype);
+        set_field(&mut owned[i], 5, "連用形-一般");
+        set_field(&mut owned[i], 6, &entry.reading);
+        set_field(&mut owned[i], 7, &entry.lemma);
+        set_field(&mut owned[i], 10, &entry.lemma);
+        set_field(&mut owned[i], 21, &entry.reading);
+        let recovered_state = state(&owned[i]);
+        let char_range = owned[i].char_range;
+        if let Some(atom) = atoms.iter_mut().find(|atom| atom.anchor_morpheme == i) {
+            atom.base_lexeme = entry.lemma.clone();
+            atom.dictionary_form = entry.lemma.clone();
+            atom.lemma_form = entry.lemma.clone();
+            atom.lookup_form = entry.lemma.clone();
+            atom.display_form = entry.lemma.clone();
+            atom.final_state = recovered_state.clone();
+            atom.evidence.push("unidic_recovery:renyoukei_nominal".into());
+            atom.query_forms.retain(|f| f.form != entry.lemma);
+            atom.query_forms.insert(
+                0,
+                QueryForm {
+                    kind: "renyoukei_verb".into(),
+                    form: entry.lemma.clone(),
+                    reading: (!entry.reading.is_empty()).then(|| entry.reading.clone()),
+                    reading_field: (!entry.reading.is_empty()).then(|| "renyoukei_recovery".into()),
+                },
+            );
+            let detail = format!("{}/連用形-一般", entry.ctype);
+            if let Some(conj) = atom.operators.iter_mut().find(|op| op.kind == "conjugation") {
+                conj.input_state = entry.lemma.clone();
+                conj.output_state = "連用形-一般".into();
+                conj.state_after = recovered_state;
+                conj.label = detail;
+            } else {
+                atom.operators.insert(
+                    0,
+                    MorphologyOperator {
+                        operator_id: format!("morphology:{i}:conjugation"),
+                        kind: "conjugation".into(),
+                        source_morpheme_range: [i, i + 1],
+                        char_range,
+                        output_state: "連用形-一般".into(),
+                        input_state: entry.lemma.clone(),
+                        concept_id: "morphology.chain".into(),
+                        confidence: 1.0,
+                        evidence: vec![format!("unidic:活用:{detail}"), "unidic_recovery:renyoukei_nominal".into()],
+                        candidates: Vec::new(),
+                        label: detail.clone(),
+                        description: format!("UniDic 活用字段：{detail}"),
+                        state_before: MorphologyState {
+                            category: "動詞".into(),
+                            form: ConnectionForm::Terminal,
+                            conjugation_type: entry.ctype.clone(),
+                            conjugation_form: "基本形".into(),
+                            entity_class: "动词循环类".into(),
+                        },
+                        state_after: recovered_state,
+                        normalized_form: None,
+                        stage: String::new(),
+                        executor: String::new(),
+                        rule_group: String::new(),
+                        input_category: "動詞".into(),
+                        output_category: "動詞".into(),
+                        terminal_mode: String::new(),
+                        order_rank: 0,
+                        connection: None,
+                    },
+                );
+            }
+        }
+    }
+}
+
+/// 恢复文言意向构式「〜んとする」中被 UniDic 误标为否定助动词「助動詞-ヌ(ず)」的「ん」。
+pub(super) fn recover_classical_ntosuru_tokens(
+    source: &mut std::borrow::Cow<'_, [ProviderToken]>,
+    atoms: &mut [MorphologyChain],
+) {
+    let len = source.len();
+    for i in 1..len.saturating_sub(2) {
+        let contiguous = source[i - 1].char_range[1] == source[i].char_range[0]
+            && source[i].char_range[1] == source[i + 1].char_range[0]
+            && source[i + 1].char_range[1] == source[i + 2].char_range[0];
+        if !contiguous {
+            continue;
+        }
+        let prev = &source[i - 1];
+        let cur = &source[i];
+        let to = &source[i + 1];
+        let suru = &source[i + 2];
+        let prev_ok = field(prev, 0) == "動詞"
+            && (field(prev, 5).starts_with("未然形")
+                || (field(prev, 5).starts_with("連用形")
+                    && (field(prev, 4).starts_with("上一段")
+                        || field(prev, 4).starts_with("下一段"))));
+        let cur_n = cur.surface == "ん"
+            && field(cur, 0) == "助動詞"
+            && matches!(field(cur, 4), "助動詞-ヌ" | "文語助動詞-ム");
+        let to_ok = to.surface == "と" && field(to, 0) == "助詞" && field(to, 1) == "格助詞";
+        let suru_ok = field(suru, 0) == "動詞" && matches!(identity(suru), "する" | "為る");
+        if !(prev_ok && cur_n && to_ok && suru_ok) {
+            continue;
+        }
+        if field(cur, 4) == "文語助動詞-ム" && field(cur, 7) == "む" {
+            continue;
+        }
+        let owned = source.to_mut();
+        set_field(&mut owned[i], 4, "文語助動詞-ム");
+        set_field(&mut owned[i], 5, "終止形-撥音便");
+        set_field(&mut owned[i], 7, "む");
+        set_field(&mut owned[i], 10, "む");
+        let recovered_state = state(&owned[i]);
+        if let Some(atom) = atoms.iter_mut().find(|atom| atom.anchor_morpheme == i) {
+            atom.base_lexeme = "む".into();
+            atom.dictionary_form = "む".into();
+            atom.lemma_form = "む".into();
+            atom.lookup_form = "む".into();
+            atom.display_form = "む".into();
+            atom.final_state = recovered_state.clone();
+            atom.evidence.push("unidic_recovery:classical_ntosuru".into());
+            if let Some(conj) = atom.operators.iter_mut().find(|op| op.kind == "conjugation") {
+                conj.state_after = recovered_state;
+                conj.label = "文語助動詞-ム/終止形-撥音便".into();
+            }
+        }
+    }
+}
+
 pub(super) fn is_clause_start_token(source: &[ProviderToken], index: usize) -> bool {
     if index == 0 {
         return true;

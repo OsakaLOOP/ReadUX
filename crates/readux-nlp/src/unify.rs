@@ -62,7 +62,10 @@ pub fn build_morphemes_and_gaps(
                 }
             }
         }
-        if let Some(query) = crate::morphology::potential_lemma(token) {
+        if let Some(query) = crate::morphology::potential_lemma(token)
+            .or_else(|| crate::morphology::short_causative_lemma(token))
+            .or_else(|| crate::morphology::modernized_lookup_form(token))
+        {
             forms.retain(|form| form.form != query.form);
             forms.insert(0, query);
         }
@@ -97,11 +100,13 @@ pub fn build_layer_b1(
 ) -> Result<LayerB1Base, String> {
     let text = &prepared.text;
     let chars: Vec<char> = text.chars().collect();
-    let (morphemes, _gaps) = build_morphemes_and_gaps(text, &chars, &source.tokens)?;
+    let normalized_tokens = crate::dialect_preprocess::normalize_source_tokens(&source.tokens);
+    let tokens = normalized_tokens.as_ref();
+    let (morphemes, _gaps) = build_morphemes_and_gaps(text, &chars, tokens)?;
     let source_alignment =
         crate::source_alignment::SourceAlignmentIndex::build(&morphemes, complete_sources);
     let base_morphology = crate::morphology::collect_with_alignment(
-        &source.tokens,
+        tokens,
         &morphemes,
         complete_sources,
         &source_alignment,
@@ -109,7 +114,7 @@ pub fn build_layer_b1(
     let mut pipeline = crate::disambiguation::Pipeline::new(engine);
     let phrase = crate::phrase::analyze_with_pipeline(
         text,
-        &source.tokens,
+        tokens,
         &morphemes,
         &base_morphology,
         &source_alignment,
@@ -118,7 +123,7 @@ pub fn build_layer_b1(
     Ok(LayerB1Base {
         schema: LAYER_B1_SCHEMA.into(),
         text: text.clone(),
-        source_tokens: source.tokens.clone(),
+        source_tokens: tokens.to_vec(),
         morphemes,
         base_morphology,
         phrase,
@@ -358,12 +363,13 @@ impl PreL9Assembly {
 /// 执行 L0–L7 全套纯结构、词法、对齐与词典候选装配，返回 `PreL9Assembly` 与可继续推进的 L7/L10 `Pipeline`。
 pub fn assemble_pre_l9<'a>(
     prepared: &PreparedText,
-    source: SourceAnalysis,
+    mut source: SourceAnalysis,
     routing: RegisterRouting,
     external: &[crate::syntax::SyntaxArtifact],
     complete_sources: &[crate::external::SourceArtifact],
     engine: &'a mut dyn crate::disambiguation::DisambiguationEngine,
 ) -> Result<(PreL9Assembly, crate::disambiguation::Pipeline<'a>), String> {
+    crate::dialect_preprocess::normalize_source_analysis(&mut source);
     let ctx = compute_structure_context(prepared, &source, external, complete_sources)?;
     let source_alignment =
         crate::source_alignment::SourceAlignmentIndex::build(&ctx.morphemes, complete_sources);
@@ -398,13 +404,14 @@ pub fn assemble_pre_l9<'a>(
 /// 复用已缓存的 `LayerB1Base` 跳过 L4 与 L7，快速装配完整阅读器 `PreL9Assembly`。
 pub fn assemble_pre_l9_from_b1<'a>(
     prepared: &PreparedText,
-    source: SourceAnalysis,
+    mut source: SourceAnalysis,
     routing: RegisterRouting,
     external: &[crate::syntax::SyntaxArtifact],
     complete_sources: &[crate::external::SourceArtifact],
     b1: &LayerB1Base,
     engine: &'a mut dyn crate::disambiguation::DisambiguationEngine,
 ) -> Result<(PreL9Assembly, crate::disambiguation::Pipeline<'a>), String> {
+    crate::dialect_preprocess::normalize_source_analysis(&mut source);
     let ctx = compute_structure_context(prepared, &source, external, complete_sources)?;
     let pipeline = crate::disambiguation::Pipeline::from_l7_snapshot(
         engine,

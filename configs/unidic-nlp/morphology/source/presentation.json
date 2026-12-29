@@ -271,7 +271,10 @@
         "classical_classical_nu",
         "classical_tsu",
         "classical_ri",
-        "classical_tari_perfect"
+        "classical_tari_perfect",
+        "kansai_negative",
+        "kansai_copula_past",
+        "kansai_haru"
       ],
       "modality": [
         "darou_modality",
@@ -301,12 +304,14 @@
         "classical_gotoshi",
         "classical_beshi",
         "classical_yaunari",
-        "classical_gotokunari"
+        "classical_gotokunari",
+        "kansai_yaro"
       ]
     },
     "contraction_label": "缩略形式",
     "observed_steps": [
-      "politeness_desu"
+      "politeness_desu",
+      "te_connection"
     ],
     "phenomena": [
       {

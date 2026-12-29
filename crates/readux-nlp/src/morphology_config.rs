@@ -65,6 +65,25 @@ pub struct Config {
     pub classical_forms: Vec<ClassicalForm>,
     #[serde(default)]
     pub classical_auxiliaries: Vec<ClassicalAuxiliary>,
+    #[serde(default)]
+    pub short_causative_lemmas: BTreeMap<String, ShortCausativeEntry>,
+    #[serde(default)]
+    pub renyoukei_nominals: BTreeMap<String, RenyoukeiNominalEntry>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShortCausativeEntry {
+    pub lemma: String,
+    pub reading: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenyoukeiNominalEntry {
+    pub lemma: String,
+    pub ctype: String,
+    pub reading: String,
 }
 
 #[derive(Deserialize)]
@@ -1080,6 +1099,8 @@ mod tests {
             ("なんて", "副助詞", "grammar.particle.nante"),
             ("など", "副助詞", "grammar.particle.nado"),
             ("とか", "副助詞", "grammar.particle.toka"),
+            ("ばかり", "副助詞", "grammar.particle.bakari"),
+            ("ばっかり", "副助詞", "grammar.particle.bakari"),
         ] {
             token.fields[1].value = Some(sub.into());
             token.fields[7].value = Some(lemma.into());

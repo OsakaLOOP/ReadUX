@@ -3857,6 +3857,231 @@
       "enabled": true
     },
     {
+      "concept_id": "grammar.auxiliary.hen",
+      "kind": "auxiliary",
+      "canonical_label": "へん／ひん（关西否定）",
+      "aliases": [
+        "へん",
+        "ひん",
+        "〜へん",
+        "〜ひん",
+        "〜へんかった",
+        "〜ひんかった",
+        "〜てへん",
+        "せえへん",
+        "けえへん"
+      ],
+      "semantic_domains": [
+        "polarity",
+        "dialect"
+      ],
+      "function_tags": [
+        "negation",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "morphology.polarity.negative"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.auxiliary.hen",
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.auxiliary.ya",
+      "kind": "auxiliary",
+      "canonical_label": "や（关西断定）",
+      "aliases": [
+        "や",
+        "〜や",
+        "〜やない",
+        "〜やから",
+        "〜やけど",
+        "〜やのに"
+      ],
+      "semantic_domains": [
+        "modality",
+        "dialect"
+      ],
+      "function_tags": [
+        "copula",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "grammar.auxiliary.da"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.auxiliary.ya",
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.auxiliary.yatta",
+      "kind": "auxiliary",
+      "canonical_label": "やった（关西过去断定）",
+      "aliases": [
+        "やった",
+        "〜やった",
+        "〜やったら",
+        "〜やったり"
+      ],
+      "semantic_domains": [
+        "tense",
+        "modality",
+        "dialect"
+      ],
+      "function_tags": [
+        "copula_past",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "grammar.auxiliary.ya",
+        "grammar.auxiliary.datta"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.auxiliary.yatta",
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.modality.yaro",
+      "kind": "auxiliary",
+      "canonical_label": "やろ／やろう（关西推量）",
+      "aliases": [
+        "やろ",
+        "やろう",
+        "〜やろ",
+        "〜やろう"
+      ],
+      "semantic_domains": [
+        "modality",
+        "dialect"
+      ],
+      "function_tags": [
+        "conjecture",
+        "confirmation",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "grammar.modality.darou",
+        "grammar.auxiliary.ya"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.modality.yaro",
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.auxiliary.toru",
+      "kind": "auxiliary",
+      "canonical_label": "とる／どる（关西进行／状态持续）",
+      "aliases": [
+        "とる",
+        "どる",
+        "〜とる",
+        "〜どる",
+        "〜とった",
+        "〜とらん",
+        "〜とらへん"
+      ],
+      "semantic_domains": [
+        "aspect",
+        "dialect"
+      ],
+      "function_tags": [
+        "progressive",
+        "resultative_state",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "grammar.auxiliary.iru"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.auxiliary.toru",
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.auxiliary.haru",
+      "kind": "auxiliary",
+      "canonical_label": "はる（关西轻敬语）",
+      "aliases": [
+        "はる",
+        "〜はる",
+        "〜はった",
+        "〜はらへん"
+      ],
+      "semantic_domains": [
+        "politeness",
+        "dialect"
+      ],
+      "function_tags": [
+        "honorific",
+        "kansai_dialect"
+      ],
+      "jlpt_level": 3,
+      "register": [
+        "colloquial",
+        "regional_kansai"
+      ],
+      "related_concept_ids": [
+        "grammar.auxiliary.hen"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.auxiliary.haru",
+      "source_refs": [
+        "readux-editorial:kansai-dialect-20261230"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
       "concept_id": "grammar.adverb.suru",
       "kind": "construction",
       "canonical_label": "副词＋する（动词化）",
@@ -4760,6 +4985,76 @@
       "enabled": true
     },
     {
+      "concept_id": "grammar.suffix.garu",
+      "kind": "suffix",
+      "canonical_label": "がる（情感外露）",
+      "aliases": [
+        "がる",
+        "〜がる",
+        "〜がっている"
+      ],
+      "semantic_domains": [
+        "modality",
+        "emotion"
+      ],
+      "function_tags": [
+        "third_person_emotion",
+        "verbalization"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "modern_standard"
+      ],
+      "related_concept_ids": [
+        "grammar.modality.tagaru",
+        "grammar.suffix.ge"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.suffix.garu",
+      "source_refs": [
+        "readux-editorial:morphology-conjugation-fixes-20261229"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.modality.nbakari",
+      "kind": "construction",
+      "canonical_label": "んばかり（险些／几乎）",
+      "aliases": [
+        "んばかり",
+        "〜んばかりだ",
+        "〜んばかりに",
+        "〜んばかりの"
+      ],
+      "semantic_domains": [
+        "modality",
+        "degree"
+      ],
+      "function_tags": [
+        "imminence",
+        "hyperbolic_degree"
+      ],
+      "jlpt_level": 1,
+      "register": [
+        "literary",
+        "written_formal"
+      ],
+      "related_concept_ids": [
+        "grammar.classical.mu",
+        "grammar.modality.sou"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.modality.nbakari",
+      "source_refs": [
+        "readux-editorial:morphology-conjugation-fixes-20261229"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
       "concept_id": "grammar.modality.darou",
       "kind": "auxiliary",
       "canonical_label": "だろう（推量）",
@@ -5080,6 +5375,73 @@
       "default_explanation_id": "explanation.grammar.permission.te_ii",
       "source_refs": [
         "readux-editorial:user-examples-20261027"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.auxiliary.yagaru",
+      "kind": "auxiliary",
+      "canonical_label": "やがる（轻蔑／嫌恶）",
+      "aliases": [
+        "やがる",
+        "〜やがる",
+        "〜やがった",
+        "〜やがって"
+      ],
+      "semantic_domains": [
+        "modality",
+        "attitude"
+      ],
+      "function_tags": [
+        "pejorative",
+        "colloquial"
+      ],
+      "jlpt_level": 1,
+      "register": [
+        "colloquial",
+        "rough"
+      ],
+      "related_concept_ids": [],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.auxiliary.yagaru",
+      "source_refs": [
+        "readux-editorial:morphology-remaining-fixes-20261230"
+      ],
+      "audit_status": "reviewed",
+      "concept_version": 1,
+      "enabled": true
+    },
+    {
+      "concept_id": "grammar.particle.bakari",
+      "kind": "particle",
+      "canonical_label": "ばかり（排他反复／限定）",
+      "aliases": [
+        "ばかり",
+        "ばっかり",
+        "〜てばかりいる"
+      ],
+      "semantic_domains": [
+        "focus",
+        "aspect"
+      ],
+      "function_tags": [
+        "exclusivity",
+        "repetition"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "general",
+        "colloquial"
+      ],
+      "related_concept_ids": [
+        "grammar.particle.dake"
+      ],
+      "contrast_concept_ids": [],
+      "default_explanation_id": "explanation.grammar.particle.bakari",
+      "source_refs": [
+        "readux-editorial:morphology-remaining-fixes-20261230"
       ],
       "audit_status": "reviewed",
       "concept_version": 1,
@@ -9040,6 +9402,109 @@
       "audit_status": "verified"
     },
     {
+      "sense_id": "grammar.auxiliary.hen.negation",
+      "concept_id": "grammar.auxiliary.hen",
+      "label": "へん／ひん：关西否定",
+      "function_summary": "关西方言中对动词动作、状态或可能性的否定表达",
+      "semantic_features": {
+        "polarity": "negative",
+        "region": "kansai"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.auxiliary.hen",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.auxiliary.ya.copula",
+      "concept_id": "grammar.auxiliary.ya",
+      "label": "や：关西断定",
+      "function_summary": "关西方言中对应标准语「だ」的断定判断助动词",
+      "semantic_features": {
+        "function": "copula",
+        "region": "kansai"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.auxiliary.ya",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.auxiliary.yatta.copula_past",
+      "concept_id": "grammar.auxiliary.yatta",
+      "label": "やった：关西过去断定",
+      "function_summary": "关西方言中对应标准语「だった」的过去断定表达",
+      "semantic_features": {
+        "tense": "past",
+        "function": "copula",
+        "region": "kansai"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.auxiliary.yatta",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.modality.yaro.conjecture",
+      "concept_id": "grammar.modality.yaro",
+      "label": "やろ／やろう：关西推量与确认",
+      "function_summary": "关西方言中表示推测判断或向对方确认的推量表达",
+      "semantic_features": {
+        "modality": "conjecture",
+        "region": "kansai"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.modality.yaro",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.auxiliary.toru.aspect",
+      "concept_id": "grammar.auxiliary.toru",
+      "label": "とる／どる：进行与结果持续",
+      "function_summary": "西日本及关西方言中由「ておる」缩约而成的进行与持续体貌助动词",
+      "semantic_features": {
+        "aspect": "progressive_resultative",
+        "region": "kansai"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.auxiliary.toru",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.auxiliary.haru.honorific",
+      "concept_id": "grammar.auxiliary.haru",
+      "label": "はる：关西轻敬语",
+      "function_summary": "关西方言中对他人动作表达温和敬意的尊敬助动词",
+      "semantic_features": {
+        "politeness": "mild_honorific",
+        "region": "kansai"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.auxiliary.haru",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
       "sense_id": "grammar.classical.yaunari.usage",
       "concept_id": "grammar.classical.yaunari",
       "label": "比况／例示",
@@ -9520,6 +9985,38 @@
       "audit_status": "verified"
     },
     {
+      "sense_id": "grammar.suffix.garu.emotion",
+      "concept_id": "grammar.suffix.garu",
+      "label": "がる：情感外露",
+      "function_summary": "将第三人称的感情或感觉转化为外在表现的动词形式",
+      "semantic_features": {
+        "function": "emotion_verbalization"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.suffix.garu",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.modality.nbakari.imminence",
+      "concept_id": "grammar.modality.nbakari",
+      "label": "んばかり：险些／几乎",
+      "function_summary": "形容某种状态或结果濒临发生、几乎达到该程度",
+      "semantic_features": {
+        "function": "imminent_degree"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.modality.nbakari",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
       "sense_id": "grammar.particle.sae.extreme",
       "concept_id": "grammar.particle.sae",
       "label": "极端例示",
@@ -9628,6 +10125,38 @@
       "related_sense_ids": [],
       "contrast_sense_ids": [],
       "explanation_id": "explanation.grammar.modality.tage",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.auxiliary.yagaru.pejorative",
+      "concept_id": "grammar.auxiliary.yagaru",
+      "label": "やがる：轻蔑与嫌恶",
+      "function_summary": "对动作主体施加轻视、厌恶或不快语气的补助助动词",
+      "semantic_features": {
+        "attitude": "pejorative"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.auxiliary.yagaru",
+      "sense_version": 1,
+      "audit_status": "reviewed"
+    },
+    {
+      "sense_id": "grammar.particle.bakari.repetition",
+      "concept_id": "grammar.particle.bakari",
+      "label": "ばかり：排他反复",
+      "function_summary": "插在て形与补助动词之间强调一味重复单一动作",
+      "semantic_features": {
+        "focus": "exclusive_repetition"
+      },
+      "context_requirements": [],
+      "exclusion_conditions": [],
+      "related_sense_ids": [],
+      "contrast_sense_ids": [],
+      "explanation_id": "explanation.grammar.particle.bakari",
       "sense_version": 1,
       "audit_status": "reviewed"
     },

@@ -178,6 +178,76 @@ fn first(value: Option<String>, fallback: &str) -> String {
     value.unwrap_or_else(|| fallback.to_owned())
 }
 
+/// UniDic 将部分五段动词的缩短使役形（如 書かす、読ます、待たす）录为独立五段サ行词元；
+/// 通过经词典核验的受控映射表将其检索原型还原为基础五段动词，避免误伤独立他动词。
+pub(crate) fn short_causative_lemma(token: &crate::model::ProviderToken) -> Option<QueryForm> {
+    if value(token, 0).as_deref() != Some("動詞")
+        || value(token, 4).as_deref() != Some("五段-サ行")
+    {
+        return None;
+    }
+    let base = value(token, 10).or_else(|| value(token, 7))?;
+    let entry = crate::morphology_config::CONFIG
+        .short_causative_lemmas
+        .get(&base)?;
+    Some(QueryForm {
+        kind: "short_causative_lemma".into(),
+        form: entry.lemma.clone(),
+        reading_field: (!entry.reading.is_empty()).then(|| "short_causative_map".into()),
+        reading: (!entry.reading.is_empty()).then(|| entry.reading.clone()),
+    })
+}
+
+/// 历史假名遣い动词（言ふ→言う）与文言ク／シク形容词（美し→美しい、遠し→遠い）
+/// 在保留原词干汉字／假名表记的前提下，规范化为现代词典检索原型。
+pub(crate) fn modernized_lookup_form(token: &crate::model::ProviderToken) -> Option<QueryForm> {
+    let pos1 = value(token, 0)?;
+    let ctype = value(token, 4)?;
+    let lemma_raw = value(token, 7)?;
+    let lemma_clean = lemma_raw.split('-').next().unwrap_or(&lemma_raw);
+    let base = value(token, 10)?;
+    let reading = value(token, 6);
+
+    if pos1 == "動詞"
+        && matches!(ctype.as_str(), "五段-ワア行" | "文語四段-ハ行")
+        && base.ends_with('ふ')
+        && lemma_clean.ends_with('う')
+    {
+        let prefix = &base[..base.len() - 'ふ'.len_utf8()];
+        let form = format!("{prefix}う");
+        if form != base {
+            return Some(QueryForm {
+                kind: "modernized_lemma".into(),
+                form,
+                reading_field: reading.as_ref().map(|_| "lForm".into()),
+                reading,
+            });
+        }
+    }
+
+    if pos1 == "形容詞"
+        && ctype.starts_with("文語形容詞-")
+        && base.ends_with('し')
+        && lemma_clean.ends_with('い')
+    {
+        let form = if ctype.starts_with("文語形容詞-シク") {
+            format!("{base}い")
+        } else {
+            let prefix = &base[..base.len() - 'し'.len_utf8()];
+            format!("{prefix}い")
+        };
+        if form != base {
+            return Some(QueryForm {
+                kind: "modernized_lemma".into(),
+                form,
+                reading_field: reading.as_ref().map(|_| "lForm".into()),
+                reading,
+            });
+        }
+    }
+    None
+}
+
 /// UniDic 将五段动词的可能形式记作下一段基本表记，查询原型采用其词元。
 pub(crate) fn potential_lemma(token: &crate::model::ProviderToken) -> Option<QueryForm> {
     if value(token, 0).as_deref() != Some("動詞") || !value(token, 4)?.starts_with("下一段") {
@@ -304,7 +374,12 @@ pub(crate) fn collect_atoms(
         let dictionary_form = first(value(source, 10), &lemma);
         let lemma_form = lemma.clone();
         let potential = potential_lemma(source);
-        let lookup_form = potential
+        let fallback_query = potential
+            .as_ref()
+            .cloned()
+            .or_else(|| short_causative_lemma(source))
+            .or_else(|| modernized_lookup_form(source));
+        let lookup_form = fallback_query
             .as_ref()
             .map_or_else(|| dictionary_form.clone(), |query| query.form.clone());
         let role = if matches!(pos_major.as_str(), "助詞" | "助動詞") {
@@ -384,7 +459,7 @@ pub(crate) fn collect_atoms(
             evidence.push(format!("cForm:{form}"));
         }
         let mut query_forms = morpheme.query_forms.clone();
-        if let Some(query) = potential {
+        if let Some(query) = fallback_query {
             query_forms.retain(|form| form.form != query.form);
             query_forms.insert(0, query);
         }

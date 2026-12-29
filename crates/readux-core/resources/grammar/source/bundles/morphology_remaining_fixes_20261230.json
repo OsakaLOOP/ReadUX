@@ -1,0 +1,149 @@
+{
+  "bundle_id": "morphology-remaining-fixes-20261230",
+  "audit_status": "reviewed",
+  "source_refs": [
+    "readux-editorial:morphology-remaining-fixes-20261230"
+  ],
+  "provenance": {
+    "origin": "ai",
+    "author": "Antigravity",
+    "date": "2026-12-30",
+    "version": "1"
+  },
+  "review_status": "ai_checked",
+  "items": [
+    {
+      "concept_id": "grammar.auxiliary.yagaru",
+      "kind": "auxiliary",
+      "canonical_label": "やがる（轻蔑／嫌恶）",
+      "aliases": [
+        "やがる",
+        "〜やがる",
+        "〜やがった",
+        "〜やがって"
+      ],
+      "semantic_domains": [
+        "modality",
+        "attitude"
+      ],
+      "function_tags": [
+        "pejorative",
+        "colloquial"
+      ],
+      "jlpt_level": 1,
+      "register": [
+        "colloquial",
+        "rough"
+      ],
+      "related_concept_ids": [],
+      "explanation": {
+        "compact_summary": "接在动词连用形后，表达说话人对动作主体的轻蔑、厌恶或不快态度。",
+        "function_summary": "接在动词连用形后按五段ラ行活用，为动作附加轻视、厌恶或粗鲁的语气色彩，常以「〜やがる」「〜やがった」「〜やがって」形式出现。",
+        "connection": "动词／助动词连用形 ＋ やがる。",
+        "formation": "笑い＋やがる→笑いやがる；し＋やがった→しやがった",
+        "usage_notes": [
+          "多见于男性化或粗暴口语、愤怒或挑衅语境，不用于礼貌或正式表达。",
+          "自身按五段ラ行活用，可继续接「た」「て」「ない」等后续形式。"
+        ],
+        "semantic_constraints": [
+          "通常用于评价第二或第三人称的动作，较少用于说话人自身。"
+        ],
+        "examples": [
+          "あいつはいつも俺を笑いやがる。",
+          "勝手にそんなことをしやがった。"
+        ],
+        "counter_examples": [],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "あいつはいつも俺を笑いやがる。",
+            "text": "那家伙总是嘲笑我。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "よくもそんなことをやりやがったな。",
+            "text": "居然敢做出这种事来。"
+          }
+        ],
+        "title": "やがる（轻蔑／嫌恶）"
+      },
+      "senses": [
+        {
+          "sense_id": "grammar.auxiliary.yagaru.pejorative",
+          "label": "やがる：轻蔑与嫌恶",
+          "function_summary": "对动作主体施加轻视、厌恶或不快语气的补助助动词",
+          "semantic_features": {
+            "attitude": "pejorative"
+          }
+        }
+      ]
+    },
+    {
+      "concept_id": "grammar.particle.bakari",
+      "kind": "particle",
+      "canonical_label": "ばかり（排他反复／限定）",
+      "aliases": [
+        "ばかり",
+        "ばっかり",
+        "〜てばかりいる"
+      ],
+      "semantic_domains": [
+        "focus",
+        "aspect"
+      ],
+      "function_tags": [
+        "exclusivity",
+        "repetition"
+      ],
+      "jlpt_level": 4,
+      "register": [
+        "general",
+        "colloquial"
+      ],
+      "related_concept_ids": [
+        "grammar.particle.dake"
+      ],
+      "explanation": {
+        "compact_summary": "插入动词て形与补助动词之间时，表示一味重复该动作而不顾其他。",
+        "function_summary": "作为副助词插入动词て形与「いる」等补助动词之间（口语常作「ばっかり」），突出动作排他性地反复持续，常带不满或无奈评价。",
+        "connection": "动词て形 ＋ ばかり（ばっかり） ＋ いる 等补助动词。",
+        "formation": "寝て＋ばかり＋いる→寝てばかりいる；遊んで＋ばっかり＋いる→遊んでばっかりいる",
+        "usage_notes": [
+          "口语中常促音化为「ばっかり」。",
+          "接在补助动词「いる」前构成「〜てばかりいる」时强调只顾做某事。"
+        ],
+        "semantic_constraints": [
+          "插在て形与补助动词之间时，与表示刚完成（「〜たばかり」）或程度概数（「五分ばかり」）的用法区分。"
+        ],
+        "examples": [
+          "彼は毎晩寝てばかりいる。",
+          "ゲームをしてばっかりいないで勉強しなさい。"
+        ],
+        "counter_examples": [],
+        "body_blocks": [
+          {
+            "kind": "example_pair",
+            "label": "彼は毎晩寝てばかりいる。",
+            "text": "他每天晚上净是睡觉。"
+          },
+          {
+            "kind": "example_pair",
+            "label": "弟はずっと泣いてばかりいた。",
+            "text": "弟弟一直只是在哭。"
+          }
+        ],
+        "title": "ばかり（排他反复／限定）"
+      },
+      "senses": [
+        {
+          "sense_id": "grammar.particle.bakari.repetition",
+          "label": "ばかり：排他反复",
+          "function_summary": "插在て形与补助动词之间强调一味重复单一动作",
+          "semantic_features": {
+            "focus": "exclusive_repetition"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -38,6 +38,8 @@ pub(crate) fn state(t: &ProviderToken) -> MorphologyState {
         match field(t, 1) {
             "名詞的" => "名詞",
             "形状詞的" => "形状詞",
+            "動詞的" => "動詞",
+            "形容詞的" => "形容詞",
             _ => field(t, 0),
         }
     } else {

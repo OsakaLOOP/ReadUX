@@ -90,6 +90,7 @@ const INSERTION_USAGE_BY_CONCEPT: Record<string, string> = {
   "grammar.particle.nante": "例示／评价",
   "grammar.particle.nado": "非穷尽列举",
   "grammar.particle.toka": "举例／引述",
+  "grammar.particle.bakari": "排他反复",
 };
 
 export function morphologyUsage(operator: Pick<MorphologyOperator, "kind" | "concept_id" | "evidence" | "label">): string {
