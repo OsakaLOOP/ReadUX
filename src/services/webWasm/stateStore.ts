@@ -33,6 +33,7 @@ export const webWasmRuntime = {
   devUnidicLoadPromise: null as Promise<boolean> | null,
   scheduleSessionPumpHook: null as ((session: WebSession) => void) | null,
   upgradeLightweightUnitsHook: null as (() => Promise<void>) | null,
+  refreshActiveSessionsLookupHook: null as (() => Promise<void>) | null,
 };
 
 export function registerSessionPumpHook(fn: (session: WebSession) => void): void {
@@ -41,6 +42,10 @@ export function registerSessionPumpHook(fn: (session: WebSession) => void): void
 
 export function registerUpgradeLightweightUnitsHook(fn: () => Promise<void>): void {
   webWasmRuntime.upgradeLightweightUnitsHook = fn;
+}
+
+export function registerRefreshActiveSessionsLookupHook(fn: () => Promise<void>): void {
+  webWasmRuntime.refreshActiveSessionsLookupHook = fn;
 }
 
 const listeners = new Set<() => void>();

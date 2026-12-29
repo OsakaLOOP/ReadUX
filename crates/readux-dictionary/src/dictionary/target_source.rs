@@ -6,7 +6,6 @@
 
 use super::{
     aggregate,
-    exact_index::ExactRouteMask,
     lookup_state,
     meta_index::DictRouteFlags,
     model::{
@@ -65,15 +64,8 @@ pub trait DictionaryTargetSource {
 pub(crate) trait DictionaryLookupBackend {
     fn backend_names(&self) -> Vec<String>;
     fn dict_count(&self) -> usize;
-    fn route_mask(&self, query: &str, normalized: &str) -> Option<ExactRouteMask>;
-    /// 按单本词典索引查询路由标志；默认回退到过渡期的 `route_mask`。
-    fn route_flags(&self, dict_idx: usize, query: &str, normalized: &str) -> Option<DictRouteFlags> {
-        self.route_mask(query, normalized).map(|m| DictRouteFlags {
-            has_direct_key: m.has_direct_key(dict_idx),
-            has_direct_headword: m.has_direct_headword(dict_idx),
-            has_alias: m.has_alias(dict_idx),
-        })
-    }
+    /// 按单本词典索引查询路由标志。
+    fn route_flags(&self, dict_idx: usize, query: &str, normalized: &str) -> Option<DictRouteFlags>;
     fn lookup_exact_in_dict(
         &self,
         dict_idx: usize,

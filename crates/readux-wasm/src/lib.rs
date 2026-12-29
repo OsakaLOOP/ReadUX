@@ -282,99 +282,41 @@ mod wasm_api {
             self.inner.finalize_dict_mounts();
         }
 
-        /// 使用可选的预加载 `exact-index.v1.bin` 完成联合词典挂载，返回是否命中缓存。
-        pub fn finalize_dict_mounts_with_exact_index(
+        /// 挂载单本词典的 `DictMetaIndex`（`.kmeta.bin`）。
+        pub fn mount_kdict_meta(
             &mut self,
-            exact_index_bytes: Option<Vec<u8>>,
-            expected_signature: Option<String>,
-        ) -> bool {
-            self.inner.finalize_dict_mounts_with_exact_index(
-                exact_index_bytes.as_deref(),
-                expected_signature.as_deref(),
-            )
-        }
-
-        pub fn export_exact_index(&self, signature: &str) -> Option<Uint8Array> {
-            self.inner
-                .export_exact_index_bytes(signature)
-                .map(|bytes| Uint8Array::from(bytes.as_slice()))
-        }
-
-        pub fn load_target_meta_warm(
-            &self,
-            bytes: &[u8],
-            expected_signature: &str,
+            bundle_id: &str,
+            kmeta_bytes: &[u8],
         ) -> Result<u32, JsValue> {
             self.inner
-                .load_target_meta_warm_bytes(bytes, expected_signature)
+                .mount_kdict_meta(bundle_id, kmeta_bytes)
                 .map(|n| n as u32)
                 .map_err(js_err)
         }
 
-        pub fn export_target_meta_warm(
-            &self,
-            signature: &str,
-            max_entries: Option<u32>,
-        ) -> Result<Uint8Array, JsValue> {
+        /// 提取（v2 内嵌）或流式构建（v1 兜底）单本词典的 `.kmeta.bin` 并挂载。
+        pub fn extract_or_build_kdict_meta(&mut self, bundle_id: &str) -> Result<Uint8Array, JsValue> {
             let bytes = self
                 .inner
-                .export_target_meta_warm_bytes(signature, max_entries.map(|n| n as usize))
+                .extract_or_build_kdict_meta(bundle_id)
                 .map_err(js_err)?;
             Ok(Uint8Array::from(bytes.as_slice()))
         }
 
-        pub fn dirty_target_meta_inserts(&self) -> u32 {
-            self.inner.dirty_target_meta_inserts() as u32
+        pub fn ready_meta_count(&self) -> u32 {
+            self.inner.ready_meta_count() as u32
         }
 
         pub fn trim_dict_caches(&self, max_blocks: u32) {
             self.inner.trim_dict_caches(max_blocks as usize);
         }
 
-        /// Dict Worker 专用：批量解析词形元数据并返回紧凑 MessagePack 字节流。
-        pub fn resolve_target_meta_batch(&self, words_json: &str) -> Result<Uint8Array, JsValue> {
-            let words: Vec<String> = serde_json::from_str(words_json).map_err(js_err)?;
-            let bytes = self
-                .inner
-                .resolve_target_meta_batch_bytes(&words)
-                .map_err(js_err)?;
-            Ok(Uint8Array::from(bytes.as_slice()))
-        }
-
-        /// Analysis Worker 专用：配置轻量 `ExactExistenceIndex`，不挂载任何 `.kdict`。
-        pub fn configure_light_target_source(
-            &mut self,
-            dict_names_json: &str,
-            exact_index_bytes: Option<Vec<u8>>,
-            expected_signature: Option<String>,
-        ) -> Result<u32, JsValue> {
-            let dict_names: Vec<String> = serde_json::from_str(dict_names_json).map_err(js_err)?;
-            self.inner
-                .configure_light_target_source(
-                    dict_names,
-                    exact_index_bytes.as_deref(),
-                    expected_signature.as_deref(),
-                )
-                .map(|n| n as u32)
-                .map_err(js_err)
-        }
-
-        pub fn load_light_target_meta_warm(
-            &self,
-            bytes: &[u8],
-            expected_signature: &str,
-        ) -> Result<u32, JsValue> {
-            self.inner
-                .load_light_target_meta_warm_bytes(bytes, expected_signature)
-                .map(|n| n as u32)
-                .map_err(js_err)
-        }
-
-        pub fn import_light_target_meta_batch(&self, bytes: &[u8]) -> Result<u32, JsValue> {
-            self.inner
-                .import_light_target_meta_batch_bytes(bytes)
-                .map(|n| n as u32)
-                .map_err(js_err)
+        /// Dict Worker Stage 2 批量合并：`[{ skeleton, anchor_range }] -> LookupTargetGroup[]`。
+        pub fn resolve_skeletons_batch(&self, items_json: &str) -> Result<String, JsValue> {
+            let items: Vec<crate::engine::ResolveSkeletonItem> =
+                serde_json::from_str(items_json).map_err(js_err)?;
+            let groups = self.inner.resolve_skeletons_batch(&items).map_err(js_err)?;
+            to_json_string(&groups)
         }
 
         pub fn unmount_dict(&mut self, bundle_id: &str) -> Result<(), JsValue> {
@@ -439,8 +381,8 @@ mod wasm_api {
             self.inner.close_plan(plan_handle);
         }
 
-        /// 两阶段单元分析：热态直出 `{"status":"ready","bundle":...}`；冷态返回 `{"status":"need_meta","token":...,"missing_words":[...]}`。
-        pub fn begin_plan_unit_analysis(
+        /// Analysis Worker 单阶段闭包分析入口：不访问词典，返回 `{ document, skeleton, ... }`。
+        pub fn analyze_plan_unit_skeleton(
             &mut self,
             plan_handle: &str,
             unit_index: usize,
@@ -448,30 +390,15 @@ mod wasm_api {
             frozen_external_bytes: Option<Vec<u8>>,
             fallback_unidic_json: Option<String>,
         ) -> Result<String, JsValue> {
-            let step = self
+            let bundle = self
                 .inner
-                .begin_plan_unit_analysis(
+                .analyze_plan_unit_skeleton(
                     plan_handle,
                     unit_index,
                     frozen_unidic_bytes.as_deref(),
                     frozen_external_bytes.as_deref(),
                     fallback_unidic_json.as_deref(),
                 )
-                .map_err(js_err)?;
-            to_json_string(&step)
-        }
-
-        pub fn finish_plan_unit_analysis(
-            &mut self,
-            token: f64,
-            meta_batch_bytes: Option<Vec<u8>>,
-        ) -> Result<String, JsValue> {
-            if !token.is_finite() || token < 0.0 {
-                return Err(JsValue::from_str("分析令牌无效"));
-            }
-            let bundle = self
-                .inner
-                .finish_plan_unit_analysis(token as u64, meta_batch_bytes.as_deref())
                 .map_err(js_err)?;
             to_json_string(&bundle)
         }
@@ -497,28 +424,22 @@ mod wasm_api {
             to_json_string(&result)
         }
 
-        pub fn query_plan_unit_lookup(
+        /// Stage 3 无状态矩阵查词入口。
+        pub fn query_target_spec(
             &self,
-            plan_handle: &str,
-            unit_index: usize,
-            target_id: &str,
+            spec_json: &str,
             selected_form: Option<String>,
             priority_json: Option<String>,
         ) -> Result<String, JsValue> {
+            let spec: readux_core::dictionary::targets::LookupQuerySpec =
+                serde_json::from_str(spec_json).map_err(js_err)?;
             let priority: Vec<String> = match priority_json.as_deref() {
                 Some(raw) if !raw.trim().is_empty() => serde_json::from_str(raw).map_err(js_err)?,
                 _ => Vec::new(),
             };
             let lookup = self
                 .inner
-                .query_plan_unit_lookup_ordered(
-                    plan_handle,
-                    unit_index,
-                    target_id,
-                    selected_form.as_deref(),
-                    &priority,
-                )
-                .map_err(js_err)?;
+                .query_target_spec(&spec, selected_form.as_deref(), &priority);
             to_json_string(&lookup)
         }
 

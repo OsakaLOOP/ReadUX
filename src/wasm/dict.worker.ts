@@ -1,9 +1,9 @@
 /// <reference lib="webworker" />
 /**
  * 专用词典与前台交互 Worker（Dict / Interactive Worker）。
- * - 独占持有 OPFS `/dicts/*.kdict` 的 `FileSystemSyncAccessHandle`，不加载 377MB UniDic，不执行后台整书分析。
- * - 持久化三层二进制侧车：`<file>.kidx.bin`、`exact-index.v1.bin`、`target-meta-warm.v1.gz`，将冷启动压至百毫秒级。
- * - 通过 `MessageChannel` 直连 Analysis Worker 池，零主线程中转地批量供给冷态缺失词 `TargetMeta`。
+ * - 独占持有 OPFS `/dicts/*.kdict` 的 `FileSystemSyncAccessHandle` 与单份单本 `<file>.kmeta.bin`。
+ * - 不加载 UniDic，不与 Analysis Worker 池建立任何元数据直连通道。
+ * - 提供 `resolve_skeletons_batch`（Stage 2 纯内存批量合并）与 `query_target_spec`（Stage 3 无状态查词）。
  */
 import initWasm, { ReaduxWasm } from "./pkg/readux_wasm.js";
 
@@ -26,27 +26,16 @@ interface MountedDictMeta {
   isFallback?: boolean;
 }
 
-interface MetaPortRequest {
-  reqId: number;
-  words: string[];
-}
-
 let wasm: ReaduxWasm | null = null;
 const opfsDictHandles = new Map<string, FileSystemSyncAccessHandle>();
 const opfsDictByBundleId = new Map<string, MountedDictMeta>();
 let rootDirHandle: FileSystemDirectoryHandle | null = null;
-let currentJointSignature = "";
-let cachedExactIndexBytes: Uint8Array | null = null;
-let cachedWarmMetaBytes: Uint8Array | null = null;
-let warmFlushTimer: ReturnType<typeof setTimeout> | null = null;
 let idleTrimTimer: ReturnType<typeof setTimeout> | null = null;
 let lastInitDictUrls: { devDictUrl: string; fallbackDictUrl: string } = {
   devDictUrl: "",
   fallbackDictUrl: "/dicts/fallback-starter.kdict",
 };
 
-const WARM_FLUSH_MIN_DIRTY = 96;
-const WARM_FLUSH_DEBOUNCE_MS = 1200;
 const IDLE_TRIM_DELAY_MS = 8000;
 const IDLE_BLOCK_CACHE_KEEP = 48;
 
@@ -116,36 +105,43 @@ function kidxFileName(kdictName: string): string {
   return `${kdictName}.kidx.bin`;
 }
 
-function scheduleWarmFlushAndIdleTrim() {
+function kmetaFileName(kdictName: string): string {
+  return `${kdictName}.kmeta.bin`;
+}
+
+function scheduleIdleTrim() {
   if (!wasm) return;
-  if (wasm.dirty_target_meta_inserts() >= WARM_FLUSH_MIN_DIRTY && warmFlushTimer === null) {
-    warmFlushTimer = setTimeout(() => {
-      warmFlushTimer = null;
-      void flushWarmMetaSnapshot();
-    }, WARM_FLUSH_DEBOUNCE_MS);
-  }
   if (idleTrimTimer !== null) clearTimeout(idleTrimTimer);
   idleTrimTimer = setTimeout(() => {
     idleTrimTimer = null;
     if (wasm) {
       wasm.trim_dict_caches(IDLE_BLOCK_CACHE_KEEP);
-      if (wasm.dirty_target_meta_inserts() > 0) {
-        void flushWarmMetaSnapshot();
-      }
     }
   }, IDLE_TRIM_DELAY_MS);
 }
 
-async function flushWarmMetaSnapshot() {
-  if (!wasm || !currentJointSignature) return;
+async function ensureSingleDictMetaLoaded(
+  dictsDir: FileSystemDirectoryHandle,
+  meta: MountedDictMeta,
+): Promise<void> {
+  if (!wasm) return;
+  const sidecarName = kmetaFileName(meta.fileName);
+  const existing = await readOpfsFileBytes(dictsDir, sidecarName);
+  if (existing && existing.byteLength > 28) {
+    try {
+      wasm.mount_kdict_meta(meta.bundle_id, existing);
+      return;
+    } catch {
+      /* 侧车损坏或版本失配，走重建 */
+    }
+  }
   try {
-    const warmBytes = wasm.export_target_meta_warm(currentJointSignature, 16384);
-    cachedWarmMetaBytes = warmBytes;
-    const root = await getReaduxOpfsRoot();
-    const dictsDir = await ensureDir(root, "dicts");
-    await writeOpfsFile(dictsDir, "target-meta-warm.v1.gz", warmBytes);
+    const built = wasm.extract_or_build_kdict_meta(meta.bundle_id);
+    if (built && built.byteLength > 28 && meta.fileSize >= 64 * 1024) {
+      await writeOpfsFile(dictsDir, sidecarName, built);
+    }
   } catch {
-    /* 忽略热身快照落盘异常 */
+    /* 兜底失败不阻塞阅读与点词 */
   }
 }
 
@@ -165,6 +161,11 @@ async function mountKdictBytesInMemory(
     isFallback,
   };
   opfsDictByBundleId.set(info.bundle_id, meta);
+  try {
+    wasm.extract_or_build_kdict_meta(info.bundle_id);
+  } catch {
+    /* ignore */
+  }
   return meta;
 }
 
@@ -206,7 +207,6 @@ async function mountOpfsDictHandle(
   };
 
   try {
-    // 优先尝试从 OPFS 二进制索引快照（.kidx.bin）秒级恢复，跳过 Zlib 解压与全部哈希/CSR 构建
     let infoJson: string | null = null;
     let loadedFromCache = false;
     if (size >= 64 * 1024) {
@@ -236,7 +236,6 @@ async function mountOpfsDictHandle(
     opfsDictHandles.set(fileName, syncHandle);
     opfsDictByBundleId.set(info.bundle_id, meta);
 
-    // 首次完整解析大型 .kdict 后，持久化 .kidx.bin 供下次冷启动秒载
     if (!loadedFromCache && size >= 64 * 1024) {
       try {
         const cacheBytes = wasm.export_kdict_index_cache(info.bundle_id, sig);
@@ -253,33 +252,11 @@ async function mountOpfsDictHandle(
   }
 }
 
-async function finalizeMountsAndLoadSidecars(dictsDir: FileSystemDirectoryHandle) {
+async function finalizeMountsAndLoadMetas(dictsDir: FileSystemDirectoryHandle) {
   if (!wasm) return;
-  const sig = computeJointSignature();
-  currentJointSignature = sig;
-
-  const existingExact = await readOpfsFileBytes(dictsDir, "exact-index.v1.bin");
-  const hitExact = wasm.finalize_dict_mounts_with_exact_index(existingExact, sig);
-  if (hitExact && existingExact) {
-    cachedExactIndexBytes = existingExact;
-  } else {
-    const exported = wasm.export_exact_index(sig);
-    cachedExactIndexBytes = exported ?? null;
-    if (exported && exported.byteLength > 0) {
-      await writeOpfsFile(dictsDir, "exact-index.v1.bin", exported);
-    }
-  }
-
-  // 加载高频词 TargetMeta 热身快照
-  cachedWarmMetaBytes = null;
-  const warmBytes = await readOpfsFileBytes(dictsDir, "target-meta-warm.v1.gz");
-  if (warmBytes && warmBytes.byteLength > 10) {
-    try {
-      wasm.load_target_meta_warm(warmBytes, sig);
-      cachedWarmMetaBytes = warmBytes;
-    } catch {
-      cachedWarmMetaBytes = null;
-    }
+  wasm.finalize_dict_mounts();
+  for (const meta of opfsDictByBundleId.values()) {
+    await ensureSingleDictMetaLoaded(dictsDir, meta);
   }
 }
 
@@ -302,7 +279,7 @@ async function fetchAndMountDictFromUrl(
     const meta = fileHandle
       ? await mountOpfsDictHandle(dictsDir, fileName, fileHandle, true, isFallback)
       : await mountKdictBytesInMemory(fileName, bytes, isFallback);
-    await finalizeMountsAndLoadSidecars(dictsDir);
+    await finalizeMountsAndLoadMetas(dictsDir);
     return meta;
   } catch {
     return null;
@@ -325,8 +302,9 @@ async function removeFallbackDictIfPresent() {
     }
     await dictsDir.removeEntry(meta.fileName).catch(() => undefined);
     await dictsDir.removeEntry(kidxFileName(meta.fileName)).catch(() => undefined);
+    await dictsDir.removeEntry(kmetaFileName(meta.fileName)).catch(() => undefined);
   }
-  await finalizeMountsAndLoadSidecars(dictsDir);
+  await finalizeMountsAndLoadMetas(dictsDir);
 }
 
 async function ensureDefaultDictMounted(params: Record<string, unknown>) {
@@ -341,25 +319,6 @@ async function ensureDefaultDictMounted(params: Record<string, unknown>) {
   await fetchAndMountDictFromUrl(fallbackUrl, "fallback-starter.kdict", true);
 }
 
-function attachMetaPort(port: MessagePort) {
-  port.onmessage = (event: MessageEvent<MetaPortRequest>) => {
-    const { reqId, words } = event.data;
-    try {
-      if (!wasm) throw new Error("Dict WASM 尚未初始化");
-      const batch = wasm.resolve_target_meta_batch(JSON.stringify(words || []));
-      scheduleWarmFlushAndIdleTrim();
-      port.postMessage({ reqId, ok: true, bytes: batch }, [batch.buffer]);
-    } catch (error) {
-      port.postMessage({
-        reqId,
-        ok: false,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  };
-  port.start();
-}
-
 async function initRuntime(params: Record<string, unknown>) {
   if (!wasm) {
     const wasmUrl = typeof params.wasmUrl === "string" ? params.wasmUrl : undefined;
@@ -371,6 +330,11 @@ async function initRuntime(params: Record<string, unknown>) {
 
   const root = await getReaduxOpfsRoot();
   const dictsDir = await ensureDir(root, "dicts");
+
+  // 清理已退役的联合路由索引与热身快照残留文件
+  await dictsDir.removeEntry("exact-index.v1.bin").catch(() => undefined);
+  await dictsDir.removeEntry("target-meta-warm.v1.gz").catch(() => undefined);
+
   const files: Array<{ name: string; handle: FileSystemFileHandle }> = [];
   const iter = (dictsDir as unknown as AsyncIterable<[string, FileSystemHandle]>)[Symbol.asyncIterator]();
   while (true) {
@@ -390,7 +354,7 @@ async function initRuntime(params: Record<string, unknown>) {
     for (const item of formalFiles) {
       await mountOpfsDictHandle(dictsDir, item.name, item.handle, true, false);
     }
-    await finalizeMountsAndLoadSidecars(dictsDir);
+    await finalizeMountsAndLoadMetas(dictsDir);
     if (fallbackFile) {
       await dictsDir.removeEntry(fallbackFile.name).catch(() => undefined);
     }
@@ -409,7 +373,7 @@ async function initRuntime(params: Record<string, unknown>) {
     if (!upgraded) {
       if (fallbackFile) {
         await mountOpfsDictHandle(dictsDir, fallbackFile.name, fallbackFile.handle, true, true);
-        await finalizeMountsAndLoadSidecars(dictsDir);
+        await finalizeMountsAndLoadMetas(dictsDir);
       } else {
         await ensureDefaultDictMounted(params);
       }
@@ -418,7 +382,8 @@ async function initRuntime(params: Record<string, unknown>) {
 
   return {
     dicts: [...opfsDictByBundleId.values()],
-    dictSignature: currentJointSignature,
+    dictSignature: computeJointSignature(),
+    readyMetaCount: wasm.ready_meta_count(),
   };
 }
 
@@ -427,27 +392,10 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
   if (!wasm) throw new Error("Dict WASM 尚未初始化");
 
   switch (method) {
-    case "attach_meta_port": {
-      const port = params.port as MessagePort | undefined;
-      if (port) attachMetaPort(port);
-      return { result: { attached: true } };
-    }
-
-    case "get_analysis_bootstrap": {
-      const exactCopy = cachedExactIndexBytes ? new Uint8Array(cachedExactIndexBytes) : null;
-      const warmCopy = cachedWarmMetaBytes ? new Uint8Array(cachedWarmMetaBytes) : null;
-      const transfer: Transferable[] = [];
-      if (exactCopy) transfer.push(exactCopy.buffer);
-      if (warmCopy) transfer.push(warmCopy.buffer);
-      return {
-        result: {
-          dictNames: [...opfsDictByBundleId.values()].map((d) => d.display_name),
-          dictSignature: currentJointSignature,
-          exactIndexBytes: exactCopy,
-          warmMetaBytes: warmCopy,
-        },
-        transfer,
-      };
+    case "resolve_skeletons_batch": {
+      const items = Array.isArray(params.items) ? params.items : [];
+      const groupsJson = wasm.resolve_skeletons_batch(JSON.stringify(items));
+      return { result: JSON.parse(groupsJson) };
     }
 
     case "upload_kdict": {
@@ -462,13 +410,14 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
       if (fileName !== "fallback-starter.kdict") {
         await removeFallbackDictIfPresent();
       } else {
-        await finalizeMountsAndLoadSidecars(dictsDir);
+        await finalizeMountsAndLoadMetas(dictsDir);
       }
       return {
         result: {
           mounted: meta,
           dicts: [...opfsDictByBundleId.values()],
-          dictSignature: currentJointSignature,
+          dictSignature: computeJointSignature(),
+          readyMetaCount: wasm.ready_meta_count(),
         },
       };
     }
@@ -485,7 +434,8 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
         result: {
           mounted,
           dicts: [...opfsDictByBundleId.values()],
-          dictSignature: currentJointSignature,
+          dictSignature: computeJointSignature(),
+          readyMetaCount: wasm.ready_meta_count(),
         },
       };
     }
@@ -505,17 +455,29 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
         }
         await dictsDir.removeEntry(meta.fileName).catch(() => undefined);
         await dictsDir.removeEntry(kidxFileName(meta.fileName)).catch(() => undefined);
+        await dictsDir.removeEntry(kmetaFileName(meta.fileName)).catch(() => undefined);
       }
       if (opfsDictByBundleId.size === 0) {
         await ensureDefaultDictMounted({});
       } else {
-        await finalizeMountsAndLoadSidecars(dictsDir);
+        await finalizeMountsAndLoadMetas(dictsDir);
       }
       return {
         result: {
           dicts: [...opfsDictByBundleId.values()],
-          dictSignature: currentJointSignature,
+          dictSignature: computeJointSignature(),
+          readyMetaCount: wasm.ready_meta_count(),
         },
+      };
+    }
+
+    case "query_target_spec": {
+      const specJson = JSON.stringify(params.spec);
+      const selectedForm = typeof params.selectedForm === "string" ? params.selectedForm : null;
+      const priorityJson = Array.isArray(params.priority) ? JSON.stringify(params.priority) : null;
+      scheduleIdleTrim();
+      return {
+        result: JSON.parse(wasm.query_target_spec(specJson, selectedForm, priorityJson)),
       };
     }
 
@@ -523,6 +485,7 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
       const targetJson = JSON.stringify(params.target);
       const selectedForm = typeof params.selectedForm === "string" ? params.selectedForm : null;
       const priorityJson = Array.isArray(params.priority) ? JSON.stringify(params.priority) : null;
+      scheduleIdleTrim();
       return {
         result: JSON.parse(wasm.query_target_lookup(targetJson, selectedForm, priorityJson)),
       };
@@ -532,18 +495,15 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
       const word = String(params.word || "");
       const selectedForm = typeof params.selectedForm === "string" ? params.selectedForm : null;
       const priorityJson = Array.isArray(params.priority) ? JSON.stringify(params.priority) : null;
+      scheduleIdleTrim();
       return {
         result: JSON.parse(wasm.search(word, selectedForm, priorityJson)),
       };
     }
 
     case "load_dict_entry": {
+      scheduleIdleTrim();
       return { result: JSON.parse(wasm.load_dict_entry(String(params.entryKey))) };
-    }
-
-    case "flush_warm_cache": {
-      await flushWarmMetaSnapshot();
-      return { result: { flushed: true } };
     }
 
     default:

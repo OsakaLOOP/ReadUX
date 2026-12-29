@@ -1,10 +1,8 @@
 /// <reference lib="webworker" />
 /**
  * 轻量化并行分析 Worker（Analysis Worker）。
- * - 不挂载 `.kdict` 与 OPFS 词典排他句柄，仅常驻轻量 `ExactExistenceIndex` + `TargetMetaCache`（~20MB），
- *   可同时运行 2–3 个实例并行处理文档单元以接近桌面多核吞吐。
- * - 热态零跨线程通信直接完成单元分析；冷态新词通过直连 `MessagePort` 向 Dict Worker 批量拉取紧凑二进制元数据。
- * - 仅主分析实例（`allowUnidic: true`）负责后台按需加载 UniDic，避免多实例重复加载 360MB `.dic`。
+ * - 100% 脱离词典与 `.kmeta` 索引，单阶段纯闭包产出 `{ document, skeleton }`。
+ * - 仅主分析实例（`index === 0`）负责后台按需加载 UniDic，避免多实例重复加载 `.dic`。
  */
 import initWasm, { ReaduxWasm } from "./pkg/readux_wasm.js";
 
@@ -14,18 +12,8 @@ interface RpcRequest {
   params: Record<string, unknown>;
 }
 
-interface MetaPortResponse {
-  reqId: number;
-  ok: boolean;
-  bytes?: Uint8Array;
-  error?: string;
-}
-
 let wasm: ReaduxWasm | null = null;
 let rootDirHandle: FileSystemDirectoryHandle | null = null;
-let dictPort: MessagePort | null = null;
-let metaReqSeq = 0;
-const pendingMetaReqs = new Map<number, { resolve: (b: Uint8Array) => void; reject: (e: Error) => void }>();
 let cachedUnidicState: { cwj: boolean; csj: boolean } = { cwj: false, csj: false };
 
 async function ensureDir(parent: FileSystemDirectoryHandle, name: string): Promise<FileSystemDirectoryHandle> {
@@ -52,33 +40,6 @@ async function writeOpfsFile(dir: FileSystemDirectoryHandle, fileName: string, b
   } finally {
     syncHandle.close();
   }
-}
-
-function attachDictPort(port: MessagePort) {
-  if (dictPort) {
-    dictPort.close();
-  }
-  dictPort = port;
-  port.onmessage = (event: MessageEvent<MetaPortResponse>) => {
-    const { reqId, ok, bytes, error } = event.data;
-    const entry = pendingMetaReqs.get(reqId);
-    if (!entry) return;
-    pendingMetaReqs.delete(reqId);
-    if (ok && bytes) entry.resolve(bytes);
-    else entry.reject(new Error(error || "词典元数据拉取失败"));
-  };
-  port.start();
-}
-
-function requestTargetMetaFromDict(words: string[]): Promise<Uint8Array> {
-  if (!dictPort) {
-    return Promise.resolve(new Uint8Array(0));
-  }
-  const reqId = ++metaReqSeq;
-  return new Promise<Uint8Array>((resolve, reject) => {
-    pendingMetaReqs.set(reqId, { resolve, reject });
-    dictPort!.postMessage({ reqId, words });
-  });
 }
 
 async function detectCachedUnidicRegisters() {
@@ -132,9 +93,6 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
       await initWasm(wasmUrl);
       wasm = new ReaduxWasm();
     }
-    if (params.dictPort) {
-      attachDictPort(params.dictPort as MessagePort);
-    }
     if (params.detectUnidic) {
       await detectCachedUnidicRegisters();
     }
@@ -149,34 +107,6 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
   if (!wasm) throw new Error("Analysis WASM 尚未初始化");
 
   switch (method) {
-    case "attach_dict_port": {
-      if (params.dictPort) {
-        attachDictPort(params.dictPort as MessagePort);
-      }
-      return { result: { attached: true } };
-    }
-
-    case "configure_dict_snapshot": {
-      const dictNames = Array.isArray(params.dictNames) ? (params.dictNames as string[]) : [];
-      const dictSignature = typeof params.dictSignature === "string" ? params.dictSignature : "";
-      const exactIndexBytes = params.exactIndexBytes instanceof Uint8Array ? params.exactIndexBytes : null;
-      const warmMetaBytes = params.warmMetaBytes instanceof Uint8Array ? params.warmMetaBytes : null;
-      const indexedKeys = wasm.configure_light_target_source(
-        JSON.stringify(dictNames),
-        exactIndexBytes,
-        dictSignature || null,
-      );
-      let warmed = 0;
-      if (warmMetaBytes && warmMetaBytes.byteLength > 10 && dictSignature) {
-        try {
-          warmed = wasm.load_light_target_meta_warm(warmMetaBytes, dictSignature);
-        } catch {
-          warmed = 0;
-        }
-      }
-      return { result: { indexedKeys, warmed } };
-    }
-
     case "ensure_cached_unidic": {
       const register = params.register === "csj" ? "csj" : "cwj";
       const loaded = await ensureCachedUnidicLoaded(register);
@@ -303,24 +233,14 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
         params.frozenUnidicBytes instanceof Uint8Array ? params.frozenUnidicBytes : null;
       const frozenExternalBytes =
         params.frozenExternalBytes instanceof Uint8Array ? params.frozenExternalBytes : null;
-
-      const stepRaw = wasm.begin_plan_unit_analysis(
+      const raw = wasm.analyze_plan_unit_skeleton(
         planHandle,
         unitIndex,
         frozenUnidicBytes,
         frozenExternalBytes,
         null,
       );
-      const step = JSON.parse(stepRaw) as
-        | { status: "ready"; bundle: unknown }
-        | { status: "need_meta"; token: number; missing_words: string[] };
-
-      if (step.status === "ready") {
-        return { result: step.bundle };
-      }
-      const metaBatch = await requestTargetMetaFromDict(step.missing_words);
-      const finalRaw = wasm.finish_plan_unit_analysis(step.token, metaBatch);
-      return { result: JSON.parse(finalRaw) };
+      return { result: JSON.parse(raw) };
     }
 
     case "analyze_selection": {

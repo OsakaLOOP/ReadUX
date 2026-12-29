@@ -14,6 +14,7 @@ import {
   buildSessionSnapshot,
   flushBackgroundBatch,
   loadSessionRange,
+  resolveLookupsForUnits,
   scheduleSessionPump,
 } from "./sessionManager";
 import {
@@ -403,15 +404,24 @@ export async function webReaderRequest(command: string, payload: Record<string, 
   }
 }
 
-function findTargetInUnitLookup(lookup: unknown, targetId: string): { matrix_request?: unknown } | null {
+function findTargetInUnitLookup(
+  lookup: unknown,
+  targetId: string,
+): {
+  surface?: string;
+  lookup_forms?: unknown[];
+  pos?: unknown;
+  queryable?: boolean;
+  matrix_request?: { observed_form?: string; lookup_forms?: unknown[]; pos_constraints?: unknown };
+} | null {
   if (!lookup || typeof lookup !== "object") return null;
   const group = lookup as {
-    outer_targets?: Array<{ id?: string; matrix_request?: unknown }>;
-    inner_targets?: Array<{ id?: string; matrix_request?: unknown }>;
+    outer_targets?: Array<Record<string, unknown>>;
+    inner_targets?: Array<Record<string, unknown>>;
   };
   return (
-    group.outer_targets?.find((t) => t.id === targetId) ??
-    group.inner_targets?.find((t) => t.id === targetId) ??
+    (group.outer_targets?.find((t) => t.id === targetId) as never) ??
+    (group.inner_targets?.find((t) => t.id === targetId) as never) ??
     null
   );
 }
@@ -434,6 +444,21 @@ export async function webNlpRequest(request: Record<string, unknown>): Promise<u
   if (command === "query_entry") {
     return callSlot<DictEntry[]>(webWasmRuntime.dictSlot!, "load_dict_entry", {
       entryKey: String(request.entry_key || ""),
+    });
+  }
+
+  if (command === "query_target_spec") {
+    const priority = Array.isArray(request.dictionary_order) && request.dictionary_order.length > 0
+      ? request.dictionary_order
+      : getSavedDictionaryOrder();
+    return callSlot<DictionaryLookup>(webWasmRuntime.dictSlot!, "query_target_spec", {
+      spec: {
+        observed_form: String(request.observed_form || ""),
+        lookup_forms: Array.isArray(request.lookup_forms) ? request.lookup_forms : [],
+        pos: request.pos ?? null,
+      },
+      selectedForm: typeof request.selected_form === "string" ? request.selected_form : null,
+      priority,
     });
   }
 
@@ -488,6 +513,7 @@ export async function webNlpRequest(request: Record<string, unknown>): Promise<u
       fingerprints: [],
       frozenHits: new Map(),
       units: new Map(),
+      skeletons: new Map(),
       unitTiers: new Map(),
       inflightUnits: new Map(),
       workerPlanHandles: new Map([[primarySlot.index, prep.planHandle]]),
@@ -567,20 +593,33 @@ export async function webNlpRequest(request: Record<string, unknown>): Promise<u
     case "query_lookup_document": {
       const uid = String(request.unit_id);
       let unit = session.units.get(uid);
-      if (!unit?.lookup) {
+      if (!unit) {
         unit = await analyzeUnitForSession(session, uid);
+      }
+      if (!unit?.lookup && session.skeletons.has(uid)) {
+        const resolved = await resolveLookupsForUnits(session, [uid]);
+        const lookup = resolved.get(uid);
+        if (lookup && unit) {
+          unit = { ...unit, lookup, lookup_revision: (unit.lookup_revision ?? 0) + 1 };
+          session.units.set(uid, unit);
+        }
       }
       if (!unit?.lookup) throw new Error("该单元尚未完成词典目标构建");
       const targetId = String(request.target_id);
       const selectedForm = typeof request.selected_form === "string" ? request.selected_form : null;
       const priority = getSavedDictionaryOrder();
       const target = findTargetInUnitLookup(unit.lookup, targetId);
-      if (!target?.matrix_request) {
+      if (!target || (!target.queryable && !target.matrix_request)) {
         throw new Error("查词目标引用无效");
       }
-      // 直接向专用 Dict Worker 发起单目标查词，彻底与后台分析隔离
-      return callSlot<DictionaryLookup>(webWasmRuntime.dictSlot!, "query_target_lookup", {
-        target,
+      const spec = {
+        observed_form: target.matrix_request?.observed_form || target.surface || "",
+        lookup_forms:
+          (target.matrix_request?.lookup_forms?.length ? target.matrix_request.lookup_forms : target.lookup_forms) ?? [],
+        pos: target.matrix_request?.pos_constraints ?? target.pos ?? null,
+      };
+      return callSlot<DictionaryLookup>(webWasmRuntime.dictSlot!, "query_target_spec", {
+        spec,
         selectedForm,
         priority,
       });

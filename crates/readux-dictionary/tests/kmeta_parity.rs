@@ -7,7 +7,6 @@
 #[cfg(feature = "desktop")]
 mod desktop_parity {
     use readux_dictionary::dictionary::{
-        exact_index::ExactExistenceIndex,
         lookup::DictionaryEngine,
         lookup_state,
         meta_index::{check_form_across_metas, DictMetaIndex},
@@ -160,34 +159,26 @@ mod desktop_parity {
         let engine = DictionaryEngine::new(&dir).expect("DictionaryEngine::new");
         let legacy_meta = engine.lookup_target_metadata_batch(&sample_words);
 
-        // 1. 路由位图对拍（对比 exact-index.v1.bin）
-        let exact_path = dir.join("exact-index.v1.bin");
-        if exact_path.is_file() {
-            let exact_bytes = std::fs::read(&exact_path).unwrap();
-            let sig_len = u32::from_le_bytes(exact_bytes[8..12].try_into().unwrap()) as usize;
-            let sig = std::str::from_utf8(&exact_bytes[12..12 + sig_len]).unwrap();
-            let exact = ExactExistenceIndex::from_bytes(&exact_bytes, sig).unwrap();
-            let mut route_mismatch = 0usize;
-            for w in &sample_words {
-                let norm = normalize_form(w);
-                let em = exact.route(w, &norm);
-                for (i, meta) in metas.iter().enumerate() {
-                    let r = meta.route(w, &norm);
-                    if r.has_direct_key != em.has_direct_key(i)
-                        || r.has_direct_headword != em.has_direct_headword(i)
-                        || r.has_alias != em.has_alias(i)
-                    {
-                        route_mismatch += 1;
-                        if route_mismatch <= 10 {
-                            println!("ROUTE MISMATCH db={i} word={w} norm={norm} new={r:?} old=({},{},{})",
-                                em.has_direct_key(i), em.has_direct_headword(i), em.has_alias(i));
-                        }
-                    }
+        // 1. 路由位图对拍（对比 DictionaryEngine::contains_exact_batch）
+        let exact_hits = engine.contains_exact_batch(&sample_words);
+        let mut route_mismatch = 0usize;
+        for w in &sample_words {
+            let norm = normalize_form(w);
+            let got = metas.iter().any(|meta| meta.route(w, &norm).any());
+            let want = exact_hits.contains(w);
+            if got != want {
+                route_mismatch += 1;
+                if route_mismatch <= 10 {
+                    println!("ROUTE MISMATCH word={w} norm={norm} got={got} want={want}");
                 }
             }
-            assert_eq!(route_mismatch, 0, "路由位图存在 {route_mismatch} 处不一致");
-            println!("ROUTE PARITY: 0 mismatches across {} words x {} dicts", sample_words.len(), metas.len());
         }
+        assert_eq!(route_mismatch, 0, "路由位图存在 {route_mismatch} 处不一致");
+        println!(
+            "ROUTE PARITY: 0 mismatches across {} words x {} dicts",
+            sample_words.len(),
+            metas.len()
+        );
 
         // 2. Stage 2 Check(form, reading) 对拍（同时对比 KdictEngine 与 SQLite legacy）
         let kdict_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/dict-sources");

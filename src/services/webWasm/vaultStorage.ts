@@ -56,6 +56,7 @@ interface PendingUnitWrite {
   usedExternal: boolean;
   accessedAt: number;
   unit: UnitUpdate;
+  skeleton?: unknown;
 }
 const pendingIdbWrites = new Map<string, PendingUnitWrite>();
 let idbFlushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -133,7 +134,7 @@ export function currentDictSignature(): string {
 }
 
 export function buildUnitCacheKey(identity: UnitIdentityDto): string {
-  return `${UNIT_CACHE_SCHEMA}|${identity.text_sha256}|${identity.routing_digest}|${currentDictSignature()}`;
+  return `${UNIT_CACHE_SCHEMA}|${identity.text_sha256}|${identity.routing_digest}`;
 }
 
 function isCachedUnitCompatible(record: { unidicTier: UnidicTier }): boolean {
@@ -142,14 +143,29 @@ function isCachedUnitCompatible(record: { unidicTier: UnidicTier }): boolean {
   return true;
 }
 
-async function decodeCachedUnitRecord(record: CachedUnitRecord): Promise<UnitUpdate | null> {
-  if (record.gzipPayload) {
-    return gzipDecodeJson<UnitUpdate>(record.gzipPayload);
-  }
-  return record.unit ?? null;
+interface EncodedUnitPayload {
+  unit: UnitUpdate;
+  skeleton?: unknown;
 }
 
-export async function idbGetUnitCache(cacheKey: string): Promise<{ record: CachedUnitRecord; unit: UnitUpdate } | undefined> {
+async function decodeCachedUnitRecord(
+  record: CachedUnitRecord,
+): Promise<{ unit: UnitUpdate; skeleton?: unknown } | null> {
+  if (record.gzipPayload) {
+    const decoded = await gzipDecodeJson<EncodedUnitPayload | UnitUpdate>(record.gzipPayload);
+    if (!decoded) return null;
+    if ("unit" in decoded && decoded.unit && typeof decoded.unit === "object") {
+      return { unit: decoded.unit, skeleton: decoded.skeleton };
+    }
+    return { unit: decoded as UnitUpdate, skeleton: record.skeleton };
+  }
+  if (!record.unit) return null;
+  return { unit: record.unit, skeleton: record.skeleton };
+}
+
+export async function idbGetUnitCache(
+  cacheKey: string,
+): Promise<{ record: CachedUnitRecord; unit: UnitUpdate; skeleton?: unknown } | undefined> {
   const pending = pendingIdbWrites.get(cacheKey);
   if (pending) {
     return {
@@ -160,6 +176,7 @@ export async function idbGetUnitCache(cacheKey: string): Promise<{ record: Cache
         accessedAt: pending.accessedAt,
       },
       unit: pending.unit,
+      skeleton: pending.skeleton,
     };
   }
   try {
@@ -173,9 +190,9 @@ export async function idbGetUnitCache(cacheKey: string): Promise<{ record: Cache
       req.onerror = () => resolve(undefined);
     });
     if (!record || !isCachedUnitCompatible(record)) return undefined;
-    const unit = await decodeCachedUnitRecord(record);
-    if (!unit) return undefined;
-    return { record, unit };
+    const decoded = await decodeCachedUnitRecord(record);
+    if (!decoded) return undefined;
+    return { record, unit: decoded.unit, skeleton: decoded.skeleton };
   } catch {
     return undefined;
   }
@@ -183,8 +200,8 @@ export async function idbGetUnitCache(cacheKey: string): Promise<{ record: Cache
 
 export async function idbGetUnitCacheBatch(
   cacheKeys: string[],
-): Promise<Map<string, { record: CachedUnitRecord; unit: UnitUpdate }>> {
-  const out = new Map<string, { record: CachedUnitRecord; unit: UnitUpdate }>();
+): Promise<Map<string, { record: CachedUnitRecord; unit: UnitUpdate; skeleton?: unknown }>> {
+  const out = new Map<string, { record: CachedUnitRecord; unit: UnitUpdate; skeleton?: unknown }>();
   if (cacheKeys.length === 0) return out;
   const needDb: string[] = [];
   for (const k of cacheKeys) {
@@ -198,6 +215,7 @@ export async function idbGetUnitCacheBatch(
           accessedAt: pending.accessedAt,
         },
         unit: pending.unit,
+        skeleton: pending.skeleton,
       });
     } else {
       needDb.push(k);
@@ -225,8 +243,8 @@ export async function idbGetUnitCacheBatch(
     });
     const decoded = await Promise.all(
       rawRecords.map(async ([k, rec]) => {
-        const unit = await decodeCachedUnitRecord(rec);
-        return unit ? ([k, { record: rec, unit }] as const) : null;
+        const item = await decodeCachedUnitRecord(rec);
+        return item ? ([k, { record: rec, unit: item.unit, skeleton: item.skeleton }] as const) : null;
       }),
     );
     for (const item of decoded) {
@@ -300,7 +318,10 @@ export async function flushPendingIdbWrites(): Promise<void> {
       }
       const encoded: CachedUnitRecord[] = await Promise.all(
         batch.map(async (item) => {
-          const gzipPayload = await gzipEncodeJson(item.unit);
+          // 缓存层仅落盘闭包产物（document + skeleton），不持久化词典合并结果 lookup。
+          const slimUnit: UnitUpdate = { ...item.unit, lookup: null };
+          const payload: EncodedUnitPayload = { unit: slimUnit, skeleton: item.skeleton };
+          const gzipPayload = await gzipEncodeJson(payload);
           if (gzipPayload) {
             return {
               cacheKey: item.cacheKey,
@@ -315,7 +336,8 @@ export async function flushPendingIdbWrites(): Promise<void> {
             unidicTier: item.unidicTier,
             usedExternal: item.usedExternal,
             accessedAt: item.accessedAt,
-            unit: item.unit,
+            unit: slimUnit,
+            skeleton: item.skeleton,
           };
         }),
       );

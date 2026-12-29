@@ -3,7 +3,6 @@ pub mod aggregate;
 pub mod bubble_html;
 #[cfg(feature = "desktop")]
 pub mod bundle;
-pub mod exact_index;
 pub use readux_import::html;
 pub mod kdict;
 #[cfg(feature = "desktop")]

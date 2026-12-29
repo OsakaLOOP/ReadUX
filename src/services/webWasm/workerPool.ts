@@ -17,22 +17,12 @@ if (typeof window !== "undefined") {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") {
       void flushPendingIdbWrites();
-      if (webWasmRuntime.dictSlot?.ready) {
-        void callSlot(webWasmRuntime.dictSlot, "flush_warm_cache").catch(() => undefined);
-      }
     }
   });
 }
 
-
-function resetActiveSessions() {
-  for (const session of webWasmRuntime.sessions.values()) {
-    session.units.clear();
-    session.unitTiers.clear();
-    if (!session.paused && !session.closed) {
-      webWasmRuntime.scheduleSessionPumpHook?.(session);
-    }
-  }
+function notifyDictOverlayChanged() {
+  void webWasmRuntime.refreshActiveSessionsLookupHook?.();
 }
 
 function computeAnalysisPoolSize(): number {
@@ -113,38 +103,6 @@ function ensureWorkersSpawned() {
   }
 }
 
-async function syncDictBootstrapToAnalysisPool(): Promise<void> {
-  if (!webWasmRuntime.dictSlot || webWasmRuntime.analysisSlots.length === 0) return;
-  const bootstrap = await callSlot<{
-    dictNames: string[];
-    dictSignature: string;
-    exactIndexBytes: Uint8Array | null;
-    warmMetaBytes: Uint8Array | null;
-  }>(webWasmRuntime.dictSlot, "get_analysis_bootstrap");
-
-  webWasmRuntime.currentDictSignatureStr = bootstrap.dictSignature || currentDictSignature();
-  await Promise.all(
-    webWasmRuntime.analysisSlots.map((slot) => {
-      const exactCopy = bootstrap.exactIndexBytes ? new Uint8Array(bootstrap.exactIndexBytes) : null;
-      const warmCopy = bootstrap.warmMetaBytes ? new Uint8Array(bootstrap.warmMetaBytes) : null;
-      const transfer: Transferable[] = [];
-      if (exactCopy) transfer.push(exactCopy.buffer);
-      if (warmCopy) transfer.push(warmCopy.buffer);
-      return callSlot(
-        slot,
-        "configure_dict_snapshot",
-        {
-          dictNames: bootstrap.dictNames,
-          dictSignature: bootstrap.dictSignature,
-          exactIndexBytes: exactCopy,
-          warmMetaBytes: warmCopy,
-        },
-        transfer,
-      );
-    }),
-  );
-}
-
 export async function ensureWasmReady() {
   if (!webWasmRuntime.runtimeReadyPromise) {
     ensureWorkersSpawned();
@@ -155,26 +113,21 @@ export async function ensureWasmReady() {
       : undefined;
 
     webWasmRuntime.runtimeReadyPromise = (async () => {
-      // 并行初始化 Dict Worker 与所有 Analysis Worker，并建立点对点 MessageChannel 直连端口
+      // 并行初始化 Dict Worker 与纯闭包 Analysis Worker 池，零跨 Worker 通道耦合
       const dictInitPromise = callSlot<{ dicts: WebMountedDict[]; dictSignature: string }>(webWasmRuntime.dictSlot!, "init", {
         fallbackDictUrl,
         devDictUrl,
       });
 
-      const analysisInitPromises = webWasmRuntime.analysisSlots.map((slot) => {
-        const channel = new MessageChannel();
-        const attachDictPromise = dictInitPromise.then(() =>
-          callSlot(webWasmRuntime.dictSlot!, "attach_meta_port", { port: channel.port1 }, [channel.port1]),
-        );
-        const initSlotPromise = callSlot<{
+      const analysisInitPromises = webWasmRuntime.analysisSlots.map((slot) =>
+        callSlot<{
           status: { unidic_cwj_loaded: boolean; unidic_csj_loaded: boolean };
           cachedUnidic?: { cwj: boolean; csj: boolean };
-        }>(slot, "init", { dictPort: channel.port2, detectUnidic: slot.index === 0 }, [channel.port2]);
-        return Promise.all([attachDictPromise, initSlotPromise]).then(([, res]) => {
+        }>(slot, "init", { detectUnidic: slot.index === 0 }).then((res) => {
           slot.ready = true;
           return res;
-        });
-      });
+        }),
+      );
 
       const [dictRes, analysisResults] = await Promise.all([
         dictInitPromise,
@@ -190,7 +143,6 @@ export async function ensureWasmReady() {
         if (primaryRes.cachedUnidic) webWasmRuntime.cachedUnidicInOpfs = primaryRes.cachedUnidic;
       }
 
-      await syncDictBootstrapToAnalysisPool();
       notifyListeners();
       return {
         status: webWasmRuntime.runtimeStatusCache,
@@ -316,8 +268,7 @@ export async function mountDevKdict(name: string): Promise<WebMountedDict[]> {
   );
   webWasmRuntime.mountedDictsCache = res.dicts;
   webWasmRuntime.currentDictSignatureStr = res.dictSignature || currentDictSignature();
-  await syncDictBootstrapToAnalysisPool();
-  resetActiveSessions();
+  notifyDictOverlayChanged();
   notifyListeners();
   return res.dicts;
 }
@@ -334,8 +285,7 @@ export async function uploadKdictFile(file: File): Promise<WebMountedDict[]> {
   );
   webWasmRuntime.mountedDictsCache = res.dicts;
   webWasmRuntime.currentDictSignatureStr = res.dictSignature || currentDictSignature();
-  await syncDictBootstrapToAnalysisPool();
-  resetActiveSessions();
+  notifyDictOverlayChanged();
   notifyListeners();
   return res.dicts;
 }
@@ -347,8 +297,7 @@ export async function unmountKdict(bundleId: string): Promise<WebMountedDict[]> 
   });
   webWasmRuntime.mountedDictsCache = res.dicts;
   webWasmRuntime.currentDictSignatureStr = res.dictSignature || currentDictSignature();
-  await syncDictBootstrapToAnalysisPool();
-  resetActiveSessions();
+  notifyDictOverlayChanged();
   notifyListeners();
   return res.dicts;
 }

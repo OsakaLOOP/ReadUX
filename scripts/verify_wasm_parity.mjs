@@ -103,7 +103,12 @@ for (const dictFile of ["daijirin.kdict", "shogakukan.kdict", "crown.kdict"]) {
 }
 const tIdx0 = performance.now();
 wasm.finalize_dict_mounts();
-console.log(`[Dict OPFS] 联合 ExactExistenceIndex (RDXEX001) 构建耗时: ${(performance.now() - tIdx0).toFixed(2)} ms`);
+for (const dictInfo of [starterMount.info]) {
+  wasm.extract_or_build_kdict_meta(dictInfo.bundle_id);
+}
+console.log(
+  `[Dict OPFS] 单本 DictMetaIndex (RDXKMT01) 挂载完成: ready=${wasm.ready_meta_count()}, 耗时 ${(performance.now() - tIdx0).toFixed(2)} ms`,
+);
 
 const FIELD_NAMES = [
   "pos1", "pos2", "pos3", "pos4", "cType", "cForm", "lForm", "lemma", "orth", "pron", "orthBase",
@@ -172,42 +177,54 @@ const lookupResult = JSON.parse(
 );
 assert.ok(lookupResult.entries.length >= 1, "应从 OPFS .kdict 返回至少一条释义");
 
-// 3b. 测试 open_plan + analyze_plan_unit 裁剪投影与 Worker 内查词缓存（query_plan_unit_lookup）
+// 3b. 测试 open_plan + analyze_plan_unit_skeleton + resolve_skeletons_batch + query_target_spec
 const openedPlan = JSON.parse(wasm.open_plan("parity-doc", sampleSentence, null));
-const slimUnitRaw = wasm.analyze_plan_unit(
+const skelRaw = wasm.analyze_plan_unit_skeleton(
   openedPlan.plan_handle,
   0,
   null,
   null,
   JSON.stringify(syntheticSource),
 );
-const slimUnit = JSON.parse(slimUnitRaw);
-assert.equal(slimUnit.document.structure_graph.entities.length, 0, "裁剪投影应清理 structure_graph");
-assert.equal(slimUnit.lookup.candidate_targets.length, 0, "裁剪投影应清理 candidate_targets");
-const slimReadTarget = slimUnit.lookup.outer_targets.find((t) => t.surface === "食べる");
-assert.ok(slimReadTarget, "裁剪后仍应保留『食べる』目标");
-assert.equal(slimReadTarget.matrix_request.lookup_forms.length, 0, "裁剪后应清理 matrix_request.lookup_forms");
-const cachedLookupResult = JSON.parse(
-  wasm.query_plan_unit_lookup(openedPlan.plan_handle, 0, slimReadTarget.id, null, null),
+const skelUnit = JSON.parse(skelRaw);
+assert.equal(skelUnit.document.structure_graph.entities.length, 0, "裁剪投影应清理 structure_graph");
+assert.equal(skelUnit.skeleton.schema, "readux.lookup-skeleton.v1", "骨架 schema 应匹配");
+assert.ok(skelUnit.skeleton.candidates.length > 0, "骨架应包含候选集");
+
+const tResolve0 = performance.now();
+const resolvedGroups = JSON.parse(
+  wasm.resolve_skeletons_batch(
+    JSON.stringify([{ skeleton: skelUnit.skeleton, anchor_range: [0, sampleSentence.length] }]),
+  ),
 );
-assert.equal(
-  cachedLookupResult.entries.length,
-  lookupResult.entries.length,
-  "Worker 内缓存查词结果条目数应与完整查询一致",
-);
+const resolveMs = performance.now() - tResolve0;
+const resolvedGroup = resolvedGroups[0];
+assert.equal(resolvedGroup.candidate_targets, undefined, "生产路径不应携带 candidate_targets");
+const slimReadTarget = resolvedGroup.outer_targets.find((t) => t.surface === "食べる");
+assert.ok(slimReadTarget, "精简目标仍应保留『食べる』");
+assert.equal(slimReadTarget.matrix_request, undefined, "生产路径不应携带 matrix_request");
+assert.equal(slimReadTarget.queryable, true, "实词目标 queryable 应为 true");
 wasm.close_plan(openedPlan.plan_handle);
 
-const targetFallbackResult = JSON.parse(
-  wasm.query_target_lookup(JSON.stringify(slimReadTarget), null, null),
+const specLookupResult = JSON.parse(
+  wasm.query_target_spec(
+    JSON.stringify({
+      observed_form: slimReadTarget.surface,
+      lookup_forms: slimReadTarget.lookup_forms,
+      pos: slimReadTarget.pos ?? null,
+    }),
+    null,
+    null,
+  ),
 );
 assert.equal(
-  targetFallbackResult.entries.length,
+  specLookupResult.entries.length,
   lookupResult.entries.length,
-  "缓存单元水合后单目标重建查词结果应与完整查询一致",
+  "无状态 query_target_spec 结果条目数应与完整查询一致",
 );
 
 console.log(
-  `[WASM Analysis & Dict] 命中词典: ${lookupResult.dictionary_names.join(", ")}; 返回条目数=${lookupResult.entries.length}; 裁剪单单元载荷=${slimUnitRaw.length} B`,
+  `[WASM Analysis & Dict] 命中词典: ${lookupResult.dictionary_names.join(", ")}; 返回条目数=${lookupResult.entries.length}; 闭包载荷=${skelRaw.length} B; Stage2合并=${resolveMs.toFixed(2)} ms`,
 );
 
 // 4. 性能基准测试

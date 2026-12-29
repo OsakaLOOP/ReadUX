@@ -14,7 +14,7 @@ export interface UnitUpdate {
   unit_id: string; stage: 'pending' | 'processing' | 'complete' | 'failed';
   analysis_complete: boolean;
   analysis_runs: number; cache_reads: number;
-  artifact_revision: number; document: UnifiedDocument | null;
+  artifact_revision: number; lookup_revision?: number; document: UnifiedDocument | null;
   lookup: unknown | null;
   cache_hit: boolean;
   providers: { id: string; status: string; error?: string; cache_hit?: boolean }[];
@@ -100,9 +100,18 @@ function mergeStep(state: DocumentSession, update: DocumentUpdate, ownsUnits: bo
       && prev?.stage === 'complete'
       && prev.artifact_revision === unit.artifact_revision;
     if (sameArtifact && !unit.document && prev.document) {
-      nextUnits[unit.unit_id] = { ...unit, document: prev.document, lookup: unit.lookup ?? prev.lookup };
+      nextUnits[unit.unit_id] = {
+        ...unit,
+        document: prev.document,
+        lookup: unit.lookup ?? prev.lookup,
+        lookup_revision: unit.lookup_revision ?? prev.lookup_revision,
+      };
     } else if (sameArtifact && unit.document && !unit.lookup && prev.lookup) {
-      nextUnits[unit.unit_id] = { ...unit, lookup: prev.lookup };
+      nextUnits[unit.unit_id] = {
+        ...unit,
+        lookup: prev.lookup,
+        lookup_revision: unit.lookup_revision ?? prev.lookup_revision,
+      };
     } else {
       nextUnits[unit.unit_id] = unit;
     }

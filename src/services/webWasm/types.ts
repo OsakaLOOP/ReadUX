@@ -121,10 +121,11 @@ export interface CachedUnitRecord {
   unidicTier: UnidicTier;
   usedExternal: boolean;
   accessedAt: number;
-  /** v3 紧凑 Gzip 二进制载荷（~160–210 KB/单元） */
+  /** v4 紧凑 Gzip 二进制载荷（仅含 document + skeleton，脱离词典） */
   gzipPayload?: ArrayBuffer;
   /** 兼容旧版未压缩记录 */
   unit?: UnitUpdate;
+  skeleton?: unknown;
 }
 
 export interface WebSession {
@@ -139,6 +140,7 @@ export interface WebSession {
   fingerprints: ParagraphFingerprintDto[];
   frozenHits: Map<string, FrozenShaBucketEntry>;
   units: Map<string, UnitUpdate>;
+  skeletons: Map<string, unknown>;
   unitTiers: Map<string, UnidicTier>;
   inflightUnits: Map<string, Promise<UnitUpdate>>;
   workerPlanHandles: Map<number, string>;
@@ -157,7 +159,7 @@ export const DB_NAME = "readux-web-vault.v1";
 export const DB_VERSION = 2;
 export const BOOK_STORE = "books";
 export const UNIT_CACHE_STORE = "unit_cache";
-export const UNIT_CACHE_SCHEMA = "wasm-unit-slim.v3";
+export const UNIT_CACHE_SCHEMA = "wasm-unit-slim.v4";
 export const UNIT_CACHE_MAX_ENTRIES = 2500;
 export const STATE_STORAGE_KEY = "readux.web-wasm-state.v1";
 export const BG_PUSH_BATCH_SIZE = 4;

@@ -11,7 +11,6 @@ use self::meta_cache::{
     DefinitionBlockCache, DictionaryDatabase, MatrixCache, PresentationCache, RawEntry,
     SQL_EXACT_HEADWORD, SQL_KEY_LOOKUP,
 };
-use crate::dictionary::exact_index::ExactRouteMask;
 use crate::dictionary::meta_index::{DictMetaIndex, DictRouteFlags};
 use crate::dictionary::model::{
     DictEntry, DictionaryEntryPreview, DictionaryEntryRef, DictionaryLookup,
@@ -881,10 +880,6 @@ impl DictionaryLookupBackend for DictionaryEngine {
 
     fn dict_count(&self) -> usize {
         self.databases.len()
-    }
-
-    fn route_mask(&self, _query: &str, _normalized: &str) -> Option<ExactRouteMask> {
-        None
     }
 
     fn route_flags(&self, dict_idx: usize, query: &str, normalized: &str) -> Option<DictRouteFlags> {

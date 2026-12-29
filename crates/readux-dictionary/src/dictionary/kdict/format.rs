@@ -1,6 +1,6 @@
 //! `.kdict` 二进制容器格式定义、字符串池、开放寻址多值索引与按块读取接口。
 
-use crate::dictionary::exact_index::{hash_key128, ExactKeyFingerprint};
+use crate::dictionary::meta_index::hash_key128;
 use flate2::read::ZlibDecoder;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -347,8 +347,6 @@ pub struct MountedKdict {
     pub(crate) aliases: ArenaMultiMap<StrSpan>,
     pub(crate) aliases_norm: ArenaMultiMap<StrSpan>,
     pub(crate) alias_keys_norm: ArenaMultiMap<StrSpan>,
-    /// 首次从 `.kdict` 解析时收集的指纹，构建完 `ExactExistenceIndex` 后通过 `clear_exact_fingerprints` 释放。
-    exact_fingerprints: Mutex<Vec<ExactKeyFingerprint>>,
 }
 
 impl MountedKdict {
@@ -407,8 +405,6 @@ impl MountedKdict {
         let mut aliases = ArenaMultiMap::with_capacity(header.alias_count);
         let mut aliases_norm = ArenaMultiMap::with_capacity(header.alias_count);
         let mut alias_keys_norm = ArenaMultiMap::with_capacity(header.alias_count * 2);
-        let mut exact_fingerprints: Vec<ExactKeyFingerprint> =
-            Vec::with_capacity(header.canonical_count * 3 + header.alias_count * 2);
 
         let mut cursor = MetadataCursor::new(&metadata);
         let mut alias_count = 0usize;
@@ -421,8 +417,7 @@ impl MountedKdict {
                     let offset = cursor.read_u32()?;
                     let length = cursor.read_u32()?;
                     let headword_span = arena.push(headword)?;
-                    let (hk1, hk2) = hash_key128(headword);
-                    exact_fingerprints.push((hk1, hk2, 2));
+                    let (hk1, _hk2) = hash_key128(headword);
                     by_headword.insert(&mut arena, headword, hk1, entry_idx)?;
 
                     let mut primary_form: Option<StrSpan> = None;
@@ -433,10 +428,7 @@ impl MountedKdict {
                         let disp_val = cursor.read_optional_str()?;
                         let rank = cursor.read_u16()?;
                         let disp_span = arena.push_opt(disp_val)?;
-                        let (fk1, fk2) = hash_key128(norm_val);
-                        if !norm_val.is_empty() {
-                            exact_fingerprints.push((fk1, fk2, 1));
-                        }
+                        let (fk1, _fk2) = hash_key128(norm_val);
                         if rank < best_form_rank {
                             best_form_rank = rank;
                             primary_form = Some(if disp_span.is_some() {
@@ -503,25 +495,16 @@ impl MountedKdict {
                     let normalized_alias = cursor.read_optional_str()?;
                     let target = cursor.read_str()?;
                     let target_span = arena.push(target)?;
-                    let (ak1, ak2) = hash_key128(alias);
-                    if !alias.is_empty() {
-                        exact_fingerprints.push((ak1, ak2, 4));
-                    }
+                    let (ak1, _ak2) = hash_key128(alias);
                     aliases.insert(&mut arena, alias, ak1, target_span)?;
                     if let Some(norm) = normalized_alias {
-                        let (nk1, nk2) = hash_key128(norm);
-                        if !norm.is_empty() {
-                            exact_fingerprints.push((nk1, nk2, 4));
-                        }
+                        let (nk1, _nk2) = hash_key128(norm);
                         aliases_norm.insert(&mut arena, norm, nk1, target_span)?;
                     }
                     let ak0 = cursor.read_u16()? as usize;
                     for _ in 0..ak0 {
                         let norm_val = cursor.read_str()?;
-                        let (vk1, vk2) = hash_key128(norm_val);
-                        if !norm_val.is_empty() {
-                            exact_fingerprints.push((vk1, vk2, 4));
-                        }
+                        let (vk1, _vk2) = hash_key128(norm_val);
                         alias_keys_norm.insert(&mut arena, norm_val, vk1, target_span)?;
                     }
                     let ak1_skip = cursor.read_u16()? as usize;
@@ -607,7 +590,6 @@ impl MountedKdict {
             aliases,
             aliases_norm,
             alias_keys_norm,
-            exact_fingerprints: Mutex::new(exact_fingerprints),
         })
     }
 
@@ -719,54 +701,7 @@ impl MountedKdict {
             aliases,
             aliases_norm,
             alias_keys_norm,
-            exact_fingerprints: Mutex::new(Vec::new()),
         })
-    }
-
-    /// 释放已消费的 `exact_fingerprints` 临时向量，回收数千万级键对应的线性内存。
-    pub fn clear_exact_fingerprints(&self) {
-        if let Ok(mut guard) = self.exact_fingerprints.lock() {
-            *guard = Vec::new();
-        }
-    }
-
-    /// 提取用于构建 `ExactExistenceIndex` 的指纹列表；若此前已释放，则从紧凑键表按需重构。
-    pub(super) fn collect_exact_fingerprints(&self) -> Vec<ExactKeyFingerprint> {
-        if let Ok(guard) = self.exact_fingerprints.lock() {
-            if !guard.is_empty() {
-                return guard.clone();
-            }
-        }
-        let estimated = self.by_form_key.keys.len()
-            + self.by_headword.keys.len()
-            + self.aliases.keys.len()
-            + self.aliases_norm.keys.len()
-            + self.alias_keys_norm.keys.len();
-        let mut out = Vec::with_capacity(estimated);
-        for kb in &self.by_form_key.keys {
-            let s = self.arena.get(kb.key);
-            if !s.is_empty() {
-                let (k1, k2) = hash_key128(s);
-                out.push((k1, k2, 1));
-            }
-        }
-        for kb in &self.by_headword.keys {
-            let s = self.arena.get(kb.key);
-            if !s.is_empty() {
-                let (k1, k2) = hash_key128(s);
-                out.push((k1, k2, 2));
-            }
-        }
-        for map in [&self.aliases, &self.aliases_norm, &self.alias_keys_norm] {
-            for kb in &map.keys {
-                let s = self.arena.get(kb.key);
-                if !s.is_empty() {
-                    let (k1, k2) = hash_key128(s);
-                    out.push((k1, k2, 4));
-                }
-            }
-        }
-        out
     }
 
     pub fn block_count(&self) -> usize {

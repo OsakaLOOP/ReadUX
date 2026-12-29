@@ -3,16 +3,13 @@
 use flate2::read::MultiGzDecoder;
 use readux_core::{
     dictionary::{
-        exact_index::ExactExistenceIndex,
-        kdict::{
-            KdictBlockReader, KdictEngine, LightweightTargetSource, MemoryBlockReader,
-            MountedKdict,
-        },
+        kdict::{KdictBlockReader, KdictEngine, MemoryBlockReader, MountedKdict},
+        meta_index::DictMetaIndex,
         model::{DictEntry, DictionaryLookup},
         target_source::DictionaryTargetSource,
         targets::{
-            self, IndexedLookupTargetGroup, LookupTarget, LookupTargetGroup, MatrixRequest,
-            PreparedTargetCandidates,
+            self, build_lookup_skeleton, resolve_skeleton, LookupQuerySpec, LookupTarget,
+            LookupTargetGroup, UnitLookupSkeleton,
         },
     },
     document_plan::DocumentPlan,
@@ -23,7 +20,7 @@ use readux_core::{
     },
     output::{self, QueryOutput},
     reader_markdown,
-    session_projection::{project_session_document, project_wasm_lookup_group},
+    session_projection::project_session_document,
 };
 use readux_construction::{model::UnifiedDocument, unify};
 use readux_nlp::{
@@ -44,8 +41,6 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-/// WASM Worker 内存中保留的完整 `IndexedLookupTargetGroup` 上限，避免长篇全书驻留过多内存。
-const RETAINED_UNIT_LOOKUP_LIMIT: usize = 256;
 /// WASM Worker 查词结果缓存上限，加速重复点词与表记往返切换。
 const QUERY_CACHE_LIMIT: usize = 256;
 
@@ -114,27 +109,22 @@ pub struct AnalyzedUnitBundle {
     pub external_model: Option<String>,
 }
 
-/// 两阶段单元分析输出：热态下零往返直接返回 `Ready`，冷态缺词时仅返回缺失词清单给直连 Dict Worker。
+/// Analysis Worker 单阶段闭包输出（彻底脱离词典）。
 #[derive(Debug, Serialize)]
-#[serde(tag = "status", rename_all = "snake_case")]
-pub enum UnitAnalysisStep {
-    Ready {
-        bundle: AnalyzedUnitBundle,
-    },
-    NeedMeta {
-        token: u64,
-        missing_words: Vec<String>,
-    },
+pub struct AnalyzedSkeletonBundle {
+    pub document: UnifiedDocument,
+    pub skeleton: UnitLookupSkeleton,
+    pub used_frozen_unidic: bool,
+    pub used_frozen_external: bool,
+    pub used_lightweight_unidic: bool,
+    pub external_model: Option<String>,
 }
 
-struct PendingUnitAnalysis {
-    plan_handle: String,
-    document: UnifiedDocument,
-    prepared_targets: PreparedTargetCandidates,
-    used_frozen_unidic: bool,
-    used_frozen_external: bool,
-    used_lightweight_unidic: bool,
-    external_model: Option<String>,
+/// Dict Worker 批量合并请求项。
+#[derive(Debug, Deserialize)]
+pub struct ResolveSkeletonItem {
+    pub skeleton: UnitLookupSkeleton,
+    pub anchor_range: [usize; 2],
 }
 
 #[derive(Debug, Deserialize)]
@@ -190,13 +180,9 @@ pub struct WasmCoreEngine {
     cwj: Option<UniDicProvider>,
     csj: Option<UniDicProvider>,
     mounted_dicts: Vec<(Arc<MountedKdict>, Arc<dyn KdictBlockReader>)>,
+    mounted_metas: HashMap<String, Arc<DictMetaIndex>>,
     dict_engine: KdictEngine,
-    light_target_source: LightweightTargetSource,
     plans: HashMap<String, DocumentPlan>,
-    unit_lookups: HashMap<(String, usize), IndexedLookupTargetGroup>,
-    unit_lookup_order: VecDeque<(String, usize)>,
-    pending_analyses: HashMap<u64, PendingUnitAnalysis>,
-    pending_seq: u64,
     query_cache: Mutex<QueryCache>,
     plan_seq: u64,
 }
@@ -214,13 +200,9 @@ impl WasmCoreEngine {
             cwj: None,
             csj: None,
             mounted_dicts: Vec::new(),
+            mounted_metas: HashMap::new(),
             dict_engine: KdictEngine::new(Vec::new(), empty_reader),
-            light_target_source: LightweightTargetSource::new(),
             plans: HashMap::new(),
-            unit_lookups: HashMap::new(),
-            unit_lookup_order: VecDeque::new(),
-            pending_analyses: HashMap::new(),
-            pending_seq: 0,
             query_cache: Mutex::new(QueryCache::new()),
             plan_seq: 0,
         }
@@ -306,7 +288,7 @@ impl WasmCoreEngine {
             .retain(|(existing, _)| existing.header.bundle_id != info.bundle_id);
         self.mounted_dicts.push((mounted, reader));
         if !defer_rebuild {
-            self.rebuild_dict_engine(None);
+            self.rebuild_dict_engine();
         }
         Ok(info)
     }
@@ -325,132 +307,75 @@ impl WasmCoreEngine {
     }
 
     pub fn finalize_dict_mounts(&mut self) {
-        self.rebuild_dict_engine(None);
+        self.rebuild_dict_engine();
     }
 
-    /// 优先复用已持久化的 `ExactExistenceIndex` 侧车字节流（`RDXEX001`）完成联合初始化；
-    /// 若签名失配或未提供则回退即时构建。返回值表示是否命中了预加载索引。
-    pub fn finalize_dict_mounts_with_exact_index(
-        &mut self,
-        exact_index_bytes: Option<&[u8]>,
-        expected_signature: Option<&str>,
-    ) -> bool {
-        let preloaded = match (exact_index_bytes, expected_signature) {
-            (Some(bytes), Some(sig)) => ExactExistenceIndex::from_bytes(bytes, sig),
-            _ => None,
-        };
-        let hit = preloaded.is_some();
-        self.rebuild_dict_engine(preloaded);
-        hit
+    /// 挂载单本词典的 `DictMetaIndex`（`.kmeta.bin`）。
+    pub fn mount_kdict_meta(&mut self, bundle_id: &str, bytes: &[u8]) -> Result<usize, String> {
+        let meta = Arc::new(DictMetaIndex::from_bytes(bytes, Some(bundle_id))?);
+        let key_count = meta.key_count();
+        self.mounted_metas.insert(bundle_id.to_string(), meta.clone());
+        self.dict_engine.set_meta_for_bundle(bundle_id, meta);
+        Ok(key_count)
     }
 
-    pub fn export_exact_index_bytes(&self, signature: &str) -> Option<Vec<u8>> {
-        self.dict_engine.export_exact_index_bytes(signature)
+    /// 提取（`.kdict` v2 内嵌）或流式构建（v1 兜底）单本词典的 `.kmeta.bin`，并立即挂载至引擎。
+    pub fn extract_or_build_kdict_meta(&mut self, bundle_id: &str) -> Result<Vec<u8>, String> {
+        let meta = Arc::new(self.dict_engine.extract_or_build_meta(bundle_id)?);
+        let bytes = meta.to_bytes();
+        self.mounted_metas.insert(bundle_id.to_string(), meta.clone());
+        self.dict_engine.set_meta_for_bundle(bundle_id, meta);
+        Ok(bytes)
     }
 
-    pub fn load_target_meta_warm_bytes(
-        &self,
-        bytes: &[u8],
-        expected_signature: &str,
-    ) -> Result<usize, String> {
-        self.dict_engine
-            .load_target_meta_warm_bytes(bytes, expected_signature)
+    pub fn has_kdict_meta(&self, bundle_id: &str) -> bool {
+        self.dict_engine.has_meta_for(bundle_id)
     }
 
-    pub fn export_target_meta_warm_bytes(
-        &self,
-        signature: &str,
-        max_entries: Option<usize>,
-    ) -> Result<Vec<u8>, String> {
-        self.dict_engine
-            .export_target_meta_warm_bytes(signature, max_entries)
-    }
-
-    pub fn dirty_target_meta_inserts(&self) -> usize {
-        self.dict_engine.dirty_target_meta_inserts()
+    pub fn ready_meta_count(&self) -> usize {
+        self.dict_engine.meta_snapshot().len()
     }
 
     pub fn trim_dict_caches(&self, max_blocks: usize) {
         self.dict_engine.trim_block_cache(max_blocks);
     }
 
-    pub fn resolve_target_meta_batch_bytes(&self, words: &[String]) -> Result<Vec<u8>, String> {
-        self.dict_engine.resolve_target_meta_batch_bytes(words)
-    }
-
-    /// 配置分析 Worker 专用的轻量目标元数据后端（不挂载 `.kdict`，仅常驻 `ExactExistenceIndex` + `TargetMetaCache`）。
-    pub fn configure_light_target_source(
-        &mut self,
-        dict_names: Vec<String>,
-        exact_index_bytes: Option<&[u8]>,
-        expected_signature: Option<&str>,
-    ) -> Result<usize, String> {
-        let idx = match (exact_index_bytes, expected_signature) {
-            (Some(bytes), Some(sig)) if !bytes.is_empty() => ExactExistenceIndex::from_bytes(bytes, sig)
-                .ok_or_else(|| "轻量 ExactExistenceIndex 解码失败或签名不匹配".to_string())
-                .map(Some)?,
-            _ => None,
-        };
-        let count = idx.as_ref().map_or(0, ExactExistenceIndex::entry_count);
-        self.light_target_source.configure(dict_names, idx);
-        self.pending_analyses.clear();
-        Ok(count)
-    }
-
-    pub fn load_light_target_meta_warm_bytes(
-        &self,
-        bytes: &[u8],
-        expected_signature: &str,
-    ) -> Result<usize, String> {
-        self.light_target_source
-            .load_warm_bytes(bytes, expected_signature)
-    }
-
-    pub fn import_light_target_meta_batch_bytes(&self, bytes: &[u8]) -> Result<usize, String> {
-        self.light_target_source.import_batch_bytes(bytes)
-    }
-
     pub fn unmount_dict(&mut self, bundle_id: &str) -> Result<(), String> {
         self.mounted_dicts
             .retain(|(existing, _)| existing.header.bundle_id != bundle_id);
-        self.rebuild_dict_engine(None);
+        self.mounted_metas.remove(bundle_id);
+        self.rebuild_dict_engine();
         Ok(())
     }
 
     pub fn unmount_all_dicts(&mut self) -> Result<(), String> {
         self.mounted_dicts.clear();
-        self.rebuild_dict_engine(None);
+        self.mounted_metas.clear();
+        self.rebuild_dict_engine();
         Ok(())
     }
 
-    fn rebuild_dict_engine(&mut self, preloaded_exact_index: Option<ExactExistenceIndex>) {
+    fn rebuild_dict_engine(&mut self) {
         let mut readers = HashMap::with_capacity(self.mounted_dicts.len());
         let mut dicts = Vec::with_capacity(self.mounted_dicts.len());
+        let mut metas = Vec::with_capacity(self.mounted_dicts.len());
         for (mounted, reader) in &self.mounted_dicts {
             readers.insert(mounted.header.bundle_id.clone(), reader.clone());
+            metas.push(self.mounted_metas.get(&mounted.header.bundle_id).cloned());
             dicts.push(mounted.clone());
         }
-        self.dict_engine = KdictEngine::new_with_exact_index(
+        self.dict_engine = KdictEngine::new_with_metas(
             dicts,
+            metas,
             Arc::new(CompositeBlockReader { readers }),
-            preloaded_exact_index,
         );
-        self.unit_lookups.clear();
-        self.unit_lookup_order.clear();
-        self.pending_analyses.clear();
         if let Ok(mut c) = self.query_cache.lock() {
             c.clear();
         }
     }
 
     pub fn mounted_dict_names(&self) -> Vec<String> {
-        if !self.mounted_dicts.is_empty() {
-            self.dict_engine.names()
-        } else if self.light_target_source.is_configured() {
-            self.light_target_source.names()
-        } else {
-            Vec::new()
-        }
+        self.dict_engine.names()
     }
 
     pub fn import_book_bytes(
@@ -530,36 +455,6 @@ impl WasmCoreEngine {
 
     pub fn close_plan(&mut self, plan_handle: &str) {
         self.plans.remove(plan_handle);
-        self.clear_plan_lookups(plan_handle);
-        self.pending_analyses
-            .retain(|_, pending| pending.plan_handle != plan_handle);
-    }
-
-    pub fn clear_plan_lookups(&mut self, plan_handle: &str) {
-        self.unit_lookups
-            .retain(|(handle, _), _| handle != plan_handle);
-        self.unit_lookup_order
-            .retain(|(handle, _)| handle != plan_handle);
-    }
-
-    fn cache_unit_lookup(
-        &mut self,
-        plan_handle: &str,
-        unit_index: usize,
-        lookup: LookupTargetGroup,
-    ) {
-        let key = (plan_handle.to_string(), unit_index);
-        if self.unit_lookups.contains_key(&key) {
-            self.unit_lookup_order.retain(|existing| existing != &key);
-        }
-        self.unit_lookups
-            .insert(key.clone(), IndexedLookupTargetGroup::new(lookup));
-        self.unit_lookup_order.push_back(key);
-        while self.unit_lookup_order.len() > RETAINED_UNIT_LOOKUP_LIMIT {
-            if let Some(evicted) = self.unit_lookup_order.pop_front() {
-                self.unit_lookups.remove(&evicted);
-            }
-        }
     }
 
     pub fn compute_paragraph_fingerprints(&self, text: &str) -> Vec<ParagraphFingerprintExport> {
@@ -698,14 +593,9 @@ impl WasmCoreEngine {
         )?;
 
         let anchor = anchor_range.unwrap_or([0, document.characters]);
-        let view = document.pre_l9_view();
-        let (lookup, _) = if !self.mounted_dicts.is_empty() {
-            targets::build_profiled(&self.dict_engine, &view, anchor, &[])?
-        } else if self.light_target_source.is_configured() {
-            targets::build_profiled(&self.light_target_source, &view, anchor, &[])?
-        } else {
-            targets::build_profiled(&self.dict_engine, &view, anchor, &[])?
-        };
+        let skeleton = build_lookup_skeleton(&document.pre_l9_view())?;
+        let metas = self.dict_engine.meta_snapshot();
+        let lookup = resolve_skeleton(&skeleton, anchor, &metas)?;
 
         Ok(AnalyzedUnitBundle {
             document,
@@ -721,32 +611,24 @@ impl WasmCoreEngine {
         self.cwj.is_some() || self.csj.is_some()
     }
 
-    /// 两阶段单元分析入口（供 Analysis Worker 池使用）：
-    /// - 若运行在轻量目标源模式且存在未缓存词典词形，暂存候选集并仅返回 `NeedMeta { token, missing_words }`；
-    /// - 否则（热态 100% 命中或单 Worker 全挂载模式）单次调用直接完成并返回裁剪后的 `Ready { bundle }`。
-    pub fn begin_plan_unit_analysis(
+    /// Analysis Worker 单阶段闭包入口：不访问任何词典状态，返回裁剪文档与 `UnitLookupSkeleton`。
+    pub fn analyze_plan_unit_skeleton(
         &mut self,
         plan_handle: &str,
         unit_index: usize,
         frozen_unidic_bytes: Option<&[u8]>,
         frozen_external_bytes: Option<&[u8]>,
         fallback_unidic_json: Option<&str>,
-    ) -> Result<UnitAnalysisStep, String> {
-        let (prepared, routing, anchor) = {
+    ) -> Result<AnalyzedSkeletonBundle, String> {
+        let (prepared, routing) = {
             let plan = self
                 .plans
                 .get(plan_handle)
                 .ok_or_else(|| format!("未找到已缓存文档规划：{plan_handle}"))?;
-            let unit = plan
-                .units
-                .get(unit_index)
-                .ok_or_else(|| format!("单元序号越界：{unit_index}"))?;
-            let (prepared, routing) = plan.unit_input(unit_index);
-            let anchor = [
-                unit.anchor.char_range[0] - unit.context_range[0],
-                unit.anchor.char_range[1] - unit.context_range[0],
-            ];
-            (prepared, routing, anchor)
+            if unit_index >= plan.units.len() {
+                return Err(format!("单元序号越界：{unit_index}"));
+            }
+            plan.unit_input(unit_index)
         };
         let (
             document,
@@ -761,98 +643,31 @@ impl WasmCoreEngine {
             fallback_unidic_json,
             frozen_external_bytes,
         )?;
-
-        let prepared_targets = targets::prepare_candidates(&document.pre_l9_view(), anchor)?;
-        if self.mounted_dicts.is_empty() && self.light_target_source.is_configured() {
-            let missing = self
-                .light_target_source
-                .find_missing_words(prepared_targets.words());
-            if !missing.is_empty() {
-                self.pending_seq = self.pending_seq.wrapping_add(1).max(1);
-                let token = self.pending_seq;
-                self.pending_analyses.insert(
-                    token,
-                    PendingUnitAnalysis {
-                        plan_handle: plan_handle.to_string(),
-                        document,
-                        prepared_targets,
-                        used_frozen_unidic,
-                        used_frozen_external,
-                        used_lightweight_unidic,
-                        external_model,
-                    },
-                );
-                return Ok(UnitAnalysisStep::NeedMeta {
-                    token,
-                    missing_words: missing,
-                });
-            }
-            let (lookup, _) = prepared_targets.finish(
-                &self.light_target_source,
-                &document.pre_l9_view(),
-                &[],
-                false,
-            )?;
-            return Ok(UnitAnalysisStep::Ready {
-                bundle: AnalyzedUnitBundle {
-                    document: project_session_document(&document),
-                    lookup: project_wasm_lookup_group(&lookup),
-                    used_frozen_unidic,
-                    used_frozen_external,
-                    used_lightweight_unidic,
-                    external_model,
-                },
-            });
-        }
-
-        let (lookup, _) =
-            prepared_targets.finish(&self.dict_engine, &document.pre_l9_view(), &[], false)?;
-        self.cache_unit_lookup(plan_handle, unit_index, lookup.clone());
-        Ok(UnitAnalysisStep::Ready {
-            bundle: AnalyzedUnitBundle {
-                document: project_session_document(&document),
-                lookup: project_wasm_lookup_group(&lookup),
-                used_frozen_unidic,
-                used_frozen_external,
-                used_lightweight_unidic,
-                external_model,
-            },
+        let skeleton = build_lookup_skeleton(&document.pre_l9_view())?;
+        Ok(AnalyzedSkeletonBundle {
+            document: project_session_document(&document),
+            skeleton,
+            used_frozen_unidic,
+            used_frozen_external,
+            used_lightweight_unidic,
+            external_model,
         })
     }
 
-    /// 注入从 Dict Worker 批量取回的 `TargetMetaEntry` 二进制批次并完成单元目标构建与投影。
-    pub fn finish_plan_unit_analysis(
-        &mut self,
-        token: u64,
-        meta_batch_bytes: Option<&[u8]>,
-    ) -> Result<AnalyzedUnitBundle, String> {
-        if let Some(bytes) = meta_batch_bytes {
-            if !bytes.is_empty() {
-                self.light_target_source.import_batch_bytes(bytes)?;
-            }
+    /// Dict Worker Stage 2 批量合并入口：纯内存消费单份 `meta_snapshot()` 执行 `resolve_skeleton`。
+    pub fn resolve_skeletons_batch(
+        &self,
+        items: &[ResolveSkeletonItem],
+    ) -> Result<Vec<LookupTargetGroup>, String> {
+        let metas = self.dict_engine.meta_snapshot();
+        let mut out = Vec::with_capacity(items.len());
+        for item in items {
+            out.push(resolve_skeleton(&item.skeleton, item.anchor_range, &metas)?);
         }
-        let pending = self
-            .pending_analyses
-            .remove(&token)
-            .ok_or_else(|| format!("未找到挂起的单元分析令牌：{token}"))?;
-        let (lookup, _) = pending.prepared_targets.finish(
-            &self.light_target_source,
-            &pending.document.pre_l9_view(),
-            &[],
-            false,
-        )?;
-        Ok(AnalyzedUnitBundle {
-            document: project_session_document(&pending.document),
-            lookup: project_wasm_lookup_group(&lookup),
-            used_frozen_unidic: pending.used_frozen_unidic,
-            used_frozen_external: pending.used_frozen_external,
-            used_lightweight_unidic: pending.used_lightweight_unidic,
-            external_model: pending.external_model,
-        })
+        Ok(out)
     }
 
-    /// 分析已打开规划的指定单元，将完整 `IndexedLookupTargetGroup` 缓存在 Worker 内，
-    /// 并返回与桌面端一致的裁剪投影载荷以降低跨线程 JSON 传输与主线程反序列化开销。
+    /// 兼容旧接口：单阶段执行闭包骨架 + 当前 `meta_snapshot()` 合并。
     pub fn analyze_plan_unit(
         &mut self,
         plan_handle: &str,
@@ -885,10 +700,9 @@ impl WasmCoreEngine {
             frozen_external_bytes,
             Some(anchor),
         )?;
-        self.cache_unit_lookup(plan_handle, unit_index, bundle.lookup.clone());
         Ok(AnalyzedUnitBundle {
             document: project_session_document(&bundle.document),
-            lookup: project_wasm_lookup_group(&bundle.lookup),
+            lookup: bundle.lookup,
             used_frozen_unidic: bundle.used_frozen_unidic,
             used_frozen_external: bundle.used_frozen_external,
             used_lightweight_unidic: bundle.used_lightweight_unidic,
@@ -931,22 +745,14 @@ impl WasmCoreEngine {
         unify::unify(&prepared, source, routing)
     }
 
-    fn query_matrix_cached(
+    /// Stage 3 无状态矩阵查词（带 LRU 结果缓存）。
+    pub fn query_target_spec(
         &self,
-        request: &MatrixRequest,
+        spec: &LookupQuerySpec,
         selected_form: Option<&str>,
         dictionary_order: &[String],
     ) -> DictionaryLookup {
-        let mut effective;
-        let req_ref = if !dictionary_order.is_empty() && request.dictionary_order != dictionary_order
-        {
-            effective = request.clone();
-            effective.dictionary_order = dictionary_order.to_vec();
-            &effective
-        } else {
-            request
-        };
-        let cache_key = serde_json::to_string(&(req_ref, selected_form)).ok();
+        let cache_key = serde_json::to_string(&(spec, selected_form, dictionary_order)).ok();
         if let Some(ref key) = cache_key {
             if let Ok(c) = self.query_cache.lock() {
                 if let Some(hit) = c.items.get(key) {
@@ -954,7 +760,7 @@ impl WasmCoreEngine {
                 }
             }
         }
-        let result = targets::query(&self.dict_engine, req_ref, selected_form);
+        let result = targets::query_spec(&self.dict_engine, spec, selected_form, dictionary_order);
         if let Some(key) = cache_key {
             if let Ok(mut c) = self.query_cache.lock() {
                 if !c.items.contains_key(&key) {
@@ -971,56 +777,36 @@ impl WasmCoreEngine {
         result
     }
 
-    /// 直接使用 Worker 内存缓存的完整 `IndexedLookupTargetGroup` 执行点词查询，
-    /// 避免前端在每次查词时将整组目标序列化回传给 Worker。
-    pub fn query_plan_unit_lookup(
-        &self,
-        plan_handle: &str,
-        unit_index: usize,
-        target_id: &str,
-        selected_form: Option<&str>,
-    ) -> Result<DictionaryLookup, String> {
-        self.query_plan_unit_lookup_ordered(plan_handle, unit_index, target_id, selected_form, &[])
-    }
-
-    pub fn query_plan_unit_lookup_ordered(
-        &self,
-        plan_handle: &str,
-        unit_index: usize,
-        target_id: &str,
-        selected_form: Option<&str>,
-        dictionary_order: &[String],
-    ) -> Result<DictionaryLookup, String> {
-        let indexed = self
-            .unit_lookups
-            .get(&(plan_handle.to_string(), unit_index))
-            .ok_or_else(|| "LOOKUP_TARGET_CACHE_MISS".to_string())?;
-        let target = indexed
-            .find_target(target_id)
-            .ok_or("查词目标引用无效")?;
-        let request = target.matrix_request.as_ref().ok_or("该目标没有词条矩阵")?;
-        Ok(self.query_matrix_cached(request, selected_form, dictionary_order))
-    }
-
-    /// 供浏览器 IndexedDB 缓存水合或跨 Worker 查词按单个裁剪 `LookupTarget` 直接查词，
-    /// 自动复用 `target.lookup_forms` 与 `matrix_request.pos_constraints` 重建请求，避免整单元重分析。
     pub fn query_target_lookup(
         &self,
         target: &LookupTarget,
         selected_form: Option<&str>,
         dictionary_order: &[String],
     ) -> Result<DictionaryLookup, String> {
-        let mut request = target
-            .matrix_request
-            .clone()
-            .ok_or("该目标没有词条矩阵")?;
-        if request.lookup_forms.is_empty() {
-            request.lookup_forms = target.lookup_forms.clone();
-        }
-        if request.observed_form.is_empty() {
-            request.observed_form = target.surface.clone();
-        }
-        Ok(self.query_matrix_cached(&request, selected_form, dictionary_order))
+        let spec = if let Some(req) = target.matrix_request.as_ref() {
+            LookupQuerySpec {
+                observed_form: if req.observed_form.is_empty() {
+                    target.surface.clone()
+                } else {
+                    req.observed_form.clone()
+                },
+                lookup_forms: if req.lookup_forms.is_empty() {
+                    target.lookup_forms.clone()
+                } else {
+                    req.lookup_forms.clone()
+                },
+                pos: req.pos_constraints.clone().or_else(|| target.pos.clone()),
+            }
+        } else if target.queryable {
+            LookupQuerySpec {
+                observed_form: target.surface.clone(),
+                lookup_forms: target.lookup_forms.clone(),
+                pos: target.pos.clone(),
+            }
+        } else {
+            return Err("该目标没有词条矩阵".into());
+        };
+        Ok(self.query_target_spec(&spec, selected_form, dictionary_order))
     }
 
     pub fn query_lookup_group(
@@ -1036,8 +822,7 @@ impl WasmCoreEngine {
             .chain(group.candidate_targets.iter())
             .find(|t| t.id == target_id)
             .ok_or("查词目标引用无效")?;
-        let request = target.matrix_request.as_ref().ok_or("该目标没有词条矩阵")?;
-        Ok(targets::query(&self.dict_engine, request, selected_form))
+        self.query_target_lookup(target, selected_form, &[])
     }
 
     pub fn search(
@@ -1427,8 +1212,8 @@ mod tests {
 
         let unidic_json = synthetic_source_json();
         let slim = engine
-            .analyze_plan_unit(&opened.plan_handle, 0, None, None, Some(&unidic_json))
-            .expect("analyze_plan_unit 应成功");
+            .analyze_plan_unit_skeleton(&opened.plan_handle, 0, None, None, Some(&unidic_json))
+            .expect("analyze_plan_unit_skeleton 应成功");
 
         assert!(slim.document.structure_graph.entities.is_empty());
         assert!(slim.document.provider_token_alignments.is_empty());
@@ -1441,46 +1226,42 @@ mod tests {
             .iter()
             .all(|t| t.fields.iter().all(|f| f.index == 4 || f.index == 5)));
 
-        assert!(slim.lookup.candidate_targets.is_empty());
-        let read_target = slim
-            .lookup
+        let resolved = engine
+            .resolve_skeletons_batch(&[ResolveSkeletonItem {
+                skeleton: slim.skeleton.clone(),
+                anchor_range: [0, 5],
+            }])
+            .expect("resolve_skeletons_batch 应成功");
+        let group = &resolved[0];
+        assert!(group.candidate_targets.is_empty());
+        let read_target = group
             .outer_targets
             .iter()
             .find(|t| t.surface == "読む")
             .expect("应包含『読む』查词目标");
-        assert!(read_target
-            .matrix_request
-            .as_ref()
-            .is_some_and(|mr| mr.lookup_forms.is_empty()));
-
-        let cached_query = engine
-            .query_plan_unit_lookup(&opened.plan_handle, 0, &read_target.id, None)
-            .expect("Worker 内缓存查词应成功");
-        assert_eq!(cached_query.observed_form.as_deref(), Some("読む"));
-
-        engine.close_plan(&opened.plan_handle);
-        let err = engine
-            .query_plan_unit_lookup(&opened.plan_handle, 0, &read_target.id, None)
-            .expect_err("关闭规划后应清理查词目标缓存");
-        assert_eq!(err, "LOOKUP_TARGET_CACHE_MISS");
+        assert!(read_target.matrix_request.is_none());
+        assert!(read_target.queryable);
 
         let fallback_query = engine
             .query_target_lookup(read_target, None, &[])
-            .expect("裁剪投影后的单目标直接重建查词应成功");
+            .expect("精简目标无状态查词应成功");
         assert_eq!(fallback_query.observed_form.as_deref(), Some("読む"));
-        assert_eq!(fallback_query.forms.len(), cached_query.forms.len());
+
+        let empty_resolved = resolve_skeleton(&slim.skeleton, [0, 5], &[]).unwrap();
+        assert_eq!(empty_resolved.outer_targets.len(), group.outer_targets.len());
     }
 
     #[test]
-    fn lightweight_fallback_and_two_phase_analysis_work_end_to_end() {
+    fn lightweight_fallback_works_end_to_end() {
         let mut engine = WasmCoreEngine::new();
         let opened = engine
             .open_plan(Some("doc-light".into()), "本を読む。", RegisterPolicy::default())
             .expect("open_plan 应成功");
         let slim = engine
-            .analyze_plan_unit(&opened.plan_handle, 0, None, None, None)
+            .analyze_plan_unit_skeleton(&opened.plan_handle, 0, None, None, None)
             .expect("轻量切分回退应成功");
         assert!(slim.used_lightweight_unidic);
         assert!(!slim.document.morphemes.is_empty());
+        assert!(!slim.skeleton.candidates.is_empty());
     }
 }

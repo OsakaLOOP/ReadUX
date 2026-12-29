@@ -6,6 +6,7 @@ import { fetchFrozenUnit, fetchPack, prefetchFrozenUnits } from "./frozenStore";
 import {
   base64ToBytes,
   emitSessionUpdate,
+  registerRefreshActiveSessionsLookupHook,
   registerSessionPumpHook,
   registerUpgradeLightweightUnitsHook,
   webWasmRuntime,
@@ -87,6 +88,76 @@ interface AnalyzeUnitOptions {
   preferredSlot?: WorkerRpcSlot;
 }
 
+/** 计算单元在自身上下文内的锚点字符范围。 */
+function unitLocalAnchorRange(session: WebSession, unitId: string): [number, number] | null {
+  const idx = session.unitIndexById.get(unitId);
+  if (idx === undefined) return null;
+  const u = session.plan.units[idx];
+  if (!u) return null;
+  return [
+    u.anchor.char_range[0] - u.context_range[0],
+    u.anchor.char_range[1] - u.context_range[0],
+  ];
+}
+
+/** 批量调用 Dict Worker 执行 Stage 2 `resolve_skeletons_batch`，返回按顺序对齐的 `LookupTargetGroup[]`。 */
+export async function resolveLookupsForUnits(
+  session: WebSession,
+  unitIds: string[],
+): Promise<Map<string, unknown>> {
+  const out = new Map<string, unknown>();
+  if (!webWasmRuntime.dictSlot?.ready || unitIds.length === 0) return out;
+  const items: Array<{ skeleton: unknown; anchor_range: [number, number] }> = [];
+  const validIds: string[] = [];
+  for (const id of unitIds) {
+    const skeleton = session.skeletons.get(id);
+    const anchor = unitLocalAnchorRange(session, id);
+    if (!skeleton || !anchor) continue;
+    items.push({ skeleton, anchor_range: anchor });
+    validIds.push(id);
+  }
+  if (items.length === 0) return out;
+  try {
+    const groups = await callSlot<unknown[]>(webWasmRuntime.dictSlot, "resolve_skeletons_batch", {
+      items,
+    });
+    for (let i = 0; i < validIds.length && i < groups.length; i++) {
+      out.set(validIds[i], groups[i]);
+    }
+  } catch {
+    /* 合并失败不影响正文与句法展示 */
+  }
+  return out;
+}
+
+/** 增删词典后仅对活跃会话内已加载单元重算 `lookup` 并递增 `lookup_revision`，零重析。 */
+export async function refreshActiveSessionsLookup(): Promise<void> {
+  for (const session of webWasmRuntime.sessions.values()) {
+    if (session.closed) continue;
+    const loadedIds = [...session.skeletons.keys()].filter((id) => session.units.has(id));
+    if (loadedIds.length === 0) continue;
+    const resolved = await resolveLookupsForUnits(session, loadedIds);
+    const changed: UnitUpdate[] = [];
+    for (const [id, lookup] of resolved) {
+      const prev = session.units.get(id);
+      if (!prev) continue;
+      const updated: UnitUpdate = {
+        ...prev,
+        lookup,
+        lookup_revision: (prev.lookup_revision ?? 0) + 1,
+      };
+      session.units.set(id, updated);
+      changed.push(updated);
+    }
+    if (changed.length > 0 && !session.closed) {
+      flushBackgroundBatch(session);
+      const baseRevision = session.revision;
+      session.revision++;
+      emitSessionUpdate(session.id, buildSessionDelta(session, baseRevision, changed));
+    }
+  }
+}
+
 async function tryHydrateUnitFromIdb(session: WebSession, unitId: string): Promise<UnitUpdate | null> {
   const existing = session.units.get(unitId);
   if (existing && existing.stage === "complete") return existing;
@@ -94,6 +165,9 @@ async function tryHydrateUnitFromIdb(session: WebSession, unitId: string): Promi
   if (!identity) return null;
   const cached = await idbGetUnitCache(buildUnitCacheKey(identity));
   if (!cached) return null;
+  if (cached.skeleton) {
+    session.skeletons.set(unitId, cached.skeleton);
+  }
   const hydrated: UnitUpdate = { ...cached.unit, unit_id: unitId };
   session.units.set(unitId, hydrated);
   session.unitTiers.set(unitId, cached.record.unidicTier);
@@ -125,6 +199,9 @@ export async function analyzeUnitForSession(
     if (!forceReanalyze) {
       const cached = await idbGetUnitCache(cacheKey);
       if (cached) {
+        if (cached.skeleton) {
+          session.skeletons.set(unitId, cached.skeleton);
+        }
         const hydrated: UnitUpdate = { ...cached.unit, unit_id: unitId };
         session.units.set(unitId, hydrated);
         session.unitTiers.set(unitId, cached.record.unidicTier);
@@ -178,7 +255,7 @@ export async function analyzeUnitForSession(
 
     const res = await callSlot<{
       document: UnifiedDocument;
-      lookup: unknown;
+      skeleton: unknown;
       used_frozen_unidic: boolean;
       used_frozen_external: boolean;
       used_lightweight_unidic: boolean;
@@ -195,7 +272,10 @@ export async function analyzeUnitForSession(
       transfer,
     );
 
-    const prevRevision = session.units.get(unitId)?.artifact_revision ?? 0;
+    const prev = session.units.get(unitId);
+    const prevRevision = prev?.artifact_revision ?? 0;
+    const prevLookupRev = prev?.lookup_revision ?? 0;
+    session.skeletons.set(unitId, res.skeleton);
     const update: UnitUpdate = {
       unit_id: unitId,
       stage: "complete",
@@ -203,8 +283,9 @@ export async function analyzeUnitForSession(
       analysis_runs: 1,
       cache_reads: res.used_frozen_external ? 1 : 0,
       artifact_revision: forceReanalyze ? prevRevision + 1 : 1,
+      lookup_revision: prevLookupRev,
       document: res.document,
-      lookup: res.lookup,
+      lookup: null,
       cache_hit: res.used_frozen_external,
       providers: [
         {
@@ -231,6 +312,7 @@ export async function analyzeUnitForSession(
       usedExternal: res.used_frozen_external,
       accessedAt: Date.now(),
       unit: update,
+      skeleton: res.skeleton,
     });
 
     return update;
@@ -394,6 +476,9 @@ async function runSessionPump(session: WebSession) {
       const k = keyMap.get(item.id);
       const hit = k ? batchRecords.get(k) : undefined;
       if (!hit) continue;
+      if (hit.skeleton) {
+        session.skeletons.set(item.id, hit.skeleton);
+      }
       const hydrated: UnitUpdate = { ...hit.unit, unit_id: item.id };
       session.units.set(item.id, hydrated);
       session.unitTiers.set(item.id, hit.record.unidicTier);
@@ -513,6 +598,23 @@ export async function loadSessionRange(
     }
   }
 
+  // 对当前可视区间缺失 lookup 的单元单次批量调用 Dict Worker 合并（冷态零阻塞）
+  const needLookupIds = visible
+    .filter((u) => session.skeletons.has(u.id) && !session.units.get(u.id)?.lookup)
+    .map((u) => u.id);
+  if (needLookupIds.length > 0 && myEpoch === session.rangeEpoch) {
+    const resolved = await resolveLookupsForUnits(session, needLookupIds);
+    for (const [id, lookup] of resolved) {
+      const prev = session.units.get(id);
+      if (!prev) continue;
+      session.units.set(id, {
+        ...prev,
+        lookup,
+        lookup_revision: (prev.lookup_revision ?? 0) + 1,
+      });
+    }
+  }
+
   const analyzed = toAnalyze
     .map((u) => session.units.get(u.id))
     .filter((u): u is UnitUpdate => Boolean(u));
@@ -532,3 +634,4 @@ export async function loadSessionRange(
 
 registerSessionPumpHook(scheduleSessionPump);
 registerUpgradeLightweightUnitsHook(upgradeActiveLightweightUnits);
+registerRefreshActiveSessionsLookupHook(refreshActiveSessionsLookup);
