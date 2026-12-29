@@ -267,7 +267,7 @@ fn l7_fixes_topic_particles_discourse_conjunctions_and_prefix_suffix_words() {
         .find(|t| t["surface"] == "お墨付き")
         .expect("缺少 お墨付き");
     assert_eq!(
-        osumitsuki["pos_evidence"][0].as_str(),
+        osumitsuki["pos"]["major"].as_str(),
         Some("名詞"),
         "お墨付き词性应为名詞而非接頭辞: {osumitsuki:?}"
     );
@@ -288,7 +288,7 @@ fn l7_fixes_topic_particles_discourse_conjunctions_and_prefix_suffix_words() {
         .collect();
     assert!(surfaces5.contains(&"対戦中"), "対戦中应保留整体 outer_target: {surfaces5:?}");
     let taisenchuu_target = outer5.iter().find(|t| t["surface"] == "対戦中").unwrap();
-    assert_eq!(taisenchuu_target["pos_evidence"][0].as_str(), Some("名詞"));
+    assert_eq!(taisenchuu_target["pos"]["major"].as_str(), Some("名詞"));
 
     let kihonteki_wf = doc5
         .phrase
@@ -734,7 +734,7 @@ fn l7_live_ginza_end_to_end_verification() {
     let surfaces1: Vec<&str> = outer1.iter().filter_map(|t| t["surface"].as_str()).collect();
     assert!(!surfaces1.contains(&"とご"), "禁止跨界拼接 とご: {surfaces1:?}");
     let osumitsuki = outer1.iter().find(|t| t["surface"] == "お墨付き").unwrap();
-    assert_eq!(osumitsuki["pos_evidence"][0].as_str(), Some("名詞"));
+    assert_eq!(osumitsuki["pos"]["major"].as_str(), Some("名詞"));
 
     // 2. 双层 pos_/tag_ 交叉纠偏 + 接尾辞派生（「対戦中」「基本的」）
     let (doc2, targets2) = enrich_and_targets("今は対戦中なので、基本的な説明だけ行う。");

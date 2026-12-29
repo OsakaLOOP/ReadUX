@@ -150,7 +150,7 @@ fn p03_dictionary_matrix_returns_real_entries_and_outer_ranges_do_not_overlap() 
         .iter()
         .find(|target| target["surface"] == "新聞記者" || target["surface"] == "新聞")
         .expect("新聞記者范围缺失");
-    if target["matrix_request"].is_object() {
+    if target["queryable"] == true {
         let result = service
             .dispatch(Request::QueryTarget {
                 analysis_id: id,
@@ -305,11 +305,7 @@ fn conditional_sahen_surface_keeps_its_dictionary_and_grammar_targets() {
         .find(|target| target["surface"] == "なら")
         .expect("なら应生成查询目标");
     assert!(
-        target["pos_evidence"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|pos| pos == "助動詞"),
+        target["pos"]["major"] == "助動詞",
         "词性证据应保留：{target:?}"
     );
     assert!(
@@ -488,7 +484,7 @@ fn compound_and_each_noun_component_have_dictionary_targets() {
                 .find(|target| target["surface"] == surface)
                 .expect("内部词条缺失");
             assert_eq!(inner["decision"], "queryable");
-            assert!(inner["matrix_request"].is_object());
+            assert_eq!(inner["queryable"], true);
             let result = service
                 .dispatch(Request::QueryTarget {
                     analysis_id: id.clone(),
