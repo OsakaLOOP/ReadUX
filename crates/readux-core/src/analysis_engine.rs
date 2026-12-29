@@ -2,10 +2,15 @@
 use crate::{
     analysis::ResourcePaths,
     analysis_cache::AnalysisCache,
-    cache_v2::{
-        CacheV2Store, LAYER_B1_SCHEMA_VERSION, LAYER_B_SCHEMA_VERSION, LAYER_C_SCHEMA_VERSION,
+    cache_v2::{CacheV2Store, LAYER_B1_SCHEMA_VERSION, LAYER_B_SCHEMA_VERSION},
+    dictionary::{
+        lookup::DictionaryEngine,
+        meta_index::DictMetaIndex,
+        targets::{
+            build_lookup_skeleton, resolve_skeleton, IndexedLookupTargetGroup, LookupQuerySpec,
+            LookupTargetGroup, UnitLookupSkeleton,
+        },
     },
-    dictionary::lookup::DictionaryEngine,
     document_plan::DocumentPlan,
     frozen_sources::{routing_digest, FrozenSourceStore, SourcePolicy},
     output,
@@ -36,12 +41,8 @@ use std::{
     time::{Instant, UNIX_EPOCH},
 };
 
-use crate::dictionary::targets::{IndexedLookupTargetGroup, LookupTargetGroup};
-
 const DICTIONARY_FOREGROUND_POOL_SIZE: usize = 3;
-const WARM_FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
-const WARM_FLUSH_MIN_DIRTY: usize = 512;
-const COMPLETE_UNIT_CACHE_VERSION: &str = "readux.complete-unit.v16-l9";
+const COMPLETE_UNIT_CACHE_VERSION: &str = "readux.complete-unit.v17-skeleton";
 
 fn dictionary_background_pool_size() -> usize {
     std::thread::available_parallelism()
@@ -144,22 +145,22 @@ impl DictionaryPool {
         }
     }
 
-    fn flush_warm_cache(&self) {
-        if let Ok(state) = self.state.lock() {
-            if let Some(dict) = state.foreground.first().or_else(|| state.background.first()) {
-                dict.flush_warm_cache();
-            }
-        }
+    fn reset(&self) {
+        let mut state = self.state.lock().unwrap();
+        state.initialized = false;
+        state.foreground.clear();
+        state.background.clear();
     }
+}
 
-    /// 周期性落盘：`try_lock` 避免与首次初始化或检出争用，目标元数据缓存在各分叉间共享，取任一实例即可。
-    fn flush_warm_cache_if_dirty(&self, min_dirty: usize) {
-        if let Ok(state) = self.state.try_lock() {
-            if let Some(dict) = state.foreground.first().or_else(|| state.background.first()) {
-                dict.flush_warm_cache_if_dirty(min_dirty);
-            }
-        }
-    }
+struct DictMetaSnapshot {
+    metas: Vec<Arc<DictMetaIndex>>,
+    overlay_epoch: u64,
+}
+
+struct CachedLayerBUnit {
+    document: Arc<UnifiedDocument>,
+    skeleton: Arc<UnitLookupSkeleton>,
 }
 
 /// 标注提取、刷新与只读审计使用的轻量 L9+L10 输出（复用 Layer B1 缓存，跳过 formation 与 Layer C）。
@@ -178,15 +179,14 @@ pub struct AnalysisEngine {
     csj_provider: OnceLock<Arc<UniDicProvider>>,
     cwj_init_lock: Mutex<()>,
     csj_init_lock: Mutex<()>,
-    dictionary_signature: OnceLock<String>,
     cwj_identity: OnceLock<String>,
     csj_identity: OnceLock<String>,
     live_ginza_cache: Mutex<Option<(String, String)>>,
     settings_cache: Arc<RwLock<Option<crate::providers::CachedSettingsSnapshot>>>,
     dictionary: DictionaryPool,
+    dict_meta: RwLock<DictMetaSnapshot>,
     documents: Mutex<AnalysisCache<UnifiedDocument>>,
-    complete_units: Mutex<AnalysisCache<CompleteUnit>>,
-    target_groups: Mutex<AnalysisCache<IndexedLookupTargetGroup>>,
+    linguistic_units_mem: Mutex<AnalysisCache<CachedLayerBUnit>>,
     query_cache: Mutex<AnalysisCache<Value>>,
     cache_v2: CacheV2Store,
     pub frozen: FrozenSourceStore,
@@ -196,18 +196,6 @@ pub struct AnalysisEngine {
     pub rules: RuleStore,
     pub cancellation: Arc<AtomicU64>,
     pub performance: PerformanceRecorder,
-    last_warm_flush: Mutex<Instant>,
-}
-
-impl Drop for AnalysisEngine {
-    fn drop(&mut self) {
-        self.dictionary.flush_warm_cache();
-    }
-}
-
-struct CompleteUnit {
-    document: Arc<UnifiedDocument>,
-    lookup: Arc<IndexedLookupTargetGroup>,
 }
 
 impl AnalysisEngine {
@@ -233,15 +221,17 @@ impl AnalysisEngine {
             csj_provider: OnceLock::new(),
             cwj_init_lock: Mutex::new(()),
             csj_init_lock: Mutex::new(()),
-            dictionary_signature: OnceLock::new(),
             cwj_identity: OnceLock::new(),
             csj_identity: OnceLock::new(),
             live_ginza_cache: Mutex::new(None),
             settings_cache,
             dictionary,
+            dict_meta: RwLock::new(DictMetaSnapshot {
+                metas: Vec::new(),
+                overlay_epoch: 0,
+            }),
             documents: Mutex::new(AnalysisCache::new(64 * 1024 * 1024)),
-            complete_units: Mutex::new(AnalysisCache::new(128 * 1024 * 1024)),
-            target_groups: Mutex::new(AnalysisCache::new(16 * 1024 * 1024)),
+            linguistic_units_mem: Mutex::new(AnalysisCache::new(128 * 1024 * 1024)),
             query_cache: Mutex::new(AnalysisCache::new(16 * 1024 * 1024)),
             cache_v2,
             frozen,
@@ -251,37 +241,49 @@ impl AnalysisEngine {
             rules,
             cancellation,
             performance: PerformanceRecorder::default(),
-            last_warm_flush: Mutex::new(Instant::now()),
         }
     }
 
-    /// 后台单元完成后调用：按间隔与新增词条数阈值在独立线程中落盘高频词元数据快照，
-    /// 使下次冷启动不依赖进程正常析构，且不阻塞分析工作线程。
-    pub fn schedule_warm_cache_flush(self: &Arc<Self>) {
-        let Ok(mut last) = self.last_warm_flush.try_lock() else {
-            return;
-        };
-        if last.elapsed() < WARM_FLUSH_INTERVAL {
-            return;
+    /// 无锁获取当前只读词典元数据快照 `(metas, overlay_epoch)`；首次若尚未加载则按需初始化词典池。
+    pub fn dict_meta_snapshot(&self) -> (Vec<Arc<DictMetaIndex>>, u64) {
+        {
+            let guard = self.dict_meta.read().unwrap();
+            if guard.overlay_epoch > 0 {
+                return (guard.metas.clone(), guard.overlay_epoch);
+            }
         }
-        *last = Instant::now();
-        drop(last);
-        let engine = self.clone();
-        let _ = std::thread::Builder::new()
-            .name("readux-warm-flush".into())
-            .spawn(move || engine.dictionary.flush_warm_cache_if_dirty(WARM_FLUSH_MIN_DIRTY));
+        if let Ok((dict, _, _)) = self.dictionary.checkout("background") {
+            let metas = dict.meta_snapshot();
+            self.dictionary.release(dict, "background");
+            let mut guard = self.dict_meta.write().unwrap();
+            guard.metas = metas.clone();
+            guard.overlay_epoch = guard.overlay_epoch.saturating_add(1).max(1);
+            return (metas, guard.overlay_epoch);
+        }
+        let guard = self.dict_meta.read().unwrap();
+        (guard.metas.clone(), guard.overlay_epoch)
     }
 
-    /// 进程/应用启动后在低优先级后台并行预热词典池（含 Layer 1 微索引与热身快照）与主 UniDic CWJ，
-    /// 显著压缩首次开书与冷查词延迟。
+    /// 增删或切换词典后热更新只读元数据快照，不清空任何 Layer B 内存或磁盘缓存。
+    pub fn reload_dictionaries(&self) -> Result<u64, String> {
+        self.dictionary.reset();
+        let (dict, _, _) = self.dictionary.checkout("foreground")?;
+        let metas = dict.meta_snapshot();
+        self.dictionary.release(dict, "foreground");
+        self.query_cache.lock().unwrap().clear();
+        let mut guard = self.dict_meta.write().unwrap();
+        guard.metas = metas;
+        guard.overlay_epoch = guard.overlay_epoch.saturating_add(1).max(1);
+        Ok(guard.overlay_epoch)
+    }
+
+    /// 进程/应用启动后在低优先级后台并行预热词典池（加载单本 `.kmeta.bin`）与主 UniDic CWJ。
     pub fn warmup_background(self: &Arc<Self>) {
         let engine_dict = self.clone();
         let _ = std::thread::Builder::new()
             .name("readux-warmup-dict".into())
             .spawn(move || {
-                if let Ok((dict, _, _)) = engine_dict.dictionary.checkout("background") {
-                    engine_dict.dictionary.release(dict, "background");
-                }
+                let _ = engine_dict.dict_meta_snapshot();
             });
         let engine_cwj = self.clone();
         let _ = std::thread::Builder::new()
@@ -320,46 +322,6 @@ impl AnalysisEngine {
         let loaded = Arc::new(UniDicProvider::open(register, path)?);
         let _ = slot.set(loaded.clone());
         Ok(loaded)
-    }
-
-    fn dictionary_sources_signature(&self) -> &str {
-        self.dictionary_signature
-            .get_or_init(|| {
-                // 仅基于词典文件名与字节数构造内容指纹，脱离路径与 mtime，防止复制/移动目录误失效 Layer C。
-                let mut entries_list: Vec<(String, u64)> = Vec::new();
-                for dir in [&self.paths.dictionaries, &self.paths.dictionary_sources] {
-                    if let Ok(entries) = fs::read_dir(dir) {
-                        for entry in entries.flatten() {
-                            let path = entry.path();
-                            if !path.is_file() {
-                                continue;
-                            }
-                            let name = path
-                                .file_name()
-                                .and_then(|s| s.to_str())
-                                .unwrap_or_default();
-                            if name.starts_with("exact-index.")
-                                || name.starts_with("target-meta-warm.")
-                                || name.ends_with(".tmp")
-                            {
-                                continue;
-                            }
-                            let size = fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-                            entries_list.push((name.to_string(), size));
-                        }
-                    }
-                }
-                entries_list.sort();
-                entries_list.dedup();
-                let mut h = FastHasher128::new();
-                h.update_usize(entries_list.len());
-                for (name, size) in entries_list {
-                    h.update_str(&name);
-                    h.update_u64(size);
-                }
-                h.finish_hex()
-            })
-            .as_str()
     }
 
     pub fn status(&self) -> Value {
@@ -685,17 +647,16 @@ impl AnalysisEngine {
         Ok(digest)
     }
 
-    fn compute_layered_digests(
+    fn compute_layer_b_digest(
         &self,
         source_sha256: &str,
         text_sha256: &str,
         policy: SourcePolicy,
         routing: &RegisterRouting,
-        range: [usize; 2],
         frozen_unidic: Option<&(String, String)>,
         frozen_ginza: Option<&(String, String, String)>,
         live_ginza_digest: &str,
-    ) -> (String, String) {
+    ) -> String {
         let cwj_id = self
             .cwj_identity
             .get_or_init(|| stable_resource_identity(&self.paths.cwj, Some(UniDicProvider::expected_sha256(Register::Cwj))));
@@ -745,42 +706,18 @@ impl AnalysisEngine {
             b_hasher.update_str(live_ginza_digest);
         }
         let layer_b_digest = b_hasher.finish_hex();
-
-        let dict_sig = self.dictionary_sources_signature();
-        let mut c_hasher = FastHasher128::new();
-        c_hasher.update_str(LAYER_C_SCHEMA_VERSION);
-        c_hasher.update_str(&layer_b_digest);
-        c_hasher.update_usize(range[0]);
-        c_hasher.update_usize(range[1]);
-        c_hasher.update_str(dict_sig);
-        let layer_c_digest = c_hasher.finish_hex();
-        (layer_b_digest, layer_c_digest)
+        layer_b_digest
     }
 
-    /// 计算正交分层缓存键 `(layer_b_digest, layer_c_digest)`：
-    /// - `layer_b_digest`：仅依赖文本、路由与语言分析来源，彻底脱离 `CARGO_PKG_VERSION` 与本地词典；
-    /// - `layer_c_digest`：在 `layer_b_digest` 基础上叠加锚点范围与词典内容指纹，词典变更仅失效 Layer C。
-    fn layered_cache_digests(
+    /// 计算词典无关的 Layer B 缓存键（包含正文、路由、语言分析来源与骨架版本）。
+    fn layer_b_digest(
         &self,
         prepared: &PreparedText,
         routing: &RegisterRouting,
-        range: [usize; 2],
         policy: SourcePolicy,
-    ) -> Result<(String, String), String> {
+    ) -> Result<String, String> {
         let settings = self.settings_snapshot()?;
         let live_ginza = self.live_ginza_digest(&settings)?;
-        self.layered_cache_digests_with_live(prepared, routing, range, policy, &settings, &live_ginza)
-    }
-
-    fn layered_cache_digests_with_live(
-        &self,
-        prepared: &PreparedText,
-        routing: &RegisterRouting,
-        range: [usize; 2],
-        policy: SourcePolicy,
-        settings: &crate::providers::ProviderSettings,
-        live_ginza: &str,
-    ) -> Result<(String, String), String> {
         let r_digest = routing_digest(routing)?;
         let frozen_unidic = if policy != SourcePolicy::LiveOnly {
             let hit = self
@@ -806,15 +743,14 @@ impl AnalysisEngine {
         } else {
             None
         };
-        Ok(self.compute_layered_digests(
+        Ok(self.compute_layer_b_digest(
             &prepared.mapping.source_sha256,
             &prepared.mapping.text_sha256,
             policy,
             routing,
-            range,
             frozen_unidic.as_ref(),
             frozen_ginza.as_ref(),
-            live_ginza,
+            &live_ginza,
         ))
     }
 
@@ -867,9 +803,9 @@ impl AnalysisEngine {
             Default::default()
         };
 
-        let mut prepared_digests: Vec<(usize, String, String)> =
+        let mut prepared_digests: Vec<(usize, String)> =
             Vec::with_capacity(prepared_items.len());
-        for (pos, prepared, routing, r_digest, range) in prepared_items {
+        for (pos, prepared, routing, r_digest, _range) in prepared_items {
             let frozen_unidic = if policy != SourcePolicy::LiveOnly {
                 let hit = uni_map.get(&(prepared.mapping.text_sha256.clone(), r_digest));
                 if hit.is_none() && policy == SourcePolicy::FrozenOnly {
@@ -888,37 +824,36 @@ impl AnalysisEngine {
             } else {
                 None
             };
-            let (b_key, c_key) = self.compute_layered_digests(
+            let b_key = self.compute_layer_b_digest(
                 &prepared.mapping.source_sha256,
                 &prepared.mapping.text_sha256,
                 policy,
                 &routing,
-                range,
                 frozen_unidic,
                 frozen_ginza,
                 &live_ginza,
             );
-            prepared_digests.push((pos, b_key, c_key));
+            prepared_digests.push((pos, b_key));
         }
 
         let mut disk_query_positions: Vec<usize> = Vec::new();
-        let mut disk_query_pairs: Vec<(String, String)> = Vec::new();
+        let mut disk_query_keys: Vec<String> = Vec::new();
         let mut result = vec![false; indices.len()];
 
         {
-            let mem_guard = self.complete_units.lock().unwrap();
-            for (pos, b_key, c_key) in prepared_digests {
-                if mem_guard.contains(&format!("complete:{c_key}")) {
+            let mem_guard = self.linguistic_units_mem.lock().unwrap();
+            for (pos, b_key) in prepared_digests {
+                if mem_guard.contains(&b_key) {
                     result[pos] = true;
                 } else {
                     disk_query_positions.push(pos);
-                    disk_query_pairs.push((b_key, c_key));
+                    disk_query_keys.push(b_key);
                 }
             }
         }
 
-        if !disk_query_pairs.is_empty() {
-            let hits = self.cache_v2.contains_complete_pairs(&disk_query_pairs);
+        if !disk_query_keys.is_empty() {
+            let hits = self.cache_v2.contains_layer_b_keys(&disk_query_keys);
             for (pos, hit) in disk_query_positions.into_iter().zip(hits) {
                 if hit {
                     result[pos] = true;
@@ -928,7 +863,7 @@ impl AnalysisEngine {
         result
     }
 
-    /// 无推理缓存回读：供滑窗外重新进入视口的已完成单元即时回填 `document` 与 `lookup`，避免退回 `Pending`。
+    /// 无推理缓存回读：仅读取 Layer B `(document, skeleton)`，随后纯内存执行 `resolve_skeleton`。
     pub fn load_cached_complete_unit(
         &self,
         prepared: &PreparedText,
@@ -938,38 +873,35 @@ impl AnalysisEngine {
         let settings = self.settings_snapshot()?;
         let policy = settings.source_policy;
         let timing_enabled = settings.analysis_timing_enabled;
-        let (b_key, c_key) = self.layered_cache_digests(prepared, routing, range, policy)?;
-        let cache_key = format!("complete:{c_key}");
-        if let Some(unit) = self.complete_units.lock().unwrap().get(&cache_key) {
-            return Ok(Some((
-                self.document_for_timing(unit.document.clone(), timing_enabled),
-                unit.lookup.clone(),
-            )));
-        }
-        let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) else {
+        let b_key = self.layer_b_digest(prepared, routing, policy)?;
+        let (document, skeleton) = if let Some(unit) = self.linguistic_units_mem.lock().unwrap().get(&b_key) {
+            (unit.document.clone(), unit.skeleton.clone())
+        } else if let Some((doc, skel)) = self.read_layer_b_cache(&b_key, prepared) {
+            let doc = Arc::new(doc);
+            let skel = Arc::new(skel);
+            let est = estimate_document_bytes(&doc) + skel.estimated_bytes();
+            self.linguistic_units_mem.lock().unwrap().insert_sized(
+                b_key,
+                Arc::new(CachedLayerBUnit {
+                    document: doc.clone(),
+                    skeleton: skel.clone(),
+                }),
+                est,
+            );
+            (doc, skel)
+        } else {
             return Ok(None);
         };
-        let Some(layer_c_group) = self.cache_v2.get_layer_c(&c_key) else {
-            return Ok(None);
-        };
-        let lookup = Arc::new(IndexedLookupTargetGroup::new(layer_c_group));
-        let document = Arc::new(layer_b_doc);
-        let est_bytes = estimate_document_bytes(&document) + lookup.estimated_bytes();
-        let unit = Arc::new(CompleteUnit {
-            document: document.clone(),
-            lookup: lookup.clone(),
-        });
-        self.complete_units
-            .lock()
-            .unwrap()
-            .insert_sized(cache_key, unit, est_bytes);
+        let (metas, _) = self.dict_meta_snapshot();
+        let group = resolve_skeleton(&skeleton, range, &metas)?;
+        let lookup = Arc::new(IndexedLookupTargetGroup::new(group));
         Ok(Some((
             self.document_for_timing(document, timing_enabled),
             lookup,
         )))
     }
 
-    /// 供前台查词在会话滑窗已释放 `lookup` 时直接从内存或 `cache-v2` 回读词典目标组，不阻塞于会话锁。
+    /// 供前台查词在会话滑窗已释放 `lookup` 时纯内存重建词典目标组，不阻塞于会话锁或 SQLite。
     pub fn load_cached_lookup_group(
         &self,
         prepared: &PreparedText,
@@ -978,20 +910,28 @@ impl AnalysisEngine {
     ) -> Result<Option<Arc<IndexedLookupTargetGroup>>, String> {
         let settings = self.settings_snapshot()?;
         let policy = settings.source_policy;
-        let (b_key, c_key) = self.layered_cache_digests(prepared, routing, range, policy)?;
-        let cache_key = format!("complete:{c_key}");
-        if let Some(unit) = self.complete_units.lock().unwrap().get(&cache_key) {
-            return Ok(Some(unit.lookup.clone()));
-        }
-        if let Some(layer_c_group) = self.cache_v2.get_layer_c(&c_key) {
-            return Ok(Some(Arc::new(IndexedLookupTargetGroup::new(layer_c_group))));
-        }
-        let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) else {
+        let b_key = self.layer_b_digest(prepared, routing, policy)?;
+        let skeleton = if let Some(unit) = self.linguistic_units_mem.lock().unwrap().get(&b_key) {
+            unit.skeleton.clone()
+        } else if let Some((doc, skel)) = self.read_layer_b_cache(&b_key, prepared) {
+            let doc = Arc::new(doc);
+            let skel = Arc::new(skel);
+            let est = estimate_document_bytes(&doc) + skel.estimated_bytes();
+            self.linguistic_units_mem.lock().unwrap().insert_sized(
+                b_key,
+                Arc::new(CachedLayerBUnit {
+                    document: doc,
+                    skeleton: skel.clone(),
+                }),
+                est,
+            );
+            skel
+        } else {
             return Ok(None);
         };
-        let lookup = self.lookup_targets_group_for(&layer_b_doc, range, "foreground")?;
-        self.cache_v2.put_layer_c_async(c_key, &lookup.group);
-        Ok(Some(lookup))
+        let (metas, _) = self.dict_meta_snapshot();
+        let group = resolve_skeleton(&skeleton, range, &metas)?;
+        Ok(Some(Arc::new(IndexedLookupTargetGroup::new(group))))
     }
 
     pub fn analyze_complete(
@@ -1247,7 +1187,7 @@ impl AnalysisEngine {
         &self,
         prepared: &PreparedText,
         routing: RegisterRouting,
-        range: [usize; 2],
+        _range: [usize; 2],
         generation: u64,
         bypass_layer_b_cache: bool,
     ) -> Result<Arc<UnifiedDocument>, String> {
@@ -1255,12 +1195,11 @@ impl AnalysisEngine {
         let settings = self.settings_snapshot()?;
         let policy = settings.source_policy;
         if !bypass_layer_b_cache {
-            let (b_key, c_key) = self.layered_cache_digests(prepared, &routing, range, policy)?;
-            let cache_key = format!("complete:{c_key}");
-            if let Some(unit) = self.complete_units.lock().unwrap().get(&cache_key) {
+            let b_key = self.layer_b_digest(prepared, &routing, policy)?;
+            if let Some(unit) = self.linguistic_units_mem.lock().unwrap().get(&b_key) {
                 return Ok(unit.document.clone());
             }
-            if let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) {
+            if let Some((layer_b_doc, _)) = self.read_layer_b_cache(&b_key, prepared) {
                 return Ok(Arc::new(layer_b_doc));
             }
             if let Ok(b1_key) = self.layer_b1_digest(prepared, &routing, policy, &settings) {
@@ -1447,37 +1386,36 @@ impl AnalysisEngine {
         let started = Instant::now();
         let settings = self.settings_snapshot()?;
         let timing_enabled = settings.analysis_timing_enabled;
-        let (b_key, c_key) = self.layered_cache_digests(prepared, &routing, range, policy)?;
-        let cache_key = format!("complete:{c_key}");
+        let b_key = self.layer_b_digest(prepared, &routing, policy)?;
         if !bypass_layer_b_cache {
-            if let Some(unit) = self.complete_units.lock().unwrap().get(&cache_key) {
+            if let Some(unit) = self.linguistic_units_mem.lock().unwrap().get(&b_key) {
+                let (metas, _) = self.dict_meta_snapshot();
+                let group = resolve_skeleton(&unit.skeleton, range, &metas)?;
+                let lookup = Arc::new(IndexedLookupTargetGroup::new(group));
                 let providers = cached_provider_diagnostics(&unit.document);
                 return Ok((
                     self.document_for_timing(unit.document.clone(), timing_enabled),
-                    unit.lookup.clone(),
+                    lookup,
                     providers,
                     timing_enabled,
                     true,
                 ));
             }
-        }
-
-        // 先尝试从 cache-v2.sqlite 读取 Layer B 语言层；若命中但 Layer C 失效（例如词典变更），
-        // 跳过 UniDic + GiNZA + Unify 仅重算 Layer C。
-        if !bypass_layer_b_cache {
-            if let Some(layer_b_doc) = self.read_layer_b_cache(&b_key, prepared) {
-            if let Some(layer_c_group) = self.cache_v2.get_layer_c(&c_key) {
-                let lookup = Arc::new(IndexedLookupTargetGroup::new(layer_c_group));
+            if let Some((layer_b_doc, skeleton)) = self.read_layer_b_cache(&b_key, prepared) {
                 let document = Arc::new(layer_b_doc);
-                let est_bytes = estimate_document_bytes(&document) + lookup.estimated_bytes();
-                let unit = Arc::new(CompleteUnit {
-                    document: document.clone(),
-                    lookup: lookup.clone(),
-                });
-                self.complete_units
-                    .lock()
-                    .unwrap()
-                    .insert_sized(cache_key, unit.clone(), est_bytes);
+                let skeleton = Arc::new(skeleton);
+                let est_bytes = estimate_document_bytes(&document) + skeleton.estimated_bytes();
+                self.linguistic_units_mem.lock().unwrap().insert_sized(
+                    b_key,
+                    Arc::new(CachedLayerBUnit {
+                        document: document.clone(),
+                        skeleton: skeleton.clone(),
+                    }),
+                    est_bytes,
+                );
+                let (metas, _) = self.dict_meta_snapshot();
+                let group = resolve_skeleton(&skeleton, range, &metas)?;
+                let lookup = Arc::new(IndexedLookupTargetGroup::new(group));
                 let providers = cached_provider_diagnostics(&document);
                 return Ok((
                     self.document_for_timing(document, timing_enabled),
@@ -1486,33 +1424,6 @@ impl AnalysisEngine {
                     timing_enabled,
                     true,
                 ));
-            }
-            // Layer B 命中、Layer C 未命中：仅执行词典目标构建并落盘 Layer C。
-            let lookup_started = Instant::now();
-            let lookup = self.lookup_targets_group_for(&layer_b_doc, range, "background")?;
-            let lookup_timing = StageTiming::new("lookup", lookup_started);
-            let mut doc = layer_b_doc;
-            doc.stage_timings = vec![lookup_timing, StageTiming::new("complete", started)];
-            doc.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
-            let est_bytes = estimate_document_bytes(&doc) + lookup.estimated_bytes();
-            let document = Arc::new(doc);
-            let unit = Arc::new(CompleteUnit {
-                document: document.clone(),
-                lookup: lookup.clone(),
-            });
-            self.complete_units
-                .lock()
-                .unwrap()
-                .insert_sized(cache_key, unit, est_bytes);
-            self.cache_v2.put_layer_c_async(c_key, &lookup.group);
-            let providers = cached_provider_diagnostics(&document);
-            return Ok((
-                self.document_for_timing(document, timing_enabled),
-                lookup,
-                providers,
-                timing_enabled,
-                false,
-            ));
             }
         }
 
@@ -1545,41 +1456,37 @@ impl AnalysisEngine {
                 )
             };
         let lookup_started = Instant::now();
-        let lookup = self.lookup_targets_group_for(&value, range, "background")?;
+        let skeleton = Arc::new(build_lookup_skeleton(&value.pre_l9_view())?);
+        let (metas, _) = self.dict_meta_snapshot();
+        let lookup = Arc::new(IndexedLookupTargetGroup::new(resolve_skeleton(
+            &skeleton, range, &metas,
+        )?));
         let lookup_timing = StageTiming::new("lookup", lookup_started);
         value.stage_timings.push(lookup_timing);
         value.stage_timings.push(StageTiming::new("complete", started));
         value.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
-        let est_bytes = estimate_document_bytes(&value) + lookup.estimated_bytes();
+        let est_bytes = estimate_document_bytes(&value) + skeleton.estimated_bytes();
         let document = Arc::new(value);
-        let unit = Arc::new(CompleteUnit {
-            document: document.clone(),
-            lookup: lookup.clone(),
-        });
-        // 若本轮实时来源在分析过程中自动冻结入库，则同步刷新分层缓存键，
-        // 确保后续重开或缓存探测直接以冻结来源身份命中 cache-v2.sqlite。
-        let (store_b_key, store_c_key, store_cache_key) =
-            if settings.auto_freeze_sources
-                && policy != SourcePolicy::LiveOnly
-                && (!unidic_frozen || !ginza_frozen || decisions_frozen)
-            {
-                if let Ok((fb, fc)) =
-                    self.layered_cache_digests(prepared, &document.routing, range, policy)
-                {
-                    let fk = format!("complete:{fc}");
-                    (fb, fc, fk)
-                } else {
-                    (b_key, c_key, cache_key)
-                }
-            } else {
-                (b_key, c_key, cache_key)
-            };
-        self.complete_units
-            .lock()
-            .unwrap()
-            .insert_sized(store_cache_key, unit, est_bytes);
+        // 若本轮实时来源在分析过程中自动冻结入库，则同步刷新 Layer B 缓存键。
+        let store_b_key = if settings.auto_freeze_sources
+            && policy != SourcePolicy::LiveOnly
+            && (!unidic_frozen || !ginza_frozen || decisions_frozen)
+        {
+            self.layer_b_digest(prepared, &document.routing, policy)
+                .unwrap_or(b_key)
+        } else {
+            b_key
+        };
+        self.linguistic_units_mem.lock().unwrap().insert_sized(
+            store_b_key.clone(),
+            Arc::new(CachedLayerBUnit {
+                document: document.clone(),
+                skeleton: skeleton.clone(),
+            }),
+            est_bytes,
+        );
         self.cache_v2
-            .put_complete_async(store_b_key, &document, store_c_key, &lookup.group);
+            .put_layer_b_async(store_b_key, &document, &skeleton);
         Ok((
             self.document_for_timing(document, timing_enabled),
             lookup,
@@ -1623,17 +1530,22 @@ impl AnalysisEngine {
         Ok((Arc::new(value), lookup))
     }
 
-    fn read_layer_b_cache(&self, b_key: &str, prepared: &PreparedText) -> Option<UnifiedDocument> {
-        let doc = self.cache_v2.get_layer_b(b_key)?;
+    fn read_layer_b_cache(
+        &self,
+        b_key: &str,
+        prepared: &PreparedText,
+    ) -> Option<(UnifiedDocument, UnitLookupSkeleton)> {
+        let (doc, skeleton) = self.cache_v2.get_layer_b(b_key)?;
         if doc.schema != readux_nlp::model::SCHEMA
             || doc.phrase.schema != readux_nlp::phrase::SCHEMA
             || doc.construction.schema != construction::SCHEMA
             || doc.text.len() != prepared.text.len()
             || doc.external_sources.is_empty()
+            || skeleton.schema != crate::dictionary::targets::LOOKUP_SKELETON_SCHEMA
         {
             return None;
         }
-        Some(doc)
+        Some((doc, skeleton))
     }
 
     fn document_for_timing(
@@ -1825,30 +1737,12 @@ impl AnalysisEngine {
         &self,
         document: &UnifiedDocument,
         range: [usize; 2],
-        actor: &str,
+        _actor: &str,
     ) -> Result<Arc<IndexedLookupTargetGroup>, String> {
-        let cache_key = format!("targets:{}:{}:{}", document.id, range[0], range[1]);
-        if let Some(cached) = self.target_groups.lock().unwrap().get(&cache_key) {
-            return Ok(cached);
-        }
-        let indexed = self.with_dictionary("lookup_targets", actor, |dictionary, event| {
-            let build_started = Instant::now();
-            let (group, timing) = crate::dictionary::targets::build_profiled(
-                dictionary,
-                &document.pre_l9_view(),
-                range,
-                &[],
-            )?;
-            event.target_build_ms = build_started.elapsed().as_secs_f64() * 1000.0;
-            event.database_ms = timing.database_ms;
-            Ok(Arc::new(IndexedLookupTargetGroup::new(group)))
-        })?;
-        let est = indexed.estimated_bytes();
-        self.target_groups
-            .lock()
-            .unwrap()
-            .insert_sized(cache_key, indexed.clone(), est);
-        Ok(indexed)
+        let skeleton = build_lookup_skeleton(&document.pre_l9_view())?;
+        let (metas, _) = self.dict_meta_snapshot();
+        let group = resolve_skeleton(&skeleton, range, &metas)?;
+        Ok(Arc::new(IndexedLookupTargetGroup::new(group)))
     }
 
     pub fn lookup_report(&self, document: &UnifiedDocument) -> Result<Value, String> {
@@ -1878,25 +1772,31 @@ impl AnalysisEngine {
         self.query_indexed_group(&group, target_id, selected_form)
     }
 
-    pub fn query_indexed_group(
+    /// Stage 3 无状态矩阵查词：不触碰 `DocumentSession` 锁或滑窗状态。
+    pub fn query_target_spec(
         &self,
-        group: &IndexedLookupTargetGroup,
-        target_id: &str,
+        spec: &LookupQuerySpec,
         selected_form: Option<&str>,
+        dictionary_order: &[String],
     ) -> Result<Value, String> {
-        let target = group
-            .find_target(target_id)
-            .ok_or("查词目标引用无效")?;
-        let request = target.matrix_request.as_ref().ok_or("该目标没有词条矩阵")?;
         let mut q_hasher = FastHasher128::new();
-        let _ = serde_json::to_writer(&mut q_hasher, request);
+        let _ = serde_json::to_writer(&mut q_hasher, spec);
         q_hasher.update_str(selected_form.unwrap_or(""));
-        let cache_key = format!("query-group:{}", q_hasher.finish_hex());
+        q_hasher.update_usize(dictionary_order.len());
+        for d in dictionary_order {
+            q_hasher.update_str(d);
+        }
+        let cache_key = format!("query-spec:{}", q_hasher.finish_hex());
         if let Some(value) = self.query_cache.lock().unwrap().get(&cache_key) {
             return Ok(value.as_ref().clone());
         }
-        let result = self.with_dictionary("query_group", "foreground", |dictionary, event| {
-            let result = crate::dictionary::targets::query(dictionary, request, selected_form);
+        let result = self.with_dictionary("query_target_spec", "foreground", |dictionary, event| {
+            let result = crate::dictionary::targets::query_spec(
+                dictionary,
+                spec,
+                selected_form,
+                dictionary_order,
+            );
             if let Some(timing) = &result.timing {
                 event.sqlite_ms = timing.sqlite_ms as f64;
                 event.database_ms = timing.service_ms as f64;
@@ -1908,6 +1808,32 @@ impl AnalysisEngine {
             .unwrap()
             .insert_sized(cache_key, Arc::new(result.clone()), 16 * 1024);
         Ok(result)
+    }
+
+    pub fn query_indexed_group(
+        &self,
+        group: &IndexedLookupTargetGroup,
+        target_id: &str,
+        selected_form: Option<&str>,
+    ) -> Result<Value, String> {
+        let target = group.find_target(target_id).ok_or("查词目标引用无效")?;
+        if let Some(request) = target.matrix_request.as_ref() {
+            let spec = LookupQuerySpec {
+                observed_form: request.observed_form.clone(),
+                lookup_forms: request.lookup_forms.clone(),
+                pos: request.pos_constraints.clone(),
+            };
+            return self.query_target_spec(&spec, selected_form, &request.dictionary_order);
+        }
+        if !target.queryable {
+            return Err("该目标没有词条矩阵".into());
+        }
+        let spec = LookupQuerySpec {
+            observed_form: target.surface.clone(),
+            lookup_forms: target.lookup_forms.clone(),
+            pos: target.pos.clone(),
+        };
+        self.query_target_spec(&spec, selected_form, &[])
     }
 
     pub fn query_group(
@@ -2072,10 +1998,9 @@ mod tests {
         }
         assert!(engine.cache_v2.get_layer_b1(&b1_key).is_some(), "Layer B1 应已落盘");
 
-        engine.complete_units.lock().unwrap().clear();
+        engine.linguistic_units_mem.lock().unwrap().clear();
         let cache_db = rusqlite::Connection::open(tmp.join("cache-v2.sqlite")).unwrap();
         cache_db.execute("DELETE FROM linguistic_units", []).unwrap();
-        cache_db.execute("DELETE FROM lookup_groups", []).unwrap();
         drop(cache_db);
 
         // 2. 再次执行阅读器主入口 analyze_complete：应命中 Layer B1 并产出 b1_reuse 阶段与等价分析结果

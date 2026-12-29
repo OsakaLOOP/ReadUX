@@ -264,6 +264,16 @@ pub enum Request {
         #[serde(default)]
         selected_form: Option<String>,
     },
+    QueryTargetSpec {
+        observed_form: String,
+        lookup_forms: Vec<QueryForm>,
+        #[serde(default)]
+        pos: Option<crate::dictionary::model::PosTag>,
+        #[serde(default)]
+        selected_form: Option<String>,
+        #[serde(default)]
+        dictionary_order: Vec<String>,
+    },
     QueryEntry {
         entry_key: String,
     },
@@ -660,6 +670,24 @@ impl AnalysisService {
                 let document = self.engine.document(&analysis_id)?;
                 self.engine
                     .query_target(&document, &target_id, selected_form.as_deref())
+            }
+            Request::QueryTargetSpec {
+                observed_form,
+                lookup_forms,
+                pos,
+                selected_form,
+                dictionary_order,
+            } => {
+                let spec = crate::dictionary::targets::LookupQuerySpec {
+                    observed_form,
+                    lookup_forms,
+                    pos,
+                };
+                self.engine.query_target_spec(
+                    &spec,
+                    selected_form.as_deref(),
+                    &dictionary_order,
+                )
             }
             Request::QueryEntry { entry_key } => self.engine.query_entry(&entry_key),
             Request::Search { word } => {

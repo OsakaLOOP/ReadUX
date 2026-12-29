@@ -7,13 +7,12 @@ mod tests;
 pub use meta_cache::DictionaryStats;
 
 use self::meta_cache::{
-    append_compact_preview, compute_dict_signature, compute_matrix_cache_key,
-    open_readonly_connection, raw_entry, reference_matches_reading, write_warm_snapshot,
+    compute_matrix_cache_key, open_readonly_connection, raw_entry, reference_matches_reading,
     DefinitionBlockCache, DictionaryDatabase, MatrixCache, PresentationCache, RawEntry,
-    TargetMetaCache, SQL_ALIAS, SQL_DIRECT_HEADWORD, SQL_DIRECT_KEY, SQL_EXACT_HEADWORD,
-    SQL_KEY_LOOKUP,
+    SQL_EXACT_HEADWORD, SQL_KEY_LOOKUP,
 };
-use crate::dictionary::exact_index::{ExactExistenceIndex, ExactRouteMask};
+use crate::dictionary::exact_index::ExactRouteMask;
+use crate::dictionary::meta_index::{DictMetaIndex, DictRouteFlags};
 use crate::dictionary::model::{
     DictEntry, DictionaryEntryPreview, DictionaryEntryRef, DictionaryLookup,
     DictionaryLookupTiming, DictionaryMatchEvidence, PosTag,
@@ -27,7 +26,6 @@ use crate::dictionary::target_source::{
 };
 use crate::dictionary::{bundle, lookup_state, presentation};
 use flate2::read::ZlibDecoder;
-use rusqlite::Connection;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::Path;
@@ -39,12 +37,10 @@ const READING_KEY: i64 = 1;
 
 pub struct DictionaryEngine {
     databases: Vec<DictionaryDatabase>,
-    exact_index: Option<Arc<ExactExistenceIndex>>,
-    exists_cache: Arc<Mutex<HashMap<(String, String), bool>>>,
+    meta_indices: Vec<Arc<DictMetaIndex>>,
     definition_cache: Arc<Mutex<DefinitionBlockCache>>,
     presentation_cache: Arc<Mutex<PresentationCache>>,
     matrix_cache: Arc<Mutex<MatrixCache>>,
-    target_meta_cache: Arc<Mutex<TargetMetaCache>>,
 }
 
 impl DictionaryEngine {
@@ -70,6 +66,7 @@ impl DictionaryEngine {
         files.sort();
 
         let mut databases = Vec::new();
+        let mut meta_indices = Vec::new();
         for file_path in files {
             let file_name = file_path
                 .file_name()
@@ -97,11 +94,33 @@ impl DictionaryEngine {
                 );
                 continue;
             }
-            let source_name = connection.query_row(
-                "SELECT source_name FROM metadata WHERE id = 1",
+            let (source_name, bundle_id): (String, String) = connection.query_row(
+                "SELECT source_name, bundle_id FROM metadata WHERE id = 1",
                 [],
-                |row| row.get(0),
+                |row| Ok((row.get(0)?, row.get(1)?)),
             )?;
+            let stem = file_path
+                .file_stem()
+                .and_then(|v| v.to_str())
+                .unwrap_or("dictionary");
+            let kmeta_path = path.join(format!("{stem}.kmeta.bin"));
+            let meta_index = match DictMetaIndex::load_from_file(&kmeta_path, Some(&bundle_id)) {
+                Ok(loaded) => loaded,
+                Err(_) => {
+                    let built = DictMetaIndex::build_from_sqlite_conn(&connection)?;
+                    // 仅对生产规模词典落盘侧车文件，避免污染极小测试夹具目录。
+                    if built.key_count() >= 1_000 {
+                        if let Err(err) = built.save_to_file(&kmeta_path) {
+                            log::warn!(
+                                "DictMetaIndex 侧车文件写入失败（{}）：{err}",
+                                kmeta_path.display()
+                            );
+                        }
+                    }
+                    built
+                }
+            };
+            meta_indices.push(Arc::new(meta_index));
             let has_previews = connection
                 .query_row("SELECT EXISTS(SELECT 1 FROM entry_previews)", [], |row| {
                     row.get::<_, bool>(0)
@@ -115,31 +134,19 @@ impl DictionaryEngine {
                 has_previews,
             });
         }
-        let dict_signature = compute_dict_signature(&databases);
-        let conn_refs: Vec<&Connection> = databases.iter().map(|db| &db.connection).collect();
-        let exact_index = ExactExistenceIndex::load_or_build(
-            &path.join("exact-index.v1.bin"),
-            &dict_signature,
-            &conn_refs,
-        )
-        .map(Arc::new);
-        // 仅在生产规模词典目录启用持久化高频词热身快照，避免污染极小单元测试夹具目录。
-        let total_db_bytes: u64 = databases
-            .iter()
-            .filter_map(|db| std::fs::metadata(&db.path).ok().map(|m| m.len()))
-            .sum();
-        let warm_snapshot_path = (total_db_bytes >= 1_000_000)
-            .then(|| path.join("target-meta-warm.v1.zst"));
-        let target_meta_cache =
-            TargetMetaCache::with_persistence(warm_snapshot_path, dict_signature);
+        // 清理已退役的联合路由索引与热身快照残留文件。
+        for obsolete in ["exact-index.v1.bin", "target-meta-warm.v1.zst"] {
+            let p = path.join(obsolete);
+            if p.is_file() {
+                let _ = std::fs::remove_file(&p);
+            }
+        }
         Ok(Self {
             databases,
-            exact_index,
-            exists_cache: Arc::new(Mutex::new(HashMap::new())),
+            meta_indices,
             definition_cache: Arc::new(Mutex::new(DefinitionBlockCache::default())),
             presentation_cache: Arc::new(Mutex::new(PresentationCache::default())),
             matrix_cache: Arc::new(Mutex::new(MatrixCache::default())),
-            target_meta_cache: Arc::new(Mutex::new(target_meta_cache)),
         })
     }
 
@@ -160,30 +167,16 @@ impl DictionaryEngine {
             .collect::<Result<Vec<_>, Box<dyn std::error::Error>>>()?;
         Ok(Self {
             databases,
-            exact_index: self.exact_index.clone(),
-            exists_cache: self.exists_cache.clone(),
+            meta_indices: self.meta_indices.clone(),
             definition_cache: self.definition_cache.clone(),
             presentation_cache: self.presentation_cache.clone(),
             matrix_cache: self.matrix_cache.clone(),
-            target_meta_cache: self.target_meta_cache.clone(),
         })
     }
 
-    /// 将当前高频词元数据缓存持久化至热身快照，用于缓解下次冷启动与热态的性能差距。
-    pub fn flush_warm_cache(&self) {
-        self.flush_warm_cache_if_dirty(1);
-    }
-
-    /// 仅当自上次导出后新增词条数不少于 `min_dirty` 时写入快照；会话运行期间周期性调用，避免快照只在引擎析构时落盘。
-    pub fn flush_warm_cache_if_dirty(&self, min_dirty: usize) {
-        let exported = self
-            .target_meta_cache
-            .lock()
-            .ok()
-            .and_then(|mut cache| cache.export_warm_snapshot(min_dirty));
-        if let Some((path, snapshot)) = exported {
-            write_warm_snapshot(&path, &snapshot);
-        }
+    /// 返回当前已挂载全部词典的只读元数据索引快照（供 Stage 2 无锁并发合并）。
+    pub fn meta_snapshot(&self) -> Vec<Arc<DictMetaIndex>> {
+        self.meta_indices.clone()
     }
 
     pub fn stats(&self) -> Vec<DictionaryStats> {
@@ -336,366 +329,43 @@ impl DictionaryEngine {
 
     pub fn contains_exact(&self, word: &str) -> bool {
         let normalized = normalize_form(word);
-        if let Some(index) = &self.exact_index {
-            return index.route(word, &normalized).any();
-        }
-        let cache_key = (word.to_string(), normalized.clone());
-        if let Some(value) = self
-            .exists_cache
-            .lock()
-            .ok()
-            .and_then(|cache| cache.get(&cache_key).copied())
-        {
-            return value;
-        }
-        let value = self.databases.iter().any(|database| {
-            database
-                .connection
-                .prepare_cached(
-                    "SELECT EXISTS(
-                         SELECT 1 FROM entry_keys WHERE kind = 0 AND normalized_value = ?1
-                         UNION ALL
-                         SELECT 1 FROM entries WHERE headword = ?2
-                         UNION ALL
-                         SELECT 1 FROM aliases WHERE alias = ?2 OR normalized_alias = ?1
-                         UNION ALL
-                         SELECT 1 FROM alias_keys WHERE kind = 0 AND normalized_value = ?1
-                     )",
-                )
-                .ok()
-                .and_then(|mut stmt| {
-                    stmt.query_row([&normalized, word], |row| row.get::<_, bool>(0))
-                        .ok()
-                })
-                .unwrap_or(false)
-        });
-        if let Ok(mut cache) = self.exists_cache.lock() {
-            cache.insert(cache_key, value);
-        }
-        value
+        self.meta_indices
+            .iter()
+            .any(|meta| meta.route(word, &normalized).any())
     }
 
     pub fn contains_exact_batch(&self, words: &HashSet<String>) -> HashSet<String> {
-        if let Some(index) = &self.exact_index {
-            let mut matched = HashSet::with_capacity(words.len());
-            for word in words {
-                let normalized = normalize_form(word);
-                if index.route(word, &normalized).any() {
-                    matched.insert(word.clone());
-                }
-            }
-            return matched;
-        }
-        const BATCH_SIZE: usize = 2_000;
-        let mut matched = HashSet::new();
-        let candidates = words
-            .iter()
-            .map(|word| (word.as_str(), normalize_form(word)))
-            .collect::<Vec<_>>();
-        for batch in candidates.chunks(BATCH_SIZE) {
-            let Ok(payload) = serde_json::to_string(batch) else {
-                continue;
-            };
-            for database in &self.databases {
-                let sql = "WITH candidates(word, normalized) AS (\
-                               SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]')\
-                               FROM json_each(?1)\
-                           ) \
-                           SELECT DISTINCT candidates.word \
-                           FROM candidates JOIN entry_keys k \
-                             ON k.kind = 0 AND k.normalized_value = candidates.normalized \
-                           UNION \
-                           SELECT DISTINCT candidates.word \
-                           FROM candidates JOIN entries e ON e.headword = candidates.word \
-                           UNION \
-                           SELECT DISTINCT candidates.word \
-                           FROM candidates JOIN aliases a \
-                             ON a.alias = candidates.word OR a.normalized_alias = candidates.normalized \
-                           UNION \
-                           SELECT DISTINCT candidates.word \
-                           FROM candidates JOIN alias_keys k \
-                             ON k.kind = 0 AND k.normalized_value = candidates.normalized";
-                let Ok(mut statement) = database.connection.prepare_cached(sql) else {
-                    continue;
-                };
-                let Ok(rows) = statement.query_map([&payload], |row| row.get::<_, String>(0))
-                else {
-                    continue;
-                };
-                matched.extend(rows.flatten());
+        let mut matched = HashSet::with_capacity(words.len());
+        for word in words {
+            let normalized = normalize_form(word);
+            if self
+                .meta_indices
+                .iter()
+                .any(|meta| meta.route(word, &normalized).any())
+            {
+                matched.insert(word.clone());
             }
         }
         matched
     }
 
-    /// 供 `targets::build_profiled` 专用的跨单元缓存 + Layer 1 路由裁剪 + 批量 SQL 轻量元数据检索接口。
+    /// 供诊断/兼容路径使用的元数据批量检索（生产路径已迁至 `DictMetaIndex` + `resolve_skeleton`）。
     pub(crate) fn lookup_target_metadata_batch(
         &self,
         words: &HashSet<String>,
     ) -> HashMap<String, Arc<Vec<TargetMetaEntry>>> {
-        let mut result: HashMap<String, Arc<Vec<TargetMetaEntry>>> =
-            HashMap::with_capacity(words.len());
-        let mut missing: Vec<(String, String, Option<ExactRouteMask>)> = Vec::new();
-        let mut empty_misses: Vec<String> = Vec::new();
-        if let Ok(mut cache) = self.target_meta_cache.lock() {
-            for word in words {
-                if let Some(cached) = cache.get(word) {
-                    result.insert(word.clone(), cached);
-                } else {
-                    let norm = normalize_form(word);
-                    if let Some(index) = &self.exact_index {
-                        let mask = index.route(word, &norm);
-                        if !mask.any() {
-                            empty_misses.push(word.clone());
-                            continue;
-                        }
-                        missing.push((word.clone(), norm, Some(mask)));
-                    } else {
-                        missing.push((word.clone(), norm, None));
-                    }
-                }
+        let mut result = HashMap::with_capacity(words.len());
+        for word in words {
+            let norm = normalize_form(word);
+            if !self
+                .meta_indices
+                .iter()
+                .any(|meta| meta.route(word, &norm).any())
+            {
+                result.insert(word.clone(), Arc::new(Vec::new()));
+                continue;
             }
-            if !empty_misses.is_empty() {
-                let empty_arc = Arc::new(Vec::new());
-                for word in empty_misses {
-                    result.insert(word.clone(), empty_arc.clone());
-                    cache.insert(word, empty_arc.clone());
-                }
-            }
-        } else {
-            for word in words {
-                let norm = normalize_form(word);
-                let mask = self.exact_index.as_ref().map(|idx| idx.route(word, &norm));
-                if mask.is_some_and(|m| !m.any()) {
-                    result.insert(word.clone(), Arc::new(Vec::new()));
-                } else {
-                    missing.push((word.clone(), norm, mask));
-                }
-            }
-        }
-        if missing.is_empty() {
-            return result;
-        }
-
-        // 若存在未建 entry_previews 的最小词典（如单元测试夹具），直接走精确回退并缓存。
-        let all_have_previews = self.databases.iter().all(|db| db.has_previews);
-        if !all_have_previews {
-            let mut computed: Vec<(String, Arc<Vec<TargetMetaEntry>>)> =
-                Vec::with_capacity(missing.len());
-            for (word, _, _) in missing {
-                let entries = self.build_target_meta_fallback(&word);
-                let arc = Arc::new(entries);
-                result.insert(word.clone(), arc.clone());
-                computed.push((word, arc));
-            }
-            if let Ok(mut cache) = self.target_meta_cache.lock() {
-                for (word, arc) in computed {
-                    cache.insert(word, arc);
-                }
-            }
-            return result;
-        }
-
-        let mut acc: HashMap<String, (Vec<TargetMetaEntry>, HashSet<String>)> =
-            HashMap::with_capacity(missing.len());
-        for (word, _, _) in &missing {
-            acc.insert(word.clone(), (Vec::new(), HashSet::new()));
-        }
-
-        const BATCH_SIZE: usize = 1_500;
-        let mut fallback_words: HashSet<String> = HashSet::new();
-
-        for (database_index, database) in self.databases.iter().enumerate() {
-            for chunk in missing.chunks(BATCH_SIZE) {
-                let direct_key_pairs: Vec<(&str, &str)> = chunk
-                    .iter()
-                    .filter(|(_, _, mask)| {
-                        mask.map_or(true, |m| m.has_direct_key(database_index))
-                    })
-                    .map(|(w, n, _)| (w.as_str(), n.as_str()))
-                    .collect();
-
-                let mut hit_in_db_direct: HashSet<String> = HashSet::new();
-                if !direct_key_pairs.is_empty() {
-                    if let Ok(payload) = serde_json::to_string(&direct_key_pairs) {
-                        if let Ok(mut stmt) = database.connection.prepare_cached(SQL_DIRECT_KEY) {
-                            if let Ok(rows) = stmt.query_map([&payload], |row| {
-                                Ok((
-                                    row.get::<_, String>(0)?,
-                                    row.get::<_, i64>(1)?,
-                                    row.get::<_, String>(2)?,
-                                    row.get::<_, Option<Vec<u8>>>(3)?,
-                                ))
-                            }) {
-                                for row in rows.flatten() {
-                                    let (word, entry_id, fallback_headword, preview_bytes) = row;
-                                    hit_in_db_direct.insert(word.clone());
-                                    if let Some(bytes) = preview_bytes {
-                                        if let Some((list, seen)) = acc.get_mut(&word) {
-                                            if !append_compact_preview(
-                                                database,
-                                                entry_id,
-                                                &fallback_headword,
-                                                &bytes,
-                                                false,
-                                                list,
-                                                seen,
-                                            ) {
-                                                fallback_words.insert(word);
-                                            }
-                                        }
-                                    } else {
-                                        fallback_words.insert(word);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                let headword_candidates: Vec<&str> = chunk
-                    .iter()
-                    .filter(|(w, _, mask)| {
-                        !hit_in_db_direct.contains(w)
-                            && mask.map_or(true, |m| m.has_direct_headword(database_index))
-                    })
-                    .map(|(w, _, _)| w.as_str())
-                    .collect();
-                if !headword_candidates.is_empty() {
-                    if let Ok(hw_payload) = serde_json::to_string(&headword_candidates) {
-                        if let Ok(mut stmt) =
-                            database.connection.prepare_cached(SQL_DIRECT_HEADWORD)
-                        {
-                            if let Ok(rows) = stmt.query_map([&hw_payload], |row| {
-                                Ok((
-                                    row.get::<_, String>(0)?,
-                                    row.get::<_, i64>(1)?,
-                                    row.get::<_, String>(2)?,
-                                    row.get::<_, Option<Vec<u8>>>(3)?,
-                                ))
-                            }) {
-                                for row in rows.flatten() {
-                                    let (word, entry_id, fallback_headword, preview_bytes) = row;
-                                    if let Some(bytes) = preview_bytes {
-                                        if let Some((list, seen)) = acc.get_mut(&word) {
-                                            if !append_compact_preview(
-                                                database,
-                                                entry_id,
-                                                &fallback_headword,
-                                                &bytes,
-                                                false,
-                                                list,
-                                                seen,
-                                            ) {
-                                                fallback_words.insert(word);
-                                            }
-                                        }
-                                    } else {
-                                        fallback_words.insert(word);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                let alias_pairs: Vec<(&str, &str)> = chunk
-                    .iter()
-                    .filter(|(_, _, mask)| mask.map_or(true, |m| m.has_alias(database_index)))
-                    .map(|(w, n, _)| (w.as_str(), n.as_str()))
-                    .collect();
-                let mut unresolved_aliases: Vec<(String, String)> = Vec::new();
-                if !alias_pairs.is_empty() {
-                    if let Ok(alias_payload) = serde_json::to_string(&alias_pairs) {
-                        if let Ok(mut stmt) = database.connection.prepare_cached(SQL_ALIAS) {
-                            if let Ok(rows) = stmt.query_map([&alias_payload], |row| {
-                                Ok((
-                                    row.get::<_, String>(0)?,
-                                    row.get::<_, String>(1)?,
-                                    row.get::<_, Option<i64>>(2)?,
-                                    row.get::<_, Option<String>>(3)?,
-                                    row.get::<_, Option<Vec<u8>>>(4)?,
-                                ))
-                            }) {
-                                for row in rows.flatten() {
-                                    let (word, target, entry_id, fallback_headword, preview_bytes) =
-                                        row;
-                                    match (entry_id, fallback_headword, preview_bytes) {
-                                        (Some(eid), Some(hw), Some(bytes)) => {
-                                            if let Some((list, seen)) = acc.get_mut(&word) {
-                                                if !append_compact_preview(
-                                                    database,
-                                                    eid,
-                                                    &hw,
-                                                    &bytes,
-                                                    true,
-                                                    list,
-                                                    seen,
-                                                ) {
-                                                    fallback_words.insert(word);
-                                                }
-                                            }
-                                        }
-                                        (Some(_), _, None) => {
-                                            fallback_words.insert(word);
-                                        }
-                                        (None, _, _) => {
-                                            unresolved_aliases.push((word, target));
-                                        }
-                                        _ => {}
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if !unresolved_aliases.is_empty() {
-                    let mut timing = DictionaryLookupTiming::default();
-                    for (word, target) in unresolved_aliases {
-                        for entry in self.lookup_exact_in_database(
-                            database_index,
-                            &target,
-                            "explicit_alias",
-                            &mut timing,
-                        ) {
-                            if !is_substantive(&entry) {
-                                continue;
-                            }
-                            if let Some((list, seen)) = acc.get_mut(&word) {
-                                if seen.insert(entry.occurrence_id.clone()) {
-                                    list.push(target_meta_from_dict_entry(&entry, true));
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        for word in fallback_words {
-            let rebuilt = self.build_target_meta_fallback(&word);
-            acc.insert(word, (rebuilt, HashSet::new()));
-        }
-
-        let mut to_cache: Vec<(String, Arc<Vec<TargetMetaEntry>>)> = Vec::with_capacity(acc.len());
-        for (word, (list, _)) in acc {
-            let arc = Arc::new(list);
-            result.insert(word.clone(), arc.clone());
-            to_cache.push((word, arc));
-        }
-        let exported = if let Ok(mut cache) = self.target_meta_cache.lock() {
-            for (word, arc) in to_cache {
-                cache.insert(word, arc);
-            }
-            cache.export_warm_snapshot(512)
-        } else {
-            None
-        };
-        if let Some((path, snapshot)) = exported {
-            std::thread::spawn(move || {
-                write_warm_snapshot(&path, &snapshot);
-            });
+            result.insert(word.clone(), Arc::new(self.build_target_meta_fallback(word)));
         }
         result
     }
@@ -1213,10 +883,14 @@ impl DictionaryLookupBackend for DictionaryEngine {
         self.databases.len()
     }
 
-    fn route_mask(&self, query: &str, normalized: &str) -> Option<ExactRouteMask> {
-        self.exact_index
-            .as_ref()
-            .map(|idx| idx.route(query, normalized))
+    fn route_mask(&self, _query: &str, _normalized: &str) -> Option<ExactRouteMask> {
+        None
+    }
+
+    fn route_flags(&self, dict_idx: usize, query: &str, normalized: &str) -> Option<DictRouteFlags> {
+        self.meta_indices
+            .get(dict_idx)
+            .map(|meta| meta.route(query, normalized))
     }
 
     fn lookup_exact_in_dict(

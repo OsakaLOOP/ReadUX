@@ -4,7 +4,7 @@ use crate::{
     dictionary::targets::IndexedLookupTargetGroup,
     document_plan::DocumentPlan,
     performance::PerformanceEvent,
-    session_projection::{project_lookup_group, project_session_document},
+    session_projection::project_session_document,
 };
 use readux_construction::model::UnifiedDocument;
 use readux_nlp::routing::RegisterPolicy;
@@ -51,7 +51,7 @@ where
     let Some(indexed) = value else {
         return serializer.serialize_none();
     };
-    project_lookup_group(&indexed.group).serialize(serializer)
+    indexed.group.serialize(serializer)
 }
 
 /// 会话推送专用文档投影：复用 `session_projection::project_session_document`。
@@ -76,6 +76,7 @@ pub struct UnitUpdate {
     pub analysis_runs: usize,
     pub cache_reads: usize,
     pub artifact_revision: u64,
+    pub lookup_revision: u64,
     #[serde(serialize_with = "serialize_optional_session_document")]
     pub document: Option<Arc<UnifiedDocument>>,
     #[serde(serialize_with = "serialize_optional_lookup")]
@@ -755,7 +756,6 @@ impl DocumentSessions {
                 event.details.insert("unitId".into(), json!(unit.id));
                 event.details.insert("unitIndex".into(), json!(job.index));
                 worker_engine.performance.record(event);
-                worker_engine.schedule_warm_cache_flush();
                 let mut state = worker_state.lock().unwrap();
                 state.active_workers = state.active_workers.saturating_sub(1);
                 let Some(session) = state.sessions.get_mut(&job.session_id) else {
@@ -784,6 +784,7 @@ impl DocumentSessions {
                             }
                         }
                         unit.artifact_revision += 1;
+                        unit.lookup_revision += 1;
                         unit.timing = timing_enabled.then(|| UnitTiming {
                             elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
                             generated_ms: document.elapsed_ms,
@@ -872,6 +873,7 @@ impl DocumentSessions {
                 analysis_runs: 0,
                 cache_reads: 0,
                 artifact_revision: 0,
+                lookup_revision: 0,
                 document: None,
                 lookup: None,
                 providers: Vec::new(),
@@ -1385,6 +1387,7 @@ mod tests {
                 analysis_runs: 0,
                 cache_reads: 0,
                 artifact_revision: 0,
+                lookup_revision: 0,
                 document: None,
                 lookup: None,
                 providers: Vec::new(),

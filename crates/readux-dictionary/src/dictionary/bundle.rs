@@ -177,6 +177,57 @@ pub fn prepare_dictionary_sources<P1: AsRef<Path>, P2: AsRef<Path>>(
         if database_bundle_id(&target).as_deref() != Some(header.bundle_id.as_str()) {
             build_database(&source, &target)?;
         }
+        let stem = source
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .unwrap_or("dictionary");
+        let kmeta_path = database_dir.join(format!("{stem}.kmeta.bin"));
+        if crate::dictionary::meta_index::DictMetaIndex::load_from_file(
+            &kmeta_path,
+            Some(&header.bundle_id),
+        )
+        .is_err()
+        {
+            // 若 .kdict v2 内嵌了 .kmeta，零全库块解压直接提取落盘；否则从 .db 顺序扫表补建。
+            let mut extracted = false;
+            if let (Some(c_sz), Some(u_sz)) =
+                (header.kmeta_compressed_size, header.kmeta_uncompressed_size)
+            {
+                if c_sz > 0 {
+                    use std::io::{Seek, SeekFrom};
+                    if let Ok(mut f) = File::open(&source) {
+                        if let Ok(end) = f.seek(SeekFrom::End(0)) {
+                            if let Some(off) = end.checked_sub(c_sz as u64) {
+                                if f.seek(SeekFrom::Start(off)).is_ok() {
+                                    let mut comp = vec![0u8; c_sz as usize];
+                                    if f.read_exact(&mut comp).is_ok() {
+                                        if let Ok(meta) =
+                                            crate::dictionary::kdict::decode_kmeta_zlib(
+                                                &comp,
+                                                u_sz,
+                                                &header.bundle_id,
+                                            )
+                                        {
+                                            let _ = meta.save_to_file(&kmeta_path);
+                                            extracted = true;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if !extracted {
+                if let Ok(meta) =
+                    crate::dictionary::meta_index::DictMetaIndex::build_from_sqlite(&target)
+                {
+                    if meta.key_count() >= 1_000 {
+                        let _ = meta.save_to_file(&kmeta_path);
+                    }
+                }
+            }
+        }
         databases.push(target);
     }
     Ok(databases)
