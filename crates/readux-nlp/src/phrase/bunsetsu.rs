@@ -690,10 +690,20 @@ fn apply_post_comma_quote_particle_merge_rule(
         s < e && e <= chars.len() && chars[s..e].iter().any(|&c| c == '\n')
     };
     let is_ellipsis_or_pause = |m_idx: usize| -> bool {
-        matches!(
-            morphemes[m_idx].surface.as_str(),
-            "…" | "……" | "・" | "〜" | "～" | "ー"
-        )
+        let s = morphemes[m_idx].surface.as_str();
+        if matches!(s, "…" | "……" | "・" | "〜" | "～" | "ー" | "..." | "......")
+            || (s.len() >= 2 && s.chars().all(|c| c == '.'))
+        {
+            return true;
+        }
+        // 兼容分词器将规范化省略号 `...` 拆分为多个紧邻单点 `.` 词元的情形，同时避免误匹配单个英文句点。
+        s == "."
+            && ((m_idx > 0
+                && morphemes[m_idx - 1].surface == "."
+                && morphemes[m_idx - 1].char_range[1] == morphemes[m_idx].char_range[0])
+                || (m_idx + 1 < morphemes.len()
+                    && morphemes[m_idx + 1].surface == "."
+                    && morphemes[m_idx].char_range[1] == morphemes[m_idx + 1].char_range[0]))
     };
 
     let mut idx = 1;
@@ -2002,5 +2012,50 @@ mod tests {
             &SourceAlignmentIndex::default(),
         );
         assert_eq!(kept.len(), 2);
+
+        // 规范化后的 ASCII 省略号 `...` / `......`（单词元或拆分点号）后接「って、」同样应合并，
+        // 单个英文句点 `.` 后接「って、」保持切分。
+        let text3 = "がんばらないと......って、";
+        let morphs3 = vec![
+            mock_morph(0, "がんばら", "頑張る", "動詞", [0, 4]),
+            mock_morph(1, "ない", "ない", "助動詞", [4, 6]),
+            mock_morph(2, "と", "と", "助詞", [6, 7]),
+            mock_morph(3, "...", "...", "補助記号", [7, 10]),
+            mock_morph(4, "...", "...", "補助記号", [10, 13]),
+            mock_morph(5, "って", "って", "助詞", [13, 15]),
+            mock_morph(6, "、", "、", "補助記号", [15, 16]),
+        ];
+        let tis3 = vec![
+            mock_ti(0, [0, 4], UdPos::Verb, Some("main")),
+            mock_ti(1, [4, 6], UdPos::Aux, Some("tense_modal")),
+            mock_ti(2, [6, 7], UdPos::Sconj, Some("connective")),
+            mock_ti(3, [7, 10], UdPos::Punct, Some("general")),
+            mock_ti(4, [10, 13], UdPos::Punct, Some("general")),
+            mock_ti(5, [13, 15], UdPos::Adp, Some("case")),
+            mock_ti(6, [15, 16], UdPos::Punct, Some("comma")),
+        ];
+        let drafts3 = vec![
+            DraftBunsetsu {
+                morpheme_indices: vec![0, 1, 2, 3, 4],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+            DraftBunsetsu {
+                morpheme_indices: vec![5, 6],
+                adjustments: Vec::new(),
+                invalidated_dep_morphemes: HashSet::new(),
+                forced_head_morphemes: None,
+            },
+        ];
+        let merged3 = apply_post_comma_quote_particle_merge_rule(
+            text3,
+            drafts3,
+            &morphs3,
+            &tis3,
+            &SourceAlignmentIndex::default(),
+        );
+        assert_eq!(merged3.len(), 1);
+        assert_eq!(merged3[0].morpheme_indices, vec![0, 1, 2, 3, 4, 5, 6]);
     }
 }

@@ -314,6 +314,57 @@ pub(super) fn build_basic_case_relations(
                 evidence.push("adnominal_ga".into());
             }
         }
+        // 放宽连体格助词「が」的识别（如「我が国」「君が代」「梅が香」）：
+        // 当 `dep_label == nmod` 且指向同句右侧非谓语体言时标记为 `adnominal_ga`（Oblique），
+        // 排除「〜のほうが」「〜ものが」「〜ことが」等常见形式体言主语，防止误伤一般主语。
+        if !adnominal_ga
+            && marker_surface == "が"
+            && arg_b.dep_label.as_deref() == Some("nmod")
+            && !arg_b.is_predicate
+            && arg_b.head_identity.ud_pos.is_nominal()
+        {
+            if let Some(&target_idx) = arg_b
+                .dep_target_bunsetsu_id
+                .as_deref()
+                .and_then(|id| id_to_b_idx.get(id))
+            {
+                let target_b = &bunsetsu_list[target_idx];
+                let same_sent =
+                    bunsetsu_to_sentence.get(&target_idx) == bunsetsu_to_sentence.get(&b_idx);
+                let is_formal_subject_head = arg_b.head_morpheme_indices.last().is_some_and(|&m| {
+                    let head_form = morphemes[m]
+                        .lemma
+                        .as_deref()
+                        .unwrap_or(morphemes[m].surface.as_str());
+                    matches!(
+                        head_form,
+                        "方" | "ほう"
+                            | "もの"
+                            | "物"
+                            | "こと"
+                            | "事"
+                            | "わけ"
+                            | "訳"
+                            | "はず"
+                            | "筈"
+                            | "ところ"
+                            | "所"
+                            | "ため"
+                            | "為"
+                    )
+                });
+                if target_idx > b_idx
+                    && same_sent
+                    && !target_b.is_predicate
+                    && target_b.head_identity.ud_pos.is_nominal()
+                    && !is_formal_subject_head
+                {
+                    predicate_idx = Some(target_idx);
+                    adnominal_ga = true;
+                    evidence.push("adnominal_ga".into());
+                }
+            }
+        }
         // 引文内的宾语指向从句谓语，如「人が英語を知らないと思って…」。
         if let Some([obj, quoted, thought]) = bunsetsu_list.get(b_idx + 1..b_idx + 4) {
             if marker_surface == "が"
@@ -762,5 +813,163 @@ pub(super) fn find_next_predicate_in_scope(
                 .map(|s| s.id.as_str())
                     == expected_scope_id
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::phrase::{BunsetsuAttachments, GrammaticalIdentity};
+
+    fn mk_morph(index: usize, surface: &str, lemma: &str, pos0: &str, range: [usize; 2]) -> MorphemeToken {
+        MorphemeToken {
+            id: format!("m{index}"),
+            source_index: index,
+            surface: surface.into(),
+            char_range: range,
+            pos: [Some(pos0.into()), None, None, None],
+            lemma: Some(lemma.into()),
+            reading: None,
+            query_forms: Vec::new(),
+        }
+    }
+
+    fn mk_ti(index: usize, range: [usize; 2], ud_pos: UdPos, subkind: Option<&str>) -> TokenIdentity {
+        TokenIdentity {
+            morpheme_index: index,
+            ginza_token_id: None,
+            char_range: range,
+            bunsetu_position: None,
+            bunsetu_bi_label: None,
+            norm_form: None,
+            identity: GrammaticalIdentity::observed(ud_pos, subkind, Vec::new()),
+        }
+    }
+
+    #[test]
+    fn relaxed_adnominal_ga_marks_nmod_nominal_as_oblique_and_protects_formal_subjects() {
+        // 1) 「我が家」：代词/名词 + が（nmod -> 非谓语体言 家）应标为 adnominal_ga / Oblique。
+        let morphs = vec![
+            mk_morph(0, "我", "我", "代名詞", [0, 1]),
+            mk_morph(1, "が", "が", "助詞", [1, 2]),
+            mk_morph(2, "家", "家", "名詞", [2, 3]),
+        ];
+        let tis = vec![
+            mk_ti(0, [0, 1], UdPos::Pron, None),
+            mk_ti(1, [1, 2], UdPos::Adp, Some("case")),
+            mk_ti(2, [2, 3], UdPos::Noun, Some("common")),
+        ];
+        let bunsetsu = vec![
+            NormalizedBunsetsu {
+                id: "nb0".into(),
+                char_range: [0, 2],
+                morpheme_indices: vec![0, 1],
+                ginza_token_ids: Vec::new(),
+                head_morpheme_range: [0, 1],
+                head_morpheme_indices: vec![0],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Pron, None, Vec::new()),
+                attachments: BunsetsuAttachments {
+                    case_morpheme_indices: vec![1],
+                    ..Default::default()
+                },
+                is_predicate: false,
+                dep_target_bunsetsu_id: Some("nb1".into()),
+                dep_label: Some("nmod".into()),
+                adjustments: Vec::new(),
+                status: AnalysisStatus::Observed,
+            },
+            NormalizedBunsetsu {
+                id: "nb1".into(),
+                char_range: [2, 3],
+                morpheme_indices: vec![2],
+                ginza_token_ids: Vec::new(),
+                head_morpheme_range: [2, 3],
+                head_morpheme_indices: vec![2],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Noun, Some("common"), Vec::new()),
+                attachments: BunsetsuAttachments::default(),
+                is_predicate: false,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("ROOT".into()),
+                adjustments: Vec::new(),
+                status: AnalysisStatus::Observed,
+            },
+        ];
+        let ls = vec![LogicalSentence {
+            id: "ls0".into(),
+            char_range: [0, 3],
+            text_ranges: vec![[0, 3]],
+            bunsetsu_ids: vec!["nb0".into(), "nb1".into()],
+            root_bunsetsu_id: Some("nb1".into()),
+            reconstructed: false,
+            diagnostics: Vec::new(),
+        }];
+        let id_to_b_idx: HashMap<&str, usize> = bunsetsu
+            .iter()
+            .enumerate()
+            .map(|(i, b)| (b.id.as_str(), i))
+            .collect();
+        let b_to_sent: HashMap<usize, usize> = [(0, 0), (1, 0)].into_iter().collect();
+        let empty_morph = MorphologyArtifact {
+            schema: crate::morphology::SCHEMA.into(),
+            chains: Vec::new(),
+            occurrences: Vec::new(),
+            diagnostics: Vec::new(),
+        };
+        let rels = build_basic_case_relations(
+            &morphs,
+            &empty_morph,
+            &tis,
+            &[],
+            &ls,
+            &bunsetsu,
+            &id_to_b_idx,
+            &b_to_sent,
+            &HashMap::new(),
+            &[],
+            &HashMap::new(),
+            &HashMap::new(),
+            &[],
+        );
+        assert_eq!(rels.len(), 1);
+        assert_eq!(rels[0].role, BasicArgumentRole::Oblique);
+        assert!(rels[0].evidence.iter().any(|e| e == "adnominal_ga"));
+
+        // 2) 「ほうが背」：形式体言「方」+ が 即使被标为 nmod 也不得误判为 Oblique。
+        let morphs2 = vec![
+            mk_morph(0, "ほう", "方", "名詞", [0, 2]),
+            mk_morph(1, "が", "が", "助詞", [2, 3]),
+            mk_morph(2, "背", "背", "名詞", [3, 4]),
+        ];
+        let tis2 = vec![
+            mk_ti(0, [0, 2], UdPos::Noun, Some("common")),
+            mk_ti(1, [2, 3], UdPos::Adp, Some("case")),
+            mk_ti(2, [3, 4], UdPos::Noun, Some("common")),
+        ];
+        let mut bunsetsu2 = bunsetsu.clone();
+        bunsetsu2[0].char_range = [0, 3];
+        bunsetsu2[0].head_morpheme_range = [0, 2];
+        bunsetsu2[0].head_identity = GrammaticalIdentity::observed(UdPos::Noun, Some("common"), Vec::new());
+        bunsetsu2[1].char_range = [3, 4];
+        bunsetsu2[1].head_morpheme_range = [3, 4];
+        let rels2 = build_basic_case_relations(
+            &morphs2,
+            &empty_morph,
+            &tis2,
+            &[],
+            &ls,
+            &bunsetsu2,
+            &id_to_b_idx,
+            &b_to_sent,
+            &HashMap::new(),
+            &[],
+            &HashMap::new(),
+            &HashMap::new(),
+            &[],
+        );
+        assert_eq!(rels2.len(), 1);
+        assert_eq!(rels2[0].role, BasicArgumentRole::Subject);
+        assert!(!rels2[0].evidence.iter().any(|e| e == "adnominal_ga"));
+    }
 }
 

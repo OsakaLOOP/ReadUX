@@ -43,6 +43,14 @@ struct Manifest {
     sep_id: Option<i64>,
     #[serde(default)]
     max_seq_len: Option<usize>,
+    #[serde(default)]
+    curr_cap: Option<usize>,
+    #[serde(default)]
+    prev_cap: Option<usize>,
+    #[serde(default)]
+    next_cap: Option<usize>,
+    #[serde(default)]
+    v4_cross_ctx: bool,
 }
 
 /// 解析模型运行期允许推理的活跃条目集合：
@@ -126,11 +134,15 @@ pub struct Model {
     fallback_biases: Vec<f32>,
     sense_v3: bool,
     sense_v4: bool,
+    sense_v4_ctx: bool,
     hidden_size: usize,
     bidirectional_all: bool,
     cls_id: i64,
     sep_id: Option<i64>,
     max_seq_len: usize,
+    curr_cap: usize,
+    prev_cap: usize,
+    next_cap: usize,
     encoder: Session,
     sense: Session,
     attachment: Session,
@@ -144,6 +156,8 @@ pub(super) struct Encoded {
     deprel: Vec<u8>,
     quote_depth: Vec<u8>,
     cls: Vec<f32>,
+    ctx_vectors: Vec<Vec<f32>>,
+    ctx_struct: Vec<[i64; 4]>,
 }
 
 impl Encoded {
@@ -491,6 +505,9 @@ impl Model {
         let cls_id = manifest.cls_id.unwrap_or(1);
         let sep_id = manifest.sep_id;
         let max_seq_len = manifest.max_seq_len.unwrap_or(128).clamp(64, 512);
+        let curr_cap = manifest.curr_cap.unwrap_or(160).clamp(32, max_seq_len);
+        let prev_cap = manifest.prev_cap.unwrap_or(48).clamp(0, max_seq_len);
+        let next_cap = manifest.next_cap.unwrap_or(48).clamp(0, max_seq_len);
         let limit = if modern { 32000 } else { 24000 };
         if tokenizer.get_vocab_size(true) > limit
             || tokenizer.id_to_token(cls_id as u32).is_none()
@@ -537,6 +554,8 @@ impl Model {
         let encoder = session(&encoder_bytes)?;
         let sense = session(&sense_bytes)?;
         let attachment = session(&attachment_bytes)?;
+        let sense_v4_ctx = sense_v4
+            && (manifest.v4_cross_ctx || sense.inputs.iter().any(|i| i.name == "ctx_words"));
         Ok(Self {
             resolver: manifest.resolver_id,
             digest: digest_hex,
@@ -551,11 +570,15 @@ impl Model {
             fallback_biases: manifest.fallback_biases,
             sense_v3,
             sense_v4,
+            sense_v4_ctx,
             hidden_size,
             bidirectional_all: manifest.bidirectional_all,
             cls_id,
             sep_id,
             max_seq_len,
+            curr_cap,
+            prev_cap,
+            next_cap,
             tokenizer,
             encoder,
             sense,
@@ -579,26 +602,35 @@ impl Model {
         )
     }
 
+    /// 将单个词素按分词器切分为 `[token_id, upos, deprel, quote_depth]` 特征行；
+    /// 当分词结果为空（如被归一化器擦除的全角空格等）时回退单元素 `[0, ...]`，与训练导出侧对齐并避免整句截断。
+    fn split_token_rows(tokenizer: &Tokenizer, t: &InputToken) -> Result<Vec<[i64; 4]>> {
+        let enc = tokenizer.encode(t.surface.as_str(), false).map_err(err)?;
+        let ids = enc.get_ids();
+        if ids.is_empty() {
+            return Ok(vec![[
+                0,
+                t.upos as i64,
+                t.deprel as i64,
+                t.quote_depth as i64,
+            ]]);
+        }
+        Ok(ids
+            .iter()
+            .map(|&id| {
+                [
+                    id as i64,
+                    t.upos as i64,
+                    t.deprel as i64,
+                    t.quote_depth as i64,
+                ]
+            })
+            .collect())
+    }
+
     pub(super) fn encode(&mut self, s: &SentenceInput) -> Result<Encoded> {
-        let split = |t: &InputToken| -> Result<Vec<[i64; 4]>> {
-            let enc = self
-                .tokenizer
-                .encode(t.surface.as_str(), false)
-                .map_err(err)?;
-            Ok(enc
-                .get_ids()
-                .iter()
-                .map(|&id| {
-                    [
-                        id as i64,
-                        t.upos as i64,
-                        t.deprel as i64,
-                        t.quote_depth as i64,
-                    ]
-                })
-                .collect())
-        };
-        let (input, spans, offset) = if self.sep_id.is_none() && self.max_seq_len <= 128 {
+        let split = |t: &InputToken| Self::split_token_rows(&self.tokenizer, t);
+        let (input, spans, offset, ctx_positions) = if self.sep_id.is_none() && self.max_seq_len <= 128 {
             // 兼容 v1 模型：完全沿用 128 单向窗口编码
             let cap = self.max_seq_len.saturating_sub(1);
             let mut pieces = Vec::new();
@@ -626,13 +658,13 @@ impl Model {
                 .chain(pieces)
                 .flatten()
                 .collect();
-            (input, spans, offset)
+            (input, spans, offset, Vec::<(usize, [i64; 4])>::new())
         } else {
-            // v2 双向窗口：[CLS] prev <sep> curr <sep> next，保证本句优先（至多 160 子词），余量分给前后句（各至多 48）
+            // v2/v3/v4 双向窗口：[CLS] prev <sep> curr <sep> next，按清单配置分配本句与前后句预算
             let sep_slots = if self.sep_id.is_some() { 2 } else { 0 };
             let usable = self.max_seq_len.saturating_sub(1 + sep_slots);
             let has_ctx = !s.previous_tokens.is_empty() || !s.next_tokens.is_empty();
-            let curr_cap = if has_ctx { 160.min(usable) } else { usable };
+            let curr_cap = if has_ctx { self.curr_cap.min(usable) } else { usable };
             let mut pieces = Vec::new();
             let mut spans = Vec::new();
             for token in &s.tokens {
@@ -644,38 +676,98 @@ impl Model {
                 pieces.extend(ids);
             }
             let rem = usable.saturating_sub(pieces.len());
-            let (prev_lim, next_lim) = match (!s.previous_tokens.is_empty(), !s.next_tokens.is_empty()) {
-                (true, true) => {
-                    let half = rem / 2;
-                    (48.min(half), 48.min(rem - 48.min(half)))
-                }
-                (true, false) => (48.min(rem), 0),
-                (false, true) => (0, 48.min(rem)),
-                (false, false) => (0, 0),
-            };
             let mut prefix = Vec::new();
-            if prev_lim > 0 {
-                for token in s.previous_tokens.iter().rev() {
-                    let ids = split(token)?;
-                    if prefix.len() + ids.len() > prev_lim {
-                        break;
-                    }
-                    prefix.extend(ids.into_iter().rev());
-                }
-            }
             let mut suffix = Vec::new();
-            if next_lim > 0 {
-                for token in &s.next_tokens {
-                    let ids = split(token)?;
-                    if suffix.len() + ids.len() > next_lim {
-                        break;
+            match (!s.previous_tokens.is_empty(), !s.next_tokens.is_empty()) {
+                (true, true) => {
+                    if self.prev_cap == self.next_cap {
+                        let half = rem / 2;
+                        let prev_lim = self.prev_cap.min(half);
+                        let next_lim = self.next_cap.min(rem.saturating_sub(prev_lim));
+                        if prev_lim > 0 {
+                            for token in s.previous_tokens.iter().rev() {
+                                let ids = split(token)?;
+                                if prefix.len() + ids.len() > prev_lim {
+                                    break;
+                                }
+                                prefix.extend(ids.into_iter().rev());
+                            }
+                        }
+                        if next_lim > 0 {
+                            for token in &s.next_tokens {
+                                let ids = split(token)?;
+                                if suffix.len() + ids.len() > next_lim {
+                                    break;
+                                }
+                                suffix.extend(ids);
+                            }
+                        }
+                    } else {
+                        let denom = (self.prev_cap + self.next_cap).max(1);
+                        let p_share = (rem * self.prev_cap) / denom;
+                        let next_lim = self.next_cap.min(rem.saturating_sub(self.prev_cap.min(p_share)));
+                        if next_lim > 0 {
+                            for token in &s.next_tokens {
+                                let ids = split(token)?;
+                                if suffix.len() + ids.len() > next_lim {
+                                    break;
+                                }
+                                suffix.extend(ids);
+                            }
+                        }
+                        let prev_lim = self.prev_cap.min(rem.saturating_sub(suffix.len()));
+                        if prev_lim > 0 {
+                            for token in s.previous_tokens.iter().rev() {
+                                let ids = split(token)?;
+                                if prefix.len() + ids.len() > prev_lim {
+                                    break;
+                                }
+                                prefix.extend(ids.into_iter().rev());
+                            }
+                        }
                     }
-                    suffix.extend(ids);
                 }
+                (true, false) => {
+                    let prev_lim = self.prev_cap.min(rem);
+                    if prev_lim > 0 {
+                        for token in s.previous_tokens.iter().rev() {
+                            let ids = split(token)?;
+                            if prefix.len() + ids.len() > prev_lim {
+                                break;
+                            }
+                            prefix.extend(ids.into_iter().rev());
+                        }
+                    }
+                }
+                (false, true) => {
+                    let next_lim = self.next_cap.min(rem);
+                    if next_lim > 0 {
+                        for token in &s.next_tokens {
+                            let ids = split(token)?;
+                            if suffix.len() + ids.len() > next_lim {
+                                break;
+                            }
+                            suffix.extend(ids);
+                        }
+                    }
+                }
+                (false, false) => {}
             }
             let mut seq: Vec<[i64; 4]> = Vec::with_capacity(1 + sep_slots + prefix.len() + pieces.len() + suffix.len());
+            // 仅当存在 sep_id 时记录跨句上下文位置，避免 sep_id=None 且 max_seq_len>128 时与训练侧对齐偏离
+            let mut ctx_pos: Vec<(usize, [i64; 4])> = if self.sep_id.is_some() {
+                Vec::with_capacity(prefix.len() + suffix.len())
+            } else {
+                Vec::new()
+            };
             seq.push([self.cls_id, 0, 0, 0]);
-            seq.extend(prefix.into_iter().rev());
+            for row in prefix.into_iter().rev() {
+                let idx = seq.len();
+                if self.sep_id.is_some() {
+                    ctx_pos.push((idx, [row[1], row[2], row[3], 1]));
+                }
+                seq.push(row);
+            }
             if let Some(sid) = self.sep_id {
                 seq.push([sid, 0, 0, 0]);
             }
@@ -684,9 +776,15 @@ impl Model {
             if let Some(sid) = self.sep_id {
                 seq.push([sid, 0, 0, 0]);
             }
-            seq.extend(suffix);
+            for row in suffix {
+                let idx = seq.len();
+                if self.sep_id.is_some() {
+                    ctx_pos.push((idx, [row[1], row[2], row[3], 2]));
+                }
+                seq.push(row);
+            }
             let input: Vec<i64> = seq.into_iter().flatten().collect();
-            (input, spans, offset)
+            (input, spans, offset, ctx_pos)
         };
         let d = self.hidden_size;
         let len = input.len() / 4;
@@ -709,6 +807,15 @@ impl Model {
             }
             vectors.push(vec);
         }
+        let mut ctx_vectors = Vec::with_capacity(ctx_positions.len());
+        let mut ctx_struct = Vec::with_capacity(ctx_positions.len());
+        if self.sense_v4_ctx && self.sep_id.is_some() {
+            for (pos_idx, st) in ctx_positions {
+                let row_off = pos_idx * d;
+                ctx_vectors.push(hidden[row_off..row_off + d].to_vec());
+                ctx_struct.push(st);
+            }
+        }
         let upos: Vec<u8> = s.tokens.iter().take(n_morphemes).map(|t| t.upos).collect();
         let deprel: Vec<u8> = s.tokens.iter().take(n_morphemes).map(|t| t.deprel).collect();
         let quote_depth: Vec<u8> = s
@@ -725,6 +832,8 @@ impl Model {
             deprel,
             quote_depth,
             cls: hidden[..d].to_vec(),
+            ctx_vectors,
+            ctx_struct,
         })
     }
 
@@ -940,15 +1049,43 @@ impl Model {
         let t_ms = Tensor::from_array(([m, 3], ms_flat)).map_err(err)?;
         let t_pts = Tensor::from_array(([n_pts, cols_in], pts_flat)).map_err(err)?;
 
-        let out = self
-            .sense
-            .run(ort::inputs![
-                "words" => t_words,
-                "cls" => t_cls,
-                "m_struct" => t_ms,
-                "points" => t_pts,
-            ])
-            .map_err(err)?;
+        let out = if self.sense_v4_ctx {
+            let c_len = enc.ctx_vectors.len();
+            let (eff_c, ctx_w_flat, ctx_s_flat) = if c_len == 0 {
+                (1usize, vec![0.0f32; d], vec![0i64; 4])
+            } else {
+                let mut wf = Vec::with_capacity(c_len * d);
+                for v in &enc.ctx_vectors {
+                    wf.extend_from_slice(v);
+                }
+                let mut sf = Vec::with_capacity(c_len * 4);
+                for s_row in &enc.ctx_struct {
+                    sf.extend_from_slice(s_row);
+                }
+                (c_len, wf, sf)
+            };
+            let t_ctx_w = Tensor::from_array(([eff_c, d], ctx_w_flat)).map_err(err)?;
+            let t_ctx_s = Tensor::from_array(([eff_c, 4], ctx_s_flat)).map_err(err)?;
+            self.sense
+                .run(ort::inputs![
+                    "words" => t_words,
+                    "cls" => t_cls,
+                    "m_struct" => t_ms,
+                    "points" => t_pts,
+                    "ctx_words" => t_ctx_w,
+                    "ctx_struct" => t_ctx_s,
+                ])
+                .map_err(err)?
+        } else {
+            self.sense
+                .run(ort::inputs![
+                    "words" => t_words,
+                    "cls" => t_cls,
+                    "m_struct" => t_ms,
+                    "points" => t_pts,
+                ])
+                .map_err(err)?
+        };
         let (shape, logits) = out[0].try_extract_tensor::<f32>().map_err(err)?;
         if shape.len() != 2 || shape[0] as usize != n_pts || (shape[1] as usize) < max_k {
             return Err("v4 分类头输出形状不符".into());
@@ -1194,6 +1331,8 @@ mod dylib_tests {
             deprel: vec![2, 5, 0, 7],
             quote_depth: vec![0, 1, 0, 0],
             cls,
+            ctx_vectors: Vec::new(),
+            ctx_struct: Vec::new(),
         };
         let feat = enc.build_v3_features([10, 11], Some([11, 12])).unwrap();
         assert_eq!(feat.len(), 256 * 9 + SENSE_V3_META_DIM);
@@ -1237,6 +1376,8 @@ mod dylib_tests {
             deprel: vec![1, 2, 3, 4, 5, 6],
             quote_depth: vec![0, 0, 1, 1, 0, 0],
             cls: vec![1.0f32; 384],
+            ctx_vectors: Vec::new(),
+            ctx_struct: Vec::new(),
         };
         let row = enc
             .build_v4_point_row([6, 8], Some([9, 10]), Some(1), &[34, 35, 36])
@@ -1334,5 +1475,51 @@ mod dylib_tests {
         let exp_slots = resolve_active_slots(&explicit_manifest);
         assert!(point_is_active(&tame_pt, exp_entries.as_ref(), exp_slots.as_ref()));
         assert!(!point_is_active(&ni_pt, exp_entries.as_ref(), exp_slots.as_ref()));
+    }
+
+    #[test]
+    fn split_token_rows_falls_back_to_zero_when_tokenizer_emits_empty_ids() {
+        let tok_json = r#"{
+            "version": "1.0",
+            "truncation": null,
+            "padding": null,
+            "added_tokens": [],
+            "normalizer": { "type": "Strip", "strip_left": true, "strip_right": true },
+            "pre_tokenizer": { "type": "Whitespace" },
+            "post_processor": null,
+            "decoder": null,
+            "model": {
+                "type": "WordLevel",
+                "vocab": { "[UNK]": 0, "猫": 5 },
+                "unk_token": "[UNK]"
+            }
+        }"#;
+        let tokenizer: Tokenizer = tok_json.parse().unwrap();
+
+        // 全角空格在空白切分/归一化后 ids 为空，应回退为单元素 [0, upos, deprel, quote_depth]
+        let blank_tok = InputToken {
+            surface: "\u{3000}".to_string(),
+            char_range: [0, 1],
+            upos: 13,
+            deprel: 22,
+            quote_depth: 1,
+            lemma: None,
+            reading: None,
+        };
+        let rows = Model::split_token_rows(&tokenizer, &blank_tok).unwrap();
+        assert_eq!(rows, vec![[0, 13, 22, 1]]);
+
+        // 正常词素保持原 token id 与结构特征
+        let normal_tok = InputToken {
+            surface: "猫".to_string(),
+            char_range: [1, 2],
+            upos: 0,
+            deprel: 3,
+            quote_depth: 0,
+            lemma: None,
+            reading: None,
+        };
+        let normal_rows = Model::split_token_rows(&tokenizer, &normal_tok).unwrap();
+        assert_eq!(normal_rows, vec![[5, 0, 3, 0]]);
     }
 }

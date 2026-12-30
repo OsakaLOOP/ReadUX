@@ -99,18 +99,68 @@ pub fn normalize_validation_reading(reading: &str) -> String {
         .collect()
 }
 
+/// 判断字符是否为需要剥离的零宽/不可见字符。
+fn is_invisible_char(character: char) -> bool {
+    matches!(character, '\u{200B}'..='\u{200D}' | '\u{FEFF}' | '\u{00AD}')
+}
+
+/// 判断字符是否为异体字选择器（SVS / IVS），避免打断词表查词。
+fn is_variation_selector(character: char) -> bool {
+    matches!(character, '\u{FE00}'..='\u{FE0F}' | '\u{E0100}'..='\u{E01EF}')
+}
+
 fn markdown_image_end(chars: &[char], index: usize) -> Option<usize> {
     if index + 1 < chars.len() && chars[index] == '!' && chars[index + 1] == '[' {
         let mut close_bracket = index + 2;
-        while close_bracket < chars.len() && chars[close_bracket] != ']' {
+        while close_bracket < chars.len()
+            && chars[close_bracket] != ']'
+            && !matches!(chars[close_bracket], '\n' | '\r')
+        {
+            if chars[close_bracket] == '\\'
+                && close_bracket + 1 < chars.len()
+                && !matches!(chars[close_bracket + 1], '\n' | '\r')
+            {
+                close_bracket += 2;
+                continue;
+            }
             close_bracket += 1;
         }
-        if close_bracket + 1 < chars.len() && chars[close_bracket + 1] == '(' {
-            let mut close_paren = close_bracket + 2;
-            while close_paren < chars.len() && chars[close_paren] != ')' {
+        if close_bracket + 1 < chars.len()
+            && chars[close_bracket] == ']'
+            && chars[close_bracket + 1] == '('
+        {
+            let cursor = close_bracket + 2;
+            if cursor < chars.len() && chars[cursor] == '<' {
+                // 支持尖括号路径形式，如 `![](<path (1).png>)`，且禁止跨行扫描。
+                let mut close_angle = cursor + 1;
+                while close_angle < chars.len()
+                    && chars[close_angle] != '>'
+                    && !matches!(chars[close_angle], '\n' | '\r')
+                {
+                    close_angle += 1;
+                }
+                if close_angle < chars.len() && chars[close_angle] == '>' {
+                    let mut close_paren = close_angle + 1;
+                    while close_paren < chars.len()
+                        && chars[close_paren] != ')'
+                        && !matches!(chars[close_paren], '\n' | '\r')
+                    {
+                        close_paren += 1;
+                    }
+                    if close_paren < chars.len() && chars[close_paren] == ')' {
+                        return Some(close_paren + 1);
+                    }
+                }
+                return None;
+            }
+            let mut close_paren = cursor;
+            while close_paren < chars.len()
+                && chars[close_paren] != ')'
+                && !matches!(chars[close_paren], '\n' | '\r')
+            {
                 close_paren += 1;
             }
-            if close_paren < chars.len() {
+            if close_paren < chars.len() && chars[close_paren] == ')' {
                 return Some(close_paren + 1);
             }
         }
@@ -136,6 +186,43 @@ pub fn prepare_text(input: &str) -> PreparedText {
             });
             base_boundary = cleaned.len();
             index = next;
+            continue;
+        }
+        if is_invisible_char(chars[index]) {
+            let start = index;
+            while index < chars.len() && is_invisible_char(chars[index]) {
+                index += 1;
+            }
+            removed.push(RemovedMarkup {
+                source_range: [start, index],
+                text_offset: cleaned.len(),
+                kind: "invisible".into(),
+            });
+            continue;
+        }
+        if is_variation_selector(chars[index]) {
+            let start = index;
+            while index < chars.len() && is_variation_selector(chars[index]) {
+                index += 1;
+            }
+            removed.push(RemovedMarkup {
+                source_range: [start, index],
+                text_offset: cleaned.len(),
+                kind: "variation_selector".into(),
+            });
+            continue;
+        }
+        // 连续 2 个及以上全角空格仅保留首项，其余记入 removed 保持 origins 坐标自洽。
+        if chars[index] == '\u{3000}' && cleaned.last() == Some(&'\u{3000}') {
+            let start = index;
+            while index < chars.len() && chars[index] == '\u{3000}' {
+                index += 1;
+            }
+            removed.push(RemovedMarkup {
+                source_range: [start, index],
+                text_offset: cleaned.len(),
+                kind: "extra_space".into(),
+            });
             continue;
         }
         if chars[index] != '《' {
@@ -185,15 +272,11 @@ pub fn prepare_text(input: &str) -> PreparedText {
             });
             index = annotation_end + 1;
         } else {
-            cleaned.extend(
-                chars[index..=annotation_end]
-                    .iter()
-                    .copied()
-                    .map(crate::kyujitai::normalize_char),
-            );
-            origins.extend(index..=annotation_end);
+            // 非法注音按普通字符逐一推进，保证内部可能含有的不可见字符或多余全角空格也被清理。
+            cleaned.push(crate::kyujitai::normalize_char(chars[index]));
+            origins.push(index);
             base_boundary = cleaned.len();
-            index = annotation_end + 1;
+            index += 1;
         }
     }
 
@@ -347,5 +430,56 @@ mod tests {
         assert_eq!(prepared.text, "少女は腕に《とう》の箱。神かな《かな》");
         assert_eq!(prepared.annotations.len(), 1);
         assert_eq!(prepared.annotations[0].base, "神");
+    }
+
+    #[test]
+    fn strips_invisible_ivs_and_extra_fullwidth_spaces_with_consistent_origins() {
+        let input = "\u{FEFF}\u{3000}\u{3000}\u{3000}葛\u{E0100}飾《かつしか》と\u{200B}花\u{FE0F}\u{00AD}。";
+        let prepared = prepare_text(input);
+        assert_eq!(prepared.text, "\u{3000}葛飾と花。");
+        assert_eq!(prepared.annotations.len(), 1);
+        assert_eq!(prepared.annotations[0].base, "葛飾");
+        assert_eq!(prepared.annotations[0].reading, "カツシカ");
+        assert_eq!(prepared.annotations[0].char_range, [1, 3]);
+
+        // origins 与 removed 必须严格无重叠覆盖整个源串，且 origins 重建结果与 prepared.text 一致。
+        let source: Vec<char> = input.chars().collect();
+        let rebuilt: String = prepared
+            .mapping
+            .origins
+            .iter()
+            .map(|&i| crate::kyujitai::normalize_char(source[i]))
+            .collect();
+        assert_eq!(rebuilt, prepared.text);
+        let mut coverage: Vec<[usize; 2]> = prepared
+            .mapping
+            .origins
+            .iter()
+            .map(|&i| [i, i + 1])
+            .collect();
+        coverage.extend(prepared.mapping.removed.iter().map(|r| r.source_range));
+        coverage.sort_unstable();
+        assert_eq!(coverage[0][0], 0);
+        assert_eq!(coverage.last().unwrap()[1], source.len());
+        assert!(coverage.windows(2).all(|pair| pair[0][1] == pair[1][0]));
+    }
+
+    #[test]
+    fn markdown_image_end_forbids_newlines_and_supports_angle_brackets() {
+        let with_angle = "前![](<dir/path (1).png>)後";
+        let p1 = prepare_text(with_angle);
+        assert_eq!(p1.text, "前後");
+        assert_eq!(p1.mapping.removed.len(), 1);
+        assert_eq!(p1.mapping.removed[0].kind, "image");
+
+        let cross_line = "前![未闭合\n次行](x.png)後";
+        let p2 = prepare_text(cross_line);
+        assert_eq!(p2.text, cross_line);
+        assert!(p2.mapping.removed.is_empty());
+
+        let cross_line_paren = "前![alt](未闭合\n次行)後";
+        let p3 = prepare_text(cross_line_paren);
+        assert_eq!(p3.text, cross_line_paren);
+        assert!(p3.mapping.removed.is_empty());
     }
 }
