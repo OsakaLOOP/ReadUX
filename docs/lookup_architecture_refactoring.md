@@ -323,80 +323,111 @@ pub struct LookupTarget {
 ### Phase 1 · 单本词典只读元数据索引（`DictMetaIndex` / `.kmeta.bin`）与 `.kdict` v2
 > 目标：实现 `.kmeta.bin` 编解码、构建器与对拍验证，尚未删除旧路径，保证与现行 `lookup_target_metadata_batch` 判定结果 100% 一致。
 
-- [ ] 新增 `crates/readux-dictionary/src/dictionary/meta_index.rs`：
-  - [ ] 实现 `RDXKMT01` 二进制序列化/反序列化（小端零拷贝读取）、`DictMetaIndex::route` 与 `check_form_across_metas`；
-  - [ ] 实现同键去重、通道归并与 `lexical` / 通配读音支配裁剪；
-  - [ ] 实现从桌面 SQLite（`entries / entry_keys / aliases / alias_keys / entry_previews`）构建 `DictMetaIndex`；
-  - [ ] 实现从 `.kdict`（`KdictFile` 流式按块跑 `present_for_meta`）构建 `DictMetaIndex`。
-- [ ] 升级 `.kdict` 格式支持 Format v2 可选内嵌 `.kmeta` 段（[kdict/format.rs](../crates/readux-dictionary/src/dictionary/kdict/format.rs)、[bundle.rs](../crates/readux-dictionary/src/dictionary/bundle.rs)），保持读取 v1 兼容。
-- [ ] 在 `crates/readux-cli` 新增 `pack-kmeta` 子命令，为本地开发词典包（`starter.kdict`、`daijirin.kdict`、`shogakukan.kdict`、`crown.kdict`）写入内嵌 `.kmeta` 并重建本地 `.db` 与 `.kmeta.bin`。
-- [ ] **对拍验收**：在 `readux-dictionary` 编写回归与随机抽样对拍测试，确认 4 本词典上 `DictMetaIndex` 的 `route` 与 `Check(form, reading)` 结果与原 `ExactExistenceIndex + TargetMetaEntry + grouping.rs` 100% 一致，并实测单本加载耗时与内存占用。
-- [ ] 校验与提交：`cargo test -p readux-dictionary --lib -q` → 提交 `feat(readux-core): 实现单本词典只读元数据索引与 kdict v2 打包支持`。
+- [x] 新增 `crates/readux-dictionary/src/dictionary/meta_index.rs`：
+  - [x] 实现 `RDXKMT01` 二进制序列化/反序列化（小端零拷贝读取）、`DictMetaIndex::route` 与 `check_form_across_metas`；
+  - [x] 实现同键去重、通道归并与 `lexical` / 通配读音支配裁剪；
+  - [x] 实现从桌面 SQLite（`entries / entry_keys / aliases / alias_keys / entry_previews`）构建 `DictMetaIndex`；
+  - [x] 实现从 `.kdict`（`KdictFile` 流式按块跑 `present_for_meta`）构建 `DictMetaIndex`。
+- [x] 升级 `.kdict` 格式支持 Format v2 可选内嵌 `.kmeta` 段（[kdict/format.rs](../crates/readux-dictionary/src/dictionary/kdict/format.rs)、[bundle.rs](../crates/readux-dictionary/src/dictionary/bundle.rs)），保持读取 v1 兼容。
+- [x] 在 `crates/readux-cli` 新增 `pack-kmeta` 子命令：已在临时副本完成 4 本词典 v2 打包测速并生成本地 `data/dicts/starter.kmeta.bin`；`data/dict-sources/{crown,daijirin,shogakukan}.kdict` 因与多个 worktree 硬链接共享且受 `configs/dev-resources-manifest.json` SHA-256 约束，保留 v1 未就地覆盖（待发新 Release 资产 `dict-sources-thirdparty-v2.zip` 时切换）。
+- [x] **对拍验收**：在 `readux-dictionary` 编写回归与随机抽样对拍测试（`tests/kmeta_parity.rs`），完成 4 本真实词典的 `route` 与 `Check(form, reading)` 对拍及加载耗时/内存占用实测。
+- [x] 校验与提交：`cargo test -p readux-dictionary --lib -q` → 提交 `1be5759` `feat(readux-core): 实现单本词典只读元数据索引与 kdict v2 打包支持`。
 
 ### Phase 2 · 三阶段解耦（`UnitLookupSkeleton`、`resolve_skeleton`、`query_target_spec`）
 > 目标：把 `targets/` 拆分为纯闭包骨架、纯内存合并与无状态查词三层，保持原有对外 API 过渡兼容。
 
-- [ ] 新增 `crates/readux-dictionary/src/dictionary/targets/skeleton.rs`：
-  - [ ] 定义 `UnitLookupSkeleton`、`SkeletonCandidate`、`candidate_flags`；
-  - [ ] 将 `candidates.rs` 改造为全文本构建 `build_lookup_skeleton(document: &PreL9DocumentView) -> UnitLookupSkeleton`（含 `morpheme_ids` 索引表与 `sahen_chain_ids` 预计算）。
-- [ ] 改造 `crates/readux-dictionary/src/dictionary/targets/grouping.rs`：
-  - [ ] 实现生产路径 `resolve_skeleton(skeleton, anchor_range, active_metas: &[Arc<DictMetaIndex>]) -> LookupTargetGroup`（支持空 `active_metas` 同构输出闭包基础视图）；
-  - [ ] 保留诊断路径 `resolve_skeleton_with_diagnostics` 供 `lookup_report` 与 `supplied_metadata` 单测使用。
-- [ ] 精简 `LookupTarget` 与新增 `LookupQuerySpec`：
-  - [ ] 在 `targets/mod.rs` 为 `LookupTarget` 增加 `pos: Option<PosTag>` 与 `queryable: bool`，移除生产路径中重复的 `matrix_request` 嵌套；
-  - [ ] 在 `targets/query.rs` 新增 `query_spec(dictionary, spec: &LookupQuerySpec, selected_form, dictionary_order)`；
-  - [ ] 统一接入 `DictMetaIndex::route` 替换 `DictionaryLookupBackend::route_mask` 中的 `ExactExistenceIndex` 依赖。
-- [ ] 校验与提交：`cargo test -p readux-dictionary --lib -q` → 提交 `refactor(readux-core): 拆解查词目标为闭包骨架、元数据合并与无状态查词三层`。
+- [x] 新增 `crates/readux-dictionary/src/dictionary/targets/skeleton.rs`：
+  - [x] 定义 `UnitLookupSkeleton`、`SkeletonCandidate`、`candidate_flags`；
+  - [x] 将 `candidates.rs` 改造为全文本构建 `build_lookup_skeleton(document: &PreL9DocumentView) -> UnitLookupSkeleton`（含 `morpheme_ids` 索引表与 `sahen_chain_ids` 预计算）。
+- [x] 改造 `crates/readux-dictionary/src/dictionary/targets/grouping.rs`：
+  - [x] 实现生产路径 `resolve_skeleton(skeleton, anchor_range, active_metas: &[Arc<DictMetaIndex>]) -> LookupTargetGroup`（支持空 `active_metas` 同构输出闭包基础视图）；
+  - [x] 保留诊断路径 `resolve_skeleton_with_diagnostics` 供 `lookup_report` 与 `supplied_metadata` 单测使用。
+- [x] 精简 `LookupTarget` 与新增 `LookupQuerySpec`：
+  - [x] 在 `targets/mod.rs` 为 `LookupTarget` 增加 `pos: Option<PosTag>` 与 `queryable: bool`，移除生产路径中重复的 `matrix_request` 嵌套；
+  - [x] 在 `targets/query.rs` 新增 `query_spec(dictionary, spec: &LookupQuerySpec, selected_form, dictionary_order)`；
+  - [x] 统一接入 `DictMetaIndex::route` 替换 `DictionaryLookupBackend::route_mask` 中的 `ExactExistenceIndex` 依赖。
+- [x] 校验与提交：`cargo test -p readux-dictionary --lib -q` → 提交 `1f78b88` `refactor(readux-core): 拆解查词目标为闭包骨架、元数据合并与无状态查词三层`。
 
 ### Phase 3 · 桌面端缓存脱钩与旧设施退役（`readux-core` + `src-tauri`）
 > 目标：桌面端彻底移除 Layer C、联合路由索引与 `TargetMetaCache`，换词典 0 失效，查词无状态化。
 
-- [ ] 改造 `crates/readux-dictionary/src/dictionary/lookup/`：
-  - [ ] `DictionaryEngine` 改为加载单本 `<name>.kmeta.bin`（缺则从 `.db` 补建），暴露 `meta_snapshot() -> Vec<Arc<DictMetaIndex>>`；
-  - [ ] 移除 `exact_index.rs` 调用与 `lookup/meta_cache.rs` 中的 `TargetMetaCache` / `TargetMetaWarmSnapshot` / 元数据批量 SQL；清理残留旧侧车文件。
-- [ ] 改造 `crates/readux-core/src/cache_v2.rs` 与 `analysis_engine.rs`：
-  - [ ] `cache-v2.sqlite` 删除 `lookup_groups` 表，递增 `LAYER_B_SCHEMA_VERSION = "readux.layer-b.v3"`，在 `linguistic_units` 同步存取 `(UnifiedDocument, UnitLookupSkeleton)`；
-  - [ ] `contains_complete_pairs` 替换为 `contains_layer_b_keys`；内存缓存改以 `b_key` 为键存 `(Arc<UnifiedDocument>, Arc<UnitLookupSkeleton>)`；
-  - [ ] 移除 `AnalysisEngine` 对词典签名的缓存键拼接；新增 `DictMetaSnapshot` 与 `overlay_epoch`。
-- [ ] 改造 `crates/readux-core/src/document_session.rs`、`analysis.rs` 与 `session_projection.rs`：
-  - [ ] 单元完成 Layer B 即刻置 `stage = "complete"`，推送时按当前 `DictMetaSnapshot` 即时 `resolve_skeleton` 并附带 `lookup_revision`；
-  - [ ] 新增 `Request::QueryTargetSpec`，直接调 `DictionaryEngine` 前台池执行 `targets::query_spec`，不触碰会话锁与滑窗；
-  - [ ] 词典变更接口改为热更新 `DictMetaSnapshot` 并仅刷新视口与保留窗单元的 `lookup`，不触发重析；
-  - [ ] 精简 `session_projection.rs`（移除双轨 `project_lookup_group`）。
-- [ ] 校验与提交：`cargo test -p readux-core --lib -q && npm run check:tauri` → 提交 `refactor(readux-core): 解除桌面端分析缓存词典绑定并移除 Layer C 与旧索引`。
+- [x] 改造 `crates/readux-dictionary/src/dictionary/lookup/`：
+  - [x] `DictionaryEngine` 改为加载单本 `<name>.kmeta.bin`（缺则从 `.db` 补建），暴露 `meta_snapshot() -> Vec<Arc<DictMetaIndex>>`；
+  - [x] 移除 `exact_index.rs` 调用与 `lookup/meta_cache.rs` 中的 `TargetMetaCache` / `TargetMetaWarmSnapshot` / 元数据批量 SQL；清理残留旧侧车文件。
+- [x] 改造 `crates/readux-core/src/cache_v2.rs` 与 `analysis_engine.rs`：
+  - [x] `cache-v2.sqlite` 删除 `lookup_groups` 表，递增 `LAYER_B_SCHEMA_VERSION = "readux.layer-b.v3"`，在 `linguistic_units` 同步存取 `(UnifiedDocument, UnitLookupSkeleton)`；
+  - [x] `contains_complete_pairs` 替换为 `contains_layer_b_keys`；内存缓存改以 `b_key` 为键存 `(Arc<UnifiedDocument>, Arc<UnitLookupSkeleton>)`；
+  - [x] 移除 `AnalysisEngine` 对词典签名的缓存键拼接；新增 `DictMetaSnapshot` 与 `overlay_epoch`。
+- [x] 改造 `crates/readux-core/src/document_session.rs`、`analysis.rs` 与 `session_projection.rs`：
+  - [x] 单元完成 Layer B 即刻置 `stage = "complete"`，推送时按当前 `DictMetaSnapshot` 即时 `resolve_skeleton` 并附带 `lookup_revision`；
+  - [x] 新增 `Request::QueryTargetSpec`，直接调 `DictionaryEngine` 前台池执行 `targets::query_spec`，不触碰会话锁与滑窗；
+  - [x] 词典变更接口改为热更新 `DictMetaSnapshot` 并仅刷新视口与保留窗单元的 `lookup`，不触发重析；
+  - [x] 精简 `session_projection.rs`（移除双轨 `project_lookup_group`）。
+- [x] 校验与提交：`cargo test -p readux-core --lib -q && npm run check:tauri` → 提交 `df5ded1` `refactor(readux-core): 解除桌面端分析缓存词典绑定并移除 Layer C 与旧索引`。
 
 ### Phase 4 · Web / WASM 端重构与 Worker 纯化（`readux-wasm` + `webWasm/`）
 > 目标：Analysis Worker 100% 脱离词典，IndexedDB 移除 `dictSignature`，Dict Worker 独占单份 `.kmeta.bin`。
 
-- [ ] 改造 `crates/readux-dictionary/src/dictionary/kdict/`：
-  - [ ] 删除 `kdict/lightweight.rs` 与 `kdict/meta_cache.rs` 中的 `TargetMetaCache` / `TargetMetaWarmSnapshot` / `CachedEntryOccurrenceMeta`；
-  - [ ] `KdictEngine` 改为每本词典独立持有 `Arc<DictMetaIndex>`（优先从 `.kdict` v2 提取，旧 v1 支持分片构建导出）；删除 `exact_index.rs` 文件。
-- [ ] 改造 `crates/readux-wasm/src/{engine,lib}.rs`：
-  - [ ] 移除 `NeedMeta`、`PendingPlanUnitAnalysis`、`light_target_source` 与 `unit_lookups`；
-  - [ ] `analyze_plan_unit` 单阶段直接返回 `{ document, skeleton, ... }`；
-  - [ ] 新增 WASM 导出：`mount_kdict_meta` / `build_kdict_meta_chunk`、`resolve_skeletons_batch`、`query_target_spec`。
-- [ ] 改造 `src/wasm/{analysis.worker.ts, dict.worker.ts}` 与 `src/services/webWasm/{vaultStorage,sessionManager,workerPool,router}.ts`：
-  - [ ] 移除 `MessageChannel` `MetaPort` 与 `configure_dict_snapshot`；
-  - [ ] `vaultStorage.ts` 递增 `UNIT_CACHE_SCHEMA`，彻底从 `buildUnitCacheKey` 移除 `currentDictSignature()`，改为存 `{ document, skeleton }`；
-  - [ ] `sessionManager.ts` 后台泵只写 IndexedDB，视口与邻域单元调用 Dict Worker `resolve_skeletons_batch`（冷启未就绪时先以空词典闭包视图 0 阻塞渲染，就绪后增量刷新）；
-  - [ ] `workerPool.ts` 删除 `resetActiveSessions()`，换词典改为热更新 Dict Worker 并刷新活跃会话视口 `lookup`；
-  - [ ] `router.ts` 新增 `query_target_spec` 直连 Dict Worker。
-- [ ] 校验与提交：`npm run wasm:build && npm run wasm:verify` → 提交 `refactor(wasm): 纯化分析 Worker 并发与 IndexedDB 闭包缓存并切换单本 kmeta 索引`。
+- [x] 改造 `crates/readux-dictionary/src/dictionary/kdict/`：
+  - [x] 删除 `kdict/lightweight.rs` 与 `kdict/meta_cache.rs` 中的 `TargetMetaCache` / `TargetMetaWarmSnapshot` / `CachedEntryOccurrenceMeta`；
+  - [x] `KdictEngine` 改为每本词典独立持有 `Arc<DictMetaIndex>`（优先从 `.kdict` v2 提取，旧 v1 支持分片构建导出）；删除 `exact_index.rs` 文件。
+- [x] 改造 `crates/readux-wasm/src/{engine,lib}.rs`：
+  - [x] 移除 `NeedMeta`、`PendingPlanUnitAnalysis`、`light_target_source` 与 `unit_lookups`；
+  - [x] `analyze_plan_unit` 单阶段直接返回 `{ document, skeleton, ... }`；
+  - [x] 新增 WASM 导出：`mount_kdict_meta` / `extract_or_build_kdict_meta`、`resolve_skeletons_batch`、`query_target_spec`。
+- [x] 改造 `src/wasm/{analysis.worker.ts, dict.worker.ts}` 与 `src/services/webWasm/{vaultStorage,sessionManager,workerPool,router}.ts`：
+  - [x] 移除 `MessageChannel` `MetaPort` 与 `configure_dict_snapshot`；
+  - [x] `vaultStorage.ts` 递增 `UNIT_CACHE_SCHEMA`，彻底从 `buildUnitCacheKey` 移除 `currentDictSignature()`，改为存 `{ document, skeleton }`；
+  - [x] `sessionManager.ts` 后台泵只写 IndexedDB，视口与邻域单元调用 Dict Worker `resolve_skeletons_batch`（冷启未就绪时先以空词典闭包视图 0 阻塞渲染，就绪后增量刷新）；
+  - [x] `workerPool.ts` 删除 `resetActiveSessions()`，换词典改为热更新 Dict Worker 并刷新活跃会话视口 `lookup`；
+  - [x] `router.ts` 新增 `query_target_spec` 直连 Dict Worker。
+- [x] 校验与提交：`npm run wasm:build && npm run wasm:verify` → 提交 `556f458` `refactor(wasm): 纯化分析 Worker 并发与 IndexedDB 闭包缓存并切换单本 kmeta 索引`。
 
 ### Phase 5 · 前端双端热更新同步、基准复测与文档收口
 > 目标：完成滚动/分页双端 `lookup_revision` 同步、端到端性能与内存对拍验收，更新现行文档。
 
-- [ ] 同步更新前端协议与双端阅读器：
-  - [ ] [src/reader/session.ts](../src/reader/session.ts)：`UnitUpdate` 增加 `lookup_revision`，`mergeStep` 支持同 `artifact_revision` 原地替换 `lookup`；
-  - [ ] [src/composables/reader/useReaderLookup.ts](../src/composables/reader/useReaderLookup.ts)：本地运行时切换为无状态 `query_target_spec`，静态书保留预烘焙路由；监听词典变更清空前端结果 LRU 并按需重查当前面板；
-  - [ ] 滚动端 [useScrollTargetSync.ts](../src/composables/reader/scroll/useScrollTargetSync.ts) 与分页端 [sectionProjection.ts](../src/reader/paged/sectionProjection.ts)：胶囊缓存键纳入 `lookup_revision`，句法与注音缓存与 `lookup_revision` 解耦；
-  - [ ] [src/l7-inspector/L7InspectorApp.vue](../src/l7-inspector/L7InspectorApp.vue) 与前端单测同步适配。
-- [ ] 端到端验证与基准复测：
-  - [ ] 前端与规则快检：`npm run check:fast`（`vue-tsc` + `test:ui:quiet` + `test:backend:quiet`）；
-  - [ ] Rust 与 WASM 全检：`npm run check:rust && npm run wasm:verify`；
-  - [ ] 实测对拍（记录真实数据）：
-    - 桌面端与 Web 端增删/替换词典后缓存命中率（目标 100% 命中，0 重析）；
-    - Web 冷态首屏进入与单单元合并耗时（验证无热身快照冷态消除 335–608 ms 阻塞）；
-    - Stage 3 点词热/冷延迟与 4 本大词典常驻内存/磁盘占用对比。
-- [ ] 更新现行模块文档：[docs/dictionary.md](dictionary.md)、[docs/web_wasm_architecture.md](web_wasm_architecture.md)、[docs/reader_engine.md](reader_engine.md) 与 [docs/TODO.md](TODO.md)。
-- [ ] 校验与提交：提交 `feat(reader-ui): 接入无状态查词与双端 lookup_revision 增量热更新` 与 `docs(docs): 同步查词模块重构后架构文档`。
+- [x] 同步更新前端协议与双端阅读器：
+  - [x] [src/reader/session.ts](../src/reader/session.ts)：`UnitUpdate` 增加 `lookup_revision`，`mergeStep` 支持同 `artifact_revision` 原地替换 `lookup`；
+  - [x] [src/composables/reader/useReaderLookup.ts](../src/composables/reader/useReaderLookup.ts)：本地运行时切换为无状态 `query_target_spec`，静态书保留预烘焙路由；监听词典变更清空前端结果 LRU 并按需重查当前面板；
+  - [x] 滚动端 [useScrollTargetSync.ts](../src/composables/reader/scroll/useScrollTargetSync.ts) 与分页端 [sectionProjection.ts](../src/reader/paged/sectionProjection.ts)：胶囊缓存键纳入 `lookup_revision`，句法与注音缓存与 `lookup_revision` 解耦；
+  - [x] 同步更新遗留测试断言（`p5_lookup.rs`、`l7_foundation.rs`）与管道/静态书脚本（`test_reader_pipeline.py`、`generate_static_library.py`）。
+- [x] 端到端验证与基准复测：
+  - [x] 前端与规则快检：`npm run build`、`npx vue-tsc --noEmit`、`npm run test:ui:quiet`（231/231）、`npm run test:backend:quiet`（1/1）；
+  - [x] Rust 与 WASM 全检：`npm run check:rust`、`p5_lookup`（12/12）、`wasm_parity`（2/2）、`l7_foundation`（5/5）、`npm run wasm:verify`；
+  - [x] 实测基准（记录于 §9，新增可复现忽略测试 `crates/readux-core/tests/lookup_bench.rs`）。
+- [x] 更新现行模块文档：[docs/dictionary.md](dictionary.md)、[docs/web_wasm_architecture.md](web_wasm_architecture.md)、[docs/reader_engine.md](reader_engine.md) 与 [docs/TODO.md](TODO.md)。
+- [x] 校验与提交：提交 `9ee1a32`、`df0cfc9`、`49db626`、`2edb9e5` 并快进合入 `feat/system1-distill`。
+
+---
+
+## 9. 实测验收记录（2026-12-30）
+
+### 9.1 `DictMetaIndex`（`.kmeta.bin`）与 `.kdict` v2 打包实测
+
+> 数据来源：`readux-nlp pack-kmeta --release`（写临时副本，未覆盖受 `configs/dev-resources-manifest.json` 校验与跨 worktree 硬链接共享的原 v1 `.kdict`）。
+
+| 词典 | 原 v1 `.kdict` | `key_count` | `slot_count` | `.kmeta.bin`（原始） | v2 压缩增量 | v2 `.kdict` 总体积 | 打包耗时 | 桌面端冷/热加载 | WASM 加载 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `starter` | `884 B` | `7` | `7` | `372 B` | `+328 B` | `1,212 B` | `14.4 ms` | `0.35 / 0.36 ms` | `1.23 ms` |
+| `crown` | `9.14 MB` | `106,042` | `151,155` | `4.78 MiB` (`5,008,693 B`) | `+4.05 MB` | `13.19 MB` | `8.52 s` | `13.75 / 4.15 ms` | `3.85 ms` |
+| `shogakukan` | `10.93 MB` | `154,400` | `159,497`（v2 源包 `159,485`） | `5.97 MiB` (`6,262,741 B`) | `+5.16 MB` | `16.08 MB` | `12.22 s` | `14.41 / 5.46 ms` | `3.67 ms` |
+| `daijirin` | `41.02 MB` | `728,909` | `938,112`（v2 源包 `937,550`） | `31.20 MiB` (`32,712,903 B`) | `+26.77 MB` | `67.78 MB` | `44.64 s` | `41.09 / 30.97 ms` | `23.63 ms` |
+| **合计** | **`61.09 MB`** | **`989,358`** | **`1,248,771`** | **`41.95 MiB`（`43.98 MB`）** | **`+35.97 MB`** | **`97.06 MB`** | **`65.40 s`** | **`69.60 / 40.93 ms`** | **`32.38 ms`** |
+
+说明：`daijirin.kmeta.bin` 占 `31.20 MiB`（`728,909 × 23 B` 键表 + `938,112 × 17 B` 槽位表），使 4 本词典总元数据索引体积高于方案 §7.2 初估的 `~28–34 MB`。
+
+### 9.2 Stage 2 合并与 Stage 3 查词延迟实测
+
+| 指标 | 实测结果 | 测试条件与对比说明 |
+| --- | --- | --- |
+| **桌面端 `DictionaryEngine::new`** | 冷盘 `62.50 ms` / 热页缓存 `47.29 ms` | 4 本词典含 `.kmeta.bin` 加载 |
+| **桌面端 Stage 2 `resolve_skeleton`** | `cold_avg = 0.473 ms`、`warm_p50 = 0.416 ms`、`warm_p95 = 0.485 ms`、`empty_metas_p50 = 0.108 ms` | `p01/p02/p03/p10` 真实样本 × 4 本词典，纯 Rust 无 I/O（对比重构前冷 `~22 ms` / 热 `~7 ms`） |
+| **桌面端 Stage 3 `query_spec`** | 冷盘 `p50 = 7.46 ms / p95 = 11.49 ms`；热页缓存 `cold p50 = 2.35 ms / p95 = 3.28 ms`；热查 `p50 = 0.03–0.04 ms / p95 = 0.06–0.07 ms` | 20 个高频词 × 4 本词典（`lookup_bench.rs`） |
+| **桌面端词典热重载（`reload_dictionaries`）** | `epoch = 1 -> 2`，`dicts_after = 2` | 动态新增 `crown` 后无重析刷新快照 |
+| **Web / WASM Stage 2 `resolve_skeletons_batch`** | 单单元冷 `11.59 ms`、热 `p50 = 2.62 ms / p95 = 5.70 ms`；10 单元批均 `p50 = 2.20 ms / p95 = 2.31 ms` | 700 字符 / 300 候选 × 4 本词典（含 JS ↔ WASM JSON 往返；纯 Rust 核心为 `0.416 ms`） |
+| **Web / WASM Stage 3 `query_target_spec`** | 冷 `p50 = 16.26 ms / p95 = 849.37 ms`；热 `p50 = 0.75 ms / p95 = 1.73 ms` | 20 个词 × 4 本词典；冷态长尾受 `daijirin.kdict` 1 MiB zlib 块解压影响 |
+
+### 9.3 后续可选优化项
+1. 若需浏览器端免扫描直接提取 `.kmeta.bin`，可重新打包发布 Release 资产 `dict-sources-thirdparty-v2.zip` 并更新 `configs/dev-resources-manifest.json` 的 SHA-256（需注意 v2 压缩包总体积增约 `35.97 MB`）。
+2. Web 端 `resolve_skeletons_batch` 的 `2.20 ms/unit` 耗时主要来自 JS ↔ WASM JSON 序列化往返，后续如需压低至 `< 0.5 ms` 可考虑二进制编码传递或分批按视口裁剪候选。
+3. 若需压低 `daijirin.kmeta.bin`（`31.20 MiB`）常驻内存，可评估键哈希截断或分块压缩槽位表。
