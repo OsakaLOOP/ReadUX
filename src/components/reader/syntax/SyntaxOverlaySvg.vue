@@ -395,6 +395,10 @@ const emit = defineEmits<{
   cursor: pointer;
 }
 
+.l7-simplified-dec:hover line {
+  stroke-width: 2;
+}
+
 .l7-arc-proxy-chip__text {
   font-family: var(--font-ja);
 }

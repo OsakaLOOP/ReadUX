@@ -84,7 +84,7 @@ export function buildOverlayScene(input: OverlaySceneInput): OverlaySceneOutput 
   } = edgeSet;
 
   const showFocusHighlight = options.highlight === "focus";
-  const effectiveShowHighlight = showFocusHighlight || isHoverPreview;
+  const effectiveShowHighlight = showFocusHighlight;
   const sentenceBunsetsuKeys = effectiveLogicalSentence
     ? new Set(effectiveLogicalSentence.bunsetsuGlobalKeys)
     : null;

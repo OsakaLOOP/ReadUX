@@ -473,6 +473,22 @@ function recompute(settlePass = 0) {
   arcs.value = scene.arcs;
   independentAnnotations.value = scene.independentAnnotations;
   simplifiedDecorations.value = scene.simplifiedDecorations;
+  if (props.options.highlight === "off" && props.hoveredHighlightRanges?.length) {
+    const rects = props.hoveredHighlightRanges.flatMap((r) => measure(r).map((s) => s.rect));
+    hoveredArcHighlights.value = rects.length
+      ? [
+          {
+            key: "range-hover",
+            rects,
+            fill: "rgba(37, 99, 235, 0.12)",
+            stroke: "transparent",
+            expand: 0,
+          },
+        ]
+      : [];
+  } else if (hoveredArcHighlights.value.some((hl) => hl.key === "range-hover")) {
+    hoveredArcHighlights.value = [];
+  }
   refreshExternalEdgeHighlights();
 }
 

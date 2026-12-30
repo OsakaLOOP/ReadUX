@@ -437,6 +437,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .paged-section { display: contents; }
-.ruby-mode--author-only :deep(rt:not([data-ruby-source="author"])) { visibility: hidden; }
-.ruby-mode--hidden :deep(rt) { visibility: hidden; }
+.ruby-mode--author-only :deep(rt:not([data-ruby-source="author"])) { display: none; }
+.ruby-mode--hidden :deep(rt) { display: none; }
 </style>

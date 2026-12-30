@@ -533,7 +533,7 @@ function recompute(settlePass = strutSettleRound) {
 
     if (lineBlocks.length >= 1 && sentenceLineIndices.size > 0) {
       const glyphSize = props.fontSize ?? 19;
-      const baseLinePx = Math.max(glyphSize * 1.45, glyphSize * (props.lineHeight ?? 2.05));
+      const baseLinePx = Math.max(glyphSize * 1.45, glyphSize * (props.lineHeight ?? 1.75));
       const naturalHalfLeading = Math.max(0, (baseLinePx - glyphSize) / 2);
       const naturalLineGap = naturalHalfLeading * 2;
       const descentPx = Math.ceil(glyphSize * 0.22);
@@ -642,6 +642,24 @@ function recompute(settlePass = strutSettleRound) {
   arcs.value = scene.arcs;
   independentAnnotations.value = scene.independentAnnotations;
   simplifiedDecorations.value = scene.simplifiedDecorations;
+  if (!hoveringTray) {
+    if (props.options.highlight === "off" && props.hoveredRanges?.length) {
+      const rects = props.hoveredRanges.flatMap((r) => measure(r).map((s) => s.rect));
+      hoveredArcHighlights.value = rects.length
+        ? [
+            {
+              key: "range-hover",
+              rects,
+              fill: "rgba(37, 99, 235, 0.12)",
+              stroke: "transparent",
+              expand: 0,
+            },
+          ]
+        : [];
+    } else if (hoveredArcHighlights.value.some((hl) => hl.key === "range-hover")) {
+      hoveredArcHighlights.value = [];
+    }
+  }
   refreshExternalEdgeHighlights();
   if (!scene.isHoverPreview) {
     emit("settled");
@@ -760,7 +778,7 @@ watch(
   () => props.hoveredRanges,
   (next) => {
     if (hoveringTray) return;
-    if (!next?.length && hoveredArcHighlights.value.some((hl) => hl.key.startsWith("tray-hover:"))) {
+    if (!next?.length && hoveredArcHighlights.value.some((hl) => hl.key.startsWith("tray-hover:") || hl.key === "range-hover")) {
       hoveredArcHighlights.value = [];
       return;
     }

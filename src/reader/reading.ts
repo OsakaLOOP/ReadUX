@@ -12,7 +12,7 @@ export type ReaderHighlightTone = "yellow" | "green" | "blue" | "pink";
 export interface ReaderAppearance {
   // 既有字段
   fontSize: number;          // 14 - 32 px，默认 19
-  lineHeight: number;        // 1.5 - 2.8，默认 2.05
+  lineHeight: number;        // 1.5 - 2.8，默认 1.75
   paragraphGap: number;      // 8 - 40 px，默认 20
   contentWidth: number;      // 520 - 1040 px，默认 760
 
@@ -40,7 +40,7 @@ export interface ReaderAppearance {
 
 export const DEFAULT_READER_APPEARANCE: ReaderAppearance = {
   fontSize: 19,
-  lineHeight: 2.05,
+  lineHeight: 1.75,
   paragraphGap: 20,
   contentWidth: 760,
   viewMode: "paged",

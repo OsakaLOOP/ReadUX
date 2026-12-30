@@ -454,6 +454,10 @@ const chainOverview = computed(() => {
 
 function updateSyntaxOptions(next: Parameters<typeof saveSyntaxOptions>[0]) {
   saveSyntaxOptions(next);
+  if (next.highlight === "off") {
+    hoveredSyntaxRanges.value = null;
+    hoveredSyntaxEdgeKey.value = null;
+  }
   if (!hasActiveSyntaxDecoration(next)) {
     for (const key of Object.keys(virt.paragraphSyntaxMetrics)) {
       virt.paragraphSyntaxMetrics[key] = { topPadding: 0, bottomPadding: 0, minLineHeightPx: 0 };
@@ -718,7 +722,7 @@ function selectMorphologyGroup(groupId: string) {
 
 function handlePartPointerEnter(part: TextPart, event: PointerEvent, row: ReaderTextRow) {
   if (hoveredSyntaxEdgeKey.value) hoveredSyntaxEdgeKey.value = null;
-  const syntaxActive = hasActiveSyntaxDecoration(syntaxOptions.value) || activeDiagram.value?.rowKey === row.key;
+  const syntaxActive = syntaxOptions.value.highlight === "focus";
   let insideActiveSentence = true;
   if (syntaxActive) {
     const slice = targetSync.visibleSyntaxSlices.value.get(row.key);

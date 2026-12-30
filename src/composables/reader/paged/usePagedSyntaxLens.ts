@@ -220,6 +220,10 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
 
   function updateSyntaxOptions(next: SyntaxDisplayOptions) {
     saveSyntaxOptions(next);
+    if (next.highlight === "off") {
+      hoveredSyntaxRanges.value = null;
+      hoveredSyntaxEdgeKey.value = null;
+    }
     if (hasActiveSyntaxDecoration(next)) {
       syncL7ForCurrentPage();
     }
@@ -273,7 +277,7 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
   }
 
   function handlePartEnter(payload: { part: PagedCapsulePart; element: HTMLElement; event: PointerEvent }) {
-    if ((syntaxEnabled.value || diagramOpen.value) && activeSyntaxSentence.value) {
+    if (syntaxOptions.value.highlight === "focus" && activeSyntaxSentence.value) {
       const [sStart, sEnd] = activeSyntaxSentence.value.globalRange;
       if (payload.part.range[0] < sEnd && payload.part.range[1] > sStart) {
         hoveredSyntaxRanges.value = [payload.part.range];
@@ -378,7 +382,7 @@ export function usePagedSyntaxLens(options: UsePagedSyntaxLensOptions) {
       const anchorTop = Math.max(0, anchorRect.top - flowRect.top - 4);
       nextY = -anchorTop;
       if (hasSentBox) {
-        let maxTopClear = syntaxEnabled.value ? 26 : 8;
+        let maxTopClear = syntaxOptions.value.highlight === "focus" ? 26 : 8;
         let maxBotClear = (syntaxOptions.value.showBunsetsu || syntaxOptions.value.showClauses) ? 28 : 8;
         const glyphHeight = Math.ceil(appearance.value.fontSize * 1.04);
         for (const s of Object.values(activeSyntaxLineStruts.value)) {
