@@ -1,6 +1,6 @@
 # ReadUX 正式静态 Web 与 WASM 运行时架构设计
 
-更新日期：2026-12-30。本文档为正式静态 Web 生产部署（`WebWasmMode`）的工程架构规范，对应仓库当前已落地的 `readux-wasm` 核心引擎、纯化 Analysis Worker 池 + 单份 `.kmeta` Dict Worker 拓扑、单本 `.kmeta.bin` 与 `.kidx.bin` 侧车缓存、事件驱动推流调度、IndexedDB 闭包 Gzip 缓存（脱离词典签名）及阅读器 `lookup_revision` 增量热更新。相关查词架构见 [lookup_architecture_refactoring.md](lookup_architecture_refactoring.md)。
+更新日期：2026-12-30。本文档为正式静态 Web 生产部署（`WebWasmMode`）的工程架构规范，对应仓库当前已落地的 `readux-wasm` 核心引擎、纯化 Analysis Worker 池 + 单份 `.kmeta` Dict Worker 拓扑（`ensureAnalysisReady` 与 `ensureDictReady` 启动解耦，首屏 `open_document` 不等待 OPFS 词典挂载）、单本 `.kmeta.bin`（`dict.worker.ts` 并发读取侧车）与 `.kidx.bin` 侧车缓存、事件驱动推流调度、IndexedDB 闭包 Gzip 缓存（脱离词典签名、单事务 `idbGetUnitCacheBatch` 批量点查并移除 `getAllKeys()` 全表扫描）及阅读器 `lookup_revision` 增量热更新。相关查词架构见 [lookup_architecture_refactoring.md](lookup_architecture_refactoring.md)。
 
 ---
 

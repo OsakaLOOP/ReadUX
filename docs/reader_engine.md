@@ -76,6 +76,7 @@ closed → opened → preparing → analyzing → readable → complete
 ### 文档会话层
 
 - `UnitUpdate` 携带独立的 `lookup_revision`（与 `artifact_revision` 解耦）：词典集合变更或异步 Overlay 就绪时仅递增 `lookup_revision` 并复用现有 `document` 替换 `lookup`，滚动端（`useScrollTargetSync.ts`）与分页端（`sectionProjection.ts`）仅重算胶囊投影，不重算句法与注音缓存。
+- 桌面端 `DocumentSessions::open()` 对 `initial_offset` 命中的首屏核心单元同步调用 `load_cached_complete_units_batch`（单查询 `cache_v2::get_layer_b_batch` 批量取 BLOB）：词典未就绪时先用空 `metas` 同构产出闭包视图直出首屏，待后台词典加载完成后推送 `lookup_revision + 1`；滑窗回填同样复用该批量读取路径。
 - 本地运行时（Desktop / Web WASM）查词统一使用无状态 `query_target_spec`（不触碰会话锁与滑窗），避免滑窗释放后的 `"正文范围已释放"` 异常；静态书快照继续保留 `query_lookup_document`。
 
 `DocumentSession` 由后端持有，前端通过 `open_document`、`poll_document`、`request_range`、`continue_document`、`cancel_document`、`retry_document` 和 `close_document` 操作。
