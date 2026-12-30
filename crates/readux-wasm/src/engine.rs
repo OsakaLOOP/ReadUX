@@ -430,20 +430,17 @@ impl WasmCoreEngine {
         let total_prepared_chars = plan.prepared.mapping.origins.len();
         let mut unit_identities = Vec::with_capacity(plan.units.len());
         for (idx, unit) in plan.units.iter().enumerate() {
-            let (prepared, routing) = plan.unit_input(idx);
+            let (_source_sha, text_sha256, routing) = plan.unit_identity(idx);
             unit_identities.push(UnitIdentityExport {
                 unit_id: unit.id.clone(),
                 unit_index: idx,
-                text_sha256: prepared.mapping.text_sha256,
+                text_sha256,
                 routing_digest: routing_digest(&routing)?,
             });
         }
         self.plan_seq += 1;
         let plan_handle = format!("plan:{}:{}", self.plan_seq, plan.text_version);
-        let mut slim_plan = plan.clone();
-        slim_plan.prepared.mapping.source_text.clear();
-        slim_plan.prepared.mapping.origins.clear();
-        slim_plan.prepared.mapping.removed.clear();
+        let slim_plan = plan.slim_clone();
         self.plans.insert(plan_handle.clone(), plan);
         Ok(OpenPlanBundle {
             plan_handle,
