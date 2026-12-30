@@ -61,7 +61,7 @@ const {
   applyPresetToRow, applyEqualToRow, adjustRowOptionPercent, nudgeRowOptionPercent,
   setSortMode, reshuffle, undoLast, toggleExpand, saveExpandedNote, ask, suggest, openLlmDialog, copyLlmExport, saveLlmExport, go,
   onnxModels, onnxRuntime, activeModelSha, compareModelSha, modelFilter, modelThreshold, onnxPreds, onnxSummary, onnxSummarySplit, loadingOnnxSummary, auditingIds,
-  loadOnnxRuntime, pickOnnxRuntime, clearOnnxRuntime, importOnnxModel, deleteOnnxModel, scanOnnxModel, loadOnnxSummary, auditOnnxSample,
+  loadOnnxRuntime, pickOnnxRuntime, clearOnnxRuntime, importOnnxModel, deleteOnnxModel, renameOnnxModel, scanOnnxModel, loadOnnxSummary, auditOnnxSample,
 } = useAnnotation(props.books, props.initialBook);
 
 // 统一弹窗与抽屉状态（杜绝伪弹窗与弹窗套弹窗）
@@ -110,6 +110,25 @@ const remaining = computed(() => groups.value.reduce((n, g) => n + ready(g), 0))
 const activeModelInfo = computed(() =>
   onnxModels.value.find((m) => m.model_sha256 === activeModelSha.value) ?? null,
 );
+const renamingModel = ref(false);
+const renameModelDraft = ref("");
+function startRenameModel() {
+  if (!activeModelInfo.value) return;
+  renameModelDraft.value = activeModelInfo.value.name;
+  renamingModel.value = true;
+}
+async function submitRenameModel() {
+  if (!activeModelSha.value) return;
+  const ok = await renameOnnxModel(activeModelSha.value, renameModelDraft.value);
+  if (ok) renamingModel.value = false;
+}
+function formatModelOption(m: { name: string; model_sha256: string; registered_at: number; pred_count: number }) {
+  const shortSha = m.model_sha256.slice(0, 6);
+  const dt = m.registered_at ? new Date(m.registered_at * 1000) : null;
+  const dateStr = dt ? `${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}` : "";
+  const tag = m.name.includes(shortSha) ? dateStr : [shortSha, dateStr].filter(Boolean).join(" · ");
+  return `${m.name}${tag ? ` [${tag}]` : ""}（已扫 ${m.pred_count}）`;
+}
 const compareModelOptions = computed(() =>
   onnxModels.value.filter((m) => m.model_sha256 !== activeModelSha.value),
 );
@@ -1423,7 +1442,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
           <select v-model="activeModelSha" aria-label="当前模型">
             <option value="">未选择模型</option>
             <option v-for="m in onnxModels" :key="m.model_sha256" :value="m.model_sha256">
-              {{ m.name }} · {{ m.resolver_id }}（已扫 {{ m.pred_count }}）
+              {{ formatModelOption(m) }}
             </option>
           </select>
           <template v-if="activeModelSha">
@@ -1432,6 +1451,21 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
             </button>
             <button type="button" :disabled="Boolean(backgroundTask) || isReadOnlyProtected" @click="scanOnnxModel({ scope: 'all' })">
               扫描全池
+            </button>
+            <template v-if="renamingModel">
+              <input
+                v-model="renameModelDraft"
+                type="text"
+                placeholder="输入模型名称"
+                style="width: 150px"
+                @keyup.enter="submitRenameModel"
+                @keyup.esc="renamingModel = false"
+              />
+              <button type="button" class="primary" :disabled="!renameModelDraft.trim()" @click="submitRenameModel">保存</button>
+              <button type="button" @click="renamingModel = false">取消</button>
+            </template>
+            <button v-else type="button" :disabled="Boolean(backgroundTask) || isReadOnlyProtected" @click="startRenameModel">
+              改名
             </button>
             <button type="button" class="icon" title="移除该模型缓存" :disabled="Boolean(backgroundTask) || isReadOnlyProtected" @click="deleteOnnxModel(activeModelSha)">
               <Trash2 :size="14" />
@@ -1444,7 +1478,7 @@ function onOptionWheel(rowId: number, optionId: string, e: WheelEvent) {
               <select v-model="compareModelSha" aria-label="对比旧模型">
                 <option value="">不对比</option>
                 <option v-for="m in compareModelOptions" :key="m.model_sha256" :value="m.model_sha256">
-                  {{ m.name }}（已扫 {{ m.pred_count }}）
+                  {{ formatModelOption(m) }}
                 </option>
               </select>
             </label>
