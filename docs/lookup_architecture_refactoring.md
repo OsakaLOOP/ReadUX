@@ -329,7 +329,7 @@ pub struct LookupTarget {
   - [x] 实现从桌面 SQLite（`entries / entry_keys / aliases / alias_keys / entry_previews`）构建 `DictMetaIndex`；
   - [x] 实现从 `.kdict`（`KdictFile` 流式按块跑 `present_for_meta`）构建 `DictMetaIndex`。
 - [x] 升级 `.kdict` 格式支持 Format v2 可选内嵌 `.kmeta` 段（[kdict/format.rs](../crates/readux-dictionary/src/dictionary/kdict/format.rs)、[bundle.rs](../crates/readux-dictionary/src/dictionary/bundle.rs)），保持读取 v1 兼容。
-- [x] 在 `crates/readux-cli` 新增 `pack-kmeta` 子命令：已在临时副本完成 4 本词典 v2 打包测速并生成本地 `data/dicts/starter.kmeta.bin`；`data/dict-sources/{crown,daijirin,shogakukan}.kdict` 因与多个 worktree 硬链接共享且受 `configs/dev-resources-manifest.json` SHA-256 约束，保留 v1 未就地覆盖（待发新 Release 资产 `dict-sources-thirdparty-v2.zip` 时切换）。
+- [x] 在 `crates/readux-cli` 新增 `pack-kmeta` 子命令：已完成 4 本词典 `.kdict` v2 打包并生成本地 `data/dicts/starter.kmeta.bin`；已发布 Release 资产 `dict-sources-thirdparty-v2.zip`（`resources-v1`，`97,057,004 B`，保留 v1 兼容旧分支）并更新 `configs/dev-resources-manifest.json` 与 `data/dict-sources/*.kdict`（与旧 worktree 解除硬链接，避免污染旧分支）。
 - [x] **对拍验收**：在 `readux-dictionary` 编写回归与随机抽样对拍测试（`tests/kmeta_parity.rs`），完成 4 本真实词典的 `route` 与 `Check(form, reading)` 对拍及加载耗时/内存占用实测。
 - [x] 校验与提交：`cargo test -p readux-dictionary --lib -q` → 提交 `1be5759` `feat(readux-core): 实现单本词典只读元数据索引与 kdict v2 打包支持`。
 
@@ -404,17 +404,17 @@ pub struct LookupTarget {
 
 ### 9.1 `DictMetaIndex`（`.kmeta.bin`）与 `.kdict` v2 打包实测
 
-> 数据来源：`readux-nlp pack-kmeta --release`（写临时副本，未覆盖受 `configs/dev-resources-manifest.json` 校验与跨 worktree 硬链接共享的原 v1 `.kdict`）。
+> 数据来源：`readux-nlp pack-kmeta --release`；已将 `dict-sources-thirdparty-v2.zip`（`97,057,004 B`，SHA-256 `d64f0ab8184c633532bccec2c977817cdb7e3559ce2178c647cca01285d06d43`）上传至 Release `resources-v1` 并更新 `configs/dev-resources-manifest.json`（保留原 `v1` 资产兼容旧分支）。
 
-| 词典 | 原 v1 `.kdict` | `key_count` | `slot_count` | `.kmeta.bin`（原始） | v2 压缩增量 | v2 `.kdict` 总体积 | 打包耗时 | 桌面端冷/热加载 | WASM 加载 |
+| 词典 | 原 v1 `.kdict` | `key_count` | `slot_count` | `.kmeta.bin`（原始） | v2 压缩增量 | v2 `.kdict` 总体积 | 打包耗时 | v2 内嵌提取（WASM） | 桌面端冷/热加载 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `starter` | `884 B` | `7` | `7` | `372 B` | `+328 B` | `1,212 B` | `14.4 ms` | `0.35 / 0.36 ms` | `1.23 ms` |
-| `crown` | `9.14 MB` | `106,042` | `151,155` | `4.78 MiB` (`5,008,693 B`) | `+4.05 MB` | `13.19 MB` | `8.52 s` | `13.75 / 4.15 ms` | `3.85 ms` |
-| `shogakukan` | `10.93 MB` | `154,400` | `159,497`（v2 源包 `159,485`） | `5.97 MiB` (`6,262,741 B`) | `+5.16 MB` | `16.08 MB` | `12.22 s` | `14.41 / 5.46 ms` | `3.67 ms` |
-| `daijirin` | `41.02 MB` | `728,909` | `938,112`（v2 源包 `937,550`） | `31.20 MiB` (`32,712,903 B`) | `+26.77 MB` | `67.78 MB` | `44.64 s` | `41.09 / 30.97 ms` | `23.63 ms` |
-| **合计** | **`61.09 MB`** | **`989,358`** | **`1,248,771`** | **`41.95 MiB`（`43.98 MB`）** | **`+35.97 MB`** | **`97.06 MB`** | **`65.40 s`** | **`69.60 / 40.93 ms`** | **`32.38 ms`** |
+| `starter` | `884 B` | `7` | `7` | `372 B` | `+328 B` | `1,212 B` | `3.2 ms` | `2.78 ms` | `0.35 / 0.36 ms` |
+| `crown` | `9.14 MB` | `106,042` | `151,155` | `4.78 MiB` (`5,008,693 B`) | `+4.05 MB` | `13.19 MB` | `8.65 s` | `49.45 ms` | `13.75 / 4.15 ms` |
+| `shogakukan` | `10.93 MB` | `154,400` | `159,497`（v2 源包 `159,485`） | `5.97 MiB` (`6,262,741 B`) | `+5.16 MB` | `16.08 MB` | `10.88 s` | `62.38 ms` | `14.41 / 5.46 ms` |
+| `daijirin` | `41.02 MB` | `728,909` | `938,112`（v2 源包 `937,550`） | `31.20 MiB` (`32,712,903 B`) | `+26.77 MB` | `67.78 MB` | `59.77 s` | `310.54 ms` | `41.09 / 30.97 ms` |
+| **合计** | **`61.09 MB`** | **`989,358`** | **`1,248,771`** | **`41.95 MiB`（`43.98 MB`）** | **`+35.97 MB`** | **`97.06 MB`** | **`79.30 s`** | **`425.15 ms`（`wasm:verify` `290.46 ms`）** | **`69.60 / 40.93 ms`** |
 
-说明：`daijirin.kmeta.bin` 占 `31.20 MiB`（`728,909 × 23 B` 键表 + `938,112 × 17 B` 槽位表），使 4 本词典总元数据索引体积高于方案 §7.2 初估的 `~28–34 MB`。
+说明：`daijirin.kmeta.bin` 占 `31.20 MiB`（`728,909 × 23 B` 键表 + `938,112 × 17 B` 槽位表），使 4 本词典总元数据索引体积高于方案 §7.2 初估的 `~28–34 MB`；升级至 `.kdict` v2 后，WASM 端直接从尾部内嵌段提取全部 4 本 `RDXKMT01` 索引仅需 `290–425 ms`。
 
 ### 9.2 Stage 2 合并与 Stage 3 查词延迟实测
 
@@ -428,6 +428,5 @@ pub struct LookupTarget {
 | **Web / WASM Stage 3 `query_target_spec`** | 冷 `p50 = 16.26 ms / p95 = 849.37 ms`；热 `p50 = 0.75 ms / p95 = 1.73 ms` | 20 个词 × 4 本词典；冷态长尾受 `daijirin.kdict` 1 MiB zlib 块解压影响 |
 
 ### 9.3 后续可选优化项
-1. 若需浏览器端免扫描直接提取 `.kmeta.bin`，可重新打包发布 Release 资产 `dict-sources-thirdparty-v2.zip` 并更新 `configs/dev-resources-manifest.json` 的 SHA-256（需注意 v2 压缩包总体积增约 `35.97 MB`）。
-2. Web 端 `resolve_skeletons_batch` 的 `2.20 ms/unit` 耗时主要来自 JS ↔ WASM JSON 序列化往返，后续如需压低至 `< 0.5 ms` 可考虑二进制编码传递或分批按视口裁剪候选。
-3. 若需压低 `daijirin.kmeta.bin`（`31.20 MiB`）常驻内存，可评估键哈希截断或分块压缩槽位表。
+1. Web 端 `resolve_skeletons_batch` 的 `2.20 ms/unit` 耗时主要来自 JS ↔ WASM JSON 序列化往返，后续如需压低至 `< 0.5 ms` 可考虑二进制编码传递或分批按视口裁剪候选。
+2. 若需压低 `daijirin.kmeta.bin`（`31.20 MiB`）常驻内存，可评估键哈希截断或分块压缩槽位表。
