@@ -7,8 +7,8 @@
 当前查词管线分为三个独立阶段，使语言分析缓存、词典元数据索引与运行时交互视图正交解耦：
 
 1. **Stage 1 · 闭包骨架（`targets/skeleton.rs`）**：`build_lookup_skeleton(document: &PreL9DocumentView)` 针对单元完整上下文生成词典无关的 `UnitLookupSkeleton`（协议 `readux.lookup-skeleton.v1`，含语素 ID 索引表、`excluded_ranges`、`grammar_targets`、`sahen_chain_ids` 与带位标志的 `candidates`），与 `UnifiedDocument` 一并持久化至 Layer B（桌面 `cache-v2.sqlite` `readux.layer-b.v3` / Web IndexedDB `wasm-unit-slim.v4`），更换词典 0 失效。
-2. **Stage 2 · 纯内存词典合并（`targets/grouping.rs` + `meta_index.rs`）**：每本词典独立持有 `DictMetaIndex`（`<name>.kmeta.bin`，魔数 `RDXKMT01`，键表 23 B/键、定长槽位 17 B/槽，支持 `.kdict` format v2 内嵌压缩段）。`resolve_skeleton(skeleton, anchor_range, active_metas)` 无 I/O、不访问 SQLite 或 `UnifiedDocument`，输出精简 `LookupTargetGroup`（协议 `readux.lookup-targets.v1`，生产路径省略 `pos_evidence`、`metadata_hints`、`matrix_request` 与 `candidate_targets`，并支持空词典集合同构产出闭包基础视图）。
-3. **Stage 3 · 无状态按需查词（`targets/query.rs`）**：主阅读器本地运行时通过 `query_target_spec`（接收 `{ observed_form, lookup_forms, pos, selected_form, dictionary_order }`）直接调度桌面词典前景池或 Web Dict Worker 执行 `targets::query_spec`，按单本 `DictMetaIndex::route` 跳库，不依赖 `DocumentSession` 锁或滑窗存活状态。
+2. **Stage 2 · 纯内存词典合并（`targets/grouping.rs` + `meta_index.rs`）**：每本词典独立持有 `DictMetaIndex`（`<name>.kmeta.bin`，魔数 `RDXKMT01`，`KMETA_SCHEMA_VERSION = 2`，键表 23 B/键、定长槽位 17 B/槽，支持 `.kdict` format v2 内嵌压缩段）。`resolve_skeleton(skeleton, anchor_range, active_metas)` 无 I/O、不访问 SQLite 或 `UnifiedDocument`，输出精简 `LookupTargetGroup`（协议 `readux.lookup-targets.v1`，生产路径省略 `pos_evidence`、`metadata_hints`、`matrix_request` 与 `candidate_targets`，并支持空词典集合同构产出闭包基础视图）。槽位读音指纹统一采用保留接辞边界的 `normalize_reading_identity`，并同步复用于 Stage 3 矩阵可用性判定。
+3. **Stage 3 · 无状态按需查词（`targets/query.rs`）**：主阅读器本地运行时通过 `query_target_spec`（接收 `{ observed_form, lookup_forms, pos, selected_form, dictionary_order }`）直接调度桌面词典前景池或 Web Dict Worker 执行 `targets::query_spec`，按单本 `DictMetaIndex::route` 跳库，并由 `DictMetaIndex::check_prepared` 与取词链路同源判定各词典可用性，不依赖 `DocumentSession` 锁或滑窗存活状态。
 
 ## 查询目标
 
@@ -55,15 +55,15 @@
 
 查询形按来源字段配对读音：出现表记对应 kana，基本表记对应 kanaBase，词元对应 lForm，活用链提供自身还原形式。`QueryForm` 保存 kind、form、reading 和 reading_field。词元及可能形式恢复的基础契约见 [L2](language_analysis/lexical_input.md)。
 
-`token_forms` 在存在不同于词面的 base／potential_lemma 时采用还原查询，其他情况优先出现表记并核对同音字段。多成员与作者 ruby 读音保留各自证据，查询依实际词性参与兼容性和记录排序。
+`token_forms` 在存在不同于词面的 base／potential_lemma 时采用还原查询，其他情况优先出现表记并核对同音字段，同时剥离 UniDic 外来语词元的 `-<ASCII原词>` 后缀（如 `コーヒー-coffee` → `コーヒー`）。多成员与作者 ruby 读音保留各自证据，查询依实际词性参与兼容性和记录排序。
 
-`lookup_matrix_profiled` 先发现精确表记、别名及读音候选，再构建 forms，并读取当前表记下符合读音的实质记录。原表记保留，其他读音与同音表记通过各自证据和矩阵条目呈现；表头显示词典自身读音及匹配信息。
+`lookup_matrix_profiled` 先发现精确表记、别名及读音候选，再构建 forms，并通过桌面端与 Web/WASM 端同源的 `DictMetaIndex::check_prepared`（无 `.kmeta` 的旧版 `.kdict` 回退到同口径单库直查+别名查验）补齐各词典可用性；随后读取当前表记下符合读音的实质记录，并按当前激活表记行 `display_form` 对单元格记录排序。原表记保留，其他读音与同音表记通过各自证据和矩阵条目呈现；表头显示词典自身读音及匹配信息。
 
-作者 ruby 采用校验后的完整范围和读音，候选构建保留整体及内部成分；实际外层选择继续经过词汇及回退分支。读音规范化和表记身份由 `lookup_state.rs` 管理，原始形式保存在 variants 与词典记录中。
+作者 ruby 采用校验后的完整范围和读音，候选构建保留整体及内部成分；实际外层选择继续经过词汇及回退分支。读音规范化和表记身份由 `lookup_state.rs` 管理：首尾接辞连字符（如 `本－` / `－本` / `ほん－` / `よく－`）归一化为 ASCII `-` 并予以保留以隔离独立词与接辞，`entry_forms` 与 `compute_normalized_match_forms` 排除 `original` 与 `stem` 形态，同干送假名异写与单汉字异体括号（如 `表す（表わす）`、`缶（罐）`）自动展开，原始形式保存在 variants 与词典记录中。
 
-`targets::query` 聚合同一目标的所有查询形。假名基本形只发现同音候选时，后续来源词元的精确表记与读音命中可更新默认项，例如「ある／アル」与「有る／アル」。显式 `selected_form` 以 form ID 或 display form 选择目标表记。
+`targets::query` 聚合同一目标的所有查询形：合并同名表记行时按 `surface_form` 去重归并 `variants` 的读音、证据、词典集合与最高分，并在存在可用词典行时清理 0 词典幽灵行。假名基本形只发现同音候选时，后续来源词元的精确表记与读音命中可更新默认项，例如「ある／アル」与「有る／アル」。显式 `selected_form` 以 form ID 或 display form 选择目标表记。
 
-精确键关联多条源记录，排序考虑表记、读音、词性及记录类别。接辞、汉字、助词等记录可作为查询内容，是否用来确认独立词汇范围另由 metadata 决定。规范化的接辞符号及假名形式用于身份比较，展示保留源词头。
+精确键关联多条源记录，排序考虑当前激活表记、读音、词性及记录类别。接辞、汉字、助词等记录可作为查询内容，是否用来确认独立词汇范围另由 metadata 决定。桌面端与 Web 端别名重定向均同步覆盖 `aliases` 与 `alias_keys (kind=0)`。
 
 | 查询情况                   | 默认与备选                                       |
 | -------------------------- | ------------------------------------------------ |
@@ -97,8 +97,8 @@
 | 对象                | 职责                                           |
 | ------------------- | ---------------------------------------------- |
 | `.kdict`            | format v1/v2、schema v4 的源包；v2 在尾部内嵌 zlib 压缩 `.kmeta` 段（`readux-nlp pack-kmeta` 生成） |
-| `.kmeta.bin`        | 单本词典只读元数据索引（`RDXKMT01`），兼顾 Stage 2 合并与 Stage 3 跳库路由，无 8 库上限 |
-| schema v4 SQLite    | `dicts/` 本机查询数据库，按源包及 preview 版本校验并重建；启动时同步生成缺失的 `.kmeta.bin` 并清理旧 `exact-index.v1.bin` / `target-meta-warm.v1.zst` |
+| `.kmeta.bin`        | 单本词典只读元数据索引（`RDXKMT01`，`KMETA_SCHEMA_VERSION = 2`），兼顾 Stage 2 合并与 Stage 3 跳库路由及矩阵可用性判定，无 8 库上限 |
+| schema v4 SQLite    | `dicts/` 本机查询数据库，按源包及 `PREVIEW_SCHEMA_VERSION = 3` 校验并重建（旧版预览运行时自动忽略）；启动时同步生成缺失或过期版本的 `.kmeta.bin` 并清理旧 `exact-index.v1.bin` / `target-meta-warm.v1.zst` |
 | 词典 occurrence     | 词典、源 entry 和子记录共同限定的稳定内容身份  |
 | sense tree          | 真实义项编号、层级、局部标签、释义和例句       |
 | section 与 relation | 惯用句、派生、表记说明和正文参照关系           |
@@ -111,7 +111,7 @@ python -X utf8 scripts/build_dictionary_bundle.py <源词典文件> <输出路�
 
 `build_dictionary_bundle.py` 提供参数入口，`dictionary_bundle.py` 编写源包，`dictionary_schema.py` 维护规范键；`bundle.rs` 建立 Rust 查询数据库与预览。资源路径按 [E1](desktop.md) 和 [E3](cli.md) 的宿主规则确定。
 
-大辞林、小学馆和 Crown 由专用 adapter 解析。`DictEntry` 的 entry_key 标识源条目，occurrence_id 与 source_record_index 区分解析记录。header 保存表记、读音、词性、发音及词源；senses 保存真实层级、标签、释义和例句，sections 保存其他说明，links 保存参照关系。
+大辞林、小学馆和 Crown 由专用 adapter 解析：Crown 提取 `midashi` 下全部并列 `hw_hyoki` 写入 `scoped_forms`，并依据 `mj_settoji`/`mj_setsubiji` 识别接头/接尾辞且保留词头接辞连字符；大辞林清理 `<hy>` 中的 `《》` 并展开括号异写，对 `type="漢字"` 提取 `<kh>` 表记，避免将局部义项用法说明误抓为全局词性；小学馆将顶层义项的词性标签提升至 `header.pos_tags` 供多 `<h3>` 同词头排序区分。`DictEntry` 的 entry_key 标识源条目，occurrence_id 与 source_record_index 区分解析记录。header 保存表记、读音、词性、发音及词源；senses 保存真实层级、标签、释义和例句，sections 保存其他说明，links 保存参照关系。
 
 `DictionaryContent.vue`、`DictionarySenseTree.vue` 和 `DictionaryExamples.vue` 渲染结构化正文。记录 preview 包含词头、元数据和内容可用性；`TooltipPanel` 遇到 `content_loaded=false` 时调用 `query_entry`，按源 entry key 缓存完整内容。清洗及兼容 HTML 由 `html.rs`、`bubble_html.rs` 和对应前端渲染协作。
 
@@ -131,14 +131,14 @@ python -X utf8 scripts/build_dictionary_bundle.py <源词典文件> <输出路�
 
 | 范围 | 入口 |
 | --- | --- |
-| 共享查询后端与抽象 | [target_source.rs](../crates/readux-core/src/dictionary/target_source.rs)（`DictionaryLookupBackend` 与共用检索/表记矩阵管线） |
-| 目标及元数据决定 | [targets/](../crates/readux-core/src/dictionary/targets/mod.rs)（`candidates`、`grouping`、`query`） |
-| 桌面端 SQLite 引擎与缓存 | [lookup/](../crates/readux-core/src/dictionary/lookup/mod.rs)、[aggregate.rs](../crates/readux-core/src/dictionary/aggregate.rs) |
-| `.kdict` 块读取与轻量后端 | [kdict/](../crates/readux-core/src/dictionary/kdict/mod.rs)（`format`、`meta_cache`、`lightweight`） |
-| 表记组与内容协议 | [lookup_state.rs](../crates/readux-core/src/dictionary/lookup_state.rs)、[model.rs](../crates/readux-core/src/dictionary/model.rs) |
-| 源包及数据库 | [bundle.rs](../crates/readux-core/src/dictionary/bundle.rs)、[build_dictionary_bundle.py](../scripts/build_dictionary_bundle.py) |
+| 共享查询后端与抽象 | [target_source.rs](../crates/readux-dictionary/src/dictionary/target_source.rs)（`DictionaryLookupBackend` 与共用检索/表记矩阵管线） |
+| 目标及元数据决定 | [targets/](../crates/readux-dictionary/src/dictionary/targets/mod.rs)（`candidates`、`grouping`、`query`、`skeleton`） |
+| 桌面端 SQLite 引擎与缓存 | [lookup/](../crates/readux-dictionary/src/dictionary/lookup/mod.rs)、[aggregate.rs](../crates/readux-dictionary/src/dictionary/aggregate.rs) |
+| `.kdict` 块读取与轻量后端 | [kdict/](../crates/readux-dictionary/src/dictionary/kdict/mod.rs)（`format`、`meta_cache`）与 [meta_index.rs](../crates/readux-dictionary/src/dictionary/meta_index.rs) |
+| 表记组与内容协议 | [lookup_state.rs](../crates/readux-dictionary/src/dictionary/lookup_state.rs)、[model.rs](../crates/readux-dictionary/src/dictionary/model.rs) |
+| 源包及数据库 | [bundle.rs](../crates/readux-dictionary/src/dictionary/bundle.rs)、[build_dictionary_bundle.py](../scripts/build_dictionary_bundle.py) |
 | 表记与词典选择 | [dictionaryMatrix.ts](../src/explanation/dictionaryMatrix.ts)、[TooltipPanel.vue](../src/components/TooltipPanel.vue) |
-| 内容解析与绘制 | [adapters](../crates/readux-core/src/dictionary/adapters/)、[dictionary 组件](../src/components/dictionary/) |
+| 内容解析与绘制 | [adapters](../crates/readux-dictionary/src/dictionary/adapters/)、[dictionary 组件](../src/components/dictionary/) |
 
 已有验证包括 Rust 词典用例、`scripts/test_dictionary_schema.py`、`src/explanation/dictionaryMatrix.test.mjs` 和投影样例。代表对象为异读、假名、别名、无内容表记、整体与内部范围、词典顺序、表记切换和链接返回；按修改范围选择最终检查。
 

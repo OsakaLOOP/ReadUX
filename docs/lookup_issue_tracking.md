@@ -63,3 +63,18 @@
 1. 先统一后端 `LookupTarget` 与前端 capsule 的身份和范围，补充未命中分析证据；这会同时解决 L02、L10、L13、L17 的可见性问题。
 2. 再修正查询键与显示字段：接辞标记、平假名显示、词典 canonical form 和注音候选范围，覆盖 L05、L06、L07、L12。
 3. 最后增加有限的表达/数量/变体规则，并扩展选择范围映射，覆盖 L08、L09、L11、L14、L15、L16；每条规则保留原始 token 和可追溯的规范形式。
+
+## 2026-12-30 表记-词典矩阵高优修复与双百词验收
+
+针对 100 词实测审计与全库扫描暴露的矩阵构建与实际取词错配，已完成第一阶段高优修复（E1 / E2 / E4 / E5 / E7 及 E6 外语词元后缀/幽灵行止血），并通过原 100 词回归对比与全新 100 词无关样本对照盲测（合计 200 词 / 1,269 格）：
+
+| 编号 | 缺陷类别 | 状态 | 核心实现与验收结果 |
+| --- | --- | :---: | --- |
+| M01（E1） | Crown 多 `hw_hyoki` 漏采与 `stem` 泄露风险 | 已完成 | `crown.rs` 改为提取 `midashi` 下全部 `hw_hyoki` 写入 `scoped_forms`；`lookup_state.rs` 在 `entry_forms` 与 `compute_normalized_match_forms` 中排除 `stem`。Crown 10 格多表记假阳性全部归零。 |
+| M02（E2） | 矩阵可用性判定与实际取词割裂（假阳性/假阴性） | 已完成 | 桌面端 `DictionaryEngine` 与 Web/WASM 端 `KdictEngine` 统一通过 `DictMetaIndex::check_prepared`（无 `.kmeta` 的旧版 `.kdict` 回退同口径直查+别名查验）补齐可用性；桌面端 `redirect_targets_in_database` 补齐 `alias_keys (kind=0)`；升级 `PREVIEW_SCHEMA_VERSION = 3` 与 `KMETA_SCHEMA_VERSION = 2`。原 100 词假阳性 `15 → 0`、假阴性 `7 → 0`；盲测 100 词假阳性 `0`、假阴性 `0`。 |
+| M03（E4） | 接辞连字符剥离导致独立词与接头/接尾辞混并 | 已完成 | `normalize_surface_identity` / `normalize_reading_identity` 保留首尾接辞 `-` 边界；`crown.rs` 识别 `mj_settoji`/`mj_setsubiji`；`common.rs` 对接辞保留词头边界符号；`DictMetaIndex` 槽位读音指纹统一改用 `normalize_reading_identity`。双组 200 词混杂读音与读音越界均归零。 |
+| M04（E5） | 跨 `lookup_forms` 合并导致 `variants` 重复相同表记 | 已完成 | `targets/query.rs` 按 `surface_form` 去重并归并读音、证据、词典集合与最高分。原 100 词重复变体行 `32/34 → 0`；盲测 100 词 `0`。 |
+| M05（E7 + 盲测迭代） | 适配器表记清洗、全局词性误抓、多 `<h3>` 排序与激活行排序 | 已完成 | `daijirin.rs` 清理 `《》`、对 `type="漢字"` 抽取 `<kh>`、展开同干送假名/单汉字括号异写（如 `表す（表わす）`、`缶（罐）`），修复 `気持ち` 局部用法说明误抓词性；`shogakukan.rs` 将顶层义项词性提升至 `header.pos_tags`；`shared_lookup_matrix_profiled` 与 `targets/query.rs` 改为按当前激活行 `display_form` 调用 `rank_entries`（修复切换至 `揚げる` 行首选项偏向 `上げる`）。双组 200 词异常符号表记行均归零。 |
+| M06（E6 止血） | UniDic 外语 `lemma` 后缀泄露与 0 词典幽灵行 | 已完成 | `targets/mod.rs` 剥离 `コーヒー-coffee` 等外语后缀；`targets/query.rs` 在存在可用表记行时清理未映射 0 词典幽灵行。原 100 词幽灵行 `1 → 0`。 |
+| M07（E3 / E6 剩余） | 高频假名同音膨胀、非词汇分层与默认表记权重 | 二期规划 | 待按同词异表记 vs 同音异词分层过滤、处理 `いつも` 切分与现代常用表记默认权重。 |
+| M08（架构升级） | 词典无关统一词位整合路由图与义项级路由 | 三期规划 | 离线渐进构建词位路由图并扩展 `.kmeta.bin` 承载词性/子类型/义项锚点，将可用性从 70%–80% 推进至 90%+。 |
