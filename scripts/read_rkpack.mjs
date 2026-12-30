@@ -110,6 +110,7 @@ export function extractFrontendBundleFromRkpack(packPath, origin = "embedded_bas
       pack_version: manifest.pack_version,
       generated_at: manifest.generated_at,
       signature_status: entries.has("manifest.sig") ? "present" : "unsigned",
+      section_digests: manifest.section_digests ?? {},
     },
     section_digests: manifest.section_digests ?? {},
     construction_entries: l9Entries,

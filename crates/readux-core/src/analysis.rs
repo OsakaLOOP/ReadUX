@@ -326,6 +326,11 @@ impl AnalysisService {
     pub fn warmup_background(&self) {
         self.engine.warmup_background();
     }
+    /// 清理运行期内存缓存并使所有活跃文档会话立即失效，触发按最新规则/模型重分析。
+    pub fn invalidate_sessions(&self) {
+        self.engine.clear_runtime_caches();
+        self.sessions.invalidate_sources();
+    }
     pub fn subscribe_session(
         &self,
         session_id: &str,

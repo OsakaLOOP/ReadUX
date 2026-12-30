@@ -7,6 +7,8 @@ import type {
   ParticleStackLayer,
   RelationExplanation,
   RelationTargetKind,
+  SenseCandidateScore,
+  SenseResolutionKind,
   SuppressedRelationDiagnostic,
 } from "../../types/nlp.ts";
 import {
@@ -56,6 +58,9 @@ export interface GlobalRelationExplanation {
   status: AnalysisStatus;
   resolvedSenseId: string | null;
   candidateSenseIds: string[];
+  resolutionKind?: SenseResolutionKind;
+  confidence?: number | null;
+  senseScores?: SenseCandidateScore[];
   representativeSurface: string;
   representativeRange: CharRange;
   sourceSurface: string;
@@ -93,6 +98,9 @@ export interface GlobalMorphologyGroup {
   status: AnalysisStatus;
   resolvedSenseId: string | null;
   candidateSenseIds: string[];
+  resolutionKind?: SenseResolutionKind;
+  confidence?: number | null;
+  senseScores?: SenseCandidateScore[];
   inflection: ConstructionInflectionProfile | null;
 }
 
@@ -128,6 +136,10 @@ export interface GrammarFullPresentation {
   candidateSenses: ConstructionCandidateSense[];
   parallelSenses: ConstructionCandidateSense[];
   highlightedSenseId: string | null;
+  resolvedSenseId?: string | null;
+  resolutionKind?: SenseResolutionKind;
+  confidence?: number | null;
+  senseScores?: SenseCandidateScore[];
   connections: ConstructionConnectionItem[];
   usageNotes: string[];
   contrastNotes: string[];
@@ -194,6 +206,9 @@ export function projectUnitRelationExplanations(
       status: rel.status,
       resolvedSenseId: rel.resolved_sense_id ?? null,
       candidateSenseIds: [...(rel.candidate_sense_ids ?? [])],
+      resolutionKind: rel.resolution_kind,
+      confidence: rel.confidence ?? null,
+      senseScores: [...(rel.sense_scores ?? [])],
       representativeSurface: rel.representative_surface,
       representativeRange: repRange,
       sourceSurface: rel.source_surface,
@@ -281,6 +296,9 @@ export function projectUnitMorphologyGroups(
       status: group.status,
       resolvedSenseId: group.resolved_sense_id ?? null,
       candidateSenseIds: [...(group.candidate_sense_ids ?? [])],
+      resolutionKind: group.resolution_kind,
+      confidence: group.confidence ?? null,
+      senseScores: [...(group.sense_scores ?? [])],
       inflection: group.inflection ?? null,
     };
     all.push(item);
@@ -359,6 +377,10 @@ export function buildConstructionFullPresentation(
     summaryText: base.summaryText,
     parallelSenses: base.parallelSenses,
     highlightedSenseId: base.highlightedSenseId,
+    resolvedSenseId: occ.resolvedSenseId,
+    resolutionKind: occ.resolutionKind,
+    confidence: occ.confidence ?? null,
+    senseScores: occ.senseScores ?? [],
     isAmbiguous: base.isAmbiguous,
     candidateSenses: base.candidateSenses,
     connections: base.connections,
@@ -445,6 +467,10 @@ export function buildRelationPresentationView(
     compositionTokens: tokens,
     particleStack: rel.particleStack,
     ...parallelPresentation(entry, rel.resolvedSenseId),
+    resolvedSenseId: rel.resolvedSenseId,
+    resolutionKind: rel.resolutionKind,
+    confidence: rel.confidence ?? null,
+    senseScores: rel.senseScores ?? [],
     summaryText,
     isAmbiguous,
     candidateSenses,
@@ -520,6 +546,10 @@ export function buildMorphologyGroupPresentationView(
     compositionTokens: tokens,
     particleStack: [],
     ...parallelPresentation(entry, group.resolvedSenseId),
+    resolvedSenseId: group.resolvedSenseId,
+    resolutionKind: group.resolutionKind,
+    confidence: group.confidence ?? null,
+    senseScores: group.senseScores ?? [],
     summaryText,
     isAmbiguous,
     candidateSenses,

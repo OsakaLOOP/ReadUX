@@ -329,6 +329,16 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
       return { result: JSON.parse(wasm.analyze_selection(text, policyJson)) };
     }
 
+    case "reset_knowledge_pack_to_default": {
+      const info = JSON.parse(wasm.reset_knowledge_pack_to_default()) as Record<string, unknown>;
+      return {
+        result: {
+          ...info,
+          frontendBundleJson: params.returnFrontendBundle ? info.frontendBundleJson : undefined,
+        },
+      };
+    }
+
     case "load_knowledge_pack": {
       const bytes = params.bytes instanceof Uint8Array
         ? params.bytes

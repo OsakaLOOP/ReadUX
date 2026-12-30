@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { ChevronDown, ChevronUp, GripVertical, Trash2, Upload } from "@lucide/vue";
 import type { DictionarySettings } from "../../types";
 import ReaderSurface from "../reader/ReaderSurface.vue";
+import RuntimePacksSection from "../settings/RuntimePacksSection.vue";
 import { isWebWasmMode } from "../../services/runtime";
 import {
   fetchDevResourcesSummary,
@@ -30,7 +31,10 @@ const emit = defineEmits<{
   close: [];
   reorder: [order: string[]];
   dictionariesChanged: [];
+  packsChanged: [];
 }>();
+
+const activeTab = ref<"dictionaries" | "packs">("dictionaries");
 
 const orderedDictionaries = ref<string[]>([]);
 const draggedDictionary = ref<string | null>(null);
@@ -199,8 +203,32 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ReaderSurface :show="show" variant="modal" title="词典设置" @close="emit('close')">
+  <ReaderSurface :show="show" variant="modal" title="词典与语言资源" @close="emit('close')">
       <div class="settings-content">
+        <div class="settings-tabs" role="tablist" aria-label="设置分类">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === 'dictionaries'"
+            :class="{ 'is-active': activeTab === 'dictionaries' }"
+            @click="activeTab = 'dictionaries'"
+          >词典与快捷键</button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="activeTab === 'packs'"
+            :class="{ 'is-active': activeTab === 'packs' }"
+            @click="activeTab = 'packs'"
+          >语言规则包与模型</button>
+        </div>
+
+        <RuntimePacksSection
+          v-if="activeTab === 'packs'"
+          :active="show && activeTab === 'packs'"
+          @packs-changed="emit('packsChanged')"
+        />
+
+        <template v-else>
         <p class="settings-intro">拖动词典调整优先级。第一个词典为默认词典，查词浮层仍可切换到其他命中项。</p>
         <p v-if="!hasDictionaries" class="empty-state">尚未加载本地词典。</p>
         <ol v-else class="dictionary-list" aria-label="词典优先级">
@@ -320,12 +348,16 @@ onBeforeUnmount(() => {
             </span>
           </label>
         </section>
+        </template>
       </div>
   </ReaderSurface>
 </template>
 
 <style scoped>
 .settings-content { min-height: 0; overflow-y: auto; padding: 16px 18px 20px; }
+.settings-tabs { display: inline-grid; grid-template-columns: repeat(2, minmax(0, auto)); gap: 4px; margin-bottom: 14px; padding: 3px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--bg-secondary); }
+.settings-tabs button { height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: transparent; color: var(--text-secondary); font: 600 .78rem var(--font-ui); cursor: pointer; white-space: nowrap; }
+.settings-tabs button.is-active { background: var(--bg-card); color: var(--text-primary); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
 .settings-intro { margin-top: 0; }
 p { margin-top: 4px; color: var(--text-secondary); font-size: .82rem; }
 .dictionary-list { display: grid; gap: 8px; margin-top: 10px; padding: 0; list-style: none; }

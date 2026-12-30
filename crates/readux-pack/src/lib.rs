@@ -20,7 +20,7 @@ pub use container::{
 pub use discovery::{discover_knowledge_pack_file, PackDiscoveryOrigin, ENV_KNOWLEDGE_PACK};
 pub use embedded::{
     default_knowledge_pack, default_knowledge_pack_origin, embedded_free_pack_bytes,
-    is_full_tier_active,
+    is_full_tier_active, register_embedded_free_pack,
 };
 pub use loaders::{
     GuidePack, KnowledgePack, KnowledgeSectionDigests, ModelPack, PackSummary, TypedPack,
@@ -66,6 +66,8 @@ pub enum PackError {
         expected: u64,
         actual: u64,
     },
+    #[error("段 {name} 解压后体积超过上限（最大允许 {limit} 字节）")]
+    EntryTooLarge { name: String, limit: u64 },
     #[error("段 {name} SHA-256 校验失败：期望 {expected}，实际 {actual}")]
     EntryDigestMismatch {
         name: String,

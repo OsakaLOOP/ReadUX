@@ -2,12 +2,43 @@ use serde::{Deserialize, Serialize};
 
 pub const SCHEMA: &str = "readux.disambiguation.v1";
 pub const SLOT_COUNT: usize = 256;
+pub const HIGH_CONFIDENCE_THRESHOLD: f32 = 0.85;
+pub const HIGH_CONFIDENCE_MIN_MARGIN: f32 = 0.20;
 pub const VOICE: [(&str, &str, &str); 4] = [
     ("passive", "被动", "主语承受他人的动作或受到影响。"),
     ("potential", "可能", "表示具有能力或条件允许。"),
     ("honorific", "尊敬", "对动作主体表示敬意。"),
     ("spontaneous", "自发", "表示自然产生的感觉或想法。"),
 ];
+
+/// 面向下游投影与 UI 排版决策的五态消歧分类
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum SenseResolutionKind {
+    /// 词条仅含 1 个用户可见义项（不含内部 literal_split）
+    #[default]
+    Monosemous,
+    /// 多义词条命中声明式硬判分支或确定性子规则
+    RuleDeterministic,
+    /// 模型已校准推理，Top-1 >= 0.85 且 (Top-1 - Top-2) >= 0.20，未触发复杂句降级
+    ModelHighConfidence,
+    /// 模型已校准推理，但未达高置信双条件或触发复杂句动态降级，附带完整校准分布
+    ModelAmbiguous,
+    /// 多义词条但无模型评分（未加载模型 / 未激活槽位 / 并列词条）
+    UnscoredAmbiguous,
+}
+
+/// 单个可见候选义项的评分与规则倾向快照
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SenseCandidateScore {
+    pub sense_id: String,
+    /// 模型温度校准后的概率 [0.0, 1.0]；无模型评分时为 None
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub score: Option<f32>,
+    /// 是否为 L9 规则求值命中的默认/启发式分支
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_rule_default: bool,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "layer", rename_all = "snake_case")]

@@ -60,7 +60,12 @@ impl DocumentPlan {
         let mut lines = Vec::new();
         let mut quotes = Vec::new();
         let mut quote_depth_at = vec![0usize; chars.len() + 1];
+        let mut at_line_start = true;
         for (index, &character) in chars.iter().enumerate() {
+            // 段首新开主引号「时若栈内仍有未闭合引号，复位以避免前段漏闭引号连锁退化。
+            if at_line_start && character == '「' && !quotes.is_empty() {
+                quotes.clear();
+            }
             quote_depth_at[index] = quotes.len();
             match character {
                 '「' => quotes.push('」'),
@@ -70,21 +75,39 @@ impl DocumentPlan {
                 }
                 _ => {}
             }
+            // 换行遇到明显未闭合跨段对话时提前复位引号栈，避免单处漏闭导致全书退化为 768 字硬切。
+            if character == '\n'
+                && !quotes.is_empty()
+                && !has_matching_quote_close_soon(&chars, index + 1, *quotes.last().unwrap())
+            {
+                quotes.clear();
+            }
             if matches!(character, '。' | '！' | '？' | '!' | '?' | '\n') {
                 let mut end = index + 1;
+                let mut lookahead_quotes = quotes.clone();
                 while end < chars.len()
                     && (matches!(chars[end], '」' | '』' | '）' | ')')
                         || chars[end].is_whitespace())
                 {
+                    let trailing = chars[end];
+                    // 吞入闭合引号时同步弹出前瞻引号栈，使完整独立对话句末能正常产生 breaks。
+                    if matches!(trailing, '」' | '』')
+                        && lookahead_quotes.last() == Some(&trailing)
+                    {
+                        lookahead_quotes.pop();
+                    }
                     end += 1;
                 }
                 sentences.push(end);
-                if quotes.is_empty() {
+                if lookahead_quotes.is_empty() {
                     breaks.push(end);
                 }
             }
             if character == '\n' {
                 lines.push(index + 1);
+                at_line_start = true;
+            } else if !character.is_whitespace() {
+                at_line_start = false;
             }
         }
         quote_depth_at[chars.len()] = quotes.len();
@@ -285,6 +308,59 @@ impl DocumentPlan {
     }
 }
 
+fn has_matching_quote_close_soon(chars: &[char], start: usize, expected_close: char) -> bool {
+    let matching_open = match expected_close {
+        '」' => '「',
+        '』' => '『',
+        _ => return false,
+    };
+    let mut cursor = start;
+    let mut newline_count = 1usize;
+    while cursor < chars.len() && chars[cursor].is_whitespace() {
+        if chars[cursor] == '\n' {
+            newline_count += 1;
+        }
+        cursor += 1;
+    }
+    if cursor >= chars.len() || chars[cursor] == '「' {
+        return false;
+    }
+    let crossed_blank_line = newline_count >= 2;
+    let limit = (cursor + UNIT_CHARACTERS).min(chars.len());
+    let mut depth = 1usize;
+    let mut prev_newline = false;
+    let mut line_start = false;
+    while cursor < limit {
+        let ch = chars[cursor];
+        if line_start && ch == '「' {
+            return false;
+        }
+        if ch == matching_open {
+            depth += 1;
+            line_start = false;
+            prev_newline = false;
+        } else if ch == expected_close {
+            depth -= 1;
+            if depth == 0 {
+                return true;
+            }
+            line_start = false;
+            prev_newline = false;
+        } else if ch == '\n' {
+            if prev_newline || crossed_blank_line {
+                return false;
+            }
+            prev_newline = true;
+            line_start = true;
+        } else if !ch.is_whitespace() {
+            line_start = false;
+            prev_newline = false;
+        }
+        cursor += 1;
+    }
+    false
+}
+
 fn source_boundary(map: &PreparationMap, offset: usize) -> usize {
     if offset == 0 {
         0
@@ -375,5 +451,39 @@ mod tests {
         let (prepared, routing) = plan.unit_input(5);
         assert_ne!(prepared.text.chars().next(), Some('\u{3099}'));
         assert_eq!(routing.selected, Some(Register::Csj));
+    }
+
+    #[test]
+    fn standalone_dialogue_emits_break_and_unclosed_quote_resets_cleanly() {
+        // 连续独立对话句（每句 7 字，768 非其整数倍）应在闭合引号后正常切分，不应退化为 768 字硬切。
+        let dialogue = "「おはよう。」".repeat(130);
+        let plan = DocumentPlan::new(Some("dlg".into()), &dialogue, RegisterPolicy::Auto);
+        assert!(plan.units.len() >= 2);
+        let first_end = plan.units[0].anchor.char_range[1];
+        assert!(first_end < UNIT_CHARACTERS);
+        assert_eq!(dialogue.chars().nth(first_end - 1), Some('」'));
+        assert!(
+            plan.units[0].boundary_diagnostics.is_empty(),
+            "完整对话句切分不应报边界诊断：{:?}",
+            plan.units[0].boundary_diagnostics
+        );
+
+        // 单处漏闭引号跨段后应自动复位，后续段落恢复正常句末切分，不连锁污染整本书。
+        let unclosed = format!(
+            "「うっかり閉じ忘れた台詞。\n\n{}",
+            "普通の地の文が続く。".repeat(120)
+        );
+        let plan2 = DocumentPlan::new(Some("unclosed".into()), &unclosed, RegisterPolicy::Auto);
+        assert!(plan2.units.len() >= 2);
+        let u0_end = plan2.units[0].anchor.char_range[1];
+        assert_eq!(unclosed.chars().nth(u0_end - 1), Some('。'));
+        assert!(
+            !plan2.units[1]
+                .boundary_diagnostics
+                .iter()
+                .any(|d| d.contains("inside_quote")),
+            "未闭合引号不应污染后续窗口：{:?}",
+            plan2.units[1].boundary_diagnostics
+        );
     }
 }

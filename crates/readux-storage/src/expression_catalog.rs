@@ -65,22 +65,45 @@ fn load() -> Result<Arc<CachedPatterns>, String> {
     Ok(Arc::clone(&lock.read().unwrap()))
 }
 
-/// 安装已反序列化的表达模式表（供 `readux-pack` 运行期装配）。
-pub fn install_expression_catalog(file: PatternFile, digest: Option<String>) -> String {
-    let effective = digest.unwrap_or_else(|| format!("expr:{}", file.patterns.len()));
-    let compiled = Arc::new(CachedPatterns {
-        digest: effective.clone(),
+/// 预编译但尚未写入全局槽位的表达模式表，供多段知识包原子热装载使用。
+pub struct PreparedExpressionCatalog(Arc<CachedPatterns>);
+
+/// 从 MessagePack 字节流预解析表达模式表（不修改全局状态）。
+pub fn prepare_expression_catalog_from_msgpack(
+    bytes: &[u8],
+    digest: Option<String>,
+) -> Result<PreparedExpressionCatalog, String> {
+    let file: PatternFile = rmp_serde::from_slice(bytes)
+        .map_err(|e| format!("表达目录 MessagePack 解析失败：{e}"))?;
+    let effective = digest.unwrap_or_else(|| fast_digest(bytes));
+    Ok(PreparedExpressionCatalog(Arc::new(CachedPatterns {
+        digest: effective,
         file,
-    });
+    })))
+}
+
+/// 原子提交预编译的表达模式表至全局槽位（不可失败）。
+pub fn commit_prepared_expression_catalog(prepared: PreparedExpressionCatalog) -> String {
+    let compiled = prepared.0;
+    let effective = compiled.digest.clone();
     let mut initialized = false;
     let lock = PATTERNS.get_or_init(|| {
         initialized = true;
         RwLock::new(Arc::clone(&compiled))
     });
     if !initialized {
-        *lock.write().unwrap() = compiled;
+        *lock.write().unwrap_or_else(|e| e.into_inner()) = compiled;
     }
     effective
+}
+
+/// 安装已反序列化的表达模式表（供 `readux-pack` 运行期装配）。
+pub fn install_expression_catalog(file: PatternFile, digest: Option<String>) -> String {
+    let effective = digest.unwrap_or_else(|| format!("expr:{}", file.patterns.len()));
+    commit_prepared_expression_catalog(PreparedExpressionCatalog(Arc::new(CachedPatterns {
+        digest: effective,
+        file,
+    })))
 }
 
 /// 从 MessagePack 字节流热装载表达模式表（`.rkpack` `expression_patterns` 段入口）。
@@ -88,10 +111,8 @@ pub fn reload_expression_catalog_from_msgpack(
     bytes: &[u8],
     digest: Option<String>,
 ) -> Result<String, String> {
-    let file: PatternFile = rmp_serde::from_slice(bytes)
-        .map_err(|e| format!("表达目录 MessagePack 解析失败：{e}"))?;
-    let effective = digest.unwrap_or_else(|| fast_digest(bytes));
-    Ok(install_expression_catalog(file, Some(effective)))
+    let prepared = prepare_expression_catalog_from_msgpack(bytes, digest)?;
+    Ok(commit_prepared_expression_catalog(prepared))
 }
 
 pub fn expression_catalog_digest() -> String {

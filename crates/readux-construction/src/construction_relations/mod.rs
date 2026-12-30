@@ -343,6 +343,22 @@ impl<'a> RelContext<'a> {
                 }
             }
         }
+        // 同步收集同文节补助链、接续链与格助词槽上的 L4 算子（如「〜てもらう」「〜ていただくが」「〜たい」与「は」槽位上的 `insertion`），供构式/格关系规则匹配。
+        for &m_idx in b
+            .attachments
+            .auxiliary_morpheme_indices
+            .iter()
+            .chain(&b.attachments.connective_morpheme_indices)
+            .chain(&b.attachments.case_morpheme_indices)
+        {
+            if let Some(ops) = self.morpheme_to_l4_ops.get(&m_idx) {
+                for (_, kind) in ops {
+                    if !out.contains(&kind.as_str()) {
+                        out.push(kind.as_str());
+                    }
+                }
+            }
+        }
         out
     }
 
@@ -804,7 +820,114 @@ impl<'a> RelContext<'a> {
         [start, end]
     }
 
-    /// 通用多层助词叠加栈拆解：识别连续功能助词并标明各层语法职能（跳过非助词成分）。
+    /// 判断文本片段是否包含禁止助词栈跨界拼接的边界符号（括号、引号、书名号、换行符或省略号）。
+    fn contains_stack_barrier_text(text: &str) -> bool {
+        text.contains("...")
+            || text.chars().any(|c| {
+                matches!(
+                    c,
+                    '（' | '）'
+                        | '('
+                        | ')'
+                        | '「'
+                        | '」'
+                        | '『'
+                        | '』'
+                        | '［'
+                        | '］'
+                        | '['
+                        | ']'
+                        | '《'
+                        | '》'
+                        | '〈'
+                        | '〉'
+                        | '【'
+                        | '】'
+                        | '\n'
+                        | '\r'
+                        | '…'
+                        | '⋯'
+                )
+            })
+    }
+
+    /// 判断词素索引 `left_m` 与 `right_m` 之间是否存在禁止助词栈跨界拼接的阻隔（括号/引号/书名号、换行、省略号或实词插入片段）。
+    pub(super) fn has_stack_barrier_between(&self, left_m: usize, right_m: usize) -> bool {
+        if right_m <= left_m {
+            return false;
+        }
+        let Some(left_tok) = self.morphemes.get(left_m) else {
+            return true;
+        };
+        let Some(right_tok) = self.morphemes.get(right_m) else {
+            return true;
+        };
+        if right_tok.char_range[0] > left_tok.char_range[1] {
+            let gap = self.slice([left_tok.char_range[1], right_tok.char_range[0]]);
+            if Self::contains_stack_barrier_text(&gap) {
+                return true;
+            }
+        }
+        for k in (left_m + 1)..right_m {
+            let Some(mid) = self.morphemes.get(k) else {
+                return true;
+            };
+            if Self::contains_stack_barrier_text(&mid.surface) {
+                return true;
+            }
+            let pos0 = mid.pos[0].as_deref().unwrap_or("");
+            if matches!(
+                pos0,
+                "名詞"
+                    | "代名詞"
+                    | "動詞"
+                    | "形容詞"
+                    | "形状詞"
+                    | "副詞"
+                    | "連体詞"
+                    | "感動詞"
+                    | "接頭辞"
+                    | "接尾辞"
+            ) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// 截取有序词素索引中首段无跨界阻隔的连续前缀（用于格关系与格连体助词标记区间）。
+    pub(super) fn trim_contiguous_marker_prefix(&self, indices: &[usize]) -> Vec<usize> {
+        let mut out = Vec::with_capacity(indices.len());
+        for &m in indices {
+            if let Some(&prev) = out.last() {
+                if self.has_stack_barrier_between(prev, m) {
+                    break;
+                }
+            }
+            out.push(m);
+        }
+        out
+    }
+
+    /// 截取有序词素索引中末段无跨界阻隔的连续后缀（用于状语从句末尾接续助词标记区间）。
+    pub(super) fn trim_contiguous_marker_suffix(&self, indices: &[usize]) -> Vec<usize> {
+        let Some(&last) = indices.last() else {
+            return Vec::new();
+        };
+        let mut start = indices.len() - 1;
+        let mut cur = last;
+        while start > 0 {
+            let prev = indices[start - 1];
+            if self.has_stack_barrier_between(prev, cur) {
+                break;
+            }
+            cur = prev;
+            start -= 1;
+        }
+        indices[start..].to_vec()
+    }
+
+    /// 通用多层助词叠加栈拆解：识别连续功能助词并标明各层语法职能（跳过非助词成分，遇跨界阻隔即中止拼接）。
     fn decompose_particle_stack(&self, indices: &[usize], is_quote_context: bool) -> Vec<ParticleStackLayer> {
         self.decompose_particle_stack_with_aux_de(indices, is_quote_context, false)
     }
@@ -818,6 +941,13 @@ impl<'a> RelContext<'a> {
     ) -> Vec<ParticleStackLayer> {
         let mut layers: Vec<ParticleStackLayer> = Vec::new();
         for &m in indices {
+            if let Some(prev) = layers.last() {
+                if let Some(&prev_m) = prev.morpheme_indices.last() {
+                    if self.has_stack_barrier_between(prev_m, m) {
+                        break;
+                    }
+                }
+            }
             let Some(tok) = self.morphemes.get(m) else {
                 continue;
             };
@@ -826,6 +956,9 @@ impl<'a> RelContext<'a> {
             let pos0 = tok.pos[0].as_deref().unwrap_or("");
             let pos1 = tok.pos[1].as_deref().unwrap_or("");
             if pos0 == "補助記号" || pos0 == "記号" {
+                if !layers.is_empty() && Self::contains_stack_barrier_text(surf) {
+                    break;
+                }
                 continue;
             }
             let classified = if allow_aux_de && surf == "で" && pos0 == "助動詞" && lem == "だ" {

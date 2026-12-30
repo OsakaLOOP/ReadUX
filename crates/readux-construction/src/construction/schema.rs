@@ -11,7 +11,7 @@ use std::{
 };
 
 pub const SCHEMA: &str = "readux.construction-artifact.v3";
-pub const ALGORITHM_REVISION: u32 = 15;
+pub const ALGORITHM_REVISION: u32 = 16;
 
 fn load_default_compiled_catalog() -> CompiledCatalog {
     let pack = readux_pack::default_knowledge_pack()
@@ -59,6 +59,33 @@ pub fn catalog_epoch() -> u64 {
     CATALOG_EPOCH.load(Ordering::Acquire)
 }
 
+/// 预编译但尚未写入全局槽位的构式匹配目录，供多段知识包原子热装载使用。
+pub struct PreparedCatalog(Arc<CompiledCatalog>);
+
+/// 从 MessagePack 字节流预解析并编译构式匹配目录（不修改全局状态）。
+pub fn prepare_catalog_from_msgpack(bytes: &[u8]) -> Result<PreparedCatalog, String> {
+    let parsed: RawCatalog =
+        rmp_serde::from_slice(bytes).map_err(|e| format!("构式规则 MessagePack 解析错误：{e}"))?;
+    let compiled = Arc::new(compile_raw_catalog(parsed)?);
+    Ok(PreparedCatalog(compiled))
+}
+
+/// 原子提交预编译的构式匹配目录至全局槽位（不可失败）。
+pub fn commit_prepared_catalog(prepared: PreparedCatalog) -> String {
+    let compiled = prepared.0;
+    let rev = compiled.catalog_revision.clone();
+    let mut initialized = false;
+    let lock = CATALOG.get_or_init(|| {
+        initialized = true;
+        RwLock::new(Arc::clone(&compiled))
+    });
+    if !initialized {
+        *lock.write().unwrap_or_else(|e| e.into_inner()) = compiled;
+    }
+    CATALOG_EPOCH.fetch_add(1, Ordering::Release);
+    rev
+}
+
 /// 从外部 JSON 文本热重载运行期构式与关系匹配目录（开发态免重编桌面端生效）。
 pub fn reload_catalog_from_str(json_str: &str) -> Result<String, String> {
     let parsed: RawCatalog =
@@ -68,25 +95,14 @@ pub fn reload_catalog_from_str(json_str: &str) -> Result<String, String> {
 
 /// 从 MessagePack 字节流热装载运行期构式与关系匹配目录（`.rkpack` `l9_matcher` 段入口）。
 pub fn reload_catalog_from_msgpack(bytes: &[u8]) -> Result<String, String> {
-    let parsed: RawCatalog =
-        rmp_serde::from_slice(bytes).map_err(|e| format!("构式规则 MessagePack 解析错误：{e}"))?;
-    install_catalog(parsed)
+    let prepared = prepare_catalog_from_msgpack(bytes)?;
+    Ok(commit_prepared_catalog(prepared))
 }
 
 /// 安装已反序列化的构式匹配目录（供 `readux-pack` 运行期装配使用）。
 pub fn install_catalog(parsed: RawCatalog) -> Result<String, String> {
     let compiled = Arc::new(compile_raw_catalog(parsed)?);
-    let rev = compiled.catalog_revision.clone();
-    let mut initialized = false;
-    let lock = CATALOG.get_or_init(|| {
-        initialized = true;
-        RwLock::new(Arc::clone(&compiled))
-    });
-    if !initialized {
-        *lock.write().unwrap() = compiled;
-    }
-    CATALOG_EPOCH.fetch_add(1, Ordering::Release);
-    Ok(rev)
+    Ok(commit_prepared_catalog(PreparedCatalog(compiled)))
 }
 
 /// 返回当前 L9 匹配目录摘要（仅纳入 Layer B2 缓存键，不使 Layer B1 失效）。
@@ -366,7 +382,7 @@ pub struct ClauseRelationRef {
 }
 
 /// 单个已识别的固定构式或搭配实例（v2 轻量实例协议：静态词条由前端按 `entry_id` 关联）。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ConstructionOccurrence {
     pub id: String,
     pub rule_id: String,
@@ -392,6 +408,12 @@ pub struct ConstructionOccurrence {
     pub resolved_sense_id: Option<String>,
     #[serde(default)]
     pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub resolution_kind: crate::disambiguation::SenseResolutionKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<f32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sense_scores: Vec<crate::disambiguation::SenseCandidateScore>,
     #[serde(default)]
     pub related_occurrence_ids: Vec<String>,
     #[serde(default)]
@@ -436,7 +458,7 @@ pub struct ParticleStackLayer {
 }
 
 /// 子域 B：句法关系与格助词/叠加栈解释对象（直接绑定 L7 边 ID）。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct RelationExplanation {
     pub id: String,
     pub target_kind: RelationTargetKind,
@@ -456,6 +478,12 @@ pub struct RelationExplanation {
     pub matched_branch_id: Option<String>,
     #[serde(default)]
     pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub resolution_kind: crate::disambiguation::SenseResolutionKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<f32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sense_scores: Vec<crate::disambiguation::SenseCandidateScore>,
     pub representative_surface: String,
     pub representative_range: [usize; 2],
     #[serde(default)]
@@ -483,7 +511,7 @@ pub struct RelationExplanation {
 }
 
 /// 子域 C：连续活用整行分组与整体解释对象（包含而非替代 L4 算子）。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MorphologyGroupExplanation {
     pub id: String,
     pub rule_id: String,
@@ -503,6 +531,12 @@ pub struct MorphologyGroupExplanation {
     pub resolved_sense_id: Option<String>,
     #[serde(default)]
     pub candidate_sense_ids: Vec<String>,
+    #[serde(default)]
+    pub resolution_kind: crate::disambiguation::SenseResolutionKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<f32>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sense_scores: Vec<crate::disambiguation::SenseCandidateScore>,
     #[serde(default)]
     pub inflection: Option<ConstructionInflectionProfile>,
     #[serde(default)]
@@ -551,7 +585,7 @@ pub struct SuppressedRelationDiagnostic {
 }
 
 /// 构式与句级语法解释层完整产物（挂载于 `UnifiedDocument.construction`）。
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ConstructionArtifact {
     pub schema: String,
     /// 子域 A：固定构式与半固定表达（G1-G7）

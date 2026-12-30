@@ -8,6 +8,8 @@ import type {
   ConstructionInflectionProfile,
   ConstructionOccurrence,
   ExtractionPass,
+  SenseCandidateScore,
+  SenseResolutionKind,
   TailInflectionSummary,
 } from "../../types/nlp.ts";
 import {
@@ -56,6 +58,9 @@ export interface GlobalConstructionOccurrence {
   matchedConnectionId: string | null;
   resolvedSenseId: string | null;
   candidateSenseIds: string[];
+  resolutionKind?: SenseResolutionKind;
+  confidence?: number | null;
+  senseScores?: SenseCandidateScore[];
   relatedGlobalKeys: string[];
   supersedesGlobalKeys: string[];
   supersededByGlobalKey: string | null;
@@ -239,6 +244,9 @@ export function projectUnitConstructions(
       matchedConnectionId: occ.matched_connection_id ?? null,
       resolvedSenseId: occ.resolved_sense_id ?? null,
       candidateSenseIds: [...(occ.candidate_sense_ids ?? [])],
+      resolutionKind: occ.resolution_kind,
+      confidence: occ.confidence ?? null,
+      senseScores: [...(occ.sense_scores ?? [])],
       relatedGlobalKeys: (occ.related_occurrence_ids ?? []).map(gKey),
       supersedesGlobalKeys: (occ.supersedes_occurrence_ids ?? []).map(gKey),
       supersededByGlobalKey: occ.superseded_by_occurrence_id

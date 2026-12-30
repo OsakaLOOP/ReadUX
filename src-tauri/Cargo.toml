@@ -26,7 +26,9 @@ tauri-plugin-opener = "2"
 serde = { workspace = true }
 serde_json = { workspace = true }
 flate2 = { workspace = true }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "json", "native-tls"] }
 readux-core = { path = "../crates/readux-core" }
+readux-pack-embedded = { path = "../crates/readux-pack-embedded" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }

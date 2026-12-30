@@ -706,10 +706,113 @@ fn classify_document(
     if has(&["colophon", "奥付"]) {
         return DocumentRole::Backmatter;
     }
+    if metrics.text_chars > 0
+        && metrics.text_chars < 2_500
+        && has(&[
+            "backmatter",
+            "okuduke",
+            "okuzuke",
+            "enquete",
+            "questionnaire",
+            "chronology",
+            "nenpu",
+        ])
+    {
+        return DocumentRole::Backmatter;
+    }
+    if looks_like_backmatter_body(body, metrics) {
+        return DocumentRole::Backmatter;
+    }
     if metrics.images > 0 && metrics.text_chars == 0 {
         return DocumentRole::Illustration;
     }
     DocumentRole::Content
+}
+
+/// 判断目录标题是否属于后附页/版权页/问卷/年谱等非正文锚点。
+fn is_backmatter_title(title: &str) -> bool {
+    if is_colophon_title(title) {
+        return true;
+    }
+    let key = crate::import::common::normalize_heading_key(title);
+    matches!(
+        key.as_str(),
+        "読者アンケート"
+            | "アンケート"
+            | "年譜"
+            | "略年譜"
+            | "作家年譜"
+            | "著者年譜"
+            | "著作権"
+            | "著作権について"
+            | "クレジット"
+            | "copyright"
+            | "credit"
+            | "credits"
+    )
+}
+
+/// 仅对短文档且具备非正文特征的后附页/问卷/年谱/版权页进行正文启发识别，避免误伤正文章节。
+fn looks_like_backmatter_body(body: Node<'_, '_>, metrics: &DocumentMetrics) -> bool {
+    if metrics.text_chars == 0 || metrics.text_chars >= 2_000 {
+        return false;
+    }
+    // 带有明确正文章节标题（如「第一章」「あとがき」）时不按后附页归类。
+    let mut heading_texts = Vec::new();
+    for node in body.descendants() {
+        if node.is_element() && heading_level(node).is_some() {
+            let text = normalize_spaced_title(&normalize_inline_text(&node_text(node)));
+            if looks_like_chapter_title(&text) {
+                return false;
+            }
+            heading_texts.push(text);
+        }
+    }
+    let body_text = normalize_inline_text(&node_text(body));
+    let quote_count = body_text.matches('「').count();
+    let head_prefix: String = body_text.chars().take(80).collect();
+
+    if quote_count <= 4
+        && (body_text.contains("読者アンケート")
+            || body_text.contains("本電子書籍は")
+            || body_text.contains("著作権法上の例外")
+            || body_text.contains("著作権者の許諾")
+            || body_text.contains("無断複製")
+            || body_text.contains("無断転載")
+            || body_text.contains("電子書籍版発行")
+            || body_text.contains("電子版発行")
+            || (body_text.contains("初版発行")
+                && (body_text.contains("発行所")
+                    || body_text.contains("発行者")
+                    || body_text.contains("ISBN"))))
+    {
+        return true;
+    }
+    if quote_count <= 2
+        && metrics.text_chars < 1_500
+        && body_text.contains("著作権")
+        && (body_text.contains("電子書籍")
+            || body_text.contains("発行")
+            || body_text.contains("出版")
+            || body_text.contains("複製")
+            || body_text.contains("転載")
+            || body_text.contains("権利")
+            || body_text.contains('©')
+            || body_text.to_ascii_lowercase().contains("copyright")
+            || head_prefix.contains("著作権"))
+    {
+        return true;
+    }
+    if quote_count <= 2
+        && (heading_texts
+            .iter()
+            .any(|title| title.contains("年譜") || is_backmatter_title(title))
+            || head_prefix.contains("年譜")
+            || body_text.chars().take(30).collect::<String>().contains("奥付"))
+    {
+        return true;
+    }
+    false
 }
 
 fn select_chapters(
@@ -744,6 +847,8 @@ fn select_chapters(
                 DocumentRole::Cover | DocumentRole::Toc | DocumentRole::Notice
             ) || is_structural_navigation_title(&entry.title)
                 || (document.role == DocumentRole::TitlePage && !visual_heading_seed)
+                || (document.role == DocumentRole::Backmatter
+                    && is_backmatter_title(&entry.title))
             {
                 return None;
             }
@@ -817,8 +922,12 @@ fn render_spine_document(
     warnings: &mut Vec<String>,
     render_text: bool,
 ) -> Result<(), EpubImportError> {
+    let has_chapter_target = targets
+        .iter()
+        .any(|target| !is_backmatter_title(&target.title));
     if matches!(source.role, DocumentRole::Toc | DocumentRole::Notice)
         || (source.role == DocumentRole::TitlePage && targets.is_empty())
+        || (source.role == DocumentRole::Backmatter && !has_chapter_target)
     {
         return Ok(());
     }
@@ -1823,6 +1932,83 @@ mod tests {
             .expect("RichBookAst coordinates must match compile_analysis_text");
         assert_eq!(imported.rich_ast.toc.len(), 1);
         assert_eq!(imported.rich_ast.toc[0].title, "第一章");
+    }
+
+    #[test]
+    fn skips_backmatter_without_chapter_anchors_and_detects_short_backmatter_signals() {
+        let entries: Vec<(&str, Vec<u8>)> = vec![
+            (
+                "META-INF/container.xml",
+                r#"<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/content.opf",
+                r#"<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>後付テスト</dc:title>
+    <dc:creator>著者</dc:creator>
+    <dc:language>ja</dc:language>
+  </metadata>
+  <manifest>
+    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
+    <item id="ch1" href="ch1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="survey" href="extra1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="chrono" href="extra2.xhtml" media-type="application/xhtml+xml"/>
+    <item id="colophon" href="colophon.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="ch1"/>
+    <itemref idref="survey"/>
+    <itemref idref="chrono"/>
+    <itemref idref="colophon"/>
+  </spine>
+</package>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/nav.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><body><nav epub:type="toc"><ol><li><a href="ch1.xhtml">第一章</a></li><li><a href="colophon.xhtml">奥付</a></li></ol></nav></body></html>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/ch1.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>第一章</h1><p>彼は著作権について少し話した。</p></body></html>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/extra1.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml"><body><p>読者アンケートにご協力ください。</p></body></html>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/extra2.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml"><body><h2>作家年譜</h2><p>1990年 生まれ。</p></body></html>"#.as_bytes().to_vec(),
+            ),
+            (
+                "OEBPS/colophon.xhtml",
+                r#"<html xmlns="http://www.w3.org/1999/xhtml"><body class="p-colophon"><p>本電子書籍は底本をもとに作成されました。著作権は著者に帰属します。</p></body></html>"#.as_bytes().to_vec(),
+            ),
+        ];
+        let mut cursor = std::io::Cursor::new(Vec::new());
+        {
+            let mut zip = zip::ZipWriter::new(&mut cursor);
+            let opts = zip::write::SimpleFileOptions::default();
+            for (name, bytes) in entries {
+                zip.start_file(name, opts).unwrap();
+                std::io::Write::write_all(&mut zip, &bytes).unwrap();
+            }
+            zip.finish().unwrap();
+        }
+        let imported = import_epub_from_reader(
+            "backmatter.epub",
+            "fallback",
+            std::io::Cursor::new(cursor.into_inner()),
+        )
+        .expect("import backmatter epub");
+
+        assert_eq!(imported.chapter_titles, vec!["第一章"]);
+        assert!(imported.markdown.contains("彼は著作権について少し話した。"));
+        assert!(!imported.markdown.contains("読者アンケート"));
+        assert!(!imported.markdown.contains("作家年譜"));
+        assert!(!imported.markdown.contains("本電子書籍は"));
+        assert!(!imported.markdown.contains("## 奥付"));
     }
 
 }

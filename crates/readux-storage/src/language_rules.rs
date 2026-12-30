@@ -223,20 +223,31 @@ pub fn grammar() -> Result<Arc<[Rule]>, String> {
     Ok(Arc::clone(&lock.read().unwrap()))
 }
 
-/// 从 `.rkpack` 解码后的 `grammar_catalog` Value 热装载语法规则列表。
-pub fn reload_grammar_from_value(catalog: &Value) -> Result<usize, String> {
+/// 预编译但尚未写入全局槽位的 legacy 规则集。
+pub struct PreparedLegacyRules(Arc<[Rule]>);
+
+pub fn prepare_grammar_from_value(catalog: &Value) -> Result<PreparedLegacyRules, String> {
     let compiled = compile_grammar_from_value(catalog)?;
-    let count = compiled.len();
-    let arc: Arc<[Rule]> = Arc::from(compiled.into_boxed_slice());
+    Ok(PreparedLegacyRules(Arc::from(compiled.into_boxed_slice())))
+}
+
+pub fn commit_prepared_grammar(prepared: PreparedLegacyRules) -> usize {
+    let arc = prepared.0;
+    let count = arc.len();
     let mut initialized = false;
     let lock = GRAMMAR_RULES.get_or_init(|| {
         initialized = true;
         RwLock::new(Arc::clone(&arc))
     });
     if !initialized {
-        *lock.write().unwrap() = arc;
+        *lock.write().unwrap_or_else(|e| e.into_inner()) = arc;
     }
-    Ok(count)
+    count
+}
+
+/// 从 `.rkpack` 解码后的 `grammar_catalog` Value 热装载语法规则列表。
+pub fn reload_grammar_from_value(catalog: &Value) -> Result<usize, String> {
+    Ok(commit_prepared_grammar(prepare_grammar_from_value(catalog)?))
 }
 
 fn expression_atom(value: &Value) -> Atom {
@@ -266,20 +277,28 @@ pub fn expressions() -> Result<Arc<[Rule]>, String> {
     Ok(Arc::clone(&lock.read().unwrap()))
 }
 
-/// 从 `.rkpack` 解码后的 `expression_patterns` Value 热装载表达规则列表。
-pub fn reload_expressions_from_value(file: &Value) -> Result<usize, String> {
+pub fn prepare_expressions_from_value(file: &Value) -> Result<PreparedLegacyRules, String> {
     let compiled = compile_expressions_from_value(file)?;
-    let count = compiled.len();
-    let arc: Arc<[Rule]> = Arc::from(compiled.into_boxed_slice());
+    Ok(PreparedLegacyRules(Arc::from(compiled.into_boxed_slice())))
+}
+
+pub fn commit_prepared_expressions(prepared: PreparedLegacyRules) -> usize {
+    let arc = prepared.0;
+    let count = arc.len();
     let mut initialized = false;
     let lock = EXPRESSION_RULES.get_or_init(|| {
         initialized = true;
         RwLock::new(Arc::clone(&arc))
     });
     if !initialized {
-        *lock.write().unwrap() = arc;
+        *lock.write().unwrap_or_else(|e| e.into_inner()) = arc;
     }
-    Ok(count)
+    count
+}
+
+/// 从 `.rkpack` 解码后的 `expression_patterns` Value 热装载表达规则列表。
+pub fn reload_expressions_from_value(file: &Value) -> Result<usize, String> {
+    Ok(commit_prepared_expressions(prepare_expressions_from_value(file)?))
 }
 
 fn compile_expressions() -> Result<Vec<Rule>, String> {

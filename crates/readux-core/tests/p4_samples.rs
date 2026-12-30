@@ -17,18 +17,21 @@ struct Sample {
     bunsetsu: BunsetsuArtifact,
 }
 
-fn samples() -> Vec<Sample> {
-    let path = std::env::var_os("READUX_STUDIO_DIR")
-        .map(|d| PathBuf::from(d).join("qa/validation/p4-sample-review.json"))
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../data/validation/p4-sample-review.json")
-        });
-    if !path.is_file() {
-        return Vec::new();
+fn samples_path() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("READUX_STUDIO_DIR") {
+        let p = PathBuf::from(dir).join("qa/validation/p4-sample-review.json");
+        if p.is_file() {
+            return Some(p);
+        }
     }
-    let report: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    report["cases"]
+    let legacy = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data/validation/p4-sample-review.json");
+    legacy.is_file().then_some(legacy)
+}
+
+fn samples() -> Option<(PathBuf, Vec<Sample>)> {
+    let path = samples_path()?;
+    let report: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let parsed: Vec<Sample> = report["cases"]
         .as_array()
         .unwrap()
         .iter()
@@ -84,12 +87,17 @@ fn samples() -> Vec<Sample> {
                 bunsetsu: serde_json::from_value(document["bunsetsu"].clone()).unwrap(),
             }
         })
-        .collect()
+        .collect();
+    Some((path, parsed))
 }
 
 #[test]
 fn sample_inflection_chains_preserve_ownership_and_operators() {
-    let artifacts = samples()
+    let Some((_, sample_list)) = samples() else {
+        eprintln!("跳过 p4_samples：未设置 READUX_STUDIO_DIR 或缺少私有样本集");
+        return;
+    };
+    let artifacts = sample_list
         .into_iter()
         .map(|sample| readux_nlp::morphology::collect(&sample.sources, &sample.morphemes).unwrap())
         .collect::<Vec<_>>();
@@ -131,7 +139,10 @@ fn sample_inflection_chains_preserve_ownership_and_operators() {
 
 #[test]
 fn sample_formations_use_formal_tokens_and_keep_unusual_readings() {
-    let samples = samples();
+    let Some((_, samples)) = samples() else {
+        eprintln!("跳过 p4_samples：未设置 READUX_STUDIO_DIR 或缺少私有样本集");
+        return;
+    };
     let mut compounds = BTreeSet::new();
     for sample in &samples {
         let chars = sample.text.chars().collect::<Vec<_>>();
@@ -182,10 +193,11 @@ fn sample_formations_use_formal_tokens_and_keep_unusual_readings() {
 
 #[test]
 fn ginza_verb_core_recovers_classical_verb_without_orphan_auxiliary() {
-    let samples = samples();
+    let Some((path, samples)) = samples() else {
+        eprintln!("跳过 p4_samples：未设置 READUX_STUDIO_DIR 或缺少私有样本集");
+        return;
+    };
     let sample = &samples[1];
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../data/validation/p4-sample-review.json");
     let report: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     let source = report["cases"][1]["document"]["sources"]
         .as_array()
@@ -287,8 +299,10 @@ fn ginza_verb_core_recovers_classical_verb_without_orphan_auxiliary() {
 
 #[test]
 fn sample_query_targets_preserve_source_and_derived_identity() {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../data/validation/p4-sample-review.json");
+    let Some((path, _)) = samples() else {
+        eprintln!("跳过 p4_samples：未设置 READUX_STUDIO_DIR 或缺少私有样本集");
+        return;
+    };
     let report: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
     for case in report["cases"].as_array().unwrap() {
         let document = &case["document"];
@@ -314,13 +328,16 @@ fn sample_query_targets_preserve_source_and_derived_identity() {
 
 #[test]
 fn sample_grammar_and_correlative_rules_match_precise_ranges() {
-    let samples = samples();
+    let Some((_, samples)) = samples() else {
+        eprintln!("跳过 p4_samples：未设置 READUX_STUDIO_DIR 或缺少私有样本集");
+        return;
+    };
     let grammar = readux_core::language_rules::grammar().unwrap();
     let expressions = readux_core::language_rules::expressions().unwrap();
     let mut concepts = BTreeSet::new();
     let mut expression_ids = BTreeSet::new();
     for sample in &samples {
-        for rule in grammar {
+        for rule in grammar.iter() {
             if !readux_nlp::rules::matches(rule, &sample.text, &sample.morphemes, &sample.sources)
                 .unwrap()
                 .is_empty()
@@ -330,7 +347,7 @@ fn sample_grammar_and_correlative_rules_match_precise_ranges() {
                 }
             }
         }
-        for rule in expressions {
+        for rule in expressions.iter() {
             let found =
                 readux_nlp::rules::matches(rule, &sample.text, &sample.morphemes, &sample.sources)
                     .unwrap();

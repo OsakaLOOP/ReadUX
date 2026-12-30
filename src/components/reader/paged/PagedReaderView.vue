@@ -1064,6 +1064,8 @@ watch(
                 :active-particle="lookup.activeParticle.value"
                 :suppress-particle-popover="suppressParticlePopover"
                 :active-detail="lookup.activeDetail.value"
+                :active-document="lookup.activeDocument.value"
+                :active-local-range="lookup.activeState.value ? [lookup.activeState.value.range[0] - (lookup.activeState.value.contextOffset ?? 0), lookup.activeState.value.range[1] - (lookup.activeState.value.contextOffset ?? 0)] : null"
                 :component-hit-active="Boolean(lookup.componentHit.value)"
                 :component-headword="lookup.componentWord.value || lookup.componentHit.value?.target.surface"
                 :component-lookup="lookup.componentLookup.value"
@@ -1255,6 +1257,7 @@ watch(
       @close-dictionary-settings="showDictionarySettings = false"
       @reorder-dictionaries="lookup.setDictionaryOrder($event)"
       @dictionaries-changed="handleDictionariesChanged"
+      @packs-changed="emit('sync')"
     />
 
     <ImageLightbox

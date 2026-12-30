@@ -38,7 +38,9 @@ import {
 import DictionaryContent from "./dictionary/DictionaryContent.vue";
 import DictionaryChoiceBar from "./dictionary/DictionaryChoiceBar.vue";
 import DictionaryFormSelector from "./dictionary/DictionaryFormSelector.vue";
+import DictionaryGrammarBlock from "./dictionary/DictionaryGrammarBlock.vue";
 import LoadingSkeleton from "./common/LoadingSkeleton.vue";
+import type { DictionaryGrammarBlockModel } from "../reader/dictionaryGrammarBlock";
 import {
   dictionaryForForm,
   dictionaryHasAnyForm,
@@ -73,6 +75,8 @@ const props = defineProps<{
   sourcePresentation?: ReaderTargetPresentation | null;
   /** 来自 L7 的句中语法身份（全中文、普通格式），显示于 Header 右上第三栏。 */
   syntaxIdentity?: SyntaxHeaderIdentity | null;
+  /** 融合展示于通用词典上方的语境语法/消歧内容块（助词、构式、语态等）。 */
+  grammarBlock?: DictionaryGrammarBlockModel | null;
   docked?: boolean;
 }>();
 
@@ -531,7 +535,7 @@ function handleDefinitionClick(event: MouseEvent) {
 <template>
   <Transition name="fade">
     <section
-      v-if="show && (token || headword)"
+      v-if="show && (token || headword || grammarBlock)"
       class="tooltip-panel"
       :class="{ 'tooltip-panel--docked': docked }"
       :id="panelId"
@@ -586,6 +590,9 @@ function handleDefinitionClick(event: MouseEvent) {
         </section>
 
           <slot name="context" />
+          <slot v-if="summaryVisible !== false" name="summary" />
+
+          <DictionaryGrammarBlock v-if="grammarBlock" :block="grammarBlock" />
 
           <DictionaryFormSelector
           v-if="lookup?.forms.length && (hasAvailableDictionaries || loading)"
@@ -615,7 +622,11 @@ function handleDefinitionClick(event: MouseEvent) {
           @select="handleOccurrenceSelect"
         />
 
-        <div v-if="loading || lookup" class="tooltip-section definitions" @click="handleDefinitionClick">
+        <div
+          v-if="loading || (lookup && (hasAvailableDictionaries || !grammarBlock))"
+          class="tooltip-section definitions"
+          @click="handleDefinitionClick"
+        >
           <div
             ref="definitionViewportRef"
             class="definition-viewport"
@@ -640,7 +651,7 @@ function handleDefinitionClick(event: MouseEvent) {
                   </div>
                 </article>
               </section>
-              <div v-else class="empty-state">未找到「{{ activeForm?.display_form || sourceQuery }}」的词条。</div>
+              <div v-else-if="!grammarBlock" class="empty-state">未找到「{{ activeForm?.display_form || sourceQuery }}」的词条。</div>
             </template>
           </div>
         </div>

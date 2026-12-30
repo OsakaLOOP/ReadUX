@@ -3,7 +3,7 @@ import { convertFileSrc, isTauri } from "@tauri-apps/api/core";
 import { open as openFile } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
-import { BookMarked } from "@lucide/vue";
+import { BookMarked, Package } from "@lucide/vue";
 import AnalysisProgressPanel from "./components/AnalysisProgressPanel.vue";
 import AppHeader from "./components/common/AppHeader.vue";
 import RuntimeErrorBoundary from "./components/common/RuntimeErrorBoundary.vue";
@@ -12,6 +12,7 @@ import ReaderHost, { type SelectionDraft } from "./components/reader/ReaderHost.
 import GrammarGuidePanel from "./components/grammar/GrammarGuidePanel.vue";
 import ReaderOpeningMark from "./components/reader/ReaderOpeningMark.vue";
 import ReaderSurface from "./components/reader/ReaderSurface.vue";
+import RuntimePacksSection from "./components/settings/RuntimePacksSection.vue";
 import { useDocumentSession } from "./composables/useDocumentSession";
 import { compileReaderDocumentAsync, type ReaderDocument } from "./reader/document";
 import { DEFAULT_READER_APPEARANCE, normalizeAppearance, type ReaderAppearance } from "./reader/reading";
@@ -61,6 +62,7 @@ const readerBarStatus = computed(() => readerViewportProgressStatus(sessionState
 const readerEntered = ref(false);
 const readerVisible = ref(false);
 const grammarGuideOpen = ref(new URLSearchParams(window.location.search).get("view") === "grammar-guide");
+const packsModalOpen = ref(false);
 const headerRef = ref<{
   playBookAnimation: (open: boolean) => Promise<void>;
   triggerPageTurn: (direction: BookTurnDirection, durationMs?: number) => void;
@@ -576,6 +578,10 @@ onBeforeUnmount(() => {
           :active-book-title="currentBook?.title || null"
           @imported-book="void handleImportedDevBook($event)"
         />
+        <button v-if="view === 'library'" class="grammar-guide-header" type="button" @click="packsModalOpen = true">
+          <Package :size="16" aria-hidden="true" />
+          <span>语言包</span>
+        </button>
         <button v-if="view === 'library'" class="grammar-guide-header" type="button" @click="grammarGuideOpen = true">
           <BookMarked :size="16" aria-hidden="true" />
           <span>语法指南</span>
@@ -685,6 +691,11 @@ onBeforeUnmount(() => {
       </div>
     </ReaderSurface>
     <GrammarGuidePanel :show="grammarGuideOpen" @close="grammarGuideOpen = false" />
+    <ReaderSurface :show="packsModalOpen" variant="modal" title="语言规则包与消歧模型" @close="packsModalOpen = false">
+      <div class="packs-modal-body">
+        <RuntimePacksSection :active="packsModalOpen" />
+      </div>
+    </ReaderSurface>
   </div>
 </template>
 
@@ -712,6 +723,7 @@ onBeforeUnmount(() => {
 .text-input-panel textarea { min-height: 260px; resize: vertical; padding: 12px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-primary); font: 1rem/1.7 var(--font-ja); }
 .text-input-panel button { align-self: flex-end; padding: 8px 15px; border: 0; border-radius: var(--radius-sm); background: var(--accent-color); color: #fff; cursor: pointer; }
 .text-input-panel__error { color: var(--novelty-high-text); font-size: .8rem; }
+.packs-modal-body { min-height: 0; overflow-y: auto; padding: 14px 18px 20px; }
 </style>
 
 <style>

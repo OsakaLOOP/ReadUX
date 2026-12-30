@@ -196,6 +196,9 @@ pub(super) fn operator(
         terminal_mode: metadata.map_or_else(String::new, |m| m.terminal_mode.clone()),
         order_rank: metadata.map_or(0, |m| m.order_rank),
         connection: None,
+        resolution_kind: None,
+        resolved_sense_id: None,
+        sense_scores: Vec::new(),
     };
     ClassicalConjugationExecutor::project_composition(chain, &mut operator);
     operator

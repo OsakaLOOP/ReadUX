@@ -130,8 +130,17 @@ impl AttachmentCandidateGenerator<'_, '_> {
                 if (b.head_identity.ud_pos == UdPos::Adv
                     || has(d, &["が", "を", "に", "で", "から", "へ", "と", "は", "も"]))
                     && bs[near].morpheme_indices.iter().any(|&m| {
-                        matches!(self.ms[m].surface.as_str(), "て" | "し" | "たり")
-                            && matches!(ids_pos(&self.ms[m]), "助詞" | "助動詞")
+                        let surf = self.ms[m].surface.as_str();
+                        let pos0 = ids_pos(&self.ms[m]);
+                        match surf {
+                            "て" | "し" | "たり" => matches!(pos0, "助詞" | "助動詞"),
+                            "で" => {
+                                pos0 == "助動詞"
+                                    || (pos0 == "助詞"
+                                        && self.ms[m].pos[1].as_deref() != Some("格助詞"))
+                            }
+                            _ => false,
+                        }
                     })
                 {
                     if let Some(&after) = predicates.iter().find(|&&i| i > near) {
@@ -318,5 +327,146 @@ impl Pipeline<'_> {
             }
         }
         changed
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::phrase::{AnalysisStatus, BunsetsuAttachments, GrammaticalIdentity};
+
+    #[test]
+    fn coordination_supports_voiced_de_continuative() {
+        let ms = vec![
+            MorphemeToken {
+                id: "m0".into(),
+                source_index: 0,
+                surface: "本".into(),
+                char_range: [0, 1],
+                pos: [Some("名詞".into()), None, None, None],
+                lemma: Some("本".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m1".into(),
+                source_index: 1,
+                surface: "を".into(),
+                char_range: [1, 2],
+                pos: [Some("助詞".into()), Some("格助詞".into()), None, None],
+                lemma: Some("を".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m2".into(),
+                source_index: 2,
+                surface: "読ん".into(),
+                char_range: [2, 4],
+                pos: [Some("動詞".into()), None, None, None],
+                lemma: Some("読む".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m3".into(),
+                source_index: 3,
+                surface: "で".into(),
+                char_range: [4, 5],
+                pos: [Some("助詞".into()), Some("接続助詞".into()), None, None],
+                lemma: Some("て".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+            MorphemeToken {
+                id: "m4".into(),
+                source_index: 4,
+                surface: "寝た".into(),
+                char_range: [5, 7],
+                pos: [Some("動詞".into()), None, None, None],
+                lemma: Some("寝る".into()),
+                reading: None,
+                query_forms: Vec::new(),
+            },
+        ];
+        let bs = vec![
+            NormalizedBunsetsu {
+                id: "nb0".into(),
+                char_range: [0, 2],
+                morpheme_indices: vec![0, 1],
+                ginza_token_ids: vec!["t0".into()],
+                head_morpheme_range: [0, 1],
+                head_morpheme_indices: vec![0],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Noun, None, Vec::new()),
+                attachments: BunsetsuAttachments::default(),
+                is_predicate: false,
+                dep_target_bunsetsu_id: Some("nb1".into()),
+                dep_label: Some("obj".into()),
+                adjustments: Vec::new(),
+                status: AnalysisStatus::Observed,
+            },
+            NormalizedBunsetsu {
+                id: "nb1".into(),
+                char_range: [2, 5],
+                morpheme_indices: vec![2, 3],
+                ginza_token_ids: vec!["t2".into()],
+                head_morpheme_range: [2, 4],
+                head_morpheme_indices: vec![2],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, Vec::new()),
+                attachments: BunsetsuAttachments::default(),
+                is_predicate: true,
+                dep_target_bunsetsu_id: Some("nb2".into()),
+                dep_label: Some("advcl".into()),
+                adjustments: Vec::new(),
+                status: AnalysisStatus::Observed,
+            },
+            NormalizedBunsetsu {
+                id: "nb2".into(),
+                char_range: [5, 7],
+                morpheme_indices: vec![4],
+                ginza_token_ids: vec!["t4".into()],
+                head_morpheme_range: [5, 7],
+                head_morpheme_indices: vec![4],
+                head_chain_id: None,
+                head_identity: GrammaticalIdentity::observed(UdPos::Verb, None, Vec::new()),
+                attachments: BunsetsuAttachments::default(),
+                is_predicate: true,
+                dep_target_bunsetsu_id: None,
+                dep_label: Some("ROOT".into()),
+                adjustments: Vec::new(),
+                status: AnalysisStatus::Observed,
+            },
+        ];
+        let sentence = LogicalSentence {
+            id: "ls0".into(),
+            char_range: [0, 7],
+            text_ranges: vec![[0, 7]],
+            bunsetsu_ids: vec!["nb0".into(), "nb1".into(), "nb2".into()],
+            root_bunsetsu_id: Some("nb2".into()),
+            reconstructed: false,
+            diagnostics: Vec::new(),
+        };
+        let index: HashMap<&str, usize> = bs
+            .iter()
+            .enumerate()
+            .map(|(i, b)| (b.id.as_str(), i))
+            .collect();
+        let generator = AttachmentCandidateGenerator {
+            bs: &bs,
+            ms: &ms,
+            scopes: &[],
+            clauses: &[],
+            scope_ids: vec![None, None, None],
+            index,
+            parents: vec![Some(1), Some(2), None],
+        };
+        let points = generator.generate(0, &sentence);
+        assert_eq!(points.len(), 1);
+        match &points[0].target {
+            DecisionTarget::L7Attachment { pattern, .. } => assert_eq!(pattern, "coordination"),
+            other => panic!("unexpected target: {other:?}"),
+        }
     }
 }

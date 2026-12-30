@@ -165,6 +165,7 @@ mod wasm_api {
     impl ReaduxWasm {
         #[wasm_bindgen(constructor)]
         pub fn new() -> Self {
+            readux_pack_embedded::ensure_registered();
             Self {
                 inner: WasmCoreEngine::new(),
             }
@@ -192,6 +193,20 @@ mod wasm_api {
             to_json_string(&serde_json::json!({
                 "summary": summary,
                 "section_digests": readux_core::knowledge_pack::active_section_digests(),
+            }))
+        }
+
+        /// 恢复为内嵌基线语言知识包并返回状态与前端展示水合包 JSON。
+        pub fn reset_knowledge_pack_to_default(&self) -> Result<String, JsValue> {
+            let summary = readux_core::knowledge_pack::reset_to_default_knowledge_pack()
+                .map_err(|e| JsValue::from_str(&e))?;
+            let frontend_bundle_json =
+                readux_core::knowledge_pack::export_frontend_knowledge_bundle_json()
+                    .map_err(|e| JsValue::from_str(&e))?;
+            to_json_string(&serde_json::json!({
+                "summary": summary,
+                "section_digests": readux_core::knowledge_pack::active_section_digests(),
+                "frontendBundleJson": frontend_bundle_json,
             }))
         }
 

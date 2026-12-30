@@ -228,6 +228,78 @@ export function createBackendApp(config = {}) {
         return sendJson(res, 200, toUserSessionDto(user), allowedOrigin);
       }
 
+      if (method === "GET" && pathname === "/v1/packs/catalog") {
+        const user = authenticate(req);
+        const packs = gateways.packStorageGateway.listCatalog(user);
+        return sendJson(
+          res,
+          200,
+          {
+            packs,
+            userTier: user?.tier ?? "free",
+            buyoutSnapshot: user?.buyout_snapshot ?? null,
+          },
+          allowedOrigin,
+        );
+      }
+
+      if (method === "POST" && pathname === "/v1/packs/download-url") {
+        const user = authenticate(req);
+        if (!user) return sendJson(res, 401, { error: "下载受权资产包需先登录账号" }, allowedOrigin);
+        const body = await readJsonBody(req);
+        const proto = req.headers["x-forwarded-proto"] || "http";
+        const host = req.headers.host || "127.0.0.1";
+        const baseUrl = `${proto}://${host}`;
+        try {
+          const issued = await gateways.packStorageGateway.issueDownloadUrl({
+            baseUrl,
+            user,
+            packId: body.packId ? String(body.packId) : undefined,
+            kind: body.kind ? String(body.kind) : undefined,
+            version: body.version ? String(body.version) : undefined,
+            snapshotVersion: body.snapshotVersion ? String(body.snapshotVersion) : undefined,
+          });
+          appendAuditLog(db, "pack_presigned_url_issued", user.user_id, {
+            packId: issued.pack.packId,
+            version: issued.pack.version,
+            snapshotVersion: issued.pack.snapshotVersion ?? null,
+            entitlementReason: issued.entitlementReason,
+          });
+          return sendJson(res, 200, issued, allowedOrigin);
+        } catch (err) {
+          const status = Number(err?.statusCode) || 500;
+          if (status === 403) {
+            appendAuditLog(db, "pack_presigned_url_denied", user.user_id, {
+              packId: body.packId ? String(body.packId) : null,
+              kind: body.kind ? String(body.kind) : null,
+              version: body.version ? String(body.version) : null,
+              snapshotVersion: body.snapshotVersion ? String(body.snapshotVersion) : null,
+              reason: err instanceof Error ? err.message : String(err),
+            });
+          }
+          return sendJson(res, status, { error: err instanceof Error ? err.message : String(err) }, allowedOrigin);
+        }
+      }
+
+      if (method === "GET" && pathname === "/v1/packs/download") {
+        const token = reqUrl.searchParams.get("token") || "";
+        try {
+          const payload = await gateways.packStorageGateway.resolveDownloadPayload(token);
+          res.writeHead(200, {
+            "Content-Type": "application/octet-stream",
+            "Content-Length": String(payload.bytes.length),
+            "Content-Disposition": `attachment; filename="${payload.fileName}"`,
+            "Access-Control-Allow-Origin": allowedOrigin,
+            "Cache-Control": "no-store",
+          });
+          res.end(payload.bytes);
+          return;
+        } catch (err) {
+          const status = Number(err?.statusCode) || 500;
+          return sendJson(res, status, { error: err instanceof Error ? err.message : String(err) }, allowedOrigin);
+        }
+      }
+
       if (method === "POST" && pathname === "/v1/sync/exchange") {
         const user = authenticate(req);
         if (!user) return sendJson(res, 401, { error: "请先通过 OAuth 网关登录" }, allowedOrigin);

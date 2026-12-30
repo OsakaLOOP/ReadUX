@@ -183,9 +183,23 @@ pub(crate) fn analyze_with_pipeline(
         if parallel || rule.deterministic || hard {
             occ.status = crate::phrase::AnalysisStatus::Observed;
             occ.candidate_sense_ids.clear();
+            occ.resolution_kind = if parallel && !hard {
+                crate::disambiguation::SenseResolutionKind::UnscoredAmbiguous
+            } else if hard || (rule.deterministic && occ.resolved_sense_id.is_some()) {
+                crate::disambiguation::SenseResolutionKind::RuleDeterministic
+            } else {
+                crate::disambiguation::SenseResolutionKind::Monosemous
+            };
+            if let Some(pool) = &rule.disambiguation_pool {
+                occ.sense_scores = pool.unscored_visible_scores(occ.resolved_sense_id.as_deref());
+            }
         } else if let Some(pool) = &rule.disambiguation_pool {
             occ.candidate_sense_ids = pool.candidates(&mut occ.resolved_sense_id);
             occ.status = crate::phrase::AnalysisStatus::Candidate;
+            occ.resolution_kind = crate::disambiguation::SenseResolutionKind::UnscoredAmbiguous;
+            occ.sense_scores = pool.unscored_visible_scores(occ.resolved_sense_id.as_deref());
+        } else {
+            occ.resolution_kind = crate::disambiguation::SenseResolutionKind::Monosemous;
         }
     }
     let policies: HashMap<_, _> = cat.rules.iter().filter_map(|rule| {

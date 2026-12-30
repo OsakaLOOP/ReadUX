@@ -247,7 +247,7 @@ impl SourceArtifact {
         crate::syntax::validate_identity(artifact, text)?;
         let chars: Vec<_> = text.chars().collect();
         let diagnostics = crate::syntax::align_to_text_content(artifact, text);
-        let nodes = artifact
+        let mut nodes: Vec<SourceNode> = artifact
             .spans
             .iter()
             .zip(&diagnostics)
@@ -269,6 +269,9 @@ impl SourceArtifact {
                             serde_json::from_str(value)
                                 .unwrap_or_else(|_| Value::String(value.into())),
                         );
+                    } else if !label.is_empty() {
+                        // 无值标签以 Null 占位，syntax() 还原时仅输出键名
+                        features.insert(label.clone(), Value::Null);
                     }
                 }
                 let surface: String = chars[span.char_range[0]..span.char_range[1]]
@@ -287,6 +290,40 @@ impl SourceArtifact {
                 })
             })
             .collect();
+        // 保留 span.head_char_range：优先绑定同坐标的现有节点，否则补充一个 Token 头节点供 syntax() 还原。
+        let mut head_links: Vec<(usize, [usize; 2])> = Vec::new();
+        for (span, diag) in artifact.spans.iter().zip(&diagnostics) {
+            if diag.status != "aligned" {
+                continue;
+            }
+            if let Some(hr) = span.head_char_range {
+                if hr[0] < hr[1] && hr[1] <= chars.len() {
+                    if let Some(idx) = nodes.iter().position(|n| n.id == span.id) {
+                        head_links.push((idx, hr));
+                    }
+                }
+            }
+        }
+        for (idx, hr) in head_links {
+            if let Some(existing) = nodes.iter().find(|n| n.text_ranges.as_slice() == [hr]) {
+                nodes[idx].head = Some(existing.id.clone());
+            } else {
+                let head_id = format!("{}:head", nodes[idx].id);
+                let head_surface: String = chars[hr[0]..hr[1]].iter().collect();
+                nodes.push(SourceNode {
+                    id: head_id.clone(),
+                    kind: NodeKind::Token,
+                    source_ranges: vec![hr],
+                    text_ranges: vec![hr],
+                    source_surface: head_surface.clone(),
+                    surface: head_surface,
+                    head: None,
+                    members: Vec::new(),
+                    features: Value::Object(serde_json::Map::new()),
+                });
+                nodes[idx].head = Some(head_id);
+            }
+        }
         Ok(Self {
             schema: SCHEMA.into(),
             provider: Manifest {
@@ -435,7 +472,17 @@ impl SourceArtifact {
                     labels: node
                         .features
                         .as_object()
-                        .map(|f| f.iter().map(|(k, v)| format!("{k}:{v}")).collect())
+                        .map(|f| {
+                            f.iter()
+                                .map(|(k, v)| {
+                                    if v.is_null() {
+                                        k.clone()
+                                    } else {
+                                        format!("{k}:{v}")
+                                    }
+                                })
+                                .collect()
+                        })
                         .unwrap_or_default(),
                 })
             })

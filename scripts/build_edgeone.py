@@ -31,9 +31,19 @@ def digest_file(digest, path):
             digest.update(chunk)
 
 
-def book_version(book_id, row, resources, library=DEFAULT_LIBRARY):
+def resolve_knowledge_pack_path():
+    env_pack = (os.environ.get("READUX_KNOWLEDGE_PACK") or "").strip()
+    if env_pack:
+        path = Path(env_pack)
+        if not path.is_file():
+            raise FileNotFoundError(f"环境变量 READUX_KNOWLEDGE_PACK 指向的文件不存在：{path}")
+        return path
+    return ROOT / "packs/free.rkpack"
+
+
+def book_version(book_id, row, resources, library=DEFAULT_LIBRARY, pack_path=None):
     digest = hashlib.sha256()
-    digest_file(digest, ROOT / "configs/unidic-nlp/morphology.json")
+    digest_file(digest, pack_path or resolve_knowledge_pack_path())
     digest_file(digest, SERVICE)
     digest_file(digest, ROOT / "scripts/generate_static_library.py")
     content = library / "books" / book_id / "content.md"
@@ -45,7 +55,7 @@ def book_version(book_id, row, resources, library=DEFAULT_LIBRARY):
     return "edge-" + digest.hexdigest()[:16]
 
 
-def build_books(library=DEFAULT_LIBRARY):
+def build_books(library=DEFAULT_LIBRARY, pack_path=None):
     database = library / "library.sqlite"
     if not database.is_file():
         raise FileNotFoundError(f"本机书库不存在：{database}")
@@ -64,7 +74,7 @@ def build_books(library=DEFAULT_LIBRARY):
         book = dict(record)
         resources = [dict(item) for item in source.execute(
             "SELECT * FROM resources WHERE book_id=? ORDER BY position", (book["id"],))]
-        version = book_version(book["id"], book, resources, library=library)
+        version = book_version(book["id"], book, resources, library=library, pack_path=pack_path)
         print(f"书籍资源：{book['title']} [{book['id']}]", flush=True)
         run("静态书库", [sys.executable, "-X", "utf8", "scripts/generate_static_library.py",
                           "--book-id", book["id"], "--library", str(library),
@@ -76,11 +86,16 @@ def build_books(library=DEFAULT_LIBRARY):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--library", type=Path, default=DEFAULT_LIBRARY, help="书库目录（默认读取 READUX_LIBRARY_DIR 或 ~/Documents/ReadUX Library）")
+    parser.add_argument("--knowledge-pack", type=Path, default=None, help="语言知识包路径（默认读取 READUX_KNOWLEDGE_PACK 或 packs/free.rkpack）")
     parser.add_argument("--skip-service-build", action="store_true", help="跳过 Cargo release 编译，直接复用现有 readux-nlp.exe")
     parser.add_argument("--skip-guides", action="store_true", help="跳过指南快照重生成")
     args = parser.parse_args()
 
-    run("活用配置", [sys.executable, "-X", "utf8", "scripts/build_morphology_config.py"])
+    pack_path = args.knowledge_pack.resolve() if args.knowledge_pack else resolve_knowledge_pack_path()
+    if not pack_path.is_file():
+        raise FileNotFoundError(f"知识包不存在：{pack_path}")
+    os.environ["READUX_KNOWLEDGE_PACK"] = str(pack_path)
+
     if not args.skip_service_build:
         run("正式分析服务", ["cargo", "build", "--release", "-p", "readux-cli", "--bin", "readux-nlp"])
     if not SERVICE.is_file():
@@ -92,7 +107,7 @@ def main():
                                        "--lesson", lesson, "--service", str(SERVICE)])
 
     print("\nEdgeOne 发布书目将以 public/library/catalog.json 为准。", flush=True)
-    build_books(library=args.library.resolve())
+    build_books(library=args.library.resolve(), pack_path=pack_path)
     npm_cmd = "npm.cmd" if sys.platform == "win32" else "npm"
     run("EdgeOne 静态构建", [npm_cmd, "run", "build"])
     archive = ROOT / "dist.zip"

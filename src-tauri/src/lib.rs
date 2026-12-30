@@ -13,6 +13,50 @@ use tauri::{Manager, State};
 struct AppState {
     reader: Arc<ReaderEngine>,
     cancellation: Arc<std::sync::atomic::AtomicU64>,
+    data_dir: PathBuf,
+    resource_dirs: Vec<PathBuf>,
+}
+
+fn persist_file_atomically(dest: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败：{e}"))?;
+    }
+    let tmp = dest.with_extension("tmp");
+    std::fs::write(&tmp, bytes).map_err(|e| format!("写入临时文件失败：{e}"))?;
+    std::fs::rename(&tmp, dest).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("原子替换文件失败：{e}")
+    })
+}
+
+fn build_runtime_packs_status(state: &AppState) -> serde_json::Value {
+    let active = readux_core::knowledge_pack::active_pack();
+    let (default_origin, default_path) = readux_core::readux_pack::default_knowledge_pack_origin()
+        .unwrap_or(("embedded_baseline", None));
+    let default_summary = readux_core::readux_pack::default_knowledge_pack()
+        .ok()
+        .map(|p| p.summary());
+    let knowledge_summary = active
+        .as_ref()
+        .map(|a| a.summary.clone())
+        .or(default_summary);
+    let knowledge_origin = active
+        .as_ref()
+        .map(|a| a.origin.clone())
+        .unwrap_or_else(|| default_origin.to_owned());
+    let knowledge_source = active
+        .as_ref()
+        .and_then(|a| a.source_path.clone())
+        .or(default_path);
+    serde_json::json!({
+        "knowledge": {
+            "active_pack": knowledge_summary,
+            "section_digests": readux_core::knowledge_pack::active_section_digests(),
+            "origin": knowledge_origin,
+            "source_path": knowledge_source,
+        },
+        "system1": state.reader.analysis.engine().system1_status(),
+    })
 }
 
 fn dictionary_source_dir(
@@ -88,33 +132,410 @@ async fn get_frontend_knowledge_pack() -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn get_knowledge_pack_status() -> Result<serde_json::Value, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        Ok(serde_json::json!({
-            "active_pack": readux_core::knowledge_pack::active_pack_summary(),
-            "section_digests": readux_core::knowledge_pack::active_section_digests(),
-        }))
+async fn get_knowledge_pack_status(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
+    let status = build_runtime_packs_status(&state);
+    Ok(status["knowledge"].clone())
+}
+
+fn install_knowledge_pack_bytes_to_active(
+    reader: &ReaderEngine,
+    data_dir: &std::path::Path,
+    bytes: Vec<u8>,
+    origin: &str,
+) -> Result<serde_json::Value, String> {
+    let dest = data_dir.join("packs/active.rkpack");
+    let summary = readux_core::knowledge_pack::install_knowledge_pack_bytes(
+        bytes.clone(),
+        readux_core::readux_pack::VerifyPolicy::AllowUnsignedCustom,
+        origin,
+        Some(dest.to_string_lossy().into_owned()),
+    )?;
+    persist_file_atomically(&dest, &bytes)?;
+    reader.analysis.invalidate_sessions();
+    let frontend_bundle_json =
+        readux_core::knowledge_pack::export_frontend_knowledge_bundle_json()?;
+    Ok(serde_json::json!({
+        "kind": "knowledge",
+        "active_pack": summary,
+        "section_digests": readux_core::knowledge_pack::active_section_digests(),
+        "origin": origin,
+        "source_path": dest.to_string_lossy(),
+        "frontend_bundle_json": frontend_bundle_json,
+    }))
+}
+
+fn install_model_pack_bytes_to_active(
+    reader: &ReaderEngine,
+    data_dir: &std::path::Path,
+    bytes: Vec<u8>,
+) -> Result<serde_json::Value, String> {
+    let archive = readux_core::readux_pack::PackArchive::from_bytes(
+        bytes.clone(),
+        readux_core::readux_pack::VerifyPolicy::AllowUnsignedCustom,
+    )
+    .map_err(|e| e.to_string())?;
+    let _ = archive.into_model().map_err(|e| e.to_string())?;
+    let dest = data_dir.join("models/system1/active.rmpack");
+    let active_dir = data_dir.join("models/system1/active");
+    persist_file_atomically(&dest, &bytes)?;
+    if active_dir.is_dir() {
+        let _ = std::fs::remove_dir_all(&active_dir);
+    }
+    let status = match reader.analysis.engine().reload_system1_from_path(&dest) {
+        Ok(s) => s,
+        Err(err) => {
+            let _ = std::fs::remove_file(&dest);
+            return Err(err);
+        }
+    };
+    reader.analysis.invalidate_sessions();
+    Ok(serde_json::json!({
+        "kind": "model",
+        "system1": status,
+    }))
+}
+
+fn install_model_pack_from_path_to_active(
+    reader: &ReaderEngine,
+    data_dir: &std::path::Path,
+    src: &std::path::Path,
+) -> Result<serde_json::Value, String> {
+    if src.is_file() {
+        let bytes = std::fs::read(src).map_err(|e| format!("读取模型包失败：{e}"))?;
+        let res = install_model_pack_bytes_to_active(reader, data_dir, bytes)?;
+        return Ok(res["system1"].clone());
+    }
+    if !src.is_dir() {
+        return Err(format!("模型路径不存在：{}", src.display()));
+    }
+    const REQUIRED_FILES: [&str; 5] = [
+        "manifest.json",
+        "tokenizer.json",
+        "encoder.onnx",
+        "sense.onnx",
+        "attachment.onnx",
+    ];
+    for file in REQUIRED_FILES {
+        if !src.join(file).is_file() {
+            return Err(format!("模型目录缺少必需文件：{file}"));
+        }
+    }
+    let status = reader.analysis.engine().reload_system1_from_path(src)?;
+    let active_pack = data_dir.join("models/system1/active.rmpack");
+    let active_dir = data_dir.join("models/system1/active");
+    let same_dir = match (src.canonicalize(), active_dir.canonicalize()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => src == active_dir,
+    };
+    if !same_dir {
+        std::fs::create_dir_all(&active_dir).map_err(|e| format!("创建模型目录失败：{e}"))?;
+        for file in REQUIRED_FILES {
+            let bytes =
+                std::fs::read(src.join(file)).map_err(|e| format!("读取 {file} 失败：{e}"))?;
+            persist_file_atomically(&active_dir.join(file), &bytes)?;
+        }
+    }
+    if active_pack.is_file() {
+        let _ = std::fs::remove_file(&active_pack);
+    }
+    let final_status = if !same_dir {
+        reader.analysis.engine().reload_system1_from_path(&active_dir)?
+    } else {
+        status
+    };
+    reader.analysis.invalidate_sessions();
+    Ok(final_status)
+}
+
+fn reset_runtime_pack_impl(
+    reader: &ReaderEngine,
+    data_dir: &std::path::Path,
+    resource_dirs: &[PathBuf],
+    kind: &str,
+) -> Result<serde_json::Value, String> {
+    let reset_knowledge = matches!(kind, "knowledge" | "all");
+    let reset_model = matches!(kind, "model" | "all");
+    if !reset_knowledge && !reset_model {
+        return Err(format!("不支持的重置包类型：{kind}"));
+    }
+
+    let mut knowledge_summary = None;
+    let mut frontend_bundle_json = None;
+    if reset_knowledge {
+        let active_dest = data_dir.join("packs/active.rkpack");
+        if active_dest.is_file() {
+            std::fs::remove_file(&active_dest)
+                .map_err(|e| format!("移除已激活知识包失败：{e}"))?;
+        }
+        let discovered = readux_core::knowledge_pack::discover_and_install_knowledge_pack(
+            Some(data_dir),
+            resource_dirs,
+            readux_core::readux_pack::VerifyPolicy::AllowUnsignedCustom,
+        )?;
+        let summary = match discovered {
+            Some(s) => s,
+            None => readux_core::knowledge_pack::reset_to_default_knowledge_pack()?,
+        };
+        knowledge_summary = Some(summary);
+        frontend_bundle_json =
+            Some(readux_core::knowledge_pack::export_frontend_knowledge_bundle_json()?);
+    }
+
+    let mut system1_status = None;
+    if reset_model {
+        let active_pack = data_dir.join("models/system1/active.rmpack");
+        if active_pack.is_file() {
+            std::fs::remove_file(&active_pack)
+                .map_err(|e| format!("移除已激活模型包失败：{e}"))?;
+        }
+        let active_dir = data_dir.join("models/system1/active");
+        if active_dir.is_dir() {
+            std::fs::remove_dir_all(&active_dir)
+                .map_err(|e| format!("移除已激活模型目录失败：{e}"))?;
+        }
+        system1_status = Some(
+            reader
+                .analysis
+                .engine()
+                .reset_system1(Some(data_dir), resource_dirs),
+        );
+    }
+
+    reader.analysis.invalidate_sessions();
+    Ok(serde_json::json!({
+        "kind": kind,
+        "active_pack": knowledge_summary,
+        "section_digests": readux_core::knowledge_pack::active_section_digests(),
+        "frontend_bundle_json": frontend_bundle_json,
+        "system1": system1_status.unwrap_or_else(|| reader.analysis.engine().system1_status()),
+    }))
+}
+
+#[tauri::command]
+async fn get_runtime_packs_status(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
+    Ok(build_runtime_packs_status(&state))
+}
+
+#[tauri::command]
+async fn import_knowledge_pack_file(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    let reader = state.reader.clone();
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let bytes = std::fs::read(&path).map_err(|e| format!("读取知识包失败：{e}"))?;
+        install_knowledge_pack_bytes_to_active(&reader, &data_dir, bytes, "user_selected")
     })
     .await
     .map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
-async fn load_knowledge_pack_file(path: String) -> Result<serde_json::Value, String> {
+async fn load_knowledge_pack_file(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    import_knowledge_pack_file(state, path).await
+}
+
+#[tauri::command]
+async fn reset_runtime_pack(
+    state: State<'_, AppState>,
+    kind: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let reader = state.reader.clone();
+    let data_dir = state.data_dir.clone();
+    let resource_dirs = state.resource_dirs.clone();
+    let kind_str = kind.unwrap_or_else(|| "all".to_owned());
     tauri::async_runtime::spawn_blocking(move || {
-        let p = PathBuf::from(&path);
-        let summary = readux_core::knowledge_pack::install_knowledge_pack_file(
-            &p,
-            readux_core::readux_pack::VerifyPolicy::AllowUnsignedCustom,
-            "user_selected",
-        )?;
-        Ok(serde_json::json!({
-            "active_pack": summary,
-            "section_digests": readux_core::knowledge_pack::active_section_digests(),
-        }))
+        reset_runtime_pack_impl(&reader, &data_dir, &resource_dirs, &kind_str)
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn reset_knowledge_pack(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
+    reset_runtime_pack(state, Some("knowledge".to_owned())).await
+}
+
+#[tauri::command]
+async fn import_model_pack_file(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    let reader = state.reader.clone();
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        install_model_pack_from_path_to_active(&reader, &data_dir, &PathBuf::from(&path))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn load_model_pack_path(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<serde_json::Value, String> {
+    import_model_pack_file(state, path).await
+}
+
+#[tauri::command]
+async fn reset_model_pack(state: State<'_, AppState>) -> Result<serde_json::Value, String> {
+    let res = reset_runtime_pack(state, Some("model".to_owned())).await?;
+    Ok(res["system1"].clone())
+}
+
+#[tauri::command]
+async fn desktop_backend_oauth_exchange(
+    api_base: String,
+    gateway_token: String,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = api_base.trim_end_matches('/');
+        let client = reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .map_err(|e| format!("初始化 HTTP 客户端失败：{e}"))?;
+        let resp = client
+            .post(format!("{base}/v1/auth/oauth/exchange"))
+            .json(&serde_json::json!({ "gatewayToken": gateway_token }))
+            .send()
+            .map_err(|e| format!("连接后端失败：{e}"))?;
+        let status = resp.status();
+        let val: serde_json::Value = resp
+            .json()
+            .map_err(|e| format!("解析登录响应失败：{e}"))?;
+        if !status.is_success() {
+            let msg = val["error"].as_str().unwrap_or("登录失败");
+            return Err(format!("{msg} ({status})"));
+        }
+        Ok(val)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn desktop_backend_pack_catalog(
+    api_base: String,
+    auth_token: Option<String>,
+) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = api_base.trim_end_matches('/');
+        let client = reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .build()
+            .map_err(|e| format!("初始化 HTTP 客户端失败：{e}"))?;
+        let mut req = client.get(format!("{base}/v1/packs/catalog"));
+        if let Some(tok) = auth_token.filter(|s| !s.trim().is_empty()) {
+            req = req.bearer_auth(tok.trim());
+        }
+        let resp = req.send().map_err(|e| format!("请求资产包目录失败：{e}"))?;
+        let status = resp.status();
+        let val: serde_json::Value = resp
+            .json()
+            .map_err(|e| format!("解析目录响应失败：{e}"))?;
+        if !status.is_success() {
+            let msg = val["error"].as_str().unwrap_or("获取目录失败");
+            return Err(format!("{msg} ({status})"));
+        }
+        Ok(val)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn download_and_install_pack(
+    state: State<'_, AppState>,
+    api_base: String,
+    auth_token: String,
+    pack_id: String,
+    kind: String,
+    version: Option<String>,
+    snapshot_version: Option<String>,
+) -> Result<serde_json::Value, String> {
+    let reader = state.reader.clone();
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let base = api_base.trim_end_matches('/');
+        let client = reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(180))
+            .build()
+            .map_err(|e| format!("初始化下载客户端失败：{e}"))?;
+        let mut body = serde_json::json!({
+            "packId": pack_id,
+            "kind": kind,
+        });
+        if let Some(v) = version {
+            body["version"] = serde_json::Value::String(v);
+        }
+        if let Some(sv) = snapshot_version {
+            body["snapshotVersion"] = serde_json::Value::String(sv);
+        }
+        let mut req = client
+            .post(format!("{base}/v1/packs/download-url"))
+            .json(&body);
+        if !auth_token.trim().is_empty() {
+            req = req.bearer_auth(auth_token.trim());
+        }
+        let issued_resp = req.send().map_err(|e| format!("申请预签名下载链接失败：{e}"))?;
+        let issued_status = issued_resp.status();
+        let issued_val: serde_json::Value = issued_resp
+            .json()
+            .map_err(|e| format!("解析下载链接响应失败：{e}"))?;
+        if !issued_status.is_success() {
+            let msg = issued_val["error"].as_str().unwrap_or("无权下载该资产包");
+            return Err(format!("{msg} ({issued_status})"));
+        }
+        let download_url = issued_val["downloadUrl"]
+            .as_str()
+            .ok_or("服务端未返回 downloadUrl")?;
+        let dl_resp = client
+            .get(download_url)
+            .send()
+            .map_err(|e| format!("下载资产包失败：{e}"))?;
+        if !dl_resp.status().is_success() {
+            return Err(format!("下载资产包返回错误状态 {}", dl_resp.status()));
+        }
+        let bytes = dl_resp
+            .bytes()
+            .map_err(|e| format!("读取下载字节流失败：{e}"))?
+            .to_vec();
+
+        if kind == "model" {
+            install_model_pack_bytes_to_active(&reader, &data_dir, bytes)
+        } else {
+            install_knowledge_pack_bytes_to_active(&reader, &data_dir, bytes, "online_update")
+        }
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+async fn desktop_install_remote_pack(
+    state: State<'_, AppState>,
+    api_base: String,
+    auth_token: String,
+    pack_id: String,
+    kind: String,
+    version: Option<String>,
+    snapshot_version: Option<String>,
+) -> Result<serde_json::Value, String> {
+    download_and_install_pack(
+        state,
+        api_base,
+        auth_token,
+        pack_id,
+        kind,
+        version,
+        snapshot_version,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -477,6 +898,7 @@ async fn reader_stats_reset_speed(state: State<'_, AppState>) -> Result<(), Stri
 }
 
 pub fn run() {
+    readux_pack_embedded::ensure_registered();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -596,8 +1018,18 @@ pub fn run() {
             ) {
                 eprintln!("自动装载知识包失败（将回退默认配置）：{error}");
             }
-            let reader =
-                Arc::new(ReaderEngine::new(paths, library, data).map_err(std::io::Error::other)?);
+            let reader = Arc::new(
+                ReaderEngine::new(paths, library, data.clone()).map_err(std::io::Error::other)?,
+            );
+            if !reader.analysis.engine().system1_status()["active"]
+                .as_bool()
+                .unwrap_or(false)
+            {
+                let _ = reader
+                    .analysis
+                    .engine()
+                    .reset_system1(Some(&data), &pack_resource_dirs);
+            }
             // 应用启动即在低优先级后台预热词典微索引、高频词热身快照与主 UniDic CWJ，缓解冷启动延迟。
             reader.analysis.warmup_background();
             let background_reader = Arc::clone(&reader);
@@ -610,6 +1042,8 @@ pub fn run() {
             app.manage(AppState {
                 reader,
                 cancellation,
+                data_dir: data,
+                resource_dirs: pack_resource_dirs,
             });
             Ok(())
         })
@@ -621,7 +1055,18 @@ pub fn run() {
             get_grammar_concept,
             get_frontend_knowledge_pack,
             get_knowledge_pack_status,
+            get_runtime_packs_status,
+            import_knowledge_pack_file,
+            import_model_pack_file,
+            reset_runtime_pack,
+            download_and_install_pack,
             load_knowledge_pack_file,
+            reset_knowledge_pack,
+            load_model_pack_path,
+            reset_model_pack,
+            desktop_backend_oauth_exchange,
+            desktop_backend_pack_catalog,
+            desktop_install_remote_pack,
             cancel_external,
             reader_library,
             reader_book_summary,

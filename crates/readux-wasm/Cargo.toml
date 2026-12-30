@@ -11,6 +11,7 @@ crate-type = ["cdylib", "rlib"]
 readux-construction = { path = "../readux-construction" }
 readux-nlp = { path = "../readux-nlp" }
 readux-core = { path = "../readux-core", default-features = false }
+readux-pack-embedded = { path = "../readux-pack-embedded" }
 flate2 = { workspace = true }
 rmp-serde = { workspace = true }
 serde = { workspace = true }

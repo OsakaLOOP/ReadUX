@@ -20,8 +20,10 @@ export {
   ensureDevUnidicLoaded,
   ensureWasmReady,
   fetchDevResourcesSummary,
+  installWebKnowledgePackBytes,
   loadDevUnidic,
   mountDevKdict,
+  resetWebKnowledgePack,
   unmountKdict,
   uploadKdictFile,
 } from "./webWasm/workerPool";

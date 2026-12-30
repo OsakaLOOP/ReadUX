@@ -1,6 +1,7 @@
 // Dedicated Dict Worker 与并行 Analysis Worker 池调度、UniDic/kdict 挂载管理。
 
 import {
+  emitSessionUpdate,
   notifyListeners,
   webWasmRuntime,
 } from "./stateStore";
@@ -13,6 +14,7 @@ import {
   hydrateFrontendKnowledgePack,
   type FrontendKnowledgePackBundle,
 } from "../../reader/knowledgePack";
+import type { DocumentUpdate } from "../../reader/session";
 import type { DevResourcesSummary, WebMountedDict, WorkerRpcSlot } from "./types";
 
 if (typeof window !== "undefined") {
@@ -32,8 +34,38 @@ if (typeof window !== "undefined") {
 
 function resetActiveSessions() {
   for (const session of webWasmRuntime.sessions.values()) {
+    if (session.bgBatchTimer !== null) {
+      clearTimeout(session.bgBatchTimer);
+      session.bgBatchTimer = null;
+    }
+    session.bgPendingBatch = [];
+    session.inflightUnits.clear();
     session.units.clear();
     session.unitTiers.clear();
+    session.revision += 1;
+    const total = session.plan.units.length;
+    const resetSnapshot: DocumentUpdate = {
+      schema: "readux.document-update.v1",
+      session_id: session.id,
+      document_id: session.documentId,
+      text_version: session.plan.text_version,
+      generation: 1,
+      base_revision: null,
+      revision: session.revision,
+      snapshot: true,
+      paused: session.paused,
+      progress: {
+        total,
+        basic: 0,
+        complete: 0,
+        failed: 0,
+        pending: total,
+        analysis: { complete: 0, total },
+        cache: { complete: 0, total },
+      },
+      changes: [],
+    };
+    emitSessionUpdate(session.id, resetSnapshot);
     if (!session.paused && !session.closed) {
       webWasmRuntime.scheduleSessionPumpHook?.(session);
     }
@@ -218,6 +250,97 @@ async function syncKnowledgePackToWorkers(baseUrl: string): Promise<void> {
     );
     webWasmRuntime.knowledgeAnalysisSignatureStr = getKnowledgeAnalysisCacheSignature();
   }
+}
+
+/** 运行期将 `.rkpack` 字节流装载至全部 WASM Worker，校验通过后持久化至 OPFS 并刷新前端水合包。 */
+export async function installWebKnowledgePackBytes(
+  bytes: Uint8Array,
+  persistToOpfs = true,
+): Promise<void> {
+  await ensureWasmReady();
+  const dictCopy = new Uint8Array(bytes);
+  const dictLoadPromise = callSlot<{
+    frontendBundleJson?: string;
+  }>(
+    webWasmRuntime.dictSlot!,
+    "load_knowledge_pack",
+    { bytes: dictCopy, returnFrontendBundle: true },
+    [dictCopy.buffer],
+  );
+  const analysisLoadPromises = webWasmRuntime.analysisSlots.map((slot) => {
+    const copy = new Uint8Array(bytes);
+    return callSlot(slot, "load_knowledge_pack", { bytes: copy, returnFrontendBundle: false }, [
+      copy.buffer,
+    ]);
+  });
+  const [dictLoaded] = await Promise.all([dictLoadPromise, ...analysisLoadPromises]);
+  if (persistToOpfs && webWasmRuntime.dictSlot) {
+    const saveCopy = new Uint8Array(bytes);
+    await callSlot(webWasmRuntime.dictSlot, "save_opfs_knowledge_pack", { bytes: saveCopy }, [
+      saveCopy.buffer,
+    ]);
+  }
+  if (dictLoaded.frontendBundleJson) {
+    hydrateFrontendKnowledgePack(
+      JSON.parse(dictLoaded.frontendBundleJson) as FrontendKnowledgePackBundle,
+    );
+    webWasmRuntime.knowledgeAnalysisSignatureStr = getKnowledgeAnalysisCacheSignature();
+  }
+  resetActiveSessions();
+  notifyListeners();
+}
+
+/** 清除 OPFS 自定义包并恢复默认语言知识包（优先使用部署/开发态 default.rkpack，否则回退内嵌 free.rkpack）。 */
+export async function resetWebKnowledgePack(): Promise<void> {
+  await ensureWasmReady();
+  if (webWasmRuntime.dictSlot) {
+    await callSlot(webWasmRuntime.dictSlot, "remove_opfs_knowledge_pack");
+  }
+  const baseUrl = import.meta.env.BASE_URL || "/";
+  const beforeSummary = webWasmRuntime.knowledgeAnalysisSignatureStr;
+  await syncKnowledgePackToWorkers(baseUrl);
+
+  // 若无网络/部署 default.rkpack，回退至内嵌基线 free.rkpack。
+  let hasExternal = false;
+  const urls = [
+    new URL("packs/default.rkpack", new URL(baseUrl, location.href)).href,
+    ...(import.meta.env.DEV
+      ? [new URL("api/dev-resources/pack/default.rkpack", new URL(baseUrl, location.href)).href]
+      : []),
+  ];
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { method: "HEAD" });
+      if (res.ok) {
+        hasExternal = true;
+        break;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  if (!hasExternal && webWasmRuntime.dictSlot) {
+    const [dictReset] = await Promise.all([
+      callSlot<{ frontendBundleJson?: string }>(
+        webWasmRuntime.dictSlot,
+        "reset_knowledge_pack_to_default",
+        { returnFrontendBundle: true },
+      ),
+      ...webWasmRuntime.analysisSlots.map((slot) =>
+        callSlot(slot, "reset_knowledge_pack_to_default", { returnFrontendBundle: false }),
+      ),
+    ]);
+    if (dictReset.frontendBundleJson) {
+      hydrateFrontendKnowledgePack(
+        JSON.parse(dictReset.frontendBundleJson) as FrontendKnowledgePackBundle,
+      );
+      webWasmRuntime.knowledgeAnalysisSignatureStr = getKnowledgeAnalysisCacheSignature();
+    }
+  }
+  if (beforeSummary || webWasmRuntime.knowledgeAnalysisSignatureStr) {
+    resetActiveSessions();
+  }
+  notifyListeners();
 }
 
 export async function ensureWasmReady() {

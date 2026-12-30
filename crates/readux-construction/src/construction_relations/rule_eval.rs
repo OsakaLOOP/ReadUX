@@ -678,16 +678,29 @@ impl<'a> RelContext<'a> {
         if parallel && !hard {
             resolved_sense_id = None;
         }
+        let mut resolution_kind = crate::disambiguation::SenseResolutionKind::Monosemous;
+        let mut sense_scores = Vec::new();
         if parallel || rule.deterministic {
             candidate_sense_ids.clear();
             status = AnalysisStatus::Observed;
+            resolution_kind = if parallel && !hard {
+                crate::disambiguation::SenseResolutionKind::UnscoredAmbiguous
+            } else if hard || (rule.deterministic && resolved_sense_id.is_some()) {
+                crate::disambiguation::SenseResolutionKind::RuleDeterministic
+            } else {
+                crate::disambiguation::SenseResolutionKind::Monosemous
+            };
         } else if let Some(pool) = &rule.disambiguation_pool {
             if hard {
                 candidate_sense_ids.clear();
                 status = AnalysisStatus::Observed;
+                resolution_kind = crate::disambiguation::SenseResolutionKind::RuleDeterministic;
+                sense_scores = pool.unscored_visible_scores(resolved_sense_id.as_deref());
             } else {
                 candidate_sense_ids = pool.candidates(&mut resolved_sense_id);
                 status = AnalysisStatus::Candidate;
+                resolution_kind = crate::disambiguation::SenseResolutionKind::UnscoredAmbiguous;
+                sense_scores = pool.unscored_visible_scores(resolved_sense_id.as_deref());
             }
         }
         let related_l4_operator_ids =
@@ -718,6 +731,9 @@ impl<'a> RelContext<'a> {
             resolved_sense_id,
             matched_branch_id,
             candidate_sense_ids,
+            resolution_kind,
+            confidence: None,
+            sense_scores,
             representative_surface,
             representative_range,
             representative_morpheme_indices,

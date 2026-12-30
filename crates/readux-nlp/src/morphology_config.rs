@@ -339,9 +339,26 @@ pub fn current() -> Arc<CompiledMorphology> {
     Arc::clone(&lock.read().unwrap())
 }
 
-/// 安装已反序列化的活用链配置对象（供 `readux-pack` 运行期装载）。
-pub fn install_morphology_config(config: Config, digest: Option<String>) -> String {
-    let compiled = Arc::new(CompiledMorphology::from_config(config, digest));
+/// 预编译但尚未写入全局槽位的活用配置，供多段知识包原子热装载使用。
+pub struct PreparedMorphology(Arc<CompiledMorphology>);
+
+/// 从 MessagePack 字节流预解析并编译活用链配置（不修改全局状态）。
+pub fn prepare_morphology_from_msgpack(
+    bytes: &[u8],
+    digest: Option<String>,
+) -> Result<PreparedMorphology, String> {
+    let parsed: Config =
+        rmp_serde::from_slice(bytes).map_err(|e| format!("活用链 MessagePack 解析失败：{e}"))?;
+    let effective_digest = digest.unwrap_or_else(|| fast_digest(bytes));
+    Ok(PreparedMorphology(Arc::new(CompiledMorphology::from_config(
+        parsed,
+        Some(effective_digest),
+    ))))
+}
+
+/// 原子提交预编译的活用配置至全局槽位（不可失败）。
+pub fn commit_prepared_morphology(prepared: PreparedMorphology) -> String {
+    let compiled = prepared.0;
     let out_digest = compiled.digest.clone();
     let mut initialized = false;
     let lock = MORPHOLOGY.get_or_init(|| {
@@ -349,24 +366,22 @@ pub fn install_morphology_config(config: Config, digest: Option<String>) -> Stri
         RwLock::new(Arc::clone(&compiled))
     });
     if !initialized {
-        *lock.write().unwrap() = compiled;
+        *lock.write().unwrap_or_else(|e| e.into_inner()) = compiled;
     }
     out_digest
+}
+
+/// 安装已反序列化的活用链配置对象（供 `readux-pack` 运行期装载）。
+pub fn install_morphology_config(config: Config, digest: Option<String>) -> String {
+    commit_prepared_morphology(PreparedMorphology(Arc::new(CompiledMorphology::from_config(
+        config, digest,
+    ))))
 }
 
 /// 从 JSON 字符串热装载活用链配置。
 pub fn reload_morphology_from_str(json_str: &str) -> Result<String, String> {
     let compiled = Arc::new(compile_from_source(json_str)?);
-    let out_digest = compiled.digest.clone();
-    let mut initialized = false;
-    let lock = MORPHOLOGY.get_or_init(|| {
-        initialized = true;
-        RwLock::new(Arc::clone(&compiled))
-    });
-    if !initialized {
-        *lock.write().unwrap() = compiled;
-    }
-    Ok(out_digest)
+    Ok(commit_prepared_morphology(PreparedMorphology(compiled)))
 }
 
 /// 从 MessagePack 字节流热装载活用链配置（`.rkpack` `l4_morphology` 段入口）。
@@ -374,10 +389,8 @@ pub fn reload_morphology_from_msgpack(
     bytes: &[u8],
     digest: Option<String>,
 ) -> Result<String, String> {
-    let parsed: Config =
-        rmp_serde::from_slice(bytes).map_err(|e| format!("活用链 MessagePack 解析失败：{e}"))?;
-    let effective_digest = digest.unwrap_or_else(|| fast_digest(bytes));
-    Ok(install_morphology_config(parsed, Some(effective_digest)))
+    let prepared = prepare_morphology_from_msgpack(bytes, digest)?;
+    Ok(commit_prepared_morphology(prepared))
 }
 
 /// 返回当前活跃 L4 活用配置的内容摘要（纳入 Layer B1 与 B2 缓存键）。

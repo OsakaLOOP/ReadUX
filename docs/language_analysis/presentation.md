@@ -110,11 +110,11 @@ occurrence 命中从 `operator_ids` 找到对应步骤，选择同 kind 或末�
 | 読んでしまっていた | 根链与递归补助链共同形成句中组成，当前步骤的前接树独立更新 |
 | かもしれなくなる | 「かもしれない」整体采用末尾ない的活用，后续变化补助按所属层呈现 |
 
-已有复杂句和接续分支快照提供投影范围验证样例，入口为 `data/validation/morphology_static_cases.json`、`morphology_stage11_cases.json` 及指南快照。前端投影与图布局已有对应 `.test.mjs`；规则修改后的快照制作见[开发说明](../development.md#更新指南快照)。
+已有复杂句和接续分支快照与前端投影用例提供验证基线，测试入口包括前端投影/图布局 `.test.mjs` 套件及私有仓 `ReadUX-Studio/qa/validation/` 下的 `morphology_static_cases.json`、`morphology_stage11_cases.json` 与指南快照。规则修改后的打包与全量回归见私有仓 `release/build_packs.py` 与 `qa/run_full_regression.py`。
 
 ## 显示修订与后续接入
 
-[显示规范与修订设计](morphology_display_conventions.md) 已规定统一术语、具体用法名称、七组前接分类及句中节点文字，并列出待实施差异。本文记录现有投影：`formLabel` 当前将意志推量形映射为未然形，补助节点常用“补助”标签，そう的关系名区分样态／传闻而词条摘要仍按共用 concept 读取。后续修改按该规范同步名称、摘要和节点。
+活用与构式名称、前接分类及句中节点展示约定维护于私有研发仓 `ReadUX-Studio/docs/language_analysis/morphology_display_conventions.md`，公开渲染端消费 `.rkpack` 前端水合段执行对齐展示。本文记录现有投影约定：`formLabel` 将意志推量形映射为未然形，补助节点按配置呈现功能标签，そう的关系名区分样态／传闻并按对应 concept 读取摘要。
 
 前接树当前按 path.group 和 steps 投影；て／で选择与缩约展开会读取 steps 的末项文字，ずに另有成员过滤。统一分组和条件文案时需同时处理这些消费关系，具体清单见显示规范。
 

@@ -31,14 +31,23 @@ let teConstructionsByKind: Record<string, { form: string; component: string }> =
 let teConstructionRules = new Map<string, TeRule>();
 const fallbackPos: PosTag = { major: "助詞", sub1: "*", sub2: "*", sub3: "*" };
 
-/** 由宿主注入助词、助动词与て形迁移映射表（替代静态 JSON 打包）。 */
+/** 由宿主注入助词、助动词、て形迁移映射表与语法概念解说（替代静态 JSON 打包）。 */
 export function hydrateParticleEntries(
   particles: ParticleResource | undefined,
   auxiliaries: ParticleResource | undefined,
   teMigration: TeMigration | undefined,
+  explanations?: {
+    concept_id: string;
+    compact_summary?: string;
+    function_summary?: string;
+    connection?: string;
+  }[],
 ): void {
   data = particles ?? { entries: [] };
   auxiliaryData = { entries: auxiliaries?.entries ?? [] };
+  const explanationByConcept = new Map(
+    (explanations ?? []).map((item) => [item.concept_id, item]),
+  );
   const mappings = teMigration?.mappings ?? [];
   teComponentByHeadword = new Map(
     mappings
@@ -47,19 +56,26 @@ export function hydrateParticleEntries(
   );
   const teRules: TeRule[] = mappings
     .filter((item) => item.kind === "operator" && item.canonical_operator && item.representation && item.component)
-    .map((item) => ({
-      rule_id: item.legacy_id,
-      kind: item.canonical_operator!,
-      label: item.canonical_operator!,
-      representation: item.representation!,
-      component: item.component!,
-      connector: item.connector ?? "te_connection",
-      variants: [],
-      senses: [{
-        id: `${item.legacy_id}:migration`, subtype: "补助动词", title: item.representation!,
-        meaning: "接续规则映射到正式补助动词本体。", connection: "见正式 operator 接续条件。", examples: [],
-      }],
-    }));
+    .map((item) => {
+      const exp = explanationByConcept.get(item.canonical_concept_id);
+      return {
+        rule_id: item.legacy_id,
+        kind: item.canonical_operator!,
+        label: item.canonical_operator!,
+        representation: item.representation!,
+        component: item.component!,
+        connector: item.connector ?? "te_connection",
+        variants: [],
+        senses: [{
+          id: `${item.legacy_id}:migration`,
+          subtype: "补助动词",
+          title: item.representation!,
+          meaning: exp?.compact_summary || exp?.function_summary || `接在动词て形后构成补助表达「${item.representation!}」。`,
+          connection: exp?.connection || `动词て形 ＋ ${item.component!}`,
+          examples: [],
+        }],
+      };
+    });
   teConstructionsByKind = Object.fromEntries(
     teRules.map((rule) => [rule.kind, { form: rule.representation, component: rule.component }]),
   );
@@ -133,12 +149,20 @@ export function particleLookup(request: DictionaryLookupRequest, lemma = request
   if (!entry && request.pos?.major === "助動詞") {
     const component = teComponentByHeadword.get(lemma);
     if (component) {
+      const matchedRule = [...teConstructionRules.values()].find(
+        (rule) => rule.component === component.headword,
+      );
+      const firstSense = matchedRule?.senses[0];
       entry = {
         id: component.legacy_id,
         headword: component.headword!, reading: component.headword!, pronunciation: component.headword!,
         variants: [], senses: [{
-          id: `${component.legacy_id}:migration`, subtype: "助動詞", title: component.headword!,
-          meaning: "补助动词本体；接续形式由独立 operator 表达。", connection: "见对应补助 operator。", examples: [],
+          id: `${component.legacy_id}:migration`,
+          subtype: "助動詞",
+          title: component.headword!,
+          meaning: firstSense?.meaning || `接在动词て形后的补助动词「${component.headword!}」。`,
+          connection: firstSense?.connection || `动词て形 ＋ ${component.headword!}`,
+          examples: firstSense?.examples ?? [],
         }],
       };
     }

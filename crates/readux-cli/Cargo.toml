@@ -18,6 +18,7 @@ readux-construction = { path = "../readux-construction" }
 readux-core = { path = "../readux-core" }
 readux-import = { path = "../readux-import" }
 readux-nlp = { path = "../readux-nlp" }
+readux-pack-embedded = { path = "../readux-pack-embedded" }
 readux-storage = { path = "../readux-storage" }
 serde_json = { workspace = true }
 vibrato = { workspace = true }

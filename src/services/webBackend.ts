@@ -161,6 +161,47 @@ export async function fetchAdminOverview(): Promise<{
   return apiFetch("/v1/admin/overview");
 }
 
+export interface PackCatalogEntry {
+  packId: string;
+  kind: "knowledge" | "model" | "guide";
+  tier: "free" | "full" | "custom";
+  version: string;
+  snapshotVersion?: string | null;
+  fileName: string;
+  notes?: string;
+  entitled: boolean;
+  entitlementReason: string;
+}
+
+export interface PackCatalogResponse {
+  packs: PackCatalogEntry[];
+  userTier: "free" | "plus" | "pro";
+  buyoutSnapshot: string | null;
+}
+
+export interface PresignedPackDownload {
+  downloadUrl: string;
+  expiresAt: string;
+  entitlementReason: string;
+  pack: PackCatalogEntry;
+}
+
+export async function fetchPackCatalog(): Promise<PackCatalogResponse> {
+  return apiFetch<PackCatalogResponse>("/v1/packs/catalog");
+}
+
+export async function requestPackDownloadUrl(params: {
+  packId?: string;
+  kind?: "knowledge" | "model" | "guide";
+  version?: string;
+  snapshotVersion?: string;
+}): Promise<PresignedPackDownload> {
+  return apiFetch<PresignedPackDownload>("/v1/packs/download-url", {
+    method: "POST",
+    body: JSON.stringify(params),
+  });
+}
+
 export async function triggerColabBatchNow(): Promise<{ batchId: string; unitCount: number; message: string }> {
   return apiFetch("/v1/admin/colab/trigger", { method: "POST" });
 }

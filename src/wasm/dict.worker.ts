@@ -570,6 +570,27 @@ async function handleMethod(method: string, params: Record<string, unknown>): Pr
       return { result: { saved: true } };
     }
 
+    case "remove_opfs_knowledge_pack": {
+      try {
+        const root = await getReaduxOpfsRoot();
+        const packsDir = await ensureDir(root, "packs");
+        await packsDir.removeEntry("active.rkpack").catch(() => undefined);
+      } catch {
+        /* 忽略 OPFS 删除异常 */
+      }
+      return { result: { removed: true } };
+    }
+
+    case "reset_knowledge_pack_to_default": {
+      const info = JSON.parse(wasm.reset_knowledge_pack_to_default()) as Record<string, unknown>;
+      return {
+        result: {
+          ...info,
+          frontendBundleJson: params.returnFrontendBundle ? info.frontendBundleJson : undefined,
+        },
+      };
+    }
+
     case "load_knowledge_pack": {
       const bytes = params.bytes instanceof Uint8Array
         ? params.bytes
