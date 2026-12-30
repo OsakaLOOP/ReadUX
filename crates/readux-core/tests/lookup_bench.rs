@@ -236,3 +236,77 @@ fn bench_desktop_lookup_architecture() {
     drop(dict_engine);
     let _ = std::fs::remove_dir_all(&tmp_dir);
 }
+
+#[test]
+#[ignore = "长书（~129k 字 / 177 单元）首屏 open() 与切分耗时实测"]
+fn bench_long_book_first_screen() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let para = "学生なら問題ない。煙草を食べる。本を読む。今は対戦中なので、基本的な説明だけ行う。\n\n";
+    let text = para.repeat(3000);
+    let tmp_dir =
+        std::env::temp_dir().join(format!("readux_long_book_bench_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+    let tmp_dicts = tmp_dir.join("dicts");
+    let tmp_sources = tmp_dir.join("dict-sources");
+    std::fs::create_dir_all(&tmp_dicts).unwrap();
+    std::fs::create_dir_all(&tmp_sources).unwrap();
+    for f in ["starter.db", "starter.kmeta.bin"] {
+        std::fs::copy(root.join("data/dicts").join(f), tmp_dicts.join(f)).unwrap();
+    }
+    let mut paths = ResourcePaths::development(&root);
+    paths.dictionaries = tmp_dicts;
+    paths.dictionary_sources = tmp_sources;
+
+    let engine = Arc::new(AnalysisEngine::new(paths));
+    let sessions = readux_core::document_session::DocumentSessions::new(engine.clone());
+
+    let t_plan = Instant::now();
+    let plan = readux_core::document_plan::DocumentPlan::new(
+        Some("long-bench".into()),
+        &text,
+        readux_nlp::routing::RegisterPolicy::default(),
+    );
+    let plan_ms = t_plan.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "[long book] chars={} units={} DocumentPlan::new={:.2}ms",
+        text.chars().count(),
+        plan.units.len(),
+        plan_ms
+    );
+
+    let t_open1 = Instant::now();
+    let opened1 = sessions
+        .open(
+            Some("long-bench-1".into()),
+            &text,
+            readux_nlp::routing::RegisterPolicy::default(),
+            0,
+        )
+        .unwrap();
+    let open1_ms = t_open1.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "[long book open #1 (cold dict, uncached)] {:.2}ms progress={}",
+        open1_ms, opened1["update"]["progress"]
+    );
+
+    // 预热词典后再测一次 open()
+    let _ = engine.dict_meta_snapshot();
+    let t_open2 = Instant::now();
+    let opened2 = sessions
+        .open(
+            Some("long-bench-2".into()),
+            &text,
+            readux_nlp::routing::RegisterPolicy::default(),
+            0,
+        )
+        .unwrap();
+    let open2_ms = t_open2.elapsed().as_secs_f64() * 1000.0;
+    println!(
+        "[long book open #2 (warm dict)] {:.2}ms progress={}",
+        open2_ms, opened2["update"]["progress"]
+    );
+
+    drop(sessions);
+    drop(engine);
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+}
